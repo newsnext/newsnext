@@ -27,21 +27,25 @@ describe("parseInsightCatalog", () => {
     }], SERVER_URL)).toThrow("default is invalid")
   })
 
-  it("accepts insights served by the declared loopback origin", () => {
-    const [manifest] = parseInsightCatalog([{
+  it("accepts insights served by the declared Web origin", () => {
+    const insight = {
       height: 4,
       id: "headlines",
       minHeight: 2,
       minWidth: 2,
       title: "Headlines",
-      url: `${SERVER_URL}/views/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/insights/headlines/index.html`,
+      url: `${SERVER_URL}/insights/headlines/index.html`,
       width: 6,
       dataFiles: [],
       dataRevision: "rev",
       hasData: true,
       viewRevision: "rev",
-    }], SERVER_URL)
+    }
+    const [manifest] = parseInsightCatalog([insight], SERVER_URL)
     expect(manifest?.view).toBeUndefined()
+    for (const path of ["/insights/other/index.html", "/insights/headlines/view.mjs", "/index.html"]) {
+      expect(() => parseInsightCatalog([{ ...insight, url: `${SERVER_URL}${path}` }], SERVER_URL)).toThrow("invalid entry URL")
+    }
   })
 
   it("resolves an omitted palette and rejects unsupported colors", () => {
@@ -51,7 +55,7 @@ describe("parseInsightCatalog", () => {
       minHeight: 2,
       minWidth: 2,
       title: "Headlines",
-      url: `${SERVER_URL}/views/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/insights/headlines/index.html`,
+      url: `${SERVER_URL}/insights/headlines/index.html`,
       width: 6,
       dataFiles: [],
       dataRevision: "rev",
@@ -70,7 +74,7 @@ describe("parseInsightCatalog", () => {
       minHeight: 2,
       minWidth: 2,
       title: "Headlines",
-      url: "https://example.com/views/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/insights/headlines/index.html",
+      url: "https://example.com/insights/headlines/index.html",
       width: 6,
       dataFiles: [],
       dataRevision: "rev",
@@ -86,7 +90,7 @@ describe("parseInsightCatalog", () => {
       minHeight: 2,
       minWidth: 2,
       title: "Headlines",
-      url: `${SERVER_URL}/views/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/insights/headlines/index.html`,
+      url: `${SERVER_URL}/insights/headlines/index.html`,
       width: 6,
       dataFiles: [],
       dataRevision: "rev",
@@ -103,7 +107,7 @@ describe("parseInsightCatalog", () => {
       minHeight: 1,
       minWidth: 1,
       title: "Plain",
-      url: `${SERVER_URL}/views/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/insights/plain/index.html`,
+      url: `${SERVER_URL}/insights/plain/index.html`,
       width: 2,
       dataFiles: [],
       dataRevision: "rev",
@@ -128,7 +132,7 @@ describe("built-in Insight UI", () => {
     expect(manifest?.url).toBeUndefined()
   })
   it("rejects mixed renderers, unknown UIs and invalid presentation options", () => {
-    expect(() => parseInsightCatalog([{ ...insight, url: `${SERVER_URL}/views/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/insights/feed/index.html` }], SERVER_URL)).toThrow("must not declare")
+    expect(() => parseInsightCatalog([{ ...insight, url: `${SERVER_URL}/insights/feed/index.html` }], SERVER_URL)).toThrow("must not declare")
     expect(() => parseInsightCatalog([{ ...insight, view: { preset: "unknown" } }], SERVER_URL)).toThrow("Invalid Insight UI")
     expect(() => parseInsightCatalog([{ ...insight, view: { preset: "live-card", query: "items", presentation: "invalid" } }], SERVER_URL)).toThrow("Invalid Insight UI")
   })

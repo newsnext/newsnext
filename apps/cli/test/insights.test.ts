@@ -30,15 +30,17 @@ it("insight protection coalesces, preserves stale snapshots and resolves paramet
     await write(join(root, "insights/feed/data.json"), { items: [{ title: "First", url: "https://example.com" }] })
   } })
 })
-it("the main Web server serves scoped custom and plugin views with shared Web assets", async () => {
+it("the main Web server serves custom and plugin views directly with shared Web assets", async () => {
   await fixture(async ({ root, endpoint, daemon }) => {
     const url = daemon.web.url
     expect(await rpcCall(endpoint, "status")).toMatchObject({ webUrl: url })
+    expect((await fetch(`${url}/insights/custom/index.html`, { method: "HEAD" })).status).toBe(200)
     const catalog = await fetch(`${url}/api/rpc`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web" }, body: JSON.stringify({ method: "app.action", params: { name: "nativeIntegration.getInsights", input: {} } }) })
     const { result: entries } = await catalog.json() as { result: { id: string, url: string }[] }
     const custom = entries.find(entry => entry.id === "custom")!.url
     const pluginView = entries.find(entry => entry.id === "plugin-view")!.url
-    expect(new URL(custom).origin).toBe(url)
+    expect(custom).toBe(`${url}/insights/custom/index.html`)
+    expect(pluginView).toBe(`${url}/insights/plugin-view/index.html`)
     const html = await fetch(custom)
     expect(html.status).toBe(200)
     expect(await html.text()).toMatch(/\/insights\/newsnext.css/)
@@ -58,9 +60,6 @@ it("the main Web server serves scoped custom and plugin views with shared Web as
     expect((await fetch(new URL("%2e%2e%2f%2e%2e%2fnewsnext.history.db", custom))).status).toBe(404)
     expect((await fetch(new URL("escape.mjs", custom))).status).toBe(404)
     expect((await fetch(new URL("missing.js", custom))).status).toBe(404)
-    expect((await fetch(custom.replace("/insights/custom/", "/insights/plugin-view/"))).status).toBe(404)
-    expect((await fetch(custom.replace(/\/views\/[^/]+\//, `/views/${"x".repeat(43)}/`))).status).toBe(404)
-    expect((await fetch(`${url}/insights/custom/index.html`)).status).toBe(404)
     expect((await fetch(custom, { method: "POST" })).status).toBe(405)
     const plugin = await fetch(pluginView)
     expect(plugin.status).toBe(200)

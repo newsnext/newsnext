@@ -8,7 +8,7 @@ export type * from "./actions.js"
 export { NewsNextError } from "./protocol.js"
 export type * from "./types.js"
 
-/** Uses the embedding extension's environment and Worker by default. */
+/** Uses the embedding Web host's read-only SDK bridge. */
 export class NewsNextClient extends BaseClient {
   constructor(options: ActionOptions = {}) {
     super(options, stream)

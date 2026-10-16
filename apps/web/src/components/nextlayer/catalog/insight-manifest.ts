@@ -41,7 +41,7 @@ export interface InsightCatalog {
   insights: LocalInsightManifest[]
 }
 
-/** Validates the catalog the daemon pushes over the native protocol. */
+/** Validates the catalog returned by the daemon HTTP API. */
 export function parseInsightCatalog(
   value: unknown,
   serverOrigin: string | undefined,
@@ -70,7 +70,7 @@ export function parseInsightCatalog(
     if (ui === undefined) {
       if (typeof candidate.url !== "string") throw new Error("Custom Insight UI requires an entry URL")
       url = new URL(candidate.url)
-      if (url.origin !== expectedOrigin || !new RegExp(`^/views/[A-Za-z0-9_-]{43}/insights/${candidate.id}/`).test(url.pathname)) {
+      if (url.origin !== expectedOrigin || url.pathname !== `/insights/${candidate.id}/index.html`) {
         throw new Error(`Insight '${candidate.id}' has an invalid entry URL`)
       }
     } else if (candidate.url !== undefined) {

@@ -1,4 +1,4 @@
-import { daemonFetch } from "@/lib/daemon"
+import { fetchInsightFrames } from "@/lib/sdk"
 import { isWidgetSdkControl, isWidgetSdkRequest, sdkErrorFrame } from "@/lib/widget-host"
 /** The installed, sandboxed iframe owns a pull stream; it never receives the parent's session. */
 export function bindWidgetSdk(iframe: HTMLIFrameElement): () => void {
@@ -34,17 +34,7 @@ export function bindWidgetSdk(iframe: HTMLIFrameElement): () => void {
         return
       }
       pulling = true
-      frames ??= daemonFetch("/api/widget", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request), signal: controller.signal }).then(async (response) => {
-        const frame = await response.json() as {
-          result: unknown[]
-          error?: {
-            message: string
-          }
-        }
-        if (!response.ok || frame.error)
-          throw new Error(frame.error?.message ?? "Widget request failed")
-        return frame.result
-      })
+      frames ??= fetchInsightFrames(JSON.stringify(request), controller.signal)
       void frames.then((values) => {
         if (controller.signal.aborted)
           return

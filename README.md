@@ -75,7 +75,7 @@ third-party cookies are unnecessary. Custom Insight documents remain
 sandboxed and receive a separate read-only SDK bridge, never the UI's session.
 Their shared runtime and styles belong to `apps/web/public/insights` and are
 included in the Web build. The same HTTP listener serves the app, APIs and
-scoped custom Insight files; no separate Insight port or internal proxy is used.
+custom Insight files at `/insights/<id>/...`; no separate Insight port or internal proxy is used.
 
 ```sh
 bun run lint

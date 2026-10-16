@@ -70,7 +70,7 @@ it("restores token login when requireToken is enabled", async () => {
   }, { setup: async root => write(join(root, "web-server.json"), { requireToken: true }) })
 })
 
-it("advertises the request origin for Widget status and capability URLs", async () => {
+it("advertises the request origin for Widget status and Insight URLs", async () => {
   await fixture(async ({ daemon }) => {
     const base = daemon.web.url
     const port = new URL(base).port
@@ -102,7 +102,7 @@ it("advertises the request origin for Widget status and capability URLs", async 
       }
     }
     const widget = async (method: string) => {
-      const response = await fetch(`${base}/api/widget`, {
+      const response = await fetch(`${base}/api/insight`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web" },
         body: JSON.stringify({ version: 1, method, insightId: "clock", cardIds: [], params: {} }),

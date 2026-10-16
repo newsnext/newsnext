@@ -48,7 +48,7 @@ in a single bottom layer; renderers stay free of loading and status text.
 - `apps/web/public/insights/newsnext.js` and `newsnext.css` own the shared
   custom-view runtime and styles. The Web build packages them at their stable
   `/insights/newsnext.*` URLs. The daemon's main HTTP listener serves both these
-  assets and capability-scoped `/views/<token>/insights/<id>/...` files directly;
+  assets and custom `/insights/<id>/...` files directly;
   there is no separate Insight HTTP server. Local and plugin view documents
   remain in their definition directories, and `data.mjs` runs in the daemon.
 - Custom views answer `newsnext.widget.ready` once their listener is
@@ -60,9 +60,9 @@ in a single bottom layer; renderers stay free of loading and status text.
 - Views keep natural content height and report it via
   `newsnext.widget.size`. Documents must not scroll (`overflow: hidden`
   root, no viewport heights or inner scroll); the content panel owns scroll.
-- Custom views may bundle `@newsnext/sdk/widget` for Actions/history
-  (`sdk` host capability required). Manifest snapshot scope does not
-  restrict SDK calls.
+- Custom views may bundle `@newsnext/sdk/widget` for query Actions and history.
+  Manifest snapshot scope does not restrict SDK calls. The Web host forwards
+  these requests to `/api/insight`.
 
 ## Data pipeline
 

@@ -64,13 +64,12 @@ try {
   assert.equal(catalog.status, 200)
   const { result: insights } = await catalog.json() as { result: { id: string, url?: string }[] }
   const custom = insights.find(insight => insight.id === "custom")!.url!
-  assert.equal(new URL(custom).origin, webUrl)
+  assert.equal(custom, `${webUrl}/insights/custom/index.html`)
   for (const path of [`${webUrl}/insights/newsnext.css`, `${webUrl}/insights/newsnext.js`, custom]) {
     const response = await fetch(path)
     assert.equal(response.status, 200, path)
     assert.ok((await response.text()).length > 0, path)
   }
-  assert.equal((await fetch(`${webUrl}/insights/custom/index.html`)).status, 404)
   worker = await browser(endpoint, "one", workspace(), async (method, params) => {
     const request = (params as { request: { name: string } }).request
     assert.equal(method, "execute")

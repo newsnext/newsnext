@@ -1,4 +1,4 @@
-/** Protocol shared by the iframe host and extension background. */
+/** Protocol between the Web host and sandboxed Widget views. */
 /** Host validates sender window/port; host helpers stay out of the SDK exports. */
 export const WIDGET_SDK_PORT = "newsnext.widget.sdk"
 export const WIDGET_STATUS_MESSAGE = "newsnext.widget.status"
@@ -18,7 +18,7 @@ export interface WidgetSizeMessage {
   height: number
 }
 
-/** In-iframe SDK transport over the extension port. */
+/** In-iframe SDK requests sent to the Web host over a MessagePort. */
 export interface WidgetSdkRequest {
   type: typeof WIDGET_SDK_PORT
   version: 1

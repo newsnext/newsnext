@@ -10,7 +10,7 @@ export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: {
     port: 3012,
-    proxy: Object.fromEntries(["/api", "/insights", "/views"].map(path => [path, {
+    proxy: Object.fromEntries(["/api", "/insights"].map(path => [path, {
       target: "http://127.0.0.1:7331",
       changeOrigin: true,
       configure(proxy) {

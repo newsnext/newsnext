@@ -17,8 +17,8 @@ Radar page queries. Source definitions, callbacks, business Actions and UI are
 never sent to them. A Source execution captures its selected fetch environment
 and browser Worker. Native Messaging is local-only; LAN devices use the Web app.
 
-Custom Insight resources use document-scoped URL capabilities, distinct from API
-sessions, and remain sandboxed with opaque origins. Their MessagePort SDK bridge
-allows read-only history and Insight data requests, without exposing the parent's
+Custom Insight resources are served directly at `/insights/<id>/...` and remain
+sandboxed with opaque origins. Their MessagePort SDK bridge forwards read-only
+history and Insight data requests to `/api/insight`, without exposing the parent's
 session. The embedded Radar page uses the normal Web UI and renders LiveCards
 there; the extension popup contains only an iframe and site-authorization controls.

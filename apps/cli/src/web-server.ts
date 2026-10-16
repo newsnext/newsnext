@@ -22,7 +22,6 @@ interface EmbedContext {
 interface Session {
   expiresAt: number
   context?: EmbedContext
-  views?: Record<string, string>
 }
 const randomToken = (): string => randomBytes(32).toString("base64url")
 const equal = (left: string, right: string): boolean => {
@@ -37,11 +36,6 @@ export class WebServer {
   private secret = ""
   private anonymousSession: Session = { expiresAt: Number.POSITIVE_INFINITY }
   private sessions = new Map<string, Session>()
-  private views = new Map<string, {
-    insightId: string
-    expiresAt: number
-  }>()
-
   private tickets = new Map<string, Session>()
   private streams = new Set<ServerResponse>()
   private attempts = new Map<string, {
@@ -142,10 +136,6 @@ export class WebServer {
         if (session.expiresAt <= Date.now())
           entries.delete(token)
       }
-    }
-    for (const [token, view] of this.views) {
-      if (view.expiresAt <= Date.now())
-        this.views.delete(token)
     }
     for (const [key, attempt] of this.attempts) {
       if (attempt.reset <= Date.now())
@@ -302,19 +292,12 @@ export class WebServer {
           result = { ...result as Record<string, unknown>, insightServerOrigin: origin }
         }
         if (input.method === "app.action" && params.name === "nativeIntegration.getInsights") {
-          session.views ??= {}
-          result = this.application.insights.entries.map((entry) => {
-            if (!entry.url)
-              return entry
-            const token = session.views![entry.id] ??= randomToken()
-            this.views.set(token, { insightId: entry.id, expiresAt: session.expiresAt })
-            return { ...entry, url: `${origin}/views/${token}/insights/${entry.id}/index.html` }
-          })
+          result = this.application.insights.entries.map(entry => entry.url ? { ...entry, url: new URL(entry.url, origin).href } : entry)
         }
         this.json(res, 200, { result })
         return
       }
-      if (path === "/api/widget") {
+      if (path === "/api/insight") {
         const input = await this.body(req)
         const allowed = new Set(["history.query", "history.search", "liveWidgets.data", "liveWidgets.readSnapshot", "actions.list", "actions.execute"])
         if (!allowed.has(String(input.method)))
@@ -337,7 +320,7 @@ export class WebServer {
       res.writeHead(405).end()
       return
     }
-    if (path.startsWith("/insights/") || path.startsWith("/views/")) {
+    if (path.startsWith("/insights/")) {
       await this.serveInsightResource(path, req, res)
       return
     }
@@ -368,22 +351,14 @@ export class WebServer {
 
   private async serveInsightResource(path: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
     try {
-      let resource = path.slice("/insights/".length)
-      let insightId: string | undefined
-      if (path.startsWith("/views/")) {
-        const match = /^\/views\/([\w-]{43})\/insights\/(.+)$/.exec(path)
-        const view = match && this.views.get(match[1]!)
-        if (!match || !view || view.expiresAt < Date.now()) throw new Error("Invalid Insight view")
-        resource = match[2]!
-        insightId = view.insightId
-      }
+      const resource = path.slice("/insights/".length)
       let file: string
       if (/^newsnext\.(?:css|js)$/.test(resource)) {
         file = await safeFile(this.webRoot("public"), `insights/${resource}`)
       } else {
         const match = /^([\w-]+)\/(.+)$/.exec(resource)
-        if (!match || !insightId || match[1] !== insightId) throw new Error("Invalid Insight resource")
-        file = await this.application.insights.viewFile(insightId, decodeURIComponent(match[2]!))
+        if (!match) throw new Error("Invalid Insight resource")
+        file = await this.application.insights.viewFile(match[1]!, decodeURIComponent(match[2]!))
       }
       let body = await readBounded(file)
       const type = contentTypes[extname(file)] ?? "application/octet-stream"
@@ -411,7 +386,6 @@ export class WebServer {
     this.streams.clear()
     this.sessions.clear()
     this.tickets.clear()
-    this.views.clear()
     if (this.server?.listening) {
       this.server.closeAllConnections()
       await new Promise<void>(done => this.server!.close(() => done()))

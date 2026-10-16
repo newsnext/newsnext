@@ -152,7 +152,7 @@ export interface Status {
   startedAt: number
   workers: Worker[]
   workspace: JsonObject
-  /** Main Web origin; custom Insight views use the Web catalog's scoped URLs. */
+  /** Main Web origin; custom Insight views are served under /insights/. */
   webUrl: string
 }
 export interface ActionOptions extends CallOptions { workerId?: string }
