@@ -17,7 +17,6 @@ interface WidgetDataInput {
 interface WidgetDataView {
   data?: LiveWidgetDataResult
   error?: Error
-  isContentFetching: boolean
   refetch: () => Promise<unknown>
 }
 
@@ -92,7 +91,6 @@ export function useLiveWidgetData(input: WidgetDataInput, active: boolean): Widg
   return {
     data,
     error: query.error instanceof Error ? query.error : undefined,
-    isContentFetching: active && !data && (snapshotQuery.isFetching || query.isFetching),
     refetch: query.refetch,
   }
 }

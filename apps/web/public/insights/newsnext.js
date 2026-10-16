@@ -1,4 +1,4 @@
-/* Built-in view runtime served by the daemon at /insights/newsnext.js.
+/* Built-in view runtime served by the Web host at /insights/newsnext.js.
  * Implements the custom-view host protocol (ready/status/size/data messages)
  * and the grid-span layout engine so widget documents only render content.
  * Import it as a module: import { createView } from "/insights/newsnext.js"

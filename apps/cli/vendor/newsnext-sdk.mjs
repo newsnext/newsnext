@@ -22,6 +22,23 @@ function createActionsClient(execute) {
 }
 
 // <sdk-chunk>
+var DEFAULT_TIMEOUT_MS = 60000;
+function prepareRequest(request, timeoutMs = DEFAULT_TIMEOUT_MS) {
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 600000)
+    throw new RangeError("timeoutMs must be an integer between 1 and 600000");
+  const payload = {
+    ...request,
+    version: 1,
+    timeoutMs
+  };
+  const serialized = JSON.stringify(payload);
+  if (new TextEncoder().encode(serialized).byteLength > 8388608)
+    throw new RangeError("SDK request exceeds 8 MiB");
+  return {
+    payload,
+    serialized
+  };
+}
 var NewsNextError = class extends Error {
   code;
   constructor(code, message) {
@@ -288,5 +305,6 @@ function createClientWithTransport(transport, options = {}) {
 }
 export {
   NewsNextError,
-  createClientWithTransport
+  createClientWithTransport,
+  prepareRequest
 };

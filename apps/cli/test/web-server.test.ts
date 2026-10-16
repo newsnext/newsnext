@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises"
+import { request } from "node:http"
 import { join } from "node:path"
 import { expect, it, vi } from "vitest"
 import { fixture, write } from "./helpers.ts"
@@ -67,4 +68,52 @@ it("restores token login when requireToken is enabled", async () => {
     expect(typeof auth.token).toBe("string")
     expect((await post("/api/rpc", { method: "app.state" }, auth.token)).status).toBe(200)
   }, { setup: async root => write(join(root, "web-server.json"), { requireToken: true }) })
+})
+
+it("advertises the request origin for Widget status and capability URLs", async () => {
+  await fixture(async ({ daemon }) => {
+    const base = daemon.web.url
+    const port = new URL(base).port
+    for (const host of [`127.0.0.1:${port}`, `localhost:${port}`, `192.168.1.10:${port}`]) {
+      const origin = `http://${host}`
+      const action = async (name: string) => {
+        const response = await new Promise<{ status: number | undefined, body: string }>((resolve, reject) => {
+          const req = request(`${base}/api/rpc`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web", "Host": host, "Origin": origin },
+          }, (res) => {
+            let body = ""
+            res.setEncoding("utf8")
+            res.on("data", chunk => body += chunk)
+            res.on("error", reject)
+            res.on("end", () => resolve({ status: res.statusCode, body }))
+          })
+          req.on("error", reject)
+          req.end(JSON.stringify({ method: "app.action", params: { name, input: {} } }))
+        })
+        expect(response.status, `${host}: ${response.body}`).toBe(200)
+        return (JSON.parse(response.body) as { result: unknown }).result
+      }
+      expect(await action("nativeIntegration.getStatus")).toMatchObject({ state: "connected", insightServerOrigin: origin })
+      const insights = await action("nativeIntegration.getInsights") as { id: string, url?: string }[]
+      expect(insights.find(insight => insight.id === "clock")?.url).toBeDefined()
+      for (const insight of insights) {
+        if (insight.url) expect(new URL(insight.url).origin).toBe(origin)
+      }
+    }
+    const widget = async (method: string) => {
+      const response = await fetch(`${base}/api/widget`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web" },
+        body: JSON.stringify({ version: 1, method, insightId: "clock", cardIds: [], params: {} }),
+      })
+      expect(response.status).toBe(200)
+      return (await response.json() as { result: unknown[] }).result[0]
+    }
+    expect(await widget("liveWidgets.readSnapshot")).toBeNull()
+    expect(await widget("liveWidgets.data")).toMatchObject({ queries: {}, errors: [] })
+  }, { setup: async (root) => {
+    await write(join(root, "insights/clock/insight.json"), { title: "Clock" })
+    await write(join(root, "insights/clock/index.html"), "<main>Clock</main>")
+  } })
 })

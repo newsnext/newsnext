@@ -3,7 +3,7 @@ import type { ClientOptions } from "./types.js"
 import { NewsNextClient } from "./client.js"
 
 export type { SdkTransport } from "./client.js"
-export { NewsNextError } from "./protocol.js"
+export { NewsNextError, prepareRequest } from "./protocol.js"
 export type * from "./types.js"
 
 /** Creates a client using the host's transport without starting a CLI process. */

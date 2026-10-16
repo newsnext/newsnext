@@ -37,7 +37,7 @@ export const insightCatalogEntrySchema = response({
   height: positive,
   minWidth: positive,
   minHeight: positive,
-  /** Entry document served by the loopback Insight server; built-in views use `view`. */
+  /** Custom entry document served by the Web host; built-in views use `view`. */
   url: Type.Optional(text),
   view: Type.Optional(Type.Unknown()),
   params: Type.Unknown(),

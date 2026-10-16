@@ -40,6 +40,7 @@ export class Application {
   readonly collection: Collection
   readonly registries: Registries
   readonly startedAt = Date.now()
+  webUrl = ""
   private background = new Set<Promise<unknown>>()
   private closed = false
   private constructor(config: Config, database: Database) {
@@ -65,7 +66,7 @@ export class Application {
     try {
       await application.catalog.refresh()
       await application.app.start()
-      await application.insights.start()
+      await application.insights.refresh()
       await application.collection.start()
       await application.catalog.start()
       application.logs.write("info", "newsnext::daemon", "Desktop service ready")
@@ -123,7 +124,7 @@ export class Application {
         return result
       }
       case "status": { parse("status", shape({}), input)
-        return { capabilities: CAPABILITIES, daemonVersion: DAEMON_VERSION, pid: process.pid, protocolVersion: PROTOCOL_VERSION, startedAt: this.startedAt, workers: [...this.workers.clients.values()].map(client => client.worker).sort((a, b) => a.id.localeCompare(b.id)), workspace: this.workers.snapshot(), insightServerUrl: this.insights.url, localSources: this.catalog.localSources() } }
+        return { capabilities: CAPABILITIES, daemonVersion: DAEMON_VERSION, pid: process.pid, protocolVersion: PROTOCOL_VERSION, startedAt: this.startedAt, workers: [...this.workers.clients.values()].map(client => client.worker).sort((a, b) => a.id.localeCompare(b.id)), workspace: this.workers.snapshot(), webUrl: this.webUrl, localSources: this.catalog.localSources() } }
       case "stop": case "restart": { parse(method, shape({}), input)
         return null }
       case "history.query": return this.database.query(parse<HistoryRequest>(method, historySchema, input))

@@ -59,12 +59,18 @@ try {
     await cli(["insight", "create", preset, "--preset", preset])
     assert.equal((await cli(["insight", "validate", preset, "--run"]))[0].valid, true)
   }
-  const { insightServerUrl } = await cli(["rpc", "status"])
-  for (const path of ["newsnext.css", "newsnext.js", "custom/index.html"]) {
-    const response = await fetch(`${insightServerUrl}/insights/${path}`)
+  const { webUrl } = await cli(["rpc", "status"])
+  const catalog = await fetch(`${webUrl}/api/rpc`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web" }, body: JSON.stringify({ method: "app.action", params: { name: "nativeIntegration.getInsights", input: {} } }) })
+  assert.equal(catalog.status, 200)
+  const { result: insights } = await catalog.json() as { result: { id: string, url?: string }[] }
+  const custom = insights.find(insight => insight.id === "custom")!.url!
+  assert.equal(new URL(custom).origin, webUrl)
+  for (const path of [`${webUrl}/insights/newsnext.css`, `${webUrl}/insights/newsnext.js`, custom]) {
+    const response = await fetch(path)
     assert.equal(response.status, 200, path)
     assert.ok((await response.text()).length > 0, path)
   }
+  assert.equal((await fetch(`${webUrl}/insights/custom/index.html`)).status, 404)
   worker = await browser(endpoint, "one", workspace(), async (method, params) => {
     const request = (params as { request: { name: string } }).request
     assert.equal(method, "execute")

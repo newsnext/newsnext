@@ -45,6 +45,12 @@ in a single bottom layer; renderers stay free of loading and status text.
 
 ## Content protocol
 
+- `apps/web/public/insights/newsnext.js` and `newsnext.css` own the shared
+  custom-view runtime and styles. The Web build packages them at their stable
+  `/insights/newsnext.*` URLs. The daemon's main HTTP listener serves both these
+  assets and capability-scoped `/views/<token>/insights/<id>/...` files directly;
+  there is no separate Insight HTTP server. Local and plugin view documents
+  remain in their definition directories, and `data.mjs` runs in the daemon.
 - Custom views answer `newsnext.widget.ready` once their listener is
   installed. The host sends `newsnext.widget.data`
   (`status`, `stale`, `queries`, `params`, `layout`, `insightId`,

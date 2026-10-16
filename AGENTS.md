@@ -4,6 +4,7 @@ This private Bun monorepo is independent of the sibling NewsNext checkouts.
 
 - `apps/cli` owns the daemon, persistence, collection, Source execution and LAN HTTP server.
 - `apps/web` owns React presentation and talks only to the daemon's HTTP API. Access-token login is temporarily disabled by default; popup tickets still bind Radar to its browser context.
+- Widget runtime and stylesheet assets live in `apps/web/public/insights`. The main HTTP server serves these assets and scoped custom Insight files directly; do not introduce a separate Insight listener or proxy.
 - `apps/extension` owns browser fetch, session access, request rules and Radar page inspection. Render its popup through the daemon's iframe, never React or LiveCards bundled in the extension.
 - `packages/application` owns portable application models, mutations and action definitions; `packages/sdk` owns SDK contracts and loaders.
 - `registry` is a copied resource snapshot, not a package or submodule.

@@ -1,4 +1,4 @@
-import { rm } from "node:fs/promises"
+import { rm, symlink } from "node:fs/promises"
 import { join } from "node:path"
 import { expect, it } from "vitest"
 import { startDaemon } from "../src/daemon.ts"
@@ -30,24 +30,51 @@ it("insight protection coalesces, preserves stale snapshots and resolves paramet
     await write(join(root, "insights/feed/data.json"), { items: [{ title: "First", url: "https://example.com" }] })
   } })
 })
-it("custom Insight HTTP serves styles, HEAD and plugin views without directory escape", async () => {
-  await fixture(async ({ daemon }) => {
-    const url = daemon.application.insights.url
-    const html = await fetch(`${url}/insights/custom/index.html`)
+it("the main Web server serves scoped custom and plugin views with shared Web assets", async () => {
+  await fixture(async ({ root, endpoint, daemon }) => {
+    const url = daemon.web.url
+    expect(await rpcCall(endpoint, "status")).toMatchObject({ webUrl: url })
+    const catalog = await fetch(`${url}/api/rpc`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web" }, body: JSON.stringify({ method: "app.action", params: { name: "nativeIntegration.getInsights", input: {} } }) })
+    const { result: entries } = await catalog.json() as { result: { id: string, url: string }[] }
+    const custom = entries.find(entry => entry.id === "custom")!.url
+    const pluginView = entries.find(entry => entry.id === "plugin-view")!.url
+    expect(new URL(custom).origin).toBe(url)
+    const html = await fetch(custom)
     expect(html.status).toBe(200)
     expect(await html.text()).toMatch(/\/insights\/newsnext.css/)
-    const head = await fetch(`${url}/insights/custom/index.html`, { method: "HEAD" })
+    expect(html.headers.get("content-security-policy")).toContain("sandbox allow-scripts")
+    expect(html.headers.get("content-security-policy")).toContain("connect-src 'none'")
+    expect(html.headers.get("cache-control")).toBe("no-store")
+    const head = await fetch(custom, { method: "HEAD" })
     expect(head.status).toBe(200)
     expect.assert(Number(head.headers.get("content-length")) > 0)
     expect(await head.text()).toBe("")
-    expect((await fetch(`${url}/insights/newsnext.js`)).status).toBe(200)
-    expect((await fetch(`${url}/insights/custom/%2e%2e%2f%2e%2e%2fnewsnext.history.db`)).status).toBe(404)
-    expect((await fetch(`${url}/insights/custom/index.html`, { method: "POST" })).status).toBe(405)
-    const plugin = await fetch(`${url}/insights/plugin-view/index.html`)
+    const runtime = await fetch(`${url}/insights/newsnext.js`)
+    expect(runtime.status).toBe(200)
+    expect(await runtime.text()).toContain("export function createView")
+    expect((await fetch(`${url}/insights/newsnext.css`)).status).toBe(200)
+    expect((await fetch(new URL("../newsnext.js", custom))).status).toBe(200)
+    expect((await fetch(new URL("view.mjs", custom))).headers.get("content-type")).toBe("text/javascript; charset=utf-8")
+    expect((await fetch(new URL("%2e%2e%2f%2e%2e%2fnewsnext.history.db", custom))).status).toBe(404)
+    expect((await fetch(new URL("escape.mjs", custom))).status).toBe(404)
+    expect((await fetch(new URL("missing.js", custom))).status).toBe(404)
+    expect((await fetch(custom.replace("/insights/custom/", "/insights/plugin-view/"))).status).toBe(404)
+    expect((await fetch(custom.replace(/\/views\/[^/]+\//, `/views/${"x".repeat(43)}/`))).status).toBe(404)
+    expect((await fetch(`${url}/insights/custom/index.html`)).status).toBe(404)
+    expect((await fetch(custom, { method: "POST" })).status).toBe(405)
+    const plugin = await fetch(pluginView)
     expect(plugin.status).toBe(200)
+    await write(join(root, "insights/custom/index.html"), "<html><head></head><body>Updated</body></html>")
+    expect(await (await fetch(custom)).text()).toContain("Updated")
+    await rm(join(root, "insights/custom/index.html"))
+    await daemon.application.insights.refresh()
+    expect((await fetch(custom)).status).toBe(404)
   }, { readonly: true, setup: async (root) => {
     await write(join(root, "insights/custom/insight.json"), { title: "Custom" })
     await write(join(root, "insights/custom/index.html"), "<html><head><title>Custom</title></head><body>Hello</body></html>")
+    await write(join(root, "insights/custom/view.mjs"), "export const title = 'Custom'")
+    await write(join(root, "private.mjs"), "export const secret = 'private'")
+    await symlink(join(root, "private.mjs"), join(root, "insights/custom/escape.mjs"))
     await write(join(root, "plugins/sample/plugin.json"), { name: "Sample" })
     await write(join(root, "plugins/sample/insights/plugin-view/insight.json"), { title: "Plugin" })
     await write(join(root, "plugins/sample/insights/plugin-view/index.html"), "<html><head></head><body>Plugin</body></html>")

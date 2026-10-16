@@ -169,12 +169,12 @@ async function main() {
     return
   }
   if (command === "status") {
-    const status = await call("status") as { pid: number, insightServerUrl: string, localSources: Record<string, unknown>, workers: { browser: string, extensionVersion: string, id: string }[] }
+    const status = await call("status") as { pid: number, webUrl: string, localSources: Record<string, unknown>, workers: { browser: string, extensionVersion: string, id: string }[] }
     if (values.pretty) {
       print(status)
     } else {
       console.log(`NewsNext is running (PID ${status.pid}, TypeScript).`)
-      console.log(`Insights: ${status.insightServerUrl}`)
+      console.log(`Web: ${status.webUrl}`)
       console.log(`Insight files: ${config.insights}`)
       console.log(`Source files: ${config.sources} (${Object.keys(status.localSources).length} local providers)`)
       console.log(`Workers: ${status.workers.length}`)

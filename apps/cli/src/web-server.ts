@@ -10,6 +10,7 @@ import process from "node:process"
 import { fileURLToPath } from "node:url"
 import { actionContracts } from "@newsnext/sdk/actions"
 import { errorInfo } from "./errors.ts"
+import { readBounded, safeFile } from "./files.ts"
 import { sdkStream } from "./sdk.ts"
 
 interface EmbedContext {
@@ -29,6 +30,7 @@ const equal = (left: string, right: string): boolean => {
   const b = Buffer.from(right)
   return a.length === b.length && timingSafeEqual(a, b)
 }
+const contentTypes: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".woff2": "font/woff2" }
 export class WebServer {
   readonly application: Application
   private server?: Server
@@ -106,6 +108,7 @@ export class WebServer {
       throw new Error("HTTP listener failed")
     this.port = address.port
     this.url = `http://127.0.0.1:${this.port}`
+    this.application.webUrl = this.url
     this.application.app.issueEmbed = (context) => {
       this.prune()
       if (this.tickets.size >= 256)
@@ -295,6 +298,9 @@ export class WebServer {
         if (typeof input.method !== "string" || !input.method.startsWith("app."))
           throw new Error("Method unavailable to web clients")
         let result = await this.application.app.call(input.method, params, controller.signal)
+        if (input.method === "app.action" && params.name === "nativeIntegration.getStatus") {
+          result = { ...result as Record<string, unknown>, insightServerOrigin: origin }
+        }
         if (input.method === "app.action" && params.name === "nativeIntegration.getInsights") {
           session.views ??= {}
           result = this.application.insights.entries.map((entry) => {
@@ -332,26 +338,10 @@ export class WebServer {
       return
     }
     if (path.startsWith("/insights/") || path.startsWith("/views/")) {
-      let resource = path
-      const common = /^\/insights\/newsnext\.(?:css|js)$/.test(path)
-      if (!common) {
-        const match = /^\/views\/([\w-]{43})(\/insights\/.+)$/.exec(path)
-        const view = match && this.views.get(match[1]!)
-        if (!match || !view || view.expiresAt < Date.now() || !(match[2]!.startsWith(`/insights/${view.insightId}/`) || /^\/insights\/newsnext\.(?:css|js)$/.test(match[2]!))) {
-          res.writeHead(404).end()
-          return
-        }
-        resource = match[2]!
-      }
-      const response = await fetch(`${this.application.insights.url}${resource}`)
-      res.setHeader("Access-Control-Allow-Origin", "*")
-      res.setHeader("Cache-Control", "no-store")
-      res.setHeader("Content-Security-Policy", "sandbox allow-scripts; default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'")
-      res.writeHead(response.status, { "Content-Type": response.headers.get("content-type") ?? "application/octet-stream" })
-      res.end(req.method === "HEAD" ? undefined : Buffer.from(await response.arrayBuffer()))
+      await this.serveInsightResource(path, req, res)
       return
     }
-    const webRoot = process.env.NEWSNEXT_WEB_DIST ?? fileURLToPath(new URL(import.meta.url.endsWith(".ts") ? "../../web/dist/" : "./web/", import.meta.url))
+    const webRoot = this.webRoot()
     const relative = decodeURIComponent(path)
     const isAppRoute = relative === "/" || /^\/board\/[^/]+\/?$/.test(relative)
     const target = resolve(webRoot, isAppRoute ? "./index.html" : `.${relative}`)
@@ -361,7 +351,7 @@ export class WebServer {
     }
     try {
       const body = await readFile(target)
-      const type = ({ ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" } as Record<string, string>)[extname(target)] ?? "application/octet-stream"
+      const type = contentTypes[extname(target)] ?? "application/octet-stream"
       res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self' chrome-extension: moz-extension:")
       res.writeHead(200, { "Content-Type": type, "Cache-Control": extname(target) === ".html" ? "no-store" : "public, max-age=3600" })
       res.end(req.method === "HEAD" ? undefined : body)
@@ -372,7 +362,48 @@ export class WebServer {
     }
   }
 
+  private webRoot(directory: "dist" | "public" = "dist"): string {
+    return process.env.NEWSNEXT_WEB_DIST ?? fileURLToPath(new URL(import.meta.url.endsWith(".ts") ? `../../web/${directory}/` : "./web/", import.meta.url))
+  }
+
+  private async serveInsightResource(path: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
+    try {
+      let resource = path.slice("/insights/".length)
+      let insightId: string | undefined
+      if (path.startsWith("/views/")) {
+        const match = /^\/views\/([\w-]{43})\/insights\/(.+)$/.exec(path)
+        const view = match && this.views.get(match[1]!)
+        if (!match || !view || view.expiresAt < Date.now()) throw new Error("Invalid Insight view")
+        resource = match[2]!
+        insightId = view.insightId
+      }
+      let file: string
+      if (/^newsnext\.(?:css|js)$/.test(resource)) {
+        file = await safeFile(this.webRoot("public"), `insights/${resource}`)
+      } else {
+        const match = /^([\w-]+)\/(.+)$/.exec(resource)
+        if (!match || !insightId || match[1] !== insightId) throw new Error("Invalid Insight resource")
+        file = await this.application.insights.viewFile(insightId, decodeURIComponent(match[2]!))
+      }
+      let body = await readBounded(file)
+      const type = contentTypes[extname(file)] ?? "application/octet-stream"
+      if (type === "text/html") {
+        let html = body.toString("utf8")
+        if (!/href=["'](?:\/insights\/|\.\.\/)newsnext\.css["']/.test(html)) html = html.replace(/(<head\b[^>]*>)/i, "$1<link rel=\"stylesheet\" href=\"/insights/newsnext.css\">")
+        body = Buffer.from(html)
+      }
+      res.setHeader("Access-Control-Allow-Origin", "*")
+      res.setHeader("Cache-Control", "no-store")
+      res.setHeader("Content-Security-Policy", "sandbox allow-scripts; default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'")
+      res.writeHead(200, { "Content-Type": `${type}${type.startsWith("text/") || type === "application/json" ? "; charset=utf-8" : ""}`, "Content-Length": body.length })
+      res.end(req.method === "HEAD" ? undefined : body)
+    } catch {
+      res.writeHead(404).end()
+    }
+  }
+
   async close(): Promise<void> {
+    this.application.webUrl = ""
     this.application.app.off("event", this.broadcast)
     this.application.workers.off("changed", this.connectionChanged)
     for (const stream of this.streams)

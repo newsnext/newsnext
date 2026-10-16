@@ -101,7 +101,7 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
   )
   const dataQuery = useLiveWidgetData({ ...frame, params: resolvedParams }, active)
   const wordCloudView = frame.ui?.preset === "word-cloud" ? frame.ui : undefined
-  const isContentLoading = !dataQuery.data || dataQuery.isContentFetching
+  const isContentLoading = !dataQuery.error && !dataQuery.data
   const [viewStatus, setViewStatus] = useState<string>()
   const [viewHeight, setViewHeight] = useState<number>()
   const wordCloudData = useMemo(() => {
@@ -460,8 +460,8 @@ export function LiveWidgetGrid({ boardId, onReady, viewReady }: LiveWidgetGridPr
   }, [board, boardId])
   useLayoutEffect(() => {
     // Readiness comes from the manifest and grid mount only; widget data queries start after restoration and must not gate it.
-    if (!connection.isLoading && (items.length === 0 || connection.state !== "connected" || catalog.error)) onReady?.()
-  }, [catalog.error, connection.isLoading, connection.state, onReady, items.length])
+    if (!connection.isLoading && (items.length === 0 || connection.state !== "connected" || !connection.serverOrigin || catalog.error)) onReady?.()
+  }, [catalog.error, connection.isLoading, connection.serverOrigin, connection.state, onReady, items.length])
 
   if (connection.isLoading) return null
   if (connection.state !== "connected" || !connection.serverOrigin) {

@@ -1,4 +1,3 @@
-import type { Server } from "node:http"
 import type { InsightCatalogEntry, WorkspaceLiveCard } from "../vendor/native-protocol.ts"
 import type { Catalog } from "./catalog.ts"
 import type { Config } from "./config.ts"
@@ -9,10 +8,8 @@ import type { Context } from "./rpc.ts"
 import type { Runtime } from "./runtime.ts"
 import type { InsightExecutionResult } from "./tasks/messages.ts"
 import type { Workers } from "./workers.ts"
-import { Buffer } from "node:buffer"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
-import { createServer } from "node:http"
-import { extname, join } from "node:path"
+import { join } from "node:path"
 import { localAssetPath } from "./config.ts"
 import { directories, exists, fileHash, readBounded, readJson, safeFile, validId } from "./files.ts"
 import { canonicalJson, fingerprint } from "./identity.ts"
@@ -67,8 +64,6 @@ export class Insights {
   readonly database: Database
   readonly workers: Workers
   entries: InsightCatalogEntry[] = []
-  url = ""
-  private server?: Server
   private locations = new Map<string, string>()
   private running = new Map<string, Promise<unknown>>()
   private dependencies = new Map<string, JsonObject>()
@@ -80,56 +75,10 @@ export class Insights {
     this.workers = workers
   }
 
-  async start() {
-    const server = createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 10000, headersTimeout: 10000 }, (req, res) => {
-      void (async () => {
-        res.setHeader("Access-Control-Allow-Origin", "*")
-        res.setHeader("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
-        res.setHeader("Cache-Control", "no-store")
-        if (req.method === "OPTIONS") {
-          res.writeHead(204).end()
-          return
-        }
-        if (req.method !== "GET" && req.method !== "HEAD") {
-          res.writeHead(405).end()
-          return
-        }
-        const path = decodeURIComponent((req.url ?? "").split("?")[0]!)
-        let body: Buffer, type: string
-        if (path === "/insights/newsnext.css" || path === "/insights/newsnext.js") {
-          body = await readBounded(localAssetPath(`insights/${path.endsWith(".css") ? "newsnext.css" : "newsnext.js"}`))
-          type = path.endsWith(".css") ? "text/css" : "text/javascript"
-        } else {
-          const match = /^\/insights\/([\w-]+)\/(.+)$/.exec(path)
-          if (!match || !this.locations.has(match[1]!)) {
-            res.writeHead(404).end()
-            return
-          }
-          const file = await safeFile(this.locations.get(match[1]!)!, match[2]!)
-          body = await readBounded(file)
-          type = ({ ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".woff2": "font/woff2" } as Record<string, string>)[extname(file)] ?? "application/octet-stream"
-          if (type === "text/html") {
-            let html = body.toString("utf8")
-            if (!/href=["'](?:\/insights\/|\.\.\/)newsnext\.css["']/.test(html)) html = html.replace(/(<head\b[^>]*>)/i, "$1<link rel=\"stylesheet\" href=\"/insights/newsnext.css\">")
-            body = Buffer.from(html)
-          }
-        }
-        res.writeHead(200, { "Content-Type": `${type}${type.startsWith("text/") || type === "application/json" ? "; charset=utf-8" : ""}`, "Content-Length": body.length })
-        res.end(req.method === "HEAD" ? undefined : body)
-      })().catch(() => {
-        if (!res.headersSent) res.writeHead(404)
-        res.end()
-      })
-    })
-    this.server = server
-    await new Promise<void>((resolve, reject) => {
-      server.once("error", reject)
-      server.listen(0, "127.0.0.1", resolve)
-    })
-    const address = server.address()
-    if (!address || typeof address === "string") throw new Error("Insight server did not bind")
-    this.url = `http://127.0.0.1:${address.port}`
-    await this.refresh()
+  async viewFile(id: string, name: string): Promise<string> {
+    const directory = this.locations.get(id)
+    if (!directory || !this.entries.some(entry => entry.id === id && entry.url)) throw new Error("Unknown custom Insight")
+    return safeFile(directory, name)
   }
 
   async allLocations() {
@@ -194,7 +143,7 @@ export class Insights {
         const dataRevision = fingerprint("insight-data", [manifest.data, manifest.params, files])
         const viewRevision = manifest.custom ? fingerprint("insight-view", [...await readBounded(await safeFile(directory, "index.html"))]) : fingerprint("insight-view", manifest.view!)
         const dataFiles = [...new Set([...Object.values(manifest.data.queries).filter(q => q.type === "file").map(q => String(q.path)), ...(manifest.data.hasScript ? ["data.mjs"] : [])])].sort()
-        entries.push({ id, title: manifest.title, color: manifest.color, width: manifest.width, height: manifest.height, minWidth: 2, minHeight: 1, params: manifest.params, dataRevision, dataFiles, viewRevision, hasData: Object.keys(manifest.data.queries).length > 0 || manifest.data.hasScript, refreshIntervalMs: manifest.refresh.intervalMs, ...(manifest.custom ? { url: `${this.url}/insights/${id}/index.html` } : { view: manifest.view }) })
+        entries.push({ id, title: manifest.title, color: manifest.color, width: manifest.width, height: manifest.height, minWidth: 2, minHeight: 1, params: manifest.params, dataRevision, dataFiles, viewRevision, hasData: Object.keys(manifest.data.queries).length > 0 || manifest.data.hasScript, refreshIntervalMs: manifest.refresh.intervalMs, ...(manifest.custom ? { url: `/insights/${id}/index.html` } : { view: manifest.view }) })
       } catch (error) {
         this.catalog.logs.write("warn", "newsnext::insights", `Skipping Insight ${id}: ${String(error)}`)
       }
@@ -346,10 +295,6 @@ export class Insights {
   }
 
   async close() {
-    if (this.server) {
-      this.server.closeAllConnections()
-      await new Promise<void>(resolve => this.server!.close(() => resolve()))
-    }
     await Promise.allSettled([...this.running.values()])
   }
 }
