@@ -15,7 +15,7 @@ export function PillGroup({
   return (
     <div
       data-slot="pill-group"
-      className={cn("island-pill relative flex w-fit items-center gap-1 p-1 text-xs leading-[18px] text-inherit", className)}
+      className={cn("island-pill relative isolate flex w-fit items-center gap-1 p-1 text-xs leading-[18px] text-inherit", className)}
       {...props}
     >
       {indicator && <PillGroupIndicator />}
@@ -29,7 +29,7 @@ export function pillGroupItemClassName({
   className,
 }: PillGroupItemClassNameOptions = {}): string {
   return cn(
-    "relative inline-flex min-w-0 cursor-pointer items-center justify-center rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-theme-400 disabled:pointer-events-none disabled:opacity-50",
+    "relative z-10 inline-flex min-w-0 cursor-pointer items-center justify-center rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-theme-400 disabled:pointer-events-none disabled:opacity-50",
     active === true && "text-primary-foreground",
     active === false && "text-muted-foreground hover:text-foreground",
     active === undefined && "text-muted-foreground hover:text-foreground data-checked:text-primary-foreground",
@@ -50,12 +50,13 @@ export function PillGroupIndicator({
     const update = (): void => {
       const activeItem = container.querySelector<HTMLElement>("[aria-current=page], [data-checked], [data-active]")
       if (!activeItem) return
+      // Keep the moving surface in the same paint layer as its labels in WebKit.
       if (orientation === "vertical") {
         indicator.style.height = `${activeItem.offsetHeight}px`
-        indicator.style.transform = `translate3d(0, ${activeItem.offsetTop}px, 0)`
+        indicator.style.top = `${activeItem.offsetTop}px`
       } else {
         indicator.style.width = `${activeItem.offsetWidth}px`
-        indicator.style.transform = `translate3d(${activeItem.offsetLeft}px, 0, 0)`
+        indicator.style.left = `${activeItem.offsetLeft}px`
       }
       if (!indicator.hasAttribute("data-ready")) {
         void indicator.offsetWidth
@@ -86,10 +87,10 @@ export function PillGroupIndicator({
       aria-hidden
       data-slot="pill-group-indicator"
       className={cn(
-        "pointer-events-none absolute rounded-full bg-primary shadow-md will-change-transform data-[ready]:duration-300 data-[ready]:ease-out motion-reduce:transition-none",
+        "pointer-events-none absolute z-0 rounded-full bg-primary shadow-md data-[ready]:duration-300 data-[ready]:ease-out motion-reduce:transition-none",
         orientation === "vertical"
-          ? "inset-x-1 top-0 data-[ready]:transition-[transform,height]"
-          : "inset-y-1 left-0 data-[ready]:transition-[transform,width]",
+          ? "inset-x-1 top-0 data-[ready]:transition-[top,height]"
+          : "inset-y-1 left-0 data-[ready]:transition-[left,width]",
       )}
     />
   )
