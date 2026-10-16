@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Insight</title>
+  <!-- The daemon injects its built-in stylesheet (/insights/newsnext.css); only
+       add content styles here. The document never scrolls: the host owns the
+       shell, surface, and scrolling, and sizes the iframe from the reported
+       height. -->
+  <style>
+    ol {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin: 0;
+      padding: 8px;
+      list-style: none;
+    }
+    li {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 12px;
+    }
+    li:hover { background-color: var(--muted); }
+    .label {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .value {
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <main id="root"></main>
+  <script type="module">
+    import { createView } from "/insights/newsnext.js"
+
+    createView({
+      root: document.getElementById("root"),
+      fill: true,
+      render(frame) {
+        const rows = frame.queries?.observations?.rows
+        if (frame.status !== "ready") return
+        if (!Array.isArray(rows) || rows.length === 0) {
+          frame.reportStatus("No data to display.")
+          return
+        }
+        frame.reportStatus(null)
+        const list = document.createElement("ol")
+        for (const row of rows) {
+          const item = document.createElement("li")
+          const label = document.createElement("span")
+          label.className = "label"
+          label.textContent = row?.label === undefined ? "" : String(row.label)
+          const value = document.createElement("span")
+          value.className = "value"
+          value.textContent = row?.value === undefined ? "" : String(row.value)
+          item.append(label, value)
+          list.append(item)
+        }
+        frame.root.replaceChildren(list)
+      },
+    })
+  </script>
+</body>
+</html>

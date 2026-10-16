@@ -1,0 +1,44 @@
+diff --git a/tursodatabase/session.cjs b/tursodatabase/session.cjs
+index dd33f46d5e15f2e242b3f2251c8ef076c2a4641d..3fe6c9e3402eb930bf3fa6d799d3d69c39568469 100644
+--- a/tursodatabase/session.cjs
++++ b/tursodatabase/session.cjs
+@@ -60,10 +60,13 @@ var TursoDatabaseSession = class TursoDatabaseSession extends __sqlite_core_asyn
+ 			}
+ 		}, query, mapper, mode, this.logger, this.cache, queryMetadata, cacheConfig);
+ 	}
+-	async transaction(transaction, _config) {
+-		const session = new TursoDatabaseSession(this.client, this.dialect, this.relations, this.options);
+-		const tx = new TursoDatabaseTransaction("async", this.dialect, session, this.relations);
+-		return await this.client.transaction(async () => await transaction(tx))();
++	async transaction(transaction, config) {
++		const run = this.client.transactionAsync(async (nativeTransaction) => {
++			const session = new TursoDatabaseSession(nativeTransaction, this.dialect, this.relations, this.options);
++			const tx = new TursoDatabaseTransaction("async", this.dialect, session, this.relations);
++			return await transaction(tx);
++		});
++		return await run[config?.behavior ?? "deferred"]();
+ 	}
+ };
+ var TursoDatabaseTransaction = class TursoDatabaseTransaction extends __sqlite_core_async_session_ts.SQLiteAsyncTransaction {
+diff --git a/tursodatabase/session.js b/tursodatabase/session.js
+index 8faa4b515cdd2a85cedb66fd3af1c14b7108c58a..56c2946df9f0a1f76d86f797292173fe2e32703b 100644
+--- a/tursodatabase/session.js
++++ b/tursodatabase/session.js
+@@ -58,10 +58,13 @@ var TursoDatabaseSession = class TursoDatabaseSession extends SQLiteAsyncSession
+ 			}
+ 		}, query, mapper, mode, this.logger, this.cache, queryMetadata, cacheConfig);
+ 	}
+-	async transaction(transaction, _config) {
+-		const session = new TursoDatabaseSession(this.client, this.dialect, this.relations, this.options);
+-		const tx = new TursoDatabaseTransaction("async", this.dialect, session, this.relations);
+-		return await this.client.transaction(async () => await transaction(tx))();
++	async transaction(transaction, config) {
++		const run = this.client.transactionAsync(async (nativeTransaction) => {
++			const session = new TursoDatabaseSession(nativeTransaction, this.dialect, this.relations, this.options);
++			const tx = new TursoDatabaseTransaction("async", this.dialect, session, this.relations);
++			return await transaction(tx);
++		});
++		return await run[config?.behavior ?? "deferred"]();
+ 	}
+ };
+ var TursoDatabaseTransaction = class TursoDatabaseTransaction extends SQLiteAsyncTransaction {

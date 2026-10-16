@@ -1,0 +1,21 @@
+import antfu from "@antfu/eslint-config"
+
+export default antfu({
+  lessOpinionated: true,
+  markdown: false,
+  stylistic: {
+    quotes: "double",
+  },
+  ignores: [
+    "vendor/**",
+    "scripts/rust-reference/**",
+  ],
+  rules: {
+    "antfu/curly": "error",
+    "curly": "off",
+    "style/brace-style": ["error", "1tbs"],
+    "unused-imports/no-unused-vars": "warn",
+    "no-console": "off",
+    "antfu/no-top-level-await": "off",
+  },
+})

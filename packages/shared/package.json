@@ -1,0 +1,18 @@
+{
+  "name": "@newsnext/shared",
+  "type": "module",
+  "private": true,
+  "sideEffects": false,
+  "exports": {
+    "./constants": "./src/constants/index.ts",
+    "./utils": "./src/utils/index.ts",
+    "./types": "./src/typings/index.ts"
+  },
+  "scripts": {
+    "typecheck": "bun check"
+  },
+  "devDependencies": {
+    "@newsnext/tsconfigs": "workspace:*",
+    "vitest": "catalog:"
+  }
+}

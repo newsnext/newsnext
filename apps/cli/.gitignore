@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.migration/
+*.db
+*.db-*
+*.cli-js.lock/
+*.log
+.DS_Store

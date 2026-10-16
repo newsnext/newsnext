@@ -1,0 +1,446 @@
+import type { ApplicationActionContext } from "@newsnext/application/background/application-actions"
+import type { ApplicationData, BackgroundSourceFetchResult, ConnectedFetchInput, RunDeveloperSourceInput, RunDeveloperSourceOutput, SourceLoadResponse } from "@newsnext/sdk/models"
+import type { RuntimeSource, SourceLoaderContext } from "@newsnext/sdk/source"
+import type { SourceCatalog } from "@newsnext/sdk/source/runtime"
+import type { Application } from "./application.ts"
+import type { Json } from "./identity.ts"
+import { Buffer } from "node:buffer"
+import { EventEmitter } from "node:events"
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
+import { join } from "node:path"
+import { createInitialApplicationData, ensureApplicationDataIntegrity } from "@newsnext/application/application/index"
+import { applicationActionDefinitions } from "@newsnext/application/background/application-actions"
+import { createRadarMatcher } from "@newsnext/application/radar/matcher"
+import { normalizeApplicationData } from "@newsnext/application/settings/persisted-data"
+import { normalizePersistedSettings } from "@newsnext/application/settings/persisted-settings"
+import { toSourceLoadResult } from "@newsnext/application/source/load-result"
+import { actionContracts } from "@newsnext/sdk/actions"
+import { SourceLoginRequiredError } from "@newsnext/sdk/source"
+import { assertNetworkCapability, createSourceFetch } from "@newsnext/sdk/source/core"
+import { decodeSourceResponse } from "@newsnext/sdk/source/local"
+import { resolveProvider } from "@newsnext/sdk/source/registry"
+import { configureSourceCatalog, loadSourceDescriptors, normalizeSourceParams, prepareSourceRequest } from "@newsnext/sdk/source/runtime"
+import Value from "typebox/value"
+import { AppError } from "./errors.ts"
+import { createId, fingerprint } from "./identity.ts"
+import { bindLocalSourceProvider, createLocalSourceLoader, setLocalSourceHost } from "./local-source-runner.ts"
+import { toNativeWorkspaceData } from "./workspace-data.ts"
+import { validateWorkspace } from "./workspace.ts"
+
+interface State {
+  data: ApplicationData
+  settings: ReturnType<typeof normalizePersistedSettings>
+  revision: number
+  fetchEnvironment: "node" | "browser"
+  secrets: Record<string, Record<string, string>>
+}
+const APPLICATION_KEY = "newsnext-application-data"
+const SETTINGS_KEY = "newsnext-settings"
+export class AppService extends EventEmitter {
+  issueEmbed?: (context: {
+    workerId: string
+    tabId: number
+    url: string
+    title?: string
+  }) => {
+    url: string
+  }
+
+  readonly application: Application
+  private state!: State
+  private queue: Promise<unknown> = Promise.resolve()
+  private catalog: SourceCatalog = {}
+  private loads = new Map<string, Promise<SourceLoadResponse>>()
+  private controllers = new Map<string, AbortController>()
+  private closing = new AbortController()
+  private generation = 0
+  private context: ApplicationActionContext
+  constructor(application: Application) {
+    super()
+    this.application = application
+    this.context = {
+      data: async () => {
+        await this.queue
+        return structuredClone(this.state.data)
+      },
+      mutate: (operation, options) => this.mutate(async (state) => {
+        const execution = operation(structuredClone(state.data), { createId, now: Date.now, workerId: "daemon" })
+        state.data = execution.data
+        if (options?.deletedBoardId === state.settings.general.defaultBoardId)
+          state.settings.general.defaultBoardId = options?.targetBoardId ?? state.data.boardOrder[0]!
+        return execution.result ?? {}
+      }),
+      replace: value => this.mutate(async (state) => {
+        state.data = ensureApplicationDataIntegrity(normalizeApplicationData(value), { boardName: "My Board" })
+        if (state.settings.general.defaultBoardId && !state.data.boards[state.settings.general.defaultBoardId])
+          state.settings.general.defaultBoardId = state.data.boardOrder[0]!
+        return state.data
+      }),
+      sources: loadSourceDescriptors,
+      requireSources: async (ids) => {
+        const sources = new Map((await loadSourceDescriptors()).map(source => [source.id, source]))
+        return ids.map((id) => {
+          const source = sources.get(id)
+          if (!source)
+            throw new Error(`Unknown Source '${id}'`)
+          return source
+        })
+      },
+    }
+  }
+
+  async start(): Promise<void> {
+    try {
+      this.state = JSON.parse(await readFile(join(this.application.config.root, "workspace.json"), "utf8")) as State
+      this.state.data = ensureApplicationDataIntegrity(normalizeApplicationData(this.state.data), { boardName: "My Board" })
+      this.state.settings = normalizePersistedSettings(this.state.settings)
+      if (!["node", "browser"].includes(this.state.fetchEnvironment) || !Number.isSafeInteger(this.state.revision) || this.state.revision < 0)
+        throw new Error("Invalid stored Workspace")
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT")
+        throw error
+      this.state = { data: createInitialApplicationData(), settings: normalizePersistedSettings(undefined), revision: 0, fetchEnvironment: "browser", secrets: {} }
+    }
+    this.state.settings.general.nativeIntegrationEnabled = true
+    this.state.secrets ??= {}
+    await this.persist(this.state)
+    this.publishWorkspace()
+    setLocalSourceHost(this.application)
+    await this.refreshSources()
+    this.application.workers.on("event", ({ method, params }: {
+      method: string
+      params: unknown
+    }) => {
+      if (method === "insightCatalogChanged")
+        this.emit("event", { name: "nativeIntegration.statusChanged", payload: {} })
+      if (method === "logsChanged")
+        this.emit("event", { name: "nativeIntegration.logsChanged", payload: params })
+    })
+    this.application.catalog.on("sources", () => this.application.track(this.refreshSources()))
+  }
+
+  private async persist(state: State): Promise<void> {
+    if (this.application.config.readonly)
+      return
+    const path = join(this.application.config.root, "workspace.json")
+    await mkdir(this.application.config.root, { recursive: true })
+    await writeFile(`${path}.tmp`, `${JSON.stringify(state)}\n`, { mode: 0o600 })
+    await rename(`${path}.tmp`, path)
+  }
+
+  private publishWorkspace(): void {
+    const data = this.state.data
+    for (const card of Object.values(data.liveCards))
+      card.workerId = "daemon"
+    this.application.workers.workspace = validateWorkspace({ ...toNativeWorkspaceData(data), revision: this.state.revision, updatedAt: Date.now(), settings: JSON.stringify(this.state.settings) })
+    this.application.workers.emit("changed")
+    this.emit("event", { name: "state", payload: this.values() })
+  }
+
+  private mutate<T>(operation: (state: State) => Promise<T>): Promise<T> {
+    const task = this.queue.then(async () => {
+      if (this.application.config.readonly)
+        throw new Error("Workspace is read-only")
+      const state = structuredClone(this.state)
+      const result = await operation(state)
+      state.revision++
+      await this.persist(state)
+      this.state = state
+      this.publishWorkspace()
+      return structuredClone(result)
+    })
+    this.queue = task.catch(() => undefined)
+    return task
+  }
+
+  values(): Record<string, unknown> {
+    return { [APPLICATION_KEY]: this.state.data, [SETTINGS_KEY]: this.state.settings }
+  }
+
+  get fetchEnvironment(): "node" | "browser" {
+    return this.state.fetchEnvironment
+  }
+
+  async refreshSources(): Promise<void> {
+    // All registry and local Providers share discovery and callback execution.
+    const bundled: SourceCatalog = {}
+    for (const [providerId, local] of this.application.catalog.providers) {
+      try {
+        let definition: unknown = local.wire.provider
+        let requiresSession: ((key: string) => boolean) | undefined
+        if (local.entry) {
+          const bound = bindLocalSourceProvider(definition)
+          definition = bound.provider
+          requiresSession = bound.requiresSession
+        }
+        for (const id of Object.keys(bundled)) {
+          if (id.startsWith(`${providerId}:`))
+            delete bundled[id]
+        }
+        for (const [key, source] of Object.entries(resolveProvider(providerId, definition).sources)) {
+          const id = `${providerId}:${key}`
+          bundled[id] = requiresSession?.(key) ? { ...source, loader: createLocalSourceLoader(id, local.revision, source.loader) } : source
+        }
+      } catch (error) {
+        this.application.logs.write("warn", "newsnext::sources", String(error))
+      }
+    }
+    this.catalog = bundled
+    configureSourceCatalog(async () => this.catalog)
+    this.emit("event", { name: "source.catalogChanged", payload: {} })
+  }
+
+  async fetch(request: Request, signal: AbortSignal, workerId = this.browserWorker(), environment = this.fetchEnvironment): Promise<Response> {
+    if (environment === "node")
+      return globalThis.fetch(request, { signal })
+    if (!workerId)
+      throw new AppError("WORKER_DISCONNECTED", "Connect a browser Worker to execute this fetch")
+    const body = ["GET", "HEAD"].includes(request.method) ? undefined : Buffer.from(await request.arrayBuffer()).toString("base64")
+    const result = await this.application.workers.execute({ type: "action.execute", id: createId(), name: "worker.fetch", input: { url: request.url, method: request.method, headers: [...request.headers], credentials: request.credentials, redirect: request.redirect, body } }, workerId, { signal, timeoutMs: 60000 })
+    if (!result.result.ok)
+      throw Object.assign(new Error(result.result.error.message), { code: result.result.error.code })
+    return decodeSourceResponse(result.result.data as Parameters<typeof decodeSourceResponse>[0])
+  }
+
+  private browserWorker(): string | undefined {
+    return [...this.application.workers.clients.values()].sort((a, b) => b.activeAt - a.activeAt || a.worker.id.localeCompare(b.worker.id))[0]?.worker.id
+  }
+
+  private async sourceContext(sourceId: string, source: RuntimeSource, providerId: string, signal: AbortSignal, fetches?: BackgroundSourceFetchResult[]): Promise<SourceLoaderContext> {
+    const environment = this.fetchEnvironment
+    const workerId = environment === "browser" ? this.browserWorker() : undefined
+    if (source.requestRules?.length) {
+      if (environment !== "browser" || !workerId)
+        throw new Error("This Source needs browser request rules; connect a browser Worker and select Browser mode")
+      const rules = [...Object.values(this.catalog).flatMap(source => source.requestRules ?? []), ...source.requestRules]
+      const result = await this.application.workers.execute({ type: "action.execute", id: createId(), name: "worker.rules", input: { rules } }, workerId, { signal })
+      if (!result.result.ok)
+        throw new Error(result.result.error.message)
+    }
+    const definitions = source.secrets ?? []
+    const secrets = Object.fromEntries(Object.entries(this.state.secrets[providerId] ?? {}).filter(([key]) => definitions.some(secret => secret.key === key && secret.cache !== false)))
+    const unresolved = definitions.filter(secret => !secrets[secret.key])
+    if (unresolved.length && environment === "browser") {
+      if (!workerId)
+        throw new Error("Connect a browser Worker to resolve Source secrets")
+      const result = await this.application.workers.execute({ type: "action.execute", id: createId(), name: "worker.secrets", input: { definitions: unresolved } }, workerId, { signal })
+      if (!result.result.ok)
+        throw new Error(result.result.error.message)
+      Object.assign(secrets, result.result.data)
+    }
+    const missing = definitions.find(secret => secret.required !== false && !secrets[secret.key])
+    if (missing)
+      throw new SourceLoginRequiredError(missing.origin)
+    const updateSecrets = async (updates: Record<string, string | undefined>): Promise<void> => {
+      const cacheable = new Set(definitions.filter(secret => secret.cache !== false).map(secret => secret.key))
+      const entries = Object.entries(updates).filter((entry): entry is [
+        string,
+        string,
+      ] => cacheable.has(entry[0]) && typeof entry[1] === "string")
+      if (!entries.length || this.application.config.readonly)
+        return
+      await this.mutate(async (state) => {
+        state.secrets[providerId] = { ...state.secrets[providerId], ...Object.fromEntries(entries) }
+      })
+    }
+    await updateSecrets(secrets)
+    const sourceFetch = createSourceFetch(signal, url => assertNetworkCapability(sourceId, url, source.capabilities.network)).extend({ fetch: async (input, init) => {
+      const request = new Request(input, init)
+      const startedAt = performance.now()
+      const response = await this.fetch(request, signal, workerId ?? "", environment)
+      if (fetches)
+        fetches.push({ durationMs: Math.round(performance.now() - startedAt), request: { method: request.method, url: request.url }, response: { body: await response.clone().text(), status: response.status, statusText: response.statusText, url: response.url, headers: [...response.headers] } })
+      return response
+    } })
+    return { signal, fetch: sourceFetch, secrets, updateSecrets }
+  }
+
+  private async runSource(input: RunDeveloperSourceInput, outerSignal?: AbortSignal): Promise<RunDeveloperSourceOutput> {
+    const started = performance.now()
+    const fetches: BackgroundSourceFetchResult[] | undefined = input.debug ? [] : undefined
+    let sourceId = input.sourceId
+    let source: RuntimeSource
+    let providerId: string
+    if (input.providerId !== undefined) {
+      if (!/^[\w-]+$/.test(input.providerId) || !/^[\w-]+$/.test(input.sourceId))
+        throw new Error("Invalid Source identity")
+      providerId = input.providerId
+      sourceId = `${providerId}:${input.sourceId}`
+      const resolved = resolveProvider(providerId, input.provider).sources[input.sourceId]
+      if (!resolved)
+        throw new Error("Source not found")
+      source = resolved
+    } else {
+      source = (await prepareSourceRequest(sourceId, input.params)).source
+      providerId = sourceId.split(":")[0]!
+    }
+    const params = normalizeSourceParams(source, input.params ?? {})
+    const signal = AbortSignal.any([this.closing.signal, AbortSignal.timeout(60000), ...(outerSignal ? [outerSignal] : [])])
+    const context = await this.sourceContext(sourceId, source, input.providerId && !input.useProviderSecrets ? `developer:${providerId}` : providerId, signal, fetches)
+    const { items, ...rest } = await source.loader(params, context)
+    return { ...rest, data: items, ...(fetches ? { fetches } : {}), execution: { durationMs: Math.round(performance.now() - started), loadedAt: Date.now(), params, providerId, sourceId, sourceVersion: source.version } }
+  }
+
+  private async developerFetch(input: ConnectedFetchInput, outerSignal?: AbortSignal): Promise<unknown> {
+    const signal = AbortSignal.any([this.closing.signal, AbortSignal.timeout(input.timeoutMs), ...(outerSignal ? [outerSignal] : [])])
+    const fetch = createSourceFetch(signal).extend({ fetch: (request, init) => this.fetch(new Request(request, init), signal) })
+    const response = await fetch(input.url, { method: input.method, headers: input.headers, body: input.body, searchParams: input.searchParams, json: input.json, retry: input.retry, throwHttpErrors: input.throwHttpErrors, redirect: input.redirect, credentials: input.credentials })
+    return { status: response.status, statusText: response.statusText, headers: [...response.headers], body: await response.text(), url: response.url }
+  }
+
+  async load(sourceId: string, params: Record<string, unknown> = {}, requestId?: string, outerSignal?: AbortSignal): Promise<SourceLoadResponse> {
+    const request = await prepareSourceRequest(sourceId, params)
+    const key = fingerprint("source-result", [sourceId, request.source.version, request.params, this.fetchEnvironment, this.generation])
+    const cached = (await this.application.database.getCache("app-source", [key])).entries[key]?.value as unknown as SourceLoadResponse | undefined
+    if (cached && Date.now() - cached.fetchedAt < 60000)
+      return { ...cached, loadedAt: Date.now(), fetchProtected: true }
+    const existing = this.loads.get(key)
+    if (existing)
+      return existing
+    const controller = new AbortController()
+    const signal = AbortSignal.any([controller.signal, this.closing.signal, AbortSignal.timeout(60000), ...(outerSignal ? [outerSignal] : [])])
+    if (requestId)
+      this.controllers.set(requestId, controller)
+    const run = (async () => {
+      const providerId = sourceId.split(":")[0]!
+      const context = await this.sourceContext(sourceId, request.source, providerId, signal)
+      const result = await request.source.loader(request.params, context)
+      const fetchedAt = Date.now()
+      const response = JSON.parse(JSON.stringify({ params: request.params, result: toSourceLoadResult(request.source, sourceId, result), fetchedAt, loadedAt: fetchedAt, fetchProtected: false })) as SourceLoadResponse
+      if (!this.application.config.readonly)
+        await this.application.database.putCache("app-source", [{ key, value: response as unknown as Json }], 30 * 86400000)
+      return response
+    })()
+    this.loads.set(key, run)
+    try {
+      return await run
+    } finally {
+      this.loads.delete(key)
+      if (requestId && this.controllers.get(requestId) === controller)
+        this.controllers.delete(requestId)
+    }
+  }
+
+  async loadCard(cardId: string, snapshotOnly: boolean, signal?: AbortSignal, retain = true): Promise<SourceLoadResponse | null> {
+    const card = this.application.workers.card(cardId)
+    if (snapshotOnly) {
+      const cached = (await this.application.database.getCache("app-card", [cardId])).entries[cardId]?.value as unknown as SourceLoadResponse | undefined
+      if (!cached || cached.result.source.id !== card.sourceId)
+        return null
+      const current = await prepareSourceRequest(card.sourceId, (card.patch as {
+        params?: Record<string, unknown>
+      }).params)
+      return cached.result.source.version === current.source.version && fingerprint("params", cached.params as Json) === fingerprint("params", current.params as Json) ? cached : null
+    }
+    const response = await this.load(card.sourceId, (card.patch as {
+      params?: Record<string, unknown>
+    }).params, undefined, signal)
+    if (!this.application.config.readonly) {
+      await this.application.database.putCache("app-card", [{ key: cardId, value: response as unknown as Json }], 30 * 86400000)
+      if (retain)
+        await this.application.database.retain("daemon", response as unknown as Parameters<typeof this.application.database.retain>[1])
+    }
+    this.emit("event", { name: "liveCard.changed", payload: { cardId, response } })
+    return response
+  }
+
+  actionDescriptors(): unknown[] {
+    const supported = new Set<string>([...applicationActionDefinitions.map(action => action.name), "developer.fetch", "developer.runSource", "source.load", "source.cancel", "liveCard.load", "liveCard.readSnapshot", "nativeIntegration.getStatus", "nativeIntegration.getInsights", "nativeIntegration.getLogs", "nativeIntegration.setLogLevel"])
+    return Object.values(actionContracts).filter(contract => supported.has(contract.name)).map(({ name, description, kind, params, result }) => ({ name, description, kind, inputSchema: params, outputSchema: result }))
+  }
+
+  async action(name: string, input: unknown, signal?: AbortSignal): Promise<unknown> {
+    const definition = applicationActionDefinitions.find(action => action.name === name)
+    if (definition)
+      return definition.execute(input, this.context)
+    const contract = Object.values(actionContracts).find(contract => contract.name === name)
+    if (!contract)
+      throw new Error(`Unknown Action '${name}'`)
+    const value = Value.Parse(contract.params, input) as Record<string, unknown>
+    switch (name) {
+      case "developer.fetch": return this.developerFetch(value as unknown as ConnectedFetchInput, signal)
+      case "developer.runSource": return this.runSource(value as unknown as RunDeveloperSourceInput, signal)
+      case "liveCard.load": return this.loadCard(String(value.cardId), false, signal)
+      case "liveCard.readSnapshot": return this.loadCard(String(value.cardId), true, signal)
+      case "source.load": return this.load(String(value.sourceId), value.params as Record<string, unknown> | undefined, value.requestId as string | undefined, signal)
+      case "source.cancel":
+        this.controllers.get(String(value.requestId))?.abort()
+        return {}
+      case "nativeIntegration.getStatus": return { ready: true, state: "connected", workerId: "daemon", capabilities: ["history", "collectionStatus", "insightData"], offlineWorkers: [], insightServerOrigin: "", daemonVersion: "1.0.0-alpha.1" }
+      case "nativeIntegration.getInsights": return this.application.insights.entries
+      case "nativeIntegration.getLogs": return this.application.logs.list()
+      case "nativeIntegration.setLogLevel":
+        this.application.logs.level = value.level as "info"
+        return {}
+      default: throw new AppError("ACTION_NOT_AVAILABLE", `Action '${name}' is unavailable in the daemon UI`)
+    }
+  }
+
+  async radarCount(input: {
+    url: string
+    title?: string
+  }): Promise<{
+    count: number
+  }> {
+    const matcher = createRadarMatcher(await loadSourceDescriptors())
+    return { count: matcher.getSuggestions(input).length }
+  }
+
+  async radar(workerId: string, input: {
+    tabId: number
+    url: string
+    title?: string
+  }): Promise<unknown> {
+    const descriptors = await loadSourceDescriptors()
+    const matcher = createRadarMatcher(descriptors)
+    const context = { url: input.url, title: input.title }
+    const result = await this.application.workers.execute({ type: "action.execute", id: createId(), name: "worker.radar", input: { ...input, pageQueries: matcher.getPageQueries(context), pageParams: matcher.getPageParams(context) } }, workerId)
+    if (!result.result.ok)
+      throw new Error(result.result.error.message)
+    const page = result.result.data as {
+      pageSelections: Record<string, string>
+      pageParamValues: Record<string, unknown>
+    }
+    const byId = new Map(descriptors.map(source => [source.id, source]))
+    return matcher.getSuggestions({ ...context, ...page }).flatMap((suggestion) => {
+      const source = byId.get(suggestion.sourceId)
+      return source ? [{ ...suggestion, source }] : []
+    })
+  }
+
+  async call(method: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
+    switch (method) {
+      case "app.state":
+        await this.queue
+        return this.values()
+      case "app.action": return this.action(String(input.name), input.input ?? {}, signal)
+      case "app.settings":
+        if (input.key !== SETTINGS_KEY)
+          throw new Error("Only shared settings may be written")
+        return this.mutate(async (state) => {
+          state.settings = normalizePersistedSettings(input.value)
+          state.settings.general.nativeIntegrationEnabled = true
+          return {}
+        })
+      case "app.environment":
+        if (input.fetchEnvironment !== "browser" && input.fetchEnvironment !== "node")
+          throw new Error("Invalid fetch environment")
+        return this.mutate(async (state) => {
+          state.fetchEnvironment = input.fetchEnvironment as "node" | "browser"
+          return {}
+        })
+      case "app.connection": return { workers: [...this.application.workers.clients.values()].map(client => client.worker), fetchEnvironment: this.fetchEnvironment }
+      case "app.ranking": return this.application.database.rankingPositions(this.application.workers.card(String(input.cardId)), Number(input.sourceVersion), input.params as Json, String(input.url), Date.now() - 86400000)
+      case "app.clearCaches":
+        this.generation++
+        return {}
+      default: throw new Error(`Unknown web method '${method}'`)
+    }
+  }
+
+  async close(): Promise<void> {
+    this.closing.abort()
+    await Promise.allSettled([...this.loads.values()])
+    await this.queue
+  }
+}

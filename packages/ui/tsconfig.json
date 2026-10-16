@@ -1,0 +1,13 @@
+{
+  "extends": "@newsnext/tsconfigs/web.json",
+  "compilerOptions": {
+    "paths": {
+      "@newsnext/ui/*": [
+        "./src/*"
+      ]
+    }
+  },
+  "include": [
+    "./src"
+  ]
+}

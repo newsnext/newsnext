@@ -1,0 +1,6 @@
+{
+  "extends": "@newsnext/tsconfigs/base.json",
+  "include": [
+    "./src"
+  ]
+}

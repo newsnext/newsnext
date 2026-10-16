@@ -1,0 +1,22 @@
+{
+  "name": "@newsnext/extension",
+  "type": "module",
+  "version": "1.0.0-alpha.1",
+  "private": true,
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "typecheck": "wxt prepare && bun check"
+  },
+  "dependencies": {
+    "@newsnext/application": "workspace:*",
+    "@wxt-dev/browser": "catalog:"
+  },
+  "devDependencies": {
+    "@newsnext/tsconfigs": "workspace:*",
+    "@newsnext/ui": "workspace:*",
+    "@tailwindcss/vite": "catalog:",
+    "tailwindcss": "catalog:",
+    "wxt": "^0.21.4"
+  }
+}

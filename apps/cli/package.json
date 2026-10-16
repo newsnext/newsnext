@@ -1,0 +1,50 @@
+{
+  "name": "@newsnext/cli",
+  "type": "module",
+  "version": "1.0.0-alpha.1",
+  "private": true,
+  "description": "NewsNext CLI and local daemon",
+  "publishConfig": {
+    "access": "public",
+    "tag": "alpha"
+  },
+  "bin": {
+    "newsnext": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "patches"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "bun src/cli.ts",
+    "build": "bun scripts/sync-vendor.mjs --check && bun check && node scripts/build.mjs",
+    "lint": "bun run --bun eslint .",
+    "test": "vitest",
+    "vendor:sync": "bun scripts/sync-vendor.mjs",
+    "vendor:check": "bun scripts/sync-vendor.mjs --check",
+    "verify:build": "bun scripts/verify-build.ts",
+    "typecheck": "bun check"
+  },
+  "dependencies": {
+    "@newsnext/application": "workspace:*",
+    "@newsnext/sdk": "workspace:*",
+    "@tursodatabase/database": "0.8.3",
+    "ajv": "8.17.1",
+    "ajv-formats": "3.0.1",
+    "chokidar": "5.0.0",
+    "drizzle-orm": "1.0.0-rc.4",
+    "typebox": "1.3.29"
+  },
+  "devDependencies": {
+    "@antfu/eslint-config": "^9.5.1",
+    "@types/node": "^24.0.0",
+    "eslint": "^10.10.0",
+    "lint-staged": "^17.5.0",
+    "simple-git-hooks": "^2.14.0",
+    "typescript": "6.0.3",
+    "vitest": "^5.0.0"
+  }
+}
