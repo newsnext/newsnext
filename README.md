@@ -11,11 +11,12 @@ embeds the daemon's Radar page and does not bundle React or LiveCard rendering.
 - `apps/extension`: browser environment Worker and small iframe popup.
 - `packages/application`: shared application models, mutations and Radar matching.
 - `packages/sdk`, `packages/ui`, and other packages: copied shared code.
-- `registry`: copied resource snapshot. No sibling checkout is needed.
+- `sources`: built-in Source Providers maintained directly in this repository.
 
-The daemon discovers every Provider in `registry/sources` and includes those
-resources in the CLI build. Local Sources override plugins, registered registries,
-and the bundled registry at Provider granularity. The Web catalog and Radar use
+The daemon discovers every Provider in `sources` and includes those
+resources in the CLI build. Registry management and synchronized registry loading
+are temporarily disabled. Local Sources override plugins and built-in Providers
+at Provider granularity. The Web catalog and Radar use
 the same resolved Sources; the extension does not bundle this catalog.
 
 ## Build and run
@@ -41,6 +42,12 @@ Production defaults use `~/.config/newsnext-app`; development defaults use
 `~/.config/newsnext-app.dev`. Both config/IPC namespaces and extension identities
 are separate from the original NewsNext checkout. No existing data is copied or
 migrated automatically. Use `--config-dir` for additional isolated instances.
+
+In the local wrapper workspace, `~/.config/newsnext-app.dev` links to the private
+`app-config.dev` submodule. It tracks development Sources, plugins, Insights, and
+service configuration. Databases, logs, generated runtime files, backups, workspace
+state, and credentials remain local and ignored. The app builds independently of
+this configuration checkout.
 
 Load `apps/extension/dist/chrome-mv3` as an unpacked extension on the daemon host,
 then register **this checkout's** built native host for that browser:
@@ -81,7 +88,7 @@ custom Insight files at `/insights/<id>/...`; no separate Insight port or intern
 bun run lint
 bun run typecheck
 bun run test
-bun run registry:validate
+bun run sources:validate
 ```
 
 Browser and device behavior must also be checked in the target environments;
