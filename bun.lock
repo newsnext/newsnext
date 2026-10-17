@@ -57,7 +57,7 @@
       "version": "1.0.0-alpha.2",
       "devDependencies": {
         "@types/bun": "^1.4.3",
-        "electrobun": "2.0.2",
+        "electrobun": "2.0.3-beta.27",
         "sharp": "0.35.5",
       },
     },
@@ -1185,7 +1185,7 @@
 
     "dts-resolver": ["dts-resolver@3.0.0", "", { "peerDependencies": { "oxc-resolver": ">=11.0.0" }, "optionalPeers": ["oxc-resolver"] }, "sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q=="],
 
-    "electrobun": ["electrobun@2.0.2", "", { "bin": { "electrobun": "bin/electrobun.cjs" } }, "sha512-UDs2iTNs6qYCzdWiFch/0DtxrsijNDr1WFDQfRmSA3Iouv0iEzyCF5mh4uDxkwNnAbuwFyow36EiVTYP4DRzig=="],
+    "electrobun": ["electrobun@2.0.3-beta.27", "", { "bin": { "electrobun": "bin/electrobun.cjs" } }, "sha512-hXCtnXbSM9BxEOiIfhwmGeSooDmzm6E9vNnl7yxoMwW567qygkKnJQwjJzHWpk5k6svKr8EO9U8xRiUhy0BYYQ=="],
 
     "electron-to-chromium": ["electron-to-chromium@1.5.458", "", {}, "sha512-/hIH2gRSmxrf4/X4Nw/t/Wc8PVS22l8/3HnWjWTWsTOM5dsnMUPZF/+u+yr3LqweNuTBJE1rq6qAQzKkZVwMfA=="],
 
