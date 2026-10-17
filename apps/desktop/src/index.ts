@@ -7,7 +7,7 @@ import { desktopPausePath, pauseDesktop } from "../../cli/src/desktop.ts"
 import { ClientSession } from "./client-session.ts"
 import { DesktopDaemon } from "./daemon.ts"
 import { desktopInstance } from "./instance.ts"
-import { externalUrl } from "./navigation.ts"
+import { desktopNavigationRules, desktopPreload, externalUrl } from "./navigation.ts"
 import { WindowReadiness } from "./window-readiness.ts"
 import { restoreFrame, restoreZoom } from "./window-state.ts"
 
@@ -63,6 +63,7 @@ function showWindow(): BrowserWindow {
         requests: {
           connect: async ({ id }) => {
             const connection = await session.connect()
+            current.webview.setNavigationRules(desktopNavigationRules(connection.backend))
             readiness.start(id)
             return { id, ...connection }
           },
@@ -85,10 +86,10 @@ function showWindow(): BrowserWindow {
       renderer: "native",
       // The standard Electrobun preload provides native drag regions.
       sandbox: false,
-      navigationRules: JSON.stringify(["^*", "views://web/*"]),
+      navigationRules: JSON.stringify(desktopNavigationRules()),
       allowedProtocols: { views: true, appData: false },
       viewsRoot: join(PATHS.RESOURCES_FOLDER, "app", "daemon"),
-      preload: readFileSync(join(PATHS.RESOURCES_FOLDER, "app", "desktop-bridge.js"), "utf8"),
+      preload: desktopPreload(readFileSync(join(PATHS.RESOURCES_FOLDER, "app", "desktop-bridge.js"), "utf8")),
       rpc,
       url: "views://web/index.html",
     })

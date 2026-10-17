@@ -325,7 +325,7 @@ export class WebServer {
       return
     }
     if (path.startsWith("/insights/")) {
-      await this.serveInsightResource(path, req, res)
+      await this.serveInsightResource(path, req, res, origin)
       return
     }
     const webRoot = this.webRoot()
@@ -353,7 +353,7 @@ export class WebServer {
     return process.env.NEWSNEXT_WEB_DIST ?? fileURLToPath(new URL(import.meta.url.endsWith(".ts") ? `../../web/${directory}/` : "./web/", import.meta.url))
   }
 
-  private async serveInsightResource(path: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  private async serveInsightResource(path: string, req: IncomingMessage, res: ServerResponse, origin: string): Promise<void> {
     try {
       const resource = path.slice("/insights/".length)
       let file: string
@@ -373,7 +373,10 @@ export class WebServer {
       }
       res.setHeader("Access-Control-Allow-Origin", "*")
       res.setHeader("Cache-Control", "no-store")
-      res.setHeader("Content-Security-Policy", "sandbox allow-scripts; default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'")
+      // WebKit does not match 'self' to HTTP assets in an opaque sandbox origin.
+      // Name the validated resource origin explicitly without granting API access.
+      const resources = `${origin}/insights/`
+      res.setHeader("Content-Security-Policy", `sandbox allow-scripts; default-src 'self' ${resources} data: blob:; script-src 'self' ${resources} 'unsafe-inline'; style-src 'self' ${resources} 'unsafe-inline'; connect-src 'none'`)
       res.writeHead(200, { "Content-Type": `${type}${type.startsWith("text/") || type === "application/json" ? "; charset=utf-8" : ""}`, "Content-Length": body.length })
       res.end(req.method === "HEAD" ? undefined : body)
     } catch {

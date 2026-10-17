@@ -7,6 +7,7 @@ import { join } from "node:path"
 import { runInNewContext } from "node:vm"
 import { defineElectrobunRPC } from "../.hutch/devkit/api/shared/rpc.ts"
 import { ClientSession } from "../src/client-session.ts"
+import { desktopPreload } from "../src/navigation.ts"
 import { WindowReadiness } from "../src/window-readiness.ts"
 
 /** Exercises the packaged preload and Electrobun wire format without a browser. */
@@ -15,12 +16,15 @@ export async function verifyRPC(resources: string, daemon: DesktopDaemon): Promi
     throw new Error("Host transport is unavailable")
   }
   const page = Object.assign(new EventTarget(), {
+    location: new URL("views://web/index.html"),
+    top: undefined as unknown,
     __electrobun: {} as { receiveMessageFromHost?: (packet: unknown) => void },
     __NEWSNEXT_DESKTOP__: undefined as Promise<DesktopConnection> | undefined,
     __electrobunHostBridge: { postMessage: (packet: string) => {
       queueMicrotask(() => receive(JSON.parse(packet)))
     } },
   })
+  page.top = page
   let session: ClientSession
   const readiness = new WindowReadiness(() => {}, (error) => {
     throw error
@@ -53,7 +57,12 @@ export async function verifyRPC(resources: string, daemon: DesktopDaemon): Promi
   })
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    runInNewContext(await readFile(join(resources, "app", "desktop-bridge.js"), "utf8"), {
+    const preload = desktopPreload(await readFile(join(resources, "app", "desktop-bridge.js"), "utf8"))
+    // A Widget frame must not connect or replace the main document's session.
+    const widgetPage = { top: page, location: new URL("http://127.0.0.1/insights/clock/index.html") }
+    runInNewContext(preload, { window: widgetPage })
+    assert.equal("__NEWSNEXT_DESKTOP__" in widgetPage, false)
+    runInNewContext(preload, {
       window: page,
       crypto: globalThis.crypto,
       console,
