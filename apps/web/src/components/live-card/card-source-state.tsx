@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import { Button } from "@newsnext/ui/components/button"
+import { useProxiedImage } from "@newsnext/ui/hooks/use-proxied-image"
 import { SourceIcon } from "@/components/card-shell/source-icon"
 import { useI18n } from "@/hooks/use-i18n"
 import { PhInfo } from "../icons/ph"
@@ -75,6 +76,7 @@ export function SourceStatusPattern({
 }: {
   icon?: string
 }) {
+  const image = useProxiedImage(icon, { preload: true })
   if (!icon) {
     return null
   }
@@ -84,7 +86,7 @@ export function SourceStatusPattern({
       aria-hidden
       className="pointer-events-none absolute -inset-8 rotate-[-8deg] opacity-[0.015] saturate-75 mix-blend-multiply dark:mix-blend-screen"
       style={{
-        backgroundImage: `url(${icon})`,
+        backgroundImage: image.loaded ? `url(${JSON.stringify(image.src)})` : undefined,
         backgroundRepeat: "repeat",
         backgroundSize: "48px 48px",
       }}

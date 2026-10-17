@@ -1,6 +1,7 @@
 import type { PropsWithChildren } from "react"
 import { Button } from "@newsnext/ui/components/button"
 import { Input } from "@newsnext/ui/components/input"
+import { ProxiedImage } from "@newsnext/ui/components/proxied-image"
 import { cn } from "@newsnext/ui/lib/utils"
 
 export function EditableInput({ text, editable = false, onChange }: { text: string, editable?: boolean, onChange?: (value: string) => void }) {
@@ -50,11 +51,10 @@ export function EditableImage({
       title={src}
       onClick={() => window.open(src, "_blank")}
     >
-      <img
+      <ProxiedImage
         className="size-full object-cover"
         src={src}
         alt={alt}
-        referrerPolicy="no-referrer"
       />
     </Button>
   )

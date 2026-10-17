@@ -1,5 +1,6 @@
 import type { SourceIconSource } from "@/lib/source"
 import { Input } from "@newsnext/ui/components/input"
+import { ProxiedImage } from "@newsnext/ui/components/proxied-image"
 import {
   Select,
   SelectContent,
@@ -85,11 +86,10 @@ export function SourceIconSettings(): React.JSX.Element {
       >
         <div className="flex gap-1 items-center">
           {preview && (
-            <img
+            <ProxiedImage
               src={preview}
               alt=""
               className="size-[2em] rounded-sm"
-              referrerPolicy="no-referrer"
             />
           )}
           <Input

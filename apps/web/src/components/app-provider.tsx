@@ -1,7 +1,7 @@
 import type { SourceLoadResponse } from "@newsnext/sdk/models"
 import type { QueryClient } from "@tanstack/react-query"
 import type { PropsWithChildren } from "react"
-import { ImageProxyContext } from "@newsnext/ui/components/proxied-image"
+import { ImageProxyContext } from "@newsnext/ui/hooks/use-proxied-image"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { domMax, LazyMotion, MotionConfig } from "motion/react"
 import { useEffect } from "react"

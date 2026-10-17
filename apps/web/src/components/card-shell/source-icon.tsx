@@ -5,6 +5,7 @@ import {
   AvatarBadge,
   AvatarFallback,
 } from "@newsnext/ui/components/avatar"
+import { ProxiedImage } from "@newsnext/ui/components/proxied-image"
 import { cn } from "@newsnext/ui/lib/utils"
 import { useState } from "react"
 import { CardAvatar } from "@/components/card-shell/card-avatar"
@@ -30,11 +31,10 @@ function SourceIconImage({ icon, alt, fallback }: {
   if (failed) return fallback
 
   return (
-    <img
+    <ProxiedImage
       className="aspect-square size-full rounded-[inherit] object-cover"
       src={icon}
       alt={alt}
-      referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
     />
   )
@@ -66,11 +66,10 @@ export function SourceIcon({
         : fallback}
       {badge && (
         <AvatarBadge className="-right-0.5 -bottom-0.5 overflow-hidden bg-transparent drop-shadow-[0_1px_1px_rgba(0,0,0,0.6)] ring-0">
-          <img
+          <ProxiedImage
             className="size-full rounded-full object-cover"
             src={badge}
             alt={t("sourceBadgeAlt", { title })}
-            referrerPolicy="no-referrer"
           />
         </AvatarBadge>
       )}

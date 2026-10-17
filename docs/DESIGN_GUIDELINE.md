@@ -9,6 +9,14 @@ Tailwind utilities. Values here are normative; code comments point back here.
   or CLI. SDK re-exports from shared; no generated copies.
 - NewsNext feels like tactile LiveCards, not a dashboard. Dialogs and controls
   reuse the LiveCard language, never generic overlays.
+- Shared content images remain hidden until they load successfully. Try the
+  original URL first, then the daemon proxy for failed remote images; keep
+  native lazy loading and reserved layout space. Neither loading nor failed
+  images show the browser's broken-image icon or fallback alt text.
+- Source images share `ProxiedImage`, including icons, badges, image fields,
+  previews, and Markdown. CSS status patterns share its `useProxiedImage`
+  loader without hidden DOM images. Consumer fallbacks run only after both
+  the original remote image and its proxy fail.
 - Prefer CSS transitions/keyframes or WAAPI for independently timed UI motion.
   Use Motion Mini when an imperative DOM animation helper is needed; prefer
   complete `transform` strings with declarative Motion. Keep JS where gesture
