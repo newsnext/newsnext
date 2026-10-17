@@ -1,4 +1,3 @@
-import { Buffer } from "node:buffer"
 import { mkdir } from "node:fs/promises"
 import sharp from "sharp"
 
@@ -12,5 +11,5 @@ for (const size of [16, 32, 128, 256, 512]) {
   }
 }
 await sharp(source.pathname, { density: 384 }).resize(512, 512).png().toFile(new URL(".generated/icon.png", root).pathname)
-const tray = Buffer.from("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"36\" height=\"36\" viewBox=\"0 0 36 36\"><path fill=\"black\" d=\"M6 7h5l14 17V7h5v22h-5L11 12v17H6z\"/></svg>")
-await sharp(tray).png().toFile(new URL(".generated/tray.png", root).pathname)
+const tray = new URL("tray.svg", root)
+await sharp(tray.pathname, { density: 144 }).resize(36, 36).png().toFile(new URL(".generated/tray.png", root).pathname)
