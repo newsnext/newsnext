@@ -9,7 +9,7 @@
   "scripts": {
     "prepare:desktop": "bun run --bun electrobun prepare",
     "dev": "bun scripts/icons.ts && bun run --bun electrobun dev",
-    "build": "bun scripts/icons.ts && bun run --bun electrobun build --env=stable",
+    "build": "bun scripts/icons.ts && bun run --bun electrobun build --env=stable && bun scripts/dmg.ts",
     "typecheck": "bun run prepare:desktop && bun check",
     "build:dev": "bun scripts/icons.ts && bun run --bun electrobun build --env=dev",
     "verify:build": "bun scripts/verify.ts"

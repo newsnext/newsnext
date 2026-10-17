@@ -6,7 +6,7 @@ export default {
     mainProcess: "bun",
     bun: { entrypoint: "src/index.ts" },
     copy: { "../cli/dist": "daemon", ".generated/tray.png": "tray.png" },
-    mac: { bundleCEF: false, icons: ".generated/icon.iconset" },
+    mac: { bundleCEF: false, icons: ".generated/icon.iconset", createDmg: false },
     win: { bundleCEF: false, icon: ".generated/icon.png" },
     linux: { bundleCEF: false, icon: ".generated/icon.png" },
   },
