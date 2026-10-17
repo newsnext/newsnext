@@ -19,6 +19,13 @@ Tailwind utilities. Values here are normative; code comments point back here.
   previews, and Markdown. CSS status patterns share its `useProxiedImage`
   loader without hidden DOM images. Consumer fallbacks run only after both
   the original remote image and its proxy fail.
+- News item summaries fill the remaining row width and may shrink below their
+  intrinsic content width. Keep icon and mark widths proportional to their
+  images; short titles and marks must not wrap while row space is available.
+- Mark size calibration reads image pixels through the daemon image proxy so
+  transparent padding can be measured under the app's CSP and across origins.
+- Daemon image requests do not require extension request rules. Compatible
+  domain-scoped image header overrides remain optional for protected images.
 - Prefer CSS transitions/keyframes or WAAPI for independently timed UI motion.
   Use Motion Mini when an imperative DOM animation helper is needed; prefer
   complete `transform` strings with declarative Motion. Keep JS where gesture

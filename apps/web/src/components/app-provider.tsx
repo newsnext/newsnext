@@ -7,13 +7,8 @@ import { domMax, LazyMotion, MotionConfig } from "motion/react"
 import { useEffect } from "react"
 import { I18nProvider } from "@/components/i18n-provider"
 import { useDaemonEvent } from "@/hooks/use-daemon-event"
-import { daemonEvents, daemonFetch } from "@/lib/daemon"
-
-async function loadProxyImage(src: string, signal: AbortSignal): Promise<Blob> {
-  const response = await daemonFetch("/api/image", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: src }), signal })
-  if (!response.ok) throw new Error(`Image proxy failed (${response.status})`)
-  return response.blob()
-}
+import { daemonEvents } from "@/lib/daemon"
+import { loadProxyImage } from "@/lib/image"
 
 interface AppProviderProps {
   queryClient: QueryClient

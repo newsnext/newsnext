@@ -11,8 +11,14 @@ describe("imageRequestHeaders", () => {
     expect(imageRequestHeaders(new URL("https://image.coolapk.com/a.png"), [rule, rule]).get("user-agent")).toBe("CoolMarket")
     expect(imageRequestHeaders(new URL("https://cdn.image.coolapk.com/a.png"), [rule]).get("user-agent")).toBe("CoolMarket")
   })
-  it("rejects unrelated hosts, credentials and non-HTTP URLs", () => {
-    for (const url of ["https://image.coolapk.com.evil.test/a.png", "https://user:secret@image.coolapk.com/a.png", "file:///tmp/a.png"])
+  it("allows ordinary images without rules and does not leak unrelated headers", () => {
+    expect([...imageRequestHeaders(new URL("https://i0.hdslb.com/mark.png"), [])]).toEqual([])
+    expect([...imageRequestHeaders(new URL("https://image.coolapk.com.evil.test/a.png"), [rule])]).toEqual([])
+  })
+  it("rejects credentials and non-HTTP URLs even without rules", () => {
+    for (const url of ["https://user:secret@image.coolapk.com/a.png", "file:///tmp/a.png", "data:image/png;base64,AA=="])
+      expect(() => imageRequestHeaders(new URL(url), [])).toThrow()
+    for (const url of ["https://user:secret@image.coolapk.com/a.png", "file:///tmp/a.png"])
       expect(() => imageRequestHeaders(new URL(url), [rule])).toThrow()
   })
   it("does not broaden exclusions, non-image rules or unsupported constraints", () => {
@@ -23,7 +29,7 @@ describe("imageRequestHeaders", () => {
       { ...rule.condition, urlFilter: "/only-this-path" },
       { ...rule.condition, initiatorDomains: ["extension-id"] },
     ] satisfies SourceRequestRule["condition"][])
-      expect(() => imageRequestHeaders(new URL("https://image.coolapk.com/a.png"), [{ ...rule, condition }])).toThrow()
+      expect([...imageRequestHeaders(new URL("https://image.coolapk.com/a.png"), [{ ...rule, condition }])]).toEqual([])
   })
   it("preserves higher-priority header decisions and deduplicates appends", () => {
     const high: SourceRequestRule = { ...rule, priority: 2, action: { type: "modifyHeaders", requestHeaders: [

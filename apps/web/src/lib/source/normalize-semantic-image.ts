@@ -1,3 +1,5 @@
+import { loadProxyImage } from "../image"
+
 const ALPHA_THRESHOLD = 16
 const MAX_ANALYSIS_DIMENSION = 128
 const MAX_IMAGE_BYTES = 2_000_000
@@ -59,13 +61,7 @@ export function calculateSymmetricImageScale(inset: number, height: number): num
 }
 
 async function loadBitmap(src: string): Promise<ImageBitmap> {
-  const response = await fetch(src, {
-    credentials: "omit",
-    referrerPolicy: "no-referrer",
-  })
-  if (!response.ok) throw new Error(`Image request failed with status ${response.status}`)
-
-  const blob = await response.blob()
+  const blob = await loadProxyImage(src, AbortSignal.timeout(15000))
   if (!blob.type.startsWith("image/") || blob.size > MAX_IMAGE_BYTES) {
     throw new Error("Image cannot be analyzed")
   }

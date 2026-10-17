@@ -197,7 +197,7 @@ interface NewsItemSummaryProps {
 
 export function NewsItemSummary({ item, annotation, className, annotationSuffix, markScale }: NewsItemSummaryProps) {
   return (
-    <span data-news-item-content className={cn("leading-none line-clamp-3", className)}>
+    <span data-news-item-content className={cn("min-w-0 flex-1 leading-none line-clamp-3", className)}>
       {item.icon && (
         <SemanticImage
           picture={item.icon}
