@@ -1,6 +1,9 @@
+import type { ClientRequest, ClientTransport } from "@newsnext/application/transport"
+
 export const daemonEvents = new EventTarget()
 let token = ""
 let backend = ""
+let transport: ClientTransport | undefined
 export const BACKEND_STORAGE_KEY = "newsnext-backend"
 
 export function normalizeBackend(value: string): string {
@@ -13,6 +16,11 @@ export function normalizeBackend(value: string): string {
 export function setDaemonBackend(value: string): void {
   backend = value ? normalizeBackend(value) : ""
   token = ""
+  transport = undefined
+}
+
+export function setDaemonTransport(value: ClientTransport): void {
+  transport = value
 }
 
 export function getDaemonBackend(): string {
@@ -40,7 +48,17 @@ export async function daemonFetch(path: string, init: RequestInit = {}): Promise
   return fetch(backend ? new URL(path, backend).href : path, { ...init, headers, credentials: "omit" })
 }
 export async function daemonCall<T = unknown>(method: string, params: unknown = {}, signal?: AbortSignal): Promise<T> {
-  const response = await daemonFetch("/api/rpc", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ method, params }), signal })
+  return daemonRequest<T>({ type: "call", method, params }, signal)
+}
+export async function daemonInsight(input: Record<string, unknown>, signal?: AbortSignal): Promise<unknown[]> {
+  return daemonRequest<unknown[]>({ type: "insight", input }, signal)
+}
+async function daemonRequest<T>(input: ClientRequest, signal?: AbortSignal): Promise<T> {
+  signal?.throwIfAborted()
+  if (transport) return await transport.request(input, signal) as T
+  const path = input.type === "call" ? "/api/rpc" : "/api/insight"
+  const body = input.type === "call" ? { method: input.method, params: input.params } : input.input
+  const response = await daemonFetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal })
   if (response.status === 401) {
     sessionStorage.removeItem(daemonSessionKey())
     window.location.reload()
@@ -62,6 +80,16 @@ export function connectDaemonEvents(): void {
   if (eventsConnected)
     return
   eventsConnected = true
+  if (transport) {
+    const unsubscribe = transport.subscribe(event => daemonEvents.dispatchEvent(new CustomEvent(event.name, { detail: event.payload })))
+    daemonEvents.dispatchEvent(new Event("reconnected"))
+    window.addEventListener("pagehide", () => {
+      unsubscribe()
+      eventsConnected = false
+      window.addEventListener("pageshow", connectDaemonEvents, { once: true })
+    }, { once: true })
+    return
+  }
   const controller = new AbortController()
   const run = async (): Promise<void> => {
     while (!controller.signal.aborted) {

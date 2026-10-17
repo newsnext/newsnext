@@ -1,6 +1,7 @@
 import type { BoardLayer } from "@/lib/board"
 import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
 import { useLayoutEffect, useState } from "react"
+import { isDesktopStarting } from "@/lib/desktop"
 
 interface BoardScrollRestorationOptions {
   boardId: string
@@ -53,17 +54,21 @@ export function useBoardScrollRestoration({
         // Storage may be unavailable or full.
       }
     }
-    const frameId = window.requestAnimationFrame(() => {
+    const settle = (): void => {
       // Gate scroll listening one frame after restore; subscribing immediately would save the pre-restore offset.
       settled = true
       capturePosition()
       rootScrollContainer.addEventListener("scroll", capturePosition, { passive: true })
       setReadyViewKey(viewKey)
-    })
+    }
+    // Hidden native windows can suspend animation frames before first display.
+    const hiddenStartup = isDesktopStarting()
+    const frameId = hiddenStartup ? window.setTimeout(settle, 0) : window.requestAnimationFrame(settle)
     window.addEventListener("pagehide", savePosition)
 
     return () => {
-      window.cancelAnimationFrame(frameId)
+      if (hiddenStartup) window.clearTimeout(frameId)
+      else window.cancelAnimationFrame(frameId)
       rootScrollContainer.removeEventListener("scroll", capturePosition)
       window.removeEventListener("pagehide", savePosition)
       // Commit the last observed position, before outgoing layout can clamp scroll.

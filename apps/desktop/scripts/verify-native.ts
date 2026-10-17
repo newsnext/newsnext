@@ -1,9 +1,10 @@
 import assert from "node:assert/strict"
 import { spawn, spawnSync } from "node:child_process"
-import { mkdtemp, rm } from "node:fs/promises"
+import { mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import process from "node:process"
+import { desktopEndpoint } from "../../cli/src/desktop.ts"
 import { endpointPath, rpcCall, scopedIpcName } from "../../cli/src/ipc.ts"
 import { stopDaemon } from "../../cli/src/service.ts"
 
@@ -18,7 +19,7 @@ function terminate(pid: number): void {
 export async function verifyNative(app: string, production = false): Promise<void> {
   const root = await mkdtemp(join(tmpdir(), "newsnext-native-"))
   const endpoint = endpointPath(scopedIpcName(join(root, "newsnext.history.db"), root, production))
-  const directory = join(app, "Contents", "MacOS")
+  const directory = await realpath(join(app, "Contents", "MacOS"))
   const child = spawn(join(directory, "launcher"), [], {
     cwd: directory,
     env: { ...process.env, NEWSNEXT_CONFIG_DIR: root, NEWSNEXT_WEB_PORT: "0", NEWSNEXT_WEB_HOST: "127.0.0.1" },
@@ -44,6 +45,18 @@ export async function verifyNative(app: string, production = false): Promise<voi
       await new Promise(resolve => setTimeout(resolve, 100))
     }
     assert.ok(daemonPid, `Native desktop failed to start its daemon: ${output}`)
+    let visible = false
+    for (let attempt = 0; attempt < 250; attempt++) {
+      const state = await rpcCall(desktopEndpoint(endpoint), "status") as { windowState?: string, windowVisible: boolean }
+      if (state.windowState === "failed") throw new Error(`Native page failed to render: ${output}`)
+      if (state.windowVisible) {
+        assert.equal(state.windowState, "ready", "The window became visible before its page rendered")
+        visible = true
+        break
+      }
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    assert.ok(visible, `The rendered desktop window was not shown: ${output}`)
     const result = await rpcCall(endpoint, "javascript.eval", { script: "return Bun.version", timeoutMs: 5000 }) as { stdout: string }
     assert.equal(JSON.parse(result.stdout), "1.4.0")
     // The desktop host and daemon module must be the same OS process.
@@ -66,7 +79,10 @@ export async function verifyNative(app: string, production = false): Promise<voi
     assert.ok(stopped, `Native shutdown timed out: ${output}`)
     nativePid = undefined
     await assert.rejects(() => rpcCall(endpoint, "status"))
-    console.log("Native macOS desktop hosted the daemon in its own Bun process and shut down cleanly")
+    console.log("Native macOS desktop showed its window after the first screen rendered, hosted the daemon and shut down cleanly")
+  } catch (error) {
+    console.error(output)
+    throw error
   } finally {
     if (nativePid) terminate(nativePid)
     if (child.exitCode === null) child.kill("SIGTERM")

@@ -1,4 +1,4 @@
-import { fetchInsightFrames } from "@/lib/sdk"
+import { daemonInsight } from "@/lib/daemon"
 import { isWidgetSdkControl, isWidgetSdkRequest, sdkErrorFrame } from "@/lib/widget-host"
 /** The installed, sandboxed iframe owns a pull stream; it never receives the parent's session. */
 export function bindWidgetSdk(iframe: HTMLIFrameElement): () => void {
@@ -34,7 +34,7 @@ export function bindWidgetSdk(iframe: HTMLIFrameElement): () => void {
         return
       }
       pulling = true
-      frames ??= fetchInsightFrames(JSON.stringify(request), controller.signal)
+      frames ??= daemonInsight(request, controller.signal)
       void frames.then((values) => {
         if (controller.signal.aborted)
           return

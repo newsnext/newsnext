@@ -64,8 +64,19 @@ export async function verifyBackground(app: string, production = false): Promise
     const again = await rpcCall(desktopEndpoint(endpoint), "background") as { pid: number, windowVisible: boolean }
     assert.equal(again.pid, state.pid)
     assert.equal(again.windowVisible, false)
-    const opened = await rpcCall(desktopEndpoint(endpoint), "open") as { windowVisible: boolean }
-    assert.equal(opened.windowVisible, true, "Explicit open must show the window")
+    await rpcCall(desktopEndpoint(endpoint), "open")
+    let shown = false
+    for (let attempt = 0; attempt < 250; attempt++) {
+      const opened = await rpcCall(desktopEndpoint(endpoint), "status") as { windowVisible: boolean, windowState?: string }
+      if (opened.windowState === "failed") throw new Error("The background desktop page failed to render")
+      if (opened.windowVisible) {
+        assert.equal(opened.windowState, "ready")
+        shown = true
+        break
+      }
+      await Bun.sleep(100)
+    }
+    assert.ok(shown, "Explicit open must show the window after rendering")
     for (const host of hosts) host.stdin.end()
     await stopDaemon(endpoint)
     let stopped = false

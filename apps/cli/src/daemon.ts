@@ -2,13 +2,14 @@ import { chmod, lstat, mkdir, realpath, rm } from "node:fs/promises"
 import { createServer } from "node:net"
 import { basename, dirname, join } from "node:path"
 import process from "node:process"
+import { ApplicationClient } from "./application-client.ts"
 import { Application } from "./application.ts"
 import { configFor } from "./config.ts"
 import { rpcCall } from "./ipc.ts"
 import { RpcPeer } from "./rpc.ts"
 import { WebServer } from "./web-server.ts"
 
-export interface DaemonOptions { database: string, endpoint: string, root?: string, production?: boolean, create?: boolean, readonly?: boolean, onStop?: () => void }
+export interface DaemonOptions { database: string, endpoint: string, root?: string, production?: boolean, create?: boolean, readonly?: boolean, onStop?: () => void, desktopToken?: string }
 export async function startDaemon(options: DaemonOptions) {
   await mkdir(dirname(options.database), { recursive: true })
   let database: string
@@ -21,7 +22,8 @@ export async function startDaemon(options: DaemonOptions) {
   options = { ...options, database }
   const peers = new Set<RpcPeer>()
   const application = await Application.create(configFor(options.database, options.endpoint, options))
-  const web = new WebServer(application)
+  const client = new ApplicationClient(application)
+  const web = new WebServer(client, options.desktopToken)
   let closing = false
   let resolveClosed: () => void
   const closed = new Promise<void>((resolve) => {
@@ -85,7 +87,7 @@ export async function startDaemon(options: DaemonOptions) {
       server.listen(options.endpoint, resolve)
     })
     if (process.platform !== "win32") await chmod(options.endpoint, 0o600)
-    return { close, closed, database: application.database, application, web, endpoint: options.endpoint }
+    return { close, closed, database: application.database, application, client, web, endpoint: options.endpoint }
   } catch (error) {
     await close()
     throw error

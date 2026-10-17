@@ -1,10 +1,36 @@
 import { afterEach, expect, it, vi } from "vitest"
-import { connectDaemonEvents, daemonEvents, daemonFetch, daemonSessionKey, normalizeBackend, setDaemonBackend, setDaemonToken } from "./daemon"
+import { connectDaemonEvents, daemonCall, daemonEvents, daemonFetch, daemonInsight, daemonSessionKey, normalizeBackend, setDaemonBackend, setDaemonToken, setDaemonTransport } from "./daemon"
 
 afterEach(() => {
   setDaemonBackend("")
   vi.unstubAllGlobals()
   vi.useRealTimers()
+})
+
+it("uses desktop RPC for application and SDK calls and events while keeping HTTP resource access", async () => {
+  const page = new EventTarget()
+  vi.stubGlobal("window", page)
+  const fetch = vi.fn(async () => new Response("{}"))
+  vi.stubGlobal("fetch", fetch)
+  const request = vi.fn(async () => ({ value: 42 }))
+  const unsubscribe = vi.fn()
+  const subscribe = vi.fn(() => unsubscribe)
+  setDaemonBackend("http://127.0.0.1:7332")
+  setDaemonTransport({ request, subscribe })
+  expect(await daemonCall("app.state")).toEqual({ value: 42 })
+  await daemonInsight({ method: "actions.list" })
+  expect(request.mock.calls).toMatchObject([
+    [{ type: "call", method: "app.state" }, undefined],
+    [{ type: "insight", input: { method: "actions.list" } }, undefined],
+  ])
+  connectDaemonEvents()
+  connectDaemonEvents()
+  expect(subscribe).toHaveBeenCalledTimes(1)
+  expect(fetch).not.toHaveBeenCalled()
+  await daemonFetch("/api/image")
+  expect(fetch).toHaveBeenCalledTimes(1)
+  page.dispatchEvent(new Event("pagehide"))
+  expect(unsubscribe).toHaveBeenCalledTimes(1)
 })
 
 it("reports SSE loss, resumes after reconnect or page restoration, and pauses on page exit", async () => {

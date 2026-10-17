@@ -1,17 +1,21 @@
+import type { DesktopRPC } from "./rpc-schema.ts"
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import process from "node:process"
-import Electrobun, { ApplicationMenu, BrowserWindow, BuildConfig, PATHS, Screen, Tray, Utils } from "electrobun/main"
+import Electrobun, { ApplicationMenu, BrowserView, BrowserWindow, BuildConfig, PATHS, Screen, Tray, Utils } from "electrobun/main"
 import { desktopPausePath, pauseDesktop } from "../../cli/src/desktop.ts"
+import { ClientSession } from "./client-session.ts"
 import { DesktopDaemon } from "./daemon.ts"
 import { desktopInstance } from "./instance.ts"
 import { externalUrl } from "./navigation.ts"
+import { WindowReadiness } from "./window-readiness.ts"
 import { restoreFrame, restoreZoom } from "./window-state.ts"
 
 const background = process.env.NEWSNEXT_DESKTOP_BACKGROUND === "1"
 const production = process.env.NEWSNEXT_DESKTOP_PRODUCTION === undefined ? BuildConfig.getSync().isPackaged : process.env.NEWSNEXT_DESKTOP_PRODUCTION === "1"
 const daemon = new DesktopDaemon(PATHS.RESOURCES_FOLDER, production)
 let window: BrowserWindow | undefined
+let windowReadiness: WindowReadiness | undefined
 let backend = ""
 let connecting: Promise<void> | undefined
 let quitting: Promise<void> | undefined
@@ -50,7 +54,30 @@ function showWindow(): BrowserWindow {
   windowRequested = true
   if (process.platform === "darwin") Utils.setDockIconVisible(true)
   if (!window) {
+    let session: ClientSession
+    let current: BrowserWindow
+    const readiness = new WindowReadiness(() => revealWindow(current), reportError)
+    const rpc = BrowserView.defineRPC<DesktopRPC>({
+      maxRequestTime: Infinity,
+      handlers: {
+        requests: {
+          connect: async ({ id }) => {
+            const connection = await session.connect()
+            readiness.start(id)
+            return { id, ...connection }
+          },
+          request: async input => ({ id: input.id, response: await session.request(input) }),
+          rendered: ({ id, error }) => readiness.complete(id, error),
+        },
+        messages: { cancel: ({ id }) => session.cancel(id) },
+      },
+    })
+    session = new ClientSession(daemon, (event) => {
+      void Promise.resolve(rpc.send.event(event)).catch(console.error)
+    })
     window = new BrowserWindow({
+      hidden: true,
+      activate: false,
       title: "NewsNext",
       frame: restoreFrame(saved?.frame, Screen.getAllDisplays().sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary)).map(display => display.workArea)),
       titleBarStyle: "hiddenInset",
@@ -58,30 +85,46 @@ function showWindow(): BrowserWindow {
       renderer: "native",
       // The standard Electrobun preload provides native drag regions.
       sandbox: false,
-      navigationRules: JSON.stringify(["^*", backend ? `${new URL(backend).origin}/*` : "about:blank"]),
-      allowedProtocols: { views: false, appData: false },
-      url: backend || "about:blank",
+      navigationRules: JSON.stringify(["^*", "views://web/*"]),
+      allowedProtocols: { views: true, appData: false },
+      viewsRoot: join(PATHS.RESOURCES_FOLDER, "app", "daemon"),
+      preload: readFileSync(join(PATHS.RESOURCES_FOLDER, "app", "desktop-bridge.js"), "utf8"),
+      rpc,
+      url: "views://web/index.html",
     })
-    const current = window
-    // Constructor HTML is loaded on a delayed SDK timer and can overwrite a
-    // fast daemon connection. Load the initial page explicitly instead.
-    if (!backend)
-      current.webview.loadHTML("<!doctype html><meta charset='utf-8'><title>NewsNext</title><body style='font:16px system-ui;padding:48px'>Opening NewsNext…</body>")
+    current = window
+    windowReadiness = readiness
+    readiness.start()
     current.setPageZoom(zoom)
     current.on("move", scheduleSave)
     current.on("resize", scheduleSave)
     current.on("will-close", () => saveWindow())
     current.on("close", () => {
+      session.dispose()
+      readiness.dispose()
       clearTimeout(saveTimer)
-      if (window === current) window = undefined
+      if (window === current) {
+        window = undefined
+        windowReadiness = undefined
+      }
       windowRequested = false
       if (process.platform === "darwin") Utils.setDockIconVisible(false)
     })
   }
-  if (window.isMinimized()) window.unminimize()
-  window.show()
-  window.activate()
+  if (windowReadiness?.state === "ready") {
+    revealWindow(window)
+  } else if (windowReadiness?.state === "failed") {
+    windowReadiness.start()
+    window.webview.executeJavascript("location.reload()")
+  }
   return window
+}
+
+function revealWindow(current: BrowserWindow): void {
+  if (window !== current || !windowRequested || quitting) return
+  if (current.isMinimized()) current.unminimize()
+  current.show()
+  current.activate()
 }
 
 function showTray(): void {
@@ -101,18 +144,10 @@ function connect(): Promise<void> {
   if (quitting)
     return Promise.reject(new Error("NewsNext is closing"))
   connecting ??= daemon.connect().then((url) => {
-    const changed = backend !== url
     backend = url
     if (!quitting) {
       showTray()
-      if (windowRequested) {
-        const current = window
-        showWindow()
-        if (current && changed) {
-          current.webview.setNavigationRules(["^*", `${new URL(url).origin}/*`])
-          current.webview.loadURL(url)
-        }
-      }
+      if (windowRequested) showWindow()
     }
   }).finally(() => {
     connecting = undefined
@@ -130,6 +165,7 @@ function quit(explicit = true): void {
   quitting ??= (async () => {
     try {
       saveWindow()
+      windowReadiness?.dispose()
       if (releaseInstance && explicit) pauseDesktop(daemon.config.root)
       await daemon.close()
       tray?.remove()
@@ -222,14 +258,8 @@ Electrobun.events.on("before-quit", (event) => {
   }
 })
 Electrobun.events.on("new-window-open", (event) => {
-  const detail = (event as { data: { detail: string | { url: string } } }).data.detail
-  let value: unknown = detail
-  if (typeof detail === "string") {
-    try {
-      value = JSON.parse(detail)
-    } catch {}
-  }
-  const url = externalUrl(typeof value === "object" && value !== null ? (value as { url?: string }).url : value)
+  const detail = (event as { data: { detail: { url: string } } }).data.detail
+  const url = externalUrl(detail.url)
   if (url)
     Utils.openExternal(url)
 })
@@ -243,7 +273,8 @@ async function start(): Promise<void> {
       if (method === "open") menuAction("open")
       if (method === "restart") await daemon.restart()
       if (method !== "status") await connect()
-      return { pid: process.pid, windowVisible: Boolean(window), trayVisible: tray?.visible ?? false, backend }
+      if (method === "restart") window?.webview.executeJavascript("location.reload()")
+      return { pid: process.pid, windowVisible: window?.isVisible() ?? false, windowState: windowReadiness?.state, trayVisible: tray?.visible ?? false, backend }
     })
     if (!releaseInstance) {
       canQuit = true

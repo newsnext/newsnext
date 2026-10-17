@@ -10,6 +10,7 @@ import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useSta
 import { NextLayer } from "@/components/nextlayer"
 import { NowLayer } from "@/components/nowlayer"
 import { useBoardScrollRestoration } from "@/hooks/use-board-scroll-restoration"
+import { useDesktopReady } from "@/hooks/use-desktop-ready"
 import { isSortableData } from "@/lib/board"
 import { DEFAULT_SHORTCUT_SETTINGS, SHORTCUT_DEFINITIONS } from "@/lib/settings"
 import { moveLiveCardAtom } from "@/store/board"
@@ -53,6 +54,7 @@ export function BoardView({ board, layer }: { board: Board, layer: BoardLayer })
     viewKey: renderedViewKey,
     contentReady,
   })
+  useDesktopReady(viewReady && enteredViewKey === renderedViewKey)
 
   if (renderedView.boardId !== board.id || renderedView.layer !== layer) {
     if (viewReady) setOutgoingView(renderedView)

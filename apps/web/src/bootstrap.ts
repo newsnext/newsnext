@@ -1,5 +1,6 @@
 import { POPUP_ERROR } from "@newsnext/application/popup"
-import { BACKEND_STORAGE_KEY, daemonFetch, daemonSessionKey, setDaemonBackend, setDaemonToken } from "./lib/daemon"
+import { BACKEND_STORAGE_KEY, daemonFetch, daemonSessionKey, setDaemonBackend, setDaemonToken, setDaemonTransport } from "./lib/daemon"
+import { isDesktop, notifyDesktopRendered } from "./lib/desktop"
 import { isExtensionPopup } from "./lib/popup"
 
 async function authenticate(path: "login" | "embed", input: object): Promise<void> {
@@ -23,6 +24,15 @@ async function mount(): Promise<void> {
     await import("./entrypoints/app/main")
 }
 async function start(): Promise<void> {
+  if (isDesktop()) {
+    const connection = await window.__NEWSNEXT_DESKTOP__
+    if (!connection) throw new Error("Desktop connection is unavailable")
+    setDaemonBackend(connection.backend)
+    setDaemonToken(connection.token)
+    setDaemonTransport(connection.transport)
+    await mount()
+    return
+  }
   const fragment = new URLSearchParams(location.hash.slice(1))
   const ticket = fragment.get("ticket")
   if (ticket) {
@@ -81,7 +91,13 @@ async function showConnection(error?: string): Promise<void> {
 }
 
 void start().catch((error) => {
-  if (isExtensionPopup()) window.parent.postMessage({ type: POPUP_ERROR, message: String(error) }, "*")
-  if (isExtensionPopup()) document.getElementById("root")!.textContent = String(error)
-  else void showConnection(String(error))
+  if (isExtensionPopup()) {
+    window.parent.postMessage({ type: POPUP_ERROR, message: String(error) }, "*")
+    document.getElementById("root")!.textContent = String(error)
+  } else if (isDesktop()) {
+    document.getElementById("root")!.textContent = String(error)
+    void notifyDesktopRendered(String(error)).catch(console.error)
+  } else {
+    void showConnection(String(error))
+  }
 })

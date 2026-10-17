@@ -1,8 +1,30 @@
+import { randomBytes } from "node:crypto"
 import { readFile } from "node:fs/promises"
 import { request } from "node:http"
 import { join } from "node:path"
 import { expect, it, vi } from "vitest"
 import { fixture, write } from "./helpers.ts"
+
+it.each([false, true])("requires the private desktop session for local WebView origins with requireToken=%s", async (requireToken) => {
+  const token = randomBytes(32).toString("base64url")
+  await fixture(async ({ daemon }) => {
+    for (const origin of ["null", "views://web"]) {
+      const url = `${daemon.web.url}/api/rpc`
+      const preflight = await fetch(url, { method: "OPTIONS", headers: { "Origin": origin, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization,content-type,x-newsnext-client" } })
+      expect(preflight.status).toBe(204)
+      expect(preflight.headers.get("access-control-allow-origin")).toBe(origin)
+      for (const credential of [undefined, "wrong-session", token]) {
+        const response = await fetch(url, { method: "POST", headers: { "Origin": origin, "Content-Type": "application/json", "X-NewsNext-Client": "web", ...(credential ? { Authorization: `Bearer ${credential}` } : {}) }, body: JSON.stringify({ method: "app.state" }) })
+        expect(response.status).toBe(credential === token ? 200 : 403)
+      }
+      const events = await fetch(`${daemon.web.url}/api/events`, { headers: { Origin: origin, Authorization: `Bearer ${token}` } })
+      expect(events.status).toBe(200)
+      await events.body!.cancel()
+    }
+    expect((await fetch(`${daemon.web.url}/api/auth`)).status).toBe(200)
+    expect((await fetch(`${daemon.web.url}/api/auth`, { headers: { Origin: "https://example.com", Authorization: `Bearer ${token}` } })).status).toBe(403)
+  }, { desktopToken: token, setup: root => write(join(root, "web-server.json"), { requireToken }) })
+})
 
 it("serves Board deep links and refreshes without falling back for assets or APIs", async () => {
   try {

@@ -9,6 +9,7 @@ import { rpcCall } from "../../cli/src/ipc.ts"
 import { DesktopDaemon } from "../src/daemon.ts"
 import { verifyBackground } from "./verify-background.ts"
 import { verifyNative } from "./verify-native.ts"
+import { verifyRPC } from "./verify-rpc.ts"
 
 const app = resolve(process.argv.slice(2).find(argument => !argument.startsWith("--")) ?? "build/dev-macos-arm64/NewsNext-dev.app")
 const resources = join(app, "Contents", "Resources")
@@ -19,6 +20,12 @@ if (!process.argv.includes("--bundled-runtime")) {
   process.exit(code ?? 1)
 }
 const config = JSON.parse(await readFile(join(resources, "build.json"), "utf8"))
+assert.ok((await readFile(join(resources, "app", "desktop-bridge.js"))).length > 0, "Desktop RPC bridge is missing")
+const html = await readFile(join(resources, "app", "daemon", "web", "index.html"), "utf8")
+assert.ok(html.includes("<html"), "Desktop local Web entrypoint is missing")
+for (const match of html.matchAll(/(?:src|href)="(\/[^"?#]+)"/g)) {
+  await readFile(join(resources, "app", "daemon", "web", match[1]!))
+}
 assert.equal(Bun.version, config.runtimeVersions.bun)
 assert.equal(config.mainProcess, "bun")
 assert.deepEqual(config.availableRenderers, ["native"])
@@ -30,6 +37,7 @@ const owner = new DesktopDaemon(resources, false)
 const contender = new DesktopDaemon(resources, false)
 try {
   const url = await owner.connect()
+  await verifyRPC(resources, owner)
   await assert.rejects(() => contender.connect(), /already open for writing/)
   assert.equal((await rpcCall(owner.config.endpoint, "status") as { pid: number }).pid, process.pid)
   const response = await fetch(url)

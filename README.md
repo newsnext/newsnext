@@ -82,6 +82,12 @@ LAN clients never connect directly to the extension.
 ## Desktop
 
 The desktop app uses Electrobun 2.0.3-beta.27 with Bun 1.4.0 and the system WebView.
+Its window loads packaged Web assets locally; application calls, SDK requests,
+and events use Electrobun RPC. LAN browsers and extension popups use HTTP, backed
+by the same application client. Images and custom Insight resources use HTTP;
+desktop resource requests carry a private desktop session.
+The desktop window stays hidden until the first Board screen has committed its
+layout and fonts. Background startup keeps only the menu bar icon.
 It packages this app's CLI, Workers, Web UI and Insight assets. Users do not
 need to install Bun or Node separately. Chromium/CEF is not bundled.
 

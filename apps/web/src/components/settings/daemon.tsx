@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { ConfigSection } from "@/components/common/config-section"
 import { useI18n } from "@/hooks/use-i18n"
 import { daemonCall, getDaemonBackend, selectDaemonBackend } from "@/lib/daemon"
+import { isDesktop } from "@/lib/desktop"
 
 interface Connection {
   workers: {
@@ -28,7 +29,7 @@ export function DaemonSettings() {
     <div className="space-y-4">
       <ConfigSection title={t("backendAddress")} surfaceClassName="gap-3 p-4">
         <p className="break-all text-sm text-muted-foreground">{getDaemonBackend()}</p>
-        <Button variant="outline" onClick={selectDaemonBackend}>{t("backendSwitch")}</Button>
+        {!isDesktop() && <Button variant="outline" onClick={selectDaemonBackend}>{t("backendSwitch")}</Button>}
       </ConfigSection>
       <ConfigSection title="NewsNext" surfaceClassName="gap-3 p-4">
         <p className="text-sm text-muted-foreground">

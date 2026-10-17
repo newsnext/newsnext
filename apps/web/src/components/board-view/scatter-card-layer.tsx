@@ -2,6 +2,7 @@ import type { PropsWithChildren, RefObject } from "react"
 import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
 import { cn } from "@newsnext/ui/lib/utils"
 import { useEffectEvent, useLayoutEffect, useRef } from "react"
+import { isDesktopStarting } from "@/lib/desktop"
 
 const TRANSITION_OPTIONS: KeyframeAnimationOptions = {
   duration: 480,
@@ -181,6 +182,11 @@ export function ScatterCardLayer({
     if (!root) return
     const outgoing = state === "outgoing"
     if (!outgoing && !ready) return
+    if (!outgoing && isDesktopStarting()) {
+      motionRef.current = { state, animations: [] }
+      completeTransition(false)
+      return
+    }
 
     let motion = motionRef.current
     if (motion?.state !== state) {

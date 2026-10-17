@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { ScrollProgressProvider } from "@/components/common/scroll-progress-provider"
 import { Header } from "@/components/header"
 import { ExternalRssRadarDialog } from "@/components/radar/external-rss-radar-dialog"
+import { useDesktopReady } from "@/hooks/use-desktop-ready"
 import { useI18n } from "@/hooks/use-i18n"
 import { boardsAtom } from "@/store/board"
 import { currentBoardIdAtom } from "@/store/settings"
@@ -17,6 +18,7 @@ export const Route = createRootRouteWithContext<{
 })
 
 function NotFoundComponent() {
+  useDesktopReady(true)
   const { t } = useI18n()
   return <div>{t("notFound")}</div>
 }

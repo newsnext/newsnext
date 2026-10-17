@@ -2,7 +2,7 @@ import type { ElementEventBasePayload } from "@atlaskit/pragmatic-drag-and-drop/
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react"
 import type { ResizeAxis, WidgetDropTarget, WidgetSlotFrame } from "./widget-layout"
 import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { DndContext } from "@/hooks/use-dnd-context"
 import { useI18n } from "@/hooks/use-i18n"
 import { isSortableData } from "@/lib/board"
@@ -86,9 +86,10 @@ export function SortableWidgetGrid({ children, enabled, label, nodes, onLayoutCh
     resizePreview ? resizePreview.top + resizePreview.height : 0,
   )
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = containerRef.current
     if (!element) return
+    setAvailableWidth(element.clientWidth)
     const observer = new ResizeObserver(([entry]) => {
       if (!entry) return
       const width = entry.contentRect.width

@@ -1,0 +1,101 @@
+import type { ClientEvent, DesktopConnection } from "@newsnext/application/transport"
+import type { DesktopDaemon } from "../src/daemon.ts"
+import type { DesktopRPC } from "../src/rpc-schema.ts"
+import assert from "node:assert/strict"
+import { readFile } from "node:fs/promises"
+import { join } from "node:path"
+import { runInNewContext } from "node:vm"
+import { defineElectrobunRPC } from "../.hutch/devkit/api/shared/rpc.ts"
+import { ClientSession } from "../src/client-session.ts"
+import { WindowReadiness } from "../src/window-readiness.ts"
+
+/** Exercises the packaged preload and Electrobun wire format without a browser. */
+export async function verifyRPC(resources: string, daemon: DesktopDaemon): Promise<void> {
+  let receive: (packet: unknown) => void = () => {
+    throw new Error("Host transport is unavailable")
+  }
+  const page = Object.assign(new EventTarget(), {
+    __electrobun: {} as { receiveMessageFromHost?: (packet: unknown) => void },
+    __NEWSNEXT_DESKTOP__: undefined as Promise<DesktopConnection> | undefined,
+    __electrobunHostBridge: { postMessage: (packet: string) => {
+      queueMicrotask(() => receive(JSON.parse(packet)))
+    } },
+  })
+  let session: ClientSession
+  const readiness = new WindowReadiness(() => {}, (error) => {
+    throw error
+  })
+  const rpc = defineElectrobunRPC<DesktopRPC, "bun">("bun", {
+    maxRequestTime: 5000,
+    handlers: {
+      requests: {
+        connect: async ({ id }) => {
+          const connection = await session.connect()
+          readiness.start(id)
+          return { id, ...connection }
+        },
+        request: async input => ({ id: input.id, response: await session.request(input) }),
+        rendered: ({ id, error }) => readiness.complete(id, error),
+      },
+      messages: { cancel: ({ id }) => session.cancel(id) },
+    },
+  })
+  session = new ClientSession(daemon, (event) => {
+    void rpc.send.event(event)
+  })
+  rpc.setTransport({
+    registerHandler(handler) {
+      receive = handler
+    },
+    send(packet) {
+      queueMicrotask(() => page.__electrobun.receiveMessageFromHost?.(JSON.parse(JSON.stringify(packet))))
+    },
+  })
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    runInNewContext(await readFile(join(resources, "app", "desktop-bridge.js"), "utf8"), {
+      window: page,
+      crypto: globalThis.crypto,
+      console,
+      Promise,
+      DOMException,
+      WebSocket,
+      Blob,
+      performance,
+      setTimeout,
+      clearTimeout,
+    })
+    const connection = await Promise.race([
+      page.__NEWSNEXT_DESKTOP__!,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error("Desktop RPC handshake timed out")), 5000)
+      }),
+    ])
+    clearTimeout(timer)
+    assert.equal(readiness.state, "loading")
+    await connection.rendered()
+    assert.equal(readiness.state, "ready")
+    assert.equal(connection.backend, await daemon.connect())
+    const state = await connection.transport.request({ type: "call", method: "app.state" })
+    assert.deepEqual(state, JSON.parse(JSON.stringify(await daemon.client.request({ type: "call", method: "app.state" }, { origin: connection.backend, signal: new AbortController().signal }))))
+    const frames = await connection.transport.request({ type: "insight", input: { version: 1, method: "actions.list" } })
+    assert.ok(Array.isArray(frames))
+    await assert.rejects(() => connection.transport.request({ type: "call", method: "stop" }), /Method unavailable/)
+    const events: ClientEvent[] = []
+    const unsubscribe = connection.transport.subscribe(event => events.push(event))
+    daemon.client.application.app.emit("event", { name: "verify.event", payload: { value: 42 } })
+    await new Promise(resolve => setTimeout(resolve, 0))
+    assert.deepEqual(events, [{ name: "verify.event", payload: { value: 42 } }])
+    unsubscribe()
+    const controller = new AbortController()
+    const canceled = connection.transport.request({ type: "call", method: "app.state" }, controller.signal)
+    controller.abort(new DOMException("Canceled", "AbortError"))
+    await assert.rejects(canceled, /Canceled/)
+    console.log("Packaged desktop RPC handshake, application calls, SDK frames, errors, events and cancellation verified")
+  } finally {
+    clearTimeout(timer)
+    page.dispatchEvent(new Event("pagehide"))
+    session.dispose()
+    readiness.dispose()
+  }
+}

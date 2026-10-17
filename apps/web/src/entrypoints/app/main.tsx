@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query"
-import { createBrowserHistory, createRouter, RouterProvider } from "@tanstack/react-router"
+import { createBrowserHistory, createHashHistory, createRouter, RouterProvider } from "@tanstack/react-router"
 import { AppProvider } from "@/components/app-provider"
+import { isDesktop, notifyDesktopRendered } from "@/lib/desktop"
 import { stageExternalRssRadarIntent } from "@/lib/radar"
 import { renderPersistentReactRoot } from "@/lib/react-root"
 import { syncThemeFavicon, THEME_COLOR_KEY } from "@/lib/utils/swith-theme"
@@ -20,7 +21,7 @@ if (externalRssLocation) {
 }
 
 const queryClient = new QueryClient()
-const browserHistory = createBrowserHistory()
+const browserHistory = isDesktop() ? createHashHistory() : createBrowserHistory()
 // Board views restore scroll after their content mounts, including Layer-only changes.
 window.history.scrollRestoration = "manual"
 const router = createRouter({
@@ -61,4 +62,7 @@ async function renderApp(): Promise<void> {
   renderPersistentReactRoot(rootElement, <App />)
 }
 
-void renderApp()
+void renderApp().catch((error) => {
+  console.error(error)
+  if (isDesktop()) void notifyDesktopRendered(String(error)).catch(console.error)
+})

@@ -1,7 +1,8 @@
 import { useParams, useSearch } from "@tanstack/react-router"
 import { useAtomValueRawSync, useSetAtom } from "jotai"
-import { useEffect } from "react"
+import { useEffect, useLayoutEffect } from "react"
 import { BoardView } from "@/components/board-view"
+import { useDesktopReady } from "@/hooks/use-desktop-ready"
 import { handleThemeSwitch } from "@/lib/utils/swith-theme"
 import { boardsAtom } from "@/store/board"
 import { currentBoardIdAtom } from "@/store/settings"
@@ -14,7 +15,8 @@ export function BoardIdComponent() {
   const setCurrentBoardId = useSetAtom(currentBoardIdAtom)
   const board = boards.find(board => board.id === boardId)
   const boardCardIds = board?.nowLayer.liveCards
-  useEffect(() => {
+  useDesktopReady(!board)
+  useLayoutEffect(() => {
     document.title = board ? `NewsNext | ${board.name}` : "NewsNext"
     if (board) {
       handleThemeSwitch(board.color)

@@ -63,6 +63,6 @@ describe("widget SDK messages", () => {
 })
 
 it("preserves domain codes from RPC errors for SDK consumers", () => {
-  const error = Object.assign(new Error("Stream cancelled"), { code: -32000, data: { code: "SDK_REQUEST_CANCELLED" } })
+  const error = Object.assign(new Error("Stream cancelled"), { code: "SDK_REQUEST_CANCELLED" })
   expect(sdkErrorFrame(error)).toEqual({ version: 1, type: "error", error: { code: "SDK_REQUEST_CANCELLED", message: "Stream cancelled" } })
 })

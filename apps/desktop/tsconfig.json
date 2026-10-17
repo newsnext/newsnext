@@ -4,6 +4,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "paths": {
+      "electrobun/browser": ["./.hutch/devkit/api/browser/index.ts"],
       "electrobun": [
         "./.hutch/devkit/api/sdks/main/index.ts"
       ],

@@ -1,4 +1,5 @@
 import type { startDaemon as StartDaemon } from "../../cli/src/daemon.ts"
+import { randomBytes } from "node:crypto"
 import { homedir } from "node:os"
 import { join, resolve } from "node:path"
 import process from "node:process"
@@ -10,6 +11,7 @@ import { endpointPath, scopedIpcName } from "../../cli/src/ipc.ts"
 // The daemon is a reusable module in this Bun process. Its own bundle keeps
 // Worker, SDK and Web asset URLs relative to the packaged daemon directory.
 export class DesktopDaemon {
+  readonly token = randomBytes(32).toString("base64url")
   readonly config: ReturnType<typeof configFor>
   readonly closed: Promise<void>
   private resolveClosed!: () => void
@@ -18,6 +20,11 @@ export class DesktopDaemon {
   private starting?: Promise<string>
   private closing = false
   private restarting?: Promise<string>
+
+  get client() {
+    if (!this.service) throw new Error("Desktop daemon is not connected")
+    return this.service.client
+  }
 
   constructor(resources: string, production: boolean) {
     const root = resolve(process.env.NEWSNEXT_CONFIG_DIR ?? join(homedir(), ".config", production ? "newsnext-app" : "newsnext-app.dev"))
@@ -41,7 +48,7 @@ export class DesktopDaemon {
   private async start(): Promise<string> {
     const { startDaemon } = await import(pathToFileURL(this.modulePath).href) as { startDaemon: typeof StartDaemon }
     if (this.closing) throw new Error("NewsNext is closing")
-    this.service = await startDaemon({ ...this.config, onStop: () => pauseDesktop(this.config.root) })
+    this.service = await startDaemon({ ...this.config, desktopToken: this.token, onStop: () => pauseDesktop(this.config.root) })
     void this.service.closed.then(() => {
       if (!this.restarting) this.resolveClosed()
     })

@@ -5,7 +5,7 @@ export default {
   build: {
     mainProcess: "bun",
     bun: { entrypoint: "src/index.ts" },
-    copy: { "../cli/dist": "daemon", ".generated/tray.png": "tray.png" },
+    copy: { "../cli/dist": "daemon", ".generated/tray.png": "tray.png", ".generated/bridge.js": "desktop-bridge.js" },
     mac: { bundleCEF: false, icons: ".generated/icon.iconset", createDmg: false },
     win: { bundleCEF: false, icon: ".generated/icon.png" },
     linux: { bundleCEF: false, icon: ".generated/icon.png" },

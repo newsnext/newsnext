@@ -1,4 +1,5 @@
 import type { IncomingMessage, Server, ServerResponse } from "node:http"
+import type { ApplicationClient } from "./application-client.ts"
 import type { Application } from "./application.ts"
 import { Buffer } from "node:buffer"
 import { randomBytes, timingSafeEqual } from "node:crypto"
@@ -8,10 +9,8 @@ import { isIP } from "node:net"
 import { extname, join, resolve, sep } from "node:path"
 import process from "node:process"
 import { fileURLToPath } from "node:url"
-import { actionContracts } from "@newsnext/sdk/actions"
 import { errorInfo } from "./errors.ts"
 import { readBounded, safeFile } from "./files.ts"
-import { sdkStream } from "./sdk.ts"
 
 interface EmbedContext {
   workerId: string
@@ -32,6 +31,9 @@ const equal = (left: string, right: string): boolean => {
 const contentTypes: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".woff2": "font/woff2" }
 export class WebServer {
   readonly application: Application
+  private readonly desktopToken?: string
+  private readonly client: ApplicationClient
+  private unsubscribe?: () => void
   private server?: Server
   private secret = ""
   private anonymousSession: Session = { expiresAt: Number.POSITIVE_INFINITY }
@@ -46,8 +48,11 @@ export class WebServer {
   port = 0
   url = ""
   requireToken = false
-  constructor(application: Application) {
-    this.application = application
+  constructor(client: ApplicationClient, desktopToken?: string) {
+    this.client = client
+    this.application = client.application
+    this.desktopToken = desktopToken
+    if (desktopToken) this.sessions.set(desktopToken, { expiresAt: Number.POSITIVE_INFINITY })
   }
 
   async start(): Promise<void> {
@@ -111,12 +116,7 @@ export class WebServer {
       this.tickets.set(token, { expiresAt: Date.now() + 30000, context })
       return { url: `${this.url}/radar.html#ticket=${token}` }
     }
-    this.application.app.on("event", this.broadcast)
-    this.application.workers.on("changed", this.connectionChanged)
-  }
-
-  private connectionChanged = (): void => {
-    this.broadcast({ name: "daemon.statusChanged", payload: {} })
+    this.unsubscribe = this.client.subscribe(this.broadcast)
   }
 
   private broadcast = (event: unknown): void => {
@@ -188,13 +188,16 @@ export class WebServer {
     res.setHeader("X-Content-Type-Options", "nosniff")
     res.setHeader("Referrer-Policy", "no-referrer")
     if (path.startsWith("/api/")) {
-      // The hosted Web app connects directly to this daemon; keep its origin explicit.
-      if (req.headers.origin && req.headers.origin !== origin && req.headers.origin !== "https://web.newsnext.app") {
+      // Local WebViews may serialize their custom scheme origin as null.
+      // Only the desktop host receives this per-process session through preload.
+      const desktopOrigin = Boolean(this.desktopToken && ["null", "views://web"].includes(req.headers.origin ?? ""))
+      const hostedOrigin = req.headers.origin === "https://web.newsnext.app"
+      if (req.headers.origin && req.headers.origin !== origin && !hostedOrigin && !desktopOrigin) {
         this.json(res, 403, { error: { message: "Origin rejected" } })
         return
       }
-      if (req.headers.origin === "https://web.newsnext.app") {
-        res.setHeader("Access-Control-Allow-Origin", req.headers.origin)
+      if (hostedOrigin || desktopOrigin) {
+        res.setHeader("Access-Control-Allow-Origin", req.headers.origin!)
         res.setHeader("Vary", "Origin")
         if (req.method === "OPTIONS") {
           const method = req.headers["access-control-request-method"]
@@ -209,6 +212,10 @@ export class WebServer {
           res.writeHead(204).end()
           return
         }
+      }
+      if (desktopOrigin && !equal(req.headers.authorization ?? "", `Bearer ${this.desktopToken}`)) {
+        this.json(res, 403, { error: { message: "Desktop session required" } })
+        return
       }
       if (req.method === "POST" && req.headers["x-newsnext-client"] !== "web") {
         this.json(res, 403, { error: { message: "Missing client header" } })
@@ -301,42 +308,13 @@ export class WebServer {
         res.end(image.body)
         return
       }
-      if (path === "/api/rpc") {
+      if (path === "/api/rpc" || path === "/api/insight") {
         const input = await this.body(req)
-        const params = input.params && typeof input.params === "object" && !Array.isArray(input.params) ? input.params as Record<string, unknown> : {}
-        if (input.method === "app.radar") {
-          if (!session.context)
-            throw new Error("Radar requires an extension popup context")
-          const result = await this.application.app.radar(session.context.workerId, session.context)
-          this.json(res, 200, { result })
-          return
-        }
-        if (typeof input.method !== "string" || !input.method.startsWith("app."))
-          throw new Error("Method unavailable to web clients")
-        let result = await this.application.app.call(input.method, params, controller.signal)
-        if (input.method === "app.action" && params.name === "daemon.getStatus") {
-          result = { ...result as Record<string, unknown>, insightServerOrigin: origin }
-        }
-        if (input.method === "app.action" && params.name === "daemon.getInsights") {
-          result = this.application.insights.entries.map(entry => entry.url ? { ...entry, url: new URL(entry.url, origin).href } : entry)
-        }
+        const request = path === "/api/rpc"
+          ? { type: "call" as const, method: input.method as string, params: input.params }
+          : { type: "insight" as const, input }
+        const result = await this.client.request(request, { origin, signal: controller.signal, popup: session.context })
         this.json(res, 200, { result })
-        return
-      }
-      if (path === "/api/insight") {
-        const input = await this.body(req)
-        const allowed = new Set(["history.query", "history.search", "liveWidgets.data", "liveWidgets.readSnapshot", "actions.list", "actions.execute"])
-        if (!allowed.has(String(input.method)))
-          throw new Error("Widget SDK method is not permitted")
-        if (input.method === "actions.execute") {
-          const contract = Object.values(actionContracts).find(contract => contract.name === input.name)
-          if (contract?.kind !== "query")
-            throw new Error("Widget SDK only permits query Actions")
-        }
-        const frames = []
-        for await (const frame of sdkStream(input, { call: (method, params, options) => this.application.call(method, params, { signal: options.signal }), signal: controller.signal }))
-          frames.push(frame)
-        this.json(res, 200, { result: frames })
         return
       }
       res.writeHead(404).end()
@@ -405,8 +383,8 @@ export class WebServer {
 
   async close(): Promise<void> {
     this.application.webUrl = ""
-    this.application.app.off("event", this.broadcast)
-    this.application.workers.off("changed", this.connectionChanged)
+    this.unsubscribe?.()
+    this.unsubscribe = undefined
     for (const stream of this.streams)
       stream.end()
     this.streams.clear()
