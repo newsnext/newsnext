@@ -275,6 +275,15 @@ export class WebServer {
       }
       const controller = new AbortController()
       res.once("close", () => controller.abort())
+      if (path === "/api/image") {
+        const input = await this.body(req)
+        if (typeof input.url !== "string" || input.url.length > 16384)
+          throw new Error("Invalid image URL")
+        const image = await this.application.app.image(input.url, AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]))
+        res.writeHead(200, { "Content-Type": image.type, "Content-Length": image.body.length, "Cache-Control": "no-store", "Content-Security-Policy": "sandbox; default-src 'none'" })
+        res.end(image.body)
+        return
+      }
       if (path === "/api/rpc") {
         const input = await this.body(req)
         const params = input.params && typeof input.params === "object" && !Array.isArray(input.params) ? input.params as Record<string, unknown> : {}

@@ -24,6 +24,7 @@ import Value from "typebox/value"
 import { DAEMON_VERSION } from "./config.ts"
 import { AppError } from "./errors.ts"
 import { createId, fingerprint } from "./identity.ts"
+import { imageRequestHeaders } from "./image-request.ts"
 import { bindLocalSourceProvider, createLocalSourceLoader, setLocalSourceHost } from "./local-source-runner.ts"
 import { toNativeWorkspaceData } from "./workspace-data.ts"
 import { validateWorkspace } from "./workspace.ts"
@@ -154,8 +155,41 @@ export class AppService extends EventEmitter {
     return this.state.fetchEnvironment
   }
 
+  async image(input: string, signal: AbortSignal): Promise<{ type: string, body: Buffer }> {
+    let url = new URL(input)
+    const rules = Object.values(this.catalog).flatMap(source => source.requestRules ?? [])
+    for (let redirects = 0; redirects <= 5; redirects++) {
+      const headers = imageRequestHeaders(url, rules)
+      const response = await globalThis.fetch(url, { headers, redirect: "manual", signal })
+      if ([301, 302, 303, 307, 308].includes(response.status)) {
+        await response.body?.cancel()
+        const location = response.headers.get("location")
+        if (!location)
+          throw new Error("Image redirect has no location")
+        url = new URL(location, url)
+        continue
+      }
+      const type = response.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase() ?? ""
+      const limit = 16 * 1024 * 1024
+      if (!response.ok || !type.startsWith("image/") || Number(response.headers.get("content-length")) > limit) {
+        await response.body?.cancel()
+        throw new Error(`Image request failed (${response.status}) or is not a supported image`)
+      }
+      const chunks: Buffer[] = []
+      let size = 0
+      for await (const chunk of response.body ?? []) {
+        size += chunk.length
+        if (size > limit)
+          throw new Error("Image exceeds size limit")
+        chunks.push(Buffer.from(chunk))
+      }
+      return { type, body: Buffer.concat(chunks) }
+    }
+    throw new Error("Too many image redirects")
+  }
+
   async refreshSources(): Promise<void> {
-    // All registry and local Providers share discovery and callback execution.
+    // Built-in and local Providers share discovery and callback execution.
     const bundled: SourceCatalog = {}
     for (const [providerId, local] of this.application.catalog.providers) {
       try {

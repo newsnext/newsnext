@@ -1,19 +1,43 @@
-import { useState } from "react"
+import { createContext, use, useEffect, useState } from "react"
 import { cn } from "../lib/utils"
+
+export const ImageProxyContext = createContext<((src: string, signal: AbortSignal) => Promise<Blob>) | undefined>(undefined)
 
 export interface ProxiedImageProps extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, "src"> {
   src: string
 }
 
-export function ProxiedImage({ src, className, onLoad, onError, ...props }: ProxiedImageProps): React.JSX.Element {
-  const [settledSrc, setSettledSrc] = useState("")
-  const settled = settledSrc === src
+export function ProxiedImage(props: ProxiedImageProps): React.JSX.Element {
+  return <ImageWithFallback key={props.src} {...props} />
+}
+
+function ImageWithFallback({ src, className, onLoad, onError, ...props }: ProxiedImageProps): React.JSX.Element {
+  const [settled, setSettled] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [proxySrc, setProxySrc] = useState<string>()
+  const loadProxyImage = use(ImageProxyContext)
+  const imageSrc = proxySrc ?? src
+
+  useEffect(() => {
+    if (!failed || !loadProxyImage || !/^https?:\/\//i.test(src)) return
+    const controller = new AbortController()
+    let objectUrl: string | undefined
+    void loadProxyImage(src, controller.signal).then((blob) => {
+      if (controller.signal.aborted) return
+      objectUrl = URL.createObjectURL(blob)
+      setProxySrc(objectUrl)
+    }).catch(() => {})
+    return () => {
+      controller.abort()
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [failed, loadProxyImage, src])
 
   return (
     <img
       referrerPolicy="no-referrer"
       alt=""
-      src={src}
+      src={imageSrc}
       loading="lazy"
       decoding="async"
       className={cn(
@@ -22,14 +46,16 @@ export function ProxiedImage({ src, className, onLoad, onError, ...props }: Prox
         className,
       )}
       onLoad={(event) => {
-        setSettledSrc(src)
+        setSettled(true)
         onLoad?.(event)
       }}
       onError={(event) => {
-        setSettledSrc(src)
+        if (!proxySrc && loadProxyImage) setFailed(true)
+        setSettled(true)
         onError?.(event)
       }}
       {...props}
+      srcSet={imageSrc === src ? props.srcSet : undefined}
     />
   )
 }

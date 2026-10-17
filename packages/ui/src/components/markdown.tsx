@@ -2,6 +2,7 @@ import type { Components } from "react-markdown"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { cn } from "../lib/utils"
+import { ProxiedImage } from "./proxied-image"
 
 export interface MarkdownProps {
   className?: string
@@ -9,7 +10,7 @@ export interface MarkdownProps {
 }
 
 const components: Components = {
-  img: ({ node: _node, ...props }) => <img {...props} loading="lazy" decoding="async" />,
+  img: ({ node: _node, src, ...props }) => typeof src === "string" ? <ProxiedImage {...props} src={src} /> : null,
 }
 
 /** Render GFM as React elements; embedded HTML is always discarded. */
