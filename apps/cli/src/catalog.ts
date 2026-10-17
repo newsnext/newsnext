@@ -10,7 +10,6 @@ import { basename, dirname, extname, join } from "node:path"
 import { watch } from "chokidar"
 import { directories, exists, fileHash, readJson, safeFile, validId } from "./files.ts"
 import { fingerprint } from "./identity.ts"
-import { registriesRoot, registrySourceRoots } from "./registries.ts"
 import { record, validateManifest, validateSchema } from "./validation.ts"
 
 export interface Provider { wire: JsonObject, entry?: string, revision: string, hashes: Map<string, string | null> }
@@ -87,11 +86,6 @@ export class Catalog extends EventEmitter {
       const providers = await this.loadProviders(join(root.directory, "sources"))
       root.sources = [...providers.keys()]
       for (const [id, provider] of providers) {
-        if (!next.has(id)) next.set(id, provider)
-      }
-    }
-    for (const base of await registrySourceRoots(this.config)) {
-      for (const [id, provider] of await this.loadProviders(base)) {
         if (!next.has(id)) next.set(id, provider)
       }
     }
@@ -271,7 +265,7 @@ export class Catalog extends EventEmitter {
 
   async start() {
     if (this.watcher || this.closed) return
-    const roots = [this.config.sources, this.config.plugins, this.config.actions, this.config.insights, registriesRoot(this.config)]
+    const roots = [this.config.sources, this.config.plugins, this.config.actions, this.config.insights]
     // Establish watches before the first files can be added to an empty setup.
     await Promise.all(roots.map(root => mkdir(root, { recursive: true })))
     this.watcher = watch([...roots, ...(this.bundledSources ? [this.bundledSources] : [])], {

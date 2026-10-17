@@ -10,8 +10,8 @@
       "@/*": [
         "./src/*"
       ],
-      "@registry/*": [
-        "../../registry/*"
+      "@sources/*": [
+        "../../sources/*"
       ]
     },
     "types": [

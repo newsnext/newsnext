@@ -1,14 +1,14 @@
 # Source execution boundaries
 
 The SDK owns Provider definitions, validation, defaults, parameter resolution,
-loaders, normalization and presentation. `registry/` is a resource snapshot with a
-root `sources/` directory. It is not a workspace package.
+loaders, normalization and presentation. `sources/` contains the app's built-in
+Providers directly. It is not a workspace package.
 
-`apps/cli/src/catalog.ts` discovers local, plugin and synchronized registry
-Providers. `apps/cli/src/app-service.ts` resolves them through the SDK and adds the
-explicit bundled Providers. Precedence remains local standalone → plugin →
-registry → bundled; replacement is by whole Provider. Declarative and JavaScript
-Providers use the same resolver and output pipeline.
+`apps/cli/src/catalog.ts` discovers local, plugin and built-in Providers.
+`apps/cli/src/app-service.ts` resolves them through the SDK. Precedence is local
+standalone → plugin → built-in; replacement is by whole Provider. Registry
+management and synchronized registry loading are temporarily disabled.
+Declarative and JavaScript Providers use the same resolver and output pipeline.
 
 The daemon executes every Source pipeline. Local module callbacks stay in tracked
 JavaScript Workers; `local-source-runner.ts` binds those callbacks to the normal

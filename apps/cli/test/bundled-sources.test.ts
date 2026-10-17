@@ -6,7 +6,7 @@ import { encodeSourceResponse } from "@newsnext/sdk/source/local"
 import { expect, it } from "vitest"
 import { browser, fixture, write } from "./helpers.ts"
 
-it("loads the complete bundled registry and resolves popup Radar through its issuing browser", async () => {
+it("loads the complete built-in Source directory and resolves popup Radar through its issuing browser", async () => {
   await fixture(async ({ endpoint, daemon }) => {
     const sources = await daemon.application.app.action("source.list", {}) as SourceDescriptor[]
     expect(sources).toHaveLength(71)

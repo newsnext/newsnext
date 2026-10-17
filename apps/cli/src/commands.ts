@@ -9,11 +9,6 @@ const commands: Record<string, Command> = {
   "doctor": { usage: "doctor [--production] [--host-name NAME]", min: 1, max: 1, flags: ["host-name"] },
   "log": { usage: "log", min: 1, max: 1, details: "Follow logs continuously and reconnect after daemon restarts." },
   "eval": { usage: "eval [SCRIPT] [--timeout SECONDS]", min: 1, max: 2, details: "Quote the script as one argument, or pipe JavaScript to stdin." },
-  "registry": { usage: "registry add NAME URL | registry list [NAME] | registry update [NAME] | registry remove NAME", min: 2, max: 4 },
-  "registry add": { usage: "registry add NAME URL_OR_DIRECTORY [--ref BRANCH_OR_TAG]", min: 4, max: 4, flags: ["ref"], details: "Register a Git URL or local directory and enable all Providers in its required root sources/ directory." },
-  "registry list": { usage: "registry list [NAME]", min: 2, max: 3, details: "List registries, or show one registry's available Source Providers." },
-  "registry update": { usage: "registry update [NAME]", min: 2, max: 3, details: "Refresh registries and reconcile their Sources. Locally edited managed files are preserved by refusing the update." },
-  "registry remove": { usage: "registry remove NAME", min: 3, max: 3, details: "Remove a registry and its Sources." },
   "action": { usage: "action list | action run NAME_OR_DIRECTORY --input JSON", min: 2, max: 3 },
   "action list": { usage: "action list", min: 2, max: 2, details: "List standalone and installed plugin Actions." },
   "action run": { usage: "action run NAME_OR_DIRECTORY --input JSON [--timeout SECONDS]", min: 3, max: 3, flags: ["input"], details: "Use an installed name (echo, codex.translateBatch) or an explicit path (./my-action)." },
@@ -32,10 +27,11 @@ const commands: Record<string, Command> = {
   "native-host": { usage: "native-host", min: 1, max: Infinity },
   "__sdk": { usage: "__sdk", min: 1, max: 1 },
 }
-const specificFlags = new Set(["host", "port", "wait-ready", "input", "run", "param", "preset", "force", "current-dir", "host-name", "from", "ref"])
-const commandGroups = ["action", "insight", "db", "registry"]
+const specificFlags = new Set(["host", "port", "wait-ready", "input", "run", "param", "preset", "force", "current-dir", "host-name", "from"])
+const commandGroups = ["action", "insight", "db"]
 function resolveCommand(positionals: string[], help: boolean) {
   const name = positionals[0] ?? ""
+  if (name === "registry") throw new Error("Registry management is temporarily disabled; built-in Sources are maintained in sources/")
   const key = commandGroups.includes(name) && positionals[1] ? `${name} ${positionals[1]}` : name
   const command = commands[key]
   if (!command) throw new Error(`Unknown command: ${key}`)

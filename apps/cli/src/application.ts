@@ -13,7 +13,6 @@ import { AppError, errorInfo, invalid } from "./errors.ts"
 import { Insights } from "./insights.ts"
 import { executeLocalSourceContext } from "./local-source-runner.ts"
 import { Logs } from "./logs.ts"
-import { Registries } from "./registries.ts"
 import { Runtime } from "./runtime.ts"
 import { boolean, object, parse, record, shape, str, strings, uint } from "./validation.ts"
 import { Workers } from "./workers.ts"
@@ -36,14 +35,12 @@ export class Application {
   readonly catalog: Catalog
   readonly insights: Insights
   readonly collection: Collection
-  readonly registries: Registries
   readonly startedAt = Date.now()
   webUrl = ""
   private background = new Set<Promise<unknown>>()
   private closed = false
   private constructor(config: Config, database: Database) {
     this.config = config
-    this.registries = new Registries(config)
     this.database = database
     this.logs = new Logs(config.logs)
     this.workers = new Workers(this.logs)
@@ -104,14 +101,7 @@ export class Application {
         return this.app.issueEmbed({ workerId: client.worker.id, ...params })
       }
       case "registry.manage": {
-        const params = parse<{ operation: string, name?: string, url?: string, ref?: string }>(method, shape({ operation: { enum: ["list", "add", "update", "remove"] }, name: str, url: str, ref: str }, ["operation"]), input)
-        if (["add", "remove"].includes(params.operation) && !params.name) invalid("Registry name is required")
-        if (params.operation === "add" && !params.url) invalid("Registry URL is required")
-        const result = await this.registries.run(params.operation, params)
-        if (!this.closed && params.operation !== "list") {
-          await this.catalog.refresh()
-        }
-        return result
+        throw new AppError("REGISTRY_DISABLED", "Registry management is temporarily disabled; built-in Sources are maintained in sources/")
       }
       case "status": { parse("status", shape({}), input)
         return { capabilities: CAPABILITIES, daemonVersion: DAEMON_VERSION, pid: process.pid, protocolVersion: PROTOCOL_VERSION, startedAt: this.startedAt, workers: [...this.workers.clients.values()].map(client => client.worker).sort((a, b) => a.id.localeCompare(b.id)), workspace: this.workers.snapshot(), webUrl: this.webUrl, localSources: this.catalog.localSources() } }
@@ -206,7 +196,6 @@ export class Application {
     await this.collection.close()
     await this.app.close()
     this.workers.close()
-    await this.registries.close()
     await this.catalog.close()
     await this.runtime.close()
     await this.insights.close()

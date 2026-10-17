@@ -89,7 +89,7 @@ try {
   await eventually(async () => ((await rpcCall(endpoint, "status")) as { workers: unknown[] }).workers.length === 0)
   await cli(["restart", "--wait-ready", "10"])
   assert.equal((await cli(["eval", "return 42"])), 42)
-  console.log("Compiled CLI, complete bundled registry, Action discovery, SDK eval, daemon Source/browser bridge, four Insight presets and restart verified")
+  console.log("Compiled CLI, complete built-in Source directory, Action discovery, SDK eval, daemon Source/browser bridge, four Insight presets and restart verified")
 } finally {
   worker?.peer.destroy()
   await cli(["stop"]).catch(() => {})

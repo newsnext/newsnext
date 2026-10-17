@@ -13,7 +13,7 @@ export const assetRoot = new URL(import.meta.url.endsWith(".ts") ? "../vendor/" 
 export const assetPath = (name: string) => fileURLToPath(new URL(name, assetRoot))
 export const localAssetRoot = new URL(import.meta.url.endsWith(".ts") ? "../assets/" : "./assets/", import.meta.url)
 export const localAssetPath = (name: string) => fileURLToPath(new URL(name, localAssetRoot))
-export const bundledSourcesPath = fileURLToPath(new URL(import.meta.url.endsWith(".ts") ? "../../../registry/sources/" : "./registry/sources/", import.meta.url))
+export const bundledSourcesPath = fileURLToPath(new URL(import.meta.url.endsWith(".ts") ? "../../../sources/" : "./sources/", import.meta.url))
 export { PROTOCOL_VERSION } from "../vendor/native-protocol.ts"
 export const DAEMON_VERSION = packageJson.version
 export const CAPABILITIES = ["actions", "history", "historySearch", "rankingHistory", "collectionStatus", "collectionStatusPush", "logsPush", "insightServer", "insightData", "workspaceSync", "localSources", "restart"]

@@ -16,7 +16,7 @@ Field semantics live as TSDoc on the types — links below.
   `core/capabilities.ts`. Radar matching: `sdk/src/models/source.ts:SourceRadarRule`
   + `sdk/src/source/core/radar.ts`. Validation/errors:
   `registry/validation.ts`, `core/source-error.ts`, `core/limits.ts`.
-- Internals: see `SOURCE_ARCHITECTURE.md`. Real examples: `../registry/sources/*`.
+- Internals: see `SOURCE_ARCHITECTURE.md`. Real examples: `../sources/*`.
 
 ## Quick start
 
@@ -43,8 +43,8 @@ export default {
 - JSON for declarative loaders, JavaScript for custom loaders/helpers.
   Filename (or parent dir of nested `index.js`) becomes the provider ID;
   one provider uses one format.
-  Validate locally with `bun run registry:validate`; no registry build is required.
-  Providers under `registry/sources` are packaged with the CLI and scanned by
+  Validate locally with `bun run sources:validate`; no registry build is required.
+  Providers under `sources` are packaged with the CLI and scanned by
   the daemon; browser-side Provider imports are unnecessary.
 - Source IDs are `<provider>:<source>`.
 
@@ -92,7 +92,7 @@ Providers as a whole. See [Source Architecture](SOURCE_ARCHITECTURE.md).
   One page = multiple sources → one Radar rule per source. Original +
   translation → param switch, selected variant as title, other in
   `content.text`.
-- Verify with registry build + typecheck + tests; error codes live beside
+- Verify with `bun run sources:validate`, typecheck and tests; error codes live beside
   `registry/validation.ts` and `core/source-error.ts`.
 - Keep templates for interpolation and `??`/`||` fallback and `url_path`/`url_query` encoding; tags are rejected. Use `loader.query`
   for query parameters and field `transform` for value conversion; use JMESPath

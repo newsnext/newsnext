@@ -20,7 +20,6 @@ const help = `NewsNext TypeScript daemon and command-line tools
   log                                  Follow daemon logs across restarts
   doctor                               Diagnose runtime, database and browser setup
   eval [SCRIPT]                        Evaluate JavaScript with the local SDK
-  registry add NAME URL | list [NAME] | update [NAME] | remove NAME
   action list | run NAME_OR_DIRECTORY --input JSON
   insight list | create ID --preset PRESET | validate [ID] --run
   install-native-host [BROWSER ...]     Register the JS bridge explicitly
@@ -98,7 +97,6 @@ async function main() {
     "production": { type: "boolean" },
     "host-name": { type: "string" },
     "wait-ready": { type: "string" },
-    "ref": { type: "string" },
   } })
   const command = positionals[0] ?? "help"
   if (values.version) {
@@ -113,7 +111,7 @@ async function main() {
   const suppliedRoot = values["config-dir"] ?? process.env.NEWSNEXT_CONFIG_DIR
   const defaultRoot = resolve(suppliedRoot ?? join(homedir(), ".config", values.production ? "newsnext-app" : "newsnext-app.dev"))
   const database = resolve(values.db ?? join(defaultRoot, "newsnext.history.db"))
-  const config = configFor(database, "", { root: suppliedRoot ?? (values.db ? undefined : defaultRoot), production: values.production, create: values.create ?? (command === "registry" && !values.readonly), readonly: values.readonly })
+  const config = configFor(database, "", { root: suppliedRoot ?? (values.db ? undefined : defaultRoot), production: values.production, create: values.create, readonly: values.readonly })
   const name = values["ipc-name"] ?? process.env.NEWSNEXT_JS_IPC_NAME ?? scopedIpcName(database, config.root, values.production)
   const endpoint = endpointPath(name)
   config.endpoint = endpoint
@@ -188,13 +186,6 @@ async function main() {
     const result = await call("javascript.eval", { script, timeoutMs, pretty: values.pretty ?? false }) as { stdout: string, stderr: string }
     process.stdout.write(result.stdout)
     process.stderr.write(result.stderr)
-    return
-  }
-  if (command === "registry") {
-    const operation = positionals[1]!
-    const supplied = positionals[3]
-    const url = supplied && !/^(?:https?:\/\/|ssh:\/\/|file:\/\/|git@)/.test(supplied) ? resolve(supplied) : supplied
-    print(await call("registry.manage", { operation, ...(positionals[2] ? { name: positionals[2] } : {}), ...(url ? { url } : {}), ...(values.ref ? { ref: values.ref } : {}) }))
     return
   }
   if (command === "history" || command === "search") {

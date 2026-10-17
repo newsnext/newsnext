@@ -85,13 +85,12 @@ it("custom Native Messaging hosts keep separate launchers and reject invalid nam
   }
 })
 
-it("manages registry Sources while preserving local plugins, Actions and Insights", async () => {
+it("ignores synchronized registries while preserving local plugins, Actions and Insights", async () => {
   const temporary = await mkdtemp(join(tmpdir(), "newsnext-registry-cli-"))
   const root = join(temporary, "config")
-  const repository = join(temporary, "registry")
   await mkdir(root, { recursive: true })
   await write(join(root, "registries.json"), { registries: {}, sources: {} })
-  await write(join(repository, "sources/shared.json"), { title: "Registry", color: "slate", sources: { feed: { loader: { type: "rss", url: "https://example.com/feed" } } } })
+  await write(join(root, "runtime/registries/official/sources/shared.json"), { title: "Registry", color: "slate", sources: { feed: { loader: { type: "rss", url: "https://example.com/feed" } } } })
   await write(join(root, "plugins/demo/plugin.json"), { name: "Demo" })
   await write(join(root, "plugins/demo/sources/plugin-only.json"), { title: "Plugin", color: "slate", sources: { feed: { loader: { type: "rss", url: "https://example.com/plugin" } } } })
   await write(join(root, "plugins/demo/lib/identity.mjs"), "export const identity = value => value")
@@ -99,39 +98,36 @@ it("manages registry Sources while preserving local plugins, Actions and Insight
   await write(join(root, "plugins/demo/actions/echo/index.mjs"), "import { identity } from '../../lib/identity.mjs'; export default async input => identity(input)")
   await write(join(root, "plugins/demo/insights/sample/insight.json"), { title: "Sample" })
   try {
-    await cli(root, ["registry", "add", "official", repository])
+    await cli(root, ["start", "--create"])
     let status = await cli<{ localSources: Record<string, { provider: { title: string } }> }>(root, ["rpc", "status"])
-    expect(status.localSources.shared!.provider.title).toBe("Registry")
-    await write(join(root, "plugins/demo/sources/shared.json"), { title: "Plugin override", sources: {} })
-    await cli(root, ["registry", "update", "official"])
+    expect(status.localSources.shared).toBeUndefined()
+    expect(await cli(root, ["rpc", "registry.manage", JSON.stringify({ operation: "update", name: "official" })], { success: false })).toMatch(/temporarily disabled/)
+    await write(join(root, "plugins/demo/sources/shared.json"), { title: "Plugin override", color: "slate", sources: {} })
+    await cli(root, ["rpc", "catalog.reload"])
     status = await cli(root, ["rpc", "status"])
     expect(status.localSources.shared!.provider.title).toBe("Plugin override")
     await write(join(root, "sources/shared.json"), { title: "Private", color: "slate", sources: { feed: { loader: { type: "rss", url: "https://example.com/private" } } } })
-    await cli(root, ["registry", "update", "official"])
+    await cli(root, ["rpc", "catalog.reload"])
     status = await cli(root, ["rpc", "status"])
     expect(status.localSources.shared!.provider.title).toBe("Private")
     expect(status.localSources["plugin-only"]!.provider.title).toBe("Plugin")
     expect(await cli(root, ["action", "run", "demo.echo", "--input", "{\"value\":42}"])).toEqual({ value: 42 })
     expect(await cli(root, ["eval", "return await client.plugins.list()"])).toMatchObject([{ id: "demo" }])
     expect(await cli(root, ["insight", "list"])).toMatchObject([{ id: "sample" }])
-    await cli(root, ["registry", "remove", "official"])
-    expect(await cli(root, ["registry", "list"])).toEqual([])
-    status = await cli(root, ["rpc", "status"])
-    expect(status.localSources["plugin-only"]!.provider.title).toBe("Plugin")
-    expect(status.localSources.shared!.provider.title).toBe("Private")
   } finally {
     await cli(root, ["stop"]).catch(() => {})
     await rm(temporary, { recursive: true, force: true })
   }
 }, 30000)
 
-it("lists the preconfigured official registry in a fresh configuration without fetching it", async () => {
+it("rejects registry commands without creating a daemon or configuration", async () => {
   const root = await mkdtemp(join(tmpdir(), "newsnext-default-registry-cli-"))
   try {
-    expect(await cli(root, ["registry", "list"])).toEqual([{ name: "official", url: "https://github.com/newsnext/registry" }])
+    for (const operation of [["list"], ["update", "official"], ["add", "other", "https://example.com/repo"], ["remove", "official"]])
+      expect(await cli(root, ["registry", ...operation], { success: false })).toMatch(/temporarily disabled/)
+    await expect(readFile(join(root, "newsnext.history.db"))).rejects.toThrow()
     await expect(readFile(join(root, "registries.json"))).rejects.toThrow()
   } finally {
-    await cli(root, ["stop"]).catch(() => {})
     await rm(root, { recursive: true, force: true })
   }
 })

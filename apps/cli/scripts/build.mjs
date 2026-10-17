@@ -17,7 +17,7 @@ for (const name of ["newsnext-sdk.mjs", "newsnext-source-runtime.mjs", "schemas"
 }
 await cp("../web/dist", "dist/web", { recursive: true })
 await cp("assets", "dist/assets", { recursive: true })
-await cp("../../registry/sources", "dist/registry/sources", { recursive: true })
+await cp("../../sources", "dist/sources", { recursive: true })
 run("bun", ["build", "src/tasks/worker.mjs", "--target=node", "--outfile=dist/tasks/worker.mjs", "--minify"])
 run("bun", ["build", "src/database/reader.mjs", "--target=node", "--outfile=dist/database/reader.mjs", "--minify", "--external=@tursodatabase/database"])
 await chmod("dist/cli.js", 0o755)

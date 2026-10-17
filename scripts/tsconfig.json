@@ -1,4 +1,4 @@
 {
   "extends": "@newsnext/tsconfigs/server.json",
-  "include": ["validate-registry.ts"]
+  "include": ["validate-sources.ts"]
 }

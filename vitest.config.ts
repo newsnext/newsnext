@@ -7,7 +7,7 @@ const rootDir = process.cwd()
 export default defineConfig({
   resolve: {
     alias: [
-      { find: "@registry", replacement: path.resolve(rootDir, "registry") },
+      { find: "@sources", replacement: path.resolve(rootDir, "sources") },
       { find: /^@newsnext\/sdk\/source$/, replacement: path.resolve(rootDir, "packages/sdk/src/source/index.ts") },
     ],
   },

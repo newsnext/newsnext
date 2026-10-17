@@ -1,9 +1,10 @@
 # Source discovery, authoring, and testing
 
 Use this workflow when creating or changing a NewsNext Source. Create local
-Providers by default in `~/.config/newsnext/sources/` (`newsnext.dev` for the
-development CLI, or `NEWSNEXT_SOURCES_PATH` when configured). A registry checkout
-is only needed when explicitly contributing a shared Provider. Local and bundled Providers share the same authoring contract.
+Providers by default in the app configuration's `sources/` directory
+(`NEWSNEXT_SOURCES_PATH` when configured). Maintain built-in Providers in the
+app repository's `sources/` directory. Registry management is temporarily disabled.
+Local and built-in Providers share the same authoring contract.
 
 ## Start from the user's intent
 
@@ -38,9 +39,8 @@ JavaScript Providers use standard ESM with explicit relative file extensions (`.
 
 ## Reference existing Sources first
 
-Before writing a new provider, inspect the installed examples and, when a registry
-checkout is available, its `sources/` directory. Paths below are relative to
-the registry checkout. Select the closest existing Source by
+Before writing a new provider, inspect the app's built-in `sources/` directory.
+Paths below are relative to the app root. Select the closest existing Source by
 transport, parameter shape, metadata, and discovery behavior. Prefer JSON examples:
 
 - RSS: `sources/rss.json`
@@ -56,12 +56,10 @@ For a new declarative Provider, create `sources/<provider-id>.json`. For
 JavaScript, use `sources/<provider-id>.js`, `.mjs`, or
 `sources/<provider-id>/index.js` / `index.mjs` with imported helpers. Changes
 reload automatically. A Provider and all its Sources use one format. Local
-Providers take priority over plugin, registered registry, and extension bundled
-Providers as a whole; choose
+Providers take priority over plugin and built-in Providers as a whole; choose
 a distinct Provider ID unless replacing an existing Provider is intended.
-For an explicitly requested registry contribution, use its `sources/` directory and
-follow that repository's local validation workflow. Bundling into a host requires
-an explicit import in that host.
+The daemon discovers built-in Providers directly from the app's `sources/` directory;
+validate changes with `bun run sources:validate` from the app root.
 
 Keep the configuration focused:
 
@@ -190,7 +188,7 @@ If Radar is present, revisit every matching page and meaningful URL or in-page s
 ## Finish repository verification
 
 After live behavior is correct, run the applicable syntax/type checks and diff
-hygiene checks. For registry contributions, run the repository's Source validation
+hygiene checks. For built-in Providers, run the app's Source validation
 and follow its `AGENTS.md`. Then:
 
 1. Confirm no credentials, session identifiers, transient request headers, or debug response data entered the diff.
