@@ -52,10 +52,6 @@ export const persistedDeviceStateAtom = atomWithStorage<PersistedDeviceState>(
   { getOnInit: true },
 )
 
-export const nativeIntegrationEnabledAtom = atom(
-  get => get(persistedSettingsAtom).general.nativeIntegrationEnabled,
-)
-
 export const logsEnabledAtom = atom(
   get => get(persistedSettingsAtom).general.logsEnabled,
   (get, set, logsEnabled: boolean) => {

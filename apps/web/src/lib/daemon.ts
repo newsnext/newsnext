@@ -67,10 +67,16 @@ export function connectDaemonEvents(): void {
         if (!controller.signal.aborted)
           console.error(error)
       }
-      if (!controller.signal.aborted)
+      if (!controller.signal.aborted) {
+        daemonEvents.dispatchEvent(new Event("disconnected"))
         await new Promise(resolve => setTimeout(resolve, 2000))
+      }
     }
   }
   void run()
-  window.addEventListener("pagehide", () => controller.abort(), { once: true })
+  window.addEventListener("pagehide", () => {
+    controller.abort()
+    eventsConnected = false
+    window.addEventListener("pageshow", connectDaemonEvents, { once: true })
+  }, { once: true })
 }

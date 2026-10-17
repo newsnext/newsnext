@@ -1,8 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query"
 import { createRootRouteWithContext, Outlet, useNavigate, useParams } from "@tanstack/react-router"
 import { useAtomValueRawSync } from "jotai"
-import { Suspense, useCallback, useEffect, useRef, useState } from "react"
-import { TanStackDevtools } from "@/components/common/devtools"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { ScrollProgressProvider } from "@/components/common/scroll-progress-provider"
 import { Header } from "@/components/header"
 import { ExternalRssRadarDialog } from "@/components/radar/external-rss-radar-dialog"
@@ -70,9 +69,6 @@ function RootComponent() {
         </div>
       </div>
       <ExternalRssRadarDialog />
-      <Suspense>
-        <TanStackDevtools />
-      </Suspense>
     </ScrollProgressProvider>
   )
 }

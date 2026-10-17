@@ -1,4 +1,4 @@
-import type { RankingHistorySource } from "@/lib/background/ranking-history"
+import type { RankingHistorySource } from "@/lib/ranking-history"
 import type { LiveCardViewModel, NewsItem } from "@/typings/source"
 import { getNewsItemsPresentation } from "@/lib/source/presentation"
 import { Ranking } from "./ranking"

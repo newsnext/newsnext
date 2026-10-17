@@ -8,6 +8,7 @@ import type { Context } from "./rpc.ts"
 import type { Runtime } from "./runtime.ts"
 import type { InsightExecutionResult } from "./tasks/messages.ts"
 import type { Workers } from "./workers.ts"
+import { EventEmitter } from "node:events"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { localAssetPath } from "./config.ts"
@@ -57,7 +58,7 @@ function materialize(value: unknown): JsonObject {
   if (!Array.isArray(result.items) || result.items.length > 500) throw new Error("Insight data must contain at most 500 items")
   return { ...result, items: result.items.map(value => ({ value })) }
 }
-export class Insights {
+export class Insights extends EventEmitter {
   readonly config: Config
   readonly catalog: Catalog
   readonly runtime: Runtime
@@ -68,6 +69,7 @@ export class Insights {
   private running = new Map<string, Promise<unknown>>()
   private dependencies = new Map<string, JsonObject>()
   constructor(config: Config, catalog: Catalog, runtime: Runtime, database: Database, workers: Workers) {
+    super()
     this.config = config
     this.catalog = catalog
     this.runtime = runtime
@@ -155,7 +157,7 @@ export class Insights {
     this.locations = locations
     if (canonicalJson(entries as unknown as Json) !== canonicalJson(this.entries as unknown as Json)) {
       this.entries = entries
-      this.workers.notify("insightCatalogChanged", { insights: entries })
+      this.emit("changed")
     }
   }
 

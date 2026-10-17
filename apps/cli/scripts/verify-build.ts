@@ -7,7 +7,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import process from "node:process"
 import { endpointPath, rpcCall } from "../src/ipc.ts"
-import { browser, eventually, workspace } from "../test/helpers.ts"
+import { browser, eventually } from "../test/helpers.ts"
 
 process.env.NEWSNEXT_WEB_PORT = "0"
 
@@ -70,7 +70,7 @@ try {
     assert.equal(response.status, 200, path)
     assert.ok((await response.text()).length > 0, path)
   }
-  worker = await browser(endpoint, "one", workspace(), async (method, params) => {
+  worker = await browser(endpoint, "one", async (method, params) => {
     const request = (params as { request: { name: string } }).request
     assert.equal(method, "execute")
     assert.equal(request.name, "worker.fetch")

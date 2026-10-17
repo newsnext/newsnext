@@ -1,23 +1,21 @@
 import type { Config } from "./config.ts"
-import type { HistoryRequest, RetainedLoad } from "./database/history.ts"
+import type { HistoryRequest } from "./database/history.ts"
 import type { Json, JsonObject } from "./identity.ts"
 import type { Context } from "./rpc.ts"
 import { Buffer } from "node:buffer"
 import process from "node:process"
-import { extensionCommandSchema, nativeMethods } from "../vendor/native-protocol.ts"
 import { AppService } from "./app-service.ts"
 import { Catalog } from "./catalog.ts"
 import { Collection } from "./collection.ts"
 import { bundledSourcesPath, CAPABILITIES, DAEMON_VERSION, PROTOCOL_VERSION } from "./config.ts"
 import { Database } from "./database/index.ts"
 import { AppError, errorInfo, invalid } from "./errors.ts"
-import { createId } from "./identity.ts"
 import { Insights } from "./insights.ts"
 import { executeLocalSourceContext } from "./local-source-runner.ts"
 import { Logs } from "./logs.ts"
 import { Registries } from "./registries.ts"
 import { Runtime } from "./runtime.ts"
-import { boolean, object, parse, parseNative, record, retainedSchema, shape, str, strings, uint } from "./validation.ts"
+import { boolean, object, parse, record, shape, str, strings, uint } from "./validation.ts"
 import { Workers } from "./workers.ts"
 import { scopedCards } from "./workspace.ts"
 
@@ -52,12 +50,9 @@ export class Application {
     this.runtime = new Runtime((method, params, context) => this.call(method, params, context))
     this.catalog = new Catalog(config, this.runtime, this.logs, bundledSourcesPath)
     this.insights = new Insights(config, this.catalog, this.runtime, database, this.workers)
-    this.collection = new Collection(database, this.workers, this.logs)
+    this.collection = new Collection(database, this.workers, this.logs, (id, signal) => this.app.loadCard(id, false, signal, false))
     this.app = new AppService(this)
-    this.workers.hostLoad = (id, snapshot, signal) => this.app.loadCard(id, snapshot, signal, false)
-    this.workers.available = () => true
     this.catalog.on("refresh", () => this.track(this.insights.refresh()))
-    this.logs.on("entries", entries => this.workers.notify("logsChanged", { entries }, client => client.logsSubscribed))
   }
 
   static async create(config: Config) {
@@ -80,11 +75,6 @@ export class Application {
   track(promise: Promise<unknown>) {
     this.background.add(promise)
     void promise.catch(error => this.logs.write("warn", "newsnext::daemon", String(error))).finally(() => this.background.delete(promise))
-  }
-
-  private retain(workerId: string, value: unknown) {
-    const load = parse<RetainedLoad>("Retained load", retainedSchema, value)
-    this.track(this.database.retain(workerId, load))
   }
 
   private timeout(value: number | undefined) {
@@ -135,83 +125,21 @@ export class Application {
       case "javascript.eval": { const params = parse<{ script: string, timeoutMs?: number, pretty?: boolean }>(method, shape({ script: str, timeoutMs: timeout, pretty: boolean }, ["script"]), input)
         if (!params.script.trim() || Buffer.byteLength(params.script) > 1024 * 1024) invalid("Eval script must be nonempty and <= 1 MiB")
         return this.runtime.execute({ kind: "eval", script: params.script, pretty: params.pretty ?? false }, this.timeout(params.timeoutMs), context) }
-      case "actions.execute": { const params = parse<{ workerId?: string, request: import("../vendor/native-protocol.ts").ExtensionCommand, timeoutMs?: number }>(method, shape({ workerId: str, request: extensionCommandSchema, timeoutMs: timeout }, ["request"]), input)
-        if (params.request.type === "action.execute" || params.request.type === "action.list") {
-          const data = params.request.type === "action.list" ? this.app.actionDescriptors() : await this.app.action(params.request.name, params.request.input, context.signal)
-          return { worker: { id: "daemon", browser: "daemon", extensionVersion: DAEMON_VERSION }, result: { ok: true, data } }
-        }
-        throw new Error("Browser workers only execute fetch and Radar requests") }
+      case "actions.list": { parse(method, shape({}), input)
+        return this.app.actionDescriptors() }
+      case "actions.execute": { const params = parse<{ name: string, input: JsonObject }>(method, shape({ name: str, input: object }, ["name", "input"]), input)
+        return this.app.action(params.name, params.input, context.signal) }
       case "localSources.context": {
-        const params = parse<{ workerId: string, executionId: string, operation: JsonObject }>(method, shape({ workerId: str, executionId: str, operation: object }, ["workerId", "executionId", "operation"]), input)
-        if (params.workerId === "daemon" && context.taskDepth) return executeLocalSourceContext(params.executionId, params.operation)
-        if (context.workerId && params.workerId !== context.workerId) throw new AppError("SOURCE_FAILED", "Source context belongs to another Worker")
-        const result = await this.workers.execute({ type: "source.context", id: createId(), executionId: params.executionId, operation: params.operation }, params.workerId, { signal: context.signal })
-        if (!result.result.ok) throw new AppError(result.result.error.code, result.result.error.message)
-        return result.result.data
+        const params = parse<{ executionId: string, operation: JsonObject }>(method, shape({ executionId: str, operation: object }, ["executionId", "operation"]), input)
+        if (!context.taskDepth) throw new AppError("SOURCE_FAILED", "Source context requires a daemon task")
+        return executeLocalSourceContext(params.executionId, params.operation)
       }
-      case "localSourceLoad": {
-        const client = this.workers.require(context)
-        const params = parseNative(nativeMethods.localSourceLoad.params, input)
-        const [providerId, sourceKey] = params.sourceId.split(":")
-        const provider = this.catalog.providers.get(providerId ?? "")
-        if (!provider?.entry || !sourceKey || !record(record(provider.wire.provider).sources)[sourceKey]) throw new AppError("SOURCE_FAILED", "Local JavaScript Source not found")
-        if (params.revision !== provider.revision) throw new AppError("SOURCE_FAILED", "Local Source definition changed; retry with the current catalog")
-        return this.runtime.execute({ kind: "source", entry: provider.entry, revision: provider.revision, hashes: Object.fromEntries(provider.hashes), providerId, sourceKey, params: params.params, secrets: params.secrets, workerId: client.worker.id, executionId: params.executionId }, 60000, context)
-      }
-      case "localSourceCall": {
-        const client = this.workers.require(context)
-        const params = parseNative(nativeMethods.localSourceCall.params, input)
-        return this.runtime.callSource(params.executionId, client.worker.id, params.call)
-      }
-      case "localSourceCancel": {
-        const client = this.workers.require(context)
-        const params = parseNative(nativeMethods.localSourceCancel.params, input)
-        this.runtime.cancelSource(params.executionId, client.worker.id)
-        return null
-      }
-      case "liveCardSnapshotGet": { this.workers.require(context)
-        const params = parseNative(nativeMethods.liveCardSnapshotGet.params, input)
-        const { workerId, data } = await this.workers.load(params.cardId, params.snapshotOnly, { signal: context.signal })
-        if (!params.snapshotOnly && data != null && !this.database.readonly) {
-          try {
-            this.retain(workerId, data)
-          } catch (error) {
-            this.logs.write("warn", "newsnext::history", `Manual load was not retained: ${String(error)}`)
-          }
-        }
-        return data }
-      case "liveCardObserved": { const client = this.workers.require(context)
-        const params = parseNative(nativeMethods.liveCardObserved.params, input)
-        if (this.workers.card(params.cardId).workerId !== client.worker.id) throw new AppError("LIVE_CARD_FAILED", "Only the LiveCard's Loader can report its observations")
-        if (!this.database.readonly) this.retain(client.worker.id, params.result)
-        return null }
-      case "rankingPositionsGet": { this.workers.require(context)
-        const params = parseNative(nativeMethods.rankingPositionsGet.params, input)
-        return this.database.rankingPositions(this.workers.card(params.cardId), params.sourceVersion, record(params.params), params.url, Math.max(0, Date.now() - 86400000)) }
-      case "collectionStatusGet": { parse(method, shape({}), input)
-        this.workers.require(context)
-        return this.collection.status() }
-      case "collectionStatusSubscribe": { const params = parseNative(nativeMethods.collectionStatusSubscribe.params, input)
-        this.workers.require(context).collectionSubscribed = params.enabled
-        if (params.enabled) await context.peer?.notify("collectionStatusChanged", { status: await this.collection.status() })
-        return null }
-      case "logsGet": { parse(method, shape({}), input)
-        this.workers.require(context)
-        return this.logs.list() }
-      case "logsSubscribe": { const params = parseNative(nativeMethods.logsSubscribe.params, input)
-        this.workers.require(context).logsSubscribed = params.enabled
-        return null }
-      case "logsSetLevel": { const params = parseNative(nativeMethods.logsSetLevel.params, input)
-        this.workers.require(context)
-        this.logs.level = params.level
-        return null }
       case "logsFollow": { parse(method, shape({}), input)
         if (!context.peer) throw new Error("logsFollow requires IPC")
         const peer = context.peer
         const listener = (entries: unknown) => {
           void peer.notify("logsChanged", { entries }).catch(() => peer.destroy())
         }
-        this.logs.on("entries", listener)
         peer.once("closed", () => this.logs.off("entries", listener))
         return { pid: process.pid, entries: this.logs.list() } }
       case "history.search": {

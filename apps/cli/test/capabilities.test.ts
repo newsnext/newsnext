@@ -2,7 +2,7 @@ import { Buffer } from "node:buffer"
 import { join } from "node:path"
 import { expect, it, vi } from "vitest"
 import { rpcCall } from "../src/ipc.ts"
-import { browser, fixture, workspace, write } from "./helpers.ts"
+import { browser, fixture, write } from "./helpers.ts"
 
 it("plugins and standalone Actions share validation and the MessagePort SDK", async () => {
   await fixture(async ({ endpoint }) => {
@@ -31,7 +31,7 @@ it("plugins and standalone Actions share validation and the MessagePort SDK", as
 it("daemon executes local Source pipelines with browser-backed fetch and persists updated secrets", async () => {
   await fixture(async ({ root, endpoint, daemon }) => {
     const operations: string[] = []
-    const one = await browser(endpoint, "one", workspace(), async (_method, raw) => {
+    const one = await browser(endpoint, "one", async (_method, raw) => {
       const request = (raw as { request: { name: string } }).request
       operations.push(request.name)
       return { status: 200, statusText: "OK", url: "https://example.com/data", headers: [["content-type", "application/json"]], body: Buffer.from(JSON.stringify({ title: "News" })).toString("base64") }

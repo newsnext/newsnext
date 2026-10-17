@@ -1,4 +1,4 @@
-import type { RankingHistorySource } from "@/lib/background/ranking-history"
+import type { RankingHistorySource } from "@/lib/ranking-history"
 import type { NewsItem } from "@/typings/source"
 import { VirtualList } from "@newsnext/ui/components/virtual-list"
 import { cn } from "@newsnext/ui/lib/utils"

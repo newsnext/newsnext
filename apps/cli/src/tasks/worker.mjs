@@ -126,7 +126,7 @@ async function execute(input) {
     const module = await import(pathToFileURL(input.entry))
     await verifyRevision()
     const { functions } = serializeLocalProvider(module.default)
-    const call = operation => hostCall("localSources.context", { workerId: input.workerId, executionId: input.executionId, operation }, { signal })
+    const call = operation => hostCall("localSources.context", { executionId: input.executionId, operation }, { signal })
     const fetch = createSourceFetch(signal).extend({ fetch: async (request, init) => {
       const effective = new Request(request, init)
       const body = ["GET", "HEAD"].includes(effective.method) ? undefined : Buffer.from(await effective.arrayBuffer()).toString("base64")

@@ -3,7 +3,7 @@ import Type from "typebox"
 import Value from "typebox/value"
 
 /** Increment for breaking wire changes; negotiate additive features through capabilities. */
-export const PROTOCOL_VERSION = 41
+export const PROTOCOL_VERSION = 42
 
 const text = Type.String()
 const id = Type.String({ minLength: 1 })
@@ -16,6 +16,7 @@ const nullable = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Null
 const object = <T extends TProperties>(properties: T) => Type.Object(properties, { additionalProperties: false })
 // Responses may add fields without breaking peers using the same protocol version.
 const response = <T extends TProperties>(properties: T) => Type.Object(properties, { additionalProperties: true })
+
 const strings = Type.Array(text)
 
 export const workerSchema = object({ id, browser: id, extensionVersion: id })
@@ -53,6 +54,7 @@ export const insightCatalogSchema = Type.Array(insightCatalogEntrySchema)
 export const logLevelSchema = Type.Union([Type.Literal("error"), Type.Literal("warn"), Type.Literal("info")])
 export const logEntrySchema = response({ id: uint, timestamp: text, level: logLevelSchema, target: text, message: text })
 export const logsSchema = Type.Array(logEntrySchema)
+export const logsSetLevelParamsSchema = object({ level: Type.Union([Type.Literal("off"), Type.Literal("info"), Type.Literal("warn"), Type.Literal("error")]) })
 export const collectionActivitySchema = Type.Union([
   Type.Literal("loading"),
   Type.Literal("offline"),
@@ -142,41 +144,16 @@ const workspaceData = {
   settings: text,
 }
 export const workspaceSchema = object({ revision: uint, ...workspaceData })
-export const workspacePatchSchema = object({ expectedRevision: uint, ...workspaceData })
-export const workspaceCommitParamsSchema = object({ patch: workspacePatchSchema })
-export const workspaceCommitResultSchema = object({ revision: positive, localCardIds: ids })
-export const workerTakeoverParamsSchema = object({ workerId: id, cardIds: ids })
-export const liveCardObservedParamsSchema = object({ cardId: id, result: payload })
-export const liveCardSnapshotGetParamsSchema = object({ cardId: id, snapshotOnly: Type.Boolean() })
-export const collectionStatusSubscribeParamsSchema = object({ enabled: Type.Boolean() })
-export const logsSubscribeParamsSchema = object({ enabled: Type.Boolean() })
-export const logsSetLevelParamsSchema = object({
-  level: Type.Union([Type.Literal("off"), Type.Literal("info"), Type.Literal("warn"), Type.Literal("error")]),
+/** The browser Worker owns environment operations only. */
+export const browserOperationSchema = object({
+  name: Type.Union([Type.Literal("worker.fetch"), Type.Literal("worker.rules"), Type.Literal("worker.secrets"), Type.Literal("worker.radar")]),
+  input: record,
 })
-export const sdkOpenParamsSchema = object({ streamId: id, request: record })
-export const sdkStreamParamsSchema = object({ streamId: id })
-export const serializedErrorSchema = object({
-  name: text,
-  message: text,
-  stack: Type.Optional(text),
-  code: Type.Optional(text),
-  loginUrl: Type.Optional(text),
-})
-export const commandResultSchema = Type.Union([
-  object({ ok: Type.Literal(true), data: Type.Optional(Type.Unknown()) }),
-  object({ ok: Type.Literal(false), error: serializedErrorSchema }),
-])
-export const extensionCommandSchema = Type.Union([
-  object({ type: Type.Literal("source.context"), id, executionId: id, operation: record }),
-  object({ type: Type.Literal("action.list"), id }),
-  object({ type: Type.Literal("action.execute"), id, name: id, input: record }),
-])
 const rpc = object({ type: Type.Literal("rpc"), message: Type.Unknown() })
-export const nativeHelloSchema = object({ type: Type.Literal("hello"), protocolVersion: uint, worker: workerSchema, workspace: workspaceSchema })
-export const workerRegisterSchema = object({ type: Type.Literal("register"), protocolVersion: uint, worker: workerSchema, workspace: workspaceSchema })
+export const nativeHelloSchema = object({ type: Type.Literal("hello"), protocolVersion: uint, worker: workerSchema })
+export const workerRegisterSchema = object({ type: Type.Literal("register"), protocolVersion: uint, worker: workerSchema })
 export const extensionToHostSchema = Type.Union([rpc, nativeHelloSchema])
 export const nativeChunkSchema = object({ type: Type.Literal("chunk"), transferId: id, index: uint, total: Type.Integer({ minimum: 1, maximum: 256 }), data: text })
-export const localProvidersSchema = Type.Record(text, record)
 export const hostToExtensionSchema = Type.Union([
   response({ type: Type.Literal("initializing"), protocolVersion: uint, daemonVersion: text, pid: positive, progress: nullable(longTaskProgressSchema), logs: logsSchema }),
   rpc,
@@ -185,60 +162,9 @@ export const hostToExtensionSchema = Type.Union([
     type: Type.Literal("ready"),
     protocolVersion: uint,
     daemonVersion: text,
-    capabilities: strings,
-    insightServerUrl: text,
-    insights: insightCatalogSchema,
-    workspace: workspaceSchema,
-    localCardIds: ids,
-    workerRoutingRevision: uint,
-    offlineWorkers: Type.Array(offlineWorkerSchema),
-    localSources: localProvidersSchema,
   }),
   response({ type: Type.Literal("error"), requestId: nullable(text), code: Type.Optional(text), message: text }),
 ])
-export const nativeNotificationSchema = Type.Union([
-  response({ method: Type.Literal("workerRoutingChanged"), params: response({ revision: uint, localCardIds: ids, offlineWorkers: Type.Array(offlineWorkerSchema) }) }),
-  response({ method: Type.Literal("workspaceChanged"), params: response({ patch: workspacePatchSchema, localCardIds: ids }) }),
-  response({ method: Type.Literal("collectionStatusChanged"), params: response({ status: collectionStatusSchema }) }),
-  response({ method: Type.Literal("logsChanged"), params: response({ entries: logsSchema }) }),
-  response({ method: Type.Literal("insightCatalogChanged"), params: response({ insights: insightCatalogSchema }) }),
-  response({ method: Type.Literal("localSourcesChanged"), params: response({ providers: localProvidersSchema }) }),
-])
-
-const empty = object({})
-const nothing = Type.Null()
-/** Native RPC contracts shared by the host and extension. Domain payloads are validated by their owner. */
-export const nativeMethods = {
-  "localSourceLoad": { params: object({ sourceId: id, revision: id, executionId: id, params: record, secrets: record }), result: Type.Null() },
-  "localSourceCall": { params: object({ executionId: id, call: Type.Union([
-    object({ type: Type.Literal("load"), functionId: id }),
-    object({ type: Type.Literal("request"), functionId: id, url: id }),
-    object({ type: Type.Literal("annotation"), functionId: id, items: Type.Array(record, { maxItems: 50 }) }),
-  ]) }), result: Type.Unknown() },
-  "localSourceCancel": { params: object({ executionId: id }), result: Type.Null() },
-  "rankingPositionsGet": {
-    params: object({ cardId: id, sourceVersion: uint, params: record, url: id }),
-    result: Type.Array(object({ observedAt: uint, position: nullable(uint) })),
-  },
-  "collectionStatusSubscribe": { params: collectionStatusSubscribeParamsSchema, result: nothing },
-  "sdk.open": { params: sdkOpenParamsSchema, result: nothing },
-  "sdk.next": { params: sdkStreamParamsSchema, result: Type.Unknown() },
-  "sdk.cancel": { params: sdkStreamParamsSchema, result: nothing },
-  "logsGet": { params: empty, result: logsSchema },
-  "logsSetLevel": { params: logsSetLevelParamsSchema, result: nothing },
-  "logsSubscribe": { params: logsSubscribeParamsSchema, result: nothing },
-  "collectionStatusGet": { params: empty, result: collectionStatusSchema },
-  "liveCardSnapshotGet": { params: liveCardSnapshotGetParamsSchema, result: Type.Unknown() },
-  "liveCardObserved": { params: liveCardObservedParamsSchema, result: nothing },
-  "workspaceCommit": { params: workspaceCommitParamsSchema, result: workspaceCommitResultSchema },
-  "workerTakeover": { params: workerTakeoverParamsSchema, result: nothing },
-  "restart": { params: empty, result: nothing },
-}
-export type NativeMethods = { [Method in keyof typeof nativeMethods]: {
-  params: Static<(typeof nativeMethods)[Method]["params"]>
-  result: Static<(typeof nativeMethods)[Method]["result"]>
-} }
-
 /** Validate wire data without coercion or defaults. Relational/domain checks remain with their owner. */
 export function parseNativeValue<T extends TSchema>(schema: T, value: unknown): Static<T> {
   if (!Value.Check(schema, value)) {
@@ -260,9 +186,6 @@ export function parseCollectionStatus(value: unknown): CollectionStatus {
 }
 export function parseLogs(value: unknown): LogEntry[] {
   return parseNativeValue(logsSchema, value)
-}
-export function parseWorkspacePatch(value: unknown): WorkspacePatch {
-  return parseNativeValue(workspacePatchSchema, value)
 }
 
 export type Worker = Static<typeof workerSchema>
@@ -287,20 +210,7 @@ export type LiveWidget = Static<typeof liveWidgetSchema>
 export type WorkspaceBoard = Static<typeof workspaceBoardSchema>
 export type WorkspaceLiveCard = Static<typeof workspaceLiveCardSchema>
 export type Workspace = Static<typeof workspaceSchema>
-export type WorkspacePatch = Static<typeof workspacePatchSchema>
-export type WorkspaceCommitParams = Static<typeof workspaceCommitParamsSchema>
-export type WorkspaceCommitResult = Static<typeof workspaceCommitResultSchema>
-export type WorkerTakeoverParams = Static<typeof workerTakeoverParamsSchema>
-export type LiveCardObservedParams = Static<typeof liveCardObservedParamsSchema>
-export type LiveCardSnapshotGetParams = Static<typeof liveCardSnapshotGetParamsSchema>
-export type CollectionStatusSubscribeParams = Static<typeof collectionStatusSubscribeParamsSchema>
-export type LogsSubscribeParams = Static<typeof logsSubscribeParamsSchema>
-export type LogsSetLevelParams = Static<typeof logsSetLevelParamsSchema>
-export type SdkOpenParams = Static<typeof sdkOpenParamsSchema>
-export type SdkStreamParams = Static<typeof sdkStreamParamsSchema>
-export type SerializedError = Static<typeof serializedErrorSchema>
-export type CommandResult = Static<typeof commandResultSchema>
-export type ExtensionCommand = Static<typeof extensionCommandSchema>
 export type ExtensionToHost = Static<typeof extensionToHostSchema>
 export type HostToExtension = Static<typeof hostToExtensionSchema>
-export type NativeNotification = Static<typeof nativeNotificationSchema>
+
+export type BrowserOperation = Static<typeof browserOperationSchema>

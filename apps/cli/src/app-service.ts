@@ -101,21 +101,13 @@ export class AppService extends EventEmitter {
         throw error
       this.state = { data: createInitialApplicationData(), settings: normalizePersistedSettings(undefined), revision: 0, fetchEnvironment: "browser", secrets: {} }
     }
-    this.state.settings.general.nativeIntegrationEnabled = true
     this.state.secrets ??= {}
     await this.persist(this.state)
     this.publishWorkspace()
     setLocalSourceHost(this.application)
     await this.refreshSources()
-    this.application.workers.on("event", ({ method, params }: {
-      method: string
-      params: unknown
-    }) => {
-      if (method === "insightCatalogChanged")
-        this.emit("event", { name: "nativeIntegration.statusChanged", payload: {} })
-      if (method === "logsChanged")
-        this.emit("event", { name: "nativeIntegration.logsChanged", payload: params })
-    })
+    this.application.insights.on("changed", () => this.emit("event", { name: "nativeIntegration.statusChanged", payload: {} }))
+    this.application.logs.on("entries", entries => this.emit("event", { name: "nativeIntegration.logsChanged", payload: { entries } }))
     this.application.catalog.on("sources", () => this.application.track(this.refreshSources()))
   }
 
@@ -196,7 +188,7 @@ export class AppService extends EventEmitter {
     if (!workerId)
       throw new AppError("WORKER_DISCONNECTED", "Connect a browser Worker to execute this fetch")
     const body = ["GET", "HEAD"].includes(request.method) ? undefined : Buffer.from(await request.arrayBuffer()).toString("base64")
-    const result = await this.application.workers.execute({ type: "action.execute", id: createId(), name: "worker.fetch", input: { url: request.url, method: request.method, headers: [...request.headers], credentials: request.credentials, redirect: request.redirect, body } }, workerId, { signal, timeoutMs: 60000 })
+    const result = await this.application.workers.execute({ name: "worker.fetch", input: { url: request.url, method: request.method, headers: [...request.headers], credentials: request.credentials, redirect: request.redirect, body } }, workerId, { signal, timeoutMs: 60000 })
     if (!result.result.ok)
       throw Object.assign(new Error(result.result.error.message), { code: result.result.error.code })
     return decodeSourceResponse(result.result.data as Parameters<typeof decodeSourceResponse>[0])
@@ -213,7 +205,7 @@ export class AppService extends EventEmitter {
       if (environment !== "browser" || !workerId)
         throw new Error("This Source needs browser request rules; connect a browser Worker and select Browser mode")
       const rules = [...Object.values(this.catalog).flatMap(source => source.requestRules ?? []), ...source.requestRules]
-      const result = await this.application.workers.execute({ type: "action.execute", id: createId(), name: "worker.rules", input: { rules } }, workerId, { signal })
+      const result = await this.application.workers.execute({ name: "worker.rules", input: { rules } }, workerId, { signal })
       if (!result.result.ok)
         throw new Error(result.result.error.message)
     }
@@ -223,7 +215,7 @@ export class AppService extends EventEmitter {
     if (unresolved.length && environment === "browser") {
       if (!workerId)
         throw new Error("Connect a browser Worker to resolve Source secrets")
-      const result = await this.application.workers.execute({ type: "action.execute", id: createId(), name: "worker.secrets", input: { definitions: unresolved } }, workerId, { signal })
+      const result = await this.application.workers.execute({ name: "worker.secrets", input: { definitions: unresolved } }, workerId, { signal })
       if (!result.result.ok)
         throw new Error(result.result.error.message)
       Object.assign(secrets, result.result.data)
@@ -394,7 +386,7 @@ export class AppService extends EventEmitter {
     const descriptors = await loadSourceDescriptors()
     const matcher = createRadarMatcher(descriptors)
     const context = { url: input.url, title: input.title }
-    const result = await this.application.workers.execute({ type: "action.execute", id: createId(), name: "worker.radar", input: { ...input, pageQueries: matcher.getPageQueries(context), pageParams: matcher.getPageParams(context) } }, workerId)
+    const result = await this.application.workers.execute({ name: "worker.radar", input: { ...input, pageQueries: matcher.getPageQueries(context), pageParams: matcher.getPageParams(context) } }, workerId)
     if (!result.result.ok)
       throw new Error(result.result.error.message)
     const page = result.result.data as {
@@ -419,7 +411,6 @@ export class AppService extends EventEmitter {
           throw new Error("Only shared settings may be written")
         return this.mutate(async (state) => {
           state.settings = normalizePersistedSettings(input.value)
-          state.settings.general.nativeIntegrationEnabled = true
           return {}
         })
       case "app.environment":

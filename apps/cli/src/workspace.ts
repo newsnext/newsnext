@@ -1,4 +1,4 @@
-import type { Workspace, WorkspaceLiveCard, WorkspacePatch } from "../vendor/native-protocol.ts"
+import type { Workspace, WorkspaceLiveCard } from "../vendor/native-protocol.ts"
 import { workspaceSchema } from "../vendor/native-protocol.ts"
 import { AppError } from "./errors.ts"
 import { parseNative } from "./validation.ts"
@@ -34,23 +34,6 @@ export function validateWorkspace(input: unknown): Workspace {
   const result = structuredClone(ws)
   for (const card of Object.values(result.liveCards)) card.provider ??= null
   return result
-}
-export function applyWorkspacePatch(current: Workspace, patch: WorkspacePatch): Workspace {
-  if (patch.expectedRevision !== current.revision) throw new AppError("WORKSPACE_CONFLICT", `workspace revision conflict; expected ${patch.expectedRevision}, current ${current.revision}`)
-  if (patch.updatedAt <= current.updatedAt) throw new AppError("WORKSPACE_INVALID_DATA", "Update time must advance")
-  function merge<T>(existing: Record<string, T>, updates: Record<string, T>, ids: string[]): Record<string, T> {
-    const required = new Set(ids)
-    if (required.size !== ids.length || required.has("") || Object.keys(updates).some(id => !required.has(id))) throw new AppError("WORKSPACE_INVALID_DATA", "Patch contains invalid entity IDs")
-    const result: Record<string, T> = Object.create(null)
-    for (const id of ids) {
-      const value = updates[id] ?? existing[id]
-      if (!value) throw new AppError("WORKSPACE_INVALID_DATA", `Missing entity: ${id}`)
-      result[id] = value
-    }
-    return result
-  }
-  const boards = merge(current.boards, patch.boards, patch.boardOrder)
-  return validateWorkspace({ revision: current.revision + 1, updatedAt: patch.updatedAt, boardOrder: patch.boardOrder, boards, liveCards: merge(current.liveCards, patch.liveCards, Object.values(boards).flatMap(board => board.nowLayer.liveCards)), liveWidgets: merge(current.liveWidgets, patch.liveWidgets, Object.values(boards).flatMap(board => board.nextLayer.liveWidgets)), settings: patch.settings })
 }
 export function scopedCards(ws: Workspace, boardIds: string[] = [], cardIds: string[] = []): WorkspaceLiveCard[] {
   const ids: string[] = []

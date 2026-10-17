@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import type { RankingHistoryData } from "@/lib/background/ranking-history"
+import type { RankingHistoryData } from "@/lib/ranking-history"
 import type { NewsItem } from "@/typings/source"
 import {
   Avatar,

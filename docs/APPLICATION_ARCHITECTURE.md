@@ -15,7 +15,14 @@ an in-memory bearer session. No third-party cookie is required.
 Browser Workers execute browser fetch, session reads, request rules and portable
 Radar page queries. Source definitions, callbacks, business Actions and UI are
 never sent to them. A Source execution captures its selected fetch environment
-and browser Worker. Native Messaging is local-only; LAN devices use the Web app.
+and browser Worker. Native Messaging protocol 42 exchanges browser identity and
+environment operations only; it carries no Workspace or UI catalogs. Native
+Messaging is local-only; LAN devices use the Web app.
+
+Web Actions call the daemon HTTP API directly. Connection status and Insight
+catalog queries refresh on SSE changes and reconnection; a lost SSE connection
+marks the daemon unavailable. LiveCard collection always uses the daemon loader,
+which selects its configured Node or browser fetch environment.
 
 Custom Insight resources are served directly at `/insights/<id>/...` and remain
 sandboxed with opaque origins. Their MessagePort SDK bridge forwards read-only

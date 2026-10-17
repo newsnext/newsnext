@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { getRadarPageQueryKey } from "@newsnext/application/radar/page-query"
 import { encodeSourceResponse } from "@newsnext/sdk/source/local"
 import { expect, it } from "vitest"
-import { browser, fixture, workspace, write } from "./helpers.ts"
+import { browser, fixture, write } from "./helpers.ts"
 
 it("loads the complete bundled registry and resolves popup Radar through its issuing browser", async () => {
   await fixture(async ({ endpoint, daemon }) => {
@@ -13,13 +13,13 @@ it("loads the complete bundled registry and resolves popup Radar through its iss
     expect(new Set(sources.map(source => source.id.split(":")[0])).size).toBe(19)
     expect(sources.some(source => source.id === "zhihu:column")).toBe(true)
     const pageReads: string[] = []
-    const client = await browser(endpoint, "radar-browser", workspace(), async (_method, params) => {
+    const client = await browser(endpoint, "radar-browser", async (_method, params) => {
       const { request } = params as { request: { name: string, input: { pageQueries: RadarPageQuery[], url: string } } }
       expect(request.name).toBe("worker.radar")
       pageReads.push(request.input.url)
       return { pageSelections: Object.fromEntries(request.input.pageQueries.map(query => [getRadarPageQueryKey(query), "Column title"])), pageParamValues: {} }
     })
-    const other = await browser(endpoint, "another-browser", workspace(), async () => {
+    const other = await browser(endpoint, "another-browser", async () => {
       throw new Error("Radar must use the browser that opened the popup")
     })
     try {
@@ -52,7 +52,7 @@ it("loads the complete bundled registry and resolves popup Radar through its iss
 it("executes bundled JavaScript Source callbacks through browser fetch", async () => {
   await fixture(async ({ endpoint, daemon }) => {
     const requests: string[] = []
-    const client = await browser(endpoint, "source-browser", workspace(), async (_method, params) => {
+    const client = await browser(endpoint, "source-browser", async (_method, params) => {
       const { request } = params as { request: { name: string, input: { url: string } } }
       expect(request.name).toBe("worker.fetch")
       requests.push(request.input.url)

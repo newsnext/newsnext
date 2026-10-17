@@ -52,7 +52,7 @@ it("daemon SDK eval, CLI transport, timeout recovery and duplicate startup", asy
     await stuck
     const healthy = await rpcCall(endpoint, "javascript.eval", { script: "return 42", timeoutMs: 5000 }) as { stdout: string }
     expect(JSON.parse(healthy.stdout)).toBe(42)
-    await expect(rpcCall(endpoint, "actions.execute", {})).rejects.toThrow(/request/)
+    await expect(rpcCall(endpoint, "actions.execute", {})).rejects.toThrow(/name/)
     for (const method of ["migration.inspect", "migration.search", "migration.retain"]) await expect(rpcCall(endpoint, method)).rejects.toThrow(/Unknown method/)
     await rpcCall(endpoint, "stop")
     await daemon.closed

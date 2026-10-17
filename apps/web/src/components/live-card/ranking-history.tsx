@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import type { RankingHistoryData, RankingPosition } from "@/lib/background/ranking-history"
+import type { RankingHistoryData, RankingPosition } from "@/lib/ranking-history"
 import { bisector } from "d3-array"
 import { scaleLinear } from "d3-scale"
 import { pointer } from "d3-selection"

@@ -1,3 +1,5 @@
+import { daemonCall } from "./daemon"
+
 export interface RankingPosition {
   observedAt: number
   position: number | null
@@ -16,4 +18,8 @@ export interface RankingHistorySource {
 
 export interface RankingHistoryQuery extends RankingHistorySource {
   url: string
+}
+
+export function fetchRankingHistory(input: RankingHistoryQuery): Promise<RankingPosition[]> {
+  return daemonCall("app.ranking", input)
 }

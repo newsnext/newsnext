@@ -1,7 +1,5 @@
 import type { HistoryRequest } from "./database/history.ts"
 import type { CallOptions } from "./rpc.ts"
-import { AppError } from "./errors.ts"
-import { createId } from "./identity.ts"
 
 export type SdkCall = (method: string, params: unknown, options: CallOptions) => Promise<unknown>
 
@@ -38,10 +36,7 @@ export async function* sdkStream(request: Record<string, unknown>, options: { ca
   }
   const { method, version: _version, timeoutMs: _timeout, ...params } = request
   if (method === "actions.list" || method === "actions.execute") {
-    const request = method === "actions.list" ? { type: "action.list", id: createId() } : { type: "action.execute", id: createId(), name: params.name, input: params.input ?? {} }
-    const result = await call("actions.execute", { workerId: params.workerId, request, timeoutMs }) as { result: { ok: boolean, data?: unknown, error?: { code?: string, message: string } } }
-    if (!result.result.ok) throw new AppError(result.result.error?.code ?? "ACTION_EXECUTION_FAILED", result.result.error?.message ?? "Action failed")
-    yield result.result.data ?? null
+    yield await call(String(method), method === "actions.list" ? {} : { name: params.name, input: params.input ?? {} })
     return
   }
   if (method === "plugins.execute" || method === "localActions.execute") {

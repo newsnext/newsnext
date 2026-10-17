@@ -1,5 +1,4 @@
 import type { NewsItem, SourceLoaderOutput, SourceLoaderResult } from "@newsnext/sdk/models"
-import type { NativeMethods } from "@newsnext/sdk/native-protocol"
 import type { SourceLoader, SourceLoaderContext } from "@newsnext/sdk/source"
 import type { SourceResponseTransport } from "@newsnext/sdk/source/local"
 import type { ProviderConfig } from "@newsnext/sdk/source/registry"
@@ -12,7 +11,7 @@ let host: Application
 export function setLocalSourceHost(application: Application): void {
   host = application
 }
-type FunctionCall = NativeMethods["localSourceCall"]["params"]["call"]
+type FunctionCall = { type: "load", functionId: string } | { type: "request", functionId: string, url: string } | { type: "annotation", functionId: string, items: Record<string, unknown>[] }
 interface LocalExecution {
   context: SourceLoaderContext
   execute: () => Promise<SourceLoaderResult>

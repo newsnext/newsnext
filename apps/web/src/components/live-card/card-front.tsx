@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import type { CardDragHandleRef } from "@/components/card-shell/card-header"
-import type { RankingHistorySource } from "@/lib/background/ranking-history"
+import type { RankingHistorySource } from "@/lib/ranking-history"
 import type { SourcePermissionRequest } from "@/lib/source"
 import type { LiveCardViewModel, NewsItem } from "@/typings/source"
 import { useMemo, useState } from "react"

@@ -1,50 +1,34 @@
 import { describe, expect, it } from "vitest"
-import {
-  extensionCommandSchema,
-  nativeHelloSchema,
-  nativeMethods,
-  nativeNotificationSchema,
-  parseHostMessage,
-  parseNativeValue,
-  PROTOCOL_VERSION,
-  workspacePatchSchema,
-} from "./native-protocol"
+import { browserOperationSchema, nativeHelloSchema, parseHostMessage, parseNativeValue, PROTOCOL_VERSION, workspaceSchema } from "./native-protocol"
 
-const card = { createdAt: 1, cardId: "card", workerId: "worker", patch: {}, provider: null, sourceId: "rss:feed" }
+const card = { createdAt: 1, cardId: "card", workerId: "daemon", patch: {}, provider: null, sourceId: "rss:feed" }
 const board = { color: "slate", createdAt: 1, layer: "now", id: "board", name: "News", nowLayer: { liveCards: ["card"] }, nextLayer: { liveWidgets: [] } }
 const workspace = { revision: 0, updatedAt: 1, boardOrder: ["board"], boards: { board }, liveCards: { card }, liveWidgets: {}, settings: "{}" }
-const hello = { type: "hello", protocolVersion: PROTOCOL_VERSION, worker: { id: "worker", browser: "chrome", extensionVersion: "1.0" }, workspace }
+const hello = { type: "hello", protocolVersion: PROTOCOL_VERSION, worker: { id: "worker", browser: "chrome", extensionVersion: "1.0" } }
 
 describe("native wire validation", () => {
-  it("validates nested Workspace entities before either endpoint consumes them", () => {
+  it("accepts browser identity without Workspace and rejects obsolete registration payloads", () => {
     expect(parseNativeValue(nativeHelloSchema, hello)).toEqual(hello)
-    for (const invalidCard of [{ ...card, createdAt: -1 }, { ...card, patch: [] }, { ...card, workerId: "" }, { ...card, sourceId: 42 }]) {
-      expect(() => parseNativeValue(nativeHelloSchema, { ...hello, workspace: { ...workspace, liveCards: { card: invalidCard } } })).toThrow()
-    }
-    expect(() => parseNativeValue(nativeHelloSchema, { ...hello, workspace: { ...workspace, boardOrder: ["board", "board"] } })).toThrow()
+    expect(() => parseNativeValue(nativeHelloSchema, { ...hello, workspace })).toThrow()
     expect(() => parseNativeValue(nativeHelloSchema, { ...hello, worker: { ...hello.worker, extensionVersion: null } })).toThrow()
+    expect(parseHostMessage({ type: "ready", protocolVersion: PROTOCOL_VERSION, daemonVersion: "1.0" }).type).toBe("ready")
   })
 
-  it("validates partial Workspace updates without requiring unchanged entities", () => {
-    const patch = { expectedRevision: 0, updatedAt: 2, boardOrder: ["board"], boards: {}, liveCards: {}, liveWidgets: {}, settings: "{}" }
-    expect(parseNativeValue(workspacePatchSchema, patch)).toEqual(patch)
-    expect(() => parseNativeValue(workspacePatchSchema, { ...patch, boards: { board: { ...board, nowLayer: { liveCards: [42] } } } })).toThrow()
-    expect(() => parseNativeValue(workspacePatchSchema, { ...patch, expectedRevision: Number.MAX_SAFE_INTEGER + 1 })).toThrow()
+  it("validates daemon Workspace data independently of the browser transport", () => {
+    expect(parseNativeValue(workspaceSchema, workspace)).toEqual(workspace)
+    for (const invalidCard of [{ ...card, createdAt: -1 }, { ...card, patch: [] }, { ...card, workerId: "" }, { ...card, sourceId: 42 }]) {
+      expect(() => parseNativeValue(workspaceSchema, { ...workspace, liveCards: { card: invalidCard } })).toThrow()
+    }
+    expect(() => parseNativeValue(workspaceSchema, { ...workspace, boardOrder: ["board", "board"] })).toThrow()
   })
 
-  it("rejects malformed RPC payloads and results without coercion", () => {
-    expect(() => parseNativeValue(nativeMethods.logsSetLevel.params, { level: "debug" })).toThrow()
-    expect(() => parseNativeValue(nativeMethods["sdk.open"].params, { streamId: "stream", request: [] })).toThrow()
-    expect(() => parseNativeValue(nativeMethods.collectionStatusSubscribe.params, { enabled: "true" })).toThrow()
-    expect(() => parseNativeValue(nativeMethods.workspaceCommit.result, { revision: 0, localCardIds: [] })).toThrow()
-    expect(() => parseNativeValue(nativeMethods.workerTakeover.result, {})).toThrow()
-    expect(() => parseNativeValue(extensionCommandSchema, { type: "action.execute", id: "cmd", name: "board.list", input: null })).toThrow()
-  })
-
-  it("rejects incomplete notifications and unknown notification methods", () => {
-    expect(() => parseNativeValue(nativeNotificationSchema, { method: "localSourcesChanged", params: { providers: { local: null } } })).toThrow()
-    expect(() => parseNativeValue(nativeNotificationSchema, { method: "workerRoutingChanged", params: { revision: 1, localCardIds: [], offlineWorkers: [{ id: "offline", cardIds: [] }] } })).toThrow()
-    expect(() => parseNativeValue(nativeNotificationSchema, { method: "unknown", params: {} })).toThrow()
+  it("only accepts browser environment operations", () => {
+    for (const name of ["worker.fetch", "worker.rules", "worker.secrets", "worker.radar"]) {
+      expect(parseNativeValue(browserOperationSchema, { name, input: {} }).name).toBe(name)
+    }
+    for (const value of [{ name: "board.list", input: {} }, { name: "worker.fetch", input: null }, { type: "action.execute", id: "old", name: "worker.fetch", input: {} }]) {
+      expect(() => parseNativeValue(browserOperationSchema, value)).toThrow()
+    }
   })
 
   it("rejects impossible progress while allowing version negotiation after parsing", () => {

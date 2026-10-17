@@ -61,7 +61,7 @@ async function connect(): Promise<void> {
   const stored = await browser.storage.local.get("workerId")
   const workerId = typeof stored.workerId === "string" ? stored.workerId : crypto.randomUUID()
   await browser.storage.local.set({ workerId })
-  connection.postMessage({ type: "hello", protocolVersion: 41, worker: { id: workerId, browser: import.meta.env.BROWSER, extensionVersion: browser.runtime.getManifest().version }, workspace: { revision: 0, updatedAt: 0, boardOrder: [], boards: {}, liveCards: {}, liveWidgets: {}, settings: "" } })
+  connection.postMessage({ type: "hello", protocolVersion: 42, worker: { id: workerId, browser: import.meta.env.BROWSER, extensionVersion: browser.runtime.getManifest().version } })
   return ready
 }
 async function receive(connection: Port, raw: unknown): Promise<void> {

@@ -93,6 +93,7 @@ export class Collection {
   readonly database: Database
   readonly workers: Workers
   readonly logs: Logs
+  readonly loadCard: (id: string, signal: AbortSignal) => Promise<unknown>
   readonly policies = new Map<string, Policy>()
   readonly bindings = new Map<string, string>()
   private active = new Map<string, Promise<void>>()
@@ -104,13 +105,13 @@ export class Collection {
   private nextSave = 0
   private persistenceError: string | null = null
   private previousTick = Date.now()
-  private lastStatus = ""
   private closed = false
   private controller = new AbortController()
-  constructor(database: Database, workers: Workers, logs: Logs) {
+  constructor(database: Database, workers: Workers, logs: Logs, loadCard: Collection["loadCard"]) {
     this.database = database
     this.workers = workers
     this.logs = logs
+    this.loadCard = loadCard
   }
 
   async start() {
@@ -162,21 +163,10 @@ export class Collection {
     const streams = [...this.groups()].sort(([a], [b]) => a.localeCompare(b)).map(([key, cards]) => {
       const card = cards[0]!
       const policy = (this.policies.get(key) ?? new Policy(now)).status()
-      const online = this.workers.available()
       const resolved = this.bindings.has(this.requestKey(card))
-      return { streamId: key, sourceId: card.sourceId, workerId: card.workerId, cardIds: cards.map(card => card.cardId).sort(), resolved, observationCount: resolved ? counts.get(key) ?? 0 : null, activity: this.active.has(key) ? "loading" as const : !online ? "offline" as const : policy.lastOutcome === "error" && policy.nextRunAt > now ? "backoff" as const : policy.nextRunAt <= now ? "due" as const : "scheduled" as const, policy }
+      return { streamId: key, sourceId: card.sourceId, workerId: card.workerId, cardIds: cards.map(card => card.cardId).sort(), resolved, observationCount: resolved ? counts.get(key) ?? 0 : null, activity: this.active.has(key) ? "loading" as const : policy.lastOutcome === "error" && policy.nextRunAt > now ? "backoff" as const : policy.nextRunAt <= now ? "due" as const : "scheduled" as const, policy }
     })
     return { initialized: true, sampledAt: now, persistenceError: this.persistenceError, pendingWrites: this.dirty.size, streams }
-  }
-
-  private async publish() {
-    if (![...this.workers.clients.values()].some(client => client.collectionSubscribed)) return
-    const status = await this.status()
-    const signature = canonicalJson({ ...status, sampledAt: 0 } as unknown as Json)
-    if (signature !== this.lastStatus) {
-      this.lastStatus = signature
-      this.workers.notify("collectionStatusChanged", { status }, client => client.collectionSubscribed)
-    }
   }
 
   private async tick() {
@@ -196,7 +186,7 @@ export class Collection {
       for (const [key, cards] of [...this.groups()].sort(([a], [b]) => (this.policies.get(a)?.data.next_run_at ?? 0) - (this.policies.get(b)?.data.next_run_at ?? 0) || a.localeCompare(b))) {
         if (this.active.size >= 8) break
         if (this.active.has(key) || (this.policies.get(key)?.data.next_run_at ?? 0) > now) continue
-        const online = cards.filter(() => this.workers.available()).sort((a, b) => (this.probes.get(this.requestKey(a)) ?? 0) - (this.probes.get(this.requestKey(b)) ?? 0) || this.requestKey(a).localeCompare(this.requestKey(b)) || a.cardId.localeCompare(b.cardId))
+        const online = [...cards].sort((a, b) => (this.probes.get(this.requestKey(a)) ?? 0) - (this.probes.get(this.requestKey(b)) ?? 0) || this.requestKey(a).localeCompare(this.requestKey(b)) || a.cardId.localeCompare(b.cardId))
         const card = online[0]
         if (!card) continue
         this.probes.set(this.requestKey(card), now)
@@ -212,7 +202,6 @@ export class Collection {
         })
       }
     }
-    await this.publish()
   }
 
   private async collect(card: WorkspaceLiveCard, key: string) {
@@ -222,7 +211,8 @@ export class Collection {
       return now && now.workerId === card.workerId && now.sourceId === card.sourceId && now.createdAt === card.createdAt && canonicalJson(record(now.patch).params ?? {}) === canonicalJson(record(card.patch).params ?? {})
     }
     try {
-      const { workerId, data } = await this.workers.load(card.cardId, false, { signal: this.controller.signal })
+      const data = await this.loadCard(card.cardId, this.controller.signal)
+      const workerId = "daemon"
       const load = parse<RetainedLoad>("Retained load", retainedSchema, data)
       await this.database.retain(workerId, load)
       if (this.closed || !same()) return

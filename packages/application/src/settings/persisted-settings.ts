@@ -20,7 +20,6 @@ export interface PersistedSettings {
   }
   general: {
     defaultBoardId: string | null
-    nativeIntegrationEnabled: boolean
     logsEnabled: boolean
     logsIssuesOnly: boolean
     sourceIcon: SourceIconSettings
@@ -43,7 +42,6 @@ export function createDefaultPersistedSettings(): PersistedSettings {
     },
     general: {
       defaultBoardId: null,
-      nativeIntegrationEnabled: false,
       logsEnabled: true,
       logsIssuesOnly: false,
       sourceIcon: { ...DEFAULT_SOURCE_ICON_SETTINGS },
@@ -84,9 +82,6 @@ export function normalizePersistedSettings(value: unknown): PersistedSettings {
         : general?.defaultBoardId === null
           ? null
           : defaults.general.defaultBoardId,
-      nativeIntegrationEnabled: typeof general?.nativeIntegrationEnabled === "boolean"
-        ? general.nativeIntegrationEnabled
-        : defaults.general.nativeIntegrationEnabled,
       logsEnabled: typeof general?.logsEnabled === "boolean"
         ? general.logsEnabled
         : defaults.general.logsEnabled,

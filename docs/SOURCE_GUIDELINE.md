@@ -44,8 +44,8 @@ export default {
   Filename (or parent dir of nested `index.js`) becomes the provider ID;
   one provider uses one format.
   Validate locally with `bun run registry:validate`; no registry build is required.
-  Bundling is opt-in: add explicit imports to
-  `apps/web/src/lib/background/bundled-sources.ts`.
+  Providers under `registry/sources` are packaged with the CLI and scanned by
+  the daemon; browser-side Provider imports are unnecessary.
 - Source IDs are `<provider>:<source>`.
 
 ## Local sources

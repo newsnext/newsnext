@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import type { RankingHistoryData, RankingHistorySource } from "@/lib/background/ranking-history"
+import type { RankingHistoryData, RankingHistorySource } from "@/lib/ranking-history"
 import type { NewsItem } from "@/typings/source"
 import {
   Popover,
@@ -10,7 +10,7 @@ import { overlayScrollbarsRef } from "@newsnext/ui/hooks/use-overlay-scrollbars"
 import { cn } from "@newsnext/ui/lib/utils"
 import { useEffect, useRef, useState } from "react"
 import { RelativeTime } from "@/hooks/useRelativeTime"
-import { createBackgroundClient } from "@/lib/background"
+import { fetchRankingHistory } from "@/lib/ranking-history"
 import { animateNewsItemReturn } from "./news-item-animation"
 import { NewsItemAnnotation, SemanticImage } from "./news-item-annotation"
 import { NewsItemPreview, NewsItemPreviewDialog } from "./news-item-preview"
@@ -67,7 +67,7 @@ export function NewsItemLink({
   useEffect(() => {
     if (!historyUrl || !historyCardId || historyVersion === undefined || !historyParams) return
     let cancelled = false
-    void createBackgroundClient().rankingHistory({
+    void fetchRankingHistory({
       cardId: historyCardId,
       sourceVersion: historyVersion,
       params: historyParams,
