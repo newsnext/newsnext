@@ -67,11 +67,19 @@
 
   html,
   body {
-    @apply bg-background;
+    @apply bg-background cursor-default select-none;
   }
 
   body {
-    @apply h-screen select-none text-foreground zenith-theme-400/60;
+    @apply h-screen text-foreground zenith-theme-400/60;
+  }
+
+  input,
+  textarea,
+  [contenteditable="true"],
+  [contenteditable=""],
+  [contenteditable="plaintext-only"] {
+    @apply select-text;
   }
 
   #root {

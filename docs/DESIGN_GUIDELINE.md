@@ -13,6 +13,8 @@ Tailwind utilities. Values here are normative; code comments point back here.
   original URL first, then the daemon proxy for failed remote images; keep
   native lazy loading and reserved layout space. Neither loading nor failed
   images show the browser's broken-image icon or fallback alt text.
+- Page chrome and blank areas are non-selectable and use the default arrow
+  cursor. Reading content and editable fields retain text selection.
 - Source images share `ProxiedImage`, including icons, badges, image fields,
   previews, and Markdown. CSS status patterns share its `useProxiedImage`
   loader without hidden DOM images. Consumer fallbacks run only after both
@@ -28,8 +30,11 @@ Tailwind utilities. Values here are normative; code comments point back here.
 
 ### Desktop shell
 
-- macOS uses a normal native window and title bar with system traffic lights,
+- macOS uses a transparent inset title bar with system traffic lights,
   spelling, text editing, application, File, Edit, View and Window menus.
+  Mark the header's existing top padding as an Electrobun drag region without
+  adding height. Use the standard preload for the trusted app UI and restrict
+  window navigation to the daemon origin.
 - Keep a native menu bar icon visible while the desktop-managed daemon runs.
   Extension startup opens the app in the background without a window or Dock
   icon. Opening the app or choosing Open NewsNext shows the window and Dock;
@@ -40,8 +45,8 @@ Tailwind utilities. Values here are normative; code comments point back here.
   connected display's work area so disconnected displays cannot strand windows.
   Full-screen and maximized frames must not replace the normal saved frame.
 - Native chrome belongs to the desktop shell; the Web UI remains shared with
-  browser and LAN clients. Do not imitate window buttons or expose privileged
-  native APIs to the WebView.
+  browser and LAN clients. Do not imitate window buttons or attach privileged
+  application RPC to the WebView.
 
 ### Landing page
 

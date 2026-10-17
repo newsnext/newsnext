@@ -53,10 +53,12 @@ function showWindow(): BrowserWindow {
     window = new BrowserWindow({
       title: "NewsNext",
       frame: restoreFrame(saved?.frame, Screen.getAllDisplays().sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary)).map(display => display.workArea)),
-      titleBarStyle: "default",
+      titleBarStyle: "hiddenInset",
       spellCheck: true,
       renderer: "native",
-      sandbox: true,
+      // The standard Electrobun preload provides native drag regions.
+      sandbox: false,
+      navigationRules: JSON.stringify(["^*", backend ? `${new URL(backend).origin}/*` : "about:blank"]),
       allowedProtocols: { views: false, appData: false },
       url: backend || "about:blank",
     })
@@ -106,7 +108,10 @@ function connect(): Promise<void> {
       if (windowRequested) {
         const current = window
         showWindow()
-        if (current && changed) current.webview.loadURL(url)
+        if (current && changed) {
+          current.webview.setNavigationRules(["^*", `${new URL(url).origin}/*`])
+          current.webview.loadURL(url)
+        }
       }
     }
   }).finally(() => {
