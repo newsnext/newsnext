@@ -205,6 +205,11 @@ LiveCards are the primary surface.
 - Compact rows `select-none` (predictable drag/click); both previews allow
   selection; post-selection-drag clicks never open expanded surface.
 - Same wrapping controls + Left/Right navigation in both surfaces.
+- Expanded images support wheel/trackpad and two-finger pinch zoom (1×
+  minimum, no upper limit), anchored at the pointer or pinch center. Drag to
+  pan with mouse or touch; constrain panning to image edges. Double-click
+  toggles 2×/fit. Changing
+  pictures resets zoom; carousel controls stay fixed outside image transforms.
 
 ### Shared Card behavior
 

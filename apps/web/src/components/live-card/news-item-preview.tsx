@@ -25,6 +25,7 @@ import { useLiveCardIdentity } from "./live-card-identity-context"
 import { getTitleStartRect } from "./news-item-animation"
 import { NewsItemAnnotation } from "./news-item-annotation"
 import { RankingHistory } from "./ranking-history"
+import { ZoomablePicture } from "./zoomable-picture"
 
 interface NewsItemPreviewProps {
   item: NewsItem
@@ -216,14 +217,7 @@ function NewsItemPictureCarousel({
               />
             </button>
           )
-        : (
-            <ProxiedImage
-              src={picture}
-              alt={title}
-              loading="eager"
-              className="max-h-full max-w-full object-contain"
-            />
-          )}
+        : <ZoomablePicture key={`${index}:${picture}`} src={picture} title={title} />}
       {hasMultiplePictures && (
         <>
           <PictureNavigationButton direction="previous" label={t("previousImage")} onClick={previous} />
@@ -368,6 +362,7 @@ export function NewsItemPreviewDialog({
           {hasMedia && (
             <div className="min-h-0 bg-neutral-200/50 lg:h-full dark:bg-neutral-800/25">
               <NewsItemPictureCarousel
+                key={item.url}
                 expanded
                 pictures={pictures}
                 title={item.title}
