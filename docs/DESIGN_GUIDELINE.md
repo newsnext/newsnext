@@ -101,6 +101,9 @@ Tailwind utilities. Values here are normative; code comments point back here.
 ### App background
 
 - `zenith-theme-400` wash from active board theme on main + related surfaces.
+- `zenith-*` precomposes its stops against `--background` in sRGB to reduce
+  Safari banding. Translucent surfaces use `zenith-base-background/70` instead
+  of `bg-background/70` so the gradient includes the base exactly once.
 - Blocking head script resolves light/dark/system + theme color before entry;
   mode + color classes on `<html>`, `html`/`body` on `var(--background)`.
 - App entry syncs themed SVG favicon (`theme-500`) before React mount, reusing

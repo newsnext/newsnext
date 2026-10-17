@@ -1,14 +1,21 @@
+/* Precompose the wash against its surface to reduce low-alpha banding. */
 @utility zenith-* {
+  --zenith-base: var(--background);
   --zenith-opacity: --modifier(integer, --default(100));
   background-image: radial-gradient(
-    ellipse 120% 95% at 50% -25%,
-    --alpha(--value(--color-*) / calc(var(--zenith-opacity) * 0.24%)) 0%,
-    --alpha(--value(--color-*) / calc(var(--zenith-opacity) * 0.14%)) 38%,
-    --alpha(--value(--color-*) / calc(var(--zenith-opacity) * 0.05%)) 64%,
-    transparent 88%
+    ellipse 120% 95% at 50% -25% in srgb,
+    color-mix(in srgb, --value(--color-*) calc(var(--zenith-opacity) * 0.24%), var(--zenith-base)) 0%,
+    color-mix(in srgb, --value(--color-*) calc(var(--zenith-opacity) * 0.14%), var(--zenith-base)) 38%,
+    color-mix(in srgb, --value(--color-*) calc(var(--zenith-opacity) * 0.05%), var(--zenith-base)) 64%,
+    var(--zenith-base) 88%
   );
   background-repeat: no-repeat;
   background-size: 100% 115%;
+}
+
+/* Translucent surfaces put their base in the gradient instead of painting it twice. */
+@utility zenith-base-* {
+  --zenith-base: --alpha(--value(--color-*) / --modifier(integer, --default(100))%);
 }
 
 @layer components {
