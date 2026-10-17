@@ -178,7 +178,7 @@ export function BoardNav({ onNotify }: BoardNavProps) {
     <>
       <PillGroup indicator={false} className="max-w-[min(70vw,28rem)] min-w-0 overflow-hidden">
         <div
-          className="relative -m-1 flex min-w-0 items-center gap-1 overflow-x-auto p-1 scrollbar-hidden"
+          className="relative isolate -m-1 flex min-w-0 items-center gap-1 overflow-x-auto p-1 scrollbar-hidden"
         >
           <PillGroupIndicator />
           {boards.map((board) => {

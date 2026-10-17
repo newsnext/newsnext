@@ -66,7 +66,7 @@ export function SettingsModalShell({
           <div ref={overlayScrollbarsRef} className="min-h-0 w-24 shrink-0 overflow-y-auto py-4.5 sm:w-32">
             <TabsList
               aria-label={t("preferences")}
-              className="relative mx-1 w-[calc(100%-0.5rem)] items-stretch gap-1 bg-transparent p-1"
+              className="relative isolate mx-1 w-[calc(100%-0.5rem)] items-stretch gap-1 bg-transparent p-1"
             >
               <PillGroupIndicator orientation="vertical" />
               {SETTINGS_TABS.map(tab => (

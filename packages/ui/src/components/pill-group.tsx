@@ -50,13 +50,12 @@ export function PillGroupIndicator({
     const update = (): void => {
       const activeItem = container.querySelector<HTMLElement>("[aria-current=page], [data-checked], [data-active]")
       if (!activeItem) return
-      // Keep the moving surface in the same paint layer as its labels in WebKit.
       if (orientation === "vertical") {
         indicator.style.height = `${activeItem.offsetHeight}px`
-        indicator.style.top = `${activeItem.offsetTop}px`
+        indicator.style.transform = `translateY(${activeItem.offsetTop}px)`
       } else {
         indicator.style.width = `${activeItem.offsetWidth}px`
-        indicator.style.left = `${activeItem.offsetLeft}px`
+        indicator.style.transform = `translateX(${activeItem.offsetLeft}px)`
       }
       if (!indicator.hasAttribute("data-ready")) {
         void indicator.offsetWidth
@@ -87,10 +86,11 @@ export function PillGroupIndicator({
       aria-hidden
       data-slot="pill-group-indicator"
       className={cn(
-        "pointer-events-none absolute z-0 rounded-full bg-primary shadow-md data-[ready]:duration-300 data-[ready]:ease-out motion-reduce:transition-none",
+        // The parent must isolate this negative layer so Safari composites it below labels.
+        "pointer-events-none absolute -z-10 rounded-full bg-primary shadow-md data-[ready]:duration-300 data-[ready]:ease-out motion-reduce:transition-none",
         orientation === "vertical"
-          ? "inset-x-1 top-0 data-[ready]:transition-[top,height]"
-          : "inset-y-1 left-0 data-[ready]:transition-[left,width]",
+          ? "inset-x-1 top-0 data-[ready]:transition-[transform,height]"
+          : "inset-y-1 left-0 data-[ready]:transition-[transform,width]",
       )}
     />
   )
