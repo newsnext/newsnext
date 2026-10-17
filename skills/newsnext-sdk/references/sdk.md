@@ -101,7 +101,7 @@ Each Action owns its metadata and module. For `greet`, add
 
 Insight files use their existing format under `insights/<insight-id>/`. A plugin
 bundles the same formats used by standalone capabilities. Source priority is
-standalone local Provider, then plugin Provider, then bundled Provider. A higher
+standalone local Provider, then plugin Provider. A higher
 priority Provider replaces the whole lower priority Provider; removing it
 restores the next available definition. Local Source changes reload live.
 

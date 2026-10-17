@@ -31,7 +31,7 @@ const specificFlags = new Set(["host", "port", "wait-ready", "input", "run", "pa
 const commandGroups = ["action", "insight", "db"]
 function resolveCommand(positionals: string[], help: boolean) {
   const name = positionals[0] ?? ""
-  if (name === "registry") throw new Error("Registry management is temporarily disabled; built-in Sources are maintained in sources/")
+  if (name === "registry") throw new Error("Registry management is temporarily disabled; Sources are loaded from the configuration sources/ directory")
   const key = commandGroups.includes(name) && positionals[1] ? `${name} ${positionals[1]}` : name
   const command = commands[key]
   if (!command) throw new Error(`Unknown command: ${key}`)

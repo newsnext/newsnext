@@ -9,9 +9,6 @@
     "paths": {
       "@/*": [
         "./src/*"
-      ],
-      "@sources/*": [
-        "../../sources/*"
       ]
     },
     "types": [

@@ -1,11 +1,11 @@
 import { readdir } from "node:fs/promises"
-import { basename, dirname, extname, join } from "node:path"
-import { fileURLToPath } from "node:url"
+import { homedir } from "node:os"
+import { basename, extname, join, resolve } from "node:path"
+import process from "node:process"
 import * as sourceHelpers from "@newsnext/sdk/source"
 import { resolveProvider } from "@newsnext/sdk/source/registry"
 
-const appRoot = join(dirname(fileURLToPath(import.meta.url)), "..")
-const rootDir = join(appRoot, "sources")
+const rootDir = resolve(process.argv[2] ?? process.env.NEWSNEXT_SOURCES_PATH ?? join(process.env.NEWSNEXT_CONFIG_DIR ?? join(homedir(), ".config", "newsnext-app.dev"), "sources"))
 
 // Source modules use the SDK supplied by this host, without a package install.
 Bun.plugin({

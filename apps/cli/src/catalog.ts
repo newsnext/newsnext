@@ -19,7 +19,6 @@ export class Catalog extends EventEmitter {
   readonly config: Config
   readonly runtime: Runtime
   readonly logs: Logs
-  readonly bundledSources?: string
   providers = new Map<string, Provider>()
   private sourceCache = new Map<string, Provider>()
   private activeSourcePaths = new Set<string>()
@@ -34,12 +33,11 @@ export class Catalog extends EventEmitter {
   private closed = false
   pluginRoots = new Map<string, PluginRoot>()
 
-  constructor(config: Config, runtime: Runtime, logs: Logs, bundledSources?: string) {
+  constructor(config: Config, runtime: Runtime, logs: Logs) {
     super()
     this.config = config
     this.runtime = runtime
     this.logs = logs
-    this.bundledSources = bundledSources
   }
 
   localSources() {
@@ -86,11 +84,6 @@ export class Catalog extends EventEmitter {
       const providers = await this.loadProviders(join(root.directory, "sources"))
       root.sources = [...providers.keys()]
       for (const [id, provider] of providers) {
-        if (!next.has(id)) next.set(id, provider)
-      }
-    }
-    if (this.bundledSources) {
-      for (const [id, provider] of await this.loadProviders(this.bundledSources)) {
         if (!next.has(id)) next.set(id, provider)
       }
     }
@@ -268,7 +261,7 @@ export class Catalog extends EventEmitter {
     const roots = [this.config.sources, this.config.plugins, this.config.actions, this.config.insights]
     // Establish watches before the first files can be added to an empty setup.
     await Promise.all(roots.map(root => mkdir(root, { recursive: true })))
-    this.watcher = watch([...roots, ...(this.bundledSources ? [this.bundledSources] : [])], {
+    this.watcher = watch(roots, {
       ignored: /(?:^|\/)(?:node_modules|\.git)(?:\/|$)/,
     })
     // Exact dependency paths include imports outside the configuration roots and

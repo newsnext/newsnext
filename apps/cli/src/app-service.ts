@@ -189,7 +189,7 @@ export class AppService extends EventEmitter {
   }
 
   async refreshSources(): Promise<void> {
-    // Built-in and local Providers share discovery and callback execution.
+    // Standalone and plugin Providers share discovery and callback execution.
     const bundled: SourceCatalog = {}
     for (const [providerId, local] of this.application.catalog.providers) {
       try {

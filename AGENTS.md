@@ -7,7 +7,7 @@ This private Bun monorepo is independent of the sibling NewsNext checkouts.
 - Widget runtime and stylesheet assets live in `apps/web/public/insights`. The main HTTP server serves these assets and custom Insight files directly at `/insights/<id>/...`; do not introduce a separate Insight listener or proxy.
 - `apps/extension` owns browser fetch, session access, request rules and Radar page inspection. Render its popup through the daemon's iframe, never React or LiveCards bundled in the extension.
 - `packages/application` owns portable application models, mutations and action definitions; `packages/sdk` owns SDK contracts and loaders.
-- `sources/` owns the built-in Source Providers directly. Registry management and synchronized registry loading are temporarily disabled; maintain Sources here without fetching a registry.
+- Source Providers live in the daemon configuration's `sources/` directory (local development: `app-config.dev/sources`), not in this app repository. Do not bundle Source definitions or depend on a configuration checkout for builds or tests. Registry management and synchronized registry loading are temporarily disabled.
 - Do not import or generate files from sibling repositories. Do not run the global development `newsnext` wrapper for this checkout.
 - Use `bun run cli <args>` here. Its default config and IPC namespace are isolated from the old checkout. Never reuse the old databases or native host registration without an explicit request.
 - The local development config path `~/.config/newsnext-app.dev` links to the wrapper's `app-config.dev` submodule. It is runtime configuration only; building this app must not depend on that checkout. Keep databases, logs, generated runtime files, workspace state, and credentials untracked there.

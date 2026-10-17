@@ -2,9 +2,8 @@
 
 Use this workflow when creating or changing a NewsNext Source. Create local
 Providers by default in the app configuration's `sources/` directory
-(`NEWSNEXT_SOURCES_PATH` when configured). Maintain built-in Providers in the
-app repository's `sources/` directory. Registry management is temporarily disabled.
-Local and built-in Providers share the same authoring contract.
+(`NEWSNEXT_SOURCES_PATH` when configured). Registry management is temporarily
+disabled, and the app does not bundle Source definitions.
 
 ## Start from the user's intent
 
@@ -26,7 +25,7 @@ If browser automation is unavailable, say which browser-only evidence could not 
 
 Evaluate candidates in this order and use the first one that can faithfully provide the requested stream:
 
-1. **RSS, Atom, or JSON Feed.** Prefer a stable feed because it has a standard parser and minimal site coupling. Confirm that it contains useful item titles and URLs, represents the requested stream, and updates promptly enough for the use case. Use another transport when the feed is materially delayed. Do not create a site-specific generic forum Source when the built-in `rss:feed` already covers the use case.
+1. **RSS, Atom, or JSON Feed.** Prefer a stable feed because it has a standard parser and minimal site coupling. Confirm that it contains useful item titles and URLs, represents the requested stream, and updates promptly enough for the use case. Use another transport when the feed is materially delayed. Do not create a site-specific generic forum Source when an available `rss:feed` already covers the use case.
 2. **Public structured API.** Prefer a stable JSON endpoint that does not depend on private account state, copied session tokens, or transient browser headers. Map it with a declarative JSON loader.
 3. **HTML.** Use a declarative HTML loader when the meaningful items are present in fetched HTML and stable selectors can extract them. If the HTML contains a strict JSON data element, use a JSON loader with `embeddedJson: { select: "script#__NEXT_DATA__" }` (or the page's actual CSS selector); it parses the selected element once and reuses the usual JMESPath items and fields. This still fetches HTML, without an extra API request. Do not use HTML parsing for a client-rendered shell with no item data.
 4. **Private API.** Use only when the requested stream requires the signed-in session or no earlier option is adequate. Minimize requests and rely on NewsNext's browser session, declared secrets, and bounded capabilities. Never hard-code cookies, access tokens, signatures, build IDs, or transient DevTools headers.
@@ -35,12 +34,12 @@ Record why each higher-priority option was unavailable or insufficient. This mak
 
 Transport choice and source-file format are separate decisions. Prefer a JSON provider file for declarative `rss`, `json`, and `html` loaders. Use JavaScript only when the Source genuinely needs a custom loader, custom request callback, imported helper, browser API, computed configuration, request signing, token refresh, or response normalization that declarative fields cannot express. Read the authoritative [Source manifest schema](schemas/source.json) and [parameter schema](schemas/params.json) for accepted JSON fields and constraints.
 
-JavaScript Providers use standard ESM with explicit relative file extensions (`./shared.js`). Copy a multi-file Provider directory together with its helpers. Import shared HTML parsing (`parseHtml`) and relative-date parsing (`parseRelativeDate`) from `@newsnext/sdk/source`; these helpers are available in both bundled and local runtimes. Local modules also expose `fieldTransforms` and `SourceLoginRequiredError` from `@newsnext/sdk/source`; configuration resolution, standard loaders, and result normalization belong to the extension. Provider configuration must be JSON-serializable except for `loader.load`, `loader.request`, and `loader.annotation` functions, including defaults. Put request hooks and non-JSON request options inside a custom `request` or `load` callback. Radar page parameters use portable `query`, `date-range`, or `selected` rules from the Source schema rather than page-executed functions.
+JavaScript Providers use standard ESM with explicit relative file extensions (`./shared.js`). Copy a multi-file Provider directory together with its helpers. Import shared HTML parsing (`parseHtml`) and relative-date parsing (`parseRelativeDate`) from `@newsnext/sdk/source`; these helpers are available in the daemon Source runtime. Local modules also expose `fieldTransforms` and `SourceLoginRequiredError` from `@newsnext/sdk/source`; configuration resolution, standard loaders, and result normalization belong to the daemon. Provider configuration must be JSON-serializable except for `loader.load`, `loader.request`, and `loader.annotation` functions, including defaults. Put request hooks and non-JSON request options inside a custom `request` or `load` callback. Radar page parameters use portable `query`, `date-range`, or `selected` rules from the Source schema rather than page-executed functions.
 
 ## Reference existing Sources first
 
-Before writing a new provider, inspect the app's built-in `sources/` directory.
-Paths below are relative to the app root. Select the closest existing Source by
+Before writing a new provider, inspect the daemon configuration's `sources/` directory.
+Paths below are relative to that configuration root. Select the closest existing Source by
 transport, parameter shape, metadata, and discovery behavior. Prefer JSON examples:
 
 - RSS: `sources/rss.json`
@@ -56,10 +55,10 @@ For a new declarative Provider, create `sources/<provider-id>.json`. For
 JavaScript, use `sources/<provider-id>.js`, `.mjs`, or
 `sources/<provider-id>/index.js` / `index.mjs` with imported helpers. Changes
 reload automatically. A Provider and all its Sources use one format. Local
-Providers take priority over plugin and built-in Providers as a whole; choose
+Providers take priority over plugin Providers as a whole; choose
 a distinct Provider ID unless replacing an existing Provider is intended.
-The daemon discovers built-in Providers directly from the app's `sources/` directory;
-validate changes with `bun run sources:validate` from the app root.
+The daemon discovers Providers directly from its configuration's `sources/` directory;
+validate changes with `bun run sources:validate <source-directory>` from the app root.
 
 Keep the configuration focused:
 
@@ -158,7 +157,7 @@ browser cookies, extension request rules, browser capability checks, or the
 browser host queue. Keep `ctx.fetch` for requests that need browser login state.
 An independently imported ky client also runs locally; bind `ctx.signal` to it.
 This choice applies to local JavaScript callbacks; declarative loaders and
-bundled Sources still execute in the extension. `window`, `document`, and
+Source pipelines execute in the daemon. `window`, `document`, and
 extension APIs are unavailable in the local worker.
 Registered Sources use their Provider's stored secrets automatically.
 For a temporary JSON preview, pass `providerId`, `provider`, and an unqualified
@@ -188,7 +187,7 @@ If Radar is present, revisit every matching page and meaningful URL or in-page s
 ## Finish repository verification
 
 After live behavior is correct, run the applicable syntax/type checks and diff
-hygiene checks. For built-in Providers, run the app's Source validation
+hygiene checks. For configured Providers, run the app's Source validation
 and follow its `AGENTS.md`. Then:
 
 1. Confirm no credentials, session identifiers, transient request headers, or debug response data entered the diff.

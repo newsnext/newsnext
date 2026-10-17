@@ -40,9 +40,7 @@ try {
   await writeFile(join(root, "sources/demo.mjs"), `import metadata from '../source-metadata.json' with { type: 'json' }; export default { title: metadata.title, color: 'slate', defaults: { capabilities: { network: ['example.com'] } }, sources: { feed: { loader: { type: 'custom', load: async (_, ctx) => { const data = await ctx.fetch.get('https://example.com/feed').json(); return { items: [{ url: 'https://example.com/item', title: data.title }] }; } } } } };`)
   await cli(["start", "--create", "--wait-ready", "10"])
   const sources = await rpcCall(endpoint, "app.action", { name: "source.list", input: {} }) as { id: string }[]
-  assert.equal(sources.length, 72)
-  assert.equal(new Set(sources.filter(source => source.id !== "demo:feed").map(source => source.id.split(":")[0])).size, 19)
-  assert.ok(sources.some(source => source.id === "zhihu:column"))
+  assert.deepEqual(sources.map(source => source.id), ["demo:feed"])
   assert.equal((await cli(["eval", "return await client.history.datasetPage({limit: 1})"])).datasets.length, 0)
   const action = { description: "Echo", inputSchema: { type: "object" }, outputSchema: { type: "object" } }
   for (const directory of [join(root, "actions", "echo"), join(root, "plugins", "sample", "actions", "echo")]) {
@@ -89,7 +87,7 @@ try {
   await eventually(async () => ((await rpcCall(endpoint, "status")) as { workers: unknown[] }).workers.length === 0)
   await cli(["restart", "--wait-ready", "10"])
   assert.equal((await cli(["eval", "return 42"])), 42)
-  console.log("Compiled CLI, complete built-in Source directory, Action discovery, SDK eval, daemon Source/browser bridge, four Insight presets and restart verified")
+  console.log("Compiled CLI, configuration Source discovery, Action discovery, SDK eval, daemon Source/browser bridge, four Insight presets and restart verified")
 } finally {
   worker?.peer.destroy()
   await cli(["stop"]).catch(() => {})

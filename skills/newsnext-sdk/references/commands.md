@@ -4,9 +4,9 @@ Use `newsnext <command> --help` for flags and arguments.
 
 ## Available commands
 
-Built-in Sources ship with the app. Registry management is temporarily disabled;
-maintain built-in Providers in the app's `sources/` directory and discover them
-through `client.actions.source.list()`.
+Registry management is temporarily disabled. Maintain Providers in the daemon
+configuration's `sources/` directory and discover them through
+`client.actions.source.list()`. The app does not bundle Source definitions.
 
 - `status`: show the daemon PID, insight server URL and file directory, and
   connected browser Workers. The daemon starts automatically when the browser

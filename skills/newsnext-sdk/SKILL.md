@@ -18,7 +18,8 @@ the final value for JSON output, and use `await import(...)` for modules. Read
 Call `client.actions.<domain>.<method>` using the signatures in the generated
 [Actions catalog](references/actions.md). Use `history.export()` for complete
 observations.
-Built-in Sources ship with this app and are maintained directly in `sources/`.
+Sources live in the daemon configuration's `sources/` directory and installed plugins.
+The app does not bundle Source definitions.
 Registry management and synchronized registry loading are temporarily disabled.
 Discover available Sources with `client.actions.source.list()`.
 Use `client.plugins.list()` to discover locally installed packages and

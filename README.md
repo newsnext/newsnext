@@ -11,13 +11,12 @@ embeds the daemon's Radar page and does not bundle React or LiveCard rendering.
 - `apps/extension`: browser environment Worker and small iframe popup.
 - `packages/application`: shared application models, mutations and Radar matching.
 - `packages/sdk`, `packages/ui`, and other packages: copied shared code.
-- `sources`: built-in Source Providers maintained directly in this repository.
 
-The daemon discovers every Provider in `sources` and includes those
-resources in the CLI build. Registry management and synchronized registry loading
-are temporarily disabled. Local Sources override plugins and built-in Providers
-at Provider granularity. The Web catalog and Radar use
-the same resolved Sources; the extension does not bundle this catalog.
+The daemon discovers Providers from its configuration's `sources/` directory and
+installed plugins. Standalone Sources override plugin Providers as a whole.
+Registry management and synchronized registry loading are temporarily disabled.
+The app does not bundle Source definitions; its build and tests do not require a
+configuration checkout. The Web catalog and Radar use the same resolved Sources.
 
 ## Build and run
 
@@ -88,7 +87,8 @@ custom Insight files at `/insights/<id>/...`; no separate Insight port or intern
 bun run lint
 bun run typecheck
 bun run test
-bun run sources:validate
+bun run sources:validate            # validate the development configuration
+bun run sources:validate /path/to/config/sources
 ```
 
 Browser and device behavior must also be checked in the target environments;

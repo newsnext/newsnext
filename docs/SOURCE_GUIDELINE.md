@@ -16,7 +16,7 @@ Field semantics live as TSDoc on the types — links below.
   `core/capabilities.ts`. Radar matching: `sdk/src/models/source.ts:SourceRadarRule`
   + `sdk/src/source/core/radar.ts`. Validation/errors:
   `registry/validation.ts`, `core/source-error.ts`, `core/limits.ts`.
-- Internals: see `SOURCE_ARCHITECTURE.md`. Real examples: `../sources/*`.
+- Internals: see `SOURCE_ARCHITECTURE.md`. Inspect the active configuration's `sources/` directory for examples.
 
 ## Quick start
 
@@ -44,19 +44,18 @@ export default {
   Filename (or parent dir of nested `index.js`) becomes the provider ID;
   one provider uses one format.
   Validate locally with `bun run sources:validate`; no registry build is required.
-  Providers under `sources` are packaged with the CLI and scanned by
-  the daemon; browser-side Provider imports are unnecessary.
+  Pass a configuration Source directory to `bun run sources:validate <path>`.
+  The daemon scans that directory at runtime; Providers are not packaged with the CLI.
 - Source IDs are `<provider>:<source>`.
 
 ## Local sources
 
 Create providers in the daemon `sources` dir
-(dev: `~/.config/newsnext.dev/sources/`, prod: `~/.config/newsnext/sources/`).
+(dev: `~/.config/newsnext-app.dev/sources/`, prod: `~/.config/newsnext-app/sources/`).
 Use `<provider>.json` for declarative loaders, or `<provider>.js`,
 `<provider>.mjs`, `<provider>/index.js` / `index.mjs` for JavaScript with helpers.
-Both use the same ProviderConfig as bundled Sources. Changes reload live;
-invalid files are ignored. Local Providers override plugin and bundled
-Providers as a whole. See [Source Architecture](SOURCE_ARCHITECTURE.md).
+Both use the same ProviderConfig. Changes reload live; invalid files are ignored.
+Standalone Providers override plugin Providers as a whole. See [Source Architecture](SOURCE_ARCHITECTURE.md).
 
 ## Author rules (not in types)
 
@@ -102,4 +101,4 @@ Providers as a whole. See [Source Architecture](SOURCE_ARCHITECTURE.md).
 - Keep opaque numeric IDs as `text` params with string defaults (they can
   exceed safe-integer range); quote them as JSON strings in CLI runs.
 - Radar page parameters use portable URL-query, date-range, and selected-control rules,
-  evaluated by the same browser reader for bundled and local Sources.
+  evaluated by the same browser reader for all configured Sources.

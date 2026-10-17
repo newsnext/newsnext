@@ -7,7 +7,7 @@ import process from "node:process"
 import { AppService } from "./app-service.ts"
 import { Catalog } from "./catalog.ts"
 import { Collection } from "./collection.ts"
-import { bundledSourcesPath, CAPABILITIES, DAEMON_VERSION, PROTOCOL_VERSION } from "./config.ts"
+import { CAPABILITIES, DAEMON_VERSION, PROTOCOL_VERSION } from "./config.ts"
 import { Database } from "./database/index.ts"
 import { AppError, errorInfo, invalid } from "./errors.ts"
 import { Insights } from "./insights.ts"
@@ -45,7 +45,7 @@ export class Application {
     this.logs = new Logs(config.logs)
     this.workers = new Workers(this.logs)
     this.runtime = new Runtime((method, params, context) => this.call(method, params, context))
-    this.catalog = new Catalog(config, this.runtime, this.logs, bundledSourcesPath)
+    this.catalog = new Catalog(config, this.runtime, this.logs)
     this.insights = new Insights(config, this.catalog, this.runtime, database, this.workers)
     this.collection = new Collection(database, this.workers, this.logs, (id, signal) => this.app.loadCard(id, false, signal, false))
     this.app = new AppService(this)
@@ -101,7 +101,7 @@ export class Application {
         return this.app.issueEmbed({ workerId: client.worker.id, ...params })
       }
       case "registry.manage": {
-        throw new AppError("REGISTRY_DISABLED", "Registry management is temporarily disabled; built-in Sources are maintained in sources/")
+        throw new AppError("REGISTRY_DISABLED", "Registry management is temporarily disabled; Sources are loaded from the configuration sources/ directory")
       }
       case "status": { parse("status", shape({}), input)
         return { capabilities: CAPABILITIES, daemonVersion: DAEMON_VERSION, pid: process.pid, protocolVersion: PROTOCOL_VERSION, startedAt: this.startedAt, workers: [...this.workers.clients.values()].map(client => client.worker).sort((a, b) => a.id.localeCompare(b.id)), workspace: this.workers.snapshot(), webUrl: this.webUrl, localSources: this.catalog.localSources() } }
