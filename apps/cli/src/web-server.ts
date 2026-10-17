@@ -188,10 +188,27 @@ export class WebServer {
     res.setHeader("X-Content-Type-Options", "nosniff")
     res.setHeader("Referrer-Policy", "no-referrer")
     if (path.startsWith("/api/")) {
-      // Never expose daemon RPC with wildcard CORS or an opaque iframe origin.
-      if (req.headers.origin && req.headers.origin !== origin) {
+      // The hosted Web app connects directly to this daemon; keep its origin explicit.
+      if (req.headers.origin && req.headers.origin !== origin && req.headers.origin !== "https://web.newsnext.app") {
         this.json(res, 403, { error: { message: "Origin rejected" } })
         return
+      }
+      if (req.headers.origin === "https://web.newsnext.app") {
+        res.setHeader("Access-Control-Allow-Origin", req.headers.origin)
+        res.setHeader("Vary", "Origin")
+        if (req.method === "OPTIONS") {
+          const method = req.headers["access-control-request-method"]
+          const headers = String(req.headers["access-control-request-headers"] ?? "").toLowerCase().split(",").map(value => value.trim()).filter(Boolean)
+          if (!["GET", "POST"].includes(String(method)) || headers.some(value => !["authorization", "content-type", "x-newsnext-client"].includes(value))) {
+            this.json(res, 403, { error: { message: "Preflight rejected" } })
+            return
+          }
+          res.setHeader("Access-Control-Allow-Methods", "GET, POST")
+          res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, X-NewsNext-Client")
+          res.setHeader("Access-Control-Max-Age", "600")
+          res.writeHead(204).end()
+          return
+        }
       }
       if (req.method === "POST" && req.headers["x-newsnext-client"] !== "web") {
         this.json(res, 403, { error: { message: "Missing client header" } })

@@ -1,9 +1,9 @@
 import { POPUP_ERROR } from "@newsnext/application/popup"
-import { daemonFetch, setDaemonToken } from "./lib/daemon"
+import { BACKEND_STORAGE_KEY, daemonFetch, daemonSessionKey, setDaemonBackend, setDaemonToken } from "./lib/daemon"
 import { isExtensionPopup } from "./lib/popup"
 
 async function authenticate(path: "login" | "embed", input: object): Promise<void> {
-  const response = await daemonFetch(`/api/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) })
+  const response = await daemonFetch(`/api/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal: AbortSignal.timeout(10000) })
   const value = await response.json() as {
     token?: string
     error?: {
@@ -14,7 +14,7 @@ async function authenticate(path: "login" | "embed", input: object): Promise<voi
     throw new Error(value.error?.message ?? "Sign in failed")
   setDaemonToken(value.token)
   if (path === "login" || location.pathname !== "/radar.html")
-    sessionStorage.setItem("newsnext-session", value.token)
+    sessionStorage.setItem(daemonSessionKey(), value.token)
 }
 async function mount(): Promise<void> {
   if (location.pathname === "/radar.html")
@@ -31,14 +31,26 @@ async function start(): Promise<void> {
     await mount()
     return
   }
-  const authResponse = await daemonFetch("/api/auth")
+  if (!isExtensionPopup()) {
+    const selected = localStorage.getItem(BACKEND_STORAGE_KEY)
+    if (selected) setDaemonBackend(selected)
+    if (new URLSearchParams(location.search).has("connect") || (import.meta.env.MODE === "hosted" && !selected)) {
+      await showConnection()
+      return
+    }
+  }
+  await connect()
+}
+async function connect(): Promise<void> {
+  const authResponse = await daemonFetch("/api/auth", { signal: AbortSignal.timeout(10000) })
   if (!authResponse.ok) throw new Error("Could not read daemon authentication settings")
   const { requireToken } = await authResponse.json() as { requireToken: boolean }
+  if (typeof requireToken !== "boolean") throw new Error("Invalid NewsNext server")
   if (!requireToken) {
     await mount()
     return
   }
-  const stored = sessionStorage.getItem("newsnext-session")
+  const stored = sessionStorage.getItem(daemonSessionKey())
   if (stored) {
     setDaemonToken(stored)
     const response = await daemonFetch("/api/rpc", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ method: "app.state" }) })
@@ -46,40 +58,30 @@ async function start(): Promise<void> {
       await mount()
       return
     }
-    sessionStorage.removeItem("newsnext-session")
+    sessionStorage.removeItem(daemonSessionKey())
   }
-  const root = document.getElementById("root")!
-  const form = document.createElement("form")
-  const title = document.createElement("h1")
-  const input = document.createElement("input")
-  const button = document.createElement("button")
-  const message = document.createElement("p")
-  title.textContent = "NewsNext"
-  input.type = "password"
-  input.required = true
-  input.autocomplete = "current-password"
-  input.placeholder = "Daemon access token"
-  input.setAttribute("aria-label", "Daemon access token")
-  button.textContent = "Sign in"
-  button.type = "submit"
-  form.style.cssText = "max-width:360px;margin:15vh auto;font:16px system-ui;padding:24px"
-  input.style.cssText = "box-sizing:border-box;width:100%;padding:12px;margin-bottom:16px"
-  message.setAttribute("role", "alert")
-  form.append(title, input, button, message)
-  root.replaceChildren(form)
-  form.onsubmit = (event) => {
-    event.preventDefault()
-    button.disabled = true
-    void authenticate("login", { token: input.value }).then(() => {
-      root.replaceChildren()
-      return mount()
-    }).catch((error) => {
-      message.textContent = String(error)
-      button.disabled = false
-    })
-  }
+  await showConnection()
 }
+async function showConnection(error?: string): Promise<void> {
+  const { BackendConnection } = await import("./components/backend-connection")
+  const { createElement } = await import("react")
+  const { renderPersistentReactRoot } = await import("./lib/react-root")
+  const connect = async (address: string, accessToken: string) => {
+    setDaemonBackend(address)
+    const authResponse = await daemonFetch("/api/auth", { signal: AbortSignal.timeout(10000) })
+    if (!authResponse.ok) throw new Error(`HTTP ${authResponse.status}`)
+    const settings = await authResponse.json() as { requireToken: boolean }
+    if (typeof settings.requireToken !== "boolean") throw new Error("Invalid NewsNext server")
+    if (settings.requireToken) await authenticate("login", { token: accessToken })
+    localStorage.setItem(BACKEND_STORAGE_KEY, address)
+    // Reload to dispose every query, event stream and in-memory store from the previous daemon.
+    location.replace(new URL("/", location.origin).href)
+  }
+  renderPersistentReactRoot(document.getElementById("root")!, createElement(BackendConnection, { connect, initialError: error }))
+}
+
 void start().catch((error) => {
   if (isExtensionPopup()) window.parent.postMessage({ type: POPUP_ERROR, message: String(error) }, "*")
-  document.getElementById("root")!.textContent = String(error)
+  if (isExtensionPopup()) document.getElementById("root")!.textContent = String(error)
+  else void showConnection(String(error))
 })

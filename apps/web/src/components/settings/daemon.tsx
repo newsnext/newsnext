@@ -1,8 +1,9 @@
+import { Button } from "@newsnext/ui/components/button"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@newsnext/ui/components/select"
 import { useEffect, useState } from "react"
 import { ConfigSection } from "@/components/common/config-section"
 import { useI18n } from "@/hooks/use-i18n"
-import { daemonCall } from "@/lib/daemon"
+import { daemonCall, getDaemonBackend, selectDaemonBackend } from "@/lib/daemon"
 
 interface Connection {
   workers: {
@@ -25,6 +26,10 @@ export function DaemonSettings() {
   }
   return (
     <div className="space-y-4">
+      <ConfigSection title={t("backendAddress")} surfaceClassName="gap-3 p-4">
+        <p className="break-all text-sm text-muted-foreground">{getDaemonBackend()}</p>
+        <Button variant="outline" onClick={selectDaemonBackend}>{t("backendSwitch")}</Button>
+      </ConfigSection>
       <ConfigSection title="NewsNext" surfaceClassName="gap-3 p-4">
         <p className="text-sm text-muted-foreground">
           {status?.workers.length ?? 0}

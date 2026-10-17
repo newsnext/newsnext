@@ -117,3 +117,38 @@ it("advertises the request origin for Widget status and Insight URLs", async () 
     await write(join(root, "insights/clock/index.html"), "<main>Clock</main>")
   } })
 })
+
+it("allows the hosted Web origin with explicit preflights and preserves token enforcement", async () => {
+  await fixture(async ({ root, daemon }) => {
+    const origin = "https://web.newsnext.app"
+    const preflight = (requestOrigin: string, method = "POST", headers = "authorization,content-type,x-newsnext-client") => fetch(`${daemon.web.url}/api/rpc`, {
+      method: "OPTIONS",
+      headers: { "Origin": requestOrigin, "Access-Control-Request-Method": method, "Access-Control-Request-Headers": headers },
+    })
+    const allowed = await preflight(origin)
+    expect(allowed.status).toBe(204)
+    expect(allowed.headers.get("access-control-allow-origin")).toBe(origin)
+    expect(allowed.headers.get("access-control-allow-credentials")).toBeNull()
+    expect((await preflight("https://web.newsnext.app.evil.example")).status).toBe(403)
+    expect((await preflight("null")).status).toBe(403)
+    expect((await preflight(origin, "DELETE")).status).toBe(403)
+    expect((await preflight(origin, "POST", "x-unexpected")).status).toBe(403)
+    const headers = { "Origin": origin, "Content-Type": "application/json", "X-NewsNext-Client": "web" }
+    const auth = await fetch(`${daemon.web.url}/api/auth`, { headers: { Origin: origin } })
+    expect(await auth.json()).toEqual({ requireToken: true })
+    expect(auth.headers.get("access-control-allow-origin")).toBe(origin)
+    const denied = await fetch(`${daemon.web.url}/api/rpc`, { method: "POST", headers, body: JSON.stringify({ method: "app.state" }) })
+    expect(denied.status).toBe(401)
+    expect(denied.headers.get("access-control-allow-origin")).toBe(origin)
+    const token = (await readFile(join(root, "web-access-token"), "utf8")).trim()
+    const login = await fetch(`${daemon.web.url}/api/login`, { method: "POST", headers, body: JSON.stringify({ token }) })
+    const session = await login.json() as { token: string }
+    const rpc = await fetch(`${daemon.web.url}/api/rpc`, { method: "POST", headers: { ...headers, Authorization: `Bearer ${session.token}` }, body: JSON.stringify({ method: "app.state" }) })
+    expect(rpc.status).toBe(200)
+    expect(rpc.headers.get("access-control-allow-origin")).toBe(origin)
+    const events = await fetch(`${daemon.web.url}/api/events`, { headers: { Origin: origin, Authorization: `Bearer ${session.token}` } })
+    expect(events.status).toBe(200)
+    expect(events.headers.get("access-control-allow-origin")).toBe(origin)
+    await events.body!.cancel()
+  }, { setup: async root => write(join(root, "web-server.json"), { requireToken: true }) })
+})

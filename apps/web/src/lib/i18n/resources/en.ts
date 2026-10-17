@@ -1,4 +1,14 @@
 export const en = {
+  backendAddress: "Server address",
+  backendConnect: "Connect",
+  backendConnecting: "Connecting…",
+  backendSwitch: "Switch server",
+  backendToken: "Access token (if enabled)",
+  backendDescription: "Connect directly to NewsNext running on your computer or local network.",
+  backendHelp: "Keep the daemon running and allow local network access when your browser asks.",
+  backendFailed: "Could not connect. Check the server address, daemon and browser local network permission.",
+  backendTitle: "Connect to NewsNext",
+
   categoryDeveloper: "Developer",
   categoryEntertainment: "Entertainment",
   categoryFinance: "Finance",

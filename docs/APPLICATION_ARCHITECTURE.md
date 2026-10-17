@@ -29,3 +29,29 @@ sandboxed with opaque origins. Their MessagePort SDK bridge forwards read-only
 history and Insight data requests to `/api/insight`, without exposing the parent's
 session. The embedded Radar page uses the normal Web UI and renders LiveCards
 there; the extension popup contains only an iframe and site-authorization controls.
+
+## Hosted Web client
+
+`apps/web` can also run as a static client at `https://web.newsnext.app`.
+Build it with `bun run --cwd apps/web build:hosted`, or build and publish it
+with `bun run --cwd apps/web deploy`. Its own Wrangler configuration deploys
+Cloudflare static assets with SPA navigation fallback; the local daemon's
+normal `dist` build remains independent.
+
+The hosted client asks for a daemon HTTP(S) origin on first use and remembers
+it in the browser. Requests, images, SDK calls and the fetch-based event stream
+go directly from the browser to that daemon. No daemon data is proxied through
+Cloudflare. Sessions and device state are scoped to the backend origin.
+Settings → Integration allows switching servers; switching reloads the page to
+discard the previous server's event stream, queries and application state.
+`/?connect=1` also opens the connection screen if the saved server is offline.
+
+The daemon allows API CORS only for the exact hosted origin and validates
+preflight methods and headers. Existing token authentication, client headers
+and Host validation still apply. Enable `requireToken` in the daemon's
+`web-server.json` when access-token authentication is needed.
+
+Chrome requires local network access permission for the hosted client. Other
+browsers may require HTTPS on the daemon. `127.0.0.1` addresses the browsing
+device itself; phones must use the daemon computer's LAN IP, with the daemon
+listening on the LAN interface (`bun run cli web serve --host 0.0.0.0`).

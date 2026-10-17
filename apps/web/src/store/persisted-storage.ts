@@ -1,5 +1,5 @@
 import type { createJSONStorage } from "jotai/vanilla/utils"
-import { connectDaemonEvents, daemonCall, daemonEvents } from "@/lib/daemon"
+import { connectDaemonEvents, daemonCall, daemonEvents, getDaemonBackend } from "@/lib/daemon"
 
 type SyncStorage<Value> = ReturnType<typeof createJSONStorage<Value>>
 interface StorageOptions<Value> {
@@ -70,7 +70,9 @@ export function createDaemonStorage<Value>(options: StorageOptions<Value>): Init
   }
 }
 export function createLocalStorage<Value>(options: StorageOptions<Value>): SyncStorage<Value> {
-  function read(serialized = localStorage.getItem(options.key)): Value {
+  const origin = getDaemonBackend()
+  const storageKey = origin === location.origin ? options.key : `${options.key}:${origin}`
+  function read(serialized = localStorage.getItem(storageKey)): Value {
     const value = options.normalize(parseJson(serialized))
     options.onValue?.(value)
     return value
@@ -79,13 +81,13 @@ export function createLocalStorage<Value>(options: StorageOptions<Value>): SyncS
     getItem: () => read(),
     setItem: (_key, value) => {
       const normalized = options.normalize(value)
-      localStorage.setItem(options.key, JSON.stringify(normalized))
+      localStorage.setItem(storageKey, JSON.stringify(normalized))
       options.onValue?.(normalized)
     },
-    removeItem: () => localStorage.removeItem(options.key),
+    removeItem: () => localStorage.removeItem(storageKey),
     subscribe: (_key, callback) => {
       const handleStorage = (event: StorageEvent): void => {
-        if (event.storageArea === localStorage && event.key === options.key) {
+        if (event.storageArea === localStorage && event.key === storageKey) {
           callback(read(event.newValue))
         }
       }

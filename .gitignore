@@ -35,3 +35,5 @@ note.md
 .data/
 *.db
 *.db-*
+
+dist-hosted/

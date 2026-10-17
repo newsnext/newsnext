@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest"
-import { connectDaemonEvents, daemonEvents } from "./daemon"
+import { connectDaemonEvents, daemonEvents, daemonFetch, daemonSessionKey, normalizeBackend, setDaemonBackend, setDaemonToken } from "./daemon"
 
 afterEach(() => {
+  setDaemonBackend("")
   vi.unstubAllGlobals()
   vi.useRealTimers()
 })
@@ -52,4 +53,24 @@ it("reports SSE loss, resumes after reconnect or page restoration, and pauses on
     daemonEvents.removeEventListener("disconnected", disconnected)
     daemonEvents.removeEventListener("test.updated", updated)
   }
+})
+
+it("validates backend origins and keeps credentials scoped to the selected daemon", async () => {
+  expect(normalizeBackend(" http://192.168.1.10:7332/ ")).toBe("http://192.168.1.10:7332")
+  expect(normalizeBackend("https://example.com")).toBe("https://example.com")
+  for (const value of ["file:///tmp", "https://user:pass@example.com", "http://localhost:7332/api", "http://localhost:7332?x=1", "http://localhost:7332#x"]) {
+    expect(() => normalizeBackend(value)).toThrow()
+  }
+  const fetch = vi.fn(async () => new Response("{}"))
+  vi.stubGlobal("fetch", fetch)
+  setDaemonBackend("http://127.0.0.1:7332")
+  setDaemonToken("first-session")
+  expect(daemonSessionKey()).toBe("newsnext-session:http://127.0.0.1:7332")
+  await daemonFetch("/api/auth")
+  expect(fetch.mock.calls[0]).toMatchObject(["http://127.0.0.1:7332/api/auth", { credentials: "omit" }])
+  setDaemonBackend("http://192.168.1.10:7332")
+  expect(daemonSessionKey()).toBe("newsnext-session:http://192.168.1.10:7332")
+  await daemonFetch("/api/auth")
+  const headers = (fetch.mock.calls[1] as unknown as [string, RequestInit])[1].headers as Headers
+  expect(headers.get("Authorization")).toBeNull()
 })

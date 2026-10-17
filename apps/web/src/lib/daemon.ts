@@ -1,19 +1,48 @@
 export const daemonEvents = new EventTarget()
 let token = ""
+let backend = ""
+export const BACKEND_STORAGE_KEY = "newsnext-backend"
+
+export function normalizeBackend(value: string): string {
+  const url = new URL(value.trim())
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.pathname !== "/" || url.search || url.hash)
+    throw new Error("Enter an HTTP or HTTPS server address without a path or credentials")
+  return url.origin
+}
+
+export function setDaemonBackend(value: string): void {
+  backend = value ? normalizeBackend(value) : ""
+  token = ""
+}
+
+export function getDaemonBackend(): string {
+  return backend || location.origin
+}
+
+export function daemonSessionKey(): string {
+  return `newsnext-session:${getDaemonBackend()}`
+}
+
+export function selectDaemonBackend(): void {
+  const url = new URL("/", location.origin)
+  url.searchParams.set("connect", "1")
+  location.assign(url.href)
+}
 let eventsConnected = false
 export function setDaemonToken(value: string): void {
   token = value
 }
 export async function daemonFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers)
-  headers.set("Authorization", `Bearer ${token}`)
+  if (token) headers.set("Authorization", `Bearer ${token}`)
+  else headers.delete("Authorization")
   headers.set("X-NewsNext-Client", "web")
-  return fetch(path, { ...init, headers })
+  return fetch(backend ? new URL(path, backend).href : path, { ...init, headers, credentials: "omit" })
 }
 export async function daemonCall<T = unknown>(method: string, params: unknown = {}, signal?: AbortSignal): Promise<T> {
   const response = await daemonFetch("/api/rpc", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ method, params }), signal })
   if (response.status === 401) {
-    sessionStorage.removeItem("newsnext-session")
+    sessionStorage.removeItem(daemonSessionKey())
     window.location.reload()
     throw new Error("Sign in to NewsNext")
   }
