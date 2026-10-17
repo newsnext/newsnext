@@ -10,7 +10,7 @@ import { rpcCall } from "./ipc.ts"
 export const DAEMON_BUSY_EXIT_CODE = 75
 
 export function launchArgs(config: Config, entrypoint: string, ipcName: string) {
-  return [entrypoint, "daemon", "--db", config.database, "--config-dir", config.root, "--ipc-name", ipcName, ...(config.create ? ["--create"] : []), ...(config.readonly ? ["--readonly"] : [])]
+  return [entrypoint, "daemon", "--db", config.database, "--config-dir", config.root, "--ipc-name", ipcName, ...(config.production ? ["--production"] : []), ...(config.create ? ["--create"] : []), ...(config.readonly ? ["--readonly"] : [])]
 }
 export async function ensureDaemon(config: Config, entrypoint: string, ipcName: string, readyTimeoutMs = 15000) {
   try {

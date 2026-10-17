@@ -1,10 +1,11 @@
 import type { PopupPermissions } from "@newsnext/application/popup"
 import { isPopupError, isPopupRequest, isPopupState, POPUP_MIN_HEIGHT } from "@newsnext/application/popup"
 import { browser } from "@wxt-dev/browser"
-import iconUrl from "../../../../web/public/icon/icon.svg?url"
+import iconUrl from "../../../public/icon/icon.svg?url"
 import "./style.css";
 
 (document.getElementById("connection-icon") as HTMLImageElement).src = iconUrl
+document.title = browser.runtime.getManifest().name
 const connection = document.getElementById("connection")!
 const title = document.getElementById("connection-title")!
 const message = document.getElementById("connection-message")!

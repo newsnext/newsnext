@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "NewsNext"
+  },
+  "extensionDescription": {
+    "message": "你的個人看板。即時更新，追蹤變化，發現趨勢。"
+  },
+  "openNewsNext": {
+    "message": "開啟 NewsNext"
+  }
+}

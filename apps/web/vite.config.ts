@@ -11,10 +11,10 @@ export default defineConfig({
   server: {
     port: 3012,
     proxy: Object.fromEntries(["/api", "/insights"].map(path => [path, {
-      target: "http://127.0.0.1:7331",
+      target: "http://127.0.0.1:7332",
       changeOrigin: true,
       configure(proxy) {
-        proxy.on("proxyReq", request => request.setHeader("Origin", "http://127.0.0.1:7331"))
+        proxy.on("proxyReq", request => request.setHeader("Origin", "http://127.0.0.1:7332"))
       },
     } satisfies ProxyOptions])),
   },

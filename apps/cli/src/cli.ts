@@ -8,7 +8,7 @@ import process from "node:process"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 import { commandHelp, validateCommand } from "./commands.ts"
-import { configFor } from "./config.ts"
+import { configFor, DAEMON_VERSION } from "./config.ts"
 import { endpointPath, rpcCall, scopedIpcName } from "./ipc.ts"
 import { sdkStream } from "./sdk.ts"
 import { DAEMON_BUSY_EXIT_CODE, ensureDaemon, stopDaemon } from "./service.ts"
@@ -102,7 +102,7 @@ async function main() {
   } })
   const command = positionals[0] ?? "help"
   if (values.version) {
-    console.log("1.0.0-alpha.1")
+    console.log(DAEMON_VERSION)
     return
   }
   if (values.help || command === "help") {
@@ -113,7 +113,7 @@ async function main() {
   const suppliedRoot = values["config-dir"] ?? process.env.NEWSNEXT_CONFIG_DIR
   const defaultRoot = resolve(suppliedRoot ?? join(homedir(), ".config", values.production ? "newsnext-app" : "newsnext-app.dev"))
   const database = resolve(values.db ?? join(defaultRoot, "newsnext.history.db"))
-  const config = configFor(database, "", { root: suppliedRoot ?? (values.db ? undefined : defaultRoot), create: values.create ?? (command === "registry" && !values.readonly), readonly: values.readonly })
+  const config = configFor(database, "", { root: suppliedRoot ?? (values.db ? undefined : defaultRoot), production: values.production, create: values.create ?? (command === "registry" && !values.readonly), readonly: values.readonly })
   const name = values["ipc-name"] ?? process.env.NEWSNEXT_JS_IPC_NAME ?? scopedIpcName(database, config.root, values.production)
   const endpoint = endpointPath(name)
   config.endpoint = endpoint
@@ -142,7 +142,7 @@ async function main() {
     if (values.host) process.env.NEWSNEXT_WEB_HOST = values.host
     if (values.port) process.env.NEWSNEXT_WEB_PORT = values.port
     const { startDaemon } = await import("./daemon.ts")
-    const daemon = await startDaemon({ database, endpoint, root: config.root, create: config.create, readonly: config.readonly })
+    const daemon = await startDaemon({ database, endpoint, root: config.root, production: config.production, create: config.create, readonly: config.readonly })
     console.error(`NewsNext daemon ready (pid ${process.pid})\nWeb: ${daemon.web.url}\nAccess token: ${daemon.web.requireToken ? join(config.root, "web-access-token") : "disabled"}\nLAN: use --host 0.0.0.0 and open http://<host-ip>:${daemon.web.port}`)
     process.once("SIGINT", () => {
       void daemon.close()

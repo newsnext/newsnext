@@ -61,8 +61,8 @@ LAN clients never connect directly to the extension.
 ## Development
 
 ```sh
-bun run dev                         # foreground daemon and built UI, development config
-bun run dev:web                     # Vite at 127.0.0.1:3012; proxy to daemon :7331
+bun run dev                         # foreground daemon at :7332 and built UI, development config
+bun run dev:web                     # Vite at 127.0.0.1:3012; proxy to development daemon :7332
 bun run dev:extension               # WXT at :3013; development extension/native identity
 bun run cli install-native-host chrome --create
 bun run cli status --pretty

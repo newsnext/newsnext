@@ -28,7 +28,7 @@
     },
     "apps/cli": {
       "name": "@newsnext/cli",
-      "version": "1.0.0-alpha.1",
+      "version": "1.0.0-alpha.2",
       "bin": {
         "newsnext": "dist/cli.js",
       },
@@ -54,7 +54,7 @@
     },
     "apps/extension": {
       "name": "@newsnext/extension",
-      "version": "1.0.0-alpha.1",
+      "version": "1.0.0-alpha.2",
       "dependencies": {
         "@newsnext/application": "workspace:*",
         "@wxt-dev/browser": "catalog:",
@@ -69,7 +69,7 @@
     },
     "apps/web": {
       "name": "@newsnext/web",
-      "version": "1.0.0-alpha.1",
+      "version": "1.0.0-alpha.2",
       "dependencies": {
         "@atlaskit/pragmatic-drag-and-drop": "catalog:",
         "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "catalog:",
@@ -159,7 +159,7 @@
     },
     "packages/sdk": {
       "name": "@newsnext/sdk",
-      "version": "1.0.0-alpha.1",
+      "version": "1.0.0-alpha.2",
       "dependencies": {
         "@newsnext/date-parser": "workspace:*",
         "@newsnext/shared": "workspace:*",

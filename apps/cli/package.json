@@ -1,7 +1,7 @@
 {
   "name": "@newsnext/cli",
   "type": "module",
-  "version": "1.0.0-alpha.1",
+  "version": "1.0.0-alpha.2",
   "private": true,
   "description": "NewsNext CLI and local daemon",
   "publishConfig": {

@@ -21,6 +21,7 @@ import { decodeSourceResponse } from "@newsnext/sdk/source/local"
 import { resolveProvider } from "@newsnext/sdk/source/registry"
 import { configureSourceCatalog, loadSourceDescriptors, normalizeSourceParams, prepareSourceRequest } from "@newsnext/sdk/source/runtime"
 import Value from "typebox/value"
+import { DAEMON_VERSION } from "./config.ts"
 import { AppError } from "./errors.ts"
 import { createId, fingerprint } from "./identity.ts"
 import { bindLocalSourceProvider, createLocalSourceLoader, setLocalSourceHost } from "./local-source-runner.ts"
@@ -358,7 +359,7 @@ export class AppService extends EventEmitter {
       case "source.cancel":
         this.controllers.get(String(value.requestId))?.abort()
         return {}
-      case "nativeIntegration.getStatus": return { ready: true, state: "connected", workerId: "daemon", capabilities: ["history", "collectionStatus", "insightData"], offlineWorkers: [], insightServerOrigin: "", daemonVersion: "1.0.0-alpha.1" }
+      case "nativeIntegration.getStatus": return { ready: true, state: "connected", workerId: "daemon", capabilities: ["history", "collectionStatus", "insightData"], offlineWorkers: [], insightServerOrigin: "", daemonVersion: DAEMON_VERSION }
       case "nativeIntegration.getInsights": return this.application.insights.entries
       case "nativeIntegration.getLogs": return this.application.logs.list()
       case "nativeIntegration.setLogLevel":

@@ -33,7 +33,7 @@ export function manifestPath(browser: Browser, hostName: string, platform = proc
   throw new Error(`Native Messaging is unsupported on ${platform}`)
 }
 export function nativeManifest(path: string, firefox = false, production = false, hostName = production ? "app.newsnext.app.host" : "app.newsnext.app.host.dev") {
-  return { name: hostName, description: "NewsNext browser bridge", path, type: "stdio", ...(firefox ? { allowed_extensions: [production ? "app@newsnext.app" : "app-dev@newsnext.app"] } : { allowed_origins: [`chrome-extension://${extensionIdentity.id}/`] }) }
+  return { name: hostName, description: "NewsNext browser bridge", path, type: "stdio", ...(firefox ? { allowed_extensions: [production ? "app@newsnext.app" : "app-dev@newsnext.app"] } : { allowed_origins: [`chrome-extension://${extensionIdentity[production ? "production" : "development"].id}/`] }) }
 }
 const quoteShell = (value: string) => `'${value.replaceAll("'", "'\\''")}'`
 export function launcherText(node: string, args: string[]) {
@@ -52,7 +52,7 @@ export async function installNative(config: Config, entrypoint: string, ipcName:
   const paths = options.directory ? [join(resolve(options.directory), `${hostName}.json`)] : selected.map(browser => manifestPath(browser as Browser, hostName))
   const directory = join(config.root, "runtime", "native-host", hostName)
   await mkdir(directory, { recursive: true })
-  const args = [entrypoint, "native-host", "--db", config.database, "--config-dir", config.root, "--ipc-name", ipcName, ...(config.create ? ["--create"] : []), ...(config.readonly ? ["--readonly"] : [])]
+  const args = [entrypoint, "native-host", "--db", config.database, "--config-dir", config.root, "--ipc-name", ipcName, ...(config.production ? ["--production"] : []), ...(config.create ? ["--create"] : []), ...(config.readonly ? ["--readonly"] : [])]
   let launcher: string
   if (process.platform === "win32") {
     const commandArgs = args.map(quoteWindows).join(" ")

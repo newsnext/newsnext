@@ -63,7 +63,7 @@ export class WebServer {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT")
         throw error
     }
-    const port = Number(process.env.NEWSNEXT_WEB_PORT ?? config.port ?? 7331)
+    const port = Number(process.env.NEWSNEXT_WEB_PORT ?? config.port ?? (this.application.config.production ? 7331 : 7332))
     const host = process.env.NEWSNEXT_WEB_HOST ?? config.host ?? "127.0.0.1"
     if (config.requireToken !== undefined && typeof config.requireToken !== "boolean")
       throw new Error("Invalid web token configuration")

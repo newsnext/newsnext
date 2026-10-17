@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "NewsNext"
+  },
+  "extensionDescription": {
+    "message": "Your personal dashboard. Live updates. Track changes. Spot trends."
+  },
+  "openNewsNext": {
+    "message": "Open NewsNext"
+  }
+}
