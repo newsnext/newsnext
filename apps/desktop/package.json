@@ -1,0 +1,22 @@
+{
+  "name": "@newsnext/desktop",
+  "type": "module",
+  "version": "1.0.0-alpha.2",
+  "private": true,
+  "engines": {
+    "bun": ">=1.4.0"
+  },
+  "scripts": {
+    "prepare:desktop": "bun run --bun electrobun prepare",
+    "dev": "bun scripts/icons.ts && bun run --bun electrobun dev",
+    "build": "bun scripts/icons.ts && bun run --bun electrobun build --env=stable",
+    "typecheck": "bun run prepare:desktop && bun check",
+    "build:dev": "bun scripts/icons.ts && bun run --bun electrobun build --env=dev",
+    "verify:build": "bun scripts/verify.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.3",
+    "electrobun": "2.0.2",
+    "sharp": "0.35.5"
+  }
+}

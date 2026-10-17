@@ -7,7 +7,7 @@ void opened.catch(() => {})
 parentPort.on("message", async (message) => {
   if (message.type === "close") {
     try {
-      await (await opened).client.close()
+      (await opened).client.close()
     } finally {
       parentPort.close()
     }

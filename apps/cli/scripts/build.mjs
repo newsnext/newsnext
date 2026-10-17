@@ -8,7 +8,8 @@ function run(command, args) {
   if (result.error) throw result.error
   if (result.status !== 0) process.exit(result.status ?? 1)
 }
-run("bun", ["build", "src/cli.ts", "--target=node", "--outfile=dist/cli.js", "--minify", "--external=@tursodatabase/database"])
+run("bun", ["build", "src/cli.ts", "--target=bun", "--outfile=dist/cli.js", "--minify"])
+run("bun", ["build", "src/daemon.ts", "--target=bun", "--outfile=dist/daemon.js", "--minify"])
 await mkdir("dist/tasks", { recursive: true })
 await mkdir("dist/database", { recursive: true })
 await mkdir("dist/vendor", { recursive: true })
@@ -17,6 +18,6 @@ for (const name of ["newsnext-sdk.mjs", "newsnext-source-runtime.mjs", "schemas"
 }
 await cp("../web/dist", "dist/web", { recursive: true })
 await cp("assets", "dist/assets", { recursive: true })
-run("bun", ["build", "src/tasks/worker.mjs", "--target=node", "--outfile=dist/tasks/worker.mjs", "--minify"])
-run("bun", ["build", "src/database/reader.mjs", "--target=node", "--outfile=dist/database/reader.mjs", "--minify", "--external=@tursodatabase/database"])
+run("bun", ["build", "src/tasks/worker.mjs", "--target=bun", "--outfile=dist/tasks/worker.mjs", "--minify"])
+run("bun", ["build", "src/database/reader.mjs", "--target=bun", "--outfile=dist/database/reader.mjs", "--minify"])
 await chmod("dist/cli.js", 0o755)

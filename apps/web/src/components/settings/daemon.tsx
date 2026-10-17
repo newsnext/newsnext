@@ -10,7 +10,7 @@ interface Connection {
     id: string
     browser: string
   }[]
-  fetchEnvironment: "browser" | "node"
+  fetchEnvironment: "browser" | "bun"
 }
 export function DaemonSettings() {
   const { t } = useI18n()
@@ -19,7 +19,7 @@ export function DaemonSettings() {
   useEffect(() => {
     void daemonCall<Connection>("app.connection").then(setStatus).catch(error => setError(String(error)))
   }, [])
-  const changeEnvironment = (value: "browser" | "node" | null): void => {
+  const changeEnvironment = (value: "browser" | "bun" | null): void => {
     if (!value)
       return
     void daemonCall("app.environment", { fetchEnvironment: value }).then(() => setStatus(current => current ? { ...current, fetchEnvironment: value } : current)).catch(error => setError(String(error)))
@@ -41,11 +41,11 @@ export function DaemonSettings() {
       <ConfigSection title="Source fetch environment" description={t("browserFetchPermissionsDescription")} surfaceClassName="p-4">
         <Select value={status?.fetchEnvironment ?? "browser"} onValueChange={changeEnvironment}>
           <SelectTrigger className="w-full" aria-label="Source fetch environment">
-            <span className="flex-1 text-left">{status?.fetchEnvironment === "node" ? "Node (anonymous)" : "Browser session"}</span>
+            <span className="flex-1 text-left">{status?.fetchEnvironment === "bun" ? "Daemon (anonymous)" : "Browser session"}</span>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="browser">Browser session</SelectItem>
-            <SelectItem value="node">Node (anonymous)</SelectItem>
+            <SelectItem value="bun">Daemon (anonymous)</SelectItem>
           </SelectContent>
         </Select>
       </ConfigSection>

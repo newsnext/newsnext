@@ -36,8 +36,8 @@ export function nativeManifest(path: string, firefox = false, production = false
   return { name: hostName, description: "NewsNext browser bridge", path, type: "stdio", ...(firefox ? { allowed_extensions: [production ? "app@newsnext.app" : "app-dev@newsnext.app"] } : { allowed_origins: [`chrome-extension://${extensionIdentity[production ? "production" : "development"].id}/`] }) }
 }
 const quoteShell = (value: string) => `'${value.replaceAll("'", "'\\''")}'`
-export function launcherText(node: string, args: string[]) {
-  return `#!/bin/sh\nexec ${[node, ...args].map(quoteShell).join(" ")} "$@"\n`
+export function launcherText(runtime: string, args: string[]) {
+  return `#!/bin/sh\nexec ${[runtime, ...args].map(quoteShell).join(" ")} "$@"\n`
 }
 function quoteWindows(value: string) {
   return `"${value.replace(/(\\*)"/g, "$1$1\\\"").replace(/(\\+)$/, "$1$1")}"`

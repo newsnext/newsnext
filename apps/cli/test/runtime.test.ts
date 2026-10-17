@@ -2,12 +2,13 @@ import { execFile } from "node:child_process"
 import { mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import process from "node:process"
 import { promisify } from "node:util"
 import { expect, it } from "vitest"
 import { Runtime } from "../src/runtime.ts"
 import { write } from "./helpers.ts"
 
-it.each(["node", "bun"])("%s Source Workers resolve static helper imports in nested author modules", async (command) => {
+it("bun Source Workers resolve static helper imports in nested author modules", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "newsnext-source-imports-")))
   const entry = join(root, "index.js")
   const helper = join(root, "helper.js")
@@ -29,7 +30,7 @@ it.each(["node", "bun"])("%s Source Workers resolve static helper imports in nes
     `
     const runner = join(root, "runner.mjs")
     await write(runner, script)
-    const { stdout } = await promisify(execFile)(command, [runner], { timeout: 10000 })
+    const { stdout } = await promisify(execFile)(process.execPath, [runner], { timeout: 10000 })
     const result = JSON.parse(stdout)
     expect(result.provider.title).toMatch(/^[a-f0-9]{32}$/)
     expect(result.provider.sources.feed.loader.load.kind).toBe("load")

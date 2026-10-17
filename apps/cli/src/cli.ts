@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 import { Buffer } from "node:buffer"
 import { spawn } from "node:child_process"
 import { once } from "node:events"
@@ -66,7 +66,7 @@ async function main() {
     return
   }
   if (argv[0] === "install-skill") {
-    const child = spawn("npx", ["--yes", "skills", "add", "https://github.com/newsnext/newsnext", ...argv.slice(1)], { stdio: "inherit", windowsHide: true })
+    const child = spawn(process.execPath, ["x", "--bun", "skills", "add", "https://github.com/newsnext/newsnext", ...argv.slice(1)], { stdio: "inherit", windowsHide: true })
     await new Promise<void>((resolve, reject) => {
       child.once("error", reject)
       child.once("close", code => code === 0 ? resolve() : reject(new Error(`Skill installer exited (${code})`)))
@@ -157,6 +157,11 @@ async function main() {
     return
   }
   if (command === "start" || command === "restart") {
+    const { requestDesktop } = await import("./desktop.ts")
+    if (await requestDesktop(endpoint, command === "restart" ? "restart" : "background", timeoutMs)) {
+      print(await call("status"))
+      return
+    }
     if (command === "restart") await stopDaemon(endpoint, timeoutMs)
     print(await ensureDaemon(config, entrypoint, name, readySeconds === undefined ? undefined : readySeconds * 1000))
     return
@@ -257,7 +262,7 @@ async function main() {
         hosts.push({ browser, supported: false, error: String(error) })
       }
     }
-    print({ runtime: { name: process.versions.bun ? "bun" : "node", version: process.versions.bun ?? process.version }, platform: process.platform, database, configDirectory: config.root, daemon: status ?? { connected: false, error: daemonError }, nativeHosts: hosts })
+    print({ runtime: { name: "bun", version: Bun.version }, platform: process.platform, database, configDirectory: config.root, daemon: status ?? { connected: false, error: daemonError }, nativeHosts: hosts })
     return
   }
   if (command === "log") {

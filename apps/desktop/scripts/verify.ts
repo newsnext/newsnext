@@ -1,0 +1,60 @@
+import assert from "node:assert/strict"
+import { spawn } from "node:child_process"
+import { once } from "node:events"
+import { mkdtemp, readFile, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import process from "node:process"
+import { rpcCall } from "../../cli/src/ipc.ts"
+import { DesktopDaemon } from "../src/daemon.ts"
+import { verifyBackground } from "./verify-background.ts"
+import { verifyNative } from "./verify-native.ts"
+
+const app = resolve(process.argv.slice(2).find(argument => !argument.startsWith("--")) ?? "build/dev-macos-arm64/NewsNext-dev.app")
+const resources = join(app, "Contents", "Resources")
+const runtime = join(app, "Contents", "MacOS", "bun")
+if (!process.argv.includes("--bundled-runtime")) {
+  const child = spawn(runtime, [import.meta.path, app, "--bundled-runtime", ...process.argv.slice(2).filter(argument => argument.startsWith("--"))], { stdio: "inherit" })
+  const [code] = await once(child, "exit")
+  process.exit(code ?? 1)
+}
+const config = JSON.parse(await readFile(join(resources, "build.json"), "utf8"))
+assert.equal(Bun.version, config.runtimeVersions.bun)
+assert.equal(config.mainProcess, "bun")
+assert.deepEqual(config.availableRenderers, ["native"])
+const root = await mkdtemp(join(tmpdir(), "newsnext-desktop-"))
+process.env.NEWSNEXT_CONFIG_DIR = root
+process.env.NEWSNEXT_WEB_PORT = "0"
+process.env.NEWSNEXT_WEB_HOST = "127.0.0.1"
+const owner = new DesktopDaemon(resources, false)
+const contender = new DesktopDaemon(resources, false)
+try {
+  const url = await owner.connect()
+  await assert.rejects(() => contender.connect(), /already open for writing/)
+  assert.equal((await rpcCall(owner.config.endpoint, "status") as { pid: number }).pid, process.pid)
+  const response = await fetch(url)
+  assert.equal(response.status, 200)
+  assert.ok((await response.text()).includes("<html"))
+  const result = await rpcCall(owner.config.endpoint, "javascript.eval", { script: "return { runtime: Bun.version, value: 42 }", timeoutMs: 5000 }) as { stdout: string }
+  assert.deepEqual(JSON.parse(result.stdout), { runtime: Bun.version, value: 42 })
+  await contender.close()
+  assert.equal((await rpcCall(owner.config.endpoint, "status") as { webUrl: string }).webUrl, url)
+  await owner.restart()
+  assert.equal((await rpcCall(owner.config.endpoint, "status") as { pid: number }).pid, process.pid)
+  await owner.close()
+  await assert.rejects(() => rpcCall(owner.config.endpoint, "status"))
+  const interrupted = new DesktopDaemon(resources, false)
+  const starting = assert.rejects(interrupted.connect(), /closing/)
+  await interrupted.close()
+  await starting
+  await assert.rejects(() => rpcCall(interrupted.config.endpoint, "status"))
+  console.log(`Embedded daemon PID, Web assets, SDK Worker, exclusive ownership, shutdown and quitting during startup verified on bundled Bun ${Bun.version}`)
+  if (process.argv.includes("--native")) {
+    await verifyNative(app)
+    await verifyBackground(app)
+  }
+} finally {
+  await contender.close()
+  await owner.close()
+  await rm(root, { recursive: true, force: true })
+}

@@ -83,7 +83,7 @@ export class Runtime {
           this.states.add(state)
           const current = state
           state.worker.on("error", (error) => {
-            if (current.task) this.finish(current.task, error, undefined, true)
+            if (current.task) this.finish(current.task, error instanceof Error ? error : new Error(String(error)), undefined, true)
             else this.retire(current)
           })
           state.worker.on("exit", () => {

@@ -58,7 +58,7 @@ schemas, transport details, and command syntax in those references and the
 | Workspace | Browsers persist Boards, LiveCards, Widget placement/scope, and portable Settings; the daemon coordinates a revisioned in-memory snapshot | User-facing conflict and unavailable-Worker recovery |
 | Now Layer | Independent LiveCards, routed Worker-local cache, protected refresh, generic fallback when registry entries disappear | Preserve this contract as collection and Widgets expand |
 | Automatic collection | Daemon schedules all Workspace LiveCards on a fixed ten-minute cadence, shares equivalent Worker-scoped streams, and retains observations | Explicit retention controls, real-trace evaluation, broader health UX |
-| History | Turso datasets, observation reads/comparisons, and collection policy persistence | Retention/compaction, richer task attribution and provenance |
+| History | SQLite datasets, observation reads/comparisons, and collection policy persistence | Retention/compaction, richer task attribution and provenance |
 | Next Layer | Board-owned Widget layouts and scopes, local manifests/assets, sandboxed iframe rendering, on-demand data computation, and request protection caching | Full discovery/preview/maintenance workflow, reusable transformations and templates |
 | Code Widgets | Local iframe assets with host-controlled data delivery | Reviewed executable updates, resource budgets, version history, rollback, and broader acceptance testing |
 | Diagnostics | Development panels expose collection state, observation counts, failures, and shared streams through subscriptions | Production-facing health and evidence inspection |
@@ -70,7 +70,7 @@ schemas, transport details, and command syntax in those references and the
 | Boards, LiveCards, Widget placement/scope, portable Settings | Browser storage; synchronized through the daemon's in-memory Workspace |
 | Source permissions, credentials, device identity | Owning browser only |
 | Current Source snapshots | Owning Worker's replaceable Loader snapshot |
-| History, collection policies, Insight data caches | Daemon-owned local Turso databases |
+| History, collection policies, Insight data caches | Daemon-owned local SQLite databases |
 | Local Insight manifests and assets | CLI Insight directory |
 
 Development and production default to `~/.config/newsnext.dev/` and
@@ -128,7 +128,7 @@ create Board-owned configuration instead of shared mutable state.
 | DAT-01 | The desktop daemon is the only process that opens the product database | Browser extensions and CLI clients can read and mutate durable state only through validated daemon operations |
 | DAT-02 | Development and production use separate directories | Development operations use `~/.config/newsnext.dev`; production uses `~/.config/newsnext`; an automated test proves the paths remain isolated |
 | DAT-03 | Browser Workspace data is synchronized across supported browsers | Browsers retain snapshot update times; daemon startup selects and broadcasts the newest connected snapshot, and later mutations are revisioned without database persistence |
-| DAT-04 | Database setup is local-first | First launch creates the local databases without a Turso account, remote connection, or network access |
+| DAT-04 | Database setup is local-first | First launch creates the local databases without a cloud account, remote connection, or network access |
 | DAT-05 | Schema initialization is atomic | The daemon creates the complete current schema transactionally before accepting requests and refuses incompatible versions |
 | DAT-06 | Durable daemon mutations are transactional | A failed Widget, observation, or task mutation leaves no partially updated durable state |
 | DAT-07 | Concurrent clients use one ordered writer | Independent bounded-wait reads remain available while the daemon serializes immediate write transactions and returns structured busy errors instead of hanging |
@@ -137,7 +137,7 @@ create Board-owned configuration instead of shared mutable state.
 | DAT-10 | Source execution remains browser-owned | Agent tasks request registered Source execution from a connected extension and receive normalized output without receiving browser credentials or duplicating the Source runtime |
 | DAT-11 | Credentials remain browser-owned | Source credentials and browser session secrets never enter Native Messaging, IPC, logs, task inputs, materialized outputs, or database fields |
 | DAT-12 | Database failures are diagnosable | CLI status and errors distinguish missing files, schema initialization failure, incompatible schema, lock contention, corruption, disk exhaustion, and unavailable browser Fetch authority |
-| DAT-13 | Turso usage follows the official specification | Every Turso API and behavior used by production code is traceable through `https://docs.turso.tech/llms.txt`; undocumented assumptions are rejected during review |
+| DAT-13 | Bun SQLite usage follows the official specification | Every SQLite API and behavior used by production code is traceable through `https://bun.com/docs/runtime/sqlite`; undocumented assumptions are rejected during review |
 
 ### Board and Layer requirements
 

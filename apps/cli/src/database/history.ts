@@ -153,7 +153,7 @@ function historyKind(load: RetainedLoad): "list" | "ranking" | "timeline" {
   return load.result.items.length ? "timeline" : "list"
 }
 
-export async function retainSourceLoad(db: Orm, workerId: string, load: RetainedLoad): Promise<boolean> {
+export function retainSourceLoad(db: Orm, workerId: string, load: RetainedLoad): boolean {
   if (!workerId) throw new Error("workerId is empty")
   const observedAt = safeInteger(load.fetchedAt, "fetchedAt")
   const sourceVersion = safeInteger(load.result.source.version, "sourceVersion")
@@ -162,12 +162,12 @@ export async function retainSourceLoad(db: Orm, workerId: string, load: Retained
   if (!providerId || !sourceId.includes(":")) throw new Error("sourceId has no provider")
   const kind = historyKind(load)
   const paramsJson = canonicalJson(load.params)
-  let dataset = await db.select().from(t.datasets).where(and(eq(t.datasets.workerId, workerId), eq(t.datasets.sourceId, sourceId), eq(t.datasets.sourceVersion, sourceVersion), eq(t.datasets.paramsJson, paramsJson))).get()
+  let dataset = db.select().from(t.datasets).where(and(eq(t.datasets.workerId, workerId), eq(t.datasets.sourceId, sourceId), eq(t.datasets.sourceVersion, sourceVersion), eq(t.datasets.paramsJson, paramsJson))).get()
   if (!dataset) {
     dataset = { id: createId(), workerId, sourceId, sourceVersion, providerId, paramsJson, lastObservedAt: observedAt, observationCount: 0 }
-    await db.insert(t.datasets).values(dataset)
+    db.insert(t.datasets).values(dataset).run()
   }
-  const duplicate = await db.select({ id: t.observations.id }).from(t.observations).where(and(eq(t.observations.datasetId, dataset.id), eq(t.observations.observedAt, observedAt))).get()
+  const duplicate = db.select({ id: t.observations.id }).from(t.observations).where(and(eq(t.observations.datasetId, dataset.id), eq(t.observations.observedAt, observedAt))).get()
   if (duplicate) return false
   const logicalStreamKey = sourceRequestKey(workerId, sourceId, load.params)
   const contentIds: number[] = []
@@ -176,36 +176,36 @@ export async function retainSourceLoad(db: Orm, workerId: string, load: Retained
     const { url, stats, ...content } = value
     if (typeof url !== "string" || !url) throw new Error("Retained item has no URL")
     const hash = fingerprint("history-content", [providerId, url, content])
-    let stored = await db.select({ id: t.contents.id }).from(t.contents).where(eq(t.contents.fingerprint, hash)).get()
+    let stored = db.select({ id: t.contents.id }).from(t.contents).where(eq(t.contents.fingerprint, hash)).get()
     if (!stored) {
-      await db.insert(t.items).values({ providerId, url }).onConflictDoNothing()
-      const identity = await db.select({ id: t.items.id }).from(t.items).where(and(eq(t.items.providerId, providerId), eq(t.items.url, url))).get()
-      stored = await db.insert(t.contents).values({ itemId: identity!.id, fingerprint: hash, valueJson: canonicalJson(content) }).returning({ id: t.contents.id }).get()
+      db.insert(t.items).values({ providerId, url }).onConflictDoNothing().run()
+      const identity = db.select({ id: t.items.id }).from(t.items).where(and(eq(t.items.providerId, providerId), eq(t.items.url, url))).get()
+      stored = db.insert(t.contents).values({ itemId: identity!.id, fingerprint: hash, valueJson: canonicalJson(content) }).returning({ id: t.contents.id }).get()
     }
     contentIds.push(stored!.id)
     if (Object.hasOwn(value, "stats")) {
       const metricHash = fingerprint("history-metrics", stats!)
-      let metric = await db.select({ id: t.metrics.id }).from(t.metrics).where(eq(t.metrics.fingerprint, metricHash)).get()
-      metric ??= await db.insert(t.metrics).values({ fingerprint: metricHash, valueJson: canonicalJson(stats!) }).returning({ id: t.metrics.id }).get()
+      let metric = db.select({ id: t.metrics.id }).from(t.metrics).where(eq(t.metrics.fingerprint, metricHash)).get()
+      metric ??= db.insert(t.metrics).values({ fingerprint: metricHash, valueJson: canonicalJson(stats!) }).returning({ id: t.metrics.id }).get()
       metricIds.push([index + 1, metric!.id])
     }
     const published = publicationTime(value.publishedAt)
-    await db.insert(t.searchItems).values({ logicalStreamKey, url, titleFolded: typeof value.title === "string" ? value.title.toLowerCase() : "", textFolded: foldText(value), publishedAt: published, observedAt, valueJson: canonicalJson(value) }).onConflictDoUpdate({ target: [t.searchItems.logicalStreamKey, t.searchItems.url], set: { titleFolded: sql`excluded.title_folded`, textFolded: sql`excluded.text_folded`, publishedAt: sql`excluded.published_at`, observedAt: sql`excluded.observed_at`, valueJson: sql`excluded.value_json` }, setWhere: sql`excluded.observed_at > ${t.searchItems.observedAt}` })
+    db.insert(t.searchItems).values({ logicalStreamKey, url, titleFolded: typeof value.title === "string" ? value.title.toLowerCase() : "", textFolded: foldText(value), publishedAt: published, observedAt, valueJson: canonicalJson(value) }).onConflictDoUpdate({ target: [t.searchItems.logicalStreamKey, t.searchItems.url], set: { titleFolded: sql`excluded.title_folded`, textFolded: sql`excluded.text_folded`, publishedAt: sql`excluded.published_at`, observedAt: sql`excluded.observed_at`, valueJson: sql`excluded.value_json` }, setWhere: sql`excluded.observed_at > ${t.searchItems.observedAt}` }).run()
   }
   const snapshotHash = fingerprint("history-snapshot", contentIds)
-  let snapshot = await db.select({ id: t.snapshots.id }).from(t.snapshots).where(eq(t.snapshots.fingerprint, snapshotHash)).get()
+  let snapshot = db.select({ id: t.snapshots.id }).from(t.snapshots).where(eq(t.snapshots.fingerprint, snapshotHash)).get()
   if (!snapshot) {
-    snapshot = await db.insert(t.snapshots).values({ fingerprint: snapshotHash, itemCount: contentIds.length }).returning({ id: t.snapshots.id }).get()
-    for (const [index, contentId] of contentIds.entries()) await db.insert(t.snapshotItems).values({ snapshotId: snapshot!.id, position: index + 1, contentId })
+    snapshot = db.insert(t.snapshots).values({ fingerprint: snapshotHash, itemCount: contentIds.length }).returning({ id: t.snapshots.id }).get()
+    for (const [index, contentId] of contentIds.entries()) db.insert(t.snapshotItems).values({ snapshotId: snapshot!.id, position: index + 1, contentId }).run()
   }
   const metricsHash = fingerprint("history-metric-snapshot", metricIds)
-  let metricSnapshot = await db.select({ id: t.metricSnapshots.id }).from(t.metricSnapshots).where(eq(t.metricSnapshots.fingerprint, metricsHash)).get()
+  let metricSnapshot = db.select({ id: t.metricSnapshots.id }).from(t.metricSnapshots).where(eq(t.metricSnapshots.fingerprint, metricsHash)).get()
   if (!metricSnapshot) {
-    metricSnapshot = await db.insert(t.metricSnapshots).values({ fingerprint: metricsHash }).returning({ id: t.metricSnapshots.id }).get()
-    for (const [position, metricId] of metricIds) await db.insert(t.metricSnapshotItems).values({ snapshotId: metricSnapshot!.id, position, metricId })
+    metricSnapshot = db.insert(t.metricSnapshots).values({ fingerprint: metricsHash }).returning({ id: t.metricSnapshots.id }).get()
+    for (const [position, metricId] of metricIds) db.insert(t.metricSnapshotItems).values({ snapshotId: metricSnapshot!.id, position, metricId }).run()
   }
-  await db.insert(t.observations).values({ datasetId: dataset.id, observedAt, sourceVersion, kind, metadataJson: load.result.metadata == null ? null : canonicalJson(load.result.metadata), snapshotId: snapshot!.id, metricSnapshotId: metricSnapshot!.id })
-  await db.update(t.datasets).set({ lastObservedAt: sql`max(${t.datasets.lastObservedAt}, ${observedAt})`, observationCount: sql`${t.datasets.observationCount} + 1` }).where(eq(t.datasets.id, dataset.id))
+  db.insert(t.observations).values({ datasetId: dataset.id, observedAt, sourceVersion, kind, metadataJson: load.result.metadata == null ? null : canonicalJson(load.result.metadata), snapshotId: snapshot!.id, metricSnapshotId: metricSnapshot!.id }).run()
+  db.update(t.datasets).set({ lastObservedAt: sql`max(${t.datasets.lastObservedAt}, ${observedAt})`, observationCount: sql`${t.datasets.observationCount} + 1` }).where(eq(t.datasets.id, dataset.id)).run()
   return true
 }
 

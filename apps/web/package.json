@@ -5,11 +5,11 @@
   "private": true,
   "description": "manifest.json description",
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
-    "build": "vite build",
+    "dev": "bun run --bun vite --host 127.0.0.1",
+    "build": "bun run --bun vite build",
     "typecheck": "bun check",
-    "build:hosted": "vite build --mode hosted --outDir dist-hosted",
-    "deploy": "bun run build:hosted && wrangler deploy"
+    "build:hosted": "bun run --bun vite build --mode hosted --outDir dist-hosted",
+    "deploy": "bun run build:hosted && bun run --bun wrangler deploy"
   },
   "dependencies": {
     "@atlaskit/pragmatic-drag-and-drop": "catalog:",

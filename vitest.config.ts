@@ -33,6 +33,7 @@ export default defineConfig({
     globals: true,
     include: [
       "apps/web/**/*.{test,spec}.{ts,tsx}",
+      "apps/desktop/src/**/*.{test,spec}.ts",
       "packages/cmdk/**/*.{test,spec}.{ts,tsx}",
       "packages/date-parser/**/*.{test,spec}.{ts,tsx}",
       "packages/shared/**/*.{test,spec}.{ts,tsx}",

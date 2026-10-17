@@ -17,7 +17,7 @@ const endpoint = endpointPath(name)
 const database = join(root, "newsnext.history.db")
 const args = ["--db", database, "--config-dir", root, "--ipc-name", name]
 async function cli(command: string[]) {
-  const child = spawn(process.env.NEWSNEXT_JS_VERIFY_RUNTIME ?? "node", [process.env.NEWSNEXT_JS_VERIFY_ENTRYPOINT ?? resolve("dist/cli.js"), ...args, ...command], { stdio: ["ignore", "pipe", "pipe"] })
+  const child = spawn(process.execPath, [process.env.NEWSNEXT_JS_VERIFY_ENTRYPOINT ?? resolve("dist/cli.js"), ...args, ...command], { stdio: ["ignore", "pipe", "pipe"] })
   let stdout = ""
   let stderr = ""
   child.stdout.on("data", (chunk) => {

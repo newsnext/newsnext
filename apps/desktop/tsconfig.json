@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "paths": {
+      "electrobun": [
+        "./.hutch/devkit/api/sdks/main/index.ts"
+      ],
+      "electrobun/main": [
+        "./.hutch/devkit/api/sdks/main/index.ts"
+      ]
+    },
+    "resolveJsonModule": true,
+    "types": [
+      "bun"
+    ],
+    "allowImportingTsExtensions": true,
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "src/**/*.ts",
+    "../cli/src/assets.d.ts",
+    "electrobun.config.ts",
+    "hutch.config.ts",
+    "scripts/**/*.ts"
+  ]
+}

@@ -23,7 +23,7 @@ const commands: Record<string, Command> = {
   "db snapshot": { usage: "db snapshot --from PATH --db DESTINATION", min: 2, max: 2, flags: ["from"] },
   "rpc": { usage: "rpc METHOD [PARAMS_JSON]", min: 2, max: 3 },
   "install-native-host": { usage: "install-native-host BROWSER... | install-native-host --current-dir [chromium-based|firefox-based]", min: 1, max: Infinity, flags: ["current-dir", "host-name"], details: "Supported browser names: chrome, chromium, edge, firefox, ego-lite, dia, arc, quark. Use --production for production extension authorizations." },
-  "install-skill": { usage: "install-skill [ARGS ...]", min: 1, max: Infinity, details: "Pass arguments to the external skills installer (npx skills add)." },
+  "install-skill": { usage: "install-skill [ARGS ...]", min: 1, max: Infinity, details: "Pass arguments to the external skills installer (bun x --bun skills add)." },
   "native-host": { usage: "native-host", min: 1, max: Infinity },
   "__sdk": { usage: "__sdk", min: 1, max: 1 },
 }

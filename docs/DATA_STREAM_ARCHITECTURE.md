@@ -5,7 +5,7 @@ snapshots and history retention. Source previews share result protection but do
 not create history observations. Foreground LiveCard loads and automatic
 collection retain the same normalized content with the stable daemon Worker
 identity; collection does not depend on an open UI or a connected browser when
-a Source uses Node-side acquisition.
+a Source uses daemon-side acquisition.
 
 Workspace mutations are serialized and persisted before being published. Every
 Web client receives authoritative Workspace/settings updates through SSE. Source

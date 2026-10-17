@@ -2,6 +2,7 @@
 
 This private Bun monorepo is independent of the sibling NewsNext checkouts.
 
+- `apps/desktop` owns the Electrobun shell and native app lifecycle. Use Bun and the system WebView; keep rendering in `apps/web` and persistence in the daemon. The desktop host loads the daemon module in its own Bun process; native hosts only bridge browser connections and request startup. The packaged native host starts the desktop app in the background; keep a menu bar icon while its daemon runs. Closing a window keeps the background app; quitting the app stops its embedded daemon and pauses automatic startup until the app is opened manually.
 - `apps/cli` owns the daemon, persistence, collection, Source execution and LAN HTTP server.
 - `apps/web` owns React presentation and talks only to the daemon's HTTP API. Access-token login is temporarily disabled by default; popup tickets still bind Radar to its browser context.
 - Widget runtime and stylesheet assets live in `apps/web/public/insights`. The main HTTP server serves these assets and custom Insight files directly at `/insights/<id>/...`; do not introduce a separate Insight listener or proxy.
@@ -11,7 +12,7 @@ This private Bun monorepo is independent of the sibling NewsNext checkouts.
 - Do not import or generate files from sibling repositories. Do not run the global development `newsnext` wrapper for this checkout.
 - Use `bun run cli <args>` here. Its default config and IPC namespace are isolated from the old checkout. Never reuse the old databases or native host registration without an explicit request.
 - The local development config path `~/.config/newsnext-app.dev` links to the wrapper's `app-config.dev` submodule. It is runtime configuration only; building this app must not depend on that checkout. Keep databases, logs, generated runtime files, workspace state, and credentials untracked there.
-- Keep CLI artifacts compatible with Node.js 24+. Use embedded Turso and Drizzle; preserve database schema and data semantics.
+- Target Bun 1.4.0+ exclusively for CLI and daemon artifacts. Use bun:sqlite and Drizzle; preserve data semantics. Transactions must be synchronous and execute mutations explicitly. Do not add Node runtime compatibility paths.
 - Use English in source and comments, Conventional Commits, and the current branch. Do not commit, push, add a remote, or modify wrapper submodule configuration unless requested.
 - Run lint, type checks, builds and relevant existing tests. Only add tests for meaningful pure logic; use isolated directories/databases for integration verification.
 - Do not start a second user development server. Browser automation requires an explicit user request.

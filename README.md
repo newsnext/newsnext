@@ -6,6 +6,7 @@ other devices use the same Web app. The host browser extension
 provides fetch, session access, request rules and Radar page inspection; its popup
 embeds the daemon's Radar page and does not bundle React or LiveCard rendering.
 
+- `apps/desktop`: Electrobun desktop shell, system WebView and bundled Bun runtime.
 - `apps/cli`: TypeScript CLI, daemon, LAN server and native host.
 - `apps/web`: React UI, including the iframe-hosted Radar page.
 - `apps/extension`: browser environment Worker and small iframe popup.
@@ -19,6 +20,16 @@ The app does not bundle Source definitions; its build and tests do not require a
 configuration checkout. The Web catalog and Radar use the same resolved Sources.
 
 ## Build and run
+
+Bun 1.4.0+ is required for development and production. CLI, daemon, native host,
+and JavaScript Workers run on Bun; Node.js is not supported. The database uses
+Bun's built-in SQLite driver with Drizzle and schema v20.
+
+History search uses SQLite FTS5 trigram indexes for terms of three or more
+characters across multiple streams, and exact substring scans for shorter
+terms. Both paths retain exact substring matching. A persistent `.writer-lock`
+SQLite file beside each history database holds the writer's OS lock; it releases
+automatically on exit or crash. Never remove it while a writer is running.
 
 ```sh
 bun install
@@ -52,7 +63,7 @@ Load `apps/extension/dist/chrome-mv3` as an unpacked extension on the daemon hos
 then register **this checkout's** built native host for that browser:
 
 ```sh
-node apps/cli/dist/cli.js install-native-host chrome --production --create
+bun apps/cli/dist/cli.js install-native-host chrome --production --create
 ```
 
 The default Source fetch environment is **Browser**. The extension requires access
@@ -62,11 +73,66 @@ allowlist before delegating requests to the browser.
 Cookie access is also declared in the manifest. The extension does not check or
 request permissions at runtime; the daemon selects session reads from Source
 secret declarations.
-For anonymous daemon-side requests, explicitly choose **Node**
+For anonymous daemon-side requests, explicitly choose **Daemon (anonymous)**
 in Settings → CLI. The environment is captured for each Source execution; failed
-browser requests never silently fall back to Node. Request rules and automatic
+browser requests never silently fall back to daemon networking. Request rules and automatic
 browser secrets require Browser mode. Native Messaging stays local to the host;
 LAN clients never connect directly to the extension.
+
+## Desktop
+
+The desktop app uses Electrobun 2.0.2 with Bun 1.4.0 and the system WebView.
+It packages this app's CLI, Workers, Web UI and Insight assets. Users do not
+need to install Bun or Node separately. Chromium/CEF is not bundled.
+
+```sh
+bun install
+bun run desktop:prepare               # download the pinned build toolchain and generate the SDK
+bun run dev:desktop                   # build assets, then open the development desktop app
+bun run build:desktop                 # build the native app and platform installer
+```
+
+The first preparation needs network access. Electrobun's Hutch build tool uses
+its own Cottontail runtime; the application main process and daemon run on Bun.
+Generated SDKs, icons, bundles and installers are ignored. The macOS build
+produces `apps/desktop/build/stable-macos-arm64/NewsNext.app` and
+`apps/desktop/artifacts/macos-arm64-NewsNext.dmg` on Apple Silicon. Signing/notarization and automatic
+update hosting are not configured yet. Windows and Linux builds need validation
+on their target platforms.
+
+On macOS, the native menu bar icon stays visible while the desktop-managed daemon
+runs. A browser extension connection starts the bundled desktop app in the
+background without a window or Dock icon. Opening the app, the Dock, or the
+menu bar's Open NewsNext command shows the main window. Closing the window
+returns to the menu bar; Quit NewsNext stops both the configured daemon and app.
+The desktop host loads the daemon module in the same Bun process; WebView windows
+are optional. Multiple browser connections share one desktop instance per configuration.
+An explicit quit or stop pauses automatic extension startup until the app is
+opened manually. An unexpected crash can be recovered by an extension reconnect.
+Stopping the daemon also exits the background desktop app. Standalone CLI hosts
+outside the desktop bundle continue to start a daemon directly.
+
+Standard native menus provide editing, window controls, full screen, zoom, hide
+and quit commands. Window size, position and page zoom are restored, including
+disconnected-display recovery. Links opening new windows go to the system
+browser. The WebView has no privileged RPC bridge.
+
+Development uses `~/.config/newsnext-app.dev`; packaged builds use
+`~/.config/newsnext-app`. `NEWSNEXT_CONFIG_DIR` selects an isolated configuration.
+To try the desktop with an isolated configuration:
+
+```sh
+NEWSNEXT_CONFIG_DIR=/tmp/newsnext-desktop-demo NEWSNEXT_WEB_PORT=0 bun run dev:desktop
+```
+
+For integration verification, first build a development bundle with
+`bun run --cwd apps/desktop build:dev`, then run `bun run verify:desktop`.
+On macOS, `bun run verify:desktop --native` also launches the native app and
+checks startup/shutdown. The macOS release launcher can also be exercised with
+`bun run --cwd apps/desktop scripts/verify-native.ts /absolute/path/NewsNext.app --production`.
+These checks use temporary configuration and a random
+local port, and execute the daemon and Workers on the bundle's own Bun runtime.
+They do not establish visual correctness of the WebView.
 
 ## Development
 

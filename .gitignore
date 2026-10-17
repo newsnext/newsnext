@@ -35,5 +35,14 @@ note.md
 .data/
 *.db
 *.db-*
+*.db.*
 
 dist-hosted/
+
+# Electrobun generated SDK, application bundles and release artifacts.
+.hutch/
+apps/desktop/build/
+apps/desktop/artifacts/
+apps/desktop/.generated/
+
+.cottontail-tmp/

@@ -1,9 +1,7 @@
 import { Buffer } from "node:buffer"
 import { createHash, randomUUID } from "node:crypto"
 import { readFileSync } from "node:fs"
-import * as nodeModule from "node:module"
 import { dirname, join } from "node:path"
-import process from "node:process"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { parentPort } from "node:worker_threads"
 import { fileHash } from "../files.ts"
@@ -42,25 +40,17 @@ function trackInsightModules() {
       }
     }
   }
-  if (process.versions.bun) {
-    const { plugin } = globalThis.Bun
-    plugin({
-      name: "newsnext-insight-dependencies",
-      setup(build) {
-        build.onLoad({ filter: /\.(?:[cm]?[jt]sx?|json)$/ }, ({ path }) => {
-          const loaded = loadModuleText(path)
-          track(pathToFileURL(path).href, loaded.contents)
-          return loaded
-        })
-      },
-    })
-  } else {
-    nodeModule.registerHooks({ load(url, context, nextLoad) {
-      const loaded = nextLoad(url, context)
-      track(url, loaded.source)
-      return loaded
-    } })
-  }
+  const { plugin } = globalThis.Bun
+  plugin({
+    name: "newsnext-insight-dependencies",
+    setup(build) {
+      build.onLoad({ filter: /\.(?:[cm]?[jt]sx?|json)$/ }, ({ path }) => {
+        const loaded = loadModuleText(path)
+        track(pathToFileURL(path).href, loaded.contents)
+        return loaded
+      })
+    },
+  })
 }
 function hostCall(method, params, options = {}) {
   const id = randomUUID()
@@ -107,7 +97,7 @@ for (const name of ["log", "info", "debug", "warn", "error"]) {
 async function execute(input) {
   const signal = AbortSignal.timeout(input.timeoutMs)
   if (input.kind === "catalog" || input.kind === "source") {
-    sourceDependencies ??= await registerSourceModules(input.entry, input.sourceRuntime)
+    sourceDependencies ??= await registerSourceModules(input.sourceRuntime)
   }
   if (input.kind === "catalog") {
     const module = await import(pathToFileURL(input.entry))

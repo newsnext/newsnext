@@ -16,7 +16,7 @@ import { eventually, write } from "./helpers.ts"
 it("keeps ownership during a process pause and releases it after a crash", { timeout: 20000, skip: process.platform === "win32" }, async () => {
   const root = await mkdtemp(join(tmpdir(), "newsnext-owner-"))
   const database = join(root, "history.db")
-  const child = spawn(process.execPath, ["--input-type=module", "-e", `
+  const child = spawn(process.execPath, ["-e", `
     import { Database } from './src/database/index.ts';
     await Database.open(process.argv[1], { create: true });
     process.stdout.write('owned');

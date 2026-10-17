@@ -54,7 +54,7 @@ it("daemon executes local Source pipelines with browser-backed fetch and persist
 })
 it("daemon collection retains local Source history without a browser", async () => {
   await fixture(async ({ endpoint, daemon }) => {
-    await rpcCall(endpoint, "app.environment", { fetchEnvironment: "node" })
+    await rpcCall(endpoint, "app.environment", { fetchEnvironment: "bun" })
     const boards = await rpcCall(endpoint, "app.action", { name: "board.list", input: {} }) as { id: string }[]
     const card = await rpcCall(endpoint, "app.action", { name: "liveCard.create", input: { boardId: boards[0]!.id, sourceId: "test:feed", patch: {} } }) as { cardId: string }
     await expect.poll(async () => (await daemon.database.query({ type: "datasets" })).datasets.length, { timeout: 5000 }).toBe(1)

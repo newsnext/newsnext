@@ -1,4 +1,4 @@
--- Schema-v19 baseline for initializing new databases; maintained by this CLI.
+-- Schema-v20 baseline for initializing new databases; maintained by this CLI.
 CREATE TABLE schema_metadata (id INTEGER PRIMARY KEY NOT NULL CHECK(id = 1), version INTEGER NOT NULL, created_at INTEGER NOT NULL);
 
     CREATE TABLE history_datasets (
@@ -103,5 +103,14 @@ CREATE INDEX history_search_time ON history_search_items(logical_stream_key, pub
 CREATE INDEX history_search_scan ON history_search_items(logical_stream_key, title_folded, published_at, observed_at, url);
 CREATE INDEX history_search_full_text_scan ON history_search_items(logical_stream_key, text_folded, published_at, observed_at, url);
 
-CREATE INDEX history_search_title_fts ON history_search_items USING fts(title_folded) WITH (tokenizer = 'ngram');
-CREATE INDEX history_search_text_fts ON history_search_items USING fts(text_folded) WITH (tokenizer = 'ngram');
+CREATE VIRTUAL TABLE history_search_fts USING fts5(title_folded, text_folded, content='history_search_items', content_rowid='rowid', tokenize='trigram');
+CREATE TRIGGER history_search_insert AFTER INSERT ON history_search_items BEGIN
+  INSERT INTO history_search_fts(rowid, title_folded, text_folded) VALUES (new.rowid, new.title_folded, new.text_folded);
+END;
+CREATE TRIGGER history_search_delete AFTER DELETE ON history_search_items BEGIN
+  INSERT INTO history_search_fts(history_search_fts, rowid, title_folded, text_folded) VALUES ('delete', old.rowid, old.title_folded, old.text_folded);
+END;
+CREATE TRIGGER history_search_update AFTER UPDATE ON history_search_items BEGIN
+  INSERT INTO history_search_fts(history_search_fts, rowid, title_folded, text_folded) VALUES ('delete', old.rowid, old.title_folded, old.text_folded);
+  INSERT INTO history_search_fts(rowid, title_folded, text_folded) VALUES (new.rowid, new.title_folded, new.text_folded);
+END;

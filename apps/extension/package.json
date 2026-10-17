@@ -4,9 +4,9 @@
   "version": "1.0.0-alpha.2",
   "private": true,
   "scripts": {
-    "dev": "wxt",
-    "build": "wxt build",
-    "typecheck": "wxt prepare && bun check"
+    "dev": "bun run --bun wxt",
+    "build": "bun run --bun wxt build",
+    "typecheck": "bun run --bun wxt prepare && bun check"
   },
   "dependencies": {
     "@newsnext/application": "workspace:*",

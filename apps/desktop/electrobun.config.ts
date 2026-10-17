@@ -1,0 +1,14 @@
+import type { ElectrobunConfig } from "electrobun"
+
+export default {
+  app: { name: "NewsNext", identifier: "app.newsnext.desktop", version: "1.0.0-alpha.2" },
+  build: {
+    mainProcess: "bun",
+    bun: { entrypoint: "src/index.ts" },
+    copy: { "../cli/dist": "daemon", ".generated/tray.png": "tray.png" },
+    mac: { bundleCEF: false, icons: ".generated/icon.iconset" },
+    win: { bundleCEF: false, icon: ".generated/icon.png" },
+    linux: { bundleCEF: false, icon: ".generated/icon.png" },
+  },
+  runtime: { exitOnLastWindowClosed: false },
+} satisfies ElectrobunConfig

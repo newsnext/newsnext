@@ -8,7 +8,7 @@
     ".": "./src/index.tsx"
   },
   "scripts": {
-    "test": "bun run vitest",
+    "test": "bun run --bun vitest",
     "typecheck": "bun check"
   },
   "dependencies": {

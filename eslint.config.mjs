@@ -12,6 +12,10 @@ export default antfu(
     },
     ignores: [
       "**/.wrangler/**",
+      "**/.hutch/**",
+      "**/.cottontail-tmp/**",
+      "apps/desktop/build/**",
+      "apps/desktop/artifacts/**",
       "apps/cli/**",
       "apps/extension/.wxt/**",
       "apps/landing/src/routeTree.gen.ts",

@@ -7,6 +7,15 @@ portable data model and mutation definitions used by both the UI and daemon.
 browser storage contains device UI preferences only. There is no Workspace merge
 or ownership takeover between extension Workers.
 
+The desktop host loads the daemon module in the same Bun process and owns the
+native menu bar and optional WebView windows. The daemon has no dependency on
+Electrobun and remains independently runnable through the headless CLI. Packaged
+Native Messaging hosts bridge each browser connection to the shared daemon and
+request background desktop startup. Closing windows preserves the service;
+explicit quit/stop records a pause that blocks automatic startup until the user
+opens the app. A crash leaves no pause and permits reconnection recovery.
+CLI restart delegates to an active desktop host and restarts its daemon in place.
+
 The Web app calls authenticated `/api/rpc` operations and receives SSE updates
 through `/api/events`. API sessions never enter URLs. The local extension obtains
 one-use popup tickets over Native Messaging; the iframe exchanges its ticket for
@@ -22,7 +31,7 @@ Messaging is local-only; LAN devices use the Web app.
 Web Actions call the daemon HTTP API directly. Connection status and Insight
 catalog queries refresh on SSE changes and reconnection; a lost SSE connection
 marks the daemon unavailable. LiveCard collection always uses the daemon loader,
-which selects its configured Node or browser fetch environment.
+which selects its configured daemon or browser fetch environment.
 
 Custom Insight resources are served directly at `/insights/<id>/...` and remain
 sandboxed with opaque origins. Their MessagePort SDK bridge forwards read-only

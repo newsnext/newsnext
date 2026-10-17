@@ -8,7 +8,7 @@
   },
   "scripts": {
     "typecheck": "bun check",
-    "test": "bun run vitest run --config vitest.config.ts"
+    "test": "bun run --bun vitest run --config vitest.config.ts"
   },
   "dependencies": {
     "@date-fns/tz": "^1.5.0",

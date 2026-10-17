@@ -26,6 +26,23 @@ Tailwind utilities. Values here are normative; code comments point back here.
   CSS `motion-reduce` rules. Verify native playback in the target browser;
   layout and paint costs still apply.
 
+### Desktop shell
+
+- macOS uses a normal native window and title bar with system traffic lights,
+  spelling, text editing, application, File, Edit, View and Window menus.
+- Keep a native menu bar icon visible while the desktop-managed daemon runs.
+  Extension startup opens the app in the background without a window or Dock
+  icon. Opening the app or choosing Open NewsNext shows the window and Dock;
+  closing the window returns to the menu bar. Command-Q stops the daemon and app.
+  Explicit quit pauses automatic extension startup until the app is opened again;
+  browser disconnection and window closure do not stop background service.
+- Restore normal window geometry and page zoom. Clamp restored geometry to a
+  connected display's work area so disconnected displays cannot strand windows.
+  Full-screen and maximized frames must not replace the normal saved frame.
+- Native chrome belongs to the desktop shell; the Web UI remains shared with
+  browser and LAN clients. Do not imitate window buttons or expose privileged
+  native APIs to the WebView.
+
 ### Landing page
 
 - Layout in component Tailwind utilities; global stylesheet holds only theme

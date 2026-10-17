@@ -1,0 +1,144 @@
+import assert from "node:assert/strict"
+import { spawn } from "node:child_process"
+import { randomUUID } from "node:crypto"
+import { mkdtemp, readFile, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import process from "node:process"
+import { configFor, PROTOCOL_VERSION } from "../../cli/src/config.ts"
+import { desktopEndpoint, desktopPausePath, ensureDesktop } from "../../cli/src/desktop.ts"
+import { encodeFrame, FrameDecoder } from "../../cli/src/framing.ts"
+import { endpointPath, rpcCall, scopedIpcName } from "../../cli/src/ipc.ts"
+import { stopDaemon } from "../../cli/src/service.ts"
+
+export async function verifyBackground(app: string, production = false): Promise<void> {
+  const root = await mkdtemp(join(tmpdir(), "newsnext-background-"))
+  const database = join(root, "newsnext.history.db")
+  const name = scopedIpcName(database, root, production)
+  const endpoint = endpointPath(name)
+  const runtime = join(app, "Contents/MacOS/bun")
+  const entrypoint = join(app, "Contents/Resources/app/daemon/cli.js")
+  const hosts = [0, 1].map(() => spawn(runtime, [entrypoint, "native-host", "--db", database, "--config-dir", root, "--ipc-name", name, "--create", ...(production ? ["--production"] : [])], {
+    env: { ...process.env, PATH: "/usr/bin:/bin", NEWSNEXT_WEB_HOST: "127.0.0.1", NEWSNEXT_WEB_PORT: "0" },
+    stdio: ["pipe", "pipe", "pipe"],
+  }))
+  let desktopPid: number | undefined
+  try {
+    await Promise.all(hosts.map(host => new Promise<void>((resolve, reject) => {
+      const decoder = new FrameDecoder()
+      let stderr = ""
+      const timeout = setTimeout(() => reject(new Error(`Background startup timed out: ${stderr}`)), 25000)
+      host.stderr.on("data", chunk => stderr += chunk)
+      host.once("exit", (code) => {
+        clearTimeout(timeout)
+        reject(new Error(`Host exited (${code}): ${stderr}`))
+      })
+      host.stdout.on("data", (chunk) => {
+        try {
+          for (const value of decoder.push(chunk)) {
+            const message = value as { type: string }
+            if (message.type === "error") throw new Error(JSON.stringify(value))
+            if (message.type === "ready") {
+              clearTimeout(timeout)
+              resolve()
+            }
+          }
+        } catch (error) {
+          clearTimeout(timeout)
+          reject(error)
+        }
+      })
+      host.stdin.write(encodeFrame({ type: "hello", protocolVersion: PROTOCOL_VERSION, worker: { id: randomUUID(), browser: "desktop-verification", extensionVersion: "1.0.0" } }))
+    })))
+    const state = await rpcCall(desktopEndpoint(endpoint), "status") as { pid: number, windowVisible: boolean, trayVisible: boolean }
+    desktopPid = state.pid
+    assert.equal(state.windowVisible, false, "Extension startup must not create a window")
+    assert.equal(state.trayVisible, true, "A running daemon must have a menu bar icon")
+    const status = await rpcCall(endpoint, "status") as { pid: number, workers: unknown[] }
+    assert.equal(status.pid, state.pid, "The daemon must run inside the desktop process")
+    assert.equal(status.workers.length, 2, "Both browser connections must share the same daemon")
+    const restarting = Bun.spawn([runtime, entrypoint, "restart", "--db", database, "--config-dir", root, "--ipc-name", name, ...(production ? ["--production"] : [])], { stdout: "pipe", stderr: "pipe" })
+    const [code, stdout, stderr] = await Promise.all([restarting.exited, new Response(restarting.stdout).text(), new Response(restarting.stderr).text()])
+    assert.equal(code, 0, stderr)
+    assert.equal(JSON.parse(stdout).pid, state.pid, "CLI restart must preserve the desktop process")
+    const again = await rpcCall(desktopEndpoint(endpoint), "background") as { pid: number, windowVisible: boolean }
+    assert.equal(again.pid, state.pid)
+    assert.equal(again.windowVisible, false)
+    const opened = await rpcCall(desktopEndpoint(endpoint), "open") as { windowVisible: boolean }
+    assert.equal(opened.windowVisible, true, "Explicit open must show the window")
+    for (const host of hosts) host.stdin.end()
+    await stopDaemon(endpoint)
+    let stopped = false
+    for (let attempt = 0; attempt < 100; attempt++) {
+      try {
+        process.kill(desktopPid, 0)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error
+        stopped = true
+        break
+      }
+      await Bun.sleep(100)
+    }
+    assert.ok(stopped, "Desktop and menu bar must exit after the daemon stops")
+    desktopPid = undefined
+    const config = configFor(database, endpoint, { root, production, create: true })
+    await assert.rejects(() => ensureDesktop(config, entrypoint), { code: "DESKTOP_PAUSED" })
+    await assert.rejects(() => rpcCall(endpoint, "status", {}, 500))
+    const manual = spawn(join(app, "Contents/MacOS/launcher"), [], {
+      cwd: join(app, "Contents/MacOS"),
+      env: { ...process.env, NEWSNEXT_CONFIG_DIR: root, NEWSNEXT_DESKTOP_BACKGROUND: "0", NEWSNEXT_DESKTOP_PRODUCTION: production ? "1" : "0", NEWSNEXT_WEB_PORT: "0", NEWSNEXT_WEB_HOST: "127.0.0.1" },
+      stdio: "ignore",
+    })
+    manual.unref()
+    for (let attempt = 0; attempt < 200; attempt++) {
+      try {
+        desktopPid = (await rpcCall(endpoint, "status", {}, 500) as { pid: number }).pid
+        break
+      } catch {
+        await Bun.sleep(50)
+      }
+    }
+    assert.ok(desktopPid, "Opening the app must resume an explicitly stopped service")
+    await assert.rejects(() => readFile(desktopPausePath(root)), { code: "ENOENT" })
+    process.kill(desktopPid, "SIGKILL")
+    for (let attempt = 0; attempt < 100; attempt++) {
+      try {
+        process.kill(desktopPid, 0)
+      } catch {
+        break
+      }
+      await Bun.sleep(50)
+    }
+    desktopPid = undefined
+    await ensureDesktop(config, entrypoint)
+    const recovered = await rpcCall(desktopEndpoint(endpoint), "status") as { pid: number, windowVisible: boolean, trayVisible: boolean }
+    desktopPid = recovered.pid
+    assert.equal(recovered.windowVisible, false)
+    assert.equal(recovered.trayVisible, true)
+    assert.equal((await rpcCall(endpoint, "status") as { pid: number }).pid, recovered.pid)
+    console.log("Embedded daemon PID, concurrent background hosts, menu bar, CLI restart, opening windows, explicit-stop suppression, manual resume and crash recovery verified")
+  } catch (error) {
+    console.error(await readFile(join(root, "logs/desktop.log"), "utf8").catch(() => "No desktop log"))
+    console.error(await readFile(join(root, "logs/startup.log"), "utf8").catch(() => "No daemon startup log"))
+    throw error
+  } finally {
+    for (const host of hosts) {
+      host.stdin.end()
+      if (host.exitCode === null) host.kill("SIGTERM")
+    }
+    await stopDaemon(endpoint)
+    if (desktopPid) {
+      for (let attempt = 0; attempt < 100; attempt++) {
+        try {
+          process.kill(desktopPid, 0)
+        } catch {
+          break
+        }
+        await Bun.sleep(50)
+      }
+    }
+    await rm(root, { recursive: true, force: true })
+  }
+}
+if (import.meta.main)
+  await verifyBackground(resolve(process.argv[2]), process.argv.includes("--production"))

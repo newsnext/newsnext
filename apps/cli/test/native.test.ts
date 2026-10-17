@@ -83,7 +83,7 @@ it("native manifest authorizations and Unix launcher quoting are deterministic",
   expect(firefoxProduction.allowed_extensions).toStrictEqual(["app@newsnext.app"])
   expect.assert("allowed_extensions" in firefox)
   expect(firefox.allowed_extensions).toStrictEqual(["app-dev@newsnext.app"])
-  expect(launcherText("/node path", ["/cli path", "a'b"])).toMatch(/'a'\\''b'/)
+  expect(launcherText("/bun path", ["/cli path", "a'b"])).toMatch(/'a'\\''b'/)
   expect(manifestPath("firefox", "app.newsnext.app.host.dev", "linux", "/user")).toMatch(/\.mozilla\/native-messaging-hosts/)
   expect(() => manifestPath("arc", "app.newsnext.app.host.dev", "linux", "/user")).toThrow(/unsupported/)
 })

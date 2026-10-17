@@ -1,0 +1,78 @@
+import assert from "node:assert/strict"
+import { spawn, spawnSync } from "node:child_process"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import process from "node:process"
+import { endpointPath, rpcCall, scopedIpcName } from "../../cli/src/ipc.ts"
+import { stopDaemon } from "../../cli/src/service.ts"
+
+function terminate(pid: number): void {
+  try {
+    process.kill(pid, "SIGTERM")
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error
+  }
+}
+
+export async function verifyNative(app: string, production = false): Promise<void> {
+  const root = await mkdtemp(join(tmpdir(), "newsnext-native-"))
+  const endpoint = endpointPath(scopedIpcName(join(root, "newsnext.history.db"), root, production))
+  const directory = join(app, "Contents", "MacOS")
+  const child = spawn(join(directory, "launcher"), [], {
+    cwd: directory,
+    env: { ...process.env, NEWSNEXT_CONFIG_DIR: root, NEWSNEXT_WEB_PORT: "0", NEWSNEXT_WEB_HOST: "127.0.0.1" },
+    stdio: ["ignore", "pipe", "pipe"],
+  })
+  let output = ""
+  child.stdout!.on("data", (chunk) => {
+    output += chunk
+  })
+  child.stderr!.on("data", (chunk) => {
+    output += chunk
+  })
+  let nativePid: number | undefined
+  let daemonPid: number | undefined
+  try {
+    for (let attempt = 0; attempt < 200; attempt++) {
+      if (child.exitCode !== null && child.exitCode !== 0)
+        throw new Error(`Native launcher exited: ${output}`)
+      try {
+        daemonPid = (await rpcCall(endpoint, "status", {}, 500) as { pid: number }).pid
+        break
+      } catch {}
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    assert.ok(daemonPid, `Native desktop failed to start its daemon: ${output}`)
+    const result = await rpcCall(endpoint, "javascript.eval", { script: "return Bun.version", timeoutMs: 5000 }) as { stdout: string }
+    assert.equal(JSON.parse(result.stdout), "1.4.0")
+    // The desktop host and daemon module must be the same OS process.
+    const command = spawnSync("ps", ["-o", "command=", "-p", String(daemonPid)], { encoding: "utf8" }).stdout.trim()
+    assert.ok(command.startsWith(`${join(directory, "bun")} `), `Unexpected daemon process: ${command}`)
+    assert.ok(command.includes("/Resources/main.js"), `Daemon is not embedded in the desktop: ${command}`)
+    nativePid = daemonPid
+    terminate(nativePid)
+    let stopped = false
+    for (let attempt = 0; attempt < 100; attempt++) {
+      try {
+        process.kill(nativePid, 0)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error
+        stopped = true
+        break
+      }
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    assert.ok(stopped, `Native shutdown timed out: ${output}`)
+    nativePid = undefined
+    await assert.rejects(() => rpcCall(endpoint, "status"))
+    console.log("Native macOS desktop hosted the daemon in its own Bun process and shut down cleanly")
+  } finally {
+    if (nativePid) terminate(nativePid)
+    if (child.exitCode === null) child.kill("SIGTERM")
+    await stopDaemon(endpoint)
+    await rm(root, { recursive: true, force: true })
+  }
+}
+if (import.meta.main)
+  await verifyNative(resolve(process.argv[2]), process.argv.includes("--production"))

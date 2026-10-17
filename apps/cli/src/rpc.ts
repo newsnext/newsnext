@@ -1,4 +1,5 @@
 import type { Socket } from "node:net"
+import { Buffer } from "node:buffer"
 import { randomUUID } from "node:crypto"
 import { EventEmitter } from "node:events"
 import { createConnection } from "node:net"
@@ -25,7 +26,7 @@ export class RpcPeer extends EventEmitter {
     const decoder = new FrameDecoder()
     socket.on("data", (chunk) => {
       try {
-        for (const frame of decoder.push(chunk)) this.receive(frame)
+        for (const frame of decoder.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk)) this.receive(frame)
       } catch (error) {
         socket.destroy(error as Error)
       }

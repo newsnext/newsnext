@@ -17,10 +17,10 @@ File dependencies and revisions remain authoritative for reloads.
 
 A Source execution captures its fetch environment and browser Worker. `ctx.fetch`
 is guarded by declared network capabilities. Browser mode delegates actual HTTP
-requests, session-secret reads and request rules to the host extension. Node mode
+requests, session-secret reads and request rules to the host extension. Daemon mode
 uses daemon-side fetch and does not inherit browser cookies. Source modules may
-still explicitly use Node fetch independently of `ctx.fetch`. Browser fetch
-failures never switch to Node implicitly. Secrets are cached only when their
+still explicitly use Bun fetch independently of `ctx.fetch`. Browser fetch
+failures never switch to daemon networking implicitly. Secrets are cached only when their
 Source definition permits caching and are never sent to Web UI clients.
 
 The daemon persists protected Source results and LiveCard snapshots in its cache

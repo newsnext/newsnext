@@ -53,7 +53,7 @@ export class SearchReaders {
             current.idle.unref()
             this.schedule()
           })
-          current.worker.on("error", error => this.failed(current, error))
+          current.worker.on("error", error => this.failed(current, error instanceof Error ? error : new Error(String(error))))
           current.worker.on("exit", () => this.failed(current, new Error("Database reader exited")))
         } catch (error) {
           this.queue.shift()!.reject(error as Error)

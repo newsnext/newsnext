@@ -20,16 +20,16 @@ const pending = new Map<string, {
 }>()
 const active = new Map<string, AbortController>()
 const chunks = new NativeMessageChunkAssembler(30000)
-function reset(): void {
+function reset(error = new Error("Browser Worker disconnected")): void {
   port = undefined
   ready = undefined
   chunks.clear()
-  rejectReady?.(new Error("Browser Worker disconnected"))
+  rejectReady?.(error)
   resolveReady = undefined
   rejectReady = undefined
   for (const request of pending.values()) {
     clearTimeout(request.timer)
-    request.reject(new Error("Browser Worker disconnected"))
+    request.reject(error)
   }
   pending.clear()
   for (const controller of active.values())
@@ -53,9 +53,9 @@ async function connect(): Promise<void> {
   connection.onMessage.addListener((raw: unknown) => {
     void receive(connection, raw).catch((error) => {
       console.error(error)
-      connection.disconnect()
       if (port === connection)
-        reset()
+        reset(error instanceof Error ? error : new Error(String(error)))
+      connection.disconnect()
     })
   })
   const stored = await browser.storage.local.get("workerId")
@@ -70,7 +70,8 @@ async function receive(connection: Port, raw: unknown): Promise<void> {
     return
   const value = assembly.value as {
     type?: string
-    message?: Record<string, unknown>
+    code?: string
+    message?: Record<string, unknown> | string
     messageText?: string
   }
   if (value.type === "ready") {
@@ -79,8 +80,8 @@ async function receive(connection: Port, raw: unknown): Promise<void> {
     return
   }
   if (value.type === "error")
-    throw new Error("Native host initialization failed")
-  if (value.type !== "rpc" || !value.message)
+    throw new Error(typeof value.message === "string" ? value.message : "Native host initialization failed")
+  if (value.type !== "rpc" || !value.message || typeof value.message !== "object")
     return
   const message = value.message
   if (message.method === "$/cancelRequest") {

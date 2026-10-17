@@ -33,7 +33,7 @@ interface State {
   data: ApplicationData
   settings: ReturnType<typeof normalizePersistedSettings>
   revision: number
-  fetchEnvironment: "node" | "browser"
+  fetchEnvironment: "bun" | "browser"
   secrets: Record<string, Record<string, string>>
 }
 const APPLICATION_KEY = "newsnext-application-data"
@@ -96,7 +96,7 @@ export class AppService extends EventEmitter {
       this.state = JSON.parse(await readFile(join(this.application.config.root, "workspace.json"), "utf8")) as State
       this.state.data = ensureApplicationDataIntegrity(normalizeApplicationData(this.state.data), { boardName: "My Board" })
       this.state.settings = normalizePersistedSettings(this.state.settings)
-      if (!["node", "browser"].includes(this.state.fetchEnvironment) || !Number.isSafeInteger(this.state.revision) || this.state.revision < 0)
+      if (!["bun", "browser"].includes(this.state.fetchEnvironment) || !Number.isSafeInteger(this.state.revision) || this.state.revision < 0)
         throw new Error("Invalid stored Workspace")
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT")
@@ -150,7 +150,7 @@ export class AppService extends EventEmitter {
     return { [APPLICATION_KEY]: this.state.data, [SETTINGS_KEY]: this.state.settings }
   }
 
-  get fetchEnvironment(): "node" | "browser" {
+  get fetchEnvironment(): "bun" | "browser" {
     return this.state.fetchEnvironment
   }
 
@@ -213,7 +213,7 @@ export class AppService extends EventEmitter {
   }
 
   async fetch(request: Request, signal: AbortSignal, workerId = this.browserWorker(), environment = this.fetchEnvironment): Promise<Response> {
-    if (environment === "node")
+    if (environment === "bun")
       return globalThis.fetch(request, { signal })
     if (!workerId)
       throw new AppError("WORKER_DISCONNECTED", "Connect a browser Worker to execute this fetch")
@@ -444,10 +444,10 @@ export class AppService extends EventEmitter {
           return {}
         })
       case "app.environment":
-        if (input.fetchEnvironment !== "browser" && input.fetchEnvironment !== "node")
+        if (input.fetchEnvironment !== "browser" && input.fetchEnvironment !== "bun")
           throw new Error("Invalid fetch environment")
         return this.mutate(async (state) => {
-          state.fetchEnvironment = input.fetchEnvironment as "node" | "browser"
+          state.fetchEnvironment = input.fetchEnvironment as "bun" | "browser"
           return {}
         })
       case "app.connection": return { workers: [...this.application.workers.clients.values()].map(client => client.worker), fetchEnvironment: this.fetchEnvironment }

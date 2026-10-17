@@ -8,7 +8,7 @@ import { rpcCall } from "./ipc.ts"
 import { RpcPeer } from "./rpc.ts"
 import { WebServer } from "./web-server.ts"
 
-export interface DaemonOptions { database: string, endpoint: string, root?: string, production?: boolean, create?: boolean, readonly?: boolean }
+export interface DaemonOptions { database: string, endpoint: string, root?: string, production?: boolean, create?: boolean, readonly?: boolean, onStop?: () => void }
 export async function startDaemon(options: DaemonOptions) {
   await mkdir(dirname(options.database), { recursive: true })
   let database: string
@@ -42,6 +42,7 @@ export async function startDaemon(options: DaemonOptions) {
     }
     peer.on("responded", (method) => {
       if (method === "stop" || method === "restart") {
+        if (method === "stop") options.onStop?.()
         socket.end(() => {
           void close()
         })

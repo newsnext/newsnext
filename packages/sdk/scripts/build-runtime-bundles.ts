@@ -10,7 +10,7 @@ const distEntry = join(sdk, "dist", "runtime.js")
 if (!existsSync(distEntry)) {
   throw new Error(`Missing SDK dist: ${distEntry}. Run tsdown first.`)
 }
-const built = await Bun.build({ entrypoints: [distEntry], format: "esm", target: "node" })
+const built = await Bun.build({ entrypoints: [distEntry], format: "esm", target: "bun" })
 if (!built.success) {
   throw new Error(`SDK bundle failed: ${built.logs.join("\n")}`)
 }
@@ -33,7 +33,7 @@ console.log(`Built portable SDK bundle at ${target}`)
 const sourceBuilt = await Bun.build({
   entrypoints: [join(sdk, "src", "source", "local", "runtime.ts")],
   format: "esm",
-  target: "node",
+  target: "bun",
   minify: true,
 })
 if (!sourceBuilt.success) {

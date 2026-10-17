@@ -48,9 +48,9 @@ Each capability can be installed without a plugin. Place Actions in
 `~/.config/newsnext/actions/<action-id>/`, Insights in
 `~/.config/newsnext/insights/<insight-id>/`, and Source providers in
 `~/.config/newsnext/sources/`. Sources accept `<provider-id>.json`, `.js`, `.mjs`,
-or `<provider-id>/index.js` / `index.mjs`. JavaScript requires Node.js 24+;
+or `<provider-id>/index.js` / `index.mjs`. JavaScript requires Bun 1.4.0+;
 modules load directly without a build step. Relative imports and installed npm
-dependencies use Node resolution; `@newsnext/sdk/source` imports resolve to
+dependencies use Bun resolution; `@newsnext/sdk/source` imports resolve to
 the host's built-in library. Author-owned `.js` files are ES modules.
 The development CLI uses
 `newsnext.dev` instead. `NEWSNEXT_ACTIONS_PATH` and `NEWSNEXT_SOURCES_PATH`
@@ -289,7 +289,7 @@ return { execution: result.execution, itemCount: result.data.length }
 ```
 
 Source callbacks and Actions execute in the daemon. The selected fetch environment
-controls HTTP requests: Node uses daemon networking; Browser delegates fetch to
+controls HTTP requests: Bun uses daemon networking; Browser delegates fetch to
 the most recently active connected browser Worker and uses its session. Workspace
 data is owned by the daemon and shared by every connected Web client.
 `run` accepts a registered Source, or `{ providerId, provider, sourceId, params?,

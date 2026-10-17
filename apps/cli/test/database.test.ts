@@ -1,11 +1,13 @@
 import type { RetainedLoad } from "../src/database/history.ts"
 import type { JsonObject } from "../src/identity.ts"
 import type { WorkspaceLiveCard } from "../vendor/native-protocol.ts"
-import { mkdtemp, rm } from "node:fs/promises"
+import { Database as SQLite } from "bun:sqlite"
+import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { sql } from "drizzle-orm"
 import { it as baseIt, expect } from "vitest"
+import { SCHEMA_VERSION } from "../src/database/connection.ts"
 import { Database } from "../src/database/index.ts"
 import { collectionPolicies } from "../src/database/tables.ts"
 import { fingerprintStoredJson } from "../src/identity.ts"
@@ -62,16 +64,16 @@ it("history preserves ranking, absent/null stats, content reuse and reopen", asy
 })
 
 it("failed retention rolls back all tables, including search indexes", async ({ db }) => {
-  await expect(db.retain("worker", retained(1000, [{ url: "a", title: "模型" }, { title: "missing URL" }]))).rejects.toThrow(/URL/)
+  await expect(db.retain("worker", retained(1000, [{ url: "a", title: "模型新闻" }, { title: "missing URL" }]))).rejects.toThrow(/URL/)
   const result = await db.inspect()
   expect(result.counts).toStrictEqual({ datasets: 0, observations: 0, searchItems: 0 })
-  expect(await db.search(searchCards([{}, { stream: "other" }]), { keyword: "模型", limit: 50 })).toStrictEqual({ items: [] })
+  expect(await db.search(searchCards([{}, { stream: "other" }]), { keyword: "模型新闻", limit: 50 })).toStrictEqual({ items: [] })
 })
 
 it("comparison preserves stored integer versus float distinctions", async ({ db }) => {
   await db.retain("worker", retained(1000, [{ url: "a", title: "A", stats: { views: 2010 } }]))
   const json = "{\"views\":2010.0}"
-  await db.history.client.run("UPDATE history_metrics SET value_json = ?, fingerprint = ?", json, fingerprintStoredJson("history-metrics", json))
+  await db.history.client.query("UPDATE history_metrics SET value_json = ?, fingerprint = ?").run(json, fingerprintStoredJson("history-metrics", json))
   await db.retain("worker", retained(2000, [{ url: "a", title: "A", stats: { views: 2010 } }]))
   const dataset = (await db.query({ type: "datasets" })).datasets[0]!
   const compared = await db.query({ type: "compare", datasetId: dataset.id, before: 1000, after: 2000 })
@@ -92,20 +94,20 @@ it("concurrent writes own separate transactions and preserve counts", async ({ d
 })
 
 it("nested native Drizzle savepoints roll back the entire failed child", async ({ db }) => {
-  await db.transaction(async (tx) => {
-    await tx.insert(collectionPolicies).values({ streamKey: "root", stateJson: "{}" })
-    await expect(tx.transaction(async (child) => {
-      await child.insert(collectionPolicies).values({ streamKey: "child", stateJson: "{}" })
-      await child.transaction(async (grandchild) => {
-        await grandchild.insert(collectionPolicies).values({ streamKey: "grandchild", stateJson: "{}" })
+  db.transaction((tx) => {
+    tx.insert(collectionPolicies).values({ streamKey: "root", stateJson: "{}" }).run()
+    expect(() => tx.transaction((child) => {
+      child.insert(collectionPolicies).values({ streamKey: "child", stateJson: "{}" }).run()
+      child.transaction((grandchild) => {
+        grandchild.insert(collectionPolicies).values({ streamKey: "grandchild", stateJson: "{}" }).run()
         throw new Error("rollback")
       })
-    })).rejects.toThrow(/rollback/)
+    })).toThrow(/rollback/)
   })
   expect((await db.history.db.select().from(collectionPolicies)).map(row => row.streamKey)).toStrictEqual(["root"])
 })
 
-it("ngram FTS retains exact punctuation, order and one-character matches", async ({ db }) => {
+it("trigram FTS and short-term scans retains exact punctuation, order and one-character matches", async ({ db }) => {
   await db.retain("worker", retained(1000, [{ url: "a", title: "模型新闻" }, { url: "b", title: "型模新闻" }, { url: "c", title: "模型-新闻" }], { stream: 1 }))
   await db.retain("worker", retained(1000, [{ url: "d", title: "模型新闻", body: "ABC hello" }], { stream: 2 }))
   const cards = searchCards([1, 2].map(stream => ({ stream })))
@@ -122,7 +124,7 @@ it("cache TTL and cleanup retain expired Insight snapshots", async ({ db }) => {
   expect((await db.getCache("normal", ["old"])).entries.old).toBeUndefined()
   expect(Object.getOwnPropertyDescriptor((await db.getCache("normal", ["__proto__"])).entries, "__proto__")!.value.value).toStrictEqual({ ok: true })
   expect((await db.getCache("insight-snapshot:test", ["old"], true)).entries.old!.value).toBeNull()
-  const rows = await db.cache!.client.all("SELECT namespace FROM cache_entries")
+  const rows = await db.cache!.client.query("SELECT namespace FROM cache_entries").all()
   expect(rows).toHaveLength(2)
 })
 
@@ -153,29 +155,17 @@ it("search filtering preserves repeated scopes, deduplication, time bounds and p
 })
 
 it("schema mismatch fails closed without mutating version", async ({ db, path }) => {
-  for (const version of [17, 18, 20]) {
-    await db.history.client.run("UPDATE schema_metadata SET version = ?", version)
-    await expect(Database.open(path)).rejects.toThrow(new RegExp(`version ${version}`))
-    expect((await db.history.client.get("SELECT version FROM schema_metadata")).version).toBe(version)
+  for (const version of [17, 18, 19, 21]) {
+    await db.history.client.query("UPDATE schema_metadata SET version = ?").run(version)
+    await expect(Database.open(path, { readonly: true })).rejects.toThrow(new RegExp(`version ${version}`))
+    expect((await db.history.client.query<{ version: number }, []>("SELECT version FROM schema_metadata").get())!.version).toBe(version)
   }
-  await db.history.client.run("UPDATE schema_metadata SET version = 19")
+  db.history.client.query("UPDATE schema_metadata SET version = ?").run(SCHEMA_VERSION)
 })
 
 it("history readers see committed data while the writer transaction is open", async ({ db }) => {
   await db.retain("worker", retained(1000, [{ url: "a", title: "Original" }]))
-  let entered!: () => void, release!: () => void
-  const ready = new Promise<void>((resolve) => {
-    entered = resolve
-  })
-  const gate = new Promise<void>((resolve) => {
-    release = resolve
-  })
-  const writing = db.transaction(async (tx) => {
-    await tx.run(sql`UPDATE history_datasets SET observation_count = 99`)
-    entered()
-    await gate
-  })
-  await ready
+  db.history.client.exec("BEGIN IMMEDIATE; UPDATE history_datasets SET observation_count = 99")
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const reading = await Promise.race([db.query({ type: "datasets" }), new Promise<never>((_resolve, reject) => {
@@ -184,8 +174,7 @@ it("history readers see committed data while the writer transaction is open", as
     expect(reading.datasets[0]!.observationCount).toBe(1)
   } finally {
     clearTimeout(timer)
-    release()
-    await writing
+    db.history.client.exec("COMMIT")
   }
   expect((await db.query({ type: "datasets" })).datasets[0]!.observationCount).toBe(99)
 })
@@ -195,24 +184,11 @@ it("background search readers recover from errors and observe committed writes",
   await db.retain("worker", retained(1000, [{ url: "a", title: "Original" }]))
   expect((await db.search(cards, { keyword: "", limit: 50 })).items[0]!.value.title).toBe("Original")
   await expect(db.search(cards, { limit: 0 })).rejects.toThrow(/limit/)
-  let entered!: () => void, release!: () => void
-  const ready = new Promise<void>((resolve) => {
-    entered = resolve
-  })
-  const gate = new Promise<void>((resolve) => {
-    release = resolve
-  })
-  const writing = db.transaction(async (tx) => {
-    await tx.run(sql`UPDATE history_search_items SET title_folded = 'changed', value_json = '{"title":"Changed","url":"a"}'`)
-    entered()
-    await gate
-  })
-  await ready
+  db.history.client.exec(`BEGIN IMMEDIATE; UPDATE history_search_items SET title_folded = 'changed', value_json = '{"title":"Changed","url":"a"}'`)
   try {
     expect((await db.search(cards, { keyword: "", limit: 50 })).items[0]!.value.title).toBe("Original")
   } finally {
-    release()
-    await writing
+    db.history.client.exec("COMMIT")
   }
   const results = await Promise.all(Array.from({ length: 8 }, () => db.search(cards, { keyword: "changed", limit: 50 })))
   expect.assert(results.every(result => result.items[0]!.value.title === "Changed"))
@@ -232,5 +208,30 @@ it("large scoped searches leave the event loop responsive", async ({ db }) => {
     expect(settled, "The query completed before the event loop could service its timer").toBe(false)
   } finally {
     expect((await searching).items).toHaveLength(1)
+  }
+})
+
+it("fTS triggers preserve updates, deletes and quoted Unicode substrings", async ({ db }) => {
+  const cards = searchCards([{}, { stream: "other" }])
+  const title = "模型\"新闻😀"
+  await db.retain("worker", retained(1000, [{ url: "a", title }]))
+  for (const keyword of ["型\"新", "新闻😀", "模型", "😀"]) {
+    expect((await db.search(cards, { keyword, limit: 10 })).items.map(item => item.value.title)).toStrictEqual([title])
+  }
+  await db.retain("worker", retained(2000, [{ url: "a", title: "Changed headline" }]))
+  expect((await db.search(cards, { keyword: "型\"新", limit: 10 })).items).toHaveLength(0)
+  expect((await db.search(cards, { keyword: "changed", limit: 10 })).items).toHaveLength(1)
+  db.history.client.run("DELETE FROM history_search_items")
+  expect((await db.search(cards, { keyword: "changed", limit: 10 })).items).toHaveLength(0)
+})
+
+it("rejects unsupported schema versions without changing history or retaining its lock", async ({ path }) => {
+  const unsupported = new SQLite(path, { create: true })
+  unsupported.exec("CREATE TABLE schema_metadata (id INTEGER PRIMARY KEY, version INTEGER, created_at INTEGER); INSERT INTO schema_metadata VALUES (1, 21, 0)")
+  unsupported.close()
+  const before = await readFile(path)
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await expect(Database.open(path, { create: true })).rejects.toThrow(/version 21/)
+    expect(await readFile(path)).toStrictEqual(before)
   }
 })

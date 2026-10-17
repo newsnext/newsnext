@@ -1,5 +1,4 @@
 import { readFile } from "node:fs/promises"
-import process from "node:process"
 import { defineConfig } from "vitest/config"
 
 export default defineConfig({
@@ -10,7 +9,7 @@ export default defineConfig({
     },
   }],
   test: {
-    env: { NEWSNEXT_WEB_PORT: "0", NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --experimental-import-text`.trim() },
+    env: { NEWSNEXT_WEB_PORT: "0" },
     restoreMocks: true,
     expect: { requireAssertions: true },
     include: ["test/**/*.test.ts"],

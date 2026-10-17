@@ -139,7 +139,7 @@ return { execution: result.execution, itemCount: result.data.length, sample: res
 ```
 
 Local JSON and JavaScript use this same validation path; no registry build is
-needed. JavaScript loads directly as ESM in the Node.js 24+ module host, while `ctx.fetch` uses
+needed. JavaScript loads directly as ESM in the Bun 1.4.0+ module host, while `ctx.fetch` uses
 the daemon's selected fetch environment and `ctx.updateSecrets` updates its secret store.
 Local JavaScript callbacks may opt into host-side networking per request:
 
