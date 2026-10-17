@@ -21,6 +21,10 @@ export class DesktopDaemon {
   private closing = false
   private restarting?: Promise<string>
 
+  get backend(): string {
+    return this.service?.application.webUrl ?? ""
+  }
+
   get client() {
     if (!this.service) throw new Error("Desktop daemon is not connected")
     return this.service.client

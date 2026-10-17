@@ -49,7 +49,7 @@ const FetchParams = Type.Unsafe<ConnectedFetchInput>(Type.Object({
 const developerFetchAction = defineActionContract({
   name: "developer.fetch",
   kind: "command",
-  description: "Fetch an HTTP(S) URL through the daemon's selected fetch environment for Source development.",
+  description: "Fetch an HTTP(S) URL through a connected browser session for Source development.",
   params: FetchParams,
   result: Type.Unsafe<FetchResponse>(Type.Object({
     body: Type.String(),

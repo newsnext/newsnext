@@ -51,11 +51,15 @@ async function start(): Promise<void> {
   }
   await connect()
 }
+async function readAuthenticationSettings(): Promise<{ requireToken: boolean }> {
+  const response = await daemonFetch("/api/auth", { signal: AbortSignal.timeout(10000) })
+  const value = await response.json() as { requireToken?: unknown, error?: { message?: string } }
+  if (!response.ok) throw new Error(value.error?.message ?? "Could not read daemon authentication settings")
+  if (typeof value.requireToken !== "boolean") throw new Error("Invalid NewsNext server")
+  return { requireToken: value.requireToken }
+}
 async function connect(): Promise<void> {
-  const authResponse = await daemonFetch("/api/auth", { signal: AbortSignal.timeout(10000) })
-  if (!authResponse.ok) throw new Error("Could not read daemon authentication settings")
-  const { requireToken } = await authResponse.json() as { requireToken: boolean }
-  if (typeof requireToken !== "boolean") throw new Error("Invalid NewsNext server")
+  const { requireToken } = await readAuthenticationSettings()
   if (!requireToken) {
     await mount()
     return
@@ -78,10 +82,7 @@ async function showConnection(error?: string): Promise<void> {
   const { renderPersistentReactRoot } = await import("./lib/react-root")
   const connect = async (address: string, accessToken: string) => {
     setDaemonBackend(address)
-    const authResponse = await daemonFetch("/api/auth", { signal: AbortSignal.timeout(10000) })
-    if (!authResponse.ok) throw new Error(`HTTP ${authResponse.status}`)
-    const settings = await authResponse.json() as { requireToken: boolean }
-    if (typeof settings.requireToken !== "boolean") throw new Error("Invalid NewsNext server")
+    const settings = await readAuthenticationSettings()
     if (settings.requireToken) await authenticate("login", { token: accessToken })
     localStorage.setItem(BACKEND_STORAGE_KEY, address)
     // Reload to dispose every query, event stream and in-memory store from the previous daemon.

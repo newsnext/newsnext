@@ -1,9 +1,13 @@
+import { Buffer } from "node:buffer"
 import { randomBytes } from "node:crypto"
-import { readFile } from "node:fs/promises"
-import { request } from "node:http"
+import { mkdir, readFile, stat } from "node:fs/promises"
+import { createServer, request } from "node:http"
 import { join } from "node:path"
 import { expect, it, vi } from "vitest"
+import { startDaemon } from "../src/daemon.ts"
 import { fixture, write } from "./helpers.ts"
+
+const lanHost = (base: string): string => `192.0.2.1:${new URL(base).port}`
 
 it.each([false, true])("requires the private desktop session for local WebView origins with requireToken=%s", async (requireToken) => {
   const token = randomBytes(32).toString("base64url")
@@ -81,8 +85,8 @@ it("opens Web RPC and events without a token while preserving popup context and 
 it("restores token login when requireToken is enabled", async () => {
   await fixture(async ({ root, daemon }) => {
     const base = daemon.web.url
-    const post = (path: string, body: unknown, token?: string) => fetch(`${base}${path}`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) })
-    expect(await (await fetch(`${base}/api/auth`)).json()).toEqual({ requireToken: true })
+    const post = (path: string, body: unknown, token?: string) => fetch(`${base}${path}`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web", "Host": lanHost(base), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) })
+    expect(await (await fetch(`${base}/api/auth`, { headers: { Host: lanHost(base) } })).json()).toEqual({ requireToken: true })
     expect((await post("/api/rpc", { method: "app.state" })).status).toBe(401)
     expect((await post("/api/login", { token: "incorrect" })).status).toBe(401)
     const master = (await readFile(join(root, "web-access-token"), "utf8")).trim()
@@ -155,8 +159,8 @@ it("allows the hosted Web origin with explicit preflights and preserves token en
     expect((await preflight("null")).status).toBe(403)
     expect((await preflight(origin, "DELETE")).status).toBe(403)
     expect((await preflight(origin, "POST", "x-unexpected")).status).toBe(403)
-    const headers = { "Origin": origin, "Content-Type": "application/json", "X-NewsNext-Client": "web" }
-    const auth = await fetch(`${daemon.web.url}/api/auth`, { headers: { Origin: origin } })
+    const headers = { "Host": lanHost(daemon.web.url), "Origin": origin, "Content-Type": "application/json", "X-NewsNext-Client": "web" }
+    const auth = await fetch(`${daemon.web.url}/api/auth`, { headers: { Origin: origin, Host: lanHost(daemon.web.url) } })
     expect(await auth.json()).toEqual({ requireToken: true })
     expect(auth.headers.get("access-control-allow-origin")).toBe(origin)
     const denied = await fetch(`${daemon.web.url}/api/rpc`, { method: "POST", headers, body: JSON.stringify({ method: "app.state" }) })
@@ -168,9 +172,259 @@ it("allows the hosted Web origin with explicit preflights and preserves token en
     const rpc = await fetch(`${daemon.web.url}/api/rpc`, { method: "POST", headers: { ...headers, Authorization: `Bearer ${session.token}` }, body: JSON.stringify({ method: "app.state" }) })
     expect(rpc.status).toBe(200)
     expect(rpc.headers.get("access-control-allow-origin")).toBe(origin)
-    const events = await fetch(`${daemon.web.url}/api/events`, { headers: { Origin: origin, Authorization: `Bearer ${session.token}` } })
+    const events = await fetch(`${daemon.web.url}/api/events`, { headers: { Host: lanHost(daemon.web.url), Origin: origin, Authorization: `Bearer ${session.token}` } })
     expect(events.status).toBe(200)
     expect(events.headers.get("access-control-allow-origin")).toBe(origin)
     await events.body!.cancel()
   }, { setup: async root => write(join(root, "web-server.json"), { requireToken: true }) })
+})
+
+it("applies LAN and password settings live, persists hashes and revokes Web sessions without breaking desktop or popup access", async () => {
+  const desktopToken = randomBytes(32).toString("base64url")
+  await fixture(async ({ root, daemon }) => {
+    const base = daemon.web.url
+    const post = (path: string, body: unknown, token?: string) => fetch(`${base}${path}`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web", "Host": lanHost(base), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) })
+    const rpc = (method: string, params = {}, token?: string) => post("/api/rpc", { method, params }, token)
+    expect(await (await rpc("app.webAccess")).json()).toMatchObject({ result: { localAddress: base, lanAccess: false, requirePassword: false, hasPassword: false } })
+    const popup = daemon.application.app.issueEmbed!({ workerId: "test", tabId: 1, url: "https://example.com" })
+    const ticket = new URLSearchParams(new URL(popup.url).hash.slice(1)).get("ticket")
+    const popupToken = (await (await post("/api/embed", { ticket })).json() as { token: string }).token
+    const update = await rpc("app.updateWebAccess", { lanAccess: true, requirePassword: true, password: "first-password" })
+    expect(update.status).toBe(200)
+    const settings = await update.json() as { result: { addresses: string[] } }
+    expect(settings).toMatchObject({ result: { lanAccess: true, requirePassword: true, hasPassword: true } })
+    for (const address of settings.result.addresses) {
+      const response = await new Promise<{ status: number | undefined, body: string }>((resolve, reject) => {
+        const req = request(`${address}/api/auth`, (res) => {
+          let body = ""
+          res.setEncoding("utf8")
+          res.on("data", chunk => body += chunk)
+          res.on("end", () => resolve({ status: res.statusCode, body }))
+        })
+        req.on("error", reject)
+        req.end()
+      })
+      expect(response.status, `${address}: ${response.body}`).toBe(200)
+    }
+    expect(await (await fetch(`${base}/api/auth`, { headers: { Host: lanHost(base) } })).json()).toEqual({ requireToken: true })
+    expect((await rpc("app.state")).status).toBe(401)
+    expect((await post("/api/login", { token: "wrong-password" })).status).toBe(401)
+    const login = await post("/api/login", { token: "first-password" })
+    expect(login.status).toBe(200)
+    const session = (await login.json() as { token: string }).token
+    expect((await rpc("app.state", {}, session)).status).toBe(200)
+    expect((await rpc("app.state", {}, popupToken)).status).toBe(200)
+    expect((await rpc("app.updateWebAccess", { lanAccess: false, requirePassword: false }, popupToken)).status).toBe(400)
+    const changed = await rpc("app.updateWebAccess", { lanAccess: false, requirePassword: true, password: "second-password" }, session)
+    expect(changed.status).toBe(200)
+    expect(await changed.json()).toMatchObject({ result: { lanAccess: false, addresses: [] } })
+    expect((await rpc("app.state", {}, session)).status).toBe(401)
+    expect((await rpc("app.state", {}, popupToken)).status).toBe(200)
+    expect((await rpc("app.state", {}, desktopToken)).status).toBe(200)
+    expect((await post("/api/login", { token: "first-password" })).status).toBe(401)
+    expect((await post("/api/login", { token: "second-password" })).status).toBe(200)
+    const stored = await readFile(join(root, "runtime/web/password-hash"), "utf8")
+    expect(stored).toMatch(/^\$argon2id\$/)
+    expect(stored).not.toContain("second-password")
+    expect(JSON.parse(await readFile(join(root, "web-server.json"), "utf8"))).toMatchObject({ host: "127.0.0.1", requireToken: true })
+    expect(JSON.stringify(await (await rpc("app.webAccess", {}, desktopToken)).json())).not.toContain(stored.trim())
+    const keep = await rpc("app.updateWebAccess", { lanAccess: false, requirePassword: false }, desktopToken)
+    expect(keep.status).toBe(200)
+    expect((await rpc("app.state")).status).toBe(200)
+    expect((await rpc("app.updateWebAccess", { lanAccess: false, requirePassword: true }, desktopToken)).status).toBe(200)
+    expect((await post("/api/login", { token: "second-password" })).status).toBe(200)
+    expect((await stat(join(root, "runtime/web/password-hash"))).mode & 0o777).toBe(0o600)
+    await daemon.close()
+    const restarted = await startDaemon({ database: daemon.application.config.database, root, endpoint: daemon.endpoint })
+    try {
+      expect(await restarted.application.app.call("app.webAccess", {})).toMatchObject({ lanAccess: false, requirePassword: true, hasPassword: true })
+      const login = await fetch(`${restarted.web.url}/api/login`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web", "Host": lanHost(restarted.web.url) }, body: JSON.stringify({ token: "second-password" }) })
+      expect(login.status).toBe(200)
+    } finally {
+      await restarted.close()
+    }
+  }, { desktopToken })
+})
+
+it("rejects invalid passwords and read-only changes without changing access", async () => {
+  await fixture(async ({ daemon }) => {
+    for (const input of [{ lanAccess: true, requirePassword: true }, { lanAccess: true, requirePassword: true, password: "short" }])
+      await expect(daemon.application.app.call("app.updateWebAccess", input)).rejects.toThrow(/password/i)
+    expect(await daemon.application.app.call("app.webAccess", {})).toMatchObject({ lanAccess: false, requirePassword: false, hasPassword: false })
+  })
+  await fixture(async ({ daemon }) => {
+    await expect(daemon.application.app.call("app.updateWebAccess", { lanAccess: true, requirePassword: false })).rejects.toThrow("read-only")
+  }, { readonly: true })
+})
+
+it("restores the listener and password after settings persistence fails", async () => {
+  await fixture(async ({ root, daemon }) => {
+    await mkdir(join(root, "web-server.json"))
+    await expect(daemon.application.app.call("app.updateWebAccess", { lanAccess: true, requirePassword: true, password: "unsaved-password" })).rejects.toThrow()
+    expect(await daemon.application.app.call("app.webAccess", {})).toMatchObject({ lanAccess: false, requirePassword: false, hasPassword: false })
+    await expect(readFile(join(root, "runtime/web/password-hash"))).rejects.toMatchObject({ code: "ENOENT" })
+    expect(await (await fetch(`${daemon.web.url}/api/auth`)).json()).toEqual({ requireToken: false })
+  })
+})
+
+it("disables browser pages and existing Web sessions while keeping desktop and Radar available", async () => {
+  const desktopToken = randomBytes(32).toString("base64url")
+  await fixture(async ({ root, endpoint, daemon }) => {
+    const base = daemon.web.url
+    const post = (path: string, body: unknown, token?: string) => fetch(`${base}${path}`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) })
+    const rpc = (method: string, params = {}, token?: string) => post("/api/rpc", { method, params }, token)
+    const browserSession = (await (await post("/api/login", {})).json() as { token: string }).token
+    const popup = daemon.application.app.issueEmbed!({ workerId: "test", tabId: 1, url: "https://example.com" })
+    const ticket = new URLSearchParams(new URL(popup.url).hash.slice(1)).get("ticket")
+    const popupSession = (await (await post("/api/embed", { ticket })).json() as { token: string }).token
+    const update = await rpc("app.updateWebAccess", { enabled: false, lanAccess: true, requirePassword: false }, desktopToken)
+    expect(update.status).toBe(200)
+    expect(await update.json()).toMatchObject({ result: { enabled: false, lanAccess: true, addresses: [] } })
+    for (const path of ["/", "/index.html", "/board/example", "/api/auth"])
+      expect((await fetch(`${base}${path}`)).status).toBe(403)
+    expect((await post("/api/login", {})).status).toBe(403)
+    expect((await rpc("app.state")).status).toBe(401)
+    expect((await rpc("app.state", {}, browserSession)).status).toBe(401)
+    expect((await rpc("app.state", {}, popupSession)).status).toBe(200)
+    expect((await rpc("app.state", {}, desktopToken)).status).toBe(200)
+    const embed = daemon.application.app.issueEmbed!({ workerId: "test", tabId: 1, url: "https://example.com" })
+    expect((await post("/api/embed", { ticket: new URLSearchParams(new URL(embed.url).hash.slice(1)).get("ticket") })).status).toBe(200)
+    const image = vi.spyOn(daemon.application.app, "image").mockResolvedValue({ type: "image/png", body: Buffer.from("image") })
+    expect((await post("/api/image", { url: "https://example.com/image.png" }, desktopToken)).status).toBe(200)
+    image.mockRestore()
+    await daemon.close()
+    const restarted = await startDaemon({ database: daemon.application.config.database, root, endpoint, desktopToken })
+    try {
+      expect(await restarted.application.app.call("app.webAccess", {})).toMatchObject({ enabled: false, lanAccess: true })
+      expect((await fetch(`${restarted.web.url}/api/auth`)).status).toBe(403)
+      const restored = await restarted.application.app.call("app.updateWebAccess", { enabled: true, lanAccess: true, requirePassword: false })
+      expect(restored).toMatchObject({ enabled: true, lanAccess: true })
+      expect((await fetch(`${restarted.web.url}/api/auth`)).status).toBe(200)
+      expect(JSON.parse(await readFile(join(root, "web-server.json"), "utf8"))).toMatchObject({ enabled: true, host: "0.0.0.0" })
+    } finally {
+      await restarted.close()
+    }
+  }, { desktopToken })
+})
+
+it("requires a password for LAN addresses while loopback is password-free and local sessions stay local", async () => {
+  await fixture(async ({ root, daemon }) => {
+    const base = daemon.web.url
+    const call = (path: string, host: string, body?: unknown, token?: string) => fetch(`${base}${path}`, { method: body ? "POST" : "GET", headers: { "Host": host, "Content-Type": "application/json", "X-NewsNext-Client": "web", "X-Forwarded-For": "127.0.0.1", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) })
+    const remote = lanHost(base)
+    const local = `localhost:${new URL(base).port}`
+    expect(await (await call("/api/auth", local)).json()).toEqual({ requireToken: false })
+    expect(await (await call("/api/auth", new URL(base).host)).json()).toEqual({ requireToken: false })
+    expect((await call("/api/rpc", local, { method: "app.state" })).status).toBe(200)
+    expect(await (await call("/api/auth", remote)).json()).toEqual({ requireToken: true })
+    expect((await call("/api/rpc", remote, { method: "app.state" })).status).toBe(401)
+    const localSession = (await (await call("/api/login", local, {})).json() as { token: string }).token
+    expect((await call("/api/rpc", remote, { method: "app.state" }, localSession)).status).toBe(401)
+    const password = (await readFile(join(root, "web-access-token"), "utf8")).trim()
+    const remoteSession = (await (await call("/api/login", remote, { token: password })).json() as { token: string }).token
+    expect((await call("/api/rpc", remote, { method: "app.state" }, remoteSession)).status).toBe(200)
+    const events = await call("/api/events", local)
+    expect(events.status).toBe(200)
+    await events.body!.cancel()
+  }, { setup: root => write(join(root, "web-server.json"), { requireToken: true }) })
+})
+
+async function occupiedPort() {
+  const server = createServer()
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve))
+  const port = (server.address() as { port: number }).port
+  const close = () => new Promise<void>(resolve => server.close(() => resolve()))
+  return { port, close }
+}
+
+it("changes the Web port live, notifies clients on the old connection and restores the configured port after restart", async () => {
+  await fixture(async ({ root, endpoint, daemon }) => {
+    const oldAddress = daemon.web.url
+    const spare = await occupiedPort()
+    await spare.close()
+    const events = await fetch(`${oldAddress}/api/events`)
+    const changes = events.text()
+    const response = await fetch(`${oldAddress}/api/rpc`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web" }, body: JSON.stringify({ method: "app.updateWebAccess", params: { port: spare.port, lanAccess: true, requirePassword: false } }) })
+    expect(response.status).toBe(200)
+    const nextAddress = `http://127.0.0.1:${spare.port}`
+    const frame = await response.json() as { result: { addresses: string[] } }
+    expect(frame).toMatchObject({ result: { port: spare.port, localAddress: nextAddress } })
+    expect(frame.result.addresses.every(address => new URL(address).port === String(spare.port))).toBe(true)
+    expect(await changes).toContain(`"name":"app.webServerChanged","payload":{"port":${spare.port}}`)
+    expect((await fetch(`${nextAddress}/api/auth`)).status).toBe(200)
+    await expect(fetch(`${oldAddress}/api/auth`, { signal: AbortSignal.timeout(1000) })).rejects.toThrow()
+    expect(daemon.application.webUrl).toBe(nextAddress)
+    expect(daemon.application.app.issueEmbed!({ workerId: "test", tabId: 1, url: "https://example.com" }).url).toMatch(new RegExp(`^${nextAddress}/radar`))
+    expect(JSON.parse(await readFile(join(root, "web-server.json"), "utf8"))).toMatchObject({ port: spare.port })
+    await daemon.close()
+    vi.stubEnv("NEWSNEXT_WEB_PORT", undefined)
+    try {
+      const restarted = await startDaemon({ database: daemon.application.config.database, root, endpoint })
+      try {
+        expect(restarted.web.port).toBe(spare.port)
+        expect((await fetch(`${nextAddress}/api/auth`)).status).toBe(200)
+      } finally {
+        await restarted.close()
+      }
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+})
+
+it("keeps the old listener when a port is occupied, invalid, managed or cannot be persisted", async () => {
+  const occupied = await occupiedPort()
+  try {
+    await fixture(async ({ root, daemon }) => {
+      const original = daemon.web.url
+      const update = (port: unknown) => daemon.application.app.call("app.updateWebAccess", { port, lanAccess: false, requirePassword: false })
+      for (const port of [0, -1, 65536, 1.5, "7333"])
+        await expect(update(port)).rejects.toThrow("Port must be an integer")
+      await expect(update(occupied.port)).rejects.toThrow()
+      expect(daemon.web.url).toBe(original)
+      expect((await fetch(`${original}/api/auth`)).status).toBe(200)
+      vi.stubEnv("NEWSNEXT_WEB_PORT", String(daemon.web.port))
+      try {
+        await expect(update(occupied.port)).rejects.toThrow("managed by NEWSNEXT_WEB_PORT")
+      } finally {
+        vi.unstubAllEnvs()
+      }
+      const spare = await occupiedPort()
+      await spare.close()
+      await mkdir(join(root, "web-server.json"))
+      await expect(update(spare.port)).rejects.toThrow()
+      expect(daemon.web.url).toBe(original)
+      expect((await fetch(`${original}/api/auth`)).status).toBe(200)
+      await expect(fetch(`http://127.0.0.1:${spare.port}/api/auth`, { signal: AbortSignal.timeout(1000) })).rejects.toThrow()
+    })
+  } finally {
+    await occupied.close()
+  }
+})
+
+it("checks port availability before applying without changing or reserving the service", async () => {
+  const occupied = await occupiedPort()
+  try {
+    await fixture(async ({ daemon }) => {
+      const original = daemon.web.url
+      const originalPort = daemon.web.port
+      const check = (port: unknown) => daemon.application.app.call("app.checkWebPort", { port })
+      expect(await check(occupied.port)).toEqual({ port: occupied.port, available: false, reason: "inUse" })
+      expect(await check(originalPort)).toEqual({ port: originalPort, available: true })
+      for (const port of [0, 65536, "7333"])
+        await expect(check(port)).rejects.toThrow("Port must be an integer")
+      const spare = await occupiedPort()
+      await spare.close()
+      expect(await check(spare.port)).toEqual({ port: spare.port, available: true })
+      expect(daemon.web.url).toBe(original)
+      expect((await fetch(`${original}/api/auth`)).status).toBe(200)
+      const response = await fetch(`${original}/api/rpc`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web" }, body: JSON.stringify({ method: "app.checkWebPort", params: { port: spare.port } }) })
+      expect(await response.json()).toEqual({ result: { port: spare.port, available: true } })
+      await daemon.application.app.call("app.updateWebAccess", { port: spare.port, lanAccess: false, requirePassword: false })
+      expect(daemon.web.port).toBe(spare.port)
+      expect((await fetch(`${daemon.web.url}/api/auth`)).status).toBe(200)
+    })
+  } finally {
+    await occupied.close()
+  }
 })

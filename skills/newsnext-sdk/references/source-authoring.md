@@ -83,6 +83,13 @@ scraping with CSS selectors and ranking metadata). Copy the closest example to
 the local `sources/<provider-id>.json`, substitute a real stream, and run it after
 every meaningful change with the script under **Validate Sources**.
 
+`context.fetch` uses the browser session by default. Radar previews and cards
+created from that popup use its issuing browser, including later collection.
+If that browser is offline, requests fail rather than switch to another session.
+There is no global request environment setting or Source environment declaration.
+For special transports, a local JavaScript Source can replace the context client
+with one backed by the module host's native `fetch`, as shown below.
+
 Use JavaScript custom loaders as a last resort. Use `context.fetch` for browser requests and declare network and cookie capabilities. Local callbacks may also request directly from the module host as shown below. Propagate cancellation, return `{ items, metadata? }`, and normalize multiple response shapes through shared helpers. Collect required website values through declared cookie or local-storage secrets; do not expose or commit actual secret values.
 
 ## Investigate requests
@@ -140,7 +147,7 @@ return { execution: result.execution, itemCount: result.data.length, sample: res
 
 Local JSON and JavaScript use this same validation path; no registry build is
 needed. JavaScript loads directly as ESM in the Bun 1.4.0+ module host, while `ctx.fetch` uses
-the daemon's selected fetch environment and `ctx.updateSecrets` updates its secret store.
+the card's bound browser session and `ctx.updateSecrets` updates its browser-scoped secret store.
 Local JavaScript callbacks may opt into host-side networking per request:
 
 ```js

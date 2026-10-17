@@ -288,9 +288,12 @@ const result = await client.run({
 return { execution: result.execution, itemCount: result.data.length }
 ```
 
-Source callbacks and Actions execute in the daemon. The selected fetch environment
-controls HTTP requests: Bun uses daemon networking; Browser delegates fetch to
-the most recently active connected browser Worker and uses its session. Workspace
+Source callbacks and Actions execute in the daemon. `ctx.fetch` delegates to the
+browser session by default. Radar previews use the popup's issuing browser, and
+created cards retain that browser for later execution and collection. A bound
+browser disconnecting never causes a switch to another session. Local callbacks
+may replace `ctx.fetch` with native Bun fetch for special requests. Direct SDK
+Source development calls without a popup context select an active browser Worker. Workspace
 data is owned by the daemon and shared by every connected Web client.
 `run` accepts a registered Source, or `{ providerId, provider, sourceId, params?,
 debug?, useProviderSecrets? }` for an in-memory provider. Provider JSON is not read
@@ -298,7 +301,7 @@ from a path by the SDK. `fetch` accepts the Source `context.fetch` request shape
 (URL, method, header pairs, string body or JSON, search params, retry limit,
 redirect, credentials, and per-attempt timeout) and shares its timeout, GET retry
 policy, and hostname queue. HTTP errors reject and the response carries the final
-URL. The daemon validates requests; the browser owns cookies in Browser mode.
+URL. The daemon validates requests; the browser owns cookies for browser-backed requests.
 
 All Action contracts live in `@newsnext/sdk/actions`; the daemon binds its
 handlers to these same schemas. Use `client.actions.<domain>.<method>(input, options)`

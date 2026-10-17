@@ -1,6 +1,7 @@
 import type { ClientEvent, ClientRequest, ClientResponse } from "@newsnext/application/transport"
 import type { ApplicationClient } from "../../cli/src/application-client.ts"
 import { Buffer } from "node:buffer"
+import { isWebServerChange } from "@newsnext/application/web-settings"
 import { errorInfo } from "../../cli/src/errors.ts"
 
 interface DesktopBackend {
@@ -29,7 +30,14 @@ export class ClientSession {
     const backend = await this.daemon.connect()
     if (generation !== this.generation) throw new Error("Desktop view changed while connecting")
     this.backend = backend
-    this.unsubscribe = this.daemon.client.subscribe(this.emit)
+    this.unsubscribe = this.daemon.client.subscribe((event) => {
+      if (isWebServerChange(event)) {
+        const backend = new URL(this.backend)
+        backend.port = String(event.payload.port)
+        this.backend = backend.origin
+      }
+      this.emit(event)
+    })
     return { backend, token: this.daemon.token }
   }
 

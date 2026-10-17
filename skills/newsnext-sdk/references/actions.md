@@ -39,7 +39,7 @@ documented in sdk.md.
 | `daemon.getLogs` | query | Get recent NewsNext CLI service logs. |
 | `daemon.getStatus` | query | Get the local NewsNext CLI connection status. |
 | `daemon.setLogLevel` | mutation | Set the NewsNext CLI service log level (off disables logging entirely). |
-| `developer.fetch` | command | Fetch an HTTP(S) URL through the daemon's selected fetch environment for Source development. |
+| `developer.fetch` | command | Fetch an HTTP(S) URL through a connected browser session for Source development. |
 | `developer.runSource` | command | Run a registered or supplied Source for development and debugging. |
 | `liveCard.configure` | mutation | Merge configuration and presentation overrides into a LiveCard. Returns the updated LiveCard so callers can verify without a follow-up query. |
 | `liveCard.create` | mutation | Create a configured LiveCard in one Board. Returns the created LiveCard so callers can verify without a follow-up query. |
@@ -187,7 +187,7 @@ await client.actions.daemon.setLogLevel(input: { level: "off" | "info" | "warn" 
 
 ### developer.fetch
 
-*command* — Fetch an HTTP(S) URL through the daemon's selected fetch environment for Source development.
+*command* — Fetch an HTTP(S) URL through a connected browser session for Source development.
 
 ```ts
 await client.actions.developer.fetch(input: { body?: string; headers: unknown[][]; method: string; timeoutMs: number; url: string; searchParams?: Record<string, string | number | boolean> | unknown[][]; json?: unknown; retry?: integer ≥ 0 ≤ 10; throwHttpErrors?: boolean; redirect?: "follow" | "manual" | "error"; credentials?: "include" | "omit" | "same-origin" })

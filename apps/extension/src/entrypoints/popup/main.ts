@@ -1,4 +1,4 @@
-import { isPopupError, isPopupRequest, isPopupState, POPUP_MIN_HEIGHT } from "@newsnext/application/popup"
+import { isPopupError, isPopupRequest, isPopupState, POPUP_MIN_HEIGHT, POPUP_RECONNECT } from "@newsnext/application/popup"
 import { browser } from "@wxt-dev/browser"
 import iconUrl from "../../../public/icon/icon.svg?url"
 import "./style.css";
@@ -28,6 +28,10 @@ setDark(matchMedia("(prefers-color-scheme: dark)").matches)
 window.addEventListener("message", (event: MessageEvent<unknown>) => {
   if (!daemonOrigin || event.source !== iframe.contentWindow || event.origin !== daemonOrigin)
     return
+  if (event.data && typeof event.data === "object" && "type" in event.data && event.data.type === POPUP_RECONNECT) {
+    void start().catch(failed)
+    return
+  }
   if (isPopupError(event.data)) {
     failed(new Error(event.data.message))
     return

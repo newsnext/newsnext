@@ -1,10 +1,12 @@
 import type { RadarPageQuery } from "@newsnext/application/radar/page-query"
 import type { ResolvedRadarSuggestion, SourceDescriptor } from "@newsnext/sdk/models"
+import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { getRadarPageQueryKey } from "@newsnext/application/radar/page-query"
 import { encodeSourceResponse } from "@newsnext/sdk/source/local"
 import { expect, it } from "vitest"
-import { browser, fixture, write } from "./helpers.ts"
+import { startDaemon } from "../src/daemon.ts"
+import { browser, eventually, fixture, write } from "./helpers.ts"
 
 it("loads configuration Sources and resolves popup Radar through its issuing browser", async () => {
   await fixture(async ({ endpoint, daemon }) => {
@@ -75,4 +77,93 @@ it("replaces plugin Providers as a unit when a standalone override exists", asyn
     await write(join(root, "plugins/demo/sources/sample.json"), { title: "Plugin", color: "slate", sources: { feed: { loader }, extra: { loader } } })
     await write(join(root, "sources/sample.json"), { title: "Standalone", color: "slate", sources: { custom: { loader } } })
   } })
+}, 30000)
+
+it("keeps popup previews, card execution, secrets and history in the creating browser session", async () => {
+  await fixture(async ({ root, endpoint, daemon }) => {
+    const app = daemon.application.app
+    const requests: string[] = []
+    const connect = (id: string) => browser(endpoint, id, async (_method, params) => {
+      const { request } = params as { request: { name: string } }
+      requests.push(`${id}:${request.name}`)
+      if (request.name === "worker.secrets") return { token: id }
+      if (request.name === "worker.fetch")
+        return encodeSourceResponse(new Response(JSON.stringify({ title: id }), { headers: { "Content-Type": "application/json" } }))
+      throw new Error(`Unexpected operation ${request.name}`)
+    })
+    const one = await connect("one")
+    const two = await connect("two")
+    try {
+      const boards = await app.action("board.list", {}) as { id: string }[]
+      const open = async (client: typeof one) => {
+        const popup = await client.peer.call("worker.popup", { tabId: 1, url: "https://example.com/" }) as { url: string }
+        const ticket = new URLSearchParams(new URL(popup.url).hash.slice(1)).get("ticket")
+        const response = await fetch(`${daemon.web.url}/api/embed`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web" }, body: JSON.stringify({ ticket }) })
+        return (await response.json() as { token: string }).token
+      }
+      const action = async <T>(token: string, name: string, input: unknown): Promise<T> => {
+        const response = await fetch(`${daemon.web.url}/api/rpc`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web", "Authorization": `Bearer ${token}` }, body: JSON.stringify({ method: "app.action", params: { name, input } }) })
+        const frame = await response.json() as { result: T, error?: unknown }
+        expect(frame.error).toBeUndefined()
+        expect(response.status).toBe(200)
+        return frame.result
+      }
+      const tokenOne = await open(one)
+      const tokenTwo = await open(two)
+      const preview = (token: string) => action<{ result: { items: { title: string }[] } }>(token, "source.load", { sourceId: "session:feed" })
+      const [previewOne, previewTwo] = await Promise.all([preview(tokenOne), preview(tokenTwo)])
+      expect(previewOne.result.items[0]!.title).toBe("one:one")
+      expect(previewTwo.result.items[0]!.title).toBe("two:two")
+      const create = (token: string) => action<{ cardId: string }>(token, "liveCard.create", { boardId: boards[0]!.id, sourceId: "session:feed", patch: {} })
+      const first = await create(tokenOne)
+      const second = await create(tokenTwo)
+      expect(daemon.application.workers.card(first.cardId).workerId).toBe("one")
+      expect(daemon.application.workers.card(second.cardId).workerId).toBe("two")
+      // Reading from the other popup must not change the persisted card's browser.
+      const loaded = await action<{ result: { items: { title: string }[] } }>(tokenTwo, "liveCard.load", { cardId: first.cardId })
+      expect(loaded.result.items[0]!.title).toBe("one:one")
+      await eventually(async () => (await daemon.database.datasetCounts()).length === 2)
+      expect((await daemon.database.datasetCounts()).map(row => row.workerId).sort()).toEqual(["one", "two"])
+      const stored = JSON.parse(await readFile(join(root, "workspace.json"), "utf8")) as { data: { liveCards: Record<string, { workerId: string }> } }
+      expect(stored.data.liveCards[first.cardId]!.workerId).toBe("one")
+      expect(stored.data.liveCards[second.cardId]!.workerId).toBe("two")
+      one.peer.destroy()
+      await eventually(() => !daemon.application.workers.clients.has("one"))
+      await app.call("app.clearCaches", {})
+      const otherRequests = requests.filter(request => request.startsWith("two:")).length
+      await expect(app.loadCard(first.cardId, false)).rejects.toThrow(/No matching NewsNext Worker/)
+      expect(requests.filter(request => request.startsWith("two:"))).toHaveLength(otherRequests)
+      await expect(app.call("app.environment", { fetchEnvironment: "bun" })).rejects.toThrow("Unknown web method")
+      await daemon.close()
+      // Older workspaces may still contain the removed global preference.
+      await write(join(root, "workspace.json"), { ...JSON.parse(await readFile(join(root, "workspace.json"), "utf8")), fetchEnvironment: "bun" })
+      const restarted = await startDaemon({ database: daemon.application.config.database, root, endpoint })
+      try {
+        expect(restarted.application.workers.card(first.cardId).workerId).toBe("one")
+        expect(restarted.application.workers.card(second.cardId).workerId).toBe("two")
+        expect(JSON.parse(await readFile(join(root, "workspace.json"), "utf8"))).not.toHaveProperty("fetchEnvironment")
+        const reconnected = await connect("one")
+        try {
+          await restarted.application.app.call("app.clearCaches", {})
+          const response = await restarted.application.app.loadCard(first.cardId, false)
+          expect(response!.result.items[0]!.title).toBe("one:one")
+        } finally {
+          reconnected.peer.destroy()
+        }
+      } finally {
+        await restarted.close()
+      }
+    } finally {
+      one.peer.destroy()
+      two.peer.destroy()
+    }
+  }, { setup: async root => write(join(root, "sources/session.mjs"), `export default { title: "Session", color: "slate", defaults: { capabilities: { network: ["example.com"] }, secrets: [{ type: "cookie", key: "token", origin: "https://example.com", itemKey: "token" }] }, sources: { feed: { loader: { type: "custom", load: async (_, ctx) => { const data = await ctx.fetch.get("https://example.com/feed").json(); return { items: [{ title: data.title + ":" + ctx.secrets.token, url: "https://example.com/item" }] }; } } } } }`) })
+}, 30000)
+
+it("allows local Source callbacks to replace browser fetch with native fetch", async () => {
+  await fixture(async ({ daemon }) => {
+    const response = await daemon.application.app.load("native:feed")
+    expect(response.result.items[0]!.title).toBe("Native fetch")
+    expect(daemon.application.workers.clients.size).toBe(0)
+  }, { setup: async root => write(join(root, "sources/native.mjs"), `export default { title: "Native", color: "slate", sources: { feed: { loader: { type: "custom", load: async (_, ctx) => { const fetch = ctx.fetch.extend({ fetch: globalThis.fetch }); const data = await fetch.get('data:application/json,%7B%22title%22%3A%22Native%20fetch%22%7D').json(); return { items: [{ title: data.title, url: "https://example.com/item" }] }; } } } } }`) })
 }, 30000)

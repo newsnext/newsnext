@@ -6,7 +6,6 @@ import { eventually, fixture, write } from "./helpers.ts"
 it("collects through the daemon loader without a connected browser Worker", async () => {
   await fixture(async ({ daemon }) => {
     const app = daemon.application.app
-    await app.call("app.environment", { fetchEnvironment: "bun" })
     const boards = await app.action("board.list", {}) as { id: string }[]
     const card = await app.action("liveCard.create", { boardId: boards[0]!.id, sourceId: "automatic:feed", patch: {} }) as { cardId: string }
     let status: CollectionStatus

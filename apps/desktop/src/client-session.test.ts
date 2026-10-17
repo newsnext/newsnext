@@ -51,3 +51,12 @@ it("preserves structured errors across native RPC", async () => {
     .toMatchObject({ error: { message: "Sign in", code: "LOGIN_REQUIRED", loginUrl: "https://example.com/login" } })
   session.dispose()
 })
+
+it("updates the HTTP resource origin after a Web port change", async () => {
+  const { session, listeners, client } = fixture()
+  await session.connect()
+  for (const listener of listeners) listener({ name: "app.webServerChanged", payload: { port: 7444 } })
+  await session.request({ id: "after-port-change", input: { type: "call", method: "app.state" } })
+  expect(client.request).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ origin: "http://127.0.0.1:7444" }))
+  session.dispose()
+})

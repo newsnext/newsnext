@@ -23,15 +23,18 @@ an in-memory bearer session. No third-party cookie is required.
 
 Browser Workers execute browser fetch, session reads, request rules and portable
 Radar page queries. Source definitions, callbacks, business Actions and UI are
-never sent to them. A Source execution captures its selected fetch environment
-and browser Worker. Native Messaging protocol 42 exchanges browser identity and
-environment operations only; it carries no Workspace or UI catalogs. Native
-Messaging is local-only; LAN devices use the Web app.
+never sent to them. A Source execution captures its browser Worker. Radar popup
+previews use the issuing browser, and cards persist that browser identity for
+later execution. A disconnected bound browser never falls back to another session.
+Native Messaging protocol 42 exchanges browser identity and environment operations
+only; it carries no Workspace or UI catalogs. Native Messaging is local-only; LAN
+devices use the Web app.
 
 Web Actions call the daemon HTTP API directly. Connection status and Insight
 catalog queries refresh on SSE changes and reconnection; a lost SSE connection
 marks the daemon unavailable. LiveCard collection always uses the daemon loader,
-which selects its configured daemon or browser fetch environment.
+with `ctx.fetch` bound to the card's browser session. Local callbacks may explicitly
+replace it with native Bun fetch. There is no global request environment setting.
 
 Custom Insight resources are served directly at `/insights/<id>/...` and remain
 sandboxed with opaque origins. Their MessagePort SDK bridge forwards read-only
@@ -51,7 +54,7 @@ The hosted client asks for a daemon HTTP(S) origin on first use and remembers
 it in the browser. Requests, images, SDK calls and the fetch-based event stream
 go directly from the browser to that daemon. No daemon data is proxied through
 Cloudflare. Sessions and device state are scoped to the backend origin.
-Settings → Integration allows switching servers; switching reloads the page to
+Settings → Connections allows switching servers; switching reloads the page to
 discard the previous server's event stream, queries and application state.
 `/?connect=1` also opens the connection screen if the saved server is offline.
 
@@ -64,3 +67,43 @@ Chrome requires local network access permission for the hosted client. Other
 browsers may require HTTPS on the daemon. `127.0.0.1` addresses the browsing
 device itself; phones must use the daemon computer's LAN IP, with the daemon
 listening on the LAN interface (`bun run cli web serve --host 0.0.0.0`).
+
+## Web access settings
+
+Settings → Connections exposes a Web access master switch, a LAN access switch,
+reachable IPv4 addresses, and optional LAN password protection. Loopback
+requests to localhost/127.0.0.0/8/::1 are password-free only when the socket
+peer is also loopback; proxy headers do not establish local trust. Sessions
+issued without a password over loopback remain local-only. `/api/auth` reports
+the policy for the requesting connection. Switches apply immediately; passwords
+have a separate Set password / Change password action. First-time protection is
+enabled atomically when the password is submitted. LAN access changes the
+listener between loopback and all IPv4 interfaces on the same port without
+restarting the daemon. An explicit `NEWSNEXT_WEB_HOST` override owns the
+listening address and disables that switch. The configuration remains in
+`web-server.json`; password hashes use Argon2id and stay in the ignored
+`runtime/web/password-hash` file with owner-only permissions. Passwords are
+never returned to clients. Existing access-token configurations remain usable
+until a password is set. Changing password protection revokes Web login and
+anonymous sessions and reconnects event streams; desktop and ticket-bound popup
+sessions remain valid. Radar popups cannot change Web access settings.
+
+Disabling Web access blocks the main Web routes, browser authentication and
+ordinary Web API sessions, and revokes existing Web logins. The internal HTTP
+listener remains available on loopback for desktop images, Insights and Radar;
+desktop and ticket-bound popup sessions retain API access. LAN and password
+preferences survive disabling, restart and re-enabling. An explicit host
+environment override retains its bind address while the access restrictions
+still apply. Re-enable Web access through the desktop app or local IPC.
+
+The Web port is configurable (1–65535) with a separate Apply port action.
+Editing a port probes availability without reserving it or changing the service;
+Apply stays disabled until that candidate passes. Changing it binds the new
+listener before retiring the previous port; occupied ports or persistence
+failures leave the old service available. An explicit nonzero
+`NEWSNEXT_WEB_PORT` owns the port and disables editing. The selected port is
+persisted in `web-server.json` and updates local/LAN addresses and popup
+tickets. A transport event announces the new port before SSE streams close:
+browser clients reconnect at the new backend, desktop clients reload with
+updated resource and Insight origins, and extension popups request a new
+native-bound ticket.

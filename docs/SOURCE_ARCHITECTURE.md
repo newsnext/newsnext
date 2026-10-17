@@ -15,17 +15,23 @@ JavaScript Workers; `local-source-runner.ts` binds those callbacks to the normal
 loader pipeline without serializing executable code into the browser extension.
 File dependencies and revisions remain authoritative for reloads.
 
-A Source execution captures its fetch environment and browser Worker. `ctx.fetch`
-is guarded by declared network capabilities. Browser mode delegates actual HTTP
-requests, session-secret reads and request rules to the host extension. Daemon mode
-uses daemon-side fetch and does not inherit browser cookies. Source modules may
-still explicitly use Bun fetch independently of `ctx.fetch`. Browser fetch
-failures never switch to daemon networking implicitly. Secrets are cached only when their
-Source definition permits caching and are never sent to Web UI clients.
+A Source execution captures its browser Worker. `ctx.fetch` uses that browser's
+session by default, guarded by declared network capabilities. Session-secret
+reads and request rules use the same browser. Radar previews use the popup's
+issuing browser; created cards persist its identity through restart and collection.
+If that browser disconnects, requests fail rather than switch to another session.
+There is no global request environment setting or Source environment declaration.
+Local Source modules may explicitly replace `ctx.fetch` with native Bun fetch
+per request, without inheriting browser cookies or extension request rules.
+Secrets are cached by Provider and browser identity only when their Source
+definition permits caching, and are never sent to Web UI clients.
+Legacy cards whose browser identity was overwritten with `daemon` cannot recover
+their original session automatically; recreate them from the desired browser's
+Radar if they use browser-backed requests.
 
 The daemon persists protected Source results and LiveCard snapshots in its cache
-store. Request identity includes Source ID, version and normalized parameters;
-fetch environments do not share protected results. Foreground and scheduled loads
+store. Request identity includes Source ID, version, normalized parameters and browser
+identity; different sessions do not share protected results. Foreground and scheduled loads
 use the same pipeline. History retention stays on LiveCard paths; previewing a
 Source does not retain it. Collection runs with daemon lifetime, independently of
 viewing devices and extension UI lifetime.

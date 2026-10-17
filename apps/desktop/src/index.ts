@@ -2,6 +2,7 @@ import type { DesktopRPC } from "./rpc-schema.ts"
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import process from "node:process"
+import { isWebServerChange } from "@newsnext/application/web-settings"
 import Electrobun, { ApplicationMenu, BrowserView, BrowserWindow, BuildConfig, PATHS, Screen, Tray, Utils } from "electrobun/main"
 import { desktopPausePath, pauseDesktop } from "../../cli/src/desktop.ts"
 import { ClientSession } from "./client-session.ts"
@@ -63,6 +64,7 @@ function showWindow(): BrowserWindow {
         requests: {
           connect: async ({ id }) => {
             const connection = await session.connect()
+            backend = connection.backend
             current.webview.setNavigationRules(desktopNavigationRules(connection.backend))
             readiness.start(id)
             return { id, ...connection }
@@ -74,6 +76,12 @@ function showWindow(): BrowserWindow {
       },
     })
     session = new ClientSession(daemon, (event) => {
+      if (isWebServerChange(event)) {
+        const next = new URL(backend)
+        next.port = String(event.payload.port)
+        backend = next.origin
+        current.webview.setNavigationRules(desktopNavigationRules(backend))
+      }
       void Promise.resolve(rpc.send.event(event)).catch(console.error)
     })
     window = new BrowserWindow({
@@ -185,8 +193,8 @@ function menuAction(action: string): void {
     windowRequested = true
     showWindow()
     if (!backend) void connect().catch(reportError)
-  } else if (action === "browser" && backend) {
-    Utils.openExternal(backend)
+  } else if (action === "browser") {
+    void daemon.connect().then(url => Utils.openExternal(url)).catch(reportError)
   } else if (action === "reconnect") {
     void connect().catch(reportError)
   } else if (action === "reload" && window && backend) {
@@ -275,7 +283,7 @@ async function start(): Promise<void> {
       if (method === "restart") await daemon.restart()
       if (method !== "status") await connect()
       if (method === "restart") window?.webview.executeJavascript("location.reload()")
-      return { pid: process.pid, windowVisible: window?.isVisible() ?? false, windowState: windowReadiness?.state, trayVisible: tray?.visible ?? false, backend }
+      return { pid: process.pid, windowVisible: window?.isVisible() ?? false, windowState: windowReadiness?.state, trayVisible: tray?.visible ?? false, backend: daemon.backend }
     })
     if (!releaseInstance) {
       canQuit = true

@@ -91,7 +91,7 @@ export class Application {
   private async dispatch(method: string, input: unknown = {}, context: Context = {}): Promise<unknown> {
     context.signal?.throwIfAborted()
     if (this.closed) throw new AppError("DAEMON_STOPPING", "Daemon is stopping")
-    if (method.startsWith("app.")) return this.app.call(method, record(input), context.signal)
+    if (method.startsWith("app.")) return this.app.call(method, record(input), context.signal, context.workerId)
     switch (method) {
       case "worker.badge": case "worker.popup": {
         const client = this.workers.require(context)
@@ -118,7 +118,7 @@ export class Application {
       case "actions.list": { parse(method, shape({}), input)
         return this.app.actionDescriptors() }
       case "actions.execute": { const params = parse<{ name: string, input: JsonObject }>(method, shape({ name: str, input: object }, ["name", "input"]), input)
-        return this.app.action(params.name, params.input, context.signal) }
+        return this.app.action(params.name, params.input, context.signal, context.workerId) }
       case "localSources.context": {
         const params = parse<{ executionId: string, operation: JsonObject }>(method, shape({ executionId: str, operation: object }, ["executionId", "operation"]), input)
         if (!context.taskDepth) throw new AppError("SOURCE_FAILED", "Source context requires a daemon task")

@@ -212,7 +212,7 @@ export class Collection {
     }
     try {
       const data = await this.loadCard(card.cardId, this.controller.signal)
-      const workerId = "daemon"
+      const workerId = card.workerId
       const load = parse<RetainedLoad>("Retained load", retainedSchema, data)
       await this.database.retain(workerId, load)
       if (this.closed || !same()) return

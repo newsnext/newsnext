@@ -1,4 +1,5 @@
 export const POPUP_REQUEST = "newsnext.popup.request"
+export const POPUP_RECONNECT = "newsnext.popup.reconnect"
 export const POPUP_ERROR = "newsnext.popup.error"
 export const POPUP_STATE = "newsnext.popup.state"
 export const POPUP_MIN_HEIGHT = 64

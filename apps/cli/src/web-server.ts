@@ -1,16 +1,20 @@
+import type { WebAccessSettings, WebAccessUpdate, WebPortCheck } from "@newsnext/application/web-settings"
 import type { IncomingMessage, Server, ServerResponse } from "node:http"
 import type { ApplicationClient } from "./application-client.ts"
 import type { Application } from "./application.ts"
 import { Buffer } from "node:buffer"
 import { randomBytes, timingSafeEqual } from "node:crypto"
-import { readFile, writeFile } from "node:fs/promises"
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { createServer } from "node:http"
-import { isIP } from "node:net"
+import { createServer as createTcpServer, isIP } from "node:net"
+import { networkInterfaces } from "node:os"
 import { extname, join, resolve, sep } from "node:path"
 import process from "node:process"
 import { fileURLToPath } from "node:url"
+import { isWebPort, WEB_SERVER_CHANGED } from "@newsnext/application/web-settings"
 import { errorInfo } from "./errors.ts"
 import { readBounded, safeFile } from "./files.ts"
+import { isLocalWebRequest } from "./web-access.ts"
 
 interface EmbedContext {
   workerId: string
@@ -20,9 +24,14 @@ interface EmbedContext {
 }
 interface Session {
   expiresAt: number
+  localOnly?: boolean
   context?: EmbedContext
 }
 const randomToken = (): string => randomBytes(32).toString("base64url")
+async function writePrivateFile(path: string, value: string): Promise<void> {
+  await writeFile(`${path}.tmp`, `${value}\n`, { mode: 0o600 })
+  await rename(`${path}.tmp`, path)
+}
 const equal = (left: string, right: string): boolean => {
   const a = Buffer.from(left)
   const b = Buffer.from(right)
@@ -36,6 +45,12 @@ export class WebServer {
   private unsubscribe?: () => void
   private server?: Server
   private secret = ""
+  private passwordHash = ""
+  private host = "127.0.0.1"
+  private configuredHost = "127.0.0.1"
+  private enabled = true
+  private updating: Promise<unknown> = Promise.resolve()
+  private retiredServers = new Set<Server>()
   private anonymousSession: Session = { expiresAt: Number.POSITIVE_INFINITY }
   private sessions = new Map<string, Session>()
   private tickets = new Map<string, Session>()
@@ -58,6 +73,7 @@ export class WebServer {
   async start(): Promise<void> {
     const configPath = join(this.application.config.root, "web-server.json")
     let config: {
+      enabled?: boolean
       host?: string
       port?: number
       requireToken?: boolean
@@ -69,45 +85,43 @@ export class WebServer {
         throw error
     }
     const port = Number(process.env.NEWSNEXT_WEB_PORT ?? config.port ?? (this.application.config.production ? 7331 : 7332))
-    const host = process.env.NEWSNEXT_WEB_HOST ?? config.host ?? "127.0.0.1"
+    if (config.enabled !== undefined && typeof config.enabled !== "boolean") throw new Error("Invalid Web access setting")
+    this.enabled = config.enabled ?? true
+    this.configuredHost = process.env.NEWSNEXT_WEB_HOST ?? config.host ?? "127.0.0.1"
+    const host = !this.enabled && !process.env.NEWSNEXT_WEB_HOST ? "127.0.0.1" : this.configuredHost
     if (config.requireToken !== undefined && typeof config.requireToken !== "boolean")
       throw new Error("Invalid web token configuration")
     this.requireToken = config.requireToken ?? false
-    if (this.requireToken) {
-      const secretPath = join(this.application.config.root, "web-access-token")
-      try {
-        this.secret = (await readFile(secretPath, "utf8")).trim()
-        if (this.secret.length < 32)
-          throw new Error("Invalid web access token")
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT")
-          throw error
+    try {
+      this.passwordHash = (await readFile(join(this.application.config.root, "runtime/web/password-hash"), "utf8")).trim()
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
+    }
+    try {
+      this.secret = (await readFile(join(this.application.config.root, "web-access-token"), "utf8")).trim()
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
+    }
+    if (this.requireToken && !this.passwordHash) {
+      if (this.secret && this.secret.length < 32) throw new Error("Invalid web access token")
+      if (!this.secret) {
         this.secret = randomToken()
-        await writeFile(secretPath, `${this.secret}\n`, { mode: 0o600, flag: "wx" })
+        await writeFile(join(this.application.config.root, "web-access-token"), `${this.secret}\n`, { mode: 0o600, flag: "wx" })
       }
     }
     if (!Number.isSafeInteger(port) || port < 0 || port > 65535 || (!isIP(host) && host !== "localhost"))
       throw new Error("Invalid web bind address")
     if (!this.application.config.readonly && port !== 0)
-      await writeFile(configPath, `${JSON.stringify({ host, port, requireToken: this.requireToken })}\n`, { mode: 0o600 })
-    this.server = createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 15000, headersTimeout: 10000 }, (req, res) => {
-      void this.handle(req, res).catch((error) => {
-        if (!res.headersSent)
-          this.json(res, 400, { error: errorInfo(error) })
-        else
-          res.end()
-      })
-    })
-    await new Promise<void>((done, fail) => {
-      this.server!.once("error", fail)
-      this.server!.listen(port, host, done)
-    })
+      await writeFile(configPath, `${JSON.stringify({ enabled: this.enabled, host: this.configuredHost, port, requireToken: this.requireToken })}\n`, { mode: 0o600 })
+    this.server = this.createListener()
+    await this.listen(this.server, port, host)
     const address = this.server.address()
-    if (!address || typeof address === "string")
-      throw new Error("HTTP listener failed")
+    if (!address || typeof address === "string") throw new Error("HTTP listener failed")
     this.port = address.port
+    this.host = host
     this.url = `http://127.0.0.1:${this.port}`
     this.application.webUrl = this.url
+    this.application.app.webAccess = { read: () => this.settings(), update: input => this.configure(input), checkPort: port => this.checkPort(port) }
     this.application.app.issueEmbed = (context) => {
       this.prune()
       if (this.tickets.size >= 256)
@@ -117,6 +131,166 @@ export class WebServer {
       return { url: `${this.url}/radar.html#ticket=${token}` }
     }
     this.unsubscribe = this.client.subscribe(this.broadcast)
+  }
+
+  private createListener(): Server {
+    const server = createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 15000, headersTimeout: 10000 }, (req, res) => {
+      const socket = req.socket
+      res.once("finish", () => {
+        if (this.retiredServers.has(server)) socket.end()
+      })
+      void this.updating.then(() => this.handle(req, res)).catch((error) => {
+        if (!res.headersSent) this.json(res, 400, { error: errorInfo(error) })
+        else res.end()
+      })
+    })
+    return server
+  }
+
+  private retire(server: Server): void {
+    this.retiredServers.add(server)
+    server.close(() => this.retiredServers.delete(server))
+    server.closeIdleConnections()
+  }
+
+  private listen(server: Server, port: number, host: string): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const failed = (error: Error) => reject(error)
+      server.once("error", failed)
+      server.listen(port, host, () => {
+        server.off("error", failed)
+        resolve()
+      })
+    })
+  }
+
+  private settings(): WebAccessSettings {
+    const lanAccess = !["127.0.0.1", "::1", "localhost"].includes(this.configuredHost)
+    const addresses = this.enabled && lanAccess
+      ? [...new Set(Object.entries(networkInterfaces()).filter(([name]) => !/^(?:utun|tun|tap|wg|tailscale|docker|veth)/i.test(name)).flatMap(([, interfaces]) => (interfaces ?? []).filter(address => address.family === "IPv4" && !address.internal).map(address => `http://${address.address}:${this.port}`)))].sort()
+      : []
+    return { port: this.port, portManaged: Boolean(process.env.NEWSNEXT_WEB_PORT) && Number(process.env.NEWSNEXT_WEB_PORT) !== 0, enabled: this.enabled, lanAccess, requirePassword: this.requireToken, hasPassword: Boolean(this.passwordHash || this.secret), localAddress: this.url, addresses, readonly: this.application.config.readonly, hostManaged: Boolean(process.env.NEWSNEXT_WEB_HOST) }
+  }
+
+  private async checkPort(value: unknown): Promise<WebPortCheck> {
+    if (!isWebPort(value))
+      throw new Error("Port must be an integer between 1 and 65535")
+    if (value === this.port) return { port: value, available: true }
+    const probe = createTcpServer(socket => socket.destroy())
+    return new Promise((resolve) => {
+      probe.once("error", (error: NodeJS.ErrnoException) => {
+        resolve({ port: value, available: false, reason: error.code === "EADDRINUSE" ? "inUse" : error.code === "EACCES" || error.code === "EPERM" ? "permissionDenied" : "unavailable" })
+      })
+      probe.listen({ port: value, host: this.host, exclusive: true }, () => {
+        probe.close(() => resolve({ port: value, available: true }))
+      })
+    })
+  }
+
+  private configure(input: WebAccessUpdate): Promise<WebAccessSettings> {
+    const task = this.updating.then(() => this.updateSettings(input))
+    this.updating = task.catch(() => {})
+    return task
+  }
+
+  private async updateSettings(input: WebAccessUpdate): Promise<WebAccessSettings> {
+    if (this.application.config.readonly) throw new Error("Workspace is read-only")
+    if ((input.enabled !== undefined && typeof input.enabled !== "boolean") || typeof input.lanAccess !== "boolean" || typeof input.requirePassword !== "boolean"
+      || (input.password !== undefined && (typeof input.password !== "string" || input.password.length < 8 || input.password.length > 256))) {
+      throw new Error("Invalid Web access settings; passwords must contain 8–256 characters")
+    }
+    if (input.port !== undefined && !isWebPort(input.port))
+      throw new Error("Port must be an integer between 1 and 65535")
+    const current = this.settings()
+    const port = input.port ?? this.port
+    if (current.portManaged && port !== this.port) throw new Error("The port is managed by NEWSNEXT_WEB_PORT")
+    if (current.hostManaged && input.lanAccess !== current.lanAccess) throw new Error("The listening address is managed by NEWSNEXT_WEB_HOST")
+    if (input.requirePassword && !input.password && !current.hasPassword) throw new Error("Set a password before enabling password protection")
+    const hash = input.password ? await Bun.password.hash(input.password, { algorithm: "argon2id" }) : this.passwordHash
+    const enabled = input.enabled ?? this.enabled
+    const configuredHost = input.lanAccess === current.lanAccess ? this.configuredHost : input.lanAccess ? "0.0.0.0" : "127.0.0.1"
+    const host = !enabled && !current.hostManaged ? "127.0.0.1" : configuredHost
+    const previousHost = this.host
+    const previousPort = this.port
+    const previousServer = this.server!
+    const listenerChanged = host !== previousHost || port !== previousPort
+    const portChanged = port !== previousPort
+    if (listenerChanged) {
+      // A different port can be bound before retiring the old listener.
+      if (!portChanged) this.retire(previousServer)
+      const next = this.createListener()
+      try {
+        await this.listen(next, port, host)
+      } catch (error) {
+        if (!portChanged) {
+          const restored = this.createListener()
+          await this.listen(restored, previousPort, previousHost)
+          this.server = restored
+        }
+        throw error
+      }
+      this.server = next
+    }
+    try {
+      if (input.password) {
+        const path = join(this.application.config.root, "runtime/web/password-hash")
+        await mkdir(join(this.application.config.root, "runtime/web"), { recursive: true })
+        await writePrivateFile(path, hash)
+      }
+      const path = join(this.application.config.root, "web-server.json")
+      const previous = JSON.parse(await readFile(path, "utf8").catch((error) => {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
+        return "{}"
+      })) as Record<string, unknown>
+      await writePrivateFile(path, JSON.stringify({ ...previous, enabled, host: configuredHost, port: input.port ?? previous.port ?? this.port, requireToken: input.requirePassword }))
+    } catch (error) {
+      if (listenerChanged) {
+        this.server!.closeAllConnections()
+        this.server!.close()
+        if (portChanged) {
+          this.server = previousServer
+        } else {
+          this.server = this.createListener()
+          await this.listen(this.server, previousPort, previousHost)
+        }
+      }
+      if (input.password) {
+        const path = join(this.application.config.root, "runtime/web/password-hash")
+        if (this.passwordHash) {
+          await writePrivateFile(path, this.passwordHash)
+        } else {
+          await rm(path, { force: true })
+        }
+      }
+      throw error
+    }
+    if (portChanged) this.retire(previousServer)
+    const authenticationChanged = enabled !== this.enabled || Boolean(input.password) || input.requirePassword !== this.requireToken
+    this.port = port
+    this.url = `http://127.0.0.1:${port}`
+    this.application.webUrl = this.url
+    this.host = host
+    this.configuredHost = configuredHost
+    this.enabled = enabled
+    this.requireToken = input.requirePassword
+    this.passwordHash = hash
+    if (authenticationChanged) {
+      for (const [token, session] of this.sessions) {
+        if (token !== this.desktopToken && !session.context) {
+          session.expiresAt = 0
+          this.sessions.delete(token)
+        }
+      }
+      this.anonymousSession.expiresAt = 0
+      this.anonymousSession = { expiresAt: Number.POSITIVE_INFINITY }
+    }
+    if (portChanged) this.application.app.emit("event", { name: WEB_SERVER_CHANGED, payload: { port } })
+    if (authenticationChanged || listenerChanged) {
+      for (const stream of this.streams) stream.end()
+      this.streams.clear()
+    }
+    this.application.app.emit("event", { name: "daemon.statusChanged", payload: {} })
+    return this.settings()
   }
 
   private broadcast = (event: unknown): void => {
@@ -143,10 +317,17 @@ export class WebServer {
     }
   }
 
+  private requiresPassword(req: IncomingMessage): boolean {
+    return this.requireToken && !isLocalWebRequest(req.socket.remoteAddress, req.headers.host)
+  }
+
   private session(req: IncomingMessage): Session | undefined {
     this.prune()
     const token = req.headers.authorization?.replace(/^Bearer /, "") ?? ""
-    return this.sessions.get(token) ?? (this.requireToken ? undefined : this.anonymousSession)
+    const candidate = this.sessions.get(token)
+    const session = candidate?.localOnly && !isLocalWebRequest(req.socket.remoteAddress, req.headers.host) ? undefined : candidate
+    if (!this.enabled) return token === this.desktopToken || session?.context ? session : undefined
+    return session ?? (this.requiresPassword(req) ? undefined : this.anonymousSession)
   }
 
   private json(res: ServerResponse, status: number, body: unknown): void {
@@ -221,12 +402,16 @@ export class WebServer {
         this.json(res, 403, { error: { message: "Missing client header" } })
         return
       }
+      if (!this.enabled && (path === "/api/auth" || path === "/api/login")) {
+        this.json(res, 403, { error: { message: "Web access is disabled. Enable it in the NewsNext desktop app" } })
+        return
+      }
       if (path === "/api/auth") {
         if (req.method !== "GET") {
           res.writeHead(405).end()
           return
         }
-        this.json(res, 200, { requireToken: this.requireToken })
+        this.json(res, 200, { requireToken: this.requiresPassword(req) })
         return
       }
       if (path === "/api/login" || path === "/api/embed") {
@@ -236,7 +421,7 @@ export class WebServer {
         }
         const input = await this.body(req)
         let context: EmbedContext | undefined
-        if (path === "/api/login" && this.requireToken) {
+        if (path === "/api/login" && this.requiresPassword(req)) {
           const key = req.socket.remoteAddress ?? "unknown"
           const attempt = this.attempts.get(key) ?? { count: 0, reset: Date.now() + 60000 }
           if (attempt.reset < Date.now()) {
@@ -248,8 +433,8 @@ export class WebServer {
             this.json(res, 429, { error: { message: "Try again in one minute" } })
             return
           }
-          if (typeof input.token !== "string" || !equal(input.token, this.secret)) {
-            this.json(res, 401, { error: { message: "Invalid access token" } })
+          if (typeof input.token !== "string" || input.token.length > 256 || !(this.passwordHash ? await Bun.password.verify(input.token, this.passwordHash) : equal(input.token, this.secret))) {
+            this.json(res, 401, { error: { message: "Incorrect password or access token" } })
             return
           }
         } else if (path === "/api/embed") {
@@ -266,7 +451,7 @@ export class WebServer {
         if (this.sessions.size >= 1024)
           throw new Error("Too many sessions")
         const token = randomToken()
-        this.sessions.set(token, { expiresAt: Date.now() + 12 * 3600000, context })
+        this.sessions.set(token, { expiresAt: Date.now() + 12 * 3600000, context, localOnly: path === "/api/login" && isLocalWebRequest(req.socket.remoteAddress, req.headers.host) })
         this.json(res, 200, { token })
         return
       }
@@ -331,6 +516,10 @@ export class WebServer {
     const webRoot = this.webRoot()
     const relative = decodeURIComponent(path)
     const isAppRoute = relative === "/" || /^\/board\/[^/]+\/?$/.test(relative)
+    if (!this.enabled && (isAppRoute || relative === "/index.html")) {
+      res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }).end("Web access is disabled. Enable it in the NewsNext desktop app.")
+      return
+    }
     const target = resolve(webRoot, isAppRoute ? "./index.html" : `.${relative}`)
     if (!target.startsWith(resolve(webRoot) + sep)) {
       res.writeHead(404).end()
@@ -385,6 +574,8 @@ export class WebServer {
   }
 
   async close(): Promise<void> {
+    await this.updating
+    this.application.app.webAccess = undefined
     this.application.webUrl = ""
     this.unsubscribe?.()
     this.unsubscribe = undefined
@@ -393,6 +584,8 @@ export class WebServer {
     this.streams.clear()
     this.sessions.clear()
     this.tickets.clear()
+    for (const server of this.retiredServers) server.closeAllConnections()
+    this.retiredServers.clear()
     if (this.server?.listening) {
       this.server.closeAllConnections()
       await new Promise<void>(done => this.server!.close(() => done()))

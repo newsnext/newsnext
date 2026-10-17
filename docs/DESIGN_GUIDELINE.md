@@ -481,9 +481,31 @@ Search, Settings, or single-column — all share the modal foundation.
   lists (never stacked section bgs). Light subtle Card `bg-white/60` (no dark
   gray washes); dark `bg-foreground/3`. Tab change resets scroller to top
   without remounting or discarding unsaved state.
-- Native integration switch = persisted preference only. Daemon health shown
-  separately; missing status/errors/pending Worker ops never disable switch —
-  only a pending toggle does.
+- Connections settings show the current service and server switch only in Web
+  clients. Both Web and desktop show connected browser extensions, refreshed on
+  connection changes. Loading, failure, and no connected browsers are distinct
+  states.
+- Web access has a master switch and LAN/password controls. Disabling Web access
+  hides those controls while retaining their values; explain that browser access
+  closes and the desktop app can re-enable it. Localhost access is password-free
+  while Web access is enabled. Show the local address below the master switch and
+  LAN addresses below the LAN switch. Clicking an address copies it, with brief
+  success/failure feedback and support for LAN HTTP contexts.
+- Access switches apply immediately. Initial password protection starts after
+  submitting Set password; subsequent password changes use Change password. No
+  shared Save action or echoed passwords. Explain Web sign-out and remote
+  disconnection consequences.
+- A port field uses a separate Apply port action (also on Enter), accepts 1–65535,
+  and reflects environment ownership. Debounce availability checks while editing,
+  show checking/available/occupied feedback, and enable Apply only after the
+  current candidate passes. Binding at application time remains authoritative.
+  Occupied ports keep the original service; successful changes update copyable
+  addresses.
+- Request transport has no global setting: Source context fetch uses the browser
+  session that created the card through Radar; local Source callbacks may use
+  their own native fetch. Preserve browser identity through persistence,
+  collection, result caching, secrets, and history. An offline bound browser must
+  never route requests to another browser.
 
 ### Search dialog
 

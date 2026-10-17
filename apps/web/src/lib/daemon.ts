@@ -1,4 +1,9 @@
-import type { ClientRequest, ClientTransport } from "@newsnext/application/transport"
+import type { ClientEvent, ClientRequest, ClientTransport } from "@newsnext/application/transport"
+
+import { POPUP_RECONNECT } from "@newsnext/application/popup"
+import { isWebServerChange } from "@newsnext/application/web-settings"
+import { isDesktop } from "./desktop"
+import { isExtensionPopup } from "./popup"
 
 export const daemonEvents = new EventTarget()
 let token = ""
@@ -76,12 +81,37 @@ async function daemonRequest<T>(input: ClientRequest, signal?: AbortSignal): Pro
     throw Object.assign(new Error(frame.error?.message ?? `HTTP ${response.status}`), { code: frame.error?.code, loginUrl: frame.error?.loginUrl })
   return frame.result
 }
+function dispatchDaemonEvent(event: ClientEvent): void {
+  if (isWebServerChange(event)) {
+    if (isDesktop()) {
+      location.reload()
+    } else if (isExtensionPopup()) {
+      window.parent.postMessage({ type: POPUP_RECONNECT }, "*")
+    } else {
+      const next = new URL(getDaemonBackend())
+      const servedByBackend = next.origin === location.origin
+      next.port = String(event.payload.port)
+      if (!servedByBackend || localStorage.getItem(BACKEND_STORAGE_KEY))
+        localStorage.setItem(BACKEND_STORAGE_KEY, next.origin)
+      if (servedByBackend) {
+        const page = new URL(location.href)
+        page.port = String(event.payload.port)
+        location.replace(page.href)
+      } else {
+        location.reload()
+      }
+    }
+    return
+  }
+  daemonEvents.dispatchEvent(new CustomEvent(event.name, { detail: event.payload }))
+}
+
 export function connectDaemonEvents(): void {
   if (eventsConnected)
     return
   eventsConnected = true
   if (transport) {
-    const unsubscribe = transport.subscribe(event => daemonEvents.dispatchEvent(new CustomEvent(event.name, { detail: event.payload })))
+    const unsubscribe = transport.subscribe(dispatchDaemonEvent)
     daemonEvents.dispatchEvent(new Event("reconnected"))
     window.addEventListener("pagehide", () => {
       unsubscribe()
@@ -117,7 +147,7 @@ export function connectDaemonEvents(): void {
               name: string
               payload: unknown
             }
-            daemonEvents.dispatchEvent(new CustomEvent(event.name, { detail: event.payload }))
+            dispatchDaemonEvent(event)
           }
         }
       } catch (error) {

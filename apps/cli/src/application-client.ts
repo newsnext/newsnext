@@ -23,13 +23,15 @@ export class ApplicationClient {
     context.signal.throwIfAborted()
     if (input.type === "call") {
       const params = input.params && typeof input.params === "object" && !Array.isArray(input.params) ? input.params as Record<string, unknown> : {}
+      if (context.popup && input.method === "app.updateWebAccess")
+        throw new Error("Web access settings are unavailable in Radar")
       if (input.method === "app.radar") {
         if (!context.popup) throw new Error("Radar requires an extension popup context")
         return this.application.app.radar(context.popup.workerId, context.popup)
       }
       if (typeof input.method !== "string" || !input.method.startsWith("app."))
         throw new Error("Method unavailable to application clients")
-      let result = await this.application.app.call(input.method, params, context.signal)
+      let result = await this.application.app.call(input.method, params, context.signal, context.popup?.workerId)
       if (input.method === "app.action" && params.name === "daemon.getStatus")
         result = { ...result as Record<string, unknown>, insightServerOrigin: context.origin }
       if (input.method === "app.action" && params.name === "daemon.getInsights")

@@ -100,3 +100,36 @@ it("validates backend origins and keeps credentials scoped to the selected daemo
   const headers = (fetch.mock.calls[1] as unknown as [string, RequestInit])[1].headers as Headers
   expect(headers.get("Authorization")).toBeNull()
 })
+
+it.each(["desktop", "web", "hosted", "popup"])("reconnects %s clients after a Web port change", (kind) => {
+  const reload = vi.fn()
+  const replace = vi.fn()
+  const postMessage = vi.fn()
+  const page = new EventTarget()
+  Object.assign(page, { parent: kind === "popup" ? { postMessage } : page })
+  vi.stubGlobal("window", page)
+  vi.stubGlobal("location", {
+    protocol: kind === "desktop" ? "views:" : "http:",
+    hostname: kind === "desktop" ? "web" : kind === "hosted" ? "web.newsnext.app" : "127.0.0.1",
+    pathname: kind === "popup" ? "/radar.html" : "/board/example",
+    origin: kind === "hosted" ? "https://web.newsnext.app" : "http://127.0.0.1:7332",
+    href: "http://127.0.0.1:7332/board/example",
+    reload,
+    replace,
+  })
+  const setItem = vi.fn()
+  vi.stubGlobal("localStorage", { getItem: () => "http://127.0.0.1:7332", setItem })
+  let receive: ((event: { name: string, payload: unknown }) => void) | undefined
+  setDaemonBackend("http://127.0.0.1:7332")
+  setDaemonTransport({ request: async () => ({}), subscribe: (listener) => {
+    receive = listener
+    return () => {}
+  } })
+  connectDaemonEvents()
+  receive!({ name: "app.webServerChanged", payload: { port: 7444 } })
+  if (kind === "desktop" || kind === "hosted") expect(reload).toHaveBeenCalledOnce()
+  if (kind === "web") expect(replace).toHaveBeenCalledWith("http://127.0.0.1:7444/board/example")
+  if (kind === "hosted" || kind === "web") expect(setItem).toHaveBeenCalledWith("newsnext-backend", "http://127.0.0.1:7444")
+  if (kind === "popup") expect(postMessage).toHaveBeenCalledWith({ type: "newsnext.popup.reconnect" }, "*")
+  page.dispatchEvent(new Event("pagehide"))
+})

@@ -1,56 +1,85 @@
 import { Button } from "@newsnext/ui/components/button"
-import { Select, SelectContent, SelectItem, SelectTrigger } from "@newsnext/ui/components/select"
-import { useEffect, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
+import { useEffect } from "react"
 import { ConfigSection } from "@/components/common/config-section"
+import { useDaemonEvent } from "@/hooks/use-daemon-event"
 import { useI18n } from "@/hooks/use-i18n"
-import { daemonCall, getDaemonBackend, selectDaemonBackend } from "@/lib/daemon"
+import { daemonCall, daemonEvents, getDaemonBackend, selectDaemonBackend } from "@/lib/daemon"
 import { isDesktop } from "@/lib/desktop"
+import { WebAccessSettingsSection } from "./web-access"
 
 interface Connection {
   workers: {
     id: string
     browser: string
   }[]
-  fetchEnvironment: "browser" | "bun"
 }
+
 export function DaemonSettings() {
   const { t } = useI18n()
-  const [status, setStatus] = useState<Connection>()
-  const [error, setError] = useState("")
+  const connection = useQuery({
+    queryKey: ["app-connection"],
+    queryFn: ({ signal }) => daemonCall<Connection>("app.connection", {}, signal),
+    retry: false,
+  })
+  const { refetch } = connection
+  useDaemonEvent("daemon.statusChanged", () => {
+    void refetch()
+  })
   useEffect(() => {
-    void daemonCall<Connection>("app.connection").then(setStatus).catch(error => setError(String(error)))
-  }, [])
-  const changeEnvironment = (value: "browser" | "bun" | null): void => {
-    if (!value)
-      return
-    void daemonCall("app.environment", { fetchEnvironment: value }).then(() => setStatus(current => current ? { ...current, fetchEnvironment: value } : current)).catch(error => setError(String(error)))
-  }
+    const refresh = () => {
+      void refetch()
+    }
+    daemonEvents.addEventListener("reconnected", refresh)
+    daemonEvents.addEventListener("disconnected", refresh)
+    return () => {
+      daemonEvents.removeEventListener("reconnected", refresh)
+      daemonEvents.removeEventListener("disconnected", refresh)
+    }
+  }, [refetch])
+
   return (
-    <div className="space-y-4">
-      <ConfigSection title={t("backendAddress")} surfaceClassName="gap-3 p-4">
-        <p className="break-all text-sm text-muted-foreground">{getDaemonBackend()}</p>
-        {!isDesktop() && <Button variant="outline" onClick={selectDaemonBackend}>{t("backendSwitch")}</Button>}
+    <div className="space-y-6">
+      {!isDesktop() && (
+        <ConfigSection title={t("backendAddress")}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="min-w-0 break-all text-sm text-muted-foreground">{getDaemonBackend()}</p>
+            <Button variant="outline" onClick={selectDaemonBackend}>{t("backendSwitch")}</Button>
+          </div>
+        </ConfigSection>
+      )}
+      <WebAccessSettingsSection />
+      <ConfigSection title={t("connectedBrowsers")}>
+        {connection.isPending
+          ? <p role="status" className="text-sm text-muted-foreground">{t("loadingConnections")}</p>
+          : connection.isError
+            ? (
+                <div className="space-y-3">
+                  <p role="alert" className="break-words text-sm text-destructive">{t("loadConnectionsFailed")}</p>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      void refetch()
+                    }}
+                    disabled={connection.isFetching}
+                  >
+                    {t("retry")}
+                  </Button>
+                </div>
+              )
+            : connection.data.workers.length
+              ? (
+                  <ul className="space-y-3">
+                    {connection.data.workers.map(worker => (
+                      <li key={worker.id} className="flex min-w-0 items-center justify-between gap-3 text-sm">
+                        <span className="truncate font-medium">{worker.browser}</span>
+                        <span className="shrink-0 text-muted-foreground">{t("browserConnected")}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              : <p className="text-sm text-muted-foreground">{t("noConnectedBrowsers")}</p>}
       </ConfigSection>
-      <ConfigSection title="NewsNext" surfaceClassName="gap-3 p-4">
-        <p className="text-sm text-muted-foreground">
-          {status?.workers.length ?? 0}
-          {" "}
-          browser workers connected.
-        </p>
-        {status?.workers.map(worker => <p key={worker.id} className="text-sm font-medium">{worker.browser}</p>)}
-      </ConfigSection>
-      <ConfigSection title="Source fetch environment" description={t("browserFetchPermissionsDescription")} surfaceClassName="p-4">
-        <Select value={status?.fetchEnvironment ?? "browser"} onValueChange={changeEnvironment}>
-          <SelectTrigger className="w-full" aria-label="Source fetch environment">
-            <span className="flex-1 text-left">{status?.fetchEnvironment === "bun" ? "Daemon (anonymous)" : "Browser session"}</span>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="browser">Browser session</SelectItem>
-            <SelectItem value="bun">Daemon (anonymous)</SelectItem>
-          </SelectContent>
-        </Select>
-      </ConfigSection>
-      {error && <p role="alert" className="px-2.5 text-sm text-destructive">{error}</p>}
     </div>
   )
 }

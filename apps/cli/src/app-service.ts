@@ -1,4 +1,5 @@
 import type { ApplicationActionContext } from "@newsnext/application/actions/application-actions"
+import type { WebAccessSettings, WebAccessUpdate, WebPortCheck } from "@newsnext/application/web-settings"
 import type { ApplicationData, ConnectedFetchInput, RunDeveloperSourceInput, RunDeveloperSourceOutput, SourceFetchResult, SourceLoadResponse } from "@newsnext/sdk/models"
 import type { RuntimeSource, SourceLoaderContext } from "@newsnext/sdk/source"
 import type { SourceCatalog } from "@newsnext/sdk/source/runtime"
@@ -33,7 +34,6 @@ interface State {
   data: ApplicationData
   settings: ReturnType<typeof normalizePersistedSettings>
   revision: number
-  fetchEnvironment: "bun" | "browser"
   secrets: Record<string, Record<string, string>>
 }
 const APPLICATION_KEY = "newsnext-application-data"
@@ -47,6 +47,8 @@ export class AppService extends EventEmitter {
   }) => {
     url: string
   }
+
+  webAccess?: { read: () => WebAccessSettings, update: (input: WebAccessUpdate) => Promise<WebAccessSettings>, checkPort: (port: unknown) => Promise<WebPortCheck> }
 
   readonly application: Application
   private state!: State
@@ -93,15 +95,16 @@ export class AppService extends EventEmitter {
 
   async start(): Promise<void> {
     try {
-      this.state = JSON.parse(await readFile(join(this.application.config.root, "workspace.json"), "utf8")) as State
+      const { fetchEnvironment: _legacyEnvironment, ...stored } = JSON.parse(await readFile(join(this.application.config.root, "workspace.json"), "utf8")) as State & { fetchEnvironment?: unknown }
+      this.state = stored
       this.state.data = ensureApplicationDataIntegrity(normalizeApplicationData(this.state.data), { boardName: "My Board" })
       this.state.settings = normalizePersistedSettings(this.state.settings)
-      if (!["bun", "browser"].includes(this.state.fetchEnvironment) || !Number.isSafeInteger(this.state.revision) || this.state.revision < 0)
+      if (!Number.isSafeInteger(this.state.revision) || this.state.revision < 0)
         throw new Error("Invalid stored Workspace")
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT")
         throw error
-      this.state = { data: createInitialApplicationData(), settings: normalizePersistedSettings(undefined), revision: 0, fetchEnvironment: "browser", secrets: {} }
+      this.state = { data: createInitialApplicationData(), settings: normalizePersistedSettings(undefined), revision: 0, secrets: {} }
     }
     this.state.secrets ??= {}
     await this.persist(this.state)
@@ -123,8 +126,6 @@ export class AppService extends EventEmitter {
 
   private publishWorkspace(): void {
     const data = this.state.data
-    for (const card of Object.values(data.liveCards))
-      card.workerId = "daemon"
     this.application.workers.workspace = validateWorkspace({ ...toNativeWorkspaceData(data), revision: this.state.revision, updatedAt: Date.now(), settings: JSON.stringify(this.state.settings) })
     this.application.workers.emit("changed")
     this.emit("event", { name: "state", payload: this.values() })
@@ -148,10 +149,6 @@ export class AppService extends EventEmitter {
 
   values(): Record<string, unknown> {
     return { [APPLICATION_KEY]: this.state.data, [SETTINGS_KEY]: this.state.settings }
-  }
-
-  get fetchEnvironment(): "bun" | "browser" {
-    return this.state.fetchEnvironment
   }
 
   async image(input: string, signal: AbortSignal): Promise<{ type: string, body: Buffer }> {
@@ -212,9 +209,9 @@ export class AppService extends EventEmitter {
     this.emit("event", { name: "source.catalogChanged", payload: {} })
   }
 
-  async fetch(request: Request, signal: AbortSignal, workerId = this.browserWorker(), environment = this.fetchEnvironment): Promise<Response> {
-    if (environment === "bun")
-      return globalThis.fetch(request, { signal })
+  async fetch(request: Request, signal: AbortSignal, workerId = this.browserWorker()): Promise<Response> {
+    if (workerId === "daemon")
+      throw new AppError("WORKER_DISCONNECTED", "This LiveCard has no browser session. Recreate it from the browser's Radar")
     if (!workerId)
       throw new AppError("WORKER_DISCONNECTED", "Connect a browser Worker to execute this fetch")
     const body = ["GET", "HEAD"].includes(request.method) ? undefined : Buffer.from(await request.arrayBuffer()).toString("base64")
@@ -228,21 +225,20 @@ export class AppService extends EventEmitter {
     return [...this.application.workers.clients.values()].sort((a, b) => b.activeAt - a.activeAt || a.worker.id.localeCompare(b.worker.id))[0]?.worker.id
   }
 
-  private async sourceContext(sourceId: string, source: RuntimeSource, providerId: string, signal: AbortSignal, fetches?: SourceFetchResult[]): Promise<SourceLoaderContext> {
-    const environment = this.fetchEnvironment
-    const workerId = environment === "browser" ? this.browserWorker() : undefined
+  private async sourceContext(sourceId: string, source: RuntimeSource, providerId: string, signal: AbortSignal, workerId: string | undefined, fetches?: SourceFetchResult[]): Promise<SourceLoaderContext> {
+    const secretsKey = JSON.stringify([providerId, workerId ?? "daemon"])
     if (source.requestRules?.length) {
-      if (environment !== "browser" || !workerId)
-        throw new Error("This Source needs browser request rules; connect a browser Worker and select Browser mode")
+      if (!workerId)
+        throw new Error("Connect this LiveCard's browser to configure Source request rules")
       const rules = [...Object.values(this.catalog).flatMap(source => source.requestRules ?? []), ...source.requestRules]
       const result = await this.application.workers.execute({ name: "worker.rules", input: { rules } }, workerId, { signal })
       if (!result.result.ok)
         throw new Error(result.result.error.message)
     }
     const definitions = source.secrets ?? []
-    const secrets = Object.fromEntries(Object.entries(this.state.secrets[providerId] ?? {}).filter(([key]) => definitions.some(secret => secret.key === key && secret.cache !== false)))
+    const secrets = Object.fromEntries(Object.entries(this.state.secrets[secretsKey] ?? {}).filter(([key]) => definitions.some(secret => secret.key === key && secret.cache !== false)))
     const unresolved = definitions.filter(secret => !secrets[secret.key])
-    if (unresolved.length && environment === "browser") {
+    if (unresolved.length) {
       if (!workerId)
         throw new Error("Connect a browser Worker to resolve Source secrets")
       const result = await this.application.workers.execute({ name: "worker.secrets", input: { definitions: unresolved } }, workerId, { signal })
@@ -262,14 +258,14 @@ export class AppService extends EventEmitter {
       if (!entries.length || this.application.config.readonly)
         return
       await this.mutate(async (state) => {
-        state.secrets[providerId] = { ...state.secrets[providerId], ...Object.fromEntries(entries) }
+        state.secrets[secretsKey] = { ...state.secrets[secretsKey], ...Object.fromEntries(entries) }
       })
     }
     await updateSecrets(secrets)
     const sourceFetch = createSourceFetch(signal, url => assertNetworkCapability(sourceId, url, source.capabilities.network)).extend({ fetch: async (input, init) => {
       const request = new Request(input, init)
       const startedAt = performance.now()
-      const response = await this.fetch(request, signal, workerId ?? "", environment)
+      const response = await this.fetch(request, signal, workerId ?? "")
       if (fetches)
         fetches.push({ durationMs: Math.round(performance.now() - startedAt), request: { method: request.method, url: request.url }, response: { body: await response.clone().text(), status: response.status, statusText: response.statusText, url: response.url, headers: [...response.headers] } })
       return response
@@ -277,7 +273,7 @@ export class AppService extends EventEmitter {
     return { signal, fetch: sourceFetch, secrets, updateSecrets }
   }
 
-  private async runSource(input: RunDeveloperSourceInput, outerSignal?: AbortSignal): Promise<RunDeveloperSourceOutput> {
+  private async runSource(input: RunDeveloperSourceInput, outerSignal?: AbortSignal, workerId = this.browserWorker()): Promise<RunDeveloperSourceOutput> {
     const started = performance.now()
     const fetches: SourceFetchResult[] | undefined = input.debug ? [] : undefined
     let sourceId = input.sourceId
@@ -298,21 +294,21 @@ export class AppService extends EventEmitter {
     }
     const params = normalizeSourceParams(source, input.params ?? {})
     const signal = AbortSignal.any([this.closing.signal, AbortSignal.timeout(60000), ...(outerSignal ? [outerSignal] : [])])
-    const context = await this.sourceContext(sourceId, source, input.providerId && !input.useProviderSecrets ? `developer:${providerId}` : providerId, signal, fetches)
+    const context = await this.sourceContext(sourceId, source, input.providerId && !input.useProviderSecrets ? `developer:${providerId}` : providerId, signal, workerId, fetches)
     const { items, ...rest } = await source.loader(params, context)
     return { ...rest, data: items, ...(fetches ? { fetches } : {}), execution: { durationMs: Math.round(performance.now() - started), loadedAt: Date.now(), params, providerId, sourceId, sourceVersion: source.version } }
   }
 
-  private async developerFetch(input: ConnectedFetchInput, outerSignal?: AbortSignal): Promise<unknown> {
+  private async developerFetch(input: ConnectedFetchInput, outerSignal?: AbortSignal, workerId = this.browserWorker()): Promise<unknown> {
     const signal = AbortSignal.any([this.closing.signal, AbortSignal.timeout(input.timeoutMs), ...(outerSignal ? [outerSignal] : [])])
-    const fetch = createSourceFetch(signal).extend({ fetch: (request, init) => this.fetch(new Request(request, init), signal) })
+    const fetch = createSourceFetch(signal).extend({ fetch: (request, init) => this.fetch(new Request(request, init), signal, workerId ?? "") })
     const response = await fetch(input.url, { method: input.method, headers: input.headers, body: input.body, searchParams: input.searchParams, json: input.json, retry: input.retry, throwHttpErrors: input.throwHttpErrors, redirect: input.redirect, credentials: input.credentials })
     return { status: response.status, statusText: response.statusText, headers: [...response.headers], body: await response.text(), url: response.url }
   }
 
-  async load(sourceId: string, params: Record<string, unknown> = {}, requestId?: string, outerSignal?: AbortSignal): Promise<SourceLoadResponse> {
+  async load(sourceId: string, params: Record<string, unknown> = {}, requestId?: string, outerSignal?: AbortSignal, workerId = this.browserWorker()): Promise<SourceLoadResponse> {
     const request = await prepareSourceRequest(sourceId, params)
-    const key = fingerprint("source-result", [sourceId, request.source.version, request.params, this.fetchEnvironment, this.generation])
+    const key = fingerprint("source-result", [sourceId, request.source.version, request.params, workerId ?? "daemon", this.generation])
     const cached = (await this.application.database.getCache("app-source", [key])).entries[key]?.value as unknown as SourceLoadResponse | undefined
     if (cached && Date.now() - cached.fetchedAt < 60000)
       return { ...cached, loadedAt: Date.now(), fetchProtected: true }
@@ -325,7 +321,7 @@ export class AppService extends EventEmitter {
       this.controllers.set(requestId, controller)
     const run = (async () => {
       const providerId = sourceId.split(":")[0]!
-      const context = await this.sourceContext(sourceId, request.source, providerId, signal)
+      const context = await this.sourceContext(sourceId, request.source, providerId, signal, workerId)
       const result = await request.source.loader(request.params, context)
       const fetchedAt = Date.now()
       const response = JSON.parse(JSON.stringify({ params: request.params, result: toSourceLoadResult(request.source, sourceId, result), fetchedAt, loadedAt: fetchedAt, fetchProtected: false })) as SourceLoadResponse
@@ -356,11 +352,11 @@ export class AppService extends EventEmitter {
     }
     const response = await this.load(card.sourceId, (card.patch as {
       params?: Record<string, unknown>
-    }).params, undefined, signal)
+    }).params, undefined, signal, card.workerId)
     if (!this.application.config.readonly) {
       await this.application.database.putCache("app-card", [{ key: cardId, value: response as unknown as Json }], 30 * 86400000)
       if (retain)
-        await this.application.database.retain("daemon", response as unknown as Parameters<typeof this.application.database.retain>[1])
+        await this.application.database.retain(card.workerId, response as unknown as Parameters<typeof this.application.database.retain>[1])
     }
     this.emit("event", { name: "liveCard.changed", payload: { cardId, response } })
     return response
@@ -371,20 +367,24 @@ export class AppService extends EventEmitter {
     return Object.values(actionContracts).filter(contract => supported.has(contract.name)).map(({ name, description, kind, params, result }) => ({ name, description, kind, inputSchema: params, outputSchema: result }))
   }
 
-  async action(name: string, input: unknown, signal?: AbortSignal): Promise<unknown> {
+  async action(name: string, input: unknown, signal?: AbortSignal, workerId = this.browserWorker()): Promise<unknown> {
     const definition = applicationActionDefinitions.find(action => action.name === name)
-    if (definition)
-      return definition.execute(input, this.context)
+    if (definition) {
+      return definition.execute(input, {
+        ...this.context,
+        mutate: (operation, options) => this.context.mutate((data, dependencies) => operation(data, { ...dependencies, workerId: workerId ?? "daemon" }), options),
+      })
+    }
     const contract = Object.values(actionContracts).find(contract => contract.name === name)
     if (!contract)
       throw new Error(`Unknown Action '${name}'`)
     const value = Value.Parse(contract.params, input) as Record<string, unknown>
     switch (name) {
-      case "developer.fetch": return this.developerFetch(value as unknown as ConnectedFetchInput, signal)
-      case "developer.runSource": return this.runSource(value as unknown as RunDeveloperSourceInput, signal)
+      case "developer.fetch": return this.developerFetch(value as unknown as ConnectedFetchInput, signal, workerId)
+      case "developer.runSource": return this.runSource(value as unknown as RunDeveloperSourceInput, signal, workerId)
       case "liveCard.load": return this.loadCard(String(value.cardId), false, signal)
       case "liveCard.readSnapshot": return this.loadCard(String(value.cardId), true, signal)
-      case "source.load": return this.load(String(value.sourceId), value.params as Record<string, unknown> | undefined, value.requestId as string | undefined, signal)
+      case "source.load": return this.load(String(value.sourceId), value.params as Record<string, unknown> | undefined, value.requestId as string | undefined, signal, workerId)
       case "source.cancel":
         this.controllers.get(String(value.requestId))?.abort()
         return {}
@@ -430,12 +430,12 @@ export class AppService extends EventEmitter {
     })
   }
 
-  async call(method: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
+  async call(method: string, input: Record<string, unknown>, signal?: AbortSignal, workerId?: string): Promise<unknown> {
     switch (method) {
       case "app.state":
         await this.queue
         return this.values()
-      case "app.action": return this.action(String(input.name), input.input ?? {}, signal)
+      case "app.action": return this.action(String(input.name), input.input ?? {}, signal, workerId)
       case "app.settings":
         if (input.key !== SETTINGS_KEY)
           throw new Error("Only shared settings may be written")
@@ -443,14 +443,16 @@ export class AppService extends EventEmitter {
           state.settings = normalizePersistedSettings(input.value)
           return {}
         })
-      case "app.environment":
-        if (input.fetchEnvironment !== "browser" && input.fetchEnvironment !== "bun")
-          throw new Error("Invalid fetch environment")
-        return this.mutate(async (state) => {
-          state.fetchEnvironment = input.fetchEnvironment as "bun" | "browser"
-          return {}
-        })
-      case "app.connection": return { workers: [...this.application.workers.clients.values()].map(client => client.worker), fetchEnvironment: this.fetchEnvironment }
+      case "app.webAccess":
+        if (!this.webAccess) throw new Error("Web server is unavailable")
+        return this.webAccess.read()
+      case "app.checkWebPort":
+        if (!this.webAccess) throw new Error("Web server is unavailable")
+        return this.webAccess.checkPort(input.port)
+      case "app.updateWebAccess":
+        if (!this.webAccess) throw new Error("Web server is unavailable")
+        return this.webAccess.update(input as unknown as WebAccessUpdate)
+      case "app.connection": return { workers: [...this.application.workers.clients.values()].map(client => client.worker) }
       case "app.ranking": return this.application.database.rankingPositions(this.application.workers.card(String(input.cardId)), Number(input.sourceVersion), input.params as Json, String(input.url), Date.now() - 86400000)
       case "app.clearCaches":
         this.generation++
