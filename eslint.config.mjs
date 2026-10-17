@@ -54,16 +54,19 @@ export default antfu(
     },
   },
   {
-    name: "newsnext/background-service-boundaries",
-    files: [
-      "apps/web/src/lib/background/action-service.ts",
-      "apps/web/src/lib/background/service.ts",
-    ],
+    name: "newsnext/browser-execution-boundaries",
+    files: ["apps/web/src/**/*.{ts,tsx}", "apps/extension/src/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": ["error", {
+        patterns: [{
+          regex: "^@newsnext/(application/actions(/.*)?|sdk/(extension|source(/(registry|local)(/.*)?)?))$",
+          allowTypeImports: true,
+          message: "Source execution and Action handlers belong to the daemon. Use daemon RPC and portable model/validation helpers in browser code.",
+        }],
         paths: [{
-          name: "./native-integration",
-          message: "Inject Native integration from the background entrypoint to avoid a runtime import cycle.",
+          name: "@newsnext/sdk/source/runtime",
+          importNames: ["configureSourceCatalog", "loadSources", "loadSourceDescriptors", "loadSourceDescriptor", "resolveSource", "prepareSourceRequest"],
+          message: "The daemon owns the executable Source catalog. Read descriptors through daemon Actions.",
         }],
       }],
     },

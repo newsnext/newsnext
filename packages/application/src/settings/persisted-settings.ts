@@ -20,8 +20,6 @@ export interface PersistedSettings {
   }
   general: {
     defaultBoardId: string | null
-    logsEnabled: boolean
-    logsIssuesOnly: boolean
     sourceIcon: SourceIconSettings
   }
   shortcuts: ShortcutSettings
@@ -42,8 +40,6 @@ export function createDefaultPersistedSettings(): PersistedSettings {
     },
     general: {
       defaultBoardId: null,
-      logsEnabled: true,
-      logsIssuesOnly: false,
       sourceIcon: { ...DEFAULT_SOURCE_ICON_SETTINGS },
     },
     shortcuts: { ...DEFAULT_SHORTCUT_SETTINGS },
@@ -82,12 +78,6 @@ export function normalizePersistedSettings(value: unknown): PersistedSettings {
         : general?.defaultBoardId === null
           ? null
           : defaults.general.defaultBoardId,
-      logsEnabled: typeof general?.logsEnabled === "boolean"
-        ? general.logsEnabled
-        : defaults.general.logsEnabled,
-      logsIssuesOnly: typeof general?.logsIssuesOnly === "boolean"
-        ? general.logsIssuesOnly
-        : defaults.general.logsIssuesOnly,
       sourceIcon: normalizeSourceIconSettings(
         general?.sourceIcon,
         defaults.general.sourceIcon,

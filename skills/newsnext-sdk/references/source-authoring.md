@@ -139,8 +139,8 @@ return { execution: result.execution, itemCount: result.data.length, sample: res
 ```
 
 Local JSON and JavaScript use this same validation path; no registry build is
-needed. JavaScript loads directly as ESM in the Node.js 24+ module host, while `ctx.fetch` and
-`ctx.updateSecrets` use the originating browser.
+needed. JavaScript loads directly as ESM in the Node.js 24+ module host, while `ctx.fetch` uses
+the daemon's selected fetch environment and `ctx.updateSecrets` updates its secret store.
 Local JavaScript callbacks may opt into host-side networking per request:
 
 ```js
@@ -153,8 +153,7 @@ const response = await globalThis.fetch(url, { signal: ctx.signal })
 ```
 
 Host-side requests use the CLI runtime's network environment. They do not use
-browser cookies, extension request rules, browser capability checks, or the
-browser host queue. Keep `ctx.fetch` for requests that need browser login state.
+browser cookies or extension request rules. Keep `ctx.fetch` for requests that need browser login state.
 An independently imported ky client also runs locally; bind `ctx.signal` to it.
 This choice applies to local JavaScript callbacks; declarative loaders and
 Source pipelines execute in the daemon. `window`, `document`, and
@@ -167,9 +166,7 @@ stored Provider secrets. File imports in `eval` need absolute paths.
 If a run requires authentication, open its login URL and rerun the script.
 Pass large numeric identifiers as strings in `params` to preserve every digit.
 
-Pass `{ workerId }` as the second options argument to `client.run` or
-`client.fetch`, using the full ID from `client.status()`, when browser choice
-matters. Set `debug: true` in `client.run` while diagnosing requests; its
+Set `debug: true` in `client.run` while diagnosing requests; its
 `fetches` can contain sensitive headers and response bodies.
 
 Check the complete result, not just the exit status:

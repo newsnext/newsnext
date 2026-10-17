@@ -5,7 +5,6 @@ import { SourceParamValueError } from "../../models/index.js"
 import { parseSourceParams } from "../core/params"
 import { parseRegistrySourceId } from "../registry/validation"
 
-export { mergeSourceCatalogs } from "./catalog"
 export type { SourceCatalog } from "./catalog"
 
 export type SourceErrorCode
@@ -37,11 +36,6 @@ export interface PreparedSourceRequest<TParams extends SourceParamSchemaMap = So
 let sourceGeneration = 0
 let sourceCatalogLoader: SourceCatalogLoader = async () => ({})
 let sourceCatalogPromise: Promise<SourceCatalog> | undefined
-
-/** Consumers with derived indexes use this revision to retire stale catalog data. */
-export function getSourceCatalogRevision(): number {
-  return sourceGeneration
-}
 
 export type SourceCatalogLoader = () => Promise<SourceCatalog>
 

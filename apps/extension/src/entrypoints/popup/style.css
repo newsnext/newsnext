@@ -7,5 +7,3 @@ body { margin: 0; }
 [hidden] { display: none !important; }
 #radar { display: block; width: 424px; height: 100%; border: 0; }
 #connection { min-height: 64px; }
-#permission-dialog { width: calc(100% - 16px); max-height: calc(100% - 16px); margin: auto; }
-#permission-dialog::backdrop { background: color-mix(in oklab, var(--background) 65%, transparent); backdrop-filter: blur(8px); }

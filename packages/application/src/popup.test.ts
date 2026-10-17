@@ -1,12 +1,12 @@
 import { expect, it } from "vitest"
 import { isPopupRequest, isPopupState, POPUP_REQUEST, POPUP_STATE } from "./popup"
 
-it("only accepts the popup's site and cookie permission requests", () => {
-  expect(isPopupRequest({ type: POPUP_REQUEST, action: "permissions.request", request: { origins: ["*://github.com/*"], permissions: ["cookies"] } })).toBe(true)
-  for (const request of [{ origins: ["file:///*"] }, { permissions: ["debugger"] }, { origins: "*://*/*" }, { origins: ["javascript:alert(1)"] }]) {
-    expect(isPopupRequest({ type: POPUP_REQUEST, action: "permissions.request", request })).toBe(false)
+it("only accepts app navigation and rejects obsolete permission messages", () => {
+  expect(isPopupRequest({ type: POPUP_REQUEST, action: "app.open", settingsTab: "cli" })).toBe(true)
+  for (const action of ["permissions.request", "permissions.contains", "eval"]) {
+    expect(isPopupRequest({ type: POPUP_REQUEST, action, request: { permissions: ["cookies"] } })).toBe(false)
   }
-  expect(isPopupRequest({ type: POPUP_REQUEST, action: "eval", request: {} })).toBe(false)
+  expect(isPopupRequest({ type: POPUP_REQUEST, action: "app.open", settingsTab: 1 })).toBe(false)
 })
 it("accepts only bounded popup heights and explicit color schemes", () => {
   for (const height of [64, 600])

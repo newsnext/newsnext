@@ -4,7 +4,7 @@ import { createActionCatalog, defineActionContract } from "./definition.js"
 
 describe("action catalog", () => {
   const getLogs = defineActionContract({
-    name: "nativeIntegration.getLogs",
+    name: "daemon.getLogs",
     kind: "query",
     description: "Read logs",
     params: Type.Object({}),
@@ -21,13 +21,13 @@ describe("action catalog", () => {
   it("indexes combined contract lists by their declared names", () => {
     const catalog = createActionCatalog([createBoard, getLogs])
 
-    expect(Object.keys(catalog)).toEqual(["board.create", "nativeIntegration.getLogs"])
+    expect(Object.keys(catalog)).toEqual(["board.create", "daemon.getLogs"])
     expect(catalog["board.create"]).toBe(createBoard)
-    expect(catalog["nativeIntegration.getLogs"]).toBe(getLogs)
+    expect(catalog["daemon.getLogs"]).toBe(getLogs)
   })
 
   it("rejects duplicate names instead of replacing a contract", () => {
     expect(() => createActionCatalog([getLogs, { ...createBoard, name: getLogs.name }]))
-      .toThrow("Duplicate Action name 'nativeIntegration.getLogs'")
+      .toThrow("Duplicate Action name 'daemon.getLogs'")
   })
 })

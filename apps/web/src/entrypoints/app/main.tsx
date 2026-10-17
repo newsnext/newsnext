@@ -48,7 +48,7 @@ async function renderApp(): Promise<void> {
   // React Scan is dev-only and must load before the React root mounts.
   if (
     import.meta.env.DEV
-      && import.meta.env.WXT_ENABLE_REACT_SCAN === "true"
+      && import.meta.env.VITE_ENABLE_REACT_SCAN === "true"
   ) {
     const { scan } = await import("react-scan")
     scan({

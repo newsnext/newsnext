@@ -17,7 +17,6 @@ import {
 export interface UseSourceQueryOptions {
   source: LoadedSourceDescriptor
   sourceId: string
-  freshLoadEnabled?: boolean
   cardId?: string
   params?: Record<string, unknown>
 }
@@ -27,7 +26,6 @@ export function useSourceQuery({
   source,
   cardId,
   params,
-  freshLoadEnabled = true,
 }: UseSourceQueryOptions) {
   const queryClient = useQueryClient()
   const liveCardSnapshotQuery = useQuery({
@@ -67,8 +65,7 @@ export function useSourceQuery({
   }, [cardId, liveCardRequestHash, queryClient, target])
   const query = useQuery({
     ...getSourceQueryOptions(target),
-    enabled: freshLoadEnabled
-      && (cardId !== undefined || source.version > 0)
+    enabled: (cardId !== undefined || source.version > 0)
       && (cardId === undefined || liveCardSnapshotQuery.isFetched),
     // Keep previous items visible across param edits; dropping to empty would flash skeletons on every keystroke.
     placeholderData: prev => prev,

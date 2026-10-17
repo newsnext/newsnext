@@ -281,40 +281,33 @@ score, or count repeated appearances as distinct topics.
 ## Source execution, fetch and Actions
 
 ```ts
-const status = await client.status()
-const worker = status.workers.length === 1 ? status.workers[0] : undefined
-if (!worker) throw new Error("Select a connected Worker by its full ID")
-const workerId = worker.id
 const result = await client.run({
   sourceId: "weibo:hot-search",
   params: { type: "search" },
-}, { workerId })
+})
 return { execution: result.execution, itemCount: result.data.length }
 ```
 
-Use the full Worker ID returned by status when the call must run in a
-specific browser. With no Worker ID the daemon routes the Action to the
-most recently active connected Worker (Worker ID breaks ties); it never
-prompts. Workspace
-data Actions (`board.*`, `liveCard.*` configuration, `*.list`) are
-worker-agnostic because every Worker commits through the shared Workspace.
-`run` and `fetch` execute inside a browser: `fetch` shares that
-Worker's cookies, so pin `{ workerId }` when the browser matters. `run` accepts
-a registered Source, or `{ providerId, provider, sourceId, params?, debug?,
-useProviderSecrets? }` for an in-memory provider. Provider JSON is not read from a
-path by the SDK. `fetch` accepts the Source `context.fetch` request shape (URL,
-method, header pairs, string body or JSON, search params, retry limit, redirect,
-credentials, and per-attempt timeout) and shares its timeout, GET retry policy,
-hostname queue, and cookie behavior; HTTP errors reject and the response carries
-the final URL. The Worker validates requests and owns cookies.
+Source callbacks and Actions execute in the daemon. The selected fetch environment
+controls HTTP requests: Node uses daemon networking; Browser delegates fetch to
+the most recently active connected browser Worker and uses its session. Workspace
+data is owned by the daemon and shared by every connected Web client.
+`run` accepts a registered Source, or `{ providerId, provider, sourceId, params?,
+debug?, useProviderSecrets? }` for an in-memory provider. Provider JSON is not read
+from a path by the SDK. `fetch` accepts the Source `context.fetch` request shape
+(URL, method, header pairs, string body or JSON, search params, retry limit,
+redirect, credentials, and per-attempt timeout) and shares its timeout, GET retry
+policy, and hostname queue. HTTP errors reject and the response carries the final
+URL. The daemon validates requests; the browser owns cookies in Browser mode.
 
-All Action contracts live in `@newsnext/sdk/actions`; the extension binds its
+All Action contracts live in `@newsnext/sdk/actions`; the daemon binds its
 handlers to these same schemas. Use `client.actions.<domain>.<method>(input, options)`
 for statically typed names, inputs, and results. Empty-input Actions can omit input
 when no per-call options are needed. `actions.execute(name, input, options)` also
 uses the static contract. `actions.list()` remains available for runtime diagnostics;
-it is not required before calling an Action. All Actions are callable through both the CLI and extension UI. Mutating Actions require the same user authorization as
-terminal commands. `NewsNextError.code` preserves structured daemon/Worker errors;
+it is not required before calling an Action. Actions are callable through both the
+CLI and Web UI. Mutating Actions require the same user authorization as terminal
+commands. `NewsNextError.code` preserves structured daemon/Worker errors;
 transport failures may also be native process or stream errors.
 
 ### Updating an existing Board
@@ -334,37 +327,20 @@ return { boardId, name: updated.name, color: updated.color }
 ```
 
 The same typed client exposes `card`, `source`, `nowLayer`, `nextLayer`,
-`application`, `developer`, and Worker/native integration Actions. `ActionName`,
+`application`, `developer`, and daemon status and log Actions. `ActionName`,
 `ActionInput<Name>`, and `ActionResult<Name>` are also exported by the SDK root.
 All Actions are exposed, though dynamic data such as Insight snapshots may still
 have an `unknown` result type. Browser-dependent operations require a connected
-extension; the SDK does not execute browser Sources inside Node.
+extension; Source resolution and execution run in the daemon; only browser environment operations are delegated to the extension.
 
-## Extension app client
+## Web and widget clients
 
-NewsNext's own extension app can import `createClient` from
-`@newsnext/sdk/extension` and call `client.liveWidgets.data` or
-`client.liveWidgets.readSnapshot` with `{ insightId, cardIds }` and `{ signal }`.
-The `@newsnext/sdk/*` specifiers below resolve through the workspace
-and the CLI's bundled SDK; the SDK is not installed from a registry.
-It uses the background's runtime-port SDK bridge and inherits the
-host environment. The background accepts this transport only from its own
-`app.html`; third-party pages and local LiveWidget iframes must use the LiveWidget entry.
+The Web application calls the daemon over HTTP. LiveWidget iframes use
+`@newsnext/sdk/widget` through the Web host's SDK bridge. The extension only
+provides browser environment operations and renders the daemon's popup iframe.
 
 ## Insight authoring
 
 When authoring an Insight rather than only querying its data, read
 [insight-authoring.md](insight-authoring.md): it covers the manifest, views, data
 producers, parameters, and validation without additional files.
-
-## Workspace connection decisions
-
-A browser with local changes may report `state: "workspaceConflict"` from
-`client.actions.nativeIntegration.getStatus()`. Its `workspaceConflict` contains
-local/shared entity counts and the shared revision. After the user chooses a
-strategy, call `client.actions.nativeIntegration.resolveWorkspace({ resolution,
-expectedRevision })` on that Worker. `resolution` is `overwrite` (local replaces
-shared), `merge` (union IDs; shared conflicts and settings win), or `discard`
-(shared replaces local). Do not infer overwrite or discard authorization from a
-request to connect. Both snapshots are backed up before resolution; stale
-revisions require reviewing the latest status again.

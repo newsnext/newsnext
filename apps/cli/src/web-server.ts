@@ -116,7 +116,7 @@ export class WebServer {
   }
 
   private connectionChanged = (): void => {
-    this.broadcast({ name: "nativeIntegration.statusChanged", payload: {} })
+    this.broadcast({ name: "daemon.statusChanged", payload: {} })
   }
 
   private broadcast = (event: unknown): void => {
@@ -297,10 +297,10 @@ export class WebServer {
         if (typeof input.method !== "string" || !input.method.startsWith("app."))
           throw new Error("Method unavailable to web clients")
         let result = await this.application.app.call(input.method, params, controller.signal)
-        if (input.method === "app.action" && params.name === "nativeIntegration.getStatus") {
+        if (input.method === "app.action" && params.name === "daemon.getStatus") {
           result = { ...result as Record<string, unknown>, insightServerOrigin: origin }
         }
-        if (input.method === "app.action" && params.name === "nativeIntegration.getInsights") {
+        if (input.method === "app.action" && params.name === "daemon.getInsights") {
           result = this.application.insights.entries.map(entry => entry.url ? { ...entry, url: new URL(entry.url, origin).href } : entry)
         }
         this.json(res, 200, { result })

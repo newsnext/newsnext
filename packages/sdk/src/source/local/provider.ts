@@ -62,7 +62,7 @@ export function serializeLocalProvider(value: unknown): { provider: LocalProvide
   return { provider, functions }
 }
 
-/** Restore only supported callbacks; the extension's regular resolver validates the definition. */
+/** Restore only supported callbacks; the daemon's Provider resolver validates the definition. */
 export function bindLocalProvider(value: unknown, bind: (reference: LocalFunctionReference, source?: string) => (...args: never[]) => unknown): ProviderConfig {
   function visit(input: unknown, path: string[]): unknown {
     if (path.length > 32) throw new TypeError("Provider nesting exceeds 32 levels")

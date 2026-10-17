@@ -1,4 +1,3 @@
-import type { PopupPermissions } from "@newsnext/application/popup"
 import { isPopupError, isPopupRequest, isPopupState, POPUP_MIN_HEIGHT } from "@newsnext/application/popup"
 import { browser } from "@wxt-dev/browser"
 import iconUrl from "../../../public/icon/icon.svg?url"
@@ -11,15 +10,7 @@ const title = document.getElementById("connection-title")!
 const message = document.getElementById("connection-message")!
 const errorPanel = document.getElementById("connection-error")!
 const iframe = document.getElementById("radar") as HTMLIFrameElement
-const dialog = document.getElementById("permission-dialog") as HTMLDialogElement
-const authorize = document.getElementById("authorize") as HTMLButtonElement
-const permissionError = document.getElementById("permission-error")!
 let daemonOrigin: string | undefined
-let frameHeight = POPUP_MIN_HEIGHT
-let pendingPermission: {
-  request: PopupPermissions
-  reply: (value: boolean) => void
-} | undefined
 let context: {
   tabId: number
   url: string
@@ -34,53 +25,6 @@ function setDark(dark: boolean): void {
   document.documentElement.style.colorScheme = dark ? "dark" : "light"
 }
 setDark(matchMedia("(prefers-color-scheme: dark)").matches)
-function requestPermissions(request: PopupPermissions): Promise<boolean> {
-  pendingPermission?.reply(false)
-  const sites = document.getElementById("permission-sites")!
-  sites.replaceChildren(...(request.origins ?? []).map((origin) => {
-    const item = document.createElement("li")
-    item.textContent = origin
-    return item
-  }))
-  document.getElementById("permission-cookies")!.hidden = !request.permissions?.includes("cookies")
-  permissionError.hidden = true
-  resize(Math.max(frameHeight, 300))
-  if (!dialog.open)
-    dialog.showModal()
-  authorize.focus()
-  return new Promise((reply) => {
-    pendingPermission = { request, reply }
-  })
-}
-dialog.addEventListener("close", () => {
-  pendingPermission?.reply(false)
-  pendingPermission = undefined
-  resize(frameHeight)
-})
-dialog.addEventListener("click", (event) => {
-  if (event.target === dialog)
-    dialog.close()
-})
-authorize.addEventListener("click", () => {
-  const pending = pendingPermission
-  if (!pending)
-    return
-  // Keep the browser permission request in the extension button's user gesture.
-  const operation = browser.permissions.request(pending.request)
-  authorize.disabled = true
-  void operation.then((granted) => {
-    if (pendingPermission === pending) {
-      pendingPermission = undefined
-      pending.reply(granted)
-      dialog.close()
-    }
-  }).catch((error) => {
-    permissionError.textContent = String(error)
-    permissionError.hidden = false
-  }).finally(() => {
-    authorize.disabled = false
-  })
-})
 window.addEventListener("message", (event: MessageEvent<unknown>) => {
   if (!daemonOrigin || event.source !== iframe.contentWindow || event.origin !== daemonOrigin)
     return
@@ -89,10 +33,8 @@ window.addEventListener("message", (event: MessageEvent<unknown>) => {
     return
   }
   if (isPopupState(event.data)) {
-    frameHeight = event.data.height
     setDark(event.data.dark)
-    if (!dialog.open)
-      resize(frameHeight)
+    resize(event.data.height)
     iframe.hidden = false
     iframe.style.visibility = ""
     connection.hidden = true
@@ -103,12 +45,6 @@ window.addEventListener("message", (event: MessageEvent<unknown>) => {
   const request = event.data
   const port = event.ports[0]!
   const run = async (): Promise<unknown> => {
-    if (request.action === "permissions.contains")
-      return browser.permissions.contains(request.request)
-    if (request.action === "permissions.request")
-      return requestPermissions(request.request)
-    if (request.action !== "app.open")
-      throw new Error("Unknown popup action")
     const result = await browser.runtime.sendMessage({ type: "popup", context }) as {
       url: string
     }

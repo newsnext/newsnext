@@ -17,9 +17,8 @@ export default defineConfig({
     version: packageJson.version.split("-", 1)[0],
     version_name: packageJson.version,
     key: browser === "firefox" ? undefined : identity[mode === "development" ? "development" : "production"].key,
-    permissions: ["declarativeNetRequestWithHostAccess", "nativeMessaging", "storage", "activeTab", "scripting", "alarms"],
+    permissions: ["declarativeNetRequestWithHostAccess", "nativeMessaging", "storage", "cookies", "activeTab", "scripting", "alarms"],
     host_permissions: ["*://*/*"],
-    optional_permissions: ["cookies"],
     content_security_policy: { extension_pages: "script-src 'self'; object-src 'self'; frame-src http://127.0.0.1:*" },
     action: { default_popup: "popup.html", default_title: mode === "development" ? "NewsNext Dev" : "NewsNext" },
     browser_specific_settings: browser === "firefox"

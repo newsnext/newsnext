@@ -3,8 +3,7 @@
 /// <reference types="unplugin-icons/types/react" />
 
 interface ImportMetaEnv {
-  readonly WXT_ENABLE_REACT_SCAN?: string
-  readonly WXT_YOLO_MODE?: string
+  readonly VITE_ENABLE_REACT_SCAN?: string
 }
 
 declare module "*.svg?url&raw" {

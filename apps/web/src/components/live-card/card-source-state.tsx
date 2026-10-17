@@ -38,24 +38,6 @@ function SourceActionState({
   )
 }
 
-export function SourceWorkerTakeoverState({
-  disabled,
-  onTakeOver,
-}: {
-  disabled: boolean
-  onTakeOver: () => void
-}) {
-  const { t } = useI18n()
-  return (
-    <SourceActionState
-      disabled={disabled}
-      label={disabled ? t("takingOver") : t("takeOver")}
-      onClick={onTakeOver}
-      title={t("takeOverLiveCard")}
-    />
-  )
-}
-
 export function SourceLoginState({
   providerTitle,
   loginUrl,
@@ -84,21 +66,6 @@ export function SourceErrorState({
       label={t("refresh")}
       onClick={onRefresh}
       title={t("refreshSource")}
-    />
-  )
-}
-
-export function SourcePermissionState({
-  onRequestPermission,
-}: {
-  onRequestPermission: () => Promise<boolean>
-}) {
-  const { t } = useI18n()
-  return (
-    <SourceActionState
-      label={t("authorize")}
-      onClick={() => void onRequestPermission()}
-      title={t("authorizeSource")}
     />
   )
 }

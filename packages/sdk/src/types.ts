@@ -50,7 +50,6 @@ export interface ClientOptions extends CallOptions {
   /** Executable followed by prefix arguments; no shell evaluation. */
   command?: readonly [string, ...string[]]
   cwd?: string
-  workerId?: string
 }
 
 export interface Dataset {
@@ -155,7 +154,7 @@ export interface Status {
   /** Main Web origin; custom Insight views are served under /insights/. */
   webUrl: string
 }
-export interface ActionOptions extends CallOptions { workerId?: string }
+export type ActionOptions = CallOptions
 
 export interface LiveCardDataQuery { cardId: string }
 export type LiveCardDataResult = SourceLoadResponse

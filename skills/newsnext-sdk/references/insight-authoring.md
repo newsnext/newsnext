@@ -37,16 +37,13 @@ const datasets = await client.history.datasets()
 
 Bundle this import with the Insight. Browser-aware bundlers also select the
 LiveWidget entry for `@newsnext/sdk`. Both entries share the same Actions, history,
-`status`, `run`, and `fetch` implementation. LiveWidget options are `workerId`,
-`timeoutMs`, and `signal`; the environment is inherited from the host, and Insights
-cannot select an executable or working directory. The default Worker is the
-embedding extension's Worker.
+`status`, `run`, and `fetch` implementation. LiveWidget options are `timeoutMs`
+and `signal`; the environment is inherited from the daemon, and Insights cannot
+select an executable or working directory.
 
-The host forwards requests through Native Messaging to its own CLI SDK process.
-History exports remain pull-based streams. Abort, early iterator return, iframe
-unmount, or disconnection cancels the request; this does not undo an Action
-already executed. The host must advertise the additive `sdk` capability. Update
-and reconnect the native host when the LiveWidget client reports missing support.
+The Web host forwards requests over HTTP to the daemon SDK endpoint. History
+exports remain pull-based streams. Abort, early iterator return, iframe unmount,
+or disconnection cancels the request; this does not undo an Action already executed.
 
 Manifest Snapshot queries and active SDK calls can coexist. A placement's data
 scope applies to its Snapshot queries, not to SDK access; installed local Insights
@@ -355,7 +352,7 @@ return liveWidget
 
 `dataScope` is `{ type: "board" }` for the Board's complete LiveCard list or
 `{ type: "cards", cardIds }` for selected cards. `size` takes the manifest's
-`width`/`height` (from `client.actions.nativeIntegration.getInsights()`) in
+`width`/`height` (from `client.actions.daemon.getInsights()`) in
 half-LiveCard units; the placement always appends after the Board's existing
 Insights. Omitted `width`/`height` fall back to 2.
 

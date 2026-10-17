@@ -6,7 +6,6 @@ export default defineConfig({
     "runtime": "src/runtime.ts",
     "analytics": "src/analytics.ts",
     "widget": "src/widget.ts",
-    "extension": "src/extension.ts",
     "models/index": "src/models/index.ts",
     "source/index": "src/source/index.ts",
     "source/core/index": "src/source/core/index.ts",

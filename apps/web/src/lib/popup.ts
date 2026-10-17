@@ -4,11 +4,7 @@ import { POPUP_MAX_HEIGHT, POPUP_MIN_HEIGHT, POPUP_REQUEST, POPUP_STATE } from "
 export function isExtensionPopup(): boolean {
   return location.pathname === "/radar.html" && window.parent !== window
 }
-export async function popupRequest<T>(request: Omit<Extract<PopupRequest, {
-  action: "app.open"
-}>, "type"> | Omit<Extract<PopupRequest, {
-  action: "permissions.request" | "permissions.contains"
-}>, "type">): Promise<T> {
+export async function popupRequest<T>(request: Omit<PopupRequest, "type">): Promise<T> {
   if (!isExtensionPopup())
     throw new Error("This action requires the browser extension popup")
   return new Promise((resolve, reject) => {

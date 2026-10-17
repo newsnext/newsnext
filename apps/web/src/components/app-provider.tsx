@@ -6,7 +6,7 @@ import { QueryClientProvider } from "@tanstack/react-query"
 import { domMax, LazyMotion, MotionConfig } from "motion/react"
 import { useEffect } from "react"
 import { I18nProvider } from "@/components/i18n-provider"
-import { useBackgroundEvent } from "@/hooks/use-background-event"
+import { useDaemonEvent } from "@/hooks/use-daemon-event"
 import { daemonEvents, daemonFetch } from "@/lib/daemon"
 
 async function loadProxyImage(src: string, signal: AbortSignal): Promise<Blob> {
@@ -19,7 +19,7 @@ interface AppProviderProps {
   queryClient: QueryClient
 }
 export function AppProvider({ children, queryClient }: PropsWithChildren<AppProviderProps>) {
-  useBackgroundEvent("source.catalogChanged", () => {
+  useDaemonEvent("source.catalogChanged", () => {
     void queryClient.invalidateQueries({
       predicate: query => ["source-catalog", "source-descriptor", "source", "card", "radar"].includes(String(query.queryKey[0])),
     })

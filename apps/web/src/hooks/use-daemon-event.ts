@@ -2,7 +2,7 @@ import type { AllEventName, EventPayload } from "@newsnext/sdk/actions/events"
 import { useEffect, useEffectEvent } from "react"
 import { daemonEvents } from "@/lib/daemon"
 
-export function useBackgroundEvent<Name extends AllEventName>(name: Name, handler: (payload: EventPayload<Name>) => void, enabled = true): void {
+export function useDaemonEvent<Name extends AllEventName>(name: Name, handler: (payload: EventPayload<Name>) => void, enabled = true): void {
   const onEvent = useEffectEvent(handler)
   useEffect(() => {
     if (!enabled) return

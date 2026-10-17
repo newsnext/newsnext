@@ -18,9 +18,6 @@ export async function readSessionSecrets(definitions: SourceSecretDefinition[]):
   const secrets: Record<string, string> = {}
   for (const definition of definitions) {
     if (definition.type === "cookie") {
-      const granted = await browser.permissions.contains({ permissions: ["cookies"], origins: [`${new URL(definition.origin).origin}/*`] })
-      if (!granted)
-        throw new Error(`Authorize cookies and site access for ${definition.origin} in the extension popup`)
       const cookie = await browser.cookies.get({ url: definition.origin, name: definition.itemKey })
       if (cookie?.value)
         secrets[definition.key] = cookie.value

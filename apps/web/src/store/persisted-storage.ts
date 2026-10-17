@@ -2,7 +2,7 @@ import type { createJSONStorage } from "jotai/vanilla/utils"
 import { connectDaemonEvents, daemonCall, daemonEvents } from "@/lib/daemon"
 
 type SyncStorage<Value> = ReturnType<typeof createJSONStorage<Value>>
-interface ExtensionStorageOptions<Value> {
+interface StorageOptions<Value> {
   defaultValue: () => Value
   key: string
   normalize: (value: unknown) => Value
@@ -12,7 +12,7 @@ interface ExtensionStorageOptions<Value> {
 interface InitializableStorage<Value> extends SyncStorage<Value> {
   initialize: () => Promise<void>
 }
-export function createDaemonStorage<Value>(options: ExtensionStorageOptions<Value>): InitializableStorage<Value> {
+export function createDaemonStorage<Value>(options: StorageOptions<Value>): InitializableStorage<Value> {
   let value = options.normalize(options.defaultValue())
   let initialized = false
   const subscribers = new Set<(value: Value) => void>()
@@ -69,7 +69,7 @@ export function createDaemonStorage<Value>(options: ExtensionStorageOptions<Valu
     },
   }
 }
-export function createLocalStorage<Value>(options: ExtensionStorageOptions<Value>): SyncStorage<Value> {
+export function createLocalStorage<Value>(options: StorageOptions<Value>): SyncStorage<Value> {
   function read(serialized = localStorage.getItem(options.key)): Value {
     const value = options.normalize(parseJson(serialized))
     options.onValue?.(value)

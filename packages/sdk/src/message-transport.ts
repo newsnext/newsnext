@@ -7,7 +7,7 @@ interface MessageConnection {
 }
 type ConnectMessages = (payload: object, receive: (value: unknown) => void, fail: (error: Error) => void) => MessageConnection
 
-/** Shared pull-based framing for iframe and extension runtime ports. */
+/** Shared pull-based framing for iframe SDK messages. */
 export async function* streamMessages(request: object, options: CallOptions, connect: ConnectMessages): AsyncGenerator<unknown> {
   const { signal } = options
   signal?.throwIfAborted()

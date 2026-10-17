@@ -19,7 +19,6 @@ export function useLiveCardRenderModel({ cardId, source }: UseLiveCardRenderMode
     sourceId: source.sourceId,
     cardId,
     params: source.paramsValue,
-    freshLoadEnabled: true,
   })
   const { descriptor, descriptorError, isDescriptorPending } = useSourceDescriptor(
     source.sourceId,
@@ -52,7 +51,6 @@ export function useLiveCardRenderModel({ cardId, source }: UseLiveCardRenderMode
     isContentFetching: !isDefinitionMissing && query.isLoading,
     sourceErrorMessage,
     sourceLoginUrl: isDefinitionMissing ? undefined : query.loginUrl,
-    sourceWorkerTakeover: undefined,
     refetch: query.refetch,
   }
 }

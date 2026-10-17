@@ -16,9 +16,9 @@ import {
   themeModeAtom,
 } from "@/store/settings"
 import { ThemeModeSelector } from "../theme-mode-selector"
+import { DaemonSettings } from "./daemon"
 import { DataTransferSettings } from "./data-transfer"
 import { SettingsModalShell } from "./modal-shell"
-import { NativeIntegrationSettings } from "./native-integration"
 import { PermissionsSettings } from "./permissions"
 import { ShortcutsSettings } from "./shortcuts"
 import { SourceIconSettings } from "./source-icon"
@@ -81,7 +81,7 @@ function SettingsModalContent({
     >
       <TabsContent value="general"><GeneralSettings /></TabsContent>
       <TabsContent value="sources" className="h-full min-h-0"><SourcesSettings /></TabsContent>
-      <TabsContent value="cli"><NativeIntegrationSettings /></TabsContent>
+      <TabsContent value="cli"><DaemonSettings /></TabsContent>
       <TabsContent value="shortcuts"><ShortcutsSettings /></TabsContent>
       <TabsContent value="permissions">
         <PermissionsSettings onOpenLiveCard={handleOpenLiveCard} />

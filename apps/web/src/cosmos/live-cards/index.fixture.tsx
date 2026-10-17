@@ -1,6 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
 import type { Color } from "@newsnext/shared/types"
-import type { SourcePermissionRequest } from "@/lib/source"
 import type { LiveCardViewModel, NewsItem } from "@/typings/source"
 import { COLORS } from "@newsnext/shared/constants"
 import { Button } from "@newsnext/ui/components/button"
@@ -162,7 +161,6 @@ interface FrontFixtureProps {
   source?: LiveCardViewModel
   isContentFetching?: boolean
   sourceErrorMessage?: string
-  sourcePermissionRequest?: SourcePermissionRequest
 }
 
 function FrontFixture({
@@ -170,7 +168,6 @@ function FrontFixture({
   source = SAMPLE_SOURCE,
   isContentFetching = false,
   sourceErrorMessage,
-  sourcePermissionRequest,
 }: FrontFixtureProps) {
   return (
     <LiveCardStage>
@@ -179,9 +176,7 @@ function FrontFixture({
         items={items}
         isContentFetching={isContentFetching}
         sourceErrorMessage={sourceErrorMessage}
-        sourcePermissionRequest={sourcePermissionRequest}
         onRefresh={() => undefined}
-        onRequestPermission={async () => true}
         onFlip={() => undefined}
       />
     </LiveCardStage>
@@ -279,7 +274,6 @@ function RankingNewItemsFixture() {
           items={items}
           isContentFetching={false}
           onRefresh={() => undefined}
-          onRequestPermission={async () => true}
           onFlip={() => undefined}
         />
       </LiveCardFrame>
@@ -302,7 +296,6 @@ function AllCardColorsFixture() {
               items={RANKING_ITEMS.slice(0, 4)}
               isContentFetching={false}
               onRefresh={() => undefined}
-              onRequestPermission={async () => true}
               onFlip={() => undefined}
             />
           </LiveCardFrame>
@@ -320,18 +313,6 @@ function LoadingCardFixture() {
   return <FrontFixture items={TIMELINE_ITEMS} isContentFetching />
 }
 
-function PermissionCardFixture() {
-  return (
-    <FrontFixture
-      items={[]}
-      sourcePermissionRequest={{
-        origins: ["*://reactcosmos.org/*"],
-        permissions: ["cookies"],
-      }}
-    />
-  )
-}
-
 function ErrorCardFixture() {
   return <FrontFixture items={[]} sourceErrorMessage="The source could not be reached." />
 }
@@ -343,7 +324,6 @@ export default {
   RankingNewItems: RankingNewItemsFixture,
   Timeline: TimelineCardFixture,
   Loading: LoadingCardFixture,
-  Permission: PermissionCardFixture,
   Error: ErrorCardFixture,
   Editable: LiveCardBackFixture,
 }

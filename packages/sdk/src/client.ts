@@ -63,7 +63,6 @@ export class NewsNextClient {
       method: "actions.execute",
       name,
       input,
-      workerId: options.workerId ?? this.options.workerId,
     }, options)
   }
 
@@ -101,7 +100,7 @@ export class NewsNextClient {
   }
 
   readonly liveCards = {
-    /** Load a saved LiveCard through its owning Worker and the Source snapshot protection. */
+    /** Load a saved LiveCard through the daemon with Source snapshot protection. */
     data: (query: LiveCardDataQuery, options: ActionOptions = {}): Promise<LiveCardDataResult> =>
       this.executeAction("liveCard.load", query, options),
   }
@@ -211,9 +210,9 @@ export class NewsNextClient {
       this.executeAction(name, input, options)
     )),
     {
-      /** Returns the Worker's runtime action catalog and input schemas. */
+      /** Returns the daemon's runtime action catalog and input schemas. */
       list: (options: ActionOptions = {}): Promise<ActionDescriptor[]> => {
-        return this.call({ method: "actions.list", workerId: options.workerId ?? this.options.workerId }, options)
+        return this.call({ method: "actions.list" }, options)
       },
       /** Statically typed public Actions; no catalog request is needed before calling. */
       execute: <Name extends ActionName>(name: Name, input: ActionInput<NoInfer<Name>>, options: ActionOptions = {}): Promise<ActionResult<Name>> => {

@@ -4,8 +4,7 @@ import type { LiveCardViewModel } from "@/typings/source"
 import { CardMetadataSettings } from "@/components/card-shell/settings/metadata-settings"
 import { ParameterSettings } from "@/components/card-shell/settings/parameter-settings"
 import { useI18n } from "@/hooks/use-i18n"
-import { getHostPermissionOrigins, getPermissionRequestForSource } from "@/lib/source"
-import { SourcePermissionDetails } from "../source-permission-details"
+import { SourceCapabilitiesDetails } from "../source-capabilities-details"
 
 export interface LiveCardEditFormProps extends Omit<ParameterSettingsProps, "params"> {
   source: LiveCardViewModel
@@ -30,11 +29,6 @@ export function LiveCardEditForm({
 }: LiveCardEditFormProps): React.JSX.Element {
   const { t } = useI18n()
   const { params, provider } = source
-  const permissionRequest = getPermissionRequestForSource(source, draftSourceParams)
-  const cookieOrigins = getHostPermissionOrigins({
-    cookies: source.capabilities.cookies,
-    network: [],
-  })
 
   return (
     <div className="space-y-4">
@@ -61,9 +55,7 @@ export function LiveCardEditForm({
         <div className="mb-2 flex items-start justify-between">
           <span className="inline-block border-b border-border/60 pb-1 font-semibold opacity-80">{t("permissions")}</span>
         </div>
-        {permissionRequest
-          ? <SourcePermissionDetails cookieOrigins={cookieOrigins} request={permissionRequest} />
-          : <p className="text-muted-foreground">{t("noAdditionalPermissions")}</p>}
+        <SourceCapabilitiesDetails capabilities={source.capabilities} />
       </section>
     </div>
   )

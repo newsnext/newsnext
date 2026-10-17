@@ -1,5 +1,5 @@
-import type { ApplicationActionContext } from "@newsnext/application/background/application-actions"
-import type { ApplicationData, BackgroundSourceFetchResult, ConnectedFetchInput, RunDeveloperSourceInput, RunDeveloperSourceOutput, SourceLoadResponse } from "@newsnext/sdk/models"
+import type { ApplicationActionContext } from "@newsnext/application/actions/application-actions"
+import type { ApplicationData, ConnectedFetchInput, RunDeveloperSourceInput, RunDeveloperSourceOutput, SourceFetchResult, SourceLoadResponse } from "@newsnext/sdk/models"
 import type { RuntimeSource, SourceLoaderContext } from "@newsnext/sdk/source"
 import type { SourceCatalog } from "@newsnext/sdk/source/runtime"
 import type { Application } from "./application.ts"
@@ -8,8 +8,8 @@ import { Buffer } from "node:buffer"
 import { EventEmitter } from "node:events"
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { applicationActionDefinitions } from "@newsnext/application/actions/application-actions"
 import { createInitialApplicationData, ensureApplicationDataIntegrity } from "@newsnext/application/application/index"
-import { applicationActionDefinitions } from "@newsnext/application/background/application-actions"
 import { createRadarMatcher } from "@newsnext/application/radar/matcher"
 import { normalizeApplicationData } from "@newsnext/application/settings/persisted-data"
 import { normalizePersistedSettings } from "@newsnext/application/settings/persisted-settings"
@@ -108,8 +108,7 @@ export class AppService extends EventEmitter {
     this.publishWorkspace()
     setLocalSourceHost(this.application)
     await this.refreshSources()
-    this.application.insights.on("changed", () => this.emit("event", { name: "nativeIntegration.statusChanged", payload: {} }))
-    this.application.logs.on("entries", entries => this.emit("event", { name: "nativeIntegration.logsChanged", payload: { entries } }))
+    this.application.insights.on("changed", () => this.emit("event", { name: "daemon.statusChanged", payload: {} }))
     this.application.catalog.on("sources", () => this.application.track(this.refreshSources()))
   }
 
@@ -190,7 +189,7 @@ export class AppService extends EventEmitter {
 
   async refreshSources(): Promise<void> {
     // Standalone and plugin Providers share discovery and callback execution.
-    const bundled: SourceCatalog = {}
+    const sources: SourceCatalog = {}
     for (const [providerId, local] of this.application.catalog.providers) {
       try {
         let definition: unknown = local.wire.provider
@@ -200,19 +199,15 @@ export class AppService extends EventEmitter {
           definition = bound.provider
           requiresSession = bound.requiresSession
         }
-        for (const id of Object.keys(bundled)) {
-          if (id.startsWith(`${providerId}:`))
-            delete bundled[id]
-        }
         for (const [key, source] of Object.entries(resolveProvider(providerId, definition).sources)) {
           const id = `${providerId}:${key}`
-          bundled[id] = requiresSession?.(key) ? { ...source, loader: createLocalSourceLoader(id, local.revision, source.loader) } : source
+          sources[id] = requiresSession?.(key) ? { ...source, loader: createLocalSourceLoader(id, local.revision, source.loader) } : source
         }
       } catch (error) {
         this.application.logs.write("warn", "newsnext::sources", String(error))
       }
     }
-    this.catalog = bundled
+    this.catalog = sources
     configureSourceCatalog(async () => this.catalog)
     this.emit("event", { name: "source.catalogChanged", payload: {} })
   }
@@ -233,7 +228,7 @@ export class AppService extends EventEmitter {
     return [...this.application.workers.clients.values()].sort((a, b) => b.activeAt - a.activeAt || a.worker.id.localeCompare(b.worker.id))[0]?.worker.id
   }
 
-  private async sourceContext(sourceId: string, source: RuntimeSource, providerId: string, signal: AbortSignal, fetches?: BackgroundSourceFetchResult[]): Promise<SourceLoaderContext> {
+  private async sourceContext(sourceId: string, source: RuntimeSource, providerId: string, signal: AbortSignal, fetches?: SourceFetchResult[]): Promise<SourceLoaderContext> {
     const environment = this.fetchEnvironment
     const workerId = environment === "browser" ? this.browserWorker() : undefined
     if (source.requestRules?.length) {
@@ -284,7 +279,7 @@ export class AppService extends EventEmitter {
 
   private async runSource(input: RunDeveloperSourceInput, outerSignal?: AbortSignal): Promise<RunDeveloperSourceOutput> {
     const started = performance.now()
-    const fetches: BackgroundSourceFetchResult[] | undefined = input.debug ? [] : undefined
+    const fetches: SourceFetchResult[] | undefined = input.debug ? [] : undefined
     let sourceId = input.sourceId
     let source: RuntimeSource
     let providerId: string
@@ -372,7 +367,7 @@ export class AppService extends EventEmitter {
   }
 
   actionDescriptors(): unknown[] {
-    const supported = new Set<string>([...applicationActionDefinitions.map(action => action.name), "developer.fetch", "developer.runSource", "source.load", "source.cancel", "liveCard.load", "liveCard.readSnapshot", "nativeIntegration.getStatus", "nativeIntegration.getInsights", "nativeIntegration.getLogs", "nativeIntegration.setLogLevel"])
+    const supported = new Set<string>([...applicationActionDefinitions.map(action => action.name), "developer.fetch", "developer.runSource", "source.load", "source.cancel", "liveCard.load", "liveCard.readSnapshot", "daemon.getStatus", "daemon.getInsights", "daemon.getLogs", "daemon.setLogLevel"])
     return Object.values(actionContracts).filter(contract => supported.has(contract.name)).map(({ name, description, kind, params, result }) => ({ name, description, kind, inputSchema: params, outputSchema: result }))
   }
 
@@ -393,10 +388,10 @@ export class AppService extends EventEmitter {
       case "source.cancel":
         this.controllers.get(String(value.requestId))?.abort()
         return {}
-      case "nativeIntegration.getStatus": return { ready: true, state: "connected", workerId: "daemon", capabilities: ["history", "collectionStatus", "insightData"], offlineWorkers: [], insightServerOrigin: "", daemonVersion: DAEMON_VERSION }
-      case "nativeIntegration.getInsights": return this.application.insights.entries
-      case "nativeIntegration.getLogs": return this.application.logs.list()
-      case "nativeIntegration.setLogLevel":
+      case "daemon.getStatus": return { ready: true, state: "connected", capabilities: ["history", "collectionStatus", "insightData"], insightServerOrigin: "", daemonVersion: DAEMON_VERSION }
+      case "daemon.getInsights": return this.application.insights.entries
+      case "daemon.getLogs": return this.application.logs.list()
+      case "daemon.setLogLevel":
         this.application.logs.level = value.level as "info"
         return {}
       default: throw new AppError("ACTION_NOT_AVAILABLE", `Action '${name}' is unavailable in the daemon UI`)

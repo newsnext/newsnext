@@ -128,7 +128,7 @@ export class Catalog extends EventEmitter {
         const changes = new Set<string>()
         this.loadingChanges = changes
         if (extname(path) === ".json") {
-          // Source semantics are validated by the extension's shared Provider resolver.
+          // Source semantics are validated by the daemon's Provider resolver.
           const provider = await readJson(path)
           const hash = await fileHash(path)
           cached = { wire: { kind: "declarative", provider: provider as Json }, revision: hash!, hashes: new Map([[path, hash]]) }

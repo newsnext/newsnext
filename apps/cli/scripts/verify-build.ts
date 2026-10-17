@@ -58,7 +58,7 @@ try {
     assert.equal((await cli(["insight", "validate", preset, "--run"]))[0].valid, true)
   }
   const { webUrl } = await cli(["rpc", "status"])
-  const catalog = await fetch(`${webUrl}/api/rpc`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web" }, body: JSON.stringify({ method: "app.action", params: { name: "nativeIntegration.getInsights", input: {} } }) })
+  const catalog = await fetch(`${webUrl}/api/rpc`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web" }, body: JSON.stringify({ method: "app.action", params: { name: "daemon.getInsights", input: {} } }) })
   assert.equal(catalog.status, 200)
   const { result: insights } = await catalog.json() as { result: { id: string, url?: string }[] }
   const custom = insights.find(insight => insight.id === "custom")!.url!

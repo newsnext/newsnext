@@ -7,7 +7,7 @@ export interface FetchResponse {
   body: string
   url: string
 }
-export interface BackgroundSourceFetchResult {
+export interface SourceFetchResult {
   durationMs: number
   request: {
     method: string
@@ -47,7 +47,7 @@ export interface RunDeveloperSourceOutput extends Omit<SourceLoaderResult, "item
     sourceId: string
     sourceVersion: number
   }
-  fetches?: BackgroundSourceFetchResult[]
+  fetches?: SourceFetchResult[]
 }
 
 export interface ConnectedFetchInput {

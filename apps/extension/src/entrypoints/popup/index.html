@@ -18,16 +18,6 @@
       </section>
     </main>
     <iframe id="radar" title="NewsNext Radar" hidden></iframe>
-    <dialog id="permission-dialog" class="border-0 rounded-3xl bg-theme-400/45 p-2.5 text-foreground">
-      <form method="dialog" class="space-y-4 rounded-2xl bg-background/70 p-5 text-sm zenith-theme-400">
-        <h1 class="text-base font-semibold">Site access</h1>
-        <p class="text-muted-foreground">Allow this Source to use your browser session on these sites.</p>
-        <ul id="permission-sites" class="space-y-1 break-all"></ul>
-        <p id="permission-cookies" class="text-muted-foreground" hidden>This Source also needs access to cookies.</p>
-        <p id="permission-error" class="text-destructive" role="alert" hidden></p>
-        <button id="authorize" type="button" class="h-10 rounded-3xl border border-theme-400/30 bg-transparent px-4 font-semibold text-theme-600 shadow-sm enabled:hover:bg-theme-500/10 focus-visible:ring-2 focus-visible:ring-theme-400 dark:text-theme-300">Authorize</button>
-      </form>
-    </dialog>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

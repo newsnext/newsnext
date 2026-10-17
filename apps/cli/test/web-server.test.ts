@@ -94,8 +94,8 @@ it("advertises the request origin for Widget status and Insight URLs", async () 
         expect(response.status, `${host}: ${response.body}`).toBe(200)
         return (JSON.parse(response.body) as { result: unknown }).result
       }
-      expect(await action("nativeIntegration.getStatus")).toMatchObject({ state: "connected", insightServerOrigin: origin })
-      const insights = await action("nativeIntegration.getInsights") as { id: string, url?: string }[]
+      expect(await action("daemon.getStatus")).toMatchObject({ state: "connected", insightServerOrigin: origin })
+      const insights = await action("daemon.getInsights") as { id: string, url?: string }[]
       expect(insights.find(insight => insight.id === "clock")?.url).toBeDefined()
       for (const insight of insights) {
         if (insight.url) expect(new URL(insight.url).origin).toBe(origin)

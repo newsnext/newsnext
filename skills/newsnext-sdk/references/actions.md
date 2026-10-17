@@ -5,7 +5,7 @@ Generated from `packages/sdk/src/action/*.ts`. Regenerate with
 checkout after changing an action contract. Call actions as
 `client.actions.<domain>.<method>(input, options)` inside `newsnext eval`;
 the evaluated script receives a preconfigured `client` variable.
-This catalog covers `client.actions.*` and background events; `status`,
+This catalog covers `client.actions.*` and daemon events; `status`,
 `history.*`, `liveCards.data`, `liveWidgets.data`, `run`, and `fetch` are
 documented in sdk.md.
 `{…}` marks a TypeScript-only result shape: see the matching type in
@@ -35,7 +35,11 @@ documented in sdk.md.
 | `board.listLiveCards` | query | List the LiveCards in a Board's Now Layer in display order. Entries carry only patch overrides; the display title resolves as patch.metadata.title ?? source.metadata.title ?? provider.title. |
 | `board.listLiveWidgets` | query | List the Widget placements in a Board's Next Layer in display order. |
 | `board.update` | mutation | Atomically update a Board. Returns the updated Board so callers can verify without a follow-up query. |
-| `developer.fetch` | command | Fetch an HTTP(S) URL through the connected browser for Source development. |
+| `daemon.getInsights` | query | List the renderable Insight definitions the daemon last published, including their entry URLs. |
+| `daemon.getLogs` | query | Get recent NewsNext CLI service logs. |
+| `daemon.getStatus` | query | Get the local NewsNext CLI connection status. |
+| `daemon.setLogLevel` | mutation | Set the NewsNext CLI service log level (off disables logging entirely). |
+| `developer.fetch` | command | Fetch an HTTP(S) URL through the daemon's selected fetch environment for Source development. |
 | `developer.runSource` | command | Run a registered or supplied Source for development and debugging. |
 | `liveCard.configure` | mutation | Merge configuration and presentation overrides into a LiveCard. Returns the updated LiveCard so callers can verify without a follow-up query. |
 | `liveCard.create` | mutation | Create a configured LiveCard in one Board. Returns the created LiveCard so callers can verify without a follow-up query. |
@@ -56,23 +60,14 @@ documented in sdk.md.
 | `liveWidget.resetMetadata` | mutation | Reset a LiveWidget's presentation overrides while preserving its parameters. Returns the updated LiveWidget. |
 | `liveWidget.resetParams` | mutation | Reset a LiveWidget's parameters while preserving presentation overrides. Returns the updated LiveWidget. |
 | `liveWidget.setLayouts` | mutation | Persist Widget sizes and order for a Board's Next Layer in display order. Returns the placements in display order. |
-| `nativeIntegration.getInsights` | query | List the renderable Insight definitions the daemon last published, including their entry URLs. |
-| `nativeIntegration.getLogs` | query | Get recent NewsNext CLI service logs. |
-| `nativeIntegration.getStatus` | query | Get the local NewsNext CLI connection status. |
-| `nativeIntegration.regenerateIdentity` | mutation | Generate a new Worker identity and reconnect this browser. |
-| `nativeIntegration.resolveWorkspace` | mutation | Resolve local and shared Workspace differences before synchronization. Overwrite replaces shared data, merge keeps shared conflicts, discard uses shared data. |
-| `nativeIntegration.restart` | mutation | Restart the local NewsNext CLI service. The connection drops and reconnects automatically. |
-| `nativeIntegration.setEnabled` | mutation | Enable or disable the local NewsNext CLI connection on this device. |
-| `nativeIntegration.setLogLevel` | mutation | Set the NewsNext CLI service log level (off disables logging entirely). |
-| `nativeIntegration.takeOver` | mutation | Reassign selected LiveCards from an offline Worker to this Worker. |
 | `nextLayer.setManualOrder` | mutation | Set the complete manual Widget order for a Board's Next Layer. Returns the ordered widgets so callers can verify without a follow-up query. |
 | `nowLayer.getLiveCards` | query | List the LiveCards in one Board's Now Layer. |
 | `nowLayer.setManualOrder` | mutation | Set the complete manual LiveCard order for a Board's Now Layer. Returns the ordered cards so callers can verify without a follow-up query. |
 | `radar.resolveSuggestions` | query | Resolve Source suggestions for the current browser page. |
-| `source.cancel` | command | Cancel an active background Source load. |
+| `source.cancel` | command | Cancel an active daemon Source load. |
 | `source.get` | query | Get one available Source descriptor. |
 | `source.list` | query | List Sources available for creating or resolving LiveCards. |
-| `source.load` | command | Load one configured Source through the background runtime. |
+| `source.load` | command | Load one configured Source through the daemon Source runtime. |
 
 ### application.replace
 
@@ -154,9 +149,45 @@ await client.actions.board.update(input: { color?: "red" | "pink" | "fuchsia" | 
 
 - `input.boardId`: Board identifier. Board names are not unique: resolve with board.list first.
 
+### daemon.getInsights
+
+*query* — List the renderable Insight definitions the daemon last published, including their entry URLs.
+
+```ts
+await client.actions.daemon.getInsights()
+// => { id: string; title: string; color: string; width: integer ≥ 1 ≤ 9007199254740991; height: integer ≥ 1 ≤ 9007199254740991; minWidth: integer ≥ 1 ≤ 9007199254740991; minHeight: integer ≥ 1 ≤ 9007199254740991; url?: string; view?: unknown; params: unknown; dataRevision: string; dataFiles: string[]; viewRevision: string; hasData: boolean; refreshIntervalMs: integer ≥ 0 ≤ 9007199254740991 }[]
+```
+
+### daemon.getLogs
+
+*query* — Get recent NewsNext CLI service logs.
+
+```ts
+await client.actions.daemon.getLogs()
+// => { id: integer ≥ 0 ≤ 9007199254740991; timestamp: string; level: "error" | "warn" | "info"; target: string; message: string }[]
+```
+
+### daemon.getStatus
+
+*query* — Get the local NewsNext CLI connection status.
+
+```ts
+await client.actions.daemon.getStatus()
+// => { ready: boolean; daemonVersion?: string; capabilities: string[]; state: "connected" | "serviceNotRunning"; insightServerOrigin?: string }
+```
+
+### daemon.setLogLevel
+
+*mutation* — Set the NewsNext CLI service log level (off disables logging entirely).
+
+```ts
+await client.actions.daemon.setLogLevel(input: { level: "off" | "info" | "warn" | "error" })
+// => {}
+```
+
 ### developer.fetch
 
-*command* — Fetch an HTTP(S) URL through the connected browser for Source development.
+*command* — Fetch an HTTP(S) URL through the daemon's selected fetch environment for Source development.
 
 ```ts
 await client.actions.developer.fetch(input: { body?: string; headers: unknown[][]; method: string; timeoutMs: number; url: string; searchParams?: Record<string, string | number | boolean> | unknown[][]; json?: unknown; retry?: integer ≥ 0 ≤ 10; throwHttpErrors?: boolean; redirect?: "follow" | "manual" | "error"; credentials?: "include" | "omit" | "same-origin" })
@@ -377,87 +408,6 @@ await client.actions.liveWidget.setLayouts(input: { boardId: string; liveWidgets
 
 - `input.boardId`: Board identifier. Board names are not unique: resolve with board.list first.
 
-### nativeIntegration.getInsights
-
-*query* — List the renderable Insight definitions the daemon last published, including their entry URLs.
-
-```ts
-await client.actions.nativeIntegration.getInsights()
-// => { id: string; title: string; color: string; width: integer ≥ 1 ≤ 9007199254740991; height: integer ≥ 1 ≤ 9007199254740991; minWidth: integer ≥ 1 ≤ 9007199254740991; minHeight: integer ≥ 1 ≤ 9007199254740991; url?: string; view?: unknown; params: unknown; dataRevision: string; dataFiles: string[]; viewRevision: string; hasData: boolean; refreshIntervalMs: integer ≥ 0 ≤ 9007199254740991 }[]
-```
-
-### nativeIntegration.getLogs
-
-*query* — Get recent NewsNext CLI service logs.
-
-```ts
-await client.actions.nativeIntegration.getLogs()
-// => { id: integer ≥ 0 ≤ 9007199254740991; timestamp: string; level: "error" | "warn" | "info"; target: string; message: string }[]
-```
-
-### nativeIntegration.getStatus
-
-*query* — Get the local NewsNext CLI connection status.
-
-```ts
-await client.actions.nativeIntegration.getStatus()
-// => { ready: boolean; initialization?: { id: string; label: string; stage: string; completedSteps: integer ≥ 0 ≤ 9007199254740991; totalSteps: integer ≥ 1 ≤ 9007199254740991; startedAt: integer ≥ 0 ≤ 9007199254740991; elapsedMs: integer ≥ 0 ≤ 9007199254740991 }; workspaceConflict?: { revision: integer ≥ 0; local: { boards: integer ≥ 0; liveCards: integer ≥ 0; liveWidgets: integer ≥ 0 }; shared: { boards: integer ≥ 0; liveCards: integer ≥ 0; liveWidgets: integer ≥ 0 } }; daemonVersion?: string; capabilities: string[]; offlineWorkers: { id: string; cardIds: string[] }[]; connectionError?: { code?: string; message: string }; state: "disabled" | "connected" | "connecting" | "workspaceConflict" | "hostNotInstalled" | "protocolIncompatible" | "serviceNotRunning" | "daemonStartFailed" | "workerConflict"; workerId: string; insightServerOrigin?: string }
-```
-
-### nativeIntegration.regenerateIdentity
-
-*mutation* — Generate a new Worker identity and reconnect this browser.
-
-```ts
-await client.actions.nativeIntegration.regenerateIdentity()
-// => { ready: boolean; initialization?: { id: string; label: string; stage: string; completedSteps: integer ≥ 0 ≤ 9007199254740991; totalSteps: integer ≥ 1 ≤ 9007199254740991; startedAt: integer ≥ 0 ≤ 9007199254740991; elapsedMs: integer ≥ 0 ≤ 9007199254740991 }; workspaceConflict?: { revision: integer ≥ 0; local: { boards: integer ≥ 0; liveCards: integer ≥ 0; liveWidgets: integer ≥ 0 }; shared: { boards: integer ≥ 0; liveCards: integer ≥ 0; liveWidgets: integer ≥ 0 } }; daemonVersion?: string; capabilities: string[]; offlineWorkers: { id: string; cardIds: string[] }[]; connectionError?: { code?: string; message: string }; state: "disabled" | "connected" | "connecting" | "workspaceConflict" | "hostNotInstalled" | "protocolIncompatible" | "serviceNotRunning" | "daemonStartFailed" | "workerConflict"; workerId: string; insightServerOrigin?: string }
-```
-
-### nativeIntegration.resolveWorkspace
-
-*mutation* — Resolve local and shared Workspace differences before synchronization. Overwrite replaces shared data, merge keeps shared conflicts, discard uses shared data.
-
-```ts
-await client.actions.nativeIntegration.resolveWorkspace(input: { resolution: "overwrite" | "merge" | "discard"; expectedRevision: integer ≥ 0 })
-// => { ready: boolean; initialization?: { id: string; label: string; stage: string; completedSteps: integer ≥ 0 ≤ 9007199254740991; totalSteps: integer ≥ 1 ≤ 9007199254740991; startedAt: integer ≥ 0 ≤ 9007199254740991; elapsedMs: integer ≥ 0 ≤ 9007199254740991 }; workspaceConflict?: { revision: integer ≥ 0; local: { boards: integer ≥ 0; liveCards: integer ≥ 0; liveWidgets: integer ≥ 0 }; shared: { boards: integer ≥ 0; liveCards: integer ≥ 0; liveWidgets: integer ≥ 0 } }; daemonVersion?: string; capabilities: string[]; offlineWorkers: { id: string; cardIds: string[] }[]; connectionError?: { code?: string; message: string }; state: "disabled" | "connected" | "connecting" | "workspaceConflict" | "hostNotInstalled" | "protocolIncompatible" | "serviceNotRunning" | "daemonStartFailed" | "workerConflict"; workerId: string; insightServerOrigin?: string }
-```
-
-### nativeIntegration.restart
-
-*mutation* — Restart the local NewsNext CLI service. The connection drops and reconnects automatically.
-
-```ts
-await client.actions.nativeIntegration.restart()
-// => {}
-```
-
-### nativeIntegration.setEnabled
-
-*mutation* — Enable or disable the local NewsNext CLI connection on this device.
-
-```ts
-await client.actions.nativeIntegration.setEnabled(input: { enabled: boolean })
-// => { ready: boolean; initialization?: { id: string; label: string; stage: string; completedSteps: integer ≥ 0 ≤ 9007199254740991; totalSteps: integer ≥ 1 ≤ 9007199254740991; startedAt: integer ≥ 0 ≤ 9007199254740991; elapsedMs: integer ≥ 0 ≤ 9007199254740991 }; workspaceConflict?: { revision: integer ≥ 0; local: { boards: integer ≥ 0; liveCards: integer ≥ 0; liveWidgets: integer ≥ 0 }; shared: { boards: integer ≥ 0; liveCards: integer ≥ 0; liveWidgets: integer ≥ 0 } }; daemonVersion?: string; capabilities: string[]; offlineWorkers: { id: string; cardIds: string[] }[]; connectionError?: { code?: string; message: string }; state: "disabled" | "connected" | "connecting" | "workspaceConflict" | "hostNotInstalled" | "protocolIncompatible" | "serviceNotRunning" | "daemonStartFailed" | "workerConflict"; workerId: string; insightServerOrigin?: string }
-```
-
-### nativeIntegration.setLogLevel
-
-*mutation* — Set the NewsNext CLI service log level (off disables logging entirely).
-
-```ts
-await client.actions.nativeIntegration.setLogLevel(input: { level: "off" | "info" | "warn" | "error" })
-// => {}
-```
-
-### nativeIntegration.takeOver
-
-*mutation* — Reassign selected LiveCards from an offline Worker to this Worker.
-
-```ts
-await client.actions.nativeIntegration.takeOver(input: { cardIds: string[]; workerId: string })
-// => { ready: boolean; initialization?: { id: string; label: string; stage: string; completedSteps: integer ≥ 0 ≤ 9007199254740991; totalSteps: integer ≥ 1 ≤ 9007199254740991; startedAt: integer ≥ 0 ≤ 9007199254740991; elapsedMs: integer ≥ 0 ≤ 9007199254740991 }; workspaceConflict?: { revision: integer ≥ 0; local: { boards: integer ≥ 0; liveCards: integer ≥ 0; liveWidgets: integer ≥ 0 }; shared: { boards: integer ≥ 0; liveCards: integer ≥ 0; liveWidgets: integer ≥ 0 } }; daemonVersion?: string; capabilities: string[]; offlineWorkers: { id: string; cardIds: string[] }[]; connectionError?: { code?: string; message: string }; state: "disabled" | "connected" | "connecting" | "workspaceConflict" | "hostNotInstalled" | "protocolIncompatible" | "serviceNotRunning" | "daemonStartFailed" | "workerConflict"; workerId: string; insightServerOrigin?: string }
-```
-
 ### nextLayer.setManualOrder
 
 *mutation* — Set the complete manual Widget order for a Board's Next Layer. Returns the ordered widgets so callers can verify without a follow-up query.
@@ -503,7 +453,7 @@ await client.actions.radar.resolveSuggestions(input: { tabId: number; title?: st
 
 ### source.cancel
 
-*command* — Cancel an active background Source load.
+*command* — Cancel an active daemon Source load.
 
 ```ts
 await client.actions.source.cancel(input: { requestId: string })
@@ -532,7 +482,7 @@ await client.actions.source.list()
 
 ### source.load
 
-*command* — Load one configured Source through the background runtime.
+*command* — Load one configured Source through the daemon Source runtime.
 
 ```ts
 await client.actions.source.load(input: { params?: Record<string, unknown>; requestId?: string; sourceId: string })
@@ -541,25 +491,9 @@ await client.actions.source.load(input: { params?: Record<string, unknown>; requ
 
 ## Events
 
-### diagnostics.changed
+### daemon.statusChanged
 
-Background diagnostics changed; re-read the diagnostics snapshot.
-
-```ts
-// payload: {}
-```
-
-### nativeIntegration.logsChanged
-
-New NewsNext CLI service log entries; append them to the getLogs snapshot, deduping by id.
-
-```ts
-// payload: { entries: { id: number; timestamp: string; level: "error" | "warn" | "info"; target: string; message: string }[] }
-```
-
-### nativeIntegration.statusChanged
-
-Native worker routing, Insight catalog, or connection state changed; re-read nativeIntegration.getStatus and nativeIntegration.getInsights.
+Insight catalog or daemon state changed; re-read daemon.getStatus and daemon.getInsights.
 
 ```ts
 // payload: {}

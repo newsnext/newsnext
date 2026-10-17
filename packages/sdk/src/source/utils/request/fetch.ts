@@ -28,7 +28,7 @@ function queuedFetch(input: Input, init?: RequestInit): Promise<Response> {
 }
 
 const baseSourceFetch: SourceFetch = ky.create({
-  // WHY: source execution represents the logged-in browser session; use credentials "omit" per-request only for explicitly anonymous calls.
+  // WHY: Include session cookies when the daemon delegates to browser fetch; anonymous calls can use credentials "omit".
   credentials: "include",
   fetch: queuedFetch,
   timeout: SOURCE_REQUEST_TIMEOUT_MS,

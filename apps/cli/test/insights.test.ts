@@ -35,7 +35,7 @@ it("the main Web server serves custom and plugin views directly with shared Web 
     const url = daemon.web.url
     expect(await rpcCall(endpoint, "status")).toMatchObject({ webUrl: url })
     expect((await fetch(`${url}/insights/custom/index.html`, { method: "HEAD" })).status).toBe(200)
-    const catalog = await fetch(`${url}/api/rpc`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web" }, body: JSON.stringify({ method: "app.action", params: { name: "nativeIntegration.getInsights", input: {} } }) })
+    const catalog = await fetch(`${url}/api/rpc`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web" }, body: JSON.stringify({ method: "app.action", params: { name: "daemon.getInsights", input: {} } }) })
     const { result: entries } = await catalog.json() as { result: { id: string, url: string }[] }
     const custom = entries.find(entry => entry.id === "custom")!.url
     const pluginView = entries.find(entry => entry.id === "plugin-view")!.url

@@ -57,7 +57,7 @@ export function createActionCatalog<const Definitions extends readonly ActionSha
   return Object.fromEntries(entries) as ActionCatalog<Definitions>
 }
 
-// Background-to-UI broadcasts: one-to-many, fire-and-forget. Unlike Actions they
+// Daemon-to-UI broadcasts: one-to-many, fire-and-forget. Unlike Actions they
 // carry no caller and expect no result; receivers re-pull authoritative state.
 export interface EventContract<
   Name extends string = string,

@@ -11,7 +11,7 @@ interface Connection {
   }[]
   fetchEnvironment: "browser" | "node"
 }
-export function NativeIntegrationSettings() {
+export function DaemonSettings() {
   const { t } = useI18n()
   const [status, setStatus] = useState<Connection>()
   const [error, setError] = useState("")

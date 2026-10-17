@@ -1,14 +1,13 @@
 # Performance Guideline
 
-Canonical reference for React rendering performance in the extension app.
+Canonical reference for React rendering performance in the daemon-hosted Web app.
 Per-component ownership and memo notes live as comments at the component;
 this file keeps only the measurement workflow and cross-cutting render
-invariants. See `AGENTS.md` (Performance Documentation, Jotai State
-Subscriptions) for documentation policy.
+invariants.
 
 ## Scope
 
-Primary target: the extension app (`app.html`) showing many independently
+Primary target: the Web app (`index.html`) showing many independently
 updating LiveCards inside an animated, sortable board.
 
 Cross-cutting invariants:
@@ -17,7 +16,7 @@ Cross-cutting invariants:
 - A board-level interaction must not render LiveCard content unless that
   content or its visible state changed.
 
-Network latency, source execution, background service performance, and
+Network latency, Source execution, daemon performance, and
 persisted cache policy are separate concerns.
 
 ## Measurement Workflow
@@ -26,9 +25,9 @@ Measure before and after a change with the same board, viewport, loaded
 LiveCard count, and interaction sequence.
 
 - React Scan is opt-in via dynamic import; see
-  `apps/extension/src/entrypoints/app/main.tsx`.
+  `apps/web/src/entrypoints/app/main.tsx`.
 - Profiling requires the user-run dev server with
-  `WXT_ENABLE_REACT_SCAN=true`; do not start a second server.
+  `VITE_ENABLE_REACT_SCAN=true`; do not start a second server.
 - Keep the toolbar enabled; use temporary `onRender` sampling only while
   auditing and remove probes before completing the change.
 - Use render events as a diagnostic signal: valid when updating visible
@@ -50,8 +49,8 @@ Restore any data mutated by an audit.
   (`splitAtom` keyed by `cardId`). Board-only appearance resolves at the
   `DraggableLiveCard` boundary; see
   `components/live-card/draggable-live-card.tsx`.
-- Start the Worker-local LiveCard snapshot read independently of Native routing;
-  only fresh Source execution waits for routing. A loaded snapshot is one
+- Read the daemon LiveCard snapshot before requesting fresh Source data.
+  A loaded snapshot is one
   render unit, including its Source descriptor and items.
 - `DraggableLiveCard` is the manual board/item memo boundary; other
   components rely on React Compiler inference. See the component file.

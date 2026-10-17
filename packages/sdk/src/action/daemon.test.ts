@@ -1,20 +1,18 @@
 import Value from "typebox/value"
 import { describe, expect, it } from "vitest"
-import { backgroundActionContracts } from "./background.js"
+import { daemonActionContracts } from "./daemon.js"
 
-const getStatus = backgroundActionContracts.find(contract => contract.name === "nativeIntegration.getStatus")
-if (!getStatus) throw new Error("nativeIntegration.getStatus contract is missing")
+const getStatus = daemonActionContracts.find(contract => contract.name === "daemon.getStatus")
+if (!getStatus) throw new Error("daemon.getStatus contract is missing")
 
-const getInsights = backgroundActionContracts.find(contract => contract.name === "nativeIntegration.getInsights")
-if (!getInsights) throw new Error("nativeIntegration.getInsights contract is missing")
+const getInsights = daemonActionContracts.find(contract => contract.name === "daemon.getInsights")
+if (!getInsights) throw new Error("daemon.getInsights contract is missing")
 
 function status(): Record<string, unknown> {
   return {
     ready: true,
     capabilities: [],
-    offlineWorkers: [],
     state: "connected",
-    workerId: "worker-1",
   }
 }
 
@@ -35,14 +33,26 @@ const entry = {
   width: 2,
 }
 
-describe("nativeIntegration.getStatus result", () => {
+describe("daemon.getStatus result", () => {
+  it("rejects obsolete browser ownership and Workspace synchronization state", () => {
+    for (const legacy of [
+      { workerId: "browser-worker" },
+      { offlineWorkers: [{ id: "offline", cardIds: ["card"] }] },
+      { workspaceConflict: { revision: 1, local: {}, shared: {} } },
+      { state: "workspaceConflict" },
+      { state: "disabled" },
+    ]) {
+      expect(() => Value.Parse(getStatus.result, { ...status(), ...legacy })).toThrow()
+    }
+  })
+
   it("carries no Insight catalog", () => {
     expect(() => Value.Parse(getStatus.result, status())).not.toThrow()
     expect(() => Value.Parse(getStatus.result, { ...status(), widgets: [entry] })).toThrow()
   })
 })
 
-describe("nativeIntegration.getInsights result", () => {
+describe("daemon.getInsights result", () => {
   it("accepts custom entries without a view and built-in entries with a preset", () => {
     expect(() => Value.Parse(getInsights.result, [{ ...entry, hasData: false }])).not.toThrow()
     const { url: _url, ...builtin } = entry

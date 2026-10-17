@@ -1,6 +1,3 @@
-export {
-  getHostPermissionOrigins,
-} from "./host-permissions"
 export type { SourceIconSettings, SourceIconSource } from "./icon"
 export {
   DEFAULT_SOURCE_ICON_SETTINGS,
@@ -25,13 +22,6 @@ export type { SourceLoadResponse, SourceLoadResult } from "./loader"
 export { loadLiveCard, loadSource, readLiveCardSnapshot } from "./loader"
 export type { SourceParamValues } from "./params"
 export { mergeSourceParamValues, sanitizeSourceParamPatch } from "./params"
-export type { SourcePermissionRequest, SourcePermissionTarget } from "./permissions"
-export {
-  getPermissionOriginLabel,
-  getPermissionRequestForSource,
-  hasSourcePermission,
-  requestSourcePermission,
-} from "./permissions"
 export { getNewsItemsPresentation, getTimelineItemTimes } from "./presentation"
 export {
   isSourceRequestProtected,

@@ -33,10 +33,6 @@ export const PERSISTED_DATA_SLICES = {
     key: "newsnext-device-state",
     scope: "device",
   },
-  secrets: {
-    key: "newsnext-source-secrets",
-    scope: "device",
-  },
 } as const satisfies Record<string, {
   key: string
   scope: "device" | "portable"

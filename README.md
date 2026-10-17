@@ -56,8 +56,12 @@ node apps/cli/dist/cli.js install-native-host chrome --production --create
 ```
 
 The default Source fetch environment is **Browser**. The extension requires access
-to all HTTP/HTTPS sites at installation; no per-site authorization is needed.
-Cookie access remains optional and is requested from the Source card when needed.
+to all HTTP/HTTPS sites through its manifest; it never requests host permissions
+at runtime. The daemon enforces each Source's declarative `capabilities.network`
+allowlist before delegating requests to the browser.
+Cookie access is also declared in the manifest. The extension does not check or
+request permissions at runtime; the daemon selects session reads from Source
+secret declarations.
 For anonymous daemon-side requests, explicitly choose **Node**
 in Settings → CLI. The environment is captured for each Source execution; failed
 browser requests never silently fall back to Node. Request rules and automatic

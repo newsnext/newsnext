@@ -137,8 +137,6 @@ async function execute(name: string, input: Record<string, unknown>, signal: Abo
   const url = new URL(String(input.url))
   if (!["http:", "https:"].includes(url.protocol))
     throw new Error("Only HTTP requests are allowed")
-  if (!await browser.permissions.contains({ origins: [`${url.protocol}//${url.hostname}/*`] }))
-    throw new Error(`Authorize ${url.origin} in the extension popup`)
   const body = typeof input.body === "string" ? Uint8Array.from(atob(input.body), c => c.charCodeAt(0)) : undefined
   const response = await fetch(url, { method: String(input.method), headers: input.headers as [
     string,

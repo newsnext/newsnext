@@ -26,7 +26,7 @@ describe("native wire validation", () => {
     for (const name of ["worker.fetch", "worker.rules", "worker.secrets", "worker.radar"]) {
       expect(parseNativeValue(browserOperationSchema, { name, input: {} }).name).toBe(name)
     }
-    for (const value of [{ name: "board.list", input: {} }, { name: "worker.fetch", input: null }, { type: "action.execute", id: "old", name: "worker.fetch", input: {} }]) {
+    for (const value of [{ name: "board.list", input: {} }, { name: "source.load", input: {} }, { name: "developer.runSource", input: {} }, { name: "worker.fetch", input: null }, { type: "action.execute", id: "old", name: "worker.fetch", input: {} }]) {
       expect(() => parseNativeValue(browserOperationSchema, value)).toThrow()
     }
   })

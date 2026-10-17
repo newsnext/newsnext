@@ -10,7 +10,6 @@ import { useCallback, useRef, useState } from "react"
 import { useSourceParams } from "@/hooks"
 import { useInView } from "@/hooks/use-in-view"
 import { useLiveCardRenderModel } from "@/hooks/use-live-card-render-model"
-import { useSourcePermission } from "@/hooks/use-source-permission"
 import { actions } from "@/lib/actions"
 import { SOURCE_QUERY_OFFSCREEN_RETENTION_MS, SOURCE_QUERY_PRELOAD_MARGIN } from "@/lib/source"
 import {
@@ -58,12 +57,10 @@ function LiveCardContent({ source, target, dragHandleRef }: LiveCardProps) {
     isContentFetching,
     sourceErrorMessage,
     sourceLoginUrl,
-    sourceWorkerTakeover,
     refetch,
   } = useLiveCardRenderModel({ cardId, source })
   const {
     hasParams,
-    savedParams,
     draftParams,
     validation,
     isDirty,
@@ -75,10 +72,6 @@ function LiveCardContent({ source, target, dragHandleRef }: LiveCardProps) {
     params: displaySource.params,
     initialValues: displaySource.paramsValue,
   })
-  const {
-    missingPermission,
-    requestPermission,
-  } = useSourcePermission(displaySource, savedParams)
   const handleFlip = useCallback(() => {
     setIsFlipped(prev => !prev)
   }, [])
@@ -135,14 +128,7 @@ function LiveCardContent({ source, target, dragHandleRef }: LiveCardProps) {
         isContentFetching={isContentFetching}
         sourceErrorMessage={sourceErrorMessage}
         sourceLoginUrl={sourceLoginUrl}
-        sourcePermissionRequest={missingPermission}
-        sourceWorkerTakeover={sourceWorkerTakeover}
         onRefresh={() => void refetch()}
-        onRequestPermission={async () => {
-          const granted = await requestPermission()
-          if (granted) await refetch()
-          return granted
-        }}
         onFlip={handleFlip}
         dragHandleRef={isFlipped ? undefined : dragHandleRef}
       />

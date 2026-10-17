@@ -79,7 +79,7 @@ const lines = [
   "checkout after changing an action contract. Call actions as",
   "`client.actions.<domain>.<method>(input, options)` inside `newsnext eval`;",
   "the evaluated script receives a preconfigured `client` variable.",
-  "This catalog covers `client.actions.*` and background events; `status`,",
+  "This catalog covers `client.actions.*` and daemon events; `status`,",
   "`history.*`, `liveCards.data`, `liveWidgets.data`, `run`, and `fetch` are",
   "documented in sdk.md.",
   "`{…}` marks a TypeScript-only result shape: see the matching type in",

@@ -119,8 +119,7 @@ var NewsNextClient = class {
     return this.call({
       method: "actions.execute",
       name,
-      input,
-      workerId: options.workerId ?? this.options.workerId
+      input
     }, options);
   }
   queryHistory(query, options) {
@@ -288,10 +287,7 @@ var NewsNextClient = class {
   };
   actions = Object.assign(createActionsClient((name, input, options = {}) => this.executeAction(name, input, options)), {
     list: (options = {}) => {
-      return this.call({
-        method: "actions.list",
-        workerId: options.workerId ?? this.options.workerId
-      }, options);
+      return this.call({ method: "actions.list" }, options);
     },
     execute: (name, input, options = {}) => {
       return this.executeAction(name, input, options);

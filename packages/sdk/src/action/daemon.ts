@@ -1,6 +1,6 @@
-import type { ConnectedFetchInput, FetchResponse, NativeIntegrationStatus, ResolvedRadarSuggestion, RunDeveloperSourceInput, RunDeveloperSourceOutput, SourceLoadResponse } from "../models/index.js"
+import type { ConnectedFetchInput, DaemonStatus, FetchResponse, ResolvedRadarSuggestion, RunDeveloperSourceInput, RunDeveloperSourceOutput, SourceLoadResponse } from "../models/index.js"
 import Type from "typebox"
-import { insightCatalogEntrySchema, logEntrySchema, logsSetLevelParamsSchema, longTaskProgressSchema, offlineWorkerSchema } from "../native-protocol.js"
+import { insightCatalogEntrySchema, logEntrySchema, logsSetLevelParamsSchema } from "../native-protocol.js"
 import { defineActionContract } from "./definition.js"
 import { EmptyObject, Identifier, RecordValue, stringEnum } from "./schema.js"
 
@@ -17,39 +17,11 @@ const SourceSnapshotResult = Type.Unsafe<SourceLoadResponse | null>(Type.Union([
   Type.Null(),
 ]))
 
-const WorkspaceSummaryResult = Type.Object({
-  boards: Type.Integer({ minimum: 0 }),
-  liveCards: Type.Integer({ minimum: 0 }),
-  liveWidgets: Type.Integer({ minimum: 0 }),
-}, { additionalProperties: false })
-
-const NativeIntegrationStatusResult = Type.Unsafe<NativeIntegrationStatus>(Type.Object({
+const DaemonStatusResult = Type.Unsafe<DaemonStatus>(Type.Object({
   ready: Type.Boolean(),
-  initialization: Type.Optional(longTaskProgressSchema),
-  workspaceConflict: Type.Optional(Type.Object({
-    revision: Type.Integer({ minimum: 0 }),
-    local: WorkspaceSummaryResult,
-    shared: WorkspaceSummaryResult,
-  }, { additionalProperties: false })),
   daemonVersion: Type.Optional(Type.String()),
   capabilities: Type.Array(Type.String()),
-  offlineWorkers: Type.Array(offlineWorkerSchema),
-  connectionError: Type.Optional(Type.Object({
-    code: Type.Optional(Type.String()),
-    message: Type.String(),
-  }, { additionalProperties: false })),
-  state: stringEnum([
-    "disabled",
-    "connected",
-    "connecting",
-    "workspaceConflict",
-    "hostNotInstalled",
-    "protocolIncompatible",
-    "serviceNotRunning",
-    "daemonStartFailed",
-    "workerConflict",
-  ] as const),
-  workerId: Identifier,
+  state: stringEnum(["connected", "serviceNotRunning"] as const),
   insightServerOrigin: Type.Optional(Type.String()),
 }, { additionalProperties: false }))
 
@@ -77,7 +49,7 @@ const FetchParams = Type.Unsafe<ConnectedFetchInput>(Type.Object({
 const developerFetchAction = defineActionContract({
   name: "developer.fetch",
   kind: "command",
-  description: "Fetch an HTTP(S) URL through the connected browser for Source development.",
+  description: "Fetch an HTTP(S) URL through the daemon's selected fetch environment for Source development.",
   params: FetchParams,
   result: Type.Unsafe<FetchResponse>(Type.Object({
     body: Type.String(),
@@ -143,7 +115,7 @@ const radarResolveSuggestionsAction = defineActionContract({
 const sourceLoadAction = defineActionContract({
   name: "source.load",
   kind: "command",
-  description: "Load one configured Source through the background runtime.",
+  description: "Load one configured Source through the daemon Source runtime.",
   params: Type.Object({
     params: Type.Optional(RecordValue),
     requestId: Type.Optional(Identifier),
@@ -155,37 +127,37 @@ const sourceLoadAction = defineActionContract({
 const sourceCancelAction = defineActionContract({
   name: "source.cancel",
   kind: "command",
-  description: "Cancel an active background Source load.",
+  description: "Cancel an active daemon Source load.",
   params: Type.Object({ requestId: Identifier }, { additionalProperties: false }),
   result: EmptyObject,
 })
 
-const nativeIntegrationGetStatusAction = defineActionContract({
-  name: "nativeIntegration.getStatus",
+const daemonGetStatusAction = defineActionContract({
+  name: "daemon.getStatus",
   kind: "query",
   description: "Get the local NewsNext CLI connection status.",
   params: EmptyObject,
-  result: NativeIntegrationStatusResult,
+  result: DaemonStatusResult,
 })
 
-const nativeIntegrationGetInsightsAction = defineActionContract({
-  name: "nativeIntegration.getInsights",
+const daemonGetInsightsAction = defineActionContract({
+  name: "daemon.getInsights",
   kind: "query",
   description: "List the renderable Insight definitions the daemon last published, including their entry URLs.",
   params: EmptyObject,
   result: Type.Array(insightCatalogEntrySchema),
 })
 
-const nativeIntegrationGetLogsAction = defineActionContract({
-  name: "nativeIntegration.getLogs",
+const daemonGetLogsAction = defineActionContract({
+  name: "daemon.getLogs",
   kind: "query",
   description: "Get recent NewsNext CLI service logs.",
   params: EmptyObject,
   result: Type.Array(logEntrySchema),
 })
 
-const nativeIntegrationSetLogLevelAction = defineActionContract({
-  name: "nativeIntegration.setLogLevel",
+const daemonSetLogLevelAction = defineActionContract({
+  name: "daemon.setLogLevel",
   kind: "mutation",
   description: "Set the NewsNext CLI service log level (off disables logging entirely).",
   params: logsSetLevelParamsSchema,
@@ -208,60 +180,12 @@ const liveCardReadSnapshotAction = defineActionContract({
   result: SourceSnapshotResult,
 })
 
-const nativeIntegrationSetEnabledAction = defineActionContract({
-  name: "nativeIntegration.setEnabled",
-  kind: "mutation",
-  description: "Enable or disable the local NewsNext CLI connection on this device.",
-  params: Type.Object({
-    enabled: Type.Boolean(),
-  }, { additionalProperties: false }),
-  result: NativeIntegrationStatusResult,
-})
-
-const nativeIntegrationResolveWorkspaceAction = defineActionContract({
-  name: "nativeIntegration.resolveWorkspace",
-  kind: "mutation",
-  description: "Resolve local and shared Workspace differences before synchronization. Overwrite replaces shared data, merge keeps shared conflicts, discard uses shared data.",
-  params: Type.Object({
-    resolution: stringEnum(["overwrite", "merge", "discard"] as const),
-    expectedRevision: Type.Integer({ minimum: 0 }),
-  }, { additionalProperties: false }),
-  result: NativeIntegrationStatusResult,
-})
-
-const nativeIntegrationRestartAction = defineActionContract({
-  name: "nativeIntegration.restart",
-  kind: "mutation",
-  description: "Restart the local NewsNext CLI service. The connection drops and reconnects automatically.",
-  params: EmptyObject,
-  result: EmptyObject,
-})
-
-const nativeIntegrationRegenerateIdentityAction = defineActionContract({
-  name: "nativeIntegration.regenerateIdentity",
-  kind: "mutation",
-  description: "Generate a new Worker identity and reconnect this browser.",
-  params: EmptyObject,
-  result: NativeIntegrationStatusResult,
-})
-
-const nativeIntegrationTakeOverAction = defineActionContract({
-  name: "nativeIntegration.takeOver",
-  kind: "mutation",
-  description: "Reassign selected LiveCards from an offline Worker to this Worker.",
-  params: Type.Object({
-    cardIds: Type.Array(Identifier, { minItems: 1, uniqueItems: true }),
-    workerId: Identifier,
-  }, { additionalProperties: false }),
-  result: NativeIntegrationStatusResult,
-})
-
 function validateFetch(input: ConnectedFetchInput): void {
-  if (!isExtensionFetchUrl(input.url)) {
+  if (!isSourceFetchUrl(input.url)) {
     throw new Error("Fetch URL must be HTTP(S) without embedded credentials")
   }
   const method = input.method.toUpperCase()
-  if (!isExtensionFetchMethod(method)) throw new Error("Fetch method is invalid or unsupported")
+  if (!isSourceFetchMethod(method)) throw new Error("Fetch method is invalid or unsupported")
   for (const [name, value] of input.headers) {
     if (!isHttpToken(name) || /[\r\n]/.test(value)) {
       throw new Error("'headers' contains an invalid HTTP header")
@@ -292,7 +216,7 @@ function validateFetch(input: ConnectedFetchInput): void {
   }
 }
 
-function isExtensionFetchUrl(value: string): boolean {
+function isSourceFetchUrl(value: string): boolean {
   try {
     const url = new URL(value)
     return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password
@@ -301,7 +225,7 @@ function isExtensionFetchUrl(value: string): boolean {
   }
 }
 
-function isExtensionFetchMethod(value: string): boolean {
+function isSourceFetchMethod(value: string): boolean {
   return isHttpToken(value) && !["CONNECT", "TRACE", "TRACK"].includes(value)
 }
 
@@ -309,21 +233,16 @@ function isHttpToken(value: string): boolean {
   return /^[!#$%&'*+.^\w`|~-]+$/.test(value)
 }
 
-export const backgroundActionContracts = [
+export const daemonActionContracts = [
   developerFetchAction,
   developerRunSourceAction,
   radarResolveSuggestionsAction,
   sourceLoadAction,
   sourceCancelAction,
-  nativeIntegrationGetStatusAction,
-  nativeIntegrationGetInsightsAction,
-  nativeIntegrationGetLogsAction,
-  nativeIntegrationSetLogLevelAction,
+  daemonGetStatusAction,
+  daemonGetInsightsAction,
+  daemonGetLogsAction,
+  daemonSetLogLevelAction,
   liveCardLoadAction,
   liveCardReadSnapshotAction,
-  nativeIntegrationSetEnabledAction,
-  nativeIntegrationResolveWorkspaceAction,
-  nativeIntegrationRestartAction,
-  nativeIntegrationRegenerateIdentityAction,
-  nativeIntegrationTakeOverAction,
 ] as const

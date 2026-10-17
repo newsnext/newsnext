@@ -20,7 +20,6 @@ const response = <T extends TProperties>(properties: T) => Type.Object(propertie
 const strings = Type.Array(text)
 
 export const workerSchema = object({ id, browser: id, extensionVersion: id })
-export const offlineWorkerSchema = response({ id, cardIds: Type.Array(id, { minItems: 1, uniqueItems: true }) })
 export const longTaskProgressSchema = response({
   id: text,
   label: text,
@@ -189,7 +188,6 @@ export function parseLogs(value: unknown): LogEntry[] {
 }
 
 export type Worker = Static<typeof workerSchema>
-export type OfflineWorker = Static<typeof offlineWorkerSchema>
 export type LongTaskProgress = Static<typeof longTaskProgressSchema>
 export type InsightCatalogEntry = Static<typeof insightCatalogEntrySchema>
 export type LogLevel = Static<typeof logLevelSchema>
