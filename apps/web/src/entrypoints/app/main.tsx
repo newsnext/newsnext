@@ -46,18 +46,6 @@ async function renderApp(): Promise<void> {
     initializeSettingsStorage(),
   ])
 
-  // React Scan is dev-only and must load before the React root mounts.
-  if (
-    import.meta.env.DEV
-      && import.meta.env.VITE_ENABLE_REACT_SCAN === "true"
-  ) {
-    const { scan } = await import("react-scan")
-    scan({
-      showToolbar: true,
-      trackUnnecessaryRenders: true,
-    })
-  }
-
   const rootElement = document.getElementById("root")!
   renderPersistentReactRoot(rootElement, <App />)
 }

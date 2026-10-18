@@ -28,6 +28,9 @@ const host = await import(pathToFileURL(join(resources, "app", "daemon", "host.j
 assert.equal(typeof host.configFor, "function")
 assert.equal(typeof host.RpcPeer.connect, "function")
 assert.ok((await readFile(join(resources, "app", "desktop-bridge.js"))).length > 0, "Desktop RPC bridge is missing")
+if (process.platform === "darwin") {
+  assert.ok((await readFile(join(resources, "app", "native", "webview-preferences.dylib"))).length > 0, "Desktop WebView preferences library is missing")
+}
 const html = await readFile(join(resources, "app", "daemon", "web", "index.html"), "utf8")
 assert.ok(html.includes("<html"), "Desktop local Web entrypoint is missing")
 for (const match of html.matchAll(/(?:src|href)="(\/[^"?#]+)"/g)) {

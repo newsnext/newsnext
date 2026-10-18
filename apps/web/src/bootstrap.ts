@@ -24,6 +24,14 @@ async function mount(): Promise<void> {
     await import("./entrypoints/app/main")
 }
 async function start(): Promise<void> {
+  // Install the DevTools hook before importing React or any renderer.
+  if (import.meta.env.DEV && import.meta.env.VITE_ENABLE_REACT_SCAN === "true") {
+    const { scan } = await import("react-scan")
+    scan({
+      showToolbar: true,
+    })
+  }
+
   if (isDesktop()) {
     const connection = await window.__NEWSNEXT_DESKTOP__
     if (!connection) throw new Error("Desktop connection is unavailable")

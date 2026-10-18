@@ -25,9 +25,15 @@ Measure before and after a change with the same board, viewport, loaded
 LiveCard count, and interaction sequence.
 
 - React Scan is opt-in via dynamic import; see
-  `apps/web/src/entrypoints/app/main.tsx`.
-- Profiling requires the user-run dev server with
+  `apps/web/src/bootstrap.ts`. Initialize it before importing React or any
+  renderer, including the connection screen and Radar popup.
+- Browser profiling uses the existing dev server with
   `VITE_ENABLE_REACT_SCAN=true`; do not start a second server.
+  If the daemon uses a custom port, also set `NEWSNEXT_WEB_PORT` so the Vite
+  proxy connects to the same daemon (default: 7332).
+- Desktop profiling uses a development frontend build with the same flag
+  inside the desktop bundle. Retain `views://web` and native RPC so the
+  measurement exercises the actual desktop renderer and transport.
 - Keep the toolbar enabled; use temporary `onRender` sampling only while
   auditing and remove probes before completing the change.
 - Use render events as a diagnostic signal: valid when updating visible
@@ -70,6 +76,13 @@ Restore any data mutated by an audit.
 - Board cards observe their resting list slots for viewport deferral, not the
   animated inner card. Offscreen entrance positions must not postpone content
   mounting until halfway through navigation.
+- LiveCard details mount on the first flip, then remain mounted for the
+  lifetime of that card's content to preserve unfinished edits. Scrolling a
+  new card into view must not mount its hidden settings form.
+- News item popover content and preview dialogs mount on first use, then
+  remain mounted for their row's lifetime so closing animations can finish.
+  A newly visible row must not initialize an unopened preview dialog or its
+  keyboard handlers.
 - Keep the frontend Application Data mirror read-only with no optimistic
   writes; suppress mirrored-storage echoes against each adapter's own
   snapshot only. See `lib/application` storage subscription.
@@ -103,3 +116,9 @@ Before completing React performance work:
   as measured.
 - React Scan adds dev overhead; compare relative results under the same
   instrumentation, never as production durations.
+- Measure Safari and the desktop WKWebView independently on the same display.
+  The macOS host disables WebKit's private
+  `PreferPageRenderingUpdatesNear60FPSEnabled` preference after creating the
+  WebView, with selector checks and a system-default fallback. Safari's own
+  feature flags do not configure the desktop WebView. This is a private API
+  integration intended for direct distribution, not Mac App Store submission.

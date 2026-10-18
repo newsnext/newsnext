@@ -8,7 +8,12 @@ export default {
       entrypoint: "src/index.ts",
       minify: true,
     },
-    copy: { ".generated/runtime": "daemon", ".generated/tray.png": "tray.png", ".generated/bridge.js": "desktop-bridge.js" },
+    copy: {
+      ".generated/runtime": "daemon",
+      ".generated/tray.png": "tray.png",
+      ".generated/bridge.js": "desktop-bridge.js",
+      ".generated/native": "native",
+    },
     mac: { bundleCEF: false, icons: ".generated/icon.iconset", createDmg: false },
     win: { bundleCEF: false, icon: ".generated/icon.png" },
     linux: { bundleCEF: false, icon: ".generated/icon.png" },

@@ -9,6 +9,7 @@ import { DesktopDaemon } from "./daemon.ts"
 import { desktopPausePath, isWebServerChange, pauseDesktop } from "./host.ts"
 import { desktopInstance } from "./instance.ts"
 import { desktopNavigationRules, desktopPreload, externalUrl } from "./navigation.ts"
+import { enableHighRefreshRate } from "./webview-preferences.ts"
 import { WindowReadiness } from "./window-readiness.ts"
 import { restoreFrame, restoreZoom } from "./window-state.ts"
 
@@ -106,6 +107,7 @@ function showWindow(): BrowserWindow {
       rpc,
       url: "views://web/index.html",
     })
+    enableHighRefreshRate(PATHS.RESOURCES_FOLDER)
     current = window
     windowReadiness = readiness
     readiness.start()

@@ -8,10 +8,11 @@
   },
   "scripts": {
     "prepare:desktop": "bun run --bun electrobun prepare",
-    "dev": "bun run prepare:desktop && bun scripts/icons.ts && bun scripts/bridge.ts && bun scripts/runtime.ts && bun run --bun electrobun dev",
-    "build": "bun run prepare:desktop && bun scripts/icons.ts && bun scripts/bridge.ts && bun scripts/runtime.ts && bun run --bun electrobun build --env=stable && bun scripts/dmg.ts",
+    "prepare:assets": "bun run prepare:desktop && bun scripts/icons.ts && bun scripts/native.ts && bun scripts/bridge.ts && bun scripts/runtime.ts",
+    "dev": "bun run prepare:assets && bun run --bun electrobun dev",
+    "build": "bun run prepare:assets && bun run --bun electrobun build --env=stable && bun scripts/dmg.ts",
     "typecheck": "bun run prepare:desktop && bun check",
-    "build:dev": "bun run prepare:desktop && bun scripts/icons.ts && bun scripts/bridge.ts && bun scripts/runtime.ts && bun run --bun electrobun build --env=dev",
+    "build:dev": "bun run prepare:assets && bun run --bun electrobun build --env=dev",
     "verify:build": "bun scripts/verify.ts"
   },
   "dependencies": {

@@ -49,6 +49,7 @@ function LiveCardContent({ source, target, dragHandleRef }: LiveCardProps) {
   const setLiveCardPatch = useSetAtom(setLiveCardPatchAtom)
   const resetLocalParams = useSetAtom(resetLiveCardParamsAtom)
   const [isFlipped, setIsFlipped] = useState(false)
+  const [hasOpenedDetails, setHasOpenedDetails] = useState(false)
   const cardId = target.kind === "card" ? target.cardId : undefined
   const {
     source: displaySource,
@@ -75,6 +76,7 @@ function LiveCardContent({ source, target, dragHandleRef }: LiveCardProps) {
     initialValues: displaySource.paramsValue,
   })
   const handleFlip = useCallback(() => {
+    setHasOpenedDetails(true)
     setIsFlipped(prev => !prev)
   }, [])
 
@@ -137,26 +139,29 @@ function LiveCardContent({ source, target, dragHandleRef }: LiveCardProps) {
         onFlip={handleFlip}
         dragHandleRef={isFlipped ? undefined : dragHandleRef}
       />
-      <LiveCardBack
-        source={displaySource}
-        target={target}
-        draftSourceParams={draftParams}
-        hasSourceParams={hasParams}
-        hasSourceParamChanges={isDirty}
-        sourceParamValidation={validation}
-        onSourceParamChange={updateDraftParam}
-        onSaveSourceParams={handleSaveSourceParams}
-        onResetSourceParams={handleResetSourceParams}
-        onDiscardSourceParams={discardDraftParams}
-        onSaveSourceMeta={handleSaveSourceMeta}
-        onResetSourceMeta={target.kind === "card"
-          ? async () => {
-            await actions.liveCard.resetMetadata({ cardId: target.cardId })
-          }
-          : undefined}
-        onFlip={handleFlip}
-        dragHandleRef={isFlipped ? dragHandleRef : undefined}
-      />
+      {/* Keep visited details mounted so flipping back preserves unfinished edits. */}
+      {hasOpenedDetails && (
+        <LiveCardBack
+          source={displaySource}
+          target={target}
+          draftSourceParams={draftParams}
+          hasSourceParams={hasParams}
+          hasSourceParamChanges={isDirty}
+          sourceParamValidation={validation}
+          onSourceParamChange={updateDraftParam}
+          onSaveSourceParams={handleSaveSourceParams}
+          onResetSourceParams={handleResetSourceParams}
+          onDiscardSourceParams={discardDraftParams}
+          onSaveSourceMeta={handleSaveSourceMeta}
+          onResetSourceMeta={target.kind === "card"
+            ? async () => {
+              await actions.liveCard.resetMetadata({ cardId: target.cardId })
+            }
+            : undefined}
+          onFlip={handleFlip}
+          dragHandleRef={isFlipped ? dragHandleRef : undefined}
+        />
+      )}
     </FlipAnimate>
   )
 }

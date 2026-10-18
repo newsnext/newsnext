@@ -51,7 +51,9 @@ export function NewsItemLink({
   const itemLinkRef = useRef<HTMLAnchorElement>(null)
   const entranceAnimationsRef = useRef<Animation[]>([])
   const [popoverOpen, setPopoverOpen] = useState(false)
+  const [hasOpenedPopover, setHasOpenedPopover] = useState(false)
   const [previewDialogOpen, setPreviewDialogOpen] = useState(false)
+  const [hasOpenedPreviewDialog, setHasOpenedPreviewDialog] = useState(false)
   const [activePreviewIndex, setActivePreviewIndex] = useState(previewIndex)
   const activeItem = previewItems?.[activePreviewIndex] ?? item
   const activeAnnotation = previewAnnotations?.[activePreviewIndex]
@@ -91,6 +93,7 @@ export function NewsItemLink({
     // Same reset as item navigation: never inherit another item's carousel position.
     setPictureIndex(0)
     setPopoverOpen(false)
+    setHasOpenedPreviewDialog(true)
     setPreviewDialogOpen(true)
   }
 
@@ -110,7 +113,10 @@ export function NewsItemLink({
             eventDetails.cancel()
             return
           }
-          if (open) setHistory(undefined)
+          if (open) {
+            setHistory(undefined)
+            setHasOpenedPopover(true)
+          }
           setPopoverOpen(open)
         }}
       >
@@ -154,53 +160,58 @@ export function NewsItemLink({
             )}
           />
         </a>
-        <PopoverContent
-          side="left"
-          align="start"
-          alignOffset={0}
-          ref={overlayScrollbarsRef}
-          className="max-h-96 gap-2 overflow-y-auto"
-          initialFocus={false}
-          finalFocus={false}
-        >
-          <NewsItemPreview
-            item={item}
-            rankingHistory={history?.url === item.url ? history : undefined}
-            currentPosition={previewIndex + 1}
-            pictureIndex={pictureIndex}
-            onPictureIndexChange={setPictureIndex}
-            onOpen={openPreviewDialog}
-          />
-        </PopoverContent>
+        {/* Mount previews on first use, then retain them for closing animations. */}
+        {hasOpenedPopover && (
+          <PopoverContent
+            side="left"
+            align="start"
+            alignOffset={0}
+            ref={overlayScrollbarsRef}
+            className="max-h-96 gap-2 overflow-y-auto"
+            initialFocus={false}
+            finalFocus={false}
+          >
+            <NewsItemPreview
+              item={item}
+              rankingHistory={history?.url === item.url ? history : undefined}
+              currentPosition={previewIndex + 1}
+              pictureIndex={pictureIndex}
+              onPictureIndexChange={setPictureIndex}
+              onOpen={openPreviewDialog}
+            />
+          </PopoverContent>
+        )}
       </Popover>
-      <NewsItemPreviewDialog
-        item={activeItem}
-        rankingHistory={history?.url === activeItem.url ? history : undefined}
-        currentPosition={activePreviewIndex + 1}
-        open={previewDialogOpen}
-        index={pictureIndex}
-        onIndexChange={setPictureIndex}
-        onClose={(origin) => {
-          setPreviewDialogOpen(false)
-          entranceAnimationsRef.current.forEach(animation => animation.cancel())
-          entranceAnimationsRef.current = []
-          const link = activeItem.url === item.url
-            ? itemLinkRef.current
-            : itemLinkRef.current?.closest("[data-live-card-id]")
-                ?.querySelector<HTMLAnchorElement>(`a[data-news-item][href="${CSS.escape(activeItem.url)}"]`)
-          const content = link?.querySelector<HTMLElement>("[data-news-item-content]")
-          if (content && origin) entranceAnimationsRef.current = animateNewsItemReturn(content, origin)
-        }}
-        annotation={activeAnnotation}
-        annotationSuffix={activeAnnotationSuffix}
-        markScale={markScale}
-        onPreviousItem={canNavigateItems && activePreviewIndex > 0
-          ? () => navigateToItem(activePreviewIndex - 1)
-          : undefined}
-        onNextItem={canNavigateItems && activePreviewIndex < previewItems.length - 1
-          ? () => navigateToItem(activePreviewIndex + 1)
-          : undefined}
-      />
+      {hasOpenedPreviewDialog && (
+        <NewsItemPreviewDialog
+          item={activeItem}
+          rankingHistory={history?.url === activeItem.url ? history : undefined}
+          currentPosition={activePreviewIndex + 1}
+          open={previewDialogOpen}
+          index={pictureIndex}
+          onIndexChange={setPictureIndex}
+          onClose={(origin) => {
+            setPreviewDialogOpen(false)
+            entranceAnimationsRef.current.forEach(animation => animation.cancel())
+            entranceAnimationsRef.current = []
+            const link = activeItem.url === item.url
+              ? itemLinkRef.current
+              : itemLinkRef.current?.closest("[data-live-card-id]")
+                  ?.querySelector<HTMLAnchorElement>(`a[data-news-item][href="${CSS.escape(activeItem.url)}"]`)
+            const content = link?.querySelector<HTMLElement>("[data-news-item-content]")
+            if (content && origin) entranceAnimationsRef.current = animateNewsItemReturn(content, origin)
+          }}
+          annotation={activeAnnotation}
+          annotationSuffix={activeAnnotationSuffix}
+          markScale={markScale}
+          onPreviousItem={canNavigateItems && activePreviewIndex > 0
+            ? () => navigateToItem(activePreviewIndex - 1)
+            : undefined}
+          onNextItem={canNavigateItems && activePreviewIndex < previewItems.length - 1
+            ? () => navigateToItem(activePreviewIndex + 1)
+            : undefined}
+        />
+      )}
     </>
   )
 }
