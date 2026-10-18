@@ -9,9 +9,9 @@ import { readRadarPageParamValues, readRadarPageSelections } from "../radar"
 
 type Port = ReturnType<typeof browser.runtime.connectNative>
 let port: Port | undefined
-let ready: Promise<void> | undefined
-let resolveReady: (() => void) | undefined
-let rejectReady: ((error: Error) => void) | undefined
+let ready: ReturnType<typeof Promise.withResolvers<void>> | undefined
+let reconnectTimer: ReturnType<typeof setTimeout> | undefined
+let reconnectDelay = 0
 let counter = 0
 const pending = new Map<string, {
   resolve: (value: unknown) => void
@@ -22,11 +22,9 @@ const active = new Map<string, AbortController>()
 const chunks = new NativeMessageChunkAssembler(30000)
 function reset(error = new Error("Browser Worker disconnected")): void {
   port = undefined
+  ready?.reject(error)
   ready = undefined
   chunks.clear()
-  rejectReady?.(error)
-  resolveReady = undefined
-  rejectReady = undefined
   for (const request of pending.values()) {
     clearTimeout(request.timer)
     request.reject(error)
@@ -35,15 +33,31 @@ function reset(error = new Error("Browser Worker disconnected")): void {
   for (const controller of active.values())
     controller.abort()
   active.clear()
+  clearTimeout(reconnectTimer)
+  reconnectTimer = setTimeout(() => {
+    void connect().catch(console.error)
+  }, reconnectDelay)
+  reconnectDelay = reconnectDelay === 0 ? 250 : Math.min(reconnectDelay * 2, 30000)
+  // Alarms survive suspension of the extension service worker.
   void browser.alarms.create("reconnect", { delayInMinutes: 0.5 })
 }
 async function connect(): Promise<void> {
   if (ready)
-    return ready
-  ready = new Promise((resolve, reject) => {
-    resolveReady = resolve
-    rejectReady = reject
+    return ready.promise
+  clearTimeout(reconnectTimer)
+  reconnectTimer = undefined
+  const connecting = Promise.withResolvers<void>()
+  ready = connecting
+  void initializeConnection().catch((error) => {
+    if (ready !== connecting)
+      return
+    const connection = port
+    reset(error instanceof Error ? error : new Error(String(error)))
+    connection?.disconnect()
   })
+  return connecting.promise
+}
+async function initializeConnection(): Promise<void> {
   const connection = browser.runtime.connectNative(import.meta.env.DEV ? "app.newsnext.app.host.dev" : "app.newsnext.app.host")
   port = connection
   connection.onDisconnect.addListener(() => {
@@ -59,23 +73,29 @@ async function connect(): Promise<void> {
     })
   })
   const stored = await browser.storage.local.get("workerId")
+  if (port !== connection)
+    return
   const workerId = typeof stored.workerId === "string" ? stored.workerId : crypto.randomUUID()
-  await browser.storage.local.set({ workerId })
+  if (typeof stored.workerId !== "string")
+    await browser.storage.local.set({ workerId })
+  if (port !== connection)
+    return
   connection.postMessage({ type: "hello", protocolVersion: 42, worker: { id: workerId, browser: import.meta.env.BROWSER, extensionVersion: browser.runtime.getManifest().version } })
-  return ready
 }
 async function receive(connection: Port, raw: unknown): Promise<void> {
+  if (port !== connection)
+    return
   const assembly = chunks.accept(raw)
   if (!assembly.complete)
     return
   const value = assembly.value as {
     type?: string
-    code?: string
     message?: Record<string, unknown> | string
-    messageText?: string
   }
   if (value.type === "ready") {
-    resolveReady?.()
+    reconnectDelay = 0
+    void browser.alarms.clear("reconnect")
+    ready?.resolve()
     void refreshBadge()
     return
   }
@@ -184,6 +204,9 @@ async function refreshBadge(): Promise<void> {
     await browser.action.setBadgeBackgroundColor({ tabId: tab.id, color: "#ef4444" })
 }
 export default defineBackground(() => {
+  browser.runtime.onStartup.addListener(() => {
+    void connect().catch(console.error)
+  })
   browser.tabs.onActivated.addListener(() => {
     void refreshBadge()
   })
@@ -191,8 +214,9 @@ export default defineBackground(() => {
     if (change.url || change.title || change.status === "complete")
       void refreshBadge()
   })
-  browser.alarms.onAlarm.addListener(() => {
-    void connect().catch(console.error)
+  browser.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === "reconnect")
+      void connect().catch(console.error)
   })
   browser.runtime.onMessage.addListener((message: unknown, sender) => {
     if (sender.id !== browser.runtime.id || sender.url?.split("?")[0] !== browser.runtime.getURL("/popup.html"))
