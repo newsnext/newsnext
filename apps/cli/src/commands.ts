@@ -1,7 +1,7 @@
 import type { ArgsDef, CommandDef } from "citty"
 import { parseArgs } from "node:util"
+import { DAEMON_VERSION } from "@newsnext/daemon/config"
 import { defineCommand } from "citty"
-import { DAEMON_VERSION } from "./config.ts"
 
 const connection = {
   "config-dir": { type: "string", description: "Connect to an App configuration directory", valueHint: "PATH" },

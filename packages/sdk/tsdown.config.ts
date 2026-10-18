@@ -12,6 +12,7 @@ export default defineConfig({
     "source/registry/index": "src/source/registry/index.ts",
     "source/runtime/index": "src/source/runtime/index.ts",
     "source/local/index": "src/source/local/index.ts",
+    "source/local/runtime": "src/source/local/runtime.ts",
     "schemas/index": "src/schemas/index.ts",
     "native-protocol": "src/native-protocol.ts",
     "action/index": "src/action/index.ts",

@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto"
 import { resolve } from "node:path"
 import { PassThrough, Writable } from "node:stream"
+import { configFor } from "@newsnext/daemon/config"
+import { encodeFrame, FrameDecoder } from "@newsnext/daemon/framing"
+import { launcherText } from "@newsnext/daemon/launcher"
+import { PROTOCOL_VERSION } from "@newsnext/sdk/native-protocol"
 import { expect, it } from "vitest"
-import { configFor } from "../src/config.ts"
-import { encodeFrame, FrameDecoder } from "../src/framing.ts"
-import { launcherText, manifestPath, nativeManifest } from "../src/install.ts"
+import { fixture } from "../../daemon/test/helpers.ts"
+import { manifestPath, nativeManifest } from "../src/install.ts"
 import { nativeHost, nativeWrite } from "../src/native.ts"
-import { PROTOCOL_VERSION } from "../vendor/native-protocol.ts"
-import { fixture } from "./helpers.ts"
 
 it("native chunks reconstruct large Unicode messages within browser frame limits", async () => {
   const frames: unknown[] = []

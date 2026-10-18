@@ -8,16 +8,18 @@
   },
   "scripts": {
     "prepare:desktop": "bun run --bun electrobun prepare",
-    "dev": "bun run prepare:desktop && bun scripts/icons.ts && bun scripts/bridge.ts && bun run --bun electrobun dev",
-    "build": "bun run prepare:desktop && bun scripts/icons.ts && bun scripts/bridge.ts && bun run --bun electrobun build --env=stable && bun scripts/dmg.ts",
+    "dev": "bun run prepare:desktop && bun scripts/icons.ts && bun scripts/bridge.ts && bun scripts/runtime.ts && bun run --bun electrobun dev",
+    "build": "bun run prepare:desktop && bun scripts/icons.ts && bun scripts/bridge.ts && bun scripts/runtime.ts && bun run --bun electrobun build --env=stable && bun scripts/dmg.ts",
     "typecheck": "bun run prepare:desktop && bun check",
-    "build:dev": "bun run prepare:desktop && bun scripts/icons.ts && bun scripts/bridge.ts && bun run --bun electrobun build --env=dev",
+    "build:dev": "bun run prepare:desktop && bun scripts/icons.ts && bun scripts/bridge.ts && bun scripts/runtime.ts && bun run --bun electrobun build --env=dev",
     "verify:build": "bun scripts/verify.ts"
   },
   "dependencies": {
-    "@newsnext/application": "workspace:*"
+    "@newsnext/application": "workspace:*",
+    "@newsnext/daemon": "workspace:*"
   },
   "devDependencies": {
+    "@newsnext/cli": "workspace:*",
     "@types/bun": "^1.4.3",
     "electrobun": "2.0.3-beta.27",
     "sharp": "0.35.5"

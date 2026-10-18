@@ -2,16 +2,15 @@
 import type { CommandArgs, CommandHandler, CommandHandlers } from "./commands.ts"
 import { Buffer } from "node:buffer"
 import { once } from "node:events"
-import { homedir } from "node:os"
 import { join, resolve } from "node:path"
 import process from "node:process"
 import { fileURLToPath } from "node:url"
+import { bundledProduction, configFor, defaultConfigRoot } from "@newsnext/daemon/config"
+import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/daemon/ipc"
+import { sdkStream } from "@newsnext/daemon/sdk"
+import { ensureApp, stopDaemon } from "@newsnext/daemon/service"
 import { runMain } from "citty"
 import { createCLI } from "./commands.ts"
-import { bundledProduction, configFor } from "./config.ts"
-import { endpointPath, rpcCall, scopedIpcName } from "./ipc.ts"
-import { sdkStream } from "./sdk.ts"
-import { ensureApp, stopDaemon } from "./service.ts"
 
 async function stdin(limit: number) {
   const chunks: Buffer[] = []
@@ -33,7 +32,7 @@ function application(args: CommandArgs) {
   const entrypoint = fileURLToPath(import.meta.url)
   const production = args.production ?? bundledProduction(entrypoint)
   const suppliedRoot = args["config-dir"] ?? process.env.NEWSNEXT_CONFIG_DIR
-  const defaultRoot = resolve(suppliedRoot ?? join(homedir(), ".config", production ? "newsnext-app" : "newsnext-app.dev"))
+  const defaultRoot = resolve(suppliedRoot ?? defaultConfigRoot(production))
   const database = resolve(args.db ?? join(defaultRoot, "newsnext.history.db"))
   const config = configFor(database, "", { root: suppliedRoot ?? (args.db ? undefined : defaultRoot), production })
   const name = args["ipc-name"] ?? scopedIpcName(database, config.root, production)
@@ -63,12 +62,12 @@ function withApp(handler: (args: CommandArgs, app: ReturnType<typeof application
 
 const handlers: CommandHandlers = {
   "start": withApp(async (_args, { config, entrypoint, endpoint, timeoutMs, print }) => {
-    const { ensureDesktop } = await import("./desktop.ts")
+    const { ensureDesktop } = await import("@newsnext/daemon/desktop")
     if (!await ensureDesktop(config, entrypoint, "open")) throw new Error("NewsNext App is unavailable. Open or build the desktop App first.")
     print(await rpcCall(endpoint, "status", {}, timeoutMs))
   }),
   "restart": withApp(async (_args, { endpoint, timeoutMs, print }) => {
-    const { requestDesktop } = await import("./desktop.ts")
+    const { requestDesktop } = await import("@newsnext/daemon/desktop")
     if (!await requestDesktop(endpoint, "restart", timeoutMs)) throw new Error("The desktop App is not running. Open NewsNext or use newsnext start.")
     print(await rpcCall(endpoint, "status", {}, timeoutMs))
   }),
@@ -132,7 +131,7 @@ const handlers: CommandHandlers = {
     print({ runtime: { name: "bun", version: Bun.version }, platform: process.platform, database, configDirectory: config.root, daemon: status ?? { connected: false, error: daemonError }, nativeHosts: hosts })
   }),
   "log": withApp(async (_args, { endpoint, timeoutMs }) => {
-    const { RpcPeer } = await import("./rpc.ts")
+    const { RpcPeer } = await import("@newsnext/daemon/rpc")
     const controller = new AbortController()
     process.once("SIGINT", () => controller.abort())
     process.once("SIGTERM", () => controller.abort())

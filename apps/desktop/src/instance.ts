@@ -1,13 +1,11 @@
-import type { Config } from "../../cli/src/config.ts"
-import type { Call } from "../../cli/src/rpc.ts"
+import type { Config } from "@newsnext/daemon/config"
+import type { Call } from "@newsnext/daemon/rpc"
 import { Database } from "bun:sqlite"
 import { chmod, mkdir, rm } from "node:fs/promises"
 import { createServer } from "node:net"
 import { join } from "node:path"
 import process from "node:process"
-import { desktopEndpoint } from "../../cli/src/desktop.ts"
-import { rpcCall } from "../../cli/src/ipc.ts"
-import { RpcPeer } from "../../cli/src/rpc.ts"
+import { desktopEndpoint, rpcCall, RpcPeer } from "./host.ts"
 
 export async function desktopInstance(config: Config, background: boolean, handler: Call): Promise<(() => Promise<void>) | undefined> {
   const directory = join(config.root, "runtime", "desktop")
@@ -32,7 +30,7 @@ export async function desktopInstance(config: Config, background: boolean, handl
       }
     }
   }
-  const peers = new Set<RpcPeer>()
+  const peers = new Set<InstanceType<typeof RpcPeer>>()
   const server = createServer((socket) => {
     const peer = new RpcPeer(socket)
     peers.add(peer)

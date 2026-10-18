@@ -4,8 +4,8 @@ The SDK owns Provider definitions, validation, defaults, parameter resolution,
 loaders, normalization and presentation. Source definitions belong to the daemon
 configuration, independently of the app's code and build.
 
-`apps/cli/src/catalog.ts` discovers standalone configuration Sources and plugin
-Providers. `apps/cli/src/app-service.ts` resolves them through the SDK. Standalone
+`apps/daemon/src/catalog.ts` discovers standalone configuration Sources and plugin
+Providers. `apps/daemon/src/app-service.ts` resolves them through the SDK. Standalone
 Providers replace plugin Providers as a whole. Registry management and
 synchronized registry loading are temporarily disabled. Declarative and JavaScript
 Providers use the same resolver and output pipeline.

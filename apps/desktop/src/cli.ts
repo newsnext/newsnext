@@ -1,7 +1,7 @@
 import { access, mkdir, rename, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join, resolve } from "node:path"
-import { launcherText } from "../../cli/src/install.ts"
+import { launcherText } from "./host.ts"
 
 /** Install a thin entrypoint; the App owns both the CLI and its Bun runtime. */
 export async function installDesktopCLI(resources: string, directory = join(homedir(), ".local", "bin")): Promise<string> {

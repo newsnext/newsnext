@@ -1,17 +1,18 @@
 import type { CommandArgs, CommandHandlers } from "../src/commands.ts"
+import { Buffer } from "node:buffer"
 import { spawn } from "node:child_process"
 import { mkdir, mkdtemp, readFile, rm, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import process from "node:process"
 import { fileURLToPath } from "node:url"
+import { bundledProduction, configFor } from "@newsnext/daemon/config"
+import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/daemon/ipc"
 import { renderUsage, runCommand } from "citty"
 import { expect, it } from "vitest"
-import { ensureDaemon } from "../scripts/dev-service.ts"
+import { ensureDaemon } from "../../daemon/scripts/dev-service.ts"
+import { fixture, write } from "../../daemon/test/helpers.ts"
 import { createCLI } from "../src/commands.ts"
-import { bundledProduction, configFor } from "../src/config.ts"
-import { endpointPath, rpcCall, scopedIpcName } from "../src/ipc.ts"
-import { write } from "./helpers.ts"
 
 const entrypoint = fileURLToPath(new URL("../dist/cli.js", import.meta.url))
 async function cli<T = unknown>(root: string, args: string[], options: { cwd?: string, success?: boolean } = {}) {
@@ -38,7 +39,7 @@ async function cli<T = unknown>(root: string, args: string[], options: { cwd?: s
 async function developmentDaemon(root: string) {
   const database = join(root, "newsnext.history.db")
   const name = scopedIpcName(database, root)
-  return ensureDaemon(configFor(database, endpointPath(name), { root, create: true }), entrypoint, name)
+  return ensureDaemon(configFor(database, endpointPath(name), { root, create: true }), fileURLToPath(new URL("../../daemon/dist/daemon.js", import.meta.url)), name)
 }
 it("cLI operations connect to explicitly started isolated development daemons", { timeout: 15000 }, async ({ onTestFinished }) => {
   const temporary = await mkdtemp(join(tmpdir(), "newsnext-cli-scope-"))
@@ -101,7 +102,6 @@ it("ignores synchronized registries while preserving local plugins, Actions and 
     let status = await cli<{ localSources: Record<string, { provider: { title: string } }> }>(root, ["eval", "return await client.status()"])
     expect(status.localSources.shared).toBeUndefined()
     const endpoint = endpointPath(scopedIpcName(join(root, "newsnext.history.db"), root))
-    await expect(rpcCall(endpoint, "registry.manage", { operation: "update", name: "official" })).rejects.toThrow(/temporarily disabled/)
     await write(join(root, "plugins/demo/sources/shared.json"), { title: "Plugin override", color: "slate", sources: {} })
     await rpcCall(endpoint, "catalog.reload")
     status = await cli(root, ["eval", "return await client.status()"])
@@ -173,4 +173,22 @@ it("uses citty commands while preserving strict flags, inherited options and mac
   await run(["native-host", "chrome-extension://example", "/tmp/manifest.json"])
   expect(calls.at(-1)?.args._).toEqual(["chrome-extension://example", "/tmp/manifest.json"])
   expect(await renderUsage(main)).not.toMatch(/__sdk|__daemon|install-skill|db inspect|action|history/)
+})
+
+it("streams SDK frames through the CLI IPC transport", async () => {
+  await fixture(async ({ root, path, endpoint }) => {
+    const child = spawn(process.execPath, [entrypoint, "--db", path, "--config-dir", root, "--ipc-name", basename(endpoint), "__sdk"], { stdio: ["pipe", "pipe", "pipe"] })
+    const stdout: Buffer[] = []
+    const stderr: Buffer[] = []
+    child.stdout.on("data", chunk => stdout.push(chunk))
+    child.stderr.on("data", chunk => stderr.push(chunk))
+    const completion = new Promise<number | null>((resolve, reject) => {
+      child.on("error", reject)
+      child.on("close", resolve)
+    })
+    child.stdin.end(JSON.stringify({ version: 1, method: "history.query", query: { type: "datasets" }, timeoutMs: 5000 }))
+    expect(await completion, Buffer.concat(stderr).toString()).toBe(0)
+    const frames = Buffer.concat(stdout).toString().trim().split("\n").map(line => JSON.parse(line))
+    expect(frames).toStrictEqual([{ version: 1, type: "data", data: { datasets: [], hasMore: false } }, { version: 1, type: "end" }])
+  })
 })

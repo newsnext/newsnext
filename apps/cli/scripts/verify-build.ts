@@ -6,10 +6,10 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import process from "node:process"
-import { configFor } from "../src/config.ts"
-import { endpointPath, rpcCall } from "../src/ipc.ts"
-import { browser, eventually } from "../test/helpers.ts"
-import { ensureDaemon } from "./dev-service.ts"
+import { configFor } from "@newsnext/daemon/config"
+import { endpointPath, rpcCall } from "@newsnext/daemon/ipc"
+import { ensureDaemon } from "../../daemon/scripts/dev-service.ts"
+import { browser, eventually } from "../../daemon/test/helpers.ts"
 
 process.env.NEWSNEXT_WEB_PORT = "0"
 
@@ -42,7 +42,7 @@ try {
   await writeFile(join(root, "source-metadata.json"), JSON.stringify({ title: "Demo" }))
   await writeFile(join(root, "sources/demo.mjs"), `import metadata from '../source-metadata.json' with { type: 'json' }; export default { title: metadata.title, color: 'slate', defaults: { capabilities: { network: ['example.com'] } }, sources: { feed: { loader: { type: 'custom', load: async (_, ctx) => { const data = await ctx.fetch.get('https://example.com/feed').json(); return { items: [{ url: 'https://example.com/item', title: data.title }] }; } } } } };`)
   const config = configFor(database, endpoint, { root, create: true })
-  await ensureDaemon(config, entrypoint, name)
+  await ensureDaemon(config, resolve("../daemon/dist/daemon.js"), name)
   const sources = await rpcCall(endpoint, "app.action", { name: "source.list", input: {} }) as { id: string }[]
   assert.deepEqual(sources.map(source => source.id), ["demo:feed"])
   assert.equal((await cli(["eval", "return await client.history.datasetPage({limit: 1})"])).datasets.length, 0)
@@ -93,7 +93,7 @@ try {
   worker = undefined
   await eventually(async () => ((await rpcCall(endpoint, "status")) as { workers: unknown[] }).workers.length === 0)
   await cli(["stop"])
-  await ensureDaemon(config, entrypoint, name)
+  await ensureDaemon(config, resolve("../daemon/dist/daemon.js"), name)
   assert.equal((await cli(["eval", "return 42"])), 42)
   console.log("Compiled CLI, configuration Source discovery, Action discovery, SDK eval, daemon Source/browser bridge, four Insight presets and development daemon restart verified")
 } finally {

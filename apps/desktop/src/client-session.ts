@@ -1,8 +1,7 @@
 import type { ClientEvent, ClientRequest, ClientResponse } from "@newsnext/application/transport"
-import type { ApplicationClient } from "../../cli/src/application-client.ts"
+import type { ApplicationClient } from "@newsnext/daemon/application-client"
 import { Buffer } from "node:buffer"
-import { isWebServerChange } from "@newsnext/application/web-settings"
-import { errorInfo } from "../../cli/src/errors.ts"
+import { errorInfo, isWebServerChange } from "./host.ts"
 
 interface DesktopBackend {
   connect: () => Promise<string>

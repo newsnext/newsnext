@@ -6,10 +6,6 @@ export default antfu({
   stylistic: {
     quotes: "double",
   },
-  ignores: [
-    "vendor/**",
-    "scripts/rust-reference/**",
-  ],
   rules: {
     "antfu/curly": "error",
     "curly": "off",

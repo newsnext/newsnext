@@ -1,0 +1,52 @@
+{
+  "name": "@newsnext/daemon",
+  "type": "module",
+  "version": "1.0.0-alpha.2",
+  "private": true,
+  "description": "NewsNext embedded daemon, persistence, collection and LAN server",
+  "exports": {
+    ".": "./src/daemon.ts",
+    "./config": "./src/config.ts",
+    "./ipc": "./src/ipc.ts",
+    "./rpc": "./src/rpc.ts",
+    "./sdk": "./src/sdk.ts",
+    "./desktop": "./src/desktop.ts",
+    "./service": "./src/service.ts",
+    "./framing": "./src/framing.ts",
+    "./errors": "./src/errors.ts",
+    "./launcher": "./src/launcher.ts",
+    "./application-client": "./src/application-client.ts",
+    "./native-validation": "./src/native-validation.ts",
+    "./host": "./src/host.ts"
+  },
+  "engines": {
+    "bun": ">=1.4.0"
+  },
+  "scripts": {
+    "dev:db": "bun scripts/database.ts",
+    "build": "bun check && bun scripts/build.ts",
+    "lint": "bun run --bun eslint .",
+    "test": "bun run --bun vitest",
+    "typecheck": "bun check",
+    "dev": "bun scripts/dev-daemon.ts"
+  },
+  "dependencies": {
+    "@newsnext/application": "workspace:*",
+    "@newsnext/sdk": "workspace:*",
+    "ajv": "8.17.1",
+    "ajv-formats": "3.0.1",
+    "chokidar": "5.0.0",
+    "drizzle-orm": "1.0.0-rc.4",
+    "typebox": "^1.3.37"
+  },
+  "devDependencies": {
+    "@antfu/eslint-config": "^9.5.1",
+    "@types/bun": "^1.4.3",
+    "@types/node": "^24.0.0",
+    "eslint": "^10.10.0",
+    "lint-staged": "^17.5.0",
+    "simple-git-hooks": "^2.14.0",
+    "typescript": "6.0.3",
+    "vitest": "^5.0.0"
+  }
+}

@@ -4,9 +4,9 @@ import { mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import process from "node:process"
-import { desktopEndpoint } from "../../cli/src/desktop.ts"
-import { endpointPath, rpcCall, scopedIpcName } from "../../cli/src/ipc.ts"
-import { stopDaemon } from "../../cli/src/service.ts"
+import { desktopEndpoint } from "@newsnext/daemon/desktop"
+import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/daemon/ipc"
+import { stopDaemon } from "@newsnext/daemon/service"
 
 function terminate(pid: number): void {
   try {

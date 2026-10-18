@@ -17,6 +17,7 @@ export default antfu(
       "apps/desktop/build/**",
       "apps/desktop/artifacts/**",
       "apps/cli/**",
+      "apps/daemon/**",
       "apps/extension/.wxt/**",
       "apps/landing/src/routeTree.gen.ts",
       "public/**",

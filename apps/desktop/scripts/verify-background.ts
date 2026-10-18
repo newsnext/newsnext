@@ -5,11 +5,11 @@ import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import process from "node:process"
-import { configFor, PROTOCOL_VERSION } from "../../cli/src/config.ts"
-import { desktopEndpoint, desktopPausePath, ensureDesktop } from "../../cli/src/desktop.ts"
-import { encodeFrame, FrameDecoder } from "../../cli/src/framing.ts"
-import { endpointPath, rpcCall, scopedIpcName } from "../../cli/src/ipc.ts"
-import { stopDaemon } from "../../cli/src/service.ts"
+import { configFor, PROTOCOL_VERSION } from "@newsnext/daemon/config"
+import { desktopEndpoint, desktopPausePath, ensureDesktop } from "@newsnext/daemon/desktop"
+import { encodeFrame, FrameDecoder } from "@newsnext/daemon/framing"
+import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/daemon/ipc"
+import { stopDaemon } from "@newsnext/daemon/service"
 
 export async function verifyBackground(app: string, production = false): Promise<void> {
   const root = await mkdtemp(join(tmpdir(), "newsnext-background-"))

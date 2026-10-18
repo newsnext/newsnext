@@ -1,12 +1,9 @@
-import type { startDaemon as StartDaemon } from "../../cli/src/daemon.ts"
+import type { startDaemon as StartDaemon } from "@newsnext/daemon"
 import { randomBytes } from "node:crypto"
-import { homedir } from "node:os"
 import { join, resolve } from "node:path"
 import process from "node:process"
 import { pathToFileURL } from "node:url"
-import { configFor } from "../../cli/src/config.ts"
-import { pauseDesktop } from "../../cli/src/desktop.ts"
-import { endpointPath, scopedIpcName } from "../../cli/src/ipc.ts"
+import { configFor, defaultConfigRoot, endpointPath, pauseDesktop, scopedIpcName } from "./host.ts"
 
 // The daemon is a reusable module in this Bun process. Its own bundle keeps
 // Worker, SDK and Web asset URLs relative to the packaged daemon directory.
@@ -31,7 +28,7 @@ export class DesktopDaemon {
   }
 
   constructor(resources: string, production: boolean) {
-    const root = resolve(process.env.NEWSNEXT_CONFIG_DIR ?? join(homedir(), ".config", production ? "newsnext-app" : "newsnext-app.dev"))
+    const root = resolve(process.env.NEWSNEXT_CONFIG_DIR ?? defaultConfigRoot(production))
     const database = process.env.NEWSNEXT_DESKTOP_DATABASE ?? join(root, "newsnext.history.db")
     const endpoint = process.env.NEWSNEXT_DESKTOP_ENDPOINT ?? endpointPath(scopedIpcName(database, root, production))
     this.config = configFor(database, endpoint, { root, production, create: true, readonly: process.env.NEWSNEXT_DESKTOP_READONLY === "1" })

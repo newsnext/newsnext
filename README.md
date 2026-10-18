@@ -7,7 +7,8 @@ provides fetch, session access, request rules and Radar page inspection; its pop
 embeds the daemon's Radar page and does not bundle React or LiveCard rendering.
 
 - `apps/desktop`: Electrobun desktop shell, system WebView and bundled Bun runtime.
-- `apps/cli`: TypeScript CLI, daemon, LAN server and native host.
+- `apps/daemon`: Embedded Bun daemon, persistence, collection, Source execution and LAN server.
+- `apps/cli`: Command-line IPC client and browser Native Messaging host.
 - `apps/web`: React UI, including the iframe-hosted Radar page.
 - `apps/extension`: browser environment Worker and small iframe popup.
 - `packages/application`: shared application models, mutations and Radar matching.
@@ -87,7 +88,8 @@ by the same application client. Images and custom Insight resources use HTTP;
 desktop resource requests carry a private desktop session.
 The desktop window stays hidden until the first Board screen has committed its
 layout and fonts. Background startup keeps only the menu bar icon.
-It packages this app's CLI, Workers, Web UI and Insight assets. Users do not
+The desktop build bundles the CLI, daemon, Workers and host interfaces together
+with shared Bun chunks, then packages one copy of the Web UI and Insight assets. Users do not
 need to install Bun or Node separately. Chromium/CEF is not bundled.
 
 ```sh
@@ -156,8 +158,8 @@ it is not a hidden command inside the shipped CLI. Offline database maintenance
 also stays in repository tooling:
 
 ```sh
-bun run --cwd apps/cli dev:db inspect --db /absolute/path/history.db
-bun run --cwd apps/cli dev:db snapshot --from /absolute/path/history.db --db /absolute/path/copy.db
+bun run --cwd apps/daemon dev:db inspect --db /absolute/path/history.db
+bun run --cwd apps/daemon dev:db snapshot --from /absolute/path/history.db --db /absolute/path/copy.db
 ```
 
 The installed CLI uses citty for command definitions and help. App control and

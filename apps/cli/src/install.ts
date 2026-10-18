@@ -1,4 +1,4 @@
-import type { Config } from "./config.ts"
+import type { Config } from "@newsnext/daemon/config"
 import { execFile } from "node:child_process"
 import { createHash } from "node:crypto"
 import { constants } from "node:fs"
@@ -7,6 +7,7 @@ import { homedir } from "node:os"
 import { join, resolve } from "node:path"
 import process from "node:process"
 import { promisify } from "node:util"
+import { launcherText } from "@newsnext/daemon/launcher"
 import extensionIdentity from "../../../extension-identity.json" with { type: "json" }
 
 const exec = promisify(execFile)
@@ -34,10 +35,6 @@ export function manifestPath(browser: Browser, hostName: string, platform = proc
 }
 export function nativeManifest(path: string, firefox = false, production = false, hostName = production ? "app.newsnext.app.host" : "app.newsnext.app.host.dev") {
   return { name: hostName, description: "NewsNext browser bridge", path, type: "stdio", ...(firefox ? { allowed_extensions: [production ? "app@newsnext.app" : "app-dev@newsnext.app"] } : { allowed_origins: [`chrome-extension://${extensionIdentity[production ? "production" : "development"].id}/`] }) }
-}
-const quoteShell = (value: string) => `'${value.replaceAll("'", "'\\''")}'`
-export function launcherText(runtime: string, args: string[]) {
-  return `#!/bin/sh\nexec ${[runtime, ...args].map(quoteShell).join(" ")} "$@"\n`
 }
 function quoteWindows(value: string) {
   return `"${value.replace(/(\\*)"/g, "$1$1\\\"").replace(/(\\+)$/, "$1$1")}"`

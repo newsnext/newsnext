@@ -5,7 +5,8 @@ import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import process from "node:process"
-import { rpcCall } from "../../cli/src/ipc.ts"
+import { pathToFileURL } from "node:url"
+import { rpcCall } from "@newsnext/daemon/ipc"
 import { installDesktopCLI } from "../src/cli.ts"
 import { DesktopDaemon } from "../src/daemon.ts"
 import { verifyBackground } from "./verify-background.ts"
@@ -21,6 +22,11 @@ if (!process.argv.includes("--bundled-runtime")) {
   process.exit(code ?? 1)
 }
 const config = JSON.parse(await readFile(join(resources, "build.json"), "utf8"))
+const main = await readFile(join(resources, "app", "bun", "index.js"), "utf8")
+assert.doesNotMatch(main, /from\s*["']@newsnext\//, "Packaged host must resolve its shared runtime without workspace packages")
+const host = await import(pathToFileURL(join(resources, "app", "daemon", "host.js")).href)
+assert.equal(typeof host.configFor, "function")
+assert.equal(typeof host.RpcPeer.connect, "function")
 assert.ok((await readFile(join(resources, "app", "desktop-bridge.js"))).length > 0, "Desktop RPC bridge is missing")
 const html = await readFile(join(resources, "app", "daemon", "web", "index.html"), "utf8")
 assert.ok(html.includes("<html"), "Desktop local Web entrypoint is missing")
@@ -34,8 +40,9 @@ const root = await mkdtemp(join(tmpdir(), "newsnext-desktop-"))
 process.env.NEWSNEXT_CONFIG_DIR = root
 process.env.NEWSNEXT_WEB_PORT = "0"
 process.env.NEWSNEXT_WEB_HOST = "127.0.0.1"
-const owner = new DesktopDaemon(resources, false)
-const contender = new DesktopDaemon(resources, false)
+const production = config.buildEnvironment !== "dev"
+const owner = new DesktopDaemon(resources, production)
+const contender = new DesktopDaemon(resources, production)
 try {
   const url = await owner.connect()
   const cli = await installDesktopCLI(resources, join(root, "command line tools"))
@@ -61,7 +68,7 @@ try {
   assert.equal((await rpcCall(owner.config.endpoint, "status") as { pid: number }).pid, process.pid)
   await owner.close()
   await assert.rejects(() => rpcCall(owner.config.endpoint, "status"))
-  const interrupted = new DesktopDaemon(resources, false)
+  const interrupted = new DesktopDaemon(resources, production)
   const starting = assert.rejects(interrupted.connect(), /closing/)
   await interrupted.close()
   await starting

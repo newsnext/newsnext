@@ -23,7 +23,7 @@
   },
   "include": [
     "src/**/*.ts",
-    "../cli/src/assets.d.ts",
+    "../daemon/src/assets.d.ts",
     "electrobun.config.ts",
     "hutch.config.ts",
     "scripts/**/*.ts"
