@@ -97,6 +97,7 @@ export const workspaceLiveCardSchema = object({
   createdAt: uint,
   cardId: id,
   workerId: id,
+  historyWorkerId: Type.Optional(id),
   patch: payload,
   provider: Type.Optional(Type.Unknown()),
   sourceId: id,

@@ -12,6 +12,7 @@ export type LiveCardViewModel = Omit<SourceDescriptor, "id"> & {
   sourceId: string
   boardId: string | null
   createdAt?: number
+  workerId?: string
   metadataValue?: SourceDescriptor["metadata"]
   paramsValue?: Record<string, unknown>
 }

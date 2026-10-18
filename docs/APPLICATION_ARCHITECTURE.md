@@ -38,6 +38,9 @@ Radar page queries. Source definitions, callbacks, business Actions and UI are
 never sent to them. A Source execution captures its browser Worker. Radar popup
 previews use the issuing browser, and cards persist that browser identity for
 later execution. A disconnected bound browser never falls back to another session.
+Browser clients can explicitly take over an unavailable card with a connected
+browser while retaining its history. Desktop WebViews offer an external browser
+link for this operation and never register themselves as browser Workers.
 Native Messaging protocol 42 exchanges browser identity and environment operations
 only; it carries no Workspace or UI catalogs. Native Messaging is local-only; LAN
 devices use the Web app.

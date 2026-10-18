@@ -63,6 +63,7 @@ const LiveCardResult = Type.Unsafe<LiveCard>(Type.Object({
   provider: SourceProviderResult,
   sourceId: Identifier,
   workerId: Identifier,
+  historyWorkerId: Type.Optional(Identifier),
 }))
 
 const LiveWidgetMetadataResult = Type.Object({
@@ -351,6 +352,18 @@ const liveCardConfigureAction = defineActionContract({
   result: LiveCardResult,
 })
 
+const liveCardTakeoverAction = defineActionContract({
+  name: "liveCard.takeover",
+  kind: "mutation",
+  description: "Bind a LiveCard whose browser is disconnected to a connected browser Worker. Preserves the card, overrides and retained history; future requests use the selected browser's session.",
+  params: Type.Object({
+    cardId: CardIdParam,
+    expectedWorkerId: Identifier,
+    workerId: Identifier,
+  }, { additionalProperties: false }),
+  result: LiveCardResult,
+})
+
 const liveCardResetMetadataAction = defineActionContract({
   name: "liveCard.resetMetadata",
   kind: "mutation",
@@ -481,6 +494,7 @@ export const applicationActionContracts = [
   liveCardMoveAction,
   liveCardCreateAction,
   liveCardConfigureAction,
+  liveCardTakeoverAction,
   liveCardResetParamsAction,
   liveCardResetMetadataAction,
   liveCardDeleteAction,

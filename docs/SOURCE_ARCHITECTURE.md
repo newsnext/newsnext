@@ -30,9 +30,15 @@ Local Source modules may explicitly replace `ctx.fetch` with native Bun fetch
 per request, without inheriting browser cookies or extension request rules.
 Secrets are cached by Provider and browser identity only when their Source
 definition permits caching, and are never sent to Web UI clients.
-Legacy cards whose browser identity was overwritten with `daemon` cannot recover
-their original session automatically; recreate them from the desired browser's
-Radar if they use browser-backed requests.
+When a card's browser is unavailable, its error state offers explicit takeover
+by a connected browser. Desktop WebViews direct the user to the browser; the
+desktop host never becomes a cookie-bearing Worker. Popup takeovers use only
+the issuing browser. The daemon validates both the expected old binding and
+the selected browser's connection; it never switches sessions automatically.
+Takeover changes `workerId` while preserving the original `historyWorkerId`.
+Collection, search and ranking history continue using that retained identity;
+secrets and request protection remain scoped to the actual execution browser.
+Existing cards use their `workerId` for history until their first takeover.
 
 The daemon persists protected Source results and LiveCard snapshots in its cache
 store. Request identity includes Source ID, version, normalized parameters and browser

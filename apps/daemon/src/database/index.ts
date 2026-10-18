@@ -115,7 +115,7 @@ export class Database {
   async rankingPositions(card: WorkspaceLiveCard, version: number, params: Json, url: string, since: number) {
     const db = this.historyRead.db
     const contentIds = db.select({ id: contents.id }).from(contents).innerJoin(items, eq(items.id, contents.itemId)).where(and(eq(items.providerId, datasets.providerId), eq(items.url, url)))
-    return db.select({ observedAt: observations.observedAt, position: min(snapshotItems.position) }).from(datasets).innerJoin(observations, eq(observations.datasetId, datasets.id)).leftJoin(snapshotItems, and(eq(snapshotItems.snapshotId, observations.snapshotId), inArray(snapshotItems.contentId, contentIds))).where(and(eq(datasets.workerId, card.workerId), eq(datasets.sourceId, card.sourceId), eq(datasets.sourceVersion, version), eq(datasets.paramsJson, canonicalJson(params)), eq(observations.kind, "ranking"), gte(observations.observedAt, since))).groupBy(observations.id).orderBy(asc(observations.observedAt))
+    return db.select({ observedAt: observations.observedAt, position: min(snapshotItems.position) }).from(datasets).innerJoin(observations, eq(observations.datasetId, datasets.id)).leftJoin(snapshotItems, and(eq(snapshotItems.snapshotId, observations.snapshotId), inArray(snapshotItems.contentId, contentIds))).where(and(eq(datasets.workerId, card.historyWorkerId ?? card.workerId), eq(datasets.sourceId, card.sourceId), eq(datasets.sourceVersion, version), eq(datasets.paramsJson, canonicalJson(params)), eq(observations.kind, "ranking"), gte(observations.observedAt, since))).groupBy(observations.id).orderBy(asc(observations.observedAt))
   }
 
   async collectionState() {

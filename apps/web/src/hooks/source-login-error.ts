@@ -3,6 +3,11 @@ interface LoginRequiredError extends Error {
   loginUrl?: unknown
 }
 
+export function getSourceErrorCode(error: unknown): string | undefined {
+  const code = error instanceof Error ? (error as LoginRequiredError).code : undefined
+  return typeof code === "string" ? code : undefined
+}
+
 export function getLoginUrlFromError(error: unknown): string | undefined {
   if (!(error instanceof Error)) {
     return undefined

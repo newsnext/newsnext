@@ -1,7 +1,7 @@
 import type { LoadedSourceDescriptor } from "@/lib/source/load-result"
 import { hashKey, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useMemo, useRef } from "react"
-import { getLoginUrlFromError } from "./source-login-error"
+import { getLoginUrlFromError, getSourceErrorCode } from "./source-login-error"
 import {
   createLiveCardQueryTarget,
   createSourceQueryTarget,
@@ -19,6 +19,7 @@ export interface UseSourceQueryOptions {
   sourceId: string
   cardId?: string
   params?: Record<string, unknown>
+  workerId?: string
 }
 
 export function useSourceQuery({
@@ -26,6 +27,7 @@ export function useSourceQuery({
   source,
   cardId,
   params,
+  workerId,
 }: UseSourceQueryOptions) {
   const queryClient = useQueryClient()
   const liveCardSnapshotQuery = useQuery({
@@ -43,8 +45,8 @@ export function useSourceQuery({
     [cardId, params, source, sourceId],
   )
   const liveCardRequestHash = useMemo(() => cardId
-    ? hashKey([sourceId, params ?? {}])
-    : undefined, [cardId, params, sourceId])
+    ? hashKey([sourceId, params ?? {}, workerId])
+    : undefined, [cardId, params, sourceId, workerId])
   const previousLiveCardRequestRef = useRef<{
     hash: string
     cardId: string
@@ -75,15 +77,15 @@ export function useSourceQuery({
     queryClient.setQueryData(getLiveCardSnapshotQueryKey(cardId), query.data)
   }, [cardId, query.data, queryClient])
   const data = query.data?.result ?? snapshotResult
-  const hasData = data !== undefined
 
   return {
     result: data,
     historyParams: query.data?.params ?? liveCardSnapshotQuery.data?.params,
     refetch: query.refetch,
     isLoading: (liveCardSnapshotQuery.isLoading || query.isLoading) && snapshotResult === undefined,
-    isError: query.isError && !hasData,
-    errorMessage: !hasData && query.error instanceof Error ? query.error.message : undefined,
-    loginUrl: hasData ? undefined : getLoginUrlFromError(query.error),
+    isError: query.isError,
+    errorMessage: query.error instanceof Error ? query.error.message : undefined,
+    errorCode: getSourceErrorCode(query.error),
+    loginUrl: getLoginUrlFromError(query.error),
   }
 }

@@ -31,6 +31,7 @@ function applyLiveCardOverrides(
   return {
     ...applyLiveCardPatch(liveCard, card.patch),
     createdAt: card.createdAt,
+    workerId: card.workerId,
   }
 }
 
@@ -52,6 +53,7 @@ export function applySourceDescriptor(
     sourceId: liveCard.sourceId,
     boardId: liveCard.boardId,
     createdAt: liveCard.createdAt,
+    workerId: liveCard.workerId,
     metadataValue: liveCard.metadataValue,
     paramsValue: liveCard.paramsValue,
     metadata: {

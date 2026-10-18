@@ -6,6 +6,7 @@ import { QueryClientProvider } from "@tanstack/react-query"
 import { domMax, LazyMotion, MotionConfig } from "motion/react"
 import { useEffect } from "react"
 import { I18nProvider } from "@/components/i18n-provider"
+import { getSourceErrorCode } from "@/hooks/source-login-error"
 import { useDaemonEvent } from "@/hooks/use-daemon-event"
 import { daemonEvents } from "@/lib/daemon"
 import { loadProxyImage } from "@/lib/image"
@@ -14,6 +15,12 @@ interface AppProviderProps {
   queryClient: QueryClient
 }
 export function AppProvider({ children, queryClient }: PropsWithChildren<AppProviderProps>) {
+  useDaemonEvent("daemon.statusChanged", () => {
+    void queryClient.invalidateQueries({ queryKey: ["app-connection"], exact: true })
+    void queryClient.invalidateQueries({
+      predicate: query => ["card", "source"].includes(String(query.queryKey[0])) && getSourceErrorCode(query.state.error) === "WORKER_DISCONNECTED",
+    })
+  })
   useDaemonEvent("source.catalogChanged", () => {
     void queryClient.invalidateQueries({
       predicate: query => ["source-catalog", "source-descriptor", "source", "card", "radar"].includes(String(query.queryKey[0])),

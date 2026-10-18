@@ -249,6 +249,14 @@ export function configureLiveCardMutation(data: ApplicationData, input: { cardId
   return replaceLiveCard(data, input.cardId, { ...card, patch: mergeLiveCardPatch(card.patch, input.patch) })
 }
 
+export function takeoverLiveCardMutation(data: ApplicationData, input: { cardId: string, expectedWorkerId: string, workerId: string }): ApplicationMutationExecution {
+  const card = getLiveCard(data, input.cardId)
+  if (card.workerId !== input.expectedWorkerId) throw new Error("This LiveCard's browser binding changed. Refresh before taking over.")
+  if (!input.workerId.trim() || input.workerId === "daemon") throw new Error("A browser Worker is required for takeover")
+  if (card.workerId === input.workerId) return { data, result: { cardId: input.cardId } }
+  return replaceLiveCard(data, input.cardId, { ...card, workerId: input.workerId, historyWorkerId: card.historyWorkerId ?? card.workerId })
+}
+
 export function resetLiveCardMetadataMutation(data: ApplicationData, input: { cardId: string }): ApplicationMutationExecution {
   const card = getLiveCard(data, input.cardId)
   return replaceLiveCard(data, input.cardId, { ...card, patch: { ...card.patch, metadata: {} } })

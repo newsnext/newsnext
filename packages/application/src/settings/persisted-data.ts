@@ -204,6 +204,7 @@ function normalizeLiveCard(candidate: unknown): (ApplicationData["liveCards"][st
   return {
     cardId: candidate.cardId,
     workerId: candidate.workerId,
+    ...(typeof candidate.historyWorkerId === "string" && candidate.historyWorkerId.trim() ? { historyWorkerId: candidate.historyWorkerId } : {}),
     sourceId: candidate.sourceId,
     provider: normalizeSourceProvider(candidate.provider, candidate.sourceId),
     patch: candidate.patch,

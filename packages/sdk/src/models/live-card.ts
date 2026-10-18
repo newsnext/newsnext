@@ -3,6 +3,8 @@ import type { SourcePatch, SourcePresentationMetadata, SourceProvider } from "./
 export interface LiveCard {
   cardId: string
   workerId: string
+  /** Retained history identity when a different browser takes over execution. */
+  historyWorkerId?: string
   sourceId: string
   /** Immutable provider presentation captured when the LiveCard is created. */
   provider: SourceProvider

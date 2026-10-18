@@ -173,6 +173,15 @@ LiveCards are the primary surface.
 - Refresh feedback: fade + pulse on explicit refresh or auto-fetch without
   current/placeholder data; keep renderable old data stable on background
   refreshes. Minimum 500ms visibility (incl. one-minute-guard instant reuse).
+- Source refresh failures remain visible even when previous data is available.
+  Keep previous items readable with an inline error and retry/login action;
+  reserve space for the message instead of covering items. Retain the failure
+  through retries and clear it when a load succeeds.
+- A missing bound browser shows an explicit recovery state. Browser clients
+  offer takeover by a connected extension session; a popup uses its issuing
+  browser only. Desktop WebViews link to the browser instead of claiming a
+  cookie-bearing session. Explain that takeover retains settings and history
+  while using the selected browser's login state. Never switch automatically.
 - Buttons default to app primary; inside provider cards use `tone="theme"`
   (filled + outline). No color-context variant names. Theme outlines:
   transparent at rest, tinted on hover/focus.

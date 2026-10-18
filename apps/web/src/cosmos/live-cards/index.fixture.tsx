@@ -161,6 +161,7 @@ interface FrontFixtureProps {
   source?: LiveCardViewModel
   isContentFetching?: boolean
   sourceErrorMessage?: string
+  sourceLoginUrl?: string
 }
 
 function FrontFixture({
@@ -168,6 +169,7 @@ function FrontFixture({
   source = SAMPLE_SOURCE,
   isContentFetching = false,
   sourceErrorMessage,
+  sourceLoginUrl,
 }: FrontFixtureProps) {
   return (
     <LiveCardStage>
@@ -176,6 +178,7 @@ function FrontFixture({
         items={items}
         isContentFetching={isContentFetching}
         sourceErrorMessage={sourceErrorMessage}
+        sourceLoginUrl={sourceLoginUrl}
         onRefresh={() => undefined}
         onFlip={() => undefined}
       />
@@ -317,6 +320,14 @@ function ErrorCardFixture() {
   return <FrontFixture items={[]} sourceErrorMessage="The source could not be reached." />
 }
 
+function RefreshErrorCardFixture() {
+  return <FrontFixture sourceErrorMessage="Refresh failed. Showing previous data: The source could not be reached." />
+}
+
+function ExpiredSessionCardFixture() {
+  return <FrontFixture sourceLoginUrl="https://example.com/login" />
+}
+
 export default {
   Overview: AllCardColorsFixture,
   List: ListCardFixture,
@@ -325,5 +336,7 @@ export default {
   Timeline: TimelineCardFixture,
   Loading: LoadingCardFixture,
   Error: ErrorCardFixture,
+  RefreshError: RefreshErrorCardFixture,
+  ExpiredSession: ExpiredSessionCardFixture,
   Editable: LiveCardBackFixture,
 }

@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import type { CardDragHandleRef } from "@/components/card-shell/card-header"
 import type { RankingHistorySource } from "@/lib/ranking-history"
 import type { LiveCardViewModel, NewsItem } from "@/typings/source"
+import { Button } from "@newsnext/ui/components/button"
 import { useMemo, useState } from "react"
 import { CardShell } from "@/components/card-shell"
 import { CardHeader, CardHeaderActionButton } from "@/components/card-shell/card-header"
@@ -29,6 +30,7 @@ interface LiveCardFrontProps {
   isContentFetching: boolean
   sourceErrorMessage?: string
   sourceLoginUrl?: string
+  sourceRecovery?: ReactNode
   onRefresh: () => void
   onFlip?: () => void
   actions?: ReactNode
@@ -45,6 +47,7 @@ interface LiveCardFrontContentProps {
   scrollElement: HTMLDivElement | null
   sourceErrorMessage?: string
   sourceLoginUrl?: string
+  sourceRecovery?: ReactNode
   onRefresh: () => void
 }
 
@@ -58,9 +61,13 @@ function LiveCardFrontContent({
   scrollElement,
   sourceErrorMessage,
   sourceLoginUrl,
+  sourceRecovery,
   onRefresh,
 }: LiveCardFrontContentProps) {
-  if (sourceLoginUrl) {
+  if (!items.length && sourceRecovery) {
+    return <div className="flex min-h-56 items-center justify-center px-4">{sourceRecovery}</div>
+  }
+  if (!items.length && sourceLoginUrl) {
     return (
       <SourceLoginState
         providerTitle={providerTitle}
@@ -69,7 +76,7 @@ function LiveCardFrontContent({
     )
   }
 
-  if (sourceErrorMessage) {
+  if (!items.length && sourceErrorMessage) {
     return (
       <SourceErrorState
         onRefresh={onRefresh}
@@ -97,6 +104,7 @@ export function LiveCardFront({
   isContentFetching,
   sourceErrorMessage,
   sourceLoginUrl,
+  sourceRecovery,
   onRefresh,
   onFlip,
   actions,
@@ -118,10 +126,9 @@ export function LiveCardFront({
     [items, source.id],
   )
   const markScale = useSourceMarkScales(markScaleGroups).get(source.id)
-  const visibleSourceErrorMessage = isContentFetching ? undefined : sourceErrorMessage
   const sourceStatusMessage = sourceLoginUrl
     ? t("logInToContinue", { provider: provider.title })
-    : visibleSourceErrorMessage
+    : sourceErrorMessage
 
   return (
     <CardShell header={(
@@ -147,15 +154,15 @@ export function LiveCardFront({
     )}
     >
       {/* Content */}
-      <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl">
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl">
         <CardContentBackground isFetching={isContentFetching} />
-        {sourceStatusMessage && (
+        {sourceStatusMessage && !items.length && (
           <SourceStatusPattern icon={icon} />
         )}
         <div
           ref={setScrollElement}
           onPointerDown={event => event.stopPropagation()}
-          className="relative size-full overflow-y-auto px-2 py-2"
+          className="relative min-h-0 flex-1 overflow-y-auto px-2 py-2"
         >
           <CardContentTransition isFetching={isContentFetching}>
             <LiveCardIdentityContext value={identity}>
@@ -167,8 +174,9 @@ export function LiveCardFront({
                 providerTitle={provider.title}
                 presentationType={source.metadata.type}
                 scrollElement={scrollElement}
-                sourceErrorMessage={visibleSourceErrorMessage}
+                sourceErrorMessage={sourceErrorMessage}
                 sourceLoginUrl={sourceLoginUrl}
+                sourceRecovery={sourceRecovery}
                 onRefresh={onRefresh}
               />
             </LiveCardIdentityContext>
@@ -177,6 +185,19 @@ export function LiveCardFront({
         {sourceStatusMessage && (
           <SourceStatusMessage
             message={sourceStatusMessage}
+            action={items.length > 0
+              ? sourceRecovery ?? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  tone="theme"
+                  size="xs"
+                  onClick={sourceLoginUrl ? () => window.open(sourceLoginUrl, "_blank") : onRefresh}
+                >
+                  {sourceLoginUrl ? t("logIn") : t("retry")}
+                </Button>
+              )
+              : undefined}
           />
         )}
       </div>

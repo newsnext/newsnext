@@ -11,7 +11,7 @@ import { EventEmitter } from "node:events"
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { applicationActionDefinitions } from "@newsnext/application/actions/application-actions"
-import { createInitialApplicationData, ensureApplicationDataIntegrity } from "@newsnext/application/application/index"
+import { createInitialApplicationData, ensureApplicationDataIntegrity, takeoverLiveCardMutation, toLiveCard } from "@newsnext/application/application/index"
 import { createRadarMatcher } from "@newsnext/application/radar/matcher"
 import { normalizeApplicationData } from "@newsnext/application/settings/persisted-data"
 import { normalizePersistedSettings } from "@newsnext/application/settings/persisted-settings"
@@ -28,6 +28,7 @@ import { createId, fingerprint } from "./identity.ts"
 import { imageRequestHeaders } from "./image-request.ts"
 import { createSourceCatalog } from "./source/catalog/index"
 import { decodeSourceResponse } from "./source/local/index"
+import { record } from "./validation.ts"
 import { toNativeWorkspaceData } from "./workspace-data.ts"
 import { validateWorkspace } from "./workspace.ts"
 
@@ -351,21 +352,41 @@ export class AppService extends EventEmitter {
     const response = await this.load(card.sourceId, (card.patch as {
       params?: Record<string, unknown>
     }).params, undefined, signal, card.workerId)
+    const current = this.application.workers.card(cardId)
+    if (current.workerId !== card.workerId || current.sourceId !== card.sourceId || current.createdAt !== card.createdAt || fingerprint("params", record(current.patch).params ?? {}) !== fingerprint("params", record(card.patch).params ?? {}))
+      throw new AppError("ABORTED", "The LiveCard changed while its Source was loading")
     if (!this.application.config.readonly) {
       await this.application.database.putCache("app-card", [{ key: cardId, value: response as unknown as Json }], 30 * 86400000)
       if (retain)
-        await this.application.database.retain(card.workerId, response as unknown as Parameters<typeof this.application.database.retain>[1])
+        await this.application.database.retain(card.historyWorkerId ?? card.workerId, response as unknown as Parameters<typeof this.application.database.retain>[1])
     }
     this.emit("event", { name: "liveCard.changed", payload: { cardId, response } })
     return response
   }
 
+  private async takeoverCard(input: { cardId: string, expectedWorkerId: string, workerId: string }, browserWorkerId?: string) {
+    const card = await this.mutate(async (state) => {
+      if (browserWorkerId && browserWorkerId !== input.workerId)
+        throw new AppError("INVALID_PARAMS", "Use the browser that opened this popup to take over")
+      if (!this.application.workers.clients.has(input.workerId))
+        throw new AppError("WORKER_DISCONNECTED", "Connect the selected browser before taking over")
+      const current = state.data.liveCards[input.cardId]
+      if (current && this.application.workers.clients.has(current.workerId))
+        throw new AppError("WORKER_AVAILABLE", "The bound browser is connected. Refresh this LiveCard instead.")
+      state.data = takeoverLiveCardMutation(state.data, input).data
+      return toLiveCard(input.cardId, state.data.liveCards[input.cardId]!)
+    })
+    this.application.collection.retryCard(input.cardId)
+    return card
+  }
+
   actionDescriptors(): unknown[] {
-    const supported = new Set<string>([...applicationActionDefinitions.map(action => action.name), "developer.fetch", "developer.runSource", "source.load", "source.cancel", "liveCard.load", "liveCard.readSnapshot", "daemon.getStatus", "daemon.getInsights", "daemon.getLogs", "daemon.setLogLevel"])
+    const supported = new Set<string>([...applicationActionDefinitions.map(action => action.name), "developer.fetch", "developer.runSource", "source.load", "source.cancel", "liveCard.load", "liveCard.readSnapshot", "liveCard.takeover", "daemon.getStatus", "daemon.getInsights", "daemon.getLogs", "daemon.setLogLevel"])
     return Object.values(actionContracts).filter(contract => supported.has(contract.name)).map(({ name, description, kind, params, result }) => ({ name, description, kind, inputSchema: params, outputSchema: result }))
   }
 
-  async action(name: string, input: unknown, signal?: AbortSignal, workerId = this.browserWorker()): Promise<unknown> {
+  async action(name: string, input: unknown, signal?: AbortSignal, browserWorkerId?: string): Promise<unknown> {
+    const workerId = browserWorkerId ?? this.browserWorker()
     const definition = applicationActionDefinitions.find(action => action.name === name)
     if (definition) {
       return definition.execute(input, {
@@ -382,6 +403,7 @@ export class AppService extends EventEmitter {
       case "developer.runSource": return this.runSource(value as unknown as RunDeveloperSourceInput, signal, workerId)
       case "liveCard.load": return this.loadCard(String(value.cardId), false, signal)
       case "liveCard.readSnapshot": return this.loadCard(String(value.cardId), true, signal)
+      case "liveCard.takeover": return this.takeoverCard(value as { cardId: string, expectedWorkerId: string, workerId: string }, browserWorkerId)
       case "source.load": return this.load(String(value.sourceId), value.params as Record<string, unknown> | undefined, value.requestId as string | undefined, signal, workerId)
       case "source.cancel":
         this.controllers.get(String(value.requestId))?.abort()
@@ -450,7 +472,7 @@ export class AppService extends EventEmitter {
       case "app.updateWebAccess":
         if (!this.webAccess) throw new Error("Web server is unavailable")
         return this.webAccess.update(input as unknown as WebAccessUpdate)
-      case "app.connection": return { workers: [...this.application.workers.clients.values()].map(client => client.worker) }
+      case "app.connection": return { workers: [...this.application.workers.clients.values()].map(client => client.worker), ...(workerId ? { workerId } : {}) }
       case "app.ranking": return this.application.database.rankingPositions(this.application.workers.card(String(input.cardId)), Number(input.sourceVersion), input.params as Json, String(input.url), Date.now() - 86400000)
       case "app.clearCaches":
         this.generation++

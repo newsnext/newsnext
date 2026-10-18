@@ -1,7 +1,8 @@
 import type { ApplicationData } from "./data"
 import { describe, expect, it } from "vitest"
+import { normalizeApplicationData } from "../settings/persisted-data"
 import { getApplicationBoards } from "./data"
-import { configureLiveCardMutation, configureLiveWidgetMutation, createBoardMutation, createLiveCardMutation, createLiveWidgetMutation, deleteBoardMutation, deleteLiveCardMutation, moveLiveCardMutation, moveLiveWidgetMutation, setLiveWidgetLayoutsMutation, setNextLayerManualOrderMutation, setNowLayerManualOrderMutation } from "./mutations"
+import { configureLiveCardMutation, configureLiveWidgetMutation, createBoardMutation, createLiveCardMutation, createLiveWidgetMutation, deleteBoardMutation, deleteLiveCardMutation, moveLiveCardMutation, moveLiveWidgetMutation, setLiveWidgetLayoutsMutation, setNextLayerManualOrderMutation, setNowLayerManualOrderMutation, takeoverLiveCardMutation } from "./mutations"
 
 const dependencies = { createId: () => "new", now: () => 100, workerId: "worker-a" }
 
@@ -20,6 +21,22 @@ function withTarget(data = createData()): ApplicationData {
 }
 
 describe("application mutations", () => {
+  it("takes over one card while keeping history stable across persistence and later takeovers", () => {
+    const data = createData()
+    data.liveCards.peer = { ...data.liveCards.one! }
+    data.boards.reading!.nowLayer.liveCards.push("peer")
+    const first = takeoverLiveCardMutation(data, { cardId: "one", expectedWorkerId: "worker-a", workerId: "worker-b" }).data
+    expect(first.liveCards.one).toEqual({ ...data.liveCards.one, workerId: "worker-b", historyWorkerId: "worker-a" })
+    expect(first.boards).toBe(data.boards)
+    expect(first.liveCards.peer).toBe(data.liveCards.peer)
+    expect(data.liveCards.one!.workerId).toBe("worker-a")
+    const restored = normalizeApplicationData(JSON.parse(JSON.stringify(first)))
+    const second = takeoverLiveCardMutation(restored, { cardId: "one", expectedWorkerId: "worker-b", workerId: "worker-c" }).data
+    expect(second.liveCards.one).toMatchObject({ workerId: "worker-c", historyWorkerId: "worker-a" })
+    expect(() => takeoverLiveCardMutation(second, { cardId: "one", expectedWorkerId: "worker-a", workerId: "worker-d" })).toThrow(/binding changed/)
+    expect(() => takeoverLiveCardMutation(second, { cardId: "one", expectedWorkerId: "worker-c", workerId: "daemon" })).toThrow(/browser Worker/)
+  })
+
   it("updates one LiveCard by ID without rebuilding Boards", () => {
     const data = createData()
     const result = configureLiveCardMutation(data, { cardId: "one", patch: { params: { limit: 5 } } }).data

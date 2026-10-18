@@ -18,6 +18,7 @@ import {
 } from "@/store/board"
 import { LiveCardBack } from "./card-back"
 import { LiveCardFront } from "./card-front"
+import { SourceWorkerRecovery } from "./source-worker-recovery"
 
 export type LiveCardTarget
   = | {
@@ -57,6 +58,7 @@ function LiveCardContent({ source, target, dragHandleRef }: LiveCardProps) {
     isContentFetching,
     sourceErrorMessage,
     sourceLoginUrl,
+    isWorkerUnavailable,
     refetch,
   } = useLiveCardRenderModel({ cardId, source })
   const {
@@ -128,6 +130,9 @@ function LiveCardContent({ source, target, dragHandleRef }: LiveCardProps) {
         isContentFetching={isContentFetching}
         sourceErrorMessage={sourceErrorMessage}
         sourceLoginUrl={sourceLoginUrl}
+        sourceRecovery={isWorkerUnavailable && cardId && source.workerId
+          ? <SourceWorkerRecovery cardId={cardId} workerId={source.workerId} />
+          : undefined}
         onRefresh={() => void refetch()}
         onFlip={handleFlip}
         dragHandleRef={isFlipped ? undefined : dragHandleRef}

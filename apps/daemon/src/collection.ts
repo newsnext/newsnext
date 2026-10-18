@@ -136,7 +136,18 @@ export class Collection {
   }
 
   requestKey(card: WorkspaceLiveCard) {
-    return sourceRequestKey(card.workerId, card.sourceId, record(card.patch).params ?? {})
+    return sourceRequestKey(card.historyWorkerId ?? card.workerId, card.sourceId, record(card.patch).params ?? {})
+  }
+
+  retryCard(cardId: string) {
+    const card = this.workers.card(cardId)
+    const key = this.key(card)
+    const policy = this.policies.get(key)
+    if (policy) {
+      policy.data.next_run_at = Date.now()
+      this.dirty.add(key)
+    }
+    this.changed()
   }
 
   private key(card: WorkspaceLiveCard) {
@@ -186,7 +197,7 @@ export class Collection {
       for (const [key, cards] of [...this.groups()].sort(([a], [b]) => (this.policies.get(a)?.data.next_run_at ?? 0) - (this.policies.get(b)?.data.next_run_at ?? 0) || a.localeCompare(b))) {
         if (this.active.size >= 8) break
         if (this.active.has(key) || (this.policies.get(key)?.data.next_run_at ?? 0) > now) continue
-        const online = [...cards].sort((a, b) => (this.probes.get(this.requestKey(a)) ?? 0) - (this.probes.get(this.requestKey(b)) ?? 0) || this.requestKey(a).localeCompare(this.requestKey(b)) || a.cardId.localeCompare(b.cardId))
+        const online = [...cards].sort((a, b) => Number(this.workers.clients.has(b.workerId)) - Number(this.workers.clients.has(a.workerId)) || (this.probes.get(this.requestKey(a)) ?? 0) - (this.probes.get(this.requestKey(b)) ?? 0) || this.requestKey(a).localeCompare(this.requestKey(b)) || a.cardId.localeCompare(b.cardId))
         const card = online[0]
         if (!card) continue
         this.probes.set(this.requestKey(card), now)
@@ -212,8 +223,9 @@ export class Collection {
     }
     try {
       const data = await this.loadCard(card.cardId, this.controller.signal)
-      const workerId = card.workerId
+      const workerId = card.historyWorkerId ?? card.workerId
       const load = parse<RetainedLoad>("Retained load", retainedSchema, data)
+      if (this.closed || !same()) return
       await this.database.retain(workerId, load)
       if (this.closed || !same()) return
       const resolved = fingerprint("stream", [workerId, load.result.source.id, load.result.source.version, load.params])

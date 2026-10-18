@@ -14,10 +14,11 @@ export async function logicalKeys(db: Orm, cards: WorkspaceLiveCard[]) {
   const params = new Map<string, Json>()
   for (const row of await db.select({ workerId: datasets.workerId, sourceId: datasets.sourceId, sourceVersion: datasets.sourceVersion, paramsJson: datasets.paramsJson }).from(datasets)) params.set(fingerprintStoredJson("stream", `[${JSON.stringify(row.workerId)},${JSON.stringify(row.sourceId)},${row.sourceVersion},${row.paramsJson}]`), JSON.parse(row.paramsJson))
   return cards.map((card) => {
+    const workerId = card.historyWorkerId ?? card.workerId
     const patch = record(card.patch, "LiveCard patch")
     const requested = patch.params ?? {}
-    const resolved = params.get(bindings.get(sourceRequestKey(card.workerId, card.sourceId, requested)) ?? "") ?? requested
-    return sourceRequestKey(card.workerId, card.sourceId, resolved)
+    const resolved = params.get(bindings.get(sourceRequestKey(workerId, card.sourceId, requested)) ?? "") ?? requested
+    return sourceRequestKey(workerId, card.sourceId, resolved)
   })
 }
 export function candidateQuery(keyword: string) {

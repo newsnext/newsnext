@@ -19,6 +19,7 @@ export function useLiveCardRenderModel({ cardId, source }: UseLiveCardRenderMode
     sourceId: source.sourceId,
     cardId,
     params: source.paramsValue,
+    workerId: source.workerId,
   })
   const { descriptor, descriptorError, isDescriptorPending } = useSourceDescriptor(
     source.sourceId,
@@ -35,13 +36,17 @@ export function useLiveCardRenderModel({ cardId, source }: UseLiveCardRenderMode
   const isDefinitionMissing = cardId !== undefined
     && !isDescriptorPending
     && descriptorError !== undefined
+  const hasPreviousData = query.result !== undefined
+  const isWorkerUnavailable = !isDefinitionMissing && query.errorCode === "WORKER_DISCONNECTED"
   const sourceErrorMessage = isDefinitionMissing
     ? t("loadSourceFailedWithError", { error: descriptorError.message || source.sourceId })
-    : query.isError
-      ? query.errorMessage
-        ? t("loadSourceFailedWithError", { error: query.errorMessage })
-        : t("loadSourceFailed")
-      : undefined
+    : isWorkerUnavailable
+      ? t("sourceBrowserUnavailable")
+      : query.isError
+        ? query.errorMessage
+          ? t(hasPreviousData ? "refreshSourceFailedWithError" : "loadSourceFailedWithError", { error: query.errorMessage })
+          : t(hasPreviousData ? "refreshSourceFailed" : "loadSourceFailed")
+        : undefined
 
   return {
     source: displaySource,
@@ -51,6 +56,7 @@ export function useLiveCardRenderModel({ cardId, source }: UseLiveCardRenderMode
     isContentFetching: !isDefinitionMissing && query.isLoading,
     sourceErrorMessage,
     sourceLoginUrl: isDefinitionMissing ? undefined : query.loginUrl,
+    isWorkerUnavailable,
     refetch: query.refetch,
   }
 }

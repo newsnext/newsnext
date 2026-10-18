@@ -170,6 +170,13 @@ LiveCard data loads the saved Source through its owning Worker and existing
 protection cache. Its response contains `result`, `params`, `fetchedAt`, `loadedAt`,
 and `fetchProtected`. Missing cards or unavailable Workers fail through the router.
 Configuration is available separately through `client.actions.liveCard.get`.
+If a card's browser is disconnected, explicitly rebind it with
+`client.actions.liveCard.takeover({ cardId, expectedWorkerId, workerId })`.
+Read the saved card first and choose an actually connected browser from
+`client.status().workers`. Takeover preserves history through `historyWorkerId`
+and uses the selected browser's login session for subsequent requests; it never
+copies cookies or secrets between browsers. A connected binding cannot be
+replaced by this recovery Action.
 LiveWidget data returns `{ queries, refreshedAt, errors }`, supports arbitrary
 named JSON results, and needs neither a Board placement nor a view. `cardIds` is
 an explicit input scope; refreshing a LiveWidget does not refresh its Sources.

@@ -1,31 +1,16 @@
 import { Button } from "@newsnext/ui/components/button"
-import { useQuery } from "@tanstack/react-query"
 import { useEffect } from "react"
 import { ConfigSection } from "@/components/common/config-section"
-import { useDaemonEvent } from "@/hooks/use-daemon-event"
+import { useBrowserConnection } from "@/hooks/use-browser-connection"
 import { useI18n } from "@/hooks/use-i18n"
-import { daemonCall, daemonEvents, getDaemonBackend, selectDaemonBackend } from "@/lib/daemon"
+import { daemonEvents, getDaemonBackend, selectDaemonBackend } from "@/lib/daemon"
 import { isDesktop } from "@/lib/desktop"
 import { WebAccessSettingsSection } from "./web-access"
 
-interface Connection {
-  workers: {
-    id: string
-    browser: string
-  }[]
-}
-
 export function DaemonSettings() {
   const { t } = useI18n()
-  const connection = useQuery({
-    queryKey: ["app-connection"],
-    queryFn: ({ signal }) => daemonCall<Connection>("app.connection", {}, signal),
-    retry: false,
-  })
+  const connection = useBrowserConnection()
   const { refetch } = connection
-  useDaemonEvent("daemon.statusChanged", () => {
-    void refetch()
-  })
   useEffect(() => {
     const refresh = () => {
       void refetch()
