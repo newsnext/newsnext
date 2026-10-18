@@ -1,0 +1,40 @@
+{
+  "name": "@newsnext/source-engine",
+  "type": "module",
+  "private": true,
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/core/index.ts",
+    "./core": "./src/core/index.ts",
+    "./core/*": "./src/core/*.ts",
+    "./provider": "./src/provider/index.ts",
+    "./provider/*": "./src/provider/*.ts",
+    "./request/*": "./src/request/*.ts",
+    "./types": "./src/types.ts",
+    "./request": "./src/request.ts",
+    "./definition": "./src/provider/definition.ts"
+  },
+  "dependencies": {
+    "@newsnext/sdk": "workspace:*",
+    "@newsnext/shared": "workspace:*",
+    "cheerio": "catalog:",
+    "defu": "catalog:",
+    "entities": "^7.0.1",
+    "fast-xml-parser": "^5.11.2",
+    "jmespath": "^0.16.0",
+    "ky": "catalog:",
+    "p-queue": "^9.3.5",
+    "rehype-parse": "^9.0.1",
+    "rehype-remark": "^10.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-stringify": "^11.0.0",
+    "typebox": "^1.3.37",
+    "unified": "^11.0.5"
+  },
+  "devDependencies": {
+    "@newsnext/tsconfigs": "workspace:*",
+    "@types/jmespath": "^0.15.2",
+    "domhandler": "^5.0.3",
+    "vitest": "catalog:"
+  }
+}

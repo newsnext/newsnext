@@ -53,7 +53,7 @@ export async function* streamMessages(request: object, options: CallOptions, con
         activeConnection.send({ type: "next" })
       })
       const frame = parseFrameValue(value)
-      if (frame.type === "error") throw new NewsNextError(frame.error.code, frame.error.message)
+      if (frame.type === "error") throw new NewsNextError(frame.error.code, frame.error.message, frame.error)
       if (frame.type === "end") return
       yield frame.data
     }

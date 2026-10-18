@@ -1,0 +1,18 @@
+{
+  "name": "@newsnext/internal-contracts",
+  "type": "module",
+  "private": true,
+  "sideEffects": false,
+  "exports": {
+    "./native-protocol": "./src/native-protocol.ts",
+    "./events": "./src/events.ts"
+  },
+  "dependencies": {
+    "@newsnext/sdk": "workspace:*",
+    "typebox": "^1.3.37"
+  },
+  "devDependencies": {
+    "@newsnext/tsconfigs": "workspace:*",
+    "vitest": "catalog:"
+  }
+}

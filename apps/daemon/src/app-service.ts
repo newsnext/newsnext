@@ -1,10 +1,11 @@
 import type { ApplicationActionContext } from "@newsnext/application/actions/application-actions"
 import type { WebAccessSettings, WebAccessUpdate, WebPortCheck } from "@newsnext/application/web-settings"
 import type { ApplicationData, ConnectedFetchInput, RunDeveloperSourceInput, RunDeveloperSourceOutput, SourceFetchResult, SourceLoadResponse } from "@newsnext/sdk/models"
-import type { RuntimeSource, SourceLoaderContext } from "@newsnext/sdk/source"
-import type { SourceCatalog } from "@newsnext/sdk/source/runtime"
+import type { SourceLoaderContext } from "@newsnext/sdk/source"
+import type { RuntimeSource } from "@newsnext/source-engine/types"
 import type { Application } from "./application.ts"
 import type { Json } from "./identity.ts"
+import type { SourceCatalog } from "./source/catalog/index"
 import { Buffer } from "node:buffer"
 import { EventEmitter } from "node:events"
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
@@ -17,16 +18,16 @@ import { normalizePersistedSettings } from "@newsnext/application/settings/persi
 import { toSourceLoadResult } from "@newsnext/application/source/load-result"
 import { actionContracts } from "@newsnext/sdk/actions"
 import { SourceLoginRequiredError } from "@newsnext/sdk/source"
-import { assertNetworkCapability, createSourceFetch } from "@newsnext/sdk/source/core"
-import { decodeSourceResponse } from "@newsnext/sdk/source/local"
-import { resolveProvider } from "@newsnext/sdk/source/registry"
-import { configureSourceCatalog, loadSourceDescriptors, normalizeSourceParams, prepareSourceRequest } from "@newsnext/sdk/source/runtime"
+import { assertNetworkCapability, createSourceFetch } from "@newsnext/source-engine/core"
+import { resolveProvider } from "@newsnext/source-engine/provider"
+import { normalizeSourceParams } from "@newsnext/source-engine/request"
 import Value from "typebox/value"
 import { DAEMON_VERSION } from "./config.ts"
 import { AppError } from "./errors.ts"
 import { createId, fingerprint } from "./identity.ts"
 import { imageRequestHeaders } from "./image-request.ts"
-import { bindLocalSourceProvider, createLocalSourceLoader, setLocalSourceHost } from "./local-source-runner.ts"
+import { createSourceCatalog } from "./source/catalog/index"
+import { decodeSourceResponse } from "./source/local/index"
 import { toNativeWorkspaceData } from "./workspace-data.ts"
 import { validateWorkspace } from "./workspace.ts"
 
@@ -54,6 +55,7 @@ export class AppService extends EventEmitter {
   private state!: State
   private queue: Promise<unknown> = Promise.resolve()
   private catalog: SourceCatalog = {}
+  private sourceCatalog = createSourceCatalog(() => this.catalog)
   private loads = new Map<string, Promise<SourceLoadResponse>>()
   private controllers = new Map<string, AbortController>()
   private closing = new AbortController()
@@ -80,9 +82,10 @@ export class AppService extends EventEmitter {
           state.settings.general.defaultBoardId = state.data.boardOrder[0]!
         return state.data
       }),
-      sources: loadSourceDescriptors,
+      source: sourceId => this.sourceCatalog.loadSourceDescriptor(sourceId),
+      sources: () => this.sourceCatalog.loadSourceDescriptors(),
       requireSources: async (ids) => {
-        const sources = new Map((await loadSourceDescriptors()).map(source => [source.id, source]))
+        const sources = new Map((await this.sourceCatalog.loadSourceDescriptors()).map(source => [source.id, source]))
         return ids.map((id) => {
           const source = sources.get(id)
           if (!source)
@@ -108,7 +111,6 @@ export class AppService extends EventEmitter {
     this.state.secrets ??= {}
     await this.persist(this.state)
     this.publishWorkspace()
-    setLocalSourceHost(this.application)
     await this.refreshSources()
     this.application.insights.on("changed", () => this.emit("event", { name: "daemon.statusChanged", payload: {} }))
     this.application.catalog.on("sources", () => this.application.track(this.refreshSources()))
@@ -191,20 +193,19 @@ export class AppService extends EventEmitter {
         let definition: unknown = local.wire.provider
         let requiresSession: ((key: string) => boolean) | undefined
         if (local.entry) {
-          const bound = bindLocalSourceProvider(definition)
+          const bound = this.application.localSources.bindLocalSourceProvider(definition)
           definition = bound.provider
           requiresSession = bound.requiresSession
         }
         for (const [key, source] of Object.entries(resolveProvider(providerId, definition).sources)) {
           const id = `${providerId}:${key}`
-          sources[id] = requiresSession?.(key) ? { ...source, loader: createLocalSourceLoader(id, local.revision, source.loader) } : source
+          sources[id] = requiresSession?.(key) ? { ...source, loader: this.application.localSources.createLocalSourceLoader(id, local.revision, source.loader) } : source
         }
       } catch (error) {
         this.application.logs.write("warn", "newsnext::sources", String(error))
       }
     }
     this.catalog = sources
-    configureSourceCatalog(async () => this.catalog)
     this.emit("event", { name: "source.catalogChanged", payload: {} })
   }
 
@@ -286,7 +287,7 @@ export class AppService extends EventEmitter {
         throw new Error("Source not found")
       source = resolved
     } else {
-      source = (await prepareSourceRequest(sourceId, input.params)).source
+      source = (await this.sourceCatalog.prepareSourceRequest(sourceId, input.params)).source
       providerId = sourceId.split(":")[0]!
     }
     const params = normalizeSourceParams(source, input.params ?? {})
@@ -304,7 +305,7 @@ export class AppService extends EventEmitter {
   }
 
   async load(sourceId: string, params: Record<string, unknown> = {}, requestId?: string, outerSignal?: AbortSignal, workerId = this.browserWorker()): Promise<SourceLoadResponse> {
-    const request = await prepareSourceRequest(sourceId, params)
+    const request = await this.sourceCatalog.prepareSourceRequest(sourceId, params)
     const key = fingerprint("source-result", [sourceId, request.source.version, request.params, workerId ?? "daemon", this.generation])
     const cached = (await this.application.database.getCache("app-source", [key])).entries[key]?.value as unknown as SourceLoadResponse | undefined
     if (cached && Date.now() - cached.fetchedAt < 60000)
@@ -342,7 +343,7 @@ export class AppService extends EventEmitter {
       const cached = (await this.application.database.getCache("app-card", [cardId])).entries[cardId]?.value as unknown as SourceLoadResponse | undefined
       if (!cached || cached.result.source.id !== card.sourceId)
         return null
-      const current = await prepareSourceRequest(card.sourceId, (card.patch as {
+      const current = await this.sourceCatalog.prepareSourceRequest(card.sourceId, (card.patch as {
         params?: Record<string, unknown>
       }).params)
       return cached.result.source.version === current.source.version && fingerprint("params", cached.params as Json) === fingerprint("params", current.params as Json) ? cached : null
@@ -401,7 +402,7 @@ export class AppService extends EventEmitter {
   }): Promise<{
     count: number
   }> {
-    const matcher = createRadarMatcher(await loadSourceDescriptors())
+    const matcher = createRadarMatcher(await this.sourceCatalog.loadSourceDescriptors())
     return { count: matcher.getSuggestions(input).length }
   }
 
@@ -410,7 +411,7 @@ export class AppService extends EventEmitter {
     url: string
     title?: string
   }): Promise<unknown> {
-    const descriptors = await loadSourceDescriptors()
+    const descriptors = await this.sourceCatalog.loadSourceDescriptors()
     const matcher = createRadarMatcher(descriptors)
     const context = { url: input.url, title: input.title }
     const result = await this.application.workers.execute({ name: "worker.radar", input: { ...input, pageQueries: matcher.getPageQueries(context), pageParams: matcher.getPageParams(context) } }, workerId)

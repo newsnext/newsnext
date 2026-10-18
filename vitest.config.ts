@@ -38,6 +38,8 @@ export default defineConfig({
       "packages/date-parser/**/*.{test,spec}.{ts,tsx}",
       "packages/shared/**/*.{test,spec}.{ts,tsx}",
       "packages/sdk/**/*.{test,spec}.{ts,tsx}",
+      "packages/source-engine/**/*.{test,spec}.{ts,tsx}",
+      "packages/internal-contracts/**/*.{test,spec}.{ts,tsx}",
       "packages/ui/**/*.{test,spec}.{ts,tsx}",
       "packages/application/**/*.{test,spec}.{ts,tsx}",
     ],

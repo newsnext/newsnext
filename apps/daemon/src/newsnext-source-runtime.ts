@@ -1,1 +1,1 @@
-export * from "@newsnext/sdk/source/local/runtime"
+export * from "./source/local/runtime"

@@ -1,4 +1,4 @@
-import type { WorkspaceLiveCard } from "@newsnext/sdk/native-protocol"
+import type { WorkspaceLiveCard } from "@newsnext/internal-contracts/native-protocol"
 import type { Json } from "../identity.ts"
 import type { Orm } from "./connection.ts"
 import type { HistoryRequest, HistoryResult, RetainedLoad } from "./history.ts"

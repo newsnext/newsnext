@@ -23,6 +23,12 @@
     },
     {
       "path": "./packages/application/tsconfig.json"
+    },
+    {
+      "path": "./packages/source-engine/tsconfig.json"
+    },
+    {
+      "path": "./packages/internal-contracts/tsconfig.json"
     }
   ],
   "files": []

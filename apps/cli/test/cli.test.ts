@@ -8,6 +8,7 @@ import process from "node:process"
 import { fileURLToPath } from "node:url"
 import { bundledProduction, configFor } from "@newsnext/daemon/config"
 import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/daemon/ipc"
+import { createClient, NewsNextError } from "@newsnext/sdk"
 import { renderUsage, runCommand } from "citty"
 import { expect, it } from "vitest"
 import { ensureDaemon } from "../../daemon/scripts/dev-service.ts"
@@ -49,9 +50,15 @@ it("cLI operations connect to explicitly started isolated development daemons", 
   await mkdir(two)
   await write(join(one, "actions/echo/action.json"), { description: "Echo", inputSchema: { type: "object" }, outputSchema: { type: "object" } })
   await write(join(one, "actions/echo/index.mjs"), "export default async input => input")
+  await write(join(one, "sources/login.mjs"), `import { SourceLoginRequiredError } from '@newsnext/sdk/source'; export default { title: 'Login', color: 'slate', sources: { feed: { loader: { type: 'custom', load: async () => { throw new SourceLoginRequiredError('https://example.com/login'); } } } } };`)
   await write(join(one, "sources/slow.mjs"), "await new Promise(resolve => setTimeout(resolve, 150)); export default { title: 'Slow', color: 'slate', sources: { feed: { loader: { type: 'custom', load: async () => ({items: []}) } } } }")
   try {
     await developmentDaemon(one)
+    const client = createClient({ command: [process.execPath, entrypoint, "--config-dir", one], timeoutMs: 5000 })
+    const loginError = await client.actions.source.load({ sourceId: "login:feed" }).catch(error => error)
+    expect(loginError).toBeInstanceOf(NewsNextError)
+    expect(loginError).toMatchObject({ code: "SOURCE_LOGIN_REQUIRED", loginUrl: "https://example.com/login" })
+    await expect(client.actions.source.get({ sourceId: "login:missing" })).rejects.toMatchObject({ code: "SOURCE_NOT_FOUND" })
     expect((await cli<{ name: string }[]>(one, ["eval", "return await client.localActions.list()"])).map((action: { name: string }) => action.name)).toStrictEqual(["echo"])
     await cli(one, ["eval", "await client.cache.putMany({namespace:\"scope\",entries:[{key:\"key\",value:\"one\"}]}); return true"])
     await developmentDaemon(two)

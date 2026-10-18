@@ -3,25 +3,25 @@
 Field semantics live as TSDoc on the types — links below.
 
 - Provider/source shape: `ProviderConfig` in
-  `packages/sdk/src/source/registry/types.ts` (provider identity in
+  `packages/sdk/src/source/definition.ts` (provider identity in
   `sdk/src/models/source.ts:SourceProvider`).
 - Params (text/url/number/switch/select/multiselect + validation):
-  `sdk/src/models/params.ts`, `sdk/src/source/core/params.ts`.
-- Loaders: JSON (`sdk/src/source/core/loaders/json.ts`), HTML (`.../html.ts`),
-  RSS (`.../rss.ts`), custom (`types/source.ts:SourceLoaderDefinition`).
+  `sdk/src/models/params.ts`, `source-engine/src/core/params.ts`.
+- Loaders: JSON (`source-engine/src/core/loaders/json.ts`), HTML (`.../html.ts`),
+  RSS (`.../rss.ts`), custom (`sdk/src/source/types.ts:SourceLoaderDefinition`).
   Output contract (`SourceLoaderOutput`, 50 items max, order preserved):
   `sdk/src/models/source.ts`.
-- Templates/filters/scope: `sdk/src/source/core/template.ts`. Request
-  options/rules: `sdk/src/source/utils/request/*`, `core/base-url.ts`,
+- Templates/filters/scope: `source-engine/src/core/template.ts`. Request
+  options/rules: `source-engine/src/request/*`, `core/base-url.ts`,
   `core/capabilities.ts`. Radar matching: `sdk/src/models/source.ts:SourceRadarRule`
-  + `sdk/src/source/core/radar.ts`. Validation/errors:
-  `registry/validation.ts`, `core/source-error.ts`, `core/limits.ts`.
+  + `source-engine/src/core/radar.ts`. Validation/errors:
+  `source-engine/src/provider/validation.ts`, `sdk/src/source/core/source-error.ts`, `core/limits.ts`.
 - Internals: see `SOURCE_ARCHITECTURE.md`. Inspect the active configuration's `sources/` directory for examples.
 
 ## Quick start
 
 ```js
-/** @type {import("@newsnext/sdk/source/registry").ProviderConfig} */
+/** @type {import("@newsnext/sdk/source").ProviderConfig} */
 export default {
   title: "Example",
   color: "blue",
@@ -73,7 +73,7 @@ Standalone Providers override plugin Providers as a whole. See [Source Architect
   when no param-independent URL exists.
 - Category = provider's primary product experience (see `CATEGORY_IDS`).
 - `color`/`icon` are provider identity (`sdk/src/models/source.ts:SourceProvider`):
-  source-owned `icon`/`color` fail validation (`registry/validation.ts`); use
+  source-owned `icon`/`color` fail validation (`source-engine/src/provider/validation.ts`); use
   `metadata.badge` for card identity, omit `icon` for favicon-service cases.
 - `version` bump invalidates snapshots and result identity
   (`apps/web/src/lib/source/source-snapshot.ts`); bump only on
@@ -92,7 +92,7 @@ Standalone Providers override plugin Providers as a whole. See [Source Architect
   translation → param switch, selected variant as title, other in
   `content.text`.
 - Verify with `bun run sources:validate`, typecheck and tests; error codes live beside
-  `registry/validation.ts` and `core/source-error.ts`.
+  `source-engine/src/provider/validation.ts` and `sdk/src/source/core/source-error.ts`.
 - Keep templates for interpolation and `??`/`||` fallback and `url_path`/`url_query` encoding; tags are rejected. Use `loader.query`
   for query parameters and field `transform` for value conversion; use JMESPath
   for JSON fallbacks and array operations, and JavaScript for conditional logic.

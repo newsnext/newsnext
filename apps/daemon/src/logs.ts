@@ -1,4 +1,4 @@
-import type { LogEntry, LogLevel } from "@newsnext/sdk/native-protocol"
+import type { LogEntry, LogLevel } from "@newsnext/sdk/models"
 import { EventEmitter } from "node:events"
 import { appendFile, mkdir } from "node:fs/promises"
 import { join } from "node:path"

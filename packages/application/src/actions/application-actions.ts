@@ -6,7 +6,6 @@ import type {
   ApplicationMutationResult,
 } from "../application"
 import { actionContracts } from "@newsnext/sdk/actions"
-import { loadSourceDescriptor } from "@newsnext/sdk/source/runtime"
 import {
   configureLiveCardMutation,
   configureLiveWidgetMutation,
@@ -55,6 +54,7 @@ export interface ApplicationActionContext {
   ) => Promise<ApplicationMutationResult>
   replace: (data: ApplicationData) => Promise<ApplicationData>
   requireSources: (sourceIds: string[]) => Promise<SourceDescriptor[]>
+  source: (sourceId: string) => Promise<SourceDescriptor>
   sources: () => Promise<SourceDescriptor[]>
 }
 
@@ -194,7 +194,7 @@ const liveCardDeleteAction = defineAction(actionContracts["liveCard.delete"], as
 
 const sourceListAction = defineAction(actionContracts["source.list"], async (_input, context: ApplicationActionContext) => listSourcesQuery(await context.sources()))
 
-const sourceGetAction = defineAction(actionContracts["source.get"], async input => loadSourceDescriptor(input.sourceId))
+const sourceGetAction = defineAction(actionContracts["source.get"], async (input, context: ApplicationActionContext) => context.source(input.sourceId))
 
 const boardListAction = defineAction(actionContracts["board.list"], async (_input, context: ApplicationActionContext) => listBoardsQuery(await context.data()))
 

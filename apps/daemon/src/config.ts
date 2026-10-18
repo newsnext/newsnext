@@ -15,11 +15,11 @@ export function configFor(database: string, endpoint: string, options: { root?: 
   return { root, database: resolve(database), sources: directory("sources"), insights: directory("insights"), plugins: directory("plugins"), actions: directory("actions"), logs: resolve(process.env.NEWSNEXT_LOG_DIR ?? join(root, "logs")), endpoint, production: options.production ?? false, readonly: options.readonly ?? false, create: options.create ?? false }
 }
 const sourceRuntime = import.meta.url.endsWith(".ts")
-export const sdkModulePath = fileURLToPath(sourceRuntime ? import.meta.resolve("@newsnext/sdk/runtime") : new URL("./newsnext-sdk.js", import.meta.url))
-export const sourceModulePath = fileURLToPath(sourceRuntime ? import.meta.resolve("@newsnext/sdk/source/local/runtime") : new URL("./newsnext-source-runtime.js", import.meta.url))
+export const sdkModulePath = fileURLToPath(sourceRuntime ? new URL("./newsnext-sdk.ts", import.meta.url) : new URL("./newsnext-sdk.js", import.meta.url))
+export const sourceModulePath = fileURLToPath(sourceRuntime ? new URL("./source/local/runtime.ts", import.meta.url) : new URL("./newsnext-source-runtime.js", import.meta.url))
 const localAssetRoot = new URL(import.meta.url.endsWith(".ts") ? "../assets/" : "./assets/", import.meta.url)
 export const localAssetPath = (name: string) => fileURLToPath(new URL(name, localAssetRoot))
-export { PROTOCOL_VERSION } from "@newsnext/sdk/native-protocol"
+export { PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
 export const DAEMON_VERSION = packageJson.version
 export function bundledProduction(entrypoint: string): boolean {
   if (!entrypoint.endsWith("/Resources/app/daemon/cli.js")) return false

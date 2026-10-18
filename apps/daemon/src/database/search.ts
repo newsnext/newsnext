@@ -1,4 +1,4 @@
-import type { WorkspaceLiveCard } from "@newsnext/sdk/native-protocol"
+import type { WorkspaceLiveCard } from "@newsnext/internal-contracts/native-protocol"
 import type { ColumnsSelection, SQL, SQLWrapper } from "drizzle-orm"
 import type { TypedQueryBuilder } from "drizzle-orm/query-builders/query-builder"
 import type { Json } from "../identity.ts"

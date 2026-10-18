@@ -1,8 +1,9 @@
-import type { BrowserOperation, HostToExtension, Worker, Workspace, WorkspaceLiveCard } from "@newsnext/sdk/native-protocol"
+import type { BrowserOperation, HostToExtension, Workspace, WorkspaceLiveCard } from "@newsnext/internal-contracts/native-protocol"
+import type { Worker } from "@newsnext/sdk/models"
 import type { Logs } from "./logs.ts"
 import type { CallOptions, Context, RpcPeer } from "./rpc.ts"
 import { EventEmitter } from "node:events"
-import { browserOperationSchema, workerRegisterSchema } from "@newsnext/sdk/native-protocol"
+import { browserOperationSchema, workerRegisterSchema } from "@newsnext/internal-contracts/native-protocol"
 import { DAEMON_VERSION, PROTOCOL_VERSION } from "./config.ts"
 import { AppError, errorInfo } from "./errors.ts"
 import { parseNative } from "./native-validation.ts"
@@ -66,7 +67,7 @@ export class Workers extends EventEmitter {
       return { worker: client.worker, result: { ok: true as const, data } }
     } catch (error) {
       if (error instanceof AppError && ["WORKER_DISCONNECTED", "TIMEOUT", "ABORTED"].includes(error.code)) throw error
-      return { worker: client.worker, result: { ok: false as const, error: { ...errorInfo(error), ...(error instanceof Error && "loginUrl" in error ? { loginUrl: error.loginUrl } : {}) } } }
+      return { worker: client.worker, result: { ok: false as const, error: errorInfo(error) } }
     }
   }
 

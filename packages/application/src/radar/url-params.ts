@@ -1,5 +1,5 @@
 import type { RadarPageParam } from "./matcher"
-import { resolveRadarPageParamValue } from "@newsnext/sdk/source/core"
+import { resolveRadarPageParamValue } from "@newsnext/source-engine/core"
 
 /** URL parameters use the scan URL and never require page script access. */
 export function resolveRadarUrlParamValues(

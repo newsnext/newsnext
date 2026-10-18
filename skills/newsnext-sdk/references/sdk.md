@@ -51,7 +51,8 @@ Each capability can be installed without a plugin. Place Actions in
 or `<provider-id>/index.js` / `index.mjs`. JavaScript requires Bun 1.4.0+;
 modules load directly without a build step. Relative imports and installed npm
 dependencies use Bun resolution; `@newsnext/sdk/source` imports resolve to
-the host's built-in library. Author-owned `.js` files are ES modules.
+the host's built-in library. Insight and Action modules can import
+`@newsnext/sdk/analytics` from the bundled host without installing the SDK. Author-owned `.js` files are ES modules.
 The development CLI uses
 `newsnext.dev` instead. `NEWSNEXT_ACTIONS_PATH` and `NEWSNEXT_SOURCES_PATH`
 override their respective directories.
@@ -310,8 +311,10 @@ when no per-call options are needed. `actions.execute(name, input, options)` als
 uses the static contract. `actions.list()` remains available for runtime diagnostics;
 it is not required before calling an Action. Actions are callable through both the
 CLI and Web UI. Mutating Actions require the same user authorization as terminal
-commands. `NewsNextError.code` preserves structured daemon/Worker errors;
-transport failures may also be native process or stream errors.
+commands. `NewsNextError.code` preserves structured daemon/Worker errors.
+`SOURCE_LOGIN_REQUIRED` errors also carry `loginUrl`; Source lookup errors retain
+`SOURCE_NOT_FOUND`, `PROVIDER_NOT_FOUND`, or `INVALID_FORMAT`.
+Other transport failures may also be native process or stream errors.
 
 ### Updating an existing Board
 
@@ -347,3 +350,16 @@ provides browser environment operations and renders the daemon's popup iframe.
 When authoring an Insight rather than only querying its data, read
 [insight-authoring.md](insight-authoring.md): it covers the manifest, views, data
 producers, parameters, and validation without additional files.
+
+## Package boundaries
+
+Public SDK entrypoints are the root client, `/runtime` (injected transport),
+`/widget` (Insight iframe client), `/actions`, `/actions/client`, `/models`,
+`/schemas`, `/source`, and `/analytics`. Use `/widget` explicitly in custom
+Insight pages. Source authors import `ProviderConfig`, `SourceConfig` and Loader
+types from `@newsnext/sdk/source`.
+
+The SDK does not expose Provider compilation, executable catalogs, local Worker
+bridges, Native Messaging or internal UI events. Those belong to the private
+Source engine, internal contracts and daemon. Public clients request execution
+through Actions; they do not embed the execution engine.

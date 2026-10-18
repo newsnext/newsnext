@@ -1,10 +1,9 @@
-import type { SourceLoaderResult, SourceLoadResponse, SourceLoadResult } from "@newsnext/sdk/models"
-import type { RuntimeSource } from "@newsnext/sdk/source"
+import type { SourceDescriptor, SourceLoaderResult, SourceLoadResponse, SourceLoadResult } from "@newsnext/sdk/models"
 
 export type { LoadedSourceDescriptor, SourceLoadResponse, SourceLoadResult } from "@newsnext/sdk/models"
 
 export function toLoadedSourceDescriptor(
-  source: Pick<RuntimeSource, "capabilities" | "metadata" | "params" | "provider" | "version">,
+  source: Pick<SourceDescriptor, "capabilities" | "metadata" | "params" | "provider" | "version">,
   sourceId: string,
 ): SourceLoadResult["source"] {
   return {
@@ -18,7 +17,7 @@ export function toLoadedSourceDescriptor(
 }
 
 export function toSourceLoadResult(
-  source: Pick<RuntimeSource, "capabilities" | "metadata" | "params" | "provider" | "version">,
+  source: Pick<SourceDescriptor, "capabilities" | "metadata" | "params" | "provider" | "version">,
   sourceId: string,
   result: SourceLoaderResult,
 ): SourceLoadResult {

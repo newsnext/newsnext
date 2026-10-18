@@ -65,7 +65,7 @@ export function sdkErrorFrame(error: unknown): object {
   return {
     version: 1,
     type: "error",
-    error: { code, message: error instanceof Error ? error.message : String(error) },
+    error: { code, message: error instanceof Error ? error.message : String(error), ...(isRecord(error) && typeof error.loginUrl === "string" ? { loginUrl: error.loginUrl } : {}) },
   }
 }
 

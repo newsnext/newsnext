@@ -132,7 +132,7 @@ export class Runtime {
       return
     }
     if (message.type === "done" && message.id === task.id) {
-      this.finish(task, message.error ? new AppError(message.error.code, message.error.message) : undefined, message.result, Boolean(message.error) || ["eval", "catalog", "plugin"].includes(String(task.input.kind)))
+      this.finish(task, message.error ? Object.assign(new AppError(message.error.code, message.error.message), message.error) : undefined, message.result, Boolean(message.error) || ["eval", "catalog", "plugin"].includes(String(task.input.kind)))
       return
     }
     if (message.type !== "call" || message.taskId !== task.id || !message.method || !message.callId) return

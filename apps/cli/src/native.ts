@@ -1,5 +1,5 @@
 import type { Config } from "@newsnext/daemon/config"
-import type { HostToExtension } from "@newsnext/sdk/native-protocol"
+import type { HostToExtension } from "@newsnext/internal-contracts/native-protocol"
 import type { Readable, Writable } from "node:stream"
 import { Buffer } from "node:buffer"
 import { randomUUID } from "node:crypto"
@@ -11,7 +11,7 @@ import { errorInfo } from "@newsnext/daemon/errors"
 import { encodeFrame, FrameDecoder } from "@newsnext/daemon/framing"
 import { parseNative } from "@newsnext/daemon/native-validation"
 import { ensureApp } from "@newsnext/daemon/service"
-import { extensionToHostSchema, nativeHelloSchema, parseHostMessage } from "@newsnext/sdk/native-protocol"
+import { extensionToHostSchema, nativeHelloSchema, parseHostMessage } from "@newsnext/internal-contracts/native-protocol"
 
 const MAX_NATIVE_OUTPUT = 1024 * 1024
 export async function nativeWrite(output: Writable, envelope: unknown) {

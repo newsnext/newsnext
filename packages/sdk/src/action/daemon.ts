@@ -1,6 +1,6 @@
 import type { ConnectedFetchInput, DaemonStatus, FetchResponse, ResolvedRadarSuggestion, RunDeveloperSourceInput, RunDeveloperSourceOutput, SourceLoadResponse } from "../models/index.js"
 import Type from "typebox"
-import { insightCatalogEntrySchema, logEntrySchema, logsSetLevelParamsSchema } from "../native-protocol.js"
+import { insightCatalogEntrySchema, logEntrySchema, logsSetLevelParamsSchema } from "../models/service"
 import { defineActionContract } from "./definition.js"
 import { EmptyObject, Identifier, RecordValue, stringEnum } from "./schema.js"
 

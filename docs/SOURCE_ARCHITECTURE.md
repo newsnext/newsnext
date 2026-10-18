@@ -1,11 +1,12 @@
 # Source execution boundaries
 
-The SDK owns Provider definitions, validation, defaults, parameter resolution,
-loaders, normalization and presentation. Source definitions belong to the daemon
+The SDK owns the public Provider definitions, author helpers and configuration schemas.
+`packages/source-engine` owns definition validation, defaults, parameter resolution,
+loaders, normalization and annotation rendering. Source definitions belong to the daemon
 configuration, independently of the app's code and build.
 
 `apps/daemon/src/catalog.ts` discovers standalone configuration Sources and plugin
-Providers. `apps/daemon/src/app-service.ts` resolves them through the SDK. Standalone
+Providers. `apps/daemon/src/app-service.ts` resolves them through the Source engine. Standalone
 Providers replace plugin Providers as a whole. Registry management and
 synchronized registry loading are temporarily disabled. Declarative and JavaScript
 Providers use the same resolver and output pipeline.
@@ -13,7 +14,11 @@ Providers use the same resolver and output pipeline.
 The daemon executes every Source pipeline. Local module callbacks stay in tracked
 JavaScript Workers; `local-source-runner.ts` binds those callbacks to the normal
 loader pipeline without serializing executable code into the browser extension.
-File dependencies and revisions remain authoritative for reloads.
+File dependencies and revisions remain authoritative for reloads. The executable
+catalog and local callback/response bridge live under `apps/daemon/src/source`;
+they are not public SDK entrypoints. Each application reads its own current
+Source catalog and callback sessions; no process-global catalog, callback host or
+duplicate catalog cache is used.
 
 A Source execution captures its browser Worker. `ctx.fetch` uses that browser's
 session by default, guarded by declared network capabilities. Session-secret

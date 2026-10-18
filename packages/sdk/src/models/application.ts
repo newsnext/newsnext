@@ -12,6 +12,7 @@ export type StoredLiveCard = Omit<LiveCard, "cardId">
 
 export type StoredLiveWidget = Omit<LiveWidget, "liveWidgetId">
 
+/** Public application snapshot accepted by application.replace; not the database schema. */
 export interface ApplicationData {
   version: typeof APPLICATION_DATA_VERSION
   boardOrder: string[]

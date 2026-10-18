@@ -64,14 +64,21 @@ export default antfu(
     rules: {
       "no-restricted-imports": ["error", {
         patterns: [{
-          regex: "^@newsnext/(application/actions(/.*)?|sdk/(extension|source(/(registry|local)(/.*)?)?))$",
+          regex: "^@newsnext/(application/actions(/.*)?|source-engine/(provider|definition|types)(/.*)?|sdk/source)$",
           allowTypeImports: true,
           message: "Source execution and Action handlers belong to the daemon. Use daemon RPC and portable model/validation helpers in browser code.",
         }],
-        paths: [{
-          name: "@newsnext/sdk/source/runtime",
-          importNames: ["configureSourceCatalog", "loadSources", "loadSourceDescriptors", "loadSourceDescriptor", "resolveSource", "prepareSourceRequest"],
-          message: "The daemon owns the executable Source catalog. Read descriptors through daemon Actions.",
+      }],
+    },
+  },
+  {
+    name: "newsnext/sdk-dependency-boundaries",
+    files: ["packages/sdk/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{
+          regex: "^@newsnext/(source-engine|internal-contracts|application|daemon|cli|desktop|web|extension)(/|$)|(?:^|/)apps/",
+          message: "The public SDK must remain independent of private application runtimes and protocols.",
         }],
       }],
     },

@@ -2,8 +2,8 @@ import type { RadarPageParam } from "@newsnext/application/radar/matcher"
 import type { RadarPageQuery } from "@newsnext/application/radar/page-query"
 import type { HtmlTraversal, SourceRadarPageParam } from "@newsnext/sdk/models"
 import { getRadarPageQueryKey } from "@newsnext/application/radar/page-query"
+import { resolveRadarPageParamValue } from "@newsnext/source-engine/core/radar-page"
 import { browser } from "@wxt-dev/browser"
-import { resolveRadarPageParamValue } from "../../../packages/sdk/src/source/core/radar-page"
 import { resolveRadarUrlParamValues } from "./url-params"
 
 const MAX_PAGE_SELECTION_LENGTH = 20_000

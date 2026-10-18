@@ -1,4 +1,4 @@
-import type { CollectionStatus } from "@newsnext/sdk/native-protocol"
+import type { CollectionStatus } from "@newsnext/internal-contracts/native-protocol"
 import { join } from "node:path"
 import { expect, it } from "vitest"
 import { eventually, fixture, write } from "./helpers.ts"

@@ -3,7 +3,7 @@ import { homedir } from "node:os"
 import { basename, extname, join, resolve } from "node:path"
 import process from "node:process"
 import * as sourceHelpers from "@newsnext/sdk/source"
-import { resolveProvider } from "@newsnext/sdk/source/registry"
+import { resolveProvider } from "@newsnext/source-engine/provider"
 
 const rootDir = resolve(process.argv[2] ?? process.env.NEWSNEXT_SOURCES_PATH ?? join(process.env.NEWSNEXT_CONFIG_DIR ?? join(homedir(), ".config", "newsnext-app.dev"), "sources"))
 

@@ -1,5 +1,5 @@
-import type { Workspace, WorkspaceLiveCard } from "@newsnext/sdk/native-protocol"
-import { workspaceSchema } from "@newsnext/sdk/native-protocol"
+import type { Workspace, WorkspaceLiveCard } from "@newsnext/internal-contracts/native-protocol"
+import { workspaceSchema } from "@newsnext/internal-contracts/native-protocol"
 import { AppError } from "./errors.ts"
 import { parseNative } from "./native-validation.ts"
 

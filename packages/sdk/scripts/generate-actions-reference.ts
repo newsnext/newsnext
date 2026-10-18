@@ -1,11 +1,10 @@
 // Generates the Action catalog reference for the NewsNext SDK skill from the
 // TypeScript action contracts, so the documented API cannot drift from the
-// implementation. Run from the web checkout:
+// implementation. Run from the app checkout:
 //   bun packages/sdk/scripts/generate-actions-reference.ts
 import { writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { eventContracts } from "../src/action/events.ts"
 import { actionContracts } from "../src/action/index.ts"
 
 interface Schema { [key: string]: unknown }
@@ -75,7 +74,7 @@ const lines = [
   "# Action catalog",
   "",
   "Generated from `packages/sdk/src/action/*.ts`. Regenerate with",
-  "`bun packages/sdk/scripts/generate-actions-reference.ts` from the web",
+  "`bun packages/sdk/scripts/generate-actions-reference.ts` from the app",
   "checkout after changing an action contract. Call actions as",
   "`client.actions.<domain>.<method>(input, options)` inside `newsnext eval`;",
   "the evaluated script receives a preconfigured `client` variable.",
@@ -125,22 +124,5 @@ for (const name of names) {
   const notes = paramNotes(contract.params as Schema, "input.")
   if (notes.length > 0) lines.push(...notes, "")
 }
-const eventNames = Object.keys(eventContracts).sort()
-if (eventNames.length > 0) {
-  lines.push("## Events", "")
-  for (const name of eventNames) {
-    const event = eventContracts[name]!
-    lines.push(
-      `### ${name}`,
-      "",
-      event.description,
-      "",
-      "```ts",
-      `// payload: ${describe(event.payload as Schema, 0)}`,
-      "```",
-      "",
-    )
-  }
-}
 writeFileSync(join(root, "skills/newsnext-sdk/references/actions.md"), lines.join("\n"))
-console.log(`Wrote ${names.length} actions and ${eventNames.length} events`)
+console.log(`Wrote ${names.length} actions`)

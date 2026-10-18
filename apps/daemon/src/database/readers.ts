@@ -1,4 +1,4 @@
-import type { WorkspaceLiveCard } from "@newsnext/sdk/native-protocol"
+import type { WorkspaceLiveCard } from "@newsnext/internal-contracts/native-protocol"
 import type { Search, searchHistory } from "./search.ts"
 import { Worker } from "node:worker_threads"
 import { AppError } from "../errors.ts"

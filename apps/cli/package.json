@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@newsnext/daemon": "workspace:*",
+    "@newsnext/internal-contracts": "workspace:*",
     "@newsnext/sdk": "workspace:*",
     "citty": "0.2.2"
   },

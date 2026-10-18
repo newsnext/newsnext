@@ -16,16 +16,9 @@
     "./schemas": "./src/schemas/index.ts",
     "./actions": "./src/action/index.ts",
     "./actions/client": "./src/action/client.ts",
-    "./actions/events": "./src/action/events.ts",
     "./widget": "./src/widget.ts",
     "./analytics": "./src/analytics.ts",
-    "./native-protocol": "./src/native-protocol.ts",
-    "./source": "./src/source/index.ts",
-    "./source/core": "./src/source/core/index.ts",
-    "./source/registry": "./src/source/registry/index.ts",
-    "./source/runtime": "./src/source/runtime/index.ts",
-    "./source/local": "./src/source/local/index.ts",
-    "./source/local/runtime": "./src/source/local/runtime.ts"
+    "./source": "./src/source/index.ts"
   },
   "files": [
     "src"
@@ -37,32 +30,21 @@
     "build": "bun scripts/generate-json-schemas.ts --check && bun run --bun tsdown && bun scripts/generate-actions-reference.ts && bun scripts/prepare-package.ts",
     "schemas:generate": "bun scripts/generate-json-schemas.ts",
     "schemas:check": "bun scripts/generate-json-schemas.ts --check",
-    "typecheck": "bun check"
+    "typecheck": "bun check",
+    "verify:package": "bun run build && bun scripts/verify-package.ts"
   },
   "dependencies": {
     "@newsnext/date-parser": "workspace:*",
     "@newsnext/shared": "workspace:*",
     "@noble/hashes": "^2.4.0",
-    "@wxt-dev/browser": "^0.2.9",
+    "@wxt-dev/browser": "catalog:",
     "cheerio": "catalog:",
-    "defu": "catalog:",
-    "entities": "^7.0.1",
-    "fast-xml-parser": "^5.11.2",
-    "jmespath": "^0.16.0",
     "ky": "catalog:",
-    "p-queue": "^9.3.5",
-    "rehype-parse": "^9.0.1",
-    "rehype-remark": "^10.0.1",
-    "remark-gfm": "^4.0.1",
-    "remark-stringify": "^11.0.0",
-    "typebox": "^1.3.37",
-    "unified": "^11.0.5"
+    "typebox": "^1.3.37"
   },
   "devDependencies": {
     "@newsnext/tsconfigs": "workspace:*",
-    "@types/jmespath": "^0.15.2",
     "@types/node": "catalog:",
-    "domhandler": "^5.0.3",
     "tsdown": "^0.23.1",
     "vitest": "catalog:"
   }

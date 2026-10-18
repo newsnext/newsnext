@@ -1,7 +1,7 @@
 # Action catalog
 
 Generated from `packages/sdk/src/action/*.ts`. Regenerate with
-`bun packages/sdk/scripts/generate-actions-reference.ts` from the web
+`bun packages/sdk/scripts/generate-actions-reference.ts` from the app
 checkout after changing an action contract. Call actions as
 `client.actions.<domain>.<method>(input, options)` inside `newsnext eval`;
 the evaluated script receives a preconfigured `client` variable.
@@ -487,22 +487,4 @@ await client.actions.source.list()
 ```ts
 await client.actions.source.load(input: { params?: Record<string, unknown>; requestId?: string; sourceId: string })
 // => { fetchProtected: boolean; fetchedAt: number; loadedAt: number; params: Record<string, unknown>; result: {…} }
-```
-
-## Events
-
-### daemon.statusChanged
-
-Insight catalog or daemon state changed; re-read daemon.getStatus and daemon.getInsights.
-
-```ts
-// payload: {}
-```
-
-### source.catalogChanged
-
-Source definitions or catalog priority changed; re-read Source descriptors and data.
-
-```ts
-// payload: {}
 ```

@@ -8,6 +8,7 @@
   "dependencies": {
     "@newsnext/sdk": "workspace:*",
     "@newsnext/shared": "workspace:*",
+    "@newsnext/source-engine": "workspace:*",
     "@tanstack/react-hotkeys": "catalog:",
     "es-toolkit": "catalog:",
     "nanoid": "^6.0.2",

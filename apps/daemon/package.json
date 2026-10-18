@@ -32,7 +32,9 @@
   },
   "dependencies": {
     "@newsnext/application": "workspace:*",
+    "@newsnext/internal-contracts": "workspace:*",
     "@newsnext/sdk": "workspace:*",
+    "@newsnext/source-engine": "workspace:*",
     "ajv": "8.17.1",
     "ajv-formats": "3.0.1",
     "chokidar": "5.0.0",

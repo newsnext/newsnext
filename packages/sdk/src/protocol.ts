@@ -20,14 +20,16 @@ export function prepareRequest(request: object, timeoutMs = DEFAULT_TIMEOUT_MS):
 
 export class NewsNextError extends Error {
   readonly code: string
-  constructor(code: string, message: string) {
+  readonly loginUrl?: string
+  constructor(code: string, message: string, details: { loginUrl?: string } = {}) {
     super(message)
     this.name = "NewsNextError"
     this.code = code
+    this.loginUrl = details.loginUrl
   }
 }
 
-export type Frame = { type: "data", data: unknown } | { type: "end" } | { type: "error", error: { code: string, message: string } }
+export type Frame = { type: "data", data: unknown } | { type: "end" } | { type: "error", error: { code: string, message: string, loginUrl?: string } }
 
 export function parseFrame(line: string): Frame {
   let value: unknown
@@ -47,8 +49,9 @@ export function parseFrameValue(value: unknown): Frame {
   if (value.type === "data" && "data" in value) return { type: "data", data: value.data }
   if (value.type === "error" && "error" in value && value.error && typeof value.error === "object"
     && "code" in value.error && typeof value.error.code === "string"
-    && "message" in value.error && typeof value.error.message === "string") {
-    return { type: "error", error: { code: value.error.code, message: value.error.message } }
+    && "message" in value.error && typeof value.error.message === "string"
+    && (!("loginUrl" in value.error) || typeof value.error.loginUrl === "string")) {
+    return { type: "error", error: { code: value.error.code, message: value.error.message, ...("loginUrl" in value.error ? { loginUrl: value.error.loginUrl as string } : {}) } }
   }
   throw new NewsNextError("SDK_PROTOCOL_ERROR", "Invalid CLI protocol frame")
 }

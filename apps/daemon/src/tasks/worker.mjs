@@ -13,6 +13,7 @@ const pending = new Map()
 function send(message) {
   parentPort.postMessage(message)
 }
+let analyticsRegistered = false
 let insightDependencies
 let task
 let sourceSession
@@ -150,14 +151,23 @@ async function execute(input) {
       }
     }
     try {
-      // The extension owns the complete pipeline; this task keeps module state alive for callbacks.
+      // The daemon owns the pipeline; this task keeps module state alive for callbacks.
       return await call({ type: "execute" })
     } finally {
       sourceSession = undefined
     }
   }
 
-  const { createClientWithTransport } = await import(pathToFileURL(input.sdkModule))
+  const { createClientWithTransport, analytics } = await import(pathToFileURL(input.sdkModule))
+  if (!analyticsRegistered) {
+    globalThis.Bun.plugin({
+      name: "newsnext-producer-analytics",
+      setup(build) {
+        build.module("@newsnext/sdk/analytics", () => ({ exports: analytics, loader: "object" }))
+      },
+    })
+    analyticsRegistered = true
+  }
   const client = createClientWithTransport(sdkTransport(hostCall), { signal })
   if (input.kind === "eval") {
     const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor
@@ -216,7 +226,7 @@ parentPort.on("message", /** @param {import('./messages.ts').HostMessage} messag
     if (Buffer.byteLength(JSON.stringify(output) ?? "") > MAX_OUTPUT) throw new Error("JavaScript result exceeds 16 MiB")
     send({ type: "done", id: message.id, result: output })
   } catch (error) {
-    send({ type: "done", id: message.id, error: { name: error?.name ?? "Error", message: `${error instanceof Error ? error.message : String(error)}${task.stderr.length ? `\n${task.stderr.join("")}` : ""}`, code: error?.code ?? "JAVASCRIPT_FAILED" } })
+    send({ type: "done", id: message.id, error: { name: error?.name ?? "Error", message: `${error instanceof Error ? error.message : String(error)}${task.stderr.length ? `\n${task.stderr.join("")}` : ""}`, code: error?.code ?? "JAVASCRIPT_FAILED", ...(typeof error?.loginUrl === "string" ? { loginUrl: error.loginUrl } : {}) } })
   } finally {
     task = undefined
   }

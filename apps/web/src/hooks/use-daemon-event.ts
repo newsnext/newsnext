@@ -1,4 +1,4 @@
-import type { AllEventName, EventPayload } from "@newsnext/sdk/actions/events"
+import type { AllEventName, EventPayload } from "@newsnext/internal-contracts/events"
 import { useEffect, useEffectEvent } from "react"
 import { daemonEvents } from "@/lib/daemon"
 

@@ -1,5 +1,5 @@
-import type { RuntimeSource } from "@newsnext/sdk/source"
-import { normalizeSourceParams } from "@newsnext/sdk/source/runtime"
+import type { SourceDescriptor } from "@newsnext/sdk/models"
+import { normalizeSourceParams } from "@newsnext/source-engine/request"
 import { hashKey } from "@tanstack/react-query"
 
 export const SOURCE_QUERY_KEY = ["source"] as const
@@ -25,7 +25,7 @@ export function createLiveCardQueryTarget(
 
 export function createSourceQueryTarget(
   sourceId: string,
-  source: Pick<RuntimeSource, "params" | "version">,
+  source: Pick<SourceDescriptor, "params" | "version">,
   params: Record<string, unknown> = {},
 ): DraftSourceQueryTarget {
   return {

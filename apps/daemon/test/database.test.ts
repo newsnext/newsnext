@@ -1,4 +1,4 @@
-import type { WorkspaceLiveCard } from "@newsnext/sdk/native-protocol"
+import type { WorkspaceLiveCard } from "@newsnext/internal-contracts/native-protocol"
 import type { RetainedLoad } from "../src/database/history.ts"
 import type { JsonObject } from "../src/identity.ts"
 import { Database as SQLite } from "bun:sqlite"

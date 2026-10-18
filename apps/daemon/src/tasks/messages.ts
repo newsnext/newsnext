@@ -6,7 +6,7 @@ export interface TaskInput extends Record<string, unknown> {
   sourceRuntime: string
 }
 
-export interface TaskError { name: string, message: string, code: string }
+export interface TaskError { name: string, message: string, code: string, loginUrl?: string }
 type Outcome = { result: unknown, error?: never } | { error: TaskError, result?: never }
 
 export type HostMessage

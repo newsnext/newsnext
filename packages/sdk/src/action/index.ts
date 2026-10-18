@@ -3,7 +3,7 @@ import { applicationActionContracts } from "./application.js"
 import { daemonActionContracts } from "./daemon.js"
 import { createActionCatalog } from "./definition.js"
 
-export type { ActionContract, ActionDescriptor, ActionKind, ActionParamsOf, ActionResultOf, EventContract, EventPayloadOf } from "./definition.js"
+export type { ActionContract, ActionDescriptor, ActionKind, ActionParamsOf, ActionResultOf } from "./definition.js"
 
 export const actionContracts = createActionCatalog([...applicationActionContracts, ...daemonActionContracts])
 export type AllActionName = keyof typeof actionContracts

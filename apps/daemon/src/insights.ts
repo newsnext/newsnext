@@ -1,4 +1,5 @@
-import type { InsightCatalogEntry, WorkspaceLiveCard } from "@newsnext/sdk/native-protocol"
+import type { WorkspaceLiveCard } from "@newsnext/internal-contracts/native-protocol"
+import type { InsightCatalogEntry } from "@newsnext/sdk/models"
 import type { Catalog } from "./catalog.ts"
 import type { Config } from "./config.ts"
 import type { Database } from "./database/index.ts"

@@ -6,7 +6,8 @@
   "exports": {
     "./constants": "./src/constants/index.ts",
     "./utils": "./src/utils/index.ts",
-    "./types": "./src/typings/index.ts"
+    "./types": "./src/typings/index.ts",
+    "./source-regex": "./src/utils/source-regex.ts"
   },
   "scripts": {
     "typecheck": "bun check"

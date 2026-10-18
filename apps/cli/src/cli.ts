@@ -6,6 +6,7 @@ import { join, resolve } from "node:path"
 import process from "node:process"
 import { fileURLToPath } from "node:url"
 import { bundledProduction, configFor, defaultConfigRoot } from "@newsnext/daemon/config"
+import { errorInfo } from "@newsnext/daemon/errors"
 import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/daemon/ipc"
 import { sdkStream } from "@newsnext/daemon/sdk"
 import { ensureApp, stopDaemon } from "@newsnext/daemon/service"
@@ -177,8 +178,7 @@ const handlers: CommandHandlers = {
       for await (const data of sdkStream({ timeoutMs, ...request }, { call: (method, params, options) => rpcCall(endpoint, method, params, options.timeoutMs, options.signal) })) await emit({ version: 1, type: "data", data })
       await emit({ version: 1, type: "end" })
     } catch (error) {
-      const failure = error as Error & { code?: string }
-      await emit({ version: 1, type: "error", error: { code: failure.code ?? "SDK_REQUEST_FAILED", message: failure.message } })
+      await emit({ version: 1, type: "error", error: errorInfo(error) })
     }
   }),
 }

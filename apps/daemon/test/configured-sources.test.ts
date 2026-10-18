@@ -3,15 +3,19 @@ import type { ResolvedRadarSuggestion, SourceDescriptor } from "@newsnext/sdk/mo
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { getRadarPageQueryKey } from "@newsnext/application/radar/page-query"
-import { encodeSourceResponse } from "@newsnext/sdk/source/local"
 import { expect, it } from "vitest"
 import { startDaemon } from "../src/daemon.ts"
+import { encodeSourceResponse } from "../src/source/local/index"
 import { browser, eventually, fixture, write } from "./helpers.ts"
 
 it("loads configuration Sources and resolves popup Radar through its issuing browser", async () => {
   await fixture(async ({ endpoint, daemon }) => {
     const sources = await daemon.application.app.action("source.list", {}) as SourceDescriptor[]
     expect(sources.map(source => source.id)).toEqual(["sample:user"])
+    expect(await daemon.application.app.action("source.get", { sourceId: "sample:user" })).toEqual(sources[0])
+    for (const [sourceId, code] of [["invalid", "INVALID_FORMAT"], ["missing:user", "PROVIDER_NOT_FOUND"], ["sample:missing", "SOURCE_NOT_FOUND"]]) {
+      await expect(daemon.application.app.action("source.get", { sourceId })).rejects.toMatchObject({ code })
+    }
     const pageReads: string[] = []
     const client = await browser(endpoint, "radar-browser", async (_method, params) => {
       const { request } = params as { request: { name: string, input: { pageQueries: RadarPageQuery[], url: string } } }
@@ -163,3 +167,71 @@ it("allows local Source callbacks to replace browser fetch with native fetch", a
     expect(daemon.application.workers.clients.size).toBe(0)
   }, { setup: async root => write(join(root, "sources/native.mjs"), `export default { title: "Native", color: "slate", sources: { feed: { loader: { type: "custom", load: async (_, ctx) => { const fetch = ctx.fetch.extend({ fetch: globalThis.fetch }); const data = await fetch.get('data:application/json,%7B%22title%22%3A%22Native%20fetch%22%7D').json(); return { items: [{ title: data.title, url: "https://example.com/item" }] }; } } } } }`) })
 }, 30000)
+
+it("isolates executable Source catalogs between daemon instances", async () => {
+  const setup = (title: string) => async (root: string) => write(join(root, "sources/sample.mjs"), `export default {
+    title: ${JSON.stringify(title)}, color: "slate", sources: { feed: { metadata: { title: ${JSON.stringify(title)} },
+      loader: { type: "custom", load: async () => ({ items: [{ title: ${JSON.stringify(title)}, url: "https://example.com/item" }] }) }
+    } }
+  }`)
+  await fixture(async ({ daemon: first }) => {
+    await fixture(async ({ daemon: second }) => {
+      expect(await first.application.app.action("source.get", { sourceId: "sample:feed" })).toMatchObject({ metadata: { title: "First" } })
+      expect(await second.application.app.action("source.get", { sourceId: "sample:feed" })).toMatchObject({ metadata: { title: "Second" } })
+    }, { setup: setup("Second") })
+    expect(await first.application.app.action("source.get", { sourceId: "sample:feed" })).toMatchObject({ metadata: { title: "First" } })
+    expect((await first.application.app.load("sample:feed")).result.items[0]).toMatchObject({ title: "First" })
+  }, { setup: setup("First") })
+})
+
+it("preserves Source login and lookup errors through SDK calls", async () => {
+  await fixture(async ({ endpoint }) => {
+    const { rpcCall } = await import("../src/ipc.ts")
+    await expect(rpcCall(endpoint, "actions.execute", { name: "source.load", input: { sourceId: "login:feed" } }))
+      .rejects
+      .toMatchObject({ code: "SOURCE_LOGIN_REQUIRED", loginUrl: "https://example.com/login" })
+    await expect(rpcCall(endpoint, "actions.execute", { name: "source.get", input: { sourceId: "login:missing" } }))
+      .rejects
+      .toMatchObject({ code: "SOURCE_NOT_FOUND" })
+  }, { setup: async root => write(join(root, "sources/login.mjs"), `
+    import { SourceLoginRequiredError } from '@newsnext/sdk/source';
+    export default { title: 'Login', color: 'slate', sources: { feed: {
+      loader: { type: 'custom', load: async () => { throw new SourceLoginRequiredError('https://example.com/login'); } }
+    } } };
+  `) })
+})
+
+it("cancels local Source callbacks and permits a fresh execution afterwards", async () => {
+  await fixture(async ({ endpoint, daemon }) => {
+    let requests = 0
+    let release: (() => void) | undefined
+    const response = () => encodeSourceResponse(new Response(JSON.stringify({ title: "Recovered" })))
+    const client = await browser(endpoint, "cancel-browser", async () => {
+      requests++
+      if (requests === 1) {
+        return new Promise((resolve) => {
+          release = async () => resolve(await response())
+        })
+      }
+      return response()
+    })
+    try {
+      const controller = new AbortController()
+      const pending = daemon.application.app.load("cancel:feed", {}, undefined, controller.signal)
+      const rejected = expect(pending).rejects.toThrow("Cancelled Source")
+      await eventually(() => requests === 1)
+      controller.abort(new Error("Cancelled Source"))
+      await rejected
+      release?.()
+      expect((await daemon.application.app.load("cancel:feed")).result.items[0]).toMatchObject({ title: "Recovered" })
+      expect(requests).toBe(2)
+    } finally {
+      release?.()
+      client.peer.destroy()
+    }
+  }, { setup: async root => write(join(root, "sources/cancel.mjs"), `export default {
+    title: 'Cancel', color: 'slate', defaults: { capabilities: { network: ['example.com'] } }, sources: { feed: {
+      loader: { type: 'custom', load: async (_, ctx) => { const data = await ctx.fetch.get('https://example.com/feed').json(); return { items: [{ title: data.title, url: 'https://example.com/item' }] }; } }
+    } }
+  };`) })
+})

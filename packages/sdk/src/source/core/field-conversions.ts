@@ -1,6 +1,6 @@
 import { parseRelativeDate, transformToUTC } from "@newsnext/date-parser"
+import { compileSourceRegex, validateSourceRegexInput } from "@newsnext/shared/source-regex"
 import { getFavicon } from "@newsnext/shared/utils"
-import { compileSourceRegex, validateSourceRegexInput } from "./regex"
 
 const CACHE_LIMIT = 256
 const regexCache = new Map<string, RegExp>()

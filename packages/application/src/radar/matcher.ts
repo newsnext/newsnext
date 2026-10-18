@@ -1,7 +1,7 @@
 import type { FieldTransforms, HtmlField, LiveCardMetadata, RadarSuggestion, SourceDescriptor, SourcePresentationMetadata, SourceRadarMatch, SourceRadarMetadata, SourceRadarPageParam, SourceRadarRule } from "@newsnext/sdk/models"
-import type { CompiledSourceTemplate } from "@newsnext/sdk/source/core"
+import type { CompiledSourceTemplate } from "@newsnext/source-engine/core"
 import type { RadarPageQuery } from "./page-query"
-import { applyFieldTransforms, compileSourceTemplate, createSourceTemplateScope, parseSourceParams, reportTemplateError, resolveSourceUrl, TemplateRenderError, validateSourceParamPatch } from "@newsnext/sdk/source/core"
+import { applyFieldTransforms, compileSourceTemplate, createSourceTemplateScope, parseSourceParams, reportTemplateError, resolveSourceUrl, TemplateRenderError, validateSourceParamPatch } from "@newsnext/source-engine/core"
 import { match } from "path-to-regexp"
 import {
   createRadarPageQuery,

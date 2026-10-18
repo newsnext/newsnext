@@ -1,7 +1,7 @@
 import type { SourceLoadResponse } from "./models/load-result.js"
-import type { Worker } from "./native-protocol.js"
+import type { Worker } from "./models/service"
 
-export type { Worker } from "./native-protocol.js"
+export type { Worker } from "./models/service"
 
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
 export interface JsonObject { [key: string]: JsonValue }
@@ -42,7 +42,7 @@ export type HistoryTime = number | string | Date
 export interface CallOptions {
   /** Timeout for each daemon request (1–600000 ms). */
   timeoutMs?: number
-  /** Cancels the CLI process, including when reading a stream. */
+  /** Cancels the request and active stream; subprocess transport also terminates its CLI. */
   signal?: AbortSignal
 }
 

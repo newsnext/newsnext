@@ -87,3 +87,30 @@ it("uncloneable Worker calls reject locally and subsequent calls still work", as
     await runtime.close()
   }
 })
+
+it("insight producers resolve analytics helpers from the host outside the workspace", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "newsnext-insight-analytics-")))
+  const runtime = new Runtime(async () => null)
+  try {
+    const entry = join(root, "data.mjs")
+    await write(join(root, "helper.mjs"), `import { groupCount } from '@newsnext/sdk/analytics'; export const counts = groupCount(['a', 'a', 'b'], value => value);`)
+    await write(entry, `import { counts } from './helper.mjs'; export default async () => counts;`)
+    const result = await runtime.execute({ kind: "insight", entry, context: {} }, 5000) as { output: unknown, dependencies: Record<string, string> }
+    expect(result.output).toEqual([{ label: "a", value: 2 }, { label: "b", value: 1 }])
+    expect(Object.keys(result.dependencies)).toEqual(expect.arrayContaining([entry, join(root, "helper.mjs")]))
+  } finally {
+    await runtime.close()
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it("preserves login metadata from task failures", async () => {
+  const runtime = new Runtime(async () => null)
+  try {
+    await expect(runtime.execute({ kind: "eval", script: `throw Object.assign(new Error('Sign in'), { code: 'SOURCE_LOGIN_REQUIRED', loginUrl: 'https://example.com/login' });` }, 5000))
+      .rejects
+      .toMatchObject({ code: "SOURCE_LOGIN_REQUIRED", loginUrl: "https://example.com/login" })
+  } finally {
+    await runtime.close()
+  }
+})

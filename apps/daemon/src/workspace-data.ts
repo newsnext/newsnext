@@ -1,5 +1,5 @@
 import type { ApplicationData } from "@newsnext/application/application/index"
-import type { Workspace as NativeWorkspace } from "@newsnext/sdk/native-protocol"
+import type { Workspace as NativeWorkspace } from "@newsnext/internal-contracts/native-protocol"
 
 type NativeWorkspaceData = Pick<NativeWorkspace, "boardOrder" | "boards" | "liveCards" | "liveWidgets">
 

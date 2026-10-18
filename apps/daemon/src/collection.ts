@@ -1,4 +1,4 @@
-import type { CollectionPolicyStatus, CollectionStatus, WorkspaceLiveCard } from "@newsnext/sdk/native-protocol"
+import type { CollectionPolicyStatus, CollectionStatus, WorkspaceLiveCard } from "@newsnext/internal-contracts/native-protocol"
 import type { RetainedLoad } from "./database/history.ts"
 import type { Database } from "./database/index.ts"
 import type { Json } from "./identity.ts"

@@ -4,6 +4,8 @@ import type { Json, JsonObject } from "./identity.ts"
 import type { Context } from "./rpc.ts"
 import { Buffer } from "node:buffer"
 import process from "node:process"
+import { SourceLoginRequiredError } from "@newsnext/sdk/source"
+import { SourceRuntimeError } from "@newsnext/source-engine/request"
 import { AppService } from "./app-service.ts"
 import { Catalog } from "./catalog.ts"
 import { Collection } from "./collection.ts"
@@ -11,7 +13,7 @@ import { CAPABILITIES, DAEMON_VERSION, PROTOCOL_VERSION } from "./config.ts"
 import { Database } from "./database/index.ts"
 import { AppError, errorInfo, invalid } from "./errors.ts"
 import { Insights } from "./insights.ts"
-import { executeLocalSourceContext } from "./local-source-runner.ts"
+import { createLocalSourceRunner } from "./local-source-runner.ts"
 import { Logs } from "./logs.ts"
 import { Runtime } from "./runtime.ts"
 import { boolean, object, parse, record, shape, str, strings, uint } from "./validation.ts"
@@ -33,6 +35,7 @@ export class Application {
   readonly logs: Logs
   readonly workers: Workers
   readonly catalog: Catalog
+  readonly localSources: ReturnType<typeof createLocalSourceRunner>
   readonly insights: Insights
   readonly collection: Collection
   readonly startedAt = Date.now()
@@ -46,6 +49,7 @@ export class Application {
     this.workers = new Workers(this.logs)
     this.runtime = new Runtime((method, params, context) => this.call(method, params, context))
     this.catalog = new Catalog(config, this.runtime, this.logs)
+    this.localSources = createLocalSourceRunner(this)
     this.insights = new Insights(config, this.catalog, this.runtime, database, this.workers)
     this.collection = new Collection(database, this.workers, this.logs, (id, signal) => this.app.loadCard(id, false, signal, false))
     this.app = new AppService(this)
@@ -82,7 +86,7 @@ export class Application {
     try {
       return await this.dispatch(method, input, context)
     } catch (error) {
-      if (error instanceof AppError) throw error
+      if (error instanceof AppError || error instanceof SourceRuntimeError || error instanceof SourceLoginRequiredError) throw error
       const code = method.startsWith("insights.") ? "INSIGHT_DATA_FAILED" : method.startsWith("plugins.") ? "PLUGIN_FAILED" : method.startsWith("localActions.") || method === "actions.runDirectory" ? "ACTION_FAILED" : method.startsWith("history.") || method.startsWith("cache.") ? this.database.readonly && /read.only/i.test(String(error)) ? "DATABASE_READ_ONLY" : "DATABASE_ERROR" : "SDK_REQUEST_FAILED"
       throw new AppError(code, errorInfo(error).message)
     }
@@ -119,7 +123,7 @@ export class Application {
       case "localSources.context": {
         const params = parse<{ executionId: string, operation: JsonObject }>(method, shape({ executionId: str, operation: object }, ["executionId", "operation"]), input)
         if (!context.taskDepth) throw new AppError("SOURCE_FAILED", "Source context requires a daemon task")
-        return executeLocalSourceContext(params.executionId, params.operation)
+        return this.localSources.executeLocalSourceContext(params.executionId, params.operation)
       }
       case "logsFollow": { parse(method, shape({}), input)
         if (!context.peer) throw new Error("logsFollow requires IPC")

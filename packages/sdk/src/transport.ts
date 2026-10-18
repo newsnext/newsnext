@@ -70,7 +70,7 @@ export async function* stream<T>(client: ClientOptions, request: object, options
         newline = pending.indexOf("\n")
         if (ended) throw new NewsNextError("SDK_PROTOCOL_ERROR", "Received data after end of stream")
         const frame = parseFrame(line)
-        if (frame.type === "error") throw new NewsNextError(frame.error.code, frame.error.message)
+        if (frame.type === "error") throw new NewsNextError(frame.error.code, frame.error.message, frame.error)
         if (frame.type === "end") {
           ended = true
         } else {

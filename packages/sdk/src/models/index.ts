@@ -1,5 +1,3 @@
-export type { InsightCatalogEntry } from "../native-protocol.js"
-export type { Worker } from "../native-protocol.js"
 export * from "./application.js"
 export * from "./board.js"
 export * from "./card.js"
@@ -15,6 +13,7 @@ export * from "./live-card.js"
 export * from "./load-result.js"
 export * from "./params.js"
 export * from "./radar.js"
+export * from "./service.js"
 export * from "./source.js"
 
 export * from "./util.js"

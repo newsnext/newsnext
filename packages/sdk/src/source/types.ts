@@ -1,5 +1,5 @@
 import type { KyInstance } from "ky"
-import type { InferSourceParams, NewsItem, SourceDescriptor, SourceLoaderOutput, SourceLoaderResult, SourceParamSchemaMap, SourceSecrets } from "../models/index.js"
+import type { InferSourceParams, NewsItem, SourceLoaderOutput, SourceLoaderResult, SourceParamSchemaMap, SourceSecrets } from "../models/index.js"
 
 export type SourceFetch = KyInstance
 
@@ -33,10 +33,3 @@ export type SourceLoader<TParams extends SourceParamSchemaMap = SourceParamSchem
   params: InferSourceParams<TParams>,
   context: SourceLoaderContext,
 ) => Promise<SourceLoaderResult>
-
-export interface RuntimeSource<TParams extends SourceParamSchemaMap = SourceParamSchemaMap> extends Omit<SourceDescriptor<TParams>, "id"> {
-  loader: SourceLoader<TParams>
-}
-export interface ProviderDefinition {
-  sources: Record<string, RuntimeSource<any>>
-}
