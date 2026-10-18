@@ -44,7 +44,6 @@ export class WebServer {
   private readonly client: ApplicationClient
   private unsubscribe?: () => void
   private server?: Server
-  private secret = ""
   private passwordHash = ""
   private host = "127.0.0.1"
   private configuredHost = "127.0.0.1"
@@ -90,25 +89,15 @@ export class WebServer {
     this.configuredHost = process.env.NEWSNEXT_WEB_HOST ?? config.host ?? "127.0.0.1"
     const host = !this.enabled && !process.env.NEWSNEXT_WEB_HOST ? "127.0.0.1" : this.configuredHost
     if (config.requireToken !== undefined && typeof config.requireToken !== "boolean")
-      throw new Error("Invalid web token configuration")
+      throw new Error("Invalid Web password configuration")
     this.requireToken = config.requireToken ?? false
     try {
       this.passwordHash = (await readFile(join(this.application.config.root, "runtime/web/password-hash"), "utf8")).trim()
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
     }
-    try {
-      this.secret = (await readFile(join(this.application.config.root, "web-access-token"), "utf8")).trim()
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
-    }
-    if (this.requireToken && !this.passwordHash) {
-      if (this.secret && this.secret.length < 32) throw new Error("Invalid web access token")
-      if (!this.secret) {
-        this.secret = randomToken()
-        await writeFile(join(this.application.config.root, "web-access-token"), `${this.secret}\n`, { mode: 0o600, flag: "wx" })
-      }
-    }
+    if (this.requireToken && !this.passwordHash)
+      throw new Error("Web access password is not configured")
     if (!Number.isSafeInteger(port) || port < 0 || port > 65535 || (!isIP(host) && host !== "localhost"))
       throw new Error("Invalid web bind address")
     if (!this.application.config.readonly && port !== 0)
@@ -169,7 +158,7 @@ export class WebServer {
     const addresses = this.enabled && lanAccess
       ? [...new Set(Object.entries(networkInterfaces()).filter(([name]) => !/^(?:utun|tun|tap|wg|tailscale|docker|veth)/i.test(name)).flatMap(([, interfaces]) => (interfaces ?? []).filter(address => address.family === "IPv4" && !address.internal).map(address => `http://${address.address}:${this.port}`)))].sort()
       : []
-    return { port: this.port, portManaged: Boolean(process.env.NEWSNEXT_WEB_PORT) && Number(process.env.NEWSNEXT_WEB_PORT) !== 0, enabled: this.enabled, lanAccess, requirePassword: this.requireToken, hasPassword: Boolean(this.passwordHash || this.secret), localAddress: this.url, addresses, readonly: this.application.config.readonly, hostManaged: Boolean(process.env.NEWSNEXT_WEB_HOST) }
+    return { port: this.port, portManaged: Boolean(process.env.NEWSNEXT_WEB_PORT) && Number(process.env.NEWSNEXT_WEB_PORT) !== 0, enabled: this.enabled, lanAccess, requirePassword: this.requireToken, hasPassword: Boolean(this.passwordHash), localAddress: this.url, addresses, readonly: this.application.config.readonly, hostManaged: Boolean(process.env.NEWSNEXT_WEB_HOST) }
   }
 
   private async checkPort(value: unknown): Promise<WebPortCheck> {
@@ -433,8 +422,8 @@ export class WebServer {
             this.json(res, 429, { error: { message: "Try again in one minute" } })
             return
           }
-          if (typeof input.token !== "string" || input.token.length > 256 || !(this.passwordHash ? await Bun.password.verify(input.token, this.passwordHash) : equal(input.token, this.secret))) {
-            this.json(res, 401, { error: { message: "Incorrect password or access token" } })
+          if (typeof input.token !== "string" || input.token.length > 256 || !await Bun.password.verify(input.token, this.passwordHash)) {
+            this.json(res, 401, { error: { message: "Incorrect password" } })
             return
           }
         } else if (path === "/api/embed") {

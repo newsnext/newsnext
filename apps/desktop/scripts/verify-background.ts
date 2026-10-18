@@ -18,7 +18,7 @@ export async function verifyBackground(app: string, production = false): Promise
   const endpoint = endpointPath(name)
   const runtime = join(app, "Contents/MacOS/bun")
   const entrypoint = join(app, "Contents/Resources/app/daemon/cli.js")
-  const hosts = [0, 1].map(() => spawn(runtime, [entrypoint, "native-host", "--db", database, "--config-dir", root, "--ipc-name", name, "--create", ...(production ? ["--production"] : [])], {
+  const hosts = [0, 1].map(() => spawn(runtime, [entrypoint, "native-host", "--db", database, "--config-dir", root, "--ipc-name", name, ...(production ? ["--production"] : [])], {
     env: { ...process.env, PATH: "/usr/bin:/bin", NEWSNEXT_WEB_HOST: "127.0.0.1", NEWSNEXT_WEB_PORT: "0" },
     stdio: ["pipe", "pipe", "pipe"],
   }))
@@ -95,21 +95,22 @@ export async function verifyBackground(app: string, production = false): Promise
     const config = configFor(database, endpoint, { root, production, create: true })
     await assert.rejects(() => ensureDesktop(config, entrypoint), { code: "DESKTOP_PAUSED" })
     await assert.rejects(() => rpcCall(endpoint, "status", {}, 500))
-    const manual = spawn(join(app, "Contents/MacOS/launcher"), [], {
-      cwd: join(app, "Contents/MacOS"),
-      env: { ...process.env, NEWSNEXT_CONFIG_DIR: root, NEWSNEXT_DESKTOP_BACKGROUND: "0", NEWSNEXT_DESKTOP_PRODUCTION: production ? "1" : "0", NEWSNEXT_WEB_PORT: "0", NEWSNEXT_WEB_HOST: "127.0.0.1" },
-      stdio: "ignore",
-    })
-    manual.unref()
-    for (let attempt = 0; attempt < 200; attempt++) {
-      try {
-        desktopPid = (await rpcCall(endpoint, "status", {}, 500) as { pid: number }).pid
+    const starting = Bun.spawn([runtime, entrypoint, "start", "--db", database, "--config-dir", root, "--ipc-name", name, ...(production ? ["--production"] : [])], { stdout: "pipe", stderr: "pipe" })
+    const [startCode, startOutput, startError] = await Promise.all([starting.exited, new Response(starting.stdout).text(), new Response(starting.stderr).text()])
+    assert.equal(startCode, 0, startError)
+    desktopPid = JSON.parse(startOutput).pid
+    assert.ok(desktopPid, "CLI start must resume an explicitly stopped App")
+    let resumed = false
+    for (let attempt = 0; attempt < 250; attempt++) {
+      const state = await rpcCall(desktopEndpoint(endpoint), "status") as { windowVisible: boolean, windowState?: string }
+      if (state.windowState === "failed") throw new Error("CLI start failed to render the App")
+      if (state.windowVisible) {
+        resumed = true
         break
-      } catch {
-        await Bun.sleep(50)
       }
+      await Bun.sleep(100)
     }
-    assert.ok(desktopPid, "Opening the app must resume an explicitly stopped service")
+    assert.ok(resumed, "CLI start must show the App window")
     await assert.rejects(() => readFile(desktopPausePath(root)), { code: "ENOENT" })
     process.kill(desktopPid, "SIGKILL")
     for (let attempt = 0; attempt < 100; attempt++) {
@@ -127,7 +128,7 @@ export async function verifyBackground(app: string, production = false): Promise
     assert.equal(recovered.windowVisible, false)
     assert.equal(recovered.trayVisible, true)
     assert.equal((await rpcCall(endpoint, "status") as { pid: number }).pid, recovered.pid)
-    console.log("Embedded daemon PID, concurrent background hosts, menu bar, CLI restart, opening windows, explicit-stop suppression, manual resume and crash recovery verified")
+    console.log("Embedded daemon PID, concurrent background hosts, menu bar, CLI restart, opening windows, explicit-stop suppression, CLI start/resume and crash recovery verified")
   } catch (error) {
     console.error(await readFile(join(root, "logs/desktop.log"), "utf8").catch(() => "No desktop log"))
     console.error(await readFile(join(root, "logs/startup.log"), "utf8").catch(() => "No daemon startup log"))

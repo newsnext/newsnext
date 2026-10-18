@@ -360,12 +360,16 @@ A minimal real-datan Insight lives at `references/examples/word-cloud-insight/`
 (`insight.json` and `data.mjs`). Scaffold new Insights with
 `newsnext insight create` instead of copying this directory by hand.
 
-Validate with `newsnext insight validate --run <insightId>` before installing:
-`--run` resolves `latest` queries as empty, so zero rows standalone are
-expected and do not indicate a broken producer. `select` parameter values are
-strings; quote them for `--param` (`--param 'window="24"'`), since a bare
-number parses as JSON and fails validation. Install the example above through
-the install flow with `insightId: "board-word-cloud"`.
+Validate manifests with `newsnext insight validate <insightId>` before installing.
+Test the producer through `newsnext eval` with explicit parameters and the saved
+LiveCards whose history it should read:
+
+```sh
+newsnext eval 'return await client.liveWidgets.data({ insightId: "board-word-cloud", cardIds: ["saved-card-id"], params: { window: "24" } })'
+```
+
+`select` parameter values are strings. Install the example above through the
+install flow with `insightId: "board-word-cloud"`.
 
 ### Custom HTML views
 

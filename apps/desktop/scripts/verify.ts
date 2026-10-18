@@ -6,6 +6,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import process from "node:process"
 import { rpcCall } from "../../cli/src/ipc.ts"
+import { installDesktopCLI } from "../src/cli.ts"
 import { DesktopDaemon } from "../src/daemon.ts"
 import { verifyBackground } from "./verify-background.ts"
 import { verifyNative } from "./verify-native.ts"
@@ -37,6 +38,15 @@ const owner = new DesktopDaemon(resources, false)
 const contender = new DesktopDaemon(resources, false)
 try {
   const url = await owner.connect()
+  const cli = await installDesktopCLI(resources, join(root, "command line tools"))
+  const command = Bun.spawn([cli, "eval", "return 42"], {
+    env: { ...process.env, PATH: "/usr/bin:/bin" },
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  const [code, stdout, stderr] = await Promise.all([command.exited, new Response(command.stdout).text(), new Response(command.stderr).text()])
+  assert.equal(code, 0, stderr)
+  assert.equal(JSON.parse(stdout), 42, "Installed CLI must use the App runtime and connect over IPC")
   await verifyRPC(resources, owner)
   await assert.rejects(() => contender.connect(), /already open for writing/)
   assert.equal((await rpcCall(owner.config.endpoint, "status") as { pid: number }).pid, process.pid)
@@ -56,7 +66,7 @@ try {
   await interrupted.close()
   await starting
   await assert.rejects(() => rpcCall(interrupted.config.endpoint, "status"))
-  console.log(`Embedded daemon PID, Web assets, SDK Worker, exclusive ownership, shutdown and quitting during startup verified on bundled Bun ${Bun.version}`)
+  console.log(`Installed CLI, embedded daemon PID, Web assets, SDK Worker, exclusive ownership, shutdown and quitting during startup verified on bundled Bun ${Bun.version}`)
   if (process.argv.includes("--native")) {
     await verifyNative(app)
     await verifyBackground(app)

@@ -29,15 +29,13 @@
     "apps/cli": {
       "name": "@newsnext/cli",
       "version": "1.0.0-alpha.2",
-      "bin": {
-        "newsnext": "dist/cli.js",
-      },
       "dependencies": {
         "@newsnext/application": "workspace:*",
         "@newsnext/sdk": "workspace:*",
         "ajv": "8.17.1",
         "ajv-formats": "3.0.1",
         "chokidar": "5.0.0",
+        "citty": "0.2.2",
         "drizzle-orm": "1.0.0-rc.4",
         "typebox": "1.3.29",
       },

@@ -48,7 +48,7 @@
     "bun": ">=1.4.0"
   },
   "scripts": {
-    "dev": "bun apps/cli/src/cli.ts web serve --create",
+    "dev": "bun apps/cli/scripts/dev-daemon.ts --create",
     "dev:web": "bun run --cwd apps/web dev",
     "dev:extension": "bun run --cwd apps/extension dev",
     "cli": "bun apps/cli/src/cli.ts",
@@ -61,7 +61,6 @@
     "typecheck": "bun check -b && bun run --cwd apps/cli typecheck && bun run --cwd apps/extension typecheck && bun run --cwd apps/desktop typecheck",
     "test": "bun run --bun vitest run && bun run --cwd apps/cli test --run",
     "sources:validate": "bun scripts/validate-sources.ts",
-    "start": "bun apps/cli/dist/cli.js web serve --production --create",
     "desktop:prepare": "bun run --cwd apps/desktop prepare:desktop",
     "dev:desktop": "bun run build:sdk && bun run build:web && bun run build:cli && bun run --cwd apps/desktop dev",
     "build:desktop": "bun run build:sdk && bun run build:web && bun run build:cli && bun run --cwd apps/desktop build",

@@ -5,6 +5,7 @@ import process from "node:process"
 import { isWebServerChange } from "@newsnext/application/web-settings"
 import Electrobun, { ApplicationMenu, BrowserView, BrowserWindow, BuildConfig, PATHS, Screen, Tray, Utils } from "electrobun/main"
 import { desktopPausePath, pauseDesktop } from "../../cli/src/desktop.ts"
+import { installDesktopCLI } from "./cli.ts"
 import { ClientSession } from "./client-session.ts"
 import { DesktopDaemon } from "./daemon.ts"
 import { desktopInstance } from "./instance.ts"
@@ -189,7 +190,14 @@ function quit(explicit = true): void {
 }
 
 function menuAction(action: string): void {
-  if (action === "open") {
+  if (action === "install-cli") {
+    void installDesktopCLI(PATHS.RESOURCES_FOLDER).then(path => Utils.showMessageBox({
+      type: "info",
+      title: "Command Line Tool Installed",
+      message: `Installed at ${path}. Run newsnext in your terminal. Add ~/.local/bin to PATH if needed.`,
+      buttons: ["OK"],
+    })).catch(reportError)
+  } else if (action === "open") {
     windowRequested = true
     showWindow()
     if (!backend) void connect().catch(reportError)
@@ -210,6 +218,7 @@ function menuAction(action: string): void {
 ApplicationMenu.setApplicationMenu([
   { label: "NewsNext", submenu: [
     { role: "about", label: "About NewsNext" },
+    { label: "Install Command Line Tool…", action: "install-cli" },
     ...(process.platform === "darwin"
       ? [
           { type: "separator" as const },

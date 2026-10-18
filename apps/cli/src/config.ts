@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import process from "node:process"
 import { fileURLToPath } from "node:url"
@@ -15,4 +16,9 @@ export const localAssetRoot = new URL(import.meta.url.endsWith(".ts") ? "../asse
 export const localAssetPath = (name: string) => fileURLToPath(new URL(name, localAssetRoot))
 export { PROTOCOL_VERSION } from "../vendor/native-protocol.ts"
 export const DAEMON_VERSION = packageJson.version
+export function bundledProduction(entrypoint: string): boolean {
+  if (!entrypoint.endsWith("/Resources/app/daemon/cli.js")) return false
+  const build = JSON.parse(readFileSync(resolve(dirname(entrypoint), "../../build.json"), "utf8")) as { buildEnvironment: string }
+  return build.buildEnvironment !== "dev"
+}
 export const CAPABILITIES = ["actions", "history", "historySearch", "rankingHistory", "collectionStatus", "collectionStatusPush", "logsPush", "insightServer", "insightData", "workspaceSync", "localSources", "restart"]

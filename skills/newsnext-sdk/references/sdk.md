@@ -67,8 +67,8 @@ const result = await client.localActions.execute("greet", { name: "Ada" })
 ```
 
 ```sh
-newsnext action list
-newsnext action run ./actions/greet --input '{"name":"Ada"}'
+newsnext eval 'return await client.localActions.list()'
+newsnext eval 'return await client.localActions.runDirectory("/absolute/path/actions/greet", { name: "Ada" })'
 ```
 
 ### Plugin bundles

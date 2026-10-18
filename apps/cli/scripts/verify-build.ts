@@ -6,8 +6,10 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import process from "node:process"
+import { configFor } from "../src/config.ts"
 import { endpointPath, rpcCall } from "../src/ipc.ts"
 import { browser, eventually } from "../test/helpers.ts"
+import { ensureDaemon } from "./dev-service.ts"
 
 process.env.NEWSNEXT_WEB_PORT = "0"
 
@@ -16,8 +18,9 @@ const name = `newsnext-built-${randomUUID()}`
 const endpoint = endpointPath(name)
 const database = join(root, "newsnext.history.db")
 const args = ["--db", database, "--config-dir", root, "--ipc-name", name]
+const entrypoint = resolve("dist/cli.js")
 async function cli(command: string[]) {
-  const child = spawn(process.execPath, [process.env.NEWSNEXT_JS_VERIFY_ENTRYPOINT ?? resolve("dist/cli.js"), ...args, ...command], { stdio: ["ignore", "pipe", "pipe"] })
+  const child = spawn(process.execPath, [entrypoint, ...args, ...command], { stdio: ["ignore", "pipe", "pipe"] })
   let stdout = ""
   let stderr = ""
   child.stdout.on("data", (chunk) => {
@@ -38,7 +41,8 @@ try {
   await mkdir(join(root, "sources"), { recursive: true })
   await writeFile(join(root, "source-metadata.json"), JSON.stringify({ title: "Demo" }))
   await writeFile(join(root, "sources/demo.mjs"), `import metadata from '../source-metadata.json' with { type: 'json' }; export default { title: metadata.title, color: 'slate', defaults: { capabilities: { network: ['example.com'] } }, sources: { feed: { loader: { type: 'custom', load: async (_, ctx) => { const data = await ctx.fetch.get('https://example.com/feed').json(); return { items: [{ url: 'https://example.com/item', title: data.title }] }; } } } } };`)
-  await cli(["start", "--create", "--wait-ready", "10"])
+  const config = configFor(database, endpoint, { root, create: true })
+  await ensureDaemon(config, entrypoint, name)
   const sources = await rpcCall(endpoint, "app.action", { name: "source.list", input: {} }) as { id: string }[]
   assert.deepEqual(sources.map(source => source.id), ["demo:feed"])
   assert.equal((await cli(["eval", "return await client.history.datasetPage({limit: 1})"])).datasets.length, 0)
@@ -49,15 +53,18 @@ try {
     await writeFile(join(directory, "index.mjs"), "export default async input => input")
   }
   await writeFile(join(root, "plugins", "sample", "plugin.json"), JSON.stringify({ name: "Sample" }))
-  await cli(["rpc", "catalog.reload"])
-  assert.deepEqual((await cli(["action", "list"])).map((action: { name: string }) => action.name), ["echo", "sample.echo"])
-  for (const target of ["echo", "sample.echo", join(root, "actions", "echo")]) assert.deepEqual(await cli(["action", "run", target, "--input", "{\"value\":42}"]), { value: 42 })
+  await rpcCall(endpoint, "catalog.reload")
+  assert.deepEqual((await cli(["eval", "return [...await client.localActions.list(), ...await client.plugins.actions()]"])).map((action: { name: string }) => action.name), ["echo", "sample.echo"])
+  assert.deepEqual(await cli(["eval", "return await client.localActions.execute('echo', {value:42})"]), { value: 42 })
+  assert.deepEqual(await cli(["eval", "return await client.plugins.execute('sample.echo', {value:42})"]), { value: 42 })
+  assert.deepEqual(await cli(["eval", `return await client.localActions.runDirectory(${JSON.stringify(join(root, "actions", "echo"))}, {value:42})`]), { value: 42 })
 
   for (const preset of ["data-only", "live-card", "word-cloud", "custom"]) {
     await cli(["insight", "create", preset, "--preset", preset])
-    assert.equal((await cli(["insight", "validate", preset, "--run"]))[0].valid, true)
+    assert.equal((await cli(["insight", "validate", preset]))[0].valid, true)
+    await cli(["eval", `return await client.liveWidgets.data({insightId:${JSON.stringify(preset)}})`])
   }
-  const { webUrl } = await cli(["rpc", "status"])
+  const { webUrl } = await cli(["eval", "return await client.status()"])
   const catalog = await fetch(`${webUrl}/api/rpc`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web" }, body: JSON.stringify({ method: "app.action", params: { name: "daemon.getInsights", input: {} } }) })
   assert.equal(catalog.status, 200)
   const { result: insights } = await catalog.json() as { result: { id: string, url?: string }[] }
@@ -85,9 +92,10 @@ try {
   worker.peer.destroy()
   worker = undefined
   await eventually(async () => ((await rpcCall(endpoint, "status")) as { workers: unknown[] }).workers.length === 0)
-  await cli(["restart", "--wait-ready", "10"])
+  await cli(["stop"])
+  await ensureDaemon(config, entrypoint, name)
   assert.equal((await cli(["eval", "return 42"])), 42)
-  console.log("Compiled CLI, configuration Source discovery, Action discovery, SDK eval, daemon Source/browser bridge, four Insight presets and restart verified")
+  console.log("Compiled CLI, configuration Source discovery, Action discovery, SDK eval, daemon Source/browser bridge, four Insight presets and development daemon restart verified")
 } finally {
   worker?.peer.destroy()
   await cli(["stop"]).catch(() => {})

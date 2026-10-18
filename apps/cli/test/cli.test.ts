@@ -1,11 +1,16 @@
+import type { CommandArgs, CommandHandlers } from "../src/commands.ts"
 import { spawn } from "node:child_process"
 import { mkdir, mkdtemp, readFile, rm, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import process from "node:process"
 import { fileURLToPath } from "node:url"
+import { renderUsage, runCommand } from "citty"
 import { expect, it } from "vitest"
-import { commandHelp, validateCommand } from "../src/commands.ts"
+import { ensureDaemon } from "../scripts/dev-service.ts"
+import { createCLI } from "../src/commands.ts"
+import { bundledProduction, configFor } from "../src/config.ts"
+import { endpointPath, rpcCall, scopedIpcName } from "../src/ipc.ts"
 import { write } from "./helpers.ts"
 
 const entrypoint = fileURLToPath(new URL("../dist/cli.js", import.meta.url))
@@ -30,19 +35,12 @@ async function cli<T = unknown>(root: string, args: string[], options: { cwd?: s
   expect(code).not.toBe(0)
   return stderr as T
 }
-it("command help and validation expose usage rather than ignoring arguments", () => {
-  expect(commandHelp(["action", "run"])).toMatch(/NAME_OR_DIRECTORY/)
-  expect(commandHelp(["search"])).toMatch(/daemon Workspace/)
-  expect(() => validateCommand(["status"], { "wait-ready": "10" })).toThrow(/not supported/)
-  expect(() => validateCommand(["eval", "return 1", "ignored"], {})).toThrow(/Use newsnext eval/)
-  expect(() => validateCommand(["action", "list", "ignored"], {})).toThrow(/Use newsnext action list/)
-  expect(() => validateCommand(["start"], { readonly: true, create: true })).toThrow(/cannot be combined/)
-  for (const command of ["plugin", "action", "insight"]) {
-    expect(() => validateCommand([command, "install", "official/demo"], {})).toThrow(/Unknown command/)
-    expect(() => validateCommand([command, "uninstall", "demo"], {})).toThrow(/Unknown command/)
-  }
-})
-it("cold Action discovery and custom configurations use independent daemons", { timeout: 15000 }, async ({ onTestFinished }) => {
+async function developmentDaemon(root: string) {
+  const database = join(root, "newsnext.history.db")
+  const name = scopedIpcName(database, root)
+  return ensureDaemon(configFor(database, endpointPath(name), { root, create: true }), entrypoint, name)
+}
+it("cLI operations connect to explicitly started isolated development daemons", { timeout: 15000 }, async ({ onTestFinished }) => {
   const temporary = await mkdtemp(join(tmpdir(), "newsnext-cli-scope-"))
   onTestFinished(() => rm(temporary, { recursive: true, force: true }))
   const one = join(temporary, "one")
@@ -52,18 +50,19 @@ it("cold Action discovery and custom configurations use independent daemons", { 
   await write(join(one, "actions/echo/index.mjs"), "export default async input => input")
   await write(join(one, "sources/slow.mjs"), "await new Promise(resolve => setTimeout(resolve, 150)); export default { title: 'Slow', color: 'slate', sources: { feed: { loader: { type: 'custom', load: async () => ({items: []}) } } } }")
   try {
-    expect((await cli<{ name: string }[]>(one, ["action", "list", "--create"])).map((action: { name: string }) => action.name)).toStrictEqual(["echo"])
+    await developmentDaemon(one)
+    expect((await cli<{ name: string }[]>(one, ["eval", "return await client.localActions.list()"])).map((action: { name: string }) => action.name)).toStrictEqual(["echo"])
     await cli(one, ["eval", "await client.cache.putMany({namespace:\"scope\",entries:[{key:\"key\",value:\"one\"}]}); return true"])
-    await cli(two, ["start", "--create"])
+    await developmentDaemon(two)
     await cli(two, ["eval", "await client.cache.putMany({namespace:\"scope\",entries:[{key:\"key\",value:\"two\"}]}); return true"])
     const read = "return (await client.cache.getMany({namespace:\"scope\",keys:[\"key\"]})).key.value"
     expect(await cli(one, ["eval", read])).toBe("one")
     expect(await cli(two, ["eval", read])).toBe("two")
-    expect(await cli(one, ["action", "run", "echo", "--input", "{\"value\":42}"])).toStrictEqual({ value: 42 })
+    expect(await cli(one, ["eval", "return await client.localActions.execute('echo', {value:42})"])).toStrictEqual({ value: 42 })
     const alias = join(temporary, "alias")
     await symlink(one, alias, "junction")
     expect(await cli(alias, ["eval", read])).toBe("one")
-    expect(await cli<string>(one, ["status", "--wait-ready", "1"], { success: false })).toMatch(/not supported/)
+    expect(await cli<string>(one, ["status", "--create"], { success: false })).toMatch(/Unknown option/)
   } finally {
     await cli(one, ["stop"]).catch(() => {})
     await cli(two, ["stop"]).catch(() => {})
@@ -72,13 +71,13 @@ it("cold Action discovery and custom configurations use independent daemons", { 
 it("custom Native Messaging hosts keep separate launchers and reject invalid names", async () => {
   const root = await mkdtemp(join(tmpdir(), "newsnext-native-registration-"))
   try {
-    const first = await cli<{ launcher: string }>(root, ["install-native-host", "--current-dir", "--host-name", "app.newsnext.app.host.one", "--ipc-name", "one"])
+    const first = await cli<{ launcher: string }>(root, ["install-native-host", "--current-dir", "chromium-based", "--host-name", "app.newsnext.app.host.one", "--ipc-name", "one"])
     const original = await readFile(first.launcher)
-    const second = await cli<{ launcher: string }>(root, ["install-native-host", "--current-dir", "--host-name", "app.newsnext.app.host.two", "--ipc-name", "two"])
+    const second = await cli<{ launcher: string }>(root, ["install-native-host", "--current-dir", "chromium-based", "--host-name", "app.newsnext.app.host.two", "--ipc-name", "two"])
     expect(first.launcher).not.toBe(second.launcher)
     expect(await readFile(first.launcher)).toStrictEqual(original)
     if (process.platform !== "win32") expect(await readFile(second.launcher, "utf8")).toMatch(/two/)
-    expect(await cli<string>(root, ["install-native-host", "--current-dir", "--host-name", "../escape"], { success: false })).toMatch(/Invalid Native Messaging/)
+    expect(await cli<string>(root, ["install-native-host", "--current-dir", "chromium-based", "--host-name", "../escape"], { success: false })).toMatch(/Invalid Native Messaging/)
     expect(await cli<string>(root, ["doctor", "--host-name", "../escape"], { success: false })).toMatch(/Invalid Native Messaging/)
   } finally {
     await rm(root, { recursive: true, force: true })
@@ -98,20 +97,21 @@ it("ignores synchronized registries while preserving local plugins, Actions and 
   await write(join(root, "plugins/demo/actions/echo/index.mjs"), "import { identity } from '../../lib/identity.mjs'; export default async input => identity(input)")
   await write(join(root, "plugins/demo/insights/sample/insight.json"), { title: "Sample" })
   try {
-    await cli(root, ["start", "--create"])
-    let status = await cli<{ localSources: Record<string, { provider: { title: string } }> }>(root, ["rpc", "status"])
+    await developmentDaemon(root)
+    let status = await cli<{ localSources: Record<string, { provider: { title: string } }> }>(root, ["eval", "return await client.status()"])
     expect(status.localSources.shared).toBeUndefined()
-    expect(await cli(root, ["rpc", "registry.manage", JSON.stringify({ operation: "update", name: "official" })], { success: false })).toMatch(/temporarily disabled/)
+    const endpoint = endpointPath(scopedIpcName(join(root, "newsnext.history.db"), root))
+    await expect(rpcCall(endpoint, "registry.manage", { operation: "update", name: "official" })).rejects.toThrow(/temporarily disabled/)
     await write(join(root, "plugins/demo/sources/shared.json"), { title: "Plugin override", color: "slate", sources: {} })
-    await cli(root, ["rpc", "catalog.reload"])
-    status = await cli(root, ["rpc", "status"])
+    await rpcCall(endpoint, "catalog.reload")
+    status = await cli(root, ["eval", "return await client.status()"])
     expect(status.localSources.shared!.provider.title).toBe("Plugin override")
     await write(join(root, "sources/shared.json"), { title: "Private", color: "slate", sources: { feed: { loader: { type: "rss", url: "https://example.com/private" } } } })
-    await cli(root, ["rpc", "catalog.reload"])
-    status = await cli(root, ["rpc", "status"])
+    await rpcCall(endpoint, "catalog.reload")
+    status = await cli(root, ["eval", "return await client.status()"])
     expect(status.localSources.shared!.provider.title).toBe("Private")
     expect(status.localSources["plugin-only"]!.provider.title).toBe("Plugin")
-    expect(await cli(root, ["action", "run", "demo.echo", "--input", "{\"value\":42}"])).toEqual({ value: 42 })
+    expect(await cli(root, ["eval", "return await client.plugins.execute('demo.echo', {value:42})"])).toEqual({ value: 42 })
     expect(await cli(root, ["eval", "return await client.plugins.list()"])).toMatchObject([{ id: "demo" }])
     expect(await cli(root, ["insight", "list"])).toMatchObject([{ id: "sample" }])
   } finally {
@@ -120,14 +120,57 @@ it("ignores synchronized registries while preserving local plugins, Actions and 
   }
 }, 30000)
 
-it("rejects registry commands without creating a daemon or configuration", async () => {
-  const root = await mkdtemp(join(tmpdir(), "newsnext-default-registry-cli-"))
+it("rejects unknown commands and unsupported flags before creating configuration", async () => {
+  const root = await mkdtemp(join(tmpdir(), "newsnext-cli-invalid-"))
   try {
-    for (const operation of [["list"], ["update", "official"], ["add", "other", "https://example.com/repo"], ["remove", "official"]])
-      expect(await cli(root, ["registry", ...operation], { success: false })).toMatch(/temporarily disabled/)
+    for (const args of [["unknown"], ["insight", "unknown"], ["start", "--create"], ["start", "--port", "7332"]])
+      expect(await cli<string>(root, args, { success: false })).toMatch(/Unknown command|Unknown option/)
     await expect(readFile(join(root, "newsnext.history.db"))).rejects.toThrow()
-    await expect(readFile(join(root, "registries.json"))).rejects.toThrow()
   } finally {
     await rm(root, { recursive: true, force: true })
   }
+})
+
+it("selects the App configuration from bundle metadata rather than the CLI installation path", async () => {
+  const root = await mkdtemp(join(tmpdir(), "newsnext-cli-bundle-"))
+  const resources = join(root, "Renamed App.app", "Contents", "Resources")
+  const entrypoint = join(resources, "app", "daemon", "cli.js")
+  try {
+    await write(join(resources, "build.json"), { buildEnvironment: "dev" })
+    expect(bundledProduction(entrypoint)).toBe(false)
+    await write(join(resources, "build.json"), { buildEnvironment: "stable" })
+    expect(bundledProduction(entrypoint)).toBe(true)
+    expect(bundledProduction(join(root, "src", "cli.ts"))).toBe(false)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it("uses citty commands while preserving strict flags, inherited options and machine entrypoints", async () => {
+  const calls: { name: string, args: CommandArgs }[] = []
+  const handlers = new Proxy({} as CommandHandlers, { get: (_, name: string) => (args: CommandArgs) => {
+    calls.push({ name, args })
+  } })
+  const main = createCLI(handlers)
+  const run = (args: string[]) => runCommand(main, { rawArgs: args })
+  for (const args of [["log", "--pretty"], ["--pretty", "log"], ["status", "--input", "{}"], ["insight", "validate", "--run"], ["insight", "validate", "--param", "a=1"], ["status", "--typo"], ["--typo", "status"], ["insight", "--typo", "list"]])
+    await expect(run(args)).rejects.toThrow(/Unknown option|not supported/)
+  await expect(run(["eval", "return 1", "ignored"])).rejects.toThrow(/Unexpected argument/)
+  await expect(run(["insight", "create"])).rejects.toThrow(/Missing required positional/)
+  await expect(run(["insight", "create", "demo", "--preset", "invalid"])).rejects.toThrow(/Invalid value/)
+  await expect(run(["action", "run", "echo"])).rejects.toThrow(/Unknown command/)
+  expect(calls).toEqual([])
+  await run(["--config-dir", "/tmp/example", "eval", "return 1", "--pretty"])
+  expect(calls.at(-1)).toMatchObject({ name: "eval", args: { "config-dir": "/tmp/example", "script": "return 1", "pretty": true } })
+  await run(["insight", "--config-dir", "/tmp/nested", "create", "demo"])
+  expect(calls.at(-1)).toMatchObject({ name: "insight.create", args: { "config-dir": "/tmp/nested", "id": "demo", "preset": "live-card" } })
+  await run(["install-native-host", "--current-dir", "chromium-based"])
+  expect(calls.at(-1)?.args["current-dir"]).toBe("chromium-based")
+  await run(["__sdk", "--ipc-name", "isolated"])
+  expect(calls.at(-1)).toMatchObject({ name: "__sdk", args: { "ipc-name": "isolated" } })
+  await expect(run(["native-host", "--create"])).rejects.toThrow(/Unknown option/)
+  await expect(run(["native-host", "--readonly"])).rejects.toThrow(/Unknown option/)
+  await run(["native-host", "chrome-extension://example", "/tmp/manifest.json"])
+  expect(calls.at(-1)?.args._).toEqual(["chrome-extension://example", "/tmp/manifest.json"])
+  expect(await renderUsage(main)).not.toMatch(/__sdk|__daemon|install-skill|db inspect|action|history/)
 })

@@ -56,6 +56,8 @@ export class NewsNextClient {
       this.call({ method: "localActions.list" }, options),
     execute: <T extends JsonValue = JsonValue>(name: string, input: JsonObject = {}, options?: CallOptions): Promise<T> =>
       this.call({ method: "localActions.execute", name, input }, options),
+    runDirectory: <T extends JsonValue = JsonValue>(directory: string, input: JsonObject = {}, options?: CallOptions): Promise<T> =>
+      this.call({ method: "actions.runDirectory", directory, input }, options),
   }
 
   private executeAction<T>(name: string, input: unknown, options: ActionOptions): Promise<T> {

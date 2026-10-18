@@ -30,16 +30,15 @@ function assertAutomaticStart(root: string): void {
     throw new AppError("DESKTOP_PAUSED", "NewsNext was stopped. Open the NewsNext app to resume.")
 }
 
-// Only the CLI shipped inside a desktop bundle delegates startup to that app.
-// Standalone CLI installations continue to work without a desktop dependency.
-export async function ensureDesktop(config: Config, entrypoint: string): Promise<boolean> {
+// Only the App's bundled CLI knows which desktop installation to launch.
+export async function ensureDesktop(config: Config, entrypoint: string, mode: "background" | "open" = "background"): Promise<boolean> {
+  const connect = () => requestDesktop(config.endpoint, mode)
+  if (await connect()) return true
+  if (process.platform !== "darwin" || !entrypoint.endsWith("/Resources/app/daemon/cli.js")) return false
   const resources = resolve(dirname(entrypoint), "../..")
   const launcher = join(resources, "../MacOS/launcher")
-  if (process.platform !== "darwin" || !entrypoint.endsWith("/Resources/app/daemon/cli.js") || !existsSync(launcher))
-    return false
-  const connect = () => requestDesktop(config.endpoint, "background")
-  if (await connect()) return true
-  assertAutomaticStart(config.root)
+  if (!existsSync(launcher)) return false
+  if (mode === "background") assertAutomaticStart(config.root)
   const directory = join(config.root, "runtime", "desktop")
   await mkdir(directory, { recursive: true })
   // Serialize the native launcher too: starting two macOS application cores
@@ -48,7 +47,7 @@ export async function ensureDesktop(config: Config, entrypoint: string): Promise
   const deadline = Date.now() + 20000
   try {
     while (true) {
-      assertAutomaticStart(config.root)
+      if (mode === "background") assertAutomaticStart(config.root)
       try {
         lock.exec("PRAGMA busy_timeout = 0; BEGIN EXCLUSIVE")
         break
@@ -69,7 +68,7 @@ export async function ensureDesktop(config: Config, entrypoint: string): Promise
         env: {
           ...process.env,
           NEWSNEXT_CONFIG_DIR: config.root,
-          NEWSNEXT_DESKTOP_BACKGROUND: "1",
+          NEWSNEXT_DESKTOP_BACKGROUND: mode === "background" ? "1" : "0",
           NEWSNEXT_DESKTOP_PRODUCTION: config.production ? "1" : "0",
           NEWSNEXT_DESKTOP_DATABASE: config.database,
           NEWSNEXT_DESKTOP_ENDPOINT: config.endpoint,

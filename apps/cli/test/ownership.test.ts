@@ -6,11 +6,12 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import process from "node:process"
 import { expect, it } from "vitest"
+import { ensureDaemon } from "../scripts/dev-service.ts"
 import { configFor } from "../src/config.ts"
 import { startDaemon } from "../src/daemon.ts"
 import { Database } from "../src/database/index.ts"
 import { endpointPath } from "../src/ipc.ts"
-import { ensureDaemon, stopDaemon } from "../src/service.ts"
+import { stopDaemon } from "../src/service.ts"
 import { eventually, write } from "./helpers.ts"
 
 it("keeps ownership during a process pause and releases it after a crash", { timeout: 20000, skip: process.platform === "win32" }, async () => {

@@ -95,8 +95,7 @@ export class AppService extends EventEmitter {
 
   async start(): Promise<void> {
     try {
-      const { fetchEnvironment: _legacyEnvironment, ...stored } = JSON.parse(await readFile(join(this.application.config.root, "workspace.json"), "utf8")) as State & { fetchEnvironment?: unknown }
-      this.state = stored
+      this.state = JSON.parse(await readFile(join(this.application.config.root, "workspace.json"), "utf8")) as State
       this.state.data = ensureApplicationDataIntegrity(normalizeApplicationData(this.state.data), { boardName: "My Board" })
       this.state.settings = normalizePersistedSettings(this.state.settings)
       if (!Number.isSafeInteger(this.state.revision) || this.state.revision < 0)
@@ -210,8 +209,6 @@ export class AppService extends EventEmitter {
   }
 
   async fetch(request: Request, signal: AbortSignal, workerId = this.browserWorker()): Promise<Response> {
-    if (workerId === "daemon")
-      throw new AppError("WORKER_DISCONNECTED", "This LiveCard has no browser session. Recreate it from the browser's Radar")
     if (!workerId)
       throw new AppError("WORKER_DISCONNECTED", "Connect a browser Worker to execute this fetch")
     const body = ["GET", "HEAD"].includes(request.method) ? undefined : Buffer.from(await request.arrayBuffer()).toString("base64")

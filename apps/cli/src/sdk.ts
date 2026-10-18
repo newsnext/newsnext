@@ -39,7 +39,7 @@ export async function* sdkStream(request: Record<string, unknown>, options: { ca
     yield await call(String(method), method === "actions.list" ? {} : { name: params.name, input: params.input ?? {} })
     return
   }
-  if (method === "plugins.execute" || method === "localActions.execute") {
+  if (method === "plugins.execute" || method === "localActions.execute" || method === "actions.runDirectory") {
     yield await call(method, { ...params, timeoutMs })
     return
   }

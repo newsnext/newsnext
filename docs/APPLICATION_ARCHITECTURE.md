@@ -13,8 +13,20 @@ Electrobun and remains independently runnable through the headless CLI. Packaged
 Native Messaging hosts bridge each browser connection to the shared daemon and
 request background desktop startup. Closing windows preserves the service;
 explicit quit/stop records a pause that blocks automatic startup until the user
-opens the app. A crash leaves no pause and permits reconnection recovery.
-CLI restart delegates to an active desktop host and restarts its daemon in place.
+opens the app or runs `newsnext start`. Explicit CLI startup opens the window;
+automatic browser/SDK startup remains in the background. A crash leaves no pause and permits reconnection recovery.
+The App bundles its CLI and Bun runtime. Its Install Command Line Tool menu
+writes a thin `~/.local/bin/newsnext` launcher pointing to that installation.
+Release CLI invocations select production configuration from the bundle metadata.
+CLI and Native Messaging startup delegate to the App; they never spawn a separate
+production daemon. Foreground daemon startup and offline database maintenance are
+repository-only development scripts, excluded from the shipped CLI's imports.
+Citty defines commands, required arguments, presets, help and dispatch. A strict
+flag adapter rejects unknown options and forwards shared connection options to
+the selected command. Public commands cover App control, diagnostics and simple
+Insight scaffolding/static validation. Structured business operations use `eval`
+and the SDK; internal SDK and Native Messaging entrypoints stay hidden. CLI
+restart delegates to an active desktop host and restarts its daemon in place.
 
 The Web app calls authenticated `/api/rpc` operations and receives SSE updates
 through `/api/events`. API sessions never enter URLs. The local extension obtains
@@ -59,14 +71,13 @@ discard the previous server's event stream, queries and application state.
 `/?connect=1` also opens the connection screen if the saved server is offline.
 
 The daemon allows API CORS only for the exact hosted origin and validates
-preflight methods and headers. Existing token authentication, client headers
-and Host validation still apply. Enable `requireToken` in the daemon's
-`web-server.json` when access-token authentication is needed.
+preflight methods and headers. Session authentication, client headers and Host
+validation still apply. Configure LAN password protection in Settings → Connections.
 
 Chrome requires local network access permission for the hosted client. Other
 browsers may require HTTPS on the daemon. `127.0.0.1` addresses the browsing
-device itself; phones must use the daemon computer's LAN IP, with the daemon
-listening on the LAN interface (`bun run cli web serve --host 0.0.0.0`).
+device itself; phones must use the daemon computer's LAN IP and enable LAN access
+in Settings → Connections.
 
 ## Web access settings
 
@@ -83,9 +94,8 @@ restarting the daemon. An explicit `NEWSNEXT_WEB_HOST` override owns the
 listening address and disables that switch. The configuration remains in
 `web-server.json`; password hashes use Argon2id and stay in the ignored
 `runtime/web/password-hash` file with owner-only permissions. Passwords are
-never returned to clients. Existing access-token configurations remain usable
-until a password is set. Changing password protection revokes Web login and
-anonymous sessions and reconnects event streams; desktop and ticket-bound popup
+never returned to clients. Password protection requires a configured password
+hash. Changing password protection revokes Web login and anonymous sessions and reconnects event streams; desktop and ticket-bound popup
 sessions remain valid. Radar popups cannot change Web access settings.
 
 Disabling Web access blocks the main Web routes, browser authentication and

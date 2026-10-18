@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import { basename, resolve } from "node:path"
+import { resolve } from "node:path"
 import { PassThrough, Writable } from "node:stream"
 import { expect, it } from "vitest"
 import { configFor } from "../src/config.ts"
@@ -47,7 +47,7 @@ it("native messaging relays browser environment RPC and issues popup tickets", a
         }
       }
     })
-    const running = nativeHost(configFor(path, endpoint, { root, readonly: true }), resolve("src/cli.ts"), basename(endpoint), input, output)
+    const running = nativeHost(configFor(path, endpoint, { root, readonly: true }), resolve("src/cli.ts"), input, output)
     input.write(encodeFrame({ type: "hello", protocolVersion: PROTOCOL_VERSION, worker: { id: "one", browser: "Test", extensionVersion: "1" } }))
     const call = (method: string, params: unknown) => new Promise<unknown>((resolve, reject) => {
       const id = randomUUID()

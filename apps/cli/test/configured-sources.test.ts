@@ -133,15 +133,11 @@ it("keeps popup previews, card execution, secrets and history in the creating br
       const otherRequests = requests.filter(request => request.startsWith("two:")).length
       await expect(app.loadCard(first.cardId, false)).rejects.toThrow(/No matching NewsNext Worker/)
       expect(requests.filter(request => request.startsWith("two:"))).toHaveLength(otherRequests)
-      await expect(app.call("app.environment", { fetchEnvironment: "bun" })).rejects.toThrow("Unknown web method")
       await daemon.close()
-      // Older workspaces may still contain the removed global preference.
-      await write(join(root, "workspace.json"), { ...JSON.parse(await readFile(join(root, "workspace.json"), "utf8")), fetchEnvironment: "bun" })
       const restarted = await startDaemon({ database: daemon.application.config.database, root, endpoint })
       try {
         expect(restarted.application.workers.card(first.cardId).workerId).toBe("one")
         expect(restarted.application.workers.card(second.cardId).workerId).toBe("two")
-        expect(JSON.parse(await readFile(join(root, "workspace.json"), "utf8"))).not.toHaveProperty("fetchEnvironment")
         const reconnected = await connect("one")
         try {
           await restarted.application.app.call("app.clearCaches", {})

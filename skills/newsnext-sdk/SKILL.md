@@ -35,7 +35,9 @@ requested fields.
 
 When authoring an Insight, follow the template and preset contracts in
 [references/insight-authoring.md](references/insight-authoring.md). Validate with
-`newsnext insight validate --run <insightId>` before installing. Read the generated
+`newsnext insight validate <insightId>` before installing, then test the data
+pipeline through `newsnext eval` and `client.liveWidgets.data()` with explicit
+parameters and card IDs as needed. Read the generated
 [Insight](references/schemas/insight.json) and
 [parameter](references/schemas/params.json) schemas for manifest fields.
 

@@ -8,10 +8,9 @@ import { createConnection } from "node:net"
 import process from "node:process"
 import { extensionToHostSchema, nativeHelloSchema, parseHostMessage } from "../vendor/native-protocol.ts"
 import { DAEMON_VERSION, PROTOCOL_VERSION } from "./config.ts"
-import { ensureDesktop } from "./desktop.ts"
 import { errorInfo } from "./errors.ts"
 import { encodeFrame, FrameDecoder } from "./framing.ts"
-import { ensureDaemon } from "./service.ts"
+import { ensureApp } from "./service.ts"
 import { parseNative } from "./validation.ts"
 
 const MAX_NATIVE_OUTPUT = 1024 * 1024
@@ -37,7 +36,7 @@ export async function nativeWrite(output: Writable, envelope: unknown) {
   }
   for (const [index, data] of chunks.entries()) await write({ type: "chunk", transferId, index, total: chunks.length, data })
 }
-export async function nativeHost(config: Config, entrypoint: string, ipcName: string, input: Readable = process.stdin, output: Writable = process.stdout) {
+export async function nativeHost(config: Config, entrypoint: string, input: Readable = process.stdin, output: Writable = process.stdout) {
   const decoder = new FrameDecoder()
   const messages: unknown[] = []
   const waits: ((value: unknown) => void)[] = []
@@ -101,8 +100,7 @@ export async function nativeHost(config: Config, entrypoint: string, ipcName: st
       return
     }
     await write({ type: "initializing", protocolVersion: PROTOCOL_VERSION, daemonVersion: DAEMON_VERSION, pid: process.pid, progress: null, logs: [] })
-    if (!await ensureDesktop(config, entrypoint))
-      await ensureDaemon(config, entrypoint, ipcName)
+    await ensureApp(config, entrypoint)
     socket = createConnection(config.endpoint)
     await once(socket, "connect")
     socket.write(encodeFrame({ ...hello, type: "register" }))

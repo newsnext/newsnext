@@ -52,7 +52,7 @@ export async function installNative(config: Config, entrypoint: string, ipcName:
   const paths = options.directory ? [join(resolve(options.directory), `${hostName}.json`)] : selected.map(browser => manifestPath(browser as Browser, hostName))
   const directory = join(config.root, "runtime", "native-host", hostName)
   await mkdir(directory, { recursive: true })
-  const args = [entrypoint, "native-host", "--db", config.database, "--config-dir", config.root, "--ipc-name", ipcName, ...(config.production ? ["--production"] : []), ...(config.create ? ["--create"] : []), ...(config.readonly ? ["--readonly"] : [])]
+  const args = [entrypoint, "native-host", "--db", config.database, "--config-dir", config.root, "--ipc-name", ipcName, ...(config.production ? ["--production"] : [])]
   let launcher: string
   if (process.platform === "win32") {
     const commandArgs = args.map(quoteWindows).join(" ")

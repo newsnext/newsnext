@@ -9,6 +9,12 @@ import { fixture, write } from "./helpers.ts"
 
 const lanHost = (base: string): string => `192.0.2.1:${new URL(base).port}`
 
+const WEB_PASSWORD = "test-password"
+async function webSettings(root: string, requireToken = true) {
+  await write(join(root, "web-server.json"), { requireToken })
+  if (requireToken) await write(join(root, "runtime/web/password-hash"), await Bun.password.hash(WEB_PASSWORD, { algorithm: "argon2id" }))
+}
+
 it.each([false, true])("requires the private desktop session for local WebView origins with requireToken=%s", async (requireToken) => {
   const token = randomBytes(32).toString("base64url")
   await fixture(async ({ daemon }) => {
@@ -27,7 +33,7 @@ it.each([false, true])("requires the private desktop session for local WebView o
     }
     expect((await fetch(`${daemon.web.url}/api/auth`)).status).toBe(200)
     expect((await fetch(`${daemon.web.url}/api/auth`, { headers: { Origin: "https://example.com", Authorization: `Bearer ${token}` } })).status).toBe(403)
-  }, { desktopToken: token, setup: root => write(join(root, "web-server.json"), { requireToken }) })
+  }, { desktopToken: token, setup: root => webSettings(root, requireToken) })
 })
 
 it("serves Board deep links and refreshes without falling back for assets or APIs", async () => {
@@ -58,11 +64,10 @@ it("serves Board deep links and refreshes without falling back for assets or API
 })
 
 it("opens Web RPC and events without a token while preserving popup context and origin checks", async () => {
-  await fixture(async ({ root, daemon }) => {
+  await fixture(async ({ daemon }) => {
     const base = daemon.web.url
     const post = (path: string, body: unknown, headers: Record<string, string> = {}) => fetch(`${base}${path}`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web", ...headers }, body: JSON.stringify(body) })
     expect(await (await fetch(`${base}/api/auth`)).json()).toEqual({ requireToken: false })
-    await expect(readFile(join(root, "web-access-token"))).rejects.toMatchObject({ code: "ENOENT" })
     expect((await post("/api/rpc", { method: "app.state" })).status).toBe(200)
     expect((await post("/api/rpc", { method: "app.state" }, { Authorization: "Bearer expired-session" })).status).toBe(200)
     expect((await post("/api/rpc", { method: "app.radar" })).status).toBe(400)
@@ -82,18 +87,17 @@ it("opens Web RPC and events without a token while preserving popup context and 
   })
 })
 
-it("restores token login when requireToken is enabled", async () => {
-  await fixture(async ({ root, daemon }) => {
+it("requires password login for LAN access when enabled", async () => {
+  await fixture(async ({ daemon }) => {
     const base = daemon.web.url
     const post = (path: string, body: unknown, token?: string) => fetch(`${base}${path}`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web", "Host": lanHost(base), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) })
     expect(await (await fetch(`${base}/api/auth`, { headers: { Host: lanHost(base) } })).json()).toEqual({ requireToken: true })
     expect((await post("/api/rpc", { method: "app.state" })).status).toBe(401)
     expect((await post("/api/login", { token: "incorrect" })).status).toBe(401)
-    const master = (await readFile(join(root, "web-access-token"), "utf8")).trim()
-    const auth = await (await post("/api/login", { token: master })).json() as { token: string }
+    const auth = await (await post("/api/login", { token: WEB_PASSWORD })).json() as { token: string }
     expect(typeof auth.token).toBe("string")
     expect((await post("/api/rpc", { method: "app.state" }, auth.token)).status).toBe(200)
-  }, { setup: async root => write(join(root, "web-server.json"), { requireToken: true }) })
+  }, { setup: root => webSettings(root) })
 })
 
 it("advertises the request origin for Widget status and Insight URLs", async () => {
@@ -145,7 +149,7 @@ it("advertises the request origin for Widget status and Insight URLs", async () 
 })
 
 it("allows the hosted Web origin with explicit preflights and preserves token enforcement", async () => {
-  await fixture(async ({ root, daemon }) => {
+  await fixture(async ({ daemon }) => {
     const origin = "https://web.newsnext.app"
     const preflight = (requestOrigin: string, method = "POST", headers = "authorization,content-type,x-newsnext-client") => fetch(`${daemon.web.url}/api/rpc`, {
       method: "OPTIONS",
@@ -166,8 +170,7 @@ it("allows the hosted Web origin with explicit preflights and preserves token en
     const denied = await fetch(`${daemon.web.url}/api/rpc`, { method: "POST", headers, body: JSON.stringify({ method: "app.state" }) })
     expect(denied.status).toBe(401)
     expect(denied.headers.get("access-control-allow-origin")).toBe(origin)
-    const token = (await readFile(join(root, "web-access-token"), "utf8")).trim()
-    const login = await fetch(`${daemon.web.url}/api/login`, { method: "POST", headers, body: JSON.stringify({ token }) })
+    const login = await fetch(`${daemon.web.url}/api/login`, { method: "POST", headers, body: JSON.stringify({ token: WEB_PASSWORD }) })
     const session = await login.json() as { token: string }
     const rpc = await fetch(`${daemon.web.url}/api/rpc`, { method: "POST", headers: { ...headers, Authorization: `Bearer ${session.token}` }, body: JSON.stringify({ method: "app.state" }) })
     expect(rpc.status).toBe(200)
@@ -176,7 +179,7 @@ it("allows the hosted Web origin with explicit preflights and preserves token en
     expect(events.status).toBe(200)
     expect(events.headers.get("access-control-allow-origin")).toBe(origin)
     await events.body!.cancel()
-  }, { setup: async root => write(join(root, "web-server.json"), { requireToken: true }) })
+  }, { setup: root => webSettings(root) })
 })
 
 it("applies LAN and password settings live, persists hashes and revokes Web sessions without breaking desktop or popup access", async () => {
@@ -308,7 +311,7 @@ it("disables browser pages and existing Web sessions while keeping desktop and R
 })
 
 it("requires a password for LAN addresses while loopback is password-free and local sessions stay local", async () => {
-  await fixture(async ({ root, daemon }) => {
+  await fixture(async ({ daemon }) => {
     const base = daemon.web.url
     const call = (path: string, host: string, body?: unknown, token?: string) => fetch(`${base}${path}`, { method: body ? "POST" : "GET", headers: { "Host": host, "Content-Type": "application/json", "X-NewsNext-Client": "web", "X-Forwarded-For": "127.0.0.1", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) })
     const remote = lanHost(base)
@@ -320,13 +323,12 @@ it("requires a password for LAN addresses while loopback is password-free and lo
     expect((await call("/api/rpc", remote, { method: "app.state" })).status).toBe(401)
     const localSession = (await (await call("/api/login", local, {})).json() as { token: string }).token
     expect((await call("/api/rpc", remote, { method: "app.state" }, localSession)).status).toBe(401)
-    const password = (await readFile(join(root, "web-access-token"), "utf8")).trim()
-    const remoteSession = (await (await call("/api/login", remote, { token: password })).json() as { token: string }).token
+    const remoteSession = (await (await call("/api/login", remote, { token: WEB_PASSWORD })).json() as { token: string }).token
     expect((await call("/api/rpc", remote, { method: "app.state" }, remoteSession)).status).toBe(200)
     const events = await call("/api/events", local)
     expect(events.status).toBe(200)
     await events.body!.cancel()
-  }, { setup: root => write(join(root, "web-server.json"), { requireToken: true }) })
+  }, { setup: root => webSettings(root) })
 })
 
 async function occupiedPort() {
@@ -427,4 +429,8 @@ it("checks port availability before applying without changing or reserving the s
   } finally {
     await occupied.close()
   }
+})
+
+it("rejects password protection without a configured hash", async () => {
+  await expect(fixture(async () => {}, { setup: root => write(join(root, "web-server.json"), { requireToken: true }) })).rejects.toThrow("password is not configured")
 })

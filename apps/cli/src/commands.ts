@@ -1,52 +1,120 @@
-interface Command { usage: string, min: number, max: number, flags?: string[], details?: string }
-const commands: Record<string, Command> = {
-  "web": { usage: "web serve [--host IP] [--port PORT] [--create]", min: 2, max: 2, flags: ["host", "port"] },
-  "start": { usage: "start [--create] [--readonly] [--wait-ready SECONDS]", min: 1, max: 1, flags: ["wait-ready"] },
-  "daemon": { usage: "daemon [--create] [--readonly]", min: 1, max: 1, details: "Run the daemon in the foreground until interrupted." },
-  "restart": { usage: "restart [--wait-ready SECONDS]", min: 1, max: 1, flags: ["wait-ready"] },
-  "stop": { usage: "stop", min: 1, max: 1 },
-  "status": { usage: "status [--pretty]", min: 1, max: 1 },
-  "doctor": { usage: "doctor [--production] [--host-name NAME]", min: 1, max: 1, flags: ["host-name"] },
-  "log": { usage: "log", min: 1, max: 1, details: "Follow logs continuously and reconnect after daemon restarts." },
-  "eval": { usage: "eval [SCRIPT] [--timeout SECONDS]", min: 1, max: 2, details: "Quote the script as one argument, or pipe JavaScript to stdin." },
-  "action": { usage: "action list | action run NAME_OR_DIRECTORY --input JSON", min: 2, max: 3 },
-  "action list": { usage: "action list", min: 2, max: 2, details: "List standalone and installed plugin Actions." },
-  "action run": { usage: "action run NAME_OR_DIRECTORY --input JSON [--timeout SECONDS]", min: 3, max: 3, flags: ["input"], details: "Use an installed name (echo, codex.translateBatch) or an explicit path (./my-action)." },
-  "insight": { usage: "insight list | insight create ID | insight validate [ID]", min: 2, max: 3 },
-  "insight list": { usage: "insight list", min: 2, max: 2 },
-  "insight create": { usage: "insight create ID [--preset live-card|data-only|word-cloud|custom] [--force]", min: 3, max: 3, flags: ["preset", "force"] },
-  "insight validate": { usage: "insight validate [ID] [--run] [--param NAME=VALUE ...]", min: 2, max: 3, flags: ["run", "param"] },
-  "history": { usage: "history QUERY_JSON", min: 2, max: 2, details: "Example: newsnext history '{\"type\":\"datasets\",\"limit\":10}'" },
-  "search": { usage: "search QUERY_JSON", min: 2, max: 2, details: "Uses the daemon Workspace. Example: newsnext search '{\"keyword\":\"模型\",\"limit\":10}'" },
-  "db": { usage: "db inspect | db snapshot --from PATH --db DESTINATION", min: 2, max: 2 },
-  "db inspect": { usage: "db inspect", min: 2, max: 2 },
-  "db snapshot": { usage: "db snapshot --from PATH --db DESTINATION", min: 2, max: 2, flags: ["from"] },
-  "rpc": { usage: "rpc METHOD [PARAMS_JSON]", min: 2, max: 3 },
-  "install-native-host": { usage: "install-native-host BROWSER... | install-native-host --current-dir [chromium-based|firefox-based]", min: 1, max: Infinity, flags: ["current-dir", "host-name"], details: "Supported browser names: chrome, chromium, edge, firefox, ego-lite, dia, arc, quark. Use --production for production extension authorizations." },
-  "install-skill": { usage: "install-skill [ARGS ...]", min: 1, max: Infinity, details: "Pass arguments to the external skills installer (bun x --bun skills add)." },
-  "native-host": { usage: "native-host", min: 1, max: Infinity },
-  "__sdk": { usage: "__sdk", min: 1, max: 1 },
+import type { ArgsDef, CommandDef } from "citty"
+import { parseArgs } from "node:util"
+import { defineCommand } from "citty"
+import { DAEMON_VERSION } from "./config.ts"
+
+const connection = {
+  "config-dir": { type: "string", description: "Connect to an App configuration directory", valueHint: "PATH" },
+  "production": { type: "boolean", description: "Use production configuration (automatic in release Apps)" },
+  "db": { type: "string", description: "Override the App database identity for debugging", valueHint: "PATH" },
+  "ipc-name": { type: "string", description: "Override the App IPC name for debugging", valueHint: "NAME" },
+} as const satisfies ArgsDef
+const request = {
+  pretty: { type: "boolean", description: "Format JSON output; status returns its full JSON report" },
+  timeout: { type: "string", description: "Request timeout in seconds (default 60, maximum 600)", valueHint: "SECONDS" },
+} as const satisfies ArgsDef
+
+export interface CommandArgs {
+  "config-dir"?: string
+  "production"?: boolean
+  "db"?: string
+  "ipc-name"?: string
+  "pretty"?: boolean
+  "timeout"?: string
+  "script"?: string
+  "id"?: string
+  "preset"?: string
+  "force"?: boolean
+  "host-name"?: string
+  "current-dir"?: string
+  "_": string[]
 }
-const specificFlags = new Set(["host", "port", "wait-ready", "input", "run", "param", "preset", "force", "current-dir", "host-name", "from"])
-const commandGroups = ["action", "insight", "db"]
-function resolveCommand(positionals: string[], help: boolean) {
-  const name = positionals[0] ?? ""
-  if (name === "registry") throw new Error("Registry management is temporarily disabled; Sources are loaded from the configuration sources/ directory")
-  const key = commandGroups.includes(name) && positionals[1] ? `${name} ${positionals[1]}` : name
-  const command = commands[key]
-  if (!command) throw new Error(`Unknown command: ${key}`)
-  if (!help && commandGroups.includes(key)) throw new Error(`Use newsnext ${command.usage}`)
-  return command
+export type CommandHandler = (args: CommandArgs) => Promise<void> | void
+export type CommandName = "start" | "restart" | "stop" | "status" | "doctor" | "log" | "eval" | "insight.list" | "insight.create" | "insight.validate" | "install-native-host" | "native-host" | "__sdk"
+export type CommandHandlers = Record<CommandName, CommandHandler>
+
+function strictOptions(args: ArgsDef) {
+  return Object.fromEntries(Object.entries(args).filter(([, arg]) => arg.type !== "positional").map(([key, arg]) => [key, {
+    type: arg.type === "boolean" ? "boolean" as const : "string" as const,
+  }]))
 }
-export function commandHelp(positionals: string[]) {
-  const command = resolveCommand(positionals, true)
-  return `Usage: newsnext ${command.usage}\n${command.details ? `\n${command.details}\n` : ""}\nConnection options: --db PATH, --config-dir PATH, --ipc-name NAME, --production\nUse newsnext --help for all commands and common options.`
+
+// Citty consumes options before a subcommand without forwarding them to its parser.
+function validatePrefix(rawArgs: string[]) {
+  const options = strictOptions({ ...connection, ...request })
+  const { tokens } = parseArgs({ args: rawArgs, options, allowPositionals: true, strict: false, tokens: true })
+  const command = tokens.find(token => token.kind === "positional")
+  parseArgs({ args: rawArgs.slice(0, command?.index ?? rawArgs.length), options })
 }
-export function validateCommand(positionals: string[], values: Record<string, unknown>) {
-  const command = resolveCommand(positionals, false)
-  if (positionals.length < command.min || positionals.length > command.max) throw new Error(`Use newsnext ${command.usage}`)
-  for (const flag of Object.keys(values)) {
-    if (specificFlags.has(flag) && !command.flags?.includes(flag)) throw new Error(`--${flag} is not supported by ${positionals.slice(0, commandGroups.includes(positionals[0]!) ? 2 : 1).join(" ")}`)
+
+/** Citty owns commands and help; validate flags strictly before invoking handlers. */
+export function createCLI(handlers: CommandHandlers): CommandDef {
+  let inherited: Record<string, unknown> = {}
+  function command(name: CommandName, description: string, flags: ArgsDef = request, variadic = false) {
+    const args: ArgsDef = { ...connection, ...flags }
+    const positionalCount = Object.values(args).filter(arg => arg.type === "positional").length
+    const options = strictOptions(args)
+    return defineCommand({
+      meta: { name: name.split(".").at(-1), description, hidden: name === "__sdk" || name === "native-host" },
+      args,
+      run(context) {
+        const { values, positionals } = parseArgs({ args: context.rawArgs, options, allowPositionals: true })
+        for (const key of Object.keys(inherited)) {
+          if (!(key in args)) throw new Error(`--${key} is not supported by ${name.replaceAll(".", " ")}`)
+        }
+        if (!variadic && positionals.length > positionalCount) throw new Error(`Unexpected argument: ${positionals[positionalCount]}`)
+        const input = { ...context.args, ...inherited, ...values } as CommandArgs
+        return handlers[name](input)
+      },
+    })
   }
-  if (values.readonly && values.create) throw new Error("--readonly cannot be combined with --create")
+  return defineCommand<ArgsDef>({
+    meta: { name: "newsnext", version: DAEMON_VERSION, description: "NewsNext App command-line tools" },
+    args: { ...connection, ...request },
+    setup({ args, rawArgs }) {
+      validatePrefix(rawArgs)
+      inherited = Object.fromEntries([...Object.keys(connection), ...Object.keys(request)].filter(key => args[key] !== undefined).map(key => [key, args[key]]))
+    },
+    subCommands: {
+      "start": command("start", "Open the App, resuming it after an explicit stop or quit"),
+      "restart": command("restart", "Restart the running App's daemon"),
+      "stop": command("stop", "Stop the App's daemon; use start to resume"),
+      "status": command("status", "Read App status without starting it"),
+      "doctor": command("doctor", "Diagnose the App connection and browser registration", {
+        ...request,
+        "host-name": { type: "string", description: "Override the Native Messaging host name" },
+      }),
+      "log": command("log", "Follow daemon logs across restarts", { timeout: request.timeout }),
+      "eval": command("eval", "Run JavaScript with the App's SDK client", {
+        ...request,
+        script: { type: "positional", required: false, description: "JavaScript function body, or pipe it to stdin" },
+      }),
+      "insight": defineCommand({
+        meta: { name: "newsnext insight", description: "List, scaffold or validate Insights" },
+        args: { ...connection, ...request },
+        setup: ({ rawArgs }) => validatePrefix(rawArgs),
+        subCommands: {
+          list: command("insight.list", "List installed Insights"),
+          create: command("insight.create", "Scaffold an Insight directory", {
+            ...request,
+            id: { type: "positional", description: "Insight ID" },
+            preset: { type: "enum", options: ["live-card", "data-only", "word-cloud", "custom"], default: "live-card", description: "Insight preset" },
+            force: { type: "boolean", description: "Replace existing scaffold files" },
+          }),
+          validate: command("insight.validate", "Validate Insight manifests", {
+            ...request,
+            id: { type: "positional", required: false, description: "Insight ID, or all Insights if omitted" },
+          }),
+        },
+      }),
+      "install-native-host": command("install-native-host", "Register the App's browser bridge", {
+        "pretty": request.pretty,
+        "browser": { type: "positional", required: false, description: "Browser names (chrome, chromium, edge, firefox, ego-lite, dia, arc, quark)" },
+        "current-dir": { type: "enum", options: ["chromium-based", "firefox-based"], description: "Write a manifest in the current directory; chromium-based or firefox-based" },
+        "host-name": { type: "string", description: "Override the Native Messaging host name" },
+      }, true),
+      "native-host": command("native-host", "Internal Native Messaging bridge", {}, true),
+      "__sdk": command("__sdk", "Internal SDK transport", { timeout: request.timeout }),
+    },
+  })
 }

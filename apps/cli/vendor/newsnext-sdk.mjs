@@ -114,6 +114,11 @@ var NewsNextClient = class {
       method: "localActions.execute",
       name,
       input
+    }, options),
+    runDirectory: (directory, input = {}, options) => this.call({
+      method: "actions.runDirectory",
+      directory,
+      input
     }, options)
   };
   executeAction(name, input, options) {
