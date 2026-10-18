@@ -4,7 +4,7 @@ import { useClickAway } from "@newsnext/ui/hooks/use-click-away"
 import { useSquircle } from "@newsnext/ui/hooks/use-squircle"
 import { cn } from "@newsnext/ui/lib/utils"
 import { AnimatePresence, m } from "motion/react"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import "./dynamic-island.css"
 
 const getVal = (val: number | string): string => {
@@ -66,6 +66,10 @@ function DynamicIsland({
   const isControlled = expanded !== undefined
   const isSmall = isControlled ? !expanded : uncontrolledIsSmall
   const wrapperRef = useRef<HTMLDivElement>(null)
+  const shellRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const focusPanelRef = useRef(false)
+  const restoreFocusRef = useRef(false)
   const canUseSquircle = typeof largeRadius === "number"
   const {
     borderRadius: squircleRadius,
@@ -84,9 +88,13 @@ function DynamicIsland({
 
   const onClose = useCallback(() => {
     if (isSmall) return
+    if (blockOutsideInteraction && shellRef.current?.contains(document.activeElement)) {
+      restoreFocusRef.current = true
+    }
+    focusPanelRef.current = false
     if (!isControlled) setUncontrolledIsSmall(true)
     onChange?.(true)
-  }, [isControlled, isSmall, onChange])
+  }, [blockOutsideInteraction, isControlled, isSmall, onChange])
 
   const shapeTransition = { type: "spring" as const, stiffness: 420, damping: 34, mass: 0.82 }
   const collapsedRadius = typeof smallHeight === "number"
@@ -112,6 +120,37 @@ function DynamicIsland({
     }
   }, [onClose])
 
+  useLayoutEffect(() => {
+    if (isSmall) {
+      const restoreFocus = restoreFocusRef.current
+      restoreFocusRef.current = false
+      focusPanelRef.current = false
+      if (restoreFocus && (document.activeElement === document.body || shellRef.current?.contains(document.activeElement))) {
+        shellRef.current?.focus({ preventScroll: true })
+      }
+      return
+    }
+    if (!blockOutsideInteraction) return
+
+    if (focusPanelRef.current) {
+      const initialFocus = panelRef.current?.querySelector<HTMLElement>("[role=\"radio\"][aria-checked=\"true\"]")
+        ?? panelRef.current?.querySelector<HTMLElement>(
+          "button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex=\"-1\"])",
+        )
+      focusPanelRef.current = false
+      initialFocus?.focus({ preventScroll: true })
+    }
+
+    const handleEscape = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229) return
+      event.preventDefault()
+      restoreFocusRef.current = true
+      onClose()
+    }
+    window.addEventListener("keydown", handleEscape)
+    return () => window.removeEventListener("keydown", handleEscape)
+  }, [blockOutsideInteraction, isSmall, onClose])
+
   useClickAway(onClose, wrapperRef, "pointerdown")
 
   return (
@@ -133,6 +172,7 @@ function DynamicIsland({
 
       <div className="pointer-events-auto absolute left-1/2 top-0 -translate-x-1/2">
         <m.div
+          ref={shellRef}
           data-state={isSmall ? "small" : "large"}
           role={isSmall ? "button" : undefined}
           tabIndex={isSmall ? 0 : undefined}
@@ -156,8 +196,15 @@ function DynamicIsland({
           )}
           onClick={isSmall ? onOpen : onClose}
           onKeyDown={(event) => {
-            if (!isSmall || (event.key !== "Enter" && event.key !== " ")) return
+            if (!isSmall || (event.key !== "Enter" && event.key !== " ") || event.repeat
+              || event.nativeEvent.isComposing || event.keyCode === 229
+              || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+              return
+            }
             event.preventDefault()
+            event.stopPropagation()
+            focusPanelRef.current = true
+            restoreFocusRef.current = true
             onOpen()
           }}
         >
@@ -176,6 +223,7 @@ function DynamicIsland({
           >
             <AnimatePresence initial={false} mode="popLayout">
               <m.div
+                ref={isSmall ? undefined : panelRef}
                 key={isSmall ? "small" : "large"}
                 initial={{ opacity: 0, transform: "scale(0.92)", filter: "blur(5px)" }}
                 animate={{ opacity: 1, transform: "scale(1)", filter: "blur(0px)" }}

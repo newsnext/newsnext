@@ -44,6 +44,11 @@ export function subscribeToSettingsOpenRequests(
       openRequestedTab(event.newValue)
     }
   }
+  const handleDesktopRequest = (): void => listener("general")
   window.addEventListener("storage", handleStorage)
-  return () => window.removeEventListener("storage", handleStorage)
+  window.addEventListener("newsnext:open-settings", handleDesktopRequest)
+  return () => {
+    window.removeEventListener("storage", handleStorage)
+    window.removeEventListener("newsnext:open-settings", handleDesktopRequest)
+  }
 }

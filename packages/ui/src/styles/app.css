@@ -40,7 +40,7 @@
   --destructive: var(--color-red-500);
   --border: color-mix(in oklab, var(--color-white) 10%, transparent);
   --input: color-mix(in oklab, var(--color-white) 15%, transparent);
-  --ring: var(--color-neutral-500);
+  --ring: var(--color-theme-400);
 }
 
 @theme inline {

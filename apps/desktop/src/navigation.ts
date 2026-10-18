@@ -17,3 +17,17 @@ export function externalUrl(value: unknown): string | undefined {
       return url.href
   } catch {}
 }
+
+/** Route link activation before WebView navigation rules can discard it. */
+export function openExternalLink(event: MouseEvent, open: (url: string) => void): void {
+  if (event.defaultPrevented
+    || (event.type === "click" ? event.button !== 0 : event.type !== "auxclick" || event.button !== 1)) {
+    return
+  }
+  const anchor = (event.target as Element | null)?.closest?.<HTMLAnchorElement>("a[href]")
+  if (!anchor || anchor.hasAttribute("download")) return
+  const url = externalUrl(anchor.href)
+  if (!url) return
+  event.preventDefault()
+  open(url)
+}

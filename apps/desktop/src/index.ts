@@ -24,6 +24,7 @@ let canQuit = false
 let tray: Tray | undefined
 let releaseInstance: (() => Promise<void>) | undefined
 let windowRequested = !background
+let settingsRequested = false
 if (process.platform === "darwin") Utils.setDockIconVisible(!background)
 const statePath = join(daemon.config.root, "runtime", "desktop", "window.json")
 let saved: { frame?: unknown, zoom?: unknown } = {}
@@ -72,7 +73,10 @@ function showWindow(): BrowserWindow {
           request: async input => ({ id: input.id, response: await session.request(input) }),
           rendered: ({ id, error }) => readiness.complete(id, error),
         },
-        messages: { cancel: ({ id }) => session.cancel(id) },
+        messages: {
+          cancel: ({ id }) => session.cancel(id),
+          openExternal: ({ url }) => openExternal(url),
+        },
       },
     })
     session = new ClientSession(daemon, (event) => {
@@ -89,7 +93,8 @@ function showWindow(): BrowserWindow {
       activate: false,
       title: "NewsNext",
       frame: restoreFrame(saved?.frame, Screen.getAllDisplays().sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary)).map(display => display.workArea)),
-      titleBarStyle: "hiddenInset",
+      // Electrobun keeps native controls in hiddenInset only on macOS.
+      titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
       spellCheck: true,
       renderer: "native",
       // The standard Electrobun preload provides native drag regions.
@@ -134,6 +139,10 @@ function revealWindow(current: BrowserWindow): void {
   if (current.isMinimized()) current.unminimize()
   current.show()
   current.activate()
+  if (settingsRequested) {
+    settingsRequested = false
+    current.webview.executeJavascript("window.dispatchEvent(new Event('newsnext:open-settings'))")
+  }
 }
 
 function showTray(): void {
@@ -196,6 +205,9 @@ function menuAction(action: string): void {
       message: `Installed at ${path}. Run newsnext in your terminal. Add ~/.local/bin to PATH if needed.`,
       buttons: ["OK"],
     })).catch(reportError)
+  } else if (action === "settings") {
+    settingsRequested = true
+    menuAction("open")
   } else if (action === "open") {
     windowRequested = true
     showWindow()
@@ -217,6 +229,8 @@ function menuAction(action: string): void {
 ApplicationMenu.setApplicationMenu([
   { label: "NewsNext", submenu: [
     { role: "about", label: "About NewsNext" },
+    { type: "separator" },
+    { label: "Settings…", action: "settings", accelerator: "," },
     { label: "Install Command Line Tool…", action: "install-cli" },
     ...(process.platform === "darwin"
       ? [
@@ -275,11 +289,14 @@ Electrobun.events.on("before-quit", (event) => {
   }
 })
 Electrobun.events.on("new-window-open", (event) => {
-  const detail = (event as { data: { detail: { url: string } } }).data.detail
-  const url = externalUrl(detail.url)
-  if (url)
-    Utils.openExternal(url)
+  const detail = event.data.detail
+  openExternal(typeof detail === "string" ? detail : detail.url)
 })
+
+function openExternal(value: unknown): void {
+  const url = externalUrl(value)
+  if (url) Utils.openExternal(url)
+}
 
 process.once("SIGTERM", () => quit())
 process.once("SIGINT", () => quit())

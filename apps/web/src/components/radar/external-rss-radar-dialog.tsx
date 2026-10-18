@@ -6,6 +6,7 @@ import {
   DialogTitle,
 } from "@newsnext/ui/components/dialog"
 import { useOverlayScrollbars } from "@newsnext/ui/hooks/use-overlay-scrollbars"
+import { animateElement } from "@newsnext/ui/lib/animate"
 import { useNavigate } from "@tanstack/react-router"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { ScrollProgressProvider } from "@/components/common/scroll-progress-provider"
@@ -51,7 +52,7 @@ async function animateCardToBoard(cardId: string, sourceElement: HTMLElement | n
     const previousVisibility = target.style.visibility
     target.style.visibility = "hidden"
     try {
-      await clone.animate([
+      await animateElement(clone, [
         { transform: "translate(0px, 0px) scale(1, 1)" },
         {
           transform: `translate(${targetRect.left - sourceRect.left}px, ${targetRect.top - sourceRect.top}px) scale(${targetRect.width / sourceRect.width}, ${targetRect.height / sourceRect.height})`,

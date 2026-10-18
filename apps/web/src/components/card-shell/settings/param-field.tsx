@@ -39,6 +39,7 @@ export function ParamField({
             {t(currentValue ? "on" : "off")}
           </span>
           <Switch
+            aria-label={param.title}
             checked={Boolean(currentValue)}
             disabled={!editable}
             onCheckedChange={checked => onChange(checked)}
@@ -72,7 +73,7 @@ export function ParamField({
           value={String(currentValue)}
           onValueChange={nextValue => onChange(nextValue)}
         >
-          <SelectTrigger onClick={e => e.stopPropagation()}>
+          <SelectTrigger aria-label={param.title} onClick={e => e.stopPropagation()}>
             <span className="flex-1 truncate text-left text-sm">
               {selectedOption?.label ?? String(currentValue)}
             </span>
@@ -108,13 +109,14 @@ export function ParamField({
 
     return (
       <Info label={param.title}>
-        <div className="flex flex-wrap justify-end gap-1">
+        <div role="group" aria-label={param.title} className="flex flex-wrap justify-end gap-1">
           {param.values.map((option) => {
             const isSelected = selectedValues.includes(option.value)
             return (
               <Button
                 key={option.value}
                 type="button"
+                aria-pressed={isSelected}
                 size="xs"
                 variant={isSelected ? "default" : "outline"}
                 tone="theme"
@@ -140,6 +142,7 @@ export function ParamField({
     return (
       <Info label={param.title}>
         <NumberInput
+          label={param.title}
           num={typeof currentValue === "number" ? currentValue : Number(currentValue ?? param.default)}
           editable={editable}
           min={param.min}
@@ -153,6 +156,7 @@ export function ParamField({
   return (
     <Info label={param.title}>
       <EditableInput
+        label={param.title}
         text={String(currentValue ?? "")}
         editable={editable}
         onChange={nextValue => onChange(nextValue)}

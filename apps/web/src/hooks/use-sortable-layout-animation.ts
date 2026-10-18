@@ -1,4 +1,5 @@
 import type { RefObject } from "react"
+import { animateElement } from "@newsnext/ui/lib/animate"
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react"
 
 interface Position {
@@ -49,7 +50,7 @@ export function useSortableLayoutAnimation(
     for (const animation of animations.values()) animation.cancel()
     animations.clear()
     for (const { element, x, y } of movements) {
-      const animation = element.animate([
+      const animation = animateElement(element, [
         { transform: `translate(${x}px, ${y}px)` },
         { transform: "translate(0, 0)" },
       ], { duration: 180, easing: "ease" })

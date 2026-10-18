@@ -54,7 +54,7 @@ export function useHeaderProgress(): HeaderProgressState {
 
   const handleScrollToTop = (event: MouseEvent) => {
     event.stopPropagation()
-    rootScrollContainerRef.current?.scrollTo({ top: 0, behavior: "smooth" })
+    rootScrollContainerRef.current?.scrollTo({ top: 0, behavior: "instant" })
   }
 
   useLayoutEffect(() => {

@@ -3,7 +3,6 @@ import type { BoardTransitionTimeline } from "./scatter-card-layer"
 import type { Board, BoardLayer } from "@/lib/board"
 import { dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter"
 import { SquircleBox } from "@newsnext/ui/components/squircle"
-import { useHotkey } from "@tanstack/react-hotkeys"
 import { useNavigate } from "@tanstack/react-router"
 import { useAtomValue, useSetAtom } from "jotai"
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react"
@@ -12,13 +11,19 @@ import { NowLayer } from "@/components/nowlayer"
 import { useBoardScrollRestoration } from "@/hooks/use-board-scroll-restoration"
 import { useDesktopReady } from "@/hooks/use-desktop-ready"
 import { isSortableData } from "@/lib/board"
-import { DEFAULT_SHORTCUT_SETTINGS, SHORTCUT_DEFINITIONS } from "@/lib/settings"
 import { moveLiveCardAtom } from "@/store/board"
 import { shortcutSettingsAtom } from "@/store/settings"
+import { createLayerShortcutHandlers } from "./layer-shortcut"
 import { ScatterCardLayer } from "./scatter-card-layer"
 
 const BOARD_CONTENT_INSET_CLASS_NAME = "px-2 pb-6 xs:px-6"
 const BOARD_CONTENT_WIDTH_CLASS_NAME = "mx-auto w-full max-w-[104.5rem]"
+
+function isTextInput(target: EventTarget | null): boolean {
+  if (target instanceof HTMLInputElement) return !["button", "submit", "reset"].includes(target.type)
+  return target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement
+    || (target instanceof HTMLElement && target.isContentEditable)
+}
 
 function BoardContent({ children }: PropsWithChildren) {
   return (
@@ -106,7 +111,7 @@ export function BoardView({ board, layer }: { board: Board, layer: BoardLayer })
     setEnteredViewKey(renderedViewKey)
   }, [renderedViewKey])
 
-  function handleToggleLayer(): void {
+  const handleToggleLayer = useEffectEvent(() => {
     const nextLayer = isNextLayer ? "now" : "next"
     void navigate({
       to: "/board/$boardId",
@@ -114,20 +119,26 @@ export function BoardView({ board, layer }: { board: Board, layer: BoardLayer })
       search: { layer: nextLayer },
       replace: true,
     })
-  }
+  })
 
-  useHotkey(
-    shortcuts.toggleNextLayer ?? DEFAULT_SHORTCUT_SETTINGS.toggleNextLayer,
-    handleToggleLayer,
-    {
-      enabled: shortcuts.toggleNextLayer !== null,
-      meta: {
-        name: SHORTCUT_DEFINITIONS.toggleNextLayer.label,
-        description: SHORTCUT_DEFINITIONS.toggleNextLayer.description,
-      },
-      requireReset: true,
-    },
-  )
+  useLayoutEffect(() => {
+    if (shortcuts.toggleNextLayer === null) return
+    const handlers = createLayerShortcutHandlers(
+      shortcuts.toggleNextLayer,
+      () => handleToggleLayer(),
+      (event, ignoreInputs) => Boolean(document.querySelector("[data-shortcut-recording]"))
+        || (ignoreInputs && (isTextInput(document.activeElement) || event.composedPath().some(isTextInput))),
+    )
+    // TanStack matches the configured chord; capture gives layer navigation priority over local controls and portals.
+    window.addEventListener("keydown", handlers.keydown, true)
+    window.addEventListener("keyup", handlers.keyup, true)
+    window.addEventListener("blur", handlers.reset)
+    return () => {
+      window.removeEventListener("keydown", handlers.keydown, true)
+      window.removeEventListener("keyup", handlers.keyup, true)
+      window.removeEventListener("blur", handlers.reset)
+    }
+  }, [shortcuts.toggleNextLayer])
 
   const views = outgoingView ? [outgoingView, renderedView] : [renderedView]
 

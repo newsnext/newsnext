@@ -4,13 +4,14 @@ import { Input } from "@newsnext/ui/components/input"
 import { ProxiedImage } from "@newsnext/ui/components/proxied-image"
 import { cn } from "@newsnext/ui/lib/utils"
 
-export function EditableInput({ text, editable = false, onChange }: { text: string, editable?: boolean, onChange?: (value: string) => void }) {
+export function EditableInput({ text, label, editable = false, onChange }: { text: string, label: string, editable?: boolean, onChange?: (value: string) => void }) {
   if (!editable) {
     return <Text text={text} />
   }
 
   return (
     <Input
+      aria-label={label}
       variant="inline"
       value={text}
       onChange={(e) => {
@@ -24,18 +25,20 @@ export function EditableInput({ text, editable = false, onChange }: { text: stri
 export function EditableImage({
   src,
   alt,
+  label,
   rounded = false,
   editable = false,
   onChange,
 }: {
   src: string
   alt: string
+  label: string
   rounded?: boolean
   editable?: boolean
   onChange?: (value: string) => void
 }) {
   if (editable) {
-    return <EditableInput text={src} editable onChange={onChange} />
+    return <EditableInput text={src} label={label} editable onChange={onChange} />
   }
 
   if (!src) {
@@ -61,6 +64,7 @@ export function EditableImage({
 }
 
 interface NumberInputProps {
+  label: string
   num?: number
   editable?: boolean
   max?: number
@@ -69,6 +73,7 @@ interface NumberInputProps {
 }
 
 export function NumberInput({
+  label,
   num = 0,
   editable,
   max = Infinity,
@@ -86,6 +91,7 @@ export function NumberInput({
 
   return (
     <Input
+      aria-label={label}
       type="number"
       variant="inline"
       value={num}
@@ -98,23 +104,19 @@ export function NumberInput({
 }
 
 export function Text({ text }: { text: string }) {
-  const isLink = text.startsWith("http")
+  const isLink = text.startsWith("https://") || text.startsWith("http://")
+  const className = "flex h-6 w-full items-center justify-end rounded-3xl border border-transparent pl-2 font-normal leading-none select-text"
+  const content = <span className="block max-w-full truncate text-left">{text}</span>
+  if (isLink) {
+    return (
+      <a href={text} target="_blank" rel="noreferrer" title={text} className={cn(className, "hover:underline focus-visible:ring-2 focus-visible:ring-theme-400")}>
+        {content}
+      </a>
+    )
+  }
   return (
-    <span
-      className={cn(
-        "flex h-6 w-full items-center justify-end rounded-3xl border border-transparent pl-2 font-normal leading-none",
-        isLink && "hover:underline",
-      )}
-      title={text}
-      onClick={() => {
-        if (isLink) {
-          window.open(text, "_blank")
-        }
-      }}
-    >
-      <span className="block max-w-full truncate text-left">
-        {text}
-      </span>
+    <span className={className} title={text}>
+      {content}
     </span>
   )
 }

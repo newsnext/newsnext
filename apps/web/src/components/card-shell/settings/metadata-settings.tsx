@@ -45,16 +45,16 @@ export function CardMetadataSettings({ metadata, onSave, onReset, onPreviewMetad
         : undefined}
     >
       <Info label={t("title")}>
-        <EditableInput text={current.title ?? ""} editable={isEditing} onChange={title => setDraft(previous => ({ ...previous, title }))} />
+        <EditableInput label={t("title")} text={current.title ?? ""} editable={isEditing} onChange={title => setDraft(previous => ({ ...previous, title }))} />
       </Info>
       <Info label={t("description")}>
-        <EditableInput text={current.desc ?? ""} editable={isEditing} onChange={desc => setDraft(previous => ({ ...previous, desc }))} />
+        <EditableInput label={t("description")} text={current.desc ?? ""} editable={isEditing} onChange={desc => setDraft(previous => ({ ...previous, desc }))} />
       </Info>
       <Info label={t("home")}>
-        <EditableInput text={current.home ?? ""} editable={isEditing} onChange={home => setDraft(previous => ({ ...previous, home }))} />
+        <EditableInput label={t("home")} text={current.home ?? ""} editable={isEditing} onChange={home => setDraft(previous => ({ ...previous, home }))} />
       </Info>
       <Info label={t("badge")}>
-        <EditableImage src={current.badge ?? ""} alt={`${current.title ?? ""} badge`} rounded editable={isEditing} onChange={badge => setDraft(previous => ({ ...previous, badge }))} />
+        <EditableImage label={t("badge")} src={current.badge ?? ""} alt={`${current.title ?? ""} badge`} rounded editable={isEditing} onChange={badge => setDraft(previous => ({ ...previous, badge }))} />
       </Info>
       {enableCustomColor && (
         <Info label={t("themeColor")}>

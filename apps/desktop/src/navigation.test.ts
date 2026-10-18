@@ -1,6 +1,6 @@
 import { runInNewContext } from "node:vm"
 import { expect, it } from "vitest"
-import { desktopNavigationRules, desktopPreload, externalUrl } from "./navigation.ts"
+import { desktopNavigationRules, desktopPreload, externalUrl, openExternalLink } from "./navigation.ts"
 
 it("allows widget documents only from the connected daemon's Insight resources", () => {
   expect(desktopNavigationRules()).toEqual(["^*", "views://web/*"])
@@ -23,7 +23,7 @@ it("initializes desktop RPC only in the trusted top-level app document", () => {
   ] as const) {
     const page = { location: new URL(url), top: undefined as unknown, connected: false }
     page.top = child ? {} : page
-    runInNewContext(desktopPreload("window.connected = true"), { window: page })
+    runInNewContext(desktopPreload("(() => { window.connected = true })()"), { window: page })
     expect(page.connected, `${url}, child=${child}`).toBe(expected)
   }
 })
@@ -33,4 +33,43 @@ it("opens only ordinary web and mail links outside the app", () => {
     expect(externalUrl(url)).toBe(url)
   for (const value of ["javascript:alert(1)", "file:///etc/passwd", "views://assets/icon.png", "data:text/html,hello", "/relative", null, {}])
     expect(externalUrl(value)).toBeUndefined()
+})
+
+function linkEvent(href: string, { type = "click", button = 0, download = false } = {}): MouseEvent {
+  const event = new Event(type, { cancelable: true })
+  const anchor = { href, hasAttribute: (name: string) => name === "download" && download }
+  Object.defineProperties(event, {
+    button: { value: button },
+    target: { value: { closest: (selector: string) => selector === "a[href]" ? anchor : null } },
+  })
+  return event as MouseEvent
+}
+
+it("routes ordinary, keyboard and middle link activation before native navigation", () => {
+  const opened: string[] = []
+  // Enter and programmatic anchor.click() both activate a link with button 0.
+  for (const event of [linkEvent("https://example.com/article"), linkEvent("mailto:hello@example.com"), linkEvent("https://example.com/article", { type: "auxclick", button: 1 })]) {
+    openExternalLink(event, url => opened.push(url))
+    expect(event.defaultPrevented).toBe(true)
+  }
+  expect(opened).toEqual(["https://example.com/article", "mailto:hello@example.com", "https://example.com/article"])
+})
+
+it("preserves internal routes, downloads, cancelled actions and other mouse buttons", () => {
+  const opened: string[] = []
+  const cancelled = linkEvent("https://example.com/cancelled")
+  cancelled.preventDefault()
+  for (const event of [
+    linkEvent("views://web/index.html#/board/main"),
+    linkEvent("blob:views://web/export", { download: true }),
+    linkEvent("https://example.com/export", { download: true }),
+    linkEvent("https://example.com/context", { type: "auxclick", button: 2 }),
+    linkEvent("https://example.com/middle", { button: 1 }),
+    cancelled,
+  ]) {
+    const prevented = event.defaultPrevented
+    openExternalLink(event, url => opened.push(url))
+    expect(event.defaultPrevented).toBe(prevented)
+  }
+  expect(opened).toEqual([])
 })

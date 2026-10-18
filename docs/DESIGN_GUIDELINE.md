@@ -15,6 +15,23 @@ Tailwind utilities. Values here are normative; code comments point back here.
   images show the browser's broken-image icon or fallback alt text.
 - Page chrome and blank areas are non-selectable and use the default arrow
   cursor. Reading content and editable fields retain text selection.
+- Navigation pills, color choices and form labels use the default arrow cursor;
+  keep specialized cursors for resizing, dragging and image zoom. Suppress the
+  browser context menu on chrome, while preserving platform editing/spelling
+  menus in inputs and copy/link actions in reading content. News links explicitly
+  use `tabIndex={0}` so Tab/Shift+Tab reach them in macOS WebView, and show an
+  inset theme focus ring during keyboard navigation.
+- The configured layer shortcut has priority over news previews, controls and
+  open dialogs/menus, regardless of its configured key combination. Space on a
+  focused news link opens its preview only when Space is not assigned to layer
+  navigation; Enter opens the original. Preserve text entry, IME composition and
+  shortcut recording.
+- Interactive island panels accept Escape and restore keyboard focus;
+  notifications never take focus. Editable metadata/parameters expose field
+  names and selection state to assistive technology.
+- Follow system appearance changes immediately when theme mode is System;
+  explicit Light/Dark choices stay fixed. Direct WAAPI and CSS motion must honor
+  reduced motion as well as shared Motion components.
 - Source images share `ProxiedImage`, including icons, badges, image fields,
   previews, and Markdown. CSS status patterns share its `useProxiedImage`
   loader without hidden DOM images. Consumer fallbacks run only after both
@@ -41,7 +58,13 @@ Tailwind utilities. Values here are normative; code comments point back here.
   spelling, text editing, application, File, Edit, View and Window menus.
   Mark the header's existing top padding as an Electrobun drag region without
   adding height. Use the standard preload for the trusted app UI and restrict
-  window navigation to the daemon origin.
+  window documents to the bundled UI and connected daemon's Insight resources.
+- Windows and Linux keep the default system title bar and window controls.
+  Settings uses the existing shared settings surface, opened from the native
+  application menu and the standard platform modifier + comma shortcut. Internal
+  shortcut navigation stays in the same window. External links open in the
+  default browser through the desktop bridge, including ordinary/modified/middle
+  clicks, Enter and programmatic opens; preserve cancelled actions and downloads.
 - Keep a native menu bar icon visible while the desktop-managed daemon runs.
   Extension startup opens the app in the background without a window or Dock
   icon. Opening the app or choosing Open NewsNext shows the window and Dock;

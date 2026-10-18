@@ -10,11 +10,21 @@ import { getSourceErrorCode } from "@/hooks/source-login-error"
 import { useDaemonEvent } from "@/hooks/use-daemon-event"
 import { daemonEvents } from "@/lib/daemon"
 import { loadProxyImage } from "@/lib/image"
+import { handleThemeModeSwitch, THEME_MODE_KEY } from "@/lib/utils/swith-theme"
 
 interface AppProviderProps {
   queryClient: QueryClient
 }
 export function AppProvider({ children, queryClient }: PropsWithChildren<AppProviderProps>) {
+  useEffect(() => {
+    const preference = window.matchMedia("(prefers-color-scheme: dark)")
+    const syncSystemTheme = (): void => {
+      if ((localStorage.getItem(THEME_MODE_KEY) ?? "system") === "system") handleThemeModeSwitch("system")
+    }
+    syncSystemTheme()
+    preference.addEventListener("change", syncSystemTheme)
+    return () => preference.removeEventListener("change", syncSystemTheme)
+  }, [])
   useDaemonEvent("daemon.statusChanged", () => {
     void queryClient.invalidateQueries({ queryKey: ["app-connection"], exact: true })
     void queryClient.invalidateQueries({
@@ -45,15 +55,21 @@ export function AppProvider({ children, queryClient }: PropsWithChildren<AppProv
     }
   }, [queryClient])
   useEffect(() => {
-    const preventContextMenuOutsideNewsItems = (event: MouseEvent) => {
+    const preventChromeContextMenu = (event: MouseEvent) => {
       const target = event.target
-      if (target instanceof Element && target.closest("[data-news-item]")) {
-        return
+      if (target instanceof Element) {
+        // Keep platform editing, spelling and copy actions in content areas.
+        if (
+          target.closest("input, textarea, [data-news-item], .select-text")
+          || (target instanceof HTMLElement && target.isContentEditable)
+        ) {
+          return
+        }
       }
       event.preventDefault()
     }
-    document.addEventListener("contextmenu", preventContextMenuOutsideNewsItems)
-    return () => document.removeEventListener("contextmenu", preventContextMenuOutsideNewsItems)
+    document.addEventListener("contextmenu", preventChromeContextMenu)
+    return () => document.removeEventListener("contextmenu", preventChromeContextMenu)
   }, [])
   return (
     <MotionConfig reducedMotion="user">

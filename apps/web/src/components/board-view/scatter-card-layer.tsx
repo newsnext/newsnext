@@ -1,5 +1,6 @@
 import type { PropsWithChildren, RefObject } from "react"
 import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
+import { animateElement, prefersReducedMotion } from "@newsnext/ui/lib/animate"
 import { cn } from "@newsnext/ui/lib/utils"
 import { useEffectEvent, useLayoutEffect, useRef } from "react"
 import { isDesktopStarting } from "@/lib/desktop"
@@ -133,19 +134,13 @@ function prepareLayerAnimations(
     }
     const startFrame = currentFrames?.get(item) ?? (outgoing ? restingFrame : scatteredFrame)
 
-    return item.animate(
-      [startFrame, outgoing ? scatteredFrame : restingFrame],
-      {
-        ...TRANSITION_OPTIONS,
-        delay: (outgoing ? 0 : timeline.entranceDelay) + (interrupted ? 0 : index * SCATTER_STAGGER_MS),
-      },
-    )
+    return animateElement(item, [startFrame, outgoing ? scatteredFrame : restingFrame], {
+      ...TRANSITION_OPTIONS,
+      delay: (outgoing ? 0 : timeline.entranceDelay) + (interrupted ? 0 : index * SCATTER_STAGGER_MS),
+    })
   })
   if (animations.length === 0) {
-    animations.push(root.animate(
-      [{ opacity: outgoing ? currentRootOpacity : 0 }, { opacity: outgoing ? 0 : 1 }],
-      TRANSITION_OPTIONS,
-    ))
+    animations.push(animateElement(root, [{ opacity: outgoing ? currentRootOpacity : 0 }, { opacity: outgoing ? 0 : 1 }], TRANSITION_OPTIONS))
   }
   // Prepare both views before starting either one; scroll restoration can otherwise split their clocks.
   animations.forEach((animation) => {
@@ -182,6 +177,13 @@ export function ScatterCardLayer({
     if (!root) return
     const outgoing = state === "outgoing"
     if (!outgoing && !ready) return
+    if (prefersReducedMotion()) {
+      if (!ready) return
+      motionRef.current?.animations.forEach(animation => animation.cancel())
+      motionRef.current = { state, animations: [] }
+      completeTransition(outgoing)
+      return
+    }
     if (!outgoing && isDesktopStarting()) {
       motionRef.current = { state, animations: [] }
       completeTransition(false)

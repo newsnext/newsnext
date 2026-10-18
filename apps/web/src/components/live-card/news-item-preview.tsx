@@ -89,6 +89,7 @@ export function NewsItemPreview({
   onPictureIndexChange,
   onOpen,
 }: NewsItemPreviewProps): ReactNode {
+  const { t } = useI18n()
   const { content } = item
   const pictures = getPictures(item)
   const hasOpenTarget = pictures.length > 0 || Boolean(content?.markdown || content?.text)
@@ -115,11 +116,16 @@ export function NewsItemPreview({
             <div
               role="button"
               tabIndex={0}
+              aria-label={t("newsItemPreviewTitle")}
               className="cursor-zoom-in rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-theme-400"
               onKeyDown={(event) => {
-                if (event.key !== "Enter" && event.key !== " ") return
+                if ((event.key !== "Enter" && event.key !== " ") || event.nativeEvent.isComposing || event.keyCode === 229
+                  || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+                  return
+                }
                 event.preventDefault()
                 event.stopPropagation()
+                if (event.repeat) return
                 onOpen()
               }}
             >

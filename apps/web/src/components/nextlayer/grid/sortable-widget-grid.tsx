@@ -40,6 +40,7 @@ interface DragSession {
 }
 
 interface ResizeSession {
+  pointerId: number
   original: SortableWidgetNode[]
   node: SortableWidgetNode
   axis: ResizeAxis
@@ -184,8 +185,9 @@ export function SortableWidgetGrid({ children, enabled, label, nodes, onLayoutCh
   const startResize = (event: PointerEvent<HTMLButtonElement>, node: SortableWidgetNode, axis: ResizeAxis) => {
     if (!enabled || event.button !== 0) return
     event.preventDefault()
+    event.currentTarget.focus({ preventScroll: true })
     event.currentTarget.setPointerCapture(event.pointerId)
-    resizeRef.current = { original: layout, node, axis, clientX: event.clientX, clientY: event.clientY }
+    resizeRef.current = { original: layout, node, axis, clientX: event.clientX, clientY: event.clientY, pointerId: event.pointerId }
     setResizingId(node.id)
   }
   const moveResize = (event: PointerEvent<HTMLButtonElement>) => {
@@ -212,10 +214,14 @@ export function SortableWidgetGrid({ children, enabled, label, nodes, onLayoutCh
   }
   const keyResize = (event: KeyboardEvent<HTMLButtonElement>, node: SortableWidgetNode, axis: ResizeAxis) => {
     if (event.key === "Escape" && resizeRef.current) {
+      event.preventDefault()
+      event.stopPropagation()
+      const { pointerId } = resizeRef.current
       setDraft({ source: sourceVersion, nodes: resizeRef.current.original })
       resizeRef.current = null
       setResizingId(null)
       setResizePreview(null)
+      if (event.currentTarget.hasPointerCapture(pointerId)) event.currentTarget.releasePointerCapture(pointerId)
       return
     }
     const x = axis !== "height" ? ({ ArrowLeft: -WIDGET_COLUMN_WIDTH, ArrowRight: WIDGET_COLUMN_WIDTH }[event.key]) ?? 0 : 0

@@ -8,9 +8,12 @@ import {
 } from "@newsnext/ui/components/popover"
 import { overlayScrollbarsRef } from "@newsnext/ui/hooks/use-overlay-scrollbars"
 import { cn } from "@newsnext/ui/lib/utils"
+import { useAtomValue } from "jotai"
 import { useEffect, useRef, useState } from "react"
+import { useI18n } from "@/hooks/use-i18n"
 import { RelativeTime } from "@/hooks/useRelativeTime"
 import { fetchRankingHistory } from "@/lib/ranking-history"
+import { shortcutSettingsAtom } from "@/store/settings"
 import { animateNewsItemReturn } from "./news-item-animation"
 import { NewsItemAnnotation, SemanticImage } from "./news-item-annotation"
 import { NewsItemPreview, NewsItemPreviewDialog } from "./news-item-preview"
@@ -42,6 +45,8 @@ export function NewsItemLink({
   showPreviewTime = false,
   rankingHistory,
 }: NewsItemLinkProps): ReactNode {
+  const { t } = useI18n()
+  const spacePreviewAvailable = useAtomValue(shortcutSettingsAtom).toggleNextLayer !== "Space"
   const [pictureIndex, setPictureIndex] = useState(0)
   const itemLinkRef = useRef<HTMLAnchorElement>(null)
   const entranceAnimationsRef = useRef<Animation[]>([])
@@ -113,10 +118,23 @@ export function NewsItemLink({
           ref={itemLinkRef}
           data-news-item
           href={item.url}
+          // Explicit tabindex includes links in macOS WebView's default Tab order.
+          tabIndex={0}
           target="_blank"
           rel="noreferrer"
+          aria-keyshortcuts={spacePreviewAvailable ? "Space" : undefined}
+          title={spacePreviewAvailable ? `${t("newsItemPreviewTitle")} (Space)` : undefined}
+          onKeyDown={(event) => {
+            if (!spacePreviewAvailable || event.key !== " " || event.nativeEvent.isComposing || event.keyCode === 229
+              || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+              return
+            }
+            event.preventDefault()
+            event.stopPropagation()
+            if (!event.repeat) openPreviewDialog()
+          }}
           // Rows stay non-selectable so drag/click gestures win; previews re-enable selection.
-          className={cn("relative select-none visited:text-neutral-500 dark:visited:text-neutral-400", className)}
+          className={cn("relative select-none visited:text-neutral-500 dark:visited:text-neutral-400 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-400", className)}
         >
           {children}
           {/* Left-half hover trigger (300ms intent) so the pointer can reach the left-anchored preview without crossing a competing trigger. */}

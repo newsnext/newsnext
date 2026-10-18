@@ -167,7 +167,7 @@ export function DataTransferSettings({
       >
         <div className="space-y-4">
           {DATA_SLICE_OPTIONS.map(option => (
-            <label key={option.id} className="flex cursor-pointer items-start gap-3">
+            <label key={option.id} className="flex items-start gap-3">
               <Checkbox
                 checked={selectedSliceIds.includes(option.id)}
                 onCheckedChange={checked => setSliceSelected(option.id, checked)}

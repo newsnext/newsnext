@@ -93,7 +93,7 @@ export function ShortcutsSettings(): React.JSX.Element {
       description={t("keyboardShortcutsDescription")}
       surface={false}
     >
-      <Card variant="subtle">
+      <Card variant="subtle" data-shortcut-recording={recorder.isRecording ? "true" : undefined}>
         <CardContent className="@container divide-y divide-border/50 p-0">
           {SHORTCUT_ORDER.map((shortcutId) => {
             const messages = SHORTCUT_MESSAGES[shortcutId]

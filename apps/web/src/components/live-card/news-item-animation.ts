@@ -1,3 +1,5 @@
+import { animateElement, prefersReducedMotion } from "@newsnext/ui/lib/animate"
+
 export function getTitleStartRect(title: HTMLElement): DOMRect {
   const range = document.createRange()
   range.selectNodeContents(title)
@@ -5,6 +7,7 @@ export function getTitleStartRect(title: HTMLElement): DOMRect {
 }
 
 export function animateNewsItemReturn(content: HTMLElement, origin: DOMRect): Animation[] {
+  if (prefersReducedMotion()) return []
   const title = content.querySelector<HTMLElement>("[data-news-item-title]")
   if (!title) return []
 
@@ -17,11 +20,11 @@ export function animateNewsItemReturn(content: HTMLElement, origin: DOMRect): An
 
   // Preview text-lg / item text-base = 1.125. Fade in before movement settles.
   return [
-    content.animate([
+    animateElement(content, [
       { transform: `translate(${deltaX * ratio}px, ${deltaY * ratio}px) scale(1.125)`, transformOrigin },
       { transform: "translate(0, 0) scale(1)", transformOrigin },
     ], { duration: 240, easing: "cubic-bezier(0.16, 0.85, 0.3, 1)" }),
-    content.animate([
+    animateElement(content, [
       { opacity: 0 },
       { opacity: 1 },
     ], { duration: 80, easing: "ease-out" }),

@@ -1,6 +1,11 @@
 import type { ClientEvent, ClientRequest, DesktopConnection } from "@newsnext/application/transport"
 import type { DesktopRPC } from "./rpc-schema.ts"
 import { Electroview } from "electrobun/browser"
+import { externalUrl, openExternalLink } from "./navigation.ts"
+
+// Keep shortcut-driven routes local; Electrobun still handles modified link clicks.
+history.pushState = History.prototype.pushState.bind(history)
+history.replaceState = History.prototype.replaceState.bind(history)
 
 const listeners = new Set<(event: ClientEvent) => void>()
 const pending = new Map<string, () => void>()
@@ -13,6 +18,22 @@ const view = new Electroview({
   }),
 })
 const rpc = view.rpc!
+
+const openExternal = (url: string): void => {
+  void rpc.send.openExternal({ url })
+}
+// Bubble after application handlers so cancelled actions keep their meaning.
+window.addEventListener("click", event => openExternalLink(event, openExternal))
+window.addEventListener("auxclick", event => openExternalLink(event, openExternal))
+const originalOpen = window.open
+window.open = (url, target, features) => {
+  const external = externalUrl(url?.toString())
+  if (external) {
+    openExternal(external)
+    return null
+  }
+  return originalOpen.call(window, url, target, features)
+}
 
 function request(input: ClientRequest, signal?: AbortSignal): Promise<unknown> {
   signal?.throwIfAborted()

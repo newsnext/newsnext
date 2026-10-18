@@ -70,7 +70,7 @@ export function BoardNav({ onNotify }: BoardNavProps) {
 
   useEffect(() => {
     activeBoardTabRef.current?.scrollIntoView({
-      behavior: "smooth",
+      behavior: "instant",
       block: "nearest",
       inline: "center",
     })

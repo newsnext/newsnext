@@ -6,7 +6,7 @@ import { ThemeIcon } from "@newsnext/ui/components/theme-icon"
 import { cn } from "@newsnext/ui/lib/utils"
 import { m } from "motion/react"
 
-const themeOptionClassName = "text-theme-500 relative size-8 cursor-pointer self-center justify-self-center outline-none transition-transform hover:scale-110 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
+const themeOptionClassName = "text-theme-500 relative size-8 cursor-default self-center justify-self-center outline-none transition-transform hover:scale-110 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
 
 export interface ThemeSelectorProps {
   value: Color
