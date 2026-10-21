@@ -1,3 +1,4 @@
+import type { SourceText } from "@newsnext/sdk/models"
 import type { ReactNode } from "react"
 import type { RankingHistoryData } from "@/lib/ranking-history"
 import type { NewsItem } from "@/typings/source"
@@ -277,7 +278,7 @@ interface NewsItemPreviewDialogProps {
   index: number
   onIndexChange: (index: number) => void
   onClose: (origin: DOMRect | undefined) => void
-  annotation?: string
+  annotation?: SourceText
   annotationSuffix?: ReactNode
   markScale?: number
   onPreviousItem?: () => void
@@ -404,6 +405,7 @@ export function NewsItemPreviewDialog({
               <NewsItemAnnotation
                 item={item}
                 annotation={annotation}
+                represented={item.author ? [{ field: "author.name", text: item.author.name }] : []}
                 annotationSuffix={annotationSuffix}
                 markScale={markScale}
                 truncate={false}

@@ -1,5 +1,5 @@
 import type { LiveCardViewModel, NewsItem } from "@/typings/source"
-import { applySourceDescriptor, applySourceLoaderMetadata, applySourceSnapshot } from "@/lib/source"
+import { applySourceDescriptor, applySourceLoaderMetadata } from "@/lib/source"
 import { useI18n } from "./use-i18n"
 import { useSourceDescriptor } from "./use-source-descriptor"
 import { useSourceQuery } from "./use-source-query"
@@ -25,11 +25,8 @@ export function useLiveCardRenderModel({ cardId, source }: UseLiveCardRenderMode
     source.sourceId,
     { enabled: cardId !== undefined },
   )
-  const resolvedSource = query.result?.source
-    ? applySourceSnapshot(source, query.result.source)
-    : descriptor
-      ? applySourceDescriptor(source, descriptor)
-      : source
+  const sourceDescriptor = query.result?.source ?? descriptor
+  const resolvedSource = sourceDescriptor ? applySourceDescriptor(source, sourceDescriptor) : source
   const displaySource = applySourceLoaderMetadata(resolvedSource, query.result?.metadata)
   // A removed definition is an error: retained items must not outlive the
   // executable Source definition that gives them meaning.

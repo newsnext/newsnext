@@ -5,4 +5,6 @@
 export * from "./api.ts"
 export * from "./color.ts"
 export * from "./items.ts"
+export * from "./text.ts"
+
 export * from "./util.ts"

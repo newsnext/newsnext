@@ -1,8 +1,9 @@
-import type { BoardDeleteInput, LiveCardPatch, LiveWidgetInstallSize, SourceProvider, StoredLiveCard, StoredLiveWidget, WidgetMetadata } from "@newsnext/sdk/models"
+import type { BoardDeleteInput, LiveCardMetadata, LiveCardPatch, LiveWidgetInstallSize, SourceProvider, StoredLiveCard, StoredLiveWidget, WidgetMetadata } from "@newsnext/sdk/models"
 import type { Color } from "@newsnext/shared/types"
 import type { BoardLayer, LiveWidgetDataScope, LiveWidgetLayout } from "../board/board"
 import type { ApplicationData } from "./data"
 import { MIN_WIDGET_WIDTH } from "@newsnext/sdk/models"
+import { isEqual } from "es-toolkit"
 import { DEFAULT_BOARD_COLOR, DEFAULT_BOARD_LAYER } from "../board/board"
 import { mergeLiveCardPatch } from "../source/live-cards"
 
@@ -12,6 +13,7 @@ export interface BoardConfiguration {
 }
 
 interface ApplicationLiveCardCreationInput {
+  initialMetadata?: LiveCardMetadata
   patch: LiveCardPatch
   provider: SourceProvider
   sourceId: string
@@ -233,7 +235,7 @@ export function createLiveCardMutation(data: ApplicationData, input: Application
   if (!input.sourceId.trim()) throw new Error("Source ID is required")
   const cardId = dependencies.createId()
   if (!cardId || data.liveCards[cardId]) throw new Error(`LiveCard '${cardId}' already exists`)
-  const card: StoredLiveCard = { createdAt: dependencies.now(), patch: input.patch, provider: input.provider, sourceId: input.sourceId, workerId: dependencies.workerId }
+  const card: StoredLiveCard = { createdAt: dependencies.now(), ...(input.initialMetadata ? { initialMetadata: input.initialMetadata } : {}), patch: input.patch, provider: input.provider, sourceId: input.sourceId, workerId: dependencies.workerId }
   return {
     data: {
       ...data,
@@ -246,7 +248,12 @@ export function createLiveCardMutation(data: ApplicationData, input: Application
 
 export function configureLiveCardMutation(data: ApplicationData, input: { cardId: string, patch: LiveCardPatch }): ApplicationMutationExecution {
   const card = getLiveCard(data, input.cardId)
-  return replaceLiveCard(data, input.cardId, { ...card, patch: mergeLiveCardPatch(card.patch, input.patch) })
+  const patch = mergeLiveCardPatch(card.patch, input.patch)
+  return replaceLiveCard(data, input.cardId, {
+    ...card,
+    initialMetadata: isEqual(card.patch.params ?? {}, patch.params ?? {}) ? card.initialMetadata : undefined,
+    patch,
+  })
 }
 
 export function takeoverLiveCardMutation(data: ApplicationData, input: { cardId: string, expectedWorkerId: string, workerId: string }): ApplicationMutationExecution {
@@ -264,7 +271,11 @@ export function resetLiveCardMetadataMutation(data: ApplicationData, input: { ca
 
 export function resetLiveCardParamsMutation(data: ApplicationData, input: { cardId: string }): ApplicationMutationExecution {
   const card = getLiveCard(data, input.cardId)
-  return replaceLiveCard(data, input.cardId, { ...card, patch: { ...card.patch, params: {} } })
+  return replaceLiveCard(data, input.cardId, {
+    ...card,
+    initialMetadata: Object.keys(card.patch.params ?? {}).length ? undefined : card.initialMetadata,
+    patch: { ...card.patch, params: {} },
+  })
 }
 
 export function deleteLiveCardMutation(data: ApplicationData, input: { cardId: string }): ApplicationMutationExecution {

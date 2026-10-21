@@ -1,5 +1,5 @@
 import type { RadarPageQuery } from "@newsnext/application/radar/page-query"
-import type { ResolvedRadarSuggestion, SourceDescriptor } from "@newsnext/sdk/models"
+import type { LiveCard, ResolvedRadarSuggestion, SourceDescriptor } from "@newsnext/sdk/models"
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { getRadarPageQueryKey } from "@newsnext/application/radar/page-query"
@@ -9,7 +9,7 @@ import { encodeSourceResponse } from "../src/source/local/index"
 import { browser, eventually, fixture, write } from "./helpers.ts"
 
 it("loads configuration Sources and resolves popup Radar through its issuing browser", async () => {
-  await fixture(async ({ endpoint, daemon }) => {
+  await fixture(async ({ root, endpoint, daemon }) => {
     const sources = await daemon.application.app.action("source.list", {}) as SourceDescriptor[]
     expect(sources.map(source => source.id)).toEqual(["sample:user"])
     expect(await daemon.application.app.action("source.get", { sourceId: "sample:user" })).toEqual(sources[0])
@@ -36,6 +36,27 @@ it("loads configuration Sources and resolves popup Radar through its issuing bro
       expect(response.status).toBe(200)
       expect(value.result).toEqual(expect.arrayContaining([expect.objectContaining({ sourceId: "sample:user", patch: expect.objectContaining({ params: { user: "example" }, metadata: expect.objectContaining({ title: "Profile title" }) }), source: expect.objectContaining({ id: "sample:user" }) })]))
       expect(pageReads).toEqual(["https://example.com/users/example"])
+      const boards = await daemon.application.app.action("board.list", {}) as { id: string }[]
+      const suggestion = value.result[0]!
+      const createdResponse = await post("/api/rpc", {
+        method: "app.action",
+        params: { name: "liveCard.create", input: {
+          boardId: boards[0]!.id,
+          sourceId: suggestion.sourceId,
+          initialMetadata: suggestion.patch.metadata,
+          patch: { params: suggestion.patch.params },
+        } },
+      }, auth.token)
+      expect(createdResponse.status).toBe(200)
+      const created = (await createdResponse.json() as { result: { cardId: string, liveCard: LiveCard } }).result
+      expect(created.liveCard).toMatchObject({
+        workerId: "radar-browser",
+        initialMetadata: { title: "Profile title" },
+        patch: { params: { user: "example" } },
+      })
+      expect(created.liveCard.patch.metadata).toBeUndefined()
+      const persisted = JSON.parse(await readFile(join(root, "workspace.json"), "utf8"))
+      expect(persisted.data.liveCards[created.cardId].initialMetadata).toEqual(suggestion.patch.metadata)
     } finally {
       client.peer.destroy()
       other.peer.destroy()
@@ -63,12 +84,24 @@ it("executes configured JavaScript Source callbacks through browser fetch", asyn
     try {
       const result = await daemon.application.app.load("sample:feed")
       expect(result.result.items[0]).toMatchObject({ title: "Configured callback", url: "https://example.com/item" })
+      expect(result.result.metadata?.title).toEqual([{ field: "author.name", text: "Alice" }, { text: "Latest" }])
+      expect(result.result.annotations).toEqual([[{ field: "author.name", text: "Reposted author" }]])
       expect(requests).toHaveLength(1)
       expect(requests[0]).toBe("https://example.com/feed?page=1")
+      const app = daemon.application.app
+      const boards = await app.action("board.list", {}) as { id: string }[]
+      const { cardId } = await app.action("liveCard.create", { boardId: boards[0]!.id, sourceId: "sample:feed", initialMetadata: { title: "Radar owner" }, patch: {} }) as { cardId: string }
+      const loaded = await app.loadCard(cardId, false)
+      expect(await app.loadCard(cardId, true)).toEqual(loaded)
+      const refreshed = await app.loadCard(cardId, false)
+      expect(refreshed!.result.annotations).toEqual([[{ field: "author.name", text: "Reposted author" }]])
+      expect(await app.loadCard(cardId, true)).toEqual(refreshed)
+      expect((await app.action("liveCard.get", { cardId }) as LiveCard).initialMetadata).toEqual({ title: "Radar owner" })
+      expect(requests).toHaveLength(1)
     } finally {
       client.peer.destroy()
     }
-  }, { setup: async root => write(join(root, "sources/sample.mjs"), `export default { title: "Sample", color: "slate", defaults: { capabilities: { network: ["example.com"] } }, sources: { feed: { loader: { type: "custom", load: async (_, ctx) => { const data = await ctx.fetch.get("https://example.com/feed?page=1").json(); return { items: [{ title: data.title, url: "https://example.com/item" }] }; } } } } }`) })
+  }, { setup: async root => write(join(root, "sources/sample.mjs"), `export default { title: "Sample", color: "slate", defaults: { capabilities: { network: ["example.com"] } }, sources: { feed: { loader: { type: "custom", load: async (_, ctx) => { const data = await ctx.fetch.get("https://example.com/feed?page=1").json(); return { metadata: { title: [{ field: "author.name", text: "Alice" }, { text: "Latest" }] }, items: [{ title: data.title, url: "https://example.com/item", author: { name: "Reposted author" } }] }; }, annotation: () => [{ field: "author.name" }] } } } }`) })
 }, 30000)
 
 it("replaces plugin Providers as a unit when a standalone override exists", async () => {

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { parentPort } from "node:worker_threads"
+import { isSourceAnnotation } from "@newsnext/sdk/models"
 import { fileHash } from "../files.ts"
 import { sdkStream } from "../sdk.ts"
 import { loadModuleText, registerSourceModules } from "./source-modules.mjs"
@@ -140,7 +141,7 @@ async function execute(input) {
         case "annotation": return Promise.all(invocation.items.map(async (item) => {
           try {
             const text = await callback.invoke(item, context)
-            if (text !== undefined && typeof text !== "string") throw new TypeError("Source annotation must return a string or undefined")
+            if (text !== undefined && !isSourceAnnotation(text)) throw new TypeError("Source annotation must return text, text parts, or undefined")
             return text ?? ""
           } catch (error) {
             console.error("Source annotation formatter failed", error)

@@ -10,4 +10,4 @@ export type {
   ResolvedRadarSuggestion,
 } from "./matcher"
 export { createRadarMatcher } from "./matcher"
-export { createRadarLiveCard } from "./radar-live-card"
+export { createRadarLiveCard, createRadarLiveCardInput } from "./radar-live-card"

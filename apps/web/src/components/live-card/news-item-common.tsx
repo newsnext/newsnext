@@ -1,6 +1,8 @@
+import type { SourceText } from "@newsnext/sdk/models"
 import type { ReactNode } from "react"
 import type { RankingHistoryData, RankingHistorySource } from "@/lib/ranking-history"
 import type { NewsItem } from "@/typings/source"
+import { isSourceTextRepresented } from "@newsnext/shared/utils"
 import {
   Popover,
   PopoverContent,
@@ -9,11 +11,12 @@ import {
 import { overlayScrollbarsRef } from "@newsnext/ui/hooks/use-overlay-scrollbars"
 import { cn } from "@newsnext/ui/lib/utils"
 import { useAtomValue } from "jotai"
-import { useEffect, useRef, useState } from "react"
+import { use, useEffect, useRef, useState } from "react"
 import { useI18n } from "@/hooks/use-i18n"
 import { RelativeTime } from "@/hooks/useRelativeTime"
 import { fetchRankingHistory } from "@/lib/ranking-history"
 import { shortcutSettingsAtom } from "@/store/settings"
+import { LiveCardIdentityContext } from "./live-card-identity-context"
 import { animateNewsItemReturn } from "./news-item-animation"
 import { NewsItemAnnotation, SemanticImage } from "./news-item-annotation"
 import { NewsItemPreview, NewsItemPreviewDialog } from "./news-item-preview"
@@ -22,12 +25,12 @@ interface NewsItemLinkProps {
   item: NewsItem
   className?: string
   children: ReactNode
-  annotation?: string
+  annotation?: SourceText
   annotationSuffix?: ReactNode
   markScale?: number
   previewItems?: NewsItem[]
   previewIndex?: number
-  previewAnnotations?: string[]
+  previewAnnotations?: SourceText[]
   showPreviewTime?: boolean
   rankingHistory?: RankingHistorySource
 }
@@ -218,16 +221,26 @@ export function NewsItemLink({
 
 interface NewsItemSummaryProps {
   item: NewsItem
-  annotation?: string
+  annotation?: SourceText
   className?: string
   annotationSuffix?: ReactNode
   markScale?: number
 }
 
 export function NewsItemSummary({ item, annotation, className, annotationSuffix, markScale }: NewsItemSummaryProps) {
+  const identity = use(LiveCardIdentityContext)
+  const iconField = item.icon?.kind === "author"
+    ? "author.name"
+    : item.icon?.kind === "community"
+      ? "attributes.community"
+      : item.icon?.kind === "source"
+        ? "attributes.source"
+        : item.icon?.kind === "site" ? "attributes.site" : undefined
+  const iconText = item.icon?.kind === "author" ? item.author?.name : item.icon?.label
+  const iconRepresented = iconField && iconText && isSourceTextRepresented({ field: iconField, text: iconText }, identity?.titleParts ?? [])
   return (
     <span data-news-item-content className={cn("min-w-0 flex-1 leading-none line-clamp-3", className)}>
-      {item.icon && (
+      {item.icon && !iconRepresented && (
         <SemanticImage
           picture={item.icon}
           className="mr-1 rounded"

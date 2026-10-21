@@ -1,4 +1,5 @@
 import type { SourceDescriptor } from "@/typings/source"
+import { sourceText } from "@newsnext/sdk/models"
 import { Button } from "@newsnext/ui/components/button"
 import { Input } from "@newsnext/ui/components/input"
 import { overlayScrollbarsRef } from "@newsnext/ui/hooks/use-overlay-scrollbars"
@@ -24,7 +25,7 @@ export function SourcesSettings(): React.JSX.Element {
     ? availableSources.filter(source => [
         source.id,
         source.provider.title,
-        source.metadata.title,
+        sourceText(source.metadata.title),
         source.metadata.badge,
         source.metadata.desc,
       ].some(value => value?.toLowerCase().includes(query)))
@@ -84,7 +85,7 @@ export function SourcesSettings(): React.JSX.Element {
 
 function SourceRow({ source }: { source: SourceDescriptor }): React.JSX.Element {
   const icon = useSourceIcon(source)
-  const title = source.metadata.title || source.provider.title
+  const title = sourceText(source.metadata.title) || source.provider.title
 
   return (
     <li className="flex min-w-0 gap-3 px-2.5 py-3">

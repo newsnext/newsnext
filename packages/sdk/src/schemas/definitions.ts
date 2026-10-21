@@ -1,3 +1,4 @@
+import { SOURCE_TEXT_FIELD_PATTERN } from "@newsnext/shared/utils"
 import Type from "typebox"
 
 const nonBlank = () => Type.String({ pattern: "\\S" })
@@ -160,13 +161,27 @@ const sourceFields = Type.Object({
   ])),
 }, { additionalProperties: true })
 
+const sourceTextPart = <T extends Parameters<typeof Type.Optional>[0]>(text: T) => Type.Object({
+  field: Type.Optional(Type.String({ pattern: SOURCE_TEXT_FIELD_PATTERN })),
+  text,
+}, { additionalProperties: false })
+const sourceTextArray = <T extends Parameters<typeof Type.Optional>[0]>(text: T) => Type.Array(Type.Union([Type.String(), sourceTextPart(text)]), { maxItems: 32 })
+export const sourceTextDefinition = Type.Union([Type.String(), sourceTextArray(Type.String())])
+const sourceAnnotationDefinition = Type.Union([Type.String(), Type.Array(Type.Union([
+  Type.String(),
+  sourceTextPart(Type.String()),
+  strictObject({ field: Type.String({ pattern: SOURCE_TEXT_FIELD_PATTERN }) }),
+]), { maxItems: 32 })])
 const sourceMetadata = strictObject({
-  title: Type.Optional(Type.String()),
+  title: Type.Optional(sourceTextDefinition),
   badge: Type.Optional(Type.String()),
   desc: Type.Optional(Type.String()),
   home: Type.Optional(Type.String()),
   type: Type.Optional(Type.Union([Type.Literal("list"), Type.Literal("ranking")])),
 })
+const extractedSourceMetadata = Type.Object({
+  title: Type.Optional(Type.Union([sourceFieldReference, sourceTextArray(sourceFieldReference)])),
+}, { additionalProperties: sourceFieldReference })
 const stringArray = () => Type.Array(Type.String())
 const sourceLoader = strictObject({
   type: Type.Optional(Type.Union([
@@ -176,10 +191,10 @@ const sourceLoader = strictObject({
   ])),
   url: Type.Optional(Type.String()),
   query: Type.Optional(Type.Record(Type.String(), Type.Union([Type.String(), Type.Number(), Type.Boolean(), Type.Null()]))),
-  annotation: Type.Optional(Type.String()),
+  annotation: Type.Optional(sourceAnnotationDefinition),
   items: Type.Optional(Type.String()),
   fields: Type.Optional(Type.Unsafe({ $ref: "#/$defs/sourceFields" })),
-  metadata: Type.Optional(Type.Record(Type.String(), sourceFieldReference)),
+  metadata: Type.Optional(extractedSourceMetadata),
   sortByTimestamp: Type.Optional(Type.Boolean()),
   decoding: Type.Optional(Type.String()),
   embeddedJson: Type.Optional(strictObject({
@@ -238,7 +253,7 @@ const radarRule = strictObject({
   match: radarMatch,
   patch: Type.Optional(strictObject({
     params: Type.Optional(Type.Record(identifier(), Type.Union([Type.String(), radarPageParamDefinition]))),
-    metadata: Type.Optional(Type.Object({}, { additionalProperties: true })),
+    metadata: Type.Optional(extractedSourceMetadata),
   })),
 })
 const sourceConfig = strictObject({
@@ -326,7 +341,7 @@ export const sourceProviderDefinition = Type.Unsafe({
         ])),
         load: Type.Optional(sourceCallback),
         request: Type.Optional(sourceCallback),
-        annotation: Type.Optional(Type.Union([Type.String(), sourceCallback])),
+        annotation: Type.Optional(Type.Union([sourceAnnotationDefinition, sourceCallback])),
       })),
     }),
   },

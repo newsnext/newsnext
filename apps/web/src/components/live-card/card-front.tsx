@@ -1,3 +1,4 @@
+import type { SourceText } from "@newsnext/sdk/models"
 import type { ReactNode } from "react"
 import type { CardDragHandleRef } from "@/components/card-shell/card-header"
 import type { RankingHistorySource } from "@/lib/ranking-history"
@@ -25,7 +26,7 @@ import { LiveCardIdentityContext } from "./live-card-identity-context"
 interface LiveCardFrontProps {
   source: LiveCardViewModel
   items: NewsItem[]
-  annotations?: string[]
+  annotations?: SourceText[]
   rankingHistory?: RankingHistorySource
   isContentFetching: boolean
   sourceErrorMessage?: string
@@ -39,7 +40,7 @@ interface LiveCardFrontProps {
 
 interface LiveCardFrontContentProps {
   items: NewsItem[]
-  annotations?: string[]
+  annotations?: SourceText[]
   rankingHistory?: LiveCardFrontProps["rankingHistory"]
   markScale?: number
   providerTitle: string
@@ -117,9 +118,10 @@ export function LiveCardFront({
   const identity = useMemo(() => ({
     badge,
     icon,
+    titleParts: source.titleParts,
     name: title || provider.title,
     color: provider.color,
-  }), [badge, icon, provider.color, provider.title, title])
+  }), [badge, icon, provider.color, provider.title, title, source.titleParts])
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null)
   const markScaleGroups = useMemo(
     () => [{ items, sourceKey: source.id }],
@@ -137,6 +139,7 @@ export function LiveCardFront({
         desc={desc}
         home={home}
         icon={icon}
+        titleParts={source.titleParts}
         providerTitle={provider.title}
         title={title}
         dragHandleRef={dragHandleRef}

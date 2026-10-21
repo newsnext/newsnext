@@ -1,4 +1,4 @@
-import type { FieldTransforms, HtmlField, LiveCardMetadata, RadarSuggestion, SourceDescriptor, SourcePresentationMetadata, SourceRadarMatch, SourceRadarMetadata, SourceRadarPageParam, SourceRadarRule } from "@newsnext/sdk/models"
+import type { FieldTransforms, HtmlField, LiveCardMetadata, RadarSuggestion, SourceDescriptor, SourcePresentationMetadata, SourceRadarMatch, SourceRadarMetadata, SourceRadarPageParam, SourceRadarRule, SourceTextPart } from "@newsnext/sdk/models"
 import type { CompiledSourceTemplate } from "@newsnext/source-engine/core"
 import type { RadarPageQuery } from "./page-query"
 import { applyFieldTransforms, compileSourceTemplate, createSourceTemplateScope, parseSourceParams, reportTemplateError, resolveSourceUrl, TemplateRenderError, validateSourceParamPatch } from "@newsnext/source-engine/core"
@@ -114,16 +114,17 @@ interface RankedRadarSuggestion {
 }
 
 type CompiledRadarMetadata
-  = {
-    kind: "field"
-    query: RadarPageQuery
-    transform?: FieldTransforms
-    template?: CompiledSourceTemplate
-  }
-  | {
-    kind: "template"
-    template: CompiledSourceTemplate
-  }
+  = { kind: "parts", parts: SourceTextPart<CompiledRadarMetadata>[] }
+    | {
+      kind: "field"
+      query: RadarPageQuery
+      transform?: FieldTransforms
+      template?: CompiledSourceTemplate
+    }
+    | {
+      kind: "template"
+      template: CompiledSourceTemplate
+    }
 
 export interface RadarMatcher {
   getPageQueries: (context: RadarContext) => RadarPageQuery[]
@@ -359,9 +360,16 @@ function compareMatchSpecificity(left: MatchSpecificity, right: MatchSpecificity
 }
 
 function compileRadarMetadata(
-  field: HtmlField,
+  field: HtmlField | (string | SourceTextPart<HtmlField>)[],
   location: string,
 ): CompiledRadarMetadata {
+  if (Array.isArray(field)) {
+    return { kind: "parts", parts: field.map((part, index) => {
+      const { field, text } = typeof part === "string" ? { text: part } : part
+      if (text === undefined) throw new TypeError(`${location}.${index}.text is required for a title part`)
+      return { field, text: compileRadarMetadata(text, `${location}.${index}.text`) }
+    }) }
+  }
   if (typeof field === "string") {
     return {
       kind: "template",
@@ -416,7 +424,7 @@ function compileRadarRule(sourceRule: SourceRuleSpec, rule: SourceRadarRule): Co
     )
     const metadata = Object.fromEntries(
       Object.entries(rule.patch?.metadata ?? {})
-        .filter((entry): entry is [keyof SourceRadarMetadata, HtmlField] =>
+        .filter((entry): entry is [keyof SourceRadarMetadata, HtmlField | (string | SourceTextPart<HtmlField>)[]] =>
           entry[1] !== undefined)
         .map(([key, field]) => [
           key,
@@ -486,13 +494,19 @@ function resolveParamsPatch(
 }
 
 function resolveMetaPatchValue(
-  key: keyof SourceRadarMetadata,
+  key: string,
   metadata: CompiledRadarMetadata | undefined,
   context: RadarMatchContext,
   extractedItem: Record<string, string>,
 ): unknown {
   if (!metadata) {
     return undefined
+  }
+  if (metadata.kind === "parts") {
+    return metadata.parts.flatMap((part, index): SourceTextPart[] => {
+      const value = resolveMetaPatchValue(`${key}.${index}`, part.text, context, extractedItem)
+      return isPresent(value) ? [{ ...(part.field ? { field: part.field } : {}), text: String(value) }] : []
+    })
   }
   if (metadata.kind === "template") {
     return metadata.template.render(createTemplateVariables(context))
@@ -521,9 +535,8 @@ function resolveMetaPatch(
     home: context.url.toString(),
   }
   const extractedItem = Object.fromEntries(
-    Object.entries(rule.metadata)
-      .filter((entry): entry is [string, Extract<CompiledRadarMetadata, { kind: "field" }>] =>
-        entry[1]?.kind === "field")
+    Object.entries(rule.metadata).flatMap(([key, metadata]) => flattenRadarMetadata(key, metadata))
+      .filter((entry): entry is [string, Extract<CompiledRadarMetadata, { kind: "field" }>] => entry[1].kind === "field")
       .map(([fieldKey, field]) => [
         fieldKey,
         input.pageSelections?.[getRadarPageQueryKey(field.query)] ?? "",
@@ -535,7 +548,7 @@ function resolveMetaPatch(
   const home = resolveMetaPatchValue("home", rule.metadata.home, context, extractedItem)
 
   if (isPresent(title)) {
-    metadata.title = String(title)
+    metadata.title = Array.isArray(title) ? title : String(title)
   }
   if (isPresent(badge)) {
     metadata.badge = resolveSourceUrl(String(badge), context.source.baseUrl)
@@ -622,8 +635,8 @@ function getPageQueries(
   for (const rule of location.rules) {
     if (!rule.locationMatcher(location.url)) continue
 
-    for (const metadata of Object.values(rule.metadata)) {
-      if (metadata?.kind !== "field") continue
+    for (const metadata of Object.values(rule.metadata).flatMap(value => flattenRadarMetadata("", value).map(([, leaf]) => leaf))) {
+      if (metadata.kind !== "field") continue
       queries.set(getRadarPageQueryKey(metadata.query), metadata.query)
     }
   }
@@ -732,4 +745,11 @@ export function createRadarMatcher(sourceMetadata: RadarSourceMetadata[] = []): 
 
 export function getRadarSuggestions(context: RadarContext, sourceMetadata?: RadarSourceMetadata[]): RadarSuggestion[] {
   return createRadarMatcher(sourceMetadata).getSuggestions(context)
+}
+
+function flattenRadarMetadata(key: string, metadata: CompiledRadarMetadata | undefined): [string, CompiledRadarMetadata][] {
+  if (!metadata) return []
+  return metadata.kind === "parts"
+    ? metadata.parts.flatMap((part, index) => flattenRadarMetadata(`${key}.${index}`, part.text))
+    : [[key, metadata]]
 }

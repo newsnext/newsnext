@@ -207,6 +207,7 @@ function normalizeLiveCard(candidate: unknown): (ApplicationData["liveCards"][st
     ...(typeof candidate.historyWorkerId === "string" && candidate.historyWorkerId.trim() ? { historyWorkerId: candidate.historyWorkerId } : {}),
     sourceId: candidate.sourceId,
     provider: normalizeSourceProvider(candidate.provider, candidate.sourceId),
+    ...(isRecord(candidate.initialMetadata) ? { initialMetadata: candidate.initialMetadata } : {}),
     patch: candidate.patch,
     createdAt: candidate.createdAt,
   }

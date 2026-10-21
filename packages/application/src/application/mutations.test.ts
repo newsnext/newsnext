@@ -2,7 +2,7 @@ import type { ApplicationData } from "./data"
 import { describe, expect, it } from "vitest"
 import { normalizeApplicationData } from "../settings/persisted-data"
 import { getApplicationBoards } from "./data"
-import { configureLiveCardMutation, configureLiveWidgetMutation, createBoardMutation, createLiveCardMutation, createLiveWidgetMutation, deleteBoardMutation, deleteLiveCardMutation, moveLiveCardMutation, moveLiveWidgetMutation, setLiveWidgetLayoutsMutation, setNextLayerManualOrderMutation, setNowLayerManualOrderMutation, takeoverLiveCardMutation } from "./mutations"
+import { configureLiveCardMutation, configureLiveWidgetMutation, createBoardMutation, createLiveCardMutation, createLiveWidgetMutation, deleteBoardMutation, deleteLiveCardMutation, moveLiveCardMutation, moveLiveWidgetMutation, resetLiveCardMetadataMutation, resetLiveCardParamsMutation, setLiveWidgetLayoutsMutation, setNextLayerManualOrderMutation, setNowLayerManualOrderMutation, takeoverLiveCardMutation } from "./mutations"
 
 const dependencies = { createId: () => "new", now: () => 100, workerId: "worker-a" }
 
@@ -21,6 +21,29 @@ function withTarget(data = createData()): ApplicationData {
 }
 
 describe("application mutations", () => {
+  it("persists creation defaults separately from overrides and invalidates them when parameters change", () => {
+    const initialMetadata = { title: [{ field: "author.name", text: "Alice" }], desc: "Discovered profile" }
+    const created = createLiveCardMutation(createData(), {
+      boardId: "reading",
+      sourceId: "test:user",
+      provider: { color: "blue", title: "Test" },
+      initialMetadata,
+      patch: { params: { username: "alice" }, metadata: { title: "My title" } },
+    }, dependencies).data
+    const restored = normalizeApplicationData(JSON.parse(JSON.stringify(created)))
+    expect(restored.liveCards.new?.initialMetadata).toEqual(initialMetadata)
+    expect(restored.liveCards.new?.patch.metadata).toEqual({ title: "My title" })
+    const reset = resetLiveCardMetadataMutation(restored, { cardId: "new" }).data
+    expect(reset.liveCards.new?.initialMetadata).toEqual(initialMetadata)
+    expect(reset.liveCards.new?.patch.metadata).toEqual({})
+    const unchanged = configureLiveCardMutation(reset, { cardId: "new", patch: { params: { username: "alice" }, metadata: { desc: "Custom" } } }).data
+    expect(unchanged.liveCards.new?.initialMetadata).toEqual(initialMetadata)
+    const changed = configureLiveCardMutation(unchanged, { cardId: "new", patch: { params: { username: "bob" } } }).data
+    expect(changed.liveCards.new?.initialMetadata).toBeUndefined()
+    expect(changed.liveCards.new?.patch.metadata).toEqual({ desc: "Custom" })
+    expect(resetLiveCardParamsMutation(unchanged, { cardId: "new" }).data.liveCards.new?.initialMetadata).toBeUndefined()
+  })
+
   it("takes over one card while keeping history stable across persistence and later takeovers", () => {
     const data = createData()
     data.liveCards.peer = { ...data.liveCards.one! }

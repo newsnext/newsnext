@@ -1,6 +1,7 @@
-/* eslint-disable react-refresh/only-export-components */
 import type { Color } from "@newsnext/shared/types"
+/* eslint-disable react-refresh/only-export-components */
 import type { LiveCardViewModel, NewsItem } from "@/typings/source"
+import { sourceText, sourceTextParts } from "@newsnext/sdk/models"
 import { COLORS } from "@newsnext/shared/constants"
 import { Button } from "@newsnext/ui/components/button"
 import { cn } from "@newsnext/ui/lib/utils"
@@ -156,6 +157,13 @@ function LiveCardStage({ children }: React.PropsWithChildren) {
   )
 }
 
+function sampleAnnotations(items: NewsItem[]) {
+  return items.map(item => sourceTextParts([
+    ...(item.author ? [{ field: "author.name", text: item.author.name }] : []),
+    ...Object.entries(item.attributes ?? {}).map(([key, value]) => ({ field: `attributes.${key}`, text: String(value) })),
+  ]))
+}
+
 interface FrontFixtureProps {
   items?: NewsItem[]
   source?: LiveCardViewModel
@@ -176,6 +184,7 @@ function FrontFixture({
       <LiveCardFront
         source={source}
         items={items}
+        annotations={sampleAnnotations(items)}
         isContentFetching={isContentFetching}
         sourceErrorMessage={sourceErrorMessage}
         sourceLoginUrl={sourceLoginUrl}
@@ -214,7 +223,7 @@ function LiveCardBackFixture() {
         onSaveSourceMeta={(metadata) => {
           setSource(current => ({
             ...current,
-            metadata: { ...current.metadata, ...metadata },
+            metadata: { ...current.metadata, ...metadata, title: sourceText(metadata.title ?? current.metadata.title) },
           }))
         }}
         onFlip={() => undefined}
@@ -275,6 +284,7 @@ function RankingNewItemsFixture() {
         <LiveCardFront
           source={RANKING_SOURCE}
           items={items}
+          annotations={sampleAnnotations(items)}
           isContentFetching={false}
           onRefresh={() => undefined}
           onFlip={() => undefined}
@@ -297,6 +307,7 @@ function AllCardColorsFixture() {
             <LiveCardFront
               source={createColorSource(color)}
               items={RANKING_ITEMS.slice(0, 4)}
+              annotations={sampleAnnotations(RANKING_ITEMS.slice(0, 4))}
               isContentFetching={false}
               onRefresh={() => undefined}
               onFlip={() => undefined}

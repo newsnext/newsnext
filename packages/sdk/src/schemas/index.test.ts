@@ -53,6 +53,18 @@ describe("portable manifest schemas", () => {
     })).toBeDefined()
   })
 
+  it("requires values in card titles while allowing item references in annotation declarations", () => {
+    const reference = [{ field: "author.name" }]
+    const source = (extra: object) => ({ title: "Feed", color: "slate", sources: { feed: { loader: { type: "rss", url: "https://example.com/feed" }, ...extra } } })
+    expect(firstJsonSchemaIssue(sourceManifestSchema, source({ metadata: { title: reference } }))).toBeDefined()
+    expect(firstJsonSchemaIssue(sourceManifestSchema, source({ metadata: { title: [{ field: "author.name", text: "Owner" }, "Latest"] } }))).toBeUndefined()
+    expect(firstJsonSchemaIssue(sourceManifestSchema, source({ loader: { type: "rss", url: "https://example.com/feed", annotation: [...reference, { field: "attributes.count", text: "{{ scope.item.attributes.count }}" }, "Label"] } }))).toBeUndefined()
+    for (const extra of [
+      { loader: { type: "json", url: "https://example.com/feed", metadata: { title: reference } } },
+      { radar: [{ id: "profile", match: { hosts: ["example.com"] }, patch: { metadata: { title: reference } } }] },
+    ]) expect(firstJsonSchemaIssue(sourceManifestSchema, source(extra))).toBeDefined()
+  })
+
   it("validates transforms in scalar and grouped fields", () => {
     const provider = (fields: object) => ({
       title: "Feed",

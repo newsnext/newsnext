@@ -1,13 +1,14 @@
 import type { KyInstance } from "ky"
 import type { InferSourceParams, NewsItem, SourceLoaderOutput, SourceLoaderResult, SourceParamSchemaMap, SourceSecrets } from "../models/index.js"
+import type { SourceAnnotation } from "../models/text.js"
 
 export type SourceFetch = KyInstance
 
 /** Presentation evaluated after normalization; local modules may execute it through their host. */
 export interface SourceAnnotationFormatter {
-  (item: Readonly<NewsItem>, context?: SourceLoaderContext): string | undefined | Promise<string | undefined>
+  (item: Readonly<NewsItem>, context?: SourceLoaderContext): SourceAnnotation | undefined | Promise<SourceAnnotation | undefined>
   /** Host adapters can format all normalized items in one call. */
-  formatItems?: (items: readonly NewsItem[], context?: SourceLoaderContext) => Promise<string[]>
+  formatItems?: (items: readonly NewsItem[], context?: SourceLoaderContext) => Promise<SourceAnnotation[]>
 }
 
 export interface SourceLoaderContext {

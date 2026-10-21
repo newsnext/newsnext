@@ -1,3 +1,4 @@
+import type { SourceText } from "@newsnext/sdk/models"
 import type { RankingHistorySource } from "@/lib/ranking-history"
 import type { LiveCardViewModel, NewsItem } from "@/typings/source"
 import { getNewsItemsPresentation } from "@/lib/source/presentation"
@@ -7,7 +8,7 @@ import { UnorderedList } from "./unordered-list"
 
 interface LiveCardItemsProps {
   items: NewsItem[]
-  annotations?: string[]
+  annotations?: SourceText[]
   rankingHistory?: RankingHistorySource
   markScale?: number
   presentationType?: LiveCardViewModel["metadata"]["type"]

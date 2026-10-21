@@ -1,5 +1,6 @@
-import type { NewsItemInput, SourceLoaderOutput, SourceLoaderResult } from "@newsnext/sdk/models"
+import type { NewsItemInput, SourceLoaderOutput } from "@newsnext/sdk/models"
 import type { LoaderContext } from "@newsnext/source-engine/types"
+import type { NormalizedLoaderOutput } from "../loader-result"
 import { load } from "cheerio/slim"
 import { decodeHTMLStrict } from "entities"
 import { XMLParser } from "fast-xml-parser"
@@ -25,7 +26,7 @@ interface ParsedFeedItem {
 export async function loadRss(
   { url }: { url: string },
   loaderContext: LoaderContext = {},
-): Promise<SourceLoaderResult> {
+): Promise<NormalizedLoaderOutput> {
   const response = await requestLoaderResponse({ url }, loaderContext)
   const data = parseRss(await response.text())
   if (!data?.items.length) throw new Error("Cannot fetch RSS data")
@@ -33,7 +34,7 @@ export async function loadRss(
   return resolveSourceLoaderResultUrls(data, response.url || url)
 }
 
-export function parseRss(data: string): SourceLoaderResult | undefined {
+export function parseRss(data: string): NormalizedLoaderOutput | undefined {
   try {
     const result = data.trimStart().startsWith("{")
       ? parseJsonFeed(data)

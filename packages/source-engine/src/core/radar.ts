@@ -1,6 +1,7 @@
 import type { HtmlFieldConfig, SourceRadarRule } from "@newsnext/sdk/models"
 import { isSourcePresentationMetadataKey, isSourcePresentationType } from "@newsnext/sdk/models"
 import { firstJsonSchemaIssue, radarPageParamDefinition } from "@newsnext/sdk/schemas"
+import { isSourceTextField } from "@newsnext/shared/utils"
 import { validateFieldTransforms } from "./field-transforms"
 import { SOURCE_REGISTRY_LIMITS } from "./limits"
 import { compileSourceTemplate, isTemplate } from "./template"
@@ -30,7 +31,22 @@ export function validateRadarRules(
       }
       if (field === undefined) continue
       const fieldLocation = `${patchLocation}.metadata.${key}`
-      if (typeof field === "string") {
+      if (Array.isArray(field)) {
+        if (key !== "title" || field.length > 32) throw new TypeError(`${fieldLocation} must be a title with at most 32 parts`)
+        field.forEach((part, index) => {
+          if (typeof part === "string") {
+            compileSourceTemplate(part, { location: `${fieldLocation}.${index}`, slot: "radarMetadata" })
+            return
+          }
+          if (!part || typeof part !== "object" || Object.keys(part).some(key => key !== "field" && key !== "text")
+            || (part.field !== undefined && !isSourceTextField(part.field))
+            || part.text === undefined) {
+            throw new TypeError(`${fieldLocation}.${index} is not a text part`)
+          }
+          if (typeof part.text === "string") compileSourceTemplate(part.text, { location: `${fieldLocation}.${index}.text`, slot: "radarMetadata" })
+          else validateRadarHtmlField(part.text, `${fieldLocation}.${index}.text`)
+        })
+      } else if (typeof field === "string") {
         if (key === "type" && !isTemplate(field) && !isSourcePresentationType(field)) {
           throw new TypeError(`${fieldLocation} must be "list" or "ranking"`)
         }

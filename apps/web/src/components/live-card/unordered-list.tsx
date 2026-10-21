@@ -1,3 +1,4 @@
+import type { SourceText } from "@newsnext/sdk/models"
 import type { NewsItem } from "@/typings/source"
 import { VirtualList } from "@newsnext/ui/components/virtual-list"
 import { RelativeTime } from "@/hooks/useRelativeTime"
@@ -5,7 +6,7 @@ import { NewsItemLink, NewsItemSummary } from "./news-item-common"
 
 interface Props {
   items: NewsItem[]
-  annotations?: string[]
+  annotations?: SourceText[]
   markScale?: number
   scrollElement: HTMLDivElement | null
 }

@@ -12,7 +12,6 @@ export type {
 export {
   applySourceDescriptor,
   applySourceLoaderMetadata,
-  applySourceSnapshot,
   buildLiveCards,
   createLiveCard,
   createSourcePlaceholder,

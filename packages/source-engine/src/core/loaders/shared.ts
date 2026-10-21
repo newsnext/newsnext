@@ -73,7 +73,7 @@ export function normalizeLoaderMetadata(
     Object.entries(values).flatMap(([key, value]) => (
       value === undefined || value === null || value === ""
         ? []
-        : [[key, String(value)]]
+        : [[key, key === "title" && Array.isArray(value) ? value : String(value)]]
     )),
   ) as SourcePresentationMetadata
 

@@ -86,6 +86,7 @@ describe("source template vars", () => {
       },
     })
     await expect(latest.loader({}, createLoaderContext())).resolves.toEqual({
+      annotations: [[]],
       items: [{
         title: "Item",
         url: "https://example.com/items/1",

@@ -1,6 +1,6 @@
 import type { LiveCard, LiveCardPatch, SourcePresentationMetadata } from "@newsnext/sdk/models"
 import type { LiveCardViewModel, SourceDescriptor } from "@/typings/source"
-import { SOURCE_PRESENTATION_METADATA_KEYS } from "@newsnext/sdk/models"
+import { SOURCE_PRESENTATION_METADATA_KEYS, sourceText, sourceTextParts } from "@newsnext/sdk/models"
 import { pick } from "es-toolkit"
 
 export { mergeLiveCardPatch } from "@newsnext/application/source/live-cards"
@@ -8,41 +8,20 @@ export { mergeLiveCardPatch } from "@newsnext/application/source/live-cards"
 export type { LiveCard, LiveCardMetadata, LiveCardPatch } from "@newsnext/sdk/models"
 
 export function applyLiveCardPatch(
-  liveCard: LiveCardViewModel,
+  liveCard: Omit<LiveCardViewModel, "metadata"> & { metadata: SourcePresentationMetadata },
   patch: LiveCardPatch,
 ): LiveCardViewModel {
   const metadata = pick(patch.metadata ?? {}, SOURCE_PRESENTATION_METADATA_KEYS)
 
   return {
     ...liveCard,
-    metadata: {
-      ...liveCard.metadata,
-      ...metadata,
-    },
+    ...projectSourceMetadata(liveCard.metadata, liveCard.initialMetadata, metadata),
     metadataValue: metadata,
     paramsValue: patch.params,
   }
 }
 
-function applyLiveCardOverrides(
-  liveCard: LiveCardViewModel,
-  card: LiveCard,
-): LiveCardViewModel {
-  return {
-    ...applyLiveCardPatch(liveCard, card.patch),
-    createdAt: card.createdAt,
-    workerId: card.workerId,
-  }
-}
-
-export function applySourceSnapshot(
-  liveCard: LiveCardViewModel,
-  snapshot: SourceDescriptor,
-): LiveCardViewModel {
-  return applySourceDescriptor(liveCard, snapshot)
-}
-
-/** Rebase a card view onto a registry descriptor, preserving patch overrides. */
+/** Rebase a card view onto its Source descriptor, preserving patch overrides. */
 export function applySourceDescriptor(
   liveCard: LiveCardViewModel,
   descriptor: SourceDescriptor,
@@ -54,12 +33,10 @@ export function applySourceDescriptor(
     boardId: liveCard.boardId,
     createdAt: liveCard.createdAt,
     workerId: liveCard.workerId,
+    initialMetadata: liveCard.initialMetadata,
     metadataValue: liveCard.metadataValue,
     paramsValue: liveCard.paramsValue,
-    metadata: {
-      ...descriptor.metadata,
-      ...liveCard.metadataValue,
-    },
+    ...projectSourceMetadata(descriptor.metadata, liveCard.initialMetadata, liveCard.metadataValue),
   }
 }
 
@@ -68,12 +45,15 @@ export function createLiveCard(
   card: LiveCard,
   boardId: string | null = null,
 ): LiveCardViewModel {
-  return applyLiveCardOverrides({
+  return applyLiveCardPatch({
     ...source,
     id: card.cardId,
     sourceId: card.sourceId,
     boardId,
-  }, card)
+    createdAt: card.createdAt,
+    workerId: card.workerId,
+    initialMetadata: card.initialMetadata,
+  }, card.patch)
 }
 
 export function createSourcePlaceholder(
@@ -118,7 +98,7 @@ export function buildLiveCards({
   return ordered.flatMap(([sourceId, cards]) => {
     // Missing definition: keep the card with a generic placeholder so it
     // explains itself instead of disappearing. Appearance snapshots upgrade
-    // this placeholder once the load result arrives (see applySourceSnapshot).
+    // this placeholder once the load result arrives.
     const source = descriptorsById.get(sourceId)
     return cards
       .sort((a, b) => a.createdAt - b.createdAt)
@@ -136,9 +116,22 @@ export function applySourceLoaderMetadata(
 
   return {
     ...liveCard,
-    metadata: {
-      ...liveCard.metadata,
-      ...metadata,
-    },
+    ...projectSourceMetadata(
+      { ...liveCard.metadata, title: liveCard.titleParts ?? liveCard.metadata.title },
+      metadata,
+      liveCard.metadataValue,
+    ),
   }
+}
+
+/** Resolve provided presentation fields and derive both title forms from the same value. */
+function projectSourceMetadata(...values: (SourcePresentationMetadata | undefined)[]) {
+  const metadata: SourcePresentationMetadata = {}
+  for (const value of values) {
+    for (const key of SOURCE_PRESENTATION_METADATA_KEYS) {
+      if (value?.[key] !== undefined) Object.assign(metadata, { [key]: value[key] })
+    }
+  }
+  const titleParts = sourceTextParts(metadata.title)
+  return { metadata: { ...metadata, title: sourceText(titleParts) || undefined }, titleParts }
 }

@@ -1,4 +1,4 @@
-import type { NewsItem, SourceLoaderOutput, SourcePresentationMetadata, SourceTemplateVars } from "@newsnext/sdk/models"
+import type { NewsItem, SourceLoaderOutput, SourcePresentationMetadata, SourceTemplateVars, SourceTextPart } from "@newsnext/sdk/models"
 import type { JsonField, JsonFieldConfig, JsonLoaderOptions, LoaderFields } from "@newsnext/sdk/source"
 import type { LoaderContext } from "@newsnext/source-engine/types"
 import * as jmespath from "jmespath"
@@ -66,7 +66,13 @@ function collectJsonMetadata(
   return Object.entries(metadata ?? {}).flatMap(([key, field]) => (
     field === undefined
       ? []
-      : [{ field, htmlOutput: false, path: [key] }]
+      : Array.isArray(field)
+        ? field.flatMap((part, index) => {
+            const text = typeof part === "string" ? { template: part } : part.text
+            if (text === undefined) throw new TypeError("Loader title parts require text; item references belong in annotations")
+            return [{ field: text, htmlOutput: false, path: [key, String(index), "text"] }]
+          })
+        : [{ field, htmlOutput: false, path: [key] }]
   ))
 }
 
@@ -189,7 +195,15 @@ export function resolveJsonMetadata(
 ): SourcePresentationMetadata | undefined {
   return normalizeLoaderMetadata(Object.fromEntries(
     Object.entries(metadata ?? {}).flatMap(([key, field]) => (
-      field === undefined ? [] : [[key, resolveValue(json, context, field)]]
+      field === undefined
+        ? []
+        : [[key, Array.isArray(field)
+            ? field.flatMap((part): (string | SourceTextPart)[] => {
+                const text = resolveValue(json, context, typeof part === "string" ? { template: part } : part.text)
+                if (text === undefined || text === null || text === "") return []
+                return [typeof part === "string" ? String(text) : { ...part, text: String(text) }]
+              })
+            : resolveValue(json, context, field)]]
     )),
   ))
 }

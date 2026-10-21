@@ -1,9 +1,10 @@
 import type { LiveCard } from "./live-cards"
 import type { SourceDescriptor } from "@/typings/source"
+import { omitSourceText, sourceText } from "@newsnext/sdk/models"
 import { describe, expect, it } from "vitest"
 import {
+  applySourceDescriptor,
   applySourceLoaderMetadata,
-  applySourceSnapshot,
   buildLiveCards,
   mergeLiveCardPatch,
 } from "./live-cards"
@@ -226,13 +227,31 @@ describe("buildLiveCards", () => {
 })
 
 describe("applySourceLoaderMetadata", () => {
-  it("overrides card presentation fields while preserving missing fields", () => {
+  it("uses initial defaults until the loader supplies each field and keeps them across cache replacement", () => {
+    const initialMetadata = { title: "Radar title", desc: "Radar description", home: "https://radar.example.com" }
+    const [card] = buildLiveCards({ sources: testSources, boardId: null, liveCards: [createCustomLiveCard({ initialMetadata })] })
+    expect(card?.metadata).toMatchObject(initialMetadata)
+    const base = applySourceDescriptor(card!, testSources[0]!)
+    const first = applySourceLoaderMetadata(base, { title: "Loader title" })
+    expect(first.metadata).toMatchObject({ ...initialMetadata, title: "Loader title" })
+    expect(first.initialMetadata).toEqual(initialMetadata)
+    const replaced = applySourceLoaderMetadata(applySourceDescriptor(first, testSources[0]!), { home: "https://new.example.com" })
+    expect(replaced.metadata).toMatchObject({ ...initialMetadata, home: "https://new.example.com" })
+    expect(replaced.initialMetadata).toEqual(initialMetadata)
+    expect(applySourceLoaderMetadata(base, { title: undefined, desc: "" }).metadata).toMatchObject({
+      ...initialMetadata,
+      desc: "",
+    })
+  })
+
+  it("preserves explicit card titles while applying automatic metadata", () => {
     const liveCards = buildLiveCards({
       sources: testSources,
       boardId: null,
       liveCards: [
         createCustomLiveCard({
-          patch: { metadata: { title: "Radar title", desc: "Radar description" } },
+          initialMetadata: { title: "Radar title", desc: "Radar description" },
+          patch: { metadata: { title: "User title" } },
         }),
       ],
     })
@@ -243,7 +262,7 @@ describe("applySourceLoaderMetadata", () => {
       home: "https://loader.example.com",
     })).toMatchObject({
       metadata: {
-        title: "Loader title",
+        title: "User title",
         desc: "Radar description",
         home: "https://loader.example.com",
       },
@@ -251,7 +270,7 @@ describe("applySourceLoaderMetadata", () => {
   })
 })
 
-describe("applySourceSnapshot", () => {
+describe("applySourceDescriptor", () => {
   it("renders from the Loader snapshot while preserving LiveCard overrides", () => {
     const card = createCustomLiveCard({
       patch: {
@@ -271,7 +290,7 @@ describe("applySourceSnapshot", () => {
       liveCards: [card],
     })[0]!
 
-    expect(applySourceSnapshot(liveCard, testSources[0]!)).toMatchObject({
+    expect(applySourceDescriptor(liveCard, testSources[0]!)).toMatchObject({
       boardId: "reading",
       id: card.cardId,
       sourceId: card.sourceId,
@@ -304,5 +323,35 @@ describe("mergeLiveCardPatch", () => {
         desc: "Developer news",
       },
     })
+  })
+})
+
+describe("semantic card titles", () => {
+  it("keeps the card owner independent of repost authors and cache replacement", () => {
+    const source: SourceDescriptor = { ...testSources[0]!, metadata: { title: "User feed" } }
+    const owner = [{ field: "author.name", text: "Account owner" }, "Latest"]
+    const [base] = buildLiveCards({ sources: [source], boardId: null, liveCards: [createCustomLiveCard({ initialMetadata: { title: owner } })] })
+    expect(base?.metadata.title).toBe("Account owner · Latest")
+    const resolved = applySourceLoaderMetadata(base!, { title: owner })
+    expect(resolved.titleParts).toEqual([{ field: "author.name", text: "Account owner" }, { text: "Latest" }])
+    expect(sourceText(omitSourceText([{ field: "author.name", text: "Account owner" }], resolved.titleParts!))).toBe("")
+    expect(sourceText(omitSourceText([{ field: "author.name", text: "Reposted author" }], resolved.titleParts!))).toBe("Reposted author")
+    const refreshed = applySourceLoaderMetadata(applySourceDescriptor(resolved, source), { desc: "New response" })
+    expect(refreshed.metadata.title).toBe("Account owner · Latest")
+    expect(base?.initialMetadata?.title).toEqual(owner)
+  })
+
+  it("replaces initial titles with semantic loader titles without inferring user intent from text", () => {
+    const [card] = buildLiveCards({ sources: testSources, boardId: null, liveCards: [createCustomLiveCard({ initialMetadata: { title: "Alice | Latest" } })] })
+    const title = [{ field: "author.name", text: "Alice" }, { text: "Latest" }]
+    const resolved = applySourceLoaderMetadata(card!, { title })
+    expect(resolved.metadata.title).toBe("Alice · Latest")
+    expect(resolved.titleParts).toEqual(title)
+    expect(resolved.initialMetadata?.title).toBe("Alice | Latest")
+    for (const override of ["My videos", "Alice · Latest", "Alice | Latest", ""]) {
+      const renamed = applySourceLoaderMetadata({ ...card!, metadataValue: { title: override } }, { title })
+      expect(renamed.metadata.title).toBe(override || undefined)
+      expect(renamed.titleParts).toEqual(override ? [{ text: override }] : [])
+    }
   })
 })

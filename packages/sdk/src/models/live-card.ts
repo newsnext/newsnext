@@ -8,6 +8,8 @@ export interface LiveCard {
   sourceId: string
   /** Immutable provider presentation captured when the LiveCard is created. */
   provider: SourceProvider
+  /** Automatic defaults generated when this LiveCard is created. Loader metadata may replace them. */
+  initialMetadata?: LiveCardMetadata
   patch: LiveCardPatch
   createdAt: number
 }

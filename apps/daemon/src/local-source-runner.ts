@@ -1,4 +1,4 @@
-import type { NewsItem, SourceLoaderOutput, SourceLoaderResult } from "@newsnext/sdk/models"
+import type { NewsItem, SourceAnnotation, SourceLoaderOutput, SourceLoaderResult } from "@newsnext/sdk/models"
 import type { ProviderConfig, SourceLoader, SourceLoaderContext } from "@newsnext/sdk/source"
 
 import type { Application } from "./application.ts"
@@ -68,8 +68,8 @@ export function createLocalSourceRunner(host: Application) {
           signal?: AbortSignal
         }): Promise<Response> => decodeSourceResponse(await executionFor(signal).call({ type: "request", functionId, url }) as SourceResponseTransport)
       }
-      const formatItems = async (items: readonly NewsItem[], context?: SourceLoaderContext): Promise<string[]> => {
-        return await executionFor(context?.signal).call({ type: "annotation", functionId, items: items.map(item => ({ ...item })) }) as string[]
+      const formatItems = async (items: readonly NewsItem[], context?: SourceLoaderContext): Promise<SourceAnnotation[]> => {
+        return await executionFor(context?.signal).call({ type: "annotation", functionId, items: items.map(item => ({ ...item })) }) as SourceAnnotation[]
       }
       return Object.assign(async (item: NewsItem, context?: SourceLoaderContext) => (await formatItems([item], context))[0]!, { formatItems })
     })

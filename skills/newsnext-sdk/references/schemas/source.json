@@ -118,7 +118,38 @@
           "type": "object",
           "properties": {
             "title": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "text"
+                        ],
+                        "properties": {
+                          "field": {
+                            "type": "string",
+                            "pattern": "^(?:author\\.name|attributes\\.[\\w-]+)$"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "maxItems": 32
+                }
+              ]
             },
             "badge": {
               "type": "string"
@@ -609,7 +640,51 @@
               }
             },
             "annotation": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "text"
+                        ],
+                        "properties": {
+                          "field": {
+                            "type": "string",
+                            "pattern": "^(?:author\\.name|attributes\\.[\\w-]+)$"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "field"
+                        ],
+                        "properties": {
+                          "field": {
+                            "type": "string",
+                            "pattern": "^(?:author\\.name|attributes\\.[\\w-]+)$"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "maxItems": 32
+                }
+              ]
             },
             "items": {
               "type": "string"
@@ -619,10 +694,44 @@
             },
             "metadata": {
               "type": "object",
-              "patternProperties": {
-                "^.*$": {
-                  "$ref": "#/$defs/sourceField"
+              "properties": {
+                "title": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/sourceField"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "text"
+                            ],
+                            "properties": {
+                              "field": {
+                                "type": "string",
+                                "pattern": "^(?:author\\.name|attributes\\.[\\w-]+)$"
+                              },
+                              "text": {
+                                "$ref": "#/$defs/sourceField"
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        ]
+                      },
+                      "maxItems": 32
+                    }
+                  ]
                 }
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/sourceField"
               }
             },
             "sortByTimestamp": {
@@ -938,8 +1047,45 @@
                   },
                   "metadata": {
                     "type": "object",
-                    "properties": {},
-                    "additionalProperties": true
+                    "properties": {
+                      "title": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/sourceField"
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "object",
+                                  "required": [
+                                    "text"
+                                  ],
+                                  "properties": {
+                                    "field": {
+                                      "type": "string",
+                                      "pattern": "^(?:author\\.name|attributes\\.[\\w-]+)$"
+                                    },
+                                    "text": {
+                                      "$ref": "#/$defs/sourceField"
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            "maxItems": 32
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/sourceField"
+                    }
                   }
                 },
                 "additionalProperties": false

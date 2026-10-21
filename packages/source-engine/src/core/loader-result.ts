@@ -1,18 +1,19 @@
 import type { NewsItem, SourceLoaderResult } from "@newsnext/sdk/models"
 import type { SourceAnnotationFormatter, SourceLoaderContext } from "@newsnext/sdk/source"
 
-import type { CompiledSourceTemplate } from "./template"
+import type { CompiledText } from "./text"
 import { isSourcePresentationMetadataKey, isSourcePresentationType } from "@newsnext/sdk/models"
 import { NEWS_ITEM_STAT_KEYS } from "@newsnext/shared/types"
 import { htmlToMarkdown } from "./content-markdown"
 import {
-  createSourceTemplateScope,
   reportTemplateError,
 } from "./template"
+import { defaultAnnotation, normalizeSourceText, renderText, resolveAnnotation } from "./text"
 
 const SOURCE_LOADER_RESULT_MAX_ITEMS = 50
+export type NormalizedLoaderOutput = Omit<SourceLoaderResult, "annotations">
 
-export function validateSourceLoaderOutput(value: unknown, baseUrl?: string): SourceLoaderResult {
+export function validateSourceLoaderOutput(value: unknown, baseUrl?: string): NormalizedLoaderOutput {
   const normalized = normalizeSourceLoaderOutput(value, baseUrl)
   assertSourceLoaderOutput(normalized)
   if (normalized.items.length <= SOURCE_LOADER_RESULT_MAX_ITEMS) return normalized
@@ -34,18 +35,18 @@ export function validateNewsItems(value: unknown): NewsItem[] {
 }
 
 export async function renderSourceLoaderResult(
-  result: SourceLoaderResult,
-  annotation: CompiledSourceTemplate | SourceAnnotationFormatter | undefined,
+  result: NormalizedLoaderOutput,
+  annotation: CompiledText | SourceAnnotationFormatter | undefined,
   context?: SourceLoaderContext,
 ): Promise<SourceLoaderResult> {
-  if (annotation === undefined) return result
+  if (annotation === undefined) return { ...result, annotations: result.items.map(defaultAnnotation) }
   if (typeof annotation === "function" && annotation.formatItems) {
     try {
       const annotations = await annotation.formatItems(result.items, context)
-      if (!Array.isArray(annotations) || annotations.length !== result.items.length || !annotations.every(text => typeof text === "string")) {
+      if (!Array.isArray(annotations) || annotations.length !== result.items.length) {
         throw new TypeError("Invalid Source annotations")
       }
-      return { ...result, annotations: annotations.map(text => text.trim()) }
+      return { ...result, annotations: annotations.map((text, index) => resolveAnnotation(text, result.items[index])) }
     } catch (error) {
       console.error("Source annotation formatter failed", error)
       return { ...result, annotations: result.items.map(() => "") }
@@ -56,10 +57,9 @@ export async function renderSourceLoaderResult(
     ...result,
     annotations: await Promise.all(result.items.map(async (item) => {
       try {
-        const text = typeof annotation === "function"
-          ? await annotation(item, context)
-          : annotation.render(createSourceTemplateScope(undefined, { item }))
-        return (text ?? "").trim()
+        return typeof annotation === "function"
+          ? resolveAnnotation(await annotation(item, context) ?? "", item)
+          : renderText(annotation, item)
       } catch (error) {
         // Presentation failures must not discard otherwise valid item data.
         if (typeof annotation === "function") console.error("Source annotation formatter failed", error)
@@ -75,6 +75,9 @@ function normalizeSourceLoaderOutput(value: unknown, baseUrl?: string): unknown 
   return {
     ...value,
     items: value.items.map(item => normalizeCollectedNewsItem(item, baseUrl)),
+    ...(isRecord(value.metadata) && value.metadata.title !== undefined
+      ? { metadata: { ...value.metadata, title: normalizeSourceText(value.metadata.title) } }
+      : {}),
   }
 }
 
@@ -123,7 +126,7 @@ function withoutEmptyValues(value: Record<string, unknown>): Record<string, unkn
   )
 }
 
-function assertSourceLoaderOutput(value: unknown): asserts value is SourceLoaderResult {
+function assertSourceLoaderOutput(value: unknown): asserts value is NormalizedLoaderOutput {
   if (!isRecord(value) || !Array.isArray(value.items)) {
     throwInvalidLoaderResult("expected an object containing an items array")
   }
@@ -223,6 +226,9 @@ function assertSourceLoaderMetadata(value: unknown): void {
       throwInvalidLoaderResult(`metadata.${key} is not supported`)
     }
     if (metadataValue === undefined) continue
+    if (key === "title" && Array.isArray(metadataValue)) {
+      continue
+    }
     if (key === "type") {
       if (!isSourcePresentationType(metadataValue)) {
         throwInvalidLoaderResult("metadata.type must be \"list\" or \"ranking\"")

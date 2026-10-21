@@ -109,6 +109,21 @@ Tailwind utilities. Values here are normative; code comments point back here.
   opacity for standalone renderers; no CSS vars / `oklch()` / `color-mix()`
   in the asset; no dark or themed variants.
 
+### Source title and annotation composition
+
+- Card titles and item annotations share semantic text parts (`field`, `text`).
+  Titles and annotations join populated parts with ` · `. Plain strings
+  are opaque labels; never split or infer semantics from their contents.
+- Reuse normalized `author.name` and `attributes.<key>` through annotation field
+  references. Omitted annotation config supplies author and attributes; explicit
+  empty text/parts suppress annotations without fallback or stray separators.
+- Only omit an item field or its identifying picture when the visible card title
+  represents the same field and value. Preserve exceptions and missing data.
+  An avatar does not replace an author name. Keep complete data for previews.
+- Explicit user titles take priority over automatic titles. Equal visible titles
+  may retain known automatic parts without removing the stored override. A changed
+  free-form title restores item identity. Previews resolve their own context.
+
 ### Shared tokens and surfaces
 
 - Theme color signals context/ownership, never decoration.

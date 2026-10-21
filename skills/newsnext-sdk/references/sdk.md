@@ -147,6 +147,15 @@ take effect without restarting the daemon. Invalid plugins are omitted from
 
 ## LiveCard and LiveWidget data
 
+LiveCards may have optional `initialMetadata`: automatic defaults generated at
+creation, such as Radar discoveries or OPML titles. Pass it to `liveCard.create`
+or each card in `board.create`. Keep explicit user settings in `patch.metadata`.
+Presentation resolves each field from user overrides, then loader metadata,
+then initial metadata, then Source defaults. Initial metadata is persisted with
+the card independently of result caches. Resetting metadata removes only user
+overrides; changing or resetting query parameters clears initial metadata tied
+to the old query.
+
 ```ts
 const card = await client.liveCards.data({ cardId: "saved-card-id" })
 const widget = await client.liveWidgets.data({

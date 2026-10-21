@@ -1,6 +1,7 @@
 import type { NewsItemStats } from "@newsnext/shared/types"
 import type { Options } from "ky"
 import type { EmbeddedJsonOptions, FieldTransforms, HtmlField, SourceCapabilities, SourceLoaderOutput, SourceParamSchemaMap, SourcePresentationMetadata, SourceProvider, SourceRadarRule, SourceRequestRule, SourceSecretDefinition, SourceTemplateVars } from "../models/index.js"
+import type { SourceAnnotation, SourceTextPart } from "../models/text.js"
 import type { SourceAnnotationFormatter, SourceFetch, SourceLoaderDefinition } from "./types"
 
 export interface TimestampSortableLoaderOptions {
@@ -30,7 +31,7 @@ interface CustomLoaderRequest {
 export type LoaderRequestOptions = DefaultLoaderRequest | CustomLoaderRequest
 
 export type LoaderMetadataFields<TField> = {
-  [K in keyof SourcePresentationMetadata]?: TField
+  [K in keyof SourcePresentationMetadata]?: K extends "title" ? TField | (string | SourceTextPart<TField>)[] : TField
 }
 
 export interface LoaderFields<TField> {
@@ -129,7 +130,7 @@ type CustomLoaderFunction<TParams extends SourceParamSchemaMap>
 
 interface AnnotationConfig {
   /** Optional presentation: missing template inputs render as empty text. Use ?? for explicit fallback text. */
-  annotation?: string | SourceAnnotationFormatter
+  annotation?: SourceAnnotation | SourceAnnotationFormatter
 }
 
 type StructuredLoaderConfig

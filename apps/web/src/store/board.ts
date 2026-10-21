@@ -73,6 +73,7 @@ export const setNowLayerManualOrderAtom = atom(null, async (_get, _set, input: {
 
 export const createLiveCardAtom = atom(null, (_get, _set, input: {
   boardId: string
+  initialMetadata?: LiveCard["initialMetadata"]
   patch: LiveCardPatch
   sourceId: string
 }) => actions.liveCard.create(input))
@@ -98,9 +99,9 @@ export const createBoardFromOpmlAtom = atom(null, (_get, _set, input: OpmlImport
   actions.board.create({
     liveCards: input.feeds.map(feed => ({
       sourceId: "rss:feed",
+      ...(feed.title ? { initialMetadata: { title: feed.title } } : {}),
       patch: {
         params: { url: feed.url },
-        ...(feed.title ? { metadata: { title: feed.title } } : {}),
       },
     })),
     color: "orange",

@@ -4,6 +4,7 @@ import type { Color } from "./color.js"
 import type { HtmlField } from "./html-field.js"
 import type { NewsItem, NewsItemInput } from "./items.js"
 import type { SourceParamSchemaMap } from "./params.js"
+import type { SourceText, SourceTextPart } from "./text.js"
 
 /**
  * Provider category: the provider's primary product experience, not an
@@ -99,7 +100,7 @@ export type SourceRadarParam = string | SourceRadarPageParam
 export type SourceRadarParams = Record<string, SourceRadarParam>
 
 export type SourceRadarMetadata = {
-  [K in keyof SourcePresentationMetadata]?: HtmlField
+  [K in keyof SourcePresentationMetadata]?: K extends "title" ? HtmlField | (string | SourceTextPart<HtmlField>)[] : HtmlField
 }
 
 export interface SourcePatch<TParams = SourceRadarParams, TMetadata = SourceRadarMetadata> {
@@ -124,12 +125,12 @@ export interface SourceRadarRule {
 
 /**
  * Card-aware metadata: static values must stay correct for every param
- * combination (no concrete user/channel/playlist identity; no `|` in title
- * because ` | ` separates identity/variant in LiveCard titles).
+ * combination (no concrete user/channel/playlist identity; compose identity and variant as text parts).
  * Concrete identity resolves via Radar or loader metadata. `type` selects
  * list vs ranking presentation.
  */
-export interface SourcePresentationMetadata extends Omit<CardMetadata, "color"> {
+export interface SourcePresentationMetadata extends Omit<CardMetadata, "color" | "title"> {
+  title?: SourceText
   type?: SourcePresentationType
 }
 
@@ -144,8 +145,8 @@ export function isSourcePresentationType(value: unknown): value is SourcePresent
 
 export interface SourceLoaderResult {
   items: NewsItem[]
-  /** Display annotations aligned with items; empty entries use the default item presentation. */
-  annotations?: string[]
+  /** Generated annotations aligned with items; references are resolved before returning or caching. Empty text or parts intentionally render nothing. */
+  annotations: SourceText[]
   metadata?: SourcePresentationMetadata
 }
 

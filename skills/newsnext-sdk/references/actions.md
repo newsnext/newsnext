@@ -19,9 +19,10 @@ documented in sdk.md.
 - Identifiers are opaque strings. Board names are not unique: resolve a
   name to an ID with `board.list` before mutating. `insightId` names a
   Insight definition; `liveWidgetId` names one installed instance.
-- LiveCard entries carry only patch overrides. The display title resolves
-  as `patch.metadata.title ?? source.metadata.title ?? provider.title`; use
-  `source.get` for the fallback.
+- LiveCard entries carry creation defaults in `initialMetadata` and explicit
+  user overrides in `patch.metadata`. Display fields resolve from overrides,
+  loader metadata, initial metadata, then Source defaults. Use `source.get`
+  for the Source definition.
 
 ## Index
 
@@ -32,7 +33,7 @@ documented in sdk.md.
 | `board.delete` | mutation | Delete a Board and either delete or transfer its LiveCards and Live Widgets. |
 | `board.get` | query | Get a Board with ordered entries and resolved LiveCards. |
 | `board.list` | query | List Boards. |
-| `board.listLiveCards` | query | List the LiveCards in a Board's Now Layer in display order. Entries carry only patch overrides; the display title resolves as patch.metadata.title ?? source.metadata.title ?? provider.title. |
+| `board.listLiveCards` | query | List the LiveCards in a Board's Now Layer in display order. Entries carry initialMetadata defaults and patch overrides; display metadata resolves from overrides, loader metadata, initialMetadata, then Source defaults. |
 | `board.listLiveWidgets` | query | List the Widget placements in a Board's Next Layer in display order. |
 | `board.update` | mutation | Atomically update a Board. Returns the updated Board so callers can verify without a follow-up query. |
 | `daemon.getInsights` | query | List the renderable Insight definitions the daemon last published, including their entry URLs. |
@@ -42,10 +43,10 @@ documented in sdk.md.
 | `developer.fetch` | command | Fetch an HTTP(S) URL through a connected browser session for Source development. |
 | `developer.runSource` | command | Run a registered or supplied Source for development and debugging. |
 | `liveCard.configure` | mutation | Merge configuration and presentation overrides into a LiveCard. Returns the updated LiveCard so callers can verify without a follow-up query. |
-| `liveCard.create` | mutation | Create a configured LiveCard in one Board. Returns the created LiveCard so callers can verify without a follow-up query. |
+| `liveCard.create` | mutation | Create a configured LiveCard in one Board. initialMetadata holds generated defaults; patch.metadata holds explicit user overrides. Returns the created LiveCard. |
 | `liveCard.delete` | mutation | Delete a LiveCard from its Board. |
-| `liveCard.get` | query | Get one configured LiveCard. The entry carries only patch overrides; the display title resolves as patch.metadata.title ?? source.metadata.title ?? provider.title. |
-| `liveCard.list` | query | List configured LiveCards. Entries carry only patch overrides; the display title resolves as patch.metadata.title ?? source.metadata.title ?? provider.title. Use source.get for the fallback. |
+| `liveCard.get` | query | Get one configured LiveCard with initialMetadata defaults and patch overrides. Display metadata resolves from overrides, loader metadata, initialMetadata, then Source defaults. |
+| `liveCard.list` | query | List configured LiveCards with initialMetadata defaults and patch overrides. Display metadata resolves from overrides, loader metadata, initialMetadata, then Source defaults. Use source.get for the Source definition. |
 | `liveCard.load` | query | Load a LiveCard through the Workspace router. |
 | `liveCard.move` | mutation | Move an existing LiveCard to a Board. Returns the moved LiveCard. |
 | `liveCard.readSnapshot` | query | Read a LiveCard's Source snapshot through the Workspace router. |
@@ -84,8 +85,8 @@ await client.actions.application.replace(input: { boardOrder: string[]; boards: 
 *mutation* — Create a Board and optional configured LiveCards. Returns the created Board so callers can verify without a follow-up query.
 
 ```ts
-await client.actions.board.create(input: { color?: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; layer?: "now" | "next"; liveCards?: { patch: { metadata?: Record<string, …>; params?: Record<string, …> }; sourceId: string }[]; name: string })
-// => { board: { color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; createdAt: number; layer: "now" | "next"; id: string; name: string; nowLayer: { liveCards: { cardId: …; createdAt: …; patch: …; provider: …; sourceId: …; workerId: …; historyWorkerId?: … }[] }; nextLayer: { liveWidgets: { dataScope: …; layout: …; liveWidgetId: …; patch?: …; insightId: … }[] } }; boardId: string }
+await client.actions.board.create(input: { color?: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; layer?: "now" | "next"; liveCards?: { initialMetadata?: { badge?: string; desc?: string; home?: string; title?: … | …; type?: "list" | "ranking" }; patch: { metadata?: Record<string, …>; params?: Record<string, …> }; sourceId: string }[]; name: string })
+// => { board: { color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; createdAt: number; layer: "now" | "next"; id: string; name: string; nowLayer: { liveCards: { cardId: …; createdAt: …; initialMetadata?: …; patch: …; provider: …; sourceId: …; workerId: …; historyWorkerId?: … }[] }; nextLayer: { liveWidgets: { dataScope: …; layout: …; liveWidgetId: …; patch?: …; insightId: … }[] } }; boardId: string }
 ```
 
 ### board.delete
@@ -103,7 +104,7 @@ await client.actions.board.delete(input: { boardId: string; deleteLiveCards: boo
 
 ```ts
 await client.actions.board.get(input: { boardId: string })
-// => { color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; createdAt: number; layer: "now" | "next"; id: string; name: string; nowLayer: { liveCards: { cardId: string; createdAt: number; patch: { metadata?: …; params?: … }; provider: { category?: …; color: …; icon?: …; title: … }; sourceId: string; workerId: string; historyWorkerId?: string }[] }; nextLayer: { liveWidgets: { dataScope: … | …; layout: { height: …; width: … }; liveWidgetId: string; patch?: { metadata?: …; params?: … }; insightId: string }[] } }
+// => { color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; createdAt: number; layer: "now" | "next"; id: string; name: string; nowLayer: { liveCards: { cardId: string; createdAt: number; initialMetadata?: { badge?: …; desc?: …; home?: …; title?: …; type?: … }; patch: { metadata?: …; params?: … }; provider: { category?: …; color: …; icon?: …; title: … }; sourceId: string; workerId: string; historyWorkerId?: string }[] }; nextLayer: { liveWidgets: { dataScope: … | …; layout: { height: …; width: … }; liveWidgetId: string; patch?: { metadata?: …; params?: … }; insightId: string }[] } }
 ```
 
 - `input.boardId`: Board identifier. Board names are not unique: resolve with board.list first.
@@ -114,16 +115,16 @@ await client.actions.board.get(input: { boardId: string })
 
 ```ts
 await client.actions.board.list()
-// => { color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; createdAt: number; layer: "now" | "next"; id: string; name: string; nowLayer: { liveCards: { cardId: …; createdAt: …; patch: …; provider: …; sourceId: …; workerId: …; historyWorkerId?: … }[] }; nextLayer: { liveWidgets: { dataScope: …; layout: …; liveWidgetId: …; patch?: …; insightId: … }[] } }[]
+// => { color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; createdAt: number; layer: "now" | "next"; id: string; name: string; nowLayer: { liveCards: { cardId: …; createdAt: …; initialMetadata?: …; patch: …; provider: …; sourceId: …; workerId: …; historyWorkerId?: … }[] }; nextLayer: { liveWidgets: { dataScope: …; layout: …; liveWidgetId: …; patch?: …; insightId: … }[] } }[]
 ```
 
 ### board.listLiveCards
 
-*query* — List the LiveCards in a Board's Now Layer in display order. Entries carry only patch overrides; the display title resolves as patch.metadata.title ?? source.metadata.title ?? provider.title.
+*query* — List the LiveCards in a Board's Now Layer in display order. Entries carry initialMetadata defaults and patch overrides; display metadata resolves from overrides, loader metadata, initialMetadata, then Source defaults.
 
 ```ts
 await client.actions.board.listLiveCards(input: { boardId: string })
-// => { cardId: string; createdAt: number; patch: { metadata?: { badge?: string; desc?: string; home?: string; title?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; provider: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; sourceId: string; workerId: string; historyWorkerId?: string }[]
+// => { cardId: string; createdAt: number; initialMetadata?: { badge?: string; desc?: string; home?: string; title?: string | …[]; type?: "list" | "ranking" }; patch: { metadata?: { badge?: string; desc?: string; home?: string; title?: … | …; type?: "list" | "ranking" }; params?: Record<string, unknown> }; provider: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; sourceId: string; workerId: string; historyWorkerId?: string }[]
 ```
 
 - `input.boardId`: Board identifier. Board names are not unique: resolve with board.list first.
@@ -145,7 +146,7 @@ await client.actions.board.listLiveWidgets(input: { boardId: string })
 
 ```ts
 await client.actions.board.update(input: { color?: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; layer?: "now" | "next"; boardId: string; name?: string })
-// => { color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; createdAt: number; layer: "now" | "next"; id: string; name: string; nowLayer: { liveCards: { cardId: string; createdAt: number; patch: { metadata?: …; params?: … }; provider: { category?: …; color: …; icon?: …; title: … }; sourceId: string; workerId: string; historyWorkerId?: string }[] }; nextLayer: { liveWidgets: { dataScope: … | …; layout: { height: …; width: … }; liveWidgetId: string; patch?: { metadata?: …; params?: … }; insightId: string }[] } }
+// => { color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; createdAt: number; layer: "now" | "next"; id: string; name: string; nowLayer: { liveCards: { cardId: string; createdAt: number; initialMetadata?: { badge?: …; desc?: …; home?: …; title?: …; type?: … }; patch: { metadata?: …; params?: … }; provider: { category?: …; color: …; icon?: …; title: … }; sourceId: string; workerId: string; historyWorkerId?: string }[] }; nextLayer: { liveWidgets: { dataScope: … | …; layout: { height: …; width: … }; liveWidgetId: string; patch?: { metadata?: …; params?: … }; insightId: string }[] } }
 ```
 
 - `input.boardId`: Board identifier. Board names are not unique: resolve with board.list first.
@@ -210,18 +211,18 @@ await client.actions.developer.runSource(input: { debug: boolean; params?: Recor
 
 ```ts
 await client.actions.liveCard.configure(input: { cardId: string; patch: { metadata?: Record<string, unknown>; params?: Record<string, unknown> } })
-// => { cardId: string; createdAt: number; patch: { metadata?: { badge?: string; desc?: string; home?: string; title?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; provider: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; sourceId: string; workerId: string; historyWorkerId?: string }
+// => { cardId: string; createdAt: number; initialMetadata?: { badge?: string; desc?: string; home?: string; title?: string | … | …[]; type?: "list" | "ranking" }; patch: { metadata?: { badge?: string; desc?: string; home?: string; title?: string | …[]; type?: "list" | "ranking" }; params?: Record<string, unknown> }; provider: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; sourceId: string; workerId: string; historyWorkerId?: string }
 ```
 
 - `input.cardId`: LiveCard identifier.
 
 ### liveCard.create
 
-*mutation* — Create a configured LiveCard in one Board. Returns the created LiveCard so callers can verify without a follow-up query.
+*mutation* — Create a configured LiveCard in one Board. initialMetadata holds generated defaults; patch.metadata holds explicit user overrides. Returns the created LiveCard.
 
 ```ts
-await client.actions.liveCard.create(input: { boardId: string; patch: { metadata?: Record<string, unknown>; params?: Record<string, unknown> }; sourceId: string })
-// => { cardId: string; liveCard: { cardId: string; createdAt: number; patch: { metadata?: { badge?: string; desc?: string; home?: string; title?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; provider: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; sourceId: string; workerId: string; historyWorkerId?: string } }
+await client.actions.liveCard.create(input: { boardId: string; initialMetadata?: { badge?: string; desc?: string; home?: string; title?: string | … | …[]; type?: "list" | "ranking" }; patch: { metadata?: Record<string, unknown>; params?: Record<string, unknown> }; sourceId: string })
+// => { cardId: string; liveCard: { cardId: string; createdAt: number; initialMetadata?: { badge?: string; desc?: string; home?: string; title?: string | …[]; type?: "list" | "ranking" }; patch: { metadata?: { badge?: string; desc?: string; home?: string; title?: … | …; type?: "list" | "ranking" }; params?: Record<string, unknown> }; provider: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; sourceId: string; workerId: string; historyWorkerId?: string } }
 ```
 
 - `input.boardId`: Board identifier. Board names are not unique: resolve with board.list first.
@@ -240,22 +241,22 @@ await client.actions.liveCard.delete(input: { cardId: string })
 
 ### liveCard.get
 
-*query* — Get one configured LiveCard. The entry carries only patch overrides; the display title resolves as patch.metadata.title ?? source.metadata.title ?? provider.title.
+*query* — Get one configured LiveCard with initialMetadata defaults and patch overrides. Display metadata resolves from overrides, loader metadata, initialMetadata, then Source defaults.
 
 ```ts
 await client.actions.liveCard.get(input: { cardId: string })
-// => { cardId: string; createdAt: number; patch: { metadata?: { badge?: string; desc?: string; home?: string; title?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; provider: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; sourceId: string; workerId: string; historyWorkerId?: string }
+// => { cardId: string; createdAt: number; initialMetadata?: { badge?: string; desc?: string; home?: string; title?: string | … | …[]; type?: "list" | "ranking" }; patch: { metadata?: { badge?: string; desc?: string; home?: string; title?: string | …[]; type?: "list" | "ranking" }; params?: Record<string, unknown> }; provider: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; sourceId: string; workerId: string; historyWorkerId?: string }
 ```
 
 - `input.cardId`: LiveCard identifier.
 
 ### liveCard.list
 
-*query* — List configured LiveCards. Entries carry only patch overrides; the display title resolves as patch.metadata.title ?? source.metadata.title ?? provider.title. Use source.get for the fallback.
+*query* — List configured LiveCards with initialMetadata defaults and patch overrides. Display metadata resolves from overrides, loader metadata, initialMetadata, then Source defaults. Use source.get for the Source definition.
 
 ```ts
 await client.actions.liveCard.list()
-// => { cardId: string; createdAt: number; patch: { metadata?: { badge?: string; desc?: string; home?: string; title?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; provider: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; sourceId: string; workerId: string; historyWorkerId?: string }[]
+// => { cardId: string; createdAt: number; initialMetadata?: { badge?: string; desc?: string; home?: string; title?: string | …[]; type?: "list" | "ranking" }; patch: { metadata?: { badge?: string; desc?: string; home?: string; title?: … | …; type?: "list" | "ranking" }; params?: Record<string, unknown> }; provider: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; sourceId: string; workerId: string; historyWorkerId?: string }[]
 ```
 
 ### liveCard.load
@@ -273,7 +274,7 @@ await client.actions.liveCard.load(input: { cardId: string })
 
 ```ts
 await client.actions.liveCard.move(input: { boardId: string; cardId: string })
-// => { cardId: string; createdAt: number; patch: { metadata?: { badge?: string; desc?: string; home?: string; title?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; provider: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; sourceId: string; workerId: string; historyWorkerId?: string }
+// => { cardId: string; createdAt: number; initialMetadata?: { badge?: string; desc?: string; home?: string; title?: string | … | …[]; type?: "list" | "ranking" }; patch: { metadata?: { badge?: string; desc?: string; home?: string; title?: string | …[]; type?: "list" | "ranking" }; params?: Record<string, unknown> }; provider: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; sourceId: string; workerId: string; historyWorkerId?: string }
 ```
 
 - `input.boardId`: Board identifier. Board names are not unique: resolve with board.list first.
@@ -294,7 +295,7 @@ await client.actions.liveCard.readSnapshot(input: { cardId: string })
 
 ```ts
 await client.actions.liveCard.resetMetadata(input: { cardId: string })
-// => { cardId: string; createdAt: number; patch: { metadata?: { badge?: string; desc?: string; home?: string; title?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; provider: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; sourceId: string; workerId: string; historyWorkerId?: string }
+// => { cardId: string; createdAt: number; initialMetadata?: { badge?: string; desc?: string; home?: string; title?: string | … | …[]; type?: "list" | "ranking" }; patch: { metadata?: { badge?: string; desc?: string; home?: string; title?: string | …[]; type?: "list" | "ranking" }; params?: Record<string, unknown> }; provider: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; sourceId: string; workerId: string; historyWorkerId?: string }
 ```
 
 - `input.cardId`: LiveCard identifier.
@@ -305,7 +306,7 @@ await client.actions.liveCard.resetMetadata(input: { cardId: string })
 
 ```ts
 await client.actions.liveCard.resetParams(input: { cardId: string })
-// => { cardId: string; createdAt: number; patch: { metadata?: { badge?: string; desc?: string; home?: string; title?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; provider: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; sourceId: string; workerId: string; historyWorkerId?: string }
+// => { cardId: string; createdAt: number; initialMetadata?: { badge?: string; desc?: string; home?: string; title?: string | … | …[]; type?: "list" | "ranking" }; patch: { metadata?: { badge?: string; desc?: string; home?: string; title?: string | …[]; type?: "list" | "ranking" }; params?: Record<string, unknown> }; provider: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; sourceId: string; workerId: string; historyWorkerId?: string }
 ```
 
 - `input.cardId`: LiveCard identifier.
@@ -316,7 +317,7 @@ await client.actions.liveCard.resetParams(input: { cardId: string })
 
 ```ts
 await client.actions.liveCard.takeover(input: { cardId: string; expectedWorkerId: string; workerId: string })
-// => { cardId: string; createdAt: number; patch: { metadata?: { badge?: string; desc?: string; home?: string; title?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; provider: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; sourceId: string; workerId: string; historyWorkerId?: string }
+// => { cardId: string; createdAt: number; initialMetadata?: { badge?: string; desc?: string; home?: string; title?: string | … | …[]; type?: "list" | "ranking" }; patch: { metadata?: { badge?: string; desc?: string; home?: string; title?: string | …[]; type?: "list" | "ranking" }; params?: Record<string, unknown> }; provider: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; sourceId: string; workerId: string; historyWorkerId?: string }
 ```
 
 - `input.cardId`: LiveCard identifier.

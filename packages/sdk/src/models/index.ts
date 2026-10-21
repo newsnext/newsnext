@@ -16,4 +16,6 @@ export * from "./radar.js"
 export * from "./service.js"
 export * from "./source.js"
 
+export * from "./text.js"
+
 export * from "./util.js"

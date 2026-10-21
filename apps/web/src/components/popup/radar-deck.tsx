@@ -14,7 +14,7 @@ import { PhArrowCircleLeft, PhCircleDashed, PhPlusCircle } from "@/components/ic
 import { LiveCard } from "@/components/live-card"
 import { useAsyncAction } from "@/hooks/use-async-action"
 import { useI18n } from "@/hooks/use-i18n"
-import { createRadarLiveCard } from "@/lib/radar"
+import { createRadarLiveCard, createRadarLiveCardInput } from "@/lib/radar"
 import { mergeLiveCardPatch } from "@/lib/source"
 import { boardsAtom, createLiveCardAtom } from "@/store/board"
 import { currentBoardIdAtom } from "@/store/settings"
@@ -323,11 +323,7 @@ function RadarDeckContent({
     await runCreate(async () => {
       const result = await createLiveCard({
         boardId: targetBoardId,
-        sourceId: activeSuggestion.sourceId,
-        patch: mergeLiveCardPatch(
-          activeSuggestion.patch,
-          draftPatches[activeSuggestion.id] ?? {},
-        ),
+        ...createRadarLiveCardInput(activeSuggestion, draftPatches[activeSuggestion.id]),
       })
       setIsCreated(true)
       launchRadarConfetti({

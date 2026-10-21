@@ -1,7 +1,7 @@
 import type { ResolvedRadarSuggestion } from "./matcher"
 import { describe, expect, it } from "vitest"
-import { applySourceSnapshot } from "@/lib/source/live-cards"
-import { createRadarLiveCard } from "./radar-live-card"
+import { applySourceDescriptor, applySourceLoaderMetadata } from "@/lib/source/live-cards"
+import { createRadarLiveCard, createRadarLiveCardInput } from "./radar-live-card"
 
 describe("createRadarLiveCard", () => {
   it("preserves Radar metadata when a Source snapshot arrives", () => {
@@ -31,9 +31,20 @@ describe("createRadarLiveCard", () => {
     }
     const liveCard = createRadarLiveCard(suggestion)
 
-    expect(applySourceSnapshot(liveCard, suggestion.source)).toMatchObject({
+    expect(applySourceDescriptor(liveCard, suggestion.source)).toMatchObject({
       metadata: { title: "Radar title" },
-      metadataValue: { title: "Radar title" },
+      initialMetadata: { title: "Radar title" },
+      metadataValue: {},
     })
+    expect(applySourceLoaderMetadata(liveCard, { title: "Loader title" }).metadata.title).toBe("Loader title")
+
+    const draft = { metadata: { title: "User title" } }
+    expect(createRadarLiveCardInput(suggestion, draft)).toEqual({
+      sourceId: suggestion.sourceId,
+      initialMetadata: suggestion.patch.metadata,
+      patch: { params: undefined, ...draft },
+    })
+    expect(applySourceLoaderMetadata(createRadarLiveCard(suggestion, draft), { title: "Loader title" }).metadata.title).toBe("User title")
+    expect(createRadarLiveCardInput(suggestion, { params: { username: "other" } }).initialMetadata).toBeUndefined()
   })
 })

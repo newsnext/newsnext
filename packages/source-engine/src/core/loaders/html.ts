@@ -1,4 +1,4 @@
-import type { HtmlField, HtmlFieldConfig, HtmlTraversal, NewsItem, SourceLoaderOutput, SourcePresentationMetadata, SourceTemplateVars } from "@newsnext/sdk/models"
+import type { HtmlField, HtmlFieldConfig, HtmlTraversal, NewsItem, SourceLoaderOutput, SourcePresentationMetadata, SourceTemplateVars, SourceTextPart } from "@newsnext/sdk/models"
 import type { HtmlLoaderOptions } from "@newsnext/sdk/source"
 import type { LoaderContext } from "@newsnext/source-engine/types"
 import type * as cheerio from "cheerio/slim"
@@ -98,7 +98,15 @@ function collectFieldEntries(fields: HtmlLoaderOptions["fields"]): FieldEntry[] 
 
 function collectMetadataEntries(metadata: HtmlLoaderOptions["metadata"]): FieldEntry[] {
   return Object.entries(metadata ?? {}).flatMap(([key, field]) => (
-    field === undefined ? [] : [createFieldEntry([key], field)]
+    field === undefined
+      ? []
+      : Array.isArray(field)
+        ? field.flatMap((part, index) => {
+            const text = typeof part === "string" ? { template: part } : part.text
+            if (text === undefined) throw new TypeError("Loader title parts require text; item references belong in annotations")
+            return [createFieldEntry([key, String(index), "text"], text)]
+          })
+        : [createFieldEntry([key], field)]
   ))
 }
 
@@ -342,6 +350,13 @@ function resolveHtmlMetadata(
     collectMetadataEntries(metadata),
     context,
   )
+  if (Array.isArray(metadata.title)) {
+    resolved.title = metadata.title.flatMap((part, index): (string | SourceTextPart)[] => {
+      const text = getPath(resolved, ["title", String(index), "text"])
+      if (text === undefined || text === null || text === "") return []
+      return [typeof part === "string" ? String(text) : { ...part, text: String(text) }]
+    })
+  }
   return normalizeLoaderMetadata(resolved)
 }
 

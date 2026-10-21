@@ -1,3 +1,4 @@
+import type { SourceText } from "@newsnext/sdk/models"
 import type { NewsItem } from "@/typings/source"
 import { VirtualList } from "@newsnext/ui/components/virtual-list"
 import { cn } from "@newsnext/ui/lib/utils"
@@ -8,7 +9,7 @@ import { TimelineRail } from "./timeline-rail"
 
 interface Props {
   items: NewsItem[]
-  annotations?: string[]
+  annotations?: SourceText[]
   markScale?: number
   scrollElement: HTMLDivElement | null
   times: readonly number[]

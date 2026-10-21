@@ -3,9 +3,10 @@ import type { LoaderRequestOptions, SourceAnnotationFormatter, SourceConfig, Sou
 import type { LoaderContext, RuntimeSource } from "@newsnext/source-engine/types"
 
 import type { CompiledSourceRequest } from "./request-templates"
-import type { CompiledSourceTemplate } from "./template"
-
+import type { CompiledText } from "./text"
+import { isSourceText } from "@newsnext/sdk/models"
 import { createDefu } from "defu"
+
 import {
   parseSourceBaseUrl,
   resolveSourceLoaderResultUrls,
@@ -31,13 +32,13 @@ import { parseSourceParamValue, validateSourceParamDefinitions } from "./params"
 import { validateRadarRules } from "./radar"
 import { compileSourceRequest } from "./request-templates"
 import {
-  compileSourceTemplate,
   createSourceTemplateScope,
   isTemplate,
 } from "./template"
+import { compileText } from "./text"
 
 interface CompiledSourceTemplates {
-  annotation: CompiledSourceTemplate | SourceAnnotationFormatter | undefined
+  annotation: CompiledText | SourceAnnotationFormatter | undefined
   request: CompiledSourceRequest | undefined
 }
 
@@ -46,7 +47,10 @@ function compileSourceTemplates(
   config: SourceConfig,
 ): CompiledSourceTemplates {
   validateSourceMetadataTemplates(config.metadata, `${sourceId}.metadata`)
-  const annotation = compileSourceAnnotation(sourceId, config.loader.annotation)
+  const declaration = config.loader.annotation
+  const annotation = declaration === undefined || typeof declaration === "function"
+    ? declaration
+    : compileText(declaration, `${sourceId}.loader.annotation`)
 
   const { loader } = config
   const request = loader.type === "custom"
@@ -76,27 +80,15 @@ function compileSourceTemplates(
   return { annotation, request }
 }
 
-function compileSourceAnnotation(
-  sourceId: string,
-  value: unknown,
-): CompiledSourceTemplate | SourceAnnotationFormatter | undefined {
-  if (value === undefined) return undefined
-  if (typeof value === "function") return value as SourceAnnotationFormatter
-  if (typeof value !== "string" || value.trim().length === 0) {
-    throw new TypeError(`${sourceId}.loader.annotation must be a non-empty string or a function`)
-  }
-  return compileSourceTemplate(value, {
-    location: `${sourceId}.loader.annotation`,
-    slot: "annotation",
-  })
-}
-
 function validateSourceMetadataTemplates(
   metadata: SourceConfig["metadata"],
   location: string,
 ): void {
+  if (metadata?.title !== undefined && !isSourceText(metadata.title)) {
+    throw new TypeError(`${location}.title must contain complete text parts`)
+  }
   for (const [key, value] of Object.entries(metadata ?? {})) {
-    if (typeof value === "string" && isTemplate(value)) {
+    if ((typeof value === "string" && isTemplate(value)) || (Array.isArray(value) && value.some(part => isTemplate(typeof part === "string" ? part : part.text)))) {
       throw new TypeError(
         `Source templates are not allowed at ${location}.${key}; use a Radar metadata patch for dynamic values`,
       )
@@ -105,6 +97,12 @@ function validateSourceMetadataTemplates(
 }
 
 function validateJsonFieldExpressions(value: unknown, location: string): void {
+  if (Array.isArray(value)) {
+    value.forEach((part, index) => {
+      if (typeof part !== "string") validateJsonFieldExpressions(part, `${location}.${index}`)
+    })
+    return
+  }
   if (typeof value === "string") {
     validateJsonExpressionAt(value, location)
     return
@@ -122,6 +120,7 @@ function validateJsonFieldExpressions(value: unknown, location: string): void {
   }
 
   for (const [key, child] of Object.entries(value)) {
+    if (key === "field") continue
     validateJsonFieldExpressions(child, `${location}.${key}`)
   }
 }
@@ -242,7 +241,7 @@ export function resolveSourceVersion(value: unknown, location: string): number {
 function withValidatedLoaderResult<TParams extends SourceParamSchemaMap>(
   loader: SourceLoaderDefinition<TParams>,
   baseUrl: string | undefined,
-  annotation: CompiledSourceTemplate | SourceAnnotationFormatter | undefined,
+  annotation: CompiledText | SourceAnnotationFormatter | undefined,
 ): SourceLoader<TParams> {
   return async (params, context) => {
     const result = validateSourceLoaderOutput(await loader(params, context), baseUrl)

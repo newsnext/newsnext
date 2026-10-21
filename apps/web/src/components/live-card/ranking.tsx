@@ -1,3 +1,4 @@
+import type { SourceText } from "@newsnext/sdk/models"
 import type { RankingHistorySource } from "@/lib/ranking-history"
 import type { NewsItem } from "@/typings/source"
 import { VirtualList } from "@newsnext/ui/components/virtual-list"
@@ -8,7 +9,7 @@ import { NewsItemLink, NewsItemSummary } from "./news-item-common"
 
 interface Props {
   items: NewsItem[]
-  annotations?: string[]
+  annotations?: SourceText[]
   rankingHistory?: RankingHistorySource
   markScale?: number
   scrollElement: HTMLDivElement | null

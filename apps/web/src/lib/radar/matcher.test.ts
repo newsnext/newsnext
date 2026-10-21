@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { createRadarMatcher, getRadarSuggestions } from "./matcher"
 import { getRadarPageQueryKey } from "./page-query"
 
@@ -685,4 +685,37 @@ describe("getRadarSuggestions", () => {
       ],
     )).toEqual([])
   })
+})
+
+it("preserves semantic title parts through Radar page extraction", () => {
+  const sources: Parameters<typeof getRadarSuggestions>[1] = [{
+    id: "test:composed",
+    radar: [{ id: "profile", match: { hosts: ["example.com"], paths: ["/user"] }, patch: { metadata: {
+      title: [{ field: "author.name", text: { select: "h1" } }, { text: "Latest" }],
+    } } }],
+  }]
+  const matcher = createRadarMatcher(sources)
+  const context = { url: "https://example.com/user" }
+  const queries = matcher.getPageQueries(context)
+  expect(queries).toHaveLength(1)
+  const pageSelections = { [getRadarPageQueryKey(queries[0]!)]: "Alice" }
+  expect(matcher.getSuggestions({ ...context, pageSelections })[0]?.patch.metadata?.title)
+    .toEqual([{ field: "author.name", text: "Alice" }, { text: "Latest" }])
+})
+
+it("rejects Radar title parts without a generated value", () => {
+  const sources = [{
+    id: "test:references",
+    radar: [{ id: "profile", match: { hosts: ["example.com"], paths: ["/user"] }, patch: { metadata: {
+      title: [{ field: "author.name" }, "Latest"],
+    } } }],
+  }]
+  const error = vi.spyOn(console, "error").mockImplementation(() => {})
+  try {
+    const matcher = createRadarMatcher(sources as unknown as Parameters<typeof getRadarSuggestions>[1])
+    expect(matcher.getSuggestions({ url: "https://example.com/user" })).toEqual([])
+    expect(error).toHaveBeenCalled()
+  } finally {
+    error.mockRestore()
+  }
 })

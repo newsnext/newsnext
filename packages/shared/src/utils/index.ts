@@ -47,3 +47,5 @@ export function hashString(value: string): string {
 
   return (hash >>> 0).toString(36)
 }
+
+export * from "./text"

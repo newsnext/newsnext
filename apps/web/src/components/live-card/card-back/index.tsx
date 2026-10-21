@@ -2,6 +2,7 @@ import type { CardDragHandleRef } from "@/components/card-shell/card-header"
 import type { SourceParamValidationState } from "@/components/card-shell/settings/parameter-settings"
 import type { LiveCardMetadata } from "@/lib/source"
 import type { LiveCardViewModel } from "@/typings/source"
+import { sourceText } from "@newsnext/sdk/models"
 import { useState } from "react"
 import { CardBackContent, CardShell } from "@/components/card-shell"
 import { CardHeader, CardHeaderActionButton } from "@/components/card-shell/card-header"
@@ -48,7 +49,7 @@ export function LiveCardBack({
   const { provider } = source
   const { badge, desc, home, title } = source.metadata
   const [previewMetadata, setPreviewMetadata] = useState<LiveCardMetadata | null>(null)
-  const previewTitle = previewMetadata?.title ?? title
+  const previewTitle = sourceText(previewMetadata?.title ?? title)
   const previewBadge = previewMetadata?.badge ?? badge
   const previewDesc = previewMetadata?.desc ?? desc
   const previewHome = previewMetadata?.home ?? home

@@ -42,6 +42,7 @@ describe("source base URL", () => {
 
     const output: SourceLoaderResult = {
       items: [],
+      annotations: [],
       metadata: {
         badge: "/account.png",
         home: "/account",
@@ -50,6 +51,7 @@ describe("source base URL", () => {
     }
     expect(resolveSourceLoaderResultUrls(output, "https://example.com/")).toEqual({
       items: [],
+      annotations: [],
       metadata: {
         badge: "https://example.com/account.png",
         home: "https://example.com/account",
