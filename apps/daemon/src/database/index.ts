@@ -6,7 +6,7 @@ import type { Search } from "./search.ts"
 import { Buffer } from "node:buffer"
 import { existsSync } from "node:fs"
 import { basename, dirname, join } from "node:path"
-import { and, asc, eq, gte, inArray, isNotNull, lte, min, notLike } from "drizzle-orm"
+import { and, asc, eq, gte, inArray, isNotNull, lte, min, notLike, sql } from "drizzle-orm"
 import { canonicalJson, safeInteger } from "../identity.ts"
 import { acquireWriter, connect, initializeHistory, SCHEMA_VERSION, writeTransaction } from "./connection.ts"
 import { queryHistory, retainSourceLoad } from "./history.ts"
@@ -114,8 +114,12 @@ export class Database {
 
   async rankingPositions(card: WorkspaceLiveCard, version: number, params: Json, url: string, since: number) {
     const db = this.historyRead.db
-    const contentIds = db.select({ id: contents.id }).from(contents).innerJoin(items, eq(items.id, contents.itemId)).where(and(eq(items.providerId, datasets.providerId), eq(items.url, url)))
-    return db.select({ observedAt: observations.observedAt, position: min(snapshotItems.position) }).from(datasets).innerJoin(observations, eq(observations.datasetId, datasets.id)).leftJoin(snapshotItems, and(eq(snapshotItems.snapshotId, observations.snapshotId), inArray(snapshotItems.contentId, contentIds))).where(and(eq(datasets.workerId, card.historyWorkerId ?? card.workerId), eq(datasets.sourceId, card.sourceId), eq(datasets.sourceVersion, version), eq(datasets.paramsJson, canonicalJson(params)), eq(observations.kind, "ranking"), gte(observations.observedAt, since))).groupBy(observations.id).orderBy(asc(observations.observedAt))
+    // Resolve each snapshot entry by primary key; a correlated content-ID subquery
+    // rescans history_contents for every position and blocks the daemon event loop.
+    return db.select({
+      observedAt: observations.observedAt,
+      position: min(sql<number>`CASE WHEN ${items.id} IS NOT NULL THEN ${snapshotItems.position} END`).mapWith(Number),
+    }).from(datasets).innerJoin(observations, eq(observations.datasetId, datasets.id)).leftJoin(snapshotItems, eq(snapshotItems.snapshotId, observations.snapshotId)).leftJoin(contents, eq(contents.id, snapshotItems.contentId)).leftJoin(items, and(eq(items.id, contents.itemId), eq(items.providerId, datasets.providerId), eq(items.url, url))).where(and(eq(datasets.workerId, card.historyWorkerId ?? card.workerId), eq(datasets.sourceId, card.sourceId), eq(datasets.sourceVersion, version), eq(datasets.paramsJson, canonicalJson(params)), eq(observations.kind, "ranking"), gte(observations.observedAt, since))).groupBy(observations.id).orderBy(asc(observations.observedAt))
   }
 
   async collectionState() {

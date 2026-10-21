@@ -63,6 +63,31 @@ it("history preserves ranking, absent/null stats, content reuse and reopen", asy
   }
 })
 
+it("ranking history preserves gaps, content revisions and dataset boundaries", async ({ db }) => {
+  const card = { ...searchCards([{}])[0]!, workerId: "current-worker", historyWorkerId: "worker" }
+  await db.retain("worker", retained(1000, [{ url: "a", title: "Original" }, { url: "b", title: "Other" }]))
+  await db.retain("worker", retained(2000, [{ url: "b", title: "Other" }]))
+  await db.retain("worker", retained(3000, [{ url: "b", title: "Other" }, { url: "a", title: "Updated" }]))
+  await db.retain("worker", retained(4000, []))
+  await db.retain("worker", retained(5000, [{ url: "a", title: "Other params" }], { stream: "other" }))
+  await db.retain("other-worker", retained(6000, [{ url: "a", title: "Other worker" }]))
+  const versioned = retained(7000, [{ url: "a", title: "Other version" }])
+  versioned.result.source.version = 2
+  await db.retain("worker", versioned)
+  const otherProvider = retained(8000, [{ url: "a", title: "Other provider" }])
+  otherProvider.result.source.id = "other:ranking"
+  await db.retain("worker", otherProvider)
+  const positions = [
+    { observedAt: 1000, position: 1 },
+    { observedAt: 2000, position: null },
+    { observedAt: 3000, position: 2 },
+    { observedAt: 4000, position: null },
+  ]
+  expect(await db.rankingPositions(card, 1, {}, "a", 0)).toStrictEqual(positions)
+  expect(await db.rankingPositions(card, 1, {}, "a", 2000)).toStrictEqual(positions.slice(1))
+  expect(await db.rankingPositions(card, 1, {}, "missing", 0)).toStrictEqual(positions.map(point => ({ ...point, position: null })))
+})
+
 it("failed retention rolls back all tables, including search indexes", async ({ db }) => {
   await expect(db.retain("worker", retained(1000, [{ url: "a", title: "模型新闻" }, { title: "missing URL" }]))).rejects.toThrow(/URL/)
   const result = await db.inspect()

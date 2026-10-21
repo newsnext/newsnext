@@ -67,15 +67,17 @@ export async function searchHistory(db: Orm, cards: WorkspaceLiveCard[], search:
   }).from(fts ? filtered.table : searchItems)
     .innerJoin(scope.table, eq(fts ? filtered.table.logicalStreamKey : searchItems.logicalStreamKey, scope.table.logicalStreamKey)).where(fts ? undefined : predicate))
   const dedup = search.deduplicateBy
+  const customDedup = dedup !== undefined && dedup !== "url"
   let dedupValue: SQL<string | null> = dedup === "url" ? sql`${candidates.table.url}` : sql`NULL`
-  if (dedup !== undefined && dedup !== "url") {
+  if (customDedup) {
     const path = `$.${JSON.stringify(dedup)}`
     const value = db.select({ value: sql<string | null>`CASE WHEN json_type(${searchItems.valueJson}, ${path}) IS NULL THEN NULL ELSE json_quote(json_extract(${searchItems.valueJson}, ${path})) END` })
       .from(searchItems)
       .where(eq(rowId, candidates.table.searchId))
     dedupValue = sql`(${value.getSQL()})`
   }
-  const matches = searchCte(db, "matches", db.select({ ...getColumns(candidates.table), dedupValue: dedupValue.as("dedup_value") }).from(candidates.table))
+  // Materialize custom keys so window partitioning does not repeat JSON lookups.
+  const matches = searchCte(db, "matches", db.select({ ...getColumns(candidates.table), dedupValue: dedupValue.as("dedup_value") }).from(candidates.table), customDedup)
   const partition = dedup === undefined
     ? sql`${matches.table.scopeIndex}, ${matches.table.url}`
     : dedup === "url"
