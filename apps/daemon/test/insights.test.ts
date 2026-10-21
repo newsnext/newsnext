@@ -1,7 +1,9 @@
+import { Database as SQLite } from "bun:sqlite"
 import { rm, symlink } from "node:fs/promises"
 import { join } from "node:path"
 import { expect, it } from "vitest"
 import { startDaemon } from "../src/daemon.ts"
+import { cachePath } from "../src/database/paths.ts"
 import { rpcCall } from "../src/ipc.ts"
 import { fixture, write } from "./helpers.ts"
 
@@ -20,7 +22,12 @@ it("insight protection coalesces, preserves stale snapshots and resolves paramet
     const updated = await rpcCall(endpoint, "insights.data", query) as NonNullable<typeof first>
     expect(updated.queries.feed.items[0]!.value.title).toBe("Second")
     expect(await rpcCall(endpoint, "insights.data", query)).toStrictEqual(updated)
-    await daemon.database.cache!.client.run("UPDATE cache_entries SET expires_at = 0 WHERE namespace = 'insight-snapshot:'")
+    const cache = new SQLite(cachePath(daemon.database.path))
+    try {
+      cache.run("UPDATE cache_entries SET expires_at = 0 WHERE namespace = 'insight-snapshot:'")
+    } finally {
+      cache.close()
+    }
     expect(await rpcCall(endpoint, "insights.readSnapshot", query)).toStrictEqual(updated)
     await expect(rpcCall(endpoint, "insights.data", { ...query, params: { limit: 99 } })).rejects.toThrow(/parameter/)
     await expect(rpcCall(endpoint, "insights.data", { ...query, params: { typo: 10 } })).rejects.toThrow(/Unknown Insight parameter/)

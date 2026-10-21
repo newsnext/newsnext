@@ -7,12 +7,13 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { sql } from "drizzle-orm"
 import { it as baseIt, expect } from "vitest"
-import { SCHEMA_VERSION } from "../src/database/connection.ts"
+import { connect, SCHEMA_VERSION, writeTransaction } from "../src/database/connection.ts"
 import { Database } from "../src/database/index.ts"
+import { cachePath } from "../src/database/paths.ts"
 import { collectionPolicies } from "../src/database/tables.ts"
 import { fingerprintStoredJson } from "../src/identity.ts"
 
-const it = baseIt.extend<{ path: string, db: Database }>({
+const it = baseIt.extend<{ path: string, db: Database, history: Awaited<ReturnType<typeof connect>>, cache: Awaited<ReturnType<typeof connect>> }>({
   path: async ({ task: _task }, use) => {
     const root = await mkdtemp(join(tmpdir(), "newsnext-js-test-"))
     try {
@@ -29,12 +30,28 @@ const it = baseIt.extend<{ path: string, db: Database }>({
       await db.close()
     }
   },
+  history: async ({ db }, use) => {
+    const history = await connect(db.path)
+    try {
+      await use(history)
+    } finally {
+      history.client.close()
+    }
+  },
+  cache: async ({ db }, use) => {
+    const cache = await connect(cachePath(db.path))
+    try {
+      await use(cache)
+    } finally {
+      cache.client.close()
+    }
+  },
 })
 export const retained = (time: number, items: JsonObject[], params: JsonObject = {}): RetainedLoad => ({ fetchedAt: time, params, result: { items, metadata: { type: "ranking" }, source: { id: "test:ranking", version: 1 } } })
 
 const searchCards = (params: JsonObject[]): WorkspaceLiveCard[] => params.map((params, index) => ({ cardId: `scope-${index}`, workerId: "worker", sourceId: "test:ranking", createdAt: 1, provider: null, patch: { params } }))
 
-it("history preserves ranking, absent/null stats, content reuse and reopen", async ({ db, path }) => {
+it("history preserves ranking, absent/null stats, content reuse and reopen", async ({ history, db, path }) => {
   const first = retained(1000, [{ url: "a", title: "模型新闻", stats: null }, { url: "b", title: "Other" }])
   expect(await db.retain("worker", first)).toBe(true)
   expect(await db.retain("worker", first)).toBe(false)
@@ -52,7 +69,7 @@ it("history preserves ranking, absent/null stats, content reuse and reopen", asy
   expect(diff.diff.moved).toHaveLength(2)
   expect(diff.diff.updated).toHaveLength(2)
   expect(diff.diff.updated.map(item => item.changedFields)).toStrictEqual([["stats"], ["stats"]])
-  const counts = await db.history.db.get<{ contents: number, snapshots: number }>(sql`SELECT (SELECT count(*) FROM history_contents) contents, (SELECT count(*) FROM history_snapshots) snapshots`)
+  const counts = await history.db.get<{ contents: number, snapshots: number }>(sql`SELECT (SELECT count(*) FROM history_contents) contents, (SELECT count(*) FROM history_snapshots) snapshots`)
   expect(counts!.contents).toBe(2)
   expect(counts!.snapshots).toBe(2)
   const reopened = await Database.open(path, { readonly: true })
@@ -95,10 +112,10 @@ it("failed retention rolls back all tables, including search indexes", async ({ 
   expect(await db.search(searchCards([{}, { stream: "other" }]), { keyword: "模型新闻", limit: 50 })).toStrictEqual({ items: [] })
 })
 
-it("comparison treats equivalent stored numbers as unchanged", async ({ db }) => {
+it("comparison treats equivalent stored numbers as unchanged", async ({ history, db }) => {
   await db.retain("worker", retained(1000, [{ url: "a", title: "A", stats: { views: 2010 } }]))
   const json = "{\"views\":2010.0}"
-  await db.history.client.query("UPDATE history_metrics SET value_json = ?, fingerprint = ?").run(json, fingerprintStoredJson("history-metrics", json))
+  await history.client.query("UPDATE history_metrics SET value_json = ?, fingerprint = ?").run(json, fingerprintStoredJson("history-metrics", json))
   await db.retain("worker", retained(2000, [{ url: "a", title: "A", stats: { views: 2010 } }]))
   const dataset = (await db.query({ type: "datasets" })).datasets[0]!
   const compared = await db.query({ type: "compare", datasetId: dataset.id, before: 1000, after: 2000 })
@@ -117,8 +134,55 @@ it("concurrent writes own separate transactions and preserve counts", async ({ d
   expect(page.nextCursor).toBe(1004)
 })
 
-it("nested native Drizzle savepoints roll back the entire failed child", async ({ db }) => {
-  db.transaction((tx) => {
+it("a blocked database write leaves the main event loop responsive", async ({ db, history }) => {
+  history.client.exec("BEGIN IMMEDIATE")
+  let settled = false
+  const writing = db.retain("worker", retained(1000, [{ url: "a", title: "Committed" }])).then(
+    value => ({ value }),
+    error => ({ error }),
+  ).finally(() => {
+    settled = true
+  })
+  try {
+    await new Promise(resolve => setTimeout(resolve, 30))
+    expect(settled, "The main-thread timer must run while SQLite waits for the write lock").toBe(false)
+  } finally {
+    history.client.exec("COMMIT")
+  }
+  expect(await writing).toStrictEqual({ value: true })
+})
+
+it("shutdown drains accepted history, cache and policy writes before releasing ownership", async ({ db, path }) => {
+  const writes = Array.from({ length: 12 }, (_, i) => db.retain("worker", retained(1000 + i, [{ url: "a", title: `Item ${i}` }])))
+  const cacheWrite = db.putCache("test", [{ key: "saved", value: true }])
+  const policies = new Map<string, JsonObject>([["stream", { next_run_at: 42 }]])
+  const policyWrite = db.saveCollection(policies, new Map([["request", "stream"]]))
+  const closing = db.close()
+  await expect(db.query({ type: "datasets" })).rejects.toThrow(/closed/)
+  expect(await Promise.all(writes)).toStrictEqual(Array.from({ length: 12 }).fill(true))
+  await Promise.all([cacheWrite, policyWrite, closing, db.close()])
+  const reopened = await Database.open(path)
+  try {
+    expect((await reopened.query({ type: "datasets" })).datasets[0]!.observationCount).toBe(12)
+    expect((await reopened.getCache("test", ["saved"])).entries.saved!.value).toBe(true)
+    expect(await reopened.collectionState()).toStrictEqual({ policies, bindings: new Map([["request", "stream"]]) })
+  } finally {
+    await reopened.close()
+  }
+})
+
+it("uncloneable writes release capacity and cache keys retain safe lookup semantics", async ({ db }) => {
+  const invalid = [{ key: "invalid", value: (() => {}) as unknown as JsonObject }]
+  for (let i = 0; i < 3; i++) await expect(db.putCache("test", invalid)).rejects.toMatchObject({ name: "DataCloneError" })
+  await db.putCache("test", [{ key: "__proto__", value: true }])
+  const { entries } = await db.getCache("test", ["__proto__", "toString"])
+  expect(Object.getOwnPropertyDescriptor(entries, "__proto__")!.value.value).toBe(true)
+  expect(entries.toString).toBeUndefined()
+  expect(Object.getPrototypeOf(entries)).toBeNull()
+})
+
+it("nested native Drizzle savepoints roll back the entire failed child", async ({ history }) => {
+  writeTransaction(history.client, (tx) => {
     tx.insert(collectionPolicies).values({ streamKey: "root", stateJson: "{}" }).run()
     expect(() => tx.transaction((child) => {
       child.insert(collectionPolicies).values({ streamKey: "child", stateJson: "{}" }).run()
@@ -128,7 +192,7 @@ it("nested native Drizzle savepoints roll back the entire failed child", async (
       })
     })).toThrow(/rollback/)
   })
-  expect((await db.history.db.select().from(collectionPolicies)).map(row => row.streamKey)).toStrictEqual(["root"])
+  expect((await history.db.select().from(collectionPolicies)).map(row => row.streamKey)).toStrictEqual(["root"])
 })
 
 it("trigram FTS and short-term scans retains exact punctuation, order and one-character matches", async ({ db }) => {
@@ -141,14 +205,14 @@ it("trigram FTS and short-term scans retains exact punctuation, order and one-ch
   expect((await db.search(cards, { limit: 50, keyword: "hello", fullText: true })).items.map(item => item.value.url)).toStrictEqual(["d"])
 })
 
-it("cache TTL and cleanup retain expired Insight snapshots", async ({ db }) => {
+it("cache TTL and cleanup retain expired Insight snapshots", async ({ cache, db }) => {
   await db.putCache("insight-snapshot:test", [{ key: "old", value: null }], 1, 1)
   await db.putCache("normal", [{ key: "old", value: "expired" }], 1, 1)
   await db.putCache("normal", [{ key: "__proto__", value: { ok: true } }])
   expect((await db.getCache("normal", ["old"])).entries.old).toBeUndefined()
   expect(Object.getOwnPropertyDescriptor((await db.getCache("normal", ["__proto__"])).entries, "__proto__")!.value.value).toStrictEqual({ ok: true })
   expect((await db.getCache("insight-snapshot:test", ["old"], true)).entries.old!.value).toBeNull()
-  const rows = await db.cache!.client.query("SELECT namespace FROM cache_entries").all()
+  const rows = await cache.client.query("SELECT namespace FROM cache_entries").all()
   expect(rows).toHaveLength(2)
 })
 
@@ -178,18 +242,18 @@ it("search filtering preserves repeated scopes, deduplication, time bounds and p
   expect(urls((await db.search(cards, { ...query, deduplicateBy: "title", descending: false, from: time + 1, to: time + 2 })).items)).toStrictEqual([["scope-0", "one"], ["scope-2", "shared"]])
 })
 
-it("schema mismatch fails closed without mutating version", async ({ db, path }) => {
+it("schema mismatch fails closed without mutating version", async ({ history, path }) => {
   for (const version of [17, 18, 19, 21]) {
-    await db.history.client.query("UPDATE schema_metadata SET version = ?").run(version)
+    await history.client.query("UPDATE schema_metadata SET version = ?").run(version)
     await expect(Database.open(path, { readonly: true })).rejects.toThrow(new RegExp(`version ${version}`))
-    expect((await db.history.client.query<{ version: number }, []>("SELECT version FROM schema_metadata").get())!.version).toBe(version)
+    expect((await history.client.query<{ version: number }, []>("SELECT version FROM schema_metadata").get())!.version).toBe(version)
   }
-  db.history.client.query("UPDATE schema_metadata SET version = ?").run(SCHEMA_VERSION)
+  history.client.query("UPDATE schema_metadata SET version = ?").run(SCHEMA_VERSION)
 })
 
-it("history readers see committed data while the writer transaction is open", async ({ db }) => {
+it("history readers see committed data while the writer transaction is open", async ({ history, db }) => {
   await db.retain("worker", retained(1000, [{ url: "a", title: "Original" }]))
-  db.history.client.exec("BEGIN IMMEDIATE; UPDATE history_datasets SET observation_count = 99")
+  history.client.exec("BEGIN IMMEDIATE; UPDATE history_datasets SET observation_count = 99")
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const reading = await Promise.race([db.query({ type: "datasets" }), new Promise<never>((_resolve, reject) => {
@@ -198,21 +262,21 @@ it("history readers see committed data while the writer transaction is open", as
     expect(reading.datasets[0]!.observationCount).toBe(1)
   } finally {
     clearTimeout(timer)
-    db.history.client.exec("COMMIT")
+    history.client.exec("COMMIT")
   }
   expect((await db.query({ type: "datasets" })).datasets[0]!.observationCount).toBe(99)
 })
 
-it("background search readers recover from errors and observe committed writes", async ({ db }) => {
+it("background search readers recover from errors and observe committed writes", async ({ history, db }) => {
   const cards = searchCards([{}])
   await db.retain("worker", retained(1000, [{ url: "a", title: "Original" }]))
   expect((await db.search(cards, { keyword: "", limit: 50 })).items[0]!.value.title).toBe("Original")
   await expect(db.search(cards, { limit: 0 })).rejects.toThrow(/limit/)
-  db.history.client.exec(`BEGIN IMMEDIATE; UPDATE history_search_items SET title_folded = 'changed', value_json = '{"title":"Changed","url":"a"}'`)
+  history.client.exec(`BEGIN IMMEDIATE; UPDATE history_search_items SET title_folded = 'changed', value_json = '{"title":"Changed","url":"a"}'`)
   try {
     expect((await db.search(cards, { keyword: "", limit: 50 })).items[0]!.value.title).toBe("Original")
   } finally {
-    db.history.client.exec("COMMIT")
+    history.client.exec("COMMIT")
   }
   const results = await Promise.all(Array.from({ length: 8 }, () => db.search(cards, { keyword: "changed", limit: 50 })))
   expect.assert(results.every(result => result.items[0]!.value.title === "Changed"))
@@ -235,7 +299,7 @@ it("large scoped searches leave the event loop responsive", async ({ db }) => {
   }
 })
 
-it("fTS triggers preserve updates, deletes and quoted Unicode substrings", async ({ db }) => {
+it("fTS triggers preserve updates, deletes and quoted Unicode substrings", async ({ history, db }) => {
   const cards = searchCards([{}, { stream: "other" }])
   const title = "模型\"新闻😀"
   await db.retain("worker", retained(1000, [{ url: "a", title }]))
@@ -245,7 +309,7 @@ it("fTS triggers preserve updates, deletes and quoted Unicode substrings", async
   await db.retain("worker", retained(2000, [{ url: "a", title: "Changed headline" }]))
   expect((await db.search(cards, { keyword: "型\"新", limit: 10 })).items).toHaveLength(0)
   expect((await db.search(cards, { keyword: "changed", limit: 10 })).items).toHaveLength(1)
-  db.history.client.run("DELETE FROM history_search_items")
+  history.client.run("DELETE FROM history_search_items")
   expect((await db.search(cards, { keyword: "changed", limit: 10 })).items).toHaveLength(0)
 })
 

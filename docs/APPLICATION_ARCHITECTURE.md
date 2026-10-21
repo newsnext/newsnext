@@ -7,6 +7,14 @@ portable data model and mutation definitions used by both the UI and daemon.
 browser storage contains device UI preferences only. There is no Workspace merge
 or ownership takeover between extension Workers.
 
+SQLite work runs in database Workers rather than the daemon's event loop. One
+persistent writer owns the history/cache write connections and exclusive writer
+lock, serializing complete transactions. Up to two read-only Workers serve search,
+ranking, history, cache and status queries, retiring after ten seconds idle. Startup
+waits for database initialization; shutdown drains accepted requests before closing
+connections. Interrupted writes fail without automatic replay because their commit
+outcome may be unknown.
+
 The desktop host loads the daemon module in the same Bun process and owns the
 native menu bar and optional WebView windows. The daemon has no dependency on
 Electrobun and remains independently runnable through the headless CLI. Packaged

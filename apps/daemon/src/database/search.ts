@@ -9,10 +9,10 @@ import { record } from "../validation.ts"
 import { collectionBindings, datasets, searchItems } from "./tables.ts"
 
 export interface Search { keyword?: string, fullText?: boolean, deduplicateBy?: string, descending?: boolean, limit: number, offset?: number, from?: number, to?: number }
-export async function logicalKeys(db: Orm, cards: WorkspaceLiveCard[]) {
-  const bindings = new Map((await db.select().from(collectionBindings)).map(row => [row.requestKey, row.streamKey]))
+function logicalKeys(db: Orm, cards: WorkspaceLiveCard[]) {
+  const bindings = new Map(db.select().from(collectionBindings).all().map(row => [row.requestKey, row.streamKey]))
   const params = new Map<string, Json>()
-  for (const row of await db.select({ workerId: datasets.workerId, sourceId: datasets.sourceId, sourceVersion: datasets.sourceVersion, paramsJson: datasets.paramsJson }).from(datasets)) params.set(fingerprintStoredJson("stream", `[${JSON.stringify(row.workerId)},${JSON.stringify(row.sourceId)},${row.sourceVersion},${row.paramsJson}]`), JSON.parse(row.paramsJson))
+  for (const row of db.select({ workerId: datasets.workerId, sourceId: datasets.sourceId, sourceVersion: datasets.sourceVersion, paramsJson: datasets.paramsJson }).from(datasets).all()) params.set(fingerprintStoredJson("stream", `[${JSON.stringify(row.workerId)},${JSON.stringify(row.sourceId)},${row.sourceVersion},${row.paramsJson}]`), JSON.parse(row.paramsJson))
   return cards.map((card) => {
     const workerId = card.historyWorkerId ?? card.workerId
     const patch = record(card.patch, "LiveCard patch")
@@ -21,7 +21,7 @@ export async function logicalKeys(db: Orm, cards: WorkspaceLiveCard[]) {
     return sourceRequestKey(workerId, card.sourceId, resolved)
   })
 }
-export function candidateQuery(keyword: string) {
+function candidateQuery(keyword: string) {
   // Trigram MATCH cannot find shorter terms. Keep exact substring scans for them.
   if (Array.from(keyword).length < 3 || keyword.includes("\0")) return ""
   return `"${keyword.replaceAll("\"", "\"\"")}"`
@@ -35,11 +35,11 @@ function searchCte<TFields extends ColumnsSelection, TName extends string>(db: O
   return { table, definition }
 }
 
-export async function searchHistory(db: Orm, cards: WorkspaceLiveCard[], search: Search) {
+export function searchHistory(db: Orm, cards: WorkspaceLiveCard[], search: Search) {
   safeInteger(search.limit, "limit", 1)
   if (search.limit > 500) throw new Error("History search limit must be 1–500")
   const offset = safeInteger(search.offset ?? 0, "offset")
-  const keys = await logicalKeys(db, cards)
+  const keys = logicalKeys(db, cards)
   if (!keys.length) return { items: [] }
   const keyword = search.keyword?.trim().toLowerCase() ?? ""
   const column = search.fullText ? searchItems.textFolded : searchItems.titleFolded
@@ -94,7 +94,7 @@ export async function searchHistory(db: Orm, cards: WorkspaceLiveCard[], search:
     .orderBy(...ordering(uniqueItems.table)).limit(search.limit).offset(offset))
   const result = db.select({ scopeIndex: sql`${page.table.scopeIndex}`.mapWith(Number).as("scopeIndex"), valueJson: sql`${searchItems.valueJson}`.mapWith(searchItems.valueJson).as("valueJson") }).from(page.table).innerJoin(searchItems, eq(rowId, page.table.searchId)).orderBy(...ordering(page.table))
   const ctes = [scope, ...(fts ? [filtered] : []), candidates, matches, uniqueItems, page]
-  const rows = await db.all<Awaited<typeof result>[number]>(sql`WITH ${sql.join(ctes.map(cte => cte.definition), sql`, `)} ${result.getSQL()}`)
+  const rows = db.all<Awaited<typeof result>[number]>(sql`WITH ${sql.join(ctes.map(cte => cte.definition), sql`, `)} ${result.getSQL()}`)
   return { items: rows.map((row) => {
     const card = cards[row.scopeIndex]!
     return { cardId: card.cardId, sourceId: card.sourceId, metadata: record(card.patch).metadata ?? null, value: JSON.parse(row.valueJson) }

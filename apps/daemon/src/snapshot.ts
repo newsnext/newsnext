@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import { constants, createReadStream } from "node:fs"
 import { copyFile, link, mkdir, mkdtemp, realpath, rm, stat } from "node:fs/promises"
 import { basename, dirname, join, resolve } from "node:path"
-import { cachePath } from "./database/index.ts"
+import { cachePath } from "./database/paths.ts"
 
 async function hash(path: string): Promise<string | null> {
   try {

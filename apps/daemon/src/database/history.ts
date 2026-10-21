@@ -11,10 +11,10 @@ export type HistoryRequest
     | { type: "observations", datasetId: string, cursor?: number, from?: number, to?: number, limit?: number }
     | { type: "get", datasetId: string, observedAt: number }
     | { type: "compare", datasetId: string, before: number, after: number }
-export type HistoryResult<R extends HistoryRequest> = R extends { type: "datasets" } ? Awaited<ReturnType<typeof listDatasets>>
-  : R extends { type: "observations" } ? Awaited<ReturnType<typeof listObservations>>
-    : R extends { type: "get" } ? Awaited<ReturnType<typeof getObservation>>
-      : Awaited<ReturnType<typeof compareObservations>>
+export type HistoryResult<R extends HistoryRequest> = R extends { type: "datasets" } ? ReturnType<typeof listDatasets>
+  : R extends { type: "observations" } ? ReturnType<typeof listObservations>
+    : R extends { type: "get" } ? ReturnType<typeof getObservation>
+      : ReturnType<typeof compareObservations>
 export interface RetainedLoad {
   fetchedAt: number
   params: Json
@@ -27,10 +27,9 @@ function datasetValue(row: typeof t.datasets.$inferSelect) {
   const { paramsJson, ...rest } = row
   return { ...rest, params: JSON.parse(paramsJson) as Json }
 }
-const optionalJson = (value: string | null) => value === null ? undefined : JSON.parse(value) as Json
 const storedFields = Symbol("storedFields")
 
-export async function queryHistory(db: Orm, request: HistoryRequest) {
+export function queryHistory(db: Orm, request: HistoryRequest) {
   switch (request.type) {
     case "datasets": return listDatasets(db, request)
     case "observations": return listObservations(db, request)
@@ -40,7 +39,7 @@ export async function queryHistory(db: Orm, request: HistoryRequest) {
   }
 }
 
-async function listDatasets(db: Orm, request: Extract<HistoryRequest, { type: "datasets" }>) {
+function listDatasets(db: Orm, request: Extract<HistoryRequest, { type: "datasets" }>) {
   const conditions: SQL[] = []
   for (const key of ["workerId", "providerId", "sourceId"] as const) {
     if (request[key] !== undefined) conditions.push(eq(t.datasets[key], request[key]))
@@ -53,43 +52,44 @@ async function listDatasets(db: Orm, request: Extract<HistoryRequest, { type: "d
     conditions.push(or(lt(t.datasets.lastObservedAt, time), and(eq(t.datasets.lastObservedAt, time), gt(t.datasets.id, cursor.id)))!)
   }
   const limit = pageSize(request.limit)
-  const rows = await db.select().from(t.datasets).where(and(...conditions)).orderBy(desc(t.datasets.lastObservedAt), asc(t.datasets.id)).limit(limit + 1)
+  const rows = db.select().from(t.datasets).where(and(...conditions)).orderBy(desc(t.datasets.lastObservedAt), asc(t.datasets.id)).limit(limit + 1).all()
   const hasMore = rows.length > limit
   const datasets = rows.slice(0, limit).map(datasetValue)
   const last = datasets.at(-1)
   return { datasets, hasMore, ...(hasMore && last ? { nextCursor: canonicalJson({ id: last.id, lastObservedAt: last.lastObservedAt }) } : {}) }
 }
 
-async function getDataset(db: Orm, id: string) {
-  const row = await db.select().from(t.datasets).where(eq(t.datasets.id, id)).get()
+function getDataset(db: Orm, id: string) {
+  const row = db.select().from(t.datasets).where(eq(t.datasets.id, id)).get()
   return row ? datasetValue(row) : undefined
 }
 
-async function listObservations(db: Orm, request: Extract<HistoryRequest, { type: "observations" }>) {
-  const dataset = await getDataset(db, request.datasetId)
+function listObservations(db: Orm, request: Extract<HistoryRequest, { type: "observations" }>) {
+  const dataset = getDataset(db, request.datasetId)
   if (!dataset) return { completeness: complete(), dataset: undefined, hasMore: false, nextCursor: undefined, observations: [] }
   const from = request.from === undefined ? 0 : safeInteger(request.from, "from")
   const to = request.to === undefined ? Number.MAX_SAFE_INTEGER : safeInteger(request.to, "to")
   const cursor = request.cursor === undefined ? -1 : safeInteger(request.cursor, "cursor")
   const limit = pageSize(request.limit)
-  const rows = await db.select({ observedAt: t.observations.observedAt, sourceVersion: t.observations.sourceVersion, kind: t.observations.kind, metadataJson: t.observations.metadataJson, itemCount: t.snapshots.itemCount })
+  const rows = db.select({ observedAt: t.observations.observedAt, sourceVersion: t.observations.sourceVersion, kind: t.observations.kind, metadataJson: t.observations.metadataJson, itemCount: t.snapshots.itemCount })
     .from(t.observations)
     .innerJoin(t.snapshots, eq(t.snapshots.id, t.observations.snapshotId))
     .where(and(eq(t.observations.datasetId, request.datasetId), gte(t.observations.observedAt, from), lte(t.observations.observedAt, to), gt(t.observations.observedAt, cursor)))
     .orderBy(asc(t.observations.observedAt))
     .limit(limit + 1)
+    .all()
   const hasMore = rows.length > limit
-  const observations = rows.slice(0, limit).map(({ metadataJson, ...row }) => ({ ...row, ...(metadataJson !== null ? { metadata: optionalJson(metadataJson) } : {}) }))
+  const observations = rows.slice(0, limit).map(({ metadataJson, ...row }) => ({ ...row, ...(metadataJson !== null ? { metadata: JSON.parse(metadataJson) as Json } : {}) }))
   return { completeness: complete(), dataset, hasMore, observations, ...(hasMore ? { nextCursor: observations.at(-1)!.observedAt } : {}) }
 }
 
-export async function getObservation(db: Orm, datasetId: string, observedAt: number) {
+function getObservation(db: Orm, datasetId: string, observedAt: number) {
   safeInteger(observedAt, "observedAt")
-  const dataset = await getDataset(db, datasetId)
+  const dataset = getDataset(db, datasetId)
   if (!dataset) return { completeness: complete(), dataset: undefined, observation: undefined }
-  const row = await db.select().from(t.observations).where(and(eq(t.observations.datasetId, datasetId), eq(t.observations.observedAt, observedAt))).get()
+  const row = db.select().from(t.observations).where(and(eq(t.observations.datasetId, datasetId), eq(t.observations.observedAt, observedAt))).get()
   if (!row) return { completeness: complete(), dataset, observation: undefined }
-  const rows = await db.select({ position: t.snapshotItems.position, providerId: t.items.providerId, url: t.items.url, content: t.contents.valueJson, stats: t.metrics.valueJson })
+  const rows = db.select({ position: t.snapshotItems.position, providerId: t.items.providerId, url: t.items.url, content: t.contents.valueJson, stats: t.metrics.valueJson })
     .from(t.snapshotItems)
     .innerJoin(t.contents, eq(t.contents.id, t.snapshotItems.contentId))
     .innerJoin(t.items, eq(t.items.id, t.contents.itemId))
@@ -97,6 +97,7 @@ export async function getObservation(db: Orm, datasetId: string, observedAt: num
     .leftJoin(t.metrics, eq(t.metrics.id, t.metricSnapshotItems.metricId))
     .where(eq(t.snapshotItems.snapshotId, row.snapshotId))
     .orderBy(asc(t.snapshotItems.position))
+    .all()
   const items = rows.map((item) => {
     const fields = storedJsonFields(item.content)
     fields.url = JSON.stringify(item.url)
@@ -108,12 +109,12 @@ export async function getObservation(db: Orm, datasetId: string, observedAt: num
       value: { ...JSON.parse(item.content) as JsonObject, url: item.url, ...(item.stats !== null ? { stats: JSON.parse(item.stats) as Json } : {}) } as JsonObject,
     }
   })
-  return { completeness: complete(), dataset, observation: { items, kind: row.kind, observedAt: row.observedAt, sourceVersion: row.sourceVersion, ...(row.metadataJson !== null ? { metadata: optionalJson(row.metadataJson) } : {}) } }
+  return { completeness: complete(), dataset, observation: { items, kind: row.kind, observedAt: row.observedAt, sourceVersion: row.sourceVersion, ...(row.metadataJson !== null ? { metadata: JSON.parse(row.metadataJson) as Json } : {}) } }
 }
 
-async function compareObservations(db: Orm, request: Extract<HistoryRequest, { type: "compare" }>) {
-  const beforeResult = await getObservation(db, request.datasetId, request.before)
-  const afterResult = await getObservation(db, request.datasetId, request.after)
+function compareObservations(db: Orm, request: Extract<HistoryRequest, { type: "compare" }>) {
+  const beforeResult = getObservation(db, request.datasetId, request.before)
+  const afterResult = getObservation(db, request.datasetId, request.after)
   const before = beforeResult.observation
   const after = afterResult.observation
   const warnings: string[] = []

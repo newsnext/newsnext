@@ -26,7 +26,7 @@ it("keeps ownership during a process pause and releases it after a crash", { tim
   const exited = once(child, "close")
   try {
     await once(child.stdout, "data")
-    await expect(Database.open(database)).rejects.toThrow(/another process/)
+    await expect(Database.open(database)).rejects.toMatchObject({ code: "ELOCKED", message: expect.stringContaining("another process") })
     const alias = join(root, "alias.db")
     await symlink(database, alias)
     await expect(Database.open(alias)).rejects.toThrow(/another process/)
