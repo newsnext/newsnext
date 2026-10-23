@@ -204,7 +204,6 @@
         "@newsnext/sdk": "workspace:*",
         "@newsnext/shared": "workspace:*",
         "cheerio": "catalog:",
-        "defu": "catalog:",
         "entities": "^7.0.1",
         "fast-xml-parser": "^5.11.2",
         "jmespath": "^0.16.0",

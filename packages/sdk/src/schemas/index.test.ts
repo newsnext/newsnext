@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises"
 import { describe, expect, it } from "vitest"
 import {
+
   actionManifestSchema,
   firstJsonSchemaIssue,
   insightManifestSchema,
@@ -72,6 +73,7 @@ describe("portable manifest schemas", () => {
     })
     expect(firstJsonSchemaIssue(sourceManifestSchema, source({
       title: { select: "title", transform: ["strip_html", { op: "truncate", length: 80 }] },
+      url: "url",
       stats: { views: { select: "views", transform: "parse_compact_number" } },
     }))).toBeUndefined()
     for (const fields of [
@@ -80,6 +82,44 @@ describe("portable manifest schemas", () => {
     ]) {
       expect(firstJsonSchemaIssue(sourceManifestSchema, source(fields))).toBeDefined()
     }
+  })
+
+  it.each([
+    { type: "json", url: "https://example.com" },
+    { type: "json", url: "https://example.com", fields: { title: "title" } },
+    { type: "json", url: "https://example.com", fields: { title: { select: "title", attr: "href" }, url: "url" } },
+    { type: "json", url: "https://example.com", fields: { title: "title", url: "url", stats: { typo: "count" } } },
+    { type: "html", url: "https://example.com", fields: { title: "h1", url: "a", content: { typo: "p" } } },
+    { type: "html", url: "https://example.com", fields: { title: { traverse: { type: "parent", typo: true } }, url: "a" } },
+    { type: "html", url: "https://example.com", fields: { title: "h1", url: "a", mark: { label: "span" } } },
+    { type: "rss", url: "https://example.com", fields: { title: "h1" } },
+    { type: "rss", url: "https://example.com", decoding: "gb2312" },
+  ])("rejects incomplete loaders and fields from other loader kinds: %j", (loader) => {
+    expect(firstJsonSchemaIssue(sourceManifestSchema, {
+      title: "Feed",
+      color: "blue",
+      feeds: { feed: { loader } },
+    })).toBeDefined()
+  })
+
+  it("validates secrets and request rule structures", () => {
+    const source = (extra: object) => ({
+      title: "Feed",
+      color: "blue",
+      feeds: { feed: { loader: { type: "rss", url: "https://example.com" }, ...extra } },
+    })
+    const secret = { type: "cookie", key: "session", origin: "https://example.com", itemKey: "session" }
+    const rule = { action: { type: "modifyHeaders", requestHeaders: [{ header: "Referer", operation: "set", value: "https://example.com" }] }, condition: { requestDomains: ["example.com"], resourceTypes: ["xmlhttprequest"] } }
+    expect(firstJsonSchemaIssue(sourceManifestSchema, source({ secrets: [secret], requestRules: [rule] }))).toBeUndefined()
+    for (const extra of [
+      { secrets: [{ ...secret, typo: true }] },
+      { secrets: [{ ...secret, type: "unknown" }] },
+      { secrets: [{ ...secret, origin: "https://example.com/path" }] },
+      { requestRules: [{ ...rule, typo: true }] },
+      { requestRules: [{ ...rule, condition: { ...rule.condition, resouceTypes: ["image"] } }] },
+      { requestRules: [{ ...rule, action: { type: "modifyHeaders", requestHeaders: [{ header: "Referer", operation: "set" }] } }] },
+      { requestRules: [{ ...rule, action: { type: "block", requestHeaders: rule.action.requestHeaders } }] },
+    ]) expect(firstJsonSchemaIssue(sourceManifestSchema, source(extra))).toBeDefined()
   })
 
   it("keeps skill examples compatible with their published schemas", async () => {

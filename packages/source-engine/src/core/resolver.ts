@@ -1,9 +1,8 @@
-import type { FeedCapabilities, FeedLoaderOutput, FeedParamSchemaMap, FeedTemplateVars, FeedTemplateVarValue, InferFeedParams, SourceIdentity } from "@newsnext/sdk/models"
-import type { FeedConfig, FeedLoader, FeedLoaderDefinition, LoaderRequestOptions } from "@newsnext/sdk/source"
+import type { FeedCapabilities, FeedLoaderOutput, FeedParamSchemaMap, FeedTemplateVars, InferFeedParams, SourceIdentity } from "@newsnext/sdk/models"
+import type { FeedConfig, FeedLoader, FeedLoaderDefinition, LoaderRequestOptions, SourceFeedConfig } from "@newsnext/sdk/source"
 import type { LoaderContext, RuntimeFeed } from "@newsnext/source-engine/types"
 
 import type { CompiledFeedRequest } from "./request-templates"
-import { createDefu } from "defu"
 
 import {
   parseFeedBaseUrl,
@@ -238,45 +237,21 @@ function withValidatedLoaderResult<TParams extends FeedParamSchemaMap>(
   }
 }
 
-export const assignFeedDefaults = createDefu((object, key, value) => {
-  if (Array.isArray(value) && Array.isArray(object[key])) {
-    object[key] = value
-    return true
-  }
-})
-
-export function mergeFeedVars(
-  sourceVars: FeedTemplateVars | undefined,
-  feedVars: FeedTemplateVars | undefined,
-): FeedTemplateVars | undefined {
-  return mergeFeedVarValues(sourceVars, feedVars) as
-    | FeedTemplateVars
-    | undefined
-}
-
-function mergeFeedVarValues(
-  defaultValue: FeedTemplateVarValue | undefined,
-  feedValue: FeedTemplateVarValue | undefined,
-): FeedTemplateVarValue | undefined {
-  if (feedValue === undefined) {
-    return defaultValue
-  }
-  if (!isRecord(defaultValue) || !isRecord(feedValue)) {
-    return feedValue
-  }
-
-  const keys = new Set([...Object.keys(defaultValue), ...Object.keys(feedValue)])
-  const merged: Record<string, FeedTemplateVarValue> = {}
-  for (const key of keys) {
-    const value = mergeFeedVarValues(
-      defaultValue[key] as FeedTemplateVarValue | undefined,
-      feedValue[key] as FeedTemplateVarValue | undefined,
-    )
-    if (value !== undefined) {
-      merged[key] = value
-    }
+/** Objects inherit missing keys; arrays and explicit null values replace defaults. */
+export function assignFeedDefaults(feed: SourceFeedConfig, defaults: SourceFeedConfig): SourceFeedConfig {
+  const merged = mergeFeedValues(defaults, feed) as SourceFeedConfig
+  if (defaults.loader?.type !== undefined && feed.loader?.type !== undefined && feed.loader.type !== defaults.loader.type) {
+    // A new loader kind has an independent configuration, including its request.
+    merged.loader = feed.loader
   }
   return merged
+}
+
+function mergeFeedValues(defaultValue: unknown, feedValue: unknown): unknown {
+  if (feedValue === undefined) return defaultValue
+  if (!isRecord(defaultValue) || !isRecord(feedValue)) return feedValue
+  return Object.fromEntries([...new Set([...Object.keys(defaultValue), ...Object.keys(feedValue)])]
+    .map(key => [key, mergeFeedValues(defaultValue[key], feedValue[key])]))
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

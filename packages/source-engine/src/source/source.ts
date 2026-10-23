@@ -1,10 +1,10 @@
 import type { SourceIdentity } from "@newsnext/sdk/models"
 import type { FeedConfig, SourceConfig } from "@newsnext/sdk/source"
 import type { SourceDefinition } from "@newsnext/source-engine/types"
-import { firstJsonSchemaIssue, sourceSchema } from "@newsnext/sdk/schemas"
-import { assignFeedDefaults, mergeFeedVars, resolveRuntimeFeed } from "../core/resolver"
+import { firstJsonSchemaIssue, resolvedFeedLoaderSchema, sourceSchema } from "@newsnext/sdk/schemas"
+import { assignFeedDefaults, resolveRuntimeFeed } from "../core/resolver"
 import { validateSourceDefinition } from "./definition"
-import { isRecord, isStructuredLoaderType, isValidIdSegment, parseQualifiedFeedId } from "./validation"
+import { isValidIdSegment, parseQualifiedFeedId } from "./validation"
 
 /** Validate original definitions and resolve JSON and module Sources through the same engine. */
 export function resolveSource(sourceId: string, value: unknown): SourceDefinition {
@@ -25,19 +25,11 @@ export function resolveSource(sourceId: string, value: unknown): SourceDefinitio
     const id = `${sourceId}:${key}`
     parseQualifiedFeedId(id)
     const config = assignFeedDefaults(feed, source.defaults ?? {})
-    const loader = config.loader
-    if (
-      !isRecord(loader)
-      || (loader.type === "custom"
-        ? typeof loader.load !== "function"
-        : !isStructuredLoaderType(loader.type) || !("url" in loader) || typeof loader.url !== "string" || loader.url.length === 0)
-    ) {
-      throw new Error(`Feed "${id}" is missing a valid loader`)
+    const loaderIssue = firstJsonSchemaIssue(resolvedFeedLoaderSchema, config.loader)
+    if (loaderIssue) {
+      throw new TypeError(`Invalid Feed '${id}'.loader${loaderIssue.instancePath.replaceAll("/", ".")}: ${loaderIssue.message}`)
     }
-    return [key, resolveRuntimeFeed(id, {
-      ...config,
-      vars: mergeFeedVars(source.defaults?.vars, feed.vars),
-    } as FeedConfig, sourceIdentity)]
+    return [key, resolveRuntimeFeed(id, config as FeedConfig, sourceIdentity)]
   }))
   return { feeds }
 }

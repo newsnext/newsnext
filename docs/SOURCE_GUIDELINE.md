@@ -167,7 +167,17 @@ Persistence uses the current contract directly.
 
 ## Execution and verification
 
-- Source defaults deep-fill objects; Feed arrays replace default arrays.
+- Source defaults deep-fill objects; Feed arrays replace default arrays, and
+  explicit `null` values in `vars` replace inherited values. A Feed loader with
+  the same type (or an omitted type) inherits missing loader fields. Explicitly
+  switching from a declared default loader type replaces the entire loader,
+  including its URL, fields and request options. Untyped loader defaults remain
+  shared. The resolved loader must have its complete required configuration.
+- JSON fields accept JMESPath extraction options; HTML fields accept CSS extraction
+  and traversal options. Options from another loader kind and unknown
+  `stats`/`mark`/`content`, secret or request-rule keys are rejected. JSON/HTML
+  loaders require `fields.title` and `fields.url` after defaults are merged;
+  `request` and `fetchOptions` are mutually exclusive.
 - `baseUrl` is an absolute HTTP(S) URL without credentials. It resolves request,
   entity and content URLs; HTML links resolve during Markdown conversion.
 - Custom loaders return `{ metadata?, items }`; results retain at most 50 items.
@@ -182,3 +192,9 @@ Persistence uses the current contract directly.
 Authoritative types: `packages/sdk/src/source/definition.ts`,
 `packages/sdk/src/models/source.ts`, `packages/sdk/src/models/feed.ts`, `packages/shared/src/typings/items.ts`.
 Execution boundaries are documented in [Feed architecture](SOURCE_ARCHITECTURE.md).
+
+Schema definitions are organized under `packages/sdk/src/schemas/` by Source,
+loaders, fields, metadata, Radar and request rules. Generated authoring schemas
+start at `skills/newsnext-sdk/references/schemas/source.json` and reference modules
+in its `source/` directory, plus the shared `params.json`. Keep those files together.
+SDK schema exports remain self-contained for synchronous validation.

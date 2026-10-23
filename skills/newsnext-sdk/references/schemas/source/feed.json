@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Generated from @newsnext/sdk TypeBox definitions; do not edit directly.",
+  "$defs": {
+    "feedConfig": {
+      "type": "object",
+      "properties": {
+        "metadata": {
+          "$ref": "metadata.json#/$defs/feedMetadata"
+        },
+        "params": {
+          "$ref": "../params.json"
+        },
+        "loader": {
+          "anyOf": [
+            {
+              "$ref": "loaders.json#/$defs/jsonLoader"
+            },
+            {
+              "$ref": "loaders.json#/$defs/htmlLoader"
+            },
+            {
+              "$ref": "loaders.json#/$defs/rssLoader"
+            }
+          ]
+        },
+        "capabilities": {
+          "type": "object",
+          "properties": {
+            "network": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "cookies": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "radar": {
+          "type": "array",
+          "items": {
+            "$ref": "radar.json#/$defs/radarRule"
+          }
+        },
+        "requestRules": {
+          "type": "array",
+          "items": {
+            "$ref": "request-rules.json#/$defs/requestRule"
+          },
+          "maxItems": 10
+        },
+        "secrets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "type",
+              "key",
+              "origin",
+              "itemKey"
+            ],
+            "properties": {
+              "type": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "cookie"
+                  },
+                  {
+                    "type": "string",
+                    "const": "localStorage"
+                  }
+                ]
+              },
+              "key": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "origin": {
+                "type": "string",
+                "pattern": "^https?://[^/\\s?#]+/?$"
+              },
+              "itemKey": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "cache": {
+                "type": "boolean"
+              },
+              "required": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "baseUrl": {
+          "type": "string"
+        },
+        "vars": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

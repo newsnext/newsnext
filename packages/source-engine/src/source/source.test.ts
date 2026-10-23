@@ -1,6 +1,7 @@
 import type { SourceConfig } from "@newsnext/sdk/source"
 import { describe, expect, it } from "vitest"
 import { toFeedDescriptor } from "../request"
+import { createFeedFetch } from "../request/fetch"
 import { resolveSource } from "./source"
 
 const source: SourceConfig = {
@@ -35,7 +36,7 @@ describe("unified Source resolution", () => {
       calls++
       return { items: [] }
     }
-    const custom = { ...source, defaults: { loader: { type: "custom" as const, load } } }
+    const custom = { ...source, defaults: { loader: { type: "custom" as const, load } }, feeds: { feed: {} } }
     expect(resolveSource("example", custom).feeds.feed?.loader).toBeTypeOf("function")
     expect(calls).toBe(0)
     expect(() => resolveSource("example", {
@@ -56,5 +57,94 @@ describe("unified Source resolution", () => {
         expect(() => resolveSource("example", input)).toThrow()
       }
     }
+  })
+})
+
+describe("loader defaults and complete validation", () => {
+  const html = {
+    type: "html",
+    url: "/articles",
+    decoding: "utf-8",
+    items: "article",
+    fields: { title: "h2", url: { select: "a", attr: "href" } },
+  }
+  const definition = (defaults: object, feed: object) => ({
+    title: "Example",
+    color: "blue",
+    defaults: { baseUrl: "https://example.com", ...defaults },
+    feeds: { feed },
+  })
+
+  it("inherits same-kind fields and replaces arrays without mutating definitions", async () => {
+    const input = definition({
+      loader: html,
+      vars: { nested: { keep: 1, clear: "default" }, list: [1, 2] },
+      capabilities: { network: ["extra.example.com"] },
+    }, {
+      loader: { type: "html", fields: { title: "h3" } },
+      vars: { nested: { clear: null }, list: [] },
+      capabilities: { network: [] },
+    })
+    const original = structuredClone(input)
+    const feed = resolveSource("example", input).feeds.feed!
+    expect(feed.vars).toEqual({ nested: { keep: 1, clear: null }, list: [] })
+    expect(feed.capabilities.network).toEqual(["example.com"])
+    const result = await feed.loader({}, {
+      fetch: createFeedFetch().extend({ fetch: async () => new Response("<article><h2>Old</h2><h3>New</h3><a href=\"/item\">Link</a></article>") }),
+      signal: new AbortController().signal,
+    })
+    expect(result.items[0]).toMatchObject({ title: "New", url: "https://example.com/item" })
+    expect(input).toEqual(original)
+  })
+
+  it.each([
+    { type: "json", url: "/api", fields: { title: "title", url: "url" } },
+    { type: "rss", url: "/feed.xml" },
+    { type: "custom", load: async () => ({ items: [] }) },
+  ])("replaces the whole loader when switching to $type", (loader) => {
+    expect(() => resolveSource("example", definition({ loader: html }, { loader }))).not.toThrow()
+  })
+
+  it("inherits untyped defaults when the Feed declares a loader kind", () => {
+    const config: SourceConfig = {
+      title: "Example",
+      color: "blue",
+      defaults: { loader: { url: "https://example.com/api", fields: { title: "title" } } },
+      feeds: { feed: { loader: { type: "json", fields: { url: "url" } } } },
+    }
+    expect(() => resolveSource("example", config)).not.toThrow()
+  })
+
+  it("does not inherit a URL or fields across loader kinds", () => {
+    for (const loader of [{ type: "rss" }, { type: "json", url: "/api" }]) {
+      expect(() => resolveSource("example", definition({ loader: html }, { loader }))).toThrow()
+    }
+  })
+
+  it("requires complete title/url extraction after merging partial fields", () => {
+    expect(() => resolveSource("example", definition({
+      loader: { type: "json", url: "/api", fields: { title: "title" } },
+    }, { loader: { fields: { url: "url" } } }))).not.toThrow()
+    expect(() => resolveSource("example", definition({
+      loader: { type: "json", url: "/api", fields: { title: "title" } },
+    }, {}))).toThrow()
+  })
+
+  it("rejects HTML options on an implicitly inherited JSON loader", () => {
+    expect(() => resolveSource("example", definition({
+      loader: { type: "json", url: "/api", fields: { title: "title", url: "url" } },
+    }, { loader: { fields: { title: { select: "title", attr: "href" } } } }))).toThrow()
+  })
+
+  it("rejects conflicting request methods after merging defaults", () => {
+    expect(() => resolveSource("example", definition({
+      loader: { ...html, fetchOptions: { method: "GET" } },
+    }, { loader: { request: async () => new Response("") } }))).toThrow()
+  })
+
+  it("replaces custom callbacks when switching to a declarative loader", () => {
+    expect(() => resolveSource("example", definition({
+      loader: { type: "custom", load: async () => ({ items: [] }) },
+    }, { loader: { type: "rss", url: "/feed" } }))).not.toThrow()
   })
 })

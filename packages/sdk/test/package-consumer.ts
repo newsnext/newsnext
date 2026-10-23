@@ -19,6 +19,14 @@ const metadata: FeedMetadata = { id: "test:playlist:1", name: "Playlist", icon: 
 const song: NewsItem = { title: "Song", url: "/song", info: { artists: [{ id: "test:artist:1", name: "Alice" }, { name: "Bob" }], album: { name: "Album", icon: "/cover" }, price: { value: 0, text: "$0" }, available: false } }
 const jsonFeed: FeedConfig = { metadata, loader: { type: "json", url: "https://example.com/playlist", items: "tracks", fields: { title: "name", url: "url", info: { artists: { items: "artists", fields: { name: "name", url: "url" } } } } } }
 const source: SourceConfig = { title: "Test", color: "slate", feeds: { feed } }
+const inheritedSource: SourceConfig = {
+  title: "Inherited",
+  color: "blue",
+  defaults: { loader: { type: "json", url: "https://example.com", fields: { title: "title" } } },
+  feeds: { latest: { loader: { fields: { url: "url" } } } },
+}
+// @ts-expect-error Custom requests and fetch options are mutually exclusive.
+const conflictingRequest: FeedConfig = { loader: { type: "json", url: "https://example.com", fields: { title: "title", url: "url" }, request: async () => new Response(), fetchOptions: {} } }
 const client = createClientWithTransport(async function* () {
   yield []
 }, { timeoutMs: 1000 })
@@ -28,4 +36,4 @@ const loginUrl: string | undefined = error.loginUrl
 // @ts-expect-error Custom transports must not accept subprocess configuration.
 createClientWithTransport(async function* () {}, { command: ["newsnext"] })
 const exportedModels = null as unknown as [Worker, InsightCatalogEntry, NewsItem, FeedMetadata, FeedRequestRule]
-void [metadata, song, jsonFeed, source, client, cli, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceSchema, parseHtml, md5, groupCount]
+void [inheritedSource, conflictingRequest, metadata, song, jsonFeed, source, client, cli, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceSchema, parseHtml, md5, groupCount]

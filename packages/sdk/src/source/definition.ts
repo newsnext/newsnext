@@ -96,6 +96,7 @@ export type JsonLoaderOptions = JsonLoaderBaseOptions & LoaderRequestOptions
 
 interface FeedConfigBase<TParams extends FeedParamSchemaMap> {
   version?: number
+  capabilities?: Partial<FeedCapabilities>
   baseUrl?: string
   metadata?: FeedMetadata
   vars?: FeedTemplateVars
@@ -105,10 +106,19 @@ interface FeedConfigBase<TParams extends FeedParamSchemaMap> {
   secrets?: FeedSecretDefinition[]
 }
 
-type FeedCapabilityOverrides = Partial<FeedCapabilities>
-type FeedLoaderConfig<TParams extends FeedParamSchemaMap> = Partial<
-  FeedConfig<TParams>["loader"]
->
+type LoaderFieldOverrides<TField> = Omit<Partial<LoaderFields<TField>>, "mark"> & {
+  mark?: Partial<LoaderPictureFields<TField>>
+}
+
+type LoaderOverrides<TOptions, TField> = TOptions extends unknown
+  ? Partial<Omit<TOptions, "fields">> & { fields?: LoaderFieldOverrides<TField> }
+  : never
+
+type FeedLoaderConfig<TParams extends FeedParamSchemaMap>
+  = | (LoaderOverrides<JsonLoaderOptions, JsonField> & { type?: "json", query?: StructuredLoaderConfig["query"] })
+    | (LoaderOverrides<HtmlLoaderOptions, HtmlField> & { type?: "html", query?: StructuredLoaderConfig["query"] })
+    | { type?: "rss", url?: string, query?: StructuredLoaderConfig["query"] }
+    | { type?: "custom", load?: CustomLoaderFunction<TParams> }
 
 type IsAny<T> = 0 extends (1 & T) ? true : false
 
@@ -121,10 +131,10 @@ type StructuredLoaderConfig
   = (
     | ({
       type: "json"
-    } & Omit<JsonLoaderOptions, "type">)
+    } & JsonLoaderOptions)
     | ({
       type: "html"
-    } & Omit<HtmlLoaderOptions, "type">)
+    } & HtmlLoaderOptions)
     | {
       type: "rss"
       url: string
@@ -134,23 +144,11 @@ type StructuredLoaderConfig
     query?: Record<string, string | number | boolean | null>
   }
 
-export type FeedConfig<TParams extends FeedParamSchemaMap = any>
-  = FeedConfigBase<TParams> & (
-    | {
-      loader: StructuredLoaderConfig
-      capabilities?: FeedCapabilityOverrides
-    }
-    | {
-      loader: {
-        type: "custom"
-        load: CustomLoaderFunction<TParams>
-      }
-      capabilities?: FeedCapabilityOverrides
-    }
-  )
+export type FeedConfig<TParams extends FeedParamSchemaMap = any> = FeedConfigBase<TParams> & {
+  loader: StructuredLoaderConfig | { type: "custom", load: CustomLoaderFunction<TParams> }
+}
 
 export type SourceFeedConfig<TParams extends FeedParamSchemaMap = any> = FeedConfigBase<TParams> & {
-  capabilities?: FeedCapabilityOverrides
   loader?: FeedLoaderConfig<TParams>
 }
 

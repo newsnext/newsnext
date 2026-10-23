@@ -1,0 +1,651 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Generated from @newsnext/sdk TypeBox definitions; do not edit directly.",
+  "$defs": {
+    "requestRule": {
+      "type": "object",
+      "required": [
+        "action",
+        "condition"
+      ],
+      "properties": {
+        "priority": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "action": {
+          "anyOf": [
+            {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "allow"
+                    },
+                    {
+                      "type": "string",
+                      "const": "allowAllRequests"
+                    },
+                    {
+                      "type": "string",
+                      "const": "block"
+                    },
+                    {
+                      "type": "string",
+                      "const": "upgradeScheme"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "required": [
+                "type",
+                "redirect"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "redirect"
+                },
+                "redirect": {
+                  "type": "object",
+                  "properties": {
+                    "extensionPath": {
+                      "type": "string"
+                    },
+                    "regexSubstitution": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "transform": {
+                      "type": "object",
+                      "properties": {
+                        "fragment": {
+                          "type": "string"
+                        },
+                        "host": {
+                          "type": "string"
+                        },
+                        "password": {
+                          "type": "string"
+                        },
+                        "path": {
+                          "type": "string"
+                        },
+                        "port": {
+                          "type": "string"
+                        },
+                        "query": {
+                          "type": "string"
+                        },
+                        "scheme": {
+                          "type": "string"
+                        },
+                        "username": {
+                          "type": "string"
+                        },
+                        "queryTransform": {
+                          "type": "object",
+                          "properties": {
+                            "removeParams": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "addOrReplaceParams": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "required": [
+                                  "key",
+                                  "value"
+                                ],
+                                "properties": {
+                                  "key": {
+                                    "type": "string"
+                                  },
+                                  "value": {
+                                    "type": "string"
+                                  },
+                                  "replaceOnly": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "modifyHeaders"
+                },
+                "requestHeaders": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "header",
+                          "operation"
+                        ],
+                        "properties": {
+                          "header": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "operation": {
+                            "type": "string",
+                            "const": "remove"
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "header",
+                          "operation",
+                          "value"
+                        ],
+                        "properties": {
+                          "header": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "operation": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "const": "append"
+                              },
+                              {
+                                "type": "string",
+                                "const": "set"
+                              }
+                            ]
+                          },
+                          "value": {
+                            "type": "string",
+                            "maxLength": 2048,
+                            "pattern": "^[^\\r\\n]*$"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 5
+                },
+                "responseHeaders": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "header",
+                          "operation"
+                        ],
+                        "properties": {
+                          "header": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "operation": {
+                            "type": "string",
+                            "const": "remove"
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "header",
+                          "operation",
+                          "value"
+                        ],
+                        "properties": {
+                          "header": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "operation": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "const": "append"
+                              },
+                              {
+                                "type": "string",
+                                "const": "set"
+                              }
+                            ]
+                          },
+                          "value": {
+                            "type": "string",
+                            "maxLength": 2048,
+                            "pattern": "^[^\\r\\n]*$"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 5
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "condition": {
+          "type": "object",
+          "required": [
+            "requestDomains"
+          ],
+          "properties": {
+            "requestDomains": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?$"
+              },
+              "minItems": 1,
+              "maxItems": 20
+            },
+            "domains": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "excludedDomains": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "initiatorDomains": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "excludedInitiatorDomains": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "excludedRequestDomains": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "topDomains": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "excludedTopDomains": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "domainType": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "firstParty"
+                },
+                {
+                  "type": "string",
+                  "const": "thirdParty"
+                }
+              ]
+            },
+            "urlFilter": {
+              "type": "string",
+              "minLength": 1
+            },
+            "regexFilter": {
+              "type": "string",
+              "minLength": 1
+            },
+            "isUrlFilterCaseSensitive": {
+              "type": "boolean"
+            },
+            "requestMethods": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "connect"
+                  },
+                  {
+                    "type": "string",
+                    "const": "delete"
+                  },
+                  {
+                    "type": "string",
+                    "const": "get"
+                  },
+                  {
+                    "type": "string",
+                    "const": "head"
+                  },
+                  {
+                    "type": "string",
+                    "const": "options"
+                  },
+                  {
+                    "type": "string",
+                    "const": "patch"
+                  },
+                  {
+                    "type": "string",
+                    "const": "post"
+                  },
+                  {
+                    "type": "string",
+                    "const": "put"
+                  },
+                  {
+                    "type": "string",
+                    "const": "other"
+                  }
+                ]
+              },
+              "minItems": 1
+            },
+            "excludedRequestMethods": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "connect"
+                  },
+                  {
+                    "type": "string",
+                    "const": "delete"
+                  },
+                  {
+                    "type": "string",
+                    "const": "get"
+                  },
+                  {
+                    "type": "string",
+                    "const": "head"
+                  },
+                  {
+                    "type": "string",
+                    "const": "options"
+                  },
+                  {
+                    "type": "string",
+                    "const": "patch"
+                  },
+                  {
+                    "type": "string",
+                    "const": "post"
+                  },
+                  {
+                    "type": "string",
+                    "const": "put"
+                  },
+                  {
+                    "type": "string",
+                    "const": "other"
+                  }
+                ]
+              }
+            },
+            "resourceTypes": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "main_frame"
+                  },
+                  {
+                    "type": "string",
+                    "const": "sub_frame"
+                  },
+                  {
+                    "type": "string",
+                    "const": "stylesheet"
+                  },
+                  {
+                    "type": "string",
+                    "const": "script"
+                  },
+                  {
+                    "type": "string",
+                    "const": "image"
+                  },
+                  {
+                    "type": "string",
+                    "const": "font"
+                  },
+                  {
+                    "type": "string",
+                    "const": "object"
+                  },
+                  {
+                    "type": "string",
+                    "const": "xmlhttprequest"
+                  },
+                  {
+                    "type": "string",
+                    "const": "ping"
+                  },
+                  {
+                    "type": "string",
+                    "const": "csp_report"
+                  },
+                  {
+                    "type": "string",
+                    "const": "media"
+                  },
+                  {
+                    "type": "string",
+                    "const": "websocket"
+                  },
+                  {
+                    "type": "string",
+                    "const": "webtransport"
+                  },
+                  {
+                    "type": "string",
+                    "const": "webbundle"
+                  },
+                  {
+                    "type": "string",
+                    "const": "other"
+                  }
+                ]
+              },
+              "minItems": 1
+            },
+            "excludedResourceTypes": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "main_frame"
+                  },
+                  {
+                    "type": "string",
+                    "const": "sub_frame"
+                  },
+                  {
+                    "type": "string",
+                    "const": "stylesheet"
+                  },
+                  {
+                    "type": "string",
+                    "const": "script"
+                  },
+                  {
+                    "type": "string",
+                    "const": "image"
+                  },
+                  {
+                    "type": "string",
+                    "const": "font"
+                  },
+                  {
+                    "type": "string",
+                    "const": "object"
+                  },
+                  {
+                    "type": "string",
+                    "const": "xmlhttprequest"
+                  },
+                  {
+                    "type": "string",
+                    "const": "ping"
+                  },
+                  {
+                    "type": "string",
+                    "const": "csp_report"
+                  },
+                  {
+                    "type": "string",
+                    "const": "media"
+                  },
+                  {
+                    "type": "string",
+                    "const": "websocket"
+                  },
+                  {
+                    "type": "string",
+                    "const": "webtransport"
+                  },
+                  {
+                    "type": "string",
+                    "const": "webbundle"
+                  },
+                  {
+                    "type": "string",
+                    "const": "other"
+                  }
+                ]
+              }
+            },
+            "tabIds": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "minItems": 1
+            },
+            "excludedTabIds": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              }
+            },
+            "responseHeaders": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "header"
+                ],
+                "properties": {
+                  "header": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "values": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "excludedValues": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "excludedResponseHeaders": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "header"
+                ],
+                "properties": {
+                  "header": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "values": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "excludedValues": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,6 +1,8 @@
 import type { TSchema } from "typebox"
 import Value from "typebox/value"
-import { portableJsonSchemas, sourceDefinition } from "./definitions"
+import { portableJsonSchemas } from "./definitions"
+import { sourceDefinition } from "./source"
+import { resolvedFeedLoaderDefinition } from "./source-loaders"
 
 export const {
   action: actionManifestSchema,
@@ -11,6 +13,7 @@ export const {
 } = portableJsonSchemas
 
 export const sourceSchema = sourceDefinition
+export const resolvedFeedLoaderSchema = resolvedFeedLoaderDefinition
 
 /** Validate a schema without changing the input value. */
 export function firstJsonSchemaIssue(
@@ -23,4 +26,5 @@ export function firstJsonSchemaIssue(
     : { instancePath: issue.instancePath, message: issue.message }
 }
 
-export { fieldTransformsDefinition, radarPageParamDefinition } from "./definitions"
+export { fieldTransformsDefinition } from "./source-fields"
+export { radarPageParamDefinition } from "./source-radar"

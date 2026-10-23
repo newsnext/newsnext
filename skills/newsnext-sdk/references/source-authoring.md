@@ -32,7 +32,7 @@ Evaluate candidates in this order and use the first one that can faithfully prov
 
 Record why each higher-priority option was unavailable or insufficient. This makes the chosen contract reviewable and prevents an accidental dependency on a fragile private endpoint.
 
-Transport choice and source-file format are separate decisions. Prefer a JSON source file for declarative `rss`, `json`, and `html` loaders. Use JavaScript only when the Feed genuinely needs a custom loader, custom request callback, imported helper, browser API, computed configuration, request signing, token refresh, or response normalization that declarative fields cannot express. Read the authoritative [Feed manifest schema](schemas/source.json) and [parameter schema](schemas/params.json) for accepted JSON fields and constraints.
+Transport choice and source-file format are separate decisions. Prefer a JSON source file for declarative `rss`, `json`, and `html` loaders. Use JavaScript only when the Feed genuinely needs a custom loader, custom request callback, imported helper, browser API, computed configuration, request signing, token refresh, or response normalization that declarative fields cannot express. Read the authoritative [Feed manifest schema](schemas/source.json) and [parameter schema](schemas/params.json) for accepted JSON fields and constraints. The Source entry references focused modules: [Feed configuration](schemas/source/feed.json), [Loaders](schemas/source/loaders.json), [Fields](schemas/source/fields.json), [Metadata](schemas/source/metadata.json), [Radar](schemas/source/radar.json), [Request rules](schemas/source/request-rules.json), and [Transforms](schemas/source/transforms.json). Keep the schema directory together so relative references resolve.
 
 JavaScript Sources use standard ESM with explicit relative file extensions (`./shared.js`). Copy a multi-file Source directory together with its helpers. Import shared HTML parsing (`parseHtml`) and relative-date parsing (`parseRelativeDate`) from `@newsnext/sdk/source`; these helpers are available in the daemon Feed runtime. Local modules also expose `fieldTransforms` and `FeedLoginRequiredError` from `@newsnext/sdk/source`; configuration resolution, standard loaders, and result normalization belong to the daemon. Source configuration must be JSON-serializable except for `loader.load` and `loader.request` functions, including defaults. Put request hooks and non-JSON request options inside a custom `request` or `load` callback. Radar page parameters use portable `query`, `date-range`, or `selected` rules from the Feed schema rather than page-executed functions.
 
@@ -199,3 +199,17 @@ and follow its `AGENTS.md`. Then:
 2. Report the chosen transport, the existing Feed used as a model, live
    `client.fetch` / `client.run` coverage, and remaining browser or
    authentication constraints.
+
+## Defaults and validation
+
+Objects inherit missing keys; arrays replace inherited arrays. Explicit `null`
+values in `vars` replace inherited values. Same-type loaders inherit missing
+fields. Changing a declared default loader type replaces the entire loader,
+including its URL, fields and request options; untyped defaults remain shared.
+
+JSON/HTML loaders require `fields.title` and `fields.url` after defaults merge.
+JSON fields use JMESPath options; HTML fields use CSS/traversal options. Unknown
+keys in stats, mark, content, secrets and request rules are rejected. Use either
+`request` or `fetchOptions`, never both. Validate through `sources:validate`: the
+portable JSON Schema validates partial definitions, while the engine also checks
+the complete loader after inheritance.
