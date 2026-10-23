@@ -1,0 +1,27 @@
+import type { FeedDescriptor, FeedMetadata } from "@newsnext/sdk/models"
+import { resolveFeedMetadataUrls } from "./base-url"
+import { normalizeInformation } from "./information"
+import { parseFeedParamValue, validateFeedParamValue } from "./params"
+import { compileFeedTemplateValue, createFeedTemplateScope } from "./template"
+
+type MetadataDefinition = Pick<FeedDescriptor, "baseUrl" | "vars" | "params"> & { metadata?: FeedMetadata }
+
+/** Resolve definition defaults once; page/response facts and user overrides remain literal values. */
+export function compileFeedMetadata(feed: MetadataDefinition, location = "feed.metadata") {
+  const template = compileFeedTemplateValue(feed.metadata ?? {}, { location, slot: "metadata" })
+  const definitions = Object.entries(feed.params ?? {})
+  return {
+    render(params: Record<string, unknown> = {}): FeedMetadata {
+      const values = Object.fromEntries(definitions.map(([key, param]) => {
+        const parsed = validateFeedParamValue(param, params[key])
+        return [key, parsed.valid ? parsed.value : parseFeedParamValue(param, undefined)]
+      }))
+      const value = template.render(createFeedTemplateScope(feed.vars, { params: values }))
+      return resolveFeedMetadataUrls(normalizeInformation(value) as FeedMetadata, feed.baseUrl)
+    },
+  }
+}
+
+export function resolveFeedMetadata(feed: MetadataDefinition, params?: Record<string, unknown>): FeedMetadata {
+  return compileFeedMetadata(feed).render(params)
+}

@@ -98,6 +98,7 @@ interface FeedConfigBase<TParams extends FeedParamSchemaMap> {
   version?: number
   capabilities?: Partial<FeedCapabilities>
   baseUrl?: string
+  /** Shared collection defaults; string leaves may interpolate scope.params and source.vars. */
   metadata?: FeedMetadata
   vars?: FeedTemplateVars
   params?: TParams

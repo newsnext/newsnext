@@ -13,6 +13,7 @@ export {
   validateFeedLoaderOutput,
   validateNewsItems,
 } from "./loader-result"
+export { compileFeedMetadata, resolveFeedMetadata } from "./metadata"
 export {
   parseFeedParams,
   parseFeedParamValue,

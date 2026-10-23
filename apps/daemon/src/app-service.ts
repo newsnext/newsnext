@@ -19,7 +19,7 @@ import { normalizePersistedSettings } from "@newsnext/application/settings/persi
 import { actionContracts } from "@newsnext/sdk/actions"
 import { FeedLoginRequiredError } from "@newsnext/sdk/source"
 import { FEED_REQUEST_PROTECTION_MS } from "@newsnext/shared/constants"
-import { assertNetworkCapability, createFeedFetch } from "@newsnext/source-engine/core"
+import { assertNetworkCapability, createFeedFetch, resolveFeedMetadata } from "@newsnext/source-engine/core"
 import { normalizeFeedParams } from "@newsnext/source-engine/request"
 import { resolveSource } from "@newsnext/source-engine/source"
 import Value from "typebox/value"
@@ -296,7 +296,7 @@ export class AppService extends EventEmitter {
     const signal = AbortSignal.any([this.closing.signal, AbortSignal.timeout(60000), ...(outerSignal ? [outerSignal] : [])])
     const context = await this.feedContext(feedId, feed, input.sourceId && !input.useSourceSecrets ? `developer:${sourceId}` : sourceId, signal, workerId, fetches)
     const { items, ...rest } = await feed.loader(params, context)
-    return { ...rest, data: items, ...(fetches ? { fetches } : {}), execution: { durationMs: Math.round(performance.now() - started), loadedAt: Date.now(), params, sourceId, feedId, feedVersion: feed.version } }
+    return { ...rest, metadata: { ...resolveFeedMetadata(feed, params), ...rest.metadata }, data: items, ...(fetches ? { fetches } : {}), execution: { durationMs: Math.round(performance.now() - started), loadedAt: Date.now(), params, sourceId, feedId, feedVersion: feed.version } }
   }
 
   private async developerFetch(input: ConnectedFetchInput, outerSignal?: AbortSignal, workerId = this.browserWorker()): Promise<unknown> {
@@ -324,7 +324,7 @@ export class AppService extends EventEmitter {
       const context = await this.feedContext(feedId, request.feed, sourceId, signal, workerId)
       const result = await request.feed.loader(request.params, context)
       const fetchedAt = Date.now()
-      const response = JSON.parse(JSON.stringify({ params: request.params, result: toFeedLoadResult(request.feed, feedId, result), fetchedAt, loadedAt: fetchedAt, fetchProtected: false })) as FeedLoadResponse
+      const response = JSON.parse(JSON.stringify({ params: request.params, result: toFeedLoadResult(request.feed, feedId, result, request.params), fetchedAt, loadedAt: fetchedAt, fetchProtected: false })) as FeedLoadResponse
       if (!this.application.config.readonly)
         await this.application.database.putCache("app-feed", [{ key, value: response as unknown as Json }], 30 * 86400000)
       return response

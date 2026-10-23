@@ -2,6 +2,7 @@ import type { FeedRadarRule, FeedRequestRule } from "@newsnext/sdk/models"
 import type { FeedConfig, FeedLoaderContext } from "@newsnext/sdk/source"
 
 import { describe, expect, it } from "vitest"
+import { resolveFeedMetadata } from "../core/metadata"
 import { createFeedFetch } from "../request/fetch"
 import { resolveSource } from "./index"
 
@@ -79,13 +80,11 @@ describe("source template vars", () => {
     })
     const latest = requireFeed(source.feeds.latest, "latest")
 
-    expect(latest).toMatchObject({
-      baseUrl: "https://example.com/",
-      metadata: {
-        name: "Feed",
-        icon: "https://example.com/badge.png",
-        url: "https://example.com/latest",
-      },
+    expect(latest.baseUrl).toBe("https://example.com/")
+    expect(resolveFeedMetadata(latest)).toMatchObject({
+      name: "Feed",
+      icon: "https://example.com/badge.png",
+      url: "https://example.com/latest",
     })
     await expect(latest.loader({}, createLoaderContext())).resolves.toEqual({
       items: [{

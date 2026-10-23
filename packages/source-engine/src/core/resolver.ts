@@ -7,7 +7,6 @@ import type { CompiledFeedRequest } from "./request-templates"
 import {
   parseFeedBaseUrl,
   resolveFeedLoaderResultUrls,
-  resolveFeedMetadataUrls,
 } from "./base-url"
 import { assertNetworkCapability, validateFeedRequestRules } from "./capabilities"
 import {
@@ -24,13 +23,11 @@ import {
 } from "./loaders/json"
 import { loadRss } from "./loaders/rss"
 import { validateSortByTimestamp } from "./loaders/shared"
+import { compileFeedMetadata } from "./metadata"
 import { parseFeedParamValue, validateFeedParamDefinitions } from "./params"
 import { validateRadarRules } from "./radar"
 import { compileFeedRequest } from "./request-templates"
-import {
-  createFeedTemplateScope,
-  isTemplate,
-} from "./template"
+import { createFeedTemplateScope } from "./template"
 
 interface CompiledFeedTemplates {
   request: CompiledFeedRequest | undefined
@@ -40,7 +37,7 @@ function compileFeedTemplates(
   feedId: string,
   config: FeedConfig,
 ): CompiledFeedTemplates {
-  validateStaticMetadata(config.metadata, `${feedId}.metadata`)
+  compileFeedMetadata(config, `${feedId}.metadata`)
 
   const { loader } = config
   const request = loader.type === "custom"
@@ -68,19 +65,6 @@ function compileFeedTemplates(
 
   validateRadarRules(config.radar, `${feedId}.radar`)
   return { request }
-}
-
-function validateStaticMetadata(
-  metadata: FeedConfig["metadata"],
-  location: string,
-): void {
-  function visit(value: unknown, path: string): void {
-    if (typeof value === "string" && isTemplate(value)) throw new TypeError(`Feed templates are not allowed at ${path}; use Radar or loader metadata for dynamic values`)
-    if (value && typeof value === "object") {
-      for (const [key, child] of Object.entries(value)) visit(child, `${path}.${key}`)
-    }
-  }
-  visit(metadata, location)
 }
 
 function validateJsonFieldExpressions(value: unknown, location: string): void {
@@ -146,7 +130,6 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
   const baseUrl = baseUrlInput === undefined
     ? undefined
     : parseFeedBaseUrl(baseUrlInput, `${feedId}.baseUrl`)
-  const resolvedMetadata = resolveFeedMetadataUrls(metadata, baseUrl)
   const capabilities = resolveFeedCapabilities(
     templates.request,
     params,
@@ -201,7 +184,7 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
 
   return {
     version,
-    metadata: resolvedMetadata,
+    metadata,
     baseUrl,
     vars,
     params,

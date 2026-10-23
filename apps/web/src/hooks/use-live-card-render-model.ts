@@ -26,7 +26,7 @@ export function useLiveCardRenderModel({ cardId, feed }: UseLiveCardRenderModelO
     { enabled: cardId !== undefined },
   )
   const feedDescriptor = query.result?.feed ?? descriptor
-  const resolvedFeed = feedDescriptor ? applyFeedDescriptor(feed, feedDescriptor) : feed
+  const resolvedFeed = feedDescriptor ? applyFeedDescriptor(feed, feedDescriptor, query.result?.feed.metadata) : feed
   const displayFeed = applyFeedMetadata(resolvedFeed, query.result?.metadata)
   // A removed definition is an error: retained items must not outlive the
   // executable Feed definition that gives them meaning.

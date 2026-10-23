@@ -1,4 +1,5 @@
 import type { FeedDescriptor } from "@/typings/feed"
+import { resolveFeedMetadata } from "@newsnext/source-engine/core"
 import { Button } from "@newsnext/ui/components/button"
 import { Input } from "@newsnext/ui/components/input"
 import { overlayScrollbarsRef } from "@newsnext/ui/hooks/use-overlay-scrollbars"
@@ -16,6 +17,7 @@ export function FeedsSettings(): React.JSX.Element {
   const catalog = useQuery({
     queryKey: ["feed-catalog"],
     queryFn: () => actions.feed.list(),
+    select: feeds => feeds.map(feed => ({ ...feed, metadata: resolveFeedMetadata(feed) })),
     networkMode: "always",
   })
   const query = search.trim().toLowerCase()

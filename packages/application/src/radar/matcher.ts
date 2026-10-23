@@ -2,7 +2,7 @@ import type { FeedDescriptor, FeedMetadata, FeedRadarMatch, FeedRadarPageParam, 
 import type { CompiledFeedTemplate } from "@newsnext/source-engine/core"
 import type { RadarPageQuery } from "./page-query"
 import { informationFieldEntries } from "@newsnext/shared/utils"
-import { applyFieldTransforms, compileFeedTemplate, createFeedTemplateScope, parseFeedParams, reportTemplateError, resolveFeedUrl, TemplateRenderError, validateFeedParamPatch } from "@newsnext/source-engine/core"
+import { applyFieldTransforms, compileFeedTemplate, createFeedTemplateScope, parseFeedParams, reportTemplateError, resolveFeedMetadata, resolveFeedUrl, TemplateRenderError, validateFeedParamPatch } from "@newsnext/source-engine/core"
 import { match } from "path-to-regexp"
 import {
   createRadarPageQuery,
@@ -683,12 +683,11 @@ function getFeedRuleSpecs(feedMetadata: RadarFeedMetadata[] | undefined): FeedRu
         return source.radar.length ? [{ source, rules: source.radar }] : []
       }
 
-      const homeValue = source.metadata?.url
-      if (!homeValue || Object.keys(source.params ?? {}).length > 0) {
-        return []
-      }
+      if (Object.keys(source.params ?? {}).length > 0) return []
 
       try {
+        const homeValue = resolveFeedMetadata(source).url
+        if (!homeValue) return []
         const home = new URL(homeValue)
         if (!["http:", "https:"].includes(home.protocol) || !home.hostname) {
           return []

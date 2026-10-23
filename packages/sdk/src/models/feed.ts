@@ -178,6 +178,7 @@ export interface FeedDescriptor<TParams extends FeedParamSchemaMap = FeedParamSc
   source: SourceIdentity
   version: number
   baseUrl?: string
+  /** Collection defaults; string leaves may interpolate scope.params and source.vars. */
   metadata: FeedMetadata
   vars?: FeedTemplateVars
   params?: TParams

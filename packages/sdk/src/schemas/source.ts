@@ -19,7 +19,7 @@ const feedSecret = strictObject({
 })
 const stringArray = () => Type.Array(Type.String())
 const feedConfig = strictObject({
-  metadata: Type.Optional(schemaRef("feedMetadata")),
+  metadata: Type.Optional({ ...schemaRef("feedMetadata"), description: "Shared collection defaults. String leaves may interpolate scope.params and source.vars; page and response extraction belongs to Radar and the loader." }),
   params: Type.Optional(schemaRef("params")),
   loader: Type.Optional(feedLoader),
   capabilities: Type.Optional(strictObject({

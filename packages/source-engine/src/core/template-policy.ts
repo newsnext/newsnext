@@ -4,6 +4,7 @@ export type FeedTemplateSlot
     | "radarMetadata"
     | "radarParams"
     | "request"
+    | "metadata"
 
 export const feedTemplatePaths = {
   field: [
@@ -36,4 +37,5 @@ export const feedTemplatePaths = {
     "source.vars",
   ],
   request: ["scope.params", "source.vars"],
+  metadata: ["scope.params", "source.vars"],
 } as const satisfies Record<FeedTemplateSlot, readonly string[]>

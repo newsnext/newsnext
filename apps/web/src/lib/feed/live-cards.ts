@@ -1,6 +1,7 @@
 import type { FeedMetadata, LiveCard, LiveCardMetadata, LiveCardPatch } from "@newsnext/sdk/models"
 import type { FeedDescriptor, LiveCardViewModel } from "@/typings/feed"
 import { FEED_METADATA_KEYS, feedEntityPart, feedText, feedTextParts, LIVE_CARD_METADATA_KEYS } from "@newsnext/sdk/models"
+import { resolveFeedMetadata } from "@newsnext/source-engine/core"
 import { pick } from "es-toolkit"
 
 export { mergeLiveCardPatch } from "@newsnext/application/feed/live-cards"
@@ -15,16 +16,17 @@ export function applyLiveCardPatch(
 
   return {
     ...liveCard,
-    ...projectFeedMetadata(mergeFeedMetadata(liveCard.metadata, liveCard.initialMetadata), metadata),
+    ...projectFeedMetadata(mergeFeedMetadata(resolveFeedMetadata(liveCard, patch.params), liveCard.initialMetadata), metadata),
     metadataValue: metadata,
     paramsValue: patch.params,
   }
 }
 
-/** Rebase a card view onto its Feed descriptor, preserving patch overrides. */
+/** Rebase onto a definition or its already resolved snapshot, preserving user overrides. */
 export function applyFeedDescriptor(
   liveCard: LiveCardViewModel,
   descriptor: FeedDescriptor,
+  resolvedMetadata = resolveFeedMetadata(descriptor, liveCard.paramsValue),
 ): LiveCardViewModel {
   return {
     ...descriptor,
@@ -36,7 +38,7 @@ export function applyFeedDescriptor(
     initialMetadata: liveCard.initialMetadata,
     metadataValue: liveCard.metadataValue,
     paramsValue: liveCard.paramsValue,
-    ...projectFeedMetadata(mergeFeedMetadata(descriptor.metadata, liveCard.initialMetadata), liveCard.metadataValue),
+    ...projectFeedMetadata(mergeFeedMetadata(resolvedMetadata, liveCard.initialMetadata), liveCard.metadataValue),
   }
 }
 

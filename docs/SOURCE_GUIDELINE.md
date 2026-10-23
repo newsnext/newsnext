@@ -42,12 +42,31 @@ describes the actual account, playlist, repository, topic or feed. It owns
 `type: "list" | "ranking"`. A label such as "Issues" or "Latest" is separate
 from the entity name; never concatenate identity into a title string.
 
-Static collection defaults must hold for every parameter value. Radar and the
-loader supply the same collection structure as information becomes available.
+Feed `metadata` is the shared collection default. String leaves may interpolate
+`scope.params` and `source.vars`; fixed values must hold for every parameter value.
+Names, labels and canonical URLs derived only from parameters belong here once.
+Radar supplies page facts and the loader supplies response facts as information
+becomes available. Neither needs to repeat the shared defaults.
 Missing fields retain earlier defaults; a failed request retains the last
 successful result. Never infer collection ownership from the first item or a
 repost author. Use an upstream collection response, explicitly matched account
 information, or known parameters. Do not make an extra request just for a name.
+
+For example, repository identity and the feed variant can be shared:
+
+```js
+metadata: {
+  name: "{{ scope.params.owner }}/{{ scope.params.repo }}",
+  label: "Issues",
+  url: "/{{ scope.params.owner | url_path }}/{{ scope.params.repo | url_path }}/issues",
+},
+```
+
+Shared metadata cannot read page, response, item or request scopes. Radar patches
+contain only discovered page facts; shared defaults are never copied into
+`initialMetadata`. Feed descriptors retain the metadata definition, while loaded
+Feed snapshots contain resolved defaults for their actual parameters. Values
+returned by Radar, loaders or users are literal facts and are never interpolated.
 
 ## Item information
 

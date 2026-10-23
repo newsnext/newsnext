@@ -2,6 +2,7 @@ import type { FeedLoaderResult, NewsItem } from "@newsnext/sdk/models"
 import { isFeedMetadataKey, isFeedPresentationType } from "@newsnext/sdk/models"
 import { NEWS_ITEM_STAT_KEYS } from "@newsnext/shared/types"
 import { htmlToMarkdown } from "./content-markdown"
+import { normalizeInformation, withoutEmptyValues } from "./information"
 
 const FEED_LOADER_RESULT_MAX_ITEMS = 50
 export function validateFeedLoaderOutput(value: unknown, baseUrl?: string): FeedLoaderResult {
@@ -70,36 +71,6 @@ function normalizeNewsItem(value: unknown): unknown {
     else item[field] = normalized
   }
   return item
-}
-
-function normalizeInformation(value: Record<string, unknown>): Record<string, unknown> {
-  const result = withoutEmptyValues(value)
-  if (isRecord(result.info)) {
-    const normalize = (entry: unknown): unknown => {
-      if (Array.isArray(entry)) return entry.map(normalize).filter(entry => entry !== undefined)
-      if (!isRecord(entry)) return entry === null || entry === undefined || entry === "" ? undefined : entry
-      const fact = withoutEmptyValues(entry)
-      if ("value" in entry) {
-        if (entry.text === "") fact.text = ""
-        return fact.value === undefined ? undefined : fact
-      }
-      // Optional upstream entities with missing names are omitted as a whole.
-      return fact.name === undefined && Object.keys(fact).every(key => ["id", "icon", "url"].includes(key)) ? undefined : fact
-    }
-    const info = Object.fromEntries(Object.entries(result.info).flatMap(([key, entry]) => {
-      const fact = normalize(entry)
-      return fact === undefined || (Array.isArray(fact) && !fact.length) ? [] : [[key, fact]]
-    }))
-    if (Object.keys(info).length) result.info = info
-    else delete result.info
-  }
-  return result
-}
-
-function withoutEmptyValues(value: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(value).filter(([, entry]) => entry !== undefined && entry !== null && entry !== ""),
-  )
 }
 
 function assertFeedLoaderOutput(value: unknown): asserts value is FeedLoaderResult {
