@@ -1,12 +1,11 @@
-export type SourceTemplateSlot
+export type FeedTemplateSlot
   = | "field"
-    | "annotation"
     | "jsonField"
     | "radarMetadata"
     | "radarParams"
     | "request"
 
-export const sourceTemplatePaths = {
+export const feedTemplatePaths = {
   field: [
     "scope.index",
     "scope.item",
@@ -14,9 +13,6 @@ export const sourceTemplatePaths = {
     "scope.request.url",
     "scope.value",
     "source.vars",
-  ],
-  annotation: [
-    "scope.item",
   ],
   jsonField: [
     "scope.index",
@@ -40,4 +36,4 @@ export const sourceTemplatePaths = {
     "source.vars",
   ],
   request: ["scope.params", "source.vars"],
-} as const satisfies Record<SourceTemplateSlot, readonly string[]>
+} as const satisfies Record<FeedTemplateSlot, readonly string[]>

@@ -28,7 +28,7 @@ function TextInputsFixture(): React.JSX.Element {
           <div className="grid gap-5">
             <FixtureState label="Default">
               <div className="grid gap-2">
-                <Label htmlFor="source-name">Source name</Label>
+                <Label htmlFor="source-name">Feed name</Label>
                 <Input id="source-name" placeholder="Design systems weekly" />
               </div>
             </FixtureState>
@@ -141,7 +141,7 @@ export function FeedbackFixture(): React.JSX.Element {
       <div className="grid gap-6 md:grid-cols-2">
         <FixtureSection title="Alerts" description="Default and destructive messages pair a concise title with recovery context.">
           <Alert>
-            <AlertTitle>Source updated</AlertTitle>
+            <AlertTitle>Feed updated</AlertTitle>
             <AlertDescription>The new configuration will be used on the next refresh.</AlertDescription>
           </Alert>
           <Alert variant="destructive">

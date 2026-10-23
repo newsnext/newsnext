@@ -1,5 +1,5 @@
 import { parseRelativeDate, transformToUTC } from "@newsnext/date-parser"
-import { compileSourceRegex, validateSourceRegexInput } from "@newsnext/shared/source-regex"
+import { compileFeedRegex, validateFeedRegexInput } from "@newsnext/shared/source-regex"
 import { getFavicon } from "@newsnext/shared/utils"
 
 const CACHE_LIMIT = 256
@@ -7,6 +7,11 @@ const regexCache = new Map<string, RegExp>()
 
 /** Shared conversions for declarative fields and direct, typed use in custom loaders. */
 export const fieldTransforms = {
+  number_format: (value: unknown, options: { style?: "decimal" | "percent", maximumFractionDigits?: number } = {}): string | undefined => {
+    if (value === undefined || value === null || value === "") return undefined
+    const number = Number(value)
+    return Number.isFinite(number) ? new Intl.NumberFormat("en-US", { useGrouping: false, maximumFractionDigits: 2, ...options }).format(number) : undefined
+  },
   strip_html: (value: unknown): string => stripHtml(stringify(value)),
   lowercase: (value: unknown): string => stringify(value).toLowerCase(),
   seconds_to_ms: (value: unknown): number | undefined => {
@@ -133,7 +138,7 @@ function resolveUrl(value: unknown, base: unknown): string | undefined {
 
 function getRegexInput(value: unknown): string {
   const input = stringify(value)
-  validateSourceRegexInput(input)
+  validateFeedRegexInput(input)
   return input
 }
 
@@ -143,7 +148,7 @@ function getRegex(patternValue: unknown, global = false): RegExp {
   const cached = regexCache.get(key)
   if (cached) return cached
 
-  const regex = compileSourceRegex(pattern, global ? "g" : "")
+  const regex = compileFeedRegex(pattern, global ? "g" : "")
   setCached(regexCache, key, regex)
   return regex
 }

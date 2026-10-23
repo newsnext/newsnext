@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { htmlToMarkdown } from "./content-markdown"
-import { validateNewsItems, validateSourceLoaderOutput } from "./loader-result"
+import { validateFeedLoaderOutput, validateNewsItems } from "./loader-result"
 
 describe("collected body normalization", () => {
   it("preserves headings, links, images, lists and fenced code", () => {
@@ -46,7 +46,7 @@ describe("collected body normalization", () => {
   })
 
   it("stores only Markdown while leaving plain text unchanged", () => {
-    const result = validateSourceLoaderOutput({ items: [
+    const result = validateFeedLoaderOutput({ items: [
       { title: "HTML", url: "/story", content: { html: "<p><a href=\"/link\">Link</a></p>" } },
       { title: "Text", url: "/text", content: { text: "*literal*" } },
     ] }, "https://example.com/")

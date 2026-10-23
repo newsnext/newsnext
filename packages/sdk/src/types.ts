@@ -1,4 +1,4 @@
-import type { SourceLoadResponse } from "./models/load-result.js"
+import type { FeedLoadResponse } from "./models/load-result.js"
 import type { Worker } from "./models/service"
 
 export type { Worker } from "./models/service"
@@ -58,18 +58,18 @@ export interface Dataset {
   workerId: string
   observationCount: number
   params: JsonObject
-  providerId: string
   sourceId: string
-  sourceVersion: number
+  feedId: string
+  feedVersion: number
 }
 
 export interface DatasetQuery {
   cursor?: string
   limit?: number
   workerId?: string
-  providerId?: string
   sourceId?: string
-  sourceVersion?: number
+  feedId?: string
+  feedVersion?: number
 }
 
 export interface DatasetPage {
@@ -88,10 +88,10 @@ export interface ObservationSummary {
   kind: "ranking" | "timeline" | "list"
   metadata?: JsonValue
   observedAt: number
-  sourceVersion: number
+  feedVersion: number
 }
 
-export interface ItemIdentity { providerId: string, url: string }
+export interface ItemIdentity { sourceId: string, url: string }
 export interface ObservedItem { identity: ItemIdentity, position: number, value: JsonObject }
 export interface Observation extends Omit<ObservationSummary, "itemCount"> { items: ObservedItem[] }
 export interface ObservationResult { completeness: Completeness, dataset?: Dataset, observation?: Observation }
@@ -122,7 +122,7 @@ export interface HistoryLatestQuery extends Omit<HistorySearchQuery, "keyword" |
 }
 export interface HistorySearchItem {
   cardId: string
-  sourceId: string
+  feedId: string
   metadata: JsonValue
   value: JsonObject
 }
@@ -157,7 +157,7 @@ export interface Status {
 export type ActionOptions = CallOptions
 
 export interface LiveCardDataQuery { cardId: string }
-export type LiveCardDataResult = SourceLoadResponse
+export type LiveCardDataResult = FeedLoadResponse
 
 /** Data-only execution against the definition. `cardIds` sets standalone scope; installed views use their placement's scope. */
 export interface LiveWidgetDataQuery { insightId: string, cardIds?: string[], params?: Record<string, unknown> }

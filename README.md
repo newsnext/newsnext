@@ -1,24 +1,24 @@
 # NewsNext App
 
 An independent, private Bun monorepo for a daemon-hosted NewsNext Web application.
-The daemon owns Workspace, collection, history, Sources and Insights. Browsers on
+The daemon owns Workspace, collection, history, Feeds and Insights. Browsers on
 other devices use the same Web app. The host browser extension
 provides fetch, session access, request rules and Radar page inspection; its popup
 embeds the daemon's Radar page and does not bundle React or LiveCard rendering.
 
 - `apps/desktop`: Electrobun desktop shell, system WebView and bundled Bun runtime.
-- `apps/daemon`: Embedded Bun daemon, persistence, collection, Source execution and LAN server.
+- `apps/daemon`: Embedded Bun daemon, persistence, collection, Feed execution and LAN server.
 - `apps/cli`: Command-line IPC client and browser Native Messaging host.
 - `apps/web`: React UI, including the iframe-hosted Radar page.
 - `apps/extension`: browser environment Worker and small iframe popup.
 - `packages/application`: shared application models, mutations and Radar matching.
 - `packages/sdk`, `packages/ui`, and other packages: copied shared code.
 
-The daemon discovers Providers from its configuration's `sources/` directory and
-installed plugins. Standalone Sources override plugin Providers as a whole.
+The daemon discovers Sources from its configuration's `sources/` directory and
+installed plugins. Standalone Feeds override plugin Sources as a whole.
 Registry management and synchronized registry loading are temporarily disabled.
-The app does not bundle Source definitions; its build and tests do not require a
-configuration checkout. The Web catalog and Radar use the same resolved Sources.
+The app does not bundle Feed definitions; its build and tests do not require a
+configuration checkout. The Web catalog and Radar use the same resolved Feeds.
 
 ## Build and run
 
@@ -59,7 +59,7 @@ are separate from the original NewsNext checkout. No existing data is copied or
 migrated automatically. Use `--config-dir` for additional isolated instances.
 
 In the local wrapper workspace, `~/.config/newsnext-app.dev` links to the private
-`app-config.dev` submodule. It tracks development Sources, plugins, Insights, and
+`app-config.dev` submodule. It tracks development Feeds, plugins, Insights, and
 service configuration. Databases, logs, generated runtime files, backups, workspace
 state, and credentials remain local and ignored. The app builds independently of
 this configuration checkout.
@@ -71,9 +71,9 @@ then register **this checkout's** built native host for that browser:
 bun apps/cli/dist/cli.js install-native-host chrome --production
 ```
 
-Source context fetch uses the browser session that created the LiveCard through
+Feed context fetch uses the browser session that created the LiveCard through
 Radar. The extension declares HTTP/HTTPS and cookie access in its manifest; the
-daemon enforces each Source's `capabilities.network` allowlist. Local Source
+daemon enforces each Feed's `capabilities.network` allowlist. Local Feed
 callbacks may explicitly replace context fetch with native Bun fetch. There is
 no global request environment setting or fallback to another browser session.
 Request rules and automatic secrets use the bound browser. Native Messaging

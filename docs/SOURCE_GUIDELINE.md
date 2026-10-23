@@ -1,38 +1,34 @@
-# Source Authoring Guide
+# Source and Feed authoring guide
 
-Field semantics live as TSDoc on the types — links below.
+A Feed collects one explicitly chosen stream. The contract describes the
+platform, the collection being followed, and its items. React decides where
+those facts appear; authors do not configure title/icon/annotation associations.
 
-- Provider/source shape: `ProviderConfig` in
-  `packages/sdk/src/source/definition.ts` (provider identity in
-  `sdk/src/models/source.ts:SourceProvider`).
-- Params (text/url/number/switch/select/multiselect + validation):
-  `sdk/src/models/params.ts`, `source-engine/src/core/params.ts`.
-- Loaders: JSON (`source-engine/src/core/loaders/json.ts`), HTML (`.../html.ts`),
-  RSS (`.../rss.ts`), custom (`sdk/src/source/types.ts:SourceLoaderDefinition`).
-  Output contract (`SourceLoaderOutput`, 50 items max, order preserved):
-  `sdk/src/models/source.ts`.
-- Templates/filters/scope: `source-engine/src/core/template.ts`. Request
-  options/rules: `source-engine/src/request/*`, `core/base-url.ts`,
-  `core/capabilities.ts`. Radar matching: `sdk/src/models/source.ts:SourceRadarRule`
-  + `source-engine/src/core/radar.ts`. Validation/errors:
-  `source-engine/src/provider/validation.ts`, `sdk/src/source/core/source-error.ts`, `core/limits.ts`.
-- Internals: see `SOURCE_ARCHITECTURE.md`. Inspect the active configuration's `sources/` directory for examples.
+## Source and Feed
 
-## Quick start
+Sources live in the daemon configuration's `sources/` directory, never in an
+app workspace package. Use JSON for declarative loaders, JavaScript for custom
+requests/loaders or shared helpers. One Source uses one format. A Feed ID
+is `<source>:<feed>`.
 
 ```js
-/** @type {import("@newsnext/sdk/source").ProviderConfig} */
 export default {
   title: "Example",
   color: "blue",
   defaults: { baseUrl: "https://example.com/" },
-  sources: {
+  feeds: {
     latest: {
-      metadata: { title: "Latest" },
+      metadata: { name: "Latest" },
       loader: {
         type: "json",
         url: "/articles",
         items: "data.items",
+        metadata: {
+          id: "feed.id",
+          name: "feed.name",
+          icon: "feed.image",
+          url: "feed.url",
+        },
         fields: { title: "title", url: "url" },
       },
     },
@@ -40,65 +36,149 @@ export default {
 }
 ```
 
-- JSON for declarative loaders, JavaScript for custom loaders/helpers.
-  Filename (or parent dir of nested `index.js`) becomes the provider ID;
-  one provider uses one format.
-  Validate locally with `bun run sources:validate`; no registry build is required.
-  Pass a configuration Source directory to `bun run sources:validate <path>`.
-  The daemon scans that directory at runtime; Providers are not packaged with the CLI.
-- Source IDs are `<provider>:<source>`.
+Source `title/icon/color/category` describe the platform. `metadata`
+describes the actual account, playlist, repository, topic or feed. It owns
+`id/name/icon/url`, optional `description`, `label`, supplementary `info`, and
+`type: "list" | "ranking"`. A label such as "Issues" or "Latest" is separate
+from the entity name; never concatenate identity into a title string.
 
-## Local sources
+Static collection defaults must hold for every parameter value. Radar and the
+loader supply the same collection structure as information becomes available.
+Missing fields retain earlier defaults; a failed request retains the last
+successful result. Never infer collection ownership from the first item or a
+repost author. Use an upstream collection response, explicitly matched account
+information, or known parameters. Do not make an extra request just for a name.
 
-Create providers in the daemon `sources` dir
-(dev: `~/.config/newsnext-app.dev/sources/`, prod: `~/.config/newsnext-app/sources/`).
-Use `<provider>.json` for declarative loaders, or `<provider>.js`,
-`<provider>.mjs`, `<provider>/index.js` / `index.mjs` for JavaScript with helpers.
-Both use the same ProviderConfig. Changes reload live; invalid files are ignored.
-Standalone Providers override plugin Providers as a whole. See [Source Architecture](SOURCE_ARCHITECTURE.md).
+## Item information
 
-## Author rules (not in types)
+Every item has a non-empty `title` and `url`. `publishedAt` uses milliseconds;
+`stats`, exceptional `mark`, and `content` keep their domain-specific fields.
+Supplementary `info` keys belong to the Feed, with entry order determining
+presentation priority. No relationship name has special rendering behavior.
 
-- `defaults` deep-fill objects; source values win, arrays replace (not merge).
-- `baseUrl`: static absolute HTTP(S), no credentials. `/x` anchors at origin
-  root, `x` is relative to base directory; keep trailing slash for
-  directories. Resolves loader URLs, static/Radar/response `home`/`badge`,
-  and item URLs. HTML body links resolve during conversion to stored
-  `content.markdown`.
-  Multi-origin sources keep secondary URLs absolute + declare capabilities.
-- Static metadata must hold for every param value: generic fallback
-  (`User Posts`, `Channel`), no concrete identity, no `|`/`｜` in
-  `metadata.title`. LiveCard titles use ASCII ` | ` for identity/variant.
-  Concrete identity resolves via Radar or loader metadata; omit static `home`
-  when no param-independent URL exists.
-- Category = provider's primary product experience (see `CATEGORY_IDS`).
-- `color`/`icon` are provider identity (`sdk/src/models/source.ts:SourceProvider`):
-  source-owned `icon`/`color` fail validation (`source-engine/src/provider/validation.ts`); use
-  `metadata.badge` for card identity, omit `icon` for favicon-service cases.
-- `version` bump invalidates snapshots and result identity
-  (`apps/web/src/lib/source/source-snapshot.ts`); bump only on
-  behavioral or result-shape change.
-- `metadata.type`: set `ranking` for ranked results, `list` to force unordered;
-  timeline is inferred when all `publishedAt` are newest-first, else list
-  (`sdk/src/models/source.ts:SOURCE_PRESENTATION_TYPES`).
-- Item order is preserved by default; opt into newest-first with
-  `sortByTimestamp` (unpublished items stay last in original order).
-  Empty results are rejected as load errors (`core/loader-result.ts`).
-- Streams must follow an explicit user choice (follows, lists, topics) — no
-  opaque recommendation timelines.
-- Custom loader only when declarative loaders cannot express the source.
-  Timelines with nested modules: parse both levels through one shared parser.
-  One page = multiple sources → one Radar rule per source. Original +
-  translation → param switch, selected variant as title, other in
-  `content.text`.
-- Verify with `bun run sources:validate`, typecheck and tests; error codes live beside
-  `source-engine/src/provider/validation.ts` and `sdk/src/source/core/source-error.ts`.
-- Keep templates for interpolation and `??`/`||` fallback and `url_path`/`url_query` encoding; tags are rejected. Use `loader.query`
-  for query parameters and field `transform` for value conversion; use JMESPath
-  for JSON fallbacks and array operations, and JavaScript for conditional logic.
-  Transform regex patterns have only JSON escaping; avoid regex string parsing
-  inside templates.
-- Keep opaque numeric IDs as `text` params with string defaults (they can
-  exceed safe-integer range); quote them as JSON strings in CLI runs.
-- Radar page parameters use portable URL-query, date-range, and selected-control rules,
-  evaluated by the same browser reader for all configured Sources.
+```js
+return {
+  metadata: {
+    id: `netease:playlist:${playlist.id}`,
+    name: playlist.name,
+    icon: playlist.cover,
+    url: playlist.url,
+  },
+  items: songs.map(song => ({
+    title: song.name,
+    url: song.url,
+    info: {
+      artists: song.artists.map(artist => ({
+        id: `netease:artist:${artist.id}`,
+        name: artist.name,
+        url: artist.url,
+      })),
+      album: {
+        id: `netease:album:${song.album.id}`,
+        name: song.album.name,
+        icon: song.album.cover,
+        url: song.album.url,
+      },
+      duration: "03:42",
+      price: { value: song.price, text: `${song.price} USD` },
+      internalRank: { value: song.rank, hidden: true },
+    },
+  })),
+}
+```
+
+Information entries have four forms:
+
+- Plain string, finite number or boolean. `0` and `false` remain valid.
+- Entity `{ id?, name, icon?, url? }`. Names are required; optional upstream
+  entities without a name are omitted. IDs should include platform and entity
+  namespace, such as `netease:album:123`, so distinct entity kinds cannot collide.
+- Entity array. Keep multiple artists/authors separate rather than joining names.
+- Formatted scalar `{ value, text?, hidden? }`. Omitted text uses `String(value)`;
+  empty text suppresses its label; hidden values remain available for analysis.
+
+Entities carry identity images. Independent item covers belong to
+`content.thumbnail`; body pictures belong to `content.pictures`. Do not write an
+album image again as a body picture merely to make it visible in a compact row.
+
+## Declarative extraction
+
+JSON strings remain JMESPath expressions; HTML strings remain CSS selectors.
+Objects use the existing `select`, `attr`, traversal, `transform` and `template`
+syntax. Collection fields and entity properties use those same extraction leaves.
+Use a template only for composition or a literal, not to read a selected field.
+
+For several related entities, project each upstream member with `items/fields`:
+
+```json
+{
+  "fields": {
+    "title": "name",
+    "url": "url",
+    "info": {
+      "artists": {
+        "items": "artists",
+        "fields": {
+          "id": { "select": "id", "template": "example:artist:{{ scope.value }}" },
+          "name": "name",
+          "url": "url"
+        }
+      },
+      "available": "available"
+    }
+  }
+}
+```
+
+For HTML the same `items` selects entity elements relative to the item; its
+`fields` run relative to each selected element. Empty selector `""` addresses
+that element itself. Entity projection is bounded to 200 entries per group.
+For JSON, a normal JMESPath leaf can also return a complete entity or entity array.
+
+Request, params, secrets, capabilities and Radar matching syntax are unchanged.
+Templates support path/literal interpolation, `??`/`||` fallback and a trailing
+`url_path`/`url_query` encoder. Tags are rejected. Use `loader.query` for query
+parameters, `transform` for conversions, and JavaScript for conditional logic.
+Numeric formatting can use `number_format`, including percent formatting.
+Opaque numeric identifiers should be text parameters with string defaults.
+
+## Presentation and persistence
+
+The view reserves its header, then allocates remaining entities and values to
+images and annotation. Card headers describe the collection; detail headers
+may use the first related entity in Feed order. Detail allocation is independent
+of the enclosing card. Repeated entities use explicit ID, or URL when no ID is
+available. Names and image URLs never establish entity equality. Without a
+reliable identity, keep the information rather than guessing.
+
+An entity image replaces only its own annotation label after successful loading.
+Failed/loading images retain readable text. Identical pictures occupy one slot,
+but a shared picture never suppresses another entity's name. Scalar values are
+not consumed by entity images. The collected information is never edited by the
+presentation resolver.
+
+User `patch.metadata` contains opaque title/image/description/link/type overrides.
+It does not change collection identity. `initialMetadata` stores the initial
+collection discovered by Radar; loaders update automatic collection information.
+Resetting personal overrides restores automatic values. These persisted LiveCard
+field names are separate from the Feed authoring contract.
+
+Persistence uses the current contract directly.
+
+## Execution and verification
+
+- Source defaults deep-fill objects; Feed arrays replace default arrays.
+- `baseUrl` is an absolute HTTP(S) URL without credentials. It resolves request,
+  entity and content URLs; HTML links resolve during Markdown conversion.
+- Custom loaders return `{ metadata?, items }`; results retain at most 50 items.
+  Empty results are errors. Item order is preserved unless `sortByTimestamp` is set.
+- Declare every possible network hostname. Browser sessions remain bound to
+  the originating card/Radar context; host fetch is an explicit custom choice.
+- Bump `version` when behavior or collected shape changes.
+- Validate from the app with `bun run sources:validate <source-directory>` and
+  run representative Feeds through `bun run cli eval`. Verify full results,
+  Radar creation, persistence and reset behavior, not only schema acceptance.
+
+Authoritative types: `packages/sdk/src/source/definition.ts`,
+`packages/sdk/src/models/source.ts`, `packages/sdk/src/models/feed.ts`, `packages/shared/src/typings/items.ts`.
+Execution boundaries are documented in [Feed architecture](SOURCE_ARCHITECTURE.md).

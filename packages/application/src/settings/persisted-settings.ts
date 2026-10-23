@@ -1,10 +1,10 @@
+import type { FeedIconService, FeedIconSettings } from "../feed/icon"
 import type { LocalePreference } from "../i18n/locale"
-import type { SourceIconSettings, SourceIconSource } from "../source/icon"
 import type { ShortcutSettings } from "./shortcuts"
-import { isLocalePreference } from "../i18n/locale"
 import {
-  DEFAULT_SOURCE_ICON_SETTINGS,
-} from "../source/icon"
+  DEFAULT_FEED_ICON_SETTINGS,
+} from "../feed/icon"
+import { isLocalePreference } from "../i18n/locale"
 import { DEFAULT_SHORTCUT_SETTINGS, normalizeShortcutSettings } from "./shortcuts"
 
 type ThemeMode = "system" | "light" | "dark"
@@ -20,7 +20,7 @@ export interface PersistedSettings {
   }
   general: {
     defaultBoardId: string | null
-    sourceIcon: SourceIconSettings
+    feedIcon: FeedIconSettings
   }
   shortcuts: ShortcutSettings
   version: typeof PERSISTED_SETTINGS_VERSION
@@ -40,7 +40,7 @@ export function createDefaultPersistedSettings(): PersistedSettings {
     },
     general: {
       defaultBoardId: null,
-      sourceIcon: { ...DEFAULT_SOURCE_ICON_SETTINGS },
+      feedIcon: { ...DEFAULT_FEED_ICON_SETTINGS },
     },
     shortcuts: { ...DEFAULT_SHORTCUT_SETTINGS },
     version: PERSISTED_SETTINGS_VERSION,
@@ -78,9 +78,9 @@ export function normalizePersistedSettings(value: unknown): PersistedSettings {
         : general?.defaultBoardId === null
           ? null
           : defaults.general.defaultBoardId,
-      sourceIcon: normalizeSourceIconSettings(
-        general?.sourceIcon,
-        defaults.general.sourceIcon,
+      feedIcon: normalizeFeedIconSettings(
+        general?.feedIcon,
+        defaults.general.feedIcon,
       ),
     },
     shortcuts: normalizeShortcutSettings(value.shortcuts),
@@ -118,21 +118,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value)
 }
 
-function normalizeSourceIconSettings(
+function normalizeFeedIconSettings(
   value: unknown,
-  fallback: SourceIconSettings,
-): SourceIconSettings {
+  fallback: FeedIconSettings,
+): FeedIconSettings {
   if (!isRecord(value)) {
     return { ...fallback }
   }
 
   return {
-    source: isSourceIconSource(value.source) ? value.source : fallback.source,
+    source: isFeedIconService(value.source) ? value.source : fallback.source,
     template: typeof value.template === "string" ? value.template : fallback.template,
   }
 }
 
-function isSourceIconSource(value: unknown): value is SourceIconSource {
+function isFeedIconService(value: unknown): value is FeedIconService {
   return value === "faviconIm"
     || value === "google"
     || value === "vemetric"

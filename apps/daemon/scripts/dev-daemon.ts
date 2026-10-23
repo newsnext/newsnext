@@ -33,7 +33,10 @@ async function main() {
   await daemon.closed
 }
 
+// Keep the standalone host alive until asynchronous startup and shutdown settle;
+// Worker retirement can otherwise leave promises without a referenced handle.
+const keepAlive = setInterval(() => {}, 60_000)
 void main().catch((error) => {
   console.error(error instanceof Error ? error.message : String(error))
   process.exitCode = (error as NodeJS.ErrnoException).code === "ELOCKED" ? DAEMON_BUSY_EXIT_CODE : 1
-})
+}).finally(() => clearInterval(keepAlive))

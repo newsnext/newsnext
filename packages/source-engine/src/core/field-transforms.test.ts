@@ -122,3 +122,12 @@ describe("field transforms", () => {
       .toThrow()
   })
 })
+
+it("formats percentages without changing the original numeric value", () => {
+  const value = 0.123456
+  expect(applyFieldTransforms(value, { op: "number_format", style: "percent", maximumFractionDigits: 2 })).toBe("12.35%")
+  expect(applyFieldTransforms(0, { op: "number_format", style: "percent" })).toBe("0%")
+  expect(applyFieldTransforms(undefined, { op: "number_format" })).toBeUndefined()
+  expect(applyFieldTransforms("invalid", { op: "number_format" })).toBeUndefined()
+  expect(value).toBe(0.123456)
+})

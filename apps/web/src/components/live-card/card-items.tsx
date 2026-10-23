@@ -1,15 +1,13 @@
-import type { SourceText } from "@newsnext/sdk/models"
-import type { RankingHistorySource } from "@/lib/ranking-history"
-import type { LiveCardViewModel, NewsItem } from "@/typings/source"
-import { getNewsItemsPresentation } from "@/lib/source/presentation"
+import type { RankingHistoryFeed } from "@/lib/ranking-history"
+import type { LiveCardViewModel, NewsItem } from "@/typings/feed"
+import { getNewsItemsPresentation } from "@/lib/feed/presentation"
 import { Ranking } from "./ranking"
 import { Timeline } from "./timeline"
 import { UnorderedList } from "./unordered-list"
 
 interface LiveCardItemsProps {
   items: NewsItem[]
-  annotations?: SourceText[]
-  rankingHistory?: RankingHistorySource
+  rankingHistory?: RankingHistoryFeed
   markScale?: number
   presentationType?: LiveCardViewModel["metadata"]["type"]
   scrollElement: HTMLDivElement | null

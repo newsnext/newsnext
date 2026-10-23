@@ -1,6 +1,5 @@
-import type { SourceText } from "@newsnext/sdk/models"
-import type { RankingHistorySource } from "@/lib/ranking-history"
-import type { NewsItem } from "@/typings/source"
+import type { RankingHistoryFeed } from "@/lib/ranking-history"
+import type { NewsItem } from "@/typings/feed"
 import { VirtualList } from "@newsnext/ui/components/virtual-list"
 import { cn } from "@newsnext/ui/lib/utils"
 import { AnimatePresence, m } from "motion/react"
@@ -9,8 +8,7 @@ import { NewsItemLink, NewsItemSummary } from "./news-item-common"
 
 interface Props {
   items: NewsItem[]
-  annotations?: SourceText[]
-  rankingHistory?: RankingHistorySource
+  rankingHistory?: RankingHistoryFeed
   markScale?: number
   scrollElement: HTMLDivElement | null
 }
@@ -98,7 +96,7 @@ function RankChangeBadge({ diff }: { diff?: number }) {
   )
 }
 
-export function Ranking({ items, annotations, rankingHistory, markScale, scrollElement }: Props) {
+export function Ranking({ items, rankingHistory, markScale, scrollElement }: Props) {
   const rankChanges = useRankChanges(items)
 
   return (
@@ -110,11 +108,9 @@ export function Ranking({ items, annotations, rankingHistory, markScale, scrollE
       renderItem={(item, index) => (
         <NewsItemLink
           item={item}
-          annotation={annotations?.[index]}
           markScale={markScale}
           previewItems={items}
           previewIndex={index}
-          previewAnnotations={annotations}
           rankingHistory={rankingHistory}
           className="relative flex items-center gap-2 rounded-xl transition-colors hover:bg-muted"
         >
@@ -124,7 +120,6 @@ export function Ranking({ items, annotations, rankingHistory, markScale, scrollE
           <RankChangeBadge diff={rankChanges[item.url]} />
           <NewsItemSummary
             item={item}
-            annotation={annotations?.[index]}
             markScale={markScale}
           />
         </NewsItemLink>

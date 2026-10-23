@@ -1,15 +1,15 @@
 import type { Atom } from "jotai"
 import type { Board } from "@/lib/board"
-import type { LiveCard } from "@/lib/source"
-import type { SourceDescriptor } from "@/typings/source"
+import type { LiveCard } from "@/lib/feed"
+import type { FeedDescriptor } from "@/typings/feed"
 import { useAtomValue } from "jotai"
 import { useMemo } from "react"
-import { createSourcePlaceholder } from "@/lib/source"
+import { createFeedPlaceholder } from "@/lib/feed"
 import { boardsAtom, liveCardAtomsAtom, liveCardsAtom } from "@/store/board"
 
 export interface NowLayerLiveCard {
   boardId: string
-  descriptor: SourceDescriptor
+  descriptor: FeedDescriptor
   liveCardAtom: Atom<LiveCard>
 }
 
@@ -45,7 +45,7 @@ export function useNowLayerLiveCards(boardId: string): NowLayerLiveCardsResult {
       if (!entry) continue
       const { card: resolvedCard, liveCardAtom } = entry
 
-      const descriptor = createSourcePlaceholder(resolvedCard.sourceId, resolvedCard.provider)
+      const descriptor = createFeedPlaceholder(resolvedCard.feedId, resolvedCard.source)
 
       nextLiveCards[cardId] = {
         boardId,

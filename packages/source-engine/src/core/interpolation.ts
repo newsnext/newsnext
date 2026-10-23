@@ -4,7 +4,7 @@ type Value = { kind: "literal", value: string | number | boolean | null } | Path
 interface Path { kind: "path", root: string, keys: Value[] }
 type Encoding = "url_path" | "url_query"
 type Fallback = "??" | "||"
-interface Expression { values: Value[], fallback?: Fallback, encoding?: Encoding, source: string, offset: number }
+interface Expression { values: Value[], fallback?: Fallback, encoding?: Encoding, feed: string, offset: number }
 type Token = string | Expression
 
 const MAX_TEMPLATE_LENGTH = 10_000
@@ -76,7 +76,7 @@ function renderExpression<T>(expression: Expression, render: () => T): T {
     return render()
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error)
-    const message = `${detail} in ${expression.source} at offset ${expression.offset}`
+    const message = `${detail} in ${expression.feed} at offset ${expression.offset}`
     throw new Error(message, { cause: error })
   }
 }
@@ -111,7 +111,7 @@ class ExpressionParser {
       encoding = name
     }
     this.expect("}}")
-    return { values, fallback, encoding, source: this.template.slice(start, this.position), offset: start }
+    return { values, fallback, encoding, feed: this.template.slice(start, this.position), offset: start }
   }
 
   private value(depth: number): Value {

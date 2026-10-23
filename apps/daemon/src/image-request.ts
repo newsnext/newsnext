@@ -1,9 +1,9 @@
-import type { SourceRequestRule } from "@newsnext/sdk/models"
+import type { FeedRequestRule } from "@newsnext/sdk/models"
 
 const domainMatches = (hostname: string, domain: string): boolean => hostname === domain || hostname.endsWith(`.${domain}`)
 
 /** Reuse compatible image header overrides without requiring extension rules. */
-export function imageRequestHeaders(url: URL, rules: readonly SourceRequestRule[]): Headers {
+export function imageRequestHeaders(url: URL, rules: readonly FeedRequestRule[]): Headers {
   if (!["http:", "https:"].includes(url.protocol) || url.username || url.password)
     throw new Error("Invalid image URL")
   const matching = rules.filter(({ action, condition }) => {

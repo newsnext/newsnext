@@ -3,7 +3,7 @@ import type { ComponentProps } from "react"
 import type { BoardDialogTarget } from "@/components/board-dialog"
 import type { SettingsTabId } from "@/components/settings/modal-shell"
 import type { Board, BoardCreateInput } from "@/lib/board"
-import type { LiveCardViewModel } from "@/typings/source"
+import type { LiveCardViewModel } from "@/typings/feed"
 import { Button } from "@newsnext/ui/components/button"
 import { Dialog } from "@newsnext/ui/components/dialog"
 import { useRef, useState } from "react"
@@ -33,28 +33,29 @@ const BOARD_DIALOG_BOARDS: Board[] = [
   },
 ]
 
-function createSearchSource({
+function createSearchFeed({
   boardId,
   color,
   id,
-  providerTitle,
+  sourceTitle,
   title,
 }: {
   boardId: string
-  color: LiveCardViewModel["provider"]["color"]
+  color: LiveCardViewModel["source"]["color"]
   id: string
-  providerTitle: string
+  sourceTitle: string
   title: string
 }): LiveCardViewModel {
   return {
     id,
-    sourceId: id.split("::")[0] ?? id,
+    feedId: id.split("::")[0] ?? id,
     boardId,
-    provider: {
-      title: providerTitle,
+    source: {
+      title: sourceTitle,
       category: "developer",
       color,
     },
+    feedMetadata: {},
     metadata: { title },
     capabilities: { network: [], cookies: [] },
     version: 1,
@@ -66,25 +67,25 @@ const SEARCH_GROUPS = [
     id: "board-ai",
     name: "AI",
     items: [
-      createSearchSource({
+      createSearchFeed({
         id: "reddit:subreddit::cosmos-codex",
         boardId: "board-ai",
         title: "r/codex",
-        providerTitle: "Reddit",
+        sourceTitle: "Reddit",
         color: "orange",
       }),
-      createSearchSource({
+      createSearchFeed({
         id: "rss:feed::cosmos-ai-hot",
         boardId: "board-ai",
         title: "AI HOT — All AI updates",
-        providerTitle: "RSS",
+        sourceTitle: "RSS",
         color: "orange",
       }),
-      createSearchSource({
+      createSearchFeed({
         id: "x:user::cosmos-tibo",
         boardId: "board-ai",
         title: "Tibo@thsottiaux",
-        providerTitle: "X",
+        sourceTitle: "X",
         color: "slate",
       }),
     ],
@@ -93,18 +94,18 @@ const SEARCH_GROUPS = [
     id: "board-reading",
     name: "Reading",
     items: [
-      createSearchSource({
+      createSearchFeed({
         id: "hackernews:top::cosmos-hn",
         boardId: "board-reading",
         title: "Hacker News",
-        providerTitle: "Hacker News",
+        sourceTitle: "Hacker News",
         color: "orange",
       }),
-      createSearchSource({
+      createSearchFeed({
         id: "github:trending::cosmos-github",
         boardId: "board-reading",
         title: "Trending repositories",
-        providerTitle: "GitHub",
+        sourceTitle: "GitHub",
         color: "slate",
       }),
     ],

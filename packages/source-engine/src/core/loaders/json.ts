@@ -1,18 +1,19 @@
-import type { NewsItem, SourceLoaderOutput, SourcePresentationMetadata, SourceTemplateVars, SourceTextPart } from "@newsnext/sdk/models"
+import type { FeedLoaderOutput, FeedMetadata, FeedTemplateVars, NewsItem } from "@newsnext/sdk/models"
 import type { JsonField, JsonFieldConfig, JsonLoaderOptions, LoaderFields } from "@newsnext/sdk/source"
 import type { LoaderContext } from "@newsnext/source-engine/types"
+import { informationFieldEntries } from "@newsnext/shared/utils"
 import * as jmespath from "jmespath"
 import { parseEmbeddedJson } from "../embedded-json"
 import { applyFieldTransforms, validateFieldTransforms } from "../field-transforms"
 import {
-  compileSourceTemplate,
-  createSourceTemplateScope,
+  compileFeedTemplate,
+  createFeedTemplateScope,
 } from "../template"
 import {
   isCompleteLoaderFieldGroup,
   normalizeLoaderMetadata,
-  normalizeLoaderNestedValue,
   requestLoaderResponse,
+  resolveLoaderGroup,
   sortLoaderItemsByTimestamp,
 } from "./shared"
 
@@ -20,13 +21,13 @@ const MAX_EXPRESSION_LENGTH = 2_000
 const validatedExpressions = new Set<string>()
 const blockedExpressionNames = new Set(["__proto__", "constructor", "prototype"])
 // WHY: every number (including 0) is truthy in JMESPath; authors must compare numeric flags explicitly (e.g. `[?is_ad != `1`]`).
-const fieldTemplates = new WeakMap<JsonFieldConfig, ReturnType<typeof compileSourceTemplate>>()
+const fieldTemplates = new WeakMap<JsonFieldConfig, ReturnType<typeof compileFeedTemplate>>()
 const jmespathCompiler = jmespath as typeof jmespath & {
   compile: (expression: string) => unknown
 }
 
 interface JsonFieldContext {
-  vars: SourceTemplateVars
+  vars: FeedTemplateVars
   json: unknown
   index: number
   params: Record<string, unknown>
@@ -52,7 +53,7 @@ function compileJsonTemplates(entries: readonly JsonFieldEntry[], location: stri
     if (typeof field === "string") continue
     validateFieldTransforms(field.transform, `${location}.${path.join(".")}.transform`)
     if (!field.template) continue
-    fieldTemplates.set(field, compileSourceTemplate(field.template, {
+    fieldTemplates.set(field, compileFeedTemplate(field.template, {
       location: `${location}.${path.join(".")}.template`,
       output: htmlOutput ? "html" : "plain",
       slot: "jsonField",
@@ -60,20 +61,8 @@ function compileJsonTemplates(entries: readonly JsonFieldEntry[], location: stri
   }
 }
 
-function collectJsonMetadata(
-  metadata: JsonLoaderOptions["metadata"],
-): JsonFieldEntry[] {
-  return Object.entries(metadata ?? {}).flatMap(([key, field]) => (
-    field === undefined
-      ? []
-      : Array.isArray(field)
-        ? field.flatMap((part, index) => {
-            const text = typeof part === "string" ? { template: part } : part.text
-            if (text === undefined) throw new TypeError("Loader title parts require text; item references belong in annotations")
-            return [{ field: text, htmlOutput: false, path: [key, String(index), "text"] }]
-          })
-        : [{ field, htmlOutput: false, path: [key] }]
-  ))
+function collectJsonMetadata(metadata: JsonLoaderOptions["metadata"]): JsonFieldEntry[] {
+  return Object.entries(metadata ?? {}).flatMap(([key, field]) => informationFieldEntries<JsonField>(key, field).map(entry => ({ ...entry, htmlOutput: false })))
 }
 
 function selectJson(value: unknown, expression: string): unknown {
@@ -128,7 +117,7 @@ function resolveValue(
   }
 
   return getJsonFieldTemplate(field, escapeTemplateValues).render(
-    createSourceTemplateScope(context.vars, {
+    createFeedTemplateScope(context.vars, {
       index: context.index,
       item,
       params: context.params,
@@ -154,7 +143,7 @@ function collectJsonFields(
   if (fields.publishedAt) {
     entries.push({ field: fields.publishedAt, htmlOutput: false, path: ["publishedAt"] })
   }
-  collectNestedJsonFields(entries, fields, ["author", "stats", "attributes", "icon", "mark", "content"])
+  collectNestedJsonFields(entries, fields, ["info", "stats", "mark", "content"])
   return entries
 }
 
@@ -166,20 +155,18 @@ function collectNestedJsonFields(
   for (const group of groups) {
     const value = fields[group]
     if (!value) continue
-    for (const [key, field] of Object.entries(value)) {
-      if (field) entries.push({ field, htmlOutput: group === "content" && key === "html", path: [group, key] })
-    }
+    for (const entry of informationFieldEntries<JsonField>(group, value)) entries.push({ ...entry, htmlOutput: group === "content" && entry.path[1] === "html" })
   }
 }
 
 function getJsonFieldTemplate(
   field: JsonFieldConfig,
   htmlOutput: boolean,
-): ReturnType<typeof compileSourceTemplate> {
+): ReturnType<typeof compileFeedTemplate> {
   const cached = fieldTemplates.get(field)
   if (cached) return cached
 
-  const compiled = compileSourceTemplate(field.template ?? "", {
+  const compiled = compileFeedTemplate(field.template ?? "", {
     location: "JSON field template",
     output: htmlOutput ? "html" : "plain",
     slot: "jsonField",
@@ -192,18 +179,14 @@ export function resolveJsonMetadata(
   json: unknown,
   metadata: JsonLoaderOptions["metadata"],
   context: JsonFieldContext,
-): SourcePresentationMetadata | undefined {
+): FeedMetadata | undefined {
   return normalizeLoaderMetadata(Object.fromEntries(
     Object.entries(metadata ?? {}).flatMap(([key, field]) => (
       field === undefined
         ? []
-        : [[key, Array.isArray(field)
-            ? field.flatMap((part): (string | SourceTextPart)[] => {
-                const text = resolveValue(json, context, typeof part === "string" ? { template: part } : part.text)
-                if (text === undefined || text === null || text === "") return []
-                return [typeof part === "string" ? String(text) : { ...part, text: String(text) }]
-              })
-            : resolveValue(json, context, field)]]
+        : [[key, key === "info"
+            ? resolveJsonInfo(json, context, field as NonNullable<LoaderFields<JsonField>["info"]>)
+            : resolveValue(json, context, field as JsonField)]]
     )),
   ))
 }
@@ -211,7 +194,7 @@ export function resolveJsonMetadata(
 export async function loadJson(
   options: JsonLoaderOptions,
   loaderContext: LoaderContext = {},
-): Promise<SourceLoaderOutput> {
+): Promise<FeedLoaderOutput> {
   const { url, items: itemsSelect, fields, metadata } = options
   const response = await requestLoaderResponse(options, loaderContext)
   const json: unknown = options.embeddedJson
@@ -279,14 +262,32 @@ function assignResolvedJsonFields(
     const timestamp = value === undefined || value === null || value === "" ? undefined : Number(value)
     if (timestamp !== undefined && Number.isFinite(timestamp)) newsItem.publishedAt = timestamp
   }
-  for (const group of ["author", "stats", "attributes", "icon", "mark", "content"] as const) {
+  for (const group of ["info", "stats", "mark", "content"] as const) {
     const fieldGroup = fields[group]
     if (!fieldGroup) continue
-    const resolved = Object.fromEntries(Object.entries(fieldGroup).flatMap(([key, field]) => {
-      const rawValue = resolveValue(input, context, field as JsonField, group === "content" && key === "html")
-      const value = normalizeLoaderNestedValue(group, rawValue)
-      return value === undefined || value === null || value === "" ? [] : [[key, value]]
-    }))
+    const resolved = group === "info" ? resolveJsonInfo(input, context, fieldGroup as NonNullable<LoaderFields<JsonField>["info"]>) : resolveLoaderGroup(group, fieldGroup, (field, key) => resolveValue(input, context, field as JsonField, group === "content" && key === "html"))
     if (isCompleteLoaderFieldGroup(group, resolved)) Object.assign(newsItem, { [group]: resolved })
   }
+}
+
+function resolveJsonInfo(input: unknown, context: JsonFieldContext, fields: NonNullable<LoaderFields<JsonField>["info"]>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(fields).map(([key, field]) => {
+    if (typeof field === "object" && "items" in field && "fields" in field) {
+      const items = selectJson(input, field.items)
+      return [key, Array.isArray(items) ? items.slice(0, 200).map(item => Object.fromEntries(Object.entries(field.fields).map(([part, leaf]) => [part, resolveEntityField(part, item, context, leaf)]))) : []]
+    }
+    if (typeof field === "object" && ("name" in field || "value" in field)) {
+      return [key, Object.fromEntries(Object.entries(field).map(([part, leaf]) => [part, part === "hidden" ? leaf : resolveEntityField(part, input, context, leaf as JsonField)]))]
+    }
+    return [key, resolveValue(input, context, field as JsonField)]
+  }))
+}
+
+function resolveEntityField(part: string, input: unknown, context: JsonFieldContext, field: JsonField): unknown {
+  // Missing upstream IDs must not become a shared "platform:entity:" identity.
+  if (["id", "url", "icon"].includes(part) && typeof field === "object" && field.select !== undefined) {
+    const selected = selectJson(input, field.select)
+    if (selected === undefined || selected === null || selected === "") return undefined
+  }
+  return resolveValue(input, context, field)
 }

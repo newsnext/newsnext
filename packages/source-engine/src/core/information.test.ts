@@ -1,0 +1,100 @@
+import { feedInfoParts, feedText } from "@newsnext/sdk/models"
+import { describe, expect, it } from "vitest"
+import { createFeedFetch } from "../request/fetch"
+import { resolveSource } from "../source"
+
+function feed(type: "json" | "html") {
+  const json = type === "json"
+  return resolveSource("example", { title: "Example", color: "blue", feeds: { feed: { baseUrl: "https://example.com/", loader: {
+    type,
+    url: "/feed",
+    items: json ? "items" : "article",
+    metadata: {
+      id: json ? "owner.id" : "h1",
+      name: json ? "owner.name" : "h1",
+      icon: json ? "owner.avatar" : { select: "header img", attr: "src" },
+    },
+    fields: { title: json ? "title" : "h2", url: json ? "url" : { select: "a", attr: "href" }, info: {
+      author: {
+        id: json ? "author.id" : ".author",
+        name: json ? "author.name" : ".author",
+        icon: json ? "author.avatar" : { select: "img", attr: "src" },
+      },
+      price: { value: json ? "price" : ".price", text: json ? { select: "price", template: "{{ scope.value }} USD" } : { select: ".price", template: "{{ scope.value }} USD" } },
+      internal: { value: json ? "flag" : ".flag", hidden: true },
+    } },
+  } } } }).feeds.feed!
+}
+
+describe("source information contract", () => {
+  it.each(["json", "html"] as const)("treats field and fields as ordinary info keys in %s", async (type) => {
+    const json = type === "json"
+    const config = { title: "Example", color: "blue", feeds: { feed: { loader: {
+      type,
+      url: "https://example.com/feed",
+      items: json ? "items" : "article",
+      metadata: { info: { fields: { name: json ? "name" : "h1" } } },
+      fields: { title: json ? "title" : "h2", url: json ? "url" : { select: "a", attr: "href" }, info: {
+        field: json ? "value" : ".value",
+        fields: { name: json ? "name" : ".name" },
+        related: { items: json ? "related" : ".related", fields: { name: json ? "name" : "" } },
+      } },
+    } } } }
+    const body = json
+      ? JSON.stringify({ name: "Feed", items: [{ title: "Post", url: "/post", value: "Value", name: "Entity", related: [{ name: "Related" }] }] })
+      : "<h1>Feed</h1><article><h2>Post</h2><a href='/post'></a><span class='value'>Value</span><span class='name'>Entity</span><span class='related'>Related</span></article>"
+    const fetch = createFeedFetch().extend({ fetch: async () => new Response(body) })
+    const result = await resolveSource("example", config).feeds.feed!.loader({}, { fetch, signal: new AbortController().signal })
+    expect(result.metadata?.info).toEqual({ fields: { name: "Feed" } })
+    expect(result.items[0]?.info).toEqual({ field: "Value", fields: { name: "Entity" }, related: [{ name: "Related" }] })
+  })
+  it("validates JSON expressions under an info key named field before loading", () => {
+    expect(() => resolveSource("example", { title: "Example", color: "blue", feeds: { feed: { loader: {
+      type: "json",
+      url: "https://example.com/feed",
+      fields: { title: "title", url: "url", info: { field: "[" } },
+    } } } })).toThrow(/Invalid JMESPath expression.*info.field/)
+  })
+  it.each(["json", "html"] as const)("extracts grouped information through the %s pipeline", async (type) => {
+    const body = type === "json" ? JSON.stringify({ owner: { id: "owner", name: "Owner", avatar: "/owner" }, items: [{ title: "Post", url: "/post", author: { id: "alice", name: "Alice", avatar: "/alice" }, price: 0, flag: false }] }) : "<header><h1>Owner</h1><img src=\"/owner\"></header><article><h2>Post</h2><a href=\"/post\"></a><span class=\"author\">Alice</span><img src=\"/alice\"><span class=\"price\">0</span><span class=\"flag\">false</span></article>"
+    const fetch = createFeedFetch().extend({ fetch: async () => new Response(body) })
+    const result = await feed(type).loader({}, { fetch, signal: new AbortController().signal })
+    expect(result.metadata?.icon).toBe("https://example.com/owner")
+    expect(result.items[0]?.info?.author).toMatchObject({ icon: "https://example.com/alice" })
+    expect((result.items[0]?.info?.price as { value: unknown })?.value).toBe(type === "json" ? 0 : "0")
+    expect(feedText(feedInfoParts(result.items[0]?.info))).toBe("Alice · 0 USD")
+    expect(result).not.toHaveProperty("annotations")
+  })
+  it("rejects the removed annotation callback instead of retaining two authoring models", () => {
+    expect(() => resolveSource("example", { title: "Example", color: "blue", feeds: { feed: { loader: { type: "custom", load: async () => ({ items: [] }), annotation: () => "Duplicate" } } } })).toThrow()
+  })
+})
+
+it.each(["json", "html"] as const)("preserves entity arrays and relative links through the %s loader", async (type) => {
+  const json = type === "json"
+  const config = { title: "Music", color: "blue", feeds: { playlist: {
+    baseUrl: "https://music.example/",
+    loader: {
+      type,
+      url: "/playlist",
+      items: json ? "songs" : "article",
+      metadata: { name: json ? "name" : "h1", icon: json ? "cover" : { select: "header img", attr: "src" } },
+      fields: { title: json ? "name" : "h2", url: json ? "url" : { select: ".song", attr: "href" }, info: {
+        artists: { items: json ? "artists" : ".artist", fields: {
+          id: json ? "id" : { select: "", attr: "data-id" },
+          name: json ? "name" : "",
+          url: json ? "url" : { select: "", attr: "href" },
+        } },
+        album: { name: json ? "album.name" : ".album", icon: json ? "album.cover" : { select: ".album img", attr: "src" } },
+        count: json ? "count" : ".count",
+      } },
+    },
+  } } }
+  const body = json ? JSON.stringify({ name: "Playlist", cover: "/cover", songs: [{ name: "Song", url: "/song", artists: [{ id: "artist:1", name: "Alice", url: "/alice" }, { id: "artist:2", name: "Bob", url: "/bob" }, { id: "artist:3" }], album: { name: "Album", cover: "/cover" }, count: 0 }] }) : "<header><h1>Playlist</h1><img src=\"/cover\"></header><article><h2>Song</h2><a class=\"song\" href=\"/song\"></a><a class=\"artist\" data-id=\"artist:1\" href=\"/alice\">Alice</a><a class=\"artist\" data-id=\"artist:2\" href=\"/bob\">Bob</a><a class=\"artist\" data-id=\"artist:3\"></a><span class=\"album\">Album<img src=\"/cover\"></span><span class=\"count\">0</span></article>"
+  const fetch = createFeedFetch().extend({ fetch: async () => new Response(body) })
+  const result = await resolveSource("music", config).feeds.playlist!.loader({}, { fetch, signal: new AbortController().signal })
+  expect(result.metadata).toMatchObject({ name: "Playlist", icon: "https://music.example/cover" })
+  expect(result.items[0]?.info?.artists).toEqual([{ id: "artist:1", name: "Alice", url: "https://music.example/alice" }, { id: "artist:2", name: "Bob", url: "https://music.example/bob" }])
+  expect(result.items[0]?.info?.count).toBe(json ? 0 : "0")
+  expect(result.items[0]?.content).toBeUndefined()
+})

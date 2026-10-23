@@ -13,15 +13,15 @@ const daemonStatusChangedEvent = defineEventContract({
   payload: EmptyObject,
 })
 
-const sourceCatalogChangedEvent = defineEventContract({
-  description: "Source definitions or catalog priority changed; re-read Source descriptors and data.",
+const feedCatalogChangedEvent = defineEventContract({
+  description: "Feed definitions or catalog priority changed; re-read Feed descriptors and data.",
   name: "source.catalogChanged",
   payload: EmptyObject,
 })
 
 export const eventContracts = createEventCatalog([
   daemonStatusChangedEvent,
-  sourceCatalogChangedEvent,
+  feedCatalogChangedEvent,
 ])
 export type AllEventName = keyof typeof eventContracts
 export type EventPayload<Name extends AllEventName> = Static<typeof eventContracts[Name]["payload"]>

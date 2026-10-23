@@ -1,4 +1,4 @@
-import type { SourceParamSchemaMap, WidgetMetadata } from "@newsnext/sdk/models"
+import type { FeedParamSchemaMap, WidgetMetadata } from "@newsnext/sdk/models"
 import type { Color } from "@newsnext/shared/types"
 import type { ReactNode, RefObject } from "react"
 import type { InsightAppearanceSnapshot } from "./catalog/insight-appearance"
@@ -16,11 +16,11 @@ import { canDragCardHeader, generateCardDragPreview } from "@/components/card-sh
 import { CardMetadataSettings } from "@/components/card-shell/settings/metadata-settings"
 import { ParameterSettings } from "@/components/card-shell/settings/parameter-settings"
 import { PhArrowCircleLeftDuotone, PhInfoDuotone } from "@/components/icons/ph"
-import { SourceStatusMessage } from "@/components/live-card/card-source-state"
+import { FeedStatusMessage } from "@/components/live-card/card-feed-state"
 import { useDaemonStatus, useInsightCatalog } from "@/hooks/use-daemon-status"
+import { useFeedParams } from "@/hooks/use-feed-params"
 import { useI18n } from "@/hooks/use-i18n"
 import { useSortable } from "@/hooks/use-sortable"
-import { useSourceParams } from "@/hooks/use-source-params"
 import { RelativeTime } from "@/hooks/useRelativeTime"
 import { actions } from "@/lib/actions"
 import { isWidgetSize, isWidgetStatus } from "@/lib/widget-host"
@@ -41,7 +41,7 @@ const WIDGET_PROTOCOL_VERSION = 1
 
 interface LiveWidgetCardProps {
   metadata?: WidgetMetadata
-  params?: SourceParamSchemaMap
+  params?: FeedParamSchemaMap
   paramsValue?: Record<string, unknown>
   boardId: string
   color: Color
@@ -91,7 +91,7 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
   const visible = useElementVisible(articleRef)
   const documentVisible = useDocumentVisible()
   const active = frame.active && visible && documentVisible
-  const parameterState = useSourceParams({ params: frame.params, initialValues: frame.paramsValue })
+  const parameterState = useFeedParams({ params: frame.params, initialValues: frame.paramsValue })
   const resolvedParams = useMemo(
     () => Object.fromEntries(Object.entries(frame.params ?? {}).map(([key, param]) => [
       key,
@@ -265,14 +265,14 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
           />
           <ParameterSettings
             params={frame.params}
-            draftSourceParams={parameterState.draftParams}
-            hasSourceParams={parameterState.hasParams}
-            hasSourceParamChanges={parameterState.isDirty}
-            sourceParamValidation={parameterState.validation}
-            onSourceParamChange={parameterState.updateDraftParam}
-            onSaveSourceParams={() => saveParams(parameterState.getDraftParams())}
-            onResetSourceParams={() => saveParams({})}
-            onDiscardSourceParams={parameterState.discardDraftParams}
+            draftFeedParams={parameterState.draftParams}
+            hasFeedParams={parameterState.hasParams}
+            hasFeedParamChanges={parameterState.isDirty}
+            feedParamValidation={parameterState.validation}
+            onFeedParamChange={parameterState.updateDraftParam}
+            onSaveFeedParams={() => saveParams(parameterState.getDraftParams())}
+            onResetFeedParams={() => saveParams({})}
+            onDiscardFeedParams={parameterState.discardDraftParams}
           />
           <dl className="space-y-4">
             <div>
@@ -288,7 +288,7 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
               </dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">{t("widgetDataSources")}</dt>
+              <dt className="text-muted-foreground">{t("widgetDataFeeds")}</dt>
               <dd className="mt-1">
                 {frame.dataFiles.length > 0 && <span className="block">{frame.dataFiles.join(", ")}</span>}
                 {(frame.cardIds.length > 0 || frame.dataFiles.length === 0) && t("liveCardCount", { count: frame.cardIds.length })}
@@ -321,7 +321,7 @@ interface WidgetFaceProps {
 
 function WidgetFace({ avatarSeed, title, metadata, headerRef, back = false, actions, children, isFetching = false, statusMessage }: WidgetFaceProps): React.JSX.Element {
   return (
-    <CardShell header={<CardHeader avatarSeed={avatarSeed} title={title} providerTitle={title} badge={metadata?.badge} desc={metadata?.desc} home={metadata?.home} dragHandleRef={headerRef} actions={actions} />}>
+    <CardShell header={<CardHeader avatarSeed={avatarSeed} title={title} sourceTitle={title} badge={metadata?.badge} desc={metadata?.desc} home={metadata?.home} dragHandleRef={headerRef} actions={actions} />}>
       {back
         ? <CardBackContent>{children}</CardBackContent>
         : (
@@ -330,7 +330,7 @@ function WidgetFace({ avatarSeed, title, metadata, headerRef, back = false, acti
               <CardContentTransition className="relative size-full" isFetching={isFetching}>
                 {children}
               </CardContentTransition>
-              {statusMessage && <SourceStatusMessage message={statusMessage} />}
+              {statusMessage && <FeedStatusMessage message={statusMessage} />}
             </div>
           )}
     </CardShell>

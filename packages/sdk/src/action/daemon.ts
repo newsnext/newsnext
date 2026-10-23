@@ -1,10 +1,10 @@
-import type { ConnectedFetchInput, DaemonStatus, FetchResponse, ResolvedRadarSuggestion, RunDeveloperSourceInput, RunDeveloperSourceOutput, SourceLoadResponse } from "../models/index.js"
+import type { ConnectedFetchInput, DaemonStatus, FeedLoadResponse, FetchResponse, ResolvedRadarSuggestion, RunDeveloperFeedInput, RunDeveloperFeedOutput } from "../models/index.js"
 import Type from "typebox"
 import { insightCatalogEntrySchema, logEntrySchema, logsSetLevelParamsSchema } from "../models/service"
 import { defineActionContract } from "./definition.js"
 import { EmptyObject, Identifier, RecordValue, stringEnum } from "./schema.js"
 
-const SourceLoadResponseResult = Type.Unsafe<SourceLoadResponse>(Type.Object({
+const FeedLoadResponseResult = Type.Unsafe<FeedLoadResponse>(Type.Object({
   fetchProtected: Type.Boolean(),
   fetchedAt: Type.Number(),
   loadedAt: Type.Number(),
@@ -12,8 +12,8 @@ const SourceLoadResponseResult = Type.Unsafe<SourceLoadResponse>(Type.Object({
   result: Type.Object({}, { additionalProperties: true }),
 }, { additionalProperties: false }))
 
-const SourceSnapshotResult = Type.Unsafe<SourceLoadResponse | null>(Type.Union([
-  SourceLoadResponseResult,
+const FeedSnapshotResult = Type.Unsafe<FeedLoadResponse | null>(Type.Union([
+  FeedLoadResponseResult,
   Type.Null(),
 ]))
 
@@ -49,7 +49,7 @@ const FetchParams = Type.Unsafe<ConnectedFetchInput>(Type.Object({
 const developerFetchAction = defineActionContract({
   name: "developer.fetch",
   kind: "command",
-  description: "Fetch an HTTP(S) URL through a connected browser session for Source development.",
+  description: "Fetch an HTTP(S) URL through a connected browser session for Feed development.",
   params: FetchParams,
   result: Type.Unsafe<FetchResponse>(Type.Object({
     body: Type.String(),
@@ -63,47 +63,47 @@ const developerFetchAction = defineActionContract({
   },
 })
 
-const DeveloperRunSourceParams = Type.Unsafe<RunDeveloperSourceInput>(Type.Union([
+const DeveloperRunFeedParams = Type.Unsafe<RunDeveloperFeedInput>(Type.Union([
   Type.Object({
     debug: Type.Boolean(),
     params: Type.Optional(RecordValue),
-    sourceId: Identifier,
+    feedId: Identifier,
   }, { additionalProperties: false }),
   Type.Object({
     debug: Type.Boolean(),
     params: Type.Optional(RecordValue),
-    provider: RecordValue,
-    providerId: Identifier,
+    source: RecordValue,
     sourceId: Identifier,
-    useProviderSecrets: Type.Optional(Type.Boolean()),
+    feedId: Identifier,
+    useSourceSecrets: Type.Optional(Type.Boolean()),
   }, { additionalProperties: false }),
 ]))
 
-const DeveloperRunSourceResult = Type.Unsafe<RunDeveloperSourceOutput>(Type.Object({
+const DeveloperRunFeedResult = Type.Unsafe<RunDeveloperFeedOutput>(Type.Object({
   data: Type.Array(Type.Unknown()),
   execution: Type.Object({
     durationMs: Type.Number(),
     loadedAt: Type.Number(),
     params: RecordValue,
-    providerId: Type.String(),
     sourceId: Type.String(),
-    sourceVersion: Type.Number(),
+    feedId: Type.String(),
+    feedVersion: Type.Number(),
   }),
   fetches: Type.Optional(Type.Array(Type.Unknown())),
 }, { additionalProperties: true }))
 
-const developerRunSourceAction = defineActionContract({
-  name: "developer.runSource",
+const developerRunFeedAction = defineActionContract({
+  name: "developer.runFeed",
   kind: "command",
-  description: "Run a registered or supplied Source for development and debugging.",
-  params: DeveloperRunSourceParams,
-  result: DeveloperRunSourceResult,
+  description: "Run a registered or supplied Feed for development and debugging.",
+  params: DeveloperRunFeedParams,
+  result: DeveloperRunFeedResult,
 })
 
 const radarResolveSuggestionsAction = defineActionContract({
   name: "radar.resolveSuggestions",
   kind: "query",
-  description: "Resolve Source suggestions for the current browser page.",
+  description: "Resolve Feed suggestions for the current browser page.",
   params: Type.Object({
     tabId: Type.Number(),
     title: Type.Optional(Type.String()),
@@ -112,22 +112,22 @@ const radarResolveSuggestionsAction = defineActionContract({
   result: Type.Unsafe<ResolvedRadarSuggestion[]>(Type.Array(Type.Unknown())),
 })
 
-const sourceLoadAction = defineActionContract({
-  name: "source.load",
+const feedLoadAction = defineActionContract({
+  name: "feed.load",
   kind: "command",
-  description: "Load one configured Source through the daemon Source runtime.",
+  description: "Load one configured Feed through the daemon Feed runtime.",
   params: Type.Object({
     params: Type.Optional(RecordValue),
     requestId: Type.Optional(Identifier),
-    sourceId: Identifier,
+    feedId: Identifier,
   }, { additionalProperties: false }),
-  result: SourceLoadResponseResult,
+  result: FeedLoadResponseResult,
 })
 
-const sourceCancelAction = defineActionContract({
-  name: "source.cancel",
+const feedCancelAction = defineActionContract({
+  name: "feed.cancel",
   kind: "command",
-  description: "Cancel an active daemon Source load.",
+  description: "Cancel an active daemon Feed load.",
   params: Type.Object({ requestId: Identifier }, { additionalProperties: false }),
   result: EmptyObject,
 })
@@ -169,23 +169,23 @@ const liveCardLoadAction = defineActionContract({
   kind: "query",
   description: "Load a LiveCard through the Workspace router.",
   params: Type.Object({ cardId: Identifier }, { additionalProperties: false }),
-  result: SourceLoadResponseResult,
+  result: FeedLoadResponseResult,
 })
 
 const liveCardReadSnapshotAction = defineActionContract({
   name: "liveCard.readSnapshot",
   kind: "query",
-  description: "Read a LiveCard's Source snapshot through the Workspace router.",
+  description: "Read a LiveCard's Feed snapshot through the Workspace router.",
   params: Type.Object({ cardId: Identifier }, { additionalProperties: false }),
-  result: SourceSnapshotResult,
+  result: FeedSnapshotResult,
 })
 
 function validateFetch(input: ConnectedFetchInput): void {
-  if (!isSourceFetchUrl(input.url)) {
+  if (!isFeedFetchUrl(input.url)) {
     throw new Error("Fetch URL must be HTTP(S) without embedded credentials")
   }
   const method = input.method.toUpperCase()
-  if (!isSourceFetchMethod(method)) throw new Error("Fetch method is invalid or unsupported")
+  if (!isFeedFetchMethod(method)) throw new Error("Fetch method is invalid or unsupported")
   for (const [name, value] of input.headers) {
     if (!isHttpToken(name) || /[\r\n]/.test(value)) {
       throw new Error("'headers' contains an invalid HTTP header")
@@ -216,7 +216,7 @@ function validateFetch(input: ConnectedFetchInput): void {
   }
 }
 
-function isSourceFetchUrl(value: string): boolean {
+function isFeedFetchUrl(value: string): boolean {
   try {
     const url = new URL(value)
     return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password
@@ -225,7 +225,7 @@ function isSourceFetchUrl(value: string): boolean {
   }
 }
 
-function isSourceFetchMethod(value: string): boolean {
+function isFeedFetchMethod(value: string): boolean {
   return isHttpToken(value) && !["CONNECT", "TRACE", "TRACK"].includes(value)
 }
 
@@ -235,10 +235,10 @@ function isHttpToken(value: string): boolean {
 
 export const daemonActionContracts = [
   developerFetchAction,
-  developerRunSourceAction,
+  developerRunFeedAction,
   radarResolveSuggestionsAction,
-  sourceLoadAction,
-  sourceCancelAction,
+  feedLoadAction,
+  feedCancelAction,
   daemonGetStatusAction,
   daemonGetInsightsAction,
   daemonGetLogsAction,

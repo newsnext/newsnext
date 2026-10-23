@@ -5,6 +5,7 @@ export * from "./color.js"
 export * from "./colors.js"
 export * from "./daemon.js"
 export * from "./developer.js"
+export * from "./feed.js"
 export * from "./field-transform.js"
 export * from "./html-field.js"
 export * from "./insight-view.js"
@@ -14,8 +15,8 @@ export * from "./load-result.js"
 export * from "./params.js"
 export * from "./radar.js"
 export * from "./service.js"
+
 export * from "./source.js"
 
 export * from "./text.js"
-
 export * from "./util.js"

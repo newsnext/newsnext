@@ -1,8 +1,8 @@
-import type { SourceRadarPageParam } from "@newsnext/sdk/models"
+import type { FeedRadarPageParam } from "@newsnext/sdk/models"
 
-/** Map a page read to its parameter value; missing controls retain Source defaults. */
+/** Map a page read to its parameter value; missing controls retain Feed defaults. */
 export function resolveRadarPageParamValue(
-  query: SourceRadarPageParam,
+  query: FeedRadarPageParam,
   value: unknown,
 ): string | undefined {
   if (query.type === "selected") {

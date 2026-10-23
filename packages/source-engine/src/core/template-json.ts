@@ -1,12 +1,12 @@
-import type { CompiledSourceTemplateValue, SourceTemplateCompileOptions } from "./template"
-import { getSourceTemplateProgram, TemplateRenderError, TemplateValidationError } from "./template"
+import type { CompiledFeedTemplateValue, FeedTemplateCompileOptions } from "./template"
+import { getFeedTemplateProgram, TemplateRenderError, TemplateValidationError } from "./template"
 import { compileTemplateTree } from "./template-tree"
 
 /** Preserve JSON types for whole expressions; string composition always stays text. */
-export function compileSourceJsonTemplate(
+export function compileFeedJsonTemplate(
   value: unknown,
-  options: SourceTemplateCompileOptions,
-): CompiledSourceTemplateValue<unknown> {
+  options: FeedTemplateCompileOptions,
+): CompiledFeedTemplateValue<unknown> {
   let jsonInput: unknown
   try {
     jsonInput = normalizeTemplateJson(value, 0, { nodes: 0 })
@@ -14,7 +14,7 @@ export function compileSourceJsonTemplate(
     throw new TemplateValidationError(options.location, error)
   }
   const tree = compileTemplateTree(jsonInput, options, (template, bindingOptions) => {
-    const program = getSourceTemplateProgram(template, bindingOptions)
+    const program = getFeedTemplateProgram(template, bindingOptions)
     return {
       render(context: object): unknown {
         try {

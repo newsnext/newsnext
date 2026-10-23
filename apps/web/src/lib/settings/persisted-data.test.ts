@@ -1,5 +1,5 @@
+import { normalizeApplicationData, parsePersistedDataExport, PERSISTED_DATA_EXPORT_KIND } from "@newsnext/application/settings/persisted-data"
 import { describe, expect, it } from "vitest"
-import { normalizeApplicationData, parsePersistedDataExport, PERSISTED_DATA_EXPORT_KIND } from "./persisted-data"
 
 const currentData = {
   version: 13,
@@ -18,8 +18,8 @@ const currentData = {
     card: {
       createdAt: 1,
       patch: {},
-      provider: { color: "blue", title: "RSS" },
-      sourceId: "rss:feed",
+      source: { color: "blue", title: "RSS" },
+      feedId: "rss:feed",
       workerId: "worker",
     },
   },

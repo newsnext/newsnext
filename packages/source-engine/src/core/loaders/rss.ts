@@ -1,12 +1,11 @@
-import type { NewsItemInput, SourceLoaderOutput } from "@newsnext/sdk/models"
+import type { FeedEntityInput, FeedLoaderOutput, FeedLoaderResult, FeedMetadata, NewsItemInput } from "@newsnext/sdk/models"
 import type { LoaderContext } from "@newsnext/source-engine/types"
-import type { NormalizedLoaderOutput } from "../loader-result"
 import { load } from "cheerio/slim"
 import { decodeHTMLStrict } from "entities"
 import { XMLParser } from "fast-xml-parser"
-import { resolveSourceLoaderResultUrls } from "../base-url"
-import { validateSourceLoaderOutput } from "../loader-result"
-import { normalizeLoaderMetadata, requestLoaderResponse } from "./shared"
+import { resolveFeedLoaderResultUrls } from "../base-url"
+import { validateFeedLoaderOutput } from "../loader-result"
+import { requestLoaderResponse } from "./shared"
 
 const JSON_FEED_VERSIONS = new Set([
   "https://jsonfeed.org/version/1",
@@ -26,27 +25,27 @@ interface ParsedFeedItem {
 export async function loadRss(
   { url }: { url: string },
   loaderContext: LoaderContext = {},
-): Promise<NormalizedLoaderOutput> {
+): Promise<FeedLoaderResult> {
   const response = await requestLoaderResponse({ url }, loaderContext)
   const data = parseRss(await response.text())
   if (!data?.items.length) throw new Error("Cannot fetch RSS data")
 
-  return resolveSourceLoaderResultUrls(data, response.url || url)
+  return resolveFeedLoaderResultUrls(data, response.url || url)
 }
 
-export function parseRss(data: string): NormalizedLoaderOutput | undefined {
+export function parseRss(data: string): FeedLoaderResult | undefined {
   try {
     const result = data.trimStart().startsWith("{")
       ? parseJsonFeed(data)
       : parseXmlFeed(data)
-    return result ? validateSourceLoaderOutput(result) : undefined
+    return result ? validateFeedLoaderOutput(result) : undefined
   } catch {
     // WHY: a malformed feed must yield "no data", not throw; callers use undefined to try the next parser/fallback.
     return undefined
   }
 }
 
-function parseXmlFeed(data: string): SourceLoaderOutput | undefined {
+function parseXmlFeed(data: string): FeedLoaderOutput | undefined {
   const xml = new XMLParser({
     attributeNamePrefix: "",
     textNodeName: "$text",
@@ -65,10 +64,10 @@ function parseXmlFeed(data: string): SourceLoaderOutput | undefined {
     .filter((item): item is ParsedFeedItem => item !== undefined)
 
   return createParsedFeed(parsedItems, {
-    badge: readXmlImageUrl(channel.image),
-    desc: readXmlOptionalText(channel.description ?? channel.subtitle),
-    home,
-    title: readXmlOptionalText(channel.title),
+    icon: readXmlImageUrl(channel.image),
+    description: readXmlOptionalText(channel.description ?? channel.subtitle),
+    url: home,
+    name: readXmlOptionalText(channel.title),
   })
 }
 
@@ -91,13 +90,13 @@ function parseXmlFeedItem(
       publishedAt: parseOptionalTimestamp(item.published ?? item.pubDate ?? item.created)
         // WHY: fall back to the update time here; downstream sorting/inference sees only publishedAt, never a second time field.
         ?? updatedAt,
-      author: parseXmlAuthor(item.author ?? item.creator ?? item["dc:creator"]),
+      info: { author: (Array.isArray(item.author) ? item.author : [item.author ?? item.creator ?? item["dc:creator"]]).map(parseXmlAuthor) },
       content: parseXmlContent(item),
     },
   }
 }
 
-function parseJsonFeed(data: string): SourceLoaderOutput | undefined {
+function parseJsonFeed(data: string): FeedLoaderOutput | undefined {
   const feed: unknown = JSON.parse(data)
   if (!isRecord(feed)) return
 
@@ -117,10 +116,10 @@ function parseJsonFeed(data: string): SourceLoaderOutput | undefined {
     .filter((item): item is ParsedFeedItem => item !== undefined)
 
   return createParsedFeed(parsedItems, {
-    badge: readString(feed.icon) || readString(feed.favicon),
-    desc: readString(feed.description),
-    home,
-    title,
+    icon: readString(feed.icon) || readString(feed.favicon),
+    description: readString(feed.description),
+    url: home,
+    name: title,
   })
 }
 
@@ -133,11 +132,11 @@ function parseJsonFeedItem(
     || createFeedHomeItemUrl(feedHome, readString(item.id))
   if (!title || !url) return
 
-  const authorInput = Array.isArray(item.authors)
-    ? item.authors.find(isRecord)
-    : isRecord(item.author) ? item.author : undefined
-  const authorName = authorInput ? readString(authorInput.name) : ""
-  const authorAvatar = authorInput ? readString(authorInput.avatar) : ""
+  const authors = (Array.isArray(item.authors) ? item.authors : [item.author]).filter(isRecord).map(author => ({
+    name: readString(author.name),
+    icon: readString(author.avatar),
+    url: readString(author.url),
+  }))
 
   const updatedAt = parseOptionalTimestamp(item.date_modified)
   return {
@@ -147,12 +146,7 @@ function parseJsonFeedItem(
       url,
       publishedAt: parseOptionalTimestamp(item.date_published)
         ?? updatedAt,
-      author: { name: authorName || undefined },
-      icon: {
-        kind: "author",
-        label: authorName || undefined,
-        src: authorAvatar || undefined,
-      },
+      info: { author: authors },
       content: parseJsonFeedContent(item),
     },
   }
@@ -198,8 +192,8 @@ function deriveTitle(value: string): string {
 
 function createParsedFeed(
   parsedItems: ParsedFeedItem[],
-  metadata: Record<string, unknown>,
-): SourceLoaderOutput {
+  metadata: FeedMetadata,
+): FeedLoaderOutput {
   // WHY: only re-sort when the feed is already update-ordered; blindly sorting by publishedAt would scramble curated feed order.
   const orderedByUpdateTime = parsedItems.every((entry, index) => (
     entry.updatedAt !== undefined
@@ -211,18 +205,14 @@ function createParsedFeed(
 
   return {
     items: parsedItems.map(entry => entry.item),
-    metadata: normalizeLoaderMetadata(metadata),
+    metadata,
   }
 }
 
-function parseXmlAuthor(value: unknown): NewsItemInput["author"] {
-  const authorValue = Array.isArray(value) ? value[0] : value
-  const name = isRecord(authorValue)
-    ? readXmlText(authorValue.name) || readXmlText(authorValue)
-    : readXmlText(authorValue)
-  if (!name) return undefined
-  const home = isRecord(authorValue) ? readXmlLink(authorValue.uri ?? authorValue.url) : ""
-  return { name, home: home || undefined }
+function parseXmlAuthor(value: unknown): FeedEntityInput {
+  const name = isRecord(value) ? readXmlText(value.name) || readXmlText(value) : readXmlText(value)
+  const url = isRecord(value) ? readXmlLink(value.uri ?? value.url) : ""
+  return { name, url }
 }
 
 function parseXmlContent(item: Record<string, unknown>): NewsItemInput["content"] {

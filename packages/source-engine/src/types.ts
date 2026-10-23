@@ -1,14 +1,14 @@
-import type { SourceDescriptor, SourceParamSchemaMap, SourceTemplateVars } from "@newsnext/sdk/models"
-import type { LoaderFetchContext, SourceLoader } from "@newsnext/sdk/source"
+import type { FeedDescriptor, FeedParamSchemaMap, FeedTemplateVars } from "@newsnext/sdk/models"
+import type { FeedLoader, LoaderFetchContext } from "@newsnext/sdk/source"
 
-export interface RuntimeSource<TParams extends SourceParamSchemaMap = SourceParamSchemaMap> extends Omit<SourceDescriptor<TParams>, "id"> {
-  loader: SourceLoader<TParams>
+export interface RuntimeFeed<TParams extends FeedParamSchemaMap = FeedParamSchemaMap> extends Omit<FeedDescriptor<TParams>, "id"> {
+  loader: FeedLoader<TParams>
 }
-export interface ProviderDefinition {
-  sources: Record<string, RuntimeSource<any>>
+export interface SourceDefinition {
+  feeds: Record<string, RuntimeFeed<any>>
 }
 
 export interface LoaderContext extends Partial<LoaderFetchContext> {
-  vars?: SourceTemplateVars
+  vars?: FeedTemplateVars
   params?: Record<string, unknown>
 }

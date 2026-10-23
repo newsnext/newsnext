@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import type { NewsItem } from "@/typings/source"
+import type { NewsItem } from "@/typings/feed"
 import { cn } from "@newsnext/ui/lib/utils"
 import { PhArrowFatUp, PhChatCircle, PhEye, PhHeart, PhRepeat, PhStar } from "../icons/ph"
 
@@ -38,12 +38,12 @@ function Stat({ label, value, children, large }: {
   )
 }
 
-export function NewsItemStats({ item, className, size = "default" }: {
-  item: NewsItem
+export function NewsItemStats({ stats, className, size = "default" }: {
+  stats?: NewsItem["stats"]
   className?: string
   size?: "default" | "large"
 }): ReactNode {
-  const { likes, comments, reposts, views, stars, score } = item.stats ?? {}
+  const { likes, comments, reposts, views, stars, score } = stats ?? {}
   const large = size === "large"
   if (likes === undefined && comments === undefined && reposts === undefined && views === undefined && stars === undefined && score === undefined) {
     return null

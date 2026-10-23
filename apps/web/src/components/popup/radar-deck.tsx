@@ -1,8 +1,8 @@
 import type { MotionValue, PanInfo } from "motion/react"
 import type { CSSProperties, PointerEvent } from "react"
+import type { LiveCardPatch } from "@/lib/feed"
 import type { ResolvedRadarSuggestion } from "@/lib/radar"
-import type { LiveCardPatch } from "@/lib/source"
-import type { LiveCardViewModel } from "@/typings/source"
+import type { LiveCardViewModel } from "@/typings/feed"
 import { Button } from "@newsnext/ui/components/button"
 import { cn } from "@newsnext/ui/lib/utils"
 import confetti from "canvas-confetti"
@@ -14,8 +14,8 @@ import { PhArrowCircleLeft, PhCircleDashed, PhPlusCircle } from "@/components/ic
 import { LiveCard } from "@/components/live-card"
 import { useAsyncAction } from "@/hooks/use-async-action"
 import { useI18n } from "@/hooks/use-i18n"
+import { mergeLiveCardPatch } from "@/lib/feed"
 import { createRadarLiveCard, createRadarLiveCardInput } from "@/lib/radar"
-import { mergeLiveCardPatch } from "@/lib/source"
 import { boardsAtom, createLiveCardAtom } from "@/store/board"
 import { currentBoardIdAtom } from "@/store/settings"
 
@@ -27,7 +27,7 @@ const RADAR_CARD_ROTATE_OUTPUT = [-7, 0, 7]
 const RADAR_CARD_Y_OUTPUT = [20, 0, 20]
 const RADAR_CELEBRATION_DURATION = 900
 const RADAR_DECK_NAV_BUTTON_CLASS_NAME = "border-0 text-xl opacity-50 enabled:hover:opacity-85 enabled:active:not-aria-[haspopup]:translate-y-0"
-const RADAR_CONFETTI_COLORS: Record<LiveCardViewModel["provider"]["color"], string> = {
+const RADAR_CONFETTI_COLORS: Record<LiveCardViewModel["source"]["color"], string> = {
   red: "#f87171",
   pink: "#f472b6",
   fuchsia: "#e879f9",
@@ -52,7 +52,7 @@ interface RadarActionStyle extends CSSProperties {
   "--radar-action-chip-text": string
 }
 
-function getRadarActionStyle(color: LiveCardViewModel["provider"]["color"]): RadarActionStyle {
+function getRadarActionStyle(color: LiveCardViewModel["source"]["color"]): RadarActionStyle {
   return {
     "--radar-action-card-bg": `color-mix(in oklab, var(--color-${color}-400) 40%, transparent)`,
     "--radar-action-card-bg-hover": `color-mix(in oklab, var(--color-${color}-400) 52%, transparent)`,
@@ -61,7 +61,7 @@ function getRadarActionStyle(color: LiveCardViewModel["provider"]["color"]): Rad
 }
 
 interface RadarConfettiOptions {
-  color: LiveCardViewModel["provider"]["color"]
+  color: LiveCardViewModel["source"]["color"]
   originElement: HTMLElement | null
 }
 
@@ -100,7 +100,7 @@ interface RadarLiveCardProps {
 function RadarLiveCard({ liveCard, onPatchChange }: RadarLiveCardProps) {
   return (
     <LiveCard
-      source={liveCard}
+      feed={liveCard}
       target={{ kind: "draft", onPatchChange }}
       className="overflow-hidden rounded-3xl"
     />
@@ -153,7 +153,7 @@ function RadarTrackCard({
 
 interface RadarDeckProps {
   layout?: "dialog" | "popup"
-  onCreationStart?: (cardId: string, sourceElement: HTMLElement | null) => Promise<void> | void
+  onCreationStart?: (cardId: string, feedElement: HTMLElement | null) => Promise<void> | void
   onBoardChange?: (boardId: string) => void
   onCreated?: () => void
   suggestions: ResolvedRadarSuggestion[]
@@ -327,18 +327,18 @@ function RadarDeckContent({
       })
       setIsCreated(true)
       launchRadarConfetti({
-        color: activeLiveCard.provider.color,
+        color: activeLiveCard.source.color,
         originElement: actionRef.current,
       })
       if (onCreationStart) {
-        const sourceElement = deckRef.current?.children[0]?.children[activeIndex]
-        await onCreationStart(result.cardId, sourceElement instanceof HTMLElement ? sourceElement : null)
+        const feedElement = deckRef.current?.children[0]?.children[activeIndex]
+        await onCreationStart(result.cardId, feedElement instanceof HTMLElement ? feedElement : null)
         finishCreation()
       }
     })
   }, [activeIndex, activeLiveCard, activeSuggestion, createLiveCard, draftPatches, finishCreation, isCreated, onCreationStart, runCreate, targetBoardId])
 
-  const handleDraftSourceChange = useCallback((suggestionId: string, patch: LiveCardPatch) => {
+  const handleDraftFeedChange = useCallback((suggestionId: string, patch: LiveCardPatch) => {
     setDraftPatches((prev) => {
       const nextPatch = mergeLiveCardPatch(prev[suggestionId], patch)
       const resolvedPatch = patch.params && Object.keys(patch.params).length === 0
@@ -356,7 +356,7 @@ function RadarDeckContent({
     return null
   }
 
-  const radarActionStyle = getRadarActionStyle(activeLiveCard.provider.color)
+  const radarActionStyle = getRadarActionStyle(activeLiveCard.source.color)
 
   return (
     <section
@@ -389,7 +389,7 @@ function RadarDeckContent({
                 trackItemOffset={trackItemOffset}
                 x={x}
                 onDragHandlePointerDown={handleDragHandlePointerDown}
-                onPatchChange={patch => handleDraftSourceChange(suggestion.id, patch)}
+                onPatchChange={patch => handleDraftFeedChange(suggestion.id, patch)}
               />
             ))}
           </motion.div>

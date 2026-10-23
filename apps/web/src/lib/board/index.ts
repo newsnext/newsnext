@@ -1,3 +1,5 @@
+export { revealLiveCard } from "./reveal-live-card"
+export { getSortableData, isSortableData } from "./sortable-data"
 export type {
   Board,
   BoardCreateInput,
@@ -5,7 +7,7 @@ export type {
   LiveWidget,
   LiveWidgetDataScope,
   LiveWidgetLayout,
-} from "./board"
+} from "@newsnext/application/board/board"
 export {
   createBoard,
   DEFAULT_BOARD_COLOR,
@@ -13,6 +15,4 @@ export {
   getAdjacentBoardId,
   INITIAL_BOARD_NAME,
   normalizeBoardLayer,
-} from "./board"
-export { revealLiveCard } from "./reveal-live-card"
-export { getSortableData, isSortableData } from "./sortable-data"
+} from "@newsnext/application/board/board"

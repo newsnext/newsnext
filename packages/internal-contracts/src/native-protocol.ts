@@ -1,4 +1,3 @@
-import type { LogEntry } from "@newsnext/sdk/models"
 import type { Static, TProperties, TSchema } from "typebox"
 import { logsSchema, longTaskProgressSchema, workerSchema } from "@newsnext/sdk/models"
 import Type from "typebox"
@@ -44,7 +43,7 @@ export const collectionPolicyStatusSchema = response({
 })
 export const streamStatusSchema = response({
   streamId: text,
-  sourceId: text,
+  feedId: text,
   workerId: text,
   cardIds: strings,
   resolved: Type.Boolean(),
@@ -100,8 +99,8 @@ export const workspaceLiveCardSchema = object({
   historyWorkerId: Type.Optional(id),
   initialMetadata: Type.Optional(payload),
   patch: payload,
-  provider: Type.Optional(Type.Unknown()),
-  sourceId: id,
+  source: Type.Optional(Type.Unknown()),
+  feedId: id,
 })
 const workspaceData = {
   updatedAt: uint,
@@ -149,13 +148,6 @@ export function parseHostMessage(value: unknown): HostToExtension {
   }
   return message
 }
-export function parseCollectionStatus(value: unknown): CollectionStatus {
-  return parseNativeValue(collectionStatusSchema, value)
-}
-export function parseLogs(value: unknown): LogEntry[] {
-  return parseNativeValue(logsSchema, value)
-}
-
 export type CollectionActivity = Static<typeof collectionActivitySchema>
 export type CollectionOutcome = Static<typeof collectionOutcomeSchema>
 export type CollectionPolicyStatus = Static<typeof collectionPolicyStatusSchema>

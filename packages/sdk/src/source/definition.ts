@@ -1,15 +1,14 @@
-import type { NewsItemStats } from "@newsnext/shared/types"
+import type { FeedInfoFields, NewsItemStats, SemanticPicture } from "@newsnext/shared/types"
 import type { Options } from "ky"
-import type { EmbeddedJsonOptions, FieldTransforms, HtmlField, SourceCapabilities, SourceLoaderOutput, SourceParamSchemaMap, SourcePresentationMetadata, SourceProvider, SourceRadarRule, SourceRequestRule, SourceSecretDefinition, SourceTemplateVars } from "../models/index.js"
-import type { SourceAnnotation, SourceTextPart } from "../models/text.js"
-import type { SourceAnnotationFormatter, SourceFetch, SourceLoaderDefinition } from "./types"
+import type { EmbeddedJsonOptions, FeedCapabilities, FeedLoaderOutput, FeedMetadata, FeedParamSchemaMap, FeedRadarRule, FeedRequestRule, FeedSecretDefinition, FeedTemplateVars, FieldTransforms, HtmlField, SourceIdentity } from "../models/index.js"
+import type { FeedFetch, FeedLoaderDefinition } from "./types"
 
 export interface TimestampSortableLoaderOptions {
   sortByTimestamp?: boolean
 }
 
 export interface LoaderFetchContext {
-  fetch: SourceFetch
+  fetch: FeedFetch
   signal?: AbortSignal
 }
 
@@ -31,41 +30,31 @@ interface CustomLoaderRequest {
 export type LoaderRequestOptions = DefaultLoaderRequest | CustomLoaderRequest
 
 export type LoaderMetadataFields<TField> = {
-  [K in keyof SourcePresentationMetadata]?: K extends "title" ? TField | (string | SourceTextPart<TField>)[] : TField
-}
+  [K in Exclude<keyof FeedMetadata, "info">]?: TField
+} & { info?: FeedInfoFields<TField> }
+
+type LoaderPictureFields<TField> = { [K in keyof SemanticPicture]: TField }
 
 export interface LoaderFields<TField> {
+  info?: FeedInfoFields<TField>
   title: TField
   url: TField
   publishedAt?: TField
-  author?: {
-    name: TField
-    home?: TField
-  }
   stats?: { [K in keyof NewsItemStats]?: TField }
-  attributes?: Record<string, TField>
-  icon?: {
-    src: TField
-    kind?: TField
-    label?: TField
-  }
-  mark?: {
-    src: TField
-    kind?: TField
-    label?: TField
-  }
+  mark?: LoaderPictureFields<TField>
   content?: {
     markdown?: TField
     text?: TField
     html?: TField
     pictures?: TField
+    thumbnail?: TField
   }
 }
 
 interface HtmlLoaderBaseOptions extends TimestampSortableLoaderOptions {
   url: string
   /**
-   * CSS selector for the source items.
+   * CSS selector for the Feed items.
    */
   items?: string
   decoding?: string
@@ -105,33 +94,28 @@ interface JsonLoaderBaseOptions extends TimestampSortableLoaderOptions {
 
 export type JsonLoaderOptions = JsonLoaderBaseOptions & LoaderRequestOptions
 
-interface SourceConfigBase<TParams extends SourceParamSchemaMap> {
+interface FeedConfigBase<TParams extends FeedParamSchemaMap> {
   version?: number
   baseUrl?: string
-  metadata?: SourcePresentationMetadata
-  vars?: SourceTemplateVars
+  metadata?: FeedMetadata
+  vars?: FeedTemplateVars
   params?: TParams
-  radar?: SourceRadarRule[]
-  requestRules?: readonly SourceRequestRule[]
-  secrets?: SourceSecretDefinition[]
+  radar?: FeedRadarRule[]
+  requestRules?: readonly FeedRequestRule[]
+  secrets?: FeedSecretDefinition[]
 }
 
-type SourceCapabilityOverrides = Partial<SourceCapabilities>
-type ProviderLoaderConfig<TParams extends SourceParamSchemaMap> = Partial<
-  SourceConfig<TParams>["loader"]
+type FeedCapabilityOverrides = Partial<FeedCapabilities>
+type FeedLoaderConfig<TParams extends FeedParamSchemaMap> = Partial<
+  FeedConfig<TParams>["loader"]
 >
 
 type IsAny<T> = 0 extends (1 & T) ? true : false
 
-type CustomLoaderFunction<TParams extends SourceParamSchemaMap>
+type CustomLoaderFunction<TParams extends FeedParamSchemaMap>
   = IsAny<TParams> extends true
-    ? (...args: any[]) => Promise<SourceLoaderOutput>
-    : SourceLoaderDefinition<TParams>
-
-interface AnnotationConfig {
-  /** Optional presentation: missing template inputs render as empty text. Use ?? for explicit fallback text. */
-  annotation?: SourceAnnotation | SourceAnnotationFormatter
-}
+    ? (...args: any[]) => Promise<FeedLoaderOutput>
+    : FeedLoaderDefinition<TParams>
 
 type StructuredLoaderConfig
   = (
@@ -148,40 +132,29 @@ type StructuredLoaderConfig
   ) & {
     /** Query values are encoded once; missing, null, and empty values are omitted. */
     query?: Record<string, string | number | boolean | null>
-  } & AnnotationConfig
+  }
 
-export type SourceConfig<TParams extends SourceParamSchemaMap = any>
-  = SourceConfigBase<TParams> & (
+export type FeedConfig<TParams extends FeedParamSchemaMap = any>
+  = FeedConfigBase<TParams> & (
     | {
       loader: StructuredLoaderConfig
-      capabilities?: SourceCapabilityOverrides
+      capabilities?: FeedCapabilityOverrides
     }
     | {
       loader: {
         type: "custom"
         load: CustomLoaderFunction<TParams>
-      } & AnnotationConfig
-      capabilities?: SourceCapabilityOverrides
+      }
+      capabilities?: FeedCapabilityOverrides
     }
   )
 
-export type SourceConfigDefaults<TParams extends SourceParamSchemaMap = any> = Partial<
-  Omit<SourceConfig<TParams>, "loader" | "metadata">
-> & {
-  loader?: ProviderLoaderConfig<TParams>
-  metadata?: SourcePresentationMetadata
+export type SourceFeedConfig<TParams extends FeedParamSchemaMap = any> = FeedConfigBase<TParams> & {
+  capabilities?: FeedCapabilityOverrides
+  loader?: FeedLoaderConfig<TParams>
 }
 
-export type ProviderSourceConfig<TParams extends SourceParamSchemaMap = any> = Omit<
-  SourceConfig<TParams>,
-  "capabilities" | "loader" | "metadata"
-> & {
-  capabilities?: SourceCapabilityOverrides
-  loader?: ProviderLoaderConfig<TParams>
-  metadata?: SourcePresentationMetadata
-}
-
-export interface ProviderConfig extends SourceProvider {
-  defaults?: SourceConfigDefaults
-  sources: Record<string, ProviderSourceConfig>
+export interface SourceConfig extends SourceIdentity {
+  defaults?: SourceFeedConfig
+  feeds: Record<string, SourceFeedConfig>
 }

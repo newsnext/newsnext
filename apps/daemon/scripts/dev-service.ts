@@ -22,25 +22,35 @@ export async function ensureDaemon(config: Config, daemonEntrypoint: string, ipc
   const log = await open(join(config.logs, "startup.log"), "a")
   const launch = async () => {
     const child = spawn(process.execPath, launchArgs(config, ipcName), { detached: true, env: { ...process.env, NEWSNEXT_DEV_DAEMON_MODULE: daemonEntrypoint }, stdio: ["ignore", log.fd, log.fd], windowsHide: true })
+    const closed = new Promise<void>(resolve => child.once("close", () => resolve()))
     child.unref()
     await once(child, "spawn")
-    return child
+    return { child, closed }
   }
   try {
-    let child = await launch()
+    let candidate = await launch()
     const started = Date.now()
     while (Date.now() - started < readyTimeoutMs) {
       try {
-        return await rpcCall(config.endpoint, "status", {}, 500)
+        const status = await rpcCall(config.endpoint, "status", {}, 500) as { pid: number }
+        if (status.pid !== candidate.child.pid) {
+          // A different caller won. Reap our candidate before its next lock
+          // attempt can take ownership after that daemon shuts down.
+          candidate.child.kill()
+          await candidate.closed
+        }
+        return status
       } catch (error) {
         if (!["ENOENT", "ECONNREFUSED", "TIMEOUT"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error
       }
-      if (child.exitCode === DAEMON_BUSY_EXIT_CODE) {
+      const { exitCode, signalCode } = candidate.child
+      if (exitCode === DAEMON_BUSY_EXIT_CODE) {
         // The owner may be starting or shutting down. Retry acquisition until
         // its endpoint appears or its database handle has closed.
-        child = await launch()
-      } else if (child.exitCode !== null || child.signalCode !== null) {
-        throw new Error(`Daemon exited during startup; see ${join(config.logs, "startup.log")}`)
+        await candidate.closed
+        candidate = await launch()
+      } else if (exitCode !== null || signalCode !== null) {
+        throw new Error(`Daemon exited during startup (code=${exitCode}, signal=${signalCode}); see ${join(config.logs, "startup.log")}`)
       }
       await new Promise(resolve => setTimeout(resolve, 50))
     }

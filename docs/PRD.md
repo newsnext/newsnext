@@ -6,13 +6,13 @@ workflow has passed end-to-end acceptance.
 
 ## Product definition
 
-Sources acquire data; Insights query, transform, and analyze it. LiveCards
-carry configured Sources, while LiveWidgets carry configured Insights and
+Feeds acquire data; Insights query, transform, and analyze it. LiveCards
+carry configured Feeds, while LiveWidgets carry configured Insights and
 their views.
 
 NewsNext is an agent-programmable Board powered by stable data streams. Users
-follow a subject through configured Sources; agents operate the same typed
-Actions to discover Sources, organize LiveCards, and work with retained evidence.
+follow a subject through configured Feeds; agents operate the same typed
+Actions to discover Feeds, organize LiveCards, and work with retained evidence.
 
 Each Board has two views:
 
@@ -21,20 +21,20 @@ Each Board has two views:
 - **Next Layer:** personalized Widgets that combine selected Board streams into
   useful views or derived results. Composition preserves each input's identity.
 
-A Source acquires and normalizes data. A LiveCard gives that configuration a
+A Feed acquires and normalizes data. A LiveCard gives that configuration a
 stable identity and owning browser Worker. A Board owns LiveCards and Widget
 placements. An Observation records sampled data at its actual fetch time.
 A Widget presents selected inputs or a saved derived result.
 
 ## Product boundaries
 
-- Reuse registered Sources and existing LiveCards before adding coverage.
-  Personalized Source authoring remains an expert capability. Report gaps rather
+- Reuse registered Feeds and existing LiveCards before adding coverage.
+  Personalized Feed authoring remains an expert capability. Report gaps rather
   than silently installing new collection logic.
-- Preserve Source boundaries in Now Layer. Next Layer may combine streams, but
+- Preserve Feed boundaries in Now Layer. Next Layer may combine streams, but
   derived or reconciled values must not overwrite original observations.
 - Widgets declare inputs; their rendering must not hide a crawler, read browser
-  credentials, or execute Sources. Opening a materialized Widget reads its saved
+  credentials, or execute Feeds. Opening a materialized Widget reads its saved
   result without rerunning collection or processing.
 - Human and agent operations share validation and persistence rules. Ephemeral
   exploration must not silently become a permanent Board or permission grant.
@@ -45,7 +45,7 @@ A Widget presents selected inputs or a saved derived result.
   local Insight snapshots use the connected CLI daemon and owning Workers.
 
 Implementation boundaries live in [Application Architecture](APPLICATION_ARCHITECTURE.md)
-and [Source Architecture](SOURCE_ARCHITECTURE.md). Future analytical processing
+and [Feed Architecture](SOURCE_ARCHITECTURE.md). Future analytical processing
 is defined in [Data Stream Architecture](DATA_STREAM_ARCHITECTURE.md). Keep API
 schemas, transport details, and command syntax in those references and the
 [CLI command reference](../skills/newsnext-sdk/references/commands.md).
@@ -54,7 +54,7 @@ schemas, transport details, and command syntax in those references and the
 
 | Area | Current implementation | Remaining product work |
 | --- | --- | --- |
-| Sources | Configuration-directory Sources, structured/custom loaders, parameters, Radar, permissions, secrets, validation, and CLI diagnostics | Versioned maintenance grants, repair/rollback, dependency health |
+| Feeds | Configuration-directory Feeds, structured/custom loaders, parameters, Radar, permissions, secrets, validation, and CLI diagnostics | Versioned maintenance grants, repair/rollback, dependency health |
 | Workspace | Browsers persist Boards, LiveCards, Widget placement/scope, and portable Settings; the daemon coordinates a revisioned in-memory snapshot | User-facing conflict and unavailable-Worker recovery |
 | Now Layer | Independent LiveCards, routed Worker-local cache, protected refresh, generic fallback when registry entries disappear | Preserve this contract as collection and Widgets expand |
 | Automatic collection | Daemon schedules all Workspace LiveCards on a fixed ten-minute cadence, shares equivalent Worker-scoped streams, and retains observations | Explicit retention controls, real-trace evaluation, broader health UX |
@@ -68,8 +68,8 @@ schemas, transport details, and command syntax in those references and the
 | Data | Owner |
 | --- | --- |
 | Boards, LiveCards, Widget placement/scope, portable Settings | Browser storage; synchronized through the daemon's in-memory Workspace |
-| Source permissions, credentials, device identity | Owning browser only |
-| Current Source snapshots | Owning Worker's replaceable Loader snapshot |
+| Feed permissions, credentials, device identity | Owning browser only |
+| Current Feed snapshots | Owning Worker's replaceable Loader snapshot |
 | History, collection policies, Insight data caches | Daemon-owned local SQLite databases |
 | Local Insight manifests and assets | CLI Insight directory |
 
@@ -89,7 +89,7 @@ background schedule.
 
 ## User and agent workflows
 
-1. Inspect a goal and existing Board context; discover reusable Sources and explain
+1. Inspect a goal and existing Board context; discover reusable Feeds and explain
    coverage before configuring LiveCards.
 2. Browse current results independently, inspect parameters and permissions, and
    recover from unavailable Workers without losing Board membership.
@@ -109,12 +109,12 @@ the current materialized path reads daemon Snapshots.
 ## Permissions and recovery
 
 The product requires explicit user approval for new hosts, secrets, materially
-expanded/private collection, untrusted executable Sources, expanded Widget
+expanded/private collection, untrusted executable Feeds, expanded Widget
 capabilities, and destructive durable-data operations. A narrow maintenance grant
 may allow reversible selector or mapping repairs within existing authority.
 Automated changes must remain inspectable and versioned.
 
-Stream inspection should explain purpose, Source/version, parameter overrides,
+Stream inspection should explain purpose, Feed/version, parameter overrides,
 permission requirements without secret values, latest success/failure, and
 consumers. Forecasts additionally expose assumptions and uncertainty. Templates
 create Board-owned configuration instead of shared mutable state.
@@ -134,8 +134,8 @@ create Board-owned configuration instead of shared mutable state.
 | DAT-07 | Concurrent clients use one ordered writer | Independent bounded-wait reads remain available while the daemon serializes immediate write transactions and returns structured busy errors instead of hanging |
 | DAT-08 | Now Layer does not create implicit History | Repeated view-driven refresh replaces the current browser-local result and does not insert observation rows; automatic collection owns retention, and collection may later retain a cached foreground result at its original fetch time |
 | DAT-09 | Next Layer background work is Agent-owned | Insight query results commit as one revisioned Snapshot; stronger task/input/output atomicity remains target scope; opening Next Layer performs no implicit refresh or transformation |
-| DAT-10 | Source execution remains browser-owned | Agent tasks request registered Source execution from a connected extension and receive normalized output without receiving browser credentials or duplicating the Source runtime |
-| DAT-11 | Credentials remain browser-owned | Source credentials and browser session secrets never enter Native Messaging, IPC, logs, task inputs, materialized outputs, or database fields |
+| DAT-10 | Feed execution remains browser-owned | Agent tasks request registered Feed execution from a connected extension and receive normalized output without receiving browser credentials or duplicating the Feed runtime |
+| DAT-11 | Credentials remain browser-owned | Feed credentials and browser session secrets never enter Native Messaging, IPC, logs, task inputs, materialized outputs, or database fields |
 | DAT-12 | Database failures are diagnosable | CLI status and errors distinguish missing files, schema initialization failure, incompatible schema, lock contention, corruption, disk exhaustion, and unavailable browser Fetch authority |
 | DAT-13 | Bun SQLite usage follows the official specification | Every SQLite API and behavior used by production code is traceable through `https://bun.com/docs/runtime/sqlite`; undocumented assumptions are rejected during review |
 
@@ -144,7 +144,7 @@ create Board-owned configuration instead of shared mutable state.
 | ID | Requirement | Acceptance criteria |
 | --- | --- | --- |
 | BRD-01 | A Board exposes Now Layer and Next Layer as two views of one context | Switching Layers preserves the Board identity, route context, and selection |
-| BRD-02 | Both Layers consume canonical LiveCard state | Opening or rendering Next Layer does not create a second LiveCard or presentation-only Source execution |
+| BRD-02 | Both Layers consume canonical LiveCard state | Opening or rendering Next Layer does not create a second LiveCard or presentation-only Feed execution |
 | BRD-03 | Board deletion and other destructive changes remain explicit | The UI or Agent receives confirmation before durable Board data is deleted |
 | BRD-04 | A Board persists its default Layer | Reopening a custom Board starts in its saved Now or Next Layer without changing its Board or LiveCard data |
 
@@ -153,7 +153,7 @@ create Board-owned configuration instead of shared mutable state.
 | ID | Requirement | Acceptance criteria |
 | --- | --- | --- |
 | NOW-01 | One LiveCard is shown through one independent LiveCard placement in a Board | Items from another LiveCard are never merged into that LiveCard's result |
-| NOW-02 | All Sources use the shared LiveCard model | Source metadata and inline templates can vary content, but shared LiveCard identity, status, configuration, and interactions remain available |
+| NOW-02 | All Feeds use the shared LiveCard model | Feed metadata and inline templates can vary content, but shared LiveCard identity, status, configuration, and interactions remain available |
 | NOW-03 | Next Layer personalization does not mutate Now Layer structure | Adding, editing, moving, or deleting a Widget leaves Now Layer LiveCard composition unchanged |
 | NOW-04 | Visible Now Layer content refreshes as current data | Viewing an active Board may refresh stale LiveCards and replace their cache without directly writing History |
 | NOW-05 | Now Layer remains cache-only | Clearing the cache removes current results but never deletes durable Board, Widget, Agent task, or retained Next Layer data |
@@ -168,7 +168,7 @@ create Board-owned configuration instead of shared mutable state.
 | NXT-04 | A Widget can create an open-ended derived result | The runtime is extensible beyond the initial built-in categories without changing the Board or Now Layer data model |
 | NXT-05 | A Widget exposes provenance | The user or Agent can inspect input LiveCards, observation window, transformation version, warnings, and last computation time |
 | NXT-06 | A Widget isolates failures | One failed transformation or renderer exposes a local error state and does not prevent other LiveCards or Widgets from working |
-| NXT-07 | Corrected or reconciled values remain derived | Widget processing never silently changes stored Source results or historical observations |
+| NXT-07 | Corrected or reconciled values remain derived | Widget processing never silently changes stored Feed results or historical observations |
 | NXT-08 | Widgets expose useful runtime states | Empty, loading, stale, partial, failed, and ready states are distinguishable and accessible |
 | NXT-09 | Widget layout is personalized without becoming a separate Board | The layout belongs to the current Board's Next Layer and retains that Board identity |
 | NXT-10 | A Widget declares direct or materialized execution | Direct Widgets read selected stored inputs in the UI; materialized Widgets display an Agent-produced persisted result without rerunning its refresh or transformation on open |
@@ -183,18 +183,18 @@ create Board-owned configuration instead of shared mutable state.
 | AGT-03 | The Agent can preview before persistence | A preview returns the proposed result, provenance, warnings, and resource failures without modifying the Board |
 | AGT-04 | The Agent can create, update, order, and delete Widgets | CLI changes use canonical Actions, validate at runtime, persist once, and propagate to open UI pages |
 | AGT-05 | Agent changes are inspectable | Each durable Agent-created Widget, task, or derived dataset records its origin, version, configuration, and update time |
-| AGT-06 | The Agent reuses existing capabilities | Before requesting new collection coverage or creating derived data, discovery identifies suitable registered Sources, LiveCards, transformations, or templates |
+| AGT-06 | The Agent reuses existing capabilities | Before requesting new collection coverage or creating derived data, discovery identifies suitable registered Feeds, LiveCards, transformations, or templates |
 | AGT-07 | The Agent sees one environment-specific data model | Dev CLI queries use the dev database and production App queries use the production database without browser-profile-specific results |
 
-### Source lifecycle requirements
+### Feed lifecycle requirements
 
 | ID | Requirement | Acceptance criteria |
 | --- | --- | --- |
-| SRC-01 | The Agent discovers registered Sources before configuring coverage | Discovery returns stable identities, capabilities, parameters, permissions, health, and supported environments |
-| SRC-02 | Source execution returns structured diagnostics | Diagnostics cover fields, stable identity, duplicates, pagination, domains, permissions, secrets, result size, and security limits where applicable |
-| SRC-03 | LiveCard creation uses an approved registered Source | The default product workflow cannot silently install or generate a personalized Source |
+| SRC-01 | The Agent discovers registered Feeds before configuring coverage | Discovery returns stable identities, capabilities, parameters, permissions, health, and supported environments |
+| SRC-02 | Feed execution returns structured diagnostics | Diagnostics cover fields, stable identity, duplicates, pagination, domains, permissions, secrets, result size, and security limits where applicable |
+| SRC-03 | LiveCard creation uses an approved registered Feed | The default product workflow cannot silently install or generate a personalized Feed |
 | SRC-04 | Material authority changes require approval | New host permissions, secrets, private data, executable logic, or expanded collection scope cannot be granted silently |
-| SRC-05 | Installed streams expose health | Latest success, latest failure, Source version, configuration, schedule, warnings, and dependent Widgets are inspectable |
+| SRC-05 | Installed streams expose health | Latest success, latest failure, Feed version, configuration, schedule, warnings, and dependent Widgets are inspectable |
 | SRC-06 | Maintenance is versioned and reversible | Automated repair is limited by the maintenance grant and retains the previous working version for rollback |
 
 ### Provenance and claim requirements
@@ -241,9 +241,9 @@ future phases. Extend them while preserving the acceptance criteria above.
 ## Measurement
 
 Set numerical targets after measuring the implemented baseline. Track time to a
-useful Board, Source/LiveCard reuse, repeat Widget use, multi-stream usefulness,
+useful Board, Feed/LiveCard reuse, repeat Widget use, multi-stream usefulness,
 scheduled-run health, repair time, and completeness of derived provenance.
-Unauthorized authority changes, presentation-only Source executions, cross-browser
+Unauthorized authority changes, presentation-only Feed executions, cross-browser
 acknowledged mutation loss, and development/production crossover must remain zero.
 Distinguish direct foreground History writes from later automatic retention.
 
@@ -256,7 +256,7 @@ being proposed. Synthetic replay results do not establish production freshness.
 - Define retention/compaction and task attribution without losing required evidence.
 - Choose a minimal reusable transformation and declarative Widget contract before
   broadening executable capabilities.
-- Specify which Source repairs a maintenance grant allows and how versions roll back.
+- Specify which Feed repairs a maintenance grant allows and how versions roll back.
 - Make sparse coverage, conflicting inputs, and forecasts understandable in Widgets.
 - Determine when an otherwise healthy stream no longer contributes useful data.
 

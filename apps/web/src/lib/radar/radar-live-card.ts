@@ -1,16 +1,16 @@
-import type { ResolvedRadarSuggestion } from "./matcher"
-import type { LiveCard, LiveCardPatch } from "@/lib/source/live-cards"
-import type { LiveCardViewModel } from "@/typings/source"
+import type { ResolvedRadarSuggestion } from "@newsnext/application/radar/matcher"
+import type { LiveCard, LiveCardPatch } from "@/lib/feed/live-cards"
+import type { LiveCardViewModel } from "@/typings/feed"
 import { isEqual } from "es-toolkit"
-import { applyLiveCardPatch, mergeLiveCardPatch } from "@/lib/source/live-cards"
+import { applyLiveCardPatch, mergeLiveCardPatch } from "@/lib/feed/live-cards"
 
 export function createRadarLiveCardInput(
   suggestion: ResolvedRadarSuggestion,
   draftPatch: LiveCardPatch = {},
-): Pick<LiveCard, "sourceId" | "initialMetadata" | "patch"> {
+): Pick<LiveCard, "feedId" | "initialMetadata" | "patch"> {
   const patch = mergeLiveCardPatch({ params: suggestion.patch.params }, draftPatch)
   return {
-    sourceId: suggestion.sourceId,
+    feedId: suggestion.feedId,
     initialMetadata: isEqual(suggestion.patch.params ?? {}, patch.params ?? {}) ? suggestion.patch.metadata : undefined,
     patch,
   }
@@ -20,13 +20,13 @@ export function createRadarLiveCard(
   suggestion: ResolvedRadarSuggestion,
   draftPatch?: LiveCardPatch,
 ): LiveCardViewModel {
-  const { source } = suggestion
+  const { feed } = suggestion
   const input = createRadarLiveCardInput(suggestion, draftPatch)
 
   return applyLiveCardPatch({
-    ...source,
+    ...feed,
     id: `tmp:radar:${suggestion.id}`,
-    sourceId: suggestion.sourceId,
+    feedId: suggestion.feedId,
     boardId: null,
     initialMetadata: input.initialMetadata,
   }, input.patch)

@@ -1,28 +1,31 @@
-import type { InsightCatalogEntry, SourceRequestRule, Worker } from "@newsnext/sdk/models"
-import type { ProviderConfig, SourceConfig } from "@newsnext/sdk/source"
+import type { FeedMetadata, FeedRequestRule, InsightCatalogEntry, NewsItem, Worker } from "@newsnext/sdk/models"
+import type { FeedConfig, SourceConfig } from "@newsnext/sdk/source"
 import { createClient, NewsNextError } from "@newsnext/sdk"
 import { actionContracts } from "@newsnext/sdk/actions"
 import { createActionsClient } from "@newsnext/sdk/actions/client"
 import { groupCount } from "@newsnext/sdk/analytics"
 import { createClientWithTransport } from "@newsnext/sdk/runtime"
-import { firstJsonSchemaIssue, sourceProviderSchema } from "@newsnext/sdk/schemas"
+import { firstJsonSchemaIssue, sourceSchema } from "@newsnext/sdk/schemas"
 import { md5, parseHtml } from "@newsnext/sdk/source"
 import { createClient as createWidgetClient } from "@newsnext/sdk/widget"
 
 const params = { user: { type: "text", title: "User", default: "" } } as const
-const source: SourceConfig<typeof params> = { params, loader: { type: "custom", load: async (params, context) => {
+const feed: FeedConfig<typeof params> = { params, loader: { type: "custom", load: async (params, context) => {
   const user: string = params.user.toLowerCase()
   const signal: AbortSignal = context.signal
   return { items: [{ title: user + signal.aborted, url: "https://example.com/item" }] }
 } } }
-const provider: ProviderConfig = { title: "Test", color: "slate", sources: { feed: source } }
+const metadata: FeedMetadata = { id: "test:playlist:1", name: "Playlist", icon: "/cover" }
+const song: NewsItem = { title: "Song", url: "/song", info: { artists: [{ id: "test:artist:1", name: "Alice" }, { name: "Bob" }], album: { name: "Album", icon: "/cover" }, price: { value: 0, text: "$0" }, available: false } }
+const jsonFeed: FeedConfig = { metadata, loader: { type: "json", url: "https://example.com/playlist", items: "tracks", fields: { title: "name", url: "url", info: { artists: { items: "artists", fields: { name: "name", url: "url" } } } } } }
+const source: SourceConfig = { title: "Test", color: "slate", feeds: { feed } }
 const client = createClientWithTransport(async function* () {
   yield []
 }, { timeoutMs: 1000 })
 const cli = createClient({ command: ["bun", "newsnext"], cwd: "/tmp" })
-const error = new NewsNextError("SOURCE_LOGIN_REQUIRED", "Sign in", { loginUrl: "https://example.com/login" })
+const error = new NewsNextError("FEED_LOGIN_REQUIRED", "Sign in", { loginUrl: "https://example.com/login" })
 const loginUrl: string | undefined = error.loginUrl
 // @ts-expect-error Custom transports must not accept subprocess configuration.
 createClientWithTransport(async function* () {}, { command: ["newsnext"] })
-const exportedModels = null as unknown as [Worker, InsightCatalogEntry, SourceRequestRule]
-void [provider, client, cli, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceProviderSchema, parseHtml, md5, groupCount]
+const exportedModels = null as unknown as [Worker, InsightCatalogEntry, NewsItem, FeedMetadata, FeedRequestRule]
+void [metadata, song, jsonFeed, source, client, cli, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceSchema, parseHtml, md5, groupCount]

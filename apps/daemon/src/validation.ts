@@ -43,4 +43,4 @@ export function record(value: unknown, name = "value"): JsonObject {
   if (!value || typeof value !== "object" || Array.isArray(value)) invalid(`${name} must be an object`)
   return value as JsonObject
 }
-export const retainedSchema = shape({ fetchProtected: boolean, fetchedAt: uint, params: object, result: shape({ items: { type: "array", items: { type: "object", required: ["url"], properties: { url: str } } }, metadata: {}, source: shape({ id: str, version: uint, metadata: {} }, ["id", "version"], true) }, ["items", "source"], true) }, ["fetchProtected", "fetchedAt", "params", "result"], true)
+export const retainedSchema = shape({ fetchProtected: boolean, fetchedAt: uint, params: object, result: shape({ items: { type: "array", items: { type: "object", required: ["url"], properties: { url: str } } }, metadata: {}, feed: shape({ id: str, version: uint, metadata: {} }, ["id", "version"], true) }, ["items", "feed"], true) }, ["fetchProtected", "fetchedAt", "params", "result"], true)

@@ -1,12 +1,10 @@
-import type { Color, SourceTextPart } from "@newsnext/sdk/models"
+import type { Color } from "@newsnext/sdk/models"
+import type { CardIdentity } from "@/lib/card-presentation"
 import { createContext, use } from "react"
 
-interface LiveCardIdentity {
+interface LiveCardIdentity extends CardIdentity {
   color: Color
-  badge?: string
-  icon?: string
-  titleParts?: SourceTextPart[]
-  name: string
+  loadedPictures?: readonly string[]
 }
 
 export const LiveCardIdentityContext = createContext<LiveCardIdentity | undefined>(undefined)

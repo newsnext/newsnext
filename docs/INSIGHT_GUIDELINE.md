@@ -17,7 +17,7 @@ types; visual rules live in the Design Guideline.
 
 ## Definition vs instance
 
-Sources acquire data and are carried by LiveCards. Insights query, transform,
+Feeds acquire data and are carried by LiveCards. Insights query, transform,
 and analyze data and are carried by LiveWidgets.
 
 `insightId` names the definition (its directory); `liveWidgetId` names one
@@ -81,8 +81,8 @@ schedule. Placement metadata/params overrides apply via
 - Next Layer grid, shell, header, back, palette, motion, and preset
   presentation rules: [Design Guideline](DESIGN_GUIDELINE.md). Insight sizes
   are half-LiveCard grid units; layout clamping lives in `grid/widget-layout.ts`.
-- Source-style `params` schema, loaders, templates, and query semantics:
-  [Source Authoring Guide](SOURCE_GUIDELINE.md) and
+- Feed-style `params` schema, loaders, templates, and query semantics:
+  [Feed Authoring Guide](SOURCE_GUIDELINE.md) and
   `@newsnext/sdk/source` / `packages/sdk` TSDoc.
 - Host lifecycle and layering:
   [Application Architecture](APPLICATION_ARCHITECTURE.md#layers-and-widgets).

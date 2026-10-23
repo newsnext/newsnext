@@ -1,6 +1,6 @@
-import type { RadarPageParam } from "./matcher"
+import type { RadarPageParam } from "@newsnext/application/radar/matcher"
+import { resolveRadarUrlParamValues } from "@newsnext/application/radar/url-params"
 import { describe, expect, it } from "vitest"
-import { resolveRadarUrlParamValues } from "./url-params"
 
 const params: RadarPageParam[] = [
   { key: "keyword", query: { type: "query", key: "q", decode: 1 } },

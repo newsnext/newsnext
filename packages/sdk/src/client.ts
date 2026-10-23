@@ -1,7 +1,7 @@
 import type { AllActionContract } from "./action/index.js"
 import type { ActionDescriptor, ActionInput, ActionName, ActionResult, FetchInput, FetchResult, RunInput, RunResult } from "./actions.js"
 import type { ActionOptions, CacheEntry, CacheGetQuery, CachePutQuery, CallOptions, CompareQuery, Comparison, Dataset, DatasetPage, DatasetQuery, ExportQuery, HistoryLatestQuery, HistorySearchPage, HistorySearchQuery, HistoryTime, JsonObject, JsonValue, LiveCardDataQuery, LiveCardDataResult, LiveWidgetDataQuery, LiveWidgetDataResult, LiveWidgetSnapshotResult, Observation, ObservationPage, ObservationQuery, ObservationResult, PluginActionDescriptor, PluginDescriptor, StandaloneActionDescriptor, Status } from "./types.js"
-import { SOURCE_REQUEST_TIMEOUT_MS } from "@newsnext/shared/constants"
+import { FEED_REQUEST_TIMEOUT_MS } from "@newsnext/shared/constants"
 import { createActionsClient } from "./action/client.js"
 import { DEFAULT_TIMEOUT_MS, historyTime, NewsNextError, timeRange } from "./protocol.js"
 
@@ -81,15 +81,15 @@ export class NewsNextClient {
   }
 
   run(input: RunInput, options: ActionOptions = {}): Promise<RunResult> {
-    return this.executeAction("developer.runSource", { ...input, debug: input.debug ?? false }, options)
+    return this.executeAction("developer.runFeed", { ...input, debug: input.debug ?? false }, options)
   }
 
   fetch(input: FetchInput, options: ActionOptions = {}): Promise<FetchResult> {
-    // HTTP defaults mirror the Source runtime (see source request config):
+    // HTTP defaults mirror the Feed runtime (see source request config):
     // 10s per-attempt timeout, shared retry policy, HTTP errors reject.
     // The RPC timeout stays at the SDK default so retries/backoff can complete.
     const timeoutOverride = options.timeoutMs ?? this.options.timeoutMs
-    const timeoutMs = timeoutOverride ?? SOURCE_REQUEST_TIMEOUT_MS
+    const timeoutMs = timeoutOverride ?? FEED_REQUEST_TIMEOUT_MS
     const rpcTimeoutMs = timeoutOverride ?? DEFAULT_TIMEOUT_MS
     return this.executeAction("developer.fetch", {
       ...input,
@@ -102,7 +102,7 @@ export class NewsNextClient {
   }
 
   readonly liveCards = {
-    /** Load a saved LiveCard through the daemon with Source snapshot protection. */
+    /** Load a saved LiveCard through the daemon with Feed snapshot protection. */
     data: (query: LiveCardDataQuery, options: ActionOptions = {}): Promise<LiveCardDataResult> =>
       this.executeAction("liveCard.load", query, options),
   }

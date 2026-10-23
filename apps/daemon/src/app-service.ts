@@ -1,33 +1,34 @@
 import type { ApplicationActionContext } from "@newsnext/application/actions/application-actions"
 import type { WebAccessSettings, WebAccessUpdate, WebPortCheck } from "@newsnext/application/web-settings"
-import type { ApplicationData, ConnectedFetchInput, RunDeveloperSourceInput, RunDeveloperSourceOutput, SourceFetchResult, SourceLoadResponse } from "@newsnext/sdk/models"
-import type { SourceLoaderContext } from "@newsnext/sdk/source"
-import type { RuntimeSource } from "@newsnext/source-engine/types"
+import type { ApplicationData, ConnectedFetchInput, FeedFetchResult, FeedLoadResponse, ResolvedRadarSuggestion, RunDeveloperFeedInput, RunDeveloperFeedOutput } from "@newsnext/sdk/models"
+import type { FeedLoaderContext } from "@newsnext/sdk/source"
+import type { RuntimeFeed } from "@newsnext/source-engine/types"
 import type { Application } from "./application.ts"
+import type { FeedCatalog } from "./feed/catalog/index"
 import type { Json } from "./identity.ts"
-import type { SourceCatalog } from "./source/catalog/index"
 import { Buffer } from "node:buffer"
 import { EventEmitter } from "node:events"
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { applicationActionDefinitions } from "@newsnext/application/actions/application-actions"
 import { createInitialApplicationData, ensureApplicationDataIntegrity, takeoverLiveCardMutation, toLiveCard } from "@newsnext/application/application/index"
+import { toFeedLoadResult } from "@newsnext/application/feed/load-result"
 import { createRadarMatcher } from "@newsnext/application/radar/matcher"
 import { normalizeApplicationData } from "@newsnext/application/settings/persisted-data"
 import { normalizePersistedSettings } from "@newsnext/application/settings/persisted-settings"
-import { toSourceLoadResult } from "@newsnext/application/source/load-result"
 import { actionContracts } from "@newsnext/sdk/actions"
-import { SourceLoginRequiredError } from "@newsnext/sdk/source"
-import { assertNetworkCapability, createSourceFetch } from "@newsnext/source-engine/core"
-import { resolveProvider } from "@newsnext/source-engine/provider"
-import { normalizeSourceParams } from "@newsnext/source-engine/request"
+import { FeedLoginRequiredError } from "@newsnext/sdk/source"
+import { FEED_REQUEST_PROTECTION_MS } from "@newsnext/shared/constants"
+import { assertNetworkCapability, createFeedFetch } from "@newsnext/source-engine/core"
+import { normalizeFeedParams } from "@newsnext/source-engine/request"
+import { resolveSource } from "@newsnext/source-engine/source"
 import Value from "typebox/value"
 import { DAEMON_VERSION } from "./config.ts"
 import { AppError } from "./errors.ts"
+import { createFeedCatalog } from "./feed/catalog/index"
 import { createId, fingerprint } from "./identity.ts"
 import { imageRequestHeaders } from "./image-request.ts"
-import { createSourceCatalog } from "./source/catalog/index"
-import { decodeSourceResponse } from "./source/local/index"
+import { decodeFeedResponse } from "./source/local/index"
 import { record } from "./validation.ts"
 import { toNativeWorkspaceData } from "./workspace-data.ts"
 import { validateWorkspace } from "./workspace.ts"
@@ -55,9 +56,9 @@ export class AppService extends EventEmitter {
   readonly application: Application
   private state!: State
   private queue: Promise<unknown> = Promise.resolve()
-  private catalog: SourceCatalog = {}
-  private sourceCatalog = createSourceCatalog(() => this.catalog)
-  private loads = new Map<string, Promise<SourceLoadResponse>>()
+  private catalog: FeedCatalog = {}
+  private feedCatalog = createFeedCatalog(() => this.catalog)
+  private loads = new Map<string, Promise<FeedLoadResponse>>()
   private controllers = new Map<string, AbortController>()
   private closing = new AbortController()
   private generation = 0
@@ -83,14 +84,14 @@ export class AppService extends EventEmitter {
           state.settings.general.defaultBoardId = state.data.boardOrder[0]!
         return state.data
       }),
-      source: sourceId => this.sourceCatalog.loadSourceDescriptor(sourceId),
-      sources: () => this.sourceCatalog.loadSourceDescriptors(),
-      requireSources: async (ids) => {
-        const sources = new Map((await this.sourceCatalog.loadSourceDescriptors()).map(source => [source.id, source]))
+      feed: feedId => this.feedCatalog.loadFeedDescriptor(feedId),
+      feeds: () => this.feedCatalog.loadFeedDescriptors(),
+      requireFeeds: async (ids) => {
+        const sources = new Map((await this.feedCatalog.loadFeedDescriptors()).map(source => [source.id, source]))
         return ids.map((id) => {
           const source = sources.get(id)
           if (!source)
-            throw new Error(`Unknown Source '${id}'`)
+            throw new Error(`Unknown Feed '${id}'`)
           return source
         })
       },
@@ -112,9 +113,9 @@ export class AppService extends EventEmitter {
     this.state.secrets ??= {}
     await this.persist(this.state)
     this.publishWorkspace()
-    await this.refreshSources()
+    await this.refreshFeeds()
     this.application.insights.on("changed", () => this.emit("event", { name: "daemon.statusChanged", payload: {} }))
-    this.application.catalog.on("sources", () => this.application.track(this.refreshSources()))
+    this.application.catalog.on("sources", () => this.application.track(this.refreshFeeds()))
   }
 
   private async persist(state: State): Promise<void> {
@@ -186,27 +187,27 @@ export class AppService extends EventEmitter {
     throw new Error("Too many image redirects")
   }
 
-  async refreshSources(): Promise<void> {
-    // Standalone and plugin Providers share discovery and callback execution.
-    const sources: SourceCatalog = {}
-    for (const [providerId, local] of this.application.catalog.providers) {
+  async refreshFeeds(): Promise<void> {
+    // Standalone and plugin Sources share discovery and callback execution.
+    const feeds: FeedCatalog = {}
+    for (const [sourceId, local] of this.application.catalog.sources) {
       try {
-        let definition: unknown = local.wire.provider
+        let definition: unknown = local.wire.source
         let requiresSession: ((key: string) => boolean) | undefined
         if (local.entry) {
-          const bound = this.application.localSources.bindLocalSourceProvider(definition)
-          definition = bound.provider
+          const bound = this.application.localSources.bindLocalSource(definition)
+          definition = bound.source
           requiresSession = bound.requiresSession
         }
-        for (const [key, source] of Object.entries(resolveProvider(providerId, definition).sources)) {
-          const id = `${providerId}:${key}`
-          sources[id] = requiresSession?.(key) ? { ...source, loader: this.application.localSources.createLocalSourceLoader(id, local.revision, source.loader) } : source
+        for (const [key, feed] of Object.entries(resolveSource(sourceId, definition).feeds)) {
+          const id = `${sourceId}:${key}`
+          feeds[id] = requiresSession?.(key) ? { ...feed, loader: this.application.localSources.createLocalFeedLoader(id, local.revision, feed.loader) } : feed
         }
       } catch (error) {
         this.application.logs.write("warn", "newsnext::sources", String(error))
       }
     }
-    this.catalog = sources
+    this.catalog = feeds
     this.emit("event", { name: "source.catalogChanged", payload: {} })
   }
 
@@ -217,29 +218,29 @@ export class AppService extends EventEmitter {
     const result = await this.application.workers.execute({ name: "worker.fetch", input: { url: request.url, method: request.method, headers: [...request.headers], credentials: request.credentials, redirect: request.redirect, body } }, workerId, { signal, timeoutMs: 60000 })
     if (!result.result.ok)
       throw Object.assign(new Error(result.result.error.message), { code: result.result.error.code })
-    return decodeSourceResponse(result.result.data as Parameters<typeof decodeSourceResponse>[0])
+    return decodeFeedResponse(result.result.data as Parameters<typeof decodeFeedResponse>[0])
   }
 
   private browserWorker(): string | undefined {
     return [...this.application.workers.clients.values()].sort((a, b) => b.activeAt - a.activeAt || a.worker.id.localeCompare(b.worker.id))[0]?.worker.id
   }
 
-  private async sourceContext(sourceId: string, source: RuntimeSource, providerId: string, signal: AbortSignal, workerId: string | undefined, fetches?: SourceFetchResult[]): Promise<SourceLoaderContext> {
-    const secretsKey = JSON.stringify([providerId, workerId ?? "daemon"])
-    if (source.requestRules?.length) {
+  private async feedContext(feedId: string, feed: RuntimeFeed, sourceId: string, signal: AbortSignal, workerId: string | undefined, fetches?: FeedFetchResult[]): Promise<FeedLoaderContext> {
+    const secretsKey = JSON.stringify([sourceId, workerId ?? "daemon"])
+    if (feed.requestRules?.length) {
       if (!workerId)
-        throw new Error("Connect this LiveCard's browser to configure Source request rules")
-      const rules = [...Object.values(this.catalog).flatMap(source => source.requestRules ?? []), ...source.requestRules]
+        throw new Error("Connect this LiveCard's browser to configure Feed request rules")
+      const rules = [...Object.values(this.catalog).flatMap(feed => feed.requestRules ?? []), ...feed.requestRules]
       const result = await this.application.workers.execute({ name: "worker.rules", input: { rules } }, workerId, { signal })
       if (!result.result.ok)
         throw new Error(result.result.error.message)
     }
-    const definitions = source.secrets ?? []
+    const definitions = feed.secrets ?? []
     const secrets = Object.fromEntries(Object.entries(this.state.secrets[secretsKey] ?? {}).filter(([key]) => definitions.some(secret => secret.key === key && secret.cache !== false)))
     const unresolved = definitions.filter(secret => !secrets[secret.key])
     if (unresolved.length) {
       if (!workerId)
-        throw new Error("Connect a browser Worker to resolve Source secrets")
+        throw new Error("Connect a browser Worker to resolve Feed secrets")
       const result = await this.application.workers.execute({ name: "worker.secrets", input: { definitions: unresolved } }, workerId, { signal })
       if (!result.result.ok)
         throw new Error(result.result.error.message)
@@ -247,7 +248,7 @@ export class AppService extends EventEmitter {
     }
     const missing = definitions.find(secret => secret.required !== false && !secrets[secret.key])
     if (missing)
-      throw new SourceLoginRequiredError(missing.origin)
+      throw new FeedLoginRequiredError(missing.origin)
     const updateSecrets = async (updates: Record<string, string | undefined>): Promise<void> => {
       const cacheable = new Set(definitions.filter(secret => secret.cache !== false).map(secret => secret.key))
       const entries = Object.entries(updates).filter((entry): entry is [
@@ -261,7 +262,7 @@ export class AppService extends EventEmitter {
       })
     }
     await updateSecrets(secrets)
-    const sourceFetch = createSourceFetch(signal, url => assertNetworkCapability(sourceId, url, source.capabilities.network)).extend({ fetch: async (input, init) => {
+    const feedFetch = createFeedFetch(signal, url => assertNetworkCapability(feedId, url, feed.capabilities.network)).extend({ fetch: async (input, init) => {
       const request = new Request(input, init)
       const startedAt = performance.now()
       const response = await this.fetch(request, signal, workerId ?? "")
@@ -269,47 +270,47 @@ export class AppService extends EventEmitter {
         fetches.push({ durationMs: Math.round(performance.now() - startedAt), request: { method: request.method, url: request.url }, response: { body: await response.clone().text(), status: response.status, statusText: response.statusText, url: response.url, headers: [...response.headers] } })
       return response
     } })
-    return { signal, fetch: sourceFetch, secrets, updateSecrets }
+    return { signal, fetch: feedFetch, secrets, updateSecrets }
   }
 
-  private async runSource(input: RunDeveloperSourceInput, outerSignal?: AbortSignal, workerId = this.browserWorker()): Promise<RunDeveloperSourceOutput> {
+  private async runFeed(input: RunDeveloperFeedInput, outerSignal?: AbortSignal, workerId = this.browserWorker()): Promise<RunDeveloperFeedOutput> {
     const started = performance.now()
-    const fetches: SourceFetchResult[] | undefined = input.debug ? [] : undefined
-    let sourceId = input.sourceId
-    let source: RuntimeSource
-    let providerId: string
-    if (input.providerId !== undefined) {
-      if (!/^[\w-]+$/.test(input.providerId) || !/^[\w-]+$/.test(input.sourceId))
-        throw new Error("Invalid Source identity")
-      providerId = input.providerId
-      sourceId = `${providerId}:${input.sourceId}`
-      const resolved = resolveProvider(providerId, input.provider).sources[input.sourceId]
+    const fetches: FeedFetchResult[] | undefined = input.debug ? [] : undefined
+    let feedId = input.feedId
+    let feed: RuntimeFeed
+    let sourceId: string
+    if (input.sourceId !== undefined) {
+      if (!/^[\w-]+$/.test(input.sourceId) || !/^[\w-]+$/.test(input.feedId))
+        throw new Error("Invalid Feed identity")
+      sourceId = input.sourceId
+      feedId = `${sourceId}:${input.feedId}`
+      const resolved = resolveSource(sourceId, input.source).feeds[input.feedId]
       if (!resolved)
-        throw new Error("Source not found")
-      source = resolved
+        throw new Error("Feed not found")
+      feed = resolved
     } else {
-      source = (await this.sourceCatalog.prepareSourceRequest(sourceId, input.params)).source
-      providerId = sourceId.split(":")[0]!
+      feed = await this.feedCatalog.resolveFeed(feedId)
+      sourceId = feedId.split(":")[0]!
     }
-    const params = normalizeSourceParams(source, input.params ?? {})
+    const params = normalizeFeedParams(feed, input.params ?? {})
     const signal = AbortSignal.any([this.closing.signal, AbortSignal.timeout(60000), ...(outerSignal ? [outerSignal] : [])])
-    const context = await this.sourceContext(sourceId, source, input.providerId && !input.useProviderSecrets ? `developer:${providerId}` : providerId, signal, workerId, fetches)
-    const { items, ...rest } = await source.loader(params, context)
-    return { ...rest, data: items, ...(fetches ? { fetches } : {}), execution: { durationMs: Math.round(performance.now() - started), loadedAt: Date.now(), params, providerId, sourceId, sourceVersion: source.version } }
+    const context = await this.feedContext(feedId, feed, input.sourceId && !input.useSourceSecrets ? `developer:${sourceId}` : sourceId, signal, workerId, fetches)
+    const { items, ...rest } = await feed.loader(params, context)
+    return { ...rest, data: items, ...(fetches ? { fetches } : {}), execution: { durationMs: Math.round(performance.now() - started), loadedAt: Date.now(), params, sourceId, feedId, feedVersion: feed.version } }
   }
 
   private async developerFetch(input: ConnectedFetchInput, outerSignal?: AbortSignal, workerId = this.browserWorker()): Promise<unknown> {
     const signal = AbortSignal.any([this.closing.signal, AbortSignal.timeout(input.timeoutMs), ...(outerSignal ? [outerSignal] : [])])
-    const fetch = createSourceFetch(signal).extend({ fetch: (request, init) => this.fetch(new Request(request, init), signal, workerId ?? "") })
+    const fetch = createFeedFetch(signal).extend({ fetch: (request, init) => this.fetch(new Request(request, init), signal, workerId ?? "") })
     const response = await fetch(input.url, { method: input.method, headers: input.headers, body: input.body, searchParams: input.searchParams, json: input.json, retry: input.retry, throwHttpErrors: input.throwHttpErrors, redirect: input.redirect, credentials: input.credentials })
     return { status: response.status, statusText: response.statusText, headers: [...response.headers], body: await response.text(), url: response.url }
   }
 
-  async load(sourceId: string, params: Record<string, unknown> = {}, requestId?: string, outerSignal?: AbortSignal, workerId = this.browserWorker()): Promise<SourceLoadResponse> {
-    const request = await this.sourceCatalog.prepareSourceRequest(sourceId, params)
-    const key = fingerprint("source-result", [sourceId, request.source.version, request.params, workerId ?? "daemon", this.generation])
-    const cached = (await this.application.database.getCache("app-source", [key])).entries[key]?.value as unknown as SourceLoadResponse | undefined
-    if (cached && Date.now() - cached.fetchedAt < 60000)
+  async load(feedId: string, params: Record<string, unknown> = {}, requestId?: string, outerSignal?: AbortSignal, workerId = this.browserWorker()): Promise<FeedLoadResponse> {
+    const request = await this.feedCatalog.prepareFeedRequest(feedId, params)
+    const key = fingerprint("feed-result", [feedId, request.feed.version, request.params, workerId ?? "daemon", this.generation])
+    const cached = (await this.application.database.getCache("app-feed", [key])).entries[key]?.value as unknown as FeedLoadResponse | undefined
+    if (cached && Date.now() - cached.fetchedAt < FEED_REQUEST_PROTECTION_MS)
       return { ...cached, loadedAt: Date.now(), fetchProtected: true }
     const existing = this.loads.get(key)
     if (existing)
@@ -319,13 +320,13 @@ export class AppService extends EventEmitter {
     if (requestId)
       this.controllers.set(requestId, controller)
     const run = (async () => {
-      const providerId = sourceId.split(":")[0]!
-      const context = await this.sourceContext(sourceId, request.source, providerId, signal, workerId)
-      const result = await request.source.loader(request.params, context)
+      const sourceId = feedId.split(":")[0]!
+      const context = await this.feedContext(feedId, request.feed, sourceId, signal, workerId)
+      const result = await request.feed.loader(request.params, context)
       const fetchedAt = Date.now()
-      const response = JSON.parse(JSON.stringify({ params: request.params, result: toSourceLoadResult(request.source, sourceId, result), fetchedAt, loadedAt: fetchedAt, fetchProtected: false })) as SourceLoadResponse
+      const response = JSON.parse(JSON.stringify({ params: request.params, result: toFeedLoadResult(request.feed, feedId, result), fetchedAt, loadedAt: fetchedAt, fetchProtected: false })) as FeedLoadResponse
       if (!this.application.config.readonly)
-        await this.application.database.putCache("app-source", [{ key, value: response as unknown as Json }], 30 * 86400000)
+        await this.application.database.putCache("app-feed", [{ key, value: response as unknown as Json }], 30 * 86400000)
       return response
     })()
     this.loads.set(key, run)
@@ -338,23 +339,23 @@ export class AppService extends EventEmitter {
     }
   }
 
-  async loadCard(cardId: string, snapshotOnly: boolean, signal?: AbortSignal, retain = true): Promise<SourceLoadResponse | null> {
+  async loadCard(cardId: string, snapshotOnly: boolean, signal?: AbortSignal, retain = true): Promise<FeedLoadResponse | null> {
     const card = this.application.workers.card(cardId)
     if (snapshotOnly) {
-      const cached = (await this.application.database.getCache("app-card", [cardId])).entries[cardId]?.value as unknown as SourceLoadResponse | undefined
-      if (!cached || cached.result.source.id !== card.sourceId)
+      const cached = (await this.application.database.getCache("app-card", [cardId])).entries[cardId]?.value as unknown as FeedLoadResponse | undefined
+      if (!cached || cached.result.feed.id !== card.feedId)
         return null
-      const current = await this.sourceCatalog.prepareSourceRequest(card.sourceId, (card.patch as {
+      const current = await this.feedCatalog.prepareFeedRequest(card.feedId, (card.patch as {
         params?: Record<string, unknown>
       }).params)
-      return cached.result.source.version === current.source.version && fingerprint("params", cached.params as Json) === fingerprint("params", current.params as Json) ? cached : null
+      return cached.result.feed.version === current.feed.version && fingerprint("params", cached.params as Json) === fingerprint("params", current.params as Json) ? cached : null
     }
-    const response = await this.load(card.sourceId, (card.patch as {
+    const response = await this.load(card.feedId, (card.patch as {
       params?: Record<string, unknown>
     }).params, undefined, signal, card.workerId)
     const current = this.application.workers.card(cardId)
-    if (current.workerId !== card.workerId || current.sourceId !== card.sourceId || current.createdAt !== card.createdAt || fingerprint("params", record(current.patch).params ?? {}) !== fingerprint("params", record(card.patch).params ?? {}))
-      throw new AppError("ABORTED", "The LiveCard changed while its Source was loading")
+    if (current.workerId !== card.workerId || current.feedId !== card.feedId || current.createdAt !== card.createdAt || fingerprint("params", record(current.patch).params ?? {}) !== fingerprint("params", record(card.patch).params ?? {}))
+      throw new AppError("ABORTED", "The LiveCard changed while its Feed was loading")
     if (!this.application.config.readonly) {
       await this.application.database.putCache("app-card", [{ key: cardId, value: response as unknown as Json }], 30 * 86400000)
       if (retain)
@@ -381,7 +382,7 @@ export class AppService extends EventEmitter {
   }
 
   actionDescriptors(): unknown[] {
-    const supported = new Set<string>([...applicationActionDefinitions.map(action => action.name), "developer.fetch", "developer.runSource", "source.load", "source.cancel", "liveCard.load", "liveCard.readSnapshot", "liveCard.takeover", "daemon.getStatus", "daemon.getInsights", "daemon.getLogs", "daemon.setLogLevel"])
+    const supported = new Set<string>([...applicationActionDefinitions.map(action => action.name), "developer.fetch", "developer.runFeed", "feed.load", "feed.cancel", "liveCard.load", "liveCard.readSnapshot", "liveCard.takeover", "daemon.getStatus", "daemon.getInsights", "daemon.getLogs", "daemon.setLogLevel"])
     return Object.values(actionContracts).filter(contract => supported.has(contract.name)).map(({ name, description, kind, params, result }) => ({ name, description, kind, inputSchema: params, outputSchema: result }))
   }
 
@@ -400,12 +401,12 @@ export class AppService extends EventEmitter {
     const value = Value.Parse(contract.params, input) as Record<string, unknown>
     switch (name) {
       case "developer.fetch": return this.developerFetch(value as unknown as ConnectedFetchInput, signal, workerId)
-      case "developer.runSource": return this.runSource(value as unknown as RunDeveloperSourceInput, signal, workerId)
+      case "developer.runFeed": return this.runFeed(value as unknown as RunDeveloperFeedInput, signal, workerId)
       case "liveCard.load": return this.loadCard(String(value.cardId), false, signal)
       case "liveCard.readSnapshot": return this.loadCard(String(value.cardId), true, signal)
       case "liveCard.takeover": return this.takeoverCard(value as { cardId: string, expectedWorkerId: string, workerId: string }, browserWorkerId)
-      case "source.load": return this.load(String(value.sourceId), value.params as Record<string, unknown> | undefined, value.requestId as string | undefined, signal, workerId)
-      case "source.cancel":
+      case "feed.load": return this.load(String(value.feedId), value.params as Record<string, unknown> | undefined, value.requestId as string | undefined, signal, workerId)
+      case "feed.cancel":
         this.controllers.get(String(value.requestId))?.abort()
         return {}
       case "daemon.getStatus": return { ready: true, state: "connected", capabilities: ["history", "collectionStatus", "insightData"], insightServerOrigin: "", daemonVersion: DAEMON_VERSION }
@@ -424,7 +425,7 @@ export class AppService extends EventEmitter {
   }): Promise<{
     count: number
   }> {
-    const matcher = createRadarMatcher(await this.sourceCatalog.loadSourceDescriptors())
+    const matcher = createRadarMatcher(await this.feedCatalog.loadFeedDescriptors())
     return { count: matcher.getSuggestions(input).length }
   }
 
@@ -432,8 +433,8 @@ export class AppService extends EventEmitter {
     tabId: number
     url: string
     title?: string
-  }): Promise<unknown> {
-    const descriptors = await this.sourceCatalog.loadSourceDescriptors()
+  }): Promise<ResolvedRadarSuggestion[]> {
+    const descriptors = await this.feedCatalog.loadFeedDescriptors()
     const matcher = createRadarMatcher(descriptors)
     const context = { url: input.url, title: input.title }
     const result = await this.application.workers.execute({ name: "worker.radar", input: { ...input, pageQueries: matcher.getPageQueries(context), pageParams: matcher.getPageParams(context) } }, workerId)
@@ -443,10 +444,10 @@ export class AppService extends EventEmitter {
       pageSelections: Record<string, string>
       pageParamValues: Record<string, unknown>
     }
-    const byId = new Map(descriptors.map(source => [source.id, source]))
+    const byId = new Map(descriptors.map(feed => [feed.id, feed]))
     return matcher.getSuggestions({ ...context, ...page }).flatMap((suggestion) => {
-      const source = byId.get(suggestion.sourceId)
-      return source ? [{ ...suggestion, source }] : []
+      const feed = byId.get(suggestion.feedId)
+      return feed ? [{ ...suggestion, feed }] : []
     })
   }
 
@@ -473,7 +474,7 @@ export class AppService extends EventEmitter {
         if (!this.webAccess) throw new Error("Web server is unavailable")
         return this.webAccess.update(input as unknown as WebAccessUpdate)
       case "app.connection": return { workers: [...this.application.workers.clients.values()].map(client => client.worker), ...(workerId ? { workerId } : {}) }
-      case "app.ranking": return this.application.database.rankingPositions(this.application.workers.card(String(input.cardId)), Number(input.sourceVersion), input.params as Json, String(input.url), Date.now() - 86400000)
+      case "app.ranking": return this.application.database.rankingPositions(this.application.workers.card(String(input.cardId)), Number(input.feedVersion), input.params as Json, String(input.url), Date.now() - 86400000)
       case "app.clearCaches":
         this.generation++
         return {}

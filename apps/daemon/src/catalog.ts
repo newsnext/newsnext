@@ -12,15 +12,15 @@ import { directories, exists, fileHash, readJson, safeFile, validId } from "./fi
 import { fingerprint } from "./identity.ts"
 import { record, validateManifest, validateSchema } from "./validation.ts"
 
-export interface Provider { wire: JsonObject, entry?: string, revision: string, hashes: Map<string, string | null> }
+export interface SourceModule { wire: JsonObject, entry?: string, revision: string, hashes: Map<string, string | null> }
 export interface Action { name: string, description: string, inputSchema: JsonObject, outputSchema: JsonObject, kind: "command", pluginId?: string, pluginName?: string, directory: string }
 interface PluginRoot { directory: string, name: string, sources: string[] }
 export class Catalog extends EventEmitter {
   readonly config: Config
   readonly runtime: Runtime
   readonly logs: Logs
-  providers = new Map<string, Provider>()
-  private sourceCache = new Map<string, Provider>()
+  sources = new Map<string, SourceModule>()
+  private sourceCache = new Map<string, SourceModule>()
   private activeSourcePaths = new Set<string>()
   private refreshing?: Promise<void>
   private timer?: NodeJS.Timeout
@@ -41,7 +41,7 @@ export class Catalog extends EventEmitter {
   }
 
   localSources() {
-    return Object.fromEntries([...this.providers].sort(([a], [b]) => a.localeCompare(b)).map(([id, provider]) => [id, provider.wire]))
+    return Object.fromEntries([...this.sources].sort(([a], [b]) => a.localeCompare(b)).map(([id, source]) => [id, source.wire]))
   }
 
   async refresh(changed?: Set<string>) {
@@ -56,7 +56,7 @@ export class Catalog extends EventEmitter {
   private async reload(changed?: Set<string>) {
     for (const entry of this.dirtySources) this.sourceCache.delete(entry)
     this.dirtySources.clear()
-    // Files shared by several Providers are read once per refresh. Watch events
+    // Files shared by several Sources are read once per refresh. Watch events
     // are hints: identical content must not invalidate a module's revision.
     for (const file of changed ?? this.dependencies.keys()) {
       if (!this.dependencies.has(file)) continue
@@ -79,16 +79,16 @@ export class Catalog extends EventEmitter {
       }
     }
     this.pluginRoots = roots
-    const next = new Map<string, Provider>()
+    const next = new Map<string, SourceModule>()
     for (const root of roots.values()) {
-      const providers = await this.loadProviders(join(root.directory, "sources"))
-      root.sources = [...providers.keys()]
-      for (const [id, provider] of providers) {
-        if (!next.has(id)) next.set(id, provider)
+      const sources = await this.loadSources(join(root.directory, "sources"))
+      root.sources = [...sources.keys()]
+      for (const [id, source] of sources) {
+        if (!next.has(id)) next.set(id, source)
       }
     }
-    for (const [id, provider] of await this.loadProviders(this.config.sources)) next.set(id, provider)
-    this.providers = next
+    for (const [id, source] of await this.loadSources(this.config.sources)) next.set(id, source)
+    this.sources = next
     for (const path of this.sourceCache.keys()) {
       if (!this.activeSourcePaths.has(path)) this.sourceCache.delete(path)
     }
@@ -97,8 +97,8 @@ export class Catalog extends EventEmitter {
     this.emit("refresh")
   }
 
-  private async loadProviders(root: string) {
-    const result = new Map<string, Provider>()
+  private async loadSources(root: string) {
+    const result = new Map<string, SourceModule>()
     let entries
     try {
       entries = await readdir(root, { withFileTypes: true })
@@ -128,12 +128,12 @@ export class Catalog extends EventEmitter {
         const changes = new Set<string>()
         this.loadingChanges = changes
         if (extname(path) === ".json") {
-          // Source semantics are validated by the daemon's Provider resolver.
-          const provider = await readJson(path)
+          // Feed semantics are validated by the daemon's SourceModule resolver.
+          const source = await readJson(path)
           const hash = await fileHash(path)
-          cached = { wire: { kind: "declarative", provider: provider as Json }, revision: hash!, hashes: new Map([[path, hash]]) }
+          cached = { wire: { kind: "declarative", source: source as Json }, revision: hash!, hashes: new Map([[path, hash]]) }
         } else {
-          const loaded = await this.runtime.execute({ kind: "catalog", entry: path, providerId: id }, 15000) as { provider: JsonObject, dependencies: string[] }
+          const loaded = await this.runtime.execute({ kind: "catalog", entry: path, sourceId: id }, 15000) as { source: JsonObject, dependencies: string[] }
           const files = new Set([path, ...loaded.dependencies])
           for (const file of [...files]) {
             for (let parent = dirname(file); ; parent = dirname(parent)) {
@@ -144,7 +144,7 @@ export class Catalog extends EventEmitter {
           const hashes = new Map<string, string | null>()
           for (const file of files) hashes.set(file, await fileHash(file))
           const revision = fingerprint("source-module", Object.fromEntries(hashes))
-          cached = { wire: { kind: "module", provider: loaded.provider, revision }, entry: path, revision, hashes }
+          cached = { wire: { kind: "module", source: loaded.source, revision }, entry: path, revision, hashes }
         }
         this.sourceCache.set(path, cached)
         // A save during import may precede the final hash read. In that case the
@@ -221,8 +221,8 @@ export class Catalog extends EventEmitter {
 
   private syncDependencies() {
     const next = new Map<string, Set<string>>()
-    for (const [entry, provider] of this.sourceCache) {
-      for (const file of provider.hashes.keys()) {
+    for (const [entry, source] of this.sourceCache) {
+      for (const file of source.hashes.keys()) {
         if (!next.has(file)) next.set(file, new Set())
         next.get(file)!.add(entry)
       }

@@ -1,7 +1,8 @@
-import type { FieldTransforms, HtmlField, LiveCardMetadata, RadarSuggestion, SourceDescriptor, SourcePresentationMetadata, SourceRadarMatch, SourceRadarMetadata, SourceRadarPageParam, SourceRadarRule, SourceTextPart } from "@newsnext/sdk/models"
-import type { CompiledSourceTemplate } from "@newsnext/source-engine/core"
+import type { FeedDescriptor, FeedMetadata, FeedRadarMatch, FeedRadarPageParam, FeedRadarRule, FieldTransforms, HtmlField, RadarSuggestion } from "@newsnext/sdk/models"
+import type { CompiledFeedTemplate } from "@newsnext/source-engine/core"
 import type { RadarPageQuery } from "./page-query"
-import { applyFieldTransforms, compileSourceTemplate, createSourceTemplateScope, parseSourceParams, reportTemplateError, resolveSourceUrl, TemplateRenderError, validateSourceParamPatch } from "@newsnext/source-engine/core"
+import { informationFieldEntries } from "@newsnext/shared/utils"
+import { applyFieldTransforms, compileFeedTemplate, createFeedTemplateScope, parseFeedParams, reportTemplateError, resolveFeedUrl, TemplateRenderError, validateFeedParamPatch } from "@newsnext/source-engine/core"
 import { match } from "path-to-regexp"
 import {
   createRadarPageQuery,
@@ -17,16 +18,16 @@ export interface RadarContext {
 
 export interface RadarPageParam {
   key: string
-  query: SourceRadarPageParam
+  query: FeedRadarPageParam
 }
 
 export type { RadarSuggestion, ResolvedRadarSuggestion } from "@newsnext/sdk/models"
 
-export type RadarSourceMetadata = Pick<
-  SourceDescriptor,
+export type RadarFeedMetadata = Pick<
+  FeedDescriptor,
   "id" | "baseUrl" | "vars" | "params" | "radar"
 > & {
-  metadata?: SourcePresentationMetadata
+  metadata?: FeedMetadata
 }
 
 interface RadarMatchContext {
@@ -35,12 +36,12 @@ interface RadarMatchContext {
   pathParams: Record<string, string>
   queryParams: Record<string, string>
   params: Record<string, unknown>
-  source: RadarSourceMetadata
+  source: RadarFeedMetadata
 }
 
-interface SourceRuleSpec {
-  source: RadarSourceMetadata
-  rules: SourceRadarRule[]
+interface FeedRuleSpec {
+  source: RadarFeedMetadata
+  rules: FeedRadarRule[]
 }
 
 interface RadarLocation {
@@ -98,11 +99,11 @@ interface LocationPatterns {
 }
 
 interface CompiledRadarRule {
-  metadata: Partial<Record<keyof SourceRadarMetadata, CompiledRadarMetadata>>
-  paramTemplates: Record<string, CompiledSourceTemplate>
+  metadata: Record<string, CompiledRadarField>
+  paramTemplates: Record<string, CompiledFeedTemplate>
   pageParams: Record<string, RadarPageParam>
-  source: RadarSourceMetadata
-  rule: SourceRadarRule
+  source: RadarFeedMetadata
+  rule: FeedRadarRule
   hosts: string[]
   locationMatcher: LocationMatcher
 }
@@ -113,18 +114,17 @@ interface RankedRadarSuggestion {
   suggestion: RadarSuggestion
 }
 
-type CompiledRadarMetadata
-  = { kind: "parts", parts: SourceTextPart<CompiledRadarMetadata>[] }
-    | {
-      kind: "field"
-      query: RadarPageQuery
-      transform?: FieldTransforms
-      template?: CompiledSourceTemplate
-    }
-    | {
-      kind: "template"
-      template: CompiledSourceTemplate
-    }
+type CompiledRadarField
+  = {
+    kind: "field"
+    query: RadarPageQuery
+    transform?: FieldTransforms
+    template?: CompiledFeedTemplate
+  }
+  | {
+    kind: "template"
+    template: CompiledFeedTemplate
+  }
 
 export interface RadarMatcher {
   getPageQueries: (context: RadarContext) => RadarPageQuery[]
@@ -132,17 +132,17 @@ export interface RadarMatcher {
   getSuggestions: (context: RadarContext) => RadarSuggestion[]
 }
 
-const matcherCache = new WeakMap<RadarSourceMetadata[], RadarMatcher>()
+const matcherCache = new WeakMap<RadarFeedMetadata[], RadarMatcher>()
 
 function createRadarSuggestion({
   ruleId,
-  sourceId,
+  feedId,
   patch,
 }: Omit<RadarSuggestion, "id">): RadarSuggestion {
   return {
-    id: `${ruleId}:${sourceId}:${stablePatchKey(patch)}`,
+    id: `${ruleId}:${feedId}:${stablePatchKey(patch)}`,
     ruleId,
-    sourceId,
+    feedId,
     patch,
   }
 }
@@ -203,7 +203,7 @@ function getHashLocation(url: URL): ParsedRadarLocation | null {
   }
 }
 
-function getRadarLocation(url: URL, location: SourceRadarMatch["location"]): ParsedRadarLocation | null {
+function getRadarLocation(url: URL, location: FeedRadarMatch["location"]): ParsedRadarLocation | null {
   return location === "hash"
     ? getHashLocation(url)
     : { pathname: url.pathname, searchParams: url.searchParams }
@@ -216,7 +216,7 @@ function isPresent(value: unknown): boolean {
 function createTemplateVariables(
   context: RadarMatchContext,
 ): Record<string, unknown> {
-  return createSourceTemplateScope(context.source.vars, {
+  return createFeedTemplateScope(context.source.vars, {
     page: context.page,
     params: createTemplateRecord(Object.entries(context.params)),
     path: createTemplateRecord(Object.entries(context.pathParams)),
@@ -247,7 +247,7 @@ function hasRequiredQueryKeys(
 }
 
 function getLocationPatterns(
-  paths: SourceRadarMatch["paths"],
+  paths: FeedRadarMatch["paths"],
 ): LocationPatterns {
   if (Array.isArray(paths)) {
     return { include: paths, exclude: [] }
@@ -329,7 +329,7 @@ function addQuerySpecificity(
   }
 }
 
-function compileLocationMatcher(matchSpec: SourceRadarMatch): LocationMatcher {
+function compileLocationMatcher(matchSpec: FeedRadarMatch): LocationMatcher {
   const pathPatterns = getLocationPatterns(matchSpec.paths)
   const pathIncludes = compilePathMatchers(pathPatterns.include)
   const pathExcludes = compilePathMatchers(pathPatterns.exclude)
@@ -359,21 +359,14 @@ function compareMatchSpecificity(left: MatchSpecificity, right: MatchSpecificity
     || right.wildcardSegments - left.wildcardSegments
 }
 
-function compileRadarMetadata(
-  field: HtmlField | (string | SourceTextPart<HtmlField>)[],
+function compileRadarField(
+  field: HtmlField,
   location: string,
-): CompiledRadarMetadata {
-  if (Array.isArray(field)) {
-    return { kind: "parts", parts: field.map((part, index) => {
-      const { field, text } = typeof part === "string" ? { text: part } : part
-      if (text === undefined) throw new TypeError(`${location}.${index}.text is required for a title part`)
-      return { field, text: compileRadarMetadata(text, `${location}.${index}.text`) }
-    }) }
-  }
+): CompiledRadarField {
   if (typeof field === "string") {
     return {
       kind: "template",
-      template: compileSourceTemplate(field, {
+      template: compileFeedTemplate(field, {
         location,
         slot: "radarMetadata",
       }),
@@ -386,7 +379,7 @@ function compileRadarMetadata(
     transform: field.transform,
     ...(field.template
       ? {
-          template: compileSourceTemplate(field.template, {
+          template: compileFeedTemplate(field.template, {
             location: `${location}.template`,
             slot: "field",
           }),
@@ -395,15 +388,15 @@ function compileRadarMetadata(
   }
 }
 
-function compileRadarRule(sourceRule: SourceRuleSpec, rule: SourceRadarRule): CompiledRadarRule | null {
+function compileRadarRule(feedRule: FeedRuleSpec, rule: FeedRadarRule): CompiledRadarRule | null {
   try {
-    const templateLocation = `${sourceRule.source.id}.radar.${rule.id}.patch`
+    const templateLocation = `${feedRule.source.id}.radar.${rule.id}.patch`
     const paramTemplates = Object.fromEntries(
       Object.entries(rule.patch?.params ?? {})
         .filter((entry): entry is [string, string] => typeof entry[1] === "string")
         .map(([key, template]) => [
           key,
-          compileSourceTemplate(template, {
+          compileFeedTemplate(template, {
             location: `${templateLocation}.params.${key}`,
             slot: "radarParams",
           }),
@@ -411,30 +404,28 @@ function compileRadarRule(sourceRule: SourceRuleSpec, rule: SourceRadarRule): Co
     )
     const pageParams = Object.fromEntries(
       Object.entries(rule.patch?.params ?? {})
-        .filter((entry): entry is [string, SourceRadarPageParam] => (
+        .filter((entry): entry is [string, FeedRadarPageParam] => (
           typeof entry[1] === "object"
         ))
         .map(([key, query]) => [
           key,
           {
-            key: `${sourceRule.source.id}:${rule.id}:${key}`,
+            key: `${feedRule.source.id}:${rule.id}:${key}`,
             query,
           },
         ]),
     )
     const metadata = Object.fromEntries(
-      Object.entries(rule.patch?.metadata ?? {})
-        .filter((entry): entry is [keyof SourceRadarMetadata, HtmlField | (string | SourceTextPart<HtmlField>)[]] =>
-          entry[1] !== undefined)
-        .map(([key, field]) => [
-          key,
-          compileRadarMetadata(field, `${templateLocation}.metadata.${key}`),
-        ]),
+      Object.entries(rule.patch?.metadata ?? {}).flatMap(([key, field]) => {
+        if (field === undefined) return []
+        if (key === "info") return informationFieldEntries<HtmlField>(key, field).map(({ path, field }) => [path.join("."), compileRadarField(field, `${templateLocation}.metadata.${path.join(".")}`)])
+        return [[key, compileRadarField(field as HtmlField, `${templateLocation}.metadata.${key}`)]]
+      }),
     )
 
     return {
       metadata,
-      source: sourceRule.source,
+      source: feedRule.source,
       rule,
       hosts: rule.match.hosts.map(normalizeHostname),
       locationMatcher: compileLocationMatcher(rule.match),
@@ -483,7 +474,7 @@ function resolveParamsPatch(
       }
     }
 
-    const validation = validateSourceParamPatch(context.source.params, parameterValues)
+    const validation = validateFeedParamPatch(context.source.params, parameterValues)
     return validation.valid ? validation.values : null
   } catch (error) {
     if (error instanceof TemplateRenderError) {
@@ -495,18 +486,12 @@ function resolveParamsPatch(
 
 function resolveMetaPatchValue(
   key: string,
-  metadata: CompiledRadarMetadata | undefined,
+  metadata: CompiledRadarField | undefined,
   context: RadarMatchContext,
   extractedItem: Record<string, string>,
 ): unknown {
   if (!metadata) {
     return undefined
-  }
-  if (metadata.kind === "parts") {
-    return metadata.parts.flatMap((part, index): SourceTextPart[] => {
-      const value = resolveMetaPatchValue(`${key}.${index}`, part.text, context, extractedItem)
-      return isPresent(value) ? [{ ...(part.field ? { field: part.field } : {}), text: String(value) }] : []
-    })
   }
   if (metadata.kind === "template") {
     return metadata.template.render(createTemplateVariables(context))
@@ -514,7 +499,7 @@ function resolveMetaPatchValue(
 
   const value = applyFieldTransforms(extractedItem[key] ?? "", metadata.transform, context.url.toString())
   return metadata.template
-    ? metadata.template.render(createSourceTemplateScope(context.source.vars, {
+    ? metadata.template.render(createFeedTemplateScope(context.source.vars, {
         index: 0,
         item: extractedItem,
         params: context.params,
@@ -530,34 +515,35 @@ function resolveMetaPatch(
   rule: CompiledRadarRule,
   context: RadarMatchContext,
   input: RadarContext,
-): LiveCardMetadata {
-  const metadata: LiveCardMetadata = {
-    home: context.url.toString(),
+): FeedMetadata {
+  const metadata: FeedMetadata = {
+    url: context.url.toString(),
   }
   const extractedItem = Object.fromEntries(
-    Object.entries(rule.metadata).flatMap(([key, metadata]) => flattenRadarMetadata(key, metadata))
-      .filter((entry): entry is [string, Extract<CompiledRadarMetadata, { kind: "field" }>] => entry[1].kind === "field")
+    Object.entries(rule.metadata)
+      .filter((entry): entry is [string, Extract<CompiledRadarField, { kind: "field" }>] => entry[1].kind === "field")
       .map(([fieldKey, field]) => [
         fieldKey,
         input.pageSelections?.[getRadarPageQueryKey(field.query)] ?? "",
       ]),
   )
-  const title = resolveMetaPatchValue("title", rule.metadata.title, context, extractedItem)
-  const badge = resolveMetaPatchValue("badge", rule.metadata.badge, context, extractedItem)
-  const desc = resolveMetaPatchValue("desc", rule.metadata.desc, context, extractedItem)
-  const home = resolveMetaPatchValue("home", rule.metadata.home, context, extractedItem)
-
-  if (isPresent(title)) {
-    metadata.title = Array.isArray(title) ? title : String(title)
+  for (const [key, definition] of Object.entries(rule.metadata)) {
+    let value = resolveMetaPatchValue(key, definition, context, extractedItem)
+    if (!isPresent(value)) continue
+    if (key === "icon" || key === "url" || key.endsWith(".icon") || key.endsWith(".url")) value = resolveFeedUrl(String(value), context.source.baseUrl)
+    const path = key.split(".")
+    let target = metadata as Record<string, unknown>
+    for (const part of path.slice(0, -1)) target = (target[part] ??= {}) as Record<string, unknown>
+    target[path.at(-1)!] = value
   }
-  if (isPresent(badge)) {
-    metadata.badge = resolveSourceUrl(String(badge), context.source.baseUrl)
-  }
-  if (isPresent(desc)) {
-    metadata.desc = String(desc)
-  }
-  if (isPresent(home)) {
-    metadata.home = resolveSourceUrl(String(home), context.source.baseUrl)
+  for (const [key, field] of Object.entries(rule.rule.patch?.metadata?.info ?? {})) {
+    const entry = metadata.info?.[key]
+    if (!field || typeof field !== "object") continue
+    if ("name" in field && (!isRecord(entry) || !entry.name)) {
+      delete metadata.info?.[key]
+    } else if ("hidden" in field && isRecord(entry)) {
+      Object.assign(entry, { hidden: field.hidden })
+    }
   }
   return metadata
 }
@@ -592,7 +578,7 @@ function matchCompiledRule(
 
   const context: RadarMatchContext = {
     ...paramsContext,
-    params: parseSourceParams(compiledRule.source.params, params),
+    params: parseFeedParams(compiledRule.source.params, params),
   }
 
   try {
@@ -601,7 +587,7 @@ function matchCompiledRule(
       specificity: locationMatch.specificity,
       suggestion: createRadarSuggestion({
         ruleId: compiledRule.rule.id,
-        sourceId: compiledRule.source.id,
+        feedId: compiledRule.source.id,
         patch: {
           params,
           metadata: resolveMetaPatch(compiledRule, context, input),
@@ -635,7 +621,7 @@ function getPageQueries(
   for (const rule of location.rules) {
     if (!rule.locationMatcher(location.url)) continue
 
-    for (const metadata of Object.values(rule.metadata).flatMap(value => flattenRadarMetadata("", value).map(([, leaf]) => leaf))) {
+    for (const metadata of Object.values(rule.metadata)) {
       if (metadata.kind !== "field") continue
       queries.set(getRadarPageQueryKey(metadata.query), metadata.query)
     }
@@ -690,14 +676,14 @@ function createSuggestions(
     .map(({ suggestion }) => suggestion)
 }
 
-function getSourceRuleSpecs(sourceMetadata: RadarSourceMetadata[] | undefined): SourceRuleSpec[] {
-  return sourceMetadata
+function getFeedRuleSpecs(feedMetadata: RadarFeedMetadata[] | undefined): FeedRuleSpec[] {
+  return feedMetadata
     ?.flatMap((source) => {
       if (source.radar !== undefined) {
         return source.radar.length ? [{ source, rules: source.radar }] : []
       }
 
-      const homeValue = source.metadata?.home
+      const homeValue = source.metadata?.url
       if (!homeValue || Object.keys(source.params ?? {}).length > 0) {
         return []
       }
@@ -722,15 +708,15 @@ function getSourceRuleSpecs(sourceMetadata: RadarSourceMetadata[] | undefined): 
     ?? []
 }
 
-export function createRadarMatcher(sourceMetadata: RadarSourceMetadata[] = []): RadarMatcher {
-  const cachedMatcher = matcherCache.get(sourceMetadata)
+export function createRadarMatcher(feedMetadata: RadarFeedMetadata[] = []): RadarMatcher {
+  const cachedMatcher = matcherCache.get(feedMetadata)
   if (cachedMatcher) {
     return cachedMatcher
   }
 
-  const compiledRules = getSourceRuleSpecs(sourceMetadata)
-    .flatMap(sourceRule => sourceRule.rules
-      .map(rule => compileRadarRule(sourceRule, rule))
+  const compiledRules = getFeedRuleSpecs(feedMetadata)
+    .flatMap(feedRule => feedRule.rules
+      .map(rule => compileRadarRule(feedRule, rule))
       .filter((rule): rule is CompiledRadarRule => rule !== null))
   const rulesByHost = indexRulesByHost(compiledRules)
   const radarMatcher: RadarMatcher = {
@@ -739,17 +725,14 @@ export function createRadarMatcher(sourceMetadata: RadarSourceMetadata[] = []): 
     getSuggestions: context => createSuggestions(context, rulesByHost),
   }
 
-  matcherCache.set(sourceMetadata, radarMatcher)
+  matcherCache.set(feedMetadata, radarMatcher)
   return radarMatcher
 }
 
-export function getRadarSuggestions(context: RadarContext, sourceMetadata?: RadarSourceMetadata[]): RadarSuggestion[] {
-  return createRadarMatcher(sourceMetadata).getSuggestions(context)
+export function getRadarSuggestions(context: RadarContext, feedMetadata?: RadarFeedMetadata[]): RadarSuggestion[] {
+  return createRadarMatcher(feedMetadata).getSuggestions(context)
 }
 
-function flattenRadarMetadata(key: string, metadata: CompiledRadarMetadata | undefined): [string, CompiledRadarMetadata][] {
-  if (!metadata) return []
-  return metadata.kind === "parts"
-    ? metadata.parts.flatMap((part, index) => flattenRadarMetadata(`${key}.${index}`, part.text))
-    : [[key, metadata]]
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
 }

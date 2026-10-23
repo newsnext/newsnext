@@ -1,4 +1,4 @@
-import type { SourceDescriptor } from "@newsnext/sdk/models"
+import type { FeedDescriptor, SourceDescriptor } from "@newsnext/sdk/models"
 import type {
   ApplicationData,
   ApplicationMutationDependencies,
@@ -25,7 +25,6 @@ import {
   listBoardLiveWidgetsQuery,
   listBoardsQuery,
   listLiveCardsQuery,
-  listSourcesQuery,
   moveLiveCardMutation,
   moveLiveWidgetMutation,
   resetLiveCardMetadataMutation,
@@ -53,9 +52,9 @@ export interface ApplicationActionContext {
     },
   ) => Promise<ApplicationMutationResult>
   replace: (data: ApplicationData) => Promise<ApplicationData>
-  requireSources: (sourceIds: string[]) => Promise<SourceDescriptor[]>
-  source: (sourceId: string) => Promise<SourceDescriptor>
-  sources: () => Promise<SourceDescriptor[]>
+  requireFeeds: (feedIds: string[]) => Promise<FeedDescriptor[]>
+  feed: (feedId: string) => Promise<FeedDescriptor>
+  feeds: () => Promise<FeedDescriptor[]>
 }
 
 async function readLiveCard(context: ApplicationActionContext, cardId: string) {
@@ -72,10 +71,10 @@ async function readLiveWidget(context: ApplicationActionContext, liveWidgetId: s
 
 const boardCreateAction = defineAction(actionContracts["board.create"], async (input, context: ApplicationActionContext) => {
   const requestedCards = input.liveCards ?? []
-  const sources = await context.requireSources(requestedCards.map(card => card.sourceId))
+  const sources = await context.requireFeeds(requestedCards.map(card => card.feedId))
   const liveCards = input.liveCards?.map((card, index) => ({
     ...card,
-    provider: sources[index]!.provider,
+    source: sources[index]!.source,
   }))
   const result = await context.mutate((data, dependencies) => createBoardMutation(data, { ...input, liveCards }, dependencies))
   if (!result.boardId) throw new Error("Board creation returned no Board ID")
@@ -163,10 +162,10 @@ const liveCardMoveAction = defineAction(actionContracts["liveCard.move"], async 
 })
 
 const liveCardCreateAction = defineAction(actionContracts["liveCard.create"], async (input, context: ApplicationActionContext) => {
-  const [source] = await context.requireSources([input.sourceId])
+  const [source] = await context.requireFeeds([input.feedId])
   const result = await context.mutate((data, dependencies) => createLiveCardMutation(data, {
     ...input,
-    provider: source!.provider,
+    source: source!.source,
   }, dependencies))
   if (!result.cardId) throw new Error("LiveCard creation returned no LiveCard ID")
   const liveCard = await readLiveCard(context, result.cardId)
@@ -192,9 +191,30 @@ const liveCardDeleteAction = defineAction(actionContracts["liveCard.delete"], as
   await context.mutate(data => deleteLiveCardMutation(data, input))
 ))
 
-const sourceListAction = defineAction(actionContracts["source.list"], async (_input, context: ApplicationActionContext) => listSourcesQuery(await context.sources()))
+function groupSources(feeds: FeedDescriptor[]): SourceDescriptor[] {
+  const sources = new Map<string, SourceDescriptor>()
+  for (const feed of feeds) {
+    const id = feed.id.split(":")[0]!
+    let source = sources.get(id)
+    if (!source) {
+      source = { ...feed.source, id, feeds: [] }
+      sources.set(id, source)
+    }
+    source.feeds.push(feed)
+  }
+  return [...sources.values()]
+}
 
-const sourceGetAction = defineAction(actionContracts["source.get"], async (input, context: ApplicationActionContext) => context.source(input.sourceId))
+const sourceListAction = defineAction(actionContracts["source.list"], async (_input, context: ApplicationActionContext) => groupSources(await context.feeds()))
+const sourceGetAction = defineAction(actionContracts["source.get"], async (input, context: ApplicationActionContext) => {
+  const source = groupSources(await context.feeds()).find(source => source.id === input.sourceId)
+  if (!source) throw new Error(`Source not found: ${input.sourceId}`)
+  return source
+})
+
+const feedListAction = defineAction(actionContracts["feed.list"], async (_input, context: ApplicationActionContext) => context.feeds())
+
+const feedGetAction = defineAction(actionContracts["feed.get"], async (input, context: ApplicationActionContext) => context.feed(input.feedId))
 
 const boardListAction = defineAction(actionContracts["board.list"], async (_input, context: ApplicationActionContext) => listBoardsQuery(await context.data()))
 
@@ -238,6 +258,8 @@ export const applicationActionDefinitions = [
   liveCardDeleteAction,
   sourceListAction,
   sourceGetAction,
+  feedListAction,
+  feedGetAction,
   boardListAction,
   boardGetAction,
   boardListLiveCardsAction,

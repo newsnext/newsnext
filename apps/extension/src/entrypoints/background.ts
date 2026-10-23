@@ -1,6 +1,6 @@
 import type { RadarPageParam } from "@newsnext/application/radar/matcher"
 import type { RadarPageQuery } from "@newsnext/application/radar/page-query"
-import type { SourceRequestRule, SourceSecretDefinition } from "@newsnext/sdk/models"
+import type { FeedRequestRule, FeedSecretDefinition } from "@newsnext/sdk/models"
 import { browser } from "@wxt-dev/browser"
 import { defineBackground } from "wxt/utils/define-background"
 import { NativeMessageChunkAssembler } from "../chunks"
@@ -145,11 +145,11 @@ async function receive(connection: Port, raw: unknown): Promise<void> {
 }
 async function execute(name: string, input: Record<string, unknown>, signal: AbortSignal): Promise<unknown> {
   if (name === "worker.rules") {
-    await configureRequestRules(input.rules as SourceRequestRule[])
+    await configureRequestRules(input.rules as FeedRequestRule[])
     return null
   }
   if (name === "worker.secrets")
-    return readSessionSecrets(input.definitions as SourceSecretDefinition[])
+    return readSessionSecrets(input.definitions as FeedSecretDefinition[])
   if (name === "worker.radar") {
     return { pageSelections: await readRadarPageSelections(Number(input.tabId), input.pageQueries as RadarPageQuery[]), pageParamValues: await readRadarPageParamValues(Number(input.tabId), String(input.url), input.pageParams as RadarPageParam[]) }
   }

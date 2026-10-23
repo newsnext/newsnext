@@ -1,49 +1,49 @@
-export { createSourceFetch } from "../request/fetch"
+export { createFeedFetch } from "../request/fetch"
 export {
-  resolveSourceUrl,
+  resolveFeedUrl,
 } from "./base-url"
 export {
   assertNetworkCapability,
   matchesCapabilityHost,
-  validateSourceRequestRules,
+  validateFeedRequestRules,
 } from "./capabilities"
 export { parseEmbeddedJson } from "./embedded-json"
 export { applyFieldTransforms } from "./field-transforms"
 export {
+  validateFeedLoaderOutput,
   validateNewsItems,
-  validateSourceLoaderOutput,
 } from "./loader-result"
 export {
-  parseSourceParams,
-  parseSourceParamValue,
-  validateSourceParamDefinitions,
-  validateSourceParamPatch,
-  validateSourceParamValue,
+  parseFeedParams,
+  parseFeedParamValue,
+  validateFeedParamDefinitions,
+  validateFeedParamPatch,
+  validateFeedParamValue,
 } from "./params"
 export type {
-  SourceParamsValidationResult,
-  SourceParamValidationResult,
+  FeedParamsValidationResult,
+  FeedParamValidationResult,
 } from "./params"
 export { resolveRadarPageParamValue } from "./radar-page"
 export {
-  compileSourceTemplate,
-  compileSourceTemplateValue,
-  createSourceTemplateScope,
+  compileFeedTemplate,
+  compileFeedTemplateValue,
+  createFeedTemplateScope,
   isTemplate,
   reportTemplateError,
   TemplateRenderError,
   TemplateValidationError,
 } from "./template"
 export type {
-  CompiledSourceTemplate,
-  CompiledSourceTemplateValue,
+  CompiledFeedTemplate,
+  CompiledFeedTemplateValue,
+  FeedTemplateCompileOptions,
+  FeedTemplateSlot,
   InterpolatedValue,
-  SourceTemplateCompileOptions,
-  SourceTemplateSlot,
   TemplateOutput,
 } from "./template"
 
 export {
-  compileSourceRegex,
-  validateSourceRegexInput,
+  compileFeedRegex,
+  validateFeedRegexInput,
 } from "@newsnext/shared/source-regex"

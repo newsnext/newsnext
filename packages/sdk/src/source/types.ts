@@ -1,17 +1,9 @@
 import type { KyInstance } from "ky"
-import type { InferSourceParams, NewsItem, SourceLoaderOutput, SourceLoaderResult, SourceParamSchemaMap, SourceSecrets } from "../models/index.js"
-import type { SourceAnnotation } from "../models/text.js"
+import type { FeedLoaderOutput, FeedLoaderResult, FeedParamSchemaMap, FeedSecrets, InferFeedParams } from "../models/index.js"
 
-export type SourceFetch = KyInstance
+export type FeedFetch = KyInstance
 
-/** Presentation evaluated after normalization; local modules may execute it through their host. */
-export interface SourceAnnotationFormatter {
-  (item: Readonly<NewsItem>, context?: SourceLoaderContext): SourceAnnotation | undefined | Promise<SourceAnnotation | undefined>
-  /** Host adapters can format all normalized items in one call. */
-  formatItems?: (items: readonly NewsItem[], context?: SourceLoaderContext) => Promise<SourceAnnotation[]>
-}
-
-export interface SourceLoaderContext {
+export interface FeedLoaderContext {
   /**
    * Browser-backed ky client with the execution signal, request queue, and capability checks.
    * Local JavaScript callbacks may use `fetch.extend({ fetch: globalThis.fetch })`
@@ -19,18 +11,18 @@ export interface SourceLoaderContext {
    * Native requests do not use browser cookies, request rules, or network permission checks.
    * Direct global fetch is also supported locally; pass `signal` explicitly.
    */
-  fetch: SourceFetch
-  secrets?: SourceSecrets
+  fetch: FeedFetch
+  secrets?: FeedSecrets
   signal: AbortSignal
-  updateSecrets?: (secrets: SourceSecrets) => Promise<void>
+  updateSecrets?: (secrets: FeedSecrets) => Promise<void>
 }
 
-export type SourceLoaderDefinition<TParams extends SourceParamSchemaMap = SourceParamSchemaMap> = (
-  params: InferSourceParams<TParams>,
-  context: SourceLoaderContext,
-) => Promise<SourceLoaderOutput>
+export type FeedLoaderDefinition<TParams extends FeedParamSchemaMap = FeedParamSchemaMap> = (
+  params: InferFeedParams<TParams>,
+  context: FeedLoaderContext,
+) => Promise<FeedLoaderOutput>
 
-export type SourceLoader<TParams extends SourceParamSchemaMap = SourceParamSchemaMap> = (
-  params: InferSourceParams<TParams>,
-  context: SourceLoaderContext,
-) => Promise<SourceLoaderResult>
+export type FeedLoader<TParams extends FeedParamSchemaMap = FeedParamSchemaMap> = (
+  params: InferFeedParams<TParams>,
+  context: FeedLoaderContext,
+) => Promise<FeedLoaderResult>

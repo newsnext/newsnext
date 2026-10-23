@@ -1,18 +1,19 @@
-import type { SourceText, SourceTextPart } from "@newsnext/sdk/models"
+import type { FeedText } from "@newsnext/sdk/models"
 import type { ReactNode } from "react"
-import type { NewsItem, SemanticPicture } from "@/typings/source"
-import { omitSourceText, sourceText } from "@newsnext/sdk/models"
+import type { NewsItem, SemanticPicture } from "@/typings/feed"
+import { feedText } from "@newsnext/sdk/models"
 import { ProxiedImage } from "@newsnext/ui/components/proxied-image"
 import { cn } from "@newsnext/ui/lib/utils"
-import { use } from "react"
-import { LiveCardIdentityContext } from "./live-card-identity-context"
 import { NewsItemStats } from "./news-item-stats"
 
-export function SemanticImage({ picture, className, scale }: {
+interface SemanticImageProps {
   picture: SemanticPicture
   className?: string
   scale?: number
-}): ReactNode {
+  onImageStatusChange?: (feed: string, loaded: boolean) => void
+}
+
+export function SemanticImage({ picture, className, scale, onImageStatusChange }: SemanticImageProps): ReactNode {
   const { src, label } = picture
 
   return (
@@ -20,17 +21,18 @@ export function SemanticImage({ picture, className, scale }: {
       src={src}
       alt={label ?? ""}
       fetchPriority="low"
+      onLoad={() => onImageStatusChange?.(src, true)}
+      onError={() => onImageStatusChange?.(src, false)}
       style={scale ? { transform: `scale(${scale})` } : undefined}
       className={cn("inline-block h-4 w-auto shrink-0 object-contain align-middle", className)}
     />
   )
 }
 
-interface NewsItemAnnotationProps {
-  item: NewsItem
-  annotation?: SourceText
+interface NewsItemAnnotationProps extends Pick<SemanticImageProps, "onImageStatusChange">, Pick<NewsItem, "mark" | "stats"> {
+  annotation?: FeedText
   annotationSuffix?: ReactNode
-  represented?: SourceTextPart[]
+  icon?: SemanticPicture
   markScale?: number
   className?: string
   truncate?: boolean
@@ -38,25 +40,26 @@ interface NewsItemAnnotationProps {
 }
 
 export function NewsItemAnnotation({
-  item,
-  annotation: renderedAnnotation,
+  mark,
+  stats,
+  annotation,
   annotationSuffix,
-  represented,
+  icon,
+  onImageStatusChange,
   markScale,
   className,
   truncate = true,
   size = "default",
 }: NewsItemAnnotationProps): ReactNode {
-  const identity = use(LiveCardIdentityContext)
-  const annotation = omitSourceText(renderedAnnotation ?? [], represented ?? identity?.titleParts ?? [])
-  const annotationText = sourceText(annotation)
-  if (!item.mark && !annotationText && !annotationSuffix && !item.stats) return null
+  const annotationText = feedText(annotation)
+  if (!icon && !mark && !annotationText && !annotationSuffix && !stats) return null
 
   return (
     <span className={cn("inline-flex max-w-full items-center gap-1 align-middle leading-none text-neutral-400/80", className)}>
-      {item.mark && (
+      {icon && <SemanticImage picture={icon} onImageStatusChange={onImageStatusChange} className={cn("rounded", size === "large" && "h-5")} />}
+      {mark && (
         <SemanticImage
-          picture={item.mark}
+          picture={mark}
           scale={markScale}
           className={size === "large" ? "h-5" : undefined}
         />
@@ -73,7 +76,7 @@ export function NewsItemAnnotation({
           {annotationSuffix}
         </span>
       )}
-      <NewsItemStats item={item} size={size} />
+      <NewsItemStats stats={stats} size={size} />
     </span>
   )
 }

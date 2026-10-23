@@ -11,12 +11,11 @@ describe("loader field groups", () => {
   it("normalizes stats without turning empty values into zero", () => {
     expect(normalizeLoaderNestedValue("stats", "12")).toBe(12)
     expect(normalizeLoaderNestedValue("stats", "")).toBeUndefined()
-    expect(normalizeLoaderNestedValue("attributes", false)).toBe(false)
+    expect(normalizeLoaderNestedValue("info", false)).toBe(false)
   })
 
   it("requires identity fields for semantic groups", () => {
-    expect(isCompleteLoaderFieldGroup("author", { home: "/author" })).toBe(false)
-    expect(isCompleteLoaderFieldGroup("icon", { kind: "author" })).toBe(false)
+    expect(isCompleteLoaderFieldGroup("mark", { label: "Hot" })).toBe(false)
     expect(isCompleteLoaderFieldGroup("stats", { likes: 0 })).toBe(true)
   })
 })
@@ -41,7 +40,7 @@ describe("sortLoaderItemsByTimestamp", () => {
 
 describe("validateSortByTimestamp", () => {
   it("rejects unsupported sort configurations", () => {
-    expect(() => validateSortByTimestamp("timestamp", "source.loader.sortByTimestamp"))
-      .toThrowError("source.loader.sortByTimestamp must be a boolean")
+    expect(() => validateSortByTimestamp("timestamp", "feed.loader.sortByTimestamp"))
+      .toThrowError("feed.loader.sortByTimestamp must be a boolean")
   })
 })

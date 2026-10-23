@@ -14,6 +14,33 @@ import { endpointPath } from "../src/ipc.ts"
 import { stopDaemon } from "../src/service.ts"
 import { eventually, write } from "./helpers.ts"
 
+it("waits for asynchronous startup to settle before exiting", { timeout: 10000 }, async () => {
+  const root = await mkdtemp(join(tmpdir(), "newsnext-startup-lifetime-"))
+  const entry = join(root, "daemon.mjs")
+  await write(entry, `
+    export async function startDaemon() {
+      await new Promise(resolve => setTimeout(resolve, 100).unref());
+      throw Object.assign(new Error('startup contention'), { code: 'ELOCKED' });
+    }
+  `)
+  const child = spawn(process.execPath, [resolve("scripts/dev-daemon.ts"), "--config-dir", root, "--ipc-name", `newsnext-startup-${randomUUID()}`], {
+    env: { ...process.env, NEWSNEXT_DEV_DAEMON_MODULE: entry },
+    stdio: ["ignore", "ignore", "pipe"],
+  })
+  const closed = once(child, "close")
+  let stderr = ""
+  child.stderr.on("data", chunk => stderr += String(chunk))
+  try {
+    const [code] = await closed
+    expect(code).toBe(75)
+    expect(stderr).toContain("startup contention")
+  } finally {
+    child.kill()
+    await closed
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 it("keeps ownership during a process pause and releases it after a crash", { timeout: 20000, skip: process.platform === "win32" }, async () => {
   const root = await mkdtemp(join(tmpdir(), "newsnext-owner-"))
   const database = join(root, "history.db")
@@ -71,9 +98,13 @@ it("concurrent auto-start callers connect to the same initializing daemon", { ti
   try {
     await write(join(root, "sources/slow.mjs"), `
       await new Promise(resolve => setTimeout(resolve, 800));
-      export default { title: 'Slow', color: 'slate', sources: {} };
+      export default { title: 'Slow', color: 'slate', feeds: { feed: { loader: { type: 'rss', url: 'https://example.com/feed' } } } };
     `)
-    const results = await Promise.all(Array.from({ length: 3 }, () => ensureDaemon(config, resolve("dist/daemon.js"), name))) as { pid: number }[]
+    const settled = await Promise.allSettled(Array.from({ length: 3 }, () => ensureDaemon(config, resolve("dist/daemon.js"), name)))
+    for (const result of settled) {
+      if (result.status === "rejected") throw new Error(`${String(result.reason)}\n${await readFile(join(config.logs, "startup.log"), "utf8")}`, { cause: result.reason })
+    }
+    const results = settled.flatMap(result => result.status === "fulfilled" ? [result.value as { pid: number }] : [])
     expect(new Set(results.map(result => result.pid)).size).toBe(1)
     expect(results[0]!.pid).not.toBe(process.pid)
     expect((await ensureDaemon(config, resolve("dist/daemon.js"), name) as { pid: number }).pid).toBe(results[0]!.pid)

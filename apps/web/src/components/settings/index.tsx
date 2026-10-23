@@ -18,11 +18,11 @@ import {
 import { ThemeModeSelector } from "../theme-mode-selector"
 import { DaemonSettings } from "./daemon"
 import { DataTransferSettings } from "./data-transfer"
+import { FeedIconSettings } from "./feed-icon"
 import { SettingsModalShell } from "./modal-shell"
 import { PermissionsSettings } from "./permissions"
 import { ShortcutsSettings } from "./shortcuts"
-import { SourceIconSettings } from "./source-icon"
-import { SourcesSettings } from "./sources"
+import { FeedsSettings } from "./sources"
 
 const LAST_USED_BOARD_VALUE = "__last_used__"
 
@@ -80,7 +80,7 @@ function SettingsModalContent({
       onTabChange={setActiveTab}
     >
       <TabsContent value="general"><GeneralSettings /></TabsContent>
-      <TabsContent value="sources" className="h-full min-h-0"><SourcesSettings /></TabsContent>
+      <TabsContent value="sources" className="h-full min-h-0"><FeedsSettings /></TabsContent>
       <TabsContent value="cli"><DaemonSettings /></TabsContent>
       <TabsContent value="shortcuts"><ShortcutsSettings /></TabsContent>
       <TabsContent value="permissions">
@@ -130,7 +130,7 @@ function GeneralSettings() {
           </RadioGroupItem>
         </RadioGroup>
       </ConfigSection>
-      <SourceIconSettings />
+      <FeedIconSettings />
     </div>
   )
 }

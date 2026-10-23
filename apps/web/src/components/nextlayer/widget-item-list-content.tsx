@@ -1,10 +1,10 @@
 import type { Color } from "@newsnext/sdk/models"
 import type { InsightView } from "./catalog/insight-manifest"
 import { useMemo, useState } from "react"
+import { FeedErrorState } from "@/components/live-card/card-feed-state"
 import { LiveCardItems } from "@/components/live-card/card-items"
-import { SourceErrorState } from "@/components/live-card/card-source-state"
 import { LiveCardIdentityContext } from "@/components/live-card/live-card-identity-context"
-import { useSourceMarkScales } from "@/hooks/use-source-mark-scales"
+import { useFeedMarkScales } from "@/hooks/use-feed-mark-scales"
 import { parseWidgetItems } from "./data/widget-items"
 
 interface WidgetItemListContentProps {
@@ -26,13 +26,13 @@ export function WidgetItemListContent({ ui, title, color, loading, queries, onRe
     }
   }, [queries, ui.query])
   const identity = useMemo(() => ({ name: title, color }), [title, color])
-  const groups = useMemo(() => [{ items: result.items, sourceKey: ui.query }], [result.items, ui.query])
-  const markScale = useSourceMarkScales(groups).get(ui.query)
+  const groups = useMemo(() => [{ items: result.items, feedKey: ui.query }], [result.items, ui.query])
+  const markScale = useFeedMarkScales(groups).get(ui.query)
 
   return (
     <div ref={setScrollElement} className="relative size-full overflow-y-auto px-2 py-2" onPointerDown={event => event.stopPropagation()}>
       <LiveCardIdentityContext value={identity}>
-        {!loading && result.error && result.items.length === 0 && <SourceErrorState onRefresh={onRefresh} />}
+        {!loading && result.error && result.items.length === 0 && <FeedErrorState onRefresh={onRefresh} />}
         <LiveCardItems items={result.items} presentationType={ui.presentation} scrollElement={scrollElement} markScale={markScale} />
       </LiveCardIdentityContext>
     </div>

@@ -1,11 +1,11 @@
-import type { ApplicationData } from "../lib/application"
+import type { ApplicationData } from "@newsnext/application/application/index"
 import type { Board, BoardCreateInput } from "../lib/board"
+import type { LiveCard, LiveCardPatch } from "../lib/feed"
 import type { OpmlImport } from "../lib/opml"
-import type { LiveCard, LiveCardPatch } from "../lib/source"
+import { getApplicationBoards, getApplicationLiveCards } from "@newsnext/application/application/index"
 import { atom } from "jotai"
 import { atomWithStorage, selectAtom, splitAtom } from "jotai/utils"
 import { actions } from "../lib/actions"
-import { getApplicationBoards, getApplicationLiveCards } from "../lib/application"
 import {
   DEFAULT_BOARD_LAYER,
 } from "../lib/board"
@@ -75,7 +75,7 @@ export const createLiveCardAtom = atom(null, (_get, _set, input: {
   boardId: string
   initialMetadata?: LiveCard["initialMetadata"]
   patch: LiveCardPatch
-  sourceId: string
+  feedId: string
 }) => actions.liveCard.create(input))
 
 export const setLiveCardPatchAtom = atom(null, (_get, _set, input: {
@@ -98,8 +98,8 @@ export const createBoardAtom = atom(null, (_get, _set, input: BoardCreateInput) 
 export const createBoardFromOpmlAtom = atom(null, (_get, _set, input: OpmlImport) => (
   actions.board.create({
     liveCards: input.feeds.map(feed => ({
-      sourceId: "rss:feed",
-      ...(feed.title ? { initialMetadata: { title: feed.title } } : {}),
+      feedId: "rss:feed",
+      ...(feed.title ? { initialMetadata: { name: feed.title } } : {}),
       patch: {
         params: { url: feed.url },
       },

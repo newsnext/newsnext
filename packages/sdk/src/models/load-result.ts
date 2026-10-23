@@ -1,21 +1,21 @@
 import type {
-  SourceDescriptor,
-  SourceLoaderResult,
-} from "./source.js"
+  FeedDescriptor,
+  FeedLoaderResult,
+} from "./feed.js"
 
-export type LoadedSourceDescriptor = Pick<
-  SourceDescriptor,
-  "capabilities" | "id" | "metadata" | "params" | "provider" | "version"
+export type LoadedFeedDescriptor = Pick<
+  FeedDescriptor,
+  "capabilities" | "id" | "metadata" | "params" | "source" | "version"
 >
 
-export interface SourceLoadResult extends SourceLoaderResult {
-  source: LoadedSourceDescriptor
+export interface FeedLoadResult extends FeedLoaderResult {
+  feed: LoadedFeedDescriptor
 }
 
-export interface SourceLoadResponse {
+export interface FeedLoadResponse {
   fetchProtected: boolean
   fetchedAt: number
   loadedAt: number
   params: Record<string, unknown>
-  result: SourceLoadResult
+  result: FeedLoadResult
 }

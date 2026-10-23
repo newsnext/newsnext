@@ -1,14 +1,10 @@
-import type { ApplicationBoardContext, ApplicationNextLayerLiveWidget, ApplicationNowLayerLiveCard, LiveCard, LiveWidget, SourceDescriptor } from "@newsnext/sdk/models"
+import type { ApplicationBoardContext, ApplicationNextLayerLiveWidget, ApplicationNowLayerLiveCard, LiveCard, LiveWidget } from "@newsnext/sdk/models"
 import type { Board } from "../board/board"
 import type { ApplicationData } from "./data"
 import { getApplicationBoards, getApplicationLiveCards, getApplicationLiveWidgets, getStoredBoard, toBoard, toLiveCard, toLiveWidget } from "./data"
 
-// Queries never filter by registry availability; missing Sources degrade to generic cards.
+// Queries never filter by registry availability; missing Feeds degrade to generic cards.
 export type { ApplicationBoardContext, ApplicationNextLayerLiveWidget, ApplicationNowLayerLiveCard, LiveWidget } from "@newsnext/sdk/models"
-
-export function listSourcesQuery(sources: readonly SourceDescriptor[]): SourceDescriptor[] {
-  return [...sources]
-}
 
 export function listBoardsQuery(data: ApplicationData): Board[] {
   return getApplicationBoards(data)
@@ -91,7 +87,7 @@ export function getNowLayerLiveCardsQuery(
   return board.nowLayer.liveCards.map(card => ({
     boardId: board.id,
     cardId: card.cardId,
-    sourceId: card.sourceId,
+    feedId: card.feedId,
   }))
 }
 

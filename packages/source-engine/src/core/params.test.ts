@@ -1,10 +1,10 @@
-import type { SourceParamSchemaMap } from "@newsnext/sdk/models"
+import type { FeedParamSchemaMap } from "@newsnext/sdk/models"
 import { describe, expect, it } from "vitest"
 import {
-  parseSourceParamValue,
-  validateSourceParamDefinitions,
-  validateSourceParamPatch,
-  validateSourceParamValue,
+  parseFeedParamValue,
+  validateFeedParamDefinitions,
+  validateFeedParamPatch,
+  validateFeedParamValue,
 } from "./params"
 
 const params = {
@@ -22,22 +22,22 @@ const params = {
     min: 1,
     max: 10,
   },
-} as const satisfies SourceParamSchemaMap
+} as const satisfies FeedParamSchemaMap
 
 describe("source parameter validation", () => {
   it("normalizes and validates one value through the shared API", () => {
-    expect(validateSourceParamValue(params.id, " 123 ")).toEqual({
+    expect(validateFeedParamValue(params.id, " 123 ")).toEqual({
       valid: true,
       value: "123",
     })
-    expect(validateSourceParamValue(params.id, "abc")).toEqual({
+    expect(validateFeedParamValue(params.id, "abc")).toEqual({
       valid: false,
       error: "Invalid value for 'ID': expected digits",
     })
   })
 
   it("validates and normalizes an explicit sparse parameter patch", () => {
-    expect(validateSourceParamPatch(params, {
+    expect(validateFeedParamPatch(params, {
       id: " 123 ",
       unknown: "ignored",
     })).toEqual({
@@ -46,7 +46,7 @@ describe("source parameter validation", () => {
       values: { id: "123" },
     })
 
-    expect(validateSourceParamPatch(params, {
+    expect(validateFeedParamPatch(params, {
       id: "invalid",
       page: 20,
     })).toEqual({
@@ -57,7 +57,7 @@ describe("source parameter validation", () => {
       },
     })
 
-    expect(validateSourceParamPatch(params, {
+    expect(validateFeedParamPatch(params, {
       id: undefined,
       ignored: null,
       page: "2",
@@ -66,7 +66,7 @@ describe("source parameter validation", () => {
       errors: {},
       values: { page: 2 },
     })
-    expect(parseSourceParamValue(params.id, null)).toBe("42")
+    expect(parseFeedParamValue(params.id, null)).toBe("42")
   })
 
   it("supports optional empty values and bounded regex validation", () => {
@@ -82,10 +82,10 @@ describe("source parameter validation", () => {
       validate: { regex: "^100808[A-Za-z0-9]+$" },
     } as const
 
-    expect(parseSourceParamValue(optionalId, "")).toBe("")
-    expect(validateSourceParamValue(topicId, "100808xyz").valid).toBe(true)
-    expect(validateSourceParamValue(topicId, "xyz").valid).toBe(false)
-    expect(validateSourceParamValue(topicId, "a".repeat(20_001))).toEqual({
+    expect(parseFeedParamValue(optionalId, "")).toBe("")
+    expect(validateFeedParamValue(topicId, "100808xyz").valid).toBe(true)
+    expect(validateFeedParamValue(topicId, "xyz").valid).toBe(false)
+    expect(validateFeedParamValue(topicId, "a".repeat(20_001))).toEqual({
       valid: false,
       error: "Invalid value for 'Topic ID'",
     })
@@ -99,8 +99,8 @@ describe("source parameter validation", () => {
       required: true,
     } as const
 
-    expect(parseSourceParamValue(keyword, "  radar  ")).toBe("radar")
-    expect(validateSourceParamValue(keyword, "   ")).toEqual({
+    expect(parseFeedParamValue(keyword, "  radar  ")).toBe("radar")
+    expect(validateFeedParamValue(keyword, "   ")).toEqual({
       valid: false,
       error: "Invalid value for 'Keyword': expected a non-empty value",
     })
@@ -118,20 +118,20 @@ describe("source parameter validation", () => {
       default: false,
     } as const
 
-    expect(validateSourceParamValue(url, "https://news.example/feed").valid).toBe(true)
-    expect(validateSourceParamValue(url, "javascript:alert(1)").valid).toBe(false)
-    expect(parseSourceParamValue(enabled, "0")).toBe(false)
-    expect(validateSourceParamValue(enabled, "yes").valid).toBe(false)
+    expect(validateFeedParamValue(url, "https://news.example/feed").valid).toBe(true)
+    expect(validateFeedParamValue(url, "javascript:alert(1)").valid).toBe(false)
+    expect(parseFeedParamValue(enabled, "0")).toBe(false)
+    expect(validateFeedParamValue(enabled, "yes").valid).toBe(false)
   })
 
   it("validates parameter definitions before runtime", () => {
-    expect(() => validateSourceParamDefinitions({
+    expect(() => validateFeedParamDefinitions({
       id: {
         ...params.id,
         validate: { regex: "^(a+)+$" },
       },
     }, "source.params")).toThrow("source.params.id.validate.regex is invalid")
-    expect(() => validateSourceParamDefinitions({
+    expect(() => validateFeedParamDefinitions({
       id: {
         ...params.id,
         required: "yes",

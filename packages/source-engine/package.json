@@ -7,12 +7,12 @@
     ".": "./src/core/index.ts",
     "./core": "./src/core/index.ts",
     "./core/*": "./src/core/*.ts",
-    "./provider": "./src/provider/index.ts",
-    "./provider/*": "./src/provider/*.ts",
+    "./source": "./src/source/index.ts",
+    "./source/*": "./src/source/*.ts",
     "./request/*": "./src/request/*.ts",
     "./types": "./src/types.ts",
     "./request": "./src/request.ts",
-    "./definition": "./src/provider/definition.ts"
+    "./definition": "./src/source/definition.ts"
   },
   "dependencies": {
     "@newsnext/sdk": "workspace:*",

@@ -1,11 +1,11 @@
-import type { NewsItem, SourcePresentationMetadata } from "@newsnext/sdk/models"
+import type { FeedMetadata, NewsItem } from "@newsnext/sdk/models"
 
-interface SourceLoaderUrlResult {
+interface FeedLoaderUrlResult {
   items: NewsItem[]
-  metadata?: SourcePresentationMetadata
+  metadata?: FeedMetadata
 }
 
-export function parseSourceBaseUrl(value: string, location: string): string {
+export function parseFeedBaseUrl(value: string, location: string): string {
   let url: URL
   try {
     url = new URL(value)
@@ -25,27 +25,24 @@ export function parseSourceBaseUrl(value: string, location: string): string {
   return url.href
 }
 
-export function resolveSourceUrl(value: string, baseUrl: string | undefined): string {
+export function resolveFeedUrl(value: string, baseUrl: string | undefined): string {
   return baseUrl === undefined ? value : new URL(value, baseUrl).href
 }
 
-export function resolveSourceMetadataUrls(
-  metadata: SourcePresentationMetadata,
+export function resolveFeedMetadataUrls(
+  metadata: FeedMetadata,
   baseUrl: string | undefined,
-): SourcePresentationMetadata {
+): FeedMetadata {
   if (baseUrl === undefined) return metadata
 
   const resolved = { ...metadata }
-  if (metadata.badge !== undefined) {
-    resolved.badge = resolveSourceUrl(metadata.badge, baseUrl)
-  }
-  if (metadata.home !== undefined) {
-    resolved.home = resolveSourceUrl(metadata.home, baseUrl)
-  }
+  if (metadata.url !== undefined) resolved.url = resolveFeedUrl(metadata.url, baseUrl)
+  if (metadata.icon !== undefined) resolved.icon = resolveFeedUrl(metadata.icon, baseUrl)
+  Object.assign(resolved, resolveInformationUrls(metadata, baseUrl))
   return resolved
 }
 
-export function resolveSourceLoaderResultUrls<T extends SourceLoaderUrlResult>(
+export function resolveFeedLoaderResultUrls<T extends FeedLoaderUrlResult>(
   result: T,
   baseUrl: string,
 ): T {
@@ -54,7 +51,7 @@ export function resolveSourceLoaderResultUrls<T extends SourceLoaderUrlResult>(
     items: result.items.map(item => resolveNewsItemUrls(item, baseUrl)),
   }
   if (result.metadata !== undefined) {
-    resolved.metadata = resolveSourceMetadataUrls(result.metadata, baseUrl)
+    resolved.metadata = resolveFeedMetadataUrls(result.metadata, baseUrl)
   }
   return resolved
 }
@@ -62,45 +59,45 @@ export function resolveSourceLoaderResultUrls<T extends SourceLoaderUrlResult>(
 function resolveNewsItemUrls(item: NewsItem, baseUrl: string): NewsItem {
   const resolved: NewsItem = {
     ...item,
-    url: resolveSourceUrl(item.url, baseUrl),
+    url: resolveFeedUrl(item.url, baseUrl),
   }
 
-  if (item.author?.home !== undefined) {
-    resolved.author = {
-      ...item.author,
-      home: resolveSourceUrl(item.author.home, baseUrl),
-    }
-  }
-  if (item.icon !== undefined) {
-    resolved.icon = {
-      ...item.icon,
-      src: resolveSourceUrl(item.icon.src, baseUrl),
-    }
-  }
+  Object.assign(resolved, resolveInformationUrls(item, baseUrl))
   if (item.mark !== undefined) {
     resolved.mark = {
       ...item.mark,
-      src: resolveSourceUrl(item.mark.src, baseUrl),
+      src: resolveFeedUrl(item.mark.src, baseUrl),
     }
   }
   if (item.content !== undefined) {
     // WHY: body links resolve during HTML conversion; only structured URL fields are rewritten here.
     resolved.content = { ...item.content }
+    if (item.content.thumbnail !== undefined) resolved.content.thumbnail = resolveFeedUrl(item.content.thumbnail, baseUrl)
     if (item.content.pictures !== undefined) {
       resolved.content.pictures = Array.isArray(item.content.pictures)
-        ? item.content.pictures.map(value => resolveSourceUrl(value, baseUrl))
-        : resolveSourceUrl(item.content.pictures, baseUrl)
+        ? item.content.pictures.map(value => resolveFeedUrl(value, baseUrl))
+        : resolveFeedUrl(item.content.pictures, baseUrl)
     }
   }
 
   return resolved
 }
 
+function resolveInformationUrls(information: Pick<NewsItem, "info">, baseUrl: string): Pick<NewsItem, "info"> {
+  if (!information.info) return {}
+  const resolve = (entry: import("@newsnext/sdk/models").FeedInfoEntry): import("@newsnext/sdk/models").FeedInfoEntry => {
+    if (Array.isArray(entry)) return entry.map(entity => resolve(entity) as import("@newsnext/sdk/models").FeedEntity)
+    if (typeof entry !== "object" || !("name" in entry)) return entry
+    return { ...entry, ...(entry.icon ? { icon: resolveFeedUrl(entry.icon, baseUrl) } : {}), ...(entry.url ? { url: resolveFeedUrl(entry.url, baseUrl) } : {}) }
+  }
+  return { info: Object.fromEntries(Object.entries(information.info).map(([key, entry]) => [key, resolve(entry)])) }
+}
+
 /**
  * Build the actual request URL before fetching, so metadata sees the same URL.
  * Explicit query keys replace existing values; blank/null values remove them.
  */
-export function resolveSourceQuery(
+export function resolveFeedQuery(
   value: string,
   query: Record<string, string | number | boolean | null | undefined> | undefined,
 ): string {

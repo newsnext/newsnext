@@ -14,7 +14,7 @@ describe("parseWidgetItems", () => {
     expect(() => parseWidgetItems({})).toThrow("items array")
     expect(() => parseWidgetItems({ items: Array.from({ length: 501 }, () => ({ value: {} })) })).toThrow("at most 500")
   })
-  it("does not apply the 50-item Source collection limit to aggregated Widget data", () => {
+  it("does not apply the 50-item Feed metadata limit to aggregated Widget data", () => {
     const items = Array.from({ length: 80 }, (_, index) => ({ value: { title: `Item ${index}`, url: `https://example.com/${index}` } }))
     expect(parseWidgetItems({ items })).toHaveLength(80)
   })

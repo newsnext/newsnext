@@ -3,11 +3,11 @@ import type { Json, JsonObject } from "../identity.ts"
 import type { Orm } from "./connection.ts"
 import { Buffer } from "node:buffer"
 import { and, asc, desc, eq, gt, gte, lt, lte, or, sql } from "drizzle-orm"
-import { canonicalJson, createId, fingerprint, fingerprintStoredJson, safeInteger, sourceRequestKey, storedJsonFields } from "../identity.ts"
+import { canonicalJson, createId, feedRequestKey, fingerprint, fingerprintStoredJson, safeInteger, storedJsonFields } from "../identity.ts"
 import * as t from "./tables.ts"
 
 export type HistoryRequest
-  = | { type: "datasets", cursor?: string, limit?: number, workerId?: string, providerId?: string, sourceId?: string, sourceVersion?: number }
+  = | { type: "datasets", cursor?: string, limit?: number, workerId?: string, sourceId?: string, feedId?: string, feedVersion?: number }
     | { type: "observations", datasetId: string, cursor?: number, from?: number, to?: number, limit?: number }
     | { type: "get", datasetId: string, observedAt: number }
     | { type: "compare", datasetId: string, before: number, after: number }
@@ -19,7 +19,7 @@ export interface RetainedLoad {
   fetchedAt: number
   params: Json
   fetchProtected?: boolean
-  result: { items: JsonObject[], metadata?: Json, source: { id: string, version: number, metadata?: Json } }
+  result: { items: JsonObject[], metadata?: Json, feed: { id: string, version: number, metadata?: Json } }
 }
 const complete = () => ({ complete: true, warnings: [] as string[] })
 const pageSize = (limit = 50) => Math.min(250, Math.max(1, safeInteger(limit, "limit")))
@@ -41,10 +41,10 @@ export function queryHistory(db: Orm, request: HistoryRequest) {
 
 function listDatasets(db: Orm, request: Extract<HistoryRequest, { type: "datasets" }>) {
   const conditions: SQL[] = []
-  for (const key of ["workerId", "providerId", "sourceId"] as const) {
+  for (const key of ["workerId", "sourceId", "feedId"] as const) {
     if (request[key] !== undefined) conditions.push(eq(t.datasets[key], request[key]))
   }
-  if (request.sourceVersion !== undefined) conditions.push(eq(t.datasets.sourceVersion, safeInteger(request.sourceVersion, "sourceVersion")))
+  if (request.feedVersion !== undefined) conditions.push(eq(t.datasets.feedVersion, safeInteger(request.feedVersion, "feedVersion")))
   if (request.cursor !== undefined) {
     const cursor = JSON.parse(request.cursor) as { lastObservedAt: number, id: string }
     const time = safeInteger(cursor.lastObservedAt, "cursor.lastObservedAt")
@@ -71,7 +71,7 @@ function listObservations(db: Orm, request: Extract<HistoryRequest, { type: "obs
   const to = request.to === undefined ? Number.MAX_SAFE_INTEGER : safeInteger(request.to, "to")
   const cursor = request.cursor === undefined ? -1 : safeInteger(request.cursor, "cursor")
   const limit = pageSize(request.limit)
-  const rows = db.select({ observedAt: t.observations.observedAt, sourceVersion: t.observations.sourceVersion, kind: t.observations.kind, metadataJson: t.observations.metadataJson, itemCount: t.snapshots.itemCount })
+  const rows = db.select({ observedAt: t.observations.observedAt, feedVersion: t.observations.feedVersion, kind: t.observations.kind, metadataJson: t.observations.metadataJson, itemCount: t.snapshots.itemCount })
     .from(t.observations)
     .innerJoin(t.snapshots, eq(t.snapshots.id, t.observations.snapshotId))
     .where(and(eq(t.observations.datasetId, request.datasetId), gte(t.observations.observedAt, from), lte(t.observations.observedAt, to), gt(t.observations.observedAt, cursor)))
@@ -89,7 +89,7 @@ function getObservation(db: Orm, datasetId: string, observedAt: number) {
   if (!dataset) return { completeness: complete(), dataset: undefined, observation: undefined }
   const row = db.select().from(t.observations).where(and(eq(t.observations.datasetId, datasetId), eq(t.observations.observedAt, observedAt))).get()
   if (!row) return { completeness: complete(), dataset, observation: undefined }
-  const rows = db.select({ position: t.snapshotItems.position, providerId: t.items.providerId, url: t.items.url, content: t.contents.valueJson, stats: t.metrics.valueJson })
+  const rows = db.select({ position: t.snapshotItems.position, sourceId: t.items.sourceId, url: t.items.url, content: t.contents.valueJson, stats: t.metrics.valueJson })
     .from(t.snapshotItems)
     .innerJoin(t.contents, eq(t.contents.id, t.snapshotItems.contentId))
     .innerJoin(t.items, eq(t.items.id, t.contents.itemId))
@@ -104,12 +104,12 @@ function getObservation(db: Orm, datasetId: string, observedAt: number) {
     if (item.stats !== null) fields.stats = fingerprintStoredJson("comparison", item.stats)
     return {
       [storedFields]: fields,
-      identity: { providerId: item.providerId, url: item.url },
+      identity: { sourceId: item.sourceId, url: item.url },
       position: item.position,
       value: { ...JSON.parse(item.content) as JsonObject, url: item.url, ...(item.stats !== null ? { stats: JSON.parse(item.stats) as Json } : {}) } as JsonObject,
     }
   })
-  return { completeness: complete(), dataset, observation: { items, kind: row.kind, observedAt: row.observedAt, sourceVersion: row.sourceVersion, ...(row.metadataJson !== null ? { metadata: JSON.parse(row.metadataJson) as Json } : {}) } }
+  return { completeness: complete(), dataset, observation: { items, kind: row.kind, observedAt: row.observedAt, feedVersion: row.feedVersion, ...(row.metadataJson !== null ? { metadata: JSON.parse(row.metadataJson) as Json } : {}) } }
 }
 
 function compareObservations(db: Orm, request: Extract<HistoryRequest, { type: "compare" }>) {
@@ -122,7 +122,7 @@ function compareObservations(db: Orm, request: Extract<HistoryRequest, { type: "
   if (!after) warnings.push(`After observation ${request.after} is unavailable`)
   const base = { completeness: { complete: warnings.length === 0, warnings }, ...(beforeResult.dataset ?? afterResult.dataset ? { dataset: beforeResult.dataset ?? afterResult.dataset } : {}) }
   if (!before || !after) return { ...base, diff: undefined }
-  const key = (item: typeof before.items[number]) => JSON.stringify([item.identity.providerId, item.identity.url])
+  const key = (item: typeof before.items[number]) => JSON.stringify([item.identity.sourceId, item.identity.url])
   const old = new Map(before.items.map(item => [key(item), item]))
   const current = new Map(after.items.map(item => [key(item), item]))
   const moved = []
@@ -140,11 +140,11 @@ function compareObservations(db: Orm, request: Extract<HistoryRequest, { type: "
 
 function historyKind(load: RetainedLoad): "list" | "ranking" | "timeline" {
   const metadata = load.result.metadata as JsonObject | undefined
-  const sourceMetadata = load.result.source.metadata as JsonObject | undefined
-  const type = metadata && typeof metadata === "object" && Object.hasOwn(metadata, "type") ? metadata.type : sourceMetadata?.type
+  const feedMetadata = load.result.feed.metadata as JsonObject | undefined
+  const type = metadata && typeof metadata === "object" && Object.hasOwn(metadata, "type") ? metadata.type : feedMetadata?.type
   if (type !== undefined) {
     if (type === "list" || type === "ranking") return type
-    throw new Error("Retained Source presentation type must be list or ranking")
+    throw new Error("Retained Feed presentation type must be list or ranking")
   }
   let previous = Number.MAX_SAFE_INTEGER
   for (const item of load.result.items) {
@@ -154,33 +154,33 @@ function historyKind(load: RetainedLoad): "list" | "ranking" | "timeline" {
   return load.result.items.length ? "timeline" : "list"
 }
 
-export function retainSourceLoad(db: Orm, workerId: string, load: RetainedLoad): boolean {
+export function retainFeedLoad(db: Orm, workerId: string, load: RetainedLoad): boolean {
   if (!workerId) throw new Error("workerId is empty")
   const observedAt = safeInteger(load.fetchedAt, "fetchedAt")
-  const sourceVersion = safeInteger(load.result.source.version, "sourceVersion")
-  const sourceId = load.result.source.id
-  const providerId = sourceId.split(":")[0]
-  if (!providerId || !sourceId.includes(":")) throw new Error("sourceId has no provider")
+  const feedVersion = safeInteger(load.result.feed.version, "feedVersion")
+  const feedId = load.result.feed.id
+  const sourceId = feedId.split(":")[0]
+  if (!sourceId || !feedId.includes(":")) throw new Error("feedId has no source")
   const kind = historyKind(load)
   const paramsJson = canonicalJson(load.params)
-  let dataset = db.select().from(t.datasets).where(and(eq(t.datasets.workerId, workerId), eq(t.datasets.sourceId, sourceId), eq(t.datasets.sourceVersion, sourceVersion), eq(t.datasets.paramsJson, paramsJson))).get()
+  let dataset = db.select().from(t.datasets).where(and(eq(t.datasets.workerId, workerId), eq(t.datasets.feedId, feedId), eq(t.datasets.feedVersion, feedVersion), eq(t.datasets.paramsJson, paramsJson))).get()
   if (!dataset) {
-    dataset = { id: createId(), workerId, sourceId, sourceVersion, providerId, paramsJson, lastObservedAt: observedAt, observationCount: 0 }
+    dataset = { id: createId(), workerId, feedId, feedVersion, sourceId, paramsJson, lastObservedAt: observedAt, observationCount: 0 }
     db.insert(t.datasets).values(dataset).run()
   }
   const duplicate = db.select({ id: t.observations.id }).from(t.observations).where(and(eq(t.observations.datasetId, dataset.id), eq(t.observations.observedAt, observedAt))).get()
   if (duplicate) return false
-  const logicalStreamKey = sourceRequestKey(workerId, sourceId, load.params)
+  const logicalStreamKey = feedRequestKey(workerId, feedId, load.params)
   const contentIds: number[] = []
   const metricIds: [number, number][] = []
   for (const [index, value] of load.result.items.entries()) {
     const { url, stats, ...content } = value
     if (typeof url !== "string" || !url) throw new Error("Retained item has no URL")
-    const hash = fingerprint("history-content", [providerId, url, content])
+    const hash = fingerprint("history-content", [sourceId, url, content])
     let stored = db.select({ id: t.contents.id }).from(t.contents).where(eq(t.contents.fingerprint, hash)).get()
     if (!stored) {
-      db.insert(t.items).values({ providerId, url }).onConflictDoNothing().run()
-      const identity = db.select({ id: t.items.id }).from(t.items).where(and(eq(t.items.providerId, providerId), eq(t.items.url, url))).get()
+      db.insert(t.items).values({ sourceId, url }).onConflictDoNothing().run()
+      const identity = db.select({ id: t.items.id }).from(t.items).where(and(eq(t.items.sourceId, sourceId), eq(t.items.url, url))).get()
       stored = db.insert(t.contents).values({ itemId: identity!.id, fingerprint: hash, valueJson: canonicalJson(content) }).returning({ id: t.contents.id }).get()
     }
     contentIds.push(stored!.id)
@@ -205,7 +205,7 @@ export function retainSourceLoad(db: Orm, workerId: string, load: RetainedLoad):
     metricSnapshot = db.insert(t.metricSnapshots).values({ fingerprint: metricsHash }).returning({ id: t.metricSnapshots.id }).get()
     for (const [position, metricId] of metricIds) db.insert(t.metricSnapshotItems).values({ snapshotId: metricSnapshot!.id, position, metricId }).run()
   }
-  db.insert(t.observations).values({ datasetId: dataset.id, observedAt, sourceVersion, kind, metadataJson: load.result.metadata == null ? null : canonicalJson(load.result.metadata), snapshotId: snapshot!.id, metricSnapshotId: metricSnapshot!.id }).run()
+  db.insert(t.observations).values({ datasetId: dataset.id, observedAt, feedVersion, kind, metadataJson: load.result.metadata == null ? null : canonicalJson(load.result.metadata!), snapshotId: snapshot!.id, metricSnapshotId: metricSnapshot!.id }).run()
   db.update(t.datasets).set({ lastObservedAt: sql`max(${t.datasets.lastObservedAt}, ${observedAt})`, observationCount: sql`${t.datasets.observationCount} + 1` }).where(eq(t.datasets.id, dataset.id)).run()
   return true
 }

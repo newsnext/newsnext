@@ -1,4 +1,4 @@
-import type { SourceParamSchema } from "@newsnext/sdk/models"
+import type { FeedParamSchema } from "@newsnext/sdk/models"
 import { Button } from "@newsnext/ui/components/button"
 import {
   Select,
@@ -23,7 +23,7 @@ export function ParamField({
   editable,
   onChange,
 }: {
-  param: SourceParamSchema
+  param: FeedParamSchema
   value: unknown
   editable: boolean
   onChange: (value: unknown) => void

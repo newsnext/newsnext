@@ -67,7 +67,7 @@ it("preserves domain codes from RPC errors for SDK consumers", () => {
   expect(sdkErrorFrame(error)).toEqual({ version: 1, type: "error", error: { code: "SDK_REQUEST_CANCELLED", message: "Stream cancelled" } })
 })
 
-it("preserves Source login links in Widget SDK errors", () => {
-  const error = Object.assign(new Error("Sign in"), { code: "SOURCE_LOGIN_REQUIRED", loginUrl: "https://example.com/login" })
-  expect(sdkErrorFrame(error)).toEqual({ version: 1, type: "error", error: { code: "SOURCE_LOGIN_REQUIRED", message: "Sign in", loginUrl: "https://example.com/login" } })
+it("preserves Feed login links in Widget SDK errors", () => {
+  const error = Object.assign(new Error("Sign in"), { code: "FEED_LOGIN_REQUIRED", loginUrl: "https://example.com/login" })
+  expect(sdkErrorFrame(error)).toEqual({ version: 1, type: "error", error: { code: "FEED_LOGIN_REQUIRED", message: "Sign in", loginUrl: "https://example.com/login" } })
 })

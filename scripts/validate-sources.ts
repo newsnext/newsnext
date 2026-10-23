@@ -2,8 +2,8 @@ import { readdir } from "node:fs/promises"
 import { homedir } from "node:os"
 import { basename, extname, join, resolve } from "node:path"
 import process from "node:process"
-import * as sourceHelpers from "@newsnext/sdk/source"
-import { resolveProvider } from "@newsnext/source-engine/provider"
+import * as feedHelpers from "@newsnext/sdk/source"
+import { resolveSource } from "@newsnext/source-engine/source"
 
 const rootDir = resolve(process.argv[2] ?? process.env.NEWSNEXT_SOURCES_PATH ?? join(process.env.NEWSNEXT_CONFIG_DIR ?? join(homedir(), ".config", "newsnext-app.dev"), "sources"))
 
@@ -11,15 +11,15 @@ const rootDir = resolve(process.argv[2] ?? process.env.NEWSNEXT_SOURCES_PATH ?? 
 Bun.plugin({
   name: "source-sdk",
   setup(build) {
-    build.module("@newsnext/sdk/source", () => ({ exports: sourceHelpers, loader: "object" }))
+    build.module("@newsnext/sdk/source", () => ({ exports: feedHelpers, loader: "object" }))
   },
 })
 const ID_PATTERN = /^[\w-]+$/
 const TEST_FILE_REGEX = /\.(?:test|spec)\.[cm]?js$/
 
 async function validate(): Promise<void> {
-  let sourceCount = 0
-  const providers = new Set<string>()
+  let feedCount = 0
+  const sources = new Set<string>()
   const entries = await readdir(rootDir, { withFileTypes: true })
   for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name, "en"))) {
     if (entry.name.startsWith(".") || TEST_FILE_REGEX.test(entry.name)) continue
@@ -36,17 +36,17 @@ async function validate(): Promise<void> {
       if (!entry.isFile() || ![".json", ".js", ".mjs"].includes(extname(path))) continue
       id = basename(path, extname(path))
     }
-    if (!ID_PATTERN.test(id)) throw new Error(`Invalid Provider ID "${id}"`)
-    if (providers.has(id)) throw new Error(`Duplicate provider ID "${id}"`)
+    if (!ID_PATTERN.test(id)) throw new Error(`Invalid Source ID "${id}"`)
+    if (sources.has(id)) throw new Error(`Duplicate source ID "${id}"`)
     try {
       const module = await import(join(rootDir, path)) as { default: unknown }
-      sourceCount += Object.keys(resolveProvider(id, module.default).sources).length
+      feedCount += Object.keys(resolveSource(id, module.default).feeds).length
     } catch (error) {
-      throw new Error(`Invalid Source provider '${path}'`, { cause: error })
+      throw new Error(`Invalid Source '${path}'`, { cause: error })
     }
-    providers.add(id)
+    sources.add(id)
   }
-  console.log(`Validated ${providers.size} Providers and ${sourceCount} Sources`)
+  console.log(`Validated ${sources.size} Sources and ${feedCount} Feeds`)
 }
 
 await validate()

@@ -10,13 +10,13 @@ export interface RankingHistoryData {
   queriedAt: number
 }
 
-export interface RankingHistorySource {
+export interface RankingHistoryFeed {
   cardId: string
-  sourceVersion: number
+  feedVersion: number
   params: Record<string, unknown>
 }
 
-export interface RankingHistoryQuery extends RankingHistorySource {
+export interface RankingHistoryQuery extends RankingHistoryFeed {
   url: string
 }
 

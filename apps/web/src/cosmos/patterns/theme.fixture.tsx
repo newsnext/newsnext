@@ -11,7 +11,7 @@ function ThemeSelectorFixture(): React.JSX.Element {
       <header className="grid gap-2">
         <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Patterns</p>
         <h1 className="text-xl font-semibold">Theme selector</h1>
-        <p className="text-sm text-muted-foreground">The NewsNext palette control for choosing a Board or Provider theme.</p>
+        <p className="text-sm text-muted-foreground">The NewsNext palette control for choosing a Board or Source theme.</p>
       </header>
       <div className="h-28 w-full max-w-sm">
         <ThemeSelector value={color} onValueChange={setColor} layoutId="cosmos-theme" />

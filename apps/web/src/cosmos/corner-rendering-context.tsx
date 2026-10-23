@@ -10,7 +10,7 @@ interface CornerRenderingContextValue {
 
 const CornerRenderingContext = createContext<CornerRenderingContextValue | null>(null)
 
-function CornerRenderingProvider({ children }: PropsWithChildren): React.JSX.Element {
+function CornerRenderingSource({ children }: PropsWithChildren): React.JSX.Element {
   const [rendering, setRendering] = useState<SquircleRendering>("corner-shape")
 
   return (
@@ -22,8 +22,8 @@ function CornerRenderingProvider({ children }: PropsWithChildren): React.JSX.Ele
 
 function useCornerRendering(): CornerRenderingContextValue {
   const context = use(CornerRenderingContext)
-  if (!context) throw new Error("useCornerRendering must be used within CornerRenderingProvider")
+  if (!context) throw new Error("useCornerRendering must be used within CornerRenderingSource")
   return context
 }
 
-export { CornerRenderingProvider, useCornerRendering }
+export { CornerRenderingSource, useCornerRendering }

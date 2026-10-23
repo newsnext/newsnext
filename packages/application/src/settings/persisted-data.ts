@@ -1,4 +1,4 @@
-import type { LiveCardPatch, SourceProvider } from "@newsnext/sdk/models"
+import type { FeedMetadata, LiveCardMetadata, LiveCardPatch, SourceIdentity } from "@newsnext/sdk/models"
 import type { ApplicationData } from "../application/data"
 import type { LiveWidgetDataScope } from "../board/board"
 import type { PersistedSettings } from "./persisted-settings"
@@ -189,13 +189,14 @@ function isIntegerBetween(value: unknown, minimum: number, maximum: number): val
 }
 
 function normalizeLiveCard(candidate: unknown): (ApplicationData["liveCards"][string] & { cardId: string }) | undefined {
-  if (!isRecord(candidate)
-    || typeof candidate.cardId !== "string"
+  if (!isRecord(candidate)) return undefined
+  const feedId = candidate.feedId
+  if (typeof candidate.cardId !== "string"
     || candidate.cardId.trim().length === 0
     || typeof candidate.workerId !== "string"
     || candidate.workerId.trim().length === 0
-    || typeof candidate.sourceId !== "string"
-    || candidate.sourceId.trim().length === 0
+    || typeof feedId !== "string"
+    || feedId.trim().length === 0
     || typeof candidate.createdAt !== "number"
     || !Number.isFinite(candidate.createdAt)
     || !isLiveCardPatch(candidate.patch)) {
@@ -205,19 +206,19 @@ function normalizeLiveCard(candidate: unknown): (ApplicationData["liveCards"][st
     cardId: candidate.cardId,
     workerId: candidate.workerId,
     ...(typeof candidate.historyWorkerId === "string" && candidate.historyWorkerId.trim() ? { historyWorkerId: candidate.historyWorkerId } : {}),
-    sourceId: candidate.sourceId,
-    provider: normalizeSourceProvider(candidate.provider, candidate.sourceId),
-    ...(isRecord(candidate.initialMetadata) ? { initialMetadata: candidate.initialMetadata } : {}),
-    patch: candidate.patch,
+    feedId,
+    source: normalizeSourceIdentity(candidate.source, feedId),
+    ...(isRecord(candidate.initialMetadata) ? { initialMetadata: candidate.initialMetadata as FeedMetadata } : {}),
+    patch: { ...candidate.patch, ...(isRecord(candidate.patch.metadata) ? { metadata: candidate.patch.metadata as LiveCardMetadata } : {}) },
     createdAt: candidate.createdAt,
   }
 }
 
-function normalizeSourceProvider(
+function normalizeSourceIdentity(
   value: unknown,
-  sourceId: string,
-): SourceProvider {
-  const fallbackTitle = sourceId.split(":", 1)[0] || sourceId
+  feedId: string,
+): SourceIdentity {
+  const fallbackTitle = feedId.split(":", 1)[0] || feedId
   if (!isRecord(value)
     || typeof value.title !== "string"
     || !value.title.trim()

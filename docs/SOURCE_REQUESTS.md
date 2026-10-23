@@ -1,9 +1,9 @@
-# Source request research
+# Feed request research
 
 Historical snapshot of `ourongxing/newsnow` issues and comments on 2026-08-11:
 242 issues, excluding pull requests. Statuses below describe that snapshot, not
 current GitHub state or NewsNext implementation. A closed issue does not establish
-that a Source is available. Recheck the live registry and the requested feed before
+that a Feed is available. Recheck the live registry and the requested feed before
 scheduling work.
 
 Repeated demand centered on Xiaohongshu, overseas social platforms, international
@@ -16,7 +16,7 @@ listed once below.
 
 ### 中文新闻与内容平台
 
-| Source | 用户希望获取的内容 | Issue |
+| Feed | 用户希望获取的内容 | Issue |
 | --- | --- | --- |
 | 观察者网 | 新闻或热点 | [#369](https://github.com/ourongxing/newsnow/issues/369) |
 | 睡前消息 | 新闻或热点 | [#369](https://github.com/ourongxing/newsnow/issues/369) |
@@ -36,7 +36,7 @@ listed once below.
 
 Broader international-news coverage was also requested in [#235](https://github.com/ourongxing/newsnow/issues/235); no specific outlet was named.
 
-| Source | 用户希望获取的内容 | Issue |
+| Feed | 用户希望获取的内容 | Issue |
 | --- | --- | --- |
 | Reuters | 国际新闻或最新报道 | [#53](https://github.com/ourongxing/newsnow/issues/53)、[#67](https://github.com/ourongxing/newsnow/issues/67)、[#107](https://github.com/ourongxing/newsnow/issues/107)、[#230](https://github.com/ourongxing/newsnow/issues/230) |
 | AP News | 国际新闻、世界新闻和 Live 报道 | [#53](https://github.com/ourongxing/newsnow/issues/53) |
@@ -52,7 +52,7 @@ Broader international-news coverage was also requested in [#235](https://github.
 
 ### 社交平台
 
-| Source | 用户希望获取的内容 | Issue |
+| Feed | 用户希望获取的内容 | Issue |
 | --- | --- | --- |
 | X/Twitter | 每日热点或全球趋势 | [#73](https://github.com/ourongxing/newsnow/issues/73)、[#164](https://github.com/ourongxing/newsnow/issues/164)、[#183](https://github.com/ourongxing/newsnow/issues/183) |
 | Reddit | 每日热点、舆论或痛点讨论 | [#164](https://github.com/ourongxing/newsnow/issues/164)、[#183](https://github.com/ourongxing/newsnow/issues/183)、[#312](https://github.com/ourongxing/newsnow/issues/312) |
@@ -63,7 +63,7 @@ Broader international-news coverage was also requested in [#235](https://github.
 
 ### 财经、投资与电商
 
-| Source | 用户希望获取的内容 | Issue |
+| Feed | 用户希望获取的内容 | Issue |
 | --- | --- | --- |
 | 同花顺 | 用户订阅内容 | [#362](https://github.com/ourongxing/newsnow/issues/362) |
 | 雪球 | 精选用户内容 | [#362](https://github.com/ourongxing/newsnow/issues/362) |
@@ -86,7 +86,7 @@ Broader international-news coverage was also requested in [#235](https://github.
 
 ### 百科与其他榜单
 
-| Source | 用户希望获取的内容 | Issue |
+| Feed | 用户希望获取的内容 | Issue |
 | --- | --- | --- |
 | Wikipedia | 动态热门、首页典范条目、“你知道吗”、“历史上的今天”和优良条目 | [#66](https://github.com/ourongxing/newsnow/issues/66) |
 | Wikinews | 维基新闻 | [#66](https://github.com/ourongxing/newsnow/issues/66) |
@@ -96,7 +96,7 @@ Broader international-news coverage was also requested in [#235](https://github.
 
 以下来源曾被用户提出，但对应 issue 已关闭：
 
-| Source | Issue |
+| Feed | Issue |
 | --- | --- |
 | B 站热搜 | [#5](https://github.com/ourongxing/newsnow/issues/5) |
 | B 站热门视频 | [#89](https://github.com/ourongxing/newsnow/issues/89) |
@@ -111,7 +111,7 @@ Broader international-news coverage was also requested in [#235](https://github.
 | CVE 漏洞情报 `cve.imfht.com` | [#270](https://github.com/ourongxing/newsnow/issues/270) |
 | OpenCVE | [#270 的评论](https://github.com/ourongxing/newsnow/issues/270#issuecomment-3625210042) |
 
-## Custom Source requests
+## Custom Feed requests
 
 除具体网站外，一个反复出现的产品需求是允许用户自行添加或管理 source，包括：
 

@@ -52,7 +52,7 @@ function ColorsFixture(): React.JSX.Element {
     <FixturePage
       category="Basics"
       title="Colors"
-      description="The complete semantic and provider palette used by NewsNext, collected in one reference."
+      description="The complete semantic and source palette used by NewsNext, collected in one reference."
     >
       <FixtureSection title="Semantic colors" description="Components consume these role-based pairs so their contrast follows the active appearance mode.">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -94,7 +94,7 @@ function ColorsFixture(): React.JSX.Element {
         </div>
       </FixtureSection>
 
-      <FixtureSection title="Provider themes" description="Every source color exposes the same 100–900 scale; shade 500 drives the scoped primary action.">
+      <FixtureSection title="Source themes" description="Every source color exposes the same 100–900 scale; shade 500 drives the scoped primary action.">
         <div className="grid gap-4">
           {COLORS.map(color => (
             <div key={color} className={`${color} grid gap-2 sm:grid-cols-[6rem_minmax(0,1fr)] sm:items-center`}>
@@ -168,13 +168,13 @@ function TypographyFixture(): React.JSX.Element {
 
         <FixtureSection title="Utility text" description="Labels and data use tighter spacing and tabular alignment without competing with reading content.">
           <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-4 text-sm">
-            <dt className="text-muted-foreground">Source</dt>
+            <dt className="text-muted-foreground">Feed</dt>
             <dd className="font-medium">Hacker News</dd>
             <dt className="text-muted-foreground">Refresh interval</dt>
             <dd className="font-mono text-xs">15m</dd>
             <dt className="text-muted-foreground">Cached articles</dt>
             <dd className="font-mono text-xs tabular-nums">1,248</dd>
-            <dt className="text-muted-foreground">Provider ID</dt>
+            <dt className="text-muted-foreground">Source ID</dt>
             <dd><code className="rounded-md bg-muted px-1.5 py-1 font-mono text-xs">hackernews.top</code></dd>
           </dl>
           <div className="border-t border-border/60 pt-4">
@@ -255,11 +255,11 @@ export function ButtonsFixture(): React.JSX.Element {
         </FixtureSection>
       </div>
 
-      <FixtureSection title="LiveCard buttons" description="LiveCard controls stay inside the provider theme scope without moving the complete LiveCard into Basics.">
+      <FixtureSection title="LiveCard buttons" description="LiveCard controls stay inside the source theme scope without moving the complete LiveCard into Basics.">
         <div className="purple grid gap-5 rounded-2xl bg-theme-400/45 p-4">
           <FixtureState label="Header controls">
             <div className="flex items-center gap-3 text-theme-400">
-              <Button variant="transparent" size="icon-sm" className="rounded-full" aria-label="Open provider">
+              <Button variant="transparent" size="icon-sm" className="rounded-full" aria-label="Open source">
                 <span className="grid size-8 place-items-center rounded-full bg-theme-500 text-xs font-bold text-white">NN</span>
               </Button>
               <div className="flex items-center gap-2">
@@ -289,7 +289,7 @@ export function ButtonsFixture(): React.JSX.Element {
             </div>
           </FixtureState>
 
-          <FixtureState label="Source state">
+          <FixtureState label="Feed state">
             <div className="flex max-w-full">
               <Button
                 type="button"
@@ -347,7 +347,7 @@ export function SurfacesFixture(): React.JSX.Element {
         <FixtureSection title="Card" description="Default and subtle surfaces share the same content structure.">
           <Card>
             <CardHeader>
-              <CardTitle>Source summary</CardTitle>
+              <CardTitle>Feed summary</CardTitle>
               <CardDescription>Reusable content structure for settings and supporting information.</CardDescription>
             </CardHeader>
             <CardContent className="text-sm">12 sources · refreshed 4 minutes ago</CardContent>

@@ -1,76 +1,72 @@
-import type { SourceLoaderResult } from "@newsnext/sdk/models"
+import type { FeedLoaderResult } from "@newsnext/sdk/models"
 import { describe, expect, it } from "vitest"
-import {
-  parseSourceBaseUrl,
-  resolveSourceLoaderResultUrls,
-  resolveSourceMetadataUrls,
-  resolveSourceUrl,
-} from "./base-url"
+import { parseFeedBaseUrl, resolveFeedLoaderResultUrls, resolveFeedMetadataUrls, resolveFeedUrl } from "./base-url"
 
 describe("source base URL", () => {
   it("accepts absolute HTTP(S) URLs and rejects unsafe bases", () => {
-    expect(parseSourceBaseUrl("https://example.com/news/", "test.baseUrl"))
+    expect(parseFeedBaseUrl("https://example.com/news/", "test.baseUrl"))
       .toBe("https://example.com/news/")
-    expect(() => parseSourceBaseUrl("/news", "test.baseUrl"))
+    expect(() => parseFeedBaseUrl("/news", "test.baseUrl"))
       .toThrow("test.baseUrl must be an absolute HTTP(S) URL")
-    expect(() => parseSourceBaseUrl("file:///news", "test.baseUrl"))
+    expect(() => parseFeedBaseUrl("file:///news", "test.baseUrl"))
       .toThrow("test.baseUrl must be an absolute HTTP(S) URL without credentials")
-    expect(() => parseSourceBaseUrl("https://user:secret@example.com", "test.baseUrl"))
+    expect(() => parseFeedBaseUrl("https://user:secret@example.com", "test.baseUrl"))
       .toThrow("test.baseUrl must be an absolute HTTP(S) URL without credentials")
   })
-
   it("uses standard URL resolution semantics", () => {
-    expect(resolveSourceUrl("items", "https://example.com/news/"))
+    expect(resolveFeedUrl("items", "https://example.com/news/"))
       .toBe("https://example.com/news/items")
-    expect(resolveSourceUrl("/items", "https://example.com/news/"))
+    expect(resolveFeedUrl("/items", "https://example.com/news/"))
       .toBe("https://example.com/items")
-    expect(resolveSourceUrl("https://cdn.example.com/items", "https://example.com/"))
+    expect(resolveFeedUrl("https://cdn.example.com/items", "https://example.com/"))
       .toBe("https://cdn.example.com/items")
-    expect(resolveSourceUrl("/items", undefined)).toBe("/items")
+    expect(resolveFeedUrl("/items", undefined)).toBe("/items")
   })
-
   it("resolves source and loader metadata URLs", () => {
-    expect(resolveSourceMetadataUrls({
-      badge: "/badge.png",
-      home: "/latest",
-      title: "Latest",
+    expect(resolveFeedMetadataUrls({
+      url: "/latest",
+      name: "Latest",
+      info: {
+        feed: {
+          name: "Feed",
+          icon: "/badge.png",
+        },
+      },
     }, "https://example.com/")).toEqual({
-      badge: "https://example.com/badge.png",
-      home: "https://example.com/latest",
-      title: "Latest",
+      url: "https://example.com/latest",
+      name: "Latest",
+      info: {
+        feed: {
+          name: "Feed",
+          icon: "https://example.com/badge.png",
+        },
+      },
     })
-
-    const output: SourceLoaderResult = {
+    const output: FeedLoaderResult = {
       items: [],
-      annotations: [],
       metadata: {
-        badge: "/account.png",
-        home: "/account",
-        title: "Account",
+        name: "Feed",
+        icon: "/account.png",
+        label: "Account",
+        url: "/account",
       },
     }
-    expect(resolveSourceLoaderResultUrls(output, "https://example.com/")).toEqual({
+    expect(resolveFeedLoaderResultUrls(output, "https://example.com/")).toEqual({
       items: [],
-      annotations: [],
       metadata: {
-        badge: "https://example.com/account.png",
-        home: "https://example.com/account",
-        title: "Account",
+        name: "Feed",
+        icon: "https://example.com/account.png",
+        label: "Account",
+        url: "https://example.com/account",
       },
     })
   })
-
   it("resolves every URL-bearing news item field", () => {
-    const output = resolveSourceLoaderResultUrls({
+    const output = resolveFeedLoaderResultUrls({
       items: [{
         title: "Item",
         url: "/item",
-        author: {
-          name: "Author",
-          home: "/authors/author",
-        },
-        icon: { src: "/icon.png", kind: "author", label: "Author" },
-        mark: { src: "/mark.png", kind: "trend", label: "Hot" },
+        mark: { src: "/mark.png", label: "Hot" },
         content: {
           text: "Preview",
           pictures: [
@@ -78,15 +74,32 @@ describe("source base URL", () => {
             "/preview-2.png",
           ],
         },
+        info: {
+          author: {
+            name: "Author",
+            url: "/authors/author",
+          },
+          feed: {
+            name: "Feed",
+            icon: "/icon.png",
+            url: "/source",
+          },
+        },
       }],
     }, "https://example.com/")
-
     expect(output.items[0]).toMatchObject({
       url: "https://example.com/item",
-      author: {
-        home: "https://example.com/authors/author",
+      info: {
+        author: {
+          name: "Author",
+          url: "https://example.com/authors/author",
+        },
+        feed: {
+          name: "Feed",
+          icon: "https://example.com/icon.png",
+          url: "https://example.com/source",
+        },
       },
-      icon: { src: "https://example.com/icon.png" },
       mark: {
         src: "https://example.com/mark.png",
       },

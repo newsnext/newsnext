@@ -11,27 +11,32 @@ describe("resolveJsonMetadata", () => {
         name: "Rising Chart",
       },
     }
-
-    expect(resolveJsonMetadata(
+    expect(resolveJsonMetadata(json, {
+      description: "result.description",
+      url: "result.homeUrl",
+      name: "result.name",
+      info: {
+        feed: {
+          name: "result.name",
+          icon: "result.coverImgUrl",
+        },
+      },
+    }, {
+      vars: {},
       json,
-      {
-        badge: "result.coverImgUrl",
-        desc: "result.description",
-        home: "result.homeUrl",
-        title: "result.name",
+      index: 0,
+      params: {},
+      requestUrl: "https://example.com/playlist",
+    })).toEqual({
+      description: "Frequently updated tracks",
+      url: "https://example.com/charts/rising",
+      name: "Rising Chart",
+      info: {
+        feed: {
+          name: "Rising Chart",
+          icon: "https://example.com/cover.jpg",
+        },
       },
-      {
-        vars: {},
-        json,
-        index: 0,
-        params: {},
-        requestUrl: "https://example.com/playlist",
-      },
-    )).toEqual({
-      badge: "https://example.com/cover.jpg",
-      desc: "Frequently updated tracks",
-      home: "https://example.com/charts/rising",
-      title: "Rising Chart",
     })
   })
 })

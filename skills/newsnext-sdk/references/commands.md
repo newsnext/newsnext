@@ -6,14 +6,14 @@ Use `newsnext <command> --help` for flags and arguments.
 
 ## Available commands
 
-Registry management is temporarily disabled. Maintain Providers in the daemon
+Registry management is temporarily disabled. Maintain Sources in the daemon
 configuration's `sources/` directory and discover them through
-`client.actions.source.list()`. The app does not bundle Source definitions.
+`client.actions.feed.list()`. The app does not bundle Feed definitions.
 
 - `start`: open the App window, resuming after an explicit stop or quit.
 - `restart`: restart the running App's daemon in place.
 - `stop`: stop the daemon; open the App or run `start` to resume.
-- `status`: read the daemon PID, Web URL, Source/Insight directories and browser
+- `status`: read the daemon PID, Web URL, Feed/Insight directories and browser
   connections without starting the App.
 - `log`: follow logs across daemon restarts.
 - `doctor`: report the Bun runtime, configuration/database paths, daemon status

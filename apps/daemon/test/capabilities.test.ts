@@ -28,7 +28,7 @@ it("plugins and standalone Actions share validation and the MessagePort SDK", as
     await write(join(root, "actions/echo/index.mjs"), module)
   } })
 })
-it("daemon executes local Source pipelines with browser-backed fetch and persists updated secrets", async () => {
+it("daemon executes local Feed pipelines with browser-backed fetch and persists updated secrets", async () => {
   await fixture(async ({ root, endpoint, daemon }) => {
     const operations: string[] = []
     const one = await browser(endpoint, "one", async (_method, raw) => {
@@ -37,36 +37,36 @@ it("daemon executes local Source pipelines with browser-backed fetch and persist
       return { status: 200, statusText: "OK", url: "https://example.com/data", headers: [["content-type", "application/json"]], body: Buffer.from(JSON.stringify({ title: "News" })).toString("base64") }
     })
     try {
-      const loaded = await rpcCall(endpoint, "app.action", { name: "source.load", input: { sourceId: "sample:feed" } }) as { result: { items: { title: string }[] } }
+      const loaded = await rpcCall(endpoint, "app.action", { name: "feed.load", input: { feedId: "sample:feed" } }) as { result: { items: { title: string }[] } }
       expect(loaded.result.items[0]!.title).toBe("News")
       expect(operations).toStrictEqual(["worker.fetch"])
       await write(join(root, "sources/sample/helper.mjs"), "export const title = \"Changed\"")
       await rpcCall(endpoint, "catalog.reload")
-      const provider = daemon.application.catalog.localSources().sample!.provider as { title: string }
-      expect(provider.title).toBe("Changed")
+      const source = daemon.application.catalog.localSources().sample!.source as { title: string }
+      expect(source.title).toBe("Changed")
     } finally {
       one.peer.destroy()
     }
   }, { setup: async (root) => {
     await write(join(root, "sources/sample/helper.mjs"), "export const title = \"Original\"")
-    await write(join(root, "sources/sample/index.mjs"), `import { title } from './helper.mjs'; export default { title, color: 'slate', defaults: { capabilities: { network: ['example.com'] } }, sources: { feed: { loader: { type: 'custom', load: async (_,ctx) => { const item = await ctx.fetch.get('https://example.com/data').json(); await ctx.updateSecrets({ token: 'updated' }); return { items: [{ title: item.title, url: 'https://example.com/news' }] }; } } } } };`)
+    await write(join(root, "sources/sample/index.mjs"), `import { title } from './helper.mjs'; export default { title, color: 'slate', defaults: { capabilities: { network: ['example.com'] } }, feeds: { feed: { loader: { type: 'custom', load: async (_,ctx) => { const item = await ctx.fetch.get('https://example.com/data').json(); await ctx.updateSecrets({ token: 'updated' }); return { items: [{ title: item.title, url: 'https://example.com/news' }] }; } } } } };`)
   } })
 })
-it("daemon collection retains local Source history without a browser", async () => {
+it("daemon metadata retains local Feed history without a browser", async () => {
   await fixture(async ({ endpoint, daemon }) => {
     const boards = await rpcCall(endpoint, "app.action", { name: "board.list", input: {} }) as { id: string }[]
-    const card = await rpcCall(endpoint, "app.action", { name: "liveCard.create", input: { boardId: boards[0]!.id, sourceId: "test:feed", patch: {} } }) as { cardId: string }
+    const card = await rpcCall(endpoint, "app.action", { name: "liveCard.create", input: { boardId: boards[0]!.id, feedId: "test:feed", patch: {} } }) as { cardId: string }
     await expect.poll(async () => (await daemon.database.query({ type: "datasets" })).datasets.length, { timeout: 5000 }).toBe(1)
     await expect.poll(async () => (await daemon.database.collectionState()).bindings.size, { timeout: 5000 }).toBe(1)
     const search = await rpcCall(endpoint, "history.search", { keyword: "模型", limit: 1 }) as { items: { cardId: string, value: { title: string } }[] }
     expect(search.items[0]!.cardId).toBe(card.cardId)
     expect(search.items[0]!.value.title).toBe("模型")
   }, { setup: async (root) => {
-    await write(join(root, "sources/test.mjs"), `export default {title: 'Test',color:'slate',sources:{feed:{loader:{type:'custom',load:async()=>({items:[{title:'模型',url:'https://example.com/a'}]})}}}}`)
+    await write(join(root, "sources/test.mjs"), `export default {title: 'Test',color:'slate',feeds: {feed:{loader:{type:'custom',load:async()=>({items:[{title:'模型',url:'https://example.com/a'}]})}}}}`)
   } })
 })
 
-it("collection status only queries history when requested or subscribed", async () => {
+it("metadata status only queries history when requested or subscribed", async () => {
   await fixture(async ({ endpoint, daemon }) => {
     const counts = vi.spyOn(daemon.database, "datasetCounts")
     await rpcCall(endpoint, "status")

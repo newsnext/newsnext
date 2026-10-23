@@ -22,6 +22,7 @@ export type FieldTransform
     | { op: "truncate", length: number, suffix?: string }
     | { op: "replace", search: string, replacement: string }
     | { op: "append", value: string }
+    | { op: "number_format", style?: "decimal" | "percent", maximumFractionDigits?: number }
     | { op: "regex_extract", pattern: string, group?: number }
     | { op: "regex_replace", pattern: string, replacement?: string }
     | { op: "relative_date_to_ms", timezone?: string }

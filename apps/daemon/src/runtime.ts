@@ -2,7 +2,7 @@ import type { Call, Context } from "./rpc.ts"
 import type { HostMessage, WorkerMessage } from "./tasks/messages.ts"
 import { randomUUID } from "node:crypto"
 import { Worker } from "node:worker_threads"
-import { sdkModulePath, sourceModulePath } from "./config.ts"
+import { feedModulePath, sdkModulePath } from "./config.ts"
 import { AppError, errorInfo } from "./errors.ts"
 
 interface Task { id: string, input: Record<string, unknown>, timeoutMs: number, context: Context, controller: AbortController, resolve: (value: unknown) => void, reject: (error: Error) => void, cleanup: () => void, state?: State }
@@ -19,8 +19,8 @@ export class Runtime {
   execute(input: Record<string, unknown>, timeoutMs = 60000, context: Context = {}): Promise<unknown> {
     if (this.closed) return Promise.reject(new AppError("JAVASCRIPT_FAILED", "Runtime is closed"))
     context.signal?.throwIfAborted()
-    if (input.kind === "source" && this.sourceTask(input.executionId, input.workerId)) {
-      return Promise.reject(new AppError("SOURCE_FAILED", "Local Source execution already exists"))
+    if (input.kind === "source" && this.feedTask(input.executionId, input.workerId)) {
+      return Promise.reject(new AppError("FEED_FAILED", "Local Feed execution already exists"))
     }
     if (context.taskDepth && this.states.size >= 4 && ![...this.states].some(state => !state.task)) return Promise.reject(new AppError("RPC_OVERLOADED", "Nested JavaScript execution exceeds Worker capacity"))
     if (this.queue.length >= 64) return Promise.reject(new AppError("RPC_OVERLOADED", "JavaScript task queue is full"))
@@ -38,17 +38,17 @@ export class Runtime {
     })
   }
 
-  /** Call functions inside the active Source task; never allocate another Worker. */
-  callSource(executionId: string, workerId: string, call: unknown): Promise<unknown> {
-    const state = this.sourceTask(executionId, workerId)?.state
-    if (!state?.task) return Promise.reject(new AppError("SOURCE_FAILED", "Local Source execution expired"))
-    if (state.calls.size >= 64) return Promise.reject(new AppError("RPC_OVERLOADED", "Too many local Source calls"))
+  /** Call functions inside the active Feed task; never allocate another Worker. */
+  callFeed(executionId: string, workerId: string, call: unknown): Promise<unknown> {
+    const state = this.feedTask(executionId, workerId)?.state
+    if (!state?.task) return Promise.reject(new AppError("FEED_FAILED", "Local Feed execution expired"))
+    if (state.calls.size >= 64) return Promise.reject(new AppError("RPC_OVERLOADED", "Too many local Feed calls"))
     const taskId = state.task.id
     return new Promise((resolve, reject) => {
       const callId = randomUUID()
       state.calls.set(callId, { resolve, reject })
       try {
-        state.worker.postMessage({ type: "source-call", taskId, callId, call } satisfies HostMessage)
+        state.worker.postMessage({ type: "feed-call", taskId, callId, call } satisfies HostMessage)
       } catch (error) {
         state.calls.delete(callId)
         reject(error instanceof Error ? error : new Error(String(error)))
@@ -56,12 +56,12 @@ export class Runtime {
     })
   }
 
-  cancelSource(executionId: string, workerId: string): void {
-    const task = this.sourceTask(executionId, workerId)
-    if (task) this.finish(task, new AppError("ABORTED", "Local Source execution aborted"), undefined, true)
+  cancelFeed(executionId: string, workerId: string): void {
+    const task = this.feedTask(executionId, workerId)
+    if (task) this.finish(task, new AppError("ABORTED", "Local Feed execution aborted"), undefined, true)
   }
 
-  private sourceTask(executionId: unknown, workerId: unknown): Task | undefined {
+  private feedTask(executionId: unknown, workerId: unknown): Task | undefined {
     const matches = (task: Task) => task.input.kind === "source" && task.input.executionId === executionId && task.input.workerId === workerId
     return this.queue.find(matches) ?? [...this.states].find(state => state.task && matches(state.task))?.task
   }
@@ -107,7 +107,7 @@ export class Runtime {
       state.task = task
       task.state = state
       try {
-        state.worker.postMessage({ type: "task", id: task.id, input: { ...task.input, timeoutMs: task.timeoutMs, sdkModule: sdkModulePath, sourceRuntime: sourceModulePath } } satisfies HostMessage)
+        state.worker.postMessage({ type: "task", id: task.id, input: { ...task.input, timeoutMs: task.timeoutMs, sdkModule: sdkModulePath, feedRuntime: feedModulePath } } satisfies HostMessage)
       } catch (error) {
         this.finish(task, error as Error, undefined, true)
       }
@@ -117,7 +117,7 @@ export class Runtime {
   private async message(state: State, message: WorkerMessage) {
     const task = state.task
     if (!task) return
-    if (message.type === "source-reply" && message.taskId === task.id) {
+    if (message.type === "feed-reply" && message.taskId === task.id) {
       const call = state.calls.get(message.callId)
       state.calls.delete(message.callId)
       call?.resolve(message.result)
@@ -152,7 +152,7 @@ export class Runtime {
     task.cleanup()
     task.controller.abort()
     if (state) {
-      for (const call of state.calls.values()) call.reject(error ?? new AppError("SOURCE_FAILED", "Local Source execution ended"))
+      for (const call of state.calls.values()) call.reject(error ?? new AppError("FEED_FAILED", "Local Feed execution ended"))
       state.calls.clear()
       state.task = undefined
       if (retire) {

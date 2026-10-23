@@ -85,7 +85,7 @@ const handlers: CommandHandlers = {
     console.log(`NewsNext is running (PID ${status.pid}).`)
     console.log(`Web: ${status.webUrl}`)
     console.log(`Insight files: ${config.insights}`)
-    console.log(`Source files: ${config.sources} (${Object.keys(status.localSources).length} local providers)`)
+    console.log(`Source files: ${config.sources} (${Object.keys(status.localSources).length} local sources)`)
     console.log(`Workers: ${status.workers.length}`)
     for (const worker of status.workers) console.log(`  ${worker.browser} ${worker.extensionVersion} (${worker.id.slice(0, 8)})`)
   }),

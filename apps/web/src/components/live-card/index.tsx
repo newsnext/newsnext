@@ -1,24 +1,24 @@
 import type { RefObject } from "react"
 import type { CardDragHandleRef } from "@/components/card-shell/card-header"
-import type { LiveCardMetadata, LiveCardPatch } from "@/lib/source"
-import type { LiveCardViewModel } from "@/typings/source"
+import type { LiveCardMetadata, LiveCardPatch } from "@/lib/feed"
+import type { LiveCardViewModel } from "@/typings/feed"
 import { FlipAnimate } from "@newsnext/ui/components/flip-animate"
 import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
 import { cn } from "@newsnext/ui/lib/utils"
 import { useSetAtom } from "jotai"
 import { useCallback, useRef, useState } from "react"
-import { useSourceParams } from "@/hooks"
+import { useFeedParams } from "@/hooks"
 import { useInView } from "@/hooks/use-in-view"
 import { useLiveCardRenderModel } from "@/hooks/use-live-card-render-model"
 import { actions } from "@/lib/actions"
-import { SOURCE_QUERY_OFFSCREEN_RETENTION_MS, SOURCE_QUERY_PRELOAD_MARGIN } from "@/lib/source"
+import { FEED_QUERY_OFFSCREEN_RETENTION_MS, FEED_QUERY_PRELOAD_MARGIN } from "@/lib/feed"
 import {
   resetLiveCardParamsAtom,
   setLiveCardPatchAtom,
 } from "@/store/board"
 import { LiveCardBack } from "./card-back"
 import { LiveCardFront } from "./card-front"
-import { SourceWorkerRecovery } from "./source-worker-recovery"
+import { FeedWorkerRecovery } from "./feed-worker-recovery"
 
 export type LiveCardTarget
   = | {
@@ -31,7 +31,7 @@ export type LiveCardTarget
   }
 
 export interface LiveCardProps {
-  source: LiveCardViewModel
+  feed: LiveCardViewModel
   target: LiveCardTarget
   /**
    Bypass viewport deferral. Only the dialog-portal search preview may set this
@@ -45,23 +45,22 @@ export interface LiveCardProps {
   dragHandleRef?: CardDragHandleRef
 }
 
-function LiveCardContent({ source, target, dragHandleRef }: LiveCardProps) {
+function LiveCardContent({ feed, target, dragHandleRef }: LiveCardProps) {
   const setLiveCardPatch = useSetAtom(setLiveCardPatchAtom)
   const resetLocalParams = useSetAtom(resetLiveCardParamsAtom)
   const [isFlipped, setIsFlipped] = useState(false)
   const [hasOpenedDetails, setHasOpenedDetails] = useState(false)
   const cardId = target.kind === "card" ? target.cardId : undefined
   const {
-    source: displaySource,
+    feed: displayFeed,
     items,
-    annotations,
     historyParams,
     isContentFetching,
-    sourceErrorMessage,
-    sourceLoginUrl,
+    feedErrorMessage,
+    feedLoginUrl,
     isWorkerUnavailable,
     refetch,
-  } = useLiveCardRenderModel({ cardId, source })
+  } = useLiveCardRenderModel({ cardId, feed })
   const {
     hasParams,
     draftParams,
@@ -71,16 +70,16 @@ function LiveCardContent({ source, target, dragHandleRef }: LiveCardProps) {
     getDraftParams,
     commitParams,
     discardDraftParams,
-  } = useSourceParams({
-    params: displaySource.params,
-    initialValues: displaySource.paramsValue,
+  } = useFeedParams({
+    params: displayFeed.params,
+    initialValues: displayFeed.paramsValue,
   })
   const handleFlip = useCallback(() => {
     setHasOpenedDetails(true)
     setIsFlipped(prev => !prev)
   }, [])
 
-  const handleSaveSourceParams = useCallback(async () => {
+  const handleSaveFeedParams = useCallback(async () => {
     const nextParams = getDraftParams()
     if (target.kind === "draft") {
       target.onPatchChange({ params: nextParams })
@@ -92,7 +91,7 @@ function LiveCardContent({ source, target, dragHandleRef }: LiveCardProps) {
     commitParams(nextParams)
   }, [commitParams, getDraftParams, setLiveCardPatch, target])
 
-  const handleResetSourceParams = useCallback(async () => {
+  const handleResetFeedParams = useCallback(async () => {
     if (target.kind === "draft") {
       target.onPatchChange({ params: {} })
       commitParams({})
@@ -103,7 +102,7 @@ function LiveCardContent({ source, target, dragHandleRef }: LiveCardProps) {
     commitParams({})
   }, [commitParams, resetLocalParams, target])
 
-  const handleSaveSourceMeta = useCallback(async (metadata: LiveCardMetadata) => {
+  const handleSaveFeedMeta = useCallback(async (metadata: LiveCardMetadata) => {
     if (target.kind === "draft") {
       target.onPatchChange({ metadata })
       return
@@ -116,24 +115,23 @@ function LiveCardContent({ source, target, dragHandleRef }: LiveCardProps) {
     <FlipAnimate
       rotate="y"
       flipped={isFlipped}
-      className={displaySource.provider.color}
+      className={displayFeed.source.color}
     >
       <LiveCardFront
-        source={displaySource}
+        feed={displayFeed}
         items={items}
-        annotations={annotations}
         rankingHistory={cardId && historyParams
           ? {
               cardId,
-              sourceVersion: displaySource.version,
+              feedVersion: displayFeed.version,
               params: historyParams,
             }
           : undefined}
         isContentFetching={isContentFetching}
-        sourceErrorMessage={sourceErrorMessage}
-        sourceLoginUrl={sourceLoginUrl}
-        sourceRecovery={isWorkerUnavailable && cardId && source.workerId
-          ? <SourceWorkerRecovery cardId={cardId} workerId={source.workerId} />
+        feedErrorMessage={feedErrorMessage}
+        feedLoginUrl={feedLoginUrl}
+        feedRecovery={isWorkerUnavailable && cardId && feed.workerId
+          ? <FeedWorkerRecovery cardId={cardId} workerId={feed.workerId} />
           : undefined}
         onRefresh={() => void refetch()}
         onFlip={handleFlip}
@@ -142,18 +140,18 @@ function LiveCardContent({ source, target, dragHandleRef }: LiveCardProps) {
       {/* Keep visited details mounted so flipping back preserves unfinished edits. */}
       {hasOpenedDetails && (
         <LiveCardBack
-          source={displaySource}
+          feed={displayFeed}
           target={target}
-          draftSourceParams={draftParams}
-          hasSourceParams={hasParams}
-          hasSourceParamChanges={isDirty}
-          sourceParamValidation={validation}
-          onSourceParamChange={updateDraftParam}
-          onSaveSourceParams={handleSaveSourceParams}
-          onResetSourceParams={handleResetSourceParams}
-          onDiscardSourceParams={discardDraftParams}
-          onSaveSourceMeta={handleSaveSourceMeta}
-          onResetSourceMeta={target.kind === "card"
+          draftFeedParams={draftParams}
+          hasFeedParams={hasParams}
+          hasFeedParamChanges={isDirty}
+          feedParamValidation={validation}
+          onFeedParamChange={updateDraftParam}
+          onSaveFeedParams={handleSaveFeedParams}
+          onResetFeedParams={handleResetFeedParams}
+          onDiscardFeedParams={discardDraftParams}
+          onSaveFeedMeta={handleSaveFeedMeta}
+          onResetFeedMeta={target.kind === "card"
             ? async () => {
               await actions.liveCard.resetMetadata({ cardId: target.cardId })
             }
@@ -177,8 +175,8 @@ export function LiveCard(props: LiveCardProps): React.JSX.Element {
 
   const isInView = useInView(props.visibilityRef ?? ref, {
     root: rootScrollContainerRef,
-    margin: SOURCE_QUERY_PRELOAD_MARGIN,
-    once: SOURCE_QUERY_OFFSCREEN_RETENTION_MS,
+    margin: FEED_QUERY_PRELOAD_MARGIN,
+    once: FEED_QUERY_OFFSCREEN_RETENTION_MS,
   })
 
   // Cards render in Boards, Dialogs, and the Radar popup with different parent typography.

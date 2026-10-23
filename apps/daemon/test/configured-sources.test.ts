@@ -1,20 +1,23 @@
 import type { RadarPageQuery } from "@newsnext/application/radar/page-query"
-import type { LiveCard, ResolvedRadarSuggestion, SourceDescriptor } from "@newsnext/sdk/models"
+import type { FeedDescriptor, LiveCard, ResolvedRadarSuggestion } from "@newsnext/sdk/models"
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { getRadarPageQueryKey } from "@newsnext/application/radar/page-query"
 import { expect, it } from "vitest"
 import { startDaemon } from "../src/daemon.ts"
-import { encodeSourceResponse } from "../src/source/local/index"
+import { encodeFeedResponse } from "../src/source/local/index"
 import { browser, eventually, fixture, write } from "./helpers.ts"
 
-it("loads configuration Sources and resolves popup Radar through its issuing browser", async () => {
+it("loads configuration Feeds and resolves popup Radar through its issuing browser", async () => {
   await fixture(async ({ root, endpoint, daemon }) => {
-    const sources = await daemon.application.app.action("source.list", {}) as SourceDescriptor[]
+    const sources = await daemon.application.app.action("feed.list", {}) as FeedDescriptor[]
     expect(sources.map(source => source.id)).toEqual(["sample:user"])
-    expect(await daemon.application.app.action("source.get", { sourceId: "sample:user" })).toEqual(sources[0])
-    for (const [sourceId, code] of [["invalid", "INVALID_FORMAT"], ["missing:user", "PROVIDER_NOT_FOUND"], ["sample:missing", "SOURCE_NOT_FOUND"]]) {
-      await expect(daemon.application.app.action("source.get", { sourceId })).rejects.toMatchObject({ code })
+    const platforms = await daemon.application.app.action("source.list", {}) as unknown[]
+    expect(platforms).toEqual([{ ...sources[0]!.source, id: "sample", feeds: sources }])
+    expect(await daemon.application.app.action("source.get", { sourceId: "sample" })).toEqual(platforms[0])
+    expect(await daemon.application.app.action("feed.get", { feedId: "sample:user" })).toEqual(sources[0])
+    for (const [feedId, code] of [["invalid", "INVALID_FORMAT"], ["missing:user", "SOURCE_NOT_FOUND"], ["sample:missing", "FEED_NOT_FOUND"]]) {
+      await expect(daemon.application.app.action("feed.get", { feedId })).rejects.toMatchObject({ code })
     }
     const pageReads: string[] = []
     const client = await browser(endpoint, "radar-browser", async (_method, params) => {
@@ -34,7 +37,7 @@ it("loads configuration Sources and resolves popup Radar through its issuing bro
       const response = await post("/api/rpc", { method: "app.radar", params: {} }, auth.token)
       const value = await response.json() as { result: ResolvedRadarSuggestion[] }
       expect(response.status).toBe(200)
-      expect(value.result).toEqual(expect.arrayContaining([expect.objectContaining({ sourceId: "sample:user", patch: expect.objectContaining({ params: { user: "example" }, metadata: expect.objectContaining({ title: "Profile title" }) }), source: expect.objectContaining({ id: "sample:user" }) })]))
+      expect(value.result).toEqual(expect.arrayContaining([expect.objectContaining({ feedId: "sample:user", patch: expect.objectContaining({ params: { user: "example" }, metadata: expect.objectContaining({ name: "Profile title" }) }), feed: expect.objectContaining({ id: "sample:user" }) })]))
       expect(pageReads).toEqual(["https://example.com/users/example"])
       const boards = await daemon.application.app.action("board.list", {}) as { id: string }[]
       const suggestion = value.result[0]!
@@ -42,7 +45,7 @@ it("loads configuration Sources and resolves popup Radar through its issuing bro
         method: "app.action",
         params: { name: "liveCard.create", input: {
           boardId: boards[0]!.id,
-          sourceId: suggestion.sourceId,
+          feedId: suggestion.feedId,
           initialMetadata: suggestion.patch.metadata,
           patch: { params: suggestion.patch.params },
         } },
@@ -51,12 +54,15 @@ it("loads configuration Sources and resolves popup Radar through its issuing bro
       const created = (await createdResponse.json() as { result: { cardId: string, liveCard: LiveCard } }).result
       expect(created.liveCard).toMatchObject({
         workerId: "radar-browser",
-        initialMetadata: { title: "Profile title" },
+        initialMetadata: { name: "Profile title" },
         patch: { params: { user: "example" } },
       })
       expect(created.liveCard.patch.metadata).toBeUndefined()
       const persisted = JSON.parse(await readFile(join(root, "workspace.json"), "utf8"))
       expect(persisted.data.liveCards[created.cardId].initialMetadata).toEqual(suggestion.patch.metadata)
+      const overridden = await daemon.application.app.action("liveCard.configure", { cardId: created.cardId, patch: { metadata: { title: "My feed", badge: "https://example.com/custom.png" } } }) as LiveCard
+      expect(overridden.initialMetadata).toEqual(suggestion.patch.metadata)
+      expect(overridden.patch.metadata).toEqual({ title: "My feed", badge: "https://example.com/custom.png" })
     } finally {
       client.peer.destroy()
       other.peer.destroy()
@@ -64,55 +70,55 @@ it("loads configuration Sources and resolves popup Radar through its issuing bro
   }, { setup: async root => write(join(root, "sources/sample.json"), {
     title: "Sample",
     color: "slate",
-    sources: { user: {
+    feeds: { user: {
       params: { user: { type: "text", title: "User", default: "" } },
-      radar: [{ id: "user", match: { hosts: ["example.com"], paths: ["/users/:user"] }, patch: { params: { user: "{{ scope.path.user }}" }, metadata: { title: { select: "h1" } } } }],
+      radar: [{ id: "user", match: { hosts: ["example.com"], paths: ["/users/:user"] }, patch: { params: { user: "{{ scope.path.user }}" }, metadata: { name: { select: "h1" } } } }],
       loader: { type: "rss", url: "https://example.com/feed" },
     } },
   }) })
 }, 30000)
 
-it("executes configured JavaScript Source callbacks through browser fetch", async () => {
+it("executes configured JavaScript Feed callbacks through browser fetch", async () => {
   await fixture(async ({ endpoint, daemon }) => {
     const requests: string[] = []
     const client = await browser(endpoint, "source-browser", async (_method, params) => {
       const { request } = params as { request: { name: string, input: { url: string } } }
       expect(request.name).toBe("worker.fetch")
       requests.push(request.input.url)
-      return encodeSourceResponse(new Response(JSON.stringify({ title: "Configured callback" }), { headers: { "Content-Type": "application/json" } }))
+      return encodeFeedResponse(new Response(JSON.stringify({ title: "Configured callback" }), { headers: { "Content-Type": "application/json" } }))
     })
     try {
       const result = await daemon.application.app.load("sample:feed")
       expect(result.result.items[0]).toMatchObject({ title: "Configured callback", url: "https://example.com/item" })
-      expect(result.result.metadata?.title).toEqual([{ field: "author.name", text: "Alice" }, { text: "Latest" }])
-      expect(result.result.annotations).toEqual([[{ field: "author.name", text: "Reposted author" }]])
+      expect(result.result.metadata).toEqual({ name: "Alice", label: "Latest" })
+      expect(result.result.items[0]?.info).toEqual({ author: { name: "Reposted author" } })
       expect(requests).toHaveLength(1)
       expect(requests[0]).toBe("https://example.com/feed?page=1")
       const app = daemon.application.app
       const boards = await app.action("board.list", {}) as { id: string }[]
-      const { cardId } = await app.action("liveCard.create", { boardId: boards[0]!.id, sourceId: "sample:feed", initialMetadata: { title: "Radar owner" }, patch: {} }) as { cardId: string }
+      const { cardId } = await app.action("liveCard.create", { boardId: boards[0]!.id, feedId: "sample:feed", initialMetadata: { name: "Radar owner" }, patch: {} }) as { cardId: string }
       const loaded = await app.loadCard(cardId, false)
       expect(await app.loadCard(cardId, true)).toEqual(loaded)
       const refreshed = await app.loadCard(cardId, false)
-      expect(refreshed!.result.annotations).toEqual([[{ field: "author.name", text: "Reposted author" }]])
+      expect(refreshed!.result.items[0]?.info).toEqual({ author: { name: "Reposted author" } })
       expect(await app.loadCard(cardId, true)).toEqual(refreshed)
-      expect((await app.action("liveCard.get", { cardId }) as LiveCard).initialMetadata).toEqual({ title: "Radar owner" })
+      expect((await app.action("liveCard.get", { cardId }) as LiveCard).initialMetadata).toEqual({ name: "Radar owner" })
       expect(requests).toHaveLength(1)
     } finally {
       client.peer.destroy()
     }
-  }, { setup: async root => write(join(root, "sources/sample.mjs"), `export default { title: "Sample", color: "slate", defaults: { capabilities: { network: ["example.com"] } }, sources: { feed: { loader: { type: "custom", load: async (_, ctx) => { const data = await ctx.fetch.get("https://example.com/feed?page=1").json(); return { metadata: { title: [{ field: "author.name", text: "Alice" }, { text: "Latest" }] }, items: [{ title: data.title, url: "https://example.com/item", author: { name: "Reposted author" } }] }; }, annotation: () => [{ field: "author.name" }] } } } }`) })
+  }, { setup: async root => write(join(root, "sources/sample.mjs"), `export default { title: "Sample", color: "slate", defaults: { capabilities: { network: ["example.com"] } }, feeds: { feed: { loader: { type: "custom", load: async (_, ctx) => { const data = await ctx.fetch.get("https://example.com/feed?page=1").json(); return { metadata: { name: "Alice", label: "Latest" }, items: [{ title: data.title, url: "https://example.com/item", info: { author: { name: "Reposted author" } } }] }; } } } } }`) })
 }, 30000)
 
-it("replaces plugin Providers as a unit when a standalone override exists", async () => {
+it("replaces plugin Sources as a unit when a standalone override exists", async () => {
   await fixture(async ({ daemon }) => {
-    const sources = await daemon.application.app.action("source.list", {}) as SourceDescriptor[]
+    const sources = await daemon.application.app.action("feed.list", {}) as FeedDescriptor[]
     expect(sources.map(source => source.id)).toEqual(["sample:custom"])
   }, { setup: async (root) => {
     const loader = { type: "rss", url: "https://example.com/feed" }
     await write(join(root, "plugins/demo/plugin.json"), { name: "Demo" })
-    await write(join(root, "plugins/demo/sources/sample.json"), { title: "Plugin", color: "slate", sources: { feed: { loader }, extra: { loader } } })
-    await write(join(root, "sources/sample.json"), { title: "Standalone", color: "slate", sources: { custom: { loader } } })
+    await write(join(root, "plugins/demo/sources/sample.json"), { title: "Plugin", color: "slate", feeds: { feed: { loader }, extra: { loader } } })
+    await write(join(root, "sources/sample.json"), { title: "Standalone", color: "slate", feeds: { custom: { loader } } })
   } })
 }, 30000)
 
@@ -125,7 +131,7 @@ it("keeps popup previews, card execution, secrets and history in the creating br
       requests.push(`${id}:${request.name}`)
       if (request.name === "worker.secrets") return { token: id }
       if (request.name === "worker.fetch")
-        return encodeSourceResponse(new Response(JSON.stringify({ title: id }), { headers: { "Content-Type": "application/json" } }))
+        return encodeFeedResponse(new Response(JSON.stringify({ title: id }), { headers: { "Content-Type": "application/json" } }))
       throw new Error(`Unexpected operation ${request.name}`)
     })
     const one = await connect("one")
@@ -147,11 +153,11 @@ it("keeps popup previews, card execution, secrets and history in the creating br
       }
       const tokenOne = await open(one)
       const tokenTwo = await open(two)
-      const preview = (token: string) => action<{ result: { items: { title: string }[] } }>(token, "source.load", { sourceId: "session:feed" })
+      const preview = (token: string) => action<{ result: { items: { title: string }[] } }>(token, "feed.load", { feedId: "session:feed" })
       const [previewOne, previewTwo] = await Promise.all([preview(tokenOne), preview(tokenTwo)])
       expect(previewOne.result.items[0]!.title).toBe("one:one")
       expect(previewTwo.result.items[0]!.title).toBe("two:two")
-      const create = (token: string) => action<{ cardId: string }>(token, "liveCard.create", { boardId: boards[0]!.id, sourceId: "session:feed", patch: {} })
+      const create = (token: string) => action<{ cardId: string }>(token, "liveCard.create", { boardId: boards[0]!.id, feedId: "session:feed", patch: {} })
       const first = await create(tokenOne)
       const second = await create(tokenTwo)
       expect(daemon.application.workers.card(first.cardId).workerId).toBe("one")
@@ -190,55 +196,55 @@ it("keeps popup previews, card execution, secrets and history in the creating br
       one.peer.destroy()
       two.peer.destroy()
     }
-  }, { setup: async root => write(join(root, "sources/session.mjs"), `export default { title: "Session", color: "slate", defaults: { capabilities: { network: ["example.com"] }, secrets: [{ type: "cookie", key: "token", origin: "https://example.com", itemKey: "token" }] }, sources: { feed: { loader: { type: "custom", load: async (_, ctx) => { const data = await ctx.fetch.get("https://example.com/feed").json(); return { items: [{ title: data.title + ":" + ctx.secrets.token, url: "https://example.com/item" }] }; } } } } }`) })
+  }, { setup: async root => write(join(root, "sources/session.mjs"), `export default { title: "Session", color: "slate", defaults: { capabilities: { network: ["example.com"] }, secrets: [{ type: "cookie", key: "token", origin: "https://example.com", itemKey: "token" }] }, feeds: { feed: { loader: { type: "custom", load: async (_, ctx) => { const data = await ctx.fetch.get("https://example.com/feed").json(); return { items: [{ title: data.title + ":" + ctx.secrets.token, url: "https://example.com/item" }] }; } } } } }`) })
 }, 30000)
 
-it("allows local Source callbacks to replace browser fetch with native fetch", async () => {
+it("allows local Feed callbacks to replace browser fetch with native fetch", async () => {
   await fixture(async ({ daemon }) => {
     const response = await daemon.application.app.load("native:feed")
     expect(response.result.items[0]!.title).toBe("Native fetch")
     expect(daemon.application.workers.clients.size).toBe(0)
-  }, { setup: async root => write(join(root, "sources/native.mjs"), `export default { title: "Native", color: "slate", sources: { feed: { loader: { type: "custom", load: async (_, ctx) => { const fetch = ctx.fetch.extend({ fetch: globalThis.fetch }); const data = await fetch.get('data:application/json,%7B%22title%22%3A%22Native%20fetch%22%7D').json(); return { items: [{ title: data.title, url: "https://example.com/item" }] }; } } } } }`) })
+  }, { setup: async root => write(join(root, "sources/native.mjs"), `export default { title: "Native", color: "slate", feeds: { feed: { loader: { type: "custom", load: async (_, ctx) => { const fetch = ctx.fetch.extend({ fetch: globalThis.fetch }); const data = await fetch.get('data:application/json,%7B%22title%22%3A%22Native%20fetch%22%7D').json(); return { items: [{ title: data.title, url: "https://example.com/item" }] }; } } } } }`) })
 }, 30000)
 
-it("isolates executable Source catalogs between daemon instances", async () => {
+it("isolates executable Feed catalogs between daemon instances", async () => {
   const setup = (title: string) => async (root: string) => write(join(root, "sources/sample.mjs"), `export default {
-    title: ${JSON.stringify(title)}, color: "slate", sources: { feed: { metadata: { title: ${JSON.stringify(title)} },
+    title: ${JSON.stringify(title)}, color: "slate", feeds: { feed: { metadata: { name: ${JSON.stringify(title)} },
       loader: { type: "custom", load: async () => ({ items: [{ title: ${JSON.stringify(title)}, url: "https://example.com/item" }] }) }
     } }
   }`)
   await fixture(async ({ daemon: first }) => {
     await fixture(async ({ daemon: second }) => {
-      expect(await first.application.app.action("source.get", { sourceId: "sample:feed" })).toMatchObject({ metadata: { title: "First" } })
-      expect(await second.application.app.action("source.get", { sourceId: "sample:feed" })).toMatchObject({ metadata: { title: "Second" } })
+      expect(await first.application.app.action("feed.get", { feedId: "sample:feed" })).toMatchObject({ metadata: { name: "First" } })
+      expect(await second.application.app.action("feed.get", { feedId: "sample:feed" })).toMatchObject({ metadata: { name: "Second" } })
     }, { setup: setup("Second") })
-    expect(await first.application.app.action("source.get", { sourceId: "sample:feed" })).toMatchObject({ metadata: { title: "First" } })
+    expect(await first.application.app.action("feed.get", { feedId: "sample:feed" })).toMatchObject({ metadata: { name: "First" } })
     expect((await first.application.app.load("sample:feed")).result.items[0]).toMatchObject({ title: "First" })
   }, { setup: setup("First") })
 })
 
-it("preserves Source login and lookup errors through SDK calls", async () => {
+it("preserves Feed login and lookup errors through SDK calls", async () => {
   await fixture(async ({ endpoint }) => {
     const { rpcCall } = await import("../src/ipc.ts")
-    await expect(rpcCall(endpoint, "actions.execute", { name: "source.load", input: { sourceId: "login:feed" } }))
+    await expect(rpcCall(endpoint, "actions.execute", { name: "feed.load", input: { feedId: "login:feed" } }))
       .rejects
-      .toMatchObject({ code: "SOURCE_LOGIN_REQUIRED", loginUrl: "https://example.com/login" })
-    await expect(rpcCall(endpoint, "actions.execute", { name: "source.get", input: { sourceId: "login:missing" } }))
+      .toMatchObject({ code: "FEED_LOGIN_REQUIRED", loginUrl: "https://example.com/login" })
+    await expect(rpcCall(endpoint, "actions.execute", { name: "feed.get", input: { feedId: "login:missing" } }))
       .rejects
-      .toMatchObject({ code: "SOURCE_NOT_FOUND" })
+      .toMatchObject({ code: "FEED_NOT_FOUND" })
   }, { setup: async root => write(join(root, "sources/login.mjs"), `
-    import { SourceLoginRequiredError } from '@newsnext/sdk/source';
-    export default { title: 'Login', color: 'slate', sources: { feed: {
-      loader: { type: 'custom', load: async () => { throw new SourceLoginRequiredError('https://example.com/login'); } }
+    import { FeedLoginRequiredError } from '@newsnext/sdk/source';
+    export default { title: 'Login', color: 'slate', feeds: { feed: {
+      loader: { type: 'custom', load: async () => { throw new FeedLoginRequiredError('https://example.com/login'); } }
     } } };
   `) })
 })
 
-it("cancels local Source callbacks and permits a fresh execution afterwards", async () => {
+it("cancels local Feed callbacks and permits a fresh execution afterwards", async () => {
   await fixture(async ({ endpoint, daemon }) => {
     let requests = 0
     let release: (() => void) | undefined
-    const response = () => encodeSourceResponse(new Response(JSON.stringify({ title: "Recovered" })))
+    const response = () => encodeFeedResponse(new Response(JSON.stringify({ title: "Recovered" })))
     const client = await browser(endpoint, "cancel-browser", async () => {
       requests++
       if (requests === 1) {
@@ -251,9 +257,9 @@ it("cancels local Source callbacks and permits a fresh execution afterwards", as
     try {
       const controller = new AbortController()
       const pending = daemon.application.app.load("cancel:feed", {}, undefined, controller.signal)
-      const rejected = expect(pending).rejects.toThrow("Cancelled Source")
+      const rejected = expect(pending).rejects.toThrow("Cancelled Feed")
       await eventually(() => requests === 1)
-      controller.abort(new Error("Cancelled Source"))
+      controller.abort(new Error("Cancelled Feed"))
       await rejected
       release?.()
       expect((await daemon.application.app.load("cancel:feed")).result.items[0]).toMatchObject({ title: "Recovered" })
@@ -263,7 +269,7 @@ it("cancels local Source callbacks and permits a fresh execution afterwards", as
       client.peer.destroy()
     }
   }, { setup: async root => write(join(root, "sources/cancel.mjs"), `export default {
-    title: 'Cancel', color: 'slate', defaults: { capabilities: { network: ['example.com'] } }, sources: { feed: {
+    title: 'Cancel', color: 'slate', defaults: { capabilities: { network: ['example.com'] } }, feeds: { feed: {
       loader: { type: 'custom', load: async (_, ctx) => { const data = await ctx.fetch.get('https://example.com/feed').json(); return { items: [{ title: data.title, url: 'https://example.com/item' }] }; } }
     } }
   };`) })

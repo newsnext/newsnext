@@ -29,7 +29,7 @@ export interface ApplicationBoardContext {
 export interface ApplicationNowLayerLiveCard {
   boardId: string
   cardId: string
-  sourceId: string
+  feedId: string
 }
 
 export interface ApplicationNextLayerLiveWidget extends LiveWidget {

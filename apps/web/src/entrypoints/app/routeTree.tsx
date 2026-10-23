@@ -13,7 +13,7 @@ const indexRoute = createRoute({
   component: IndexComponent,
 })
 
-// Board renders immediately from Workspace + snapshots; Source descriptors
+// Board renders immediately from Workspace + snapshots; Feed descriptors
 // resolve on demand per LiveCard so a large registry never blocks rendering.
 const boardRoute = createRoute({
   getParentRoute: () => rootRoute,

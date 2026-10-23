@@ -1,4 +1,4 @@
-import type { SourceLoaderResult } from "./source.js"
+import type { FeedLoaderResult } from "./feed.js"
 
 export interface FetchResponse {
   status: number
@@ -7,7 +7,7 @@ export interface FetchResponse {
   body: string
   url: string
 }
-export interface SourceFetchResult {
+export interface FeedFetchResult {
   durationMs: number
   request: {
     method: string
@@ -18,36 +18,36 @@ export interface SourceFetchResult {
   }
 }
 
-interface RunDeveloperSourceOptions {
+interface RunDeveloperFeedOptions {
   debug: boolean
   params?: Record<string, unknown>
-  sourceId: string
+  feedId: string
 }
 
-export type RunDeveloperSourceInput = RunDeveloperSourceOptions & (
+export type RunDeveloperFeedInput = RunDeveloperFeedOptions & (
   | {
-    provider?: never
-    providerId?: never
-    useProviderSecrets?: never
+    source?: never
+    sourceId?: never
+    useSourceSecrets?: never
   }
   | {
-    provider: unknown
-    providerId: string
-    useProviderSecrets?: boolean
+    source: unknown
+    sourceId: string
+    useSourceSecrets?: boolean
   }
 )
 
-export interface RunDeveloperSourceOutput extends Omit<SourceLoaderResult, "items"> {
-  data: SourceLoaderResult["items"]
+export interface RunDeveloperFeedOutput extends Omit<FeedLoaderResult, "items"> {
+  data: FeedLoaderResult["items"]
   execution: {
     durationMs: number
     loadedAt: number
     params: Record<string, unknown>
-    providerId: string
     sourceId: string
-    sourceVersion: number
+    feedId: string
+    feedVersion: number
   }
-  fetches?: SourceFetchResult[]
+  fetches?: FeedFetchResult[]
 }
 
 export interface ConnectedFetchInput {

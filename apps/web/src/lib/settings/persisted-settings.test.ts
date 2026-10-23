@@ -1,11 +1,11 @@
-import { describe, expect, it } from "vitest"
 import {
   createDefaultPersistedDeviceState,
   createDefaultPersistedSettings,
   normalizePersistedDeviceState,
   normalizePersistedSettings,
-} from "./persisted-settings"
-import { DEFAULT_SHORTCUT_SETTINGS } from "./shortcuts"
+} from "@newsnext/application/settings/persisted-settings"
+import { DEFAULT_SHORTCUT_SETTINGS } from "@newsnext/application/settings/shortcuts"
+import { describe, expect, it } from "vitest"
 
 describe("persisted settings", () => {
   it("normalizes invalid imported fields to their defaults", () => {
@@ -13,7 +13,7 @@ describe("persisted settings", () => {
       appearance: { themeMode: "sepia" },
       general: {
         defaultBoardId: 42,
-        sourceIcon: { source: "unknown", template: false },
+        feedIcon: { source: "unknown", template: false },
       },
       version: 99,
     })

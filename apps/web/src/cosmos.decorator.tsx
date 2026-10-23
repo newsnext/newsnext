@@ -9,7 +9,7 @@ import { WordmarkLogo } from "@newsnext/ui/components/wordmark-logo"
 import { QueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { AppProvider } from "@/components/app-provider"
-import { CornerRenderingProvider, useCornerRendering } from "@/cosmos/corner-rendering-context"
+import { CornerRenderingSource, useCornerRendering } from "@/cosmos/corner-rendering-context"
 import { isThemeColor } from "@/lib/settings"
 import {
   handleThemeModeSwitch,
@@ -102,13 +102,13 @@ function CosmosAppearanceControls(): React.JSX.Element {
 
 export default function CosmosDecorator({ children }: PropsWithChildren): ReactNode {
   return (
-    <CornerRenderingProvider>
+    <CornerRenderingSource>
       <AppProvider queryClient={queryClient}>
         <CosmosAppearanceControls />
         <div className="min-h-full pt-16">
           {children}
         </div>
       </AppProvider>
-    </CornerRenderingProvider>
+    </CornerRenderingSource>
   )
 }

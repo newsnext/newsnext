@@ -12,7 +12,7 @@ const rows = [{ label: "AI", value: 100 }, { label: "Research", value: 95 }, { l
 
 function DemoCard(): React.JSX.Element {
   const [flipped, setFlipped] = useState(false)
-  const header = <CardHeader avatarSeed="Word cloud" title="Word cloud" providerTitle="Widget demo" actions={<CardHeaderActionButton aria-label={flipped ? "Widget front" : "Widget details"} onClick={() => setFlipped(!flipped)}>{flipped ? <PhArrowCircleLeftDuotone /> : <PhInfoDuotone />}</CardHeaderActionButton>} />
+  const header = <CardHeader avatarSeed="Word cloud" title="Word cloud" sourceTitle="Widget demo" actions={<CardHeaderActionButton aria-label={flipped ? "Widget front" : "Widget details"} onClick={() => setFlipped(!flipped)}>{flipped ? <PhArrowCircleLeftDuotone /> : <PhInfoDuotone />}</CardHeaderActionButton>} />
   return (
     <article className="teal h-80 min-w-0">
       <FlipAnimate flipped={flipped} rotate="y">

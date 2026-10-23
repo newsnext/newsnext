@@ -5,7 +5,7 @@
   "required": [
     "title",
     "color",
-    "sources"
+    "feeds"
   ],
   "properties": {
     "title": {
@@ -96,13 +96,13 @@
       "type": "string"
     },
     "defaults": {
-      "$ref": "#/$defs/sourceConfig"
+      "$ref": "#/$defs/feedConfig"
     },
-    "sources": {
+    "feeds": {
       "type": "object",
       "patternProperties": {
         "^[^:\\s]+$": {
-          "$ref": "#/$defs/sourceConfig"
+          "$ref": "#/$defs/feedConfig"
         }
       },
       "additionalProperties": false,
@@ -111,54 +111,124 @@
   },
   "additionalProperties": false,
   "$defs": {
-    "sourceConfig": {
+    "feedConfig": {
       "type": "object",
       "properties": {
         "metadata": {
           "type": "object",
           "properties": {
-            "title": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "anyOf": [
-                      {
-                        "type": "string"
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "icon": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "info": {
+              "type": "object",
+              "patternProperties": {
+                "^[A-Za-z0-9_-]+$": {
+                  "anyOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "icon": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string"
+                        }
                       },
-                      {
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "array",
+                      "items": {
                         "type": "object",
                         "required": [
-                          "text"
+                          "name"
                         ],
                         "properties": {
-                          "field": {
-                            "type": "string",
-                            "pattern": "^(?:author\\.name|attributes\\.[\\w-]+)$"
+                          "id": {
+                            "type": "string"
                           },
-                          "text": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "icon": {
+                            "type": "string"
+                          },
+                          "url": {
                             "type": "string"
                           }
                         },
                         "additionalProperties": false
                       }
-                    ]
-                  },
-                  "maxItems": 32
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "value"
+                      ],
+                      "properties": {
+                        "value": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "boolean"
+                            }
+                          ]
+                        },
+                        "text": {
+                          "type": "string"
+                        },
+                        "hidden": {
+                          "type": "boolean"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
                 }
-              ]
-            },
-            "badge": {
-              "type": "string"
-            },
-            "desc": {
-              "type": "string"
-            },
-            "home": {
-              "type": "string"
+              }
             },
             "type": {
               "anyOf": [
@@ -639,100 +709,127 @@
                 }
               }
             },
-            "annotation": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "object",
-                        "required": [
-                          "text"
-                        ],
-                        "properties": {
-                          "field": {
-                            "type": "string",
-                            "pattern": "^(?:author\\.name|attributes\\.[\\w-]+)$"
-                          },
-                          "text": {
-                            "type": "string"
-                          }
-                        },
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "object",
-                        "required": [
-                          "field"
-                        ],
-                        "properties": {
-                          "field": {
-                            "type": "string",
-                            "pattern": "^(?:author\\.name|attributes\\.[\\w-]+)$"
-                          }
-                        },
-                        "additionalProperties": false
-                      }
-                    ]
-                  },
-                  "maxItems": 32
-                }
-              ]
-            },
             "items": {
               "type": "string"
             },
             "fields": {
-              "$ref": "#/$defs/sourceFields"
+              "$ref": "#/$defs/feedFields"
             },
             "metadata": {
               "type": "object",
               "properties": {
-                "title": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/$defs/sourceField"
-                    },
-                    {
-                      "type": "array",
-                      "items": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "object",
-                            "required": [
-                              "text"
-                            ],
-                            "properties": {
-                              "field": {
-                                "type": "string",
-                                "pattern": "^(?:author\\.name|attributes\\.[\\w-]+)$"
+                "id": {
+                  "$ref": "#/$defs/feedField"
+                },
+                "name": {
+                  "$ref": "#/$defs/feedField"
+                },
+                "icon": {
+                  "$ref": "#/$defs/feedField"
+                },
+                "url": {
+                  "$ref": "#/$defs/feedField"
+                },
+                "description": {
+                  "$ref": "#/$defs/feedField"
+                },
+                "label": {
+                  "$ref": "#/$defs/feedField"
+                },
+                "type": {
+                  "$ref": "#/$defs/feedField"
+                },
+                "info": {
+                  "type": "object",
+                  "patternProperties": {
+                    "^[A-Za-z0-9_-]+$": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "required": [
+                                "name"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "$ref": "#/$defs/feedField"
+                                },
+                                "name": {
+                                  "$ref": "#/$defs/feedField"
+                                },
+                                "icon": {
+                                  "$ref": "#/$defs/feedField"
+                                },
+                                "url": {
+                                  "$ref": "#/$defs/feedField"
+                                }
                               },
-                              "text": {
-                                "$ref": "#/$defs/sourceField"
-                              }
+                              "additionalProperties": false
                             },
-                            "additionalProperties": false
-                          }
-                        ]
-                      },
-                      "maxItems": 32
+                            {
+                              "type": "object",
+                              "required": [
+                                "value"
+                              ],
+                              "properties": {
+                                "value": {
+                                  "$ref": "#/$defs/feedField"
+                                },
+                                "text": {
+                                  "$ref": "#/$defs/feedField"
+                                },
+                                "hidden": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            {
+                              "$ref": "#/$defs/feedField"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "items",
+                            "fields"
+                          ],
+                          "properties": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "fields": {
+                              "type": "object",
+                              "required": [
+                                "name"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "$ref": "#/$defs/feedField"
+                                },
+                                "name": {
+                                  "$ref": "#/$defs/feedField"
+                                },
+                                "icon": {
+                                  "$ref": "#/$defs/feedField"
+                                },
+                                "url": {
+                                  "$ref": "#/$defs/feedField"
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      ]
                     }
-                  ]
+                  }
                 }
               },
-              "additionalProperties": {
-                "$ref": "#/$defs/sourceField"
-              }
+              "additionalProperties": false
             },
             "sortByTimestamp": {
               "type": "boolean"
@@ -1048,44 +1145,80 @@
                   "metadata": {
                     "type": "object",
                     "properties": {
-                      "title": {
-                        "anyOf": [
-                          {
-                            "$ref": "#/$defs/sourceField"
-                          },
-                          {
-                            "type": "array",
-                            "items": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "object",
-                                  "required": [
-                                    "text"
-                                  ],
-                                  "properties": {
-                                    "field": {
-                                      "type": "string",
-                                      "pattern": "^(?:author\\.name|attributes\\.[\\w-]+)$"
-                                    },
-                                    "text": {
-                                      "$ref": "#/$defs/sourceField"
-                                    }
+                      "id": {
+                        "$ref": "#/$defs/feedField"
+                      },
+                      "name": {
+                        "$ref": "#/$defs/feedField"
+                      },
+                      "icon": {
+                        "$ref": "#/$defs/feedField"
+                      },
+                      "url": {
+                        "$ref": "#/$defs/feedField"
+                      },
+                      "description": {
+                        "$ref": "#/$defs/feedField"
+                      },
+                      "label": {
+                        "$ref": "#/$defs/feedField"
+                      },
+                      "type": {
+                        "$ref": "#/$defs/feedField"
+                      },
+                      "info": {
+                        "type": "object",
+                        "patternProperties": {
+                          "^[A-Za-z0-9_-]+$": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "name"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "$ref": "#/$defs/feedField"
                                   },
-                                  "additionalProperties": false
-                                }
-                              ]
-                            },
-                            "maxItems": 32
+                                  "name": {
+                                    "$ref": "#/$defs/feedField"
+                                  },
+                                  "icon": {
+                                    "$ref": "#/$defs/feedField"
+                                  },
+                                  "url": {
+                                    "$ref": "#/$defs/feedField"
+                                  }
+                                },
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "value"
+                                ],
+                                "properties": {
+                                  "value": {
+                                    "$ref": "#/$defs/feedField"
+                                  },
+                                  "text": {
+                                    "$ref": "#/$defs/feedField"
+                                  },
+                                  "hidden": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "additionalProperties": false
+                              },
+                              {
+                                "$ref": "#/$defs/feedField"
+                              }
+                            ]
                           }
-                        ]
+                        }
                       }
                     },
-                    "additionalProperties": {
-                      "$ref": "#/$defs/sourceField"
-                    }
+                    "additionalProperties": false
                   }
                 },
                 "additionalProperties": false
@@ -1280,6 +1413,36 @@
                 },
                 "value": {
                   "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "required": [
+                "op"
+              ],
+              "properties": {
+                "op": {
+                  "type": "string",
+                  "const": "number_format"
+                },
+                "style": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "decimal"
+                    },
+                    {
+                      "type": "string",
+                      "const": "percent"
+                    }
+                  ]
+                },
+                "maximumFractionDigits": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 20
                 }
               },
               "additionalProperties": false
@@ -1510,6 +1673,36 @@
               {
                 "type": "object",
                 "required": [
+                  "op"
+                ],
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "const": "number_format"
+                  },
+                  "style": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "decimal"
+                      },
+                      {
+                        "type": "string",
+                        "const": "percent"
+                      }
+                    ]
+                  },
+                  "maximumFractionDigits": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 20
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
                   "op",
                   "pattern"
                 ],
@@ -1576,7 +1769,7 @@
         }
       ]
     },
-    "sourceField": {
+    "feedField": {
       "anyOf": [
         {
           "type": "string"
@@ -1584,31 +1777,185 @@
         {
           "type": "object",
           "properties": {
+            "select": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "template": {
+              "type": "string"
+            },
             "transform": {
               "$ref": "#/$defs/fieldTransforms"
+            },
+            "attr": {
+              "type": "string"
+            },
+            "scope": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "document"
+                },
+                {
+                  "type": "string",
+                  "const": "item"
+                }
+              ]
+            },
+            "all": {
+              "type": "boolean"
+            },
+            "separator": {
+              "type": "string"
+            },
+            "brSeparator": {
+              "type": "string"
+            },
+            "content": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "text"
+                },
+                {
+                  "type": "string",
+                  "const": "html"
+                },
+                {
+                  "type": "string",
+                  "const": "outerHtml"
+                }
+              ]
+            },
+            "traverse": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": true
+                  }
+                }
+              ]
             }
           },
-          "additionalProperties": true
+          "additionalProperties": false
         }
       ]
     },
-    "sourceFields": {
+    "feedFields": {
       "type": "object",
       "properties": {
         "title": {
-          "$ref": "#/$defs/sourceField"
+          "$ref": "#/$defs/feedField"
         },
         "url": {
-          "$ref": "#/$defs/sourceField"
+          "$ref": "#/$defs/feedField"
         },
         "publishedAt": {
-          "$ref": "#/$defs/sourceField"
+          "$ref": "#/$defs/feedField"
         },
-        "author": {
+        "info": {
           "type": "object",
           "patternProperties": {
-            "^.*$": {
-              "$ref": "#/$defs/sourceField"
+            "^[A-Za-z0-9_-]+$": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "id": {
+                          "$ref": "#/$defs/feedField"
+                        },
+                        "name": {
+                          "$ref": "#/$defs/feedField"
+                        },
+                        "icon": {
+                          "$ref": "#/$defs/feedField"
+                        },
+                        "url": {
+                          "$ref": "#/$defs/feedField"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "value"
+                      ],
+                      "properties": {
+                        "value": {
+                          "$ref": "#/$defs/feedField"
+                        },
+                        "text": {
+                          "$ref": "#/$defs/feedField"
+                        },
+                        "hidden": {
+                          "type": "boolean"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "$ref": "#/$defs/feedField"
+                    }
+                  ]
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "fields"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "fields": {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "id": {
+                          "$ref": "#/$defs/feedField"
+                        },
+                        "name": {
+                          "$ref": "#/$defs/feedField"
+                        },
+                        "icon": {
+                          "$ref": "#/$defs/feedField"
+                        },
+                        "url": {
+                          "$ref": "#/$defs/feedField"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
             }
           }
         },
@@ -1616,23 +1963,7 @@
           "type": "object",
           "patternProperties": {
             "^.*$": {
-              "$ref": "#/$defs/sourceField"
-            }
-          }
-        },
-        "attributes": {
-          "type": "object",
-          "patternProperties": {
-            "^.*$": {
-              "$ref": "#/$defs/sourceField"
-            }
-          }
-        },
-        "icon": {
-          "type": "object",
-          "patternProperties": {
-            "^.*$": {
-              "$ref": "#/$defs/sourceField"
+              "$ref": "#/$defs/feedField"
             }
           }
         },
@@ -1640,7 +1971,7 @@
           "type": "object",
           "patternProperties": {
             "^.*$": {
-              "$ref": "#/$defs/sourceField"
+              "$ref": "#/$defs/feedField"
             }
           }
         },
@@ -1648,12 +1979,12 @@
           "type": "object",
           "patternProperties": {
             "^.*$": {
-              "$ref": "#/$defs/sourceField"
+              "$ref": "#/$defs/feedField"
             }
           }
         }
       },
-      "additionalProperties": true
+      "additionalProperties": false
     }
   },
   "if": {
@@ -1679,7 +2010,7 @@
   },
   "else": {
     "properties": {
-      "sources": {
+      "feeds": {
         "type": "object",
         "additionalProperties": {
           "type": "object",

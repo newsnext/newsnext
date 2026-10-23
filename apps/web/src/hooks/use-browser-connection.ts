@@ -1,4 +1,4 @@
-import type { BrowserConnection } from "@/lib/source/worker-recovery"
+import type { BrowserConnection } from "@/lib/feed/worker-recovery"
 import { useQuery } from "@tanstack/react-query"
 import { daemonCall } from "@/lib/daemon"
 

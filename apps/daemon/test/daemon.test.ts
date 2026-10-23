@@ -25,7 +25,7 @@ it("daemon SDK eval, timeout recovery and duplicate startup", async ({ onTestFin
       signal: options.signal,
     }), { timeoutMs: 5000 })
     expect(await client.history.datasetPage({ limit: 1 })).toStrictEqual({ datasets: [], hasMore: false })
-    await daemon.database.retain("worker", { fetchedAt: 1000, params: {}, result: { items: [{ url: "a", title: "新闻" }], source: { id: "test:feed", version: 1 } } })
+    await daemon.database.retain("worker", { fetchedAt: 1000, params: {}, result: { items: [{ url: "a", title: "新闻" }], feed: { id: "test:feed", version: 1 } } })
     const datasets = await client.history.datasets()
     expect(datasets).toHaveLength(1)
     const exported: unknown[] = []

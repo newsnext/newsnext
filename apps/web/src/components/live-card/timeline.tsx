@@ -1,5 +1,4 @@
-import type { SourceText } from "@newsnext/sdk/models"
-import type { NewsItem } from "@/typings/source"
+import type { NewsItem } from "@/typings/feed"
 import { VirtualList } from "@newsnext/ui/components/virtual-list"
 import { cn } from "@newsnext/ui/lib/utils"
 import { useCallback, useId } from "react"
@@ -9,7 +8,6 @@ import { TimelineRail } from "./timeline-rail"
 
 interface Props {
   items: NewsItem[]
-  annotations?: SourceText[]
   markScale?: number
   scrollElement: HTMLDivElement | null
   times: readonly number[]
@@ -19,7 +17,7 @@ function getItemKey(item: NewsItem): string {
   return item.url
 }
 
-export function Timeline({ items, annotations, markScale, scrollElement, times }: Props) {
+export function Timeline({ items, markScale, scrollElement, times }: Props) {
   const gradientId = useId().replace(/:/g, "")
   const timeLabels = useRelativeTimes(times)
   const renderItem = useCallback((item: NewsItem, index: number) => {
@@ -35,11 +33,9 @@ export function Timeline({ items, annotations, markScale, scrollElement, times }
         />
         <NewsItemLink
           item={item}
-          annotation={annotations?.[index]}
           markScale={markScale}
           previewItems={items}
           previewIndex={index}
-          previewAnnotations={annotations}
           className="flex min-w-0 rounded-xl transition-colors outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-theme-400"
         >
           <div className="w-5 shrink-0" aria-hidden />
@@ -53,14 +49,13 @@ export function Timeline({ items, annotations, markScale, scrollElement, times }
             )}
             <NewsItemSummary
               item={item}
-              annotation={annotations?.[index]}
               markScale={markScale}
             />
           </div>
         </NewsItemLink>
       </div>
     )
-  }, [gradientId, annotations, items, markScale, timeLabels])
+  }, [gradientId, items, markScale, timeLabels])
 
   return (
     <VirtualList

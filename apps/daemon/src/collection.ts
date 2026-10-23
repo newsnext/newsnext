@@ -4,7 +4,7 @@ import type { Database } from "./database/index.ts"
 import type { Json } from "./identity.ts"
 import type { Logs } from "./logs.ts"
 import type { Workers } from "./workers.ts"
-import { canonicalJson, fingerprint, fingerprintStoredJson, sourceRequestKey } from "./identity.ts"
+import { canonicalJson, feedRequestKey, fingerprint, fingerprintStoredJson } from "./identity.ts"
 import { parse, record, retainedSchema, shape, uint } from "./validation.ts"
 
 const INTERVAL = 600000
@@ -136,7 +136,7 @@ export class Collection {
   }
 
   requestKey(card: WorkspaceLiveCard) {
-    return sourceRequestKey(card.historyWorkerId ?? card.workerId, card.sourceId, record(card.patch).params ?? {})
+    return feedRequestKey(card.historyWorkerId ?? card.workerId, card.feedId, record(card.patch).params ?? {})
   }
 
   retryCard(cardId: string) {
@@ -170,12 +170,12 @@ export class Collection {
     const now = Date.now()
     const counts = new Map<string, number>()
     const rows = await this.database.datasetCounts()
-    for (const row of rows) counts.set(fingerprintStoredJson("stream", `[${JSON.stringify(row.workerId)},${JSON.stringify(row.sourceId)},${row.sourceVersion},${row.paramsJson}]`), row.observationCount)
+    for (const row of rows) counts.set(fingerprintStoredJson("stream", `[${JSON.stringify(row.workerId)},${JSON.stringify(row.feedId)},${row.feedVersion},${row.paramsJson}]`), row.observationCount)
     const streams = [...this.groups()].sort(([a], [b]) => a.localeCompare(b)).map(([key, cards]) => {
       const card = cards[0]!
       const policy = (this.policies.get(key) ?? new Policy(now)).status()
       const resolved = this.bindings.has(this.requestKey(card))
-      return { streamId: key, sourceId: card.sourceId, workerId: card.workerId, cardIds: cards.map(card => card.cardId).sort(), resolved, observationCount: resolved ? counts.get(key) ?? 0 : null, activity: this.active.has(key) ? "loading" as const : policy.lastOutcome === "error" && policy.nextRunAt > now ? "backoff" as const : policy.nextRunAt <= now ? "due" as const : "scheduled" as const, policy }
+      return { streamId: key, feedId: card.feedId, workerId: card.workerId, cardIds: cards.map(card => card.cardId).sort(), resolved, observationCount: resolved ? counts.get(key) ?? 0 : null, activity: this.active.has(key) ? "loading" as const : policy.lastOutcome === "error" && policy.nextRunAt > now ? "backoff" as const : policy.nextRunAt <= now ? "due" as const : "scheduled" as const, policy }
     })
     return { initialized: true, sampledAt: now, persistenceError: this.persistenceError, pendingWrites: this.dirty.size, streams }
   }
@@ -219,7 +219,7 @@ export class Collection {
     const current = () => this.workers.workspace?.liveCards[card.cardId]
     const same = () => {
       const now = current()
-      return now && now.workerId === card.workerId && now.sourceId === card.sourceId && now.createdAt === card.createdAt && canonicalJson(record(now.patch).params ?? {}) === canonicalJson(record(card.patch).params ?? {})
+      return now && now.workerId === card.workerId && now.feedId === card.feedId && now.createdAt === card.createdAt && canonicalJson(record(now.patch).params ?? {}) === canonicalJson(record(card.patch).params ?? {})
     }
     try {
       const data = await this.loadCard(card.cardId, this.controller.signal)
@@ -228,11 +228,11 @@ export class Collection {
       if (this.closed || !same()) return
       await this.database.retain(workerId, load)
       if (this.closed || !same()) return
-      const resolved = fingerprint("stream", [workerId, load.result.source.id, load.result.source.version, load.params])
+      const resolved = fingerprint("stream", [workerId, load.result.feed.id, load.result.feed.version, load.params])
       this.bindings.set(this.requestKey(card), resolved)
       const policy = this.policies.get(resolved) ?? new Policy(Date.now())
       this.policies.set(resolved, policy)
-      const observation: Observation = { fetched_at: load.fetchedAt, fingerprint: fingerprint("source-content", [load.params, load.result.source.id, load.result.source.version, load.result.source.metadata ?? null, load.result.items, load.result.metadata ?? null]), items: load.result.items.map(item => ({ url: String(item.url ?? ""), revision: fingerprint("item-content", item) })) }
+      const observation: Observation = { fetched_at: load.fetchedAt, fingerprint: fingerprint("feed-content", [load.params, load.result.feed.id, load.result.feed.version, load.result.items, load.result.metadata ?? null]), items: load.result.items.map(item => ({ url: String(item.url ?? ""), revision: fingerprint("item-content", item) })) }
       if (load.fetchProtected) policy.cached(Date.now())
       else policy.observe(observation, Date.now())
       this.dirty.add(resolved)

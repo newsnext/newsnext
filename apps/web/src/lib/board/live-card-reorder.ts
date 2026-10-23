@@ -12,7 +12,7 @@ interface LiveCardReorderInput {
     x: number
     y: number
   }
-  sourceId: string
+  feedId: string
 }
 
 function isSameVisualRow(first: LiveCardLayoutItem, second: LiveCardLayoutItem): boolean {
@@ -45,10 +45,10 @@ function getDistanceToRow(pointerY: number, row: LiveCardLayoutItem[]): number {
 export function getLiveCardReorderDestinationIndex({
   items,
   pointer,
-  sourceId,
+  feedId,
 }: LiveCardReorderInput): number {
-  const sourceIndex = items.findIndex(item => item.id === sourceId)
-  if (sourceIndex === -1) return 0
+  const feedIndex = items.findIndex(item => item.id === feedId)
+  if (feedIndex === -1) return 0
 
   const rows = groupVisualRows(items)
   const targetRow = rows.reduce<LiveCardLayoutItem[] | null>((closestRow, row) => {
@@ -59,10 +59,10 @@ export function getLiveCardReorderDestinationIndex({
   }, null)
   if (!targetRow) return 0
 
-  const remainingItems = items.filter(item => item.id !== sourceId)
-  const rowTargets = targetRow.filter(item => item.id !== sourceId)
+  const remainingItems = items.filter(item => item.id !== feedId)
+  const rowTargets = targetRow.filter(item => item.id !== feedId)
   if (rowTargets.length === 0) {
-    return sourceIndex
+    return feedIndex
   }
 
   const itemBeforePointer = rowTargets.find(item => pointer.x < (item.left + item.right) / 2)
@@ -71,13 +71,13 @@ export function getLiveCardReorderDestinationIndex({
   }
 
   const lastRowItem = rowTargets.at(-1)
-  if (!lastRowItem) return sourceIndex
+  if (!lastRowItem) return feedIndex
   return remainingItems.findIndex(item => item.id === lastRowItem.id) + 1
 }
 
-export function reorderLiveCard(cardIds: string[], sourceId: string, destinationIndex: number): string[] {
-  if (!cardIds.includes(sourceId)) return cardIds
-  const remainingCardIds = cardIds.filter(id => id !== sourceId)
-  remainingCardIds.splice(destinationIndex, 0, sourceId)
+export function reorderLiveCard(cardIds: string[], feedId: string, destinationIndex: number): string[] {
+  if (!cardIds.includes(feedId)) return cardIds
+  const remainingCardIds = cardIds.filter(id => id !== feedId)
+  remainingCardIds.splice(destinationIndex, 0, feedId)
   return remainingCardIds
 }

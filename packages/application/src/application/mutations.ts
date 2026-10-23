@@ -1,11 +1,11 @@
-import type { BoardDeleteInput, LiveCardMetadata, LiveCardPatch, LiveWidgetInstallSize, SourceProvider, StoredLiveCard, StoredLiveWidget, WidgetMetadata } from "@newsnext/sdk/models"
+import type { BoardDeleteInput, FeedMetadata, LiveCardPatch, LiveWidgetInstallSize, SourceIdentity, StoredLiveCard, StoredLiveWidget, WidgetMetadata } from "@newsnext/sdk/models"
 import type { Color } from "@newsnext/shared/types"
 import type { BoardLayer, LiveWidgetDataScope, LiveWidgetLayout } from "../board/board"
 import type { ApplicationData } from "./data"
 import { MIN_WIDGET_WIDTH } from "@newsnext/sdk/models"
 import { isEqual } from "es-toolkit"
 import { DEFAULT_BOARD_COLOR, DEFAULT_BOARD_LAYER } from "../board/board"
-import { mergeLiveCardPatch } from "../source/live-cards"
+import { mergeLiveCardPatch } from "../feed/live-cards"
 
 export interface BoardConfiguration {
   color?: Color
@@ -13,10 +13,10 @@ export interface BoardConfiguration {
 }
 
 interface ApplicationLiveCardCreationInput {
-  initialMetadata?: LiveCardMetadata
+  initialMetadata?: FeedMetadata
   patch: LiveCardPatch
-  provider: SourceProvider
-  sourceId: string
+  source: SourceIdentity
+  feedId: string
 }
 
 export type { BoardDeleteInput } from "@newsnext/sdk/models"
@@ -145,16 +145,16 @@ export function createLiveWidgetMutation(data: ApplicationData, input: {
 
 export function moveLiveWidgetMutation(data: ApplicationData, input: { boardId: string, liveWidgetId: string }): ApplicationMutationExecution {
   const target = getBoard(data, input.boardId)
-  const sourceId = findWidgetBoardId(data, input.liveWidgetId)
+  const feedId = findWidgetBoardId(data, input.liveWidgetId)
   const widget = getLiveWidget(data, input.liveWidgetId)
-  if (sourceId === input.boardId) return { data }
+  if (feedId === input.boardId) return { data }
   const dataScope = widget.dataScope.type === "cards"
     ? { ...widget.dataScope, cardIds: widget.dataScope.cardIds.filter(id => target.nowLayer.liveCards.includes(id)) }
     : widget.dataScope
   return {
     data: {
       ...data,
-      boards: moveLayerEntry(data.boards, sourceId, input.boardId, input.liveWidgetId, "liveWidgets"),
+      boards: moveLayerEntry(data.boards, feedId, input.boardId, input.liveWidgetId, "liveWidgets"),
       liveWidgets: { ...data.liveWidgets, [input.liveWidgetId]: { ...widget, dataScope } },
     },
   }
@@ -219,12 +219,12 @@ export function resetLiveWidgetParamsMutation(data: ApplicationData, input: { li
 export function moveLiveCardMutation(data: ApplicationData, input: { boardId: string, cardId: string }): ApplicationMutationExecution {
   getBoard(data, input.boardId)
   getLiveCard(data, input.cardId)
-  const sourceId = findCardBoardId(data, input.cardId)
-  if (sourceId === input.boardId) return { data }
+  const feedId = findCardBoardId(data, input.cardId)
+  if (feedId === input.boardId) return { data }
   return {
     data: {
       ...data,
-      boards: moveLayerEntry(data.boards, sourceId, input.boardId, input.cardId, "liveCards"),
+      boards: moveLayerEntry(data.boards, feedId, input.boardId, input.cardId, "liveCards"),
       liveWidgets: removeCardFromWidgetScopes(data.liveWidgets, input.cardId),
     },
   }
@@ -232,10 +232,10 @@ export function moveLiveCardMutation(data: ApplicationData, input: { boardId: st
 
 export function createLiveCardMutation(data: ApplicationData, input: ApplicationLiveCardCreationInput & { boardId: string }, dependencies: ApplicationMutationDependencies): ApplicationMutationExecution {
   const board = getBoard(data, input.boardId)
-  if (!input.sourceId.trim()) throw new Error("Source ID is required")
+  if (!input.feedId.trim()) throw new Error("Feed ID is required")
   const cardId = dependencies.createId()
   if (!cardId || data.liveCards[cardId]) throw new Error(`LiveCard '${cardId}' already exists`)
-  const card: StoredLiveCard = { createdAt: dependencies.now(), ...(input.initialMetadata ? { initialMetadata: input.initialMetadata } : {}), patch: input.patch, provider: input.provider, sourceId: input.sourceId, workerId: dependencies.workerId }
+  const card: StoredLiveCard = { createdAt: dependencies.now(), ...(input.initialMetadata ? { initialMetadata: input.initialMetadata } : {}), patch: input.patch, source: input.source, feedId: input.feedId, workerId: dependencies.workerId }
   return {
     data: {
       ...data,
@@ -330,19 +330,19 @@ function replaceLiveWidget(data: ApplicationData, id: string, value: StoredLiveW
   return { data: { ...data, liveWidgets: { ...data.liveWidgets, [id]: value } } }
 }
 
-function moveLayerEntry(boards: ApplicationData["boards"], sourceId: string, targetId: string, entryId: string, layer: "liveCards" | "liveWidgets"): ApplicationData["boards"] {
-  const source = boards[sourceId]!
+function moveLayerEntry(boards: ApplicationData["boards"], feedId: string, targetId: string, entryId: string, layer: "liveCards" | "liveWidgets"): ApplicationData["boards"] {
+  const source = boards[feedId]!
   const target = boards[targetId]!
   if (layer === "liveCards") {
     return {
       ...boards,
-      [sourceId]: { ...source, nowLayer: { liveCards: source.nowLayer.liveCards.filter(id => id !== entryId) } },
+      [feedId]: { ...source, nowLayer: { liveCards: source.nowLayer.liveCards.filter(id => id !== entryId) } },
       [targetId]: { ...target, nowLayer: { liveCards: [entryId, ...target.nowLayer.liveCards] } },
     }
   }
   return {
     ...boards,
-    [sourceId]: { ...source, nextLayer: { liveWidgets: source.nextLayer.liveWidgets.filter(id => id !== entryId) } },
+    [feedId]: { ...source, nextLayer: { liveWidgets: source.nextLayer.liveWidgets.filter(id => id !== entryId) } },
     [targetId]: { ...target, nextLayer: { liveWidgets: [entryId, ...target.nextLayer.liveWidgets] } },
   }
 }

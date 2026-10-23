@@ -1,7 +1,7 @@
-import type { SettingsTabId } from "./persisted-settings"
+import type { SettingsTabId } from "@newsnext/application/settings/persisted-settings"
+import { isSettingsTabId } from "@newsnext/application/settings/persisted-settings"
 import { openAppTab } from "../app-tab"
 import { isExtensionPopup } from "../popup"
-import { isSettingsTabId } from "./persisted-settings"
 
 const OPEN_SETTINGS_INTENT_KEY = "newsnext-open-settings"
 

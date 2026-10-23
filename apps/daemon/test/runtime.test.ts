@@ -8,7 +8,7 @@ import { expect, it } from "vitest"
 import { Runtime } from "../src/runtime.ts"
 import { write } from "./helpers.ts"
 
-it("bun Source Workers resolve static helper imports in nested author modules", async () => {
+it("bun Feed Workers resolve static helper imports in nested author modules", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "newsnext-source-imports-")))
   const entry = join(root, "index.js")
   const helper = join(root, "helper.js")
@@ -17,8 +17,8 @@ it("bun Source Workers resolve static helper imports in nested author modules", 
     await write(entry, `
       import { md5 } from '@newsnext/sdk/source';
       import { title, md5 as helperMd5 } from './helper.js';
-      if (md5 !== helperMd5) throw new Error('Source helper instances must match');
-      export default { title, color: 'slate', sources: {
+      if (md5 !== helperMd5) throw new Error('Feed helper instances must match');
+      export default { title, color: 'slate', feeds: {
         feed: { loader: { type: 'custom', load: async () => ({ items: [] }) } }
       } };
     `)
@@ -32,8 +32,8 @@ it("bun Source Workers resolve static helper imports in nested author modules", 
     await write(runner, script)
     const { stdout } = await promisify(execFile)(process.execPath, [runner], { timeout: 10000 })
     const result = JSON.parse(stdout)
-    expect(result.provider.title).toMatch(/^[a-f0-9]{32}$/)
-    expect(result.provider.sources.feed.loader.load.kind).toBe("load")
+    expect(result.source.title).toMatch(/^[a-f0-9]{32}$/)
+    expect(result.source.feeds.feed.loader.load.kind).toBe("load")
     expect(result.dependencies).toEqual(expect.arrayContaining([entry, helper]))
   } finally {
     await rm(root, { recursive: true, force: true })
@@ -107,9 +107,9 @@ it("insight producers resolve analytics helpers from the host outside the worksp
 it("preserves login metadata from task failures", async () => {
   const runtime = new Runtime(async () => null)
   try {
-    await expect(runtime.execute({ kind: "eval", script: `throw Object.assign(new Error('Sign in'), { code: 'SOURCE_LOGIN_REQUIRED', loginUrl: 'https://example.com/login' });` }, 5000))
+    await expect(runtime.execute({ kind: "eval", script: `throw Object.assign(new Error('Sign in'), { code: 'FEED_LOGIN_REQUIRED', loginUrl: 'https://example.com/login' });` }, 5000))
       .rejects
-      .toMatchObject({ code: "SOURCE_LOGIN_REQUIRED", loginUrl: "https://example.com/login" })
+      .toMatchObject({ code: "FEED_LOGIN_REQUIRED", loginUrl: "https://example.com/login" })
   } finally {
     await runtime.close()
   }

@@ -3,7 +3,7 @@
   "type": "module",
   "version": "1.0.0-alpha.2",
   "private": true,
-  "description": "Shared NewsNext contracts, clients, and Source tooling",
+  "description": "Shared NewsNext contracts, clients, and Feed tooling",
   "license": "MPL-2.0",
   "sideEffects": false,
   "exports": {

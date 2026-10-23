@@ -1,7 +1,7 @@
 # Application boundaries
 
-The daemon owns durable Workspace, shared settings, collection, Source execution,
-Source snapshots, history and Insights. `packages/application` provides the
+The daemon owns durable Workspace, shared settings, collection, Feed execution,
+Feed snapshots, history and Insights. `packages/application` provides the
 portable data model and mutation definitions used by both the UI and daemon.
 `workspace.json` is atomically replaced through a serialized mutation queue;
 browser storage contains device UI preferences only. There is no Workspace merge
@@ -42,8 +42,8 @@ one-use popup tickets over Native Messaging; the iframe exchanges its ticket for
 an in-memory bearer session. No third-party cookie is required.
 
 Browser Workers execute browser fetch, session reads, request rules and portable
-Radar page queries. Source definitions, callbacks, business Actions and UI are
-never sent to them. A Source execution captures its browser Worker. Radar popup
+Radar page queries. Feed definitions, callbacks, business Actions and UI are
+never sent to them. A Feed execution captures its browser Worker. Radar popup
 previews use the issuing browser, and cards persist that browser identity for
 later execution. A disconnected bound browser never falls back to another session.
 Browser clients can explicitly take over an unavailable card with a connected

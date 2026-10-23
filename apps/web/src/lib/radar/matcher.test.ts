@@ -1,6 +1,6 @@
+import { createRadarMatcher, getRadarSuggestions } from "@newsnext/application/radar/matcher"
+import { getRadarPageQueryKey } from "@newsnext/application/radar/page-query"
 import { describe, expect, it, vi } from "vitest"
-import { createRadarMatcher, getRadarSuggestions } from "./matcher"
-import { getRadarPageQueryKey } from "./page-query"
 
 describe("getRadarSuggestions", () => {
   it("renders Radar parameters from URL interpolation values", () => {
@@ -41,7 +41,7 @@ describe("getRadarSuggestions", () => {
   })
 
   it("treats a bare hash parameter string as query state", () => {
-    const sources: Parameters<typeof getRadarSuggestions>[1] = [{
+    const feeds: Parameters<typeof getRadarSuggestions>[1] = [{
       id: "test:hash-query",
       params: {
         value: { type: "text", title: "Value", default: "" },
@@ -59,15 +59,15 @@ describe("getRadarSuggestions", () => {
 
     expect(getRadarSuggestions(
       { url: "https://example.com/#a=b" },
-      sources,
+      feeds,
     )).toMatchObject([{ patch: { params: { value: "b" } } }])
     expect(getRadarSuggestions(
       { url: "https://example.com/#other=b" },
-      sources,
+      feeds,
     )).toEqual([])
     expect(getRadarSuggestions(
       { url: "https://example.com/#comments" },
-      sources,
+      feeds,
     )).toEqual([])
   })
 
@@ -136,7 +136,7 @@ describe("getRadarSuggestions", () => {
                   value: "{{ source.vars.prefix }}{{ scope.path.topic }}",
                 },
                 metadata: {
-                  title: "{{ source.vars.title }}: {{ scope.params.value }}",
+                  name: "{{ source.vars.title }}: {{ scope.params.value }}",
                 },
               },
             },
@@ -147,7 +147,9 @@ describe("getRadarSuggestions", () => {
       {
         patch: {
           params: { value: "topic-news" },
-          metadata: { title: "Context title: topic-news" },
+          metadata: {
+            name: "Context title: topic-news",
+          },
         },
       },
     ])
@@ -166,14 +168,15 @@ describe("getRadarSuggestions", () => {
             },
             patch: {
               metadata: {
-                badge: {
+                name: "Feed",
+                icon: {
                   select: ".profile img",
                   attr: "src",
                   transform: "absolute_url",
                 },
-                desc: {
+                description: {
                   select: [".profile .bio", ".bio"],
-                  template: "{{ scope.value }} · {{ scope.item.badge }}",
+                  template: "{{ scope.value }} · {{ scope.item.icon }}",
                 },
               },
             },
@@ -196,8 +199,9 @@ describe("getRadarSuggestions", () => {
       {
         patch: {
           metadata: {
-            badge: "https://example.com/avatar.png",
-            desc: "A personalized news reader · /avatar.png",
+            name: "Feed",
+            icon: "https://example.com/avatar.png",
+            description: "A personalized news reader · /avatar.png",
           },
         },
       },
@@ -230,10 +234,11 @@ describe("getRadarSuggestions", () => {
                   user: "{{ scope.path.user }}",
                 },
                 metadata: {
-                  title: "User {{ scope.params.user }}",
-                  badge: "/users/{{ scope.params.user }}.png",
-                  desc: "Dynamic profile",
-                  home: "/users/{{ scope.params.user }}",
+                  name: "Feed",
+                  icon: "/users/{{ scope.params.user }}.png",
+                  label: "User {{ scope.params.user }}",
+                  description: "Dynamic profile",
+                  url: "/users/{{ scope.params.user }}",
                 },
               },
             },
@@ -244,10 +249,11 @@ describe("getRadarSuggestions", () => {
       {
         patch: {
           metadata: {
-            title: "User newsnext",
-            badge: "https://example.com/users/newsnext.png",
-            desc: "Dynamic profile",
-            home: "https://example.com/users/newsnext",
+            name: "Feed",
+            icon: "https://example.com/users/newsnext.png",
+            label: "User newsnext",
+            description: "Dynamic profile",
+            url: "https://example.com/users/newsnext",
           },
         },
       },
@@ -311,13 +317,13 @@ describe("getRadarSuggestions", () => {
       [{
         id: "test:default",
         metadata: {
-          home: "https://www.example.com/feed",
+          url: "https://www.example.com/feed",
         },
       }],
     )).toMatchObject([
       {
         ruleId: "default-home-origin",
-        sourceId: "test:default",
+        feedId: "test:default",
         patch: { params: {} },
       },
     ])
@@ -330,7 +336,7 @@ describe("getRadarSuggestions", () => {
         {
           id: "test:parameterized",
           metadata: {
-            home: "https://example.com",
+            url: "https://example.com",
           },
           params: {
             topic: {
@@ -343,14 +349,14 @@ describe("getRadarSuggestions", () => {
         {
           id: "test:disabled",
           metadata: {
-            home: "https://example.com",
+            url: "https://example.com",
           },
           radar: [],
         },
         {
           id: "test:explicit",
           metadata: {
-            home: "https://example.com",
+            url: "https://example.com",
           },
           radar: [
             {
@@ -367,8 +373,12 @@ describe("getRadarSuggestions", () => {
     expect(getRadarSuggestions(
       { url: "https://example.com/articles/one" },
       [
-        { id: "test:invalid-home", metadata: { home: "not a url" } },
-        { id: "test:extension-home", metadata: { home: "chrome-extension://example/page.html" } },
+        { id: "test:invalid-home", metadata: {
+          url: "not a url",
+        } },
+        { id: "test:extension-home", metadata: {
+          url: "chrome-extension://example/page.html",
+        } },
       ],
     )).toEqual([])
   })
@@ -398,7 +408,7 @@ describe("getRadarSuggestions", () => {
           ],
         },
       ],
-    ).map(suggestion => suggestion.sourceId)).toEqual(["test:high", "test:low"])
+    ).map(suggestion => suggestion.feedId)).toEqual(["test:high", "test:low"])
   })
 
   it("orders simultaneous matches by query, path, and host granularity", () => {
@@ -440,7 +450,7 @@ describe("getRadarSuggestions", () => {
       ],
     )
 
-    expect(suggestions.map(suggestion => suggestion.sourceId)).toEqual([
+    expect(suggestions.map(suggestion => suggestion.feedId)).toEqual([
       "test:query",
       "test:exact",
       "test:specific-param",
@@ -561,7 +571,7 @@ describe("getRadarSuggestions", () => {
           }],
         },
       ],
-    ).map(suggestion => suggestion.sourceId)).toEqual([
+    ).map(suggestion => suggestion.feedId)).toEqual([
       "test:path-low-priority",
       "test:host-high-priority",
     ])
@@ -574,13 +584,13 @@ describe("getRadarSuggestions", () => {
         {
           id: "test:generic-one",
           metadata: {
-            home: "https://example.com",
+            url: "https://example.com",
           },
         },
         {
           id: "test:generic-two",
           metadata: {
-            home: "https://example.com/feed",
+            url: "https://example.com/feed",
           },
         },
         {
@@ -593,7 +603,7 @@ describe("getRadarSuggestions", () => {
           ],
         },
       ],
-    ).map(suggestion => suggestion.sourceId)).toEqual([
+    ).map(suggestion => suggestion.feedId)).toEqual([
       "test:ranking",
       "test:generic-one",
       "test:generic-two",
@@ -688,31 +698,33 @@ describe("getRadarSuggestions", () => {
 })
 
 it("preserves semantic title parts through Radar page extraction", () => {
-  const sources: Parameters<typeof getRadarSuggestions>[1] = [{
+  const feeds: Parameters<typeof getRadarSuggestions>[1] = [{
     id: "test:composed",
     radar: [{ id: "profile", match: { hosts: ["example.com"], paths: ["/user"] }, patch: { metadata: {
-      title: [{ field: "author.name", text: { select: "h1" } }, { text: "Latest" }],
+      name: { select: "h1" },
+      label: "Latest",
     } } }],
   }]
-  const matcher = createRadarMatcher(sources)
+  const matcher = createRadarMatcher(feeds)
   const context = { url: "https://example.com/user" }
   const queries = matcher.getPageQueries(context)
   expect(queries).toHaveLength(1)
   const pageSelections = { [getRadarPageQueryKey(queries[0]!)]: "Alice" }
-  expect(matcher.getSuggestions({ ...context, pageSelections })[0]?.patch.metadata?.title)
-    .toEqual([{ field: "author.name", text: "Alice" }, { text: "Latest" }])
+  expect(matcher.getSuggestions({ ...context, pageSelections })[0]?.patch.metadata)
+    .toMatchObject({ name: "Alice", label: "Latest" })
 })
 
 it("rejects Radar title parts without a generated value", () => {
-  const sources = [{
+  const feeds = [{
     id: "test:references",
     radar: [{ id: "profile", match: { hosts: ["example.com"], paths: ["/user"] }, patch: { metadata: {
-      title: [{ field: "author.name" }, "Latest"],
+      name: { template: { field: "author.name" } },
+      label: { template: "Latest" },
     } } }],
   }]
   const error = vi.spyOn(console, "error").mockImplementation(() => {})
   try {
-    const matcher = createRadarMatcher(sources as unknown as Parameters<typeof getRadarSuggestions>[1])
+    const matcher = createRadarMatcher(feeds as unknown as Parameters<typeof getRadarSuggestions>[1])
     expect(matcher.getSuggestions({ url: "https://example.com/user" })).toEqual([])
     expect(error).toHaveBeenCalled()
   } finally {

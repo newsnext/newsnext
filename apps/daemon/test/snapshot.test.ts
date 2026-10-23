@@ -21,7 +21,7 @@ it("snapshot includes committed WAL data, preserves source and refuses overwrite
     }
   }
   try {
-    await db.retain("worker", { fetchedAt: 1000, params: {}, result: { items: [{ url: "a", title: "新闻" }], source: { id: "test:feed", version: 1 } } })
+    await db.retain("worker", { fetchedAt: 1000, params: {}, result: { items: [{ url: "a", title: "新闻" }], feed: { id: "test:feed", version: 1 } } })
     await db.putCache("test", [{ key: "key", value: "from WAL" }])
     const before = await Promise.all(paths.map(digest))
     const copied = await snapshotDatabase(source, target)

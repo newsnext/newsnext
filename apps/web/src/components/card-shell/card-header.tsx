@@ -1,22 +1,22 @@
-import type { SourceTextPart } from "@newsnext/sdk/models"
+import type { FeedTextPart } from "@newsnext/sdk/models"
 import type { ComponentProps, ReactNode } from "react"
-import { sourceText } from "@newsnext/sdk/models"
 import { Button } from "@newsnext/ui/components/button"
 import { cn } from "@newsnext/ui/lib/utils"
-import { SourceIcon } from "@/components/card-shell/source-icon"
+import { FeedIcon } from "@/components/card-shell/feed-icon"
 import { useI18n } from "@/hooks/use-i18n"
+import { createCardPresentation } from "@/lib/card-presentation"
 
 export type CardDragHandleRef = (node: HTMLDivElement | null) => void
 
-interface CardHeaderProps {
+interface CardHeaderProps extends Pick<ComponentProps<typeof FeedIcon>, "onImageStatusChange"> {
   avatarSeed?: string
   badge?: string
   desc?: string
   home?: string
   icon?: string
-  providerTitle: string
+  sourceTitle: string
   title?: string
-  titleParts?: SourceTextPart[]
+  titleParts?: FeedTextPart[]
   actions: ReactNode
   dragHandleRef?: CardDragHandleRef
 }
@@ -41,13 +41,15 @@ export function CardHeader({
   desc,
   home,
   icon,
-  providerTitle,
+  sourceTitle,
   title,
   titleParts,
   actions,
   dragHandleRef,
+  onImageStatusChange,
 }: CardHeaderProps): React.JSX.Element {
-  const displayTitle = title || providerTitle
+  const displayTitle = title || sourceTitle
+  const { header } = createCardPresentation({ card: { name: displayTitle, titleParts, icon, badge } })
   const isDraggable = dragHandleRef !== undefined
   const { t } = useI18n()
   return (
@@ -65,12 +67,12 @@ export function CardHeader({
           variant="transparent"
           size="icon-sm"
           className="shrink-0 cursor-auto rounded-full transition-transform hover:scale-105"
-          title={providerTitle}
+          title={sourceTitle}
           onClick={home ? () => window.open(home, "_blank") : undefined}
         >
-          <SourceIcon avatarSeed={avatarSeed ?? providerTitle} badge={badge} icon={icon} size="default" title={displayTitle} />
+          <FeedIcon avatarSeed={avatarSeed ?? sourceTitle} badge={header.badge} icon={header.icon} size="default" title={header.name} onImageStatusChange={onImageStatusChange} />
         </Button>
-        <span title={desc} className="min-w-0 flex-1 truncate text-base font-bold">{sourceText(titleParts?.length ? titleParts : displayTitle)}</span>
+        <span title={desc} className="min-w-0 flex-1 truncate text-base font-bold">{header.name}</span>
       </div>
       <div data-card-drag-excluded className="flex shrink-0 cursor-auto items-center gap-1 text-theme-400" onClick={event => event.stopPropagation()}>
         {actions}

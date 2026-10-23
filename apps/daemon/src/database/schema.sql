@@ -1,26 +1,26 @@
--- Schema-v20 baseline for initializing new databases; maintained by this CLI.
+-- Schema-v21 baseline for initializing new databases; maintained by this CLI.
 CREATE TABLE schema_metadata (id INTEGER PRIMARY KEY NOT NULL CHECK(id = 1), version INTEGER NOT NULL, created_at INTEGER NOT NULL);
 
     CREATE TABLE history_datasets (
         id TEXT PRIMARY KEY NOT NULL,
         worker_id TEXT NOT NULL,
+        feed_id TEXT NOT NULL,
+        feed_version INTEGER NOT NULL,
         source_id TEXT NOT NULL,
-        source_version INTEGER NOT NULL,
-        provider_id TEXT NOT NULL,
         params_json TEXT NOT NULL,
         last_observed_at INTEGER NOT NULL,
         observation_count INTEGER NOT NULL DEFAULT 0,
-        UNIQUE (worker_id, source_id, source_version, params_json)
+        UNIQUE (worker_id, feed_id, feed_version, params_json)
     );
 
     CREATE INDEX history_datasets_page
         ON history_datasets (last_observed_at DESC, id);
-    CREATE INDEX history_datasets_source
+    CREATE INDEX history_datasets_feed
         ON history_datasets (
-            worker_id, source_id, source_version, last_observed_at DESC, id
+            worker_id, feed_id, feed_version, last_observed_at DESC, id
         );
-    CREATE INDEX history_datasets_provider
-        ON history_datasets (provider_id, last_observed_at DESC, id);
+    CREATE INDEX history_datasets_source
+        ON history_datasets (source_id, last_observed_at DESC, id);
 
     CREATE TABLE collection_policies (
         stream_key TEXT PRIMARY KEY NOT NULL,
@@ -33,9 +33,9 @@ CREATE TABLE schema_metadata (id INTEGER PRIMARY KEY NOT NULL CHECK(id = 1), ver
 
 CREATE TABLE history_items (
     id INTEGER PRIMARY KEY,
-    provider_id TEXT NOT NULL,
+    source_id TEXT NOT NULL,
     url TEXT NOT NULL,
-    UNIQUE (provider_id, url)
+    UNIQUE (source_id, url)
 );
 
 CREATE TABLE history_contents (
@@ -80,7 +80,7 @@ CREATE TABLE history_observations (
     id INTEGER PRIMARY KEY,
     dataset_id TEXT NOT NULL REFERENCES history_datasets(id) ON DELETE CASCADE,
     observed_at INTEGER NOT NULL,
-    source_version INTEGER NOT NULL,
+    feed_version INTEGER NOT NULL,
     kind TEXT NOT NULL CHECK (kind IN ('list', 'ranking', 'timeline')),
     metadata_json TEXT,
     snapshot_id INTEGER NOT NULL REFERENCES history_snapshots(id),

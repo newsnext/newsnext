@@ -1,13 +1,13 @@
-import type { HtmlFieldConfig, SourceRadarRule } from "@newsnext/sdk/models"
-import { isSourcePresentationMetadataKey, isSourcePresentationType } from "@newsnext/sdk/models"
+import type { FeedRadarRule, HtmlFieldConfig } from "@newsnext/sdk/models"
+import { isFeedMetadataKey, isFeedPresentationType } from "@newsnext/sdk/models"
 import { firstJsonSchemaIssue, radarPageParamDefinition } from "@newsnext/sdk/schemas"
-import { isSourceTextField } from "@newsnext/shared/utils"
+import { informationFieldEntries } from "@newsnext/shared/utils"
 import { validateFieldTransforms } from "./field-transforms"
-import { SOURCE_REGISTRY_LIMITS } from "./limits"
-import { compileSourceTemplate, isTemplate } from "./template"
+import { FEED_LIMITS } from "./limits"
+import { compileFeedTemplate, isTemplate } from "./template"
 
 export function validateRadarRules(
-  rules: SourceRadarRule[] | undefined,
+  rules: FeedRadarRule[] | undefined,
   location: string,
 ): void {
   rules?.forEach((rule, index) => {
@@ -19,38 +19,30 @@ export function validateRadarRules(
     for (const [key, template] of Object.entries(rule.patch?.params ?? {})) {
       const paramLocation = `${patchLocation}.params.${key}`
       if (typeof template === "string") {
-        compileSourceTemplate(template, { location: paramLocation, slot: "radarParams" })
+        compileFeedTemplate(template, { location: paramLocation, slot: "radarParams" })
       } else {
         const issue = firstJsonSchemaIssue(radarPageParamDefinition, template)
         if (issue) throw new TypeError(`${paramLocation}${issue.instancePath}: ${issue.message}`)
       }
     }
     for (const [key, field] of Object.entries(rule.patch?.metadata ?? {})) {
-      if (!isSourcePresentationMetadataKey(key)) {
+      if (!isFeedMetadataKey(key)) {
         throw new TypeError(`${patchLocation}.metadata.${key} is not supported`)
       }
       if (field === undefined) continue
       const fieldLocation = `${patchLocation}.metadata.${key}`
-      if (Array.isArray(field)) {
-        if (key !== "title" || field.length > 32) throw new TypeError(`${fieldLocation} must be a title with at most 32 parts`)
-        field.forEach((part, index) => {
-          if (typeof part === "string") {
-            compileSourceTemplate(part, { location: `${fieldLocation}.${index}`, slot: "radarMetadata" })
-            return
-          }
-          if (!part || typeof part !== "object" || Object.keys(part).some(key => key !== "field" && key !== "text")
-            || (part.field !== undefined && !isSourceTextField(part.field))
-            || part.text === undefined) {
-            throw new TypeError(`${fieldLocation}.${index} is not a text part`)
-          }
-          if (typeof part.text === "string") compileSourceTemplate(part.text, { location: `${fieldLocation}.${index}.text`, slot: "radarMetadata" })
-          else validateRadarHtmlField(part.text, `${fieldLocation}.${index}.text`)
-        })
-      } else if (typeof field === "string") {
-        if (key === "type" && !isTemplate(field) && !isSourcePresentationType(field)) {
+      if (key === "info") {
+        for (const entry of informationFieldEntries<unknown>(key, field)) {
+          if (typeof entry.field === "string") compileFeedTemplate(entry.field, { location: `${patchLocation}.metadata.${entry.path.join(".")}`, slot: "radarMetadata" })
+          else validateRadarHtmlField(entry.field, `${patchLocation}.metadata.${entry.path.join(".")}`)
+        }
+        continue
+      }
+      if (typeof field === "string") {
+        if (key === "type" && !isTemplate(field) && !isFeedPresentationType(field)) {
           throw new TypeError(`${fieldLocation} must be "list" or "ranking"`)
         }
-        compileSourceTemplate(field, {
+        compileFeedTemplate(field, {
           location: fieldLocation,
           slot: "radarMetadata",
         })
@@ -165,7 +157,7 @@ function validateRadarHtmlField(
       || selectors.length === 0
       || selectors.some(selector =>
         typeof selector !== "string"
-        || selector.length > SOURCE_REGISTRY_LIMITS.maxRadarFieldSelectorLength,
+        || selector.length > FEED_LIMITS.maxRadarFieldSelectorLength,
       )
     )
   ) {
@@ -180,7 +172,7 @@ function validateRadarHtmlField(
     && (
       typeof field.attr !== "string"
       || !field.attr.trim()
-      || field.attr.length > SOURCE_REGISTRY_LIMITS.maxRadarFieldAttributeLength
+      || field.attr.length > FEED_LIMITS.maxRadarFieldAttributeLength
       || !/^[\w:.-]+$/.test(field.attr)
     )
   ) {
@@ -206,7 +198,7 @@ function validateRadarHtmlField(
     if (typeof field.template !== "string") {
       throw new TypeError(`${location}.template must be a string`)
     }
-    compileSourceTemplate(field.template, {
+    compileFeedTemplate(field.template, {
       location: `${location}.template`,
       slot: "field",
     })
@@ -236,7 +228,7 @@ function validateRadarTraversals(
         selector !== undefined
         && (
           typeof selector !== "string"
-          || selector.length > SOURCE_REGISTRY_LIMITS.maxRadarFieldSelectorLength
+          || selector.length > FEED_LIMITS.maxRadarFieldSelectorLength
         )
       )
     ) {

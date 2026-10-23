@@ -1,4 +1,4 @@
-import { SOURCE_HOST_REQUEST_INTERVAL_MS } from "@newsnext/shared/constants"
+import { FEED_HOST_REQUEST_INTERVAL_MS } from "@newsnext/shared/constants"
 import PQueue from "p-queue"
 
 const hostQueues = new Map<string, PQueue>()
@@ -14,7 +14,7 @@ function getHostQueue(hostname: string): PQueue {
     // WHY: serialize per-host with a spacing interval; parallel bursts trigger rate limits / IP bans on source sites.
     // WHY: queues live for the runtime lifetime; dropping an idle queue would let the next request skip the spacing window.
     concurrency: 1,
-    interval: SOURCE_HOST_REQUEST_INTERVAL_MS,
+    interval: FEED_HOST_REQUEST_INTERVAL_MS,
     intervalCap: 1,
     strict: true,
   })

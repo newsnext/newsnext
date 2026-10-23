@@ -8,8 +8,8 @@ function createData(): ApplicationData {
     boardOrder: ["reading"],
     boards: { reading: { color: "blue", createdAt: 1, layer: "now", name: "Reading", nowLayer: { liveCards: ["second", "first"] }, nextLayer: { liveWidgets: ["widget"] } } },
     liveCards: {
-      first: { createdAt: 1, patch: {}, provider: { color: "blue", title: "RSS" }, sourceId: "rss:first", workerId: "worker" },
-      second: { createdAt: 2, patch: {}, provider: { color: "blue", title: "RSS" }, sourceId: "rss:second", workerId: "worker" },
+      first: { createdAt: 1, patch: {}, source: { color: "blue", title: "RSS" }, feedId: "rss:first", workerId: "worker" },
+      second: { createdAt: 2, patch: {}, source: { color: "blue", title: "RSS" }, feedId: "rss:second", workerId: "worker" },
     },
     liveWidgets: { widget: { dataScope: { type: "board" }, layout: { height: 2, width: 2 }, insightId: "snake" } },
   }
@@ -21,7 +21,7 @@ describe("application queries", () => {
     expect(listBoardLiveCardsQuery(createData(), { boardId: "reading" }).map(card => card.cardId)).toEqual(["second", "first"])
   })
   it("looks entities up directly by ID", () => {
-    expect(getLiveCardQuery(createData(), { cardId: "first" }).sourceId).toBe("rss:first")
+    expect(getLiveCardQuery(createData(), { cardId: "first" }).feedId).toBe("rss:first")
     expect(getBoardLiveWidgetQuery(createData(), { boardId: "reading", liveWidgetId: "widget" }).insightId).toBe("snake")
     expect(listAllLiveWidgetsQuery(createData())[0]?.boardId).toBe("reading")
   })

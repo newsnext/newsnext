@@ -1,35 +1,34 @@
-import type { SourceDescriptor } from "@/typings/source"
-import { sourceText } from "@newsnext/sdk/models"
+import type { FeedDescriptor } from "@/typings/feed"
 import { Button } from "@newsnext/ui/components/button"
 import { Input } from "@newsnext/ui/components/input"
 import { overlayScrollbarsRef } from "@newsnext/ui/hooks/use-overlay-scrollbars"
 import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
-import { SourceIcon } from "@/components/card-shell/source-icon"
+import { FeedIcon } from "@/components/card-shell/feed-icon"
 import { ConfigSection } from "@/components/common/config-section"
+import { useFeedIcon } from "@/hooks/use-feed-icon"
 import { useI18n } from "@/hooks/use-i18n"
-import { useSourceIcon } from "@/hooks/use-source-icon"
 import { actions } from "@/lib/actions"
 
-export function SourcesSettings(): React.JSX.Element {
+export function FeedsSettings(): React.JSX.Element {
   const { t } = useI18n()
   const [search, setSearch] = useState("")
   const catalog = useQuery({
-    queryKey: ["source-catalog"],
-    queryFn: () => actions.source.list(),
+    queryKey: ["feed-catalog"],
+    queryFn: () => actions.feed.list(),
     networkMode: "always",
   })
   const query = search.trim().toLowerCase()
-  const availableSources = catalog.data ?? []
-  const sources = query
-    ? availableSources.filter(source => [
-        source.id,
-        source.provider.title,
-        sourceText(source.metadata.title),
-        source.metadata.badge,
-        source.metadata.desc,
+  const availableFeeds = catalog.data ?? []
+  const feeds = query
+    ? availableFeeds.filter(feed => [
+        feed.id,
+        feed.source.title,
+        feed.metadata.name,
+        feed.metadata.icon,
+        feed.metadata.description,
       ].some(value => value?.toLowerCase().includes(query)))
-    : availableSources
+    : availableFeeds
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -39,15 +38,15 @@ export function SourcesSettings(): React.JSX.Element {
         description={t("sourcesDescription")}
         titleAccessory={catalog.data && (
           <span className="text-xs font-normal text-muted-foreground" role="status">
-            {t("sourceCount", { count: sources.length, total: catalog.data.length })}
+            {t("feedCount", { count: feeds.length, total: catalog.data.length })}
           </span>
         )}
         surface={false}
       >
         <Input
           type="search"
-          aria-label={t("searchSources")}
-          placeholder={t("searchSources")}
+          aria-label={t("searchFeeds")}
+          placeholder={t("searchFeeds")}
           value={search}
           onChange={event => setSearch(event.target.value)}
         />
@@ -61,21 +60,21 @@ export function SourcesSettings(): React.JSX.Element {
         className="mt-3 min-h-0 flex-1 transform-gpu overflow-y-auto pr-6.5 pb-6.5 pl-4 sm:pr-8.5 sm:pb-8.5 sm:pl-6"
       >
         {catalog.isPending
-          ? <p role="status" className="px-2.5 py-4 text-sm text-muted-foreground">{t("loadingSources")}</p>
+          ? <p role="status" className="px-2.5 py-4 text-sm text-muted-foreground">{t("loadingFeeds")}</p>
           : catalog.isError
             ? (
                 <div role="alert" className="space-y-2 px-2.5 py-4">
-                  <p className="text-sm text-destructive">{t("loadSourcesFailed")}</p>
+                  <p className="text-sm text-destructive">{t("loadFeedsFailed")}</p>
                   <Button size="sm" variant="outline" disabled={catalog.isFetching} onClick={() => void catalog.refetch()}>
                     {t("retry")}
                   </Button>
                 </div>
               )
-            : sources.length === 0
-              ? <p role="status" className="px-2.5 py-4 text-sm text-muted-foreground">{t("noSourcesFound")}</p>
+            : feeds.length === 0
+              ? <p role="status" className="px-2.5 py-4 text-sm text-muted-foreground">{t("noFeedsFound")}</p>
               : (
                   <ul className="divide-y divide-border/50">
-                    {sources.map(source => <SourceRow key={source.id} source={source} />)}
+                    {feeds.map(feed => <FeedRow key={feed.id} feed={feed} />)}
                   </ul>
                 )}
       </div>
@@ -83,21 +82,21 @@ export function SourcesSettings(): React.JSX.Element {
   )
 }
 
-function SourceRow({ source }: { source: SourceDescriptor }): React.JSX.Element {
-  const icon = useSourceIcon(source)
-  const title = sourceText(source.metadata.title) || source.provider.title
+function FeedRow({ feed }: { feed: FeedDescriptor }): React.JSX.Element {
+  const icon = useFeedIcon(feed)
+  const title = feed.metadata.name || feed.source.title
 
   return (
     <li className="flex min-w-0 gap-3 px-2.5 py-3">
-      <SourceIcon icon={icon} title={source.provider.title} color={source.provider.color} size="sm" />
+      <FeedIcon icon={icon} title={feed.source.title} color={feed.source.color} size="sm" />
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
           <span className="wrap-anywhere font-medium">{title}</span>
-          {source.metadata.badge && <span className="text-xs text-muted-foreground">{source.metadata.badge}</span>}
+          {feed.metadata.label && <span className="text-xs text-muted-foreground">{feed.metadata.label}</span>}
         </div>
-        {title !== source.provider.title && <p className="text-xs text-muted-foreground">{source.provider.title}</p>}
-        {source.metadata.desc && <p className="wrap-anywhere text-xs text-muted-foreground">{source.metadata.desc}</p>}
-        <p className="wrap-anywhere font-mono text-xs text-muted-foreground">{source.id}</p>
+        {title !== feed.source.title && <p className="text-xs text-muted-foreground">{feed.source.title}</p>}
+        {feed.metadata.description && <p className="wrap-anywhere text-xs text-muted-foreground">{feed.metadata.description}</p>}
+        <p className="wrap-anywhere font-mono text-xs text-muted-foreground">{feed.id}</p>
       </div>
     </li>
   )

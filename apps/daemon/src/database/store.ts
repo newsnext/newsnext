@@ -7,7 +7,7 @@ import { existsSync } from "node:fs"
 import { and, asc, eq, gte, inArray, isNotNull, lte, min, notLike, sql } from "drizzle-orm"
 import { canonicalJson, safeInteger } from "../identity.ts"
 import { acquireWriter, connect, initializeHistory, SCHEMA_VERSION, writeTransaction } from "./connection.ts"
-import { queryHistory, retainSourceLoad } from "./history.ts"
+import { queryHistory, retainFeedLoad } from "./history.ts"
 import { cachePath } from "./paths.ts"
 import { searchHistory } from "./search.ts"
 import { cacheEntries, collectionBindings, collectionPolicies, contents, datasets, items, observations, schemaMetadata, searchItems, snapshotItems } from "./tables.ts"
@@ -70,7 +70,7 @@ export class DatabaseStore {
 
   retain(workerId: string, load: RetainedLoad) {
     if (this.readonly) throw new Error("Database is read-only")
-    return writeTransaction(this.history.client, db => retainSourceLoad(db, workerId, load))
+    return writeTransaction(this.history.client, db => retainFeedLoad(db, workerId, load))
   }
 
   search(cards: WorkspaceLiveCard[], query: Search) {
@@ -84,7 +84,7 @@ export class DatabaseStore {
     return db.select({
       observedAt: observations.observedAt,
       position: min(sql<number>`CASE WHEN ${items.id} IS NOT NULL THEN ${snapshotItems.position} END`).mapWith(Number),
-    }).from(datasets).innerJoin(observations, eq(observations.datasetId, datasets.id)).leftJoin(snapshotItems, eq(snapshotItems.snapshotId, observations.snapshotId)).leftJoin(contents, eq(contents.id, snapshotItems.contentId)).leftJoin(items, and(eq(items.id, contents.itemId), eq(items.providerId, datasets.providerId), eq(items.url, url))).where(and(eq(datasets.workerId, card.historyWorkerId ?? card.workerId), eq(datasets.sourceId, card.sourceId), eq(datasets.sourceVersion, version), eq(datasets.paramsJson, canonicalJson(params)), eq(observations.kind, "ranking"), gte(observations.observedAt, since))).groupBy(observations.id).orderBy(asc(observations.observedAt)).all()
+    }).from(datasets).innerJoin(observations, eq(observations.datasetId, datasets.id)).leftJoin(snapshotItems, eq(snapshotItems.snapshotId, observations.snapshotId)).leftJoin(contents, eq(contents.id, snapshotItems.contentId)).leftJoin(items, and(eq(items.id, contents.itemId), eq(items.sourceId, datasets.sourceId), eq(items.url, url))).where(and(eq(datasets.workerId, card.historyWorkerId ?? card.workerId), eq(datasets.feedId, card.feedId), eq(datasets.feedVersion, version), eq(datasets.paramsJson, canonicalJson(params)), eq(observations.kind, "ranking"), gte(observations.observedAt, since))).groupBy(observations.id).orderBy(asc(observations.observedAt)).all()
   }
 
   collectionState() {
@@ -92,7 +92,7 @@ export class DatabaseStore {
   }
 
   datasetCounts() {
-    return this.history.db.select({ workerId: datasets.workerId, sourceId: datasets.sourceId, sourceVersion: datasets.sourceVersion, paramsJson: datasets.paramsJson, observationCount: datasets.observationCount }).from(datasets).all()
+    return this.history.db.select({ workerId: datasets.workerId, feedId: datasets.feedId, feedVersion: datasets.feedVersion, paramsJson: datasets.paramsJson, observationCount: datasets.observationCount }).from(datasets).all()
   }
 
   saveCollection(policies: Map<string, Json>, bindings: Map<string, string>) {

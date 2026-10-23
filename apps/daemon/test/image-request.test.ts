@@ -1,8 +1,8 @@
-import type { SourceRequestRule } from "@newsnext/sdk/models"
+import type { FeedRequestRule } from "@newsnext/sdk/models"
 import { describe, expect, it } from "vitest"
 import { imageRequestHeaders } from "../src/image-request.ts"
 
-const rule: SourceRequestRule = {
+const rule: FeedRequestRule = {
   action: { type: "modifyHeaders", requestHeaders: [{ header: "User-Agent", operation: "set", value: "CoolMarket" }] },
   condition: { requestDomains: ["image.coolapk.com"], resourceTypes: ["image", "xmlhttprequest"] },
 }
@@ -28,11 +28,11 @@ describe("imageRequestHeaders", () => {
       { ...rule.condition, resourceTypes: ["xmlhttprequest"] },
       { ...rule.condition, urlFilter: "/only-this-path" },
       { ...rule.condition, initiatorDomains: ["extension-id"] },
-    ] satisfies SourceRequestRule["condition"][])
+    ] satisfies FeedRequestRule["condition"][])
       expect([...imageRequestHeaders(new URL("https://image.coolapk.com/a.png"), [{ ...rule, condition }])]).toEqual([])
   })
   it("preserves higher-priority header decisions and deduplicates appends", () => {
-    const high: SourceRequestRule = { ...rule, priority: 2, action: { type: "modifyHeaders", requestHeaders: [
+    const high: FeedRequestRule = { ...rule, priority: 2, action: { type: "modifyHeaders", requestHeaders: [
       { header: "User-Agent", operation: "set", value: "Preferred" },
       { header: "Referer", operation: "remove" },
       { header: "Accept", operation: "append", value: "image/*" },

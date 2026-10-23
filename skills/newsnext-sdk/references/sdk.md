@@ -46,9 +46,9 @@ already sent to the Worker.
 
 Each capability can be installed without a plugin. Place Actions in
 `~/.config/newsnext/actions/<action-id>/`, Insights in
-`~/.config/newsnext/insights/<insight-id>/`, and Source providers in
-`~/.config/newsnext/sources/`. Sources accept `<provider-id>.json`, `.js`, `.mjs`,
-or `<provider-id>/index.js` / `index.mjs`. JavaScript requires Bun 1.4.0+;
+`~/.config/newsnext/insights/<insight-id>/`, and Sources in
+`~/.config/newsnext/sources/`. Sources accept `<source-id>.json`, `.js`, `.mjs`,
+or `<source-id>/index.js` / `index.mjs`. JavaScript requires Bun 1.4.0+;
 modules load directly without a build step. Relative imports and installed npm
 dependencies use Bun resolution; `@newsnext/sdk/source` imports resolve to
 the host's built-in library. Insight and Action modules can import
@@ -87,7 +87,7 @@ Place each plugin in `~/.config/newsnext/plugins/<plugin-id>/` (or
 
 The loader discovers capabilities by convention. A plugin can contain any
 nonempty combination of `actions/<action-name>/`, `insights/<insight-id>/`, and
-`sources/` using the same JSON/JavaScript Provider formats. Adding one does not
+`sources/` using the same JSON/JavaScript Source formats. Adding one does not
 require editing `plugin.json`.
 Each Action owns its metadata and module. For `greet`, add
 `actions/greet/action.json`:
@@ -101,10 +101,10 @@ Each Action owns its metadata and module. For `greet`, add
 ```
 
 Insight files use their existing format under `insights/<insight-id>/`. A plugin
-bundles the same formats used by standalone capabilities. Source priority is
-standalone local Provider, then plugin Provider. A higher
-priority Provider replaces the whole lower priority Provider; removing it
-restores the next available definition. Local Source changes reload live.
+bundles the same formats used by standalone capabilities. Feed priority is
+standalone local Source, then plugin Source. A higher
+priority Source replaces the whole lower priority Source; removing it
+restores the next available definition. Local Feed changes reload live.
 
 `actions/greet/index.mjs`:
 
@@ -151,7 +151,7 @@ LiveCards may have optional `initialMetadata`: automatic defaults generated at
 creation, such as Radar discoveries or OPML titles. Pass it to `liveCard.create`
 or each card in `board.create`. Keep explicit user settings in `patch.metadata`.
 Presentation resolves each field from user overrides, then loader metadata,
-then initial metadata, then Source defaults. Initial metadata is persisted with
+then initial metadata, then Feed defaults. Initial metadata is persisted with
 the card independently of result caches. Resetting metadata removes only user
 overrides; changing or resetting query parameters clears initial metadata tied
 to the old query.
@@ -175,7 +175,7 @@ return {
 }
 ```
 
-LiveCard data loads the saved Source through its owning Worker and existing
+LiveCard data loads the saved Feed through its owning Worker and existing
 protection cache. Its response contains `result`, `params`, `fetchedAt`, `loadedAt`,
 and `fetchProtected`. Missing cards or unavailable Workers fail through the router.
 Configuration is available separately through `client.actions.liveCard.get`.
@@ -188,7 +188,7 @@ copies cookies or secrets between browsers. A connected binding cannot be
 replaced by this recovery Action.
 LiveWidget data returns `{ queries, refreshedAt, errors }`, supports arbitrary
 named JSON results, and needs neither a Board placement nor a view. `cardIds` is
-an explicit input scope; refreshing a LiveWidget does not refresh its Sources.
+an explicit input scope; refreshing a LiveWidget does not refresh its Feeds.
 `liveWidgets.readSnapshot` returns the latest matching result or `null` without
 running the Insight data pipeline.
 
@@ -254,10 +254,10 @@ summary, and body fields. Results default to newest first and URL deduplication.
 `nextCursor` back as `cursor` while `hasMore` is true.
 
 ```ts
-const datasets = await client.history.datasets({ sourceId: "weibo:hot-search" })
+const datasets = await client.history.datasets({ feedId: "weibo:hot-search" })
 const candidates = datasets.filter(dataset => dataset.params.type === "search")
 const dataset = candidates.length === 1 ? candidates[0] : undefined
-if (!dataset) throw new Error("Select a dataset by Worker and Source version")
+if (!dataset) throw new Error("Select a dataset by Worker and Feed version")
 
 const titles = new Set()
 for await (const snapshot of client.history.export({
@@ -274,7 +274,7 @@ return { datasetId: dataset.id, uniqueTitleCount: titles.size }
 
 - Metadata: `datasets(filter)` collects all pages; `datasetPage(query)`
   exposes explicit `cursor` / `limit` pagination. Filters are `workerId`,
-  `providerId`, `sourceId` (full qualified ID), and `sourceVersion`.
+  `sourceId`, `feedId` (full qualified ID), and `feedVersion`.
 - Observations: `observations(query)` returns one metadata page with
   completeness diagnostics; `get(datasetId, observedAt)` returns one exact
   reconstructed observation; `compare(query)` returns additions, missing items,
@@ -291,30 +291,30 @@ An omitted export upper bound is fixed from the dataset's latest timestamp on th
 first page. Exports are not transactional snapshots: late/backfilled observations
 can still change earlier intervals. Dataset discovery is also a live listing.
 
-Observation items contain `identity: { providerId, url }`, `position` and `value`.
+Observation items contain `identity: { sourceId, url }`, `position` and `value`.
 Positions represent retained list order. Do not treat ranking as a numeric heat
 score, or count repeated appearances as distinct topics.
 
-## Source execution, fetch and Actions
+## Feed execution, fetch and Actions
 
 ```ts
 const result = await client.run({
-  sourceId: "weibo:hot-search",
+  feedId: "weibo:hot-search",
   params: { type: "search" },
 })
 return { execution: result.execution, itemCount: result.data.length }
 ```
 
-Source callbacks and Actions execute in the daemon. `ctx.fetch` delegates to the
+Feed callbacks and Actions execute in the daemon. `ctx.fetch` delegates to the
 browser session by default. Radar previews use the popup's issuing browser, and
 created cards retain that browser for later execution and collection. A bound
 browser disconnecting never causes a switch to another session. Local callbacks
 may replace `ctx.fetch` with native Bun fetch for special requests. Direct SDK
-Source development calls without a popup context select an active browser Worker. Workspace
+Feed development calls without a popup context select an active browser Worker. Workspace
 data is owned by the daemon and shared by every connected Web client.
-`run` accepts a registered Source, or `{ providerId, provider, sourceId, params?,
-debug?, useProviderSecrets? }` for an in-memory provider. Provider JSON is not read
-from a path by the SDK. `fetch` accepts the Source `context.fetch` request shape
+`run` accepts a registered Feed, or `{ sourceId, source, feedId, params?,
+debug?, useSourceSecrets? }` for an in-memory source. Source JSON is not read
+from a path by the SDK. `fetch` accepts the Feed `context.fetch` request shape
 (URL, method, header pairs, string body or JSON, search params, retry limit,
 redirect, credentials, and per-attempt timeout) and shares its timeout, GET retry
 policy, and hostname queue. HTTP errors reject and the response carries the final
@@ -328,8 +328,8 @@ uses the static contract. `actions.list()` remains available for runtime diagnos
 it is not required before calling an Action. Actions are callable through both the
 CLI and Web UI. Mutating Actions require the same user authorization as terminal
 commands. `NewsNextError.code` preserves structured daemon/Worker errors.
-`SOURCE_LOGIN_REQUIRED` errors also carry `loginUrl`; Source lookup errors retain
-`SOURCE_NOT_FOUND`, `PROVIDER_NOT_FOUND`, or `INVALID_FORMAT`.
+`FEED_LOGIN_REQUIRED` errors also carry `loginUrl`; Feed lookup errors retain
+`FEED_NOT_FOUND`, `PROVIDER_NOT_FOUND`, or `INVALID_FORMAT`.
 Other transport failures may also be native process or stream errors.
 
 ### Updating an existing Board
@@ -353,7 +353,7 @@ The same typed client exposes `card`, `source`, `nowLayer`, `nextLayer`,
 `ActionInput<Name>`, and `ActionResult<Name>` are also exported by the SDK root.
 All Actions are exposed, though dynamic data such as Insight snapshots may still
 have an `unknown` result type. Browser-dependent operations require a connected
-extension; Source resolution and execution run in the daemon; only browser environment operations are delegated to the extension.
+extension; Feed resolution and execution run in the daemon; only browser environment operations are delegated to the extension.
 
 ## Web and widget clients
 
@@ -372,10 +372,10 @@ producers, parameters, and validation without additional files.
 Public SDK entrypoints are the root client, `/runtime` (injected transport),
 `/widget` (Insight iframe client), `/actions`, `/actions/client`, `/models`,
 `/schemas`, `/source`, and `/analytics`. Use `/widget` explicitly in custom
-Insight pages. Source authors import `ProviderConfig`, `SourceConfig` and Loader
+Insight pages. Feed authors import `SourceConfig`, `FeedConfig` and Loader
 types from `@newsnext/sdk/source`.
 
-The SDK does not expose Provider compilation, executable catalogs, local Worker
+The SDK does not expose Source compilation, executable catalogs, local Worker
 bridges, Native Messaging or internal UI events. Those belong to the private
-Source engine, internal contracts and daemon. Public clients request execution
+Feed engine, internal contracts and daemon. Public clients request execution
 through Actions; they do not embed the execution engine.

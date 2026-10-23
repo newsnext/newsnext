@@ -1,7 +1,7 @@
 const REGEX_INPUT_LIMIT = 20_000
 const REGEX_PATTERN_LIMIT = 500
 
-export function compileSourceRegex(pattern: string, flags = ""): RegExp {
+export function compileFeedRegex(pattern: string, flags = ""): RegExp {
   if (!pattern) {
     throw new Error("A regex pattern cannot be empty")
   }
@@ -20,7 +20,7 @@ export function compileSourceRegex(pattern: string, flags = ""): RegExp {
   }
 }
 
-export function validateSourceRegexInput(input: string): void {
+export function validateFeedRegexInput(input: string): void {
   if (input.length > REGEX_INPUT_LIMIT) {
     throw new Error(`A regex input cannot exceed ${REGEX_INPUT_LIMIT} characters`)
   }

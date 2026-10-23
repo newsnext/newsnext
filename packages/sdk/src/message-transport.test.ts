@@ -2,19 +2,19 @@ import { expect, it, vi } from "vitest"
 import { streamMessages } from "./message-transport"
 import { NewsNextError } from "./protocol"
 
-it("preserves Source login metadata and closes the Widget connection on failure", async () => {
+it("preserves Feed login metadata and closes the Widget connection on failure", async () => {
   vi.stubGlobal("window", new EventTarget())
   const close = vi.fn()
   try {
     const stream = streamMessages({ method: "actions.execute" }, {}, (_payload, receive) => ({
       send: (message) => {
-        if (message.type === "next") receive({ version: 1, type: "error", error: { code: "SOURCE_LOGIN_REQUIRED", message: "Sign in", loginUrl: "https://example.com/login" } })
+        if (message.type === "next") receive({ version: 1, type: "error", error: { code: "FEED_LOGIN_REQUIRED", message: "Sign in", loginUrl: "https://example.com/login" } })
       },
       close,
     }))
     const error = await stream.next().catch(error => error)
     expect(error).toBeInstanceOf(NewsNextError)
-    expect(error).toMatchObject({ code: "SOURCE_LOGIN_REQUIRED", loginUrl: "https://example.com/login" })
+    expect(error).toMatchObject({ code: "FEED_LOGIN_REQUIRED", loginUrl: "https://example.com/login" })
     expect(close).toHaveBeenCalledOnce()
   } finally {
     vi.unstubAllGlobals()

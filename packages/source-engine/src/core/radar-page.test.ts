@@ -1,10 +1,10 @@
-import type { SourceRadarPageParam } from "@newsnext/sdk/models"
+import type { FeedRadarPageParam } from "@newsnext/sdk/models"
 import { describe, expect, it } from "vitest"
-import { resolveProvider } from "../provider/provider"
-import { toSourceDescriptor } from "../request"
+import { toFeedDescriptor } from "../request"
+import { resolveSource } from "../source/source"
 import { resolveRadarPageParamValue } from "./radar-page"
 
-const selected: SourceRadarPageParam = {
+const selected: FeedRadarPageParam = {
   type: "selected",
   select: ".tabs a",
   active: ".active",
@@ -22,7 +22,7 @@ describe("portable Radar parameters", () => {
   })
 
   it("decodes URL query values with a bounded number of passes", () => {
-    const query: SourceRadarPageParam = { type: "query", key: "keyword", decode: 2 }
+    const query: FeedRadarPageParam = { type: "query", key: "keyword", decode: 2 }
     expect(resolveRadarPageParamValue(query, "%25E6%25B8%25B8%25E6%2588%258F")).toBe("游戏")
     expect(resolveRadarPageParamValue(query, "100% invalid")).toBe("100% invalid")
     expect(resolveRadarPageParamValue(query, "")).toBeUndefined()
@@ -30,7 +30,7 @@ describe("portable Radar parameters", () => {
   })
 
   it("formats epoch values in the requested time zone", () => {
-    const query: SourceRadarPageParam = { type: "query", key: "start", timestamp: { unit: "seconds", timezone: "Asia/Shanghai" } }
+    const query: FeedRadarPageParam = { type: "query", key: "start", timestamp: { unit: "seconds", timezone: "Asia/Shanghai" } }
     const timestamp = Date.parse("2026-01-01T20:00:00Z")
     expect(resolveRadarPageParamValue(query, String(timestamp / 1000))).toBe("2026-01-02")
     expect(resolveRadarPageParamValue({ ...query, timestamp: { unit: "milliseconds", timezone: "UTC" } }, String(timestamp))).toBe("2026-01-01")
@@ -38,7 +38,7 @@ describe("portable Radar parameters", () => {
   })
 
   it("maps inclusive date ranges and omits invalid boundaries", () => {
-    const query: SourceRadarPageParam = { type: "date-range", start: "start", end: "end", ranges: { 1: "day", 7: "week", 180: "halfyear" }, other: "custom" }
+    const query: FeedRadarPageParam = { type: "date-range", start: "start", end: "end", ranges: { 1: "day", 7: "week", 180: "halfyear" }, other: "custom" }
     for (const [days, value] of [[1, "day"], [7, "week"], [180, "halfyear"], [3, "custom"]] as const) {
       expect(resolveRadarPageParamValue(query, { start: "100000", end: String(100000 + (days - 1) * 86400) })).toBe(value)
     }
@@ -47,26 +47,26 @@ describe("portable Radar parameters", () => {
     }
   })
 
-  it("keeps page rules through Provider JSON transport and resolution", () => {
-    const provider = {
+  it("keeps page rules through Source JSON transport and resolution", () => {
+    const source = {
       title: "Example",
       color: "slate" as const,
-      sources: { top: {
+      feeds: { top: {
         loader: { type: "json" as const, url: "https://example.com/feed", fields: { title: "title", url: "url" } },
         radar: [{ id: "tabs", match: { hosts: ["example.com"] }, patch: { params: { order: selected } } }],
       } },
     }
-    const source = resolveProvider("example", JSON.parse(JSON.stringify(provider))).sources.top!
-    const descriptor = toSourceDescriptor("example:top", source)
-    expect(descriptor.radar).toEqual(provider.sources.top.radar)
+    const feed = resolveSource("example", JSON.parse(JSON.stringify(source))).feeds.top!
+    const descriptor = toFeedDescriptor("example:top", feed)
+    expect(descriptor.radar).toEqual(source.feeds.top.radar)
     for (const invalid of [
       { ...selected, reveal: { trigger: ".filter", visible: ".panel", waitMs: 1001 } },
       { type: "query", key: "keyword", decode: 3 },
       () => "hot",
     ]) {
-      expect(() => resolveProvider("example", {
-        ...provider,
-        sources: { top: { ...provider.sources.top, radar: [{ id: "invalid", match: { hosts: ["example.com"] }, patch: { params: { order: invalid } } }] } },
+      expect(() => resolveSource("example", {
+        ...source,
+        feeds: { top: { ...source.feeds.top, radar: [{ id: "invalid", match: { hosts: ["example.com"] }, patch: { params: { order: invalid } } }] } },
       } as never)).toThrow()
     }
   })

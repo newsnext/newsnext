@@ -32,7 +32,7 @@ Tailwind utilities. Values here are normative; code comments point back here.
 - Follow system appearance changes immediately when theme mode is System;
   explicit Light/Dark choices stay fixed. Direct WAAPI and CSS motion must honor
   reduced motion as well as shared Motion components.
-- Source images share `ProxiedImage`, including icons, badges, image fields,
+- Feed images share `ProxiedImage`, including icons, badges, image fields,
   previews, and Markdown. CSS status patterns share its `useProxiedImage`
   loader without hidden DOM images. Consumer fallbacks run only after both
   the original remote image and its proxy fail.
@@ -109,20 +109,24 @@ Tailwind utilities. Values here are normative; code comments point back here.
   opacity for standalone renderers; no CSS vars / `oklch()` / `color-mix()`
   in the asset; no dark or themed variants.
 
-### Source title and annotation composition
+### Feed information allocation
 
-- Card titles and item annotations share semantic text parts (`field`, `text`).
-  Titles and annotations join populated parts with ` · `. Plain strings
-  are opaque labels; never split or infer semantics from their contents.
-- Reuse normalized `author.name` and `attributes.<key>` through annotation field
-  references. Omitted annotation config supplies author and attributes; explicit
-  empty text/parts suppress annotations without fallback or stray separators.
-- Only omit an item field or its identifying picture when the visible card title
-  represents the same field and value. Preserve exceptions and missing data.
-  An avatar does not replace an author name. Keep complete data for previews.
-- Explicit user titles take priority over automatic titles. Equal visible titles
-  may retain known automatic parts without removing the stored override. A changed
-  free-form title restores item identity. Previews resolve their own context.
+- Source identity describes the platform; collection `id/name/icon/url` describes
+  the stream being followed. Item relationships use the same entity structure.
+  Keep entities, entity arrays, plain values and formatted values complete in data.
+  Annotation is a display slot, never another collected array.
+- Reserve the current header, then allocate remaining relationships in Feed order
+  to the inline image and annotation. No relationship key such as author/artist/album
+  receives special rendering behavior. Detail headers may use the first related
+  entity, independently of the enclosing card; keep the item title in the article.
+- Match entities by explicit namespaced ID, or URL when ID is absent. Names and
+  pictures never establish identity. Without reliable identity retain the fact.
+- An entity's loaded image replaces only its own annotation label. Loading/failed
+  images retain text. Deduplicate identical picture URLs without hiding names of
+  different entities sharing a cover or placeholder. Scalar values are independent
+  of entity images. Never duplicate an entity image in body pictures for placement.
+- Explicit personal title/image overrides do not claim entity identity or modify
+  automatic collection facts. Resetting overrides restores automatic values.
 
 ### Shared tokens and surfaces
 
@@ -175,18 +179,18 @@ Tailwind utilities. Values here are normative; code comments point back here.
   mode + color classes on `<html>`, `html`/`body` on `var(--background)`.
 - App entry syncs themed SVG favicon (`theme-500`) before React mount, reusing
   geometry with `currentColor` (shared with theme selector). Independent of
-  head bootstrap and provider composition.
+  head bootstrap and source composition.
 
 ## LiveCard Surface Language
 
 LiveCards are the primary surface.
 
 - Outer `3xl` squircle `bg-theme-400/45`; content panel nested `2xl`
-  `bg-background/70` + matching `zenith-theme-400`. Scope provider color class
+  `bg-background/70` + matching `zenith-theme-400`. Scope source color class
   at card boundary; consume inherited `--color-theme-*` via static `theme-*`
   utilities, never runtime-built palette classes. Shades 100–900 available.
 - `primary` = app accent (never raw `theme-500`); explicit `theme-*` only for
-  local palettes (provider cards, theme choices, tonal gradients).
+  local palettes (source cards, theme choices, tonal gradients).
 - `Card`/`Alert` stay on semantic background/foreground — no LiveCard color
   pair; hierarchy via translucent/theme-mixed treatments. Semantic surfaces
   from Tailwind palette vars, never raw OKLCH/hex copies. `muted` =
@@ -197,9 +201,9 @@ LiveCards are the primary surface.
 - Shell/content gap `p-2.5` (10px) where shell must show. Desktop card height
   `h-125` (500px); Radar-type surfaces may define their own.
 - Outer shell: identity + actions. Inner panel: editable fields + content.
-- `SourceIcon`, always circular (no local radius overrides), size varies by
-  context. Provider icon + source badge = one identity, pass both when
-  available. Missing/failed icons: Boring `bauhaus` avatar via `SourceIcon`
+- `FeedIcon`, always circular (no local radius overrides), size varies by
+  context. Source icon + source badge = one identity, pass both when
+  available. Missing/failed icons: Boring `bauhaus` avatar via `FeedIcon`
   (geometric, no faces), inline SVG inheriting `--color-theme-*` (follows card
   palette incl. Color previews). Seed fixes geometry/palette; theme changes
   update shades. LiveWidget avatars seed on stable Insight ID (rename/palette/
@@ -211,7 +215,7 @@ LiveCards are the primary surface.
 - Refresh feedback: fade + pulse on explicit refresh or auto-fetch without
   current/placeholder data; keep renderable old data stable on background
   refreshes. Minimum 500ms visibility (incl. one-minute-guard instant reuse).
-- Source refresh failures remain visible even when previous data is available.
+- Feed refresh failures remain visible even when previous data is available.
   Keep previous items readable with an inline error and retry/login action;
   reserve space for the message instead of covering items. Retain the failure
   through retries and clear it when a load succeeds.
@@ -220,7 +224,7 @@ LiveCards are the primary surface.
   browser only. Desktop WebViews link to the browser instead of claiming a
   cookie-bearing session. Explain that takeover retains settings and history
   while using the selected browser's login state. Never switch automatically.
-- Buttons default to app primary; inside provider cards use `tone="theme"`
+- Buttons default to app primary; inside source cards use `tone="theme"`
   (filled + outline). No color-context variant names. Theme outlines:
   transparent at rest, tinted on hover/focus.
 - Header island expands to 270×110 board-color panel; only control is the
@@ -231,7 +235,7 @@ LiveCards are the primary surface.
 - Widgets: separate inline `CardColorSelector` (swatch at rest, compact
   six-column menu when editing, shared Select surface, circular hover/rings;
   never the board icon palette). LiveCards: no color editing (palette always
-  from provider).
+  from source).
 - Drag: island becomes enlarged red trash target; stronger tint + icon motion
   on pointer-enter. Valid drop deletes card / removes widget from originating
   board. Drag end restores title state. Trash/outside drops cancel preview
@@ -269,7 +273,7 @@ LiveCards are the primary surface.
 - Detail column: fixed identity header, independently scrolling title/body,
   fixed footer (inline presentation + original link). Identity: `author` icon
   + name, shared `beam` avatar (seeded by author name) on missing/failed icon,
-  else shared Source icon/badge + card name. Wide ≈60/40 media/detail. Card
+  else shared Feed icon/badge + card name. Wide ≈60/40 media/detail. Card
   color carried through identity context (generated avatars keep palette in
   portal).
 - Inline metadata vertically centered in items + preview footers: 14px box for
@@ -296,7 +300,7 @@ LiveCards are the primary surface.
   renderers, data adapters. Headers, metadata, params, board switching, removal
   confirm, flip/focus, refresh feedback reuse the same components.
   `CardMetadataSettings`: Title/Description/Home/Badge both, + Color for
-  Widgets only. Display overrides never change provider identity; permissions
+  Widgets only. Display overrides never change source identity; permissions
   and data diagnostics belong to adapter content.
 
 ### Next Layer surfaces
@@ -425,7 +429,7 @@ LiveCards are the primary surface.
   preserves original. Commit requires active list target + in-bounds pointer —
   Escape is never a drop. In-board gaps may keep most recent valid placement.
 - Dragged card stays in layout at reduced opacity (original position readable).
-- Drag preview stays in provider theme scope: native previews mount outside
+- Drag preview stays in source theme scope: native previews mount outside
   card tree, so clone a compact header with pre-composed translucent surfaces
   over opaque app background (before browser drag-image treatment). Offset so
   pointer stays at corresponding clone position.
@@ -548,8 +552,8 @@ Search, Settings, or single-column — all share the modal foundation.
   current candidate passes. Binding at application time remains authoritative.
   Occupied ports keep the original service; successful changes update copyable
   addresses.
-- Request transport has no global setting: Source context fetch uses the browser
-  session that created the card through Radar; local Source callbacks may use
+- Request transport has no global setting: Feed context fetch uses the browser
+  session that created the card through Radar; local Feed callbacks may use
   their own native fetch. Preserve browser identity through persistence,
   collection, result caching, secrets, and history. An offline bound browser must
   never route requests to another browser.
@@ -562,14 +566,14 @@ Search, Settings, or single-column — all share the modal foundation.
   `400×500` (`w-100 h-125`) in 8px padding; left pane same 400px width. SR-only
   title/description. Saved Search binding applies; no shortcut hints inside.
   Results grouped by board in saved order, empty groups omitted. Rows: card
-  title + provider (board context from group heading); `12px` horizontal /
-  `10px` vertical padding; title + provider one row, title truncates first,
-  provider omitted when duplicating card title.
+  title + source (board context from group heading); `12px` horizontal /
+  `10px` vertical padding; title + source one row, title truncates first,
+  source omitted when duplicating card title.
 - Search input = top row of nested panel, not a pill: no independent radius/
   fill, quiet bottom divider strengthening on focus, no outer ring. Autofocused,
   visible search icon.
 - Shell inherits board theme, stable across selection. Active rows: shared
-  neutral muted bg, never board/provider theme, no provider `zenith-*` classes.
+  neutral muted bg, never board/source theme, no source `zenith-*` classes.
   Quiet dividers/selection. Selection color updates instantly, no transition
   (keyboard never feels behind). Keyboard selection updates right card
   immediately. Hover never selects/previews (neutral muted hover bg only);
@@ -586,19 +590,19 @@ Search, Settings, or single-column — all share the modal foundation.
 
 - App-level Radar = focused card review, not form-around-preview. No visible
   title, outer shell, or nested surface — card stands alone. Destination +
-  create controls in separate neutral floating capsule below. Provider color on
+  create controls in separate neutral floating capsule below. Source color on
   card + primary action only; never wrap card in same-color block. Solid
   `background` behind card for separation; no gradient/offset/diffuse shadow.
 - Overlay fades as creation celebration starts (confetti lands on board).
   Celebration ends → close, no card move/scale. Prev/next hidden for single
   suggestion; appear only when usable. SR-only title/description. Standalone
   popup declares red document theme pre-paint regardless of board colors;
-  provider color stays scoped to card + action.
+  source color stays scoped to card + action.
 
 ## Copy
 
 - English sentence case in typed catalog → en + zh-Hans + zh-Hant aligned.
-  Brand/provider content/user data/technical IDs untranslated.
+  Brand/source content/user data/technical IDs untranslated.
 - Language follows system by default; explicit choice is synced settings,
   applies immediately, updates document language for AT.
 - Manifest/browser copy in `src/locales/` (WXT i18n); switchable React copy in
@@ -618,10 +622,10 @@ Search, Settings, or single-column — all share the modal foundation.
 - Basics specimens: category label, title, one-sentence usage, neutral canvas,
   quiet bordered sections. Monospace state labels for meaningful states only.
   One Typography fixture (reading hierarchy), one Colors fixture (semantic +
-  provider scales).
+  source scales).
 - Buttons/Badges separate fixtures: each public variant/size once, then states,
-  icon placement, provider tone, render-prop composition. Card header/edit/
-  param/state actions together in provider-scoped specimen (no full card in
+  icon placement, source tone, render-prop composition. Card header/edit/
+  param/state actions together in source-scoped specimen (no full card in
   Basics). Buttons intrinsic width (specimen-capped); grids never stretch them.
 - Shared Button variants = reusable hierarchy only. Contextual treatments
   compose (`CardHeaderActionButton`, `island-pill` on transparent Button).
@@ -695,7 +699,7 @@ Search, Settings, or single-column — all share the modal foundation.
   interval on one line. Errors always visible; never infer failure from quiet
   content or present estimates as measured freshness. Incomplete totals are
   lower bounds with missing counts disclosed.
-- Disambiguate cards/streams via Source identity, card names, explicit
+- Disambiguate cards/streams via Feed identity, card names, explicit
   `key=value` param overrides. Show every sharing card's overrides, owning
   Worker, short Stream ID. Param summaries wrap, stay visible in details;
   missing info ≠ default params.

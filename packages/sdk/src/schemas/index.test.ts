@@ -37,12 +37,12 @@ describe("portable manifest schemas", () => {
     expect(firstJsonSchemaIssue(sourceManifestSchema, {
       title: "Feed",
       color: "slate",
-      sources: { latest: { loader: { type: "rss", url: "https://example.com/feed" } } },
+      feeds: { latest: { loader: { type: "rss", url: "https://example.com/feed" } } },
     })).toBeUndefined()
     expect(firstJsonSchemaIssue(sourceManifestSchema, {
       title: "Feed",
       color: "slate",
-      sources: { latest: {} },
+      feeds: { latest: {} },
     })).toBeDefined()
 
     expect(firstJsonSchemaIssue(paramsSchema, {
@@ -53,25 +53,24 @@ describe("portable manifest schemas", () => {
     })).toBeDefined()
   })
 
-  it("requires values in card titles while allowing item references in annotation declarations", () => {
-    const reference = [{ field: "author.name" }]
-    const source = (extra: object) => ({ title: "Feed", color: "slate", sources: { feed: { loader: { type: "rss", url: "https://example.com/feed" }, ...extra } } })
-    expect(firstJsonSchemaIssue(sourceManifestSchema, source({ metadata: { title: reference } }))).toBeDefined()
-    expect(firstJsonSchemaIssue(sourceManifestSchema, source({ metadata: { title: [{ field: "author.name", text: "Owner" }, "Latest"] } }))).toBeUndefined()
-    expect(firstJsonSchemaIssue(sourceManifestSchema, source({ loader: { type: "rss", url: "https://example.com/feed", annotation: [...reference, { field: "attributes.count", text: "{{ scope.item.attributes.count }}" }, "Label"] } }))).toBeUndefined()
+  it("accepts complete info entries and rejects detached annotation declarations", () => {
+    const source = (extra: object) => ({ title: "Feed", color: "slate", feeds: { feed: { loader: { type: "rss", url: "https://example.com/feed" }, ...extra } } })
+    expect(firstJsonSchemaIssue(sourceManifestSchema, source({ metadata: { id: "test:playlist:1", name: "Playlist", icon: "/cover", info: { artists: [{ name: "Alice" }], available: false } } }))).toBeUndefined()
     for (const extra of [
-      { loader: { type: "json", url: "https://example.com/feed", metadata: { title: reference } } },
-      { radar: [{ id: "profile", match: { hosts: ["example.com"] }, patch: { metadata: { title: reference } } }] },
+      { metadata: { title: [{ field: "author.name", text: "Alice" }] } },
+      { metadata: { info: { author: { value: "Alice", icon: "/avatar" } } } },
+      { loader: { type: "rss", url: "https://example.com/feed", annotation: "Duplicate" } },
+      { loader: { type: "json", url: "https://example.com/feed", fields: { info: { author: { icon: "avatar" } } } } },
     ]) expect(firstJsonSchemaIssue(sourceManifestSchema, source(extra))).toBeDefined()
   })
 
   it("validates transforms in scalar and grouped fields", () => {
-    const provider = (fields: object) => ({
+    const source = (fields: object) => ({
       title: "Feed",
       color: "slate",
-      sources: { latest: { loader: { type: "json", url: "https://example.com", fields } } },
+      feeds: { latest: { loader: { type: "json", url: "https://example.com", fields } } },
     })
-    expect(firstJsonSchemaIssue(sourceManifestSchema, provider({
+    expect(firstJsonSchemaIssue(sourceManifestSchema, source({
       title: { select: "title", transform: ["strip_html", { op: "truncate", length: 80 }] },
       stats: { views: { select: "views", transform: "parse_compact_number" } },
     }))).toBeUndefined()
@@ -79,16 +78,16 @@ describe("portable manifest schemas", () => {
       { title: { transform: "unknown" } },
       { stats: { views: { transform: { op: "truncate", length: -1 } } } },
     ]) {
-      expect(firstJsonSchemaIssue(sourceManifestSchema, provider(fields))).toBeDefined()
+      expect(firstJsonSchemaIssue(sourceManifestSchema, source(fields))).toBeDefined()
     }
   })
 
   it("keeps skill examples compatible with their published schemas", async () => {
     const examples = new URL("../../../../skills/newsnext-sdk/references/examples/", import.meta.url)
     const manifests = [
-      [sourceManifestSchema, "rss-provider/example.json"],
-      [sourceManifestSchema, "json-provider/example.json"],
-      [sourceManifestSchema, "html-provider/example.json"],
+      [sourceManifestSchema, "rss-source/example.json"],
+      [sourceManifestSchema, "json-source/example.json"],
+      [sourceManifestSchema, "html-source/example.json"],
       [insightManifestSchema, "word-cloud-insight/insight.json"],
       [insightManifestSchema, "custom-html-insight/insight.json"],
     ] as const

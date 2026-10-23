@@ -2,6 +2,19 @@ import { describe, expect, it } from "vitest"
 import { parseRss } from "./rss"
 
 describe("parseRss", () => {
+  it.each(["json", "atom"])("preserves every named author in %s entries", (type) => {
+    const input = type === "json"
+      ? JSON.stringify({ version: "https://jsonfeed.org/version/1.1", title: "Feed", items: [{
+          title: "Post",
+          url: "https://example.com/post",
+          authors: [{ name: "Alice", url: "/alice", avatar: "/alice.png" }, { name: "Bob", url: "/bob" }, { url: "/unnamed" }],
+        }] })
+      : "<feed><entry><title>Post</title><link href='https://example.com/post'/><author><name>Alice</name><uri>/alice</uri></author><author><name>Bob</name><uri>/bob</uri></author><author><uri>/unnamed</uri></author></entry></feed>"
+    expect(parseRss(input)?.items[0]?.info?.author).toEqual([
+      { name: "Alice", url: "/alice", ...(type === "json" ? { icon: "/alice.png" } : {}) },
+      { name: "Bob", url: "/bob" },
+    ])
+  })
   it("extracts RSS channel metadata", () => {
     expect(parseRss(`
       <rss version="2.0">
@@ -26,14 +39,13 @@ describe("parseRss", () => {
         publishedAt: 1784851936000,
       }],
       metadata: {
-        badge: "/feed-icon.png",
-        desc: "Technology articles and notes",
-        home: "https://www.ruanyifeng.com/blog/",
-        title: "阮一峰的网络日志",
+        name: "阮一峰的网络日志",
+        icon: "/feed-icon.png",
+        url: "https://www.ruanyifeng.com/blog/",
+        description: "Technology articles and notes",
       },
     })
   })
-
   it("extracts the Atom feed title", () => {
     expect(parseRss(`
       <feed xmlns="http://www.w3.org/2005/Atom">
@@ -54,13 +66,12 @@ describe("parseRss", () => {
         publishedAt: 1784851936000,
       }],
       metadata: {
-        desc: "Example Atom description",
-        home: "https://example.com/",
-        title: "Example Atom Feed",
+        name: "Example Atom Feed",
+        url: "https://example.com/",
+        description: "Example Atom description",
       },
     })
   })
-
   it.each([undefined, "not a date"])("uses JSON Feed modification time when publication is %s", (published) => {
     expect(parseRss(JSON.stringify({
       version: "https://jsonfeed.org/version/1.1",
@@ -77,7 +88,6 @@ describe("parseRss", () => {
       publishedAt: 1784851936000,
     }])
   })
-
   it("decodes HTML entities preserved inside XML CDATA", () => {
     expect(parseRss(`
       <rss version="2.0">
@@ -96,12 +106,11 @@ describe("parseRss", () => {
         url: "https://example.com/project-star",
       }],
       metadata: {
-        desc: "News about \"AI\"",
-        title: "AI & Technology",
+        name: "AI & Technology",
+        description: "News about \"AI\"",
       },
     })
   })
-
   it("converts RSS description content to Markdown", () => {
     expect(parseRss(`
       <rss version="2.0">
@@ -120,7 +129,6 @@ describe("parseRss", () => {
       content: { markdown: "Hello **from RSS**." },
     }])
   })
-
   it("uses publication time when both publication and update times exist", () => {
     expect(parseRss(`
       <feed xmlns="http://www.w3.org/2005/Atom">
@@ -150,7 +158,6 @@ describe("parseRss", () => {
       },
     ])
   })
-
   it("reorders update-sorted feeds by publication time", () => {
     expect(parseRss(`
       <feed xmlns="http://www.w3.org/2005/Atom">
@@ -180,7 +187,6 @@ describe("parseRss", () => {
       },
     ])
   })
-
   it("retains timestamps when feed order expresses a different ranking", () => {
     expect(parseRss(`
       <feed xmlns="http://www.w3.org/2005/Atom">
@@ -210,7 +216,6 @@ describe("parseRss", () => {
       },
     ])
   })
-
   it.each([
     ["descending updates", [30, 20, 10], ["Second", "Third", "First"]],
     ["equal updates", [30, 30, 30], ["Second", "Third", "First"]],
@@ -239,7 +244,6 @@ describe("parseRss", () => {
     expect(result?.items.map(item => item.title)).toEqual(expected)
     expect(result?.items.every(item => !("updatedAt" in item))).toBe(true)
   })
-
   it("uses update time as publication time for undated entries when sorting", () => {
     expect(parseRss(JSON.stringify({
       version: "https://jsonfeed.org/version/1.1",
@@ -264,7 +268,6 @@ describe("parseRss", () => {
       publishedAt: 1784764800000,
     }])
   })
-
   it("filters invalid entries and omits invalid timestamps", () => {
     expect(parseRss(`
       <rss version="2.0">
@@ -284,7 +287,6 @@ describe("parseRss", () => {
       url: "https://example.com/valid",
     }])
   })
-
   it("uses the feed home and guid when an RSS item has no link", () => {
     expect(parseRss(`
       <rss version="2.0">
@@ -311,7 +313,6 @@ describe("parseRss", () => {
       },
     ])
   })
-
   it("extracts JSON Feed metadata, authors, and publication timestamps", () => {
     expect(parseRss(JSON.stringify({
       version: "https://jsonfeed.org/version/1.1",
@@ -337,22 +338,25 @@ describe("parseRss", () => {
         title: "Newer item",
         url: "https://example.com/newer",
         publishedAt: 1784851200000,
-        author: { name: "Ada" },
-        icon: { kind: "author", label: "Ada", src: "/ada.png" },
+        info: {
+          author: [{
+            name: "Ada",
+            icon: "/ada.png",
+          }],
+        },
       }, {
         title: "Older item",
         url: "https://example.com/older",
         publishedAt: 1784764800000,
       }],
       metadata: {
-        badge: "/icon.png",
-        desc: "Example description",
-        home: "https://example.com/",
-        title: "Example JSON Feed",
+        name: "Example JSON Feed",
+        icon: "/icon.png",
+        url: "https://example.com/",
+        description: "Example description",
       },
     })
   })
-
   it("derives JSON Feed titles and accepts an HTTP item id as its URL", () => {
     expect(parseRss(JSON.stringify({
       version: "https://jsonfeed.org/version/1",
@@ -375,14 +379,12 @@ describe("parseRss", () => {
       content: { markdown: "Hello **from HTML**" },
     }])
   })
-
   it("rejects unsupported JSON versions and uses the JSON Feed home as a fallback URL", () => {
     expect(parseRss(JSON.stringify({
       version: "https://jsonfeed.org/version/2",
       title: "Future feed",
       items: [],
     }))).toBeUndefined()
-
     expect(parseRss(JSON.stringify({
       version: "https://jsonfeed.org/version/1.1",
       title: "Example feed",

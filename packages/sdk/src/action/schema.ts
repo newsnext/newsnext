@@ -18,7 +18,8 @@ export const CardIdParam = describedId("LiveCard identifier.")
 export const CardIdArrayParam = Type.Array(CardIdParam, { uniqueItems: true, description: "LiveCard identifiers in order." })
 export const LiveWidgetIdParam = describedId("LiveWidget instance identifier, not the Insight definition ID.")
 export const InsightIdParam = describedId("Insight definition ID (e.g. \"snake\"); the running instance ID is liveWidgetId.")
-export const SourceIdParam = describedId("Qualified Source ID (e.g. \"x:list\").")
+export const SourceIdParam = describedId("Source platform ID (e.g. \"x\"); use source.list to discover its Feeds.")
+export const FeedIdParam = describedId("Qualified Feed ID (e.g. \"x:list\").")
 
 export function stringEnum<const Values extends readonly string[]>(values: Values): TUnsafe<Values[number]> {
   return Type.Unsafe<Values[number]>({ type: "string", enum: values })

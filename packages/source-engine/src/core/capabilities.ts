@@ -1,4 +1,4 @@
-import { SOURCE_REGISTRY_LIMITS } from "./limits"
+import { FEED_LIMITS } from "./limits"
 
 export function matchesCapabilityHost(hostname: string, declaredHost: string): boolean {
   const normalizedHostname = hostname.toLowerCase()
@@ -18,7 +18,7 @@ export function matchesCapabilityHost(hostname: string, declaredHost: string): b
 }
 
 export function assertNetworkCapability(
-  sourceId: string,
+  feedId: string,
   url: string,
   declaredHosts: readonly string[],
 ): void {
@@ -26,11 +26,11 @@ export function assertNetworkCapability(
   try {
     parsedUrl = new URL(url)
   } catch {
-    throw new Error(`Source "${sourceId}" has an invalid network URL: ${url}`)
+    throw new Error(`Feed "${feedId}" has an invalid network URL: ${url}`)
   }
 
   if (!["http:", "https:"].includes(parsedUrl.protocol)) {
-    throw new Error(`Source "${sourceId}" cannot request unsupported protocol "${parsedUrl.protocol}"`)
+    throw new Error(`Feed "${feedId}" cannot request unsupported protocol "${parsedUrl.protocol}"`)
   }
 
   if (declaredHosts.some(host => matchesCapabilityHost(parsedUrl.hostname, host))) {
@@ -38,12 +38,12 @@ export function assertNetworkCapability(
   }
 
   throw new Error(
-    `Source "${sourceId}" attempted to access undeclared host "${parsedUrl.hostname}"`,
+    `Feed "${feedId}" attempted to access undeclared host "${parsedUrl.hostname}"`,
   )
 }
 
-export function validateSourceRequestRules(
-  sourceId: string,
+export function validateFeedRequestRules(
+  feedId: string,
   requestRules: unknown,
   declaredHosts: readonly string[],
 ): void {
@@ -61,36 +61,36 @@ export function validateSourceRequestRules(
   if (requestRules === undefined) {
     return
   }
-  if (!Array.isArray(requestRules) || requestRules.length > SOURCE_REGISTRY_LIMITS.maxRequestRulesPerSource) {
-    throw new Error(`Source "${sourceId}" has invalid request rules`)
+  if (!Array.isArray(requestRules) || requestRules.length > FEED_LIMITS.maxRequestRulesPerFeed) {
+    throw new Error(`Feed "${feedId}" has invalid request rules`)
   }
 
   requestRules.forEach((rule, ruleIndex) => {
     if (!isRecord(rule)) {
-      throw new Error(`Source "${sourceId}" request rule ${ruleIndex} must be an object`)
+      throw new Error(`Feed "${feedId}" request rule ${ruleIndex} must be an object`)
     }
 
     const { action, condition, priority } = rule
     if (!isRecord(action) || !requestRuleActionTypes.has(String(action.type))) {
-      throw new Error(`Source "${sourceId}" request rule ${ruleIndex} has an invalid action`)
+      throw new Error(`Feed "${feedId}" request rule ${ruleIndex} has an invalid action`)
     }
     if (!isRecord(condition)) {
-      throw new Error(`Source "${sourceId}" request rule ${ruleIndex} has an invalid condition`)
+      throw new Error(`Feed "${feedId}" request rule ${ruleIndex} has an invalid condition`)
     }
     if (
       priority !== undefined
       && (!Number.isInteger(priority) || typeof priority !== "number" || priority < 1)
     ) {
-      throw new Error(`Source "${sourceId}" request rule ${ruleIndex} has an invalid priority`)
+      throw new Error(`Feed "${feedId}" request rule ${ruleIndex} has an invalid priority`)
     }
 
     const { requestDomains } = condition
     if (
       !Array.isArray(requestDomains)
       || requestDomains.length === 0
-      || requestDomains.length > SOURCE_REGISTRY_LIMITS.maxRequestDomainsPerRule
+      || requestDomains.length > FEED_LIMITS.maxRequestDomainsPerRule
     ) {
-      throw new Error(`Source "${sourceId}" request rule ${ruleIndex} has invalid request domains`)
+      throw new Error(`Feed "${feedId}" request rule ${ruleIndex} has invalid request domains`)
     }
     for (const domain of requestDomains) {
       if (
@@ -99,7 +99,7 @@ export function validateSourceRequestRules(
         || !declaredHosts.some(host => matchesCapabilityHost(domain, host))
       ) {
         throw new Error(
-          `Source "${sourceId}" request rule ${ruleIndex} uses undeclared domain "${String(domain)}"`,
+          `Feed "${feedId}" request rule ${ruleIndex} uses undeclared domain "${String(domain)}"`,
         )
       }
     }
@@ -113,9 +113,9 @@ export function validateSourceRequestRules(
       ]
       if (
         headerModifications.length === 0
-        || headerModifications.length > SOURCE_REGISTRY_LIMITS.maxRequestHeadersPerRule
+        || headerModifications.length > FEED_LIMITS.maxRequestHeadersPerRule
       ) {
-        throw new Error(`Source "${sourceId}" request rule ${ruleIndex} has invalid header modifications`)
+        throw new Error(`Feed "${feedId}" request rule ${ruleIndex} has invalid header modifications`)
       }
       headerModifications.forEach((header, headerIndex) => {
         if (
@@ -133,7 +133,7 @@ export function validateSourceRequestRules(
           )
         ) {
           throw new Error(
-            `Source "${sourceId}" request rule ${ruleIndex} header ${headerIndex} is invalid`,
+            `Feed "${feedId}" request rule ${ruleIndex} header ${headerIndex} is invalid`,
           )
         }
       })

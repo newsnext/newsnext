@@ -7,7 +7,7 @@ export {
 export type {
   PersistedPortableSliceId,
   PersistedUserData,
-} from "./persisted-data"
+} from "@newsnext/application/settings/persisted-data"
 export {
   hasPersistedUserDataSlice,
   mergePersistedUserData,
@@ -17,22 +17,22 @@ export {
   PERSISTED_PORTABLE_SLICE_IDS,
   selectPersistedUserData,
   serializePersistedDataExport,
-} from "./persisted-data"
+} from "@newsnext/application/settings/persisted-data"
 export type {
   PersistedDeviceState,
   PersistedSettings,
   SettingsTabId,
-} from "./persisted-settings"
+} from "@newsnext/application/settings/persisted-settings"
 export {
   createDefaultPersistedDeviceState,
   createDefaultPersistedSettings,
   normalizePersistedDeviceState,
   normalizePersistedSettings,
-} from "./persisted-settings"
-export type { ShortcutId, ShortcutSettings } from "./shortcuts"
+} from "@newsnext/application/settings/persisted-settings"
+export type { ShortcutId, ShortcutSettings } from "@newsnext/application/settings/shortcuts"
 export {
   DEFAULT_SHORTCUT_SETTINGS,
   SHORTCUT_DEFINITIONS,
   SHORTCUT_ORDER,
-} from "./shortcuts"
+} from "@newsnext/application/settings/shortcuts"
 export { isThemeColor } from "@newsnext/sdk/models"

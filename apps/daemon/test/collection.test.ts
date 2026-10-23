@@ -7,7 +7,7 @@ it("collects through the daemon loader without a connected browser Worker", asyn
   await fixture(async ({ daemon }) => {
     const app = daemon.application.app
     const boards = await app.action("board.list", {}) as { id: string }[]
-    const card = await app.action("liveCard.create", { boardId: boards[0]!.id, sourceId: "automatic:feed", patch: {} }) as { cardId: string }
+    const card = await app.action("liveCard.create", { boardId: boards[0]!.id, feedId: "automatic:feed", patch: {} }) as { cardId: string }
     let status: CollectionStatus
     await eventually(async () => {
       status = await daemon.application.collection.status()
@@ -17,5 +17,5 @@ it("collects through the daemon loader without a connected browser Worker", asyn
     expect(status!.streams[0]).toMatchObject({ workerId: "daemon", policy: { lastOutcome: "fresh" } })
     const history = await daemon.database.query({ type: "datasets" }) as { datasets: { workerId: string }[] }
     expect(history.datasets).toEqual([expect.objectContaining({ workerId: "daemon" })])
-  }, { setup: async root => write(join(root, "sources/automatic.js"), `export default { title: "Automatic", color: "slate", sources: { feed: { loader: { type: "custom", load: async () => ({ items: [{ title: "Automatic", url: "https://example.com/automatic" }] }) } } } }`) })
+  }, { setup: async root => write(join(root, "sources/automatic.js"), `export default { title: "Automatic", color: "slate", feeds: { feed: { loader: { type: "custom", load: async () => ({ items: [{ title: "Automatic", url: "https://example.com/automatic" }] }) } } } }`) })
 }, 20000)

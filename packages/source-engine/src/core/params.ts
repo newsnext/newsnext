@@ -1,25 +1,25 @@
-import type { InferSourceParams, InferSourceParamValue, SourceParamSchema, SourceParamSchemaMap } from "@newsnext/sdk/models"
+import type { FeedParamSchema, FeedParamSchemaMap, InferFeedParams, InferFeedParamValue } from "@newsnext/sdk/models"
 
-import { SourceParamValueError } from "@newsnext/sdk/models"
-import { compileSourceRegex, validateSourceRegexInput } from "@newsnext/shared/source-regex"
-import { assertSourceParamDefinitionsShape } from "./param-schema"
+import { FeedParamValueError } from "@newsnext/sdk/models"
+import { compileFeedRegex, validateFeedRegexInput } from "@newsnext/shared/source-regex"
+import { assertFeedParamDefinitionsShape } from "./param-schema"
 
-export type SourceParamValidationResult<TValue>
+export type FeedParamValidationResult<TValue>
   = | { valid: true, value: TValue }
     | { error: string, valid: false }
 
-export type SourceParamsValidationResult<TParams extends SourceParamSchemaMap>
+export type FeedParamsValidationResult<TParams extends FeedParamSchemaMap>
   = | {
     errors: Partial<Record<keyof TParams, string>>
     valid: true
-    values: Partial<InferSourceParams<TParams>>
+    values: Partial<InferFeedParams<TParams>>
   }
   | {
     errors: Partial<Record<keyof TParams, string>>
     valid: false
   }
 
-function trimSourceParamInput(value: unknown): unknown {
+function trimFeedParamInput(value: unknown): unknown {
   if (typeof value === "string") return value.trim()
   if (Array.isArray(value)) {
     return value.map(item => typeof item === "string" ? item.trim() : item)
@@ -27,27 +27,27 @@ function trimSourceParamInput(value: unknown): unknown {
   return value
 }
 
-function assertSourceParamValue<TParam extends SourceParamSchema>(
+function assertFeedParamValue<TParam extends FeedParamSchema>(
   param: TParam,
-  value: InferSourceParamValue<TParam>,
-): InferSourceParamValue<TParam> {
+  value: InferFeedParamValue<TParam>,
+): InferFeedParamValue<TParam> {
   if (param.type === "number") {
     const numericValue = value as number
     if (!Number.isFinite(numericValue)) {
-      throw new SourceParamValueError(`Invalid value for '${param.title}': expected a number`)
+      throw new FeedParamValueError(`Invalid value for '${param.title}': expected a number`)
     }
     if (param.min !== undefined && numericValue < param.min) {
-      throw new SourceParamValueError(`Invalid value for '${param.title}': expected a number >= ${param.min}`)
+      throw new FeedParamValueError(`Invalid value for '${param.title}': expected a number >= ${param.min}`)
     }
     if (param.max !== undefined && numericValue > param.max) {
-      throw new SourceParamValueError(`Invalid value for '${param.title}': expected a number <= ${param.max}`)
+      throw new FeedParamValueError(`Invalid value for '${param.title}': expected a number <= ${param.max}`)
     }
   }
 
   if (param.type === "select") {
     const allowedValues = new Set(param.values.map(option => option.value))
     if (!allowedValues.has(value as string)) {
-      throw new SourceParamValueError(`Invalid value for '${param.title}'`)
+      throw new FeedParamValueError(`Invalid value for '${param.title}'`)
     }
   }
 
@@ -56,7 +56,7 @@ function assertSourceParamValue<TParam extends SourceParamSchema>(
     const values = value as string[]
     const invalidValue = values.find(option => !allowedValues.has(option))
     if (invalidValue) {
-      throw new SourceParamValueError(`Invalid value '${invalidValue}' for '${param.title}'`)
+      throw new FeedParamValueError(`Invalid value '${invalidValue}' for '${param.title}'`)
     }
   }
 
@@ -65,10 +65,10 @@ function assertSourceParamValue<TParam extends SourceParamSchema>(
     try {
       url = new URL(value as string)
     } catch {
-      throw new SourceParamValueError(`Invalid value for '${param.title}': expected an HTTP(S) URL`)
+      throw new FeedParamValueError(`Invalid value for '${param.title}': expected an HTTP(S) URL`)
     }
     if (url.protocol !== "http:" && url.protocol !== "https:") {
-      throw new SourceParamValueError(`Invalid value for '${param.title}': expected an HTTP(S) URL`)
+      throw new FeedParamValueError(`Invalid value for '${param.title}': expected an HTTP(S) URL`)
     }
   }
 
@@ -78,21 +78,21 @@ function assertSourceParamValue<TParam extends SourceParamSchema>(
     const valuesToValidate = stringValues.filter(item => item !== "")
     if ("format" in param.validate) {
       if (param.validate.format === "digits" && valuesToValidate.some(item => !/^\d+$/.test(item))) {
-        throw new SourceParamValueError(`Invalid value for '${param.title}': expected digits`)
+        throw new FeedParamValueError(`Invalid value for '${param.title}': expected digits`)
       }
     }
     if ("regex" in param.validate) {
-      const regex = compileSourceRegex(param.validate.regex)
+      const regex = compileFeedRegex(param.validate.regex)
       const matches = valuesToValidate.every((item) => {
         try {
-          validateSourceRegexInput(item)
+          validateFeedRegexInput(item)
           return regex.test(item)
         } catch {
           return false
         }
       })
       if (!matches) {
-        throw new SourceParamValueError(`Invalid value for '${param.title}'`)
+        throw new FeedParamValueError(`Invalid value for '${param.title}'`)
       }
     }
   }
@@ -100,79 +100,79 @@ function assertSourceParamValue<TParam extends SourceParamSchema>(
   return value
 }
 
-function parseSwitchValue(param: SourceParamSchema, value: unknown): boolean {
+function parseSwitchValue(param: FeedParamSchema, value: unknown): boolean {
   if (value === true || value === "true" || value === "1" || value === 1) return true
   if (value === false || value === "false" || value === "0" || value === 0) return false
-  throw new SourceParamValueError(`Invalid value for '${param.title}': expected a switch value`)
+  throw new FeedParamValueError(`Invalid value for '${param.title}': expected a switch value`)
 }
 
-export function parseSourceParamValue<TParam extends SourceParamSchema>(
+export function parseFeedParamValue<TParam extends FeedParamSchema>(
   param: TParam,
   value: unknown,
-): InferSourceParamValue<TParam> {
+): InferFeedParamValue<TParam> {
   const input = value ?? param.default
-  const normalizedInput = trimSourceParamInput(input)
+  const normalizedInput = trimFeedParamInput(input)
   if (
     param.required
     && (normalizedInput === "" || (Array.isArray(normalizedInput) && normalizedInput.length === 0))
   ) {
-    throw new SourceParamValueError(`Invalid value for '${param.title}': expected a non-empty value`)
+    throw new FeedParamValueError(`Invalid value for '${param.title}': expected a non-empty value`)
   }
 
   switch (param.type) {
     case "number":
-      return assertSourceParamValue(param, Number(normalizedInput) as InferSourceParamValue<TParam>)
+      return assertFeedParamValue(param, Number(normalizedInput) as InferFeedParamValue<TParam>)
     case "switch":
-      return assertSourceParamValue(
+      return assertFeedParamValue(
         param,
-        parseSwitchValue(param, normalizedInput) as InferSourceParamValue<TParam>,
+        parseSwitchValue(param, normalizedInput) as InferFeedParamValue<TParam>,
       )
     case "multiselect":
-      return assertSourceParamValue(
+      return assertFeedParamValue(
         param,
         (
           Array.isArray(normalizedInput)
             ? normalizedInput.map(String)
             : String(normalizedInput).split(",").map(item => item.trim()).filter(Boolean)
-        ) as InferSourceParamValue<TParam>,
+        ) as InferFeedParamValue<TParam>,
       )
     case "text":
     case "url":
     case "select":
-      return assertSourceParamValue(param, String(normalizedInput) as InferSourceParamValue<TParam>)
+      return assertFeedParamValue(param, String(normalizedInput) as InferFeedParamValue<TParam>)
     default:
-      return assertSourceParamValue(param, normalizedInput as InferSourceParamValue<TParam>)
+      return assertFeedParamValue(param, normalizedInput as InferFeedParamValue<TParam>)
   }
 }
 
-export function validateSourceParamValue<TParam extends SourceParamSchema>(
+export function validateFeedParamValue<TParam extends FeedParamSchema>(
   param: TParam,
   value: unknown,
-): SourceParamValidationResult<InferSourceParamValue<TParam>> {
+): FeedParamValidationResult<InferFeedParamValue<TParam>> {
   try {
-    return { valid: true, value: parseSourceParamValue(param, value) }
+    return { valid: true, value: parseFeedParamValue(param, value) }
   } catch (error) {
-    if (error instanceof SourceParamValueError) {
+    if (error instanceof FeedParamValueError) {
       return { error: error.message, valid: false }
     }
     throw error
   }
 }
 
-export function validateSourceParamPatch<TParams extends SourceParamSchemaMap>(
+export function validateFeedParamPatch<TParams extends FeedParamSchemaMap>(
   params: TParams | undefined,
   rawValues: Record<string, unknown> = {},
-): SourceParamsValidationResult<TParams> {
+): FeedParamsValidationResult<TParams> {
   if (!params) return { errors: {}, valid: true, values: {} }
 
   const errors: Partial<Record<keyof TParams, string>> = {}
-  const values: Partial<InferSourceParams<TParams>> = {}
+  const values: Partial<InferFeedParams<TParams>> = {}
   for (const [key, value] of Object.entries(rawValues)) {
     // WHY: patches are partial overlays; unknown/null keys mean "not set", so ignoring them keeps old params intact.
     if (!Object.hasOwn(params, key) || value === undefined || value === null) continue
-    const result = validateSourceParamValue(params[key] as SourceParamSchema, value)
+    const result = validateFeedParamValue(params[key] as FeedParamSchema, value)
     if (result.valid) {
-      values[key as keyof TParams] = result.value as InferSourceParams<TParams>[keyof TParams]
+      values[key as keyof TParams] = result.value as InferFeedParams<TParams>[keyof TParams]
     } else {
       errors[key as keyof TParams] = result.error
     }
@@ -183,14 +183,14 @@ export function validateSourceParamPatch<TParams extends SourceParamSchemaMap>(
     : { errors, valid: false }
 }
 
-export function validateSourceParamDefinitions(
+export function validateFeedParamDefinitions(
   params: unknown,
   location: string,
 ): void {
   if (params === undefined) return
-  assertSourceParamDefinitionsShape(params, location)
+  assertFeedParamDefinitionsShape(params, location)
 
-  for (const [key, value] of Object.entries(params as SourceParamSchemaMap)) {
+  for (const [key, value] of Object.entries(params as FeedParamSchemaMap)) {
     const paramLocation = `${location}.${key}`
     if (value.type === "number" && value.min !== undefined && value.max !== undefined && value.min > value.max) {
       throw new TypeError(`${paramLocation}.min must not exceed max`)
@@ -203,32 +203,32 @@ export function validateSourceParamDefinitions(
     }
     if (value.validate && "regex" in value.validate) {
       try {
-        compileSourceRegex(value.validate.regex)
+        compileFeedRegex(value.validate.regex)
       } catch (error) {
         throw new TypeError(`${paramLocation}.validate.regex is invalid`, { cause: error })
       }
     }
 
     try {
-      parseSourceParamValue(value, undefined)
+      parseFeedParamValue(value, undefined)
     } catch (error) {
       throw new TypeError(`${paramLocation}.default is invalid`, { cause: error })
     }
   }
 }
 
-export function parseSourceParams<TParams extends SourceParamSchemaMap>(
+export function parseFeedParams<TParams extends FeedParamSchemaMap>(
   params: TParams | undefined,
   rawValues: Record<string, unknown> = {},
-): InferSourceParams<TParams> {
+): InferFeedParams<TParams> {
   if (!params) {
-    return {} as InferSourceParams<TParams>
+    return {} as InferFeedParams<TParams>
   }
 
   return Object.fromEntries(
     Object.entries(params).map(([key, param]) => [
       key,
-      parseSourceParamValue(param, rawValues[key]),
+      parseFeedParamValue(param, rawValues[key]),
     ]),
-  ) as InferSourceParams<TParams>
+  ) as InferFeedParams<TParams>
 }

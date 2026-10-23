@@ -1,37 +1,36 @@
-import type { SourceText } from "@newsnext/sdk/models"
 import type { ReactNode } from "react"
 import type { CardDragHandleRef } from "@/components/card-shell/card-header"
-import type { RankingHistorySource } from "@/lib/ranking-history"
-import type { LiveCardViewModel, NewsItem } from "@/typings/source"
+import type { RankingHistoryFeed } from "@/lib/ranking-history"
+import type { LiveCardViewModel, NewsItem } from "@/typings/feed"
 import { Button } from "@newsnext/ui/components/button"
 import { useMemo, useState } from "react"
 import { CardShell } from "@/components/card-shell"
 import { CardHeader, CardHeaderActionButton } from "@/components/card-shell/card-header"
 import { CardContentBackground, CardContentTransition } from "@/components/card-shell/card-refresh"
+import { useFeedIcon } from "@/hooks/use-feed-icon"
+import { useFeedMarkScales } from "@/hooks/use-feed-mark-scales"
 import { useI18n } from "@/hooks/use-i18n"
-import { useSourceIcon } from "@/hooks/use-source-icon"
-import { useSourceMarkScales } from "@/hooks/use-source-mark-scales"
+import { useLoadedPictures } from "@/hooks/use-loaded-pictures"
 import {
   PhInfoDuotone,
 } from "../icons/ph"
-import { LiveCardItems } from "./card-items"
 import {
-  SourceErrorState,
-  SourceLoginState,
-  SourceStatusMessage,
-  SourceStatusPattern,
-} from "./card-source-state"
+  FeedErrorState,
+  FeedLoginState,
+  FeedStatusMessage,
+  FeedStatusPattern,
+} from "./card-feed-state"
+import { LiveCardItems } from "./card-items"
 import { LiveCardIdentityContext } from "./live-card-identity-context"
 
 interface LiveCardFrontProps {
-  source: LiveCardViewModel
+  feed: LiveCardViewModel
   items: NewsItem[]
-  annotations?: SourceText[]
-  rankingHistory?: RankingHistorySource
+  rankingHistory?: RankingHistoryFeed
   isContentFetching: boolean
-  sourceErrorMessage?: string
-  sourceLoginUrl?: string
-  sourceRecovery?: ReactNode
+  feedErrorMessage?: string
+  feedLoginUrl?: string
+  feedRecovery?: ReactNode
   onRefresh: () => void
   onFlip?: () => void
   actions?: ReactNode
@@ -40,46 +39,44 @@ interface LiveCardFrontProps {
 
 interface LiveCardFrontContentProps {
   items: NewsItem[]
-  annotations?: SourceText[]
   rankingHistory?: LiveCardFrontProps["rankingHistory"]
   markScale?: number
-  providerTitle: string
+  sourceTitle: string
   presentationType?: LiveCardViewModel["metadata"]["type"]
   scrollElement: HTMLDivElement | null
-  sourceErrorMessage?: string
-  sourceLoginUrl?: string
-  sourceRecovery?: ReactNode
+  feedErrorMessage?: string
+  feedLoginUrl?: string
+  feedRecovery?: ReactNode
   onRefresh: () => void
 }
 
 function LiveCardFrontContent({
   items,
-  annotations,
   rankingHistory,
   markScale,
-  providerTitle,
+  sourceTitle,
   presentationType,
   scrollElement,
-  sourceErrorMessage,
-  sourceLoginUrl,
-  sourceRecovery,
+  feedErrorMessage,
+  feedLoginUrl,
+  feedRecovery,
   onRefresh,
 }: LiveCardFrontContentProps) {
-  if (!items.length && sourceRecovery) {
-    return <div className="flex min-h-56 items-center justify-center px-4">{sourceRecovery}</div>
+  if (!items.length && feedRecovery) {
+    return <div className="flex min-h-56 items-center justify-center px-4">{feedRecovery}</div>
   }
-  if (!items.length && sourceLoginUrl) {
+  if (!items.length && feedLoginUrl) {
     return (
-      <SourceLoginState
-        providerTitle={providerTitle}
-        loginUrl={sourceLoginUrl}
+      <FeedLoginState
+        sourceTitle={sourceTitle}
+        loginUrl={feedLoginUrl}
       />
     )
   }
 
-  if (!items.length && sourceErrorMessage) {
+  if (!items.length && feedErrorMessage) {
     return (
-      <SourceErrorState
+      <FeedErrorState
         onRefresh={onRefresh}
       />
     )
@@ -88,7 +85,6 @@ function LiveCardFrontContent({
   return (
     <LiveCardItems
       items={items}
-      annotations={annotations}
       rankingHistory={rankingHistory}
       markScale={markScale}
       presentationType={presentationType}
@@ -98,39 +94,40 @@ function LiveCardFrontContent({
 }
 
 export function LiveCardFront({
-  source,
+  feed,
   items,
-  annotations,
   rankingHistory,
   isContentFetching,
-  sourceErrorMessage,
-  sourceLoginUrl,
-  sourceRecovery,
+  feedErrorMessage,
+  feedLoginUrl,
+  feedRecovery,
   onRefresh,
   onFlip,
   actions,
   dragHandleRef,
 }: LiveCardFrontProps) {
   const { t } = useI18n()
-  const { provider } = source
-  const { badge, desc, home, title } = source.metadata
-  const icon = useSourceIcon(source)
+  const { source } = feed
+  const { badge, desc, home, title } = feed.metadata
+  const icon = useFeedIcon(feed)
+  const { pictures, onImageStatusChange } = useLoadedPictures([icon, badge])
   const identity = useMemo(() => ({
     badge,
     icon,
-    titleParts: source.titleParts,
-    name: title || provider.title,
-    color: provider.color,
-  }), [badge, icon, provider.color, provider.title, title, source.titleParts])
+    titleParts: feed.titleParts,
+    loadedPictures: pictures,
+    name: title || source.title,
+    color: source.color,
+  }), [badge, icon, source.color, source.title, title, feed.titleParts, pictures])
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null)
   const markScaleGroups = useMemo(
-    () => [{ items, sourceKey: source.id }],
-    [items, source.id],
+    () => [{ items, feedKey: feed.id }],
+    [items, feed.id],
   )
-  const markScale = useSourceMarkScales(markScaleGroups).get(source.id)
-  const sourceStatusMessage = sourceLoginUrl
-    ? t("logInToContinue", { provider: provider.title })
-    : sourceErrorMessage
+  const markScale = useFeedMarkScales(markScaleGroups).get(feed.id)
+  const feedStatusMessage = feedLoginUrl
+    ? t("logInToContinue", { source: source.title })
+    : feedErrorMessage
 
   return (
     <CardShell header={(
@@ -139,8 +136,9 @@ export function LiveCardFront({
         desc={desc}
         home={home}
         icon={icon}
-        titleParts={source.titleParts}
-        providerTitle={provider.title}
+        onImageStatusChange={onImageStatusChange}
+        titleParts={feed.titleParts}
+        sourceTitle={source.title}
         title={title}
         dragHandleRef={dragHandleRef}
         actions={actions ?? (onFlip
@@ -159,8 +157,8 @@ export function LiveCardFront({
       {/* Content */}
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl">
         <CardContentBackground isFetching={isContentFetching} />
-        {sourceStatusMessage && !items.length && (
-          <SourceStatusPattern icon={icon} />
+        {feedStatusMessage && !items.length && (
+          <FeedStatusPattern icon={icon} />
         )}
         <div
           ref={setScrollElement}
@@ -171,33 +169,32 @@ export function LiveCardFront({
             <LiveCardIdentityContext value={identity}>
               <LiveCardFrontContent
                 items={items}
-                annotations={annotations}
                 rankingHistory={rankingHistory}
                 markScale={markScale}
-                providerTitle={provider.title}
-                presentationType={source.metadata.type}
+                sourceTitle={source.title}
+                presentationType={feed.metadata.type}
                 scrollElement={scrollElement}
-                sourceErrorMessage={sourceErrorMessage}
-                sourceLoginUrl={sourceLoginUrl}
-                sourceRecovery={sourceRecovery}
+                feedErrorMessage={feedErrorMessage}
+                feedLoginUrl={feedLoginUrl}
+                feedRecovery={feedRecovery}
                 onRefresh={onRefresh}
               />
             </LiveCardIdentityContext>
           </CardContentTransition>
         </div>
-        {sourceStatusMessage && (
-          <SourceStatusMessage
-            message={sourceStatusMessage}
+        {feedStatusMessage && (
+          <FeedStatusMessage
+            message={feedStatusMessage}
             action={items.length > 0
-              ? sourceRecovery ?? (
+              ? feedRecovery ?? (
                 <Button
                   type="button"
                   variant="outline"
                   tone="theme"
                   size="xs"
-                  onClick={sourceLoginUrl ? () => window.open(sourceLoginUrl, "_blank") : onRefresh}
+                  onClick={feedLoginUrl ? () => window.open(feedLoginUrl, "_blank") : onRefresh}
                 >
-                  {sourceLoginUrl ? t("logIn") : t("retry")}
+                  {feedLoginUrl ? t("logIn") : t("retry")}
                 </Button>
               )
               : undefined}

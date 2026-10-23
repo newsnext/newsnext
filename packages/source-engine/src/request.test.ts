@@ -1,35 +1,35 @@
-import type { RuntimeSource } from "@newsnext/source-engine/types"
+import type { RuntimeFeed } from "@newsnext/source-engine/types"
 import { describe, expect, it } from "vitest"
 import {
-  normalizeSourceParams,
-  parseSourceId,
-  SourceRuntimeError,
+  FeedRuntimeError,
+  normalizeFeedParams,
+  parseFeedId,
 } from "./request"
 
 describe("source service", () => {
-  it("parses provider-qualified source IDs", () => {
-    expect(parseSourceId("rss:latest")).toEqual({
-      provider: "rss",
-      source: "latest",
+  it("parses source-qualified source IDs", () => {
+    expect(parseFeedId("rss:latest")).toEqual({
+      source: "rss",
+      feed: "latest",
     })
   })
 
   it("throws for invalid source IDs", () => {
     for (const id of ["", "rss", "rss:latest:extra", "rss:bad id", "constructor:latest"]) {
-      expect(() => parseSourceId(id)).toThrowError(SourceRuntimeError)
+      expect(() => parseFeedId(id)).toThrowError(FeedRuntimeError)
     }
   })
 
   it("normalizes parameter values using source parameter definitions", () => {
-    const sourceDefinition = {
+    const feedDefinition = {
       params: {
         page: { type: "number", default: 1, title: "Page" },
         latest: { type: "switch", default: false, title: "Latest" },
         q: { type: "text", default: "top", title: "Query" },
       },
-    } satisfies Pick<RuntimeSource, "params">
+    } satisfies Pick<RuntimeFeed, "params">
 
-    expect(normalizeSourceParams(sourceDefinition, {
+    expect(normalizeFeedParams(feedDefinition, {
       page: "2",
       latest: "1",
       q: " top ",
@@ -41,7 +41,7 @@ describe("source service", () => {
   })
 
   it("normalizes multiselect values using parameter helpers", () => {
-    const sourceDefinition = {
+    const feedDefinition = {
       params: {
         tags: {
           type: "multiselect",
@@ -53,15 +53,15 @@ describe("source service", () => {
           title: "Tags",
         },
       },
-    } satisfies Pick<RuntimeSource, "params">
+    } satisfies Pick<RuntimeFeed, "params">
 
-    expect(normalizeSourceParams(sourceDefinition, {
+    expect(normalizeFeedParams(feedDefinition, {
       tags: "tech,world",
     })).toEqual({
       tags: ["tech", "world"],
     })
 
-    expect(normalizeSourceParams(sourceDefinition, {
+    expect(normalizeFeedParams(feedDefinition, {
       tags: [" tech ", "world "],
     })).toEqual({
       tags: ["tech", "world"],

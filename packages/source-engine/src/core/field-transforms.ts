@@ -1,7 +1,7 @@
 import type { FieldTransform, FieldTransforms } from "@newsnext/sdk/models"
 import { fieldTransformsDefinition, firstJsonSchemaIssue } from "@newsnext/sdk/schemas"
 import { fieldTransforms } from "@newsnext/sdk/source"
-import { compileSourceRegex } from "@newsnext/shared/source-regex"
+import { compileFeedRegex } from "@newsnext/shared/source-regex"
 
 export function validateFieldTransforms(value: unknown, location: string): void {
   if (value === undefined) return
@@ -10,7 +10,7 @@ export function validateFieldTransforms(value: unknown, location: string): void 
   for (const step of transformSteps(value as FieldTransforms)) {
     if (typeof step !== "string" && (step.op === "regex_extract" || step.op === "regex_replace")) {
       try {
-        compileSourceRegex(step.pattern)
+        compileFeedRegex(step.pattern)
       } catch (error) {
         throw new TypeError(`Invalid field transform at ${location}`, { cause: error })
       }
@@ -37,6 +37,7 @@ function applyTransform(value: unknown, step: FieldTransform, requestUrl: string
     case "normalize_lines": return fieldTransforms.normalize_lines(value, step.spacing)
     case "truncate": return fieldTransforms.truncate(value, step.length, step.suffix)
     case "replace": return fieldTransforms.replace(value, step.search, step.replacement)
+    case "number_format": return fieldTransforms.number_format(value, step)
     case "append": return fieldTransforms.append(value, step.value)
     case "regex_extract": return fieldTransforms.regex_extract(value, step.pattern, step.group)
     case "regex_replace": return fieldTransforms.regex_replace(value, step.pattern, step.replacement)

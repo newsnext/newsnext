@@ -7,7 +7,7 @@ import historySchema from "./schema.sql" with { type: "text" }
 import { schemaMetadata } from "./tables.ts"
 
 export type Orm = ReturnType<typeof drizzle>
-export const SCHEMA_VERSION = 20
+export const SCHEMA_VERSION = 21
 
 // Hold an OS-managed SQLite lock separately from the application transactions.
 // Never unlink this file: replacing its inode would let two writers own it.

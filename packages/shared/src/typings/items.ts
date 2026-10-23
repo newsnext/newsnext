@@ -2,44 +2,55 @@ import type { MaybeArray } from "./util.ts"
 
 export interface SemanticPicture {
   src: string
-  /** Machine-readable role or distinction represented by the picture. */
-  kind?: string
   /** Human-readable meaning of the picture. */
   label?: string
 }
 
-export interface NewsItemAuthor {
-  name: string
-  home?: string
-}
-
 export const NEWS_ITEM_STAT_KEYS = ["likes", "comments", "reposts", "views", "stars", "score"] as const
-
 export type NewsItemStatKey = (typeof NEWS_ITEM_STAT_KEYS)[number]
 export type NewsItemStats = Partial<Record<NewsItemStatKey, number>>
 
-export type NewsItemAttributeValue = boolean | number | string
+export type FeedInfoValue = boolean | number | string
+
+/** An entity keeps its identity and all of its representations together. */
+export interface FeedEntity {
+  id?: string
+  name: string
+  icon?: string
+  url?: string
+}
+
+export interface FeedFormattedValue {
+  value: FeedInfoValue
+  text?: string
+  hidden?: boolean
+}
+
+export type FeedInfoEntry = FeedInfoValue | FeedEntity | FeedEntity[] | FeedFormattedValue
+export type FeedInfo = Record<string, FeedInfoEntry>
+
+export type FeedEntityFields<T> = { [K in keyof FeedEntity]?: T } & { name: T }
+export type FeedInfoField<T> = T | FeedEntityFields<T> | { value: T, text?: T, hidden?: boolean }
+export type FeedInfoFields<T> = Record<string, FeedInfoField<T> | { items: string, fields: FeedEntityFields<T> }>
 
 export interface NewsItemContent {
   text?: string
   /** Canonical body format; raw HTML is never rendered. */
   markdown?: string
   pictures?: MaybeArray<string>
+  /** A compact cover independent of author or source identity. */
+  thumbnail?: string
 }
 
 export interface NewsItem {
+  info?: FeedInfo
   /** Title of the news item. */
   title: string
   /** URL of the news item, used as its unique identifier. */
   url: string
   /** Original publication time in milliseconds. */
   publishedAt?: number
-  author?: NewsItemAuthor
   stats?: NewsItemStats
-  /** Source-specific facts that do not belong to the shared fields. */
-  attributes?: Record<string, NewsItemAttributeValue>
-  /** The regular identifying picture used by items from this source. */
-  icon?: SemanticPicture
   /** A visual distinction present only on exceptional items. */
   mark?: SemanticPicture
   /** Content beyond the item title, independent of how the UI presents it. */
@@ -48,19 +59,17 @@ export interface NewsItem {
 
 type OptionalValue<T> = T | null | undefined
 
+export type FeedEntityInput = { [K in keyof FeedEntity]?: OptionalValue<FeedEntity[K]> }
+export type FeedInfoInput = Record<string, FeedInfoValue | FeedEntityInput | FeedEntityInput[]
+  | { value?: OptionalValue<FeedInfoValue>, text?: OptionalValue<string>, hidden?: boolean }
+  | null | undefined>
+
 export interface NewsItemInput {
   title: string
   url: string
   publishedAt?: OptionalValue<number>
-  author?: OptionalValue<{
-    name?: OptionalValue<string>
-    home?: OptionalValue<string>
-  }>
-  stats?: OptionalValue<{
-    [K in keyof NewsItemStats]?: OptionalValue<NewsItemStats[K]>
-  }>
-  attributes?: OptionalValue<Record<string, NewsItemAttributeValue | null | undefined>>
-  icon?: OptionalValue<Omit<Partial<SemanticPicture>, "src"> & { src?: OptionalValue<string> }>
+  info?: OptionalValue<FeedInfoInput>
+  stats?: OptionalValue<{ [K in keyof NewsItemStats]?: OptionalValue<NewsItemStats[K]> }>
   mark?: OptionalValue<Omit<Partial<SemanticPicture>, "src"> & { src?: OptionalValue<string> }>
   content?: OptionalValue<{
     markdown?: OptionalValue<string>
@@ -68,5 +77,6 @@ export interface NewsItemInput {
     /** Collector input, converted to Markdown before storage. */
     html?: OptionalValue<string>
     pictures?: OptionalValue<NewsItemContent["pictures"]>
+    thumbnail?: OptionalValue<string>
   }>
 }

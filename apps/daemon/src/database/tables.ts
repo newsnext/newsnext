@@ -9,18 +9,18 @@ export const schemaMetadata = sqliteTable("schema_metadata", {
 export const datasets = sqliteTable("history_datasets", {
   id: text("id").primaryKey().notNull(),
   workerId: text("worker_id").notNull(),
+  feedId: text("feed_id").notNull(),
+  feedVersion: integer("feed_version").notNull(),
   sourceId: text("source_id").notNull(),
-  sourceVersion: integer("source_version").notNull(),
-  providerId: text("provider_id").notNull(),
   paramsJson: text("params_json").notNull(),
   lastObservedAt: integer("last_observed_at").notNull(),
   observationCount: integer("observation_count").notNull().default(0),
-}, t => [uniqueIndex("dataset_identity").on(t.workerId, t.sourceId, t.sourceVersion, t.paramsJson)])
+}, t => [uniqueIndex("dataset_identity").on(t.workerId, t.feedId, t.feedVersion, t.paramsJson)])
 export const items = sqliteTable("history_items", {
   id: integer("id").primaryKey(),
-  providerId: text("provider_id").notNull(),
+  sourceId: text("source_id").notNull(),
   url: text("url").notNull(),
-}, t => [uniqueIndex("item_identity").on(t.providerId, t.url)])
+}, t => [uniqueIndex("item_identity").on(t.sourceId, t.url)])
 export const contents = sqliteTable("history_contents", {
   id: integer("id").primaryKey(),
   itemId: integer("item_id").notNull().references(() => items.id),
@@ -55,7 +55,7 @@ export const observations = sqliteTable("history_observations", {
   id: integer("id").primaryKey(),
   datasetId: text("dataset_id").notNull().references(() => datasets.id, { onDelete: "cascade" }),
   observedAt: integer("observed_at").notNull(),
-  sourceVersion: integer("source_version").notNull(),
+  feedVersion: integer("feed_version").notNull(),
   kind: text("kind", { enum: ["list", "ranking", "timeline"] }).notNull(),
   metadataJson: text("metadata_json"),
   snapshotId: integer("snapshot_id").notNull().references(() => snapshots.id),

@@ -1,23 +1,23 @@
-import type { SourceTemplateVars } from "@newsnext/sdk/models"
+import type { FeedTemplateVars } from "@newsnext/sdk/models"
 import type { CompiledInterpolation } from "./interpolation"
-import type { SourceTemplateSlot } from "./template-policy"
+import type { FeedTemplateSlot } from "./template-policy"
 import type { CompiledTemplateValue } from "./template-tree"
 import { compileInterpolation } from "./interpolation"
-import { sourceTemplatePaths } from "./template-policy"
+import { feedTemplatePaths } from "./template-policy"
 import { compileTemplateTree } from "./template-tree"
 
-export type { SourceTemplateSlot } from "./template-policy"
+export type { FeedTemplateSlot } from "./template-policy"
 
 export type TemplateOutput = "html" | "plain"
 
-export interface CompiledSourceTemplate {
+export interface CompiledFeedTemplate {
   readonly location: string
   readonly output: TemplateOutput
   readonly render: (context: object) => string
-  readonly slot: SourceTemplateSlot
+  readonly slot: FeedTemplateSlot
 }
 
-export type CompiledSourceTemplateValue<T> = CompiledTemplateValue<T>
+export type CompiledFeedTemplateValue<T> = CompiledTemplateValue<T>
 
 /** Text leaves render as strings; arrays and objects preserve their structure. */
 export type InterpolatedValue<T>
@@ -25,10 +25,10 @@ export type InterpolatedValue<T>
     : T extends (...args: never[]) => unknown ? T
       : T extends object ? { [K in keyof T]: InterpolatedValue<T[K]> } : T
 
-export interface SourceTemplateCompileOptions {
+export interface FeedTemplateCompileOptions {
   location: string
   output?: TemplateOutput
-  slot: SourceTemplateSlot
+  slot: FeedTemplateSlot
 }
 
 const CACHE_LIMIT = 256
@@ -47,9 +47,9 @@ export class TemplateValidationError extends Error {
 
 export class TemplateRenderError extends Error {
   readonly location: string
-  readonly slot: SourceTemplateSlot
+  readonly slot: FeedTemplateSlot
 
-  constructor(location: string, slot: SourceTemplateSlot, cause: unknown) {
+  constructor(location: string, slot: FeedTemplateSlot, cause: unknown) {
     const detail = cause instanceof Error ? `: ${cause.message}` : ""
     super(`Failed to render source template at ${location}${detail}`, { cause })
     this.name = "TemplateRenderError"
@@ -65,25 +65,25 @@ export function reportTemplateError(error: unknown): void {
   if (reportedTemplateErrors.has(key)) return
 
   setCached(reportedTemplateErrors, key, true)
-  console.error("Source template failed", error)
+  console.error("Feed template failed", error)
 }
 
-const sourceTemplatePrograms = new Map<string, CompiledInterpolation>()
-const sourceTemplateBindings = new Map<string, CompiledSourceTemplate>()
+const feedTemplatePrograms = new Map<string, CompiledInterpolation>()
+const feedTemplateBindings = new Map<string, CompiledFeedTemplate>()
 
 export { isTemplate } from "./template-tree"
 
-export function compileSourceTemplate(
+export function compileFeedTemplate(
   template: string,
-  options: SourceTemplateCompileOptions,
-): CompiledSourceTemplate {
+  options: FeedTemplateCompileOptions,
+): CompiledFeedTemplate {
   const { location, slot, output = "plain" } = options
   const programKey = `${slot}\0${output}\0${template}`
   const bindingKey = `${programKey}\0${location}`
-  const cachedBinding = sourceTemplateBindings.get(bindingKey)
+  const cachedBinding = feedTemplateBindings.get(bindingKey)
   if (cachedBinding) return cachedBinding
 
-  const program = getSourceTemplateProgram(template, options)
+  const program = getFeedTemplateProgram(template, options)
 
   const compiled = Object.freeze({
     location,
@@ -96,35 +96,35 @@ export function compileSourceTemplate(
       }
     },
     slot,
-  } satisfies CompiledSourceTemplate)
-  setCached(sourceTemplateBindings, bindingKey, compiled)
+  } satisfies CompiledFeedTemplate)
+  setCached(feedTemplateBindings, bindingKey, compiled)
   return compiled
 }
 
-export function compileSourceTemplateValue<T>(
+export function compileFeedTemplateValue<T>(
   value: T,
-  options: SourceTemplateCompileOptions,
-): CompiledSourceTemplateValue<InterpolatedValue<T>> {
-  const tree = compileTemplateTree(value, options, compileSourceTemplate)
-  return tree as CompiledSourceTemplateValue<InterpolatedValue<T>>
+  options: FeedTemplateCompileOptions,
+): CompiledFeedTemplateValue<InterpolatedValue<T>> {
+  const tree = compileTemplateTree(value, options, compileFeedTemplate)
+  return tree as CompiledFeedTemplateValue<InterpolatedValue<T>>
 }
 
-export function getSourceTemplateProgram(template: string, options: SourceTemplateCompileOptions): CompiledInterpolation {
+export function getFeedTemplateProgram(template: string, options: FeedTemplateCompileOptions): CompiledInterpolation {
   const { slot, output = "plain", location } = options
   const key = `${slot}\0${output}\0${template}`
-  const cached = sourceTemplatePrograms.get(key)
+  const cached = feedTemplatePrograms.get(key)
   if (cached) return cached
   try {
-    const program = compileInterpolation(template, output === "html", sourceTemplatePaths[slot])
-    setCached(sourceTemplatePrograms, key, program)
+    const program = compileInterpolation(template, output === "html", feedTemplatePaths[slot])
+    setCached(feedTemplatePrograms, key, program)
     return program
   } catch (error) {
     throw new TemplateValidationError(location, error)
   }
 }
 
-export function createSourceTemplateScope(
-  vars: SourceTemplateVars | undefined,
+export function createFeedTemplateScope(
+  vars: FeedTemplateVars | undefined,
   scope: object,
 ): object {
   return {

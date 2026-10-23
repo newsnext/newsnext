@@ -3,7 +3,7 @@ import type { JsonObject } from "../identity.ts"
 export interface TaskInput extends Record<string, unknown> {
   timeoutMs: number
   sdkModule: string
-  sourceRuntime: string
+  feedRuntime: string
 }
 
 export interface TaskError { name: string, message: string, code: string, loginUrl?: string }
@@ -11,12 +11,12 @@ type Outcome = { result: unknown, error?: never } | { error: TaskError, result?:
 
 export type HostMessage
   = | { type: "task", id: string, input: TaskInput }
-    | { type: "source-call", taskId: string, callId: string, call: unknown }
+    | { type: "feed-call", taskId: string, callId: string, call: unknown }
     | ({ type: "reply", callId: string } & Outcome)
 
 export type WorkerMessage
   = | { type: "call", taskId: string, callId: string, method: string, params: unknown }
-    | { type: "source-reply", taskId: string, callId: string, result: unknown }
+    | { type: "feed-reply", taskId: string, callId: string, result: unknown }
     | { type: "reload", id: string }
     | ({ type: "done", id: string } & Outcome)
 

@@ -1,26 +1,26 @@
-import type { NewsItem, SourceAnnotation, SourceLoaderOutput, SourceLoaderResult } from "@newsnext/sdk/models"
-import type { ProviderConfig, SourceLoader, SourceLoaderContext } from "@newsnext/sdk/source"
+import type { FeedLoaderOutput, FeedLoaderResult } from "@newsnext/sdk/models"
+import type { FeedLoader, FeedLoaderContext, SourceConfig } from "@newsnext/sdk/source"
 
 import type { Application } from "./application.ts"
-import type { SourceResponseTransport } from "./source/local/index"
-import { SourceLoginRequiredError } from "@newsnext/sdk/source"
+import type { FeedResponseTransport } from "./source/local/index"
+import { FeedLoginRequiredError } from "@newsnext/sdk/source"
 import { createId } from "./identity.ts"
-import { bindLocalProvider, decodeSourceResponse, encodeSourceResponse } from "./source/local/index"
+import { bindLocalSource as bindSourceDefinition, decodeFeedResponse, encodeFeedResponse } from "./source/local/index"
 
-type FunctionCall = { type: "load", functionId: string } | { type: "request", functionId: string, url: string } | { type: "annotation", functionId: string, items: Record<string, unknown>[] }
+type FunctionCall = { type: "load", functionId: string } | { type: "request", functionId: string, url: string }
 interface LocalExecution {
-  context: SourceLoaderContext
-  execute: () => Promise<SourceLoaderResult>
+  context: FeedLoaderContext
+  execute: () => Promise<FeedLoaderResult>
   started: boolean
   outcome?: {
-    result: SourceLoaderResult
+    result: FeedLoaderResult
   } | {
     error: unknown
   }
   call: (call: FunctionCall) => Promise<unknown>
 }
 /** Own callback sessions and execution tokens for exactly one application. */
-export function createLocalSourceRunner(host: Application) {
+export function createLocalFeedRunner(host: Application) {
   const executions = new Map<string, LocalExecution>()
   const executionSignals = new WeakMap<AbortSignal, LocalExecution>()
   function isRecord(value: unknown): value is Record<string, unknown> {
@@ -28,61 +28,58 @@ export function createLocalSourceRunner(host: Application) {
   }
   function unwrapResult<T>(value: unknown): T {
     if (!isRecord(value))
-      throw new Error("Invalid local Source reply")
+      throw new Error("Invalid local Feed reply")
     if (isRecord(value.error)) {
-      if (value.error.code === "SOURCE_LOGIN_REQUIRED" && typeof value.error.loginUrl === "string") {
-        throw new SourceLoginRequiredError(value.error.loginUrl)
+      if (value.error.code === "FEED_LOGIN_REQUIRED" && typeof value.error.loginUrl === "string") {
+        throw new FeedLoginRequiredError(value.error.loginUrl)
       }
       throw Object.assign(new Error(String(value.error.message)), { name: value.error.name, code: value.error.code })
     }
     if (!("result" in value))
-      throw new Error("Missing local Source result")
+      throw new Error("Missing local Feed result")
     return value.result as T
   }
   function executionFor(signal?: AbortSignal): LocalExecution {
     const execution = signal && executionSignals.get(signal)
     if (!execution)
-      throw new Error("Local Source execution expired")
+      throw new Error("Local Feed execution expired")
     execution.context.signal.throwIfAborted()
     return execution
   }
-  /** Only the callback slots cross the host boundary; all Source compilation stays here. */
-  function bindLocalSourceProvider(value: unknown): {
-    provider: ProviderConfig
-    requiresSession: (sourceKey: string) => boolean
+  /** Only the callback slots cross the host boundary; all Feed compilation stays here. */
+  function bindLocalSource(value: unknown): {
+    source: SourceConfig
+    requiresSession: (feedKey: string) => boolean
   } {
     const sources = new Set<string>()
     let defaultFunctions = false
-    const provider = bindLocalProvider(value, (reference, source) => {
+    const source = bindSourceDefinition(value, (reference, source) => {
       if (source === undefined)
         defaultFunctions = true
       else
         sources.add(source)
-      const functionId = reference.$sourceFunction
+      const functionId = reference.$feedFunction
       if (reference.kind === "load") {
-        return async (_params: unknown, context: SourceLoaderContext): Promise<SourceLoaderOutput> => await executionFor(context.signal).call({ type: "load", functionId }) as SourceLoaderOutput
+        return async (_params: unknown, context: FeedLoaderContext): Promise<FeedLoaderOutput> => await executionFor(context.signal).call({ type: "load", functionId }) as FeedLoaderOutput
       }
       if (reference.kind === "request") {
         return async ({ url, signal }: {
           url: string
           signal?: AbortSignal
-        }): Promise<Response> => decodeSourceResponse(await executionFor(signal).call({ type: "request", functionId, url }) as SourceResponseTransport)
+        }): Promise<Response> => decodeFeedResponse(await executionFor(signal).call({ type: "request", functionId, url }) as FeedResponseTransport)
       }
-      const formatItems = async (items: readonly NewsItem[], context?: SourceLoaderContext): Promise<SourceAnnotation[]> => {
-        return await executionFor(context?.signal).call({ type: "annotation", functionId, items: items.map(item => ({ ...item })) }) as SourceAnnotation[]
-      }
-      return Object.assign(async (item: NewsItem, context?: SourceLoaderContext) => (await formatItems([item], context))[0]!, { formatItems })
+      throw new Error("Unsupported Feed callback")
     })
-    return { provider, requiresSession: sourceKey => defaultFunctions || sources.has(sourceKey) }
+    return { source, requiresSession: feedKey => defaultFunctions || sources.has(feedKey) }
   }
   /** Keep one local module session alive while the daemon runs its usual loader pipeline. */
-  function createLocalSourceLoader(sourceId: string, revision: string, loader: SourceLoader): SourceLoader {
+  function createLocalFeedLoader(feedId: string, revision: string, loader: FeedLoader): FeedLoader {
     return async (params, context) => {
       context.signal.throwIfAborted()
-      const [providerId, sourceKey] = sourceId.split(":")
-      const provider = host.catalog.providers.get(providerId!)
-      if (!provider?.entry)
-        throw new Error("Local Source module is missing")
+      const [sourceId, feedKey] = feedId.split(":")
+      const source = host.catalog.sources.get(sourceId!)
+      if (!source?.entry)
+        throw new Error("Local Feed module is missing")
       const executionId = createId()
       const controller = new AbortController()
       const bound = { ...context, signal: controller.signal }
@@ -92,7 +89,7 @@ export function createLocalSourceRunner(host: Application) {
         started: false,
         call: async (call) => {
           bound.signal.throwIfAborted()
-          return unwrapResult(await host.runtime.callSource(executionId, "daemon", call))
+          return unwrapResult(await host.runtime.callFeed(executionId, "daemon", call))
         },
       }
       executions.set(executionId, execution)
@@ -108,13 +105,13 @@ export function createLocalSourceRunner(host: Application) {
           context.signal.addEventListener("abort", onAbort, { once: true })
         })
         await Promise.race([
-          host.runtime.execute({ kind: "source", entry: provider.entry, revision, hashes: Object.fromEntries(provider.hashes), providerId, sourceKey, params, secrets: context.secrets ?? {}, workerId: "daemon", executionId }, 60000, { signal: bound.signal }).finally(() => {
+          host.runtime.execute({ kind: "source", entry: source.entry, revision, hashes: Object.fromEntries(source.hashes), sourceId, feedKey, params, secrets: context.secrets ?? {}, workerId: "daemon", executionId }, 60000, { signal: bound.signal }).finally(() => {
             loadSettled = true
           }),
           aborted,
         ])
         if (!execution.outcome)
-          throw new Error("Local Source pipeline did not complete")
+          throw new Error("Local Feed pipeline did not complete")
         if ("error" in execution.outcome)
           throw execution.outcome.error
         return execution.outcome.result
@@ -124,22 +121,22 @@ export function createLocalSourceRunner(host: Application) {
         executionSignals.delete(bound.signal)
         controller.abort()
         if (!loadSettled)
-          host.runtime.cancelSource(executionId, "daemon")
+          host.runtime.cancelFeed(executionId, "daemon")
       }
     }
   }
-  /** Only active, daemon-created execution tokens can use the bound Source context. */
-  async function executeLocalSourceContext(executionId: string, operation: unknown): Promise<unknown> {
+  /** Only active, daemon-created execution tokens can use the bound Feed context. */
+  async function executeLocalFeedContext(executionId: string, operation: unknown): Promise<unknown> {
     const execution = executions.get(executionId)
     if (!execution)
-      throw new Error("Local Source execution expired")
+      throw new Error("Local Feed execution expired")
     const { context } = execution
     context.signal.throwIfAborted()
     if (!isRecord(operation))
-      throw new Error("Invalid local Source operation")
+      throw new Error("Invalid local Feed operation")
     if (operation.type === "execute") {
       if (execution.started)
-        throw new Error("Local Source pipeline already started")
+        throw new Error("Local Feed pipeline already started")
       execution.started = true
       try {
         execution.outcome = { result: await execution.execute() }
@@ -151,7 +148,7 @@ export function createLocalSourceRunner(host: Application) {
     }
     if (operation.type === "updateSecrets") {
       if (!isRecord(operation.secrets) || !Object.values(operation.secrets).every(value => typeof value === "string")) {
-        throw new Error("Invalid local Source secrets")
+        throw new Error("Invalid local Feed secrets")
       }
       await context.updateSecrets?.(operation.secrets as Record<string, string>)
       return null
@@ -161,7 +158,7 @@ export function createLocalSourceRunner(host: Application) {
       || (operation.body !== undefined && typeof operation.body !== "string")
       || !["include", "omit", "same-origin"].includes(String(operation.credentials))
       || !["follow", "error", "manual"].includes(String(operation.redirect))) {
-      throw new Error("Invalid local Source fetch")
+      throw new Error("Invalid local Feed fetch")
     }
     const body = typeof operation.body === "string"
       ? Uint8Array.from(atob(operation.body), character => character.charCodeAt(0))
@@ -181,8 +178,8 @@ export function createLocalSourceRunner(host: Application) {
       timeout: false,
       throwHttpErrors: false,
     })
-    return encodeSourceResponse(response)
+    return encodeFeedResponse(response)
   }
 
-  return { bindLocalSourceProvider, createLocalSourceLoader, executeLocalSourceContext }
+  return { bindLocalSource, createLocalFeedLoader, executeLocalFeedContext }
 }

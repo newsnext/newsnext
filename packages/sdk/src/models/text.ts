@@ -1,2 +1,2 @@
-export type { SourceAnnotation, SourceText, SourceTextPart } from "@newsnext/shared/types"
-export { isSourceAnnotation, isSourceText, omitSourceText, sourceText, sourceTextParts } from "@newsnext/shared/utils"
+export type { FeedText, FeedTextPart } from "@newsnext/shared/types"
+export { feedEntityIdentity, feedEntityPart, feedInfoParts, feedText, feedTextParts } from "@newsnext/shared/utils"

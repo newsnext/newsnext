@@ -22,7 +22,7 @@ export async function eventually(check: () => boolean | Promise<boolean>, timeou
   throw new Error("Condition did not become true")
 }
 export function workspace(): Workspace {
-  return { revision: 0, updatedAt: 1, boardOrder: ["board"], boards: { board: { id: "board", name: "Board", color: "slate", layer: "now", createdAt: 1, nowLayer: { liveCards: ["a", "z"] }, nextLayer: { liveWidgets: [] } } }, liveCards: { a: { cardId: "a", workerId: "one", sourceId: "test:feed", createdAt: 1, patch: {}, provider: null }, z: { cardId: "z", workerId: "two", sourceId: "test:second", createdAt: 1, patch: {}, provider: null } }, liveWidgets: {}, settings: "" }
+  return { revision: 0, updatedAt: 1, boardOrder: ["board"], boards: { board: { id: "board", name: "Board", color: "slate", layer: "now", createdAt: 1, nowLayer: { liveCards: ["a", "z"] }, nextLayer: { liveWidgets: [] } } }, liveCards: { a: { cardId: "a", workerId: "one", feedId: "test:feed", createdAt: 1, patch: {}, source: null }, z: { cardId: "z", workerId: "two", feedId: "test:second", createdAt: 1, patch: {}, source: null } }, liveWidgets: {}, settings: "" }
 }
 export async function browser(endpoint: string, id: string, handler: (method: string, params: unknown) => Promise<unknown> = async () => []) {
   const peer = await RpcPeer.connect(endpoint)

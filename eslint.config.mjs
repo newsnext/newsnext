@@ -64,9 +64,9 @@ export default antfu(
     rules: {
       "no-restricted-imports": ["error", {
         patterns: [{
-          regex: "^@newsnext/(application/actions(/.*)?|source-engine/(provider|definition|types)(/.*)?|sdk/source)$",
+          regex: "^@newsnext/(application/actions(/.*)?|source-engine/(source|definition|types)(/.*)?|sdk/source)$",
           allowTypeImports: true,
-          message: "Source execution and Action handlers belong to the daemon. Use daemon RPC and portable model/validation helpers in browser code.",
+          message: "Feed execution and Action handlers belong to the daemon. Use daemon RPC and portable model/validation helpers in browser code.",
         }],
       }],
     },

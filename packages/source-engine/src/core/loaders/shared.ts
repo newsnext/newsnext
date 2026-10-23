@@ -1,15 +1,15 @@
-import type { NewsItem, SourcePresentationMetadata } from "@newsnext/sdk/models"
+import type { FeedMetadata, NewsItem } from "@newsnext/sdk/models"
 
 import type { LoaderFetchContext, LoaderRequestOptions } from "@newsnext/sdk/source"
 import type { LoaderContext } from "@newsnext/source-engine/types"
 
-import { createSourceFetch } from "../../request/fetch"
+import { createFeedFetch } from "../../request/fetch"
 
 function resolveLoaderFetchContext(
   context: LoaderContext,
 ): LoaderFetchContext {
   return {
-    fetch: context.fetch ?? createSourceFetch(context.signal),
+    fetch: context.fetch ?? createFeedFetch(context.signal),
     signal: context.signal,
   }
 }
@@ -29,9 +29,15 @@ export function isCompleteLoaderFieldGroup(
   value: Record<string, unknown>,
 ): boolean {
   if (Object.keys(value).length === 0) return false
-  if (group === "author") return value.name !== undefined
-  if (group === "icon" || group === "mark") return value.src !== undefined
+  if (group === "mark") return value.src !== undefined
   return true
+}
+
+export function resolveLoaderGroup(group: string, fields: object, resolve: (field: unknown, key: string) => unknown): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(fields).flatMap(([key, field]) => {
+    const value = normalizeLoaderNestedValue(group, resolve(field, key))
+    return value === undefined || value === null || value === "" ? [] : [[key, value]]
+  }))
 }
 
 export function normalizeLoaderNestedValue(group: string, value: unknown): unknown {
@@ -68,14 +74,23 @@ export function validateSortByTimestamp(value: unknown, location: string): void 
 
 export function normalizeLoaderMetadata(
   values: Record<string, unknown>,
-): SourcePresentationMetadata | undefined {
+): FeedMetadata | undefined {
   const metadata = Object.fromEntries(
     Object.entries(values).flatMap(([key, value]) => (
       value === undefined || value === null || value === ""
         ? []
-        : [[key, key === "title" && Array.isArray(value) ? value : String(value)]]
+        : [[key, key === "info" ? value : String(value)]]
     )),
-  ) as SourcePresentationMetadata
+  ) as FeedMetadata
 
   return Object.keys(metadata).length > 0 ? metadata : undefined
+}
+
+/** Preserve literal display flags without turning them into JSON/HTML extraction rules. */
+export function applyInfoVisibility(result: Record<string, unknown>, fields: { info?: Record<string, unknown> }): void {
+  if (!result.info || typeof result.info !== "object") return
+  for (const [key, entry] of Object.entries(result.info)) {
+    const field = fields.info?.[key]
+    if (field && typeof field === "object" && "hidden" in field && entry && typeof entry === "object") Object.assign(entry, { hidden: field.hidden })
+  }
 }

@@ -1,4 +1,4 @@
-import type { SourceLoadResponse } from "@newsnext/sdk/models"
+import type { FeedLoadResponse } from "@newsnext/sdk/models"
 import type { QueryClient } from "@tanstack/react-query"
 import type { PropsWithChildren } from "react"
 import { ImageProxyContext } from "@newsnext/ui/hooks/use-proxied-image"
@@ -6,7 +6,7 @@ import { QueryClientProvider } from "@tanstack/react-query"
 import { domMax, LazyMotion, MotionConfig } from "motion/react"
 import { useEffect } from "react"
 import { I18nProvider } from "@/components/i18n-provider"
-import { getSourceErrorCode } from "@/hooks/source-login-error"
+import { getFeedErrorCode } from "@/hooks/feed-login-error"
 import { useDaemonEvent } from "@/hooks/use-daemon-event"
 import { daemonEvents } from "@/lib/daemon"
 import { loadProxyImage } from "@/lib/image"
@@ -28,19 +28,19 @@ export function AppProvider({ children, queryClient }: PropsWithChildren<AppProv
   useDaemonEvent("daemon.statusChanged", () => {
     void queryClient.invalidateQueries({ queryKey: ["app-connection"], exact: true })
     void queryClient.invalidateQueries({
-      predicate: query => ["card", "source"].includes(String(query.queryKey[0])) && getSourceErrorCode(query.state.error) === "WORKER_DISCONNECTED",
+      predicate: query => ["card", "source"].includes(String(query.queryKey[0])) && getFeedErrorCode(query.state.error) === "WORKER_DISCONNECTED",
     })
   })
   useDaemonEvent("source.catalogChanged", () => {
     void queryClient.invalidateQueries({
-      predicate: query => ["source-catalog", "source-descriptor", "source", "card", "radar"].includes(String(query.queryKey[0])),
+      predicate: query => ["feed-catalog", "feed-descriptor", "feed", "card", "radar"].includes(String(query.queryKey[0])),
     })
   })
   useEffect(() => {
     const updated = (event: Event): void => {
       const { cardId, response } = (event as CustomEvent<{
         cardId: string
-        response: SourceLoadResponse
+        response: FeedLoadResponse
       }>).detail
       queryClient.setQueryData(["card", cardId], response)
     }

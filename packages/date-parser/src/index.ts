@@ -216,12 +216,6 @@ function toDurationObject(matches: string[]): Duration {
   return duration
 }
 
-export function parseDate(date: string | number, formatString?: string, referenceDate: Date = new Date()): Date {
-  if (typeof date === "number") return new Date(date)
-  if (formatString) return parse(date, formatString, referenceDate)
-  return new Date(date)
-}
-
 function resolveNamedPeriod(
   normalizedDate: string,
   now: Date,

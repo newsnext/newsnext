@@ -7,7 +7,7 @@ const root = resolve(import.meta.dirname, "..")
 export async function buildDaemon(outdir = join(root, "dist"), extraEntrypoints: string[] = []) {
   await rm(outdir, { recursive: true, force: true })
   const result = await Bun.build({
-    entrypoints: ["src/daemon.ts", "src/tasks/worker.mjs", "src/database/database-worker.mjs", "src/newsnext-sdk.ts", "src/newsnext-source-runtime.ts"].map(path => join(root, path)).concat(extraEntrypoints),
+    entrypoints: ["src/daemon.ts", "src/tasks/worker.mjs", "src/database/database-worker.mjs", "src/newsnext-sdk.ts", "src/newsnext-feed-runtime.ts"].map(path => join(root, path)).concat(extraEntrypoints),
     target: "bun",
     outdir,
     naming: { entry: "[name].js", chunk: "chunk-[hash].js" },

@@ -11,21 +11,21 @@ export function loadModuleText(path) {
   return { contents, loader }
 }
 
-const SOURCE_HELPER_MODULE = "@newsnext/sdk/source"
+const FEED_HELPER_MODULE = "@newsnext/sdk/source"
 
 /** Bind portable helpers while leaving author modules and dependencies to the runtime. */
-export async function registerSourceModules(runtime) {
+export async function registerFeedModules(runtime) {
   const dependencies = new Set()
   const runtimeUrl = pathToFileURL(runtime).href
-  const { sourceHelpers } = await import(runtimeUrl)
+  const { feedHelpers } = await import(runtimeUrl)
   const { plugin } = globalThis.Bun
   plugin({
     name: "newsnext-source-modules",
     setup(build) {
       // Register exact modules so static imports in author dependencies resolve too.
-      build.module(SOURCE_HELPER_MODULE, () => ({ exports: sourceHelpers, loader: "object" }))
+      build.module(FEED_HELPER_MODULE, () => ({ exports: feedHelpers, loader: "object" }))
       build.onResolve({ filter: /^@newsnext\/sdk\/source(?:\/.*)?$/ }, ({ path }) => {
-        if (path !== SOURCE_HELPER_MODULE) throw new Error("Local Sources import helpers from @newsnext/sdk/source; Source engine subpaths belong to the host")
+        if (path !== FEED_HELPER_MODULE) throw new Error("Local Feeds import helpers from @newsnext/sdk/source; Feed engine subpaths belong to the host")
         return { path: runtime }
       })
       build.onLoad({ filter: /\.(?:[cm]?[jt]sx?|json)$/ }, ({ path }) => {

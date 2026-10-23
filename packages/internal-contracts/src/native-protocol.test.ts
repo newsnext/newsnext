@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { browserOperationSchema, nativeHelloSchema, parseHostMessage, parseNativeValue, PROTOCOL_VERSION, workspaceSchema } from "./native-protocol"
 
-const card = { createdAt: 1, cardId: "card", workerId: "daemon", patch: {}, provider: null, sourceId: "rss:feed" }
+const card = { createdAt: 1, cardId: "card", workerId: "daemon", patch: {}, source: null, feedId: "rss:feed" }
 const board = { color: "slate", createdAt: 1, layer: "now", id: "board", name: "News", nowLayer: { liveCards: ["card"] }, nextLayer: { liveWidgets: [] } }
 const workspace = { revision: 0, updatedAt: 1, boardOrder: ["board"], boards: { board }, liveCards: { card }, liveWidgets: {}, settings: "{}" }
 const hello = { type: "hello", protocolVersion: PROTOCOL_VERSION, worker: { id: "worker", browser: "chrome", extensionVersion: "1.0" } }
@@ -16,7 +16,7 @@ describe("native wire validation", () => {
 
   it("validates daemon Workspace data independently of the browser transport", () => {
     expect(parseNativeValue(workspaceSchema, workspace)).toEqual(workspace)
-    for (const invalidCard of [{ ...card, createdAt: -1 }, { ...card, patch: [] }, { ...card, workerId: "" }, { ...card, sourceId: 42 }]) {
+    for (const invalidCard of [{ ...card, createdAt: -1 }, { ...card, patch: [] }, { ...card, workerId: "" }, { ...card, feedId: 42 }]) {
       expect(() => parseNativeValue(workspaceSchema, { ...workspace, liveCards: { card: invalidCard } })).toThrow()
     }
     expect(() => parseNativeValue(workspaceSchema, { ...workspace, boardOrder: ["board", "board"] })).toThrow()
@@ -26,7 +26,7 @@ describe("native wire validation", () => {
     for (const name of ["worker.fetch", "worker.rules", "worker.secrets", "worker.radar"]) {
       expect(parseNativeValue(browserOperationSchema, { name, input: {} }).name).toBe(name)
     }
-    for (const value of [{ name: "board.list", input: {} }, { name: "source.load", input: {} }, { name: "developer.runSource", input: {} }, { name: "worker.fetch", input: null }, { type: "action.execute", id: "old", name: "worker.fetch", input: {} }]) {
+    for (const value of [{ name: "board.list", input: {} }, { name: "feed.load", input: {} }, { name: "developer.runFeed", input: {} }, { name: "worker.fetch", input: null }, { type: "action.execute", id: "old", name: "worker.fetch", input: {} }]) {
       expect(() => parseNativeValue(browserOperationSchema, value)).toThrow()
     }
   })

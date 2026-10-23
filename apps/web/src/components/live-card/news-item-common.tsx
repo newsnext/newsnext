@@ -1,8 +1,6 @@
-import type { SourceText } from "@newsnext/sdk/models"
 import type { ReactNode } from "react"
-import type { RankingHistoryData, RankingHistorySource } from "@/lib/ranking-history"
-import type { NewsItem } from "@/typings/source"
-import { isSourceTextRepresented } from "@newsnext/shared/utils"
+import type { RankingHistoryData, RankingHistoryFeed } from "@/lib/ranking-history"
+import type { NewsItem } from "@/typings/feed"
 import {
   Popover,
   PopoverContent,
@@ -20,31 +18,28 @@ import { LiveCardIdentityContext } from "./live-card-identity-context"
 import { animateNewsItemReturn } from "./news-item-animation"
 import { NewsItemAnnotation, SemanticImage } from "./news-item-annotation"
 import { NewsItemPreview, NewsItemPreviewDialog } from "./news-item-preview"
+import { useNewsItemPresentation } from "./use-news-item-presentation"
 
 interface NewsItemLinkProps {
   item: NewsItem
   className?: string
   children: ReactNode
-  annotation?: SourceText
   annotationSuffix?: ReactNode
   markScale?: number
   previewItems?: NewsItem[]
   previewIndex?: number
-  previewAnnotations?: SourceText[]
   showPreviewTime?: boolean
-  rankingHistory?: RankingHistorySource
+  rankingHistory?: RankingHistoryFeed
 }
 
 export function NewsItemLink({
   item,
   className,
   children,
-  annotation,
   annotationSuffix,
   markScale,
   previewItems,
   previewIndex = 0,
-  previewAnnotations,
   showPreviewTime = false,
   rankingHistory,
 }: NewsItemLinkProps): ReactNode {
@@ -59,8 +54,6 @@ export function NewsItemLink({
   const [hasOpenedPreviewDialog, setHasOpenedPreviewDialog] = useState(false)
   const [activePreviewIndex, setActivePreviewIndex] = useState(previewIndex)
   const activeItem = previewItems?.[activePreviewIndex] ?? item
-  const activeAnnotation = previewAnnotations?.[activePreviewIndex]
-    ?? (activePreviewIndex === previewIndex ? annotation : undefined)
   const activeTime = showPreviewTime ? activeItem.publishedAt : undefined
   const activeAnnotationSuffix = activeTime === undefined
     ? (activePreviewIndex === previewIndex ? annotationSuffix : undefined)
@@ -69,7 +62,7 @@ export function NewsItemLink({
   const [history, setHistory] = useState<RankingHistoryData & { url: string }>()
   const historyUrl = previewDialogOpen ? activeItem.url : popoverOpen ? item.url : undefined
   const historyCardId = rankingHistory?.cardId
-  const historyVersion = rankingHistory?.sourceVersion
+  const historyVersion = rankingHistory?.feedVersion
   const historyParams = rankingHistory?.params
 
   useEffect(() => () => entranceAnimationsRef.current.forEach(animation => animation.cancel()), [])
@@ -79,7 +72,7 @@ export function NewsItemLink({
     let cancelled = false
     void fetchRankingHistory({
       cardId: historyCardId,
-      sourceVersion: historyVersion,
+      feedVersion: historyVersion,
       params: historyParams,
       url: historyUrl,
     }).then((result) => {
@@ -204,7 +197,6 @@ export function NewsItemLink({
             const content = link?.querySelector<HTMLElement>("[data-news-item-content]")
             if (content && origin) entranceAnimationsRef.current = animateNewsItemReturn(content, origin)
           }}
-          annotation={activeAnnotation}
           annotationSuffix={activeAnnotationSuffix}
           markScale={markScale}
           onPreviousItem={canNavigateItems && activePreviewIndex > 0
@@ -221,37 +213,30 @@ export function NewsItemLink({
 
 interface NewsItemSummaryProps {
   item: NewsItem
-  annotation?: SourceText
   className?: string
   annotationSuffix?: ReactNode
   markScale?: number
 }
 
-export function NewsItemSummary({ item, annotation, className, annotationSuffix, markScale }: NewsItemSummaryProps) {
+export function NewsItemSummary({ item, className, annotationSuffix, markScale }: NewsItemSummaryProps) {
   const identity = use(LiveCardIdentityContext)
-  const iconField = item.icon?.kind === "author"
-    ? "author.name"
-    : item.icon?.kind === "community"
-      ? "attributes.community"
-      : item.icon?.kind === "source"
-        ? "attributes.source"
-        : item.icon?.kind === "site" ? "attributes.site" : undefined
-  const iconText = item.icon?.kind === "author" ? item.author?.name : item.icon?.label
-  const iconRepresented = iconField && iconText && isSourceTextRepresented({ field: iconField, text: iconText }, identity?.titleParts ?? [])
+  const presentation = useNewsItemPresentation(item, identity)
   return (
     <span data-news-item-content className={cn("min-w-0 flex-1 leading-none line-clamp-3", className)}>
-      {item.icon && !iconRepresented && (
+      {presentation.icon && (
         <SemanticImage
-          picture={item.icon}
+          picture={presentation.icon}
+          onImageStatusChange={presentation.onImageStatusChange}
           className="mr-1 rounded"
         />
       )}
       <span data-news-item-title className="mr-1 text-base align-middle">
-        {item.title}
+        {presentation.title}
       </span>
       <NewsItemAnnotation
-        item={item}
-        annotation={annotation}
+        mark={presentation.mark}
+        stats={presentation.stats}
+        annotation={presentation.annotation}
         annotationSuffix={annotationSuffix}
         markScale={markScale}
       />

@@ -1,10 +1,10 @@
 import type { WorkspaceLiveCard } from "@newsnext/internal-contracts/native-protocol"
 import type { ColumnsSelection, SQL, SQLWrapper } from "drizzle-orm"
 import type { TypedQueryBuilder } from "drizzle-orm/query-builders/query-builder"
-import type { Json } from "../identity.ts"
+import type { Json, JsonObject } from "../identity.ts"
 import type { Orm } from "./connection.ts"
 import { and, asc, desc, eq, getColumns, gte, inArray, lte, sql } from "drizzle-orm"
-import { fingerprintStoredJson, safeInteger, sourceRequestKey } from "../identity.ts"
+import { feedRequestKey, fingerprintStoredJson, safeInteger } from "../identity.ts"
 import { record } from "../validation.ts"
 import { collectionBindings, datasets, searchItems } from "./tables.ts"
 
@@ -12,13 +12,13 @@ export interface Search { keyword?: string, fullText?: boolean, deduplicateBy?: 
 function logicalKeys(db: Orm, cards: WorkspaceLiveCard[]) {
   const bindings = new Map(db.select().from(collectionBindings).all().map(row => [row.requestKey, row.streamKey]))
   const params = new Map<string, Json>()
-  for (const row of db.select({ workerId: datasets.workerId, sourceId: datasets.sourceId, sourceVersion: datasets.sourceVersion, paramsJson: datasets.paramsJson }).from(datasets).all()) params.set(fingerprintStoredJson("stream", `[${JSON.stringify(row.workerId)},${JSON.stringify(row.sourceId)},${row.sourceVersion},${row.paramsJson}]`), JSON.parse(row.paramsJson))
+  for (const row of db.select({ workerId: datasets.workerId, feedId: datasets.feedId, feedVersion: datasets.feedVersion, paramsJson: datasets.paramsJson }).from(datasets).all()) params.set(fingerprintStoredJson("stream", `[${JSON.stringify(row.workerId)},${JSON.stringify(row.feedId)},${row.feedVersion},${row.paramsJson}]`), JSON.parse(row.paramsJson))
   return cards.map((card) => {
     const workerId = card.historyWorkerId ?? card.workerId
     const patch = record(card.patch, "LiveCard patch")
     const requested = patch.params ?? {}
-    const resolved = params.get(bindings.get(sourceRequestKey(workerId, card.sourceId, requested)) ?? "") ?? requested
-    return sourceRequestKey(workerId, card.sourceId, resolved)
+    const resolved = params.get(bindings.get(feedRequestKey(workerId, card.feedId, requested)) ?? "") ?? requested
+    return feedRequestKey(workerId, card.feedId, resolved)
   })
 }
 function candidateQuery(keyword: string) {
@@ -97,6 +97,6 @@ export function searchHistory(db: Orm, cards: WorkspaceLiveCard[], search: Searc
   const rows = db.all<Awaited<typeof result>[number]>(sql`WITH ${sql.join(ctes.map(cte => cte.definition), sql`, `)} ${result.getSQL()}`)
   return { items: rows.map((row) => {
     const card = cards[row.scopeIndex]!
-    return { cardId: card.cardId, sourceId: card.sourceId, metadata: record(card.patch).metadata ?? null, value: JSON.parse(row.valueJson) }
+    return { cardId: card.cardId, feedId: card.feedId, metadata: record(card.patch).metadata ?? null, value: JSON.parse(row.valueJson) as JsonObject }
   }) }
 }

@@ -8,9 +8,9 @@ describe("actions Client", () => {
     const actions = createActionsClient<readonly AllActionContract[]>(execute)
 
     await actions.board.create({ name: "Reading" })
-    await actions.source.list()
+    await actions.feed.list()
 
     expect(execute).toHaveBeenNthCalledWith(1, "board.create", { name: "Reading" }, undefined)
-    expect(execute).toHaveBeenNthCalledWith(2, "source.list", {}, undefined)
+    expect(execute).toHaveBeenNthCalledWith(2, "feed.list", {}, undefined)
   })
 })

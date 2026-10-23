@@ -40,7 +40,7 @@ function PopoverFixture() {
   return (
     <OverlayFixturePage title="Popover" description="A compact contextual surface anchored to a visible trigger.">
       <Popover defaultOpen>
-        <PopoverTrigger render={<Button variant="outline" />}>Source options</PopoverTrigger>
+        <PopoverTrigger render={<Button variant="outline" />}>Feed options</PopoverTrigger>
         <PopoverContent>
           <PopoverHeader>
             <PopoverTitle>Refresh schedule</PopoverTitle>
@@ -60,7 +60,7 @@ function DropdownMenuFixture() {
         <DropdownMenuTrigger render={<Button variant="outline" />}>Open menu</DropdownMenuTrigger>
         <DropdownMenuContent>
           <DropdownMenuGroup>
-            <DropdownMenuLabel>Source actions</DropdownMenuLabel>
+            <DropdownMenuLabel>Feed actions</DropdownMenuLabel>
             <DropdownMenuItem>Refresh now</DropdownMenuItem>
             <DropdownMenuItem>Move to board</DropdownMenuItem>
             <DropdownMenuCheckboxItem defaultChecked>Show unread count</DropdownMenuCheckboxItem>

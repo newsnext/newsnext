@@ -1,5 +1,5 @@
+import { getAdjacentBoardId } from "@newsnext/application/board/board"
 import { describe, expect, it } from "vitest"
-import { getAdjacentBoardId } from "./board"
 
 const boards = ["all", "reading", "saved"].map(id => ({ id }))
 

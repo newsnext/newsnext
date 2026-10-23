@@ -1,8 +1,8 @@
-import type { SourceRequestRule, SourceSecretDefinition } from "@newsnext/sdk/models"
+import type { FeedRequestRule, FeedSecretDefinition } from "@newsnext/sdk/models"
 import { browser } from "@wxt-dev/browser"
 
 let rulesQueue: Promise<void> = Promise.resolve()
-export async function configureRequestRules(rules: SourceRequestRule[]): Promise<void> {
+export async function configureRequestRules(rules: FeedRequestRule[]): Promise<void> {
   const synchronize = async (): Promise<void> => {
     const existing = await browser.declarativeNetRequest.getSessionRules()
     const unique = [...new Map(rules.map(rule => [JSON.stringify(rule), rule])).values()]
@@ -14,7 +14,7 @@ export async function configureRequestRules(rules: SourceRequestRule[]): Promise
   rulesQueue = task.catch(() => undefined)
   return task
 }
-export async function readSessionSecrets(definitions: SourceSecretDefinition[]): Promise<Record<string, string>> {
+export async function readSessionSecrets(definitions: FeedSecretDefinition[]): Promise<Record<string, string>> {
   const secrets: Record<string, string> = {}
   for (const definition of definitions) {
     if (definition.type === "cookie") {

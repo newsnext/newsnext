@@ -1,60 +1,60 @@
 import type { CardDragHandleRef } from "@/components/card-shell/card-header"
-import type { SourceParamValidationState } from "@/components/card-shell/settings/parameter-settings"
-import type { LiveCardMetadata } from "@/lib/source"
-import type { LiveCardViewModel } from "@/typings/source"
-import { sourceText } from "@newsnext/sdk/models"
+import type { FeedParamValidationState } from "@/components/card-shell/settings/parameter-settings"
+import type { LiveCardMetadata } from "@/lib/feed"
+import type { LiveCardViewModel } from "@/typings/feed"
+import { feedText } from "@newsnext/sdk/models"
 import { useState } from "react"
 import { CardBackContent, CardShell } from "@/components/card-shell"
 import { CardHeader, CardHeaderActionButton } from "@/components/card-shell/card-header"
 import { PhArrowCircleLeftDuotone } from "@/components/icons/ph"
-import { useSourceIcon } from "@/hooks/use-source-icon"
+import { useFeedIcon } from "@/hooks/use-feed-icon"
 import { DeleteLiveCardButton, LiveCardBoardSelect } from "./actions"
 import { LiveCardEditForm } from "./edit-form"
 
 export interface LiveCardBackProps {
-  source: LiveCardViewModel
+  feed: LiveCardViewModel
   target:
     | { kind: "card", cardId: string }
     | { kind: "draft" }
-  draftSourceParams: Record<string, unknown>
-  hasSourceParams: boolean
-  hasSourceParamChanges: boolean
-  sourceParamValidation: SourceParamValidationState
-  onSourceParamChange: (key: string, value: unknown) => void
-  onSaveSourceParams: () => Promise<void> | void
-  onResetSourceParams: () => Promise<void> | void
-  onDiscardSourceParams: () => void
-  onResetSourceMeta?: () => Promise<void> | void
-  onSaveSourceMeta: (meta: LiveCardMetadata) => Promise<void> | void
+  draftFeedParams: Record<string, unknown>
+  hasFeedParams: boolean
+  hasFeedParamChanges: boolean
+  feedParamValidation: FeedParamValidationState
+  onFeedParamChange: (key: string, value: unknown) => void
+  onSaveFeedParams: () => Promise<void> | void
+  onResetFeedParams: () => Promise<void> | void
+  onDiscardFeedParams: () => void
+  onResetFeedMeta?: () => Promise<void> | void
+  onSaveFeedMeta: (meta: LiveCardMetadata) => Promise<void> | void
   onFlip: () => void
   dragHandleRef?: CardDragHandleRef
 }
 
 export function LiveCardBack({
-  source,
+  feed,
   target,
-  draftSourceParams,
-  hasSourceParams,
-  hasSourceParamChanges,
-  sourceParamValidation,
-  onSourceParamChange,
-  onSaveSourceParams,
-  onResetSourceParams,
-  onDiscardSourceParams,
-  onSaveSourceMeta,
-  onResetSourceMeta,
+  draftFeedParams,
+  hasFeedParams,
+  hasFeedParamChanges,
+  feedParamValidation,
+  onFeedParamChange,
+  onSaveFeedParams,
+  onResetFeedParams,
+  onDiscardFeedParams,
+  onSaveFeedMeta,
+  onResetFeedMeta,
   onFlip,
   dragHandleRef,
 }: LiveCardBackProps) {
-  const { provider } = source
-  const { badge, desc, home, title } = source.metadata
+  const { source } = feed
+  const { badge, desc, home, title } = feed.metadata
   const [previewMetadata, setPreviewMetadata] = useState<LiveCardMetadata | null>(null)
-  const previewTitle = sourceText(previewMetadata?.title ?? title)
+  const previewTitle = feedText(previewMetadata?.title ?? title)
   const previewBadge = previewMetadata?.badge ?? badge
   const previewDesc = previewMetadata?.desc ?? desc
   const previewHome = previewMetadata?.home ?? home
-  const icon = useSourceIcon({
-    provider,
+  const icon = useFeedIcon({
+    source,
     metadata: { home: previewHome },
   })
 
@@ -66,7 +66,7 @@ export function LiveCardBack({
           desc={previewDesc}
           home={previewHome}
           icon={icon}
-          providerTitle={provider.title}
+          sourceTitle={source.title}
           title={previewTitle}
           dragHandleRef={dragHandleRef}
           actions={(
@@ -88,17 +88,17 @@ export function LiveCardBack({
       <CardBackContent>
         {target.kind === "card" && <LiveCardBoardSelect id={target.cardId} />}
         <LiveCardEditForm
-          source={source}
-          draftSourceParams={draftSourceParams}
-          hasSourceParams={hasSourceParams}
-          hasSourceParamChanges={hasSourceParamChanges}
-          sourceParamValidation={sourceParamValidation}
-          onSourceParamChange={onSourceParamChange}
-          onSaveSourceParams={onSaveSourceParams}
-          onResetSourceParams={onResetSourceParams}
-          onDiscardSourceParams={onDiscardSourceParams}
-          onSaveSourceMeta={onSaveSourceMeta}
-          onResetSourceMeta={onResetSourceMeta}
+          feed={feed}
+          draftFeedParams={draftFeedParams}
+          hasFeedParams={hasFeedParams}
+          hasFeedParamChanges={hasFeedParamChanges}
+          feedParamValidation={feedParamValidation}
+          onFeedParamChange={onFeedParamChange}
+          onSaveFeedParams={onSaveFeedParams}
+          onResetFeedParams={onResetFeedParams}
+          onDiscardFeedParams={onDiscardFeedParams}
+          onSaveFeedMeta={onSaveFeedMeta}
+          onResetFeedMeta={onResetFeedMeta}
           onPreviewMetadataChange={setPreviewMetadata}
         />
       </CardBackContent>

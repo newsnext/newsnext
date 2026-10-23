@@ -1,6 +1,6 @@
 import type { TSchema } from "typebox"
 import Value from "typebox/value"
-import { portableJsonSchemas, sourceProviderDefinition } from "./definitions"
+import { portableJsonSchemas, sourceDefinition } from "./definitions"
 
 export const {
   action: actionManifestSchema,
@@ -10,7 +10,7 @@ export const {
   insight: insightManifestSchema,
 } = portableJsonSchemas
 
-export const sourceProviderSchema = sourceProviderDefinition
+export const sourceSchema = sourceDefinition
 
 /** Validate a schema without changing the input value. */
 export function firstJsonSchemaIssue(

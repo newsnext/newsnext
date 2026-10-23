@@ -8,8 +8,8 @@
         "@antfu/eslint-config": "^9.5.1",
         "@eslint-react/eslint-plugin": "^5.27.1",
         "@eslint/js": "^10.0.1",
-        "@newsnext/sdk": "workspace:*",
         "@newsnext/source-engine": "workspace:*",
+        "@newsnext/sdk": "workspace:*",
         "@newsnext/tsconfigs": "workspace:*",
         "@types/bun": "^1.4.3",
         "@types/node": "catalog:",
@@ -52,9 +52,10 @@
       "version": "1.0.0-alpha.2",
       "dependencies": {
         "@newsnext/application": "workspace:*",
+        "@newsnext/source-engine": "workspace:*",
         "@newsnext/internal-contracts": "workspace:*",
         "@newsnext/sdk": "workspace:*",
-        "@newsnext/source-engine": "workspace:*",
+        "@newsnext/shared": "workspace:*",
         "ajv": "8.17.1",
         "ajv-formats": "3.0.1",
         "chokidar": "5.0.0",
@@ -91,8 +92,8 @@
       "version": "1.0.0-alpha.2",
       "dependencies": {
         "@newsnext/application": "workspace:*",
-        "@newsnext/sdk": "workspace:*",
         "@newsnext/source-engine": "workspace:*",
+        "@newsnext/sdk": "workspace:*",
         "@wxt-dev/browser": "catalog:",
       },
       "devDependencies": {
@@ -110,10 +111,10 @@
         "@atlaskit/pragmatic-drag-and-drop": "catalog:",
         "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "catalog:",
         "@newsnext/application": "workspace:*",
+        "@newsnext/source-engine": "workspace:*",
         "@newsnext/internal-contracts": "workspace:*",
         "@newsnext/sdk": "workspace:*",
         "@newsnext/shared": "workspace:*",
-        "@newsnext/source-engine": "workspace:*",
         "@newsnext/ui": "workspace:*",
         "@tanstack/react-hotkeys": "catalog:",
         "@tanstack/react-query": "catalog:",
@@ -160,9 +161,9 @@
     "packages/application": {
       "name": "@newsnext/application",
       "dependencies": {
+        "@newsnext/source-engine": "workspace:*",
         "@newsnext/sdk": "workspace:*",
         "@newsnext/shared": "workspace:*",
-        "@newsnext/source-engine": "workspace:*",
         "@tanstack/react-hotkeys": "catalog:",
         "es-toolkit": "catalog:",
         "nanoid": "^6.0.2",
@@ -194,6 +195,32 @@
         "@newsnext/tsconfigs": "workspace:*",
         "@types/node": "catalog:",
         "mockdate": "^3.0.5",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/source-engine": {
+      "name": "@newsnext/source-engine",
+      "dependencies": {
+        "@newsnext/sdk": "workspace:*",
+        "@newsnext/shared": "workspace:*",
+        "cheerio": "catalog:",
+        "defu": "catalog:",
+        "entities": "^7.0.1",
+        "fast-xml-parser": "^5.11.2",
+        "jmespath": "^0.16.0",
+        "ky": "catalog:",
+        "p-queue": "^9.3.5",
+        "rehype-parse": "^9.0.1",
+        "rehype-remark": "^10.0.1",
+        "remark-gfm": "^4.0.1",
+        "remark-stringify": "^11.0.0",
+        "typebox": "^1.3.37",
+        "unified": "^11.0.5",
+      },
+      "devDependencies": {
+        "@newsnext/tsconfigs": "workspace:*",
+        "@types/jmespath": "^0.15.2",
+        "domhandler": "^5.0.3",
         "vitest": "catalog:",
       },
     },
@@ -231,32 +258,6 @@
       "name": "@newsnext/shared",
       "devDependencies": {
         "@newsnext/tsconfigs": "workspace:*",
-        "vitest": "catalog:",
-      },
-    },
-    "packages/source-engine": {
-      "name": "@newsnext/source-engine",
-      "dependencies": {
-        "@newsnext/sdk": "workspace:*",
-        "@newsnext/shared": "workspace:*",
-        "cheerio": "catalog:",
-        "defu": "catalog:",
-        "entities": "^7.0.1",
-        "fast-xml-parser": "^5.11.2",
-        "jmespath": "^0.16.0",
-        "ky": "catalog:",
-        "p-queue": "^9.3.5",
-        "rehype-parse": "^9.0.1",
-        "rehype-remark": "^10.0.1",
-        "remark-gfm": "^4.0.1",
-        "remark-stringify": "^11.0.0",
-        "typebox": "^1.3.37",
-        "unified": "^11.0.5",
-      },
-      "devDependencies": {
-        "@newsnext/tsconfigs": "workspace:*",
-        "@types/jmespath": "^0.15.2",
-        "domhandler": "^5.0.3",
         "vitest": "catalog:",
       },
     },
@@ -618,13 +619,13 @@
 
     "@newsnext/extension": ["@newsnext/extension@workspace:apps/extension"],
 
+    "@newsnext/source-engine": ["@newsnext/source-engine@workspace:packages/source-engine"],
+
     "@newsnext/internal-contracts": ["@newsnext/internal-contracts@workspace:packages/internal-contracts"],
 
     "@newsnext/sdk": ["@newsnext/sdk@workspace:packages/sdk"],
 
     "@newsnext/shared": ["@newsnext/shared@workspace:packages/shared"],
-
-    "@newsnext/source-engine": ["@newsnext/source-engine@workspace:packages/source-engine"],
 
     "@newsnext/tsconfigs": ["@newsnext/tsconfigs@workspace:packages/tsconfigs"],
 

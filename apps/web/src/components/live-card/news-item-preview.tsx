@@ -1,12 +1,7 @@
-import type { SourceText } from "@newsnext/sdk/models"
-import type { ReactNode } from "react"
+import type { ComponentProps, ReactNode } from "react"
+import type { createCardPresentation } from "@/lib/card-presentation"
 import type { RankingHistoryData } from "@/lib/ranking-history"
-import type { NewsItem } from "@/typings/source"
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@newsnext/ui/components/avatar"
+import type { NewsItem } from "@/typings/feed"
 import {
   Dialog,
   DialogContent,
@@ -19,13 +14,13 @@ import { cn } from "@newsnext/ui/lib/utils"
 import { useHotkeys } from "@tanstack/react-hotkeys"
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ExternalLink } from "lucide-react"
 import { useRef, useState } from "react"
-import { CardAvatar } from "@/components/card-shell/card-avatar"
-import { SourceIcon } from "@/components/card-shell/source-icon"
+import { FeedIcon } from "@/components/card-shell/feed-icon"
 import { useI18n } from "@/hooks/use-i18n"
 import { useLiveCardIdentity } from "./live-card-identity-context"
 import { getTitleStartRect } from "./news-item-animation"
 import { NewsItemAnnotation } from "./news-item-annotation"
 import { RankingHistory } from "./ranking-history"
+import { useNewsItemPresentation } from "./use-news-item-presentation"
 import { ZoomablePicture } from "./zoomable-picture"
 
 interface NewsItemPreviewProps {
@@ -37,7 +32,7 @@ interface NewsItemPreviewProps {
   onOpen: () => void
 }
 
-function getPictures(item: NewsItem): string[] {
+function getPictures(item: Pick<NewsItem, "content">): string[] {
   const pictures = item.content?.pictures
   if (!pictures) return []
   return Array.isArray(pictures) ? pictures : [pictures]
@@ -47,36 +42,26 @@ function getNextPictureIndex(index: number, offset: number, count: number): numb
   return (Math.min(index, count - 1) + offset + count) % count
 }
 
-interface NewsItemPreviewIdentityProps {
+interface NewsItemPreviewIdentityProps extends Pick<ComponentProps<typeof FeedIcon>, "onImageStatusChange"> {
   centered: boolean
-  item: NewsItem
+  presentation: ReturnType<typeof createCardPresentation>["header"]
 }
 
-function NewsItemPreviewIdentity({ centered, item }: NewsItemPreviewIdentityProps): ReactNode {
+function NewsItemPreviewIdentity({ centered, presentation, onImageStatusChange }: NewsItemPreviewIdentityProps): ReactNode {
   const identity = useLiveCardIdentity()
-  const authorName = item.author?.name
-  const authorIcon = item.icon?.kind === "author" ? item.icon : undefined
 
   return (
     <div className={cn("flex w-full items-center gap-2.5", centered && "mx-auto max-w-3xl")}>
-      {authorName
-        ? (
-            <Avatar className={identity.color}>
-              {authorIcon && <AvatarImage src={authorIcon.src} alt="" />}
-              <AvatarFallback><CardAvatar seed={authorName} title={authorName} variant="beam" /></AvatarFallback>
-            </Avatar>
-          )
-        : (
-            <SourceIcon
-              color={identity.color}
-              badge={identity.badge}
-              icon={identity.icon}
-              size="default"
-              title={identity.name}
-            />
-          )}
+      <FeedIcon
+        color={identity.color}
+        badge={presentation.badge}
+        icon={presentation.icon}
+        size="default"
+        title={presentation.name}
+        onImageStatusChange={onImageStatusChange}
+      />
       <span className="min-w-0 truncate text-base font-medium">
-        {authorName ?? identity.name}
+        {presentation.name}
       </span>
     </div>
   )
@@ -278,7 +263,6 @@ interface NewsItemPreviewDialogProps {
   index: number
   onIndexChange: (index: number) => void
   onClose: (origin: DOMRect | undefined) => void
-  annotation?: SourceText
   annotationSuffix?: ReactNode
   markScale?: number
   onPreviousItem?: () => void
@@ -293,18 +277,19 @@ export function NewsItemPreviewDialog({
   index,
   onIndexChange,
   onClose,
-  annotation,
   annotationSuffix,
   markScale,
   onPreviousItem,
   onNextItem,
 }: NewsItemPreviewDialogProps): ReactNode {
   const { t } = useI18n()
+  const identity = useLiveCardIdentity()
+  const presentation = useNewsItemPresentation(item, identity, "detail")
   const previewTitleRef = useRef<HTMLHeadingElement>(null)
   const originalLinkRef = useRef<HTMLAnchorElement>(null)
   const [dialogElement, setDialogElement] = useState<HTMLDivElement | null>(null)
-  const pictures = getPictures(item)
-  const { content } = item
+  const pictures = getPictures(presentation)
+  const { content } = presentation
 
   const hasMedia = pictures.length > 0
   const hasBody = Boolean(content?.markdown || content?.text)
@@ -384,12 +369,12 @@ export function NewsItemPreviewDialog({
           )}
           >
             <header className="flex h-18 shrink-0 items-center px-6">
-              <NewsItemPreviewIdentity centered={!hasMedia} item={item} />
+              <NewsItemPreviewIdentity centered={!hasMedia} presentation={presentation.header} onImageStatusChange={presentation.onHeaderImageStatusChange} />
             </header>
             <article ref={overlayScrollbarsRef} className="min-h-0 flex-1 overflow-y-auto px-6 pb-10">
               <div className={cn(!hasMedia && "mx-auto w-full max-w-3xl")}>
                 <DialogTitle ref={previewTitleRef} className="text-lg text-justify">
-                  {item.title}
+                  {presentation.title}
                 </DialogTitle>
                 {currentPosition !== undefined && <RankingHistory history={rankingHistory} currentPosition={currentPosition} />}
                 {hasBody && (
@@ -403,9 +388,11 @@ export function NewsItemPreviewDialog({
             </article>
             <footer className="flex min-h-16 shrink-0 items-center justify-between gap-4 border-t border-border/60 py-4 pr-4 pl-6">
               <NewsItemAnnotation
-                item={item}
-                annotation={annotation}
-                represented={item.author ? [{ field: "author.name", text: item.author.name }] : []}
+                mark={presentation.mark}
+                stats={presentation.stats}
+                annotation={presentation.annotation}
+                icon={presentation.icon}
+                onImageStatusChange={presentation.onImageStatusChange}
                 annotationSuffix={annotationSuffix}
                 markScale={markScale}
                 truncate={false}

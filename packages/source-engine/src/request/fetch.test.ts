@@ -1,12 +1,12 @@
 import type { Input } from "ky"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { createSourceFetch } from "./fetch"
+import { createFeedFetch } from "./fetch"
 
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe("createSourceFetch", () => {
+describe("createFeedFetch", () => {
   it("combines the execution signal with a request signal", async () => {
     let fetchSignal: AbortSignal | undefined
     const fetchMock = vi.fn((input: Input, init?: RequestInit) => {
@@ -19,7 +19,7 @@ describe("createSourceFetch", () => {
 
     const execution = new AbortController()
     const request = new AbortController()
-    const response = createSourceFetch(execution.signal).get("https://signals.example/items", {
+    const response = createFeedFetch(execution.signal).get("https://signals.example/items", {
       retry: 0,
       signal: request.signal,
       timeout: false,
@@ -41,7 +41,7 @@ describe("createSourceFetch", () => {
     vi.stubGlobal("fetch", fetchMock)
     const validateUrl = vi.fn()
 
-    await createSourceFetch(undefined, validateUrl)
+    await createFeedFetch(undefined, validateUrl)
       .get("https://validation.example/items", {
         searchParams: { q: "news" },
       })

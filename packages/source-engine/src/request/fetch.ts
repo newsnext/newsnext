@@ -1,9 +1,9 @@
-import type { SourceFetch } from "@newsnext/sdk/source"
+import type { FeedFetch } from "@newsnext/sdk/source"
 import type { Input, Options } from "ky"
 
 import {
-  SOURCE_REQUEST_RETRY_COUNT,
-  SOURCE_REQUEST_TIMEOUT_MS,
+  FEED_REQUEST_RETRY_COUNT,
+  FEED_REQUEST_TIMEOUT_MS,
 } from "@newsnext/shared/constants"
 import ky from "ky"
 import { scheduleHostRequest } from "./queue"
@@ -28,27 +28,27 @@ function queuedFetch(input: Input, init?: RequestInit): Promise<Response> {
     : execute()
 }
 
-const baseSourceFetch: SourceFetch = ky.create({
+const baseFeedFetch: FeedFetch = ky.create({
   // WHY: Include session cookies when the daemon delegates to browser fetch; anonymous calls can use credentials "omit".
   credentials: "include",
   fetch: queuedFetch,
-  timeout: SOURCE_REQUEST_TIMEOUT_MS,
+  timeout: FEED_REQUEST_TIMEOUT_MS,
   retry: {
     afterStatusCodes: [429, 503],
-    backoffLimit: SOURCE_REQUEST_TIMEOUT_MS,
+    backoffLimit: FEED_REQUEST_TIMEOUT_MS,
     jitter: true,
-    limit: SOURCE_REQUEST_RETRY_COUNT,
-    maxRetryAfter: SOURCE_REQUEST_TIMEOUT_MS,
+    limit: FEED_REQUEST_RETRY_COUNT,
+    maxRetryAfter: FEED_REQUEST_TIMEOUT_MS,
     methods: ["get"],
     statusCodes: [429, 500, 502, 503, 504],
   },
 })
 
-export function createSourceFetch(
+export function createFeedFetch(
   signal?: AbortSignal,
   validateUrl?: (url: string) => void,
-): SourceFetch {
-  if (!signal && !validateUrl) return baseSourceFetch
+): FeedFetch {
+  if (!signal && !validateUrl) return baseFeedFetch
 
   const options: Options = {}
   if (signal) options.signal = signal
@@ -57,5 +57,5 @@ export function createSourceFetch(
       beforeRequest: [({ request }) => validateUrl(request.url)],
     }
   }
-  return baseSourceFetch.extend(options)
+  return baseFeedFetch.extend(options)
 }

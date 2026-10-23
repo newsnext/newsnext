@@ -47,9 +47,9 @@ const it = baseIt.extend<{ path: string, db: Database, history: Awaited<ReturnTy
     }
   },
 })
-export const retained = (time: number, items: JsonObject[], params: JsonObject = {}): RetainedLoad => ({ fetchedAt: time, params, result: { items, metadata: { type: "ranking" }, source: { id: "test:ranking", version: 1 } } })
+export const retained = (time: number, items: JsonObject[], params: JsonObject = {}): RetainedLoad => ({ fetchedAt: time, params, result: { items, metadata: { type: "ranking" }, feed: { id: "test:ranking", version: 1 } } })
 
-const searchCards = (params: JsonObject[]): WorkspaceLiveCard[] => params.map((params, index) => ({ cardId: `scope-${index}`, workerId: "worker", sourceId: "test:ranking", createdAt: 1, provider: null, patch: { params } }))
+const searchCards = (params: JsonObject[]): WorkspaceLiveCard[] => params.map((params, index) => ({ cardId: `scope-${index}`, workerId: "worker", feedId: "test:ranking", createdAt: 1, source: null, patch: { params } }))
 
 it("history preserves ranking, absent/null stats, content reuse and reopen", async ({ history, db, path }) => {
   const first = retained(1000, [{ url: "a", title: "模型新闻", stats: null }, { url: "b", title: "Other" }])
@@ -89,11 +89,11 @@ it("ranking history preserves gaps, content revisions and dataset boundaries", a
   await db.retain("worker", retained(5000, [{ url: "a", title: "Other params" }], { stream: "other" }))
   await db.retain("other-worker", retained(6000, [{ url: "a", title: "Other worker" }]))
   const versioned = retained(7000, [{ url: "a", title: "Other version" }])
-  versioned.result.source.version = 2
+  versioned.result.feed.version = 2
   await db.retain("worker", versioned)
-  const otherProvider = retained(8000, [{ url: "a", title: "Other provider" }])
-  otherProvider.result.source.id = "other:ranking"
-  await db.retain("worker", otherProvider)
+  const otherSource = retained(8000, [{ url: "a", title: "Other source" }])
+  otherSource.result.feed.id = "other:ranking"
+  await db.retain("worker", otherSource)
   const positions = [
     { observedAt: 1000, position: 1 },
     { observedAt: 2000, position: null },
@@ -243,7 +243,7 @@ it("search filtering preserves repeated scopes, deduplication, time bounds and p
 })
 
 it("schema mismatch fails closed without mutating version", async ({ history, path }) => {
-  for (const version of [17, 18, 19, 21]) {
+  for (const version of [17, 18, 19, 20, 22]) {
     await history.client.query("UPDATE schema_metadata SET version = ?").run(version)
     await expect(Database.open(path, { readonly: true })).rejects.toThrow(new RegExp(`version ${version}`))
     expect((await history.client.query<{ version: number }, []>("SELECT version FROM schema_metadata").get())!.version).toBe(version)
@@ -315,11 +315,11 @@ it("fTS triggers preserve updates, deletes and quoted Unicode substrings", async
 
 it("rejects unsupported schema versions without changing history or retaining its lock", async ({ path }) => {
   const unsupported = new SQLite(path, { create: true })
-  unsupported.exec("CREATE TABLE schema_metadata (id INTEGER PRIMARY KEY, version INTEGER, created_at INTEGER); INSERT INTO schema_metadata VALUES (1, 21, 0)")
+  unsupported.exec("CREATE TABLE schema_metadata (id INTEGER PRIMARY KEY, version INTEGER, created_at INTEGER); INSERT INTO schema_metadata VALUES (1, 22, 0)")
   unsupported.close()
   const before = await readFile(path)
   for (let attempt = 0; attempt < 2; attempt++) {
-    await expect(Database.open(path, { create: true })).rejects.toThrow(/version 21/)
+    await expect(Database.open(path, { create: true })).rejects.toThrow(/version 22/)
     expect(await readFile(path)).toStrictEqual(before)
   }
 })

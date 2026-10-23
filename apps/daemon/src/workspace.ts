@@ -32,7 +32,7 @@ export function validateWorkspace(input: unknown): Workspace {
   }
   if (cards.size !== Object.keys(ws.liveCards).length || widgets.size !== Object.keys(ws.liveWidgets).length) fail("All cards and widgets must belong to a Board")
   const result = structuredClone(ws)
-  for (const card of Object.values(result.liveCards)) card.provider ??= null
+  for (const card of Object.values(result.liveCards)) card.source ??= null
   return result
 }
 export function scopedCards(ws: Workspace, boardIds: string[] = [], cardIds: string[] = []): WorkspaceLiveCard[] {

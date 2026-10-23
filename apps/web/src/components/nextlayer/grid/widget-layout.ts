@@ -138,14 +138,14 @@ export interface WidgetDropTarget<T extends WidgetGridNode = WidgetGridNode> {
 export function getWidgetDropTargets<T extends WidgetGridNode>(
   column: number,
   nodes: readonly T[],
-  sourceId: string,
+  feedId: string,
 ): WidgetDropTarget<T>[] {
-  const sourceIndex = nodes.findIndex(node => node.id === sourceId)
-  const source = nodes[sourceIndex]
+  const feedIndex = nodes.findIndex(node => node.id === feedId)
+  const source = nodes[feedIndex]
   if (!source) return []
-  const remaining = nodes.filter(node => node.id !== sourceId)
+  const remaining = nodes.filter(node => node.id !== feedId)
   const indices = nodes.map((_, index) => index)
-    .sort((a, b) => Math.abs(a - sourceIndex) - Math.abs(b - sourceIndex))
+    .sort((a, b) => Math.abs(a - feedIndex) - Math.abs(b - feedIndex))
   return indices.map((index) => {
     const order = [...remaining]
     order.splice(index, 0, source)

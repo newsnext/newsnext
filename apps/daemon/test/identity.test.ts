@@ -1,6 +1,6 @@
 import type { Json } from "../src/identity.ts"
 import { describe, expect, it } from "vitest"
-import { canonicalJson, fingerprint, fingerprintStoredJson, sourceRequestKey, storedJsonFields } from "../src/identity.ts"
+import { canonicalJson, feedRequestKey, fingerprint, fingerprintStoredJson, storedJsonFields } from "../src/identity.ts"
 
 describe("canonical JSON", () => {
   it("sorts nested and numeric-looking keys lexically", () => {
@@ -60,11 +60,11 @@ describe("stored JSON and fingerprints", () => {
     expect(fingerprintStoredJson("metrics", "{\"a\":1e2}")).toBe(fingerprintStoredJson("metrics", "{\"a\":100}"))
   })
 
-  it("isolates Source requests by Worker, Source and parameters", () => {
-    const key = sourceRequestKey("worker", "source:feed", { a: 1, b: 2 })
-    expect(sourceRequestKey("worker", "source:feed", { b: 2, a: 1 })).toBe(key)
-    expect(sourceRequestKey("other", "source:feed", { a: 1, b: 2 })).not.toBe(key)
-    expect(sourceRequestKey("worker", "other:feed", { a: 1, b: 2 })).not.toBe(key)
-    expect(sourceRequestKey("worker", "source:feed", { a: 2, b: 2 })).not.toBe(key)
+  it("isolates Feed requests by Worker, Feed and parameters", () => {
+    const key = feedRequestKey("worker", "source:feed", { a: 1, b: 2 })
+    expect(feedRequestKey("worker", "source:feed", { b: 2, a: 1 })).toBe(key)
+    expect(feedRequestKey("other", "source:feed", { a: 1, b: 2 })).not.toBe(key)
+    expect(feedRequestKey("worker", "other:feed", { a: 1, b: 2 })).not.toBe(key)
+    expect(feedRequestKey("worker", "source:feed", { a: 2, b: 2 })).not.toBe(key)
   })
 })

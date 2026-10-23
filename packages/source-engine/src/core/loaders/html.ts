@@ -1,15 +1,17 @@
-import type { HtmlField, HtmlFieldConfig, HtmlTraversal, NewsItem, SourceLoaderOutput, SourcePresentationMetadata, SourceTemplateVars, SourceTextPart } from "@newsnext/sdk/models"
+import type { FeedLoaderOutput, FeedMetadata, FeedTemplateVars, HtmlField, HtmlFieldConfig, HtmlTraversal, NewsItem } from "@newsnext/sdk/models"
 import type { HtmlLoaderOptions } from "@newsnext/sdk/source"
 import type { LoaderContext } from "@newsnext/source-engine/types"
 import type * as cheerio from "cheerio/slim"
 import type { AnyNode } from "domhandler"
+import { informationFieldEntries } from "@newsnext/shared/utils"
 import { load } from "cheerio/slim"
 import { applyFieldTransforms, validateFieldTransforms } from "../field-transforms"
 import {
-  compileSourceTemplate,
-  createSourceTemplateScope,
+  compileFeedTemplate,
+  createFeedTemplateScope,
 } from "../template"
 import {
+  applyInfoVisibility,
   isCompleteLoaderFieldGroup,
   normalizeLoaderMetadata,
   normalizeLoaderNestedValue,
@@ -18,10 +20,10 @@ import {
 } from "./shared"
 
 const MAX_SELECTED_ITEMS = 2_000 // WHY: cap DOM selection before per-item work; truncating here avoids OOM on huge pages.
-const fieldTemplates = new WeakMap<HtmlFieldConfig, ReturnType<typeof compileSourceTemplate>>()
+const fieldTemplates = new WeakMap<HtmlFieldConfig, ReturnType<typeof compileFeedTemplate>>()
 
 interface HtmlFieldContext {
-  vars: SourceTemplateVars
+  vars: FeedTemplateVars
   index: number
   params: Record<string, unknown>
   requestUrl: string
@@ -31,10 +33,8 @@ interface HtmlExtractedItem {
   title?: unknown
   url?: unknown
   publishedAt?: unknown
-  author?: Record<string, unknown>
+  info?: Record<string, unknown>
   stats?: Record<string, unknown>
-  attributes?: Record<string, unknown>
-  icon?: Record<string, unknown>
   mark?: Record<string, unknown>
   content?: Record<string, unknown>
 }
@@ -60,7 +60,7 @@ function compileHtmlTemplates(
   for (const entry of entries) {
     validateFieldTransforms(entry.config.transform, `${location}.${entry.path.join(".")}.transform`)
     if (!entry.config.template) continue
-    fieldTemplates.set(entry.config, compileSourceTemplate(entry.config.template, {
+    fieldTemplates.set(entry.config, compileFeedTemplate(entry.config.template, {
       location: `${location}.${entry.path.join(".")}.template`,
       output: entry.htmlOutput ? "html" : "plain",
       slot: "field",
@@ -83,31 +83,17 @@ function collectFieldEntries(fields: HtmlLoaderOptions["fields"]): FieldEntry[] 
   if (fields.publishedAt) {
     entries.push(createFieldEntry(["publishedAt"], fields.publishedAt))
   }
-  for (const group of ["author", "stats", "attributes", "icon", "mark", "content"] as const) {
+  for (const group of ["info", "stats", "mark", "content"] as const) {
     const fieldGroup = fields[group]
     if (!fieldGroup) continue
-    for (const [key, field] of Object.entries(fieldGroup)) {
-      if (field) {
-        entries.push(createFieldEntry([group, key], field, group === "content" && key === "html"))
-      }
-    }
+    for (const { path, field } of informationFieldEntries<HtmlField>(group, fieldGroup)) entries.push(createFieldEntry(path, field, group === "content" && path[1] === "html"))
   }
 
   return entries
 }
 
 function collectMetadataEntries(metadata: HtmlLoaderOptions["metadata"]): FieldEntry[] {
-  return Object.entries(metadata ?? {}).flatMap(([key, field]) => (
-    field === undefined
-      ? []
-      : Array.isArray(field)
-        ? field.flatMap((part, index) => {
-            const text = typeof part === "string" ? { template: part } : part.text
-            if (text === undefined) throw new TypeError("Loader title parts require text; item references belong in annotations")
-            return [createFieldEntry([key, String(index), "text"], text)]
-          })
-        : [createFieldEntry([key], field)]
-  ))
+  return Object.entries(metadata ?? {}).flatMap(([key, field]) => informationFieldEntries<HtmlField>(key, field).map(entry => createFieldEntry(entry.path, entry.field)))
 }
 
 function createFieldEntry(
@@ -224,7 +210,7 @@ function resolveField(
   if (!entry.config.template) return value
 
   return getHtmlFieldTemplate(entry).render(
-    createSourceTemplateScope(context.vars, {
+    createFeedTemplateScope(context.vars, {
       index: context.index,
       item: extractedFields,
       params: context.params,
@@ -238,11 +224,11 @@ function resolveField(
 
 function getHtmlFieldTemplate(
   entry: FieldEntry,
-): ReturnType<typeof compileSourceTemplate> {
+): ReturnType<typeof compileFeedTemplate> {
   const cached = fieldTemplates.get(entry.config)
   if (cached) return cached
 
-  const compiled = compileSourceTemplate(entry.config.template ?? "", {
+  const compiled = compileFeedTemplate(entry.config.template ?? "", {
     location: `HTML field ${entry.path.join(".")}.template`,
     output: entry.htmlOutput ? "html" : "plain",
     slot: "field",
@@ -254,7 +240,7 @@ function getHtmlFieldTemplate(
 export async function loadHtml(
   options: HtmlLoaderOptions,
   loaderContext: LoaderContext = {},
-): Promise<SourceLoaderOutput> {
+): Promise<FeedLoaderOutput> {
   const {
     url,
     items: itemsSelect,
@@ -273,7 +259,7 @@ export async function loadHtml(
   }
 
   const $ = load(html)
-  // WHY: no items selector means "no rows", not an error; validateSourceLoaderOutput downstream decides if empty fails.
+  // WHY: no items selector means "no rows", not an error; validateFeedLoaderOutput downstream decides if empty fails.
   const items = itemsSelect
     ? $(itemsSelect).toArray().slice(0, MAX_SELECTED_ITEMS)
     : []
@@ -308,7 +294,7 @@ export async function loadHtml(
       ? undefined
       : Number(rawTimestamp)
     if (timestamp !== undefined && Number.isFinite(timestamp)) item.publishedAt = timestamp
-    for (const group of ["author", "stats", "attributes", "icon", "mark", "content"] as const) {
+    for (const group of ["info", "stats", "mark", "content"] as const) {
       const value = resolvedItem[group]
       if (value && Object.values(value).some(hasValue)) {
         const normalized = Object.fromEntries(Object.entries(value).flatMap(([key, rawValue]) => {
@@ -319,6 +305,8 @@ export async function loadHtml(
       }
     }
 
+    if (fields.info) item.info = resolveHtmlInfo($, element, fields.info, fieldContext, item.info) as NewsItem["info"]
+    applyInfoVisibility(item as unknown as Record<string, unknown>, fields)
     news.push(item)
   })
 
@@ -340,7 +328,7 @@ function resolveHtmlMetadata(
   $: cheerio.CheerioAPI,
   metadata: NonNullable<HtmlLoaderOptions["metadata"]>,
   context: HtmlFieldContext,
-): SourcePresentationMetadata | undefined {
+): FeedMetadata | undefined {
   const root = $.root().get(0)
   if (!root) return undefined
 
@@ -350,13 +338,8 @@ function resolveHtmlMetadata(
     collectMetadataEntries(metadata),
     context,
   )
-  if (Array.isArray(metadata.title)) {
-    resolved.title = metadata.title.flatMap((part, index): (string | SourceTextPart)[] => {
-      const text = getPath(resolved, ["title", String(index), "text"])
-      if (text === undefined || text === null || text === "") return []
-      return [typeof part === "string" ? String(text) : { ...part, text: String(text) }]
-    })
-  }
+  if (metadata.info) resolved.info = resolveHtmlInfo($, root, metadata.info, context, resolved.info as Record<string, unknown>)
+  applyInfoVisibility(resolved, metadata)
   return normalizeLoaderMetadata(resolved)
 }
 
@@ -367,13 +350,14 @@ function extractAndResolveFields(
   context: HtmlFieldContext,
 ): Record<string, unknown> {
   const extracted: Record<string, unknown> = {}
+  const directEntries = entries.filter(entry => entry.path[0] !== "info" || entry.path[2] !== "fields")
   // WHY: extract every field before resolving any template, so scope.item is complete and output is independent of field order.
-  for (const entry of entries) {
+  for (const entry of directEntries) {
     setPath(extracted, entry.path, extractField($, root, entry.config))
   }
 
   const resolved: Record<string, unknown> = {}
-  for (const entry of entries) {
+  for (const entry of directEntries) {
     setPath(resolved, entry.path, resolveField(entry, extracted, context))
   }
   return resolved
@@ -407,4 +391,14 @@ function setPath(
 
 function hasValue(value: unknown): boolean {
   return value !== undefined && value !== null && value !== ""
+}
+
+function resolveHtmlInfo($: cheerio.CheerioAPI, root: AnyNode, fields: NonNullable<HtmlLoaderOptions["fields"]["info"]>, context: HtmlFieldContext, initial: Record<string, unknown> = {}): Record<string, unknown> {
+  const info = { ...initial }
+  for (const [key, field] of Object.entries(fields)) {
+    if (!field || typeof field !== "object" || !("items" in field) || !("fields" in field)) continue
+    const entries = Object.entries(field.fields).map(([part, leaf]) => createFieldEntry([part], leaf))
+    info[key] = $(root).find(field.items).toArray().slice(0, 200).map(node => extractAndResolveFields($, node, entries, context))
+  }
+  return info
 }

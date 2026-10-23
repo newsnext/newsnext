@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import type { Board } from "@/lib/board"
-import type { LiveCardViewModel } from "@/typings/source"
+import type { LiveCardViewModel } from "@/typings/feed"
 import { Button } from "@newsnext/ui/components/button"
 import {
   Command,
@@ -22,19 +22,20 @@ import { formatForDisplay, useHotkey } from "@tanstack/react-hotkeys"
 import { useQueries } from "@tanstack/react-query"
 import { useAtomValue } from "jotai"
 import { useMemo, useState } from "react"
-import { SourceIcon } from "@/components/card-shell/source-icon"
+import { FeedIcon } from "@/components/card-shell/feed-icon"
 import {
   getLiveCardSnapshotMetadataQueryOptions,
-} from "@/hooks/source-query"
+} from "@/hooks/feed-query"
 import { DndContext } from "@/hooks/use-dnd-context"
+import { useFeedDescriptorMap } from "@/hooks/use-feed-descriptor"
+import { useFeedIcon } from "@/hooks/use-feed-icon"
 import { useI18n } from "@/hooks/use-i18n"
-import { useSourceDescriptorMap } from "@/hooks/use-source-descriptor"
-import { useSourceIcon } from "@/hooks/use-source-icon"
-import { DEFAULT_SHORTCUT_SETTINGS, SHORTCUT_DEFINITIONS } from "@/lib/settings"
+import { createCardPresentation } from "@/lib/card-presentation"
 import {
-  applySourceLoaderMetadata,
+  applyFeedMetadata,
   buildLiveCards,
-} from "@/lib/source"
+} from "@/lib/feed"
+import { DEFAULT_SHORTCUT_SETTINGS, SHORTCUT_DEFINITIONS } from "@/lib/settings"
 import { boardsAtom, liveCardsAtom } from "@/store/board"
 import { shortcutSettingsAtom } from "@/store/settings"
 import { PhMagnifyingGlass } from "../icons/ph"
@@ -70,16 +71,17 @@ function groupSearchItems(
 }
 
 function SearchLiveCardIcon({ liveCard }: { liveCard: LiveCardViewModel }): ReactNode {
-  const icon = useSourceIcon(liveCard)
+  const icon = useFeedIcon(liveCard)
+  const { header } = createCardPresentation({ card: { name: liveCard.metadata.title || liveCard.source.title, titleParts: liveCard.titleParts, icon, badge: liveCard.metadata.badge } })
 
   return (
-    <SourceIcon
-      badge={liveCard.metadata.badge}
+    <FeedIcon
+      badge={header.badge}
       className="shrink-0"
-      color={liveCard.provider.color}
-      icon={icon}
+      color={liveCard.source.color}
+      icon={header.icon}
       size="sm"
-      title={liveCard.metadata.title || liveCard.provider.title}
+      title={header.name}
     />
   )
 }
@@ -125,15 +127,15 @@ export function SearchDialog(): ReactNode {
 function SearchDialogContent(): ReactNode {
   const boards = useAtomValue(boardsAtom)
   const savedCards = useAtomValue(liveCardsAtom)
-  const sourceIds = useMemo(
-    () => [...new Set(savedCards.map(card => card.sourceId))],
+  const feedIds = useMemo(
+    () => [...new Set(savedCards.map(card => card.feedId))],
     [savedCards],
   )
-  const { descriptors } = useSourceDescriptorMap(sourceIds)
+  const { descriptors } = useFeedDescriptorMap(feedIds)
 
   const liveCards = useMemo<LiveCardViewModel[]>(() => {
     return buildLiveCards({
-      sources: [...descriptors.values()],
+      feeds: [...descriptors.values()],
       liveCards: savedCards,
       boardId: null,
     })
@@ -147,7 +149,7 @@ function SearchDialogContent(): ReactNode {
 
   const resolvedLiveCards = useMemo(
     () => liveCards.map((liveCard, index) => (
-      applySourceLoaderMetadata(liveCard, loaderMetadata[index])
+      applyFeedMetadata(liveCard, loaderMetadata[index])
     )),
     [liveCards, loaderMetadata],
   )
@@ -223,7 +225,7 @@ export function SearchModalContent({
                 className="p-0 pb-2 last:pb-0 **:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:py-2"
               >
                 {group.items.map((liveCard) => {
-                  const title = liveCard.metadata.title || liveCard.provider.title
+                  const title = liveCard.metadata.title || liveCard.source.title
 
                   return (
                     <CommandItem
@@ -232,7 +234,7 @@ export function SearchModalContent({
                       value={`${group.id}:${liveCard.id}`}
                       keywords={[
                         liveCard.id,
-                        liveCard.provider.title,
+                        liveCard.source.title,
                         liveCard.metadata.title ?? "",
                         group.name,
                       ]}
@@ -243,9 +245,9 @@ export function SearchModalContent({
                       <span className="min-w-0 flex-1 truncate font-medium">
                         {title}
                       </span>
-                      {title !== liveCard.provider.title && (
+                      {title !== liveCard.source.title && (
                         <span className="shrink-0 text-xs text-muted-foreground group-data-[selected=true]/command-item:text-foreground/55">
-                          {liveCard.provider.title}
+                          {liveCard.source.title}
                         </span>
                       )}
                     </CommandItem>
@@ -267,7 +269,7 @@ export function SearchModalContent({
               <SortableLiveCard
                 key={activeLiveCard.id}
                 eager
-                source={activeLiveCard}
+                feed={activeLiveCard}
                 className="overflow-hidden rounded-3xl"
               />
             </DndContext>

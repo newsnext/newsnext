@@ -1,61 +1,61 @@
 import type { ParameterSettingsProps } from "@/components/card-shell/settings/parameter-settings"
-import type { LiveCardMetadata } from "@/lib/source"
-import type { LiveCardViewModel } from "@/typings/source"
+import type { LiveCardMetadata } from "@/lib/feed"
+import type { LiveCardViewModel } from "@/typings/feed"
 import { CardMetadataSettings } from "@/components/card-shell/settings/metadata-settings"
 import { ParameterSettings } from "@/components/card-shell/settings/parameter-settings"
 import { useI18n } from "@/hooks/use-i18n"
-import { SourceCapabilitiesDetails } from "../source-capabilities-details"
+import { FeedCapabilitiesDetails } from "../feed-capabilities-details"
 
 export interface LiveCardEditFormProps extends Omit<ParameterSettingsProps, "params"> {
-  source: LiveCardViewModel
-  onResetSourceMeta?: () => Promise<void> | void
-  onSaveSourceMeta: (meta: LiveCardMetadata) => Promise<void> | void
+  feed: LiveCardViewModel
+  onResetFeedMeta?: () => Promise<void> | void
+  onSaveFeedMeta: (meta: LiveCardMetadata) => Promise<void> | void
   onPreviewMetadataChange?: (meta: LiveCardMetadata | null) => void
 }
 
 export function LiveCardEditForm({
-  source,
-  draftSourceParams,
-  hasSourceParams,
-  hasSourceParamChanges,
-  sourceParamValidation,
-  onSourceParamChange,
-  onSaveSourceParams,
-  onResetSourceParams,
-  onDiscardSourceParams,
-  onSaveSourceMeta,
-  onResetSourceMeta,
+  feed,
+  draftFeedParams,
+  hasFeedParams,
+  hasFeedParamChanges,
+  feedParamValidation,
+  onFeedParamChange,
+  onSaveFeedParams,
+  onResetFeedParams,
+  onDiscardFeedParams,
+  onSaveFeedMeta,
+  onResetFeedMeta,
   onPreviewMetadataChange,
 }: LiveCardEditFormProps): React.JSX.Element {
   const { t } = useI18n()
-  const { params, provider } = source
+  const { params, source } = feed
 
   return (
     <div className="space-y-4">
       <CardMetadataSettings
-        metadata={{ ...source.metadata, title: source.metadata.title || provider.title }}
-        onSave={onSaveSourceMeta}
-        onReset={onResetSourceMeta}
+        metadata={{ ...feed.metadata, title: feed.metadata.title || source.title }}
+        onSave={onSaveFeedMeta}
+        onReset={onResetFeedMeta}
         onPreviewMetadataChange={onPreviewMetadataChange}
         enableCustomColor={false}
       />
 
       <ParameterSettings
         params={params}
-        draftSourceParams={draftSourceParams}
-        hasSourceParams={hasSourceParams}
-        hasSourceParamChanges={hasSourceParamChanges}
-        sourceParamValidation={sourceParamValidation}
-        onSourceParamChange={onSourceParamChange}
-        onSaveSourceParams={onSaveSourceParams}
-        onResetSourceParams={onResetSourceParams}
-        onDiscardSourceParams={onDiscardSourceParams}
+        draftFeedParams={draftFeedParams}
+        hasFeedParams={hasFeedParams}
+        hasFeedParamChanges={hasFeedParamChanges}
+        feedParamValidation={feedParamValidation}
+        onFeedParamChange={onFeedParamChange}
+        onSaveFeedParams={onSaveFeedParams}
+        onResetFeedParams={onResetFeedParams}
+        onDiscardFeedParams={onDiscardFeedParams}
       />
       <section className="flex flex-col pt-0.5 text-sm">
         <div className="mb-2 flex items-start justify-between">
           <span className="inline-block border-b border-border/60 pb-1 font-semibold opacity-80">{t("permissions")}</span>
         </div>
-        <SourceCapabilitiesDetails capabilities={source.capabilities} />
+        <FeedCapabilitiesDetails capabilities={feed.capabilities} />
       </section>
     </div>
   )

@@ -30,15 +30,3 @@ export function renderPersistentReactRoot(container: HTMLElement, app: ReactNode
   root.render(app)
   return root
 }
-
-export function unmountPersistentReactRoot(container: HTMLElement): void {
-  const rootRegistry = getRootRegistry()
-  const root = rootRegistry.get(container)
-
-  if (!root) {
-    return
-  }
-
-  root.unmount()
-  rootRegistry.delete(container)
-}

@@ -1,7 +1,7 @@
-import type { InsightWordCloudView, SourceParamSchemaMap } from "@newsnext/sdk/models"
+import type { FeedParamSchemaMap, InsightWordCloudView } from "@newsnext/sdk/models"
 import type { Color } from "@newsnext/shared/types"
 import { isThemeColor, MIN_WIDGET_WIDTH, parseInsightWordCloudView } from "@newsnext/sdk/models"
-import { validateSourceParamDefinitions } from "@newsnext/source-engine/core"
+import { validateFeedParamDefinitions } from "@newsnext/source-engine/core"
 
 /** `insight.json.view` selector. The daemon selects a custom view when `index.html` exists. */
 export type InsightView
@@ -11,8 +11,8 @@ export type InsightView
 
 /** Validated Insight definition from the daemon catalog. Directory name is the Insight ID. */
 export interface LocalInsightManifest {
-  /** Optional placement-scoped settings; same param schema as Sources. */
-  params?: SourceParamSchemaMap
+  /** Optional placement-scoped settings; same param schema as Feeds. */
+  params?: FeedParamSchemaMap
   /** Named palette color; `slate` when omitted. */
   color: Color
   /** False when no queries and no `data.mjs`; the shell hides refresh. */
@@ -63,8 +63,8 @@ export function parseInsightCatalog(
     }
     if (ids.has(candidate.id)) throw new Error(`Duplicate insight ID '${candidate.id}'`)
     ids.add(candidate.id)
-    validateSourceParamDefinitions(candidate.params, `Insight ${candidate.id}.params`)
-    const params = candidate.params as SourceParamSchemaMap | undefined
+    validateFeedParamDefinitions(candidate.params, `Insight ${candidate.id}.params`)
+    const params = candidate.params as FeedParamSchemaMap | undefined
     const ui = parseInsightView(candidate.view)
     let url: URL | undefined
     if (ui === undefined) {

@@ -1,4 +1,4 @@
-import type { NewsItem } from "@/typings/source"
+import type { NewsItem } from "@/typings/feed"
 import { validateNewsItems } from "@newsnext/source-engine/core"
 
 export function parseWidgetItems(value: unknown): NewsItem[] {

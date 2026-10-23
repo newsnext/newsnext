@@ -91,7 +91,7 @@ export function useWrappedSortable({
 
     const destinationIndex = getLiveCardReorderDestinationIndex({
       items: dragLayout,
-      sourceId: source.data.id,
+      feedId: source.data.id,
       pointer: {
         x: location.current.input.clientX - listRect.left,
         y: location.current.input.clientY - listRect.top,
@@ -114,8 +114,8 @@ export function useWrappedSortable({
       return
     }
 
-    const sourceIndex = initialCardIds.indexOf(source.data.id)
-    if (sourceIndex === -1 || destinationIndex === sourceIndex) return
+    const feedIndex = initialCardIds.indexOf(source.data.id)
+    if (feedIndex === -1 || destinationIndex === feedIndex) return
     const finalCardIds = reorderLiveCard(initialCardIds, source.data.id, destinationIndex)
     setCardOrderState({
       cardIds,

@@ -12,22 +12,22 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { ScrollProgressProvider } from "@/components/common/scroll-progress-provider"
 import { RadarDeck } from "@/components/popup/radar-deck"
 import { useI18n } from "@/hooks/use-i18n"
+import { actions } from "@/lib/actions"
 import { consumeExternalRssRadarOpenRequest } from "@/lib/radar"
-import { loadSourceDescriptor } from "@/lib/source/registry"
 
-const RSS_SOURCE_ID = "rss:feed"
+const RSS_FEED_ID = "rss:feed"
 
-async function animateCardToBoard(cardId: string, sourceElement: HTMLElement | null): Promise<void> {
-  if (!sourceElement) return
+async function animateCardToBoard(cardId: string, feedElement: HTMLElement | null): Promise<void> {
+  if (!feedElement) return
 
-  const sourceRect = sourceElement.getBoundingClientRect()
-  const clone = sourceElement.cloneNode(true) as HTMLElement
+  const feedRect = feedElement.getBoundingClientRect()
+  const clone = feedElement.cloneNode(true) as HTMLElement
   Object.assign(clone.style, {
     position: "fixed",
-    left: `${sourceRect.left}px`,
-    top: `${sourceRect.top}px`,
-    width: `${sourceRect.width}px`,
-    height: `${sourceRect.height}px`,
+    left: `${feedRect.left}px`,
+    top: `${feedRect.top}px`,
+    width: `${feedRect.width}px`,
+    height: `${feedRect.height}px`,
     margin: "0",
     opacity: "1",
     pointerEvents: "none",
@@ -55,7 +55,7 @@ async function animateCardToBoard(cardId: string, sourceElement: HTMLElement | n
       await animateElement(clone, [
         { transform: "translate(0px, 0px) scale(1, 1)" },
         {
-          transform: `translate(${targetRect.left - sourceRect.left}px, ${targetRect.top - sourceRect.top}px) scale(${targetRect.width / sourceRect.width}, ${targetRect.height / sourceRect.height})`,
+          transform: `translate(${targetRect.left - feedRect.left}px, ${targetRect.top - feedRect.top}px) scale(${targetRect.width / feedRect.width}, ${targetRect.height / feedRect.height})`,
         },
       ], { duration: 750, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }).finished
     } finally {
@@ -102,10 +102,10 @@ export function ExternalRssRadarDialog(): React.JSX.Element | null {
     void navigate({ to: "/board/$boardId", params: { boardId }, search: { layer: "now" } })
   }, [navigate])
 
-  const handleCreationStart = useCallback(async (cardId: string, sourceElement: HTMLElement | null) => {
+  const handleCreationStart = useCallback(async (cardId: string, feedElement: HTMLElement | null) => {
     setIsCelebrating(true)
     try {
-      await animateCardToBoard(cardId, sourceElement)
+      await animateCardToBoard(cardId, feedElement)
     } catch (error) {
       console.error("Failed to animate the new LiveCard", error)
     }
@@ -115,7 +115,7 @@ export function ExternalRssRadarDialog(): React.JSX.Element | null {
     if (!loadingFeedUrl) return
 
     let isCancelled = false
-    void loadSourceDescriptor(RSS_SOURCE_ID)
+    void actions.feed.get({ feedId: RSS_FEED_ID })
       .then((source) => {
         if (!isCancelled) {
           setState({
@@ -123,9 +123,9 @@ export function ExternalRssRadarDialog(): React.JSX.Element | null {
             suggestion: {
               id: `external-rss:${loadingFeedUrl}`,
               ruleId: "external-rss",
-              sourceId: RSS_SOURCE_ID,
+              feedId: RSS_FEED_ID,
               patch: { params: { url: loadingFeedUrl } },
-              source,
+              feed: source,
             },
           })
         }

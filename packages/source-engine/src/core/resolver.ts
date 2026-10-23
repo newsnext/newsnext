@@ -1,21 +1,18 @@
-import type { InferSourceParams, SourceCapabilities, SourceLoaderOutput, SourceParamSchemaMap, SourceProvider, SourceTemplateVars, SourceTemplateVarValue } from "@newsnext/sdk/models"
-import type { LoaderRequestOptions, SourceAnnotationFormatter, SourceConfig, SourceLoader, SourceLoaderDefinition } from "@newsnext/sdk/source"
-import type { LoaderContext, RuntimeSource } from "@newsnext/source-engine/types"
+import type { FeedCapabilities, FeedLoaderOutput, FeedParamSchemaMap, FeedTemplateVars, FeedTemplateVarValue, InferFeedParams, SourceIdentity } from "@newsnext/sdk/models"
+import type { FeedConfig, FeedLoader, FeedLoaderDefinition, LoaderRequestOptions } from "@newsnext/sdk/source"
+import type { LoaderContext, RuntimeFeed } from "@newsnext/source-engine/types"
 
-import type { CompiledSourceRequest } from "./request-templates"
-import type { CompiledText } from "./text"
-import { isSourceText } from "@newsnext/sdk/models"
+import type { CompiledFeedRequest } from "./request-templates"
 import { createDefu } from "defu"
 
 import {
-  parseSourceBaseUrl,
-  resolveSourceLoaderResultUrls,
-  resolveSourceMetadataUrls,
+  parseFeedBaseUrl,
+  resolveFeedLoaderResultUrls,
+  resolveFeedMetadataUrls,
 } from "./base-url"
-import { assertNetworkCapability, validateSourceRequestRules } from "./capabilities"
+import { assertNetworkCapability, validateFeedRequestRules } from "./capabilities"
 import {
-  renderSourceLoaderResult,
-  validateSourceLoaderOutput,
+  validateFeedLoaderOutput,
 } from "./loader-result"
 import {
   compileHtmlLoaderTemplates,
@@ -28,72 +25,63 @@ import {
 } from "./loaders/json"
 import { loadRss } from "./loaders/rss"
 import { validateSortByTimestamp } from "./loaders/shared"
-import { parseSourceParamValue, validateSourceParamDefinitions } from "./params"
+import { parseFeedParamValue, validateFeedParamDefinitions } from "./params"
 import { validateRadarRules } from "./radar"
-import { compileSourceRequest } from "./request-templates"
+import { compileFeedRequest } from "./request-templates"
 import {
-  createSourceTemplateScope,
+  createFeedTemplateScope,
   isTemplate,
 } from "./template"
-import { compileText } from "./text"
 
-interface CompiledSourceTemplates {
-  annotation: CompiledText | SourceAnnotationFormatter | undefined
-  request: CompiledSourceRequest | undefined
+interface CompiledFeedTemplates {
+  request: CompiledFeedRequest | undefined
 }
 
-function compileSourceTemplates(
-  sourceId: string,
-  config: SourceConfig,
-): CompiledSourceTemplates {
-  validateSourceMetadataTemplates(config.metadata, `${sourceId}.metadata`)
-  const declaration = config.loader.annotation
-  const annotation = declaration === undefined || typeof declaration === "function"
-    ? declaration
-    : compileText(declaration, `${sourceId}.loader.annotation`)
+function compileFeedTemplates(
+  feedId: string,
+  config: FeedConfig,
+): CompiledFeedTemplates {
+  validateStaticMetadata(config.metadata, `${feedId}.metadata`)
 
   const { loader } = config
   const request = loader.type === "custom"
     ? undefined
-    : compileSourceRequest(loader, `${sourceId}.loader`)
+    : compileFeedRequest(loader, `${feedId}.loader`)
 
   if (loader.type === "json") {
     validateSortByTimestamp(
       loader.sortByTimestamp,
-      `${sourceId}.loader.sortByTimestamp`,
+      `${feedId}.loader.sortByTimestamp`,
     )
     if (typeof loader.items === "string") {
-      validateJsonExpressionAt(loader.items, `${sourceId}.loader.items`)
+      validateJsonExpressionAt(loader.items, `${feedId}.loader.items`)
     }
-    validateJsonFieldExpressions(loader.fields, `${sourceId}.loader.fields`)
-    validateJsonFieldExpressions(loader.metadata, `${sourceId}.loader.metadata`)
-    compileJsonLoaderTemplates(loader, `${sourceId}.loader`)
+    validateJsonFieldExpressions(loader.fields, `${feedId}.loader.fields`)
+    validateJsonFieldExpressions(loader.metadata, `${feedId}.loader.metadata`)
+    compileJsonLoaderTemplates(loader, `${feedId}.loader`)
   } else if (loader.type === "html") {
     validateSortByTimestamp(
       loader.sortByTimestamp,
-      `${sourceId}.loader.sortByTimestamp`,
+      `${feedId}.loader.sortByTimestamp`,
     )
-    compileHtmlLoaderTemplates(loader, `${sourceId}.loader`)
+    compileHtmlLoaderTemplates(loader, `${feedId}.loader`)
   }
 
-  validateRadarRules(config.radar, `${sourceId}.radar`)
-  return { annotation, request }
+  validateRadarRules(config.radar, `${feedId}.radar`)
+  return { request }
 }
 
-function validateSourceMetadataTemplates(
-  metadata: SourceConfig["metadata"],
+function validateStaticMetadata(
+  metadata: FeedConfig["metadata"],
   location: string,
 ): void {
-  if (metadata?.title !== undefined && !isSourceText(metadata.title)) {
-    throw new TypeError(`${location}.title must contain complete text parts`)
-  }
-  for (const [key, value] of Object.entries(metadata ?? {})) {
-    if ((typeof value === "string" && isTemplate(value)) || (Array.isArray(value) && value.some(part => isTemplate(typeof part === "string" ? part : part.text)))) {
-      throw new TypeError(
-        `Source templates are not allowed at ${location}.${key}; use a Radar metadata patch for dynamic values`,
-      )
+  function visit(value: unknown, path: string): void {
+    if (typeof value === "string" && isTemplate(value)) throw new TypeError(`Feed templates are not allowed at ${path}; use Radar or loader metadata for dynamic values`)
+    if (value && typeof value === "object") {
+      for (const [key, child] of Object.entries(value)) visit(child, `${path}.${key}`)
     }
   }
+  visit(metadata, location)
 }
 
 function validateJsonFieldExpressions(value: unknown, location: string): void {
@@ -120,7 +108,6 @@ function validateJsonFieldExpressions(value: unknown, location: string): void {
   }
 
   for (const [key, child] of Object.entries(value)) {
-    if (key === "field") continue
     validateJsonFieldExpressions(child, `${location}.${key}`)
   }
 }
@@ -134,16 +121,16 @@ function validateJsonExpressionAt(expression: string, location: string): void {
   }
 }
 
-type ResolvedSource<TParams extends SourceParamSchemaMap> = Omit<
-  RuntimeSource<TParams>,
-  "provider"
+type ResolvedFeed<TParams extends FeedParamSchemaMap> = Omit<
+  RuntimeFeed<TParams>,
+  "source"
 >
 
-function resolveSource<const TParams extends SourceParamSchemaMap = Record<string, never>>(
-  sourceId: string,
-  config: SourceConfig<TParams>,
-  templates: CompiledSourceTemplates,
-): ResolvedSource<TParams> {
+function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, never>>(
+  feedId: string,
+  config: FeedConfig<TParams>,
+  templates: CompiledFeedTemplates,
+): ResolvedFeed<TParams> {
   const {
     version: versionInput,
     baseUrl: baseUrlInput,
@@ -156,33 +143,33 @@ function resolveSource<const TParams extends SourceParamSchemaMap = Record<strin
     capabilities: capabilityOverrides,
     metadata = {},
   } = config
-  validateSourceParamDefinitions(params, `${sourceId}.params`)
+  validateFeedParamDefinitions(params, `${feedId}.params`)
   const baseUrl = baseUrlInput === undefined
     ? undefined
-    : parseSourceBaseUrl(baseUrlInput, `${sourceId}.baseUrl`)
-  const resolvedMetadata = resolveSourceMetadataUrls(metadata, baseUrl)
-  const capabilities = resolveSourceCapabilities(
+    : parseFeedBaseUrl(baseUrlInput, `${feedId}.baseUrl`)
+  const resolvedMetadata = resolveFeedMetadataUrls(metadata, baseUrl)
+  const capabilities = resolveFeedCapabilities(
     templates.request,
     params,
     vars,
     baseUrl,
     capabilityOverrides,
   )
-  validateSourceRequestRules(sourceId, requestRules, capabilities.network)
-  const version = resolveSourceVersion(versionInput, `${sourceId}.version`)
-  let resolvedLoader: SourceLoaderDefinition<TParams>
+  validateFeedRequestRules(feedId, requestRules, capabilities.network)
+  const version = resolveFeedVersion(versionInput, `${feedId}.version`)
+  let resolvedLoader: FeedLoaderDefinition<TParams>
   if (loader.type === "custom") {
     resolvedLoader = loader.load
   } else {
     const requestTemplates = templates.request
-    if (!requestTemplates) throw new Error(`Missing compiled request for ${sourceId}`)
+    if (!requestTemplates) throw new Error(`Missing compiled request for ${feedId}`)
     const customRequest = "request" in loader ? loader.request : undefined
     const withRequest = (
-      load: (options: { url: string } & LoaderRequestOptions, context: LoaderContext) => Promise<SourceLoaderOutput>,
-    ): SourceLoaderDefinition<TParams> => async (loaderParams, context) => {
-      const scope = createSourceTemplateScope(vars, { params: loaderParams })
+      load: (options: { url: string } & LoaderRequestOptions, context: LoaderContext) => Promise<FeedLoaderOutput>,
+    ): FeedLoaderDefinition<TParams> => async (loaderParams, context) => {
+      const scope = createFeedTemplateScope(vars, { params: loaderParams })
       const url = requestTemplates.renderRequestUrl(scope, baseUrl)
-      assertNetworkCapability(sourceId, url, capabilities.network)
+      assertNetworkCapability(feedId, url, capabilities.network)
       const requestOptions = customRequest
         ? { url, request: customRequest }
         : { url, fetchOptions: requestTemplates.renderFetchOptions(scope) }
@@ -195,12 +182,12 @@ function resolveSource<const TParams extends SourceParamSchemaMap = Record<strin
     }
     switch (loader.type) {
       case "json": {
-        const { type: _type, url: _url, query: _query, fetchOptions: _fetchOptions, request: _request, annotation: _annotation, ...options } = loader
+        const { type: _type, url: _url, query: _query, fetchOptions: _fetchOptions, request: _request, ...options } = loader
         resolvedLoader = withRequest((requestOptions, context) => loadJson({ ...options, ...requestOptions }, context))
         break
       }
       case "html": {
-        const { type: _type, url: _url, query: _query, fetchOptions: _fetchOptions, request: _request, annotation: _annotation, ...options } = loader
+        const { type: _type, url: _url, query: _query, fetchOptions: _fetchOptions, request: _request, ...options } = loader
         resolvedLoader = withRequest((requestOptions, context) => loadHtml({ ...options, ...requestOptions }, context))
         break
       }
@@ -209,7 +196,7 @@ function resolveSource<const TParams extends SourceParamSchemaMap = Record<strin
         break
       }
       default:
-        throw new Error(`Unsupported source loader: ${(loader as { type?: unknown }).type}`)
+        throw new Error(`Unsupported Feed loader: ${(loader as { type?: unknown }).type}`)
     }
   }
 
@@ -223,68 +210,67 @@ function resolveSource<const TParams extends SourceParamSchemaMap = Record<strin
     requestRules,
     secrets,
     capabilities,
-    loader: withValidatedLoaderResult(resolvedLoader, baseUrl, templates.annotation),
+    loader: withValidatedLoaderResult(resolvedLoader, baseUrl),
   }
 }
 
-export const DEFAULT_SOURCE_VERSION = 2
+export const DEFAULT_FEED_VERSION = 2
 // WHY: version partitions snapshots/datasets; bump only on behavioral or result-shape change, never for copy edits.
 
-export function resolveSourceVersion(value: unknown, location: string): number {
-  if (value === undefined) return DEFAULT_SOURCE_VERSION
+export function resolveFeedVersion(value: unknown, location: string): number {
+  if (value === undefined) return DEFAULT_FEED_VERSION
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1) {
     throw new TypeError(`${location} must be a positive safe integer`)
   }
   return value
 }
 
-function withValidatedLoaderResult<TParams extends SourceParamSchemaMap>(
-  loader: SourceLoaderDefinition<TParams>,
+function withValidatedLoaderResult<TParams extends FeedParamSchemaMap>(
+  loader: FeedLoaderDefinition<TParams>,
   baseUrl: string | undefined,
-  annotation: CompiledText | SourceAnnotationFormatter | undefined,
-): SourceLoader<TParams> {
+): FeedLoader<TParams> {
   return async (params, context) => {
-    const result = validateSourceLoaderOutput(await loader(params, context), baseUrl)
+    const result = validateFeedLoaderOutput(await loader(params, context), baseUrl)
     const resolvedResult = baseUrl === undefined
       ? result
-      : resolveSourceLoaderResultUrls(result, baseUrl)
-    return renderSourceLoaderResult(resolvedResult, annotation, context)
+      : resolveFeedLoaderResultUrls(result, baseUrl)
+    return resolvedResult
   }
 }
 
-export const assignSourceDefaults = createDefu((object, key, value) => {
+export const assignFeedDefaults = createDefu((object, key, value) => {
   if (Array.isArray(value) && Array.isArray(object[key])) {
     object[key] = value
     return true
   }
 })
 
-export function mergeSourceVars(
-  providerVars: SourceTemplateVars | undefined,
-  sourceVars: SourceTemplateVars | undefined,
-): SourceTemplateVars | undefined {
-  return mergeSourceVarValues(providerVars, sourceVars) as
-    | SourceTemplateVars
+export function mergeFeedVars(
+  sourceVars: FeedTemplateVars | undefined,
+  feedVars: FeedTemplateVars | undefined,
+): FeedTemplateVars | undefined {
+  return mergeFeedVarValues(sourceVars, feedVars) as
+    | FeedTemplateVars
     | undefined
 }
 
-function mergeSourceVarValues(
-  defaultValue: SourceTemplateVarValue | undefined,
-  sourceValue: SourceTemplateVarValue | undefined,
-): SourceTemplateVarValue | undefined {
-  if (sourceValue === undefined) {
+function mergeFeedVarValues(
+  defaultValue: FeedTemplateVarValue | undefined,
+  feedValue: FeedTemplateVarValue | undefined,
+): FeedTemplateVarValue | undefined {
+  if (feedValue === undefined) {
     return defaultValue
   }
-  if (!isRecord(defaultValue) || !isRecord(sourceValue)) {
-    return sourceValue
+  if (!isRecord(defaultValue) || !isRecord(feedValue)) {
+    return feedValue
   }
 
-  const keys = new Set([...Object.keys(defaultValue), ...Object.keys(sourceValue)])
-  const merged: Record<string, SourceTemplateVarValue> = {}
+  const keys = new Set([...Object.keys(defaultValue), ...Object.keys(feedValue)])
+  const merged: Record<string, FeedTemplateVarValue> = {}
   for (const key of keys) {
-    const value = mergeSourceVarValues(
-      defaultValue[key] as SourceTemplateVarValue | undefined,
-      sourceValue[key] as SourceTemplateVarValue | undefined,
+    const value = mergeFeedVarValues(
+      defaultValue[key] as FeedTemplateVarValue | undefined,
+      feedValue[key] as FeedTemplateVarValue | undefined,
     )
     if (value !== undefined) {
       merged[key] = value
@@ -297,53 +283,53 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
-export function resolveRuntimeSource(
-  sourceId: string,
-  config: SourceConfig,
-  provider: SourceProvider,
-): RuntimeSource {
-  const templates = compileSourceTemplates(sourceId, config)
-  const source = resolveSource(sourceId, config, templates)
+export function resolveRuntimeFeed(
+  feedId: string,
+  config: FeedConfig,
+  source: SourceIdentity,
+): RuntimeFeed {
+  const templates = compileFeedTemplates(feedId, config)
+  const feed = resolveFeed(feedId, config, templates)
 
-  const secrets = source.secrets
+  const secrets = feed.secrets
   const cookieHosts = (secrets ?? [])
     .filter(secret => secret.type === "cookie")
     .map(secret => new URL(secret.origin).hostname)
 
   return {
-    ...source,
-    provider,
+    ...feed,
+    source,
     secrets,
     capabilities: {
-      ...source.capabilities,
-      cookies: [...new Set([...source.capabilities.cookies, ...cookieHosts])],
+      ...feed.capabilities,
+      cookies: [...new Set([...feed.capabilities.cookies, ...cookieHosts])],
     },
   }
 }
 
-function resolveDefaultParams<TParams extends SourceParamSchemaMap>(
+function resolveDefaultParams<TParams extends FeedParamSchemaMap>(
   params: TParams | undefined,
-): InferSourceParams<TParams> {
+): InferFeedParams<TParams> {
   return Object.fromEntries(
     Object.entries(params ?? {}).map(([key, param]) => [
       key,
-      parseSourceParamValue(param, undefined),
+      parseFeedParamValue(param, undefined),
     ]),
-  ) as InferSourceParams<TParams>
+  ) as InferFeedParams<TParams>
 }
 
-function resolveSourceCapabilities<TParams extends SourceParamSchemaMap>(
-  request: CompiledSourceRequest | undefined,
+function resolveFeedCapabilities<TParams extends FeedParamSchemaMap>(
+  request: CompiledFeedRequest | undefined,
   params: TParams | undefined,
-  vars: SourceTemplateVars | undefined,
+  vars: FeedTemplateVars | undefined,
   baseUrl: string | undefined,
-  overrides: Partial<SourceCapabilities> | undefined,
-): SourceCapabilities {
+  overrides: Partial<FeedCapabilities> | undefined,
+): FeedCapabilities {
   const inferredNetworkHosts: string[] = []
 
   if (request) {
     const defaultParams = resolveDefaultParams(params)
-    const requestUrl = request.renderUrl(createSourceTemplateScope(vars, { params: defaultParams }), baseUrl)
+    const requestUrl = request.renderUrl(createFeedTemplateScope(vars, { params: defaultParams }), baseUrl)
 
     inferredNetworkHosts.push(new URL(requestUrl).hostname)
   }

@@ -1,7 +1,7 @@
 import type { Color } from "@newsnext/shared/types"
 /* eslint-disable react-refresh/only-export-components */
-import type { LiveCardViewModel, NewsItem } from "@/typings/source"
-import { sourceText, sourceTextParts } from "@newsnext/sdk/models"
+import type { LiveCardViewModel, NewsItem } from "@/typings/feed"
+import { feedText } from "@newsnext/sdk/models"
 import { COLORS } from "@newsnext/shared/constants"
 import { Button } from "@newsnext/ui/components/button"
 import { cn } from "@newsnext/ui/lib/utils"
@@ -11,13 +11,14 @@ import { LiveCardFront } from "@/components/live-card/card-front"
 
 export const SAMPLE_SOURCE: LiveCardViewModel = {
   id: "cosmos-source",
-  sourceId: "cosmos.design",
+  feedId: "cosmos.design",
   boardId: "V1StGXR8_Z5j",
-  provider: {
+  source: {
     title: "Cosmos Design",
     category: "developer",
     color: "purple",
   },
+  feedMetadata: {},
   metadata: {
     title: "Design Dispatch",
     desc: "Product, interface, and design-system updates",
@@ -60,13 +61,10 @@ export const SAMPLE_SOURCE: LiveCardViewModel = {
   },
   version: 1,
 }
-
 const RANKING_ITEMS: NewsItem[] = [
   {
     title: "Designing UI states that are easy to verify",
     url: "https://example.com/designing-ui-states",
-    author: { name: "Cosmos Design" },
-    attributes: { category: "UI states" },
     content: {
       text: [
         "A practical guide to making loading, empty, error, and success states observable and reliable.",
@@ -79,18 +77,26 @@ const RANKING_ITEMS: NewsItem[] = [
         "https://picsum.photos/seed/newsnext-design-3/1200/675",
       ],
     },
+    info: {
+      author: { value: "Cosmos Design" },
+      category: { value: "UI states" },
+    },
   },
   {
     title: "A component API that stays flexible",
     url: "https://example.com/component-api",
-    attributes: { category: "Composition" },
     content: { text: "Composition patterns that keep component APIs adaptable without pushing complexity onto callers." },
+    info: {
+      category: { value: "Composition" },
+    },
   },
   {
     title: "What makes a useful visual fixture?",
     url: "https://example.com/visual-fixtures",
-    attributes: { category: "Testing" },
     content: { text: "Build fixtures around meaningful product states so visual regressions are quick to understand." },
+    info: {
+      category: { value: "Testing" },
+    },
   },
   {
     title: "Color systems for light and dark themes",
@@ -103,12 +109,10 @@ const RANKING_ITEMS: NewsItem[] = [
     content: { text: "Motion should explain where content came from, where it went, and what changed." },
   },
 ]
-
 const TIMELINE_ITEMS: NewsItem[] = RANKING_ITEMS.map((item, index) => ({
   ...item,
   publishedAt: Date.now() - index * 48 * 60 * 1000,
 }))
-
 const RANKING_SOURCE: LiveCardViewModel = {
   ...SAMPLE_SOURCE,
   metadata: {
@@ -116,16 +120,15 @@ const RANKING_SOURCE: LiveCardViewModel = {
     type: "ranking",
   },
 }
-
-function createColorSource(color: Color): LiveCardViewModel {
+function createColorFeed(color: Color): LiveCardViewModel {
   const label = `${color.charAt(0).toUpperCase()}${color.slice(1)}`
   return {
     ...SAMPLE_SOURCE,
     id: `cosmos-${color}`,
-    sourceId: `cosmos.${color}`,
-    provider: {
-      ...SAMPLE_SOURCE.provider,
-      title: `${label} Source`,
+    feedId: `cosmos.${color}`,
+    source: {
+      ...SAMPLE_SOURCE.source,
+      title: `${label} Feed`,
       color,
     },
     metadata: {
@@ -134,96 +137,62 @@ function createColorSource(color: Color): LiveCardViewModel {
     },
   }
 }
-
 interface LiveCardFrameProps extends React.PropsWithChildren {
   className?: string
   color: Color
 }
-
 function LiveCardFrame({ children, className, color }: LiveCardFrameProps) {
   return <div className={cn(color, className)}>{children}</div>
 }
-
 function LiveCardStage({ children }: React.PropsWithChildren) {
   return (
     <main className="grid min-h-full place-items-center p-6 sm:p-10">
-      <LiveCardFrame
-        className="h-125 w-full max-w-100"
-        color={SAMPLE_SOURCE.provider.color}
-      >
+      <LiveCardFrame className="h-125 w-full max-w-100" color={SAMPLE_SOURCE.source.color}>
         {children}
       </LiveCardFrame>
     </main>
   )
 }
-
-function sampleAnnotations(items: NewsItem[]) {
-  return items.map(item => sourceTextParts([
-    ...(item.author ? [{ field: "author.name", text: item.author.name }] : []),
-    ...Object.entries(item.attributes ?? {}).map(([key, value]) => ({ field: `attributes.${key}`, text: String(value) })),
-  ]))
-}
-
 interface FrontFixtureProps {
   items?: NewsItem[]
   source?: LiveCardViewModel
   isContentFetching?: boolean
-  sourceErrorMessage?: string
-  sourceLoginUrl?: string
+  feedErrorMessage?: string
+  feedLoginUrl?: string
 }
-
-function FrontFixture({
-  items = RANKING_ITEMS,
-  source = SAMPLE_SOURCE,
-  isContentFetching = false,
-  sourceErrorMessage,
-  sourceLoginUrl,
-}: FrontFixtureProps) {
+function FrontFixture({ items = RANKING_ITEMS, source = SAMPLE_SOURCE, isContentFetching = false, feedErrorMessage, feedLoginUrl }: FrontFixtureProps) {
   return (
     <LiveCardStage>
-      <LiveCardFront
-        source={source}
-        items={items}
-        annotations={sampleAnnotations(items)}
-        isContentFetching={isContentFetching}
-        sourceErrorMessage={sourceErrorMessage}
-        sourceLoginUrl={sourceLoginUrl}
-        onRefresh={() => undefined}
-        onFlip={() => undefined}
-      />
+      <LiveCardFront feed={source} items={items} isContentFetching={isContentFetching} feedErrorMessage={feedErrorMessage} feedLoginUrl={feedLoginUrl} onRefresh={() => undefined} onFlip={() => undefined} />
     </LiveCardStage>
   )
 }
-
 function LiveCardBackFixture() {
   const [source, setSource] = useState(SAMPLE_SOURCE)
-  const [savedParams, setSavedParams] = useState<Record<string, unknown>>(
-    SAMPLE_SOURCE.paramsValue ?? {},
-  )
+  const [savedParams, setSavedParams] = useState<Record<string, unknown>>(SAMPLE_SOURCE.paramsValue ?? {})
   const [draftParams, setDraftParams] = useState(savedParams)
   const hasChanges = JSON.stringify(draftParams) !== JSON.stringify(savedParams)
-
   return (
     <LiveCardStage>
       <LiveCardBack
-        source={source}
+        feed={source}
         target={{ kind: "draft" }}
-        draftSourceParams={draftParams}
-        hasSourceParams
-        hasSourceParamChanges={hasChanges}
-        sourceParamValidation={{ errors: {}, valid: true }}
-        onSourceParamChange={(key, value) => {
+        draftFeedParams={draftParams}
+        hasFeedParams
+        hasFeedParamChanges={hasChanges}
+        feedParamValidation={{ errors: {}, valid: true }}
+        onFeedParamChange={(key, value) => {
           setDraftParams(current => ({ ...current, [key]: value }))
         }}
-        onSaveSourceParams={() => setSavedParams(draftParams)}
-        onResetSourceParams={() => {
+        onSaveFeedParams={() => setSavedParams(draftParams)}
+        onResetFeedParams={() => {
           setDraftParams({ category: "design", compact: false, limit: 20 })
         }}
-        onDiscardSourceParams={() => setDraftParams(savedParams)}
-        onSaveSourceMeta={(metadata) => {
+        onDiscardFeedParams={() => setDraftParams(savedParams)}
+        onSaveFeedMeta={(metadata) => {
           setSource(current => ({
             ...current,
-            metadata: { ...current.metadata, ...metadata, title: sourceText(metadata.title ?? current.metadata.title) },
+            metadata: { ...current.metadata, ...metadata, title: feedText(metadata.title ?? current.metadata.title) },
           }))
         }}
         onFlip={() => undefined}
@@ -231,11 +200,9 @@ function LiveCardBackFixture() {
     </LiveCardStage>
   )
 }
-
 function RankingCardFixture() {
   return <FrontFixture source={RANKING_SOURCE} />
 }
-
 function createFreshStory(fresh: number): NewsItem {
   return {
     title: `Fresh story ${fresh}`,
@@ -243,27 +210,23 @@ function createFreshStory(fresh: number): NewsItem {
     content: { text: "Prepended by the simulated refresh; it climbs in with a +N badge." },
   }
 }
-
 // Rotate the third story to the top so rank-change badges appear alongside.
 function rotateTopStories(current: NewsItem[]): NewsItem[] {
   return current.length < 3
     ? current
     : [current[2]!, current[0]!, current[1]!, ...current.slice(3)]
 }
-
 function RankingNewItemsFixture() {
   const [items, setItems] = useState<NewsItem[]>(RANKING_ITEMS)
   const freshCountRef = useRef(0)
-
   return (
     <main className="flex min-h-full flex-col items-center gap-4 p-6 sm:p-10">
       <div className="flex flex-wrap justify-center gap-2">
-        <Button
-          onClick={() => {
-            freshCountRef.current += 1
-            const fresh = createFreshStory(freshCountRef.current)
-            setItems(current => rotateTopStories([fresh, ...current]))
-          }}
+        <Button onClick={() => {
+          freshCountRef.current += 1
+          const fresh = createFreshStory(freshCountRef.current)
+          setItems(current => rotateTopStories([fresh, ...current]))
+        }}
         >
           Simulate refresh
         </Button>
@@ -277,68 +240,43 @@ function RankingNewItemsFixture() {
           Reset
         </Button>
       </div>
-      <LiveCardFrame
-        className="h-125 w-full max-w-100"
-        color={SAMPLE_SOURCE.provider.color}
-      >
-        <LiveCardFront
-          source={RANKING_SOURCE}
-          items={items}
-          annotations={sampleAnnotations(items)}
-          isContentFetching={false}
-          onRefresh={() => undefined}
-          onFlip={() => undefined}
-        />
+      <LiveCardFrame className="h-125 w-full max-w-100" color={SAMPLE_SOURCE.source.color}>
+        <LiveCardFront feed={RANKING_SOURCE} items={items} isContentFetching={false} onRefresh={() => undefined} onFlip={() => undefined} />
       </LiveCardFrame>
     </main>
   )
 }
-
 function ListCardFixture() {
   return <FrontFixture />
 }
-
 function AllCardColorsFixture() {
   return (
     <main className="min-h-full p-6 sm:p-10">
       <div className="mx-auto grid max-w-360 grid-cols-[repeat(auto-fit,minmax(20rem,1fr))] gap-6">
         {COLORS.map(color => (
           <LiveCardFrame key={color} className="h-112 min-w-0" color={color}>
-            <LiveCardFront
-              source={createColorSource(color)}
-              items={RANKING_ITEMS.slice(0, 4)}
-              annotations={sampleAnnotations(RANKING_ITEMS.slice(0, 4))}
-              isContentFetching={false}
-              onRefresh={() => undefined}
-              onFlip={() => undefined}
-            />
+            <LiveCardFront feed={createColorFeed(color)} items={RANKING_ITEMS.slice(0, 4)} isContentFetching={false} onRefresh={() => undefined} onFlip={() => undefined} />
           </LiveCardFrame>
         ))}
       </div>
     </main>
   )
 }
-
 function TimelineCardFixture() {
   return <FrontFixture items={TIMELINE_ITEMS} />
 }
-
 function LoadingCardFixture() {
   return <FrontFixture items={TIMELINE_ITEMS} isContentFetching />
 }
-
 function ErrorCardFixture() {
-  return <FrontFixture items={[]} sourceErrorMessage="The source could not be reached." />
+  return <FrontFixture items={[]} feedErrorMessage="The source could not be reached." />
 }
-
 function RefreshErrorCardFixture() {
-  return <FrontFixture sourceErrorMessage="Refresh failed. Showing previous data: The source could not be reached." />
+  return <FrontFixture feedErrorMessage="Refresh failed. Showing previous data: The source could not be reached." />
 }
-
 function ExpiredSessionCardFixture() {
-  return <FrontFixture sourceLoginUrl="https://example.com/login" />
+  return <FrontFixture feedLoginUrl="https://example.com/login" />
 }
-
 export default {
   Overview: AllCardColorsFixture,
   List: ListCardFixture,

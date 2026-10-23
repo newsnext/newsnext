@@ -1,11 +1,11 @@
-import type { LocalePreference } from "@/lib/i18n/locale"
+import type { LocalePreference } from "@newsnext/application/i18n/locale"
+import type { FeedIconSettings } from "@/lib/feed"
 import type {
   PersistedDeviceState,
   PersistedSettings,
   SettingsTabId,
   ShortcutSettings,
 } from "@/lib/settings"
-import type { SourceIconSettings } from "@/lib/source"
 import type { ThemeMode } from "@/lib/utils/swith-theme"
 import { atom } from "jotai"
 import { atomWithStorage } from "jotai/utils"
@@ -81,13 +81,13 @@ export const defaultBoardIdAtom = atom(
   },
 )
 
-export const sourceIconSettingsAtom = atom(
-  get => get(persistedSettingsAtom).general.sourceIcon,
-  (get, set, sourceIcon: SourceIconSettings) => {
+export const feedIconSettingsAtom = atom(
+  get => get(persistedSettingsAtom).general.feedIcon,
+  (get, set, feedIcon: FeedIconSettings) => {
     const settings = get(persistedSettingsAtom)
     set(persistedSettingsAtom, {
       ...settings,
-      general: { ...settings.general, sourceIcon },
+      general: { ...settings.general, feedIcon },
     })
   },
 )

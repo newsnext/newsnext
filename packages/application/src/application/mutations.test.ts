@@ -11,7 +11,7 @@ function createData(): ApplicationData {
     version: 13,
     boardOrder: ["reading"],
     boards: { reading: { color: "blue", createdAt: 1, layer: "now", name: "Reading", nowLayer: { liveCards: ["one"] }, nextLayer: { liveWidgets: [] } } },
-    liveCards: { one: { createdAt: 1, patch: {}, provider: { color: "blue", title: "RSS" }, sourceId: "rss:feed", workerId: "worker-a" } },
+    liveCards: { one: { createdAt: 1, patch: {}, source: { color: "blue", title: "RSS" }, feedId: "rss:feed", workerId: "worker-a" } },
     liveWidgets: {},
   }
 }
@@ -22,11 +22,11 @@ function withTarget(data = createData()): ApplicationData {
 
 describe("application mutations", () => {
   it("persists creation defaults separately from overrides and invalidates them when parameters change", () => {
-    const initialMetadata = { title: [{ field: "author.name", text: "Alice" }], desc: "Discovered profile" }
+    const initialMetadata = { name: "Alice", description: "Discovered profile" }
     const created = createLiveCardMutation(createData(), {
       boardId: "reading",
-      sourceId: "test:user",
-      provider: { color: "blue", title: "Test" },
+      feedId: "test:user",
+      source: { color: "blue", title: "Test" },
       initialMetadata,
       patch: { params: { username: "alice" }, metadata: { title: "My title" } },
     }, dependencies).data
@@ -76,7 +76,7 @@ describe("application mutations", () => {
   })
 
   it("creates, moves, reorders and deletes LiveCards by ID", () => {
-    const created = createLiveCardMutation(withTarget(), { boardId: "reading", sourceId: "rss:new", provider: { color: "slate", title: "RSS" }, patch: {} }, dependencies).data
+    const created = createLiveCardMutation(withTarget(), { boardId: "reading", feedId: "rss:new", source: { color: "slate", title: "RSS" }, patch: {} }, dependencies).data
     expect(getApplicationBoards(created)[0]?.nowLayer.liveCards.map(card => card.cardId)).toEqual(["new", "one"])
     const reordered = setNowLayerManualOrderMutation(created, { boardId: "reading", liveCards: ["one", "new"] }).data
     expect(getApplicationBoards(reordered)[0]?.nowLayer.liveCards.map(card => card.cardId)).toEqual(["one", "new"])

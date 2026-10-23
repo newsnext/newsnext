@@ -1,10 +1,10 @@
 import type { PropsWithChildren } from "react"
 import type { I18nRuntimeContextValue, Locale } from "@/lib/i18n"
+import { resolveLocale } from "@newsnext/application/i18n/locale"
 import { useAtomValueRawSync, useSetAtom } from "jotai"
 import { useEffect, useLayoutEffect, useMemo, useState } from "react"
 import { I18nextProvider } from "react-i18next"
 import { i18next, I18nRuntimeContext } from "@/lib/i18n"
-import { resolveLocale } from "@/lib/i18n/locale"
 import { localePreferenceAtom } from "@/store/settings"
 
 function detectSystemLocale(): Locale {

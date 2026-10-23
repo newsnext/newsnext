@@ -43,7 +43,7 @@ try {
   await writeFile(join(root, "sources/demo.mjs"), `import metadata from '../source-metadata.json' with { type: 'json' }; export default { title: metadata.title, color: 'slate', defaults: { capabilities: { network: ['example.com'] } }, sources: { feed: { loader: { type: 'custom', load: async (_, ctx) => { const data = await ctx.fetch.get('https://example.com/feed').json(); return { items: [{ url: 'https://example.com/item', title: data.title }] }; } } } } };`)
   const config = configFor(database, endpoint, { root, create: true })
   await ensureDaemon(config, resolve("../daemon/dist/daemon.js"), name)
-  const sources = await rpcCall(endpoint, "app.action", { name: "source.list", input: {} }) as { id: string }[]
+  const sources = await rpcCall(endpoint, "app.action", { name: "feed.list", input: {} }) as { id: string }[]
   assert.deepEqual(sources.map(source => source.id), ["demo:feed"])
   assert.equal((await cli(["eval", "return await client.history.datasetPage({limit: 1})"])).datasets.length, 0)
   const action = { description: "Echo", inputSchema: { type: "object" }, outputSchema: { type: "object" } }
@@ -82,7 +82,7 @@ try {
     return { status: 200, statusText: "OK", url: "https://example.com/feed", headers: [["content-type", "application/json"]], body: Buffer.from(JSON.stringify({ title: "Compiled browser fetch" })).toString("base64") }
   })
   const boards = await rpcCall(endpoint, "app.action", { name: "board.list", input: {} }) as { id: string }[]
-  const card = await rpcCall(endpoint, "app.action", { name: "liveCard.create", input: { boardId: boards[0]!.id, sourceId: "demo:feed", patch: {} } }) as { cardId: string }
+  const card = await rpcCall(endpoint, "app.action", { name: "liveCard.create", input: { boardId: boards[0]!.id, feedId: "demo:feed", patch: {} } }) as { cardId: string }
   const source = await rpcCall(endpoint, "app.action", { name: "liveCard.load", input: { cardId: card.cardId } }) as { result: { items: { title: string }[] } }
   assert.equal(source.result.items[0]!.title, "Compiled browser fetch")
   await eventually(async () => {
@@ -95,7 +95,7 @@ try {
   await cli(["stop"])
   await ensureDaemon(config, resolve("../daemon/dist/daemon.js"), name)
   assert.equal((await cli(["eval", "return 42"])), 42)
-  console.log("Compiled CLI, configuration Source discovery, Action discovery, SDK eval, daemon Source/browser bridge, four Insight presets and development daemon restart verified")
+  console.log("Compiled CLI, configuration Feed discovery, Action discovery, SDK eval, daemon Feed/browser bridge, four Insight presets and development daemon restart verified")
 } finally {
   worker?.peer.destroy()
   await cli(["stop"]).catch(() => {})

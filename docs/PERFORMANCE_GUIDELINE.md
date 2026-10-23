@@ -16,7 +16,7 @@ Cross-cutting invariants:
 - A board-level interaction must not render LiveCard content unless that
   content or its visible state changed.
 
-Network latency, Source execution, daemon performance, and
+Network latency, Feed execution, daemon performance, and
 persisted cache policy are separate concerns.
 
 ## Measurement Workflow
@@ -50,14 +50,14 @@ Restore any data mutated by an audit.
 
 - Isolate frequently changing state below stable structure; split context
   values by update frequency so action callers never subscribe to dynamic
-  values. See `ScrollProgressProvider` and `use-header-progress.ts`.
+  values. See `ScrollProgressSource` and `use-header-progress.ts`.
 - Each LiveCard subscribes to its own item atom; see `store/board.ts`
   (`splitAtom` keyed by `cardId`). Board-only appearance resolves at the
   `DraggableLiveCard` boundary; see
   `components/live-card/draggable-live-card.tsx`.
-- Read the daemon LiveCard snapshot before requesting fresh Source data.
+- Read the daemon LiveCard snapshot before requesting fresh Feed data.
   A loaded snapshot is one
-  render unit, including its Source descriptor and items.
+  render unit, including its Feed descriptor and items.
 - `DraggableLiveCard` is the manual board/item memo boundary; other
   components rely on React Compiler inference. See the component file.
 - Subscribe to the shared minute clock only in leaf text components
@@ -87,21 +87,21 @@ Restore any data mutated by an audit.
   writes; suppress mirrored-storage echoes against each adapter's own
   snapshot only. See `lib/application` storage subscription.
 - Do not add module-global identity caches to make `memo` pass; Next Layer
-  must not observe the Now Layer cache or trigger Source execution.
+  must not observe the Now Layer cache or trigger Feed execution.
 
 ## Initialization Boundary
 
 Use `useAtomValueRawSync` for synchronous persisted state that determines
-initial navigation, provider configuration, or selection defaults (e.g.
+initial navigation, source configuration, or selection defaults (e.g.
 `pages/__root.tsx`, `pages/index.tsx`, `components/common/board-select.tsx`,
-`components/i18n-provider.tsx`); keep `useAtomValue` for ordinary
+`components/i18n-source.tsx`); keep `useAtomValue` for ordinary
 concurrent subscriptions. Jotai 3 details are in `AGENTS.md`.
 
 ## Regression Checklist
 
 Before completing React performance work:
 
-- Review changed state owners and providers; confirm unchanged atoms and
+- Review changed state owners and sources; confirm unchanged atoms and
   memo-boundary props preserve reference identity.
 - Check both sides of a flipped LiveCard; cross a real minute boundary;
   let refreshes complete; confirm editing one card skips unrelated cards.

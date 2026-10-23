@@ -1,26 +1,13 @@
-import { SOURCE_TEXT_FIELD_PATTERN } from "@newsnext/shared/utils"
 import Type from "typebox"
+import { COLORS } from "../models/colors.js"
+import { FEED_PRESENTATION_TYPES } from "../models/feed.js"
+import { CATEGORY_IDS } from "../models/source.js"
 
 const nonBlank = () => Type.String({ pattern: "\\S" })
 const identifier = () => Type.String({ pattern: "^[A-Za-z0-9_-]+$" })
 const strictObject = <T extends Parameters<typeof Type.Object>[0]>(properties: T) => (
   Type.Object(properties, { additionalProperties: false })
 )
-
-const colors = [
-  "red",
-  "pink",
-  "fuchsia",
-  "purple",
-  "indigo",
-  "blue",
-  "cyan",
-  "teal",
-  "green",
-  "amber",
-  "orange",
-  "slate",
-] as const
 
 export const pluginManifestDefinition = strictObject({ name: nonBlank() })
 
@@ -116,7 +103,7 @@ const insightView = Type.Union([
 
 export const insightManifestDefinition = strictObject({
   title: Type.Optional(Type.String()),
-  color: Type.Optional(Type.Union(colors.map(color => Type.Literal(color)))),
+  color: Type.Optional(Type.Union(COLORS.map(color => Type.Literal(color)))),
   width: Type.Optional(Type.Integer({ minimum: 2, maximum: 12 })),
   height: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 })),
   params: Type.Optional(paramsDefinition),
@@ -138,6 +125,7 @@ const fieldTransformDefinition = Type.Union([
   strictObject({ op: Type.Literal("truncate"), length: Type.Integer({ minimum: 0 }), suffix: Type.Optional(Type.String()) }),
   strictObject({ op: Type.Literal("replace"), search: Type.String({ minLength: 1 }), replacement: Type.String() }),
   strictObject({ op: Type.Literal("append"), value: Type.String() }),
+  strictObject({ op: Type.Literal("number_format"), style: Type.Optional(Type.Union([Type.Literal("decimal"), Type.Literal("percent")])), maximumFractionDigits: Type.Optional(Type.Integer({ minimum: 0, maximum: 20 })) }),
   strictObject({ op: Type.Literal("regex_extract"), pattern: Type.String({ minLength: 1, maxLength: 500 }), group: Type.Optional(Type.Integer({ minimum: 0, maximum: 99 })) }),
   strictObject({ op: Type.Literal("regex_replace"), pattern: Type.String({ minLength: 1, maxLength: 500 }), replacement: Type.Optional(Type.String()) }),
   strictObject({ op: Type.Literal("relative_date_to_ms"), timezone: Type.Optional(Type.String()) }),
@@ -146,63 +134,87 @@ export const fieldTransformsDefinition = Type.Union([
   fieldTransformDefinition,
   Type.Array(fieldTransformDefinition, { minItems: 1, maxItems: 16 }),
 ])
-const sourceField = Type.Union([
+const feedField = Type.Union([
   Type.String(),
-  Type.Object({ transform: Type.Optional(Type.Unsafe({ $ref: "#/$defs/fieldTransforms" })) }, { additionalProperties: true }),
+  strictObject({
+    select: Type.Optional(Type.Union([Type.String(), Type.Array(Type.String())])),
+    template: Type.Optional(Type.String()),
+    transform: Type.Optional(Type.Unsafe({ $ref: "#/$defs/fieldTransforms" })),
+    attr: Type.Optional(Type.String()),
+    scope: Type.Optional(Type.Union([Type.Literal("document"), Type.Literal("item")])),
+    all: Type.Optional(Type.Boolean()),
+    separator: Type.Optional(Type.String()),
+    brSeparator: Type.Optional(Type.String()),
+    content: Type.Optional(Type.Union([Type.Literal("text"), Type.Literal("html"), Type.Literal("outerHtml")])),
+    traverse: Type.Optional(Type.Union([Type.Object({}, { additionalProperties: true }), Type.Array(Type.Object({}, { additionalProperties: true }))])),
+  }),
 ])
-const sourceFieldReference = Type.Unsafe({ $ref: "#/$defs/sourceField" })
-const sourceFields = Type.Object({
-  title: Type.Optional(sourceFieldReference),
-  url: Type.Optional(sourceFieldReference),
-  publishedAt: Type.Optional(sourceFieldReference),
-  ...Object.fromEntries(["author", "stats", "attributes", "icon", "mark", "content"].map(group => [
-    group,
-    Type.Optional(Type.Record(Type.String(), sourceFieldReference)),
-  ])),
-}, { additionalProperties: true })
-
-const sourceTextPart = <T extends Parameters<typeof Type.Optional>[0]>(text: T) => Type.Object({
-  field: Type.Optional(Type.String({ pattern: SOURCE_TEXT_FIELD_PATTERN })),
-  text,
-}, { additionalProperties: false })
-const sourceTextArray = <T extends Parameters<typeof Type.Optional>[0]>(text: T) => Type.Array(Type.Union([Type.String(), sourceTextPart(text)]), { maxItems: 32 })
-export const sourceTextDefinition = Type.Union([Type.String(), sourceTextArray(Type.String())])
-const sourceAnnotationDefinition = Type.Union([Type.String(), Type.Array(Type.Union([
-  Type.String(),
-  sourceTextPart(Type.String()),
-  strictObject({ field: Type.String({ pattern: SOURCE_TEXT_FIELD_PATTERN }) }),
-]), { maxItems: 32 })])
-const sourceMetadata = strictObject({
-  title: Type.Optional(sourceTextDefinition),
-  badge: Type.Optional(Type.String()),
-  desc: Type.Optional(Type.String()),
-  home: Type.Optional(Type.String()),
-  type: Type.Optional(Type.Union([Type.Literal("list"), Type.Literal("ranking")])),
+const feedFieldReference = Type.Unsafe({ $ref: "#/$defs/feedField" })
+const entityFields = strictObject({
+  id: Type.Optional(feedFieldReference),
+  name: feedFieldReference,
+  icon: Type.Optional(feedFieldReference),
+  url: Type.Optional(feedFieldReference),
 })
-const extractedSourceMetadata = Type.Object({
-  title: Type.Optional(Type.Union([sourceFieldReference, sourceTextArray(sourceFieldReference)])),
-}, { additionalProperties: sourceFieldReference })
-const stringArray = () => Type.Array(Type.String())
-const sourceLoader = strictObject({
-  type: Type.Optional(Type.Union([
-    Type.Literal("html"),
-    Type.Literal("json"),
-    Type.Literal("rss"),
-  ])),
+const feedInfoField = Type.Union([
+  entityFields,
+  strictObject({ value: feedFieldReference, text: Type.Optional(feedFieldReference), hidden: Type.Optional(Type.Boolean()) }),
+  feedFieldReference,
+])
+const feedInfoFields = Type.Record(identifier(), Type.Union([
+  feedInfoField,
+  strictObject({ items: Type.String(), fields: entityFields }),
+]))
+const feedFields = strictObject({
+  title: Type.Optional(feedFieldReference),
+  url: Type.Optional(feedFieldReference),
+  publishedAt: Type.Optional(feedFieldReference),
+  info: Type.Optional(feedInfoFields),
+  ...Object.fromEntries(["stats", "mark", "content"].map(group => [group, Type.Optional(Type.Record(Type.String(), feedFieldReference))])),
+})
+const informationValue = Type.Union([Type.String(), Type.Number(), Type.Boolean()])
+const feedEntityDefinition = strictObject({
+  id: Type.Optional(Type.String()),
+  name: Type.String(),
+  icon: Type.Optional(Type.String()),
+  url: Type.Optional(Type.String()),
+})
+export const feedMetadataDefinition = strictObject({
+  id: Type.Optional(Type.String()),
+  name: Type.Optional(Type.String()),
+  icon: Type.Optional(Type.String()),
+  url: Type.Optional(Type.String()),
+  description: Type.Optional(Type.String()),
+  label: Type.Optional(Type.String()),
+  info: Type.Optional(Type.Record(identifier(), Type.Union([
+    informationValue,
+    feedEntityDefinition,
+    Type.Array(feedEntityDefinition),
+    strictObject({ value: informationValue, text: Type.Optional(Type.String()), hidden: Type.Optional(Type.Boolean()) }),
+  ]))),
+  type: Type.Optional(Type.Union(FEED_PRESENTATION_TYPES.map(type => Type.Literal(type)))),
+})
+const extractedMetadataFields = strictObject({
+  ...Object.fromEntries(["id", "name", "icon", "url", "description", "label", "type"].map(key => [key, Type.Optional(feedFieldReference)])),
+  info: Type.Optional(feedInfoFields),
+})
+const radarMetadataFields = strictObject({
+  ...extractedMetadataFields.properties,
+  info: Type.Optional(Type.Record(identifier(), feedInfoField)),
+})
+const feedLoader = strictObject({
+  type: Type.Optional(Type.Union([Type.Literal("html"), Type.Literal("json"), Type.Literal("rss")])),
   url: Type.Optional(Type.String()),
   query: Type.Optional(Type.Record(Type.String(), Type.Union([Type.String(), Type.Number(), Type.Boolean(), Type.Null()]))),
-  annotation: Type.Optional(sourceAnnotationDefinition),
   items: Type.Optional(Type.String()),
-  fields: Type.Optional(Type.Unsafe({ $ref: "#/$defs/sourceFields" })),
-  metadata: Type.Optional(extractedSourceMetadata),
+  fields: Type.Optional(Type.Unsafe({ $ref: "#/$defs/feedFields" })),
+  metadata: Type.Optional(extractedMetadataFields),
   sortByTimestamp: Type.Optional(Type.Boolean()),
   decoding: Type.Optional(Type.String()),
-  embeddedJson: Type.Optional(strictObject({
-    select: nonBlank(),
-    attr: Type.Optional(nonBlank()),
-  })),
+  embeddedJson: Type.Optional(strictObject({ select: nonBlank(), attr: Type.Optional(nonBlank()) })),
   fetchOptions: Type.Optional(Type.Object({}, { additionalProperties: true })),
 })
+const stringArray = () => Type.Array(Type.String())
 const radarMatch = strictObject({
   hosts: Type.Array(Type.String(), { minItems: 1 }),
   location: Type.Optional(Type.Union([Type.Literal("url"), Type.Literal("hash")])),
@@ -253,13 +265,13 @@ const radarRule = strictObject({
   match: radarMatch,
   patch: Type.Optional(strictObject({
     params: Type.Optional(Type.Record(identifier(), Type.Union([Type.String(), radarPageParamDefinition]))),
-    metadata: Type.Optional(extractedSourceMetadata),
+    metadata: Type.Optional(radarMetadataFields),
   })),
 })
-const sourceConfig = strictObject({
-  metadata: Type.Optional(sourceMetadata),
+const feedConfig = strictObject({
+  metadata: Type.Optional(feedMetadataDefinition),
   params: Type.Optional(paramsDefinition),
-  loader: Type.Optional(sourceLoader),
+  loader: Type.Optional(feedLoader),
   capabilities: Type.Optional(strictObject({
     network: Type.Optional(stringArray()),
     cookies: Type.Optional(stringArray()),
@@ -271,34 +283,27 @@ const sourceConfig = strictObject({
   baseUrl: Type.Optional(Type.String()),
   vars: Type.Optional(Type.Object({}, { additionalProperties: true })),
 })
-const sourceProvider = strictObject({
+const sourceIdentityDefinition = strictObject({
   title: nonBlank(),
-  color: Type.Union(colors.map(color => Type.Literal(color))),
-  category: Type.Optional(Type.Union([
-    Type.Literal("social"),
-    Type.Literal("forum"),
-    Type.Literal("news"),
-    Type.Literal("finance"),
-    Type.Literal("developer"),
-    Type.Literal("entertainment"),
-  ])),
+  color: Type.Union(COLORS.map(color => Type.Literal(color))),
+  category: Type.Optional(Type.Union(CATEGORY_IDS.map(category => Type.Literal(category)))),
   icon: Type.Optional(Type.String()),
 })
 
 const sourceManifestBase = strictObject({
-  ...sourceProvider.properties,
-  defaults: Type.Optional(Type.Unsafe({ $ref: "#/$defs/sourceConfig" })),
-  sources: Type.Record(Type.String({ pattern: "^[^:\\s]+$" }), Type.Unsafe({ $ref: "#/$defs/sourceConfig" }), {
+  ...sourceIdentityDefinition.properties,
+  defaults: Type.Optional(Type.Unsafe({ $ref: "#/$defs/feedConfig" })),
+  feeds: Type.Record(Type.String({ pattern: "^[^:\\s]+$" }), Type.Unsafe({ $ref: "#/$defs/feedConfig" }), {
     additionalProperties: false,
     minProperties: 1,
   }),
 })
 
-// JSON Schema expresses whether individual Sources must provide a loader type
-// when the provider defaults do not provide one.
+// JSON Schema expresses whether individual Feeds must provide a loader type
+// when the source defaults do not provide one.
 const sourceManifest = {
   ...sourceManifestBase,
-  $defs: { sourceConfig, fieldTransforms: fieldTransformsDefinition, sourceField, sourceFields },
+  $defs: { feedConfig, fieldTransforms: fieldTransformsDefinition, feedField, feedFields },
   if: {
     properties: {
       defaults: {
@@ -311,7 +316,7 @@ const sourceManifest = {
   },
   else: {
     properties: {
-      sources: {
+      feeds: {
         type: "object",
         additionalProperties: {
           type: "object",
@@ -325,23 +330,22 @@ const sourceManifest = {
 
 export const sourceManifestDefinition = Type.Unsafe(sourceManifest)
 
-const sourceCallback = Type.Function([], Type.Unknown())
+const feedCallback = Type.Function([], Type.Unknown())
 /** Runtime validation shares the JSON contract and additionally accepts loader callbacks. */
-export const sourceProviderDefinition = Type.Unsafe({
+export const sourceDefinition = Type.Unsafe({
   ...sourceManifest,
   $defs: {
     ...sourceManifest.$defs,
-    sourceConfig: strictObject({
-      ...sourceConfig.properties,
+    feedConfig: strictObject({
+      ...feedConfig.properties,
       loader: Type.Optional(strictObject({
-        ...sourceLoader.properties,
+        ...feedLoader.properties,
         type: Type.Optional(Type.Union([
-          ...sourceLoader.properties.type.anyOf,
+          ...feedLoader.properties.type.anyOf,
           Type.Literal("custom"),
         ])),
-        load: Type.Optional(sourceCallback),
-        request: Type.Optional(sourceCallback),
-        annotation: Type.Optional(Type.Union([sourceAnnotationDefinition, sourceCallback])),
+        load: Type.Optional(feedCallback),
+        request: Type.Optional(feedCallback),
       })),
     }),
   },

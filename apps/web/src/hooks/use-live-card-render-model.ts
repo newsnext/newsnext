@@ -1,58 +1,57 @@
-import type { LiveCardViewModel, NewsItem } from "@/typings/source"
-import { applySourceDescriptor, applySourceLoaderMetadata } from "@/lib/source"
+import type { LiveCardViewModel, NewsItem } from "@/typings/feed"
+import { applyFeedDescriptor, applyFeedMetadata } from "@/lib/feed"
+import { useFeedDescriptor } from "./use-feed-descriptor"
+import { useFeedQuery } from "./use-feed-query"
 import { useI18n } from "./use-i18n"
-import { useSourceDescriptor } from "./use-source-descriptor"
-import { useSourceQuery } from "./use-source-query"
 
 const EMPTY_ITEMS: NewsItem[] = []
 
 interface UseLiveCardRenderModelOptions {
   cardId?: string
-  source: LiveCardViewModel
+  feed: LiveCardViewModel
 }
 
 /** Owns the runtime state and actions needed to render a LiveCard front. */
-export function useLiveCardRenderModel({ cardId, source }: UseLiveCardRenderModelOptions) {
+export function useLiveCardRenderModel({ cardId, feed }: UseLiveCardRenderModelOptions) {
   const { t } = useI18n()
-  const query = useSourceQuery({
-    source,
-    sourceId: source.sourceId,
+  const query = useFeedQuery({
+    feed,
+    feedId: feed.feedId,
     cardId,
-    params: source.paramsValue,
-    workerId: source.workerId,
+    params: feed.paramsValue,
+    workerId: feed.workerId,
   })
-  const { descriptor, descriptorError, isDescriptorPending } = useSourceDescriptor(
-    source.sourceId,
+  const { descriptor, descriptorError, isDescriptorPending } = useFeedDescriptor(
+    feed.feedId,
     { enabled: cardId !== undefined },
   )
-  const sourceDescriptor = query.result?.source ?? descriptor
-  const resolvedSource = sourceDescriptor ? applySourceDescriptor(source, sourceDescriptor) : source
-  const displaySource = applySourceLoaderMetadata(resolvedSource, query.result?.metadata)
+  const feedDescriptor = query.result?.feed ?? descriptor
+  const resolvedFeed = feedDescriptor ? applyFeedDescriptor(feed, feedDescriptor) : feed
+  const displayFeed = applyFeedMetadata(resolvedFeed, query.result?.metadata)
   // A removed definition is an error: retained items must not outlive the
-  // executable Source definition that gives them meaning.
+  // executable Feed definition that gives them meaning.
   const isDefinitionMissing = cardId !== undefined
     && !isDescriptorPending
     && descriptorError !== undefined
   const hasPreviousData = query.result !== undefined
   const isWorkerUnavailable = !isDefinitionMissing && query.errorCode === "WORKER_DISCONNECTED"
-  const sourceErrorMessage = isDefinitionMissing
-    ? t("loadSourceFailedWithError", { error: descriptorError.message || source.sourceId })
+  const feedErrorMessage = isDefinitionMissing
+    ? t("loadFeedFailedWithError", { error: descriptorError.message || feed.feedId })
     : isWorkerUnavailable
-      ? t("sourceBrowserUnavailable")
+      ? t("feedBrowserUnavailable")
       : query.isError
         ? query.errorMessage
-          ? t(hasPreviousData ? "refreshSourceFailedWithError" : "loadSourceFailedWithError", { error: query.errorMessage })
-          : t(hasPreviousData ? "refreshSourceFailed" : "loadSourceFailed")
+          ? t(hasPreviousData ? "refreshFeedFailedWithError" : "loadFeedFailedWithError", { error: query.errorMessage })
+          : t(hasPreviousData ? "refreshFeedFailed" : "loadFeedFailed")
         : undefined
 
   return {
-    source: displaySource,
+    feed: displayFeed,
     items: isDefinitionMissing ? EMPTY_ITEMS : query.result?.items ?? EMPTY_ITEMS,
-    annotations: isDefinitionMissing ? undefined : query.result?.annotations,
     historyParams: query.historyParams,
     isContentFetching: !isDefinitionMissing && query.isLoading,
-    sourceErrorMessage,
-    sourceLoginUrl: isDefinitionMissing ? undefined : query.loginUrl,
+    feedErrorMessage,
+    feedLoginUrl: isDefinitionMissing ? undefined : query.loginUrl,
     isWorkerUnavailable,
     refetch: query.refetch,
   }

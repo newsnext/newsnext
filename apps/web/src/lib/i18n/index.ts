@@ -1,4 +1,4 @@
-import type { Locale, LocalePreference } from "./locale"
+import type { Locale, LocalePreference } from "@newsnext/application/i18n/locale"
 import type { MessageKey } from "./resources/en"
 import i18next from "i18next"
 import { createContext } from "react"
@@ -7,8 +7,8 @@ import { en } from "./resources/en"
 import { zhCN } from "./resources/zh-CN"
 import { zhTW } from "./resources/zh-TW"
 
-export type { Locale, LocalePreference } from "./locale"
 export type { MessageKey } from "./resources/en"
+export type { Locale, LocalePreference } from "@newsnext/application/i18n/locale"
 
 type PlaceholderKeys<Key extends MessageKey> = ExtractPlaceholders<typeof en[Key]>
 type ExtractPlaceholders<Value extends string>

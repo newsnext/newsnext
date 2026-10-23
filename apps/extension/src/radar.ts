@@ -1,6 +1,6 @@
 import type { RadarPageParam } from "@newsnext/application/radar/matcher"
 import type { RadarPageQuery } from "@newsnext/application/radar/page-query"
-import type { HtmlTraversal, SourceRadarPageParam } from "@newsnext/sdk/models"
+import type { FeedRadarPageParam, HtmlTraversal } from "@newsnext/sdk/models"
 import { getRadarPageQueryKey } from "@newsnext/application/radar/page-query"
 import { resolveRadarPageParamValue } from "@newsnext/source-engine/core/radar-page"
 import { browser } from "@wxt-dev/browser"
@@ -8,7 +8,7 @@ import { resolveRadarUrlParamValues } from "./url-params"
 
 const MAX_PAGE_SELECTION_LENGTH = 20_000
 
-/** A fixed reader accepts portable page queries rather than Source-owned executable code. */
+/** A fixed reader accepts portable page queries rather than Feed-owned executable code. */
 export async function readRadarPageParamValues(
   tabId: number,
   url: string,
@@ -16,7 +16,7 @@ export async function readRadarPageParamValues(
 ): Promise<Record<string, unknown>> {
   const urlValues = resolveRadarUrlParamValues(url, params)
   const selectedParams = params.filter(
-    (param): param is RadarPageParam & { query: Extract<SourceRadarPageParam, { type: "selected" }> } => param.query.type === "selected",
+    (param): param is RadarPageParam & { query: Extract<FeedRadarPageParam, { type: "selected" }> } => param.query.type === "selected",
   )
   if (!selectedParams.length) return urlValues
   const [executionResult] = await browser.scripting.executeScript<

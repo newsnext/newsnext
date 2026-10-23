@@ -1,7 +1,7 @@
 import type { PersistedUserData } from "@/lib/settings"
+import { createInitialApplicationData } from "@newsnext/application/application/index"
 import { atom } from "jotai"
 import { actions } from "@/lib/actions"
-import { createInitialApplicationData } from "@/lib/application"
 import {
   createDefaultPersistedDeviceState,
   createDefaultPersistedSettings,

@@ -1,9 +1,9 @@
-import type { ApplicationData, ApplicationNextLayerLiveWidget, ApplicationNowLayerLiveCard, Board, BoardDeleteInput, LiveCard, LiveCardMetadata, LiveCardPatch, LiveWidget, LiveWidgetDataScope, LiveWidgetInstallSize, SourceDescriptor } from "../models/index.js"
+import type { ApplicationData, ApplicationNextLayerLiveWidget, ApplicationNowLayerLiveCard, Board, BoardDeleteInput, FeedDescriptor, FeedMetadata, LiveCard, LiveCardPatch, LiveWidget, LiveWidgetDataScope, LiveWidgetInstallSize, SourceDescriptor } from "../models/index.js"
 import Type from "typebox"
 import { CATEGORY_IDS, COLORS, MIN_WIDGET_WIDTH } from "../models/index.js"
-import { sourceTextDefinition } from "../schemas/definitions.js"
+import { feedMetadataDefinition } from "../schemas/definitions.js"
 import { defineActionContract } from "./definition.js"
-import { BoardIdParam, CardIdParam, EmptyObject, Identifier, InsightIdParam, LiveWidgetIdParam, RecordValue, SourceIdParam, stringEnum, TargetBoardIdParam } from "./schema.js"
+import { BoardIdParam, CardIdParam, EmptyObject, FeedIdParam, Identifier, InsightIdParam, LiveWidgetIdParam, RecordValue, SourceIdParam, stringEnum, TargetBoardIdParam } from "./schema.js"
 
 const IdentifierArray = Type.Array(Identifier, { uniqueItems: true })
 
@@ -17,23 +17,24 @@ const LiveCardPatchParams = Type.Unsafe<LiveCardPatch>(Type.Object({
   params: Type.Optional(RecordValue),
 }, { additionalProperties: false }))
 
+const FeedMetadataResult = Type.Object(feedMetadataDefinition.properties)
 const LiveCardMetadataResult = Type.Object({
+  title: Type.Optional(Type.String()),
   badge: Type.Optional(Type.String()),
   desc: Type.Optional(Type.String()),
   home: Type.Optional(Type.String()),
-  title: Type.Optional(sourceTextDefinition),
   type: Type.Optional(stringEnum(["list", "ranking"] as const)),
 })
 
-const LiveCardMetadataParams = Type.Unsafe<LiveCardMetadata>(Type.Object(
-  LiveCardMetadataResult.properties,
+const FeedMetadataParams = Type.Unsafe<FeedMetadata>(Type.Object(
+  FeedMetadataResult.properties,
   { additionalProperties: false },
 ))
 
 const LiveCardCreationParams = Type.Object({
-  initialMetadata: Type.Optional(LiveCardMetadataParams),
+  initialMetadata: Type.Optional(FeedMetadataParams),
   patch: LiveCardPatchParams,
-  sourceId: SourceIdParam,
+  feedId: FeedIdParam,
 }, { additionalProperties: false })
 
 const WidgetDataScopeParams = Type.Unsafe<LiveWidgetDataScope>(Type.Union([
@@ -56,7 +57,7 @@ const LiveCardPatchResult = Type.Object({
   params: Type.Optional(RecordValue),
 })
 
-const SourceProviderResult = Type.Object({
+const SourceIdentityResult = Type.Object({
   category: Type.Optional(stringEnum(CATEGORY_IDS)),
   color: stringEnum(COLORS),
   icon: Type.Optional(Type.String()),
@@ -66,10 +67,10 @@ const SourceProviderResult = Type.Object({
 const LiveCardResult = Type.Unsafe<LiveCard>(Type.Object({
   cardId: Identifier,
   createdAt: Type.Number(),
-  initialMetadata: Type.Optional(LiveCardMetadataResult),
+  initialMetadata: Type.Optional(FeedMetadataResult),
   patch: LiveCardPatchResult,
-  provider: SourceProviderResult,
-  sourceId: Identifier,
+  source: SourceIdentityResult,
+  feedId: Identifier,
   workerId: Identifier,
   historyWorkerId: Type.Optional(Identifier),
 }))
@@ -124,7 +125,7 @@ const BoardResult = Type.Unsafe<Board>(Type.Object({
 const NowLayerLiveCardResult = Type.Unsafe<ApplicationNowLayerLiveCard>(Type.Object({
   boardId: Identifier,
   cardId: Identifier,
-  sourceId: Identifier,
+  feedId: Identifier,
 }))
 
 const NextLayerLiveWidgetResult = Type.Unsafe<ApplicationNextLayerLiveWidget>(Type.Object({
@@ -343,9 +344,9 @@ const liveCardCreateAction = defineActionContract({
   description: "Create a configured LiveCard in one Board. initialMetadata holds generated defaults; patch.metadata holds explicit user overrides. Returns the created LiveCard.",
   params: Type.Object({
     boardId: BoardIdParam,
-    initialMetadata: Type.Optional(LiveCardMetadataParams),
+    initialMetadata: Type.Optional(FeedMetadataParams),
     patch: LiveCardPatchParams,
-    sourceId: SourceIdParam,
+    feedId: FeedIdParam,
   }, { additionalProperties: false }),
   result: LiveCardCreatedResult,
 })
@@ -400,7 +401,7 @@ const liveCardDeleteAction = defineActionContract({
 const sourceListAction = defineActionContract({
   name: "source.list",
   kind: "query",
-  description: "List Sources available for creating or resolving LiveCards.",
+  description: "List Sources with their available Feeds.",
   params: EmptyObject,
   result: typedArrayResult<SourceDescriptor[]>(),
 })
@@ -408,9 +409,25 @@ const sourceListAction = defineActionContract({
 const sourceGetAction = defineActionContract({
   name: "source.get",
   kind: "query",
-  description: "Get one available Source descriptor.",
+  description: "Get one Source with its available Feeds.",
   params: Type.Object({ sourceId: SourceIdParam }, { additionalProperties: false }),
   result: typedObjectResult<SourceDescriptor>(),
+})
+
+const feedListAction = defineActionContract({
+  name: "feed.list",
+  kind: "query",
+  description: "List Feeds available for creating or resolving LiveCards.",
+  params: EmptyObject,
+  result: typedArrayResult<FeedDescriptor[]>(),
+})
+
+const feedGetAction = defineActionContract({
+  name: "feed.get",
+  kind: "query",
+  description: "Get one available Feed descriptor.",
+  params: Type.Object({ feedId: FeedIdParam }, { additionalProperties: false }),
+  result: typedObjectResult<FeedDescriptor>(),
 })
 
 const boardListAction = defineActionContract({
@@ -432,7 +449,7 @@ const boardGetAction = defineActionContract({
 const boardListLiveCardsAction = defineActionContract({
   name: "board.listLiveCards",
   kind: "query",
-  description: "List the LiveCards in a Board's Now Layer in display order. Entries carry initialMetadata defaults and patch overrides; display metadata resolves from overrides, loader metadata, initialMetadata, then Source defaults.",
+  description: "List the LiveCards in a Board's Now Layer in display order. Entries carry initialMetadata defaults and patch overrides; display metadata resolves from overrides, loader metadata, initialMetadata, then Feed defaults.",
   params: Type.Object({ boardId: BoardIdParam }, { additionalProperties: false }),
   result: Type.Array(LiveCardResult),
 })
@@ -440,7 +457,7 @@ const boardListLiveCardsAction = defineActionContract({
 const liveCardListAction = defineActionContract({
   name: "liveCard.list",
   kind: "query",
-  description: "List configured LiveCards with initialMetadata defaults and patch overrides. Display metadata resolves from overrides, loader metadata, initialMetadata, then Source defaults. Use source.get for the Source definition.",
+  description: "List configured LiveCards with initialMetadata defaults and patch overrides. Display metadata resolves from overrides, loader metadata, initialMetadata, then Feed defaults. Use feed.get for the Feed definition.",
   params: EmptyObject,
   result: Type.Array(LiveCardResult),
 })
@@ -448,7 +465,7 @@ const liveCardListAction = defineActionContract({
 const liveCardGetAction = defineActionContract({
   name: "liveCard.get",
   kind: "query",
-  description: "Get one configured LiveCard with initialMetadata defaults and patch overrides. Display metadata resolves from overrides, loader metadata, initialMetadata, then Source defaults.",
+  description: "Get one configured LiveCard with initialMetadata defaults and patch overrides. Display metadata resolves from overrides, loader metadata, initialMetadata, then Feed defaults.",
   params: Type.Object({ cardId: CardIdParam }, { additionalProperties: false }),
   result: LiveCardResult,
 })
@@ -509,6 +526,8 @@ export const applicationActionContracts = [
   liveCardDeleteAction,
   sourceListAction,
   sourceGetAction,
+  feedListAction,
+  feedGetAction,
   boardListAction,
   boardGetAction,
   boardListLiveCardsAction,

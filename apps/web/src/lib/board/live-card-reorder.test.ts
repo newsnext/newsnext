@@ -18,13 +18,13 @@ describe("getLiveCardReorderDestinationIndex", () => {
   it("places a LiveCard before or after a slot in the same row", () => {
     expect(getLiveCardReorderDestinationIndex({
       items: ITEMS,
-      sourceId: "a",
+      feedId: "a",
       pointer: { x: 500, y: 250 },
     })).toBe(0)
 
     expect(getLiveCardReorderDestinationIndex({
       items: ITEMS,
-      sourceId: "a",
+      feedId: "a",
       pointer: { x: 750, y: 250 },
     })).toBe(1)
   })
@@ -32,13 +32,13 @@ describe("getLiveCardReorderDestinationIndex", () => {
   it("selects the nearest visual row before resolving its horizontal slot", () => {
     expect(getLiveCardReorderDestinationIndex({
       items: ITEMS,
-      sourceId: "a",
+      feedId: "a",
       pointer: { x: 100, y: 600 },
     })).toBe(2)
 
     expect(getLiveCardReorderDestinationIndex({
       items: ITEMS,
-      sourceId: "a",
+      feedId: "a",
       pointer: { x: 300, y: 950 },
     })).toBe(3)
   })
@@ -49,7 +49,7 @@ describe("getLiveCardReorderDestinationIndex", () => {
         ...ITEMS.slice(0, 3),
         { id: "d", top: 524, right: 824, bottom: 1024, left: 424 },
       ],
-      sourceId: "d",
+      feedId: "d",
       pointer: { x: 600, y: 800 },
     })).toBe(3)
   })

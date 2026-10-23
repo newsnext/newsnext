@@ -4,10 +4,9 @@ import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { parentPort } from "node:worker_threads"
-import { isSourceAnnotation } from "@newsnext/sdk/models"
 import { fileHash } from "../files.ts"
 import { sdkStream } from "../sdk.ts"
-import { loadModuleText, registerSourceModules } from "./source-modules.mjs"
+import { loadModuleText, registerFeedModules } from "./source-modules.mjs"
 
 const pending = new Map()
 /** @param {import('./messages.ts').WorkerMessage} message */
@@ -17,23 +16,23 @@ function send(message) {
 let analyticsRegistered = false
 let insightDependencies
 let task
-let sourceSession
-let sourceDependencies
+let feedSession
+let feedDependencies
 const MAX_OUTPUT = 16 * 1024 * 1024
-const hashSource = source => createHash("sha256").update(source).digest("hex")
+const hashFeed = source => createHash("sha256").update(source).digest("hex")
 function trackInsightModules() {
   if (insightDependencies) return
   insightDependencies = new Map()
   const track = (url, source) => {
     if (url.startsWith("file:")) {
       const path = fileURLToPath(url)
-      insightDependencies.set(path, hashSource(source ?? readFileSync(path)))
+      insightDependencies.set(path, hashFeed(source ?? readFileSync(path)))
       // Package metadata can change dependency resolution without editing the entry.
       for (let parent = dirname(path); ; parent = dirname(parent)) {
         const manifest = join(parent, "package.json")
         if (insightDependencies.has(manifest)) break
         try {
-          insightDependencies.set(manifest, hashSource(readFileSync(manifest)))
+          insightDependencies.set(manifest, hashFeed(readFileSync(manifest)))
         } catch (error) {
           if (error.code !== "ENOENT") throw error
           insightDependencies.set(manifest, null)
@@ -99,63 +98,53 @@ for (const name of ["log", "info", "debug", "warn", "error"]) {
 async function execute(input) {
   const signal = AbortSignal.timeout(input.timeoutMs)
   if (input.kind === "catalog" || input.kind === "source") {
-    sourceDependencies ??= await registerSourceModules(input.sourceRuntime)
+    feedDependencies ??= await registerFeedModules(input.feedRuntime)
   }
   if (input.kind === "catalog") {
     const module = await import(pathToFileURL(input.entry))
-    const { serializeLocalProvider } = await import(pathToFileURL(input.sourceRuntime))
-    const { provider } = serializeLocalProvider(module.default)
-    return { provider, dependencies: [...sourceDependencies] }
+    const { serializeLocalSource } = await import(pathToFileURL(input.feedRuntime))
+    const { source } = serializeLocalSource(module.default)
+    return { source, dependencies: [...feedDependencies] }
   }
   if (input.kind === "source") {
     const verifyRevision = async () => {
       for (const [path, hash] of Object.entries(input.hashes)) {
-        if (await fileHash(path) !== hash) throw new Error("Local Source definition changed; reload the catalog")
+        if (await fileHash(path) !== hash) throw new Error("Local Feed definition changed; reload the catalog")
       }
     }
     await verifyRevision()
-    const { serializeLocalProvider, createSourceFetch, decodeSourceResponse, encodeSourceResponse } = await import(pathToFileURL(input.sourceRuntime))
+    const { serializeLocalSource, createFeedFetch, decodeFeedResponse, encodeFeedResponse } = await import(pathToFileURL(input.feedRuntime))
     const module = await import(pathToFileURL(input.entry))
     await verifyRevision()
-    const { functions } = serializeLocalProvider(module.default)
+    const { functions } = serializeLocalSource(module.default)
     const call = operation => hostCall("localSources.context", { executionId: input.executionId, operation }, { signal })
-    const fetch = createSourceFetch(signal).extend({ fetch: async (request, init) => {
+    const fetch = createFeedFetch(signal).extend({ fetch: async (request, init) => {
       const effective = new Request(request, init)
       const body = ["GET", "HEAD"].includes(effective.method) ? undefined : Buffer.from(await effective.arrayBuffer()).toString("base64")
-      return decodeSourceResponse(await call({ type: "fetch", url: effective.url, method: effective.method, headers: [...effective.headers], body, credentials: effective.credentials, redirect: effective.redirect }))
+      return decodeFeedResponse(await call({ type: "fetch", url: effective.url, method: effective.method, headers: [...effective.headers], body, credentials: effective.credentials, redirect: effective.redirect }))
     } })
     const secrets = input.secrets ?? {}
     const context = { fetch, signal, secrets, updateSecrets: async (updates) => {
       await call({ type: "updateSecrets", secrets: updates })
       Object.assign(secrets, updates)
     } }
-    sourceSession = async (invocation) => {
+    feedSession = async (invocation) => {
       signal.throwIfAborted()
       const callback = functions.get(invocation.functionId)
-      if (!callback || callback.kind !== invocation.type || (callback.source && callback.source !== input.sourceKey)) {
-        throw new Error("Source function does not belong to this execution")
+      if (!callback || callback.kind !== invocation.type || (callback.source && callback.source !== input.feedKey)) {
+        throw new Error("Feed function does not belong to this execution")
       }
       switch (invocation.type) {
         case "load": return callback.invoke(input.params, context)
-        case "request": return encodeSourceResponse(await callback.invoke({ url: invocation.url, fetch, signal }))
-        case "annotation": return Promise.all(invocation.items.map(async (item) => {
-          try {
-            const text = await callback.invoke(item, context)
-            if (text !== undefined && !isSourceAnnotation(text)) throw new TypeError("Source annotation must return text, text parts, or undefined")
-            return text ?? ""
-          } catch (error) {
-            console.error("Source annotation formatter failed", error)
-            return ""
-          }
-        }))
-        default: throw new Error("Unsupported Source function")
+        case "request": return encodeFeedResponse(await callback.invoke({ url: invocation.url, fetch, signal }))
+        default: throw new Error("Unsupported Feed function")
       }
     }
     try {
       // The daemon owns the pipeline; this task keeps module state alive for callbacks.
       return await call({ type: "execute" })
     } finally {
-      sourceSession = undefined
+      feedSession = undefined
     }
   }
 
@@ -172,7 +161,7 @@ async function execute(input) {
   const client = createClientWithTransport(sdkTransport(hostCall), { signal })
   if (input.kind === "eval") {
     const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor
-    const result = await new AsyncFunction("client", `'use strict'\n${input.script}\n//# sourceURL=newsnext-eval.js`)(client)
+    const result = await new AsyncFunction("client", `'use strict'\n${input.script}\n//# feedURL=newsnext-eval.js`)(client)
     if (result !== undefined) {
       const json = JSON.stringify(result, null, input.pretty ? 2 : undefined)
       if (json === undefined) throw new Error("Eval result must be JSON-serializable")
@@ -197,17 +186,17 @@ parentPort.on("message", /** @param {import('./messages.ts').HostMessage} messag
     else waiter.resolve(message.result)
     return
   }
-  if (message.type === "source-call") {
-    if (!task || task.id !== message.taskId || !sourceSession) return
+  if (message.type === "feed-call") {
+    if (!task || task.id !== message.taskId || !feedSession) return
     const owner = task
     let result
     try {
-      result = { result: await sourceSession(message.call) }
-      if (Buffer.byteLength(JSON.stringify(result) ?? "") > MAX_OUTPUT) throw new Error("Source function result exceeds 16 MiB")
+      result = { result: await feedSession(message.call) }
+      if (Buffer.byteLength(JSON.stringify(result) ?? "") > MAX_OUTPUT) throw new Error("Feed function result exceeds 16 MiB")
     } catch (error) {
       result = { error: { name: error?.name ?? "Error", message: error instanceof Error ? error.message : String(error), code: error?.code, loginUrl: error?.loginUrl } }
     }
-    if (task === owner) send({ type: "source-reply", taskId: owner.id, callId: message.callId, result })
+    if (task === owner) send({ type: "feed-reply", taskId: owner.id, callId: message.callId, result })
     return
   }
   if (message.type !== "task") return

@@ -2,7 +2,7 @@
 
 An Insight defines data queries and processing, with an optional view. A
 LiveWidget is its configured carrier and view on a Board, just as a LiveCard
-carries a Source.
+carries a Feed.
 
 Author Insights with `newsnext insight create`, validate them with
 `newsnext insight validate`, and install them through `newsnext eval`. This reference covers the manifest, views, data producers, parameters, and validation without additional files. Read the authoritative [Insight manifest schema](schemas/insight.json) and [parameter schema](schemas/params.json) for accepted JSON fields and constraints.
@@ -94,13 +94,13 @@ before returning items. Missing publication times sort last; a publication windo
 excludes items without a publication time. For standalone execution,
 pass `cardIds` to the SDK; installed views use their placement's scope.
 Queries and JS may coexist: JS receives materialized results in `queries`, where
-query items use `{ value: NewsItem, cardId?, sourceId?, metadata? }` envelopes.
+query items use `{ value: NewsItem, cardId?, feedId?, metadata? }` envelopes.
 Its return value replaces those results. Return raw NewsItems in output `items`
 arrays; the runtime adds the common envelope. Other named JSON results can carry
 statistics or other data independently of LiveCard.
-`latest` does not execute Sources or fetch external feeds. Board scope follows the current
+`latest` does not execute Feeds or fetch external feeds. Board scope follows the current
 Board's complete LiveCard list. History is isolated by each LiveCard's Worker,
-Source, and resolved parameters; repeated URLs use their newest retained value.
+Feed, and resolved parameters; repeated URLs use their newest retained value.
 Items absent from the newest observation remain searchable. `publishedAt` remains
 the source publication time; refresh time is never substituted for it. No matches
 produce an empty list.
@@ -132,7 +132,7 @@ accepts `fullText`. Use `window` (`Nh` or `Nd`) for a relative publication windo
 or millisecond `from`/`to` boundaries; `window` and `from` cannot be combined.
 Results default to descending publication time and URL deduplication. `direction`,
 `deduplicateBy`, and `limit` customize those defaults. Like `latest`, `search`
-reads retained history without executing Sources.
+reads retained history without executing Feeds.
 
 Access data without a view, open page, or Board placement:
 
@@ -194,7 +194,7 @@ Preserve original millisecond `publishedAt` values; never substitute fetch time.
 ### Insight parameters
 
 Declare optional top-level `params` in `insight.json` using the same parameter
-schema as Sources (`text`, `url`, `number`, `switch`, `select`, `multiselect`):
+schema as Feeds (`text`, `url`, `number`, `switch`, `select`, `multiselect`):
 
 ```json
 {
@@ -223,7 +223,7 @@ return result.queries
 
 Parameters participate in the daemon cache identity. Declarative queries remain
 literal; read `params` in the data script to filter/transform query results or
-choose SDK query arguments. The shared settings editor validates the Source
+choose SDK query arguments. The shared settings editor validates the Feed
 schema's constraints. The daemon checks JSON types, bounds, and option membership.
 
 
@@ -233,7 +233,7 @@ retaining half-card resize increments. Heights range from `1` to `100`.
 ### Insight display metadata
 
 `insight.json.title` and `insight.json.color` define the default display identity,
-using a string title and the same named color palette as Sources. The Insight back
+using a string title and the same named color palette as Feeds. The Insight back
 exposes these separately from business parameters. Board placements may override
 them with `metadata: { title, color, badge, desc, home }`, the same identity fields
 as Cards. Use
@@ -248,7 +248,7 @@ move an instance while keeping its ID, dimensions, metadata, and params. The tar
 may contain other instances of the same definition. Board-wide data follows the new Board;
 explicit LiveCard selections are restricted to that Board's LiveCards.
 `client.actions.liveCard.resetMetadata({ cardId })` resets a Card's saved
-metadata independently of its Source parameters.
+metadata independently of its Feed parameters.
 
 
 ### Word cloud Insight

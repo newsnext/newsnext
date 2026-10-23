@@ -1,69 +1,69 @@
-import type { SourceParamSchemaMap } from "@newsnext/sdk/models"
+import type { FeedParamSchemaMap } from "@newsnext/sdk/models"
 import { useState } from "react"
 import { ParamField } from "@/components/card-shell/settings/param-field"
 import { CardSettingsSection } from "@/components/card-shell/settings/settings-section"
 import { useI18n } from "@/hooks/use-i18n"
 
-export interface SourceParamValidationState {
+export interface FeedParamValidationState {
   errors: Record<string, string | undefined>
   valid: boolean
 }
 
 export interface ParameterSettingsProps {
-  params?: SourceParamSchemaMap
-  draftSourceParams: Record<string, unknown>
-  hasSourceParams: boolean
-  hasSourceParamChanges: boolean
-  sourceParamValidation: SourceParamValidationState
-  onSourceParamChange: (key: string, value: unknown) => void
-  onSaveSourceParams: () => Promise<void> | void
-  onResetSourceParams: () => Promise<void> | void
-  onDiscardSourceParams: () => void
+  params?: FeedParamSchemaMap
+  draftFeedParams: Record<string, unknown>
+  hasFeedParams: boolean
+  hasFeedParamChanges: boolean
+  feedParamValidation: FeedParamValidationState
+  onFeedParamChange: (key: string, value: unknown) => void
+  onSaveFeedParams: () => Promise<void> | void
+  onResetFeedParams: () => Promise<void> | void
+  onDiscardFeedParams: () => void
 }
 
 export function ParameterSettings({
   params,
-  draftSourceParams,
-  hasSourceParams,
-  hasSourceParamChanges,
-  sourceParamValidation,
-  onSourceParamChange,
-  onSaveSourceParams,
-  onResetSourceParams,
-  onDiscardSourceParams,
+  draftFeedParams,
+  hasFeedParams,
+  hasFeedParamChanges,
+  feedParamValidation,
+  onFeedParamChange,
+  onSaveFeedParams,
+  onResetFeedParams,
+  onDiscardFeedParams,
 }: ParameterSettingsProps): React.JSX.Element | null {
   const { t } = useI18n()
   const [isEditingParams, setIsEditingParams] = useState(false)
 
   function startEditingParams(): void {
-    onDiscardSourceParams()
+    onDiscardFeedParams()
     setIsEditingParams(true)
   }
 
   function cancelEditingParams(): void {
-    onDiscardSourceParams()
+    onDiscardFeedParams()
     setIsEditingParams(false)
   }
 
   async function saveParams(): Promise<void> {
-    await onSaveSourceParams()
+    await onSaveFeedParams()
     setIsEditingParams(false)
   }
 
   async function resetParams(): Promise<void> {
-    await onResetSourceParams()
+    await onResetFeedParams()
     setIsEditingParams(false)
   }
 
-  if (!hasSourceParams) return null
+  if (!hasFeedParams) return null
 
   return (
     <CardSettingsSection
       title={t("parameters")}
       editLabel={t("editParameters")}
       editing={isEditingParams}
-      dirty={hasSourceParamChanges}
-      valid={sourceParamValidation.valid}
+      dirty={hasFeedParamChanges}
+      valid={feedParamValidation.valid}
       errorMessage={t("saveParametersFailed")}
       onEdit={startEditingParams}
       onCancel={cancelEditingParams}
@@ -71,14 +71,14 @@ export function ParameterSettings({
       onReset={resetParams}
     >
       {params && Object.entries(params).map(([paramKey, param]) => {
-        const error = sourceParamValidation.errors[paramKey]
+        const error = feedParamValidation.errors[paramKey]
         return (
           <div key={paramKey}>
             <ParamField
               param={param}
-              value={draftSourceParams[paramKey]}
+              value={draftFeedParams[paramKey]}
               editable={isEditingParams}
-              onChange={nextValue => onSourceParamChange(paramKey, nextValue)}
+              onChange={nextValue => onFeedParamChange(paramKey, nextValue)}
             />
             {isEditingParams && error && (
               <p role="alert" className="mb-1 text-right text-xs text-destructive">

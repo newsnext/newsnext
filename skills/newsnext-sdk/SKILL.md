@@ -1,6 +1,6 @@
 ---
 name: newsnext-sdk
-description: Use the NewsNext CLI and TypeScript SDK to query history, manage Boards and LiveCards, invoke or author Actions and local plugins, and create, validate, or test Sources and Insights, including discovering a Source from a website URL.
+description: Use the NewsNext CLI and TypeScript SDK to query history, manage Boards and LiveCards, invoke or author Actions and local plugins, and create, validate, or test Feeds and Insights, including discovering a Feed from a website URL.
 ---
 
 # NewsNext SDK
@@ -18,10 +18,10 @@ the final value for JSON output, and use `await import(...)` for modules. Read
 Call `client.actions.<domain>.<method>` using the signatures in the generated
 [Actions catalog](references/actions.md). Use `history.export()` for complete
 observations.
-Sources live in the daemon configuration's `sources/` directory and installed plugins.
-The app does not bundle Source definitions.
+Feeds live in the daemon configuration's `sources/` directory and installed plugins.
+The app does not bundle Feed definitions.
 Registry management and synchronized registry loading are temporarily disabled.
-Discover available Sources with `client.actions.source.list()`.
+Discover available Feeds with `client.actions.feed.list()`.
 Use `client.plugins.list()` to discover locally installed packages and
 `client.plugins.actions()` / `client.plugins.execute()` for their Actions; see
 [SDK reference](references/sdk.md#local-capabilities-and-plugins). When authoring
@@ -46,7 +46,7 @@ list the Boards and ask which one to install into.
 Resolve the chosen Board to a unique ID, install, then assert on the returned
 placement to verify the result.
 
-Read [references/source-authoring.md](references/source-authoring.md) for Source
+Read [references/source-authoring.md](references/source-authoring.md) for Feed
 discovery, implementation, and verification. Read the generated
-[Source](references/schemas/source.json) and
+[Feed](references/schemas/source.json) and
 [parameter](references/schemas/params.json) schemas for manifest fields.

@@ -7,7 +7,7 @@ export type ThemeMode = "light" | "dark" | "system"
 
 let syncedFaviconColor: Color | null = null
 let requestedFaviconColor: Color | null = null
-let faviconSvgSourcePromise: Promise<string> | null = null
+let faviconSvgFeedPromise: Promise<string> | null = null
 const themedFaviconUrls = new Map<Color, string>()
 
 export function handleThemeSwitch(color: string): void {
@@ -23,15 +23,15 @@ export function handleThemeSwitch(color: string): void {
   void syncThemeFavicon(color)
 }
 
-function loadFaviconSvgSource(): Promise<string> {
-  faviconSvgSourcePromise ??= fetch("/icon/icon.svg").then(async (response) => {
+function loadFaviconSvgFeed(): Promise<string> {
+  faviconSvgFeedPromise ??= fetch("/icon/icon.svg").then(async (response) => {
     if (!response.ok) throw new Error(`Failed to load theme icon: ${response.status}`)
     return response.text()
   }).catch((error: unknown) => {
-    faviconSvgSourcePromise = null
+    faviconSvgFeedPromise = null
     throw error
   })
-  return faviconSvgSourcePromise
+  return faviconSvgFeedPromise
 }
 
 function createThemedFaviconUrl(source: string, color: string): string {
@@ -55,7 +55,7 @@ export async function syncThemeFavicon(color: string): Promise<void> {
   try {
     let faviconUrl = themedFaviconUrls.get(color)
     if (!faviconUrl) {
-      const source = await loadFaviconSvgSource()
+      const source = await loadFaviconSvgFeed()
       faviconUrl = createThemedFaviconUrl(source, themeColor || "oklch(63.7% 0.237 25.331)")
       themedFaviconUrls.set(color, faviconUrl)
     }
