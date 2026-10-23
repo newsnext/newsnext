@@ -1,6 +1,7 @@
 import type { LiveCard } from "./live-cards"
 import type { FeedDescriptor } from "@/typings/feed"
 import { describe, expect, it } from "vitest"
+import { createCardPresentation } from "../card-presentation"
 import {
   applyFeedDescriptor,
   applyFeedMetadata,
@@ -248,7 +249,13 @@ describe("metadata updates and explicit overrides", () => {
     const [base] = buildLiveCards({ feeds: testFeeds, boardId: null, liveCards: [createCustomLiveCard({ patch: { metadata: { title: "Mine", badge: "/mine" } } })] })
     const loaded = applyFeedMetadata(base!, { id: "test:playlist:1", name: "Playlist", icon: "/cover" })
     expect(loaded.metadata).toMatchObject({ title: "Mine", badge: "/mine" })
-    expect(loaded.titleParts).toEqual([{ text: "Mine" }])
+    expect(loaded.titleParts?.[0]).toMatchObject({ text: "Mine", entity: { id: "test:playlist:1", name: "Playlist" } })
+    const presentation = createCardPresentation({
+      card: { name: loaded.metadata.title!, titleParts: loaded.titleParts },
+      item: { title: "Song", url: "/song", info: { playlist: { id: "test:playlist:1", name: "Playlist" }, artist: { id: "test:artist:1", name: "Artist" } } },
+    })
+    expect(presentation.header.name).toBe("Mine")
+    expect(presentation.annotation.map(part => part.text)).toEqual(["Artist"])
     const reset = applyFeedMetadata({ ...loaded, metadataValue: {} }, { description: "Updated" })
     expect(reset.metadata).toMatchObject({ title: "Playlist", badge: "/cover" })
     expect(reset.feedMetadata.id).toBe("test:playlist:1")

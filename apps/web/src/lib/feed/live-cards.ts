@@ -137,7 +137,8 @@ function mergeFeedMetadata(current: FeedMetadata, incoming: FeedMetadata | undef
 /** Keep the collected metadata intact; the view and explicit title override are projections. */
 function projectFeedMetadata(automaticMetadata: FeedMetadata, override?: LiveCardMetadata) {
   const parts = automaticMetadata.name ? [feedEntityPart({ ...automaticMetadata, name: automaticMetadata.name })] : []
-  const titleParts = override?.title !== undefined ? feedTextParts(override.title) : [...parts, ...feedTextParts(automaticMetadata.label)]
+  // A personal title changes the label, while the collection remains represented.
+  const titleParts = override?.title !== undefined ? [{ ...parts[0], text: override.title }] : [...parts, ...feedTextParts(automaticMetadata.label)]
   return {
     feedMetadata: automaticMetadata,
     metadata: {
