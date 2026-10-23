@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "bun run --bun vite --host 127.0.0.1",
     "build": "bun run --bun vite build",
+    "build:dev": "NODE_ENV=development bun run --bun vite build --mode development",
     "typecheck": "bun check",
     "build:hosted": "bun run --bun vite build --mode hosted --outDir dist-hosted",
     "deploy": "bun run build:hosted && bun run --bun wrangler deploy"
@@ -46,6 +47,9 @@
   "devDependencies": {
     "@iconify-json/ph": "catalog:",
     "@tailwindcss/vite": "catalog:",
+    "@tanstack/react-devtools": "catalog:",
+    "@tanstack/react-query-devtools": "catalog:",
+    "@tanstack/react-router-devtools": "catalog:",
     "@types/canvas-confetti": "^1.9.0",
     "@types/d3-array": "^3.2.2",
     "@types/d3-cloud": "^1.2.9",

@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query"
 import { createRootRouteWithContext, Outlet, useNavigate, useParams } from "@tanstack/react-router"
 import { useAtomValueRawSync } from "jotai"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { ScrollProgressProvider } from "@/components/common/scroll-progress-provider"
 import { Header } from "@/components/header"
 import { ExternalRssRadarDialog } from "@/components/radar/external-rss-radar-dialog"
@@ -9,6 +9,10 @@ import { useDesktopReady } from "@/hooks/use-desktop-ready"
 import { useI18n } from "@/hooks/use-i18n"
 import { boardsAtom } from "@/store/board"
 import { currentBoardIdAtom } from "@/store/settings"
+
+const Devtools = import.meta.env.DEV
+  ? lazy(() => import("@/components/devtools"))
+  : () => null
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient
@@ -71,6 +75,9 @@ function RootComponent() {
         </div>
       </div>
       <ExternalRssRadarDialog />
+      <Suspense fallback={null}>
+        <Devtools />
+      </Suspense>
     </ScrollProgressProvider>
   )
 }
