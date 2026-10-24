@@ -5,7 +5,7 @@ import type { Search } from "./search.ts"
 import { Buffer } from "node:buffer"
 import { existsSync } from "node:fs"
 import { and, asc, eq, gte, inArray, isNotNull, lte, min, notLike, sql } from "drizzle-orm"
-import { canonicalJson, safeInteger } from "../identity.ts"
+import { canonicalJson, safeInteger, serializeJson } from "../identity.ts"
 import { acquireWriter, connect, initializeHistory, SCHEMA_VERSION, writeTransaction } from "./connection.ts"
 import { queryHistory, retainFeedLoad } from "./history.ts"
 import { cachePath } from "./paths.ts"
@@ -119,7 +119,7 @@ export class DatabaseStore {
     safeInteger(createdAt, "createdAt")
     if (ttlMs !== undefined && (safeInteger(ttlMs, "ttlMs", 1) > 315_360_000_000)) throw new Error("ttlMs must be 1–315360000000")
     const expiresAt = ttlMs === undefined ? null : safeInteger(createdAt + ttlMs, "expiresAt")
-    const rows = entries.map(entry => ({ namespace, key: entry.key, valueJson: canonicalJson(entry.value), createdAt, expiresAt }))
+    const rows = entries.map(entry => ({ namespace, key: entry.key, valueJson: serializeJson(entry.value), createdAt, expiresAt }))
     writeTransaction(this.cache.client, (db) => {
       db.delete(cacheEntries).where(and(isNotNull(cacheEntries.expiresAt), lte(cacheEntries.expiresAt, Date.now()), notLike(cacheEntries.namespace, "insight-snapshot:%"))).run()
       for (const row of rows) {

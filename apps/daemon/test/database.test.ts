@@ -80,6 +80,26 @@ it("history preserves ranking, absent/null stats, content reuse and reopen", asy
   }
 })
 
+it("preserves relationship order in caches, history and search, including order-only changes", async ({ db }) => {
+  const source = { name: "Publisher", icon: "/publisher" }
+  const author = { name: "Author" }
+  const first = { url: "a", title: "Article", info: { source, author } }
+  await db.putCache("order-test", [{ key: "item", value: first }])
+  const cached = (await db.getCache("order-test", ["item"])).entries.item!.value as JsonObject
+  expect(Object.keys(cached.info!)).toEqual(["source", "author"])
+  await db.retain("worker", retained(1000, [first]))
+  await db.retain("worker", retained(2000, [{ ...first, info: { author, source } }]))
+  const dataset = (await db.query({ type: "datasets" })).datasets[0]!
+  const before = await db.query({ type: "get", datasetId: dataset.id, observedAt: 1000 })
+  const after = await db.query({ type: "get", datasetId: dataset.id, observedAt: 2000 })
+  expect(Object.keys(before.observation!.items[0]!.value.info!)).toEqual(["source", "author"])
+  expect(Object.keys(after.observation!.items[0]!.value.info!)).toEqual(["author", "source"])
+  const diff = await db.query({ type: "compare", datasetId: dataset.id, before: 1000, after: 2000 })
+  expect(diff.diff!.updated[0]!.changedFields).toEqual(["info"])
+  const search = await db.search(searchCards([{}]), { limit: 10 })
+  expect(Object.keys(search.items[0]!.value.info!)).toEqual(["author", "source"])
+})
+
 it("ranking history preserves gaps, content revisions and dataset boundaries", async ({ db }) => {
   const card = { ...searchCards([{}])[0]!, workerId: "current-worker", historyWorkerId: "worker" }
   await db.retain("worker", retained(1000, [{ url: "a", title: "Original" }, { url: "b", title: "Other" }]))

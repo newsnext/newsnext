@@ -22,11 +22,21 @@ export function canonicalJson(value: Json): string {
 export function fingerprint(domain: string, value: Json): string {
   return createHash("sha256").update(domain).update("\0").update(canonicalJson(value)).digest("hex")
 }
+/** Storage preserves presentation order; only fingerprints sort object keys. */
+export function serializeJson(value: Json): string {
+  return JSON.stringify(value, (_key, entry) => {
+    if (typeof entry === "number") canonicalJson(entry)
+    return entry
+  })
+}
 export function storedJsonFields(json: string): Record<string, string> {
   const object = JSON.parse(json) as JsonObject
   if (!object || typeof object !== "object" || Array.isArray(object)) throw new Error("Stored content must be an object")
   const fields: Record<string, string> = Object.create(null)
-  for (const key of Object.keys(object)) fields[key] = canonicalJson(object[key]!)
+  for (const key of Object.keys(object)) {
+    const value = object[key]!
+    fields[key] = canonicalJson(key === "info" && value && typeof value === "object" && !Array.isArray(value) ? Object.entries(value) : value)
+  }
   return fields
 }
 export function fingerprintStoredJson(domain: string, json: string): string {
