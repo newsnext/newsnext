@@ -1,4 +1,4 @@
-import type { FeedCapabilities, FeedLoaderOutput, FeedParamSchemaMap, FeedTemplateVars, InferFeedParams, SourceIdentity } from "@newsnext/sdk/models"
+import type { FeedCapabilities, FeedLoaderOutput, FeedMetadata, FeedParamSchemaMap, FeedTemplateVars, InferFeedParams, SourceIdentity } from "@newsnext/sdk/models"
 import type { FeedConfig, FeedLoader, FeedLoaderDefinition, LoaderRequestOptions, SourceFeedConfig } from "@newsnext/sdk/source"
 import type { LoaderContext, RuntimeFeed } from "@newsnext/source-engine/types"
 
@@ -9,6 +9,7 @@ import {
   resolveFeedLoaderResultUrls,
 } from "./base-url"
 import { assertNetworkCapability, validateFeedRequestRules } from "./capabilities"
+import { normalizeInformation } from "./information"
 import {
   validateFeedLoaderOutput,
 } from "./loader-result"
@@ -184,7 +185,7 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
 
   return {
     version,
-    metadata,
+    metadata: normalizeInformation(metadata) as FeedMetadata,
     baseUrl,
     vars,
     params,

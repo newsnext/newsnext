@@ -1,9 +1,9 @@
-import type { FeedText } from "@newsnext/sdk/models"
 import type { ReactNode } from "react"
+import type { InformationPart } from "@/lib/feed-information"
 import type { NewsItem, SemanticPicture } from "@/typings/feed"
-import { feedText } from "@newsnext/sdk/models"
 import { ProxiedImage } from "@newsnext/ui/components/proxied-image"
 import { cn } from "@newsnext/ui/lib/utils"
+import { informationText } from "@/lib/feed-information"
 import { NewsItemStats } from "./news-item-stats"
 
 interface SemanticImageProps {
@@ -30,7 +30,7 @@ export function SemanticImage({ picture, className, scale, onImageStatusChange }
 }
 
 interface NewsItemAnnotationProps extends Pick<SemanticImageProps, "onImageStatusChange">, Pick<NewsItem, "mark" | "stats"> {
-  annotation?: FeedText
+  annotation?: InformationPart[]
   annotationSuffix?: ReactNode
   icon?: SemanticPicture
   markScale?: number
@@ -51,7 +51,7 @@ export function NewsItemAnnotation({
   truncate = true,
   size = "default",
 }: NewsItemAnnotationProps): ReactNode {
-  const annotationText = feedText(annotation)
+  const annotationText = informationText(annotation)
   if (!icon && !mark && !annotationText && !annotationSuffix && !stats) return null
 
   return (

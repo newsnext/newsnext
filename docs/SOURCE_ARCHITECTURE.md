@@ -53,12 +53,15 @@ browser-environment operations and portable Radar page queries; it owns neither
 Source resolution nor Feed output rendering.
 
 A Feed returns `{ metadata?, items }`. Collection identity directly owns
-`id/name/icon/url`, independently of item order. Supplementary `info` values are
+`id/icon/url`, independently of item order. LiveCard and item titles use ordered
+arrays of text and entities. Collection titles are declared directly, without
+name/label projection. Supplementary `info` values are
 scalars, formatted scalars, entities or entity arrays. JSON/HTML extraction mirrors
 these structures; repeated entities use bounded `items/fields` projection.
 There is no post-load annotation callback or parallel text array. The Web UI
 allocates whole entities and values within the current view and owns image loading
 fallback and duplicate suppression, independently of relationship names.
 Persistent content and cached responses use the current schema directly.
-Runtime readers accept only this contract. Explicit user overrides remain
-separate from automatic collection facts.
+Source inputs accept this contract, with plain strings as title shorthand.
+History returns retained facts as recorded, without format repair at read time.
+Explicit user overrides remain separate from automatic collection facts.

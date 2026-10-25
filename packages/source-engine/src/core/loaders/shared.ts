@@ -76,11 +76,16 @@ export function normalizeLoaderMetadata(
   values: Record<string, unknown>,
 ): FeedMetadata | undefined {
   const metadata = Object.fromEntries(
-    Object.entries(values).flatMap(([key, value]) => (
-      value === undefined || value === null || value === ""
-        ? []
-        : [[key, key === "info" ? value : String(value)]]
-    )),
+    Object.entries(values).flatMap(([key, value]) => {
+      if (value === undefined || value === null || value === "") return []
+      if (key === "title") {
+        const title = Array.isArray(value)
+          ? value.filter(part => typeof part === "string" ? part.trim() : part?.name)
+          : [String(value)]
+        return title.length ? [[key, title]] : []
+      }
+      return [[key, key === "info" ? value : String(value)]]
+    }),
   ) as FeedMetadata
 
   return Object.keys(metadata).length > 0 ? metadata : undefined

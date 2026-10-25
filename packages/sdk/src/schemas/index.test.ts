@@ -56,8 +56,11 @@ describe("portable manifest schemas", () => {
 
   it("accepts complete info entries and rejects detached annotation declarations", () => {
     const source = (extra: object) => ({ title: "Feed", color: "slate", feeds: { feed: { loader: { type: "rss", url: "https://example.com/feed" }, ...extra } } })
-    expect(firstJsonSchemaIssue(sourceManifestSchema, source({ metadata: { id: "test:playlist:1", name: "Playlist", icon: "/cover", info: { artists: [{ name: "Alice" }], available: false } } }))).toBeUndefined()
+    expect(firstJsonSchemaIssue(sourceManifestSchema, source({ metadata: { title: [{ id: "test:playlist:1", name: "Playlist", icon: "/cover" }], id: "test:playlist:1", icon: "/cover", info: { artists: [{ name: "Alice" }], available: false } } }))).toBeUndefined()
+    expect(firstJsonSchemaIssue(sourceManifestSchema, source({ metadata: { title: "Hottest" } }))).toBeUndefined()
     for (const extra of [
+      { metadata: { name: "Legacy name" } },
+      { metadata: { label: "Legacy label" } },
       { metadata: { title: [{ field: "author.name", text: "Alice" }] } },
       { metadata: { info: { author: { value: "Alice", icon: "/avatar" } } } },
       { loader: { type: "rss", url: "https://example.com/feed", annotation: "Duplicate" } },

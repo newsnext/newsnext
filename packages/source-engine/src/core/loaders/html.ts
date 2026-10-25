@@ -76,7 +76,7 @@ function resolveFieldConfig(field: HtmlField): HtmlFieldConfig {
 
 function collectFieldEntries(fields: HtmlLoaderOptions["fields"]): FieldEntry[] {
   const entries: FieldEntry[] = [
-    createFieldEntry(["title"], fields.title),
+    ...informationFieldEntries<HtmlField>("title", fields.title).map(entry => createFieldEntry(entry.path, entry.field)),
     createFieldEntry(["url"], fields.url),
   ]
 
@@ -280,12 +280,14 @@ export async function loadHtml(
       fieldContext,
     ) as HtmlExtractedItem
 
-    const title = resolvedItem.title
+    const title = Array.isArray(resolvedItem.title)
+      ? resolvedItem.title.filter(part => typeof part === "string" ? part.trim() : part && part.name)
+      : resolvedItem.title
     const itemUrl = resolvedItem.url
-    if (!title || !itemUrl) return
+    if (!title || (Array.isArray(title) && !title.length) || !itemUrl) return
 
     const item: NewsItem = {
-      title: String(title),
+      title: Array.isArray(title) ? title : [String(title)],
       url: String(itemUrl),
     }
 
@@ -378,10 +380,10 @@ function setPath(
   fieldValue: unknown,
 ): void {
   let current = value
-  for (const key of path.slice(0, -1)) {
+  for (const [index, key] of path.slice(0, -1).entries()) {
     const child = current[key]
     if (!child || typeof child !== "object") {
-      current[key] = {}
+      current[key] = index === 0 && key === "title" ? [] : {}
     }
     current = current[key] as Record<string, unknown>
   }

@@ -2,6 +2,7 @@ import type { ComponentProps, ReactNode } from "react"
 import type { createCardPresentation } from "@/lib/card-presentation"
 import type { RankingHistoryData } from "@/lib/ranking-history"
 import type { NewsItem } from "@/typings/feed"
+import { feedText } from "@newsnext/sdk/models"
 import {
   Dialog,
   DialogContent,
@@ -91,7 +92,7 @@ export function NewsItemPreview({
       {pictures.length > 0 && (
         <NewsItemPictureCarousel
           pictures={pictures}
-          title={item.title}
+          title={feedText(item.title)}
           index={pictureIndex}
           onIndexChange={onPictureIndexChange}
           onPictureOpen={onOpen}
@@ -133,7 +134,7 @@ export function NewsItemPreview({
           type="button"
           className="cursor-zoom-in wrap-break-word rounded-lg text-left text-base font-medium outline-none focus-visible:ring-2 focus-visible:ring-theme-400"
         >
-          {item.title}
+          {feedText(item.title)}
         </button>
       )}
       {currentPosition !== undefined && <RankingHistory history={rankingHistory} currentPosition={currentPosition} />}
@@ -357,7 +358,7 @@ export function NewsItemPreviewDialog({
                 key={item.url}
                 expanded
                 pictures={pictures}
-                title={item.title}
+                title={feedText(item.title)}
                 index={index}
                 onIndexChange={onIndexChange}
               />

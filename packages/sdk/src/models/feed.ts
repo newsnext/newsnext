@@ -1,8 +1,9 @@
 import type { Browser } from "@wxt-dev/browser"
 import type { HtmlField } from "./html-field.js"
-import type { FeedEntity, FeedInfo, FeedInfoField, FeedInfoInput, NewsItem, NewsItemInput } from "./items.js"
+import type { FeedEntityFields, FeedInfo, FeedInfoField, FeedInfoInput, NewsItem, NewsItemInput } from "./items.js"
 import type { FeedParamSchemaMap } from "./params.js"
 import type { SourceIdentity } from "./source.js"
+import type { FeedTitle } from "./text.js"
 
 /**
  * Secret (cookie/localStorage): origin + itemKey locate it; custom loaders
@@ -83,8 +84,8 @@ export type FeedRadarParam = string | FeedRadarPageParam
 export type FeedRadarParams = Record<string, FeedRadarParam>
 
 export type FeedRadarMetadataFields = {
-  [K in Exclude<keyof FeedMetadata, "info">]?: HtmlField
-} & { info?: Record<string, FeedInfoField<HtmlField>> }
+  [K in Exclude<keyof FeedMetadata, "info" | "title">]?: HtmlField
+} & { title?: HtmlField | (HtmlField | FeedEntityFields<HtmlField>)[], info?: Record<string, FeedInfoField<HtmlField>> }
 
 export interface FeedRadarPatch {
   params?: FeedRadarParams
@@ -105,12 +106,19 @@ export interface FeedRadarRule {
 }
 
 /** Identity and facts for the followed account, playlist or stream, independently of item order. */
-export interface FeedMetadata extends Partial<FeedEntity> {
+export interface FeedMetadata {
+  id?: string
+  icon?: string
+  url?: string
+  /** Automatic title, independent of the collection identity and personal overrides. */
+  title?: FeedTitle
   description?: string
-  label?: string
   info?: FeedInfo
   type?: FeedPresentationType
 }
+
+/** Author input accepts a single plain-text title; resolved metadata always uses segments. */
+export type FeedMetadataInput = Omit<FeedMetadata, "title"> & { title?: string | FeedTitle }
 
 export const FEED_PRESENTATION_TYPES = ["list", "ranking"] as const
 export type FeedPresentationType = typeof FEED_PRESENTATION_TYPES[number]
@@ -133,16 +141,15 @@ export interface FeedLoaderResult {
  */
 export interface FeedLoaderOutput {
   items: NewsItemInput[]
-  metadata?: Omit<FeedMetadata, "info"> & { info?: FeedInfoInput }
+  metadata?: Omit<FeedMetadataInput, "info"> & { info?: FeedInfoInput }
 }
 
 export const FEED_METADATA_KEYS = [
+  "title",
   "id",
-  "name",
   "icon",
   "url",
   "description",
-  "label",
   "type",
   "info",
 ] as const satisfies readonly (keyof FeedMetadata)[]

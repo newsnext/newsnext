@@ -1,3 +1,4 @@
+import { feedText } from "@newsnext/sdk/models"
 import { describe, expect, it } from "vitest"
 import { parseRss } from "./rss"
 
@@ -34,16 +35,11 @@ describe("parseRss", () => {
       </rss>
     `)).toEqual({
       items: [{
-        title: "Latest article",
+        title: ["Latest article"],
         url: "https://www.ruanyifeng.com/blog/2026/07/example.html",
         publishedAt: 1784851936000,
       }],
-      metadata: {
-        name: "阮一峰的网络日志",
-        icon: "/feed-icon.png",
-        url: "https://www.ruanyifeng.com/blog/",
-        description: "Technology articles and notes",
-      },
+      metadata: { title: ["阮一峰的网络日志"], icon: "/feed-icon.png", url: "https://www.ruanyifeng.com/blog/", description: "Technology articles and notes" },
     })
   })
   it("extracts the Atom feed title", () => {
@@ -61,15 +57,11 @@ describe("parseRss", () => {
       </feed>
     `)).toMatchObject({
       items: [{
-        title: "Latest entry",
+        title: ["Latest entry"],
         url: "https://example.com/entry",
         publishedAt: 1784851936000,
       }],
-      metadata: {
-        name: "Example Atom Feed",
-        url: "https://example.com/",
-        description: "Example Atom description",
-      },
+      metadata: { title: ["Example Atom Feed"], url: "https://example.com/", description: "Example Atom description" },
     })
   })
   it.each([undefined, "not a date"])("uses JSON Feed modification time when publication is %s", (published) => {
@@ -83,7 +75,7 @@ describe("parseRss", () => {
         date_modified: "2026-07-24T00:12:16Z",
       }],
     }))?.items).toEqual([{
-      title: "Entry",
+      title: ["Entry"],
       url: "https://example.com/entry",
       publishedAt: 1784851936000,
     }])
@@ -102,13 +94,10 @@ describe("parseRss", () => {
       </rss>
     `)).toEqual({
       items: [{
-        title: "Launch \"Project Star\"",
+        title: ["Launch \"Project Star\""],
         url: "https://example.com/project-star",
       }],
-      metadata: {
-        name: "AI & Technology",
-        description: "News about \"AI\"",
-      },
+      metadata: { title: ["AI & Technology"], description: "News about \"AI\"" },
     })
   })
   it("converts RSS description content to Markdown", () => {
@@ -124,7 +113,7 @@ describe("parseRss", () => {
         </channel>
       </rss>
     `)?.items).toEqual([{
-      title: "HTML article",
+      title: ["HTML article"],
       url: "https://example.com/html-article",
       content: { markdown: "Hello **from RSS**." },
     }])
@@ -147,12 +136,12 @@ describe("parseRss", () => {
       </feed>
     `)?.items).toEqual([
       {
-        title: "Newer publication",
+        title: ["Newer publication"],
         url: "https://example.com/newer",
         publishedAt: 1784851200000,
       },
       {
-        title: "Older publication",
+        title: ["Older publication"],
         url: "https://example.com/older",
         publishedAt: 1784764800000,
       },
@@ -176,12 +165,12 @@ describe("parseRss", () => {
       </feed>
     `)?.items).toEqual([
       {
-        title: "Previously updated",
+        title: ["Previously updated"],
         url: "https://example.com/previously-updated",
         publishedAt: 1784851200000,
       },
       {
-        title: "Recently updated",
+        title: ["Recently updated"],
         url: "https://example.com/recently-updated",
         publishedAt: 1784764800000,
       },
@@ -205,12 +194,12 @@ describe("parseRss", () => {
       </feed>
     `)?.items).toEqual([
       {
-        title: "First ranked entry",
+        title: ["First ranked entry"],
         url: "https://example.com/first",
         publishedAt: 1784764800000,
       },
       {
-        title: "Second ranked entry",
+        title: ["Second ranked entry"],
         url: "https://example.com/second",
         publishedAt: 1784851200000,
       },
@@ -241,7 +230,7 @@ describe("parseRss", () => {
       title: "Feed",
       items,
     }))
-    expect(result?.items.map(item => item.title)).toEqual(expected)
+    expect(result?.items.map(item => feedText(item.title))).toEqual(expected)
     expect(result?.items.every(item => !("updatedAt" in item))).toBe(true)
   })
   it("uses update time as publication time for undated entries when sorting", () => {
@@ -259,11 +248,11 @@ describe("parseRss", () => {
         date_modified: "2026-07-25T00:00:00Z",
       }],
     }))?.items).toEqual([{
-      title: "Update only",
+      title: ["Update only"],
       url: "https://example.com/update-only",
       publishedAt: 1784937600000,
     }, {
-      title: "Older publication",
+      title: ["Older publication"],
       url: "https://example.com/older",
       publishedAt: 1784764800000,
     }])
@@ -283,7 +272,7 @@ describe("parseRss", () => {
         </channel>
       </rss>
     `)?.items).toEqual([{
-      title: "Valid article",
+      title: ["Valid article"],
       url: "https://example.com/valid",
     }])
   })
@@ -304,11 +293,11 @@ describe("parseRss", () => {
       </rss>
     `)?.items).toEqual([
       {
-        title: "Linkless flash",
+        title: ["Linkless flash"],
         url: "https://example.com/news#guid=flash%3Aindex%3A123",
       },
       {
-        title: "Linkless item without a guid",
+        title: ["Linkless item without a guid"],
         url: "https://example.com/news",
       },
     ])
@@ -335,7 +324,7 @@ describe("parseRss", () => {
       }],
     }))).toEqual({
       items: [{
-        title: "Newer item",
+        title: ["Newer item"],
         url: "https://example.com/newer",
         publishedAt: 1784851200000,
         info: {
@@ -345,16 +334,11 @@ describe("parseRss", () => {
           }],
         },
       }, {
-        title: "Older item",
+        title: ["Older item"],
         url: "https://example.com/older",
         publishedAt: 1784764800000,
       }],
-      metadata: {
-        name: "Example JSON Feed",
-        icon: "/icon.png",
-        url: "https://example.com/",
-        description: "Example description",
-      },
+      metadata: { title: ["Example JSON Feed"], icon: "/icon.png", url: "https://example.com/", description: "Example description" },
     })
   })
   it("derives JSON Feed titles and accepts an HTTP item id as its URL", () => {
@@ -370,11 +354,11 @@ describe("parseRss", () => {
         content_html: "<p>Hello <strong>from HTML</strong></p>",
       }],
     }))?.items).toEqual([{
-      title: `${"word ".repeat(39)}word…`,
+      title: [`${"word ".repeat(39)}word…`],
       url: "https://example.com/text",
       content: { text: "word ".repeat(60).trim() },
     }, {
-      title: "Hello from HTML",
+      title: ["Hello from HTML"],
       url: "https://example.com/html",
       content: { markdown: "Hello **from HTML**" },
     }])
@@ -395,11 +379,11 @@ describe("parseRss", () => {
       ],
     }))?.items).toEqual([
       {
-        title: "No item URL",
+        title: ["No item URL"],
         url: "https://example.com/#guid=urn%3Auuid%3A1",
       },
       {
-        title: "Valid item",
+        title: ["Valid item"],
         url: "https://example.com/valid",
         content: { text: "Valid item" },
       },

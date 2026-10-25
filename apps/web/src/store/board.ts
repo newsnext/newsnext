@@ -99,7 +99,7 @@ export const createBoardFromOpmlAtom = atom(null, (_get, _set, input: OpmlImport
   actions.board.create({
     liveCards: input.feeds.map(feed => ({
       feedId: "rss:feed",
-      ...(feed.title ? { initialMetadata: { name: feed.title } } : {}),
+      ...(feed.title ? { initialMetadata: { title: [{ name: feed.title }] } } : {}),
       patch: {
         params: { url: feed.url },
       },

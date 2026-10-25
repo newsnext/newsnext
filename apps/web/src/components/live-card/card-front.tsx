@@ -114,11 +114,11 @@ export function LiveCardFront({
   const identity = useMemo(() => ({
     badge,
     icon,
-    titleParts: feed.titleParts,
+    collection: feed.feedMetadata,
     loadedPictures: pictures,
-    name: title || source.title,
+    title: title?.length ? title : [source.title],
     color: source.color,
-  }), [badge, icon, source.color, source.title, title, feed.titleParts, pictures])
+  }), [badge, icon, source.color, source.title, title, feed.feedMetadata, pictures])
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null)
   const markScaleGroups = useMemo(
     () => [{ items, feedKey: feed.id }],
@@ -137,7 +137,6 @@ export function LiveCardFront({
         home={home}
         icon={icon}
         onImageStatusChange={onImageStatusChange}
-        titleParts={feed.titleParts}
         sourceTitle={source.title}
         title={title}
         dragHandleRef={dragHandleRef}

@@ -1,6 +1,7 @@
 import type { ParameterSettingsProps } from "@/components/card-shell/settings/parameter-settings"
 import type { LiveCardMetadata } from "@/lib/feed"
 import type { LiveCardViewModel } from "@/typings/feed"
+import { feedText } from "@newsnext/sdk/models"
 import { CardMetadataSettings } from "@/components/card-shell/settings/metadata-settings"
 import { ParameterSettings } from "@/components/card-shell/settings/parameter-settings"
 import { useI18n } from "@/hooks/use-i18n"
@@ -33,10 +34,10 @@ export function LiveCardEditForm({
   return (
     <div className="space-y-4">
       <CardMetadataSettings
-        metadata={{ ...feed.metadata, title: feed.metadata.title || source.title }}
-        onSave={onSaveFeedMeta}
+        metadata={{ ...feed.metadata, title: feedText(feed.metadata.title) || source.title }}
+        onSave={metadata => onSaveFeedMeta({ ...metadata, title: metadata.title === undefined ? undefined : [metadata.title] })}
         onReset={onResetFeedMeta}
-        onPreviewMetadataChange={onPreviewMetadataChange}
+        onPreviewMetadataChange={metadata => onPreviewMetadataChange?.(metadata ? { ...metadata, title: metadata.title === undefined ? undefined : [metadata.title] } : null)}
         enableCustomColor={false}
       />
 

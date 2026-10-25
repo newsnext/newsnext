@@ -1,12 +1,4 @@
-import type { FeedEntity, FeedInfoValue } from "./items"
+import type { FeedEntity } from "./items"
 
-/** Resolved display text. Semantic keys and raw values come from Feed info, never field paths. */
-export interface FeedTextPart {
-  entity?: FeedEntity
-  text: string
-  key?: string
-  value?: FeedInfoValue
-  icon?: string
-  home?: string
-}
-export type FeedText = string | (string | FeedTextPart)[]
+/** Ordered title segments; entities retain their public identity and links. */
+export type FeedTitle = readonly (string | FeedEntity)[]

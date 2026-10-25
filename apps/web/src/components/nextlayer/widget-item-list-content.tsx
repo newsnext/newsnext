@@ -25,7 +25,7 @@ export function WidgetItemListContent({ ui, title, color, loading, queries, onRe
       return { items: [], error: error instanceof Error ? error.message : "Invalid Widget data" }
     }
   }, [queries, ui.query])
-  const identity = useMemo(() => ({ name: title, color }), [title, color])
+  const identity = useMemo(() => ({ title: [title], color }), [title, color])
   const groups = useMemo(() => [{ items: result.items, feedKey: ui.query }], [result.items, ui.query])
   const markScale = useFeedMarkScales(groups).get(ui.query)
 

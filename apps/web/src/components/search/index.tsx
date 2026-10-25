@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import type { Board } from "@/lib/board"
 import type { LiveCardViewModel } from "@/typings/feed"
+import { feedText } from "@newsnext/sdk/models"
 import { Button } from "@newsnext/ui/components/button"
 import {
   Command,
@@ -72,7 +73,7 @@ function groupSearchItems(
 
 function SearchLiveCardIcon({ liveCard }: { liveCard: LiveCardViewModel }): ReactNode {
   const icon = useFeedIcon(liveCard)
-  const { header } = createCardPresentation({ card: { name: liveCard.metadata.title || liveCard.source.title, titleParts: liveCard.titleParts, icon, badge: liveCard.metadata.badge } })
+  const { header } = createCardPresentation({ card: { title: liveCard.metadata.title?.length ? liveCard.metadata.title : [liveCard.source.title], collection: liveCard.feedMetadata, icon, badge: liveCard.metadata.badge } })
 
   return (
     <FeedIcon
@@ -225,7 +226,7 @@ export function SearchModalContent({
                 className="p-0 pb-2 last:pb-0 **:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:py-2"
               >
                 {group.items.map((liveCard) => {
-                  const title = liveCard.metadata.title || liveCard.source.title
+                  const title = feedText(liveCard.metadata.title) || liveCard.source.title
 
                   return (
                     <CommandItem
@@ -235,7 +236,7 @@ export function SearchModalContent({
                       keywords={[
                         liveCard.id,
                         liveCard.source.title,
-                        liveCard.metadata.title ?? "",
+                        feedText(liveCard.metadata.title),
                         group.name,
                       ]}
                       // Hover must not select: keyboard owns the preview; pointer commits only on click.

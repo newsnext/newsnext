@@ -24,8 +24,8 @@ describe("source base URL", () => {
   })
   it("resolves source and loader metadata URLs", () => {
     expect(resolveFeedMetadataUrls({
+      title: [{ name: "Latest", url: "/latest" }],
       url: "/latest",
-      name: "Latest",
       info: {
         feed: {
           name: "Feed",
@@ -34,7 +34,7 @@ describe("source base URL", () => {
       },
     }, "https://example.com/")).toEqual({
       url: "https://example.com/latest",
-      name: "Latest",
+      title: [{ name: "Latest", url: "https://example.com/latest" }],
       info: {
         feed: {
           name: "Feed",
@@ -45,18 +45,16 @@ describe("source base URL", () => {
     const output: FeedLoaderResult = {
       items: [],
       metadata: {
-        name: "Feed",
+        title: [{ name: "Feed", icon: "/account.png", url: "/account" }, "Account"],
         icon: "/account.png",
-        label: "Account",
         url: "/account",
       },
     }
     expect(resolveFeedLoaderResultUrls(output, "https://example.com/")).toEqual({
       items: [],
       metadata: {
-        name: "Feed",
+        title: [{ name: "Feed", icon: "https://example.com/account.png", url: "https://example.com/account" }, "Account"],
         icon: "https://example.com/account.png",
-        label: "Account",
         url: "https://example.com/account",
       },
     })
@@ -64,7 +62,7 @@ describe("source base URL", () => {
   it("resolves every URL-bearing news item field", () => {
     const output = resolveFeedLoaderResultUrls({
       items: [{
-        title: "Item",
+        title: ["Item"],
         url: "/item",
         mark: { src: "/mark.png", label: "Hot" },
         content: {

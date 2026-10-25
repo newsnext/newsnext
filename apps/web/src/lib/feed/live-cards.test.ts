@@ -1,5 +1,6 @@
 import type { LiveCard } from "./live-cards"
 import type { FeedDescriptor } from "@/typings/feed"
+import { feedText } from "@newsnext/sdk/models"
 import { describe, expect, it } from "vitest"
 import { createCardPresentation } from "../card-presentation"
 import {
@@ -100,14 +101,14 @@ describe("buildLiveCards", () => {
       boardId: null,
       liveCards: [
         createCustomLiveCard({
-          patch: { metadata: { title: "Custom Radar Title" } },
+          patch: { metadata: { title: ["Custom Radar Title"] } },
         }),
       ],
     })
 
     expect(liveCards[0]).toMatchObject({
       metadata: {
-        title: "Custom Radar Title",
+        title: ["Custom Radar Title"],
       },
     })
   })
@@ -120,7 +121,7 @@ describe("buildLiveCards", () => {
         createCustomLiveCard({
           patch: {
             metadata: {
-              title: "Custom Title",
+              title: ["Custom Title"],
               badge: "https://custom.example.com/badge.png",
               desc: "Custom description",
               home: "https://custom.example.com",
@@ -132,7 +133,7 @@ describe("buildLiveCards", () => {
 
     expect(liveCards[0]).toMatchObject({
       metadata: {
-        title: "Custom Title",
+        title: ["Custom Title"],
         badge: "https://custom.example.com/badge.png",
         desc: "Custom description",
         home: "https://custom.example.com",
@@ -228,42 +229,51 @@ describe("buildLiveCards", () => {
 
 describe("metadata updates and explicit overrides", () => {
   it("keeps Radar defaults until the loader supplies a field", () => {
-    const initialMetadata = { id: "test:user:1", name: "Radar owner", description: "Radar description", url: "https://radar.example.com" }
+    const initialMetadata = { title: [{ id: "test:user:1", name: "Radar owner", url: "https://radar.example.com" }], id: "test:user:1", description: "Radar description", url: "https://radar.example.com" }
     const [base] = buildLiveCards({ feeds: testFeeds, boardId: null, liveCards: [createCustomLiveCard({ initialMetadata })] })
-    const loaded = applyFeedMetadata(base!, { name: "Loaded owner", icon: "/owner" })
-    expect(loaded.feedMetadata).toEqual({ ...initialMetadata, name: "Loaded owner", icon: "/owner" })
-    expect(loaded.metadata).toMatchObject({ title: "Loaded owner", desc: "Radar description", home: initialMetadata.url, badge: "/owner" })
+    const loaded = applyFeedMetadata(base!, { title: [{ name: "Loaded owner", icon: "/owner" }], icon: "/owner" })
+    expect(loaded.feedMetadata).toEqual({ ...initialMetadata, title: [{ name: "Loaded owner", icon: "/owner" }], icon: "/owner" })
+    expect(loaded.metadata).toMatchObject({ title: [{ name: "Loaded owner" }], desc: "Radar description", home: initialMetadata.url, badge: "/owner" })
     expect(loaded.initialMetadata).toEqual(initialMetadata)
     expect(applyFeedMetadata(loaded, undefined)).toBe(loaded)
   })
   it("rebases descriptor fields without feeding display labels back into metadata data", () => {
     const [base] = buildLiveCards({ feeds: testFeeds, boardId: null, liveCards: [createCustomLiveCard()] })
-    const loaded = applyFeedMetadata(base!, { id: "test:playlist:1", name: "Playlist", label: "Latest", icon: "/cover" })
+    const loaded = applyFeedMetadata(base!, { title: [{ id: "test:playlist:1", name: "Playlist", icon: "/cover" }, "Latest"], id: "test:playlist:1", icon: "/cover" })
     const refreshed = applyFeedMetadata(loaded, { description: "Updated" })
-    expect(refreshed.metadata.title).toBe("Playlist · Latest")
-    expect(refreshed.feedMetadata.name).toBe("Playlist")
-    expect(refreshed.titleParts?.[0]?.entity?.id).toBe("test:playlist:1")
+    expect(feedText(refreshed.metadata.title)).toBe("Playlist · Latest")
+    expect(refreshed.feedMetadata.title?.[0]).toMatchObject({ name: "Playlist" })
+    expect(refreshed.feedMetadata.id).toBe("test:playlist:1")
     expect(applyFeedDescriptor(loaded, testFeeds[0]!).id).toBe(base!.id)
   })
   it("preserves personal titles/images and restores automatic values on reset", () => {
-    const [base] = buildLiveCards({ feeds: testFeeds, boardId: null, liveCards: [createCustomLiveCard({ patch: { metadata: { title: "Mine", badge: "/mine" } } })] })
-    const loaded = applyFeedMetadata(base!, { id: "test:playlist:1", name: "Playlist", icon: "/cover" })
-    expect(loaded.metadata).toMatchObject({ title: "Mine", badge: "/mine" })
-    expect(loaded.titleParts?.[0]).toMatchObject({ text: "Mine", entity: { id: "test:playlist:1", name: "Playlist" } })
+    const [base] = buildLiveCards({ feeds: testFeeds, boardId: null, liveCards: [createCustomLiveCard({ patch: { metadata: { title: ["Mine"], badge: "/mine" } } })] })
+    const loaded = applyFeedMetadata(base!, { title: [{ id: "test:playlist:1", name: "Playlist", icon: "/cover" }], id: "test:playlist:1", icon: "/cover" })
+    expect(loaded.metadata).toMatchObject({ title: ["Mine"], badge: "/mine" })
+    expect(loaded.metadata.title).toEqual(["Mine"])
+    expect(loaded.feedMetadata).toMatchObject({ title: [{ id: "test:playlist:1", name: "Playlist" }], id: "test:playlist:1" })
     const presentation = createCardPresentation({
-      card: { name: loaded.metadata.title!, titleParts: loaded.titleParts },
-      item: { title: "Song", url: "/song", info: { playlist: { id: "test:playlist:1", name: "Playlist" }, artist: { id: "test:artist:1", name: "Artist" } } },
+      card: { title: loaded.metadata.title!, collection: loaded.feedMetadata },
+      item: { title: ["Song"], url: "/song", info: { playlist: { id: "test:playlist:1", name: "Playlist" }, artist: { id: "test:artist:1", name: "Artist" } } },
     })
     expect(presentation.header.name).toBe("Mine")
     expect(presentation.annotation.map(part => part.text)).toEqual(["Artist"])
     const reset = applyFeedMetadata({ ...loaded, metadataValue: {} }, { description: "Updated" })
-    expect(reset.metadata).toMatchObject({ title: "Playlist", badge: "/cover" })
+    expect(reset.metadata).toMatchObject({ title: [{ name: "Playlist" }], badge: "/cover" })
     expect(reset.feedMetadata.id).toBe("test:playlist:1")
   })
 })
 
 describe("mergeLiveCardPatch", () => {
   it("merges params independently of explicit display overrides", () => {
-    expect(mergeLiveCardPatch({ params: { user: "alice" }, metadata: { title: "Mine" } }, { params: { order: "latest", user: undefined }, metadata: { desc: "Notes" } })).toEqual({ params: { user: "alice", order: "latest" }, metadata: { title: "Mine", desc: "Notes" } })
+    expect(mergeLiveCardPatch({ params: { user: "alice" }, metadata: { title: ["Mine"] } }, { params: { order: "latest", user: undefined }, metadata: { desc: "Notes" } })).toEqual({ params: { user: "alice", order: "latest" }, metadata: { title: ["Mine"], desc: "Notes" } })
   })
+})
+
+it("uses an explicit automatic title without replacing collection identity", () => {
+  const [card] = buildLiveCards({ feeds: testFeeds, boardId: null, liveCards: [createCustomLiveCard()] })
+  const title = [{ id: "topic:ai", name: "AI" }, "Latest"]
+  const loaded = applyFeedMetadata(card!, { title, id: "collection:1" })
+  expect(loaded.metadata.title).toEqual(title)
+  expect(loaded.feedMetadata.id).toBe("collection:1")
 })

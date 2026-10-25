@@ -11,7 +11,7 @@ describe("local Source transport", () => {
       color: "slate" as const,
       defaults: { baseUrl: "https://example.com/", loader: { type: "custom" as const, load } },
       feeds: {
-        feed: { metadata: { name: "Feed", url: "/feed" } },
+        feed: { metadata: { title: [{ name: "Feed", url: "/feed" }], url: "/feed" } },
         second: { metadata: { info: { source: { value: "Second" } } } },
       },
     }

@@ -136,7 +136,7 @@ function collectJsonFields(
   fields: JsonLoaderOptions["fields"],
 ): JsonFieldEntry[] {
   const entries: JsonFieldEntry[] = [
-    { field: fields.title, htmlOutput: false, path: ["title"] },
+    ...informationFieldEntries<JsonField>("title", fields.title).map(entry => ({ ...entry, htmlOutput: false })),
     { field: fields.url, htmlOutput: false, path: ["url"] },
   ]
 
@@ -186,9 +186,22 @@ export function resolveJsonMetadata(
         ? []
         : [[key, key === "info"
             ? resolveJsonInfo(json, context, field as NonNullable<LoaderFields<JsonField>["info"]>)
-            : resolveValue(json, context, field as JsonField)]]
+            : key === "title" ? resolveJsonTitle(json, context, field as LoaderFields<JsonField>["title"]) : resolveValue(json, context, field as JsonField)]]
     )),
   ))
+}
+
+function resolveJsonTitle(item: unknown, context: JsonFieldContext, fields: LoaderFields<JsonField>["title"]): unknown {
+  return Array.isArray(fields)
+    ? fields.flatMap<unknown>((part) => {
+        if (typeof part === "object" && "name" in part) {
+          const entity = Object.fromEntries(Object.entries(part).map(([key, field]) => [key, resolveEntityField(key, item, context, field)]))
+          return entity.name ? [entity] : []
+        }
+        const text = resolveValue(item, context, part)
+        return text === undefined || text === null || text === "" ? [] : [String(text)]
+      })
+    : resolveValue(item, context, fields)
 }
 
 export async function loadJson(
@@ -228,14 +241,14 @@ export async function loadJson(
       params: loaderContext.params ?? {},
       requestUrl: url,
     }
-    const titleValue = resolveValue(item, fieldContext, fields.title)
+    const titleValue = resolveJsonTitle(item, fieldContext, fields.title)
     const itemUrlValue = resolveValue(item, fieldContext, fields.url)
 
     // WHY: skip title-less/URL-less rows silently; one malformed record must not fail the whole response.
-    if (!titleValue || !itemUrlValue) return null
+    if (!titleValue || (Array.isArray(titleValue) && !titleValue.length) || !itemUrlValue) return null
 
     const newsItem: NewsItem = {
-      title: String(titleValue),
+      title: (Array.isArray(titleValue) ? titleValue : [String(titleValue)]) as NewsItem["title"],
       url: String(itemUrlValue),
     }
 

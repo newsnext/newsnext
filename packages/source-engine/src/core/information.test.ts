@@ -1,4 +1,4 @@
-import { feedInfoParts, feedText } from "@newsnext/sdk/models"
+import { feedText } from "@newsnext/sdk/models"
 import { describe, expect, it } from "vitest"
 import { createFeedFetch } from "../request/fetch"
 import { resolveSource } from "../source"
@@ -10,8 +10,8 @@ function feed(type: "json" | "html") {
     url: "/feed",
     items: json ? "items" : "article",
     metadata: {
+      title: [{ id: json ? "owner.id" : "h1", name: json ? "owner.name" : "h1", icon: json ? "owner.avatar" : { select: "header img", attr: "src" } }],
       id: json ? "owner.id" : "h1",
-      name: json ? "owner.name" : "h1",
       icon: json ? "owner.avatar" : { select: "header img", attr: "src" },
     },
     fields: { title: json ? "title" : "h2", url: json ? "url" : { select: "a", attr: "href" }, info: {
@@ -62,7 +62,7 @@ describe("source information contract", () => {
     expect(result.metadata?.icon).toBe("https://example.com/owner")
     expect(result.items[0]?.info?.author).toMatchObject({ icon: "https://example.com/alice" })
     expect((result.items[0]?.info?.price as { value: unknown })?.value).toBe(type === "json" ? 0 : "0")
-    expect(feedText(feedInfoParts(result.items[0]?.info))).toBe("Alice · 0 USD")
+    expect(result.items[0]?.info?.price).toEqual({ value: type === "json" ? 0 : "0", text: "0 USD" })
     expect(result).not.toHaveProperty("annotations")
   })
   it("rejects the removed annotation callback instead of retaining two authoring models", () => {
@@ -78,7 +78,7 @@ it.each(["json", "html"] as const)("preserves entity arrays and relative links t
       type,
       url: "/playlist",
       items: json ? "songs" : "article",
-      metadata: { name: json ? "name" : "h1", icon: json ? "cover" : { select: "header img", attr: "src" } },
+      metadata: { title: [{ name: json ? "name" : "h1", icon: json ? "cover" : { select: "header img", attr: "src" } }], icon: json ? "cover" : { select: "header img", attr: "src" } },
       fields: { title: json ? "name" : "h2", url: json ? "url" : { select: ".song", attr: "href" }, info: {
         artists: { items: json ? "artists" : ".artist", fields: {
           id: json ? "id" : { select: "", attr: "data-id" },
@@ -93,8 +93,38 @@ it.each(["json", "html"] as const)("preserves entity arrays and relative links t
   const body = json ? JSON.stringify({ name: "Playlist", cover: "/cover", songs: [{ name: "Song", url: "/song", artists: [{ id: "artist:1", name: "Alice", url: "/alice" }, { id: "artist:2", name: "Bob", url: "/bob" }, { id: "artist:3" }], album: { name: "Album", cover: "/cover" }, count: 0 }] }) : "<header><h1>Playlist</h1><img src=\"/cover\"></header><article><h2>Song</h2><a class=\"song\" href=\"/song\"></a><a class=\"artist\" data-id=\"artist:1\" href=\"/alice\">Alice</a><a class=\"artist\" data-id=\"artist:2\" href=\"/bob\">Bob</a><a class=\"artist\" data-id=\"artist:3\"></a><span class=\"album\">Album<img src=\"/cover\"></span><span class=\"count\">0</span></article>"
   const fetch = createFeedFetch().extend({ fetch: async () => new Response(body) })
   const result = await resolveSource("music", config).feeds.playlist!.loader({}, { fetch, signal: new AbortController().signal })
-  expect(result.metadata).toMatchObject({ name: "Playlist", icon: "https://music.example/cover" })
+  expect(result.metadata).toMatchObject({ title: [{ name: "Playlist", icon: "https://music.example/cover" }], icon: "https://music.example/cover" })
   expect(result.items[0]?.info?.artists).toEqual([{ id: "artist:1", name: "Alice", url: "https://music.example/alice" }, { id: "artist:2", name: "Bob", url: "https://music.example/bob" }])
   expect(result.items[0]?.info?.count).toBe(json ? 0 : "0")
   expect(result.items[0]?.content).toBeUndefined()
+})
+
+it.each(["json", "html"] as const)("preserves ordered title entities through the %s pipeline", async (type) => {
+  const json = type === "json"
+  const source = resolveSource("example", { title: "Example", color: "blue", feeds: { feed: {
+    baseUrl: "https://example.com/",
+    loader: {
+      type,
+      url: "/feed",
+      items: json ? "items" : "article",
+      metadata: { title: [
+        { name: json ? "items[0].author.name" : ".author", url: json ? "items[0].author.url" : { select: ".author", attr: "href" } },
+        { template: "Latest" },
+      ] },
+      fields: {
+        title: [
+          { id: json ? "author.id" : { select: ".author", attr: "data-id" }, name: json ? "author.name" : ".author", url: json ? "author.url" : { select: ".author", attr: "href" }, icon: json ? "author.icon" : { select: "img", attr: "src" } },
+          json ? { select: "title", template: "{{ scope.value }}!" } : { select: "h2", template: "{{ scope.value }}!" },
+        ],
+        url: json ? "url" : { select: ".post", attr: "href" },
+      },
+    },
+  } } }).feeds.feed!
+  const body = json
+    ? JSON.stringify({ items: [{ title: "Post", url: "/post", author: { id: "user:alice", name: "Alice", url: "/alice", icon: "/avatar" } }] })
+    : "<article><a class='author' data-id='user:alice' href='/alice'>Alice</a><img src='/avatar'><h2>Post</h2><a class='post' href='/post'></a></article>"
+  const result = await source.loader({}, { fetch: createFeedFetch().extend({ fetch: async () => new Response(body) }), signal: new AbortController().signal })
+  expect(result.items[0]?.title).toEqual([{ id: "user:alice", name: "Alice", url: "https://example.com/alice", icon: "https://example.com/avatar" }, "Post!"])
+  expect(result.metadata?.title).toEqual([{ name: "Alice", url: "https://example.com/alice" }, "Latest"])
+  expect(feedText(result.items[0]?.title)).toBe("Alice · Post!")
 })

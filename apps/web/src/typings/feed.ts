@@ -1,4 +1,4 @@
-import type { FeedDescriptor, FeedMetadata, FeedTextPart, LiveCardMetadata } from "@newsnext/sdk/models"
+import type { FeedDescriptor, FeedMetadata, LiveCardMetadata } from "@newsnext/sdk/models"
 import type { NewsItem, SemanticPicture } from "@newsnext/shared/types"
 
 export type { FeedDescriptor, NewsItem, SemanticPicture }
@@ -10,7 +10,6 @@ export type { FeedDescriptor, NewsItem, SemanticPicture }
 export type LiveCardViewModel = Omit<FeedDescriptor, "id" | "metadata"> & {
   feedMetadata: FeedMetadata
   metadata: LiveCardMetadata
-  titleParts?: FeedTextPart[]
   id: string
   feedId: string
   boardId: string | null

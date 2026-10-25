@@ -37,8 +37,8 @@ it("daemon executes local Feed pipelines with browser-backed fetch and persists 
       return { status: 200, statusText: "OK", url: "https://example.com/data", headers: [["content-type", "application/json"]], body: Buffer.from(JSON.stringify({ title: "News" })).toString("base64") }
     })
     try {
-      const loaded = await rpcCall(endpoint, "app.action", { name: "feed.load", input: { feedId: "sample:feed" } }) as { result: { items: { title: string }[] } }
-      expect(loaded.result.items[0]!.title).toBe("News")
+      const loaded = await rpcCall(endpoint, "app.action", { name: "feed.load", input: { feedId: "sample:feed" } }) as { result: { items: { title: string[] }[] } }
+      expect(loaded.result.items[0]!.title).toEqual(["News"])
       expect(operations).toStrictEqual(["worker.fetch"])
       await write(join(root, "sources/sample/helper.mjs"), "export const title = \"Changed\"")
       await rpcCall(endpoint, "catalog.reload")
@@ -58,9 +58,9 @@ it("daemon metadata retains local Feed history without a browser", async () => {
     const card = await rpcCall(endpoint, "app.action", { name: "liveCard.create", input: { boardId: boards[0]!.id, feedId: "test:feed", patch: {} } }) as { cardId: string }
     await expect.poll(async () => (await daemon.database.query({ type: "datasets" })).datasets.length, { timeout: 5000 }).toBe(1)
     await expect.poll(async () => (await daemon.database.collectionState()).bindings.size, { timeout: 5000 }).toBe(1)
-    const search = await rpcCall(endpoint, "history.search", { keyword: "模型", limit: 1 }) as { items: { cardId: string, value: { title: string } }[] }
+    const search = await rpcCall(endpoint, "history.search", { keyword: "模型", limit: 1 }) as { items: { cardId: string, value: { title: string[] } }[] }
     expect(search.items[0]!.cardId).toBe(card.cardId)
-    expect(search.items[0]!.value.title).toBe("模型")
+    expect(search.items[0]!.value.title).toEqual(["模型"])
   }, { setup: async (root) => {
     await write(join(root, "sources/test.mjs"), `export default {title: 'Test',color:'slate',feeds: {feed:{loader:{type:'custom',load:async()=>({items:[{title:'模型',url:'https://example.com/a'}]})}}}}`)
   } })

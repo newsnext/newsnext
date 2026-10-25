@@ -1,5 +1,6 @@
-import type { FeedTextPart } from "@newsnext/sdk/models"
+import type { FeedTitle } from "@newsnext/sdk/models"
 import type { ComponentProps, ReactNode } from "react"
+import { feedText } from "@newsnext/sdk/models"
 import { Button } from "@newsnext/ui/components/button"
 import { cn } from "@newsnext/ui/lib/utils"
 import { FeedIcon } from "@/components/card-shell/feed-icon"
@@ -15,8 +16,7 @@ interface CardHeaderProps extends Pick<ComponentProps<typeof FeedIcon>, "onImage
   home?: string
   icon?: string
   sourceTitle: string
-  title?: string
-  titleParts?: FeedTextPart[]
+  title?: string | FeedTitle
   actions: ReactNode
   dragHandleRef?: CardDragHandleRef
 }
@@ -43,13 +43,12 @@ export function CardHeader({
   icon,
   sourceTitle,
   title,
-  titleParts,
   actions,
   dragHandleRef,
   onImageStatusChange,
 }: CardHeaderProps): React.JSX.Element {
-  const displayTitle = title || sourceTitle
-  const { header } = createCardPresentation({ card: { name: displayTitle, titleParts, icon, badge } })
+  const displayTitle = feedText(title) || sourceTitle
+  const { header } = createCardPresentation({ card: { title: typeof title === "string" ? [title] : title?.length ? title : [sourceTitle], icon, badge } })
   const isDraggable = dragHandleRef !== undefined
   const { t } = useI18n()
   return (

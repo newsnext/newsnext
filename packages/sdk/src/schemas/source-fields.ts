@@ -56,7 +56,7 @@ function extractionDefinitions(field: TSchema) {
   ])
   const info = Type.Record(identifier(), Type.Union([infoField, strictObject({ items: Type.String(), fields: entity })]))
   const fields = strictObject({
-    title: Type.Optional(field),
+    title: Type.Optional(Type.Union([field, Type.Array(Type.Union([field, entity]), { minItems: 1 })])),
     url: Type.Optional(field),
     publishedAt: Type.Optional(field),
     info: Type.Optional(info),
@@ -65,7 +65,8 @@ function extractionDefinitions(field: TSchema) {
     content: Type.Optional(strictObject(Object.fromEntries(["text", "html", "markdown", "pictures", "thumbnail"].map(key => [key, Type.Optional(field)])))),
   })
   const metadata = strictObject({
-    ...Object.fromEntries(["id", "name", "icon", "url", "description", "label", "type"].map(key => [key, Type.Optional(field)])),
+    title: fields.properties.title,
+    ...Object.fromEntries(["id", "icon", "url", "description", "type"].map(key => [key, Type.Optional(field)])),
     info: Type.Optional(info),
   })
   return { fields, metadata, infoField }

@@ -111,10 +111,18 @@ Tailwind utilities. Values here are normative; code comments point back here.
 
 ### Feed information allocation
 
-- Source identity describes the platform; collection `id/name/icon/url` describes
+- Source identity describes the platform; collection `id/icon/url` describes
   the stream being followed. Item relationships use the same entity structure.
   Keep entities, entity arrays, plain values and formatted values complete in data.
   Annotation is a display slot, never another collected array.
+- LiveCard and item titles are ordered arrays of text and entity segments. Titles
+  directly declare their text and entities; no name/label composition or public
+  text-part model. Entities participate in information deduplication; array order sets reading order
+  only. Collection identity comes directly from automatic Feed metadata, including
+  when the user renames a card. Plain-text labels are derived at their consumers.
+- Keep collection identity, home URL and icon once in metadata. Collection title
+  segments use plain text; a title entity is needed only for distinct entity facts.
+  Never copy metadata id/url/icon into its own title segments.
 - Reserve the current header, then allocate remaining relationships in Feed order
   to the inline image and annotation. No relationship key such as author/artist/album
   receives special rendering behavior. Detail headers may use the first related

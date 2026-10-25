@@ -6,7 +6,7 @@ function createItem({ publishedAt }: {
   publishedAt?: number
 } = {}): NewsItem {
   return {
-    title: "Item",
+    title: ["Item"],
     url: "https://example.com/item",
     publishedAt,
   }

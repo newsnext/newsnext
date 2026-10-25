@@ -22,17 +22,17 @@ function withTarget(data = createData()): ApplicationData {
 
 describe("application mutations", () => {
   it("persists creation defaults separately from overrides and invalidates them when parameters change", () => {
-    const initialMetadata = { name: "Alice", description: "Discovered profile" }
+    const initialMetadata = { title: [{ name: "Alice" }], description: "Discovered profile" }
     const created = createLiveCardMutation(createData(), {
       boardId: "reading",
       feedId: "test:user",
       source: { color: "blue", title: "Test" },
       initialMetadata,
-      patch: { params: { username: "alice" }, metadata: { title: "My title" } },
+      patch: { params: { username: "alice" }, metadata: { title: ["My title"] } },
     }, dependencies).data
     const restored = normalizeApplicationData(JSON.parse(JSON.stringify(created)))
     expect(restored.liveCards.new?.initialMetadata).toEqual(initialMetadata)
-    expect(restored.liveCards.new?.patch.metadata).toEqual({ title: "My title" })
+    expect(restored.liveCards.new?.patch.metadata).toEqual({ title: ["My title"] })
     const reset = resetLiveCardMetadataMutation(restored, { cardId: "new" }).data
     expect(reset.liveCards.new?.initialMetadata).toEqual(initialMetadata)
     expect(reset.liveCards.new?.patch.metadata).toEqual({})

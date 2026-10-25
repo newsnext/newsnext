@@ -93,7 +93,7 @@ describe("loader defaults and complete validation", () => {
       fetch: createFeedFetch().extend({ fetch: async () => new Response("<article><h2>Old</h2><h3>New</h3><a href=\"/item\">Link</a></article>") }),
       signal: new AbortController().signal,
     })
-    expect(result.items[0]).toMatchObject({ title: "New", url: "https://example.com/item" })
+    expect(result.items[0]).toMatchObject({ title: ["New"], url: "https://example.com/item" })
     expect(input).toEqual(original)
   })
 

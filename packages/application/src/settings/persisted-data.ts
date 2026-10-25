@@ -1,4 +1,4 @@
-import type { FeedMetadata, LiveCardMetadata, LiveCardPatch, SourceIdentity } from "@newsnext/sdk/models"
+import type { FeedMetadata, LiveCardPatch, SourceIdentity } from "@newsnext/sdk/models"
 import type { ApplicationData } from "../application/data"
 import type { LiveWidgetDataScope } from "../board/board"
 import type { PersistedSettings } from "./persisted-settings"
@@ -209,7 +209,7 @@ function normalizeLiveCard(candidate: unknown): (ApplicationData["liveCards"][st
     feedId,
     source: normalizeSourceIdentity(candidate.source, feedId),
     ...(isRecord(candidate.initialMetadata) ? { initialMetadata: candidate.initialMetadata as FeedMetadata } : {}),
-    patch: { ...candidate.patch, ...(isRecord(candidate.patch.metadata) ? { metadata: candidate.patch.metadata as LiveCardMetadata } : {}) },
+    patch: candidate.patch,
     createdAt: candidate.createdAt,
   }
 }

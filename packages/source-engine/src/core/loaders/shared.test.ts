@@ -1,4 +1,5 @@
 import type { NewsItem } from "@newsnext/sdk/models"
+import { feedText } from "@newsnext/sdk/models"
 import { describe, expect, it } from "vitest"
 import {
   isCompleteLoaderFieldGroup,
@@ -22,14 +23,14 @@ describe("loader field groups", () => {
 
 describe("sortLoaderItemsByTimestamp", () => {
   const items: NewsItem[] = [
-    { title: "Middle", url: "https://example.com/middle", publishedAt: 2_000 },
-    { title: "Undated", url: "https://example.com/undated" },
-    { title: "Oldest", url: "https://example.com/oldest", publishedAt: 1_000 },
-    { title: "Newest", url: "https://example.com/newest", publishedAt: 3_000 },
+    { title: ["Middle"], url: "https://example.com/middle", publishedAt: 2_000 },
+    { title: ["Undated"], url: "https://example.com/undated" },
+    { title: ["Oldest"], url: "https://example.com/oldest", publishedAt: 1_000 },
+    { title: ["Newest"], url: "https://example.com/newest", publishedAt: 3_000 },
   ]
 
   it("sorts timestamps newest first with missing timestamps last", () => {
-    expect(sortLoaderItemsByTimestamp([...items], true).map(item => item.title))
+    expect(sortLoaderItemsByTimestamp([...items], true).map(item => feedText(item.title)))
       .toEqual(["Newest", "Middle", "Oldest", "Undated"])
   })
 

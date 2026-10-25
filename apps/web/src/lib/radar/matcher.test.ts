@@ -136,7 +136,7 @@ describe("getRadarSuggestions", () => {
                   value: "{{ source.vars.prefix }}{{ scope.path.topic }}",
                 },
                 metadata: {
-                  name: "{{ source.vars.title }}: {{ scope.params.value }}",
+                  title: [{ name: "{{ source.vars.title }}: {{ scope.params.value }}" }],
                 },
               },
             },
@@ -148,7 +148,7 @@ describe("getRadarSuggestions", () => {
         patch: {
           params: { value: "topic-news" },
           metadata: {
-            name: "Context title: topic-news",
+            title: [{ name: "Context title: topic-news" }],
           },
         },
       },
@@ -168,7 +168,11 @@ describe("getRadarSuggestions", () => {
             },
             patch: {
               metadata: {
-                name: "Feed",
+                title: [{ name: "Feed", icon: {
+                  select: ".profile img",
+                  attr: "src",
+                  transform: "absolute_url",
+                } }],
                 icon: {
                   select: ".profile img",
                   attr: "src",
@@ -199,7 +203,7 @@ describe("getRadarSuggestions", () => {
       {
         patch: {
           metadata: {
-            name: "Feed",
+            title: [{ name: "Feed", icon: "https://example.com/avatar.png" }],
             icon: "https://example.com/avatar.png",
             description: "A personalized news reader · /avatar.png",
           },
@@ -234,9 +238,8 @@ describe("getRadarSuggestions", () => {
                   user: "{{ scope.path.user }}",
                 },
                 metadata: {
-                  name: "Feed",
+                  title: [{ name: "Feed", icon: "/users/{{ scope.params.user }}.png", url: "/users/{{ scope.params.user }}" }, "User {{ scope.params.user }}"],
                   icon: "/users/{{ scope.params.user }}.png",
-                  label: "User {{ scope.params.user }}",
                   description: "Dynamic profile",
                   url: "/users/{{ scope.params.user }}",
                 },
@@ -249,9 +252,8 @@ describe("getRadarSuggestions", () => {
       {
         patch: {
           metadata: {
-            name: "Feed",
+            title: [{ name: "Feed", icon: "https://example.com/users/newsnext.png", url: "https://example.com/users/newsnext" }, "User newsnext"],
             icon: "https://example.com/users/newsnext.png",
-            label: "User newsnext",
             description: "Dynamic profile",
             url: "https://example.com/users/newsnext",
           },
@@ -701,8 +703,7 @@ it("preserves semantic title parts through Radar page extraction", () => {
   const feeds: Parameters<typeof getRadarSuggestions>[1] = [{
     id: "test:composed",
     radar: [{ id: "profile", match: { hosts: ["example.com"], paths: ["/user"] }, patch: { metadata: {
-      name: { select: "h1" },
-      label: "Latest",
+      title: [{ name: { select: "h1" } }, "Latest"],
     } } }],
   }]
   const matcher = createRadarMatcher(feeds)
@@ -711,15 +712,14 @@ it("preserves semantic title parts through Radar page extraction", () => {
   expect(queries).toHaveLength(1)
   const pageSelections = { [getRadarPageQueryKey(queries[0]!)]: "Alice" }
   expect(matcher.getSuggestions({ ...context, pageSelections })[0]?.patch.metadata)
-    .toMatchObject({ name: "Alice", label: "Latest" })
+    .toMatchObject({ title: [{ name: "Alice" }, "Latest"] })
 })
 
 it("rejects Radar title parts without a generated value", () => {
   const feeds = [{
     id: "test:references",
     radar: [{ id: "profile", match: { hosts: ["example.com"], paths: ["/user"] }, patch: { metadata: {
-      name: { template: { field: "author.name" } },
-      label: { template: "Latest" },
+      title: [{ name: { template: { field: "author.name" } } }, { template: "Latest" }],
     } } }],
   }]
   const error = vi.spyOn(console, "error").mockImplementation(() => {})
@@ -730,4 +730,18 @@ it("rejects Radar title parts without a generated value", () => {
   } finally {
     error.mockRestore()
   }
+})
+
+it("extracts ordered automatic title entities from Radar", () => {
+  const [suggestion] = getRadarSuggestions({ url: "https://example.com/alice" }, [{
+    id: "example:user",
+    baseUrl: "https://example.com/",
+    radar: [{ id: "user", match: { hosts: ["example.com"], paths: ["/:user"] }, patch: { metadata: {
+      title: [
+        { id: "user:{{ scope.path.user }}", name: "{{ scope.path.user }}", url: "/{{ scope.path.user }}" },
+        { template: "Latest" },
+      ],
+    } } }],
+  }])
+  expect(suggestion?.patch?.metadata?.title).toEqual([{ id: "user:alice", name: "alice", url: "https://example.com/alice" }, "Latest"])
 })

@@ -8,8 +8,8 @@
   "feeds": {
     "frontpage": {
       "metadata": {
-        "name": "Front Page",
-        "type": "ranking"
+        "type": "ranking",
+        "title": "Front Page"
       },
       "loader": {
         "type": "html",

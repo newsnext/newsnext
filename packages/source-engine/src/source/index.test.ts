@@ -24,7 +24,7 @@ function requireFeed<T>(feed: T | undefined, id: string): T {
 function createFeedConfig(radar: NonNullable<FeedConfig["radar"]>): FeedConfig {
   return {
     metadata: {
-      name: "Test",
+      title: [{ name: "Test" }],
     },
     radar,
     loader: {
@@ -62,7 +62,7 @@ describe("source template vars", () => {
       feeds: {
         latest: {
           metadata: {
-            name: "Feed",
+            title: [{ name: "Feed", icon: "/badge.png", url: "/latest" }],
             icon: "/badge.png",
             url: "/latest",
           },
@@ -82,13 +82,13 @@ describe("source template vars", () => {
 
     expect(latest.baseUrl).toBe("https://example.com/")
     expect(resolveFeedMetadata(latest)).toMatchObject({
-      name: "Feed",
+      title: [{ name: "Feed" }],
       icon: "https://example.com/badge.png",
       url: "https://example.com/latest",
     })
     await expect(latest.loader({}, createLoaderContext())).resolves.toEqual({
       items: [{
-        title: "Item",
+        title: ["Item"],
         url: "https://example.com/items/1",
       }],
     })
@@ -193,7 +193,7 @@ describe("source template vars", () => {
         },
         overridden: {
           metadata: {
-            name: "Override",
+            title: [{ name: "Override" }],
           },
           radar: [],
           loader: {
@@ -233,8 +233,8 @@ describe("source template vars", () => {
         cookies: ["account.example.com"],
       },
       metadata: {
+        title: [{ name: "Override" }],
         url: "https://example.com",
-        name: "Override",
       },
       source: {
         icon: "https://icons.folo.is/example.com",
@@ -253,7 +253,7 @@ describe("source template vars", () => {
       feeds: {
         test: {
           metadata: {
-            name: "Feed",
+            title: [{ name: "Feed", url: "https://example.com/source" }],
             url: "https://example.com/source",
           },
           loader: {
@@ -266,7 +266,7 @@ describe("source template vars", () => {
 
     expect(source.feeds.test).toMatchObject({
       metadata: {
-        name: "Feed",
+        title: [{ name: "Feed", url: "https://example.com/source" }],
         url: "https://example.com/source",
       },
       source: {
@@ -493,7 +493,7 @@ describe("source template vars", () => {
     expect(() => resolveTestFeed({
       ...createFeedConfig([]),
       metadata: {
-        name: "Test",
+        title: [{ name: "Test" }],
         badge: "source-icon",
       },
     } as unknown as FeedConfig)).toThrow(
@@ -503,7 +503,7 @@ describe("source template vars", () => {
     expect(() => resolveTestFeed({
       ...createFeedConfig([]),
       metadata: {
-        name: "Test",
+        title: [{ name: "Test" }],
         color: "red",
       },
     } as unknown as FeedConfig)).toThrow(
@@ -521,11 +521,11 @@ describe("source template vars", () => {
             value: "{{ scope.query.value ?? scope.path.value }}",
           },
           metadata: {
+            title: [{ name: "{{ scope.page.title ?? scope.params.value }}" }],
             description: {
               select: ".bio",
               template: "{{ scope.value }}",
             },
-            name: "{{ scope.page.title ?? scope.params.value }}",
           },
         },
       },
@@ -565,14 +565,14 @@ describe("source template vars", () => {
         match: { hosts: ["example.com"] },
         patch: {
           metadata: {
-            name: {
+            title: [{ name: {
               select: [".page-title", 42],
-            },
+            } }],
           },
         },
       },
     ] as unknown as FeedRadarRule[]))).toThrow(
-      "feeds.test.radar.0.patch.metadata.name",
+      "feeds.test.radar.0.patch.metadata.title",
     )
 
     expect(() => resolveTestFeed(createFeedConfig([
@@ -611,9 +611,8 @@ describe("source template vars", () => {
         match: { hosts: ["example.com"] },
         patch: {
           metadata: {
-            name: "Feed",
+            title: [{ name: "Feed", icon: "https://example.com/badge.png", url: "https://example.com/dynamic" }, "Dynamic title"],
             icon: "https://example.com/badge.png",
-            label: "Dynamic title",
             description: "Dynamic description",
             url: "https://example.com/dynamic",
           },
@@ -670,7 +669,7 @@ describe("source template vars", () => {
     expect(() => resolveTestFeed({
       ...createFeedConfig([]),
       metadata: {
-        name: "Test",
+        title: [{ name: "Test" }],
         category: "social",
       },
     } as unknown as FeedConfig)).toThrow(
@@ -727,7 +726,7 @@ describe("source template vars", () => {
         match: { hosts: ["example.com"] },
         patch: {
           metadata: {
-            name: "{{ source.title }}",
+            title: [{ name: "{{ source.title }}" }],
           },
         },
       },

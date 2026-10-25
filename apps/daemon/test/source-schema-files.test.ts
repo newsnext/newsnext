@@ -46,14 +46,14 @@ describe("modular Source authoring schema", () => {
   const feed = { loader }
   it.each([
     [true, feed],
-    [true, { ...feed, metadata: { name: "Collection", info: { author: { name: "Alice" } } } }],
-    [true, { ...feed, radar: [{ id: "page", match: { hosts: ["example.com"] }, patch: { metadata: { name: { select: "h1", transform: "normalize_whitespace" } } } }] }],
+    [true, { ...feed, metadata: { title: [{ name: "Collection" }], info: { author: { name: "Alice" } } } }],
+    [true, { ...feed, radar: [{ id: "page", match: { hosts: ["example.com"] }, patch: { metadata: { title: [{ name: { select: "h1", transform: "normalize_whitespace" } }] } } }] }],
     [false, { loader: { ...loader, fields: { title: "title" } } }],
     [false, { loader: { ...loader, fields: { ...loader.fields, title: { attr: "href" } } } }],
     [false, { loader: { ...loader, fields: { ...loader.fields, title: { transform: "unknown" } } } }],
     [false, { ...feed, metadata: { info: { author: { icon: "avatar" } } } }],
     [false, { ...feed, params: { limit: { type: "number", title: "Limit", default: "ten" } } }],
-    [false, { ...feed, radar: [{ id: "page", match: { hosts: ["example.com"] }, patch: { metadata: { name: { typo: true } } } }] }],
+    [false, { ...feed, radar: [{ id: "page", match: { hosts: ["example.com"] }, patch: { metadata: { title: [{ name: { typo: true } }] } } }] }],
     [false, { ...feed, requestRules: [{ action: { type: "block" }, condition: { requestDomains: ["example.com"], typo: true } }] }],
   ])("preserves validation across file references: %s %j", (valid, definition) => {
     const source = { title: "Example", color: "blue", feeds: { feed: definition } }

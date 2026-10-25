@@ -1,7 +1,7 @@
 import type { ApplicationData, ApplicationNextLayerLiveWidget, ApplicationNowLayerLiveCard, Board, BoardDeleteInput, FeedDescriptor, FeedMetadata, LiveCard, LiveCardPatch, LiveWidget, LiveWidgetDataScope, LiveWidgetInstallSize, SourceDescriptor } from "../models/index.js"
 import Type from "typebox"
 import { CATEGORY_IDS, COLORS, MIN_WIDGET_WIDTH } from "../models/index.js"
-import { feedMetadataDefinition } from "../schemas/source-metadata.js"
+import { feedMetadataDefinition, feedTitleDefinition } from "../schemas/source-metadata.js"
 import { defineActionContract } from "./definition.js"
 import { BoardIdParam, CardIdParam, EmptyObject, FeedIdParam, Identifier, InsightIdParam, LiveWidgetIdParam, RecordValue, SourceIdParam, stringEnum, TargetBoardIdParam } from "./schema.js"
 
@@ -12,19 +12,19 @@ const BoardConfigurationParams = Type.Object({
   layer: Type.Optional(stringEnum(["now", "next"] as const)),
 }, { additionalProperties: false })
 
-const LiveCardPatchParams = Type.Unsafe<LiveCardPatch>(Type.Object({
-  metadata: Type.Optional(RecordValue),
-  params: Type.Optional(RecordValue),
-}, { additionalProperties: false }))
-
 const FeedMetadataResult = Type.Object(feedMetadataDefinition.properties)
 const LiveCardMetadataResult = Type.Object({
-  title: Type.Optional(Type.String()),
+  title: Type.Optional(feedTitleDefinition),
   badge: Type.Optional(Type.String()),
   desc: Type.Optional(Type.String()),
   home: Type.Optional(Type.String()),
   type: Type.Optional(stringEnum(["list", "ranking"] as const)),
 })
+
+const LiveCardPatchParams = Type.Unsafe<LiveCardPatch>(Type.Object({
+  metadata: Type.Optional(Type.Object(LiveCardMetadataResult.properties, { additionalProperties: false })),
+  params: Type.Optional(RecordValue),
+}, { additionalProperties: false }))
 
 const FeedMetadataParams = Type.Unsafe<FeedMetadata>(Type.Object(
   FeedMetadataResult.properties,

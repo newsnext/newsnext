@@ -12,6 +12,7 @@ import type { Workers } from "./workers.ts"
 import { EventEmitter } from "node:events"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { feedText } from "@newsnext/shared/utils"
 import { localAssetPath } from "./config.ts"
 import { directories, exists, fileHash, readBounded, readJson, safeFile, validId } from "./files.ts"
 import { canonicalJson, fingerprint } from "./identity.ts"
@@ -257,7 +258,7 @@ export class Insights extends EventEmitter {
       for (const item of result.items) {
         const raw = record(item)
         const value = record(raw.value ?? raw)
-        if (typeof value.title !== "string" || !value.title.trim() || (value.url !== undefined && typeof value.url !== "string") || (value.publishedAt !== undefined && (typeof value.publishedAt !== "number" || !Number.isFinite(value.publishedAt)))) throw new Error("Invalid LiveCard item")
+        if (!(typeof value.title === "string" || Array.isArray(value.title)) || !feedText(value.title as Parameters<typeof feedText>[0]).trim() || (value.url !== undefined && typeof value.url !== "string") || (value.publishedAt !== undefined && (typeof value.publishedAt !== "number" || !Number.isFinite(value.publishedAt)))) throw new Error("Invalid LiveCard item")
       }
     }
     if (manifest.view.preset === "word-cloud" && result.rows !== undefined) {

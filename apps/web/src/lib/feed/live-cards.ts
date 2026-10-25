@@ -1,6 +1,6 @@
 import type { FeedMetadata, LiveCard, LiveCardMetadata, LiveCardPatch } from "@newsnext/sdk/models"
 import type { FeedDescriptor, LiveCardViewModel } from "@/typings/feed"
-import { FEED_METADATA_KEYS, feedEntityPart, feedText, feedTextParts, LIVE_CARD_METADATA_KEYS } from "@newsnext/sdk/models"
+import { FEED_METADATA_KEYS, LIVE_CARD_METADATA_KEYS } from "@newsnext/sdk/models"
 import { resolveFeedMetadata } from "@newsnext/source-engine/core"
 import { pick } from "es-toolkit"
 
@@ -66,7 +66,7 @@ export function createFeedPlaceholder(
     id: feedId,
     version: 0,
     capabilities: { cookies: [], network: [] },
-    metadata: { name: feedId },
+    metadata: { title: [feedId] },
     source,
   }
 }
@@ -136,18 +136,15 @@ function mergeFeedMetadata(current: FeedMetadata, incoming: FeedMetadata | undef
 
 /** Keep the collected metadata intact; the view and explicit title override are projections. */
 function projectFeedMetadata(automaticMetadata: FeedMetadata, override?: LiveCardMetadata) {
-  const parts = automaticMetadata.name ? [feedEntityPart({ ...automaticMetadata, name: automaticMetadata.name })] : []
-  // A personal title changes the label, while the collection remains represented.
-  const titleParts = override?.title !== undefined ? [{ ...parts[0], text: override.title }] : [...parts, ...feedTextParts(automaticMetadata.label)]
+  const title = override?.title ?? automaticMetadata.title
   return {
     feedMetadata: automaticMetadata,
     metadata: {
-      title: feedText(titleParts) || undefined,
+      title,
       badge: override?.badge ?? automaticMetadata.icon,
       home: override?.home ?? automaticMetadata.url,
       desc: override?.desc ?? automaticMetadata.description,
       type: override?.type ?? automaticMetadata.type,
     },
-    titleParts,
   }
 }

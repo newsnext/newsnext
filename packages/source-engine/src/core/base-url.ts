@@ -36,6 +36,15 @@ export function resolveFeedMetadataUrls(
   if (baseUrl === undefined) return metadata
 
   const resolved = { ...metadata }
+  if (metadata.title) {
+    resolved.title = metadata.title.map(part => typeof part === "string"
+      ? part
+      : {
+          ...part,
+          ...(part.url ? { url: resolveFeedUrl(part.url, baseUrl) } : {}),
+          ...(part.icon ? { icon: resolveFeedUrl(part.icon, baseUrl) } : {}),
+        })
+  }
   if (metadata.url !== undefined) resolved.url = resolveFeedUrl(metadata.url, baseUrl)
   if (metadata.icon !== undefined) resolved.icon = resolveFeedUrl(metadata.icon, baseUrl)
   Object.assign(resolved, resolveInformationUrls(metadata, baseUrl))
@@ -60,6 +69,13 @@ function resolveNewsItemUrls(item: NewsItem, baseUrl: string): NewsItem {
   const resolved: NewsItem = {
     ...item,
     url: resolveFeedUrl(item.url, baseUrl),
+    title: item.title.map(part => typeof part === "string"
+      ? part
+      : {
+          ...part,
+          ...(part.url ? { url: resolveFeedUrl(part.url, baseUrl) } : {}),
+          ...(part.icon ? { icon: resolveFeedUrl(part.icon, baseUrl) } : {}),
+        }),
   }
 
   Object.assign(resolved, resolveInformationUrls(item, baseUrl))

@@ -37,7 +37,7 @@ it("loads configuration Feeds and resolves popup Radar through its issuing brows
       const response = await post("/api/rpc", { method: "app.radar", params: {} }, auth.token)
       const value = await response.json() as { result: ResolvedRadarSuggestion[] }
       expect(response.status).toBe(200)
-      expect(value.result).toEqual(expect.arrayContaining([expect.objectContaining({ feedId: "sample:user", patch: expect.objectContaining({ params: { user: "example" }, metadata: expect.objectContaining({ name: "Profile title" }) }), feed: expect.objectContaining({ id: "sample:user" }) })]))
+      expect(value.result).toEqual(expect.arrayContaining([expect.objectContaining({ feedId: "sample:user", patch: expect.objectContaining({ params: { user: "example" }, metadata: expect.objectContaining({ title: [{ name: "Profile title" }] }) }), feed: expect.objectContaining({ id: "sample:user" }) })]))
       expect(pageReads).toEqual(["https://example.com/users/example"])
       const boards = await daemon.application.app.action("board.list", {}) as { id: string }[]
       const suggestion = value.result[0]!
@@ -54,15 +54,15 @@ it("loads configuration Feeds and resolves popup Radar through its issuing brows
       const created = (await createdResponse.json() as { result: { cardId: string, liveCard: LiveCard } }).result
       expect(created.liveCard).toMatchObject({
         workerId: "radar-browser",
-        initialMetadata: { name: "Profile title" },
+        initialMetadata: { title: [{ name: "Profile title" }] },
         patch: { params: { user: "example" } },
       })
       expect(created.liveCard.patch.metadata).toBeUndefined()
       const persisted = JSON.parse(await readFile(join(root, "workspace.json"), "utf8"))
       expect(persisted.data.liveCards[created.cardId].initialMetadata).toEqual(suggestion.patch.metadata)
-      const overridden = await daemon.application.app.action("liveCard.configure", { cardId: created.cardId, patch: { metadata: { title: "My feed", badge: "https://example.com/custom.png" } } }) as LiveCard
+      const overridden = await daemon.application.app.action("liveCard.configure", { cardId: created.cardId, patch: { metadata: { title: ["My feed"], badge: "https://example.com/custom.png" } } }) as LiveCard
       expect(overridden.initialMetadata).toEqual(suggestion.patch.metadata)
-      expect(overridden.patch.metadata).toEqual({ title: "My feed", badge: "https://example.com/custom.png" })
+      expect(overridden.patch.metadata).toEqual({ title: ["My feed"], badge: "https://example.com/custom.png" })
     } finally {
       client.peer.destroy()
       other.peer.destroy()
@@ -72,7 +72,7 @@ it("loads configuration Feeds and resolves popup Radar through its issuing brows
     color: "slate",
     feeds: { user: {
       params: { user: { type: "text", title: "User", default: "" } },
-      radar: [{ id: "user", match: { hosts: ["example.com"], paths: ["/users/:user"] }, patch: { params: { user: "{{ scope.path.user }}" }, metadata: { name: { select: "h1" } } } }],
+      radar: [{ id: "user", match: { hosts: ["example.com"], paths: ["/users/:user"] }, patch: { params: { user: "{{ scope.path.user }}" }, metadata: { title: [{ name: { select: "h1" } }] } } }],
       loader: { type: "rss", url: "https://example.com/feed" },
     } },
   }) })
@@ -89,25 +89,25 @@ it("executes configured JavaScript Feed callbacks through browser fetch", async 
     })
     try {
       const result = await daemon.application.app.load("sample:feed")
-      expect(result.result.items[0]).toMatchObject({ title: "Configured callback", url: "https://example.com/item" })
-      expect(result.result.metadata).toEqual({ name: "Alice", label: "Latest" })
+      expect(result.result.items[0]).toMatchObject({ title: ["Configured callback"], url: "https://example.com/item" })
+      expect(result.result.metadata).toEqual({ title: [{ name: "Alice" }, "Latest"] })
       expect(result.result.items[0]?.info).toEqual({ author: { name: "Reposted author" } })
       expect(requests).toHaveLength(1)
       expect(requests[0]).toBe("https://example.com/feed?page=1")
       const app = daemon.application.app
       const boards = await app.action("board.list", {}) as { id: string }[]
-      const { cardId } = await app.action("liveCard.create", { boardId: boards[0]!.id, feedId: "sample:feed", initialMetadata: { name: "Radar owner" }, patch: {} }) as { cardId: string }
+      const { cardId } = await app.action("liveCard.create", { boardId: boards[0]!.id, feedId: "sample:feed", initialMetadata: { title: [{ name: "Radar owner" }] }, patch: {} }) as { cardId: string }
       const loaded = await app.loadCard(cardId, false)
       expect(await app.loadCard(cardId, true)).toEqual(loaded)
       const refreshed = await app.loadCard(cardId, false)
       expect(refreshed!.result.items[0]?.info).toEqual({ author: { name: "Reposted author" } })
       expect(await app.loadCard(cardId, true)).toEqual(refreshed)
-      expect((await app.action("liveCard.get", { cardId }) as LiveCard).initialMetadata).toEqual({ name: "Radar owner" })
+      expect((await app.action("liveCard.get", { cardId }) as LiveCard).initialMetadata).toEqual({ title: [{ name: "Radar owner" }] })
       expect(requests).toHaveLength(1)
     } finally {
       client.peer.destroy()
     }
-  }, { setup: async root => write(join(root, "sources/sample.mjs"), `export default { title: "Sample", color: "slate", defaults: { capabilities: { network: ["example.com"] } }, feeds: { feed: { loader: { type: "custom", load: async (_, ctx) => { const data = await ctx.fetch.get("https://example.com/feed?page=1").json(); return { metadata: { name: "Alice", label: "Latest" }, items: [{ title: data.title, url: "https://example.com/item", info: { author: { name: "Reposted author" } } }] }; } } } } }`) })
+  }, { setup: async root => write(join(root, "sources/sample.mjs"), `export default { title: "Sample", color: "slate", defaults: { capabilities: { network: ["example.com"] } }, feeds: { feed: { loader: { type: "custom", load: async (_, ctx) => { const data = await ctx.fetch.get("https://example.com/feed?page=1").json(); return { metadata: { title: [{ name: "Alice" }, "Latest"] }, items: [{ title: data.title, url: "https://example.com/item", info: { author: { name: "Reposted author" } } }] }; } } } } }`) })
 }, 30000)
 
 it("replaces plugin Sources as a unit when a standalone override exists", async () => {
@@ -153,18 +153,18 @@ it("keeps popup previews, card execution, secrets and history in the creating br
       }
       const tokenOne = await open(one)
       const tokenTwo = await open(two)
-      const preview = (token: string) => action<{ result: { items: { title: string }[] } }>(token, "feed.load", { feedId: "session:feed" })
+      const preview = (token: string) => action<{ result: { items: { title: string[] }[] } }>(token, "feed.load", { feedId: "session:feed" })
       const [previewOne, previewTwo] = await Promise.all([preview(tokenOne), preview(tokenTwo)])
-      expect(previewOne.result.items[0]!.title).toBe("one:one")
-      expect(previewTwo.result.items[0]!.title).toBe("two:two")
+      expect(previewOne.result.items[0]!.title).toEqual(["one:one"])
+      expect(previewTwo.result.items[0]!.title).toEqual(["two:two"])
       const create = (token: string) => action<{ cardId: string }>(token, "liveCard.create", { boardId: boards[0]!.id, feedId: "session:feed", patch: {} })
       const first = await create(tokenOne)
       const second = await create(tokenTwo)
       expect(daemon.application.workers.card(first.cardId).workerId).toBe("one")
       expect(daemon.application.workers.card(second.cardId).workerId).toBe("two")
       // Reading from the other popup must not change the persisted card's browser.
-      const loaded = await action<{ result: { items: { title: string }[] } }>(tokenTwo, "liveCard.load", { cardId: first.cardId })
-      expect(loaded.result.items[0]!.title).toBe("one:one")
+      const loaded = await action<{ result: { items: { title: string[] }[] } }>(tokenTwo, "liveCard.load", { cardId: first.cardId })
+      expect(loaded.result.items[0]!.title).toEqual(["one:one"])
       await eventually(async () => (await daemon.database.datasetCounts()).length === 2)
       expect((await daemon.database.datasetCounts()).map(row => row.workerId).sort()).toEqual(["one", "two"])
       const stored = JSON.parse(await readFile(join(root, "workspace.json"), "utf8")) as { data: { liveCards: Record<string, { workerId: string }> } }
@@ -185,7 +185,7 @@ it("keeps popup previews, card execution, secrets and history in the creating br
         try {
           await restarted.application.app.call("app.clearCaches", {})
           const response = await restarted.application.app.loadCard(first.cardId, false)
-          expect(response!.result.items[0]!.title).toBe("one:one")
+          expect(response!.result.items[0]!.title).toEqual(["one:one"])
         } finally {
           reconnected.peer.destroy()
         }
@@ -202,24 +202,24 @@ it("keeps popup previews, card execution, secrets and history in the creating br
 it("allows local Feed callbacks to replace browser fetch with native fetch", async () => {
   await fixture(async ({ daemon }) => {
     const response = await daemon.application.app.load("native:feed")
-    expect(response.result.items[0]!.title).toBe("Native fetch")
+    expect(response.result.items[0]!.title).toEqual(["Native fetch"])
     expect(daemon.application.workers.clients.size).toBe(0)
   }, { setup: async root => write(join(root, "sources/native.mjs"), `export default { title: "Native", color: "slate", feeds: { feed: { loader: { type: "custom", load: async (_, ctx) => { const fetch = ctx.fetch.extend({ fetch: globalThis.fetch }); const data = await fetch.get('data:application/json,%7B%22title%22%3A%22Native%20fetch%22%7D').json(); return { items: [{ title: data.title, url: "https://example.com/item" }] }; } } } } }`) })
 }, 30000)
 
 it("isolates executable Feed catalogs between daemon instances", async () => {
   const setup = (title: string) => async (root: string) => write(join(root, "sources/sample.mjs"), `export default {
-    title: ${JSON.stringify(title)}, color: "slate", feeds: { feed: { metadata: { name: ${JSON.stringify(title)} },
+    title: ${JSON.stringify(title)}, color: "slate", feeds: { feed: { metadata: { title: [{ name: ${JSON.stringify(title)} }] },
       loader: { type: "custom", load: async () => ({ items: [{ title: ${JSON.stringify(title)}, url: "https://example.com/item" }] }) }
     } }
   }`)
   await fixture(async ({ daemon: first }) => {
     await fixture(async ({ daemon: second }) => {
-      expect(await first.application.app.action("feed.get", { feedId: "sample:feed" })).toMatchObject({ metadata: { name: "First" } })
-      expect(await second.application.app.action("feed.get", { feedId: "sample:feed" })).toMatchObject({ metadata: { name: "Second" } })
+      expect(await first.application.app.action("feed.get", { feedId: "sample:feed" })).toMatchObject({ metadata: { title: [{ name: "First" }] } })
+      expect(await second.application.app.action("feed.get", { feedId: "sample:feed" })).toMatchObject({ metadata: { title: [{ name: "Second" }] } })
     }, { setup: setup("Second") })
-    expect(await first.application.app.action("feed.get", { feedId: "sample:feed" })).toMatchObject({ metadata: { name: "First" } })
-    expect((await first.application.app.load("sample:feed")).result.items[0]).toMatchObject({ title: "First" })
+    expect(await first.application.app.action("feed.get", { feedId: "sample:feed" })).toMatchObject({ metadata: { title: [{ name: "First" }] } })
+    expect((await first.application.app.load("sample:feed")).result.items[0]).toMatchObject({ title: ["First"] })
   }, { setup: setup("First") })
 })
 
@@ -262,7 +262,7 @@ it("cancels local Feed callbacks and permits a fresh execution afterwards", asyn
       controller.abort(new Error("Cancelled Feed"))
       await rejected
       release?.()
-      expect((await daemon.application.app.load("cancel:feed")).result.items[0]).toMatchObject({ title: "Recovered" })
+      expect((await daemon.application.app.load("cancel:feed")).result.items[0]).toMatchObject({ title: ["Recovered"] })
       expect(requests).toBe(2)
     } finally {
       release?.()

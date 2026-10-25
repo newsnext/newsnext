@@ -1,10 +1,10 @@
-import type { FeedDescriptor, FeedMetadata } from "@newsnext/sdk/models"
+import type { FeedDescriptor, FeedMetadata, FeedMetadataInput } from "@newsnext/sdk/models"
 import { resolveFeedMetadataUrls } from "./base-url"
 import { normalizeInformation } from "./information"
 import { parseFeedParamValue, validateFeedParamValue } from "./params"
 import { compileFeedTemplateValue, createFeedTemplateScope } from "./template"
 
-type MetadataDefinition = Pick<FeedDescriptor, "baseUrl" | "vars" | "params"> & { metadata?: FeedMetadata }
+type MetadataDefinition = Pick<FeedDescriptor, "baseUrl" | "vars" | "params"> & { metadata?: FeedMetadataInput }
 
 /** Resolve definition defaults once; page/response facts and user overrides remain literal values. */
 export function compileFeedMetadata(feed: MetadataDefinition, location = "feed.metadata") {

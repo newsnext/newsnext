@@ -10,13 +10,13 @@ import { md5, parseHtml } from "@newsnext/sdk/source"
 import { createClient as createWidgetClient } from "@newsnext/sdk/widget"
 
 const params = { user: { type: "text", title: "User", default: "" } } as const
-const feed: FeedConfig<typeof params> = { params, loader: { type: "custom", load: async (params, context) => {
+const feed: FeedConfig<typeof params> = { params, metadata: { title: "{{ scope.params.user }}" }, loader: { type: "custom", load: async (params, context) => {
   const user: string = params.user.toLowerCase()
   const signal: AbortSignal = context.signal
-  return { items: [{ title: user + signal.aborted, url: "https://example.com/item" }] }
+  return { metadata: { title: user }, items: [{ title: user + signal.aborted, url: "https://example.com/item" }] }
 } } }
-const metadata: FeedMetadata = { id: "test:playlist:1", name: "Playlist", icon: "/cover" }
-const song: NewsItem = { title: "Song", url: "/song", info: { artists: [{ id: "test:artist:1", name: "Alice" }, { name: "Bob" }], album: { name: "Album", icon: "/cover" }, price: { value: 0, text: "$0" }, available: false } }
+const metadata: FeedMetadata = { title: ["Playlist"], id: "test:playlist:1", icon: "/cover" }
+const song: NewsItem = { title: ["Song"], url: "/song", info: { artists: [{ id: "test:artist:1", name: "Alice" }, { name: "Bob" }], album: { name: "Album", icon: "/cover" }, price: { value: 0, text: "$0" }, available: false } }
 const jsonFeed: FeedConfig = { metadata, loader: { type: "json", url: "https://example.com/playlist", items: "tracks", fields: { title: "name", url: "url", info: { artists: { items: "artists", fields: { name: "name", url: "url" } } } } } }
 const source: SourceConfig = { title: "Test", color: "slate", feeds: { feed } }
 const inheritedSource: SourceConfig = {

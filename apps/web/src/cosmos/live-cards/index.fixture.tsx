@@ -1,7 +1,6 @@
 import type { Color } from "@newsnext/shared/types"
 /* eslint-disable react-refresh/only-export-components */
 import type { LiveCardViewModel, NewsItem } from "@/typings/feed"
-import { feedText } from "@newsnext/sdk/models"
 import { COLORS } from "@newsnext/shared/constants"
 import { Button } from "@newsnext/ui/components/button"
 import { cn } from "@newsnext/ui/lib/utils"
@@ -20,7 +19,7 @@ export const SAMPLE_SOURCE: LiveCardViewModel = {
   },
   feedMetadata: {},
   metadata: {
-    title: "Design Dispatch",
+    title: ["Design Dispatch"],
     desc: "Product, interface, and design-system updates",
     home: "https://reactcosmos.org",
   },
@@ -63,7 +62,7 @@ export const SAMPLE_SOURCE: LiveCardViewModel = {
 }
 const RANKING_ITEMS: NewsItem[] = [
   {
-    title: "Designing UI states that are easy to verify",
+    title: ["Designing UI states that are easy to verify"],
     url: "https://example.com/designing-ui-states",
     content: {
       text: [
@@ -83,7 +82,7 @@ const RANKING_ITEMS: NewsItem[] = [
     },
   },
   {
-    title: "A component API that stays flexible",
+    title: ["A component API that stays flexible"],
     url: "https://example.com/component-api",
     content: { text: "Composition patterns that keep component APIs adaptable without pushing complexity onto callers." },
     info: {
@@ -91,7 +90,7 @@ const RANKING_ITEMS: NewsItem[] = [
     },
   },
   {
-    title: "What makes a useful visual fixture?",
+    title: ["What makes a useful visual fixture?"],
     url: "https://example.com/visual-fixtures",
     content: { text: "Build fixtures around meaningful product states so visual regressions are quick to understand." },
     info: {
@@ -99,12 +98,12 @@ const RANKING_ITEMS: NewsItem[] = [
     },
   },
   {
-    title: "Color systems for light and dark themes",
+    title: ["Color systems for light and dark themes"],
     url: "https://example.com/color-systems",
     content: { text: "Use semantic roles and perceptual contrast to keep a palette coherent across appearance modes." },
   },
   {
-    title: "Motion that clarifies interface state",
+    title: ["Motion that clarifies interface state"],
     url: "https://example.com/interface-motion",
     content: { text: "Motion should explain where content came from, where it went, and what changed." },
   },
@@ -133,7 +132,7 @@ function createColorFeed(color: Color): LiveCardViewModel {
     },
     metadata: {
       ...SAMPLE_SOURCE.metadata,
-      title: `${label} Dispatch`,
+      title: [`${label} Dispatch`],
     },
   }
 }
@@ -192,7 +191,7 @@ function LiveCardBackFixture() {
         onSaveFeedMeta={(metadata) => {
           setSource(current => ({
             ...current,
-            metadata: { ...current.metadata, ...metadata, title: feedText(metadata.title ?? current.metadata.title) },
+            metadata: { ...current.metadata, ...metadata, title: metadata.title ?? current.metadata.title },
           }))
         }}
         onFlip={() => undefined}
@@ -205,7 +204,7 @@ function RankingCardFixture() {
 }
 function createFreshStory(fresh: number): NewsItem {
   return {
-    title: `Fresh story ${fresh}`,
+    title: [`Fresh story ${fresh}`],
     url: `https://example.com/fresh-story-${fresh}`,
     content: { text: "Prepended by the simulated refresh; it climbs in with a +N badge." },
   }

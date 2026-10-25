@@ -1,5 +1,5 @@
 export const DEFAULT_FAVICON_URL_TEMPLATE = "https://favicon.im/{hostname}?larger=true"
-export { feedEntityIdentity, feedEntityPart, feedInfoParts } from "./information"
+export { feedEntityIdentity } from "./information"
 export { informationFieldEntries } from "./information-fields"
 
 export function getFavicon(

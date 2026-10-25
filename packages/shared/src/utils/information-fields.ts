@@ -3,6 +3,11 @@ const blockedKeys = new Set(["__proto__", "constructor", "prototype"])
 /** Only structural entity/value groups are traversed; extraction leaves stay opaque. */
 export function informationFieldEntries<T>(key: string, value: unknown): { path: string[], field: T }[] {
   if (value === undefined) return []
+  if (key === "title" && Array.isArray(value)) {
+    return value.flatMap((part, index) => part && typeof part === "object" && "name" in part
+      ? Object.entries(part).filter(([, leaf]) => leaf !== undefined).map(([name, field]) => ({ path: [key, String(index), name], field: field as T }))
+      : [{ path: [key, String(index)], field: part as T }])
+  }
   if (!["info", "stats", "mark", "content"].includes(key)) return [{ path: [key], field: value as T }]
   return Object.entries(value as object).flatMap(([name, field]) => {
     if (blockedKeys.has(name)) throw new TypeError(`Invalid information key: ${name}`)

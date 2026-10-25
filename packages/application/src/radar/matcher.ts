@@ -418,7 +418,7 @@ function compileRadarRule(feedRule: FeedRuleSpec, rule: FeedRadarRule): Compiled
     const metadata = Object.fromEntries(
       Object.entries(rule.patch?.metadata ?? {}).flatMap(([key, field]) => {
         if (field === undefined) return []
-        if (key === "info") return informationFieldEntries<HtmlField>(key, field).map(({ path, field }) => [path.join("."), compileRadarField(field, `${templateLocation}.metadata.${path.join(".")}`)])
+        if (key === "info" || key === "title") return informationFieldEntries<HtmlField>(key, field).map(({ path, field }) => [path.join("."), compileRadarField(field, `${templateLocation}.metadata.${path.join(".")}`)])
         return [[key, compileRadarField(field as HtmlField, `${templateLocation}.metadata.${key}`)]]
       }),
     )
@@ -533,9 +533,11 @@ function resolveMetaPatch(
     if (key === "icon" || key === "url" || key.endsWith(".icon") || key.endsWith(".url")) value = resolveFeedUrl(String(value), context.source.baseUrl)
     const path = key.split(".")
     let target = metadata as Record<string, unknown>
-    for (const part of path.slice(0, -1)) target = (target[part] ??= {}) as Record<string, unknown>
+    for (const [index, part] of path.slice(0, -1).entries()) target = (target[part] ??= index === 0 && part === "title" ? [] : {}) as Record<string, unknown>
     target[path.at(-1)!] = value
   }
+  if (typeof metadata.title === "string") metadata.title = [metadata.title]
+  if (metadata.title) metadata.title = metadata.title.filter(part => typeof part === "string" ? part.trim() : part?.name)
   for (const [key, field] of Object.entries(rule.rule.patch?.metadata?.info ?? {})) {
     const entry = metadata.info?.[key]
     if (!field || typeof field !== "object") continue

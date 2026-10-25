@@ -31,7 +31,7 @@ export function validateRadarRules(
       }
       if (field === undefined) continue
       const fieldLocation = `${patchLocation}.metadata.${key}`
-      if (key === "info") {
+      if (key === "info" || key === "title") {
         for (const entry of informationFieldEntries<unknown>(key, field)) {
           if (typeof entry.field === "string") compileFeedTemplate(entry.field, { location: `${patchLocation}.metadata.${entry.path.join(".")}`, slot: "radarMetadata" })
           else validateRadarHtmlField(entry.field, `${patchLocation}.metadata.${entry.path.join(".")}`)

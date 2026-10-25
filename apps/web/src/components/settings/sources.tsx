@@ -1,4 +1,5 @@
 import type { FeedDescriptor } from "@/typings/feed"
+import { feedText } from "@newsnext/sdk/models"
 import { resolveFeedMetadata } from "@newsnext/source-engine/core"
 import { Button } from "@newsnext/ui/components/button"
 import { Input } from "@newsnext/ui/components/input"
@@ -26,7 +27,7 @@ export function FeedsSettings(): React.JSX.Element {
     ? availableFeeds.filter(feed => [
         feed.id,
         feed.source.title,
-        feed.metadata.name,
+        feedText(feed.metadata.title),
         feed.metadata.icon,
         feed.metadata.description,
       ].some(value => value?.toLowerCase().includes(query)))
@@ -86,7 +87,7 @@ export function FeedsSettings(): React.JSX.Element {
 
 function FeedRow({ feed }: { feed: FeedDescriptor }): React.JSX.Element {
   const icon = useFeedIcon(feed)
-  const title = feed.metadata.name || feed.source.title
+  const title = feedText(feed.metadata.title) || feed.source.title
 
   return (
     <li className="flex min-w-0 gap-3 px-2.5 py-3">
@@ -94,7 +95,6 @@ function FeedRow({ feed }: { feed: FeedDescriptor }): React.JSX.Element {
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
           <span className="wrap-anywhere font-medium">{title}</span>
-          {feed.metadata.label && <span className="text-xs text-muted-foreground">{feed.metadata.label}</span>}
         </div>
         {title !== feed.source.title && <p className="text-xs text-muted-foreground">{feed.source.title}</p>}
         {feed.metadata.description && <p className="wrap-anywhere text-xs text-muted-foreground">{feed.metadata.description}</p>}

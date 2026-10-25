@@ -18,14 +18,14 @@ export default {
   defaults: { baseUrl: "https://example.com/" },
   feeds: {
     latest: {
-      metadata: { name: "Latest" },
+      metadata: { title: "Latest" },
       loader: {
         type: "json",
         url: "/articles",
         items: "data.items",
         metadata: {
           id: "feed.id",
-          name: "feed.name",
+          title: "feed.name",
           icon: "feed.image",
           url: "feed.url",
         },
@@ -38,16 +38,28 @@ export default {
 
 Source `title/icon/color/category` describe the platform. `metadata`
 describes the actual account, playlist, repository, topic or feed. It owns
-`id/name/icon/url`, optional `description`, `label`, supplementary `info`, and
-`type: "list" | "ranking"`. A label such as "Issues" or "Latest" is separate
-from the entity name; never concatenate identity into a title string.
+`id/icon/url`, an ordered `title` array, optional `description`, supplementary
+`info`, and `type: "list" | "ranking"`. Titles contain plain text and entities
+`{ id?, name, icon?, url? }`. A variant such as "Issues" or "Latest" is another
+text segment. A text-only segment is a string, such as `"Hottest"`; use an entity
+object when it carries identity, a link or an image. A single text title may be
+written as `title: "Hottest"`; Source resolution and collection normalize it to
+`["Hottest"]`. Descriptors and collected data always contain title arrays. There are no separate metadata
+name or label fields. Keep the collection URL, ID and icon in metadata once;
+do not repeat them in a title entity that represents that same collection.
+Keep a base title and filter labels as separate segments, for example
+`["排行榜", label === "全部" ? "" : label]`. Empty segments are omitted by
+normalization; do not join a label into the base title or wrap a single label
+in an array just to call `filter().join()`.
 
 Feed `metadata` is the shared collection default. String leaves may interpolate
 `scope.params` and `source.vars`; fixed values must hold for every parameter value.
-Names, labels and canonical URLs derived only from parameters belong here once.
+Title segments and canonical URLs derived only from parameters belong here once.
 Radar supplies page facts and the loader supplies response facts as information
 becomes available. Neither needs to repeat the shared defaults.
-Missing fields retain earlier defaults; a failed request retains the last
+Missing fields retain earlier defaults. A supplied title replaces the complete
+array, so include its variant segments when a loader or Radar replaces a name.
+A failed request retains the last
 successful result. Never infer collection ownership from the first item or a
 repost author. Use an upstream collection response, explicitly matched account
 information, or known parameters. Do not make an extra request just for a name.
@@ -56,8 +68,7 @@ For example, repository identity and the feed variant can be shared:
 
 ```js
 metadata: {
-  name: "{{ scope.params.owner }}/{{ scope.params.repo }}",
-  label: "Issues",
+  title: ["{{ scope.params.owner }}/{{ scope.params.repo }}", "Issues"],
   url: "/{{ scope.params.owner | url_path }}/{{ scope.params.repo | url_path }}/issues",
 },
 ```
@@ -70,7 +81,7 @@ returned by Radar, loaders or users are literal facts and are never interpolated
 
 ## Item information
 
-Every item has a non-empty `title` and `url`. `publishedAt` uses milliseconds;
+Every normalized item has a non-empty `title` array and `url`. `publishedAt` uses milliseconds;
 `stats`, exceptional `mark`, and `content` keep their domain-specific fields.
 Supplementary `info` keys belong to the Feed, with entry order determining
 presentation priority. No relationship name has special rendering behavior.
@@ -79,12 +90,12 @@ presentation priority. No relationship name has special rendering behavior.
 return {
   metadata: {
     id: `netease:playlist:${playlist.id}`,
-    name: playlist.name,
+    title: playlist.name,
     icon: playlist.cover,
     url: playlist.url,
   },
   items: songs.map(song => ({
-    title: song.name,
+    title: [song.name],
     url: song.url,
     info: {
       artists: song.artists.map(artist => ({

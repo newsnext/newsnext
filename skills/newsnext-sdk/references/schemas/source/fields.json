@@ -274,7 +274,43 @@
       "type": "object",
       "properties": {
         "title": {
-          "$ref": "#/$defs/jsonField"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/jsonField"
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/jsonField"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "name"
+                    ],
+                    "properties": {
+                      "id": {
+                        "$ref": "#/$defs/jsonField"
+                      },
+                      "name": {
+                        "$ref": "#/$defs/jsonField"
+                      },
+                      "icon": {
+                        "$ref": "#/$defs/jsonField"
+                      },
+                      "url": {
+                        "$ref": "#/$defs/jsonField"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "minItems": 1
+            }
+          ]
         },
         "url": {
           "$ref": "#/$defs/jsonField"
@@ -435,7 +471,43 @@
       "type": "object",
       "properties": {
         "title": {
-          "$ref": "#/$defs/htmlField"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/htmlField"
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/htmlField"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "name"
+                    ],
+                    "properties": {
+                      "id": {
+                        "$ref": "#/$defs/htmlField"
+                      },
+                      "name": {
+                        "$ref": "#/$defs/htmlField"
+                      },
+                      "icon": {
+                        "$ref": "#/$defs/htmlField"
+                      },
+                      "url": {
+                        "$ref": "#/$defs/htmlField"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "minItems": 1
+            }
+          ]
         },
         "url": {
           "$ref": "#/$defs/htmlField"

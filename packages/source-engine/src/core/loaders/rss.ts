@@ -1,4 +1,4 @@
-import type { FeedEntityInput, FeedLoaderOutput, FeedLoaderResult, FeedMetadata, NewsItemInput } from "@newsnext/sdk/models"
+import type { FeedEntityInput, FeedLoaderOutput, FeedLoaderResult, FeedMetadataInput, NewsItemInput } from "@newsnext/sdk/models"
 import type { LoaderContext } from "@newsnext/source-engine/types"
 import { load } from "cheerio/slim"
 import { decodeHTMLStrict } from "entities"
@@ -67,7 +67,7 @@ function parseXmlFeed(data: string): FeedLoaderOutput | undefined {
     icon: readXmlImageUrl(channel.image),
     description: readXmlOptionalText(channel.description ?? channel.subtitle),
     url: home,
-    name: readXmlOptionalText(channel.title),
+    title: readXmlOptionalText(channel.title),
   })
 }
 
@@ -119,7 +119,7 @@ function parseJsonFeed(data: string): FeedLoaderOutput | undefined {
     icon: readString(feed.icon) || readString(feed.favicon),
     description: readString(feed.description),
     url: home,
-    name: title,
+    title,
   })
 }
 
@@ -192,7 +192,7 @@ function deriveTitle(value: string): string {
 
 function createParsedFeed(
   parsedItems: ParsedFeedItem[],
-  metadata: FeedMetadata,
+  metadata: FeedMetadataInput,
 ): FeedLoaderOutput {
   // WHY: only re-sort when the feed is already update-ordered; blindly sorting by publishedAt would scramble curated feed order.
   const orderedByUpdateTime = parsedItems.every((entry, index) => (

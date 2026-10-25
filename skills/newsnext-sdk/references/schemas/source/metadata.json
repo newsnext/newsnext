@@ -5,10 +5,45 @@
     "feedMetadata": {
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string"
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "name"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "url": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          ]
         },
-        "name": {
+        "id": {
           "type": "string"
         },
         "icon": {
@@ -18,9 +53,6 @@
           "type": "string"
         },
         "description": {
-          "type": "string"
-        },
-        "label": {
           "type": "string"
         },
         "info": {
@@ -136,10 +168,46 @@
     "jsonMetadataFields": {
       "type": "object",
       "properties": {
-        "id": {
-          "$ref": "fields.json#/$defs/jsonField"
+        "title": {
+          "anyOf": [
+            {
+              "$ref": "fields.json#/$defs/jsonField"
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "fields.json#/$defs/jsonField"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "name"
+                    ],
+                    "properties": {
+                      "id": {
+                        "$ref": "fields.json#/$defs/jsonField"
+                      },
+                      "name": {
+                        "$ref": "fields.json#/$defs/jsonField"
+                      },
+                      "icon": {
+                        "$ref": "fields.json#/$defs/jsonField"
+                      },
+                      "url": {
+                        "$ref": "fields.json#/$defs/jsonField"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "minItems": 1
+            }
+          ]
         },
-        "name": {
+        "id": {
           "$ref": "fields.json#/$defs/jsonField"
         },
         "icon": {
@@ -149,9 +217,6 @@
           "$ref": "fields.json#/$defs/jsonField"
         },
         "description": {
-          "$ref": "fields.json#/$defs/jsonField"
-        },
-        "label": {
           "$ref": "fields.json#/$defs/jsonField"
         },
         "type": {
@@ -252,10 +317,46 @@
     "htmlMetadataFields": {
       "type": "object",
       "properties": {
-        "id": {
-          "$ref": "fields.json#/$defs/htmlField"
+        "title": {
+          "anyOf": [
+            {
+              "$ref": "fields.json#/$defs/htmlField"
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "fields.json#/$defs/htmlField"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "name"
+                    ],
+                    "properties": {
+                      "id": {
+                        "$ref": "fields.json#/$defs/htmlField"
+                      },
+                      "name": {
+                        "$ref": "fields.json#/$defs/htmlField"
+                      },
+                      "icon": {
+                        "$ref": "fields.json#/$defs/htmlField"
+                      },
+                      "url": {
+                        "$ref": "fields.json#/$defs/htmlField"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "minItems": 1
+            }
+          ]
         },
-        "name": {
+        "id": {
           "$ref": "fields.json#/$defs/htmlField"
         },
         "icon": {
@@ -265,9 +366,6 @@
           "$ref": "fields.json#/$defs/htmlField"
         },
         "description": {
-          "$ref": "fields.json#/$defs/htmlField"
-        },
-        "label": {
           "$ref": "fields.json#/$defs/htmlField"
         },
         "type": {
@@ -368,10 +466,46 @@
     "radarMetadataFields": {
       "type": "object",
       "properties": {
-        "id": {
-          "$ref": "fields.json#/$defs/htmlField"
+        "title": {
+          "anyOf": [
+            {
+              "$ref": "fields.json#/$defs/htmlField"
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "fields.json#/$defs/htmlField"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "name"
+                    ],
+                    "properties": {
+                      "id": {
+                        "$ref": "fields.json#/$defs/htmlField"
+                      },
+                      "name": {
+                        "$ref": "fields.json#/$defs/htmlField"
+                      },
+                      "icon": {
+                        "$ref": "fields.json#/$defs/htmlField"
+                      },
+                      "url": {
+                        "$ref": "fields.json#/$defs/htmlField"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "minItems": 1
+            }
+          ]
         },
-        "name": {
+        "id": {
           "$ref": "fields.json#/$defs/htmlField"
         },
         "icon": {
@@ -381,9 +515,6 @@
           "$ref": "fields.json#/$defs/htmlField"
         },
         "description": {
-          "$ref": "fields.json#/$defs/htmlField"
-        },
-        "label": {
           "$ref": "fields.json#/$defs/htmlField"
         },
         "type": {

@@ -1,14 +1,7 @@
-import type { FeedText, FeedTextPart } from "../typings/text"
+import type { FeedTitle } from "../typings/text"
 
-export function feedTextParts(value: FeedText | undefined): FeedTextPart[] {
+/** Derive readable text at text-only boundaries; keep title segments intact in data. */
+export function feedText(value: FeedTitle | string | undefined): string {
   const parts = typeof value === "string" ? [value] : value ?? []
-  return parts.flatMap((part) => {
-    const entry = typeof part === "string" ? { text: part } : part
-    const text = entry.text.trim()
-    return text ? [{ ...entry, text }] : []
-  })
-}
-
-export function feedText(value: FeedText | undefined): string {
-  return feedTextParts(value).map(part => part.text).join(" · ")
+  return parts.map(part => (typeof part === "string" ? part : part.name).trim()).filter(Boolean).join(" · ")
 }

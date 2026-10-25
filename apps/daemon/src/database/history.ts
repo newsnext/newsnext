@@ -2,6 +2,7 @@ import type { SQL } from "drizzle-orm"
 import type { Json, JsonObject } from "../identity.ts"
 import type { Orm } from "./connection.ts"
 import { Buffer } from "node:buffer"
+import { feedText } from "@newsnext/shared/utils"
 import { and, asc, desc, eq, gt, gte, lt, lte, or, sql } from "drizzle-orm"
 import { canonicalJson, createId, feedRequestKey, fingerprint, fingerprintStoredJson, safeInteger, serializeJson, storedJsonFields } from "../identity.ts"
 import * as t from "./tables.ts"
@@ -191,7 +192,7 @@ export function retainFeedLoad(db: Orm, workerId: string, load: RetainedLoad): b
       metricIds.push([index + 1, metric!.id])
     }
     const published = publicationTime(value.publishedAt)
-    db.insert(t.searchItems).values({ logicalStreamKey, url, titleFolded: typeof value.title === "string" ? value.title.toLowerCase() : "", textFolded: foldText(value), publishedAt: published, observedAt, valueJson: serializeJson(value) }).onConflictDoUpdate({ target: [t.searchItems.logicalStreamKey, t.searchItems.url], set: { titleFolded: sql`excluded.title_folded`, textFolded: sql`excluded.text_folded`, publishedAt: sql`excluded.published_at`, observedAt: sql`excluded.observed_at`, valueJson: sql`excluded.value_json` }, setWhere: sql`excluded.observed_at > ${t.searchItems.observedAt}` }).run()
+    db.insert(t.searchItems).values({ logicalStreamKey, url, titleFolded: feedText(value.title as Parameters<typeof feedText>[0]).toLowerCase(), textFolded: foldText(value), publishedAt: published, observedAt, valueJson: serializeJson(value) }).onConflictDoUpdate({ target: [t.searchItems.logicalStreamKey, t.searchItems.url], set: { titleFolded: sql`excluded.title_folded`, textFolded: sql`excluded.text_folded`, publishedAt: sql`excluded.published_at`, observedAt: sql`excluded.observed_at`, valueJson: sql`excluded.value_json` }, setWhere: sql`excluded.observed_at > ${t.searchItems.observedAt}` }).run()
   }
   const snapshotHash = fingerprint("history-snapshot", contentIds)
   let snapshot = db.select({ id: t.snapshots.id }).from(t.snapshots).where(eq(t.snapshots.fingerprint, snapshotHash)).get()

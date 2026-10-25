@@ -1,3 +1,4 @@
+import type { FeedTitle } from "@newsnext/shared/types"
 import type { CardMetadata } from "./card.js"
 import type { FeedMetadata, FeedPresentationType } from "./feed.js"
 import type { SourceIdentity } from "./source.js"
@@ -17,7 +18,8 @@ export interface LiveCard {
 }
 
 /** Explicit presentation overrides; Feed identity stays in the automatic metadata. */
-export interface LiveCardMetadata extends Omit<CardMetadata, "color"> {
+export interface LiveCardMetadata extends Omit<CardMetadata, "color" | "title"> {
+  title?: FeedTitle
   type?: FeedPresentationType
 }
 export const LIVE_CARD_METADATA_KEYS = ["title", "badge", "desc", "home", "type"] as const satisfies readonly (keyof LiveCardMetadata)[]

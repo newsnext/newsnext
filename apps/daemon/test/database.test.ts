@@ -343,3 +343,13 @@ it("rejects unsupported schema versions without changing history or retaining it
     expect(await readFile(path)).toStrictEqual(before)
   }
 })
+
+it("indexes readable title segments and retains their entity facts", async ({ db }) => {
+  const title = [{ id: "package:vue", name: "Vue", url: "https://vuejs.org/" }, "3.6 released"]
+  await db.retain("worker", retained(1000, [{ url: "release", title }]))
+  for (const keyword of ["vue", "3.6 released", "vue · 3.6"]) {
+    const result = await db.search(searchCards([{}]), { keyword, limit: 10 })
+    expect(result.items[0]?.value.title).toEqual(title)
+  }
+  expect((await db.search(searchCards([{}]), { keyword: "package:vue", limit: 10 })).items).toHaveLength(0)
+})

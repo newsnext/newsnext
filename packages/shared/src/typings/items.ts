@@ -1,3 +1,4 @@
+import type { FeedTitle } from "./text"
 import type { MaybeArray } from "./util.ts"
 
 export interface SemanticPicture {
@@ -45,7 +46,7 @@ export interface NewsItemContent {
 export interface NewsItem {
   info?: FeedInfo
   /** Title of the news item. */
-  title: string
+  title: FeedTitle
   /** URL of the news item, used as its unique identifier. */
   url: string
   /** Original publication time in milliseconds. */
@@ -65,7 +66,8 @@ export type FeedInfoInput = Record<string, FeedInfoValue | FeedEntityInput | Fee
   | null | undefined>
 
 export interface NewsItemInput {
-  title: string
+  /** Plain-text collector shorthand is normalized to a one-segment title. */
+  title: FeedTitle | string
   url: string
   publishedAt?: OptionalValue<number>
   info?: OptionalValue<FeedInfoInput>

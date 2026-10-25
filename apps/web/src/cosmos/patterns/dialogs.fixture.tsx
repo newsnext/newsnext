@@ -56,7 +56,7 @@ function createSearchFeed({
       color,
     },
     feedMetadata: {},
-    metadata: { title },
+    metadata: { title: [title] },
     capabilities: { network: [], cookies: [] },
     version: 1,
   }

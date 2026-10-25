@@ -83,11 +83,11 @@ try {
   })
   const boards = await rpcCall(endpoint, "app.action", { name: "board.list", input: {} }) as { id: string }[]
   const card = await rpcCall(endpoint, "app.action", { name: "liveCard.create", input: { boardId: boards[0]!.id, feedId: "demo:feed", patch: {} } }) as { cardId: string }
-  const source = await rpcCall(endpoint, "app.action", { name: "liveCard.load", input: { cardId: card.cardId } }) as { result: { items: { title: string }[] } }
-  assert.equal(source.result.items[0]!.title, "Compiled browser fetch")
+  const source = await rpcCall(endpoint, "app.action", { name: "liveCard.load", input: { cardId: card.cardId } }) as { result: { items: { title: string[] }[] } }
+  assert.deepEqual(source.result.items[0]!.title, ["Compiled browser fetch"])
   await eventually(async () => {
-    const page = await rpcCall(endpoint, "history.search", { keyword: "Compiled browser", limit: 1 }) as { items: { value: { title: string } }[] }
-    return page.items[0]?.value.title === "Compiled browser fetch"
+    const page = await rpcCall(endpoint, "history.search", { keyword: "Compiled browser", limit: 1 }) as { items: { value: { title: string[] } }[] }
+    return page.items[0]?.value.title[0] === "Compiled browser fetch"
   })
   worker.peer.destroy()
   worker = undefined

@@ -14,7 +14,7 @@ describe("resolveJsonMetadata", () => {
     expect(resolveJsonMetadata(json, {
       description: "result.description",
       url: "result.homeUrl",
-      name: "result.name",
+      title: [{ name: "result.name" }],
       info: {
         feed: {
           name: "result.name",
@@ -30,7 +30,7 @@ describe("resolveJsonMetadata", () => {
     })).toEqual({
       description: "Frequently updated tracks",
       url: "https://example.com/charts/rising",
-      name: "Rising Chart",
+      title: [{ name: "Rising Chart" }],
       info: {
         feed: {
           name: "Rising Chart",

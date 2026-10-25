@@ -6,7 +6,7 @@ import { paramsDefinition } from "./params"
 import { feedRequestRuleDefinition } from "./request-rules"
 import { extractionDefs } from "./source-fields"
 import { completePortableLoader, completeRuntimeLoader, feedLoader, loaderDefs, runtimeFeedLoader, runtimeLoaderDefs } from "./source-loaders"
-import { feedMetadataDefinition } from "./source-metadata"
+import { feedMetadataInputDefinition } from "./source-metadata"
 import { radarMetadataFields, radarRule } from "./source-radar"
 
 const feedSecret = strictObject({
@@ -59,7 +59,7 @@ const sourceManifest = {
     ...loaderDefs,
     resolvedLoader: completePortableLoader,
     params: paramsDefinition,
-    feedMetadata: feedMetadataDefinition,
+    feedMetadata: feedMetadataInputDefinition,
     radarRule,
     radarMetadataFields,
     requestRule: feedRequestRuleDefinition,

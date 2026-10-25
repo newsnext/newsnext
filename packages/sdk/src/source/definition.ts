@@ -1,6 +1,6 @@
-import type { FeedInfoFields, NewsItemStats, SemanticPicture } from "@newsnext/shared/types"
+import type { FeedEntityFields, FeedInfoFields, NewsItemStats, SemanticPicture } from "@newsnext/shared/types"
 import type { Options } from "ky"
-import type { EmbeddedJsonOptions, FeedCapabilities, FeedLoaderOutput, FeedMetadata, FeedParamSchemaMap, FeedRadarRule, FeedRequestRule, FeedSecretDefinition, FeedTemplateVars, FieldTransforms, HtmlField, SourceIdentity } from "../models/index.js"
+import type { EmbeddedJsonOptions, FeedCapabilities, FeedLoaderOutput, FeedMetadata, FeedMetadataInput, FeedParamSchemaMap, FeedRadarRule, FeedRequestRule, FeedSecretDefinition, FeedTemplateVars, FieldTransforms, HtmlField, SourceIdentity } from "../models/index.js"
 import type { FeedFetch, FeedLoaderDefinition } from "./types"
 
 export interface TimestampSortableLoaderOptions {
@@ -30,14 +30,14 @@ interface CustomLoaderRequest {
 export type LoaderRequestOptions = DefaultLoaderRequest | CustomLoaderRequest
 
 export type LoaderMetadataFields<TField> = {
-  [K in Exclude<keyof FeedMetadata, "info">]?: TField
-} & { info?: FeedInfoFields<TField> }
+  [K in Exclude<keyof FeedMetadata, "info" | "title">]?: TField
+} & { title?: LoaderFields<TField>["title"], info?: FeedInfoFields<TField> }
 
 type LoaderPictureFields<TField> = { [K in keyof SemanticPicture]: TField }
 
 export interface LoaderFields<TField> {
   info?: FeedInfoFields<TField>
-  title: TField
+  title: TField | (TField | FeedEntityFields<TField>)[]
   url: TField
   publishedAt?: TField
   stats?: { [K in keyof NewsItemStats]?: TField }
@@ -99,7 +99,7 @@ interface FeedConfigBase<TParams extends FeedParamSchemaMap> {
   capabilities?: Partial<FeedCapabilities>
   baseUrl?: string
   /** Shared collection defaults; string leaves may interpolate scope.params and source.vars. */
-  metadata?: FeedMetadata
+  metadata?: FeedMetadataInput
   vars?: FeedTemplateVars
   params?: TParams
   radar?: FeedRadarRule[]

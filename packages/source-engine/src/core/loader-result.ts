@@ -90,13 +90,21 @@ function assertNewsItem(value: unknown, index: number): asserts value is NewsIte
   const location = `items[${index}]`
   if (!isRecord(value)) throwInvalidLoaderResult(`${location} must be an object`)
   assertOnlyKeys(value, ["title", "url", "publishedAt", "info", "stats", "mark", "content"], location)
-  assertNonEmptyString(value.title, `${location}.title`)
+  assertTitle(value.title, `${location}.title`)
   assertNonEmptyString(value.url, `${location}.url`)
   assertOptionalTimestamp(value.publishedAt, `${location}.publishedAt`)
   if (value.stats !== undefined) assertStats(value.stats, `${location}.stats`)
   if (value.info !== undefined) assertInfo(value.info, `${location}.info`)
   if (value.mark !== undefined) assertSemanticPicture(value.mark, `${location}.mark`)
   if (value.content !== undefined) assertContent(value.content, `${location}.content`)
+}
+
+function assertTitle(value: unknown, location: string): void {
+  if (!Array.isArray(value) || value.length === 0) throwInvalidLoaderResult(`${location} must be a non-empty title array`)
+  value.forEach((part, index) => {
+    if (typeof part === "string") assertNonEmptyString(part, `${location}[${index}]`)
+    else assertEntity(part, `${location}[${index}]`)
+  })
 }
 
 function assertStats(value: unknown, location: string): void {
@@ -180,6 +188,10 @@ function assertFeedLoaderMetadata(value: unknown): void {
       throwInvalidLoaderResult(`metadata.${key} is not supported`)
     }
     if (metadataValue === undefined) continue
+    if (key === "title") {
+      assertTitle(metadataValue, "metadata.title")
+      continue
+    }
     if (key === "info") {
       assertInfo(metadataValue, "metadata.info")
       continue
