@@ -177,9 +177,10 @@ scripts are trusted code with the runtime's normal filesystem/network access.
 Each run imports a fresh module. Entry paths/symlinks must stay inside the Insight
 directory; dependencies use normal module resolution.
 
-Initial load, manual refresh and visible placed LiveWidget polling execute the data
-pipeline. Insights have no background schedule; `refresh.intervalMs` controls
-visible polling. Unplaced data executes on SDK request. No separate producer or data.json is necessary. Existing
+Initial visibility, becoming visible again, window focus and manual refresh execute
+the data pipeline. Insights have no timer or background schedule. All requests share
+the daemon's 60-second request protection window. Unplaced data executes on SDK
+request. No separate producer or data.json is necessary. Existing
 `file` queries can still import `{ items: [...] }` JSON (16 MiB / 500 items).
 
 `view: { preset: "live-card", query: "feed" }` may use optional

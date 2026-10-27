@@ -19,7 +19,7 @@ import { canonicalJson, fingerprint } from "./identity.ts"
 import { record, validateManifest } from "./validation.ts"
 import { scopedCards } from "./workspace.ts"
 
-interface Manifest { params: JsonObject, title: string, color: string, width: number, height: number, view?: JsonObject, custom: boolean, data: { hasScript: boolean, queries: Record<string, JsonObject> }, refresh: { intervalMs: number, staleTimeMs: number } }
+interface Manifest { params: JsonObject, title: string, color: string, width: number, height: number, view?: JsonObject, custom: boolean, data: { hasScript: boolean, queries: Record<string, JsonObject> } }
 export function windowMs(value: string): number {
   const matched = /^(\d+)([hd])$/.exec(value)
   if (!matched) throw new Error("Invalid history window")
@@ -100,10 +100,9 @@ export class Insights extends EventEmitter {
 
   async manifest(directory: string, dataOnly = false): Promise<Manifest> {
     const raw = record(await readJson(await safeFile(directory, "insight.json")))
-    validateManifest("insight", dataOnly ? Object.fromEntries(["params", "data", "refresh"].filter(key => Object.hasOwn(raw, key)).map(key => [key, raw[key]])) : raw)
+    validateManifest("insight", dataOnly ? Object.fromEntries(["params", "data"].filter(key => Object.hasOwn(raw, key)).map(key => [key, raw[key]])) : raw)
     const data = record(raw.data ?? {})
     const queries = record(data.queries ?? {})
-    const refresh = record(raw.refresh ?? {})
     const hasScript = await exists(join(directory, "data.mjs"))
     if (hasScript) await safeFile(directory, "data.mjs")
     const view = raw.view == null ? undefined : record(raw.view)
@@ -117,7 +116,7 @@ export class Insights extends EventEmitter {
       if (!validId(name)) throw new Error("Invalid Insight query name")
       normalized[name] = normalizeQuery(query)
     }
-    return { params: record(raw.params ?? {}), title: String(raw.title ?? ""), color: String(raw.color ?? "slate"), width: Number(raw.width ?? 2), height: Number(raw.height ?? 2), view, custom, data: { hasScript, queries: normalized }, refresh: { intervalMs: Number(refresh.intervalMs ?? 300000), staleTimeMs: Number(refresh.staleTimeMs ?? 120000) } }
+    return { params: record(raw.params ?? {}), title: String(raw.title ?? ""), color: String(raw.color ?? "slate"), width: Number(raw.width ?? 2), height: Number(raw.height ?? 2), view, custom, data: { hasScript, queries: normalized } }
   }
 
   private async inputs(directory: string, manifest: Manifest, dependencies: JsonObject = {}) {
@@ -147,7 +146,7 @@ export class Insights extends EventEmitter {
         const dataRevision = fingerprint("insight-data", [manifest.data, manifest.params, files])
         const viewRevision = manifest.custom ? fingerprint("insight-view", [...await readBounded(await safeFile(directory, "index.html"))]) : fingerprint("insight-view", manifest.view!)
         const dataFiles = [...new Set([...Object.values(manifest.data.queries).filter(q => q.type === "file").map(q => String(q.path)), ...(manifest.data.hasScript ? ["data.mjs"] : [])])].sort()
-        entries.push({ id, title: manifest.title, color: manifest.color, width: manifest.width, height: manifest.height, minWidth: 2, minHeight: 1, params: manifest.params, dataRevision, dataFiles, viewRevision, hasData: Object.keys(manifest.data.queries).length > 0 || manifest.data.hasScript, refreshIntervalMs: manifest.refresh.intervalMs, ...(manifest.custom ? { url: `/insights/${id}/index.html` } : { view: manifest.view }) })
+        entries.push({ id, title: manifest.title, color: manifest.color, width: manifest.width, height: manifest.height, minWidth: 2, minHeight: 1, params: manifest.params, dataRevision, dataFiles, viewRevision, hasData: Object.keys(manifest.data.queries).length > 0 || manifest.data.hasScript, ...(manifest.custom ? { url: `/insights/${id}/index.html` } : { view: manifest.view }) })
       } catch (error) {
         this.catalog.logs.write("warn", "newsnext::insights", `Skipping Insight ${id}: ${String(error)}`)
       }

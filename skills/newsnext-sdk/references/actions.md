@@ -159,7 +159,7 @@ await client.actions.board.update(input: { color?: "red" | "pink" | "fuchsia" | 
 
 ```ts
 await client.actions.daemon.getInsights()
-// => { id: string; title: string; color: string; width: integer ≥ 1 ≤ 9007199254740991; height: integer ≥ 1 ≤ 9007199254740991; minWidth: integer ≥ 1 ≤ 9007199254740991; minHeight: integer ≥ 1 ≤ 9007199254740991; url?: string; view?: unknown; params: unknown; dataRevision: string; dataFiles: string[]; viewRevision: string; hasData: boolean; refreshIntervalMs: integer ≥ 0 ≤ 9007199254740991 }[]
+// => { id: string; title: string; color: string; width: integer ≥ 1 ≤ 9007199254740991; height: integer ≥ 1 ≤ 9007199254740991; minWidth: integer ≥ 1 ≤ 9007199254740991; minHeight: integer ≥ 1 ≤ 9007199254740991; url?: string; view?: unknown; params: unknown; dataRevision: string; dataFiles: string[]; viewRevision: string; hasData: boolean }[]
 ```
 
 ### daemon.getLogs

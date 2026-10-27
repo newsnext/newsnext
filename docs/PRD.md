@@ -84,8 +84,8 @@ Foreground reads refresh the current cache without directly inserting History.
 Automatic daemon collection retains fresh
 results, including unchanged content. It may retain a cached foreground result
 at its original fetch time; dataset/timestamp uniqueness prevents duplicates.
-Widget data is computed on demand and during visible polling; it has no separate
-background schedule.
+Widget data is computed when viewed or manually refreshed, with 60-second
+request protection; it has no separate background schedule.
 
 ## User and agent workflows
 

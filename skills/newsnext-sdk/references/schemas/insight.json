@@ -489,20 +489,6 @@
       },
       "additionalProperties": false
     },
-    "refresh": {
-      "type": "object",
-      "properties": {
-        "intervalMs": {
-          "type": "integer",
-          "minimum": 60000
-        },
-        "staleTimeMs": {
-          "type": "integer",
-          "minimum": 30000
-        }
-      },
-      "additionalProperties": false
-    },
     "data": {
       "type": "object",
       "properties": {

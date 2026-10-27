@@ -71,10 +71,10 @@ or declare `data.queries` in the manifest; or omit both for data-free
 (no refresh button). JS receives materialized snapshots and its return
 replaces them. Runs are bounded (60s, 16 MiB JSON); entry paths stay inside
 the Insight directory; stdout carries JSON, diagnostics go to stderr.
-Only initial load, manual refresh, and visible
-polling (`refreshIntervalMs`) execute the pipeline; there is no background
-schedule. Placement metadata/params overrides apply via
-`liveWidget.configure`; `{}` restores definition defaults.
+Initial visibility, becoming visible again, window focus and manual refresh
+execute the pipeline. There is no timer or background schedule; all requests
+share the daemon's 60-second request protection window. Placement metadata/params
+overrides apply via `liveWidget.configure`; `{}` restores definition defaults.
 
 ## Linked rules (not copied here)
 

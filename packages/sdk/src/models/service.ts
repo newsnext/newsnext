@@ -37,7 +37,6 @@ export const insightCatalogEntrySchema = response({
   viewRevision: text,
   /** False when the Insight declares neither queries nor data.mjs. */
   hasData: Type.Boolean(),
-  refreshIntervalMs: uint,
 })
 export const insightCatalogSchema = Type.Array(insightCatalogEntrySchema)
 export const logLevelSchema = Type.Union([Type.Literal("error"), Type.Literal("warn"), Type.Literal("info")])

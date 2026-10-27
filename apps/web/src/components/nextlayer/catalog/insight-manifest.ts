@@ -29,8 +29,6 @@ export interface LocalInsightManifest {
   /** Data-pipeline fingerprint; view fingerprint remounts the placed frame. */
   dataRevision: string
   viewRevision: string
-  /** Visible polling interval; default 300s, minimum 60s. No background schedule. */
-  refreshIntervalMs: number
   dataFiles: string[]
   width: number
 }
@@ -76,10 +74,6 @@ export function parseInsightCatalog(
     } else if (candidate.url !== undefined) {
       throw new Error("Built-in Insight UI must not declare an entry URL")
     }
-    const refreshIntervalMs = candidate.refreshIntervalMs ?? 300_000
-    if (!Number.isSafeInteger(refreshIntervalMs) || Number(refreshIntervalMs) < 60_000) {
-      throw new Error("Invalid Insight refresh interval")
-    }
     const dataRevision = candidate.dataRevision
     if (typeof dataRevision !== "string") throw new Error("Invalid Insight data revision")
     const viewRevision = candidate.viewRevision
@@ -102,7 +96,6 @@ export function parseInsightCatalog(
       title: candidate.title,
       url: url?.href,
       view: ui,
-      refreshIntervalMs: Number(refreshIntervalMs),
       width: Math.max(MIN_WIDGET_WIDTH, candidate.width),
     }
   })

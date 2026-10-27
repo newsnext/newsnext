@@ -26,7 +26,6 @@ const entry = {
   minHeight: 1,
   minWidth: 1,
   params: {},
-  refreshIntervalMs: 300_000,
   title: "Plain",
   url: "http://127.0.0.1:43121/insights/plain/index.html",
   viewRevision: "rev",

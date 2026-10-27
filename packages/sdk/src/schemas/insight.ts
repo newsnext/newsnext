@@ -55,10 +55,6 @@ export const insightManifestDefinition = strictObject({
   width: Type.Optional(Type.Integer({ minimum: 2, maximum: 12 })),
   height: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 })),
   params: Type.Optional(paramsDefinition),
-  refresh: Type.Optional(strictObject({
-    intervalMs: Type.Optional(Type.Integer({ minimum: 60_000 })),
-    staleTimeMs: Type.Optional(Type.Integer({ minimum: 30_000 })),
-  })),
   data: Type.Optional(strictObject({
     queries: Type.Optional(Type.Record(identifier(), insightQuery, { additionalProperties: false })),
   })),

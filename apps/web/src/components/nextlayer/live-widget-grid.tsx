@@ -52,7 +52,6 @@ interface LiveWidgetCardProps {
   ui?: InsightView
   dataRevision: string
   viewRevision: string
-  refreshIntervalMs: number
   dataFiles: string[]
   insightId: string
   liveWidgetId: string
@@ -181,7 +180,7 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
           title={title}
           metadata={frame.metadata}
           headerRef={isFlipped ? undefined : setHandleRef}
-          isFetching={isContentLoading}
+          isFetching={dataQuery.isFetching}
           statusMessage={statusMessage}
           actions={(
             <CardHeaderActionButton
@@ -511,7 +510,6 @@ export function LiveWidgetGrid({ boardId, onReady, viewReady }: LiveWidgetGridPr
             metadata={placement.patch?.metadata}
             dataRevision={manifest.dataRevision}
             viewRevision={manifest.viewRevision}
-            refreshIntervalMs={manifest.refreshIntervalMs}
             dataFiles={manifest.dataFiles}
             layout={layout}
           />

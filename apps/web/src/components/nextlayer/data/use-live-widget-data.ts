@@ -1,69 +1,34 @@
 import type { LiveWidgetDataResult } from "@newsnext/sdk/runtime"
-import { useQuery } from "@tanstack/react-query"
+import { queryOptions, useQuery } from "@tanstack/react-query"
 import { createDaemonClient } from "@/lib/sdk"
 
 const client = createDaemonClient()
-export const LIVE_WIDGET_QUERY_KEY = ["live-widget"] as const
-export const LIVE_WIDGET_SNAPSHOT_QUERY_KEY = ["live-widget-snapshot"] as const
 
 interface WidgetDataInput {
   params: Record<string, unknown>
   insightId: string
   cardIds: string[]
   dataRevision: string
-  refreshIntervalMs: number
 }
 
 interface WidgetDataView {
   data?: LiveWidgetDataResult
   error?: Error
+  isFetching: boolean
   refetch: () => Promise<unknown>
 }
 
-export interface WidgetDataQueryKey {
-  cardIds: string[]
-  dataRevision: string
-  params: Record<string, unknown>
-  insightId: string
-}
-
-// Request identity is insight + scope + data fingerprint + params only: the
-// daemon ignores boards (its snapshot store keys board_id as ""), and cards
-// belong to exactly one board, so boardId would only partition the cache
-// without changing the data. View configuration must not enter it. A key
-// change aborts the obsolete request and drops its late result.
-export function buildWidgetDataQueryKey(input: WidgetDataQueryKey): readonly unknown[] {
-  return [
-    ...LIVE_WIDGET_QUERY_KEY,
-    input.insightId,
-    input.cardIds,
-    input.dataRevision,
-    input.params,
-  ]
-}
-
-export function buildWidgetSnapshotQueryKey(input: WidgetDataQueryKey): readonly unknown[] {
-  return [
-    ...LIVE_WIDGET_SNAPSHOT_QUERY_KEY,
-    input.insightId,
-    input.cardIds,
-    input.dataRevision,
-    input.params,
-  ]
+// View metadata does not affect data identity. Normalize the scope so card
+// ordering cannot split the cache or start duplicate requests.
+function widgetQueryKey(input: WidgetDataInput): readonly unknown[] {
+  return [input.insightId, [...input.cardIds].sort(), input.dataRevision, input.params]
 }
 
 export function useLiveWidgetData(input: WidgetDataInput, active: boolean): WidgetDataView {
-  const cardIds = [...input.cardIds].sort()
-  const identity: WidgetDataQueryKey = {
-    cardIds,
-    dataRevision: input.dataRevision,
-    params: input.params,
-    insightId: input.insightId,
-  }
   const snapshotQuery = useQuery({
-    queryKey: buildWidgetSnapshotQueryKey(identity),
+    queryKey: ["live-widget-snapshot", ...widgetQueryKey(input)],
     queryFn: ({ signal }) => client.liveWidgets.readSnapshot(
-      { insightId: input.insightId, cardIds, params: input.params },
+      { insightId: input.insightId, cardIds: input.cardIds, params: input.params },
       { signal },
     ),
     enabled: active,
@@ -72,18 +37,8 @@ export function useLiveWidgetData(input: WidgetDataInput, active: boolean): Widg
     staleTime: Infinity,
   })
   const query = useQuery({
-    queryKey: buildWidgetDataQueryKey(identity),
-    queryFn: ({ signal }) => client.liveWidgets.data(
-      { insightId: input.insightId, cardIds, params: input.params },
-      { signal },
-    ),
+    ...getWidgetDataQueryOptions(input),
     enabled: active && snapshotQuery.isFetched,
-    networkMode: "offlineFirst",
-    // A failed background refresh keeps the last successful data on screen.
-    placeholderData: previous => previous,
-    refetchInterval: input.refreshIntervalMs,
-    refetchIntervalInBackground: false,
-    retry: false,
   })
   const data = query.isPlaceholderData
     ? snapshotQuery.data ?? query.data
@@ -91,6 +46,24 @@ export function useLiveWidgetData(input: WidgetDataInput, active: boolean): Widg
   return {
     data,
     error: query.error instanceof Error ? query.error : undefined,
+    isFetching: query.isFetching || (snapshotQuery.isFetching && !data),
     refetch: query.refetch,
   }
+}
+
+export function getWidgetDataQueryOptions(input: WidgetDataInput) {
+  return queryOptions({
+    queryKey: ["live-widget", ...widgetQueryKey(input)],
+    queryFn: ({ signal }) => client.liveWidgets.data(
+      { insightId: input.insightId, cardIds: input.cardIds, params: input.params },
+      { signal },
+    ),
+    networkMode: "offlineFirst",
+    // A failed background refresh keeps the last successful data on screen.
+    placeholderData: previous => previous,
+    // Visibility reactivation and window focus revalidate; the daemon enforces
+    // the shared 60-second request protection window. Never poll on a timer.
+    staleTime: 0,
+    retry: false,
+  })
 }
