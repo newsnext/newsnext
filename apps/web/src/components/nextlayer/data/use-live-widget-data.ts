@@ -1,5 +1,6 @@
 import type { LiveWidgetDataResult } from "@newsnext/sdk/runtime"
 import { queryOptions, useQuery } from "@tanstack/react-query"
+import { FEED_QUERY_REFETCH_INTERVAL_MS, FEED_QUERY_STALE_TIME_MS } from "@/lib/feed/query-policy"
 import { createDaemonClient } from "@/lib/sdk"
 
 const client = createDaemonClient()
@@ -61,9 +62,10 @@ export function getWidgetDataQueryOptions(input: WidgetDataInput) {
     networkMode: "offlineFirst",
     // A failed background refresh keeps the last successful data on screen.
     placeholderData: previous => previous,
-    // Visibility reactivation and window focus revalidate; the daemon enforces
-    // the shared 60-second request protection window. Never poll on a timer.
-    staleTime: 0,
+    // Match Feed freshness and polling; the host only enables visible widgets.
+    refetchInterval: FEED_QUERY_REFETCH_INTERVAL_MS,
+    refetchIntervalInBackground: false,
+    staleTime: FEED_QUERY_STALE_TIME_MS,
     retry: false,
   })
 }
