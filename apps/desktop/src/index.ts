@@ -179,6 +179,7 @@ function connect(): Promise<void> {
 }
 
 function reportError(error: unknown): void {
+  if (quitting) return
   console.error(error)
   if (windowRequested)
     void Utils.showMessageBox({ type: "error", title: "Could not open NewsNext", message: String(error), buttons: ["OK"] })
@@ -203,6 +204,7 @@ function quit(explicit = true): void {
 }
 
 function menuAction(action: string): void {
+  if (quitting) return
   if (action === "install-cli") {
     void installDesktopCLI(PATHS.RESOURCES_FOLDER).then(path => Utils.showMessageBox({
       type: "info",
@@ -320,7 +322,8 @@ async function start(): Promise<void> {
         process.stdout.write("Vite is not running; using bundled Web assets. Run bun run dev:web for hot reload.\n")
       }
     }
-    releaseInstance = await desktopInstance(daemon.config, background, async (method) => {
+    if (quitting) return
+    const release = await desktopInstance(daemon.config, background, async (method) => {
       if (!["background", "open", "status", "restart"].includes(method)) throw new Error("Unknown desktop command")
       if (method === "open") menuAction("open")
       if (method === "restart") await daemon.restart()
@@ -328,6 +331,11 @@ async function start(): Promise<void> {
       if (method === "restart") window?.webview.executeJavascript("location.reload()")
       return { pid: process.pid, windowVisible: window?.isVisible() ?? false, windowState: windowReadiness?.state, trayVisible: tray?.visible ?? false, backend: daemon.backend, frontend }
     })
+    if (quitting) {
+      await release?.()
+      return
+    }
+    releaseInstance = release
     if (!releaseInstance) {
       canQuit = true
       Utils.quit()
