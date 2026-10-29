@@ -9,17 +9,43 @@ This private Bun monorepo is independent of the sibling NewsNext checkouts.
 - `apps/web` owns React presentation. Desktop application calls, SDK requests, and events use Electrobun RPC; browser and popup clients use HTTP. Both transports share the daemon's application client. Images and custom Insight resources use HTTP. Access-token login is temporarily disabled by default; popup tickets still bind Radar to its browser context.
 - Widget runtime and stylesheet assets live in `apps/web/public/insights`. The main HTTP server serves these assets and custom Insight files directly at `/insights/<id>/...`; do not introduce a separate Insight listener or proxy.
 - `apps/extension` owns browser fetch, session access, request rules and Radar page inspection. Render its popup through the daemon's iframe, never React or LiveCards bundled in the extension.
+- Keep Feed fetch, request rules, and automatic secrets bound to the browser session that created the LiveCard. Local Feed callbacks may explicitly replace `context.fetch`; do not introduce a global browser-session fallback.
 - `packages/application` owns portable application models, mutations and action definitions; `packages/sdk` owns public clients, contracts, author helpers and configuration schemas.
   `packages/source-engine` owns portable Source validation, resolution and Feed processing. `packages/internal-contracts`
   owns Native Messaging and internal events. Feed catalogs and module Worker bridges
   belong to the daemon; the SDK must not depend on these private runtime packages.
 - Sources and their Feeds live in the daemon configuration's `sources/` directory (local development: `app-config.dev/sources`), not in this app repository. Do not bundle Feed definitions or depend on a configuration checkout for builds or tests. Registry management and synchronized registry loading are temporarily disabled.
 - Do not import or generate files from sibling repositories. Do not run the global development `newsnext` wrapper for this checkout.
-- Use `bun run cli <args>` here. Its default config and IPC namespace are isolated from the old checkout. Never reuse the old databases or native host registration without an explicit request.
-- The local development config path `~/.config/newsnext-app.dev` links to the wrapper's `app-config.dev` submodule. It is runtime configuration only; building this app must not depend on that checkout. Keep databases, logs, generated runtime files, workspace state, and credentials untracked there.
+- Use `bun run cli <args>` here. Development uses `~/.config/newsnext.dev`; production uses `~/.config/newsnext`. Keep IPC and native host identities isolated from the archived checkouts. Never reuse archived databases or native host registration without an explicit request.
+- The local development config path `~/.config/newsnext.dev` links to the wrapper's `app-config.dev` submodule. It is runtime configuration only; building this app must not depend on that checkout. Keep databases, logs, generated runtime files, workspace state, and credentials untracked there.
 - Target Bun 1.4.4+ exclusively for the desktop host, CLI, daemon and subprocess SDK client. Use Bun.serve with Request/Response and bounded, cancellable Web Streams; use Bun.file for byte I/O and Bun.spawn for subprocesses. Use Bun.XML for XML parsing, including OPML imports through the board.importOpml Action. Use HTMLRewriter for linear HTML rewrites; keep DOM parsers where querying or traversal is required. The UI uploads OPML text; parsing and Board creation belong to the daemon. Disable HTTP idle timeouts per request only for SSE and accepted long-running operations. Retain node: APIs where their semantics are useful (atomic filesystem operations, OS integration, framed sockets and Worker startup message queues); these run on Bun and do not establish Node runtime support. Browser/extension code and portable SDK entries must remain browser-safe. Use bun:sqlite and Drizzle; preserve data semantics. Transactions must be synchronous and execute mutations explicitly. Do not add Node runtime compatibility paths.
+- Keep the persistent database `.writer-lock` files; never remove them while a writer is running.
 - The product is unreleased. Accept current data and protocol formats; remove obsolete runtime branches, format migrations and aliases rather than preserving compatibility. Keep validation, cancellation and data-integrity protections.
 - Use English in source and comments, Conventional Commits, and the current branch. Do not commit, push, add a remote, or modify wrapper submodule configuration unless requested.
 - Run lint, type checks, builds and relevant existing tests. After changing SDK exports, public types or dependencies, also run `bun run --cwd packages/sdk verify:package` to check the packed SDK outside the workspace with strict declaration checking. Only add tests for meaningful pure logic; use isolated directories/databases for integration verification.
 - The user starts development servers and the desktop App. Do not start or restart Vite, the daemon, the desktop App, or development watchers unless the user explicitly asks. Reuse existing services for verification; if a required service is unavailable, report it and provide the startup command. Never start a second user development server. Browser automation requires an explicit user request.
 - Follow the copied design guidance in `docs/DESIGN_GUIDELINE.md` for UI changes.
+- Maintain development instructions here. Keep `README.md` to a short project overview, minimal startup commands, and a link to this file; do not maintain a second copy of the architecture or operational guide there.
+
+## Development commands
+
+Run commands from this checkout.
+
+- Install dependencies with `bun install --frozen-lockfile`.
+- `bun run dev` runs Vite and the desktop App together. Use `dev:web`,
+  `dev:desktop`, `dev:daemon`, or `dev:extension` for focused development;
+  `dev:daemon` is repository tooling, not a shipped CLI command.
+- `bun run build` builds the SDK, Web UI, daemon, CLI, and extension.
+  `bun run build:desktop` builds the native App and installer.
+- Run `bun run lint`, `bun run typecheck`, and `bun run test` for validation.
+  `bun run sources:validate` validates development Sources; pass a Source
+  directory explicitly to validate another configuration.
+- For desktop integration checks, build with
+  `bun run --cwd apps/desktop build:dev`, then run `bun run verify:desktop`.
+  Native launch checks require an explicit user request and isolated data.
+- After a production extension build, load `apps/extension/dist/chrome-mv3`
+  and register its browser bridge with
+  `bun run cli install-native-host chrome --production`.
+- Use `bun run cli <args>` for checkout operations. The desktop App's
+  **Install Command Line Tool…** menu installs its bundled `newsnext` launcher.
+  Configure Web and LAN access in **Settings → Connections**.

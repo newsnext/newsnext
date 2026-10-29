@@ -7,7 +7,7 @@ import packageJson from "../package.json" with { type: "json" }
 
 export interface Config { root: string, database: string, sources: string, insights: string, plugins: string, actions: string, logs: string, endpoint: string, production?: boolean, readonly: boolean, create: boolean }
 export function defaultConfigRoot(production = false): string {
-  return join(homedir(), ".config", production ? "newsnext-app" : "newsnext-app.dev")
+  return join(homedir(), ".config", production ? "newsnext" : "newsnext.dev")
 }
 export function configFor(database: string, endpoint: string, options: { root?: string, production?: boolean, readonly?: boolean, create?: boolean } = {}): Config {
   const root = resolve(options.root ?? dirname(database))

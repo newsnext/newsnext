@@ -61,16 +61,16 @@ Feed, or read-only workspace leaves existing Boards unchanged.
 ## Local capabilities and plugins
 
 Each capability can be installed without a plugin. Place Actions in
-`~/.config/newsnext-app/actions/<action-id>/`, Insights in
-`~/.config/newsnext-app/insights/<insight-id>/`, and Sources in
-`~/.config/newsnext-app/sources/`. Sources accept `<source-id>.json`, `.js`, `.mjs`,
+`~/.config/newsnext/actions/<action-id>/`, Insights in
+`~/.config/newsnext/insights/<insight-id>/`, and Sources in
+`~/.config/newsnext/sources/`. Sources accept `<source-id>.json`, `.js`, `.mjs`,
 or `<source-id>/index.js` / `index.mjs`. JavaScript requires Bun 1.4.4+;
 modules load directly without a build step. Relative imports and installed npm
 dependencies use Bun resolution; `@newsnext/sdk/source` imports resolve to
 the host's built-in library. Insight and Action modules can import
 `@newsnext/sdk/analytics` from the bundled host without installing the SDK. Author-owned `.js` files are ES modules.
 The development CLI uses
-`newsnext-app.dev` instead. `NEWSNEXT_ACTIONS_PATH` and `NEWSNEXT_SOURCES_PATH`
+`newsnext.dev` instead. `NEWSNEXT_ACTIONS_PATH` and `NEWSNEXT_SOURCES_PATH`
 override their respective directories.
 
 An independent Action directory contains `action.json` and `index.mjs` in the
@@ -90,8 +90,8 @@ newsnext eval 'return await client.localActions.runDirectory("/absolute/path/act
 
 ### Plugin bundles
 
-Place each plugin in `~/.config/newsnext-app/plugins/<plugin-id>/` (or
-`~/.config/newsnext-app.dev/plugins/<plugin-id>/` with the development CLI).
+Place each plugin in `~/.config/newsnext/plugins/<plugin-id>/` (or
+`~/.config/newsnext.dev/plugins/<plugin-id>/` with the development CLI).
 `NEWSNEXT_PLUGINS_PATH` overrides the plugins directory. A plugin needs a
 `plugin.json` matching the generated [Plugin manifest schema](schemas/plugin.json):
 

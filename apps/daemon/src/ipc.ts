@@ -3,6 +3,7 @@ import { realpathSync } from "node:fs"
 import { homedir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import process from "node:process"
+import { defaultConfigRoot } from "./config.ts"
 import { RpcPeer } from "./rpc.ts"
 
 export function endpointPath(name: string): string {
@@ -35,7 +36,7 @@ function canonicalPath(path: string): string {
 }
 export function scopedIpcName(database: string, root: string, production = false) {
   const name = defaultIpcName(production)
-  const standardRoot = join(homedir(), ".config", production ? "newsnext-app" : "newsnext-app.dev")
+  const standardRoot = defaultConfigRoot(production)
   const identity = [canonicalPath(database), canonicalPath(root)]
   if (identity[0] === canonicalPath(join(standardRoot, "newsnext.history.db")) && identity[1] === canonicalPath(standardRoot)) return name
   return `${name}.${createHash("sha256").update(JSON.stringify(identity)).digest("hex").slice(0, 12)}`
