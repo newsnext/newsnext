@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@newsnext/application": "workspace:*",
+    "@newsnext/internal-contracts": "workspace:*",
     "@newsnext/sdk": "workspace:*",
     "@newsnext/source-engine": "workspace:*",
     "@wxt-dev/browser": "catalog:"

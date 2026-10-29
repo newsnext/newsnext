@@ -1,6 +1,7 @@
 import type { RadarPageParam } from "@newsnext/application/radar/matcher"
 import type { RadarPageQuery } from "@newsnext/application/radar/page-query"
 import type { FeedRequestRule, FeedSecretDefinition } from "@newsnext/sdk/models"
+import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import { browser } from "@wxt-dev/browser"
 import { defineBackground } from "wxt/utils/define-background"
 import { NativeMessageChunkAssembler } from "../chunks"
@@ -58,7 +59,7 @@ async function connect(): Promise<void> {
   return connecting.promise
 }
 async function initializeConnection(): Promise<void> {
-  const connection = browser.runtime.connectNative(import.meta.env.DEV ? "app.newsnext.app.host.dev" : "app.newsnext.app.host")
+  const connection = browser.runtime.connectNative(appEnvironment(!import.meta.env.DEV).nativeHost)
   port = connection
   connection.onDisconnect.addListener(() => {
     if (port === connection)

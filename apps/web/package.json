@@ -7,7 +7,6 @@
   "scripts": {
     "dev": "bun run --bun vite",
     "build": "bun run --bun vite build",
-    "build:dev": "NODE_ENV=development bun run --bun vite build --mode development",
     "typecheck": "bun check",
     "build:hosted": "bun run --bun vite build --mode hosted --outDir dist-hosted",
     "deploy": "bun run build:hosted && bun run --bun wrangler deploy"

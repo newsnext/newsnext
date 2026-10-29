@@ -11,8 +11,8 @@
     "dev": "NEWSNEXT_DEV_WEB_URL=http://127.0.0.1:3012 bun run --bun electrobun dev --watch",
     "build": "bun run --bun electrobun build --env=stable && bun scripts/dmg.ts",
     "typecheck": "bun run prepare:desktop && bun check",
-    "build:dev": "bun run --bun electrobun build --env=dev",
-    "verify:build": "bun scripts/verify.ts"
+    "verify:build": "bun scripts/verify.ts",
+    "verify": "bun run --bun electrobun build --env=dev && bun run verify:build"
   },
   "dependencies": {
     "@newsnext/application": "workspace:*",

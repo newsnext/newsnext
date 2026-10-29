@@ -1,0 +1,14 @@
+import extensionIdentity from "../../../extension-identity.json" with { type: "json" }
+
+/** Runtime identity is independent of the frontend's Vite/static loading mode. */
+export function appEnvironment(production = false) {
+  return {
+    configDirectory: production ? "newsnext" : "newsnext.dev",
+    ipcPrefix: production ? "app.newsnext.daemon" : "app.newsnext.daemon.dev",
+    nativeHost: production ? "app.newsnext.host" : "app.newsnext.host.dev",
+    webPort: production ? 7331 : 7332,
+    extensionName: production ? "NewsNext" : "NewsNext Dev",
+    firefoxExtensionId: production ? "app@newsnext.app" : "app-dev@newsnext.app",
+    extension: extensionIdentity[production ? "production" : "development"],
+  }
+}

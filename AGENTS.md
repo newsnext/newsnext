@@ -17,6 +17,14 @@ This private Bun monorepo is independent of the sibling NewsNext checkouts.
 - Sources and their Feeds live in the daemon configuration's `sources/` directory (local development: `app-config.dev/sources`), not in this app repository. Do not bundle Feed definitions or depend on a configuration checkout for builds or tests. Registry management and synchronized registry loading are temporarily disabled.
 - Do not import or generate files from sibling repositories. Do not run the global development `newsnext` wrapper for this checkout.
 - Use `bun run cli <args>` here. Development uses `~/.config/newsnext.dev`; production uses `~/.config/newsnext`. Keep IPC and native host identities isolated from the archived checkouts. Never reuse archived databases or native host registration without an explicit request.
+- Runtime identities are defined in `packages/internal-contracts/src/environment.ts`.
+  Development and production have separate config roots, IPC prefixes, extension
+  identities and Native Messaging hosts (`app.newsnext.host.dev` / `app.newsnext.host`).
+  The desktop build channel selects the default runtime identity; Vite loading is
+  selected separately by `NEWSNEXT_DEV_WEB_URL` for development builds. Static
+  verification bundles use development data with the production Web build.
+  After changing connection identities, rebuild/reload the extension and register
+  its Native Messaging host again; restart the matching App manually.
 - The local development config path `~/.config/newsnext.dev` links to the wrapper's `app-config.dev` submodule. It is runtime configuration only; building this app must not depend on that checkout. Keep databases, logs, generated runtime files, workspace state, and credentials untracked there.
 - Target Bun 1.4.4+ exclusively for the desktop host, CLI, daemon and subprocess SDK client. Use Bun.serve with Request/Response and bounded, cancellable Web Streams; use Bun.file for byte I/O and Bun.spawn for subprocesses. Use Bun.XML for XML parsing, including OPML imports through the board.importOpml Action. Use HTMLRewriter for linear HTML rewrites; keep DOM parsers where querying or traversal is required. The UI uploads OPML text; parsing and Board creation belong to the daemon. Disable HTTP idle timeouts per request only for SSE and accepted long-running operations. Retain node: APIs where their semantics are useful (atomic filesystem operations, OS integration, framed sockets and Worker startup message queues); these run on Bun and do not establish Node runtime support. Browser/extension code and portable SDK entries must remain browser-safe. Use bun:sqlite and Drizzle; preserve data semantics. Transactions must be synchronous and execute mutations explicitly. Do not add Node runtime compatibility paths.
 - Keep the persistent database `.writer-lock` files; never remove them while a writer is running.
@@ -53,8 +61,9 @@ Run commands from this checkout.
 - Run `bun run lint`, `bun run typecheck`, and `bun run test` for validation.
   `bun run sources:validate` validates development Sources; pass a Source
   directory explicitly to validate another configuration.
-- For desktop integration checks, build with
-  `bun run --cwd apps/desktop build:dev`, then run `bun run verify:desktop`.
+- `bun run verify:desktop` builds a standalone desktop verification bundle and checks
+  it with isolated data. It uses the development identity and the same optimized
+  static Web build as production; it does not use Vite.
   Native launch checks require an explicit user request and isolated data.
 - After a production extension build, load `apps/extension/dist/chrome-mv3`
   and register its browser bridge with

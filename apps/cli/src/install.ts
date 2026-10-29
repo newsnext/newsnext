@@ -6,7 +6,7 @@ import { homedir } from "node:os"
 import { join, resolve } from "node:path"
 import process from "node:process"
 import { launcherText } from "@newsnext/daemon/launcher"
-import extensionIdentity from "../../../extension-identity.json" with { type: "json" }
+import { appEnvironment } from "@newsnext/internal-contracts/environment"
 
 async function exec(command: string, args: string[]): Promise<void> {
   const child = Bun.spawn([command, ...args], { stdout: "ignore", stderr: "pipe", windowsHide: true })
@@ -19,7 +19,7 @@ const mac = { "chrome": "Google/Chrome", "chromium": "Chromium", "edge": "Micros
 const linux = { "chrome": ".config/google-chrome", "chromium": ".config/chromium", "edge": ".config/microsoft-edge", "firefox": ".mozilla", "ego-lite": "", "dia": "", "arc": "", "quark": "" }
 const registry = { "chrome": "Google\\Chrome", "chromium": "Chromium", "edge": "Microsoft\\Edge", "firefox": "Mozilla", "ego-lite": "", "dia": "", "arc": "", "quark": "" }
 export function validateHostName(hostName: string) {
-  if (!/^app\.newsnext\.app\.host(?:\.[\w-]+)?$/.test(hostName)) throw new Error("Invalid Native Messaging host name")
+  if (!/^app\.newsnext\.host(?:\.[\w-]+)?$/.test(hostName)) throw new Error("Invalid Native Messaging host name")
   return hostName
 }
 export function manifestPath(browser: Browser, hostName: string, platform = process.platform, home = homedir()) {
@@ -35,14 +35,23 @@ export function manifestPath(browser: Browser, hostName: string, platform = proc
   }
   throw new Error(`Native Messaging is unsupported on ${platform}`)
 }
-export function nativeManifest(path: string, firefox = false, production = false, hostName = production ? "app.newsnext.app.host" : "app.newsnext.app.host.dev") {
-  return { name: hostName, description: "NewsNext browser bridge", path, type: "stdio", ...(firefox ? { allowed_extensions: [production ? "app@newsnext.app" : "app-dev@newsnext.app"] } : { allowed_origins: [`chrome-extension://${extensionIdentity[production ? "production" : "development"].id}/`] }) }
+export function nativeManifest(path: string, firefox = false, production = false, hostName = appEnvironment(production).nativeHost) {
+  const environment = appEnvironment(production)
+  return {
+    name: hostName,
+    description: "NewsNext browser bridge",
+    path,
+    type: "stdio",
+    ...(firefox
+      ? { allowed_extensions: [environment.firefoxExtensionId] }
+      : { allowed_origins: [`chrome-extension://${environment.extension.id}/`] }),
+  }
 }
 function quoteWindows(value: string) {
   return `"${value.replace(/(\\*)"/g, "$1$1\\\"").replace(/(\\+)$/, "$1$1")}"`
 }
 export async function installNative(config: Config, entrypoint: string, ipcName: string, options: { browsers?: string[], directory?: string, family?: string, production?: boolean, hostName?: string }) {
-  const hostName = validateHostName(options.hostName ?? (options.production ? "app.newsnext.app.host" : "app.newsnext.app.host.dev"))
+  const hostName = validateHostName(options.hostName ?? appEnvironment(options.production).nativeHost)
   const selected = [...new Set(options.browsers ?? [])]
   if (!selected.length && !options.directory) throw new Error(`Choose a browser (${browsers.join(", ")}) or use --current-dir`)
   for (const browser of selected) {
@@ -82,7 +91,7 @@ export async function installNative(config: Config, entrypoint: string, ipcName:
   }
   return { launcher, manifests: written }
 }
-export async function registration(browser: Browser, production = false, hostName = production ? "app.newsnext.app.host" : "app.newsnext.app.host.dev") {
+export async function registration(browser: Browser, production = false, hostName = appEnvironment(production).nativeHost) {
   const path = manifestPath(browser, hostName)
   try {
     const manifest = JSON.parse(await readFile(path, "utf8"))

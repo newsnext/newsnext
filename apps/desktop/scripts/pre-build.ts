@@ -13,7 +13,7 @@ async function run(args: string[]): Promise<void> {
 
 // Desktop packaging owns its Web build; watch development loads Vite directly.
 if (!(process.env.ELECTROBUN_BUILD_ENV === "dev" && process.env.NEWSNEXT_DEV_WEB_URL)) {
-  await run(["run", "--cwd", "../web", process.env.ELECTROBUN_BUILD_ENV === "dev" ? "build:dev" : "build"])
+  await run(["run", "--cwd", "../web", "build"])
 }
 
 for (const script of ["icons", "native", "bridge", "runtime"]) {

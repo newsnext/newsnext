@@ -79,9 +79,9 @@ it("cLI operations connect to explicitly started isolated development daemons", 
 it("custom Native Messaging hosts keep separate launchers and reject invalid names", async () => {
   const root = await mkdtemp(join(tmpdir(), "newsnext-native-registration-"))
   try {
-    const first = await cli<{ launcher: string }>(root, ["install-native-host", "--current-dir", "chromium-based", "--host-name", "app.newsnext.app.host.one", "--ipc-name", "one"])
+    const first = await cli<{ launcher: string }>(root, ["install-native-host", "--current-dir", "chromium-based", "--host-name", "app.newsnext.host.one", "--ipc-name", "one"])
     const original = await readFile(first.launcher)
-    const second = await cli<{ launcher: string }>(root, ["install-native-host", "--current-dir", "chromium-based", "--host-name", "app.newsnext.app.host.two", "--ipc-name", "two"])
+    const second = await cli<{ launcher: string }>(root, ["install-native-host", "--current-dir", "chromium-based", "--host-name", "app.newsnext.host.two", "--ipc-name", "two"])
     expect(first.launcher).not.toBe(second.launcher)
     expect(await readFile(first.launcher)).toStrictEqual(original)
     if (process.platform !== "win32") expect(await readFile(second.launcher, "utf8")).toMatch(/two/)

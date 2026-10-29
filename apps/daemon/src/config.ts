@@ -3,11 +3,12 @@ import { homedir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import process from "node:process"
 import { fileURLToPath } from "node:url"
+import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import packageJson from "../package.json" with { type: "json" }
 
 export interface Config { root: string, database: string, sources: string, insights: string, plugins: string, actions: string, logs: string, endpoint: string, production?: boolean, readonly: boolean, create: boolean }
 export function defaultConfigRoot(production = false): string {
-  return join(homedir(), ".config", production ? "newsnext" : "newsnext.dev")
+  return join(homedir(), ".config", appEnvironment(production).configDirectory)
 }
 export function configFor(database: string, endpoint: string, options: { root?: string, production?: boolean, readonly?: boolean, create?: boolean } = {}): Config {
   const root = resolve(options.root ?? dirname(database))

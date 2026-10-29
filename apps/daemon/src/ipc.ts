@@ -3,6 +3,7 @@ import { realpathSync } from "node:fs"
 import { homedir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import process from "node:process"
+import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import { defaultConfigRoot } from "./config.ts"
 import { RpcPeer } from "./rpc.ts"
 
@@ -22,7 +23,7 @@ export async function rpcCall(endpoint: string, method: string, params: unknown 
 }
 
 export function defaultIpcName(production = false) {
-  return `app.newsnext.daemon.app.${production ? "production." : ""}${process.getuid?.() ?? createHash("sha256").update(homedir()).digest("hex").slice(0, 12)}`
+  return `${appEnvironment(production).ipcPrefix}.${process.getuid?.() ?? createHash("sha256").update(homedir()).digest("hex").slice(0, 12)}`
 }
 
 function canonicalPath(path: string): string {

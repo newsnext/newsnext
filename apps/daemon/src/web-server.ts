@@ -10,6 +10,7 @@ import { extname, join, resolve, sep } from "node:path"
 import process from "node:process"
 import { fileURLToPath } from "node:url"
 import { isWebPort, WEB_SERVER_CHANGED } from "@newsnext/application/web-settings"
+import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import { errorInfo } from "./errors.ts"
 import { readBounded, safeFile } from "./files.ts"
 import { isLocalWebRequest } from "./web-access.ts"
@@ -93,7 +94,7 @@ export class WebServer {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT")
         throw error
     }
-    const port = Number(process.env.NEWSNEXT_WEB_PORT ?? config.port ?? (this.application.config.production ? 7331 : 7332))
+    const port = Number(process.env.NEWSNEXT_WEB_PORT ?? config.port ?? appEnvironment(this.application.config.production).webPort)
     if (config.enabled !== undefined && typeof config.enabled !== "boolean") throw new Error("Invalid Web access setting")
     this.enabled = config.enabled ?? true
     this.configuredHost = process.env.NEWSNEXT_WEB_HOST ?? config.host ?? "127.0.0.1"

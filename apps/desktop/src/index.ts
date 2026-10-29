@@ -15,7 +15,7 @@ import { restoreFrame, restoreZoom } from "./window-state.ts"
 
 const background = process.env.NEWSNEXT_DESKTOP_BACKGROUND === "1"
 const production = process.env.NEWSNEXT_DESKTOP_PRODUCTION === undefined ? BuildConfig.getSync().isPackaged : process.env.NEWSNEXT_DESKTOP_PRODUCTION === "1"
-const developmentServer = desktopDevelopmentUrl(process.env.NEWSNEXT_DEV_WEB_URL, BuildConfig.getSync().isPackaged || production)
+const developmentServer = desktopDevelopmentUrl(process.env.NEWSNEXT_DEV_WEB_URL, BuildConfig.getSync().isPackaged)
 let developmentUrl: string | undefined
 let frontend = "views://web/index.html"
 const daemon = new DesktopDaemon(PATHS.RESOURCES_FOLDER, production, developmentServer)

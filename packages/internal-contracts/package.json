@@ -5,7 +5,8 @@
   "sideEffects": false,
   "exports": {
     "./native-protocol": "./src/native-protocol.ts",
-    "./events": "./src/events.ts"
+    "./events": "./src/events.ts",
+    "./environment": "./src/environment.ts"
   },
   "dependencies": {
     "@newsnext/sdk": "workspace:*",
