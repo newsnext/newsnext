@@ -81,7 +81,7 @@ stays local to the host; LAN clients never connect directly to the extension.
 
 ## Desktop
 
-The desktop app uses Electrobun 2.0.3-beta.27 with Bun 1.4.0 and the system WebView.
+The desktop app uses Electrobun 2.0.5 with Bun 1.4.4 and the system WebView.
 Its window loads packaged Web assets locally; application calls, SDK requests,
 and events use Electrobun RPC. LAN browsers and extension popups use HTTP, backed
 by the same application client. Images and custom Insight resources use HTTP;

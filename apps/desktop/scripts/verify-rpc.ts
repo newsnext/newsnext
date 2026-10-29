@@ -91,6 +91,7 @@ export async function verifyRPC(resources: string, daemon: DesktopDaemon): Promi
     assert.equal("__NEWSNEXT_DESKTOP__" in widgetPage, false)
     runInNewContext(preload, {
       window: page,
+      location: page.location,
       History,
       history,
       crypto: globalThis.crypto,
