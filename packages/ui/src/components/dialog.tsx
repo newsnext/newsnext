@@ -45,12 +45,14 @@ function DialogContent({
   className,
   children,
   overlayClassName,
+  nativeCorners,
   radius = "3xl",
   surfaceClassName,
   variant = "default",
   ...props
 }: DialogPrimitive.Popup.Props & {
   radius?: SquircleRadius | number
+  nativeCorners?: boolean
   overlayClassName?: string
   surfaceClassName?: string
   variant?: "bare" | "default"
@@ -71,6 +73,7 @@ function DialogContent({
         {...props}
       >
         <SquircleBox
+          nativeCorners={nativeCorners}
           radius={radius}
           variant={variant === "bare" ? "default" : "modal-shell"}
           data-dialog-variant={variant}

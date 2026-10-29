@@ -7,7 +7,8 @@ declare global {
 }
 
 export function isDesktop(): boolean {
-  return location.protocol === "views:" && location.hostname === "web"
+  return (location.protocol === "views:" && location.hostname === "web")
+    || window.__NEWSNEXT_DESKTOP__ !== undefined
 }
 
 let notification: Promise<void> | undefined

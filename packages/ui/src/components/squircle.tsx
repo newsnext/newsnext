@@ -18,6 +18,7 @@ const squircleRadiusValues = {
 
 interface SquircleBoxProps extends React.ComponentPropsWithRef<"div"> {
   fallback?: SquircleFallback
+  nativeCorners?: boolean
   radius?: SquircleRadius | number
   variant?: SquircleVariant
 }
@@ -33,13 +34,14 @@ function resolveRadius(radius: SquircleBoxProps["radius"]) {
 function SquircleBox({
   className,
   fallback,
+  nativeCorners,
   radius,
   variant = "default",
   style,
   ...props
 }: SquircleBoxProps): React.JSX.Element {
   const resolvedRadius = resolveRadius(radius)
-  const squircleStyle = useSquircle(resolvedRadius, { fallback })
+  const squircleStyle = useSquircle(resolvedRadius, { fallback, nativeCorners })
 
   return (
     <div

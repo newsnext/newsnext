@@ -1,7 +1,13 @@
 import type { ClientEvent, ClientRequest, DesktopConnection } from "@newsnext/application/transport"
 import type { DesktopRPC } from "./rpc-schema.ts"
 import { Electroview } from "electrobun/browser"
+import { installConsoleSummaries } from "./console-output.ts"
 import { externalUrl, openExternalLink } from "./navigation.ts"
+
+declare const NEWSNEXT_DEV_CONSOLE: boolean
+
+// Electrobun's dev console serializes object arguments recursively to stdout.
+if (NEWSNEXT_DEV_CONSOLE) installConsoleSummaries(console)
 
 // Keep shortcut-driven routes local; Electrobun still handles modified link clicks.
 history.pushState = History.prototype.pushState.bind(history)
@@ -22,9 +28,10 @@ const rpc = view.rpc!
 const openExternal = (url: string): void => {
   void rpc.send.openExternal({ url })
 }
+const developmentUrl = location.protocol === "http:" ? `${location.origin}/` : undefined
 // Bubble after application handlers so cancelled actions keep their meaning.
-window.addEventListener("click", event => openExternalLink(event, openExternal))
-window.addEventListener("auxclick", event => openExternalLink(event, openExternal))
+window.addEventListener("click", event => openExternalLink(event, openExternal, developmentUrl))
+window.addEventListener("auxclick", event => openExternalLink(event, openExternal, developmentUrl))
 const originalOpen = window.open
 window.open = (url, target, features) => {
   const external = externalUrl(url?.toString())

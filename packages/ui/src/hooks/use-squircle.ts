@@ -7,6 +7,7 @@ type SquircleFallback = "border-radius"
 
 interface SquircleOptions {
   fallback?: SquircleFallback
+  nativeCorners?: boolean
   rendering?: SquircleRendering
 }
 
@@ -19,6 +20,11 @@ const subscribe = (): (() => void) => () => undefined
 function getSquircleRendering(): SquircleRendering {
   if (typeof CSS === "undefined") return "round"
   if (CSS.supports("corner-shape", "squircle")) return "corner-shape"
+  return getClippedSquircleRendering()
+}
+
+function getClippedSquircleRendering(): SquircleRendering {
+  if (typeof CSS === "undefined") return "round"
   if (CSS.supports("clip-path", getCssShape(1))) return "shape"
   return "round"
 }
@@ -58,11 +64,11 @@ function resolveSquircleRendering(
 
 function useSquircle(
   radius: number,
-  { fallback, rendering }: SquircleOptions = {},
+  { fallback, nativeCorners = true, rendering }: SquircleOptions = {},
 ): SquircleStyle {
   const detectedRendering = useSyncExternalStore(
     subscribe,
-    getSquircleRendering,
+    nativeCorners ? getSquircleRendering : getClippedSquircleRendering,
     getServerSquircleRendering,
   )
   const resolvedRendering = resolveSquircleRendering(rendering ?? detectedRendering, fallback)

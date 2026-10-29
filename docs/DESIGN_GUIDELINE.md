@@ -671,6 +671,8 @@ Search, Settings, or single-column — all share the modal foundation.
 - Fallback chain runs fully through `clip-path` first; `fallback="border-radius"`
   only when fallback browsers must skip clipping (outset shadows, filters,
   complex compositing). Native `corner-shape` first when available.
+- Search dialog shell uses `nativeCorners={false}` to retain the `clip-path`
+  squircle without native corner clipping dropping preview content during mount.
 - Native integration states (attempts / unavailable / startup failure) stay
   distinct. Concrete connection errors inline with alert semantics, wrapping
   for long paths. Latest error retained through retries; cleared on success or

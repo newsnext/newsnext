@@ -34,7 +34,7 @@ automatically on exit or crash. Never remove it while a writer is running.
 
 ```sh
 bun install
-bun run dev:desktop
+bun run dev
 ```
 
 The desktop App owns the daemon and includes the CLI and Bun runtime. For a
@@ -95,7 +95,7 @@ need to install Bun or Node separately. Chromium/CEF is not bundled.
 ```sh
 bun install
 bun run desktop:prepare               # download the pinned build toolchain and generate the SDK
-bun run dev:desktop                   # build assets, then open the development desktop app
+bun run dev                           # Vite HMR and Electrobun's native watch mode
 bun run build:desktop                 # build the native app and platform installer
 ```
 
@@ -144,16 +144,45 @@ They do not establish visual correctness of the WebView.
 ## Development
 
 ```sh
-bun run dev                         # repository-only foreground daemon and built UI
-bun run dev:web                     # Vite at 127.0.0.1:3012; proxy to development daemon :7332
+bun run dev                         # Vite and desktop together, with named logs and shared shutdown
+bun run dev:desktop                 # Electrobun native watch; detects an existing Vite server
+bun run dev:web                     # Vite at 127.0.0.1:3012; proxy to the running development daemon
+bun run dev:daemon                  # repository-only foreground daemon and built UI, without desktop
 bun run dev:extension               # WXT at :3013; development extension/native identity
 bun run cli install-native-host chrome
 bun run cli status --pretty
 ```
 
+`dev` runs Web and desktop through `concurrently` with named logs; either
+process exiting stops the other, and Ctrl-C stops both. The desktop owns the
+daemon, so this command does not run `dev:daemon`. Individual commands remain
+available for focused work.
+
+Vite at `http://127.0.0.1:3012` serves both browser and desktop UI with HMR/React
+Fast Refresh, including shared UI packages. Desktop actions keep native RPC;
+HTTP images and Insights use Vite's proxy, which discovers the daemon port over
+development IPC. `NEWSNEXT_CONFIG_DIR` is inherited by both processes; use the
+same directory if running them in separate terminals.
+
+`dev:desktop` builds the fallback Web assets once, stops the previous development
+App, then uses Electrobun's own `dev --watch`. Its `preBuild` hook regenerates
+the bridge, shared daemon runtime and native assets before each build/relaunch.
+The watch inputs include daemon/CLI sources and their shared workspace packages;
+generated output is excluded to prevent rebuild loops. Web/UI changes stay with
+Vite and do not restart the App. SDK workspace imports resolve directly to source,
+so development startup does not build the SDK package. This does not start a
+second daemon.
+
+Development Apps detect Vite and fall back to bundled Web assets when it is
+unavailable. `NEWSNEXT_DEV_WEB_URL` explicitly selects a loopback HTTP origin.
+Release Apps ignore this setting and always use bundled assets. The desktop
+development console summarizes DOM nodes and bounds object dumps before
+Electrobun forwards them to the terminal, preserving warning/error text and
+stack traces; release builds do not install this formatter.
+
 Use `bun run cli <args>` for repository development; the installed `newsnext`
 command belongs to the desktop App. The public CLI connects to the App rather
-than spawning a separate daemon. `bun run dev` invokes a repository-only script;
+than spawning a separate daemon. `bun run dev:daemon` invokes a repository-only script;
 it is not a hidden command inside the shipped CLI. Offline database maintenance
 also stays in repository tooling:
 

@@ -8,13 +8,16 @@ import { ClientSession } from "./client-session.ts"
 import { DesktopDaemon } from "./daemon.ts"
 import { desktopPausePath, isWebServerChange, pauseDesktop } from "./host.ts"
 import { desktopInstance } from "./instance.ts"
-import { desktopNavigationRules, desktopPreload, externalUrl } from "./navigation.ts"
+import { desktopDevelopmentUrl, desktopNavigationRules, desktopPreload, externalUrl } from "./navigation.ts"
 import { enableHighRefreshRate } from "./webview-preferences.ts"
 import { WindowReadiness } from "./window-readiness.ts"
 import { restoreFrame, restoreZoom } from "./window-state.ts"
 
 const background = process.env.NEWSNEXT_DESKTOP_BACKGROUND === "1"
 const production = process.env.NEWSNEXT_DESKTOP_PRODUCTION === undefined ? BuildConfig.getSync().isPackaged : process.env.NEWSNEXT_DESKTOP_PRODUCTION === "1"
+const developmentServer = desktopDevelopmentUrl(process.env.NEWSNEXT_DEV_WEB_URL ?? "http://127.0.0.1:3012", BuildConfig.getSync().isPackaged || production)
+let developmentUrl: string | undefined
+let frontend = "views://web/index.html"
 const daemon = new DesktopDaemon(PATHS.RESOURCES_FOLDER, production)
 let window: BrowserWindow | undefined
 let windowReadiness: WindowReadiness | undefined
@@ -67,7 +70,7 @@ function showWindow(): BrowserWindow {
           connect: async ({ id }) => {
             const connection = await session.connect()
             backend = connection.backend
-            current.webview.setNavigationRules(desktopNavigationRules(connection.backend))
+            current.webview.setNavigationRules(desktopNavigationRules(connection.backend, developmentUrl))
             readiness.start(id)
             return { id, ...connection }
           },
@@ -85,7 +88,7 @@ function showWindow(): BrowserWindow {
         const next = new URL(backend)
         next.port = String(event.payload.port)
         backend = next.origin
-        current.webview.setNavigationRules(desktopNavigationRules(backend))
+        current.webview.setNavigationRules(desktopNavigationRules(backend, developmentUrl))
       }
       void Promise.resolve(rpc.send.event(event)).catch(console.error)
     })
@@ -100,12 +103,12 @@ function showWindow(): BrowserWindow {
       renderer: "native",
       // The standard Electrobun preload provides native drag regions.
       sandbox: false,
-      navigationRules: JSON.stringify(desktopNavigationRules()),
+      navigationRules: JSON.stringify(desktopNavigationRules(undefined, developmentUrl)),
       allowedProtocols: { views: true, appData: false },
       viewsRoot: join(PATHS.RESOURCES_FOLDER, "app", "daemon"),
-      preload: desktopPreload(readFileSync(join(PATHS.RESOURCES_FOLDER, "app", "desktop-bridge.js"), "utf8")),
+      preload: desktopPreload(readFileSync(join(PATHS.RESOURCES_FOLDER, "app", "desktop-bridge.js"), "utf8"), developmentUrl),
       rpc,
-      url: "views://web/index.html",
+      url: frontend,
     })
     enableHighRefreshRate(PATHS.RESOURCES_FOLDER)
     current = window
@@ -215,7 +218,7 @@ function menuAction(action: string): void {
     showWindow()
     if (!backend) void connect().catch(reportError)
   } else if (action === "browser") {
-    void daemon.connect().then(url => Utils.openExternal(url)).catch(reportError)
+    void daemon.connect().then(url => Utils.openExternal(developmentUrl ?? url)).catch(reportError)
   } else if (action === "reconnect") {
     void connect().catch(reportError)
   } else if (action === "reload" && window && backend) {
@@ -304,13 +307,26 @@ process.once("SIGTERM", () => quit())
 process.once("SIGINT", () => quit())
 async function start(): Promise<void> {
   try {
+    if (developmentServer) {
+      try {
+        const response = await fetch(new URL("/__newsnext_dev", developmentServer), { signal: AbortSignal.timeout(1000) })
+        const server = await response.json() as { app?: string, endpoint?: string }
+        if (!response.ok || server.app !== "newsnext-app" || server.endpoint !== daemon.config.endpoint) throw new Error("Not a NewsNext development server for this configuration")
+        developmentUrl = developmentServer
+        frontend = `${developmentUrl}index.html`
+        process.stdout.write(`Web hot reload: ${developmentUrl}\n`)
+      } catch (error) {
+        if (process.env.NEWSNEXT_DEV_WEB_URL) throw new Error("Web development server unavailable; run bun run dev:web first", { cause: error })
+        process.stdout.write("Vite is not running; using bundled Web assets. Run bun run dev:web for hot reload.\n")
+      }
+    }
     releaseInstance = await desktopInstance(daemon.config, background, async (method) => {
       if (!["background", "open", "status", "restart"].includes(method)) throw new Error("Unknown desktop command")
       if (method === "open") menuAction("open")
       if (method === "restart") await daemon.restart()
       if (method !== "status") await connect()
       if (method === "restart") window?.webview.executeJavascript("location.reload()")
-      return { pid: process.pid, windowVisible: window?.isVisible() ?? false, windowState: windowReadiness?.state, trayVisible: tray?.visible ?? false, backend: daemon.backend }
+      return { pid: process.pid, windowVisible: window?.isVisible() ?? false, windowState: windowReadiness?.state, trayVisible: tray?.visible ?? false, backend: daemon.backend, frontend }
     })
     if (!releaseInstance) {
       canQuit = true

@@ -35,7 +35,8 @@ async function start(): Promise<void> {
   if (isDesktop()) {
     const connection = await window.__NEWSNEXT_DESKTOP__
     if (!connection) throw new Error("Desktop connection is unavailable")
-    setDaemonBackend(connection.backend)
+    // Development HTTP resources share Vite's daemon proxy; actions still use native RPC.
+    setDaemonBackend(import.meta.env.DEV && location.protocol === "http:" ? location.origin : connection.backend)
     setDaemonToken(connection.token)
     setDaemonTransport(connection.transport)
     await mount()

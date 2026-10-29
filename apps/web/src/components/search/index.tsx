@@ -132,7 +132,7 @@ function SearchDialogContent(): ReactNode {
     () => [...new Set(savedCards.map(card => card.feedId))],
     [savedCards],
   )
-  const { descriptors } = useFeedDescriptorMap(feedIds)
+  const { descriptors, isPending: isDescriptorPending } = useFeedDescriptorMap(feedIds)
 
   const liveCards = useMemo<LiveCardViewModel[]>(() => {
     return buildLiveCards({
@@ -145,20 +145,26 @@ function SearchDialogContent(): ReactNode {
   // Snapshot reads recover the last successful presentation without refreshing cards.
   const loaderMetadata = useQueries({
     queries: liveCards.map(liveCard => getLiveCardSnapshotMetadataQueryOptions(liveCard.id)),
-    combine: results => results.map(result => result.data),
+    combine: results => ({
+      metadata: results.map(result => result.data),
+      isPending: results.some(result => result.isPending),
+    }),
   })
 
   const resolvedLiveCards = useMemo(
     () => liveCards.map((liveCard, index) => (
-      applyFeedMetadata(liveCard, loaderMetadata[index])
+      applyFeedMetadata(liveCard, loaderMetadata.metadata[index])
     )),
-    [liveCards, loaderMetadata],
+    [liveCards, loaderMetadata.metadata],
   )
 
   const searchGroups = useMemo(
     () => groupSearchItems(resolvedLiveCards, boards),
     [boards, resolvedLiveCards],
   )
+
+  // Open with the saved presentation instead of flashing placeholder titles first.
+  if (isDescriptorPending || loaderMetadata.isPending) return null
 
   return (
     <SearchModalContent groups={searchGroups} />
@@ -183,13 +189,15 @@ export function SearchModalContent({
 
   return (
     <ContentDialogContent
+      // Native corner clipping can drop descendant paint while the preview mounts.
+      nativeCorners={false}
       className={cn(
         "h-129 data-open:animate-none data-closed:animate-none sm:max-w-[51rem]",
         isDragging && "pointer-events-none opacity-0",
       )}
       overlayClassName={cn(
-        "transition-none data-open:animate-none data-closed:animate-none",
-        isDragging && "pointer-events-none opacity-0",
+        "transition-none data-open:animate-none data-closed:animate-none data-starting-style:opacity-100 data-ending-style:opacity-100",
+        isDragging && "pointer-events-none opacity-0 data-starting-style:opacity-0 data-ending-style:opacity-0",
       )}
       surfaceClassName="p-0"
     >

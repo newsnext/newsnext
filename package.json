@@ -48,7 +48,8 @@
     "bun": ">=1.4.0"
   },
   "scripts": {
-    "dev": "bun apps/daemon/scripts/dev-daemon.ts --create",
+    "dev": "bun run --bun concurrently --kill-others --names web,desktop --prefix-colors cyan,magenta \"bun run dev:web\" \"bun run dev:desktop\"",
+    "dev:daemon": "bun apps/daemon/scripts/dev-daemon.ts --create",
     "dev:web": "bun run --cwd apps/web dev",
     "dev:extension": "bun run --cwd apps/extension dev",
     "cli": "bun apps/cli/src/cli.ts",
@@ -63,7 +64,7 @@
     "test": "bun run --bun vitest run && bun run --cwd apps/cli test --run && bun run --cwd apps/daemon test --run",
     "sources:validate": "bun scripts/validate-sources.ts",
     "desktop:prepare": "bun run --cwd apps/desktop prepare:desktop",
-    "dev:desktop": "bun run build:sdk && bun run build:web:dev && bun run --cwd apps/desktop dev",
+    "dev:desktop": "bun run build:web:dev && bun run cli stop && bun run --cwd apps/desktop dev",
     "build:desktop:dev": "bun run build:sdk && bun run build:web:dev && bun run --cwd apps/desktop build:dev",
     "build:desktop": "bun run build:sdk && bun run build:web && bun run --cwd apps/desktop build",
     "verify:desktop": "bun run --cwd apps/desktop verify:build",
@@ -81,6 +82,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "bumpp": "^12.3.0",
+    "concurrently": "^10.0.6",
     "eslint": "^10.12.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.7",

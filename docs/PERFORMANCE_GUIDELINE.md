@@ -29,11 +29,11 @@ LiveCard count, and interaction sequence.
   renderer, including the connection screen and Radar popup.
 - Browser profiling uses the existing dev server with
   `VITE_ENABLE_REACT_SCAN=true`; do not start a second server.
-  If the daemon uses a custom port, also set `NEWSNEXT_WEB_PORT` so the Vite
-  proxy connects to the same daemon (default: 7332).
-- Desktop profiling uses a development frontend build with the same flag
-  inside the desktop bundle. Retain `views://web` and native RPC so the
-  measurement exercises the actual desktop renderer and transport.
+  The Vite proxy discovers the running development daemon's port over IPC.
+- Desktop profiling uses `VITE_ENABLE_REACT_SCAN=true bun run dev` for Vite
+  and the desktop with native RPC. For bundled-asset comparisons,
+  use a development build with the same flag through `views://web`. Both paths
+  exercise the system WebView and desktop transport.
 - Keep the toolbar enabled; use temporary `onRender` sampling only while
   auditing and remove probes before completing the change.
 - Use render events as a diagnostic signal: valid when updating visible

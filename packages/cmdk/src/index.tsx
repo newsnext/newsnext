@@ -46,7 +46,8 @@ interface CommandContextValue extends RankedCommandItems {
   listId: string
   search: string
   selectedId?: string
-  registerItem: (item: CommandItemRegistration) => () => void
+  registerItem: (item: CommandItemRegistration) => void
+  unregisterItem: (id: string) => void
   selectItem: (id: string) => void
   setSearch: (search: string) => void
 }
@@ -121,17 +122,17 @@ function CommandRoot({ children, onKeyDown, onValueChange, ...props }: CommandRo
       nextItems.set(item.id, item)
       return nextItems
     })
+  }, [])
 
-    return () => {
-      setItems((currentItems) => {
-        if (!currentItems.has(item.id)) {
-          return currentItems
-        }
-        const nextItems = new Map(currentItems)
-        nextItems.delete(item.id)
-        return nextItems
-      })
-    }
+  const unregisterItem = useCallback((id: string) => {
+    setItems((currentItems) => {
+      if (!currentItems.has(id)) {
+        return currentItems
+      }
+      const nextItems = new Map(currentItems)
+      nextItems.delete(id)
+      return nextItems
+    })
   }, [])
 
   useLayoutEffect(() => {
@@ -186,11 +187,12 @@ function CommandRoot({ children, onKeyDown, onValueChange, ...props }: CommandRo
     inputId,
     listId,
     registerItem,
+    unregisterItem,
     search,
     selectedId: activeSelectedId,
     selectItem: setSelectedId,
     setSearch,
-  }), [activeSelectedId, inputId, listId, rankedItems, registerItem, search])
+  }), [activeSelectedId, inputId, listId, rankedItems, registerItem, search, unregisterItem])
 
   return (
     <CommandContext value={context}>
@@ -284,7 +286,7 @@ function CommandItem({
 }: CommandItemProps): React.JSX.Element | null {
   const id = useId()
   const group = use(GroupContext)
-  const { itemOrder, registerItem, selectItem, selectedId, visibleIds } = useCommandContext()
+  const { itemOrder, registerItem, unregisterItem, selectItem, selectedId, visibleIds } = useCommandContext()
   const keywordKey = keywords.join("\0")
   const normalizedValue = value.trim()
 
@@ -295,6 +297,9 @@ function CommandItem({
     groupId: group?.id,
     disabled,
   }), [disabled, group?.id, id, keywordKey, normalizedValue, registerItem])
+
+  // Metadata updates replace the registration in place, preserving equal-score order.
+  useLayoutEffect(() => () => unregisterItem(id), [id, unregisterItem])
 
   if (!visibleIds.has(id)) {
     return null
