@@ -29,6 +29,9 @@
     },
     {
       "path": "./packages/internal-contracts/tsconfig.json"
+    },
+    {
+      "path": "./apps/landing/tsconfig.json"
     }
   ],
   "files": []

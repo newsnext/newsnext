@@ -68,7 +68,9 @@
     "build:desktop:dev": "bun run build:sdk && bun run --cwd apps/desktop build:dev",
     "build:desktop": "bun run build:sdk && bun run --cwd apps/desktop build",
     "verify:desktop": "bun run --cwd apps/desktop verify:build",
-    "build:daemon": "bun run --cwd apps/daemon build"
+    "build:daemon": "bun run --cwd apps/daemon build",
+    "dev:landing": "bun run --cwd apps/landing dev",
+    "build:landing": "bun run --cwd apps/landing build"
   },
   "devDependencies": {
     "@antfu/eslint-config": "^9.5.1",

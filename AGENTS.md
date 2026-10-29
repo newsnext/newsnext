@@ -62,3 +62,8 @@ Run commands from this checkout.
 - Use `bun run cli <args>` for checkout operations. The desktop App's
   **Install Command Line Tool…** menu installs its bundled `newsnext` launcher.
   Configure Web and LAN access in **Settings → Connections**.
+
+## Landing website
+
+- `apps/landing` owns the public marketing, privacy and support website, independently of the daemon Web UI.
+- Run `bun run dev:landing` or `bun run build:landing` from this checkout. Deployment is explicit via `bun run --cwd apps/landing deploy`.
