@@ -3,8 +3,7 @@
 The daemon owns acquisition scheduling, normalized Feed results, LiveCard
 snapshots and history retention. Feed previews share result protection but do
 not create history observations. Foreground LiveCard loads and automatic
-collection retain the same normalized content with the stable daemon Worker
-identity; collection does not depend on an open UI or a connected browser when
+collection retain the same normalized content with the card's stable history scope; collection does not depend on an open UI or a connected browser when
 a Feed uses daemon-side acquisition.
 
 Workspace mutations are serialized and persisted before being published. Every
@@ -14,7 +13,8 @@ After reconnecting, clients re-read persisted state and invalidate queries.
 Device preferences such as current Board selection remain in that device's local
 storage.
 
-The browser extension is an environment Worker. It provides fetch, session access,
-request rules and Radar inspection. Browser-dependent loads fail explicitly when
-the Worker or its required site authorization is unavailable. A viewing device's
+Multiple extensions provide browser capabilities. Settings selects one browser for
+Feed fetch, credentials and request rules; Radar page inspection stays with its
+issuing extension. Browser-dependent loads fail explicitly when the selected
+browser or its required site authorization is unavailable. A viewing device's
 cookies and permissions never determine acquisition on the daemon host.

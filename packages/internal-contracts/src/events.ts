@@ -19,7 +19,21 @@ const feedCatalogChangedEvent = defineEventContract({
   payload: EmptyObject,
 })
 
+const browserChangedEvent = defineEventContract({
+  description: "Browser connections or selection changed; re-read app.connection and retry browser-dependent data.",
+  name: "browser.changed",
+  payload: EmptyObject,
+})
+
+const browserSelectionChangedEvent = defineEventContract({
+  description: "The browser used by Feed execution changed; refresh browser-dependent data.",
+  name: "browser.selectionChanged",
+  payload: EmptyObject,
+})
+
 export const eventContracts = createEventCatalog([
+  browserSelectionChangedEvent,
+  browserChangedEvent,
   daemonStatusChangedEvent,
   feedCatalogChangedEvent,
 ])

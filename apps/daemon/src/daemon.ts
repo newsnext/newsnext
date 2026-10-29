@@ -35,12 +35,12 @@ export async function startDaemon(options: DaemonOptions) {
     peer.on("failure", error => application.logs.write("warn", "newsnext::rpc", String(error)))
     peer.on("closed", () => peers.delete(peer))
     peer.handler = (method, params, context) => {
-      if (context?.workerId && !["worker.popup", "worker.badge"].includes(method)) throw new Error("Browser Worker RPC method is not allowed")
+      if (context?.browserId && !["browser.popup", "browser.badge"].includes(method)) throw new Error("Browser RPC method is not allowed")
       return application.call(method, params, context)
     }
     peer.onEnvelope = async (frame) => {
-      if (peer.context.workerId) throw new Error("Worker is already registered")
-      await application.workers.register(peer, frame)
+      if (peer.context.browserId) throw new Error("Browser is already registered")
+      await application.browsers.register(peer, frame)
     }
     peer.on("responded", (method) => {
       if (method === "stop") {

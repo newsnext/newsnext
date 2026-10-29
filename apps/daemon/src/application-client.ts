@@ -9,7 +9,7 @@ const QUERY_ACTIONS = new Set<string>(Object.values(actionContracts).filter(cont
 export interface ClientContext {
   origin: string
   signal: AbortSignal
-  popup?: { workerId: string, tabId: number, url: string, title?: string }
+  popup?: { browserId: string, tabId: number, url: string, title?: string }
 }
 
 /** The application surface shared by browser HTTP and native desktop RPC. */
@@ -27,11 +27,11 @@ export class ApplicationClient {
         throw new Error("Web access settings are unavailable in Radar")
       if (input.method === "app.radar") {
         if (!context.popup) throw new Error("Radar requires an extension popup context")
-        return this.application.app.radar(context.popup.workerId, context.popup)
+        return this.application.app.radar(context.popup.browserId, context.popup)
       }
       if (typeof input.method !== "string" || !input.method.startsWith("app."))
         throw new Error("Method unavailable to application clients")
-      let result = await this.application.app.call(input.method, params, context.signal, context.popup?.workerId)
+      let result = await this.application.app.call(input.method, params, context.signal)
       if (input.method === "app.action" && params.name === "daemon.getStatus")
         result = { ...result as Record<string, unknown>, insightServerOrigin: context.origin }
       if (input.method === "app.action" && params.name === "daemon.getInsights")
@@ -53,12 +53,15 @@ export class ApplicationClient {
   }
 
   subscribe(listener: (event: ClientEvent) => void): () => void {
-    const changed = (): void => listener({ name: "daemon.statusChanged", payload: {} })
+    const changed = (): void => listener({ name: "browser.changed", payload: {} })
+    const selected = (): void => listener({ name: "browser.selectionChanged", payload: {} })
+    this.application.browsers.on("selectionChanged", selected)
     this.application.app.on("event", listener)
-    this.application.workers.on("changed", changed)
+    this.application.browsers.on("changed", changed)
     return () => {
+      this.application.browsers.off("selectionChanged", selected)
       this.application.app.off("event", listener)
-      this.application.workers.off("changed", changed)
+      this.application.browsers.off("changed", changed)
     }
   }
 }

@@ -2,23 +2,25 @@ import type { RefObject } from "react"
 import type { CardDragHandleRef } from "@/components/card-shell/card-header"
 import type { LiveCardMetadata, LiveCardPatch } from "@/lib/feed"
 import type { LiveCardViewModel } from "@/typings/feed"
+import { Button } from "@newsnext/ui/components/button"
 import { FlipAnimate } from "@newsnext/ui/components/flip-animate"
 import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
 import { cn } from "@newsnext/ui/lib/utils"
 import { useSetAtom } from "jotai"
 import { useCallback, useRef, useState } from "react"
 import { useFeedParams } from "@/hooks"
+import { useI18n } from "@/hooks/use-i18n"
 import { useInView } from "@/hooks/use-in-view"
 import { useLiveCardRenderModel } from "@/hooks/use-live-card-render-model"
 import { actions } from "@/lib/actions"
 import { FEED_QUERY_OFFSCREEN_RETENTION_MS, FEED_QUERY_PRELOAD_MARGIN } from "@/lib/feed"
+import { openSettings } from "@/lib/settings/navigation"
 import {
   resetLiveCardParamsAtom,
   setLiveCardPatchAtom,
 } from "@/store/board"
 import { LiveCardBack } from "./card-back"
 import { LiveCardFront } from "./card-front"
-import { FeedWorkerRecovery } from "./feed-worker-recovery"
 
 export type LiveCardTarget
   = | {
@@ -46,6 +48,7 @@ export interface LiveCardProps {
 }
 
 function LiveCardContent({ feed, target, dragHandleRef }: LiveCardProps) {
+  const { t } = useI18n()
   const setLiveCardPatch = useSetAtom(setLiveCardPatchAtom)
   const resetLocalParams = useSetAtom(resetLiveCardParamsAtom)
   const [isFlipped, setIsFlipped] = useState(false)
@@ -58,7 +61,7 @@ function LiveCardContent({ feed, target, dragHandleRef }: LiveCardProps) {
     isContentFetching,
     feedErrorMessage,
     feedLoginUrl,
-    isWorkerUnavailable,
+    isBrowserUnavailable,
     refetch,
   } = useLiveCardRenderModel({ cardId, feed })
   const {
@@ -130,8 +133,8 @@ function LiveCardContent({ feed, target, dragHandleRef }: LiveCardProps) {
         isContentFetching={isContentFetching}
         feedErrorMessage={feedErrorMessage}
         feedLoginUrl={feedLoginUrl}
-        feedRecovery={isWorkerUnavailable && cardId && feed.workerId
-          ? <FeedWorkerRecovery cardId={cardId} workerId={feed.workerId} />
+        feedRecovery={isBrowserUnavailable
+          ? <Button variant="outline" size="sm" onClick={() => void openSettings("cli")}>{t("openOptions")}</Button>
           : undefined}
         onRefresh={() => void refetch()}
         onFlip={handleFlip}

@@ -49,7 +49,7 @@ const testFeeds: FeedDescriptor[] = [
 function createCustomLiveCard(patch: Partial<LiveCard> = {}): LiveCard {
   return {
     cardId: "test:feed::AbCdEfGh1234",
-    workerId: "worker-a",
+    historyScopeId: "worker-a",
     feedId: "test:feed",
     source: { color: "blue", title: "Test" },
     patch: {},

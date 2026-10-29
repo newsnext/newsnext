@@ -5,9 +5,8 @@ import type { SourceIdentity } from "./source.js"
 
 export interface LiveCard {
   cardId: string
-  workerId: string
-  /** Retained history identity when a different browser takes over execution. */
-  historyWorkerId?: string
+  /** Stable history namespace, independent of the selected browser. */
+  historyScopeId: string
   feedId: string
   /** Immutable source presentation captured when the LiveCard is created. */
   source: SourceIdentity

@@ -14,14 +14,6 @@ function useStatusChangedInvalidation(queryKey: readonly string[], enabled: bool
   useDaemonEvent("daemon.statusChanged", () => {
     void queryClient.invalidateQueries({ queryKey })
   }, enabled)
-  useEffect(() => {
-    if (!enabled) return
-    const reconnected = () => {
-      void queryClient.invalidateQueries({ queryKey })
-    }
-    daemonEvents.addEventListener("reconnected", reconnected)
-    return () => daemonEvents.removeEventListener("reconnected", reconnected)
-  }, [enabled, queryClient, queryKey])
 }
 
 export function useDaemonStatus(enabled = true): UseQueryResult<DaemonStatus> {

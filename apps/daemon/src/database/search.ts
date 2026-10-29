@@ -12,13 +12,13 @@ export interface Search { keyword?: string, fullText?: boolean, deduplicateBy?: 
 function logicalKeys(db: Orm, cards: WorkspaceLiveCard[]) {
   const bindings = new Map(db.select().from(collectionBindings).all().map(row => [row.requestKey, row.streamKey]))
   const params = new Map<string, Json>()
-  for (const row of db.select({ workerId: datasets.workerId, feedId: datasets.feedId, feedVersion: datasets.feedVersion, paramsJson: datasets.paramsJson }).from(datasets).all()) params.set(fingerprintStoredJson("stream", `[${JSON.stringify(row.workerId)},${JSON.stringify(row.feedId)},${row.feedVersion},${row.paramsJson}]`), JSON.parse(row.paramsJson))
+  for (const row of db.select({ historyScopeId: datasets.historyScopeId, feedId: datasets.feedId, feedVersion: datasets.feedVersion, paramsJson: datasets.paramsJson }).from(datasets).all()) params.set(fingerprintStoredJson("stream", `[${JSON.stringify(row.historyScopeId)},${JSON.stringify(row.feedId)},${row.feedVersion},${row.paramsJson}]`), JSON.parse(row.paramsJson))
   return cards.map((card) => {
-    const workerId = card.historyWorkerId ?? card.workerId
+    const historyScopeId = card.historyScopeId
     const patch = record(card.patch, "LiveCard patch")
     const requested = patch.params ?? {}
-    const resolved = params.get(bindings.get(feedRequestKey(workerId, card.feedId, requested)) ?? "") ?? requested
-    return feedRequestKey(workerId, card.feedId, resolved)
+    const resolved = params.get(bindings.get(feedRequestKey(historyScopeId, card.feedId, requested)) ?? "") ?? requested
+    return feedRequestKey(historyScopeId, card.feedId, resolved)
   })
 }
 function candidateQuery(keyword: string) {

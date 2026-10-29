@@ -6,6 +6,7 @@ import { useCallback, useRef, useState } from "react"
 import { ScrollProgressProvider } from "@/components/common/scroll-progress-provider"
 import { PhGear, PhHouse } from "@/components/icons/ph"
 import { RadarDeck } from "@/components/popup/radar-deck"
+import { useBrowserConnection } from "@/hooks/use-browser-connection"
 import { useCurrentTabRadarSuggestions } from "@/hooks/use-current-tab-radar-suggestions"
 import { useI18n } from "@/hooks/use-i18n"
 import { openAppTab } from "@/lib/app-tab"
@@ -17,6 +18,9 @@ interface RadarPopupHeaderProps {
 
 function RadarPopupHeader({ isScanning }: RadarPopupHeaderProps): React.JSX.Element {
   const { t } = useI18n()
+  const connection = useBrowserConnection()
+  const selected = connection.data?.browsers.find(browser => browser.id === connection.data?.selectedBrowserId)
+  const browserLabel = selected ? `${t("usingBrowser")}: ${selected.browser}` : t("browserDisconnected")
   const statusLabel = isScanning
     ? t("radarScanning")
     : t("radarTitle")
@@ -27,7 +31,8 @@ function RadarPopupHeader({ isScanning }: RadarPopupHeaderProps): React.JSX.Elem
         <ThemeIcon className="size-5 shrink-0" color="red" />
         <span className="truncate">{statusLabel}</span>
       </div>
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="flex min-w-0 items-center gap-1">
+        <Button variant="transparent" size="sm" className="min-w-0 max-w-40 text-xs text-muted-foreground" title={browserLabel} onClick={() => void openSettings("cli")}><span className="truncate">{browserLabel}</span></Button>
         <Button
           variant="transparent"
           size="icon-sm"

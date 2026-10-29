@@ -1,5 +1,6 @@
 import type { WorkspaceLiveCard } from "@newsnext/internal-contracts/native-protocol"
 import type { InsightCatalogEntry } from "@newsnext/sdk/models"
+import type { AppService } from "./app-service.ts"
 import type { Catalog } from "./catalog.ts"
 import type { Config } from "./config.ts"
 import type { Database } from "./database/index.ts"
@@ -8,7 +9,6 @@ import type { Json, JsonObject } from "./identity.ts"
 import type { Context } from "./rpc.ts"
 import type { Runtime } from "./runtime.ts"
 import type { InsightExecutionResult } from "./tasks/messages.ts"
-import type { Workers } from "./workers.ts"
 import { EventEmitter } from "node:events"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
@@ -65,18 +65,18 @@ export class Insights extends EventEmitter {
   readonly catalog: Catalog
   readonly runtime: Runtime
   readonly database: Database
-  readonly workers: Workers
+  readonly app: AppService
   entries: InsightCatalogEntry[] = []
   private locations = new Map<string, string>()
   private running = new Map<string, Promise<unknown>>()
   private dependencies = new Map<string, JsonObject>()
-  constructor(config: Config, catalog: Catalog, runtime: Runtime, database: Database, workers: Workers) {
+  constructor(config: Config, catalog: Catalog, runtime: Runtime, database: Database, app: AppService) {
     super()
     this.config = config
     this.catalog = catalog
     this.runtime = runtime
     this.database = database
-    this.workers = workers
+    this.app = app
   }
 
   async viewFile(id: string, name: string): Promise<string> {
@@ -169,13 +169,13 @@ export class Insights extends EventEmitter {
     const manifest = await this.manifest(directory, true)
     const params = resolveParams(manifest.params, overrides)
     cardIds = [...new Set(cardIds)].sort()
-    const cards = cardIds.map(id => this.workers.card(id))
+    const cards = cardIds.map(id => this.app.card(id))
     const scopes: Record<string, WorkspaceLiveCard[]> = Object.create(null)
     for (const [name, query] of Object.entries(manifest.data.queries)) {
       if (query.type !== "file") {
         const boardIds = query.boardIds as string[] | undefined
         const explicit = query.cardIds as string[] | undefined
-        scopes[name] = query.type === "search" && ((boardIds?.length ?? 0) || (explicit?.length ?? 0)) ? scopedCards(this.workers.snapshot(), boardIds, explicit) : cards
+        scopes[name] = query.type === "search" && ((boardIds?.length ?? 0) || (explicit?.length ?? 0)) ? scopedCards(this.app.workspace, boardIds, explicit) : cards
       }
     }
     // File changes invalidate computation without moving the previous snapshot.

@@ -20,25 +20,20 @@ they are not public SDK entrypoints. Each application reads its own current
 Feed catalog and callback sessions; no process-global catalog, callback host or
 duplicate catalog cache is used.
 
-A Feed execution captures its browser Worker. `ctx.fetch` uses that browser's
-session by default, guarded by declared network capabilities. Session-secret
-reads and request rules use the same browser. Radar previews use the popup's
-issuing browser; created cards persist its identity through restart and collection.
-If that browser disconnects, requests fail rather than switch to another session.
-There is no global request environment setting or Feed environment declaration.
-Local Feed modules may explicitly replace `ctx.fetch` with native Bun fetch
-per request, without inheriting browser cookies or extension request rules.
-Secrets are cached by Source and browser identity only when their Feed
-definition permits caching, and are never sent to Web UI clients.
-When a card's browser is unavailable, its error state offers explicit takeover
-by a connected browser. Desktop WebViews direct the user to the browser; the
-desktop host never becomes a cookie-bearing Worker. Popup takeovers use only
-the issuing browser. The daemon validates both the expected old binding and
-the selected browser's connection; it never switches sessions automatically.
-Takeover changes `workerId` while preserving the original `historyWorkerId`.
-Collection, search and ranking history continue using that retained identity;
-secrets and request protection remain scoped to the actual execution browser.
-Existing cards use their `workerId` for history until their first takeover.
+The first connected browser is automatically selected for every Feed execution. A Feed captures that
+connection; `ctx.fetch`, automatic secrets and request rules use it together.
+Multiple extensions can connect; new connections do not replace a connected
+selection. Disconnect falls back to another connected browser. Settings can change
+the selection explicitly. Radar reads the issuing browser's page; previews and created cards use
+the application-selected browser. Ordinary Workspace Actions do not require one.
+Local callbacks may explicitly replace `ctx.fetch` with native Bun fetch. Browser
+capabilities are required only when used, so daemon-only acquisition works offline.
+Selection changes cancel browser calls and reject stale execution results.
+Secrets remain cached by Source and browser identity and never reach Web clients.
+
+Cards have no browser binding or takeover operation. Their stable `historyScopeId`
+keeps collection, search and ranking on the retained history namespace when the
+selected browser changes. New cards use the application history scope.
 
 The daemon persists protected Feed results and LiveCard snapshots in its cache
 store. Request identity includes Feed ID, version, normalized parameters and browser

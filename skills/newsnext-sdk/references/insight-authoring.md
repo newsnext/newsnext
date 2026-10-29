@@ -99,7 +99,7 @@ Its return value replaces those results. Return raw NewsItems in output `items`
 arrays; the runtime adds the common envelope. Other named JSON results can carry
 statistics or other data independently of LiveCard.
 `latest` does not execute Feeds or fetch external feeds. Board scope follows the current
-Board's complete LiveCard list. History is isolated by each LiveCard's Worker,
+Board's complete LiveCard list. History is isolated by each LiveCard's history scope,
 Feed, and resolved parameters; repeated URLs use their newest retained value.
 Items absent from the newest observation remain searchable. `publishedAt` remains
 the source publication time; refresh time is never substituted for it. No matches

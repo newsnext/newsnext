@@ -9,7 +9,7 @@ This private Bun monorepo is independent of the sibling NewsNext checkouts.
 - `apps/web` owns React presentation. Desktop application calls, SDK requests, and events use Electrobun RPC; browser and popup clients use HTTP. Both transports share the daemon's application client. Images and custom Insight resources use HTTP. Access-token login is temporarily disabled by default; popup tickets still bind Radar to its browser context.
 - Widget runtime and stylesheet assets live in `apps/web/public/insights`. The main HTTP server serves these assets and custom Insight files directly at `/insights/<id>/...`; do not introduce a separate Insight listener or proxy.
 - `apps/extension` owns browser fetch, session access, request rules and Radar page inspection. Render its popup through the daemon's iframe, never React or LiveCards bundled in the extension.
-- Keep Feed fetch, request rules, and automatic secrets bound to the browser session that created the LiveCard. Local Feed callbacks may explicitly replace `context.fetch`; do not introduce a global browser-session fallback.
+- Multiple browser extensions may connect. The first successful connection is selected automatically for all Feed fetch, request rules and automatic secrets; persist `selectedBrowserId` locally. New connections never replace a connected selection. If it disconnects, fall back to the earliest remaining connected browser; keep that fallback when the old browser reconnects. Settings permits explicit switching when multiple browsers are connected. Radar page inspection stays with its issuing extension. Cards retain only `historyScopeId`, not browser ownership. Ordinary Actions do not require a browser; local Feed callbacks may explicitly replace `context.fetch`. Capture the selected connection for each execution and reject stale browser results after a selection change.
 - `packages/application` owns portable application models, mutations and action definitions; `packages/sdk` owns public clients, contracts, author helpers and configuration schemas.
   `packages/source-engine` owns portable Source validation, resolution and Feed processing. `packages/internal-contracts`
   owns Native Messaging and internal events. Feed catalogs and module Worker bridges
@@ -56,6 +56,11 @@ Run commands from this checkout.
   traffic into trusted loopback requests or trust forwarded peer headers.
   Desktop packaging copies Insight scripts/styles for development; standalone
   packaging builds its Web UI once before assembling it with the runtime.
+  Hutch watches the parent directory of each watch entry. Keep cross-package
+  watch paths absolute, exclude package build outputs, and never watch monorepo-root
+  files such as bun.lock: that scans unrelated Web files and generated outputs.
+  Restart `bun run dev` after dependency installation; Web source changes use Vite
+  HMR, while desktop/daemon/runtime source changes rebuild and relaunch the App.
 - `bun run build` builds the SDK, Web UI, daemon, CLI, and extension.
   `bun run build:desktop` builds the native App and installer.
 - Run `bun run lint`, `bun run typecheck`, and `bun run test` for validation.
@@ -83,3 +88,7 @@ Run commands from this checkout.
 - Web development tooling uses `@newsnext/daemon/development`; do not import daemon implementation files through relative paths.
 - `bun run build` builds the application and landing website. `build:app` builds SDK, Web, daemon, CLI and extension; native installers remain explicit via `build:desktop`.
 - `bun run verify` runs repository lint, type checks and tests. Root tests discover apps and packages automatically; CLI and daemon use their own test configurations.
+
+## Current data formats
+
+- Application data is v14, Native Messaging protocol is 43, export format is v10 and SQLite schema is v21. The one-time browser model conversion is complete; retain only current-format validation in application code.

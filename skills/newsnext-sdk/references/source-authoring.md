@@ -85,10 +85,11 @@ scraping with CSS selectors and ranking metadata). Copy the closest example to
 the local `sources/<source-id>.json`, substitute a real stream, and run it after
 every meaningful change with the script under **Validate Feeds**.
 
-`context.fetch` uses the browser session by default. Radar previews and cards
-created from that popup use its issuing browser, including later collection.
-If that browser is offline, requests fail rather than switch to another session.
-There is no global request environment setting or Feed environment declaration.
+`context.fetch` uses the browser selected in Settings → Connections. Radar reads
+the issuing browser's page, while previews and card collection use the selected browser.
+If that browser disconnects, a remaining connected browser becomes the fallback.
+An execution already using the old connection is canceled rather than mixing browsers.
+Feed definitions do not choose browser environments; the application selection is authoritative.
 For special transports, a local JavaScript Feed can replace the context client
 with one backed by the module host's native `fetch`, as shown below.
 
@@ -149,7 +150,7 @@ return { execution: result.execution, itemCount: result.data.length, sample: res
 
 Local JSON and JavaScript use this same validation path; no registry build is
 needed. Source helper functions run on Bun; `md5(text)` returns its hexadecimal digest synchronously using Bun's native implementation. JavaScript loads directly as ESM in the Bun 1.4.4+ module host, while `ctx.fetch` uses
-the card's bound browser session and `ctx.updateSecrets` updates its browser-scoped secret store.
+the selected browser and `ctx.updateSecrets` updates its browser-scoped secret store.
 Local JavaScript callbacks may opt into host-side networking per request:
 
 ```js

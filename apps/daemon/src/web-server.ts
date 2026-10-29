@@ -20,7 +20,7 @@ interface EventStream { write: (data: Uint8Array) => void, end: () => void }
 const encoder = new TextEncoder()
 
 interface EmbedContext {
-  workerId: string
+  browserId: string
   tabId: number
   url: string
   title?: string

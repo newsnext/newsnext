@@ -38,9 +38,9 @@ export class Database {
     return this.readers.request("query", request) as Promise<HistoryResult<R>>
   }
 
-  async retain(workerId: string, load: RetainedLoad) {
+  async retain(historyScopeId: string, load: RetainedLoad) {
     if (!this.writer) throw new Error("Database is read-only")
-    return this.writer.request("retain", workerId, load)
+    return this.writer.request("retain", historyScopeId, load)
   }
 
   search(cards: WorkspaceLiveCard[], query: Search) {

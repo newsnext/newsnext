@@ -189,7 +189,7 @@ it("applies LAN and password settings live, persists hashes and revokes Web sess
     const post = (path: string, body: unknown, token?: string) => fetch(`${base}${path}`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web", "Host": lanHost(base), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) })
     const rpc = (method: string, params = {}, token?: string) => post("/api/rpc", { method, params }, token)
     expect(await (await rpc("app.webAccess")).json()).toMatchObject({ result: { localAddress: base, lanAccess: false, requirePassword: false, hasPassword: false } })
-    const popup = daemon.application.app.issueEmbed!({ workerId: "test", tabId: 1, url: "https://example.com" })
+    const popup = daemon.application.app.issueEmbed!({ browserId: "test", tabId: 1, url: "https://example.com" })
     const ticket = new URLSearchParams(new URL(popup.url).hash.slice(1)).get("ticket")
     const popupToken = (await (await post("/api/embed", { ticket })).json() as { token: string }).token
     const update = await rpc("app.updateWebAccess", { lanAccess: true, requirePassword: true, password: "first-password" })
@@ -277,7 +277,7 @@ it("disables browser pages and existing Web sessions while keeping desktop and R
     const post = (path: string, body: unknown, token?: string) => fetch(`${base}${path}`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) })
     const rpc = (method: string, params = {}, token?: string) => post("/api/rpc", { method, params }, token)
     const browserSession = (await (await post("/api/login", {})).json() as { token: string }).token
-    const popup = daemon.application.app.issueEmbed!({ workerId: "test", tabId: 1, url: "https://example.com" })
+    const popup = daemon.application.app.issueEmbed!({ browserId: "test", tabId: 1, url: "https://example.com" })
     const ticket = new URLSearchParams(new URL(popup.url).hash.slice(1)).get("ticket")
     const popupSession = (await (await post("/api/embed", { ticket })).json() as { token: string }).token
     const update = await rpc("app.updateWebAccess", { enabled: false, lanAccess: true, requirePassword: false }, desktopToken)
@@ -290,7 +290,7 @@ it("disables browser pages and existing Web sessions while keeping desktop and R
     expect((await rpc("app.state", {}, browserSession)).status).toBe(401)
     expect((await rpc("app.state", {}, popupSession)).status).toBe(200)
     expect((await rpc("app.state", {}, desktopToken)).status).toBe(200)
-    const embed = daemon.application.app.issueEmbed!({ workerId: "test", tabId: 1, url: "https://example.com" })
+    const embed = daemon.application.app.issueEmbed!({ browserId: "test", tabId: 1, url: "https://example.com" })
     expect((await post("/api/embed", { ticket: new URLSearchParams(new URL(embed.url).hash.slice(1)).get("ticket") })).status).toBe(200)
     const image = vi.spyOn(daemon.application.app, "image").mockResolvedValue({ type: "image/png", body: Buffer.from("image") })
     expect((await post("/api/image", { url: "https://example.com/image.png" }, desktopToken)).status).toBe(200)
@@ -356,7 +356,7 @@ it("changes the Web port live, notifies clients on the old connection and restor
     expect((await fetch(`${nextAddress}/api/auth`)).status).toBe(200)
     await expect(fetch(`${oldAddress}/api/auth`, { signal: AbortSignal.timeout(1000) })).rejects.toThrow()
     expect(daemon.application.webUrl).toBe(nextAddress)
-    expect(daemon.application.app.issueEmbed!({ workerId: "test", tabId: 1, url: "https://example.com" }).url).toMatch(new RegExp(`^${nextAddress}/radar`))
+    expect(daemon.application.app.issueEmbed!({ browserId: "test", tabId: 1, url: "https://example.com" }).url).toMatch(new RegExp(`^${nextAddress}/radar`))
     expect(JSON.parse(await readFile(join(root, "web-server.json"), "utf8"))).toMatchObject({ port: spare.port })
     await daemon.close()
     vi.stubEnv("NEWSNEXT_WEB_PORT", undefined)

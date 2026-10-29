@@ -227,11 +227,11 @@ LiveCards are the primary surface.
   Keep previous items readable with an inline error and retry/login action;
   reserve space for the message instead of covering items. Retain the failure
   through retries and clear it when a load succeeds.
-- A missing bound browser shows an explicit recovery state. Browser clients
-  offer takeover by a connected extension session; a popup uses its issuing
-  browser only. Desktop WebViews link to the browser instead of claiming a
-  cookie-bearing session. Explain that takeover retains settings and history
-  while using the selected browser's login state. Never switch automatically.
+- A missing selected browser shows a connection/settings action. Settings lists
+  the automatically selected browser; only show a selector with multiple connected
+  browsers. New connections do not replace the current browser. Disconnect uses
+  the earliest remaining connected browser. Changes apply to every card; cards
+  have no takeover or browser ownership.
 - Buttons default to app primary; inside source cards use `tone="theme"`
   (filled + outline). No color-context variant names. Theme outlines:
   transparent at rest, tinted on hover/focus.
@@ -560,11 +560,12 @@ Search, Settings, or single-column — all share the modal foundation.
   current candidate passes. Binding at application time remains authoritative.
   Occupied ports keep the original service; successful changes update copyable
   addresses.
-- Request transport has no global setting: Feed context fetch uses the browser
-  session that created the card through Radar; local Feed callbacks may use
-  their own native fetch. Preserve browser identity through persistence,
-  collection, result caching, secrets, and history. An offline bound browser must
-  never route requests to another browser.
+- Settings → Connections selects the browser used by Feed fetch, request rules
+  and automatic credentials. Radar page inspection uses its issuing extension;
+  previews and saved cards use the application selection. Local callbacks may
+  explicitly use native fetch. Selection changes invalidate browser-dependent
+  results; stable history scopes preserve retained data. Disconnect falls back to
+  an available browser, and ordinary Actions remain available without a browser.
 
 ### Search dialog
 
@@ -710,8 +711,8 @@ Search, Settings, or single-column — all share the modal foundation.
   content or present estimates as measured freshness. Incomplete totals are
   lower bounds with missing counts disclosed.
 - Disambiguate cards/streams via Feed identity, card names, explicit
-  `key=value` param overrides. Show every sharing card's overrides, owning
-  Worker, short Stream ID. Param summaries wrap, stay visible in details;
+  `key=value` param overrides. Show every sharing card's overrides, history
+  scope, short Stream ID. Param summaries wrap, stay visible in details;
   missing info ≠ default params.
 - Default stable identity order; toolbar **Stream order** explicitly opts into
   **Attention first**. No persistent header/footer explanations for sorting,

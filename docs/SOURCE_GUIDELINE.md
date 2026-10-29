@@ -212,8 +212,9 @@ Persistence uses the current contract directly.
   entity and content URLs; HTML links resolve during Markdown conversion.
 - Custom loaders return `{ metadata?, items }`; results retain at most 50 items.
   Empty results are errors. Item order is preserved unless `sortByTimestamp` is set.
-- Declare every possible network hostname. Browser sessions remain bound to
-  the originating card/Radar context; host fetch is an explicit custom choice.
+- Declare every possible network hostname. Feed requests use the browser selected
+  in Settings; Radar page inspection stays in its issuing extension. Native fetch
+  is an explicit local callback choice.
 - Bump `version` when behavior or collected shape changes.
 - Validate from the app with `bun run sources:validate <source-directory>` and
   run representative Feeds through `bun run cli eval`. Verify full results,

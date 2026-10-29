@@ -22,7 +22,7 @@ export async function eventually(check: () => boolean | Promise<boolean>, timeou
   throw new Error("Condition did not become true")
 }
 export function workspace(): Workspace {
-  return { revision: 0, updatedAt: 1, boardOrder: ["board"], boards: { board: { id: "board", name: "Board", color: "slate", layer: "now", createdAt: 1, nowLayer: { liveCards: ["a", "z"] }, nextLayer: { liveWidgets: [] } } }, liveCards: { a: { cardId: "a", workerId: "one", feedId: "test:feed", createdAt: 1, patch: {}, source: null }, z: { cardId: "z", workerId: "two", feedId: "test:second", createdAt: 1, patch: {}, source: null } }, liveWidgets: {}, settings: "" }
+  return { revision: 0, updatedAt: 1, boardOrder: ["board"], boards: { board: { id: "board", name: "Board", color: "slate", layer: "now", createdAt: 1, nowLayer: { liveCards: ["a", "z"] }, nextLayer: { liveWidgets: [] } } }, liveCards: { a: { cardId: "a", historyScopeId: "one", feedId: "test:feed", createdAt: 1, patch: {}, source: null }, z: { cardId: "z", historyScopeId: "two", feedId: "test:second", createdAt: 1, patch: {}, source: null } }, liveWidgets: {}, settings: "" }
 }
 export async function browser(endpoint: string, id: string, handler: (method: string, params: unknown) => Promise<unknown> = async () => []) {
   const peer = await RpcPeer.connect(endpoint)
@@ -32,7 +32,7 @@ export async function browser(endpoint: string, id: string, handler: (method: st
   const ready = new Promise<Record<string, unknown>>(resolve => peer.on("envelope", (frame) => {
     if (frame.type === "ready" || frame.type === "error") resolve(frame)
   }))
-  await peer.send({ type: "register", protocolVersion: PROTOCOL_VERSION, worker: { id, browser: "Test", extensionVersion: "1" } })
+  await peer.send({ type: "register", protocolVersion: PROTOCOL_VERSION, browser: { id, browser: "Test", extensionVersion: "1" } })
   return { peer, ready: await ready, notifications }
 }
 export async function fixture(fn: (context: { root: string, path: string, endpoint: string, daemon: Awaited<ReturnType<typeof startDaemon>> }) => Promise<void>, options: { readonly?: boolean, frontendOrigin?: string, desktopToken?: string, setup?: (root: string, db: Database) => Promise<void> } = {}) {

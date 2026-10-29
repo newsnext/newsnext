@@ -1,10 +1,10 @@
 import type { Static, TProperties, TSchema } from "typebox"
-import { logsSchema, longTaskProgressSchema, workerSchema } from "@newsnext/sdk/models"
+import { browserSchema, logsSchema, longTaskProgressSchema } from "@newsnext/sdk/models"
 import Type from "typebox"
 import Value from "typebox/value"
 
 /** Increment for breaking wire changes; negotiate additive features through capabilities. */
-export const PROTOCOL_VERSION = 42
+export { PROTOCOL_VERSION } from "./protocol-version"
 
 const text = Type.String()
 const id = Type.String({ minLength: 1 })
@@ -22,7 +22,6 @@ const strings = Type.Array(text)
 
 export const collectionActivitySchema = Type.Union([
   Type.Literal("loading"),
-  Type.Literal("offline"),
   Type.Literal("backoff"),
   Type.Literal("due"),
   Type.Literal("scheduled"),
@@ -44,7 +43,7 @@ export const collectionPolicyStatusSchema = response({
 export const streamStatusSchema = response({
   streamId: text,
   feedId: text,
-  workerId: text,
+  historyScopeId: text,
   cardIds: strings,
   resolved: Type.Boolean(),
   observationCount: Type.Optional(nullable(uint)),
@@ -95,11 +94,10 @@ export const workspaceBoardSchema = object({
 export const workspaceLiveCardSchema = object({
   createdAt: uint,
   cardId: id,
-  workerId: id,
-  historyWorkerId: Type.Optional(id),
+  historyScopeId: id,
   initialMetadata: Type.Optional(payload),
   patch: payload,
-  source: Type.Optional(Type.Unknown()),
+  source: Type.Unknown(),
   feedId: id,
 })
 const workspaceData = {
@@ -111,14 +109,14 @@ const workspaceData = {
   settings: text,
 }
 export const workspaceSchema = object({ revision: uint, ...workspaceData })
-/** The browser Worker owns environment operations only. */
+/** The browser extension owns environment operations only. */
 export const browserOperationSchema = object({
-  name: Type.Union([Type.Literal("worker.fetch"), Type.Literal("worker.rules"), Type.Literal("worker.secrets"), Type.Literal("worker.radar")]),
+  name: Type.Union([Type.Literal("browser.fetch"), Type.Literal("browser.rules"), Type.Literal("browser.secrets"), Type.Literal("browser.radar")]),
   input: record,
 })
 const rpc = object({ type: Type.Literal("rpc"), message: Type.Unknown() })
-export const nativeHelloSchema = object({ type: Type.Literal("hello"), protocolVersion: uint, worker: workerSchema })
-export const workerRegisterSchema = object({ type: Type.Literal("register"), protocolVersion: uint, worker: workerSchema })
+export const nativeHelloSchema = object({ type: Type.Literal("hello"), protocolVersion: uint, browser: browserSchema })
+export const browserRegisterSchema = object({ type: Type.Literal("register"), protocolVersion: uint, browser: browserSchema })
 export const extensionToHostSchema = Type.Union([rpc, nativeHelloSchema])
 export const nativeChunkSchema = object({ type: Type.Literal("chunk"), transferId: id, index: uint, total: Type.Integer({ minimum: 1, maximum: 256 }), data: text })
 export const hostToExtensionSchema = Type.Union([

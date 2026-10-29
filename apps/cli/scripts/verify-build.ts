@@ -11,6 +11,8 @@ import { ensureDaemon } from "../../daemon/scripts/dev-service.ts"
 import { browser, eventually } from "../../daemon/test/helpers.ts"
 
 process.env.NEWSNEXT_WEB_PORT = "0"
+// The daemon bundle owns backend assets; Web assets are built independently.
+process.env.NEWSNEXT_WEB_DIST = resolve("../web/dist")
 
 const root = await mkdtemp(join(tmpdir(), "newsnext-built-"))
 const name = `newsnext-built-${randomUUID()}`
@@ -24,7 +26,7 @@ async function cli(command: string[]) {
   assert.equal(code, 0, `${command.join(" ")}: ${stderr}`)
   return stdout.trim() ? JSON.parse(stdout) : null
 }
-let worker: Awaited<ReturnType<typeof browser>> | undefined
+let connection: Awaited<ReturnType<typeof browser>> | undefined
 try {
   await mkdir(join(root, "sources"), { recursive: true })
   await writeFile(join(root, "source-metadata.json"), JSON.stringify({ title: "Demo" }))
@@ -70,10 +72,10 @@ try {
     assert.equal(response.status, 200, path)
     assert.ok((await response.text()).length > 0, path)
   }
-  worker = await browser(endpoint, "one", async (method, params) => {
+  connection = await browser(endpoint, "one", async (method, params) => {
     const request = (params as { request: { name: string } }).request
     assert.equal(method, "execute")
-    assert.equal(request.name, "worker.fetch")
+    assert.equal(request.name, "browser.fetch")
     return { status: 200, statusText: "OK", url: "https://example.com/feed", headers: [["content-type", "application/json"]], body: Buffer.from(JSON.stringify({ title: "Compiled browser fetch" })).toString("base64") }
   })
   const boards = await rpcCall(endpoint, "app.action", { name: "board.list", input: {} }) as { id: string }[]
@@ -84,15 +86,15 @@ try {
     const page = await rpcCall(endpoint, "history.search", { keyword: "Compiled browser", limit: 1 }) as { items: { value: { title: string[] } }[] }
     return page.items[0]?.value.title[0] === "Compiled browser fetch"
   })
-  worker.peer.destroy()
-  worker = undefined
-  await eventually(async () => ((await rpcCall(endpoint, "status")) as { workers: unknown[] }).workers.length === 0)
+  connection.peer.destroy()
+  connection = undefined
+  await eventually(async () => ((await rpcCall(endpoint, "status")) as { browsers: { connected: boolean }[] }).browsers.every(browser => !browser.connected))
   await cli(["stop"])
   await ensureDaemon(config, resolve("../daemon/dist/daemon.js"), name)
   assert.equal((await cli(["eval", "return 42"])), 42)
   console.log("Compiled CLI, OPML import Action, configuration Feed discovery, Action discovery, SDK eval, daemon Feed/browser bridge, four Insight presets and development daemon restart verified")
 } finally {
-  worker?.peer.destroy()
+  connection?.peer.destroy()
   await cli(["stop"]).catch(() => {})
   await rm(root, { recursive: true, force: true })
 }

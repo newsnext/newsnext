@@ -39,7 +39,7 @@ it("daemon executes local Feed pipelines with browser-backed fetch and persists 
     try {
       const loaded = await rpcCall(endpoint, "app.action", { name: "feed.load", input: { feedId: "sample:feed" } }) as { result: { items: { title: string[] }[] } }
       expect(loaded.result.items[0]!.title).toEqual(["News"])
-      expect(operations).toStrictEqual(["worker.fetch"])
+      expect(operations).toStrictEqual(["browser.fetch"])
       await write(join(root, "sources/sample/helper.mjs"), "export const title = \"Changed\"")
       await rpcCall(endpoint, "catalog.reload")
       const source = daemon.application.catalog.localSources().sample!.source as { title: string }

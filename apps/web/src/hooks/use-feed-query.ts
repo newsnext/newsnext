@@ -19,7 +19,6 @@ export interface UseFeedQueryOptions {
   feedId: string
   cardId?: string
   params?: Record<string, unknown>
-  workerId?: string
 }
 
 export function useFeedQuery({
@@ -27,7 +26,6 @@ export function useFeedQuery({
   feed,
   cardId,
   params,
-  workerId,
 }: UseFeedQueryOptions) {
   const queryClient = useQueryClient()
   const liveCardSnapshotQuery = useQuery({
@@ -45,8 +43,8 @@ export function useFeedQuery({
     [cardId, params, feed, feedId],
   )
   const liveCardRequestHash = useMemo(() => cardId
-    ? hashKey([feedId, params ?? {}, workerId])
-    : undefined, [cardId, params, feedId, workerId])
+    ? hashKey([feedId, params ?? {}])
+    : undefined, [cardId, params, feedId])
   const previousLiveCardRequestRef = useRef<{
     hash: string
     cardId: string

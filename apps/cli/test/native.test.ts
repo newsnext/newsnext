@@ -49,7 +49,7 @@ it("native messaging relays browser environment RPC and issues popup tickets", a
       }
     })
     const running = nativeHost(configFor(path, endpoint, { root, readonly: true }), resolve("src/cli.ts"), input, output)
-    input.write(encodeFrame({ type: "hello", protocolVersion: PROTOCOL_VERSION, worker: { id: "one", browser: "Test", extensionVersion: "1" } }))
+    input.write(encodeFrame({ type: "hello", protocolVersion: PROTOCOL_VERSION, browser: { id: "one", browser: "Test", extensionVersion: "1" } }))
     const call = (method: string, params: unknown) => new Promise<unknown>((resolve, reject) => {
       const id = randomUUID()
       pending.set(id, { resolve, reject })
@@ -57,15 +57,15 @@ it("native messaging relays browser environment RPC and issues popup tickets", a
     })
     try {
       await expect.poll(() => ready, { timeout: 5000 }).toBe(true)
-      const popup = await call("worker.popup", { tabId: 1, url: "https://example.com", title: "Test" }) as { url: string }
+      const popup = await call("browser.popup", { tabId: 1, url: "https://example.com", title: "Test" }) as { url: string }
       expect(popup.url).toMatch(/radar\.html#ticket=/)
       await expect(call("app.state", {})).rejects.toThrow(/not allowed/)
-      const result = await daemon.application.workers.execute({ name: "worker.fetch", input: { url: "https://example.com" } }, "one")
-      expect(result.result).toStrictEqual({ ok: true, data: { url: "https://example.com" } })
+      const result = await daemon.application.browsers.execute({ name: "browser.fetch", input: { url: "https://example.com" } }, "one")
+      expect(result).toStrictEqual({ url: "https://example.com" })
     } finally {
       input.end()
       await running
-      await expect.poll(() => daemon.application.workers.clients.has("one"), { timeout: 5000 }).toBe(false)
+      await expect.poll(() => daemon.application.browsers.clients.has("one"), { timeout: 5000 }).toBe(false)
     }
   }, { readonly: true })
 })

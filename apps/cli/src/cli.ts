@@ -77,7 +77,7 @@ const handlers: CommandHandlers = {
     print(null)
   }),
   "status": withApp(async (args, { config, endpoint, timeoutMs, print }) => {
-    const status = await rpcCall(endpoint, "status", {}, timeoutMs) as { pid: number, webUrl: string, localSources: Record<string, unknown>, workers: { browser: string, extensionVersion: string, id: string }[] }
+    const status = await rpcCall(endpoint, "status", {}, timeoutMs) as { pid: number, webUrl: string, localSources: Record<string, unknown>, browsers: { browser: string, extensionVersion: string, id: string, connected: boolean }[], selectedBrowserId: string | null }
     if (args.pretty) {
       print(status)
       return
@@ -86,8 +86,8 @@ const handlers: CommandHandlers = {
     console.log(`Web: ${status.webUrl}`)
     console.log(`Insight files: ${config.insights}`)
     console.log(`Source files: ${config.sources} (${Object.keys(status.localSources).length} local sources)`)
-    console.log(`Workers: ${status.workers.length}`)
-    for (const worker of status.workers) console.log(`  ${worker.browser} ${worker.extensionVersion} (${worker.id.slice(0, 8)})`)
+    console.log(`Browsers: ${status.browsers.filter(browser => browser.connected).length}`)
+    for (const browser of status.browsers) console.log(`  ${browser.browser} ${browser.extensionVersion} (${browser.id.slice(0, 8)})${browser.id === status.selectedBrowserId ? " [selected]" : ""}${browser.connected ? "" : " [disconnected]"}`)
   }),
   "eval": withApp(async (args, { call, timeoutMs }) => {
     if (args.script === undefined && process.stdin.isTTY) throw new Error("Provide JavaScript as an argument or pipe a script to stdin")

@@ -24,7 +24,6 @@ export type { BoardDeleteInput } from "@newsnext/sdk/models"
 export interface ApplicationMutationDependencies {
   createId: () => string
   now: () => number
-  workerId: string
 }
 
 export interface ApplicationMutationExecution {
@@ -236,7 +235,7 @@ export function createLiveCardMutation(data: ApplicationData, input: Application
   if (!input.feedId.trim()) throw new Error("Feed ID is required")
   const cardId = dependencies.createId()
   if (!cardId || data.liveCards[cardId]) throw new Error(`LiveCard '${cardId}' already exists`)
-  const card: StoredLiveCard = { createdAt: dependencies.now(), ...(input.initialMetadata ? { initialMetadata: input.initialMetadata } : {}), patch: input.patch, source: input.source, feedId: input.feedId, workerId: dependencies.workerId }
+  const card: StoredLiveCard = { createdAt: dependencies.now(), ...(input.initialMetadata ? { initialMetadata: input.initialMetadata } : {}), patch: input.patch, source: input.source, feedId: input.feedId, historyScopeId: "daemon" }
   return {
     data: {
       ...data,
@@ -255,14 +254,6 @@ export function configureLiveCardMutation(data: ApplicationData, input: { cardId
     initialMetadata: isEqual(card.patch.params ?? {}, patch.params ?? {}) ? card.initialMetadata : undefined,
     patch,
   })
-}
-
-export function takeoverLiveCardMutation(data: ApplicationData, input: { cardId: string, expectedWorkerId: string, workerId: string }): ApplicationMutationExecution {
-  const card = getLiveCard(data, input.cardId)
-  if (card.workerId !== input.expectedWorkerId) throw new Error("This LiveCard's browser binding changed. Refresh before taking over.")
-  if (!input.workerId.trim() || input.workerId === "daemon") throw new Error("A browser Worker is required for takeover")
-  if (card.workerId === input.workerId) return { data, result: { cardId: input.cardId } }
-  return replaceLiveCard(data, input.cardId, { ...card, workerId: input.workerId, historyWorkerId: card.historyWorkerId ?? card.workerId })
 }
 
 export function resetLiveCardMetadataMutation(data: ApplicationData, input: { cardId: string }): ApplicationMutationExecution {

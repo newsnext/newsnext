@@ -9,7 +9,7 @@ const strings = Type.Array(text)
 const object = <T extends TProperties>(properties: T) => Type.Object(properties, { additionalProperties: false })
 const response = <T extends TProperties>(properties: T) => Type.Object(properties, { additionalProperties: true })
 
-export const workerSchema = object({ id, browser: id, extensionVersion: id })
+export const browserSchema = object({ id, browser: id, extensionVersion: id })
 export const longTaskProgressSchema = response({
   id: text,
   label: text,
@@ -43,8 +43,15 @@ export const logLevelSchema = Type.Union([Type.Literal("error"), Type.Literal("w
 export const logEntrySchema = response({ id: uint, timestamp: text, level: logLevelSchema, target: text, message: text })
 export const logsSchema = Type.Array(logEntrySchema)
 export const logsSetLevelParamsSchema = object({ level: Type.Union([Type.Literal("off"), Type.Literal("info"), Type.Literal("warn"), Type.Literal("error")]) })
-export type Worker = Static<typeof workerSchema>
+export type BrowserConnection = Static<typeof browserSchema>
 export type LongTaskProgress = Static<typeof longTaskProgressSchema>
 export type InsightCatalogEntry = Static<typeof insightCatalogEntrySchema>
 export type LogLevel = Static<typeof logLevelSchema>
 export type LogEntry = Static<typeof logEntrySchema>
+
+export interface BrowserConnectionsStatus {
+  browsers: (BrowserConnection & { connected: boolean })[]
+  selectedBrowserId: string | null
+  revision: string
+  readonly: boolean
+}

@@ -1,7 +1,7 @@
 import type { FeedLoadResponse } from "./models/load-result.js"
-import type { Worker } from "./models/service"
+import type { BrowserConnectionsStatus } from "./models/service"
 
-export type { Worker } from "./models/service"
+export type { BrowserConnection, BrowserConnectionsStatus } from "./models/service"
 
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
 export interface JsonObject { [key: string]: JsonValue }
@@ -55,7 +55,7 @@ export interface ClientOptions extends CallOptions {
 export interface Dataset {
   id: string
   lastObservedAt: number
-  workerId: string
+  historyScopeId: string
   observationCount: number
   params: JsonObject
   sourceId: string
@@ -66,7 +66,7 @@ export interface Dataset {
 export interface DatasetQuery {
   cursor?: string
   limit?: number
-  workerId?: string
+  historyScopeId?: string
   sourceId?: string
   feedId?: string
   feedVersion?: number
@@ -149,7 +149,8 @@ export interface Status {
   protocolVersion: number | null
   pid: number
   startedAt: number
-  workers: Worker[]
+  browsers: BrowserConnectionsStatus["browsers"]
+  selectedBrowserId: string | null
   workspace: JsonObject
   /** Main Web origin; custom Insight views are served under /insights/. */
   webUrl: string

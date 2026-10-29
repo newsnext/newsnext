@@ -2,7 +2,7 @@ import { normalizeApplicationData, parsePersistedDataExport, PERSISTED_DATA_EXPO
 import { describe, expect, it } from "vitest"
 
 const currentData = {
-  version: 13,
+  version: 14,
   boardOrder: ["board"],
   boards: {
     board: {
@@ -20,7 +20,7 @@ const currentData = {
       patch: {},
       source: { color: "blue", title: "RSS" },
       feedId: "rss:feed",
-      workerId: "worker",
+      historyScopeId: "worker",
     },
   },
   liveWidgets: {

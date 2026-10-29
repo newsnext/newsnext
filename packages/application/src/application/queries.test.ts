@@ -4,12 +4,12 @@ import { getBoardLiveWidgetQuery, getLiveCardQuery, getNowLayerLiveCardsQuery, l
 
 function createData(): ApplicationData {
   return {
-    version: 13,
+    version: 14,
     boardOrder: ["reading"],
     boards: { reading: { color: "blue", createdAt: 1, layer: "now", name: "Reading", nowLayer: { liveCards: ["second", "first"] }, nextLayer: { liveWidgets: ["widget"] } } },
     liveCards: {
-      first: { createdAt: 1, patch: {}, source: { color: "blue", title: "RSS" }, feedId: "rss:first", workerId: "worker" },
-      second: { createdAt: 2, patch: {}, source: { color: "blue", title: "RSS" }, feedId: "rss:second", workerId: "worker" },
+      first: { createdAt: 1, patch: {}, source: { color: "blue", title: "RSS" }, feedId: "rss:first", historyScopeId: "worker" },
+      second: { createdAt: 2, patch: {}, source: { color: "blue", title: "RSS" }, feedId: "rss:second", historyScopeId: "worker" },
     },
     liveWidgets: { widget: { dataScope: { type: "board" }, layout: { height: 2, width: 2 }, insightId: "snake" } },
   }

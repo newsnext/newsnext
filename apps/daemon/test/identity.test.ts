@@ -60,7 +60,7 @@ describe("stored JSON and fingerprints", () => {
     expect(fingerprintStoredJson("metrics", "{\"a\":1e2}")).toBe(fingerprintStoredJson("metrics", "{\"a\":100}"))
   })
 
-  it("isolates Feed requests by Worker, Feed and parameters", () => {
+  it("isolates Feed requests by history scope, Feed and parameters", () => {
     const key = feedRequestKey("worker", "source:feed", { a: 1, b: 2 })
     expect(feedRequestKey("worker", "source:feed", { b: 2, a: 1 })).toBe(key)
     expect(feedRequestKey("other", "source:feed", { a: 1, b: 2 })).not.toBe(key)

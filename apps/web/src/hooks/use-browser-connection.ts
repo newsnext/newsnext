@@ -1,12 +1,11 @@
-import type { BrowserConnection } from "@/lib/feed/worker-recovery"
+import type { BrowserConnectionsStatus } from "@newsnext/sdk/models"
 import { useQuery } from "@tanstack/react-query"
 import { daemonCall } from "@/lib/daemon"
 
-export function useBrowserConnection(enabled = true) {
+export function useBrowserConnection() {
   return useQuery({
     queryKey: ["app-connection"],
-    queryFn: ({ signal }) => daemonCall<BrowserConnection>("app.connection", {}, signal),
-    enabled,
+    queryFn: ({ signal }) => daemonCall<BrowserConnectionsStatus>("app.connection", {}, signal),
     retry: false,
     staleTime: Infinity,
   })

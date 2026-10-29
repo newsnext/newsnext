@@ -25,11 +25,17 @@ export function AppProvider({ children, queryClient }: PropsWithChildren<AppProv
     preference.addEventListener("change", syncSystemTheme)
     return () => preference.removeEventListener("change", syncSystemTheme)
   }, [])
-  useDaemonEvent("daemon.statusChanged", () => {
+  useDaemonEvent("browser.changed", () => {
     void queryClient.invalidateQueries({ queryKey: ["app-connection"], exact: true })
-    void queryClient.invalidateQueries({
-      predicate: query => ["card", "source"].includes(String(query.queryKey[0])) && getFeedErrorCode(query.state.error) === "WORKER_DISCONNECTED",
-    })
+    void queryClient.invalidateQueries({ predicate: query => ["card", "feed"].includes(String(query.queryKey[0])) && ["BROWSER_DISCONNECTED", "BROWSER_NOT_SELECTED"].includes(getFeedErrorCode(query.state.error) ?? "") })
+  })
+  useDaemonEvent("browser.selectionChanged", () => {
+    const refresh = async () => {
+      await queryClient.cancelQueries({ predicate: query => ["card", "feed"].includes(String(query.queryKey[0])) })
+      await queryClient.resetQueries({ queryKey: ["feed"] })
+      await queryClient.invalidateQueries({ queryKey: ["card"] })
+    }
+    void refresh()
   })
   useDaemonEvent("source.catalogChanged", () => {
     void queryClient.invalidateQueries({

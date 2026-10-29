@@ -5,7 +5,7 @@ Feed snapshots, history and Insights. `packages/application` provides the
 portable data model and mutation definitions used by both the UI and daemon.
 `workspace.json` is atomically replaced through a serialized mutation queue;
 browser storage contains device UI preferences only. There is no Workspace merge
-or ownership takeover between extension Workers.
+between extensions. Browser identity and connection state are separate from Workspace ownership.
 
 SQLite work runs in database Workers rather than the daemon's event loop. One
 persistent writer owns the history/cache write connections and exclusive writer
@@ -41,23 +41,23 @@ through `/api/events`. API sessions never enter URLs. The local extension obtain
 one-use popup tickets over Native Messaging; the iframe exchanges its ticket for
 an in-memory bearer session. No third-party cookie is required.
 
-Browser Workers execute browser fetch, session reads, request rules and portable
-Radar page queries. Feed definitions, callbacks, business Actions and UI are
-never sent to them. A Feed execution captures its browser Worker. Radar popup
-previews use the issuing browser, and cards persist that browser identity for
-later execution. A disconnected bound browser never falls back to another session.
-Browser clients can explicitly take over an unavailable card with a connected
-browser while retaining its history. Desktop WebViews offer an external browser
-link for this operation and never register themselves as browser Workers.
-Native Messaging protocol 42 exchanges browser identity and environment operations
-only; it carries no Workspace or UI catalogs. Native Messaging is local-only; LAN
-devices use the Web app.
+Browser extensions provide fetch, session reads, request rules and portable Radar
+page queries. `BrowserConnections` owns their connections and a persisted selection
+in `runtime/browser.json`. The first successful connection is selected for all
+Feeds. New connections do not replace a connected selection. Disconnect falls back
+to the earliest remaining connection; reconnecting the old browser does not take
+over. Settings → Connections allows explicit switching when several are online.
+The daemon owns Feed definitions, callbacks, Actions, Workspace and UI catalogs.
+Radar reads the issuing extension's page, while Feed previews use the selected
+browser. Cards have no browser ownership; history uses stable `historyScopeId`.
+Native Messaging protocol 43 carries browser identity and environment operations
+only. Native Messaging is local-only; LAN devices use the Web application.
 
 Web Actions call the daemon HTTP API directly. Connection status and Insight
 catalog queries refresh on SSE changes and reconnection; a lost SSE connection
 marks the daemon unavailable. LiveCard collection always uses the daemon loader,
-with `ctx.fetch` bound to the card's browser session. Local callbacks may explicitly
-replace it with native Bun fetch. There is no global request environment setting.
+with `ctx.fetch` bound to the selected browser. Local callbacks may explicitly
+replace it with native Bun fetch for individual requests.
 
 Custom Insight resources are served directly at `/insights/<id>/...` and remain
 sandboxed with opaque origins. Their MessagePort SDK bridge forwards read-only

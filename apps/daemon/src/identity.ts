@@ -42,8 +42,8 @@ export function storedJsonFields(json: string): Record<string, string> {
 export function fingerprintStoredJson(domain: string, json: string): string {
   return fingerprint(domain, JSON.parse(json) as Json)
 }
-export function feedRequestKey(workerId: string, feedId: string, params: Json): string {
-  return `request:${fingerprint("feed-request", [workerId, feedId, params])}`
+export function feedRequestKey(historyScopeId: string, feedId: string, params: Json): string {
+  return `request:${fingerprint("feed-request", [historyScopeId, feedId, params])}`
 }
 export function createId(): string {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"

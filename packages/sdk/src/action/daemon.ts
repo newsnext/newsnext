@@ -1,4 +1,4 @@
-import type { ConnectedFetchInput, DaemonStatus, FeedLoadResponse, FetchResponse, ResolvedRadarSuggestion, RunDeveloperFeedInput, RunDeveloperFeedOutput } from "../models/index.js"
+import type { ConnectedFetchInput, DaemonStatus, FeedLoadResponse, FetchResponse, RunDeveloperFeedInput, RunDeveloperFeedOutput } from "../models/index.js"
 import Type from "typebox"
 import { insightCatalogEntrySchema, logEntrySchema, logsSetLevelParamsSchema } from "../models/service"
 import { defineActionContract } from "./definition.js"
@@ -98,18 +98,6 @@ const developerRunFeedAction = defineActionContract({
   description: "Run a registered or supplied Feed for development and debugging.",
   params: DeveloperRunFeedParams,
   result: DeveloperRunFeedResult,
-})
-
-const radarResolveSuggestionsAction = defineActionContract({
-  name: "radar.resolveSuggestions",
-  kind: "query",
-  description: "Resolve Feed suggestions for the current browser page.",
-  params: Type.Object({
-    tabId: Type.Number(),
-    title: Type.Optional(Type.String()),
-    url: Identifier,
-  }, { additionalProperties: false }),
-  result: Type.Unsafe<ResolvedRadarSuggestion[]>(Type.Array(Type.Unknown())),
 })
 
 const feedLoadAction = defineActionContract({
@@ -236,7 +224,6 @@ function isHttpToken(value: string): boolean {
 export const daemonActionContracts = [
   developerFetchAction,
   developerRunFeedAction,
-  radarResolveSuggestionsAction,
   feedLoadAction,
   feedCancelAction,
   daemonGetStatusAction,

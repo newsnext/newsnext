@@ -2,16 +2,16 @@ import type { ApplicationData } from "./data"
 import { describe, expect, it } from "vitest"
 import { normalizeApplicationData } from "../settings/persisted-data"
 import { getApplicationBoards } from "./data"
-import { configureLiveCardMutation, configureLiveWidgetMutation, createBoardMutation, createLiveCardMutation, createLiveWidgetMutation, deleteBoardMutation, deleteLiveCardMutation, moveLiveCardMutation, moveLiveWidgetMutation, resetLiveCardMetadataMutation, resetLiveCardParamsMutation, setLiveWidgetLayoutsMutation, setNextLayerManualOrderMutation, setNowLayerManualOrderMutation, takeoverLiveCardMutation } from "./mutations"
+import { configureLiveCardMutation, configureLiveWidgetMutation, createBoardMutation, createLiveCardMutation, createLiveWidgetMutation, deleteBoardMutation, deleteLiveCardMutation, moveLiveCardMutation, moveLiveWidgetMutation, resetLiveCardMetadataMutation, resetLiveCardParamsMutation, setLiveWidgetLayoutsMutation, setNextLayerManualOrderMutation, setNowLayerManualOrderMutation } from "./mutations"
 
-const dependencies = { createId: () => "new", now: () => 100, workerId: "worker-a" }
+const dependencies = { createId: () => "new", now: () => 100 }
 
 function createData(): ApplicationData {
   return {
-    version: 13,
+    version: 14,
     boardOrder: ["reading"],
     boards: { reading: { color: "blue", createdAt: 1, layer: "now", name: "Reading", nowLayer: { liveCards: ["one"] }, nextLayer: { liveWidgets: [] } } },
-    liveCards: { one: { createdAt: 1, patch: {}, source: { color: "blue", title: "RSS" }, feedId: "rss:feed", workerId: "worker-a" } },
+    liveCards: { one: { createdAt: 1, patch: {}, source: { color: "blue", title: "RSS" }, feedId: "rss:feed", historyScopeId: "worker-a" } },
     liveWidgets: {},
   }
 }
@@ -52,22 +52,6 @@ describe("application mutations", () => {
     expect(changed.liveCards.new?.initialMetadata).toBeUndefined()
     expect(changed.liveCards.new?.patch.metadata).toEqual({ desc: "Custom" })
     expect(resetLiveCardParamsMutation(unchanged, { cardId: "new" }).data.liveCards.new?.initialMetadata).toBeUndefined()
-  })
-
-  it("takes over one card while keeping history stable across persistence and later takeovers", () => {
-    const data = createData()
-    data.liveCards.peer = { ...data.liveCards.one! }
-    data.boards.reading!.nowLayer.liveCards.push("peer")
-    const first = takeoverLiveCardMutation(data, { cardId: "one", expectedWorkerId: "worker-a", workerId: "worker-b" }).data
-    expect(first.liveCards.one).toEqual({ ...data.liveCards.one, workerId: "worker-b", historyWorkerId: "worker-a" })
-    expect(first.boards).toBe(data.boards)
-    expect(first.liveCards.peer).toBe(data.liveCards.peer)
-    expect(data.liveCards.one!.workerId).toBe("worker-a")
-    const restored = normalizeApplicationData(JSON.parse(JSON.stringify(first)))
-    const second = takeoverLiveCardMutation(restored, { cardId: "one", expectedWorkerId: "worker-b", workerId: "worker-c" }).data
-    expect(second.liveCards.one).toMatchObject({ workerId: "worker-c", historyWorkerId: "worker-a" })
-    expect(() => takeoverLiveCardMutation(second, { cardId: "one", expectedWorkerId: "worker-a", workerId: "worker-d" })).toThrow(/binding changed/)
-    expect(() => takeoverLiveCardMutation(second, { cardId: "one", expectedWorkerId: "worker-c", workerId: "daemon" })).toThrow(/browser Worker/)
   })
 
   it("updates one LiveCard by ID without rebuilding Boards", () => {

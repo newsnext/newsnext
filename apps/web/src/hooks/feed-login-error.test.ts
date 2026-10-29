@@ -15,10 +15,10 @@ describe("getLoginUrlFromError", () => {
     expect(getLoginUrlFromError(new Error("Network request failed."))).toBeUndefined()
   })
 
-  it("distinguishes disconnected Workers from login and ordinary failures", () => {
-    const error = Object.assign(new Error("The browser disconnected"), { code: "WORKER_DISCONNECTED" })
-    expect(getFeedErrorCode(error)).toBe("WORKER_DISCONNECTED")
+  it("distinguishes disconnected browsers from login and ordinary failures", () => {
+    const error = Object.assign(new Error("The browser disconnected"), { code: "BROWSER_DISCONNECTED" })
+    expect(getFeedErrorCode(error)).toBe("BROWSER_DISCONNECTED")
     expect(getLoginUrlFromError(error)).toBeUndefined()
-    expect(getFeedErrorCode(new Error("No matching NewsNext Worker is connected"))).toBeUndefined()
+    expect(getFeedErrorCode(new Error("The selected browser is not connected"))).toBeUndefined()
   })
 })

@@ -34,7 +34,6 @@ export function applyFeedDescriptor(
     feedId: liveCard.feedId,
     boardId: liveCard.boardId,
     createdAt: liveCard.createdAt,
-    workerId: liveCard.workerId,
     initialMetadata: liveCard.initialMetadata,
     metadataValue: liveCard.metadataValue,
     paramsValue: liveCard.paramsValue,
@@ -53,7 +52,6 @@ export function createLiveCard(
     feedId: card.feedId,
     boardId,
     createdAt: card.createdAt,
-    workerId: card.workerId,
     initialMetadata: card.initialMetadata,
   }, card.patch)
 }

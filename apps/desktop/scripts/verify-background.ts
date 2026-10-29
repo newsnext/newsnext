@@ -49,7 +49,7 @@ export async function verifyBackground(app: string, production = false): Promise
       void diagnostics.catch(ready.reject)
       void frames.catch(ready.reject)
       void host.exited.then(code => ready.reject(new Error(`Host exited (${code}): ${stderr}`)))
-      host.stdin.write(encodeFrame({ type: "hello", protocolVersion: PROTOCOL_VERSION, worker: { id: randomUUID(), browser: "desktop-verification", extensionVersion: "1.0.0" } }))
+      host.stdin.write(encodeFrame({ type: "hello", protocolVersion: PROTOCOL_VERSION, browser: { id: randomUUID(), browser: "desktop-verification", extensionVersion: "1.0.0" } }))
       host.stdin.flush()
       try {
         await ready.promise
@@ -61,9 +61,9 @@ export async function verifyBackground(app: string, production = false): Promise
     desktopPid = state.pid
     assert.equal(state.windowVisible, false, "Extension startup must not create a window")
     assert.equal(state.trayVisible, true, "A running daemon must have a menu bar icon")
-    const status = await rpcCall(endpoint, "status") as { pid: number, workers: unknown[] }
+    const status = await rpcCall(endpoint, "status") as { pid: number, browsers: unknown[] }
     assert.equal(status.pid, state.pid, "The daemon must run inside the desktop process")
-    assert.equal(status.workers.length, 2, "Both browser connections must share the same daemon")
+    assert.equal(status.browsers.length, 2, "Both browser connections must share the same daemon")
     const restarting = Bun.spawn([runtime, entrypoint, "restart", "--db", database, "--config-dir", root, "--ipc-name", name, ...(production ? ["--production"] : [])], { stdout: "pipe", stderr: "pipe" })
     const [code, stdout, stderr] = await Promise.all([restarting.exited, new Response(restarting.stdout).text(), new Response(restarting.stderr).text()])
     assert.equal(code, 0, stderr)

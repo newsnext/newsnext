@@ -8,7 +8,7 @@ import { canonicalJson, createId, feedRequestKey, fingerprint, fingerprintStored
 import * as t from "./tables.ts"
 
 export type HistoryRequest
-  = | { type: "datasets", cursor?: string, limit?: number, workerId?: string, sourceId?: string, feedId?: string, feedVersion?: number }
+  = | { type: "datasets", cursor?: string, limit?: number, historyScopeId?: string, sourceId?: string, feedId?: string, feedVersion?: number }
     | { type: "observations", datasetId: string, cursor?: number, from?: number, to?: number, limit?: number }
     | { type: "get", datasetId: string, observedAt: number }
     | { type: "compare", datasetId: string, before: number, after: number }
@@ -42,7 +42,7 @@ export function queryHistory(db: Orm, request: HistoryRequest) {
 
 function listDatasets(db: Orm, request: Extract<HistoryRequest, { type: "datasets" }>) {
   const conditions: SQL[] = []
-  for (const key of ["workerId", "sourceId", "feedId"] as const) {
+  for (const key of ["historyScopeId", "sourceId", "feedId"] as const) {
     if (request[key] !== undefined) conditions.push(eq(t.datasets[key], request[key]))
   }
   if (request.feedVersion !== undefined) conditions.push(eq(t.datasets.feedVersion, safeInteger(request.feedVersion, "feedVersion")))
@@ -155,8 +155,8 @@ function historyKind(load: RetainedLoad): "list" | "ranking" | "timeline" {
   return load.result.items.length ? "timeline" : "list"
 }
 
-export function retainFeedLoad(db: Orm, workerId: string, load: RetainedLoad): boolean {
-  if (!workerId) throw new Error("workerId is empty")
+export function retainFeedLoad(db: Orm, historyScopeId: string, load: RetainedLoad): boolean {
+  if (!historyScopeId) throw new Error("historyScopeId is empty")
   const observedAt = safeInteger(load.fetchedAt, "fetchedAt")
   const feedVersion = safeInteger(load.result.feed.version, "feedVersion")
   const feedId = load.result.feed.id
@@ -164,14 +164,14 @@ export function retainFeedLoad(db: Orm, workerId: string, load: RetainedLoad): b
   if (!sourceId || !feedId.includes(":")) throw new Error("feedId has no source")
   const kind = historyKind(load)
   const paramsJson = canonicalJson(load.params)
-  let dataset = db.select().from(t.datasets).where(and(eq(t.datasets.workerId, workerId), eq(t.datasets.feedId, feedId), eq(t.datasets.feedVersion, feedVersion), eq(t.datasets.paramsJson, paramsJson))).get()
+  let dataset = db.select().from(t.datasets).where(and(eq(t.datasets.historyScopeId, historyScopeId), eq(t.datasets.feedId, feedId), eq(t.datasets.feedVersion, feedVersion), eq(t.datasets.paramsJson, paramsJson))).get()
   if (!dataset) {
-    dataset = { id: createId(), workerId, feedId, feedVersion, sourceId, paramsJson, lastObservedAt: observedAt, observationCount: 0 }
+    dataset = { id: createId(), historyScopeId, feedId, feedVersion, sourceId, paramsJson, lastObservedAt: observedAt, observationCount: 0 }
     db.insert(t.datasets).values(dataset).run()
   }
   const duplicate = db.select({ id: t.observations.id }).from(t.observations).where(and(eq(t.observations.datasetId, dataset.id), eq(t.observations.observedAt, observedAt))).get()
   if (duplicate) return false
-  const logicalStreamKey = feedRequestKey(workerId, feedId, load.params)
+  const logicalStreamKey = feedRequestKey(historyScopeId, feedId, load.params)
   const contentIds: number[] = []
   const metricIds: [number, number][] = []
   for (const [index, value] of load.result.items.entries()) {

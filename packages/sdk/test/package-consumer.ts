@@ -1,4 +1,4 @@
-import type { FeedMetadata, FeedRequestRule, InsightCatalogEntry, NewsItem, Worker } from "@newsnext/sdk/models"
+import type { BrowserConnection, FeedMetadata, FeedRequestRule, InsightCatalogEntry, NewsItem } from "@newsnext/sdk/models"
 import type { FeedConfig, SourceConfig } from "@newsnext/sdk/source"
 import { createClient, NewsNextError } from "@newsnext/sdk"
 import { actionContracts } from "@newsnext/sdk/actions"
@@ -37,5 +37,5 @@ const error = new NewsNextError("FEED_LOGIN_REQUIRED", "Sign in", { loginUrl: "h
 const loginUrl: string | undefined = error.loginUrl
 // @ts-expect-error Custom transports must not accept subprocess configuration.
 createClientWithTransport(async function* () {}, { command: ["newsnext"] })
-const exportedModels = null as unknown as [Worker, InsightCatalogEntry, NewsItem, FeedMetadata, FeedRequestRule]
+const exportedModels = null as unknown as [BrowserConnection, InsightCatalogEntry, NewsItem, FeedMetadata, FeedRequestRule]
 void [inheritedSource, conflictingRequest, metadata, song, jsonFeed, source, client, cli, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceSchema, parseHtml, digest, importOpml, groupCount]

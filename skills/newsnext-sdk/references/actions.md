@@ -57,7 +57,6 @@ documented in sdk.md.
 | `liveCard.readSnapshot` | query | Read a LiveCard's Feed snapshot through the Workspace router. |
 | `liveCard.resetMetadata` | mutation | Reset a LiveCard's presentation overrides while preserving its parameters. Returns the updated LiveCard. |
 | `liveCard.resetParams` | mutation | Reset a LiveCard's parameters while preserving presentation overrides. Returns the updated LiveCard. |
-| `liveCard.takeover` | mutation | Bind a LiveCard whose browser is disconnected to a connected browser Worker. Preserves the card, overrides and retained history; future requests use the selected browser's session. |
 | `liveWidget.configure` | mutation | Merge sparse overrides into a LiveWidget. Null resets a section to insight.json defaults. Returns the updated placement. |
 | `liveWidget.create` | mutation | Create a configured LiveWidget in one Board's Next Layer. The placement prepends before existing Widgets; omitted size fields default to 2. Returns the created LiveWidget so callers can verify without a follow-up query. |
 | `liveWidget.delete` | mutation | Remove a local Widget from a Board's Next Layer. |
@@ -70,7 +69,6 @@ documented in sdk.md.
 | `nextLayer.setManualOrder` | mutation | Set the complete manual Widget order for a Board's Next Layer. Returns the ordered widgets so callers can verify without a follow-up query. |
 | `nowLayer.getLiveCards` | query | List the LiveCards in one Board's Now Layer. |
 | `nowLayer.setManualOrder` | mutation | Set the complete manual LiveCard order for a Board's Now Layer. Returns the ordered cards so callers can verify without a follow-up query. |
-| `radar.resolveSuggestions` | query | Resolve Feed suggestions for the current browser page. |
 | `source.get` | query | Get one Source with its available Feeds. |
 | `source.list` | query | List Sources with their available Feeds. |
 
@@ -89,7 +87,7 @@ await client.actions.application.replace(input: { boardOrder: string[]; boards: 
 
 ```ts
 await client.actions.board.create(input: { color?: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; layer?: "now" | "next"; liveCards?: { initialMetadata?: { title?: …[]; id?: string; icon?: string; url?: string; description?: string; info?: {…}; type?: … | … }; patch: { metadata?: { title?: …; badge?: …; desc?: …; home?: …; type?: … }; params?: Record<string, …> }; feedId: string }[]; name: string })
-// => { board: { color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; createdAt: number; layer: "now" | "next"; id: string; name: string; nowLayer: { liveCards: { cardId: …; createdAt: …; initialMetadata?: …; patch: …; source: …; feedId: …; workerId: …; historyWorkerId?: … }[] }; nextLayer: { liveWidgets: { dataScope: …; layout: …; liveWidgetId: …; patch?: …; insightId: … }[] } }; boardId: string }
+// => { board: { color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; createdAt: number; layer: "now" | "next"; id: string; name: string; nowLayer: { liveCards: { cardId: …; createdAt: …; initialMetadata?: …; patch: …; source: …; feedId: …; historyScopeId: … }[] }; nextLayer: { liveWidgets: { dataScope: …; layout: …; liveWidgetId: …; patch?: …; insightId: … }[] } }; boardId: string }
 ```
 
 ### board.delete
@@ -107,7 +105,7 @@ await client.actions.board.delete(input: { boardId: string; deleteLiveCards: boo
 
 ```ts
 await client.actions.board.get(input: { boardId: string })
-// => { color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; createdAt: number; layer: "now" | "next"; id: string; name: string; nowLayer: { liveCards: { cardId: string; createdAt: number; initialMetadata?: { title?: …; id?: …; icon?: …; url?: …; description?: …; info?: …; type?: … }; patch: { metadata?: …; params?: … }; source: { category?: …; color: …; icon?: …; title: … }; feedId: string; workerId: string; historyWorkerId?: string }[] }; nextLayer: { liveWidgets: { dataScope: … | …; layout: { height: …; width: … }; liveWidgetId: string; patch?: { metadata?: …; params?: … }; insightId: string }[] } }
+// => { color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; createdAt: number; layer: "now" | "next"; id: string; name: string; nowLayer: { liveCards: { cardId: string; createdAt: number; initialMetadata?: { title?: …; id?: …; icon?: …; url?: …; description?: …; info?: …; type?: … }; patch: { metadata?: …; params?: … }; source: { category?: …; color: …; icon?: …; title: … }; feedId: string; historyScopeId: string }[] }; nextLayer: { liveWidgets: { dataScope: … | …; layout: { height: …; width: … }; liveWidgetId: string; patch?: { metadata?: …; params?: … }; insightId: string }[] } }
 ```
 
 - `input.boardId`: Board identifier. Board names are not unique: resolve with board.list first.
@@ -118,7 +116,7 @@ await client.actions.board.get(input: { boardId: string })
 
 ```ts
 await client.actions.board.importOpml(input: { xml: string })
-// => { board: { color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; createdAt: number; layer: "now" | "next"; id: string; name: string; nowLayer: { liveCards: { cardId: …; createdAt: …; initialMetadata?: …; patch: …; source: …; feedId: …; workerId: …; historyWorkerId?: … }[] }; nextLayer: { liveWidgets: { dataScope: …; layout: …; liveWidgetId: …; patch?: …; insightId: … }[] } }; boardId: string }
+// => { board: { color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; createdAt: number; layer: "now" | "next"; id: string; name: string; nowLayer: { liveCards: { cardId: …; createdAt: …; initialMetadata?: …; patch: …; source: …; feedId: …; historyScopeId: … }[] }; nextLayer: { liveWidgets: { dataScope: …; layout: …; liveWidgetId: …; patch?: …; insightId: … }[] } }; boardId: string }
 ```
 
 ### board.list
@@ -127,7 +125,7 @@ await client.actions.board.importOpml(input: { xml: string })
 
 ```ts
 await client.actions.board.list()
-// => { color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; createdAt: number; layer: "now" | "next"; id: string; name: string; nowLayer: { liveCards: { cardId: …; createdAt: …; initialMetadata?: …; patch: …; source: …; feedId: …; workerId: …; historyWorkerId?: … }[] }; nextLayer: { liveWidgets: { dataScope: …; layout: …; liveWidgetId: …; patch?: …; insightId: … }[] } }[]
+// => { color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; createdAt: number; layer: "now" | "next"; id: string; name: string; nowLayer: { liveCards: { cardId: …; createdAt: …; initialMetadata?: …; patch: …; source: …; feedId: …; historyScopeId: … }[] }; nextLayer: { liveWidgets: { dataScope: …; layout: …; liveWidgetId: …; patch?: …; insightId: … }[] } }[]
 ```
 
 ### board.listLiveCards
@@ -136,7 +134,7 @@ await client.actions.board.list()
 
 ```ts
 await client.actions.board.listLiveCards(input: { boardId: string })
-// => { cardId: string; createdAt: number; initialMetadata?: { title?: … | …[]; id?: string; icon?: string; url?: string; description?: string; info?: {…}; type?: "list" | "ranking" }; patch: { metadata?: { title?: …[]; badge?: string; desc?: string; home?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; source: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; feedId: string; workerId: string; historyWorkerId?: string }[]
+// => { cardId: string; createdAt: number; initialMetadata?: { title?: … | …[]; id?: string; icon?: string; url?: string; description?: string; info?: {…}; type?: "list" | "ranking" }; patch: { metadata?: { title?: …[]; badge?: string; desc?: string; home?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; source: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; feedId: string; historyScopeId: string }[]
 ```
 
 - `input.boardId`: Board identifier. Board names are not unique: resolve with board.list first.
@@ -158,7 +156,7 @@ await client.actions.board.listLiveWidgets(input: { boardId: string })
 
 ```ts
 await client.actions.board.update(input: { color?: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; layer?: "now" | "next"; boardId: string; name?: string })
-// => { color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; createdAt: number; layer: "now" | "next"; id: string; name: string; nowLayer: { liveCards: { cardId: string; createdAt: number; initialMetadata?: { title?: …; id?: …; icon?: …; url?: …; description?: …; info?: …; type?: … }; patch: { metadata?: …; params?: … }; source: { category?: …; color: …; icon?: …; title: … }; feedId: string; workerId: string; historyWorkerId?: string }[] }; nextLayer: { liveWidgets: { dataScope: … | …; layout: { height: …; width: … }; liveWidgetId: string; patch?: { metadata?: …; params?: … }; insightId: string }[] } }
+// => { color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; createdAt: number; layer: "now" | "next"; id: string; name: string; nowLayer: { liveCards: { cardId: string; createdAt: number; initialMetadata?: { title?: …; id?: …; icon?: …; url?: …; description?: …; info?: …; type?: … }; patch: { metadata?: …; params?: … }; source: { category?: …; color: …; icon?: …; title: … }; feedId: string; historyScopeId: string }[] }; nextLayer: { liveWidgets: { dataScope: … | …; layout: { height: …; width: … }; liveWidgetId: string; patch?: { metadata?: …; params?: … }; insightId: string }[] } }
 ```
 
 - `input.boardId`: Board identifier. Board names are not unique: resolve with board.list first.
@@ -261,7 +259,7 @@ await client.actions.feed.load(input: { params?: Record<string, unknown>; reques
 
 ```ts
 await client.actions.liveCard.configure(input: { cardId: string; patch: { metadata?: { title?: … | …[]; badge?: string; desc?: string; home?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> } })
-// => { cardId: string; createdAt: number; initialMetadata?: { title?: string | { id?: …; name: …; icon?: …; url?: … }[]; id?: string; icon?: string; url?: string; description?: string; info?: {…}; type?: "list" | "ranking" }; patch: { metadata?: { title?: … | …[]; badge?: string; desc?: string; home?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; source: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; feedId: string; workerId: string; historyWorkerId?: string }
+// => { cardId: string; createdAt: number; initialMetadata?: { title?: string | { id?: …; name: …; icon?: …; url?: … }[]; id?: string; icon?: string; url?: string; description?: string; info?: {…}; type?: "list" | "ranking" }; patch: { metadata?: { title?: … | …[]; badge?: string; desc?: string; home?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; source: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; feedId: string; historyScopeId: string }
 ```
 
 - `input.cardId`: LiveCard identifier.
@@ -272,7 +270,7 @@ await client.actions.liveCard.configure(input: { cardId: string; patch: { metada
 
 ```ts
 await client.actions.liveCard.create(input: { boardId: string; initialMetadata?: { title?: string | { id?: …; name: …; icon?: …; url?: … }[]; id?: string; icon?: string; url?: string; description?: string; info?: {…}; type?: "list" | "ranking" }; patch: { metadata?: { title?: … | …[]; badge?: string; desc?: string; home?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; feedId: string })
-// => { cardId: string; liveCard: { cardId: string; createdAt: number; initialMetadata?: { title?: … | …[]; id?: string; icon?: string; url?: string; description?: string; info?: {…}; type?: "list" | "ranking" }; patch: { metadata?: { title?: …[]; badge?: string; desc?: string; home?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; source: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; feedId: string; workerId: string; historyWorkerId?: string } }
+// => { cardId: string; liveCard: { cardId: string; createdAt: number; initialMetadata?: { title?: … | …[]; id?: string; icon?: string; url?: string; description?: string; info?: {…}; type?: "list" | "ranking" }; patch: { metadata?: { title?: …[]; badge?: string; desc?: string; home?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; source: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; feedId: string; historyScopeId: string } }
 ```
 
 - `input.boardId`: Board identifier. Board names are not unique: resolve with board.list first.
@@ -295,7 +293,7 @@ await client.actions.liveCard.delete(input: { cardId: string })
 
 ```ts
 await client.actions.liveCard.get(input: { cardId: string })
-// => { cardId: string; createdAt: number; initialMetadata?: { title?: string | { id?: …; name: …; icon?: …; url?: … }[]; id?: string; icon?: string; url?: string; description?: string; info?: {…}; type?: "list" | "ranking" }; patch: { metadata?: { title?: … | …[]; badge?: string; desc?: string; home?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; source: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; feedId: string; workerId: string; historyWorkerId?: string }
+// => { cardId: string; createdAt: number; initialMetadata?: { title?: string | { id?: …; name: …; icon?: …; url?: … }[]; id?: string; icon?: string; url?: string; description?: string; info?: {…}; type?: "list" | "ranking" }; patch: { metadata?: { title?: … | …[]; badge?: string; desc?: string; home?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; source: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; feedId: string; historyScopeId: string }
 ```
 
 - `input.cardId`: LiveCard identifier.
@@ -306,7 +304,7 @@ await client.actions.liveCard.get(input: { cardId: string })
 
 ```ts
 await client.actions.liveCard.list()
-// => { cardId: string; createdAt: number; initialMetadata?: { title?: … | …[]; id?: string; icon?: string; url?: string; description?: string; info?: {…}; type?: "list" | "ranking" }; patch: { metadata?: { title?: …[]; badge?: string; desc?: string; home?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; source: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; feedId: string; workerId: string; historyWorkerId?: string }[]
+// => { cardId: string; createdAt: number; initialMetadata?: { title?: … | …[]; id?: string; icon?: string; url?: string; description?: string; info?: {…}; type?: "list" | "ranking" }; patch: { metadata?: { title?: …[]; badge?: string; desc?: string; home?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; source: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; feedId: string; historyScopeId: string }[]
 ```
 
 ### liveCard.load
@@ -324,7 +322,7 @@ await client.actions.liveCard.load(input: { cardId: string })
 
 ```ts
 await client.actions.liveCard.move(input: { boardId: string; cardId: string })
-// => { cardId: string; createdAt: number; initialMetadata?: { title?: string | { id?: …; name: …; icon?: …; url?: … }[]; id?: string; icon?: string; url?: string; description?: string; info?: {…}; type?: "list" | "ranking" }; patch: { metadata?: { title?: … | …[]; badge?: string; desc?: string; home?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; source: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; feedId: string; workerId: string; historyWorkerId?: string }
+// => { cardId: string; createdAt: number; initialMetadata?: { title?: string | { id?: …; name: …; icon?: …; url?: … }[]; id?: string; icon?: string; url?: string; description?: string; info?: {…}; type?: "list" | "ranking" }; patch: { metadata?: { title?: … | …[]; badge?: string; desc?: string; home?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; source: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; feedId: string; historyScopeId: string }
 ```
 
 - `input.boardId`: Board identifier. Board names are not unique: resolve with board.list first.
@@ -345,7 +343,7 @@ await client.actions.liveCard.readSnapshot(input: { cardId: string })
 
 ```ts
 await client.actions.liveCard.resetMetadata(input: { cardId: string })
-// => { cardId: string; createdAt: number; initialMetadata?: { title?: string | { id?: …; name: …; icon?: …; url?: … }[]; id?: string; icon?: string; url?: string; description?: string; info?: {…}; type?: "list" | "ranking" }; patch: { metadata?: { title?: … | …[]; badge?: string; desc?: string; home?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; source: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; feedId: string; workerId: string; historyWorkerId?: string }
+// => { cardId: string; createdAt: number; initialMetadata?: { title?: string | { id?: …; name: …; icon?: …; url?: … }[]; id?: string; icon?: string; url?: string; description?: string; info?: {…}; type?: "list" | "ranking" }; patch: { metadata?: { title?: … | …[]; badge?: string; desc?: string; home?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; source: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; feedId: string; historyScopeId: string }
 ```
 
 - `input.cardId`: LiveCard identifier.
@@ -356,18 +354,7 @@ await client.actions.liveCard.resetMetadata(input: { cardId: string })
 
 ```ts
 await client.actions.liveCard.resetParams(input: { cardId: string })
-// => { cardId: string; createdAt: number; initialMetadata?: { title?: string | { id?: …; name: …; icon?: …; url?: … }[]; id?: string; icon?: string; url?: string; description?: string; info?: {…}; type?: "list" | "ranking" }; patch: { metadata?: { title?: … | …[]; badge?: string; desc?: string; home?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; source: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; feedId: string; workerId: string; historyWorkerId?: string }
-```
-
-- `input.cardId`: LiveCard identifier.
-
-### liveCard.takeover
-
-*mutation* — Bind a LiveCard whose browser is disconnected to a connected browser Worker. Preserves the card, overrides and retained history; future requests use the selected browser's session.
-
-```ts
-await client.actions.liveCard.takeover(input: { cardId: string; expectedWorkerId: string; workerId: string })
-// => { cardId: string; createdAt: number; initialMetadata?: { title?: string | { id?: …; name: …; icon?: …; url?: … }[]; id?: string; icon?: string; url?: string; description?: string; info?: {…}; type?: "list" | "ranking" }; patch: { metadata?: { title?: … | …[]; badge?: string; desc?: string; home?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; source: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; feedId: string; workerId: string; historyWorkerId?: string }
+// => { cardId: string; createdAt: number; initialMetadata?: { title?: string | { id?: …; name: …; icon?: …; url?: … }[]; id?: string; icon?: string; url?: string; description?: string; info?: {…}; type?: "list" | "ranking" }; patch: { metadata?: { title?: … | …[]; badge?: string; desc?: string; home?: string; type?: "list" | "ranking" }; params?: Record<string, unknown> }; source: { category?: "social" | "forum" | "news" | "finance" | "developer" | "entertainment"; color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; icon?: string; title: string }; feedId: string; historyScopeId: string }
 ```
 
 - `input.cardId`: LiveCard identifier.
@@ -504,15 +491,6 @@ await client.actions.nowLayer.setManualOrder(input: { boardId: string; liveCards
 
 - `input.boardId`: Board identifier. Board names are not unique: resolve with board.list first.
 - `input.liveCards`: LiveCard identifiers in display order; rewrites the Now Layer order.
-
-### radar.resolveSuggestions
-
-*query* — Resolve Feed suggestions for the current browser page.
-
-```ts
-await client.actions.radar.resolveSuggestions(input: { tabId: number; title?: string; url: string })
-// => unknown[]
-```
 
 ### source.get
 

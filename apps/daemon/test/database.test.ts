@@ -49,7 +49,7 @@ const it = baseIt.extend<{ path: string, db: Database, history: Awaited<ReturnTy
 })
 export const retained = (time: number, items: JsonObject[], params: JsonObject = {}): RetainedLoad => ({ fetchedAt: time, params, result: { items, metadata: { type: "ranking" }, feed: { id: "test:ranking", version: 1 } } })
 
-const searchCards = (params: JsonObject[]): WorkspaceLiveCard[] => params.map((params, index) => ({ cardId: `scope-${index}`, workerId: "worker", feedId: "test:ranking", createdAt: 1, source: null, patch: { params } }))
+const searchCards = (params: JsonObject[]): WorkspaceLiveCard[] => params.map((params, index) => ({ cardId: `scope-${index}`, historyScopeId: "worker", feedId: "test:ranking", createdAt: 1, source: null, patch: { params } }))
 
 it("history preserves ranking, absent/null stats, content reuse and reopen", async ({ history, db, path }) => {
   const first = retained(1000, [{ url: "a", title: "模型新闻", stats: null }, { url: "b", title: "Other" }])
@@ -101,7 +101,7 @@ it("preserves relationship order in caches, history and search, including order-
 })
 
 it("ranking history preserves gaps, content revisions and dataset boundaries", async ({ db }) => {
-  const card = { ...searchCards([{}])[0]!, workerId: "current-worker", historyWorkerId: "worker" }
+  const card = { ...searchCards([{}])[0]!, historyScopeId: "worker" }
   await db.retain("worker", retained(1000, [{ url: "a", title: "Original" }, { url: "b", title: "Other" }]))
   await db.retain("worker", retained(2000, [{ url: "b", title: "Other" }]))
   await db.retain("worker", retained(3000, [{ url: "b", title: "Other" }, { url: "a", title: "Updated" }]))

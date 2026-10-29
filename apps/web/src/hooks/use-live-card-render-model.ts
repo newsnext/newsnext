@@ -19,7 +19,6 @@ export function useLiveCardRenderModel({ cardId, feed }: UseLiveCardRenderModelO
     feedId: feed.feedId,
     cardId,
     params: feed.paramsValue,
-    workerId: feed.workerId,
   })
   const { descriptor, descriptorError, isDescriptorPending } = useFeedDescriptor(
     feed.feedId,
@@ -34,10 +33,10 @@ export function useLiveCardRenderModel({ cardId, feed }: UseLiveCardRenderModelO
     && !isDescriptorPending
     && descriptorError !== undefined
   const hasPreviousData = query.result !== undefined
-  const isWorkerUnavailable = !isDefinitionMissing && query.errorCode === "WORKER_DISCONNECTED"
+  const isBrowserUnavailable = !isDefinitionMissing && ["BROWSER_DISCONNECTED", "BROWSER_NOT_SELECTED", "BROWSER_CHANGED"].includes(query.errorCode ?? "")
   const feedErrorMessage = isDefinitionMissing
     ? t("loadFeedFailedWithError", { error: descriptorError.message || feed.feedId })
-    : isWorkerUnavailable
+    : isBrowserUnavailable
       ? t("feedBrowserUnavailable")
       : query.isError
         ? query.errorMessage
@@ -52,7 +51,7 @@ export function useLiveCardRenderModel({ cardId, feed }: UseLiveCardRenderModelO
     isContentFetching: !isDefinitionMissing && query.isLoading,
     feedErrorMessage,
     feedLoginUrl: isDefinitionMissing ? undefined : query.loginUrl,
-    isWorkerUnavailable,
+    isBrowserUnavailable,
     refetch: query.refetch,
   }
 }

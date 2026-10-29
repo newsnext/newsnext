@@ -8,7 +8,7 @@ import { encodeFrame, FrameDecoder } from "./framing.ts"
 
 export interface Request { jsonrpc: "2.0", id: string, method: string, params?: unknown }
 export interface CallOptions { timeoutMs?: number, signal?: AbortSignal }
-export interface Context { peer?: RpcPeer, workerId?: string, signal?: AbortSignal, taskDepth?: number }
+export interface Context { peer?: RpcPeer, browserId?: string, signal?: AbortSignal, taskDepth?: number }
 export type Call = (method: string, params: unknown, context?: Context) => Promise<unknown>
 export class RpcPeer extends EventEmitter {
   readonly socket: Socket
@@ -39,7 +39,7 @@ export class RpcPeer extends EventEmitter {
       }
     })
     socket.on("error", error => this.close(error))
-    socket.on("close", () => this.close(new AppError("WORKER_DISCONNECTED", "RPC connection closed")))
+    socket.on("close", () => this.close(new AppError("RPC_DISCONNECTED", "RPC connection closed")))
   }
 
   static async connect(endpoint: string) {
@@ -66,7 +66,7 @@ export class RpcPeer extends EventEmitter {
   }
 
   async send(envelope: unknown) {
-    if (this.closed || this.socket.destroyed) throw new AppError("WORKER_DISCONNECTED", "RPC connection closed")
+    if (this.closed || this.socket.destroyed) throw new AppError("RPC_DISCONNECTED", "RPC connection closed")
     if (this.socket.writableLength > 64 * 1024 * 1024) {
       this.socket.destroy()
       throw new Error("IPC output buffer is full")
@@ -80,11 +80,14 @@ export class RpcPeer extends EventEmitter {
 
   async call(method: string, params: unknown = {}, options: CallOptions = {}): Promise<unknown> {
     options.signal?.throwIfAborted()
-    if (this.pending.size >= 64) throw new AppError("RPC_OVERLOADED", "Too many outstanding Worker calls")
+    if (this.pending.size >= 64) throw new AppError("RPC_OVERLOADED", "Too many outstanding RPC calls")
     const id = randomUUID()
     return new Promise((resolve, reject) => {
-      const abort = () => finish(new AppError("ABORTED", "NewsNext request was aborted"))
-      const timer = setTimeout(() => finish(new AppError("TIMEOUT", "Timed out waiting for the NewsNext Worker")), options.timeoutMs ?? 60000)
+      const abort = () => {
+        void this.notify("$/cancelRequest", { id }).catch(() => undefined)
+        finish(new AppError("ABORTED", "NewsNext request was aborted"))
+      }
+      const timer = setTimeout(() => finish(new AppError("TIMEOUT", "Timed out waiting for the RPC response")), options.timeoutMs ?? 60000)
       const pending = this.pending
       function finish(error?: Error, value?: unknown) {
         if (!pending.delete(id)) return
@@ -128,6 +131,7 @@ export class RpcPeer extends EventEmitter {
       return
     }
     if (message.id === undefined) {
+      if (message.method === "$/cancelRequest") this.inbound.get(String((message.params as { id?: unknown })?.id))?.abort(new AppError("ABORTED", "RPC request canceled"))
       this.emit("notification", message.method, message.params)
       return
     }

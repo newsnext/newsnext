@@ -22,7 +22,7 @@ Each Board has two views:
   useful views or derived results. Composition preserves each input's identity.
 
 A Feed acquires and normalizes data. A LiveCard gives that configuration a
-stable identity and owning browser Worker. A Board owns LiveCards and Widget
+stable identity and retained history scope. A Board owns LiveCards and Widget
 placements. An Observation records sampled data at its actual fetch time.
 A Widget presents selected inputs or a saved derived result.
 
@@ -41,8 +41,8 @@ A Widget presents selected inputs or a saved derived result.
 - Claims identify inputs, observation windows, transformations, and limitations.
   Missing from a sample does not mean deleted; observation time is not publication
   time; ranking movement alone does not prove popularity or cause.
-- Standalone reading works without the daemon. Durable collection, History, and
-  local Insight snapshots use the connected CLI daemon and owning Workers.
+- Reading, collection, History and local Insight snapshots use the application
+  daemon. Browser capabilities are required only for acquisition that uses them.
 
 Implementation boundaries live in [Application Architecture](APPLICATION_ARCHITECTURE.md)
 and [Feed Architecture](SOURCE_ARCHITECTURE.md). Future analytical processing
@@ -55,9 +55,9 @@ schemas, transport details, and command syntax in those references and the
 | Area | Current implementation | Remaining product work |
 | --- | --- | --- |
 | Feeds | Configuration-directory Feeds, structured/custom loaders, parameters, Radar, permissions, secrets, validation, and CLI diagnostics | Versioned maintenance grants, repair/rollback, dependency health |
-| Workspace | Browsers persist Boards, LiveCards, Widget placement/scope, and portable Settings; the daemon coordinates a revisioned in-memory snapshot | User-facing conflict and unavailable-Worker recovery |
-| Now Layer | Independent LiveCards, routed Worker-local cache, protected refresh, generic fallback when registry entries disappear | Preserve this contract as collection and Widgets expand |
-| Automatic collection | Daemon schedules all Workspace LiveCards on a fixed ten-minute cadence, shares equivalent Worker-scoped streams, and retains observations | Explicit retention controls, real-trace evaluation, broader health UX |
+| Workspace | The daemon persists Boards, LiveCards, Widgets and portable Settings; browser clients read authoritative state; browser selection and fallback are automatic | Broader connection health UX |
+| Now Layer | Independent LiveCards, daemon-owned snapshots, protected refresh, generic fallback when Sources disappear | Preserve this contract as collection and Widgets expand |
+| Automatic collection | Daemon schedules all Workspace LiveCards on a fixed ten-minute cadence, shares equivalent history-scoped streams, and retains observations | Explicit retention controls, real-trace evaluation, broader health UX |
 | History | SQLite datasets, observation reads/comparisons, and collection policy persistence | Retention/compaction, richer task attribution and provenance |
 | Next Layer | Board-owned Widget layouts and scopes, local manifests/assets, sandboxed iframe rendering, on-demand data computation, and request protection caching | Full discovery/preview/maintenance workflow, reusable transformations and templates |
 | Code Widgets | Local iframe assets with host-controlled data delivery | Reviewed executable updates, resource budgets, version history, rollback, and broader acceptance testing |
@@ -67,11 +67,13 @@ schemas, transport details, and command syntax in those references and the
 
 | Data | Owner |
 | --- | --- |
-| Boards, LiveCards, Widget placement/scope, portable Settings | Browser storage; synchronized through the daemon's in-memory Workspace |
-| Feed permissions, credentials, device identity | Owning browser only |
-| Current Feed snapshots | Owning Worker's replaceable Loader snapshot |
+| Boards, LiveCards, Widget placement/scope, portable Settings | Daemon-owned workspace.json |
+| Browser sessions and extension permissions | Connected browser extension |
+| Declared Feed secrets | Browser reads and daemon-local cache, scoped by Source and browser |
+| Device UI preferences | Browser local storage |
+| Current Feed snapshots | Daemon-owned replaceable Feed snapshot |
 | History, collection policies, Insight data caches | Daemon-owned local SQLite databases |
-| Local Insight manifests and assets | CLI Insight directory |
+| Local Insight manifests and assets | Application configuration Insight directory |
 
 Development and production default to `~/.config/newsnext.dev/` and
 `~/.config/newsnext/`. Each contains `newsnext.history.db`,
@@ -92,7 +94,7 @@ request protection; it has no separate background schedule.
 1. Inspect a goal and existing Board context; discover reusable Feeds and explain
    coverage before configuring LiveCards.
 2. Browse current results independently, inspect parameters and permissions, and
-   recover from unavailable Workers without losing Board membership.
+   recover from an unavailable selected browser without losing Board membership.
 3. Select one, several, or all Board LiveCards for a Widget. Preview inputs,
    processing, warnings, and proposed layout before saving when that workflow is
    available; saving must not grant unrelated authority.
@@ -127,15 +129,15 @@ create Board-owned configuration instead of shared mutable state.
 | --- | --- | --- |
 | DAT-01 | The desktop daemon is the only process that opens the product database | Browser extensions and CLI clients can read and mutate durable state only through validated daemon operations |
 | DAT-02 | Development and production use separate directories | Development operations use `~/.config/newsnext.dev`; production uses `~/.config/newsnext`; an automated test proves the paths remain isolated |
-| DAT-03 | Browser Workspace data is synchronized across supported browsers | Browsers retain snapshot update times; daemon startup selects and broadcasts the newest connected snapshot, and later mutations are revisioned without database persistence |
+| DAT-03 | Daemon-owned Workspace is shared across Web clients | The daemon persists Workspace and broadcasts updates to connected Web clients; Workspace mutations are revisioned and atomically persisted to workspace.json |
 | DAT-04 | Database setup is local-first | First launch creates the local databases without a cloud account, remote connection, or network access |
 | DAT-05 | Schema initialization is atomic | The daemon creates the complete current schema transactionally before accepting requests and refuses incompatible versions |
 | DAT-06 | Durable daemon mutations are transactional | A failed Widget, observation, or task mutation leaves no partially updated durable state |
 | DAT-07 | Concurrent clients use one ordered writer | Independent bounded-wait reads remain available while the daemon serializes immediate write transactions and returns structured busy errors instead of hanging |
-| DAT-08 | Now Layer does not create implicit History | Repeated view-driven refresh replaces the current browser-local result and does not insert observation rows; automatic collection owns retention, and collection may later retain a cached foreground result at its original fetch time |
+| DAT-08 | Now Layer does not create implicit History | Feed previews do not retain history. Saved-card loads and automatic collection retain normalized observations at their original fetch time |
 | DAT-09 | Next Layer background work is Agent-owned | Insight query results commit as one revisioned Snapshot; stronger task/input/output atomicity remains target scope; opening Next Layer performs no implicit refresh or transformation |
-| DAT-10 | Feed execution remains browser-owned | Agent tasks request registered Feed execution from a connected extension and receive normalized output without receiving browser credentials or duplicating the Feed runtime |
-| DAT-11 | Credentials remain browser-owned | Feed credentials and browser session secrets never enter Native Messaging, IPC, logs, task inputs, materialized outputs, or database fields |
+| DAT-10 | The daemon owns Feed execution | Browser extensions provide fetch, request rules, declared credential reads and Radar inspection; Settings selects the browser used by every Feed |
+| DAT-11 | Credentials remain outside presentation and retained content | Browser session access stays in the extension. Declared secrets pass only to daemon Feed execution and its local callbacks/cache; they never enter UI responses, logs or materialized history |
 | DAT-12 | Database failures are diagnosable | CLI status and errors distinguish missing files, schema initialization failure, incompatible schema, lock contention, corruption, disk exhaustion, and unavailable browser Fetch authority |
 | DAT-13 | Bun SQLite usage follows the official specification | Every SQLite API and behavior used by production code is traceable through `https://bun.com/docs/runtime/sqlite`; undocumented assumptions are rejected during review |
 

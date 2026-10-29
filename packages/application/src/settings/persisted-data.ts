@@ -11,7 +11,7 @@ import {
 import { normalizeBoardLayer } from "../board/board"
 import { normalizePersistedSettings } from "./persisted-settings"
 
-export const PERSISTED_DATA_EXPORT_VERSION = 9
+export const PERSISTED_DATA_EXPORT_VERSION = 10
 export const PERSISTED_DATA_EXPORT_KIND = "newsnext-user-data"
 export const PERSISTED_PORTABLE_SLICE_IDS = [
   "settings",
@@ -193,8 +193,8 @@ function normalizeLiveCard(candidate: unknown): (ApplicationData["liveCards"][st
   const feedId = candidate.feedId
   if (typeof candidate.cardId !== "string"
     || candidate.cardId.trim().length === 0
-    || typeof candidate.workerId !== "string"
-    || candidate.workerId.trim().length === 0
+    || typeof candidate.historyScopeId !== "string"
+    || candidate.historyScopeId.trim().length === 0
     || typeof feedId !== "string"
     || feedId.trim().length === 0
     || typeof candidate.createdAt !== "number"
@@ -204,8 +204,7 @@ function normalizeLiveCard(candidate: unknown): (ApplicationData["liveCards"][st
   }
   return {
     cardId: candidate.cardId,
-    workerId: candidate.workerId,
-    ...(typeof candidate.historyWorkerId === "string" && candidate.historyWorkerId.trim() ? { historyWorkerId: candidate.historyWorkerId } : {}),
+    historyScopeId: candidate.historyScopeId,
     feedId,
     source: normalizeSourceIdentity(candidate.source, feedId),
     ...(isRecord(candidate.initialMetadata) ? { initialMetadata: candidate.initialMetadata as FeedMetadata } : {}),

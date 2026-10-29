@@ -35,7 +35,7 @@ const entry = {
 describe("daemon.getStatus result", () => {
   it("rejects obsolete browser ownership and Workspace synchronization state", () => {
     for (const legacy of [
-      { workerId: "browser-worker" },
+      { browserId: "browser-worker" },
       { offlineWorkers: [{ id: "offline", cardIds: ["card"] }] },
       { workspaceConflict: { revision: 1, local: {}, shared: {} } },
       { state: "workspaceConflict" },

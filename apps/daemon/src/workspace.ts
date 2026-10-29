@@ -13,7 +13,7 @@ export function validateWorkspace(input: unknown): Workspace {
   }
   if (new Set(ws.boardOrder).size !== ws.boardOrder.length || ws.boardOrder.length !== Object.keys(ws.boards).length || ws.boardOrder.some(id => !Object.hasOwn(ws.boards, id))) fail("Boards require unique IDs and complete order")
   for (const [id, card] of Object.entries(ws.liveCards)) {
-    if (!id || card.cardId !== id || !card.workerId) fail("LiveCard identity is invalid")
+    if (!id || card.cardId !== id || !card.historyScopeId) fail("LiveCard identity is invalid")
   }
   const cards = new Set<string>()
   const widgets = new Set<string>()
@@ -31,9 +31,7 @@ export function validateWorkspace(input: unknown): Workspace {
     }
   }
   if (cards.size !== Object.keys(ws.liveCards).length || widgets.size !== Object.keys(ws.liveWidgets).length) fail("All cards and widgets must belong to a Board")
-  const result = structuredClone(ws)
-  for (const card of Object.values(result.liveCards)) card.source ??= null
-  return result
+  return structuredClone(ws)
 }
 export function scopedCards(ws: Workspace, boardIds: string[] = [], cardIds: string[] = []): WorkspaceLiveCard[] {
   const ids: string[] = []

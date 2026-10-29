@@ -7,7 +7,7 @@ undefined return prints nothing:
 ```sh
 newsnext eval '
 const status = await client.status()
-return status.workers.length
+return status.browsers.length
 '
 ```
 
@@ -41,7 +41,7 @@ runtime: JavaScript variables do not persist between invocations.
 `timeoutMs` is 1–600000, default 60000, per daemon request. Time spent
 processing a yielded observation is excluded. Exports have no fixed total timeout;
 use AbortSignal for a total deadline. Killing a request does not undo an Action
-already sent to the Worker.
+already sent to the daemon.
 
 ## OPML import
 
@@ -191,17 +191,13 @@ return {
 }
 ```
 
-LiveCard data loads the saved Feed through its owning Worker and existing
-protection cache. Its response contains `result`, `params`, `fetchedAt`, `loadedAt`,
-and `fetchProtected`. Missing cards or unavailable Workers fail through the router.
-Configuration is available separately through `client.actions.liveCard.get`.
-If a card's browser is disconnected, explicitly rebind it with
-`client.actions.liveCard.takeover({ cardId, expectedWorkerId, workerId })`.
-Read the saved card first and choose an actually connected browser from
-`client.status().workers`. Takeover preserves history through `historyWorkerId`
-and uses the selected browser's login session for subsequent requests; it never
-copies cookies or secrets between browsers. A connected binding cannot be
-replaced by this recovery Action.
+LiveCard data loads the saved Feed in the daemon through the application-selected
+browser when browser capabilities are needed. Its response contains `result`,
+`params`, `fetchedAt`, `loadedAt`, and `fetchProtected`. The first successful browser connection is used automatically; Settings →
+Connections can switch it. `client.status().selectedBrowserId` reports the choice.
+Cards have no browser binding or takeover Action. Their `historyScopeId` preserves
+history across browser changes. Configuration is available through
+`client.actions.liveCard.get`; snapshot/history reads do not require a browser.
 LiveWidget data returns `{ queries, refreshedAt, errors }`, supports arbitrary
 named JSON results, and needs neither a Board placement nor a view. `cardIds` is
 an explicit input scope; refreshing a LiveWidget does not refresh its Feeds.
@@ -273,7 +269,7 @@ summary, and body fields. Results default to newest first and URL deduplication.
 const datasets = await client.history.datasets({ feedId: "weibo:hot-search" })
 const candidates = datasets.filter(dataset => dataset.params.type === "search")
 const dataset = candidates.length === 1 ? candidates[0] : undefined
-if (!dataset) throw new Error("Select a dataset by Worker and Feed version")
+if (!dataset) throw new Error("Select a dataset by history scope and Feed version")
 
 const titles = new Set()
 for await (const snapshot of client.history.export({
@@ -289,7 +285,7 @@ return { datasetId: dataset.id, uniqueTitleCount: titles.size }
 ```
 
 - Metadata: `datasets(filter)` collects all pages; `datasetPage(query)`
-  exposes explicit `cursor` / `limit` pagination. Filters are `workerId`,
+  exposes explicit `cursor` / `limit` pagination. Filters are `historyScopeId`,
   `sourceId`, `feedId` (full qualified ID), and `feedVersion`.
 - Observations: `observations(query)` returns one metadata page with
   completeness diagnostics; `get(datasetId, observedAt)` returns one exact
@@ -321,13 +317,13 @@ const result = await client.run({
 return { execution: result.execution, itemCount: result.data.length }
 ```
 
-Feed callbacks and Actions execute in the daemon. `ctx.fetch` delegates to the
-browser session by default. Radar previews use the popup's issuing browser, and
-created cards retain that browser for later execution and collection. A bound
-browser disconnecting never causes a switch to another session. Local callbacks
-may replace `ctx.fetch` with native Bun fetch for special requests. Direct SDK
-Feed development calls without a popup context select an active browser Worker. Workspace
-data is owned by the daemon and shared by every connected Web client.
+Feed callbacks and Actions execute in the daemon. `ctx.fetch`, request rules and
+automatic secrets use the browser chosen in Settings → Connections. All callers,
+including Radar previews, use that choice. Radar page inspection runs in the
+issuing extension. New connections do not replace a connected choice. Disconnect
+falls back to the earliest remaining connected browser. Local callbacks may
+replace `ctx.fetch` with native Bun fetch. Ordinary Actions do not require browser
+connections. Workspace data is owned by the daemon and shared by Web clients.
 `run` accepts a registered Feed, or `{ sourceId, source, feedId, params?,
 debug?, useSourceSecrets? }` for an in-memory source. Source JSON is not read
 from a path by the SDK. `fetch` accepts the Feed `context.fetch` request shape
@@ -343,7 +339,7 @@ when no per-call options are needed. `actions.execute(name, input, options)` als
 uses the static contract. `actions.list()` remains available for runtime diagnostics;
 it is not required before calling an Action. Actions are callable through both the
 CLI and Web UI. Mutating Actions require the same user authorization as terminal
-commands. `NewsNextError.code` preserves structured daemon/Worker errors.
+commands. `NewsNextError.code` preserves structured daemon/browser errors.
 `FEED_LOGIN_REQUIRED` errors also carry `loginUrl`; Feed lookup errors retain
 `FEED_NOT_FOUND`, `PROVIDER_NOT_FOUND`, or `INVALID_FORMAT`.
 Other transport failures may also be native process or stream errors.

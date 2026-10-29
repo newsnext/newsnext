@@ -89,7 +89,7 @@ export function createLocalFeedRunner(host: Application) {
         started: false,
         call: async (call) => {
           bound.signal.throwIfAborted()
-          return unwrapResult(await host.runtime.callFeed(executionId, "daemon", call))
+          return unwrapResult(await host.runtime.callFeed(executionId, call))
         },
       }
       executions.set(executionId, execution)
@@ -105,7 +105,7 @@ export function createLocalFeedRunner(host: Application) {
           context.signal.addEventListener("abort", onAbort, { once: true })
         })
         await Promise.race([
-          host.runtime.execute({ kind: "source", entry: source.entry, revision, hashes: Object.fromEntries(source.hashes), sourceId, feedKey, params, secrets: context.secrets ?? {}, workerId: "daemon", executionId }, 60000, { signal: bound.signal }).finally(() => {
+          host.runtime.execute({ kind: "source", entry: source.entry, revision, hashes: Object.fromEntries(source.hashes), sourceId, feedKey, params, secrets: context.secrets ?? {}, executionId }, 60000, { signal: bound.signal }).finally(() => {
             loadSettled = true
           }),
           aborted,
@@ -121,7 +121,7 @@ export function createLocalFeedRunner(host: Application) {
         executionSignals.delete(bound.signal)
         controller.abort()
         if (!loadSettled)
-          host.runtime.cancelFeed(executionId, "daemon")
+          host.runtime.cancelFeed(executionId)
       }
     }
   }

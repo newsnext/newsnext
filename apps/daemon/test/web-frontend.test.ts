@@ -31,7 +31,7 @@ it("redirects only application documents to an external frontend and keeps backe
 
 it("issues popup URLs at the frontend origin while authenticating single-use tickets at the daemon", async () => {
   await fixture(async ({ daemon }) => {
-    const context = { workerId: "browser-session", tabId: 42, url: "https://example.com/article" }
+    const context = { browserId: "browser-session", tabId: 42, url: "https://example.com/article" }
     const popup = new URL(daemon.application.app.issueEmbed!(context).url)
     expect(popup.origin).toBe(frontendOrigin)
     expect(popup.pathname).toBe("/radar.html")
@@ -62,7 +62,7 @@ it("serves sandboxed Insight resources without contacting the external frontend"
     }
     await daemon.application.app.call("app.updateWebAccess", { enabled: false, lanAccess: false, requirePassword: false })
     expect((await fetch(daemon.web.url, { redirect: "manual" })).status).toBe(403)
-    expect(new URL(daemon.application.app.issueEmbed!({ workerId: "browser", tabId: 1, url: "https://example.com" }).url).origin).toBe(frontendOrigin)
+    expect(new URL(daemon.application.app.issueEmbed!({ browserId: "browser", tabId: 1, url: "https://example.com" }).url).origin).toBe(frontendOrigin)
   }, { frontendOrigin, setup: async (root) => {
     await write(join(root, "insights/test/insight.json"), { title: "Test" })
     await write(join(root, "insights/test/index.html"), "<html><head></head><body>Custom Insight</body></html>")

@@ -20,7 +20,7 @@ export class Runtime {
   execute(input: Record<string, unknown>, timeoutMs = 60000, context: Context = {}): Promise<unknown> {
     if (this.closed) return Promise.reject(new AppError("JAVASCRIPT_FAILED", "Runtime is closed"))
     context.signal?.throwIfAborted()
-    if (input.kind === "source" && this.feedTask(input.executionId, input.workerId)) {
+    if (input.kind === "source" && this.feedTask(input.executionId)) {
       return Promise.reject(new AppError("FEED_FAILED", "Local Feed execution already exists"))
     }
     if (context.taskDepth && this.states.size >= 4 && ![...this.states].some(state => !state.task)) return Promise.reject(new AppError("RPC_OVERLOADED", "Nested JavaScript execution exceeds Worker capacity"))
@@ -40,8 +40,8 @@ export class Runtime {
   }
 
   /** Call functions inside the active Feed task; never allocate another Worker. */
-  callFeed(executionId: string, workerId: string, call: unknown): Promise<unknown> {
-    const state = this.feedTask(executionId, workerId)?.state
+  callFeed(executionId: string, call: unknown): Promise<unknown> {
+    const state = this.feedTask(executionId)?.state
     if (!state?.task) return Promise.reject(new AppError("FEED_FAILED", "Local Feed execution expired"))
     if (state.calls.size >= 64) return Promise.reject(new AppError("RPC_OVERLOADED", "Too many local Feed calls"))
     const taskId = state.task.id
@@ -57,13 +57,13 @@ export class Runtime {
     })
   }
 
-  cancelFeed(executionId: string, workerId: string): void {
-    const task = this.feedTask(executionId, workerId)
+  cancelFeed(executionId: string): void {
+    const task = this.feedTask(executionId)
     if (task) this.finish(task, new AppError("ABORTED", "Local Feed execution aborted"), undefined, true)
   }
 
-  private feedTask(executionId: unknown, workerId: unknown): Task | undefined {
-    const matches = (task: Task) => task.input.kind === "source" && task.input.executionId === executionId && task.input.workerId === workerId
+  private feedTask(executionId: unknown): Task | undefined {
+    const matches = (task: Task) => task.input.kind === "source" && task.input.executionId === executionId
     return this.queue.find(matches) ?? [...this.states].find(state => state.task && matches(state.task))?.task
   }
 
@@ -71,7 +71,7 @@ export class Runtime {
     if (this.closed) return
     while (this.queue.length) {
       const task = this.queue[0]!
-      const key = `${task.input.kind}:${task.input.entry ?? ""}:${task.input.revision ?? ""}:${task.input.workerId ?? ""}`
+      const key = `${task.input.kind}:${task.input.entry ?? ""}:${task.input.revision ?? ""}`
       let state = [...this.states].find(state => !state.task && state.key === key)
       if (!state) {
         if (this.states.size >= 4) {

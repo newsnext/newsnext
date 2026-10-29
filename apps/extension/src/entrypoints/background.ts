@@ -2,6 +2,7 @@ import type { RadarPageParam } from "@newsnext/application/radar/matcher"
 import type { RadarPageQuery } from "@newsnext/application/radar/page-query"
 import type { FeedRequestRule, FeedSecretDefinition } from "@newsnext/sdk/models"
 import { appEnvironment } from "@newsnext/internal-contracts/environment"
+import { PROTOCOL_VERSION } from "@newsnext/internal-contracts/protocol-version"
 import { browser } from "@wxt-dev/browser"
 import { defineBackground } from "wxt/utils/define-background"
 import { NativeMessageChunkAssembler } from "../chunks"
@@ -21,7 +22,7 @@ const pending = new Map<string, {
 }>()
 const active = new Map<string, AbortController>()
 const chunks = new NativeMessageChunkAssembler(30000)
-function reset(error = new Error("Browser Worker disconnected")): void {
+function reset(error = new Error("Browser disconnected")): void {
   port = undefined
   ready?.reject(error)
   ready = undefined
@@ -73,15 +74,15 @@ async function initializeConnection(): Promise<void> {
       connection.disconnect()
     })
   })
-  const stored = await browser.storage.local.get("workerId")
+  const stored = await browser.storage.local.get("browserId")
   if (port !== connection)
     return
-  const workerId = typeof stored.workerId === "string" ? stored.workerId : crypto.randomUUID()
-  if (typeof stored.workerId !== "string")
-    await browser.storage.local.set({ workerId })
+  const browserId = typeof stored.browserId === "string" ? stored.browserId : crypto.randomUUID()
+  if (typeof stored.browserId !== "string")
+    await browser.storage.local.set({ browserId })
   if (port !== connection)
     return
-  connection.postMessage({ type: "hello", protocolVersion: 42, worker: { id: workerId, browser: import.meta.env.BROWSER, extensionVersion: browser.runtime.getManifest().version } })
+  connection.postMessage({ type: "hello", protocolVersion: PROTOCOL_VERSION, browser: { id: browserId, browser: import.meta.env.BROWSER, extensionVersion: browser.runtime.getManifest().version } })
 }
 async function receive(connection: Port, raw: unknown): Promise<void> {
   if (port !== connection)
@@ -145,16 +146,16 @@ async function receive(connection: Port, raw: unknown): Promise<void> {
   }
 }
 async function execute(name: string, input: Record<string, unknown>, signal: AbortSignal): Promise<unknown> {
-  if (name === "worker.rules") {
+  if (name === "browser.rules") {
     await configureRequestRules(input.rules as FeedRequestRule[])
     return null
   }
-  if (name === "worker.secrets")
+  if (name === "browser.secrets")
     return readSessionSecrets(input.definitions as FeedSecretDefinition[])
-  if (name === "worker.radar") {
+  if (name === "browser.radar") {
     return { pageSelections: await readRadarPageSelections(Number(input.tabId), input.pageQueries as RadarPageQuery[]), pageParamValues: await readRadarPageParamValues(Number(input.tabId), String(input.url), input.pageParams as RadarPageParam[]) }
   }
-  if (name !== "worker.fetch")
+  if (name !== "browser.fetch")
     throw new Error("Unsupported browser operation")
   const url = new URL(String(input.url))
   if (!["http:", "https:"].includes(url.protocol))
@@ -195,7 +196,7 @@ async function refreshBadge(): Promise<void> {
   let count = 0
   if (tab.url && /^https?:/.test(tab.url)) {
     try {
-      count = (await hostCall("worker.badge", { tabId: tab.id, url: tab.url, title: tab.title }) as {
+      count = (await hostCall("browser.badge", { tabId: tab.id, url: tab.url, title: tab.title }) as {
         count: number
       }).count
     } catch { /* The daemon may be offline. */ }
@@ -230,7 +231,7 @@ export default defineBackground(() => {
         title?: string
       }
     }
-    return input.type === "popup" ? hostCall("worker.popup", input.context) : undefined
+    return input.type === "popup" ? hostCall("browser.popup", input.context) : undefined
   })
   void connect().catch(console.error)
 })

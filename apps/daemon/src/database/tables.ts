@@ -8,14 +8,14 @@ export const schemaMetadata = sqliteTable("schema_metadata", {
 }, t => [check("singleton", sql`${t.id} = 1`)])
 export const datasets = sqliteTable("history_datasets", {
   id: text("id").primaryKey().notNull(),
-  workerId: text("worker_id").notNull(),
+  historyScopeId: text("worker_id").notNull(),
   feedId: text("feed_id").notNull(),
   feedVersion: integer("feed_version").notNull(),
   sourceId: text("source_id").notNull(),
   paramsJson: text("params_json").notNull(),
   lastObservedAt: integer("last_observed_at").notNull(),
   observationCount: integer("observation_count").notNull().default(0),
-}, t => [uniqueIndex("dataset_identity").on(t.workerId, t.feedId, t.feedVersion, t.paramsJson)])
+}, t => [uniqueIndex("dataset_identity").on(t.historyScopeId, t.feedId, t.feedVersion, t.paramsJson)])
 export const items = sqliteTable("history_items", {
   id: integer("id").primaryKey(),
   sourceId: text("source_id").notNull(),

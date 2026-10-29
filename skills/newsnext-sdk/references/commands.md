@@ -32,7 +32,7 @@ configuration's `sources/` directory and discover them through
 - Release Apps select production configuration automatically. `--config-dir`,
   `--db` and `--ipc-name` are explicit connection overrides for development/debugging.
 
-- Commands that contact a browser Worker require the daemon and browser
+- Commands that contact a selected browser require the daemon and browser
   extension to be connected. Start with `newsnext status` and use
   `newsnext doctor` when connectivity fails.
 - `--pretty` formats JSON for commands that support it, including `eval` and

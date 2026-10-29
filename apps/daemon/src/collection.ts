@@ -1,23 +1,24 @@
 import type { CollectionPolicyStatus, CollectionStatus, WorkspaceLiveCard } from "@newsnext/internal-contracts/native-protocol"
+import type { AppService } from "./app-service.ts"
+import type { BrowserConnections } from "./browsers.ts"
 import type { RetainedLoad } from "./database/history.ts"
 import type { Database } from "./database/index.ts"
 import type { Json } from "./identity.ts"
 import type { Logs } from "./logs.ts"
-import type { Workers } from "./workers.ts"
 import { canonicalJson, feedRequestKey, fingerprint, fingerprintStoredJson } from "./identity.ts"
 import { parse, record, retainedSchema, shape, uint } from "./validation.ts"
 
 const INTERVAL = 600000
 const RETRY = 60000
 interface Observation { fetched_at: number, fingerprint: string, items: { url: string, revision: string }[] }
-interface PolicyData { next_run_at: number, interval_ms: number, retry_interval_ms: number, last: Observation | null, last_changes: { added: number, removed: number, edited: number, moved: number }, last_attempt_at: number | null, last_fetched_at: number | null, last_changed_at: number | null, last_outcome: "fresh" | "cached" | "error" | null, last_error: string | null }
+interface PolicyData { next_run_at: number, interval_ms: number, retry_interval_ms: number, last: Observation | null, last_changes: { added: number, removed: number, edited: number, moved: number }, last_attempt_at: number | null, last_fetched_at: number | null, last_changed_at: number | null, last_outcome: "fresh" | "cached" | "error" | null, last_error: string | null, last_error_code: string | null }
 const nullableTime = { anyOf: [uint, { type: "null" }] }
-const policySchema = shape({ next_run_at: uint, interval_ms: uint, retry_interval_ms: uint, last: { anyOf: [{ type: "null" }, shape({ fetched_at: uint, fingerprint: { type: "string" }, items: { type: "array", items: shape({ url: { type: "string" }, revision: { type: "string" } }, ["url", "revision"], true) } }, ["fetched_at", "fingerprint", "items"], true)] }, last_changes: shape({ added: uint, removed: uint, edited: uint, moved: uint }, ["added", "removed", "edited", "moved"], true), last_attempt_at: nullableTime, last_fetched_at: nullableTime, last_changed_at: nullableTime, last_outcome: { enum: ["fresh", "cached", "error", null] }, last_error: { type: ["null", "string"] } }, ["next_run_at", "interval_ms", "retry_interval_ms", "last_changes"], true)
+const policySchema = shape({ next_run_at: uint, interval_ms: uint, retry_interval_ms: uint, last: { anyOf: [{ type: "null" }, shape({ fetched_at: uint, fingerprint: { type: "string" }, items: { type: "array", items: shape({ url: { type: "string" }, revision: { type: "string" } }, ["url", "revision"], true) } }, ["fetched_at", "fingerprint", "items"], true)] }, last_changes: shape({ added: uint, removed: uint, edited: uint, moved: uint }, ["added", "removed", "edited", "moved"], true), last_attempt_at: nullableTime, last_fetched_at: nullableTime, last_changed_at: nullableTime, last_outcome: { enum: ["fresh", "cached", "error", null] }, last_error: { type: ["null", "string"] }, last_error_code: { type: ["null", "string"] } }, ["next_run_at", "interval_ms", "retry_interval_ms", "last_changes"], true)
 export class Policy {
   data: PolicyData
   restored = false
   constructor(now: number, restored?: unknown) {
-    const blank: PolicyData = { next_run_at: now, interval_ms: INTERVAL, retry_interval_ms: RETRY, last: null, last_changes: { added: 0, removed: 0, edited: 0, moved: 0 }, last_attempt_at: null, last_fetched_at: null, last_changed_at: null, last_outcome: null, last_error: null }
+    const blank: PolicyData = { next_run_at: now, interval_ms: INTERVAL, retry_interval_ms: RETRY, last: null, last_changes: { added: 0, removed: 0, edited: 0, moved: 0 }, last_attempt_at: null, last_fetched_at: null, last_changed_at: null, last_outcome: null, last_error: null, last_error_code: null }
     this.data = blank
     if (restored && typeof restored === "object") {
       try {
@@ -40,16 +41,16 @@ export class Policy {
   }
 
   cached(now: number) {
-    Object.assign(this.data, { last_attempt_at: now, last_outcome: "cached", last_error: null, retry_interval_ms: RETRY, next_run_at: now + RETRY })
+    Object.assign(this.data, { last_attempt_at: now, last_outcome: "cached", last_error: null, last_error_code: null, retry_interval_ms: RETRY, next_run_at: now + RETRY })
   }
 
-  failed(now: number, error: string) {
-    const systemic = ["Unknown Action", "not available in the Workspace", "Loader is not connected", "not connected", "No matching NewsNext Worker", "disconnected", "DATABASE_"].some(marker => error.includes(marker))
-    Object.assign(this.data, { last_attempt_at: now, last_outcome: "error", last_error: error, next_run_at: now + (systemic ? INTERVAL : this.data.retry_interval_ms), retry_interval_ms: systemic ? RETRY : Math.min(INTERVAL, this.data.retry_interval_ms * 2), last: null })
+  failed(now: number, error: string, code?: string) {
+    const systemic = code?.startsWith("BROWSER_") || code?.startsWith("DATABASE_") || code === "LIVE_CARD_FAILED" || code === "ACTION_NOT_AVAILABLE"
+    Object.assign(this.data, { last_attempt_at: now, last_outcome: "error", last_error: error, last_error_code: code ?? null, next_run_at: now + (systemic ? INTERVAL : this.data.retry_interval_ms), retry_interval_ms: systemic ? RETRY : Math.min(INTERVAL, this.data.retry_interval_ms * 2), last: null })
   }
 
   observe(observation: Observation, now: number) {
-    Object.assign(this.data, { last_attempt_at: now, last_outcome: "fresh", last_error: null, retry_interval_ms: RETRY })
+    Object.assign(this.data, { last_attempt_at: now, last_outcome: "fresh", last_error: null, last_error_code: null, retry_interval_ms: RETRY })
     if (observation.fetched_at > now) {
       this.cached(now)
       return
@@ -91,7 +92,8 @@ export class Policy {
 }
 export class Collection {
   readonly database: Database
-  readonly workers: Workers
+  readonly app: AppService
+  readonly browsers: BrowserConnections
   readonly logs: Logs
   readonly loadCard: (id: string, signal: AbortSignal) => Promise<unknown>
   readonly policies = new Map<string, Policy>()
@@ -107,9 +109,10 @@ export class Collection {
   private previousTick = Date.now()
   private closed = false
   private controller = new AbortController()
-  constructor(database: Database, workers: Workers, logs: Logs, loadCard: Collection["loadCard"]) {
+  constructor(database: Database, app: AppService, browsers: BrowserConnections, logs: Logs, loadCard: Collection["loadCard"]) {
     this.database = database
-    this.workers = workers
+    this.app = app
+    this.browsers = browsers
     this.logs = logs
     this.loadCard = loadCard
   }
@@ -122,9 +125,30 @@ export class Collection {
       if (!policy.restored) this.logs.write("warn", "newsnext::collection", "Resetting unreadable collection policy")
     }
     for (const [key, value] of state.bindings) this.bindings.set(key, value)
-    this.workers.on("changed", this.changed)
+    this.app.on("workspaceChanged", this.changed)
+    this.browsers.on("changed", this.browserChanged)
+    this.browsers.on("selectionChanged", this.selectionChanged)
     this.timer = setInterval(this.changed, 1000)
     this.timer.unref()
+  }
+
+  private selectionChanged = () => {
+    for (const [key, policy] of this.policies) {
+      policy.data.next_run_at = Date.now()
+      this.dirty.add(key)
+    }
+    this.changed()
+  }
+
+  private browserChanged = () => {
+    if (!this.browsers.capture().client) return
+    for (const [key, policy] of this.policies) {
+      if (policy.data.last_error_code?.startsWith("BROWSER_")) {
+        policy.data.next_run_at = Date.now()
+        this.dirty.add(key)
+      }
+    }
+    this.changed()
   }
 
   private changed = () => {
@@ -136,11 +160,11 @@ export class Collection {
   }
 
   requestKey(card: WorkspaceLiveCard) {
-    return feedRequestKey(card.historyWorkerId ?? card.workerId, card.feedId, record(card.patch).params ?? {})
+    return feedRequestKey(card.historyScopeId, card.feedId, record(card.patch).params ?? {})
   }
 
   retryCard(cardId: string) {
-    const card = this.workers.card(cardId)
+    const card = this.app.card(cardId)
     const key = this.key(card)
     const policy = this.policies.get(key)
     if (policy) {
@@ -157,7 +181,7 @@ export class Collection {
 
   private groups() {
     const groups = new Map<string, WorkspaceLiveCard[]>()
-    for (const card of Object.values(this.workers.workspace?.liveCards ?? {})) {
+    for (const card of Object.values(this.app.workspace.liveCards)) {
       const key = this.key(card)
       const cards = groups.get(key) ?? []
       cards.push(card)
@@ -170,12 +194,12 @@ export class Collection {
     const now = Date.now()
     const counts = new Map<string, number>()
     const rows = await this.database.datasetCounts()
-    for (const row of rows) counts.set(fingerprintStoredJson("stream", `[${JSON.stringify(row.workerId)},${JSON.stringify(row.feedId)},${row.feedVersion},${row.paramsJson}]`), row.observationCount)
+    for (const row of rows) counts.set(fingerprintStoredJson("stream", `[${JSON.stringify(row.historyScopeId)},${JSON.stringify(row.feedId)},${row.feedVersion},${row.paramsJson}]`), row.observationCount)
     const streams = [...this.groups()].sort(([a], [b]) => a.localeCompare(b)).map(([key, cards]) => {
       const card = cards[0]!
       const policy = (this.policies.get(key) ?? new Policy(now)).status()
       const resolved = this.bindings.has(this.requestKey(card))
-      return { streamId: key, feedId: card.feedId, workerId: card.workerId, cardIds: cards.map(card => card.cardId).sort(), resolved, observationCount: resolved ? counts.get(key) ?? 0 : null, activity: this.active.has(key) ? "loading" as const : policy.lastOutcome === "error" && policy.nextRunAt > now ? "backoff" as const : policy.nextRunAt <= now ? "due" as const : "scheduled" as const, policy }
+      return { streamId: key, feedId: card.feedId, historyScopeId: card.historyScopeId, cardIds: cards.map(card => card.cardId).sort(), resolved, observationCount: resolved ? counts.get(key) ?? 0 : null, activity: this.active.has(key) ? "loading" as const : policy.lastOutcome === "error" && policy.nextRunAt > now ? "backoff" as const : policy.nextRunAt <= now ? "due" as const : "scheduled" as const, policy }
     })
     return { initialized: true, sampledAt: now, persistenceError: this.persistenceError, pendingWrites: this.dirty.size, streams }
   }
@@ -189,7 +213,7 @@ export class Collection {
       }
     }
     this.previousTick = now
-    const liveRequests = new Set(Object.values(this.workers.workspace?.liveCards ?? {}).map(card => this.requestKey(card)))
+    const liveRequests = new Set(Object.values(this.app.workspace.liveCards).map(card => this.requestKey(card)))
     for (const key of this.probes.keys()) {
       if (!liveRequests.has(key)) this.probes.delete(key)
     }
@@ -197,8 +221,8 @@ export class Collection {
       for (const [key, cards] of [...this.groups()].sort(([a], [b]) => (this.policies.get(a)?.data.next_run_at ?? 0) - (this.policies.get(b)?.data.next_run_at ?? 0) || a.localeCompare(b))) {
         if (this.active.size >= 8) break
         if (this.active.has(key) || (this.policies.get(key)?.data.next_run_at ?? 0) > now) continue
-        const online = [...cards].sort((a, b) => Number(this.workers.clients.has(b.workerId)) - Number(this.workers.clients.has(a.workerId)) || (this.probes.get(this.requestKey(a)) ?? 0) - (this.probes.get(this.requestKey(b)) ?? 0) || this.requestKey(a).localeCompare(this.requestKey(b)) || a.cardId.localeCompare(b.cardId))
-        const card = online[0]
+        const candidates = [...cards].sort((a, b) => (this.probes.get(this.requestKey(a)) ?? 0) - (this.probes.get(this.requestKey(b)) ?? 0) || this.requestKey(a).localeCompare(this.requestKey(b)) || a.cardId.localeCompare(b.cardId))
+        const card = candidates[0]
         if (!card) continue
         this.probes.set(this.requestKey(card), now)
         const task = this.collect(card, key).finally(() => {
@@ -216,19 +240,20 @@ export class Collection {
   }
 
   private async collect(card: WorkspaceLiveCard, key: string) {
-    const current = () => this.workers.workspace?.liveCards[card.cardId]
+    const { signal } = this.browsers.capture()
+    const current = () => this.app.workspace.liveCards[card.cardId]
     const same = () => {
       const now = current()
-      return now && now.workerId === card.workerId && now.feedId === card.feedId && now.createdAt === card.createdAt && canonicalJson(record(now.patch).params ?? {}) === canonicalJson(record(card.patch).params ?? {})
+      return !signal.aborted && now && now.historyScopeId === card.historyScopeId && now.feedId === card.feedId && now.createdAt === card.createdAt && canonicalJson(record(now.patch).params ?? {}) === canonicalJson(record(card.patch).params ?? {})
     }
     try {
       const data = await this.loadCard(card.cardId, this.controller.signal)
-      const workerId = card.historyWorkerId ?? card.workerId
+      const historyScopeId = card.historyScopeId
       const load = parse<RetainedLoad>("Retained load", retainedSchema, data)
       if (this.closed || !same()) return
-      await this.database.retain(workerId, load)
+      await this.database.retain(historyScopeId, load)
       if (this.closed || !same()) return
-      const resolved = fingerprint("stream", [workerId, load.result.feed.id, load.result.feed.version, load.params])
+      const resolved = fingerprint("stream", [historyScopeId, load.result.feed.id, load.result.feed.version, load.params])
       this.bindings.set(this.requestKey(card), resolved)
       const policy = this.policies.get(resolved) ?? new Policy(Date.now())
       this.policies.set(resolved, policy)
@@ -240,7 +265,7 @@ export class Collection {
       if (this.closed || !same()) return
       const policy = this.policies.get(key) ?? new Policy(Date.now())
       this.policies.set(key, policy)
-      policy.failed(Date.now(), String(error))
+      policy.failed(Date.now(), String(error), error && typeof error === "object" && "code" in error ? String(error.code) : undefined)
       this.dirty.add(key)
       this.logs.write("warn", "newsnext::collection", `Automatic load failed: ${String(error)}`)
     }
@@ -264,7 +289,9 @@ export class Collection {
   async close() {
     this.closed = true
     clearInterval(this.timer)
-    this.workers.off("changed", this.changed)
+    this.app.off("workspaceChanged", this.changed)
+    this.browsers.off("changed", this.browserChanged)
+    this.browsers.off("selectionChanged", this.selectionChanged)
     this.controller.abort()
     if (this.tickActive) await this.tickActive
     await Promise.allSettled([...this.active.values()])

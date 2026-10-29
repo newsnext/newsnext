@@ -7,6 +7,7 @@ import process from "node:process"
 import { FeedLoginRequiredError } from "@newsnext/sdk/source"
 import { FeedRuntimeError } from "@newsnext/source-engine/request"
 import { AppService } from "./app-service.ts"
+import { BrowserConnections } from "./browsers.ts"
 import { Catalog } from "./catalog.ts"
 import { Collection } from "./collection.ts"
 import { CAPABILITIES, DAEMON_VERSION, PROTOCOL_VERSION } from "./config.ts"
@@ -17,12 +18,11 @@ import { createLocalFeedRunner } from "./local-source-runner.ts"
 import { Logs } from "./logs.ts"
 import { Runtime } from "./runtime.ts"
 import { boolean, object, parse, record, shape, str, strings, uint } from "./validation.ts"
-import { Workers } from "./workers.ts"
 import { scopedCards } from "./workspace.ts"
 
 const timeout = { type: "integer", minimum: 1, maximum: 600000 }
 const historySchema = { oneOf: [
-  shape({ type: { const: "datasets" }, cursor: str, limit: uint, workerId: str, sourceId: str, feedId: str, feedVersion: uint }, ["type"]),
+  shape({ type: { const: "datasets" }, cursor: str, limit: uint, historyScopeId: str, sourceId: str, feedId: str, feedVersion: uint }, ["type"]),
   shape({ type: { const: "observations" }, datasetId: str, cursor: uint, from: uint, to: uint, limit: uint }, ["type", "datasetId"]),
   shape({ type: { const: "get" }, datasetId: str, observedAt: uint }, ["type", "datasetId", "observedAt"]),
   shape({ type: { const: "compare" }, datasetId: str, before: uint, after: uint }, ["type", "datasetId", "before", "after"]),
@@ -33,7 +33,7 @@ export class Application {
   readonly database: Database
   readonly runtime: Runtime
   readonly logs: Logs
-  readonly workers: Workers
+  readonly browsers: BrowserConnections
   readonly catalog: Catalog
   readonly localSources: ReturnType<typeof createLocalFeedRunner>
   readonly insights: Insights
@@ -46,13 +46,13 @@ export class Application {
     this.config = config
     this.database = database
     this.logs = new Logs(config.logs)
-    this.workers = new Workers(this.logs)
+    this.browsers = new BrowserConnections(config, this.logs)
     this.runtime = new Runtime((method, params, context) => this.call(method, params, context))
     this.catalog = new Catalog(config, this.runtime, this.logs)
     this.localSources = createLocalFeedRunner(this)
-    this.insights = new Insights(config, this.catalog, this.runtime, database, this.workers)
-    this.collection = new Collection(database, this.workers, this.logs, (id, signal) => this.app.loadCard(id, false, signal, false))
     this.app = new AppService(this)
+    this.insights = new Insights(config, this.catalog, this.runtime, database, this.app)
+    this.collection = new Collection(database, this.app, this.browsers, this.logs, (id, signal) => this.app.loadCard(id, false, signal, false))
     this.catalog.on("refresh", () => this.track(this.insights.refresh()))
   }
 
@@ -60,6 +60,7 @@ export class Application {
     const db = await Database.open(config.database, { readonly: config.readonly, create: config.create })
     const application = new Application(config, db)
     try {
+      await application.browsers.start()
       await application.catalog.refresh()
       await application.app.start()
       await application.insights.refresh()
@@ -95,17 +96,17 @@ export class Application {
   private async dispatch(method: string, input: unknown = {}, context: Context = {}): Promise<unknown> {
     context.signal?.throwIfAborted()
     if (this.closed) throw new AppError("DAEMON_STOPPING", "Daemon is stopping")
-    if (method.startsWith("app.")) return this.app.call(method, record(input), context.signal, context.workerId)
+    if (method.startsWith("app.")) return this.app.call(method, record(input), context.signal)
     switch (method) {
-      case "worker.badge": case "worker.popup": {
-        const client = this.workers.require(context)
+      case "browser.badge": case "browser.popup": {
+        const client = this.browsers.require(context)
         const params = parse<{ tabId: number, url: string, title?: string }>(method, shape({ tabId: uint, url: str, title: str }, ["tabId", "url"]), input)
-        if (method === "worker.badge") return this.app.radarCount(params)
+        if (method === "browser.badge") return this.app.radarCount(params)
         if (!this.app.issueEmbed) throw new Error("Web server is unavailable")
-        return this.app.issueEmbed({ workerId: client.worker.id, ...params })
+        return this.app.issueEmbed({ browserId: client.browser.id, ...params })
       }
       case "status": { parse("status", shape({}), input)
-        return { capabilities: CAPABILITIES, daemonVersion: DAEMON_VERSION, pid: process.pid, protocolVersion: PROTOCOL_VERSION, startedAt: this.startedAt, workers: [...this.workers.clients.values()].map(client => client.worker).sort((a, b) => a.id.localeCompare(b.id)), workspace: this.workers.snapshot(), webUrl: this.webUrl, localSources: this.catalog.localSources() } }
+        return { capabilities: CAPABILITIES, daemonVersion: DAEMON_VERSION, pid: process.pid, protocolVersion: PROTOCOL_VERSION, startedAt: this.startedAt, ...this.browsers.status(), workspace: this.app.workspace, webUrl: this.webUrl, localSources: this.catalog.localSources() } }
       case "stop": { parse(method, shape({}), input)
         return null }
       case "history.query": return this.database.query(parse<HistoryRequest>(method, historySchema, input))
@@ -119,7 +120,7 @@ export class Application {
       case "actions.list": { parse(method, shape({}), input)
         return this.app.actionDescriptors() }
       case "actions.execute": { const params = parse<{ name: string, input: JsonObject }>(method, shape({ name: str, input: object }, ["name", "input"]), input)
-        return this.app.action(params.name, params.input, context.signal, context.workerId) }
+        return this.app.action(params.name, params.input, context.signal) }
       case "localSources.context": {
         const params = parse<{ executionId: string, operation: JsonObject }>(method, shape({ executionId: str, operation: object }, ["executionId", "operation"]), input)
         if (!context.taskDepth) throw new AppError("FEED_FAILED", "Feed context requires a daemon task")
@@ -136,8 +137,7 @@ export class Application {
       case "history.search": {
         const params = parse<{ keyword: string, boardIds?: string[], cardIds?: string[], direction?: string, searchIn?: string, deduplicateBy?: string, from?: number, to?: number, limit?: number, cursor?: string }>(method, shape({ keyword: { type: "string" }, boardIds: strings, cardIds: strings, direction: { enum: ["asc", "desc"] }, searchIn: { enum: ["title", "fullText"] }, deduplicateBy: str, from: uint, to: uint, limit: { type: "integer", minimum: 1, maximum: 250 }, cursor: { type: "string", pattern: "^\\d+$" } }, ["keyword"]), input)
         if (params.from !== undefined && params.to !== undefined && params.from > params.to) invalid("from must not exceed to")
-        if (!this.workers.workspace) throw new AppError("WORKSPACE_UNAVAILABLE", "Workspace is unavailable")
-        const cards = scopedCards(this.workers.workspace, params.boardIds, params.cardIds)
+        const cards = scopedCards(this.app.workspace, params.boardIds, params.cardIds)
         const limit = params.limit ?? 50
         const offset = Number(params.cursor ?? 0)
         if (!Number.isSafeInteger(offset) || offset > 0xFFFFFFFF) invalid("Invalid search cursor")
@@ -196,7 +196,7 @@ export class Application {
     this.closed = true
     await this.collection.close()
     await this.app.close()
-    this.workers.close()
+    await this.browsers.close()
     await this.catalog.close()
     await this.runtime.close()
     await this.insights.close()

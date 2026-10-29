@@ -68,9 +68,9 @@ export class DatabaseStore {
     return queryHistory(this.history.db, request) as HistoryResult<R>
   }
 
-  retain(workerId: string, load: RetainedLoad) {
+  retain(historyScopeId: string, load: RetainedLoad) {
     if (this.readonly) throw new Error("Database is read-only")
-    return writeTransaction(this.history.client, db => retainFeedLoad(db, workerId, load))
+    return writeTransaction(this.history.client, db => retainFeedLoad(db, historyScopeId, load))
   }
 
   search(cards: WorkspaceLiveCard[], query: Search) {
@@ -84,7 +84,7 @@ export class DatabaseStore {
     return db.select({
       observedAt: observations.observedAt,
       position: min(sql<number>`CASE WHEN ${items.id} IS NOT NULL THEN ${snapshotItems.position} END`).mapWith(Number),
-    }).from(datasets).innerJoin(observations, eq(observations.datasetId, datasets.id)).leftJoin(snapshotItems, eq(snapshotItems.snapshotId, observations.snapshotId)).leftJoin(contents, eq(contents.id, snapshotItems.contentId)).leftJoin(items, and(eq(items.id, contents.itemId), eq(items.sourceId, datasets.sourceId), eq(items.url, url))).where(and(eq(datasets.workerId, card.historyWorkerId ?? card.workerId), eq(datasets.feedId, card.feedId), eq(datasets.feedVersion, version), eq(datasets.paramsJson, canonicalJson(params)), eq(observations.kind, "ranking"), gte(observations.observedAt, since))).groupBy(observations.id).orderBy(asc(observations.observedAt)).all()
+    }).from(datasets).innerJoin(observations, eq(observations.datasetId, datasets.id)).leftJoin(snapshotItems, eq(snapshotItems.snapshotId, observations.snapshotId)).leftJoin(contents, eq(contents.id, snapshotItems.contentId)).leftJoin(items, and(eq(items.id, contents.itemId), eq(items.sourceId, datasets.sourceId), eq(items.url, url))).where(and(eq(datasets.historyScopeId, card.historyScopeId), eq(datasets.feedId, card.feedId), eq(datasets.feedVersion, version), eq(datasets.paramsJson, canonicalJson(params)), eq(observations.kind, "ranking"), gte(observations.observedAt, since))).groupBy(observations.id).orderBy(asc(observations.observedAt)).all()
   }
 
   collectionState() {
@@ -92,7 +92,7 @@ export class DatabaseStore {
   }
 
   datasetCounts() {
-    return this.history.db.select({ workerId: datasets.workerId, feedId: datasets.feedId, feedVersion: datasets.feedVersion, paramsJson: datasets.paramsJson, observationCount: datasets.observationCount }).from(datasets).all()
+    return this.history.db.select({ historyScopeId: datasets.historyScopeId, feedId: datasets.feedId, feedVersion: datasets.feedVersion, paramsJson: datasets.paramsJson, observationCount: datasets.observationCount }).from(datasets).all()
   }
 
   saveCollection(policies: Map<string, Json>, bindings: Map<string, string>) {

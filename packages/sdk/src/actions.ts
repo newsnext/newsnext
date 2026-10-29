@@ -1,6 +1,6 @@
 import type { ActionInput, ActionResult } from "./action/index.js"
 
-// Single Action registry: mutation writes, query reads, command touches the browser runtime.
+// Shared Action contracts describe business operations; browser capabilities are resolved during execution.
 export type { ActionDescriptor, ActionInput, ActionName, ActionResult, AllActionName } from "./action/index.js"
 
 export type FetchInput = Pick<ActionInput<"developer.fetch">, "url" | "body"> & Partial<Pick<ActionInput<"developer.fetch">, "headers" | "method" | "searchParams" | "json" | "retry" | "throwHttpErrors" | "redirect" | "credentials">>
