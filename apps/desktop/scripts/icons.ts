@@ -2,7 +2,7 @@ import { mkdir } from "node:fs/promises"
 import sharp from "sharp"
 
 const root = new URL("../", import.meta.url)
-const source = new URL("../../extension/public/icon/icon.svg", import.meta.url)
+const source = new URL("../../../packages/ui/src/assets/brand/icon.svg", import.meta.url)
 const output = new URL(".generated/icon.iconset/", root)
 await mkdir(output, { recursive: true })
 for (const size of [16, 32, 128, 256, 512]) {

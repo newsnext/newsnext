@@ -19,7 +19,7 @@ export default {
     watch: [
       "scripts",
       "tray.svg",
-      "../extension/public/icon/icon.svg",
+      "../../packages/ui/src/assets/brand/icon.svg",
       "../daemon/src",
       "../daemon/package.json",
       "../daemon/assets",

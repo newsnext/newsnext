@@ -31,21 +31,16 @@ export default defineConfig({
   ],
   test: {
     globals: true,
-    include: [
-      "apps/web/**/*.{test,spec}.{ts,tsx}",
-      "apps/desktop/src/**/*.{test,spec}.ts",
-      "packages/cmdk/**/*.{test,spec}.{ts,tsx}",
-      "packages/date-parser/**/*.{test,spec}.{ts,tsx}",
-      "packages/shared/**/*.{test,spec}.{ts,tsx}",
-      "packages/sdk/**/*.{test,spec}.{ts,tsx}",
-      "packages/source-engine/**/*.{test,spec}.{ts,tsx}",
-      "packages/internal-contracts/**/*.{test,spec}.{ts,tsx}",
-      "packages/ui/**/*.{test,spec}.{ts,tsx}",
-      "packages/application/**/*.{test,spec}.{ts,tsx}",
-    ],
+    include: ["apps/**/*.{test,spec}.{ts,tsx}", "packages/**/*.{test,spec}.{ts,tsx}"],
     exclude: [
       "**/node_modules/**",
+      "**/.*/**",
+      "**/artifacts/**",
+      "**/dist-hosted/**",
       "**/dist/**",
+      "apps/cli/**",
+      "apps/daemon/**",
+      "**/build/**",
     ],
   },
 })

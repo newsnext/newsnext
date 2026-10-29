@@ -1,12 +1,13 @@
 import { fileURLToPath, URL } from "node:url"
+import { developmentEndpoint } from "@newsnext/daemon/development"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import Icons from "unplugin-icons/vite"
 import { defineConfig } from "vite"
-import { developmentEndpoint } from "../daemon/scripts/dev-endpoint.ts"
 import { developmentProxy } from "./dev/daemon-proxy.ts"
 
 const endpoint = developmentEndpoint()
+
 export default defineConfig({
   plugins: [tailwindcss(), react(), Icons({ compiler: "jsx", jsx: "react" }), {
     name: "newsnext-dev-server",

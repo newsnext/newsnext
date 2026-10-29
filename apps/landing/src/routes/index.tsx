@@ -1,10 +1,10 @@
 import type { ReactNode } from "react"
+import iconUrl from "@newsnext/ui/assets/brand/icon.svg?url"
 import { WordmarkLogo } from "@newsnext/ui/components/wordmark-logo"
 import { GithubLogo } from "@phosphor-icons/react/ssr"
 import { createFileRoute } from "@tanstack/react-router"
 import confetti from "canvas-confetti"
 import { useEffect, useState } from "react"
-import iconUrl from "../../../extension/public/icon/icon.svg?url"
 import { SiteFooter } from "../components/site-footer"
 import { SiteShell } from "../components/site-shell"
 

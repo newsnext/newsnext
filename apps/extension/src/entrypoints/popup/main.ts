@@ -1,6 +1,6 @@
 import { isPopupError, isPopupRequest, isPopupState, POPUP_MIN_HEIGHT, POPUP_RECONNECT } from "@newsnext/application/popup"
+import iconUrl from "@newsnext/ui/assets/brand/icon.svg?url"
 import { browser } from "@wxt-dev/browser"
-import iconUrl from "../../../public/icon/icon.svg?url"
 import "./style.css";
 
 (document.getElementById("connection-icon") as HTMLImageElement).src = iconUrl

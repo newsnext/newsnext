@@ -1,10 +1,8 @@
-/// <reference types="vite/client" />
-
 import type { ReactNode } from "react"
 
-import { createRootRoute, HeadContent, Link, Scripts } from "@tanstack/react-router"
+import iconUrl from "@newsnext/ui/assets/brand/icon.svg?url"
 
-import iconUrl from "../../../extension/public/icon/icon.svg?url"
+import { createRootRoute, HeadContent, Link, Scripts } from "@tanstack/react-router"
 
 import { SiteShell } from "../components/site-shell"
 import appCss from "../styles.css?url"

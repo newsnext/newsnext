@@ -53,7 +53,7 @@
     "dev:web": "bun run --cwd apps/web dev",
     "dev:extension": "bun run --cwd apps/extension dev",
     "cli": "bun apps/cli/src/cli.ts",
-    "build": "bun run build:sdk && bun run build:web && bun run build:daemon && bun run build:cli && bun run build:extension",
+    "build": "bun run build:app && bun run build:landing",
     "build:sdk": "bun --bun --filter=@newsnext/sdk run build",
     "build:web": "bun run --cwd apps/web build",
     "build:web:dev": "bun run --cwd apps/web build:dev",
@@ -70,7 +70,11 @@
     "verify:desktop": "bun run --cwd apps/desktop verify:build",
     "build:daemon": "bun run --cwd apps/daemon build",
     "dev:landing": "bun run --cwd apps/landing dev",
-    "build:landing": "bun run --cwd apps/landing build"
+    "build:landing": "bun run --cwd apps/landing build",
+    "build:app": "bun run build:sdk && bun run build:web && bun run build:daemon && bun run build:cli && bun run build:extension",
+    "verify": "bun run assets:check && bun run lint && bun run typecheck && bun run test",
+    "assets:generate": "bun scripts/brand-assets.ts",
+    "assets:check": "bun scripts/brand-assets.ts --check"
   },
   "devDependencies": {
     "@antfu/eslint-config": "^9.5.1",
@@ -89,6 +93,7 @@
     "eslint-plugin-react-refresh": "^0.5.7",
     "globals": "^17.13.0",
     "lint-staged": "^17.6.0",
+    "sharp": "0.35.5",
     "simple-git-hooks": "^2.14.0",
     "taze": "^21.3.0",
     "typescript": "6.0.3",
