@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
-import { chmod, writeFile } from "node:fs/promises"
+import { chmod, cp, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
+import process from "node:process"
 import { buildDaemon } from "../../daemon/scripts/build.ts"
 
 const root = resolve(import.meta.dirname, "..")
@@ -9,6 +10,9 @@ const result = await buildDaemon(outdir, [
   join(root, "../cli/src/cli.ts"),
   join(root, "../daemon/src/host.ts"),
 ])
+// The desktop package assembles UI and runtime assets around the daemon bundle.
+const developmentWeb = process.env.ELECTROBUN_BUILD_ENV === "dev" && process.env.NEWSNEXT_DEV_WEB_URL
+await cp(join(root, developmentWeb ? "../web/public/insights" : "../web/dist"), join(outdir, developmentWeb ? "web/insights" : "web"), { recursive: true })
 const metadata = result.metafile!
 const owners = new Map<string, string>()
 for (const [output, info] of Object.entries(metadata.outputs)) {

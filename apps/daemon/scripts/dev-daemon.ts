@@ -23,7 +23,7 @@ async function main() {
     ? pathToFileURL(process.env.NEWSNEXT_DEV_DAEMON_MODULE).href
     : new URL("../src/daemon.ts", import.meta.url).href
   const { startDaemon } = await import(module) as typeof import("../src/daemon.ts")
-  const daemon = await startDaemon({ database, endpoint, root, production: values.production, create: values.create, readonly: values.readonly })
+  const daemon = await startDaemon({ database, endpoint, root, production: values.production, create: values.create, readonly: values.readonly, frontendOrigin: values.production ? undefined : process.env.NEWSNEXT_DEV_WEB_URL })
   console.error(`NewsNext development daemon ready (pid ${process.pid})\nWeb: ${daemon.web.url}`)
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.once(signal, () => {

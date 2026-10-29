@@ -10,7 +10,7 @@ const title = document.getElementById("connection-title")!
 const message = document.getElementById("connection-message")!
 const errorPanel = document.getElementById("connection-error")!
 const iframe = document.getElementById("radar") as HTMLIFrameElement
-let daemonOrigin: string | undefined
+let frameOrigin: string | undefined
 let context: {
   tabId: number
   url: string
@@ -26,7 +26,7 @@ function setDark(dark: boolean): void {
 }
 setDark(matchMedia("(prefers-color-scheme: dark)").matches)
 window.addEventListener("message", (event: MessageEvent<unknown>) => {
-  if (!daemonOrigin || event.source !== iframe.contentWindow || event.origin !== daemonOrigin)
+  if (!frameOrigin || event.source !== iframe.contentWindow || event.origin !== frameOrigin)
     return
   if (event.data && typeof event.data === "object" && "type" in event.data && event.data.type === POPUP_RECONNECT) {
     void start().catch(failed)
@@ -64,7 +64,7 @@ window.addEventListener("message", (event: MessageEvent<unknown>) => {
 function validatedPopupUrl(value: string): URL {
   const url = new URL(value)
   if (url.hostname !== "127.0.0.1" || url.protocol !== "http:" || url.pathname !== "/radar.html")
-    throw new Error("Invalid daemon popup URL")
+    throw new Error("Invalid popup URL")
   return url
 }
 async function start(): Promise<void> {
@@ -81,7 +81,7 @@ async function start(): Promise<void> {
     url: string
   }
   const url = validatedPopupUrl(result.url)
-  daemonOrigin = url.origin
+  frameOrigin = url.origin
   iframe.src = url.href
   // Reserve layout for the iframe while the existing Radar UI mounts.
   iframe.hidden = false

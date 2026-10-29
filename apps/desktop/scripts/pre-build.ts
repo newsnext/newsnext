@@ -11,9 +11,8 @@ async function run(args: string[]): Promise<void> {
   if (await child.exited !== 0) throw new Error(`Desktop asset preparation failed: ${args.join(" ")}`)
 }
 
-// Root build commands prepare Web assets once. Direct Electrobun builds also
-// work from a clean checkout, without rebuilding the Web UI on native edits.
-if (!existsSync(resolve(root, "../web/dist/index.html"))) {
+// Desktop packaging owns its Web build; watch development loads Vite directly.
+if (!(process.env.ELECTROBUN_BUILD_ENV === "dev" && process.env.NEWSNEXT_DEV_WEB_URL)) {
   await run(["run", "--cwd", "../web", process.env.ELECTROBUN_BUILD_ENV === "dev" ? "build:dev" : "build"])
 }
 

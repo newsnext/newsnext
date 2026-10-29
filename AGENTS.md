@@ -3,7 +3,7 @@
 This private Bun monorepo is independent of the sibling NewsNext checkouts.
 
 - `apps/desktop` owns the Electrobun shell and native app lifecycle. Use Bun and the system WebView; keep rendering in `apps/web` and persistence in the daemon. The desktop host loads the daemon module in its own Bun process; native hosts only bridge browser connections and request startup. The packaged native host starts the desktop app in the background; keep a menu bar icon while its daemon runs. Closing a window keeps the background app; quitting the app stops its embedded daemon and pauses automatic startup until the app is opened manually.
-- `apps/daemon` owns the embedded daemon, persistence, collection, Feed execution and LAN HTTP server. It exports explicit host/client interfaces for the desktop and CLI; it does not depend on either entrypoint.
+- `apps/daemon` owns the embedded daemon, persistence, collection, Feed execution and LAN HTTP server. It exports explicit host/client interfaces for the desktop and CLI; it does not depend on either entrypoint. Its build produces backend code and runtime assets independently of the Web build. Desktop packaging assembles Web and Insight assets around that bundle.
 - `apps/cli` owns command parsing, IPC client commands and the browser Native Messaging host. It must not own daemon business logic or assemble daemon runtime assets.
 - Desktop packaging builds the CLI, daemon, Workers and lightweight host interfaces as one split Bun module graph. Keep runtime assets beside those shared chunks; the desktop shell loads `host.js` instead of bundling another copy. Native protocol validation must stay independent of manifest/AJV validation.
 - `apps/web` owns React presentation. Desktop application calls, SDK requests, and events use Electrobun RPC; browser and popup clients use HTTP. Both transports share the daemon's application client. Images and custom Insight resources use HTTP. Access-token login is temporarily disabled by default; popup tickets still bind Radar to its browser context.
@@ -34,7 +34,20 @@ Run commands from this checkout.
 - Install dependencies with `bun install --frozen-lockfile`.
 - `bun run dev` runs Vite and the desktop App together. Use `dev:web`,
   `dev:desktop`, `dev:daemon`, or `dev:extension` for focused development;
-  `dev:daemon` is repository tooling, not a shipped CLI command.
+  `dev:daemon` is repository tooling, not a shipped CLI command. Run `dev:web`
+  alongside focused desktop/daemon development. These development hosts require
+  Vite at `http://127.0.0.1:3012` and do not build or fall back to a static Web UI.
+  Desktop, browser pages and extension popup frames load Vite directly; Vite owns
+  HTML, modules and HMR and proxies API/Insight requests to the daemon. The host
+  supplies `frontendOrigin` to the daemon for popup URLs and Web-page redirects;
+  the daemon must not proxy frontend requests or implement HMR. It keeps serving
+  APIs and sandboxed Insight resources independently of Vite. Vite listens on
+  `0.0.0.0:3012` for LAN development; its proxy checks the daemon's LAN access
+  setting and preserves the requested LAN host for password enforcement. Web
+  redirects retain that host while selecting the frontend port. Never turn LAN
+  traffic into trusted loopback requests or trust forwarded peer headers.
+  Desktop packaging copies Insight scripts/styles for development; standalone
+  packaging builds its Web UI once before assembling it with the runtime.
 - `bun run build` builds the SDK, Web UI, daemon, CLI, and extension.
   `bun run build:desktop` builds the native App and installer.
 - Run `bun run lint`, `bun run typecheck`, and `bun run test` for validation.

@@ -15,10 +15,10 @@ import { restoreFrame, restoreZoom } from "./window-state.ts"
 
 const background = process.env.NEWSNEXT_DESKTOP_BACKGROUND === "1"
 const production = process.env.NEWSNEXT_DESKTOP_PRODUCTION === undefined ? BuildConfig.getSync().isPackaged : process.env.NEWSNEXT_DESKTOP_PRODUCTION === "1"
-const developmentServer = desktopDevelopmentUrl(process.env.NEWSNEXT_DEV_WEB_URL ?? "http://127.0.0.1:3012", BuildConfig.getSync().isPackaged || production)
+const developmentServer = desktopDevelopmentUrl(process.env.NEWSNEXT_DEV_WEB_URL, BuildConfig.getSync().isPackaged || production)
 let developmentUrl: string | undefined
 let frontend = "views://web/index.html"
-const daemon = new DesktopDaemon(PATHS.RESOURCES_FOLDER, production)
+const daemon = new DesktopDaemon(PATHS.RESOURCES_FOLDER, production, developmentServer)
 let window: BrowserWindow | undefined
 let windowReadiness: WindowReadiness | undefined
 let backend = ""
@@ -310,16 +310,23 @@ process.once("SIGINT", () => quit())
 async function start(): Promise<void> {
   try {
     if (developmentServer) {
-      try {
-        const response = await fetch(new URL("/__newsnext_dev", developmentServer), { signal: AbortSignal.timeout(1000) })
-        const server = await response.json() as { app?: string, endpoint?: string }
-        if (!response.ok || server.app !== "newsnext-app" || server.endpoint !== daemon.config.endpoint) throw new Error("Not a NewsNext development server for this configuration")
-        developmentUrl = developmentServer
-        frontend = `${developmentUrl}index.html`
-        process.stdout.write(`Web hot reload: ${developmentUrl}\n`)
-      } catch (error) {
-        if (process.env.NEWSNEXT_DEV_WEB_URL) throw new Error("Web development server unavailable; run bun run dev:web first", { cause: error })
-        process.stdout.write("Vite is not running; using bundled Web assets. Run bun run dev:web for hot reload.\n")
+      const deadline = Date.now() + 10000
+      // Vite and the native host start together; a cold Vite startup can finish later.
+      while (true) {
+        if (quitting) return
+        try {
+          const response = await fetch(new URL("/__newsnext_dev", developmentServer), { signal: AbortSignal.timeout(1000) })
+          const server = await response.json() as { app?: string, endpoint?: string }
+          if (!response.ok || server.app !== "newsnext-app" || server.endpoint !== daemon.config.endpoint) throw new Error("Not a NewsNext development server for this configuration")
+          developmentUrl = developmentServer
+          frontend = `${developmentUrl}index.html`
+          process.stdout.write(`Web hot reload: ${developmentUrl}\n`)
+          break
+        } catch (error) {
+          if (quitting) return
+          if (Date.now() >= deadline) throw new Error("Web development server unavailable; run bun run dev:web first", { cause: error })
+          await new Promise(resolve => setTimeout(resolve, 100))
+        }
       }
     }
     if (quitting) return

@@ -67,6 +67,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -106,10 +107,27 @@ it("releases an instance acquired after shutdown without opening a window", asyn
 })
 
 it("still reports genuine startup failures before shutdown begins", async () => {
+  vi.useFakeTimers()
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Connection refused")))
   await import("./index.ts")
+  await vi.advanceTimersByTimeAsync(10000)
   await vi.waitFor(() => expect(mocks.message).toHaveBeenCalledOnce())
   expect(console.error).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining("Web development server unavailable") }))
+})
+
+it("waits for Vite to start alongside the native host", async () => {
+  vi.useFakeTimers()
+  vi.stubEnv("NEWSNEXT_DESKTOP_BACKGROUND", "1")
+  mocks.instance.mockResolvedValue(undefined)
+  const probe = vi.fn()
+    .mockRejectedValueOnce(new Error("Connection refused"))
+    .mockResolvedValue(serverResponse())
+  vi.stubGlobal("fetch", probe)
+  await import("./index.ts")
+  await vi.advanceTimersByTimeAsync(100)
+  expect(probe).toHaveBeenCalledTimes(2)
+  expect(mocks.instance).toHaveBeenCalledOnce()
+  expect(mocks.message).not.toHaveBeenCalled()
 })
 
 it("does not report an in-flight daemon connection canceled by watch shutdown", async () => {

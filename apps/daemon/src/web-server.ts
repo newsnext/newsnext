@@ -44,6 +44,7 @@ export class WebServer {
   readonly application: Application
   private readonly desktopToken?: string
   private readonly client: ApplicationClient
+  private frontendOrigin?: string
   private unsubscribe?: () => void
   private server?: Server
   private passwordHash = ""
@@ -64,14 +65,21 @@ export class WebServer {
   port = 0
   url = ""
   requireToken = false
-  constructor(client: ApplicationClient, desktopToken?: string) {
+  constructor(client: ApplicationClient, desktopToken?: string, frontendOrigin?: string) {
     this.client = client
     this.application = client.application
     this.desktopToken = desktopToken
+    this.frontendOrigin = frontendOrigin
     if (desktopToken) this.sessions.set(desktopToken, { expiresAt: Number.POSITIVE_INFINITY })
   }
 
   async start(): Promise<void> {
+    if (this.frontendOrigin) {
+      const url = new URL(this.frontendOrigin)
+      if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.pathname !== "/" || url.search || url.hash)
+        throw new Error("Frontend address must be an HTTP or HTTPS origin")
+      this.frontendOrigin = url.origin
+    }
     const configPath = join(this.application.config.root, "web-server.json")
     let config: {
       enabled?: boolean
@@ -116,7 +124,7 @@ export class WebServer {
         throw new Error("Too many open extension popups")
       const token = randomToken()
       this.tickets.set(token, { expiresAt: Date.now() + 30000, context })
-      return { url: `${this.url}/radar.html#ticket=${token}` }
+      return { url: `${this.frontendOrigin ?? this.url}/radar.html#ticket=${token}` }
     }
     this.unsubscribe = this.client.subscribe(this.broadcast)
   }
@@ -491,6 +499,18 @@ export class WebServer {
       headers.set("Cache-Control", "no-store")
       return new Response("Web access is disabled. Enable it in the NewsNext desktop app.", { status: 403, headers })
     }
+    if (this.frontendOrigin && (isAppRoute || relative === "/index.html" || relative === "/radar.html")) {
+      const target = new URL(this.frontendOrigin)
+      const requested = new URL(req.url)
+      if (isLocalWebRequest("127.0.0.1", target.host) && !isLocalWebRequest("127.0.0.1", requested.host))
+        target.hostname = requested.hostname
+      target.pathname = path
+      target.search = requested.search
+      headers.set("Location", target.href)
+      headers.set("Cache-Control", "no-store")
+      return new Response(null, { status: 307, headers })
+    }
+    if (this.frontendOrigin) return new Response(null, { status: 404, headers })
     const target = resolve(webRoot, isAppRoute ? "./index.html" : `.${relative}`)
     if (!target.startsWith(resolve(webRoot) + sep)) {
       return new Response(null, { status: 404, headers })

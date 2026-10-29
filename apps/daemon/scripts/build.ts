@@ -16,7 +16,6 @@ export async function buildDaemon(outdir = join(root, "dist"), extraEntrypoints:
     metafile: true,
   })
   if (!result.success) throw new AggregateError(result.logs, "Daemon runtime build failed")
-  await cp(join(root, "../web/dist"), join(outdir, "web"), { recursive: true })
   await cp(join(root, "assets"), join(outdir, "assets"), { recursive: true })
   return result
 }

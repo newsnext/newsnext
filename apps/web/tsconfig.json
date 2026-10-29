@@ -18,6 +18,7 @@
   },
   "include": [
     "src",
+    "dev",
     "vite.config.ts"
   ]
 }

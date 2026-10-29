@@ -9,7 +9,7 @@ import { rpcCall } from "./ipc.ts"
 import { RpcPeer } from "./rpc.ts"
 import { WebServer } from "./web-server.ts"
 
-export interface DaemonOptions { database: string, endpoint: string, root?: string, production?: boolean, create?: boolean, readonly?: boolean, onStop?: () => void, desktopToken?: string }
+export interface DaemonOptions { database: string, endpoint: string, root?: string, production?: boolean, create?: boolean, readonly?: boolean, onStop?: () => void, desktopToken?: string, frontendOrigin?: string }
 export async function startDaemon(options: DaemonOptions) {
   await mkdir(dirname(options.database), { recursive: true })
   let database: string
@@ -23,7 +23,7 @@ export async function startDaemon(options: DaemonOptions) {
   const peers = new Set<RpcPeer>()
   const application = await Application.create(configFor(options.database, options.endpoint, options))
   const client = new ApplicationClient(application)
-  const web = new WebServer(client, options.desktopToken)
+  const web = new WebServer(client, options.desktopToken, options.frontendOrigin)
   let closing = false
   let resolveClosed: () => void
   const closed = new Promise<void>((resolve) => {

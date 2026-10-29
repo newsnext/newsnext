@@ -8,7 +8,7 @@
   },
   "scripts": {
     "prepare:desktop": "bun run --bun electrobun prepare",
-    "dev": "bun run --bun electrobun dev --watch",
+    "dev": "NEWSNEXT_DEV_WEB_URL=http://127.0.0.1:3012 bun run --bun electrobun dev --watch",
     "build": "bun run --bun electrobun build --env=stable && bun scripts/dmg.ts",
     "typecheck": "bun run prepare:desktop && bun check",
     "build:dev": "bun run --bun electrobun build --env=dev",

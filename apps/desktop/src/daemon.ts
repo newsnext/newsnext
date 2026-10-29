@@ -13,6 +13,7 @@ export class DesktopDaemon {
   readonly closed: Promise<void>
   private resolveClosed!: () => void
   private readonly modulePath: string
+  private readonly frontendOrigin?: string
   private service?: Awaited<ReturnType<typeof StartDaemon>>
   private starting?: Promise<string>
   private closing = false
@@ -27,12 +28,13 @@ export class DesktopDaemon {
     return this.service.client
   }
 
-  constructor(resources: string, production: boolean) {
+  constructor(resources: string, production: boolean, frontendOrigin?: string) {
     const root = resolve(process.env.NEWSNEXT_CONFIG_DIR ?? defaultConfigRoot(production))
     const database = process.env.NEWSNEXT_DESKTOP_DATABASE ?? join(root, "newsnext.history.db")
     const endpoint = process.env.NEWSNEXT_DESKTOP_ENDPOINT ?? endpointPath(scopedIpcName(database, root, production))
     this.config = configFor(database, endpoint, { root, production, create: true, readonly: process.env.NEWSNEXT_DESKTOP_READONLY === "1" })
     this.modulePath = join(resources, "app", "daemon", "daemon.js")
+    this.frontendOrigin = frontendOrigin
     this.closed = new Promise(resolve => this.resolveClosed = resolve)
   }
 
@@ -49,7 +51,7 @@ export class DesktopDaemon {
   private async start(): Promise<string> {
     const { startDaemon } = await import(pathToFileURL(this.modulePath).href) as { startDaemon: typeof StartDaemon }
     if (this.closing) throw new Error("NewsNext is closing")
-    this.service = await startDaemon({ ...this.config, desktopToken: this.token, onStop: () => pauseDesktop(this.config.root) })
+    this.service = await startDaemon({ ...this.config, frontendOrigin: this.frontendOrigin, desktopToken: this.token, onStop: () => pauseDesktop(this.config.root) })
     void this.service.closed.then(() => {
       if (!this.restarting) this.resolveClosed()
     })
