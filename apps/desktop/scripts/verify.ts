@@ -1,6 +1,4 @@
 import assert from "node:assert/strict"
-import { spawn } from "node:child_process"
-import { once } from "node:events"
 import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
@@ -17,8 +15,8 @@ const app = resolve(process.argv.slice(2).find(argument => !argument.startsWith(
 const resources = join(app, "Contents", "Resources")
 const runtime = join(app, "Contents", "MacOS", "bun")
 if (!process.argv.includes("--bundled-runtime")) {
-  const child = spawn(runtime, [import.meta.path, app, "--bundled-runtime", ...process.argv.slice(2).filter(argument => argument.startsWith("--"))], { stdio: "inherit" })
-  const [code] = await once(child, "exit")
+  const child = Bun.spawn([runtime, import.meta.path, app, "--bundled-runtime", ...process.argv.slice(2).filter(argument => argument.startsWith("--"))], { stdin: "inherit", stdout: "inherit", stderr: "inherit" })
+  const code = await child.exited
   process.exit(code ?? 1)
 }
 const config = JSON.parse(await readFile(join(resources, "build.json"), "utf8"))

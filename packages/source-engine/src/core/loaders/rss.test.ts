@@ -1,8 +1,36 @@
+import { Buffer } from "node:buffer"
 import { feedText } from "@newsnext/sdk/models"
 import { describe, expect, it } from "vitest"
 import { parseRss } from "./rss"
 
 describe("parseRss", () => {
+  it("preserves numeric text, attributes and alternate Atom links", () => {
+    expect(parseRss(`<feed xmlns="http://www.w3.org/2005/Atom">
+      <title type="text"> 001 </title>
+      <entry><title type="text"> 123 </title><link rel="self" href="https://example.com/api"/><link rel="alternate" href="https://example.com/post"/></entry>
+    </feed>`)).toMatchObject({ metadata: { title: ["001"] }, items: [{ title: ["123"], url: "https://example.com/post" }] })
+  })
+
+  it.each(["utf16le", "latin1"] as const)("decodes XML bytes using their %s declaration", (encoding) => {
+    const declaration = encoding === "utf16le" ? "UTF-16" : "ISO-8859-1"
+    const xml = `<?xml version="1.0" encoding="${declaration}"?><rss><channel><item><title>Café</title><link>https://example.com/post</link></item></channel></rss>`
+    const bytes = encoding === "utf16le" ? Buffer.concat([Buffer.from([0xFF, 0xFE]), Buffer.from(xml, encoding)]) : Buffer.from(xml, encoding)
+    expect(parseRss(bytes)?.items[0]?.title).toEqual(["Café"])
+  })
+
+  it("parses UTF-8 JSON Feed bytes", () => {
+    const bytes = new TextEncoder().encode(JSON.stringify({ version: "https://jsonfeed.org/version/1.1", title: "News", items: [{ title: "新闻", url: "https://example.com/post" }] }))
+    expect(parseRss(bytes)?.items[0]?.title).toEqual(["新闻"])
+  })
+
+  it("decodes XML link entities exactly once", () => {
+    expect(parseRss("<rss><channel><item><title>Post</title><link>https://example.com/?value=&amp;notin;</link></item></channel></rss>")?.items[0]?.url).toBe("https://example.com/?value=&notin;")
+  })
+
+  it("rejects malformed XML without a lenient parser fallback", () => {
+    expect(parseRss("<rss><channel><item></channel></rss>")).toBeUndefined()
+  })
+
   it.each(["json", "atom"])("preserves every named author in %s entries", (type) => {
     const input = type === "json"
       ? JSON.stringify({ version: "https://jsonfeed.org/version/1.1", title: "Feed", items: [{

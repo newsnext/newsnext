@@ -1,6 +1,5 @@
 import assert from "node:assert/strict"
 import { Buffer } from "node:buffer"
-import { spawn } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -20,19 +19,8 @@ const database = join(root, "newsnext.history.db")
 const args = ["--db", database, "--config-dir", root, "--ipc-name", name]
 const entrypoint = resolve("dist/cli.js")
 async function cli(command: string[]) {
-  const child = spawn(process.execPath, [entrypoint, ...args, ...command], { stdio: ["ignore", "pipe", "pipe"] })
-  let stdout = ""
-  let stderr = ""
-  child.stdout.on("data", (chunk) => {
-    stdout += chunk
-  })
-  child.stderr.on("data", (chunk) => {
-    stderr += chunk
-  })
-  const code = await new Promise((resolve, reject) => {
-    child.once("error", reject)
-    child.once("close", resolve)
-  })
+  const child = Bun.spawn([process.execPath, entrypoint, ...args, ...command], { stdin: "ignore", stdout: "pipe", stderr: "pipe" })
+  const [code, stdout, stderr] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()])
   assert.equal(code, 0, `${command.join(" ")}: ${stderr}`)
   return stdout.trim() ? JSON.parse(stdout) : null
 }
@@ -40,12 +28,19 @@ let worker: Awaited<ReturnType<typeof browser>> | undefined
 try {
   await mkdir(join(root, "sources"), { recursive: true })
   await writeFile(join(root, "source-metadata.json"), JSON.stringify({ title: "Demo" }))
-  await writeFile(join(root, "sources/demo.mjs"), `import metadata from '../source-metadata.json' with { type: 'json' }; export default { title: metadata.title, color: 'slate', defaults: { capabilities: { network: ['example.com'] } }, sources: { feed: { loader: { type: 'custom', load: async (_, ctx) => { const data = await ctx.fetch.get('https://example.com/feed').json(); return { items: [{ url: 'https://example.com/item', title: data.title }] }; } } } } };`)
+  await writeFile(join(root, "sources/demo.mjs"), `import metadata from '../source-metadata.json' with { type: 'json' }; export default { title: metadata.title, color: 'slate', defaults: { capabilities: { network: ['example.com'] } }, feeds: { feed: { loader: { type: 'custom', load: async (_, ctx) => { const data = await ctx.fetch.get('https://example.com/feed').json(); return { items: [{ url: 'https://example.com/item', title: data.title }] }; } } } } };`)
+  await writeFile(join(root, "sources/rss.json"), JSON.stringify({ title: "RSS", color: "orange", feeds: { feed: { params: { url: { type: "url", title: "URL", default: "https://example.com/rss" } }, capabilities: { network: ["*"] }, loader: { type: "rss", url: "{{ scope.params.url }}" } } } }))
+  const opmlPath = join(root, "reading.opml")
+  await writeFile(opmlPath, "<opml><head><title>Imported reading</title></head><body><outline text=\"Example\" xmlUrl=\"https://example.com/rss\"/></body></opml>")
   const config = configFor(database, endpoint, { root, create: true })
   await ensureDaemon(config, resolve("../daemon/dist/daemon.js"), name)
   const sources = await rpcCall(endpoint, "app.action", { name: "feed.list", input: {} }) as { id: string }[]
-  assert.deepEqual(sources.map(source => source.id), ["demo:feed"])
+  assert.deepEqual(sources.map(source => source.id), ["demo:feed", "rss:feed"])
   assert.equal((await cli(["eval", "return await client.history.datasetPage({limit: 1})"])).datasets.length, 0)
+  const imported = await cli(["eval", `return await client.actions.board.importOpml({xml:await Bun.file(${JSON.stringify(opmlPath)}).text()})`])
+  assert.equal(imported.board.name, "Imported reading")
+  assert.equal(imported.board.nowLayer.liveCards.length, 1)
+  assert.deepEqual(imported.board.nowLayer.liveCards[0].patch.params, { url: "https://example.com/rss" })
   const action = { description: "Echo", inputSchema: { type: "object" }, outputSchema: { type: "object" } }
   for (const directory of [join(root, "actions", "echo"), join(root, "plugins", "sample", "actions", "echo")]) {
     await mkdir(directory, { recursive: true })
@@ -95,7 +90,7 @@ try {
   await cli(["stop"])
   await ensureDaemon(config, resolve("../daemon/dist/daemon.js"), name)
   assert.equal((await cli(["eval", "return 42"])), 42)
-  console.log("Compiled CLI, configuration Feed discovery, Action discovery, SDK eval, daemon Feed/browser bridge, four Insight presets and development daemon restart verified")
+  console.log("Compiled CLI, OPML import Action, configuration Feed discovery, Action discovery, SDK eval, daemon Feed/browser bridge, four Insight presets and development daemon restart verified")
 } finally {
   worker?.peer.destroy()
   await cli(["stop"]).catch(() => {})

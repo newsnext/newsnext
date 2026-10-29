@@ -23,7 +23,6 @@ import { BoardDialog } from "@/components/board-dialog"
 import { PhCircleDashed, PhFileArrowUp, PhPlusCircle } from "@/components/icons/ph"
 import { useI18n } from "@/hooks/use-i18n"
 import { getAdjacentBoardId } from "@/lib/board"
-import { OpmlImportError, parseOpml } from "@/lib/opml"
 import {
   boardsAtom,
   createBoardAtom,
@@ -157,13 +156,12 @@ export function BoardNav({ onNotify }: BoardNavProps) {
 
     setIsImporting(true)
     try {
-      const imported = parseOpml(await file.text())
-      const result = await addBoardFromOpml(imported)
+      const result = await addBoardFromOpml(await file.text())
       if (result.boardId) openBoard(result.boardId)
     } catch (error) {
       onNotify({
         title: t("importOpmlFailed"),
-        description: error instanceof OpmlImportError
+        description: error instanceof Error
           ? error.message
           : t("importOpmlFallback"),
         tone: "error",

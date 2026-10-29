@@ -1,14 +1,10 @@
 import type { ApplicationData } from "@newsnext/application/application/index"
 import type { Board, BoardCreateInput } from "../lib/board"
 import type { LiveCard, LiveCardPatch } from "../lib/feed"
-import type { OpmlImport } from "../lib/opml"
 import { getApplicationBoards, getApplicationLiveCards } from "@newsnext/application/application/index"
 import { atom } from "jotai"
 import { atomWithStorage, selectAtom, splitAtom } from "jotai/utils"
 import { actions } from "../lib/actions"
-import {
-  DEFAULT_BOARD_LAYER,
-} from "../lib/board"
 import { normalizeApplicationData, PERSISTED_DATA_SLICES } from "../lib/settings"
 import { createDaemonStorage } from "./persisted-storage"
 import { currentBoardIdAtom } from "./settings"
@@ -95,19 +91,8 @@ export const createBoardAtom = atom(null, (_get, _set, input: BoardCreateInput) 
   })
 ))
 
-export const createBoardFromOpmlAtom = atom(null, (_get, _set, input: OpmlImport) => (
-  actions.board.create({
-    liveCards: input.feeds.map(feed => ({
-      feedId: "rss:feed",
-      ...(feed.title ? { initialMetadata: { title: [{ name: feed.title }] } } : {}),
-      patch: {
-        params: { url: feed.url },
-      },
-    })),
-    color: "orange",
-    layer: DEFAULT_BOARD_LAYER,
-    name: input.title,
-  })
+export const createBoardFromOpmlAtom = atom(null, (_get, _set, xml: string) => (
+  actions.board.importOpml({ xml })
 ))
 
 export const updateBoardAtom = atom(null, async (_get, _set, board: Board) => {

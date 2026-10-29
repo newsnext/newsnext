@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { spawn } from "node:child_process"
+import { Buffer } from "node:buffer"
 import { randomUUID } from "node:crypto"
 import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -18,38 +18,45 @@ export async function verifyBackground(app: string, production = false): Promise
   const endpoint = endpointPath(name)
   const runtime = join(app, "Contents/MacOS/bun")
   const entrypoint = join(app, "Contents/Resources/app/daemon/cli.js")
-  const hosts = [0, 1].map(() => spawn(runtime, [entrypoint, "native-host", "--db", database, "--config-dir", root, "--ipc-name", name, ...(production ? ["--production"] : [])], {
+  const hosts = [0, 1].map(() => Bun.spawn([runtime, entrypoint, "native-host", "--db", database, "--config-dir", root, "--ipc-name", name, ...(production ? ["--production"] : [])], {
     env: { ...process.env, PATH: "/usr/bin:/bin", NEWSNEXT_WEB_HOST: "127.0.0.1", NEWSNEXT_WEB_PORT: "0" },
-    stdio: ["pipe", "pipe", "pipe"],
+    stdin: "pipe",
+    stdout: "pipe",
+    stderr: "pipe",
   }))
+  const readers: Promise<void>[] = []
   let desktopPid: number | undefined
   try {
-    await Promise.all(hosts.map(host => new Promise<void>((resolve, reject) => {
+    await Promise.all(hosts.map(async (host) => {
+      const ready = Promise.withResolvers<void>()
       const decoder = new FrameDecoder()
       let stderr = ""
-      const timeout = setTimeout(() => reject(new Error(`Background startup timed out: ${stderr}`)), 25000)
-      host.stderr.on("data", chunk => stderr += chunk)
-      host.once("exit", (code) => {
-        clearTimeout(timeout)
-        reject(new Error(`Host exited (${code}): ${stderr}`))
-      })
-      host.stdout.on("data", (chunk) => {
-        try {
-          for (const value of decoder.push(chunk)) {
+      const timeout = setTimeout(() => ready.reject(new Error(`Background startup timed out: ${stderr}`)), 25000)
+      const diagnostics = (async () => {
+        for await (const chunk of host.stderr.pipeThrough(new TextDecoderStream())) stderr = (stderr + chunk).slice(-64 * 1024)
+      })()
+      const frames = (async () => {
+        for await (const chunk of host.stdout) {
+          for (const value of decoder.push(Buffer.from(chunk))) {
             const message = value as { type: string }
             if (message.type === "error") throw new Error(JSON.stringify(value))
-            if (message.type === "ready") {
-              clearTimeout(timeout)
-              resolve()
-            }
+            if (message.type === "ready") ready.resolve()
           }
-        } catch (error) {
-          clearTimeout(timeout)
-          reject(error)
         }
-      })
+        decoder.end()
+      })()
+      readers.push(diagnostics, frames)
+      void diagnostics.catch(ready.reject)
+      void frames.catch(ready.reject)
+      void host.exited.then(code => ready.reject(new Error(`Host exited (${code}): ${stderr}`)))
       host.stdin.write(encodeFrame({ type: "hello", protocolVersion: PROTOCOL_VERSION, worker: { id: randomUUID(), browser: "desktop-verification", extensionVersion: "1.0.0" } }))
-    })))
+      host.stdin.flush()
+      try {
+        await ready.promise
+      } finally {
+        clearTimeout(timeout)
+      }
+    }))
     const state = await rpcCall(desktopEndpoint(endpoint), "status") as { pid: number, windowVisible: boolean, trayVisible: boolean }
     desktopPid = state.pid
     assert.equal(state.windowVisible, false, "Extension startup must not create a window")
@@ -138,6 +145,7 @@ export async function verifyBackground(app: string, production = false): Promise
       host.stdin.end()
       if (host.exitCode === null) host.kill("SIGTERM")
     }
+    await Promise.allSettled([...readers, ...hosts.map(host => host.exited)])
     await stopDaemon(endpoint)
     if (desktopPid) {
       for (let attempt = 0; attempt < 100; attempt++) {

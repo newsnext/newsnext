@@ -61,7 +61,8 @@ export function createBoardMutation(data: ApplicationData, input: BoardConfigura
       },
     },
   }
-  for (const card of input.liveCards ?? []) {
+  // Single-card creation prepends; reverse the batch to retain its input order.
+  for (const card of [...(input.liveCards ?? [])].reverse()) {
     nextData = createLiveCardMutation(nextData, { ...card, boardId }, dependencies).data
   }
   return { data: nextData, result: { boardId } }

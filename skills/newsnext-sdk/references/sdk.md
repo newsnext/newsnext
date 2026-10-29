@@ -19,16 +19,17 @@ the default return format is compact JSON.
 
 ## Installation
 
-Install the CLI globally, then check the daemon connection:
+Install the NewsNext desktop App and choose **NewsNext → Install Command Line Tool…**
+to install its CLI in `~/.local/bin`. Add that directory to your shell's PATH,
+then check the daemon connection:
 
 ```sh
-npm install -g newsnext
 newsnext status
 ```
 
-The SDK ships inside the CLI. CLI packages target macOS, Linux glibc, and
-Windows on x64 and arm64. The CLI selects its platform binary through optional
-dependencies during installation.
+The App owns the CLI and its Bun runtime; no npm CLI or separate production Bun
+installation is needed. In this repository, use `bun run cli <args>` from `app`
+for development and verification.
 
 ## Client
 
@@ -42,19 +43,34 @@ processing a yielded observation is excluded. Exports have no fixed total timeou
 use AbortSignal for a total deadline. Killing a request does not undo an Action
 already sent to the Worker.
 
+## OPML import
+
+Import an OPML file through the same Action used by the UI:
+
+```ts
+return await client.actions.board.importOpml({
+  xml: await Bun.file("/absolute/path/subscriptions.opml").text(),
+})
+```
+
+The daemon parses and validates the XML, deduplicates feed URLs, and creates one
+Board with RSS LiveCards atomically. The result includes `boardId` and `board`.
+The configuration must provide the `rss:feed` Feed. An invalid document, missing
+Feed, or read-only workspace leaves existing Boards unchanged.
+
 ## Local capabilities and plugins
 
 Each capability can be installed without a plugin. Place Actions in
-`~/.config/newsnext/actions/<action-id>/`, Insights in
-`~/.config/newsnext/insights/<insight-id>/`, and Sources in
-`~/.config/newsnext/sources/`. Sources accept `<source-id>.json`, `.js`, `.mjs`,
-or `<source-id>/index.js` / `index.mjs`. JavaScript requires Bun 1.4.0+;
+`~/.config/newsnext-app/actions/<action-id>/`, Insights in
+`~/.config/newsnext-app/insights/<insight-id>/`, and Sources in
+`~/.config/newsnext-app/sources/`. Sources accept `<source-id>.json`, `.js`, `.mjs`,
+or `<source-id>/index.js` / `index.mjs`. JavaScript requires Bun 1.4.4+;
 modules load directly without a build step. Relative imports and installed npm
 dependencies use Bun resolution; `@newsnext/sdk/source` imports resolve to
 the host's built-in library. Insight and Action modules can import
 `@newsnext/sdk/analytics` from the bundled host without installing the SDK. Author-owned `.js` files are ES modules.
 The development CLI uses
-`newsnext.dev` instead. `NEWSNEXT_ACTIONS_PATH` and `NEWSNEXT_SOURCES_PATH`
+`newsnext-app.dev` instead. `NEWSNEXT_ACTIONS_PATH` and `NEWSNEXT_SOURCES_PATH`
 override their respective directories.
 
 An independent Action directory contains `action.json` and `index.mjs` in the
@@ -74,8 +90,8 @@ newsnext eval 'return await client.localActions.runDirectory("/absolute/path/act
 
 ### Plugin bundles
 
-Place each plugin in `~/.config/newsnext/plugins/<plugin-id>/` (or
-`~/.config/newsnext.dev/plugins/<plugin-id>/` with the development CLI).
+Place each plugin in `~/.config/newsnext-app/plugins/<plugin-id>/` (or
+`~/.config/newsnext-app.dev/plugins/<plugin-id>/` with the development CLI).
 `NEWSNEXT_PLUGINS_PATH` overrides the plugins directory. A plugin needs a
 `plugin.json` matching the generated [Plugin manifest schema](schemas/plugin.json):
 

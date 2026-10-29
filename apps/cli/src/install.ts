@@ -1,16 +1,18 @@
 import type { Config } from "@newsnext/daemon/config"
-import { execFile } from "node:child_process"
 import { createHash } from "node:crypto"
 import { constants } from "node:fs"
 import { access, chmod, mkdir, readFile, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join, resolve } from "node:path"
 import process from "node:process"
-import { promisify } from "node:util"
 import { launcherText } from "@newsnext/daemon/launcher"
 import extensionIdentity from "../../../extension-identity.json" with { type: "json" }
 
-const exec = promisify(execFile)
+async function exec(command: string, args: string[]): Promise<void> {
+  const child = Bun.spawn([command, ...args], { stdout: "ignore", stderr: "pipe", windowsHide: true })
+  const [code, stderr] = await Promise.all([child.exited, new Response(child.stderr).text()])
+  if (code !== 0) throw new Error(`${command} exited with ${code}: ${stderr.trim()}`)
+}
 export const browsers = ["chrome", "chromium", "edge", "firefox", "ego-lite", "dia", "arc", "quark"] as const
 export type Browser = typeof browsers[number]
 const mac = { "chrome": "Google/Chrome", "chromium": "Chromium", "edge": "Microsoft Edge", "firefox": "Mozilla", "ego-lite": "Citro Labs/ego lite", "dia": "Dia/User Data", "arc": "Arc/User Data", "quark": "Quark" }

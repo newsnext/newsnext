@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process"
 import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -11,11 +10,8 @@ const workspace = JSON.parse(await readFile(new URL("../../package.json", root),
 const temporary = await mkdtemp(join(tmpdir(), "newsnext-sdk-package-"))
 
 async function run(args: string[], cwd: string): Promise<void> {
-  const child = spawn(process.execPath, args, { cwd, stdio: "inherit" })
-  const code = await new Promise<number | null>((resolve, reject) => {
-    child.once("error", reject)
-    child.once("exit", resolve)
-  })
+  const child = Bun.spawn([process.execPath, ...args], { cwd, stdout: "inherit", stderr: "inherit" })
+  const code = await child.exited
   if (code !== 0) throw new Error(`${args.join(" ")} exited with ${code}`)
 }
 

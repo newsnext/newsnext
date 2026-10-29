@@ -20,7 +20,7 @@
     "./host": "./src/host.ts"
   },
   "engines": {
-    "bun": ">=1.4.0"
+    "bun": ">=1.4.4"
   },
   "scripts": {
     "dev:db": "bun scripts/database.ts",
@@ -45,7 +45,6 @@
   "devDependencies": {
     "@antfu/eslint-config": "^9.5.1",
     "@types/bun": "^1.4.3",
-    "@types/node": "^24.0.0",
     "eslint": "^10.10.0",
     "lint-staged": "^17.5.0",
     "simple-git-hooks": "^2.14.0",

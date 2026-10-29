@@ -7,7 +7,7 @@
       "DOM"
     ],
     "types": [
-      "node"
+      "bun"
     ]
   },
   "include": [

@@ -24,7 +24,7 @@
     "src"
   ],
   "engines": {
-    "bun": ">=1.4.0"
+    "bun": ">=1.4.4"
   },
   "scripts": {
     "build": "bun scripts/generate-json-schemas.ts --check && bun run --bun tsdown && bun scripts/generate-actions-reference.ts && bun scripts/prepare-package.ts",
@@ -36,7 +36,6 @@
   "dependencies": {
     "@newsnext/date-parser": "workspace:*",
     "@newsnext/shared": "workspace:*",
-    "@noble/hashes": "^2.4.0",
     "@wxt-dev/browser": "catalog:",
     "cheerio": "catalog:",
     "ky": "catalog:",
@@ -44,7 +43,7 @@
   },
   "devDependencies": {
     "@newsnext/tsconfigs": "workspace:*",
-    "@types/node": "catalog:",
+    "@types/bun": "^1.4.3",
     "tsdown": "^0.23.1",
     "vitest": "catalog:"
   }

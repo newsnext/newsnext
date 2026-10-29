@@ -1,12 +1,13 @@
+import { plugin, SHA256 } from "bun"
 import { Buffer } from "node:buffer"
-import { createHash, randomUUID } from "node:crypto"
+import { randomUUID } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { fileURLToPath, pathToFileURL } from "node:url"
+import { pathToFileURL } from "node:url"
 import { parentPort } from "node:worker_threads"
 import { fileHash } from "../files.ts"
 import { sdkStream } from "../sdk.ts"
-import { loadModuleText, registerFeedModules } from "./source-modules.mjs"
+import { loadModule, registerFeedModules } from "./source-modules.mjs"
 
 const pending = new Map()
 /** @param {import('./messages.ts').WorkerMessage} message */
@@ -19,36 +20,29 @@ let task
 let feedSession
 let feedDependencies
 const MAX_OUTPUT = 16 * 1024 * 1024
-const hashFeed = source => createHash("sha256").update(source).digest("hex")
+const hashModule = source => SHA256.hash(source, "hex")
 function trackInsightModules() {
   if (insightDependencies) return
   insightDependencies = new Map()
-  const track = (url, source) => {
-    if (url.startsWith("file:")) {
-      const path = fileURLToPath(url)
-      insightDependencies.set(path, hashFeed(source ?? readFileSync(path)))
-      // Package metadata can change dependency resolution without editing the entry.
-      for (let parent = dirname(path); ; parent = dirname(parent)) {
-        const manifest = join(parent, "package.json")
-        if (insightDependencies.has(manifest)) break
-        try {
-          insightDependencies.set(manifest, hashFeed(readFileSync(manifest)))
-        } catch (error) {
-          if (error.code !== "ENOENT") throw error
-          insightDependencies.set(manifest, null)
-        }
-        if (dirname(parent) === parent) break
-      }
-    }
-  }
-  const { plugin } = globalThis.Bun
   plugin({
     name: "newsnext-insight-dependencies",
     setup(build) {
       build.onLoad({ filter: /\.(?:[cm]?[jt]sx?|json)$/ }, ({ path }) => {
-        const loaded = loadModuleText(path)
-        track(pathToFileURL(path).href, loaded.contents)
-        return loaded
+        const contents = readFileSync(path)
+        insightDependencies.set(path, hashModule(contents))
+        // Package metadata can change resolution without editing the module.
+        for (let parent = dirname(path); ; parent = dirname(parent)) {
+          const manifest = join(parent, "package.json")
+          if (insightDependencies.has(manifest)) break
+          try {
+            insightDependencies.set(manifest, hashModule(readFileSync(manifest)))
+          } catch (error) {
+            if (error.code !== "ENOENT") throw error
+            insightDependencies.set(manifest, null)
+          }
+          if (dirname(parent) === parent) break
+        }
+        return loadModule(path, contents)
       })
     },
   })
@@ -150,7 +144,7 @@ async function execute(input) {
 
   const { createClientWithTransport, analytics } = await import(pathToFileURL(input.sdkModule))
   if (!analyticsRegistered) {
-    globalThis.Bun.plugin({
+    plugin({
       name: "newsnext-producer-analytics",
       setup(build) {
         build.module("@newsnext/sdk/analytics", () => ({ exports: analytics, loader: "object" }))

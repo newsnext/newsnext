@@ -28,6 +28,7 @@ import { AppError } from "./errors.ts"
 import { createFeedCatalog } from "./feed/catalog/index"
 import { createId, fingerprint } from "./identity.ts"
 import { imageRequestHeaders } from "./image-request.ts"
+import { parseOpml } from "./opml.ts"
 import { decodeFeedResponse } from "./source/local/index"
 import { record } from "./validation.ts"
 import { toNativeWorkspaceData } from "./workspace-data.ts"
@@ -382,7 +383,7 @@ export class AppService extends EventEmitter {
   }
 
   actionDescriptors(): unknown[] {
-    const supported = new Set<string>([...applicationActionDefinitions.map(action => action.name), "developer.fetch", "developer.runFeed", "feed.load", "feed.cancel", "liveCard.load", "liveCard.readSnapshot", "liveCard.takeover", "daemon.getStatus", "daemon.getInsights", "daemon.getLogs", "daemon.setLogLevel"])
+    const supported = new Set<string>([...applicationActionDefinitions.map(action => action.name), "board.importOpml", "developer.fetch", "developer.runFeed", "feed.load", "feed.cancel", "liveCard.load", "liveCard.readSnapshot", "liveCard.takeover", "daemon.getStatus", "daemon.getInsights", "daemon.getLogs", "daemon.setLogLevel"])
     return Object.values(actionContracts).filter(contract => supported.has(contract.name)).map(({ name, description, kind, params, result }) => ({ name, description, kind, inputSchema: params, outputSchema: result }))
   }
 
@@ -400,6 +401,19 @@ export class AppService extends EventEmitter {
       throw new Error(`Unknown Action '${name}'`)
     const value = Value.Parse(contract.params, input) as Record<string, unknown>
     switch (name) {
+      case "board.importOpml": {
+        const { title, feeds } = parseOpml(value.xml as string)
+        return this.action("board.create", {
+          name: title,
+          color: "orange",
+          layer: "now",
+          liveCards: feeds.map(feed => ({
+            feedId: "rss:feed",
+            ...(feed.title ? { initialMetadata: { title: [feed.title] } } : {}),
+            patch: { params: { url: feed.url } },
+          })),
+        }, signal, workerId)
+      }
       case "developer.fetch": return this.developerFetch(value as unknown as ConnectedFetchInput, signal, workerId)
       case "developer.runFeed": return this.runFeed(value as unknown as RunDeveloperFeedInput, signal, workerId)
       case "liveCard.load": return this.loadCard(String(value.cardId), false, signal)

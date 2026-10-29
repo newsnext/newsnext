@@ -19,7 +19,6 @@
     "@newsnext/shared": "workspace:*",
     "cheerio": "catalog:",
     "entities": "^7.0.1",
-    "fast-xml-parser": "^5.11.2",
     "jmespath": "^0.16.0",
     "ky": "catalog:",
     "p-queue": "^9.3.5",

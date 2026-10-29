@@ -5,6 +5,7 @@ import { Worker } from "node:worker_threads"
 import { feedModulePath, sdkModulePath } from "./config.ts"
 import { AppError, errorInfo } from "./errors.ts"
 
+// Bun queues worker_threads messages while asynchronous module initialization runs.
 interface Task { id: string, input: Record<string, unknown>, timeoutMs: number, context: Context, controller: AbortController, resolve: (value: unknown) => void, reject: (error: Error) => void, cleanup: () => void, state?: State }
 interface State { worker: Worker, key: string, task?: Task, idle?: NodeJS.Timeout, calls: Map<string, { resolve: (value: unknown) => void, reject: (error: Error) => void }> }
 export class Runtime {

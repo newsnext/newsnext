@@ -2,6 +2,7 @@ import type { DatabaseStore } from "./store.ts"
 import { Worker } from "node:worker_threads"
 import { AppError } from "../errors.ts"
 
+// Bun queues worker_threads messages while asynchronous module initialization runs.
 type Method = Exclude<keyof DatabaseStore, "close">
 interface Task { id: number, method: Method, args: unknown[], resolve: (result: unknown) => void, reject: (error: Error) => void }
 interface Slot { worker: Worker, ready: Promise<void>, task?: Task, idle?: NodeJS.Timeout }

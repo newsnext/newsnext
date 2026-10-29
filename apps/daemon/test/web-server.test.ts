@@ -434,3 +434,59 @@ it("checks port availability before applying without changing or reserving the s
 it("rejects password protection without a configured hash", async () => {
   await expect(fixture(async () => {}, { setup: root => write(join(root, "web-server.json"), { requireToken: true }) })).rejects.toThrow("password is not configured")
 })
+
+it("bounds JSON bodies and keeps the server usable after a rejected request", async () => {
+  await fixture(async ({ daemon }) => {
+    const post = (body: string) => fetch(`${daemon.web.url}/api/rpc`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web" }, body })
+    for (const body of ["[]", "null", "{invalid"]) expect((await post(body)).status).toBe(400)
+    expect((await post(JSON.stringify({ value: "x".repeat(2 * 1024 * 1024) }))).status).toBe(413)
+    expect((await post(JSON.stringify({ method: "app.state" }))).status).toBe(200)
+  })
+})
+
+it("cancels application work when the HTTP client disconnects", async () => {
+  await fixture(async ({ daemon }) => {
+    const started = Promise.withResolvers<AbortSignal>()
+    vi.spyOn(daemon.client, "request").mockImplementation(async (_input, context) => {
+      const signal = context!.signal!
+      started.resolve(signal)
+      return new Promise(resolve => signal.addEventListener("abort", () => resolve(null), { once: true }))
+    })
+    const controller = new AbortController()
+    const response = fetch(`${daemon.web.url}/api/rpc`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web" }, body: JSON.stringify({ method: "app.state" }), signal: controller.signal })
+    const rejected = expect(response).rejects.toThrow()
+    const signal = await started.promise
+    controller.abort()
+    await rejected
+    await vi.waitFor(() => expect(signal.aborted).toBe(true))
+  })
+})
+
+it("releases cancelled SSE subscriptions before accepting new ones", async () => {
+  await fixture(async ({ daemon }) => {
+    for (let index = 0; index < 130; index++) {
+      const response = await fetch(`${daemon.web.url}/api/events`)
+      expect(response.status).toBe(200)
+      const reader = response.body!.getReader()
+      expect(new TextDecoder().decode((await reader.read()).value)).toContain(": connected")
+      await reader.cancel()
+    }
+  })
+})
+
+it("injects Insight stylesheets through HTML parsing without duplicate links", async () => {
+  await fixture(async ({ root, daemon }) => {
+    const path = join(root, "insights/styled/index.html")
+    for (const head of ["<HEAD></HEAD>", "<head><link rel='stylesheet' HREF = '/insights/newsnext.css'></head>", "<head><link rel='stylesheet' href='../newsnext.css'></head>"]) {
+      await write(path, `<!doctype html><html>${head}<body>Widget</body></html>`)
+      const response = await fetch(`${daemon.web.url}/insights/styled/index.html`)
+      expect(response.status).toBe(200)
+      const html = await response.text()
+      expect(html.match(/newsnext\.css/g)).toHaveLength(1)
+      expect(html).toContain("Widget")
+    }
+  }, { setup: async (root) => {
+    await write(join(root, "insights/styled/insight.json"), { title: "Styled" })
+    await write(join(root, "insights/styled/index.html"), "<html><head></head><body>Widget</body></html>")
+  } })
+})

@@ -1,4 +1,4 @@
-// Portable author API; Feed execution and module-host bridges belong to the daemon.
+// Bun-hosted Source author API; Feed execution and module bridges belong to the daemon.
 export { fieldTransforms } from "./core/field-conversions"
 export { FeedLoginRequiredError } from "./core/source-error"
 export type * from "./definition"

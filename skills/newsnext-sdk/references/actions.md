@@ -29,9 +29,10 @@ documented in sdk.md.
 | Action | Kind | Purpose |
 | --- | --- | --- |
 | `application.replace` | mutation | Replace all durable Application data after validating its integrity. |
-| `board.create` | mutation | Create a Board and optional configured LiveCards. Returns the created Board so callers can verify without a follow-up query. |
+| `board.create` | mutation | Create a Board and optional configured LiveCards in input order. Returns the created Board so callers can verify without a follow-up query. |
 | `board.delete` | mutation | Delete a Board and either delete or transfer its LiveCards and Live Widgets. |
 | `board.get` | query | Get a Board with ordered entries and resolved LiveCards. |
+| `board.importOpml` | mutation | Import OPML XML into a new Board with RSS LiveCards. The daemon parses and validates the document, deduplicates feed URLs and creates the Board atomically. Requires the configured rss:feed Feed. Returns the created Board. |
 | `board.list` | query | List Boards. |
 | `board.listLiveCards` | query | List the LiveCards in a Board's Now Layer in display order. Entries carry initialMetadata defaults and patch overrides; display metadata resolves from overrides, loader metadata, initialMetadata, then Feed defaults. |
 | `board.listLiveWidgets` | query | List the Widget placements in a Board's Next Layer in display order. |
@@ -84,7 +85,7 @@ await client.actions.application.replace(input: { boardOrder: string[]; boards: 
 
 ### board.create
 
-*mutation* — Create a Board and optional configured LiveCards. Returns the created Board so callers can verify without a follow-up query.
+*mutation* — Create a Board and optional configured LiveCards in input order. Returns the created Board so callers can verify without a follow-up query.
 
 ```ts
 await client.actions.board.create(input: { color?: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; layer?: "now" | "next"; liveCards?: { initialMetadata?: { title?: …[]; id?: string; icon?: string; url?: string; description?: string; info?: {…}; type?: … | … }; patch: { metadata?: { title?: …; badge?: …; desc?: …; home?: …; type?: … }; params?: Record<string, …> }; feedId: string }[]; name: string })
@@ -110,6 +111,15 @@ await client.actions.board.get(input: { boardId: string })
 ```
 
 - `input.boardId`: Board identifier. Board names are not unique: resolve with board.list first.
+
+### board.importOpml
+
+*mutation* — Import OPML XML into a new Board with RSS LiveCards. The daemon parses and validates the document, deduplicates feed URLs and creates the Board atomically. Requires the configured rss:feed Feed. Returns the created Board.
+
+```ts
+await client.actions.board.importOpml(input: { xml: string })
+// => { board: { color: "red" | "pink" | "fuchsia" | "purple" | "indigo" | "blue" | "cyan" | "teal" | "green" | "amber" | "orange" | "slate"; createdAt: number; layer: "now" | "next"; id: string; name: string; nowLayer: { liveCards: { cardId: …; createdAt: …; initialMetadata?: …; patch: …; source: …; feedId: …; workerId: …; historyWorkerId?: … }[] }; nextLayer: { liveWidgets: { dataScope: …; layout: …; liveWidgetId: …; patch?: …; insightId: … }[] } }; boardId: string }
+```
 
 ### board.list
 

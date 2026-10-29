@@ -22,9 +22,20 @@ configuration checkout. The Web catalog and Radar use the same resolved Feeds.
 
 ## Build and run
 
-Bun 1.4.0+ is required for development and production. CLI, daemon, native host,
-and JavaScript Workers run on Bun; Node.js is not supported. The database uses
-Bun's built-in SQLite driver with Drizzle and schema v20.
+Bun 1.4.4+ is required for development and production. CLI, daemon, native host,
+the subprocess SDK client, and JavaScript Workers run on Bun. The database uses
+Bun's built-in SQLite driver with Drizzle and schema v21.
+
+Runtime code uses `Bun.serve` with standard `Request`/`Response` and Web Streams,
+`Bun.file` for byte I/O, and `Bun.spawn` for subprocesses. Static Web assets are
+served directly from files; RSS/Atom and OPML XML use `Bun.XML` in the daemon, and Insight HTML
+stylesheet injection uses `HTMLRewriter`. Event streams have bounded queues and explicit
+cancellation. Long RPC requests and SSE override the HTTP idle timeout per
+request. Listener changes drain accepted requests before retiring the old port.
+Bun's `node:` modules remain appropriate for filesystem permissions and atomic
+operations, OS integration, framed IPC and Worker startup message queues; they
+do not imply support for a Node.js runtime. Browser and extension code uses Web
+APIs and transport-only SDK entries.
 
 History search uses SQLite FTS5 trigram indexes for terms of three or more
 characters across multiple streams, and exact substring scans for shorter

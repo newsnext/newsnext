@@ -30,10 +30,12 @@ const conflictingRequest: FeedConfig = { loader: { type: "json", url: "https://e
 const client = createClientWithTransport(async function* () {
   yield []
 }, { timeoutMs: 1000 })
+const importOpml: (input: { xml: string }) => Promise<{ boardId: string }> = client.actions.board.importOpml
+const digest: string = md5("newsnext")
 const cli = createClient({ command: ["bun", "newsnext"], cwd: "/tmp" })
 const error = new NewsNextError("FEED_LOGIN_REQUIRED", "Sign in", { loginUrl: "https://example.com/login" })
 const loginUrl: string | undefined = error.loginUrl
 // @ts-expect-error Custom transports must not accept subprocess configuration.
 createClientWithTransport(async function* () {}, { command: ["newsnext"] })
 const exportedModels = null as unknown as [Worker, InsightCatalogEntry, NewsItem, FeedMetadata, FeedRequestRule]
-void [inheritedSource, conflictingRequest, metadata, song, jsonFeed, source, client, cli, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceSchema, parseHtml, md5, groupCount]
+void [inheritedSource, conflictingRequest, metadata, song, jsonFeed, source, client, cli, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceSchema, parseHtml, digest, importOpml, groupCount]

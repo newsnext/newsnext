@@ -33,7 +33,6 @@
     "d3-shape": "^3.2.0",
     "defu": "catalog:",
     "es-toolkit": "catalog:",
-    "fast-xml-parser": "^5.11.2",
     "i18next": "^26.4.5",
     "jotai": "catalog:",
     "lucide-react": "catalog:",

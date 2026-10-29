@@ -1,12 +1,10 @@
 import type { WebAccessSettings, WebAccessUpdate, WebPortCheck } from "@newsnext/application/web-settings"
-import type { IncomingMessage, Server, ServerResponse } from "node:http"
 import type { ApplicationClient } from "./application-client.ts"
 import type { Application } from "./application.ts"
 import { Buffer } from "node:buffer"
 import { randomBytes, timingSafeEqual } from "node:crypto"
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
-import { createServer } from "node:http"
-import { createServer as createTcpServer, isIP } from "node:net"
+import { isIP } from "node:net"
 import { networkInterfaces } from "node:os"
 import { extname, join, resolve, sep } from "node:path"
 import process from "node:process"
@@ -15,6 +13,10 @@ import { isWebPort, WEB_SERVER_CHANGED } from "@newsnext/application/web-setting
 import { errorInfo } from "./errors.ts"
 import { readBounded, safeFile } from "./files.ts"
 import { isLocalWebRequest } from "./web-access.ts"
+
+type Server = Bun.Server<undefined>
+interface EventStream { write: (data: Uint8Array) => void, end: () => void }
+const encoder = new TextEncoder()
 
 interface EmbedContext {
   workerId: string
@@ -53,7 +55,7 @@ export class WebServer {
   private anonymousSession: Session = { expiresAt: Number.POSITIVE_INFINITY }
   private sessions = new Map<string, Session>()
   private tickets = new Map<string, Session>()
-  private streams = new Set<ServerResponse>()
+  private streams = new Set<EventStream>()
   private attempts = new Map<string, {
     count: number
     reset: number
@@ -102,11 +104,8 @@ export class WebServer {
       throw new Error("Invalid web bind address")
     if (!this.application.config.readonly && port !== 0)
       await writeFile(configPath, `${JSON.stringify({ enabled: this.enabled, host: this.configuredHost, port, requireToken: this.requireToken })}\n`, { mode: 0o600 })
-    this.server = this.createListener()
-    await this.listen(this.server, port, host)
-    const address = this.server.address()
-    if (!address || typeof address === "string") throw new Error("HTTP listener failed")
-    this.port = address.port
+    this.server = this.createListener(port, host)
+    this.port = this.server.port!
     this.host = host
     this.url = `http://127.0.0.1:${this.port}`
     this.application.webUrl = this.url
@@ -122,35 +121,28 @@ export class WebServer {
     this.unsubscribe = this.client.subscribe(this.broadcast)
   }
 
-  private createListener(): Server {
-    const server = createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 15000, headersTimeout: 10000 }, (req, res) => {
-      const socket = req.socket
-      res.once("finish", () => {
-        if (this.retiredServers.has(server)) socket.end()
-      })
-      void this.updating.then(() => this.handle(req, res)).catch((error) => {
-        if (!res.headersSent) this.json(res, 400, { error: errorInfo(error) })
-        else res.end()
-      })
+  private createListener(port: number, hostname: string): Server {
+    return Bun.serve({
+      hostname,
+      port,
+      development: false,
+      maxRequestBodySize: 2 * 1024 * 1024,
+      idleTimeout: 15,
+      fetch: async (req, server) => {
+        const headers = new Headers({ "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" })
+        try {
+          await this.updating
+          return await this.handle(req, server, headers)
+        } catch (error) {
+          return this.json(headers, 400, { error: errorInfo(error) })
+        }
+      },
     })
-    return server
   }
 
   private retire(server: Server): void {
     this.retiredServers.add(server)
-    server.close(() => this.retiredServers.delete(server))
-    server.closeIdleConnections()
-  }
-
-  private listen(server: Server, port: number, host: string): Promise<void> {
-    return new Promise((resolve, reject) => {
-      const failed = (error: Error) => reject(error)
-      server.once("error", failed)
-      server.listen(port, host, () => {
-        server.off("error", failed)
-        resolve()
-      })
-    })
+    void server.stop().finally(() => this.retiredServers.delete(server))
   }
 
   private settings(): WebAccessSettings {
@@ -165,15 +157,16 @@ export class WebServer {
     if (!isWebPort(value))
       throw new Error("Port must be an integer between 1 and 65535")
     if (value === this.port) return { port: value, available: true }
-    const probe = createTcpServer(socket => socket.destroy())
-    return new Promise((resolve) => {
-      probe.once("error", (error: NodeJS.ErrnoException) => {
-        resolve({ port: value, available: false, reason: error.code === "EADDRINUSE" ? "inUse" : error.code === "EACCES" || error.code === "EPERM" ? "permissionDenied" : "unavailable" })
-      })
-      probe.listen({ port: value, host: this.host, exclusive: true }, () => {
-        probe.close(() => resolve({ port: value, available: true }))
-      })
-    })
+    try {
+      const probe = Bun.listen({ hostname: this.host, port: value, socket: { data() {}, open(socket) {
+        socket.end()
+      } } })
+      probe.stop(true)
+      return { port: value, available: true }
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException
+      return { port: value, available: false, reason: code === "EADDRINUSE" ? "inUse" : code === "EACCES" || code === "EPERM" ? "permissionDenied" : "unavailable" }
+    }
   }
 
   private configure(input: WebAccessUpdate): Promise<WebAccessSettings> {
@@ -207,18 +200,14 @@ export class WebServer {
     if (listenerChanged) {
       // A different port can be bound before retiring the old listener.
       if (!portChanged) this.retire(previousServer)
-      const next = this.createListener()
       try {
-        await this.listen(next, port, host)
+        this.server = this.createListener(port, host)
       } catch (error) {
         if (!portChanged) {
-          const restored = this.createListener()
-          await this.listen(restored, previousPort, previousHost)
-          this.server = restored
+          this.server = this.createListener(previousPort, previousHost)
         }
         throw error
       }
-      this.server = next
     }
     try {
       if (input.password) {
@@ -234,13 +223,11 @@ export class WebServer {
       await writePrivateFile(path, JSON.stringify({ ...previous, enabled, host: configuredHost, port: input.port ?? previous.port ?? this.port, requireToken: input.requirePassword }))
     } catch (error) {
       if (listenerChanged) {
-        this.server!.closeAllConnections()
-        this.server!.close()
+        await this.server!.stop(true)
         if (portChanged) {
           this.server = previousServer
         } else {
-          this.server = this.createListener()
-          await this.listen(this.server, previousPort, previousHost)
+          this.server = this.createListener(previousPort, previousHost)
         }
       }
       if (input.password) {
@@ -283,14 +270,54 @@ export class WebServer {
   }
 
   private broadcast = (event: unknown): void => {
-    const data = `data: ${JSON.stringify(event)}\n\n`
-    for (const stream of this.streams) {
-      if (stream.writableLength > 1024 * 1024) {
-        stream.destroy()
-        continue
-      }
-      stream.write(data)
-    }
+    const data = encoder.encode(`data: ${JSON.stringify(event)}\n\n`)
+    for (const stream of this.streams) stream.write(data)
+  }
+
+  private events(req: Request, session: Session, headers: Headers): Response {
+    if (this.streams.size >= 128) throw new Error("Too many event streams")
+    let end: () => void
+    let cancelled = false
+    const body = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        let closed = false
+        let timer: ReturnType<typeof setInterval> | undefined
+        const stream: EventStream = {
+          write: (data) => {
+            if (closed) return
+            if ((controller.desiredSize ?? 0) < data.byteLength) {
+              stream.end()
+              return
+            }
+            controller.enqueue(data)
+          },
+          end: () => {
+            if (closed) return
+            closed = true
+            clearInterval(timer)
+            req.signal.removeEventListener("abort", stream.end)
+            this.streams.delete(stream)
+            if (!cancelled) controller.close()
+          },
+        }
+        timer = setInterval(() => {
+          if (session.expiresAt < Date.now()) stream.end()
+          else stream.write(encoder.encode(": heartbeat\n\n"))
+        }, 20000)
+        end = stream.end
+        this.streams.add(stream)
+        req.signal.addEventListener("abort", end, { once: true })
+        stream.write(encoder.encode(": connected\n\n"))
+        if (req.signal.aborted) end()
+      },
+      cancel: () => {
+        cancelled = true
+        end()
+      },
+    }, new ByteLengthQueuingStrategy({ highWaterMark: 1024 * 1024 }))
+    headers.set("Content-Type", "text/event-stream")
+    headers.set("Cache-Control", "no-store")
+    return new Response(body, { headers })
   }
 
   private prune(): void {
@@ -306,43 +333,34 @@ export class WebServer {
     }
   }
 
-  private requiresPassword(req: IncomingMessage): boolean {
-    return this.requireToken && !isLocalWebRequest(req.socket.remoteAddress, req.headers.host)
+  private requiresPassword(req: Request, remoteAddress: string | undefined): boolean {
+    return this.requireToken && !isLocalWebRequest(remoteAddress, req.headers.get("host") ?? undefined)
   }
 
-  private session(req: IncomingMessage): Session | undefined {
+  private session(req: Request, remoteAddress: string | undefined): Session | undefined {
     this.prune()
-    const token = req.headers.authorization?.replace(/^Bearer /, "") ?? ""
+    const token = req.headers.get("authorization")?.replace(/^Bearer /, "") ?? ""
     const candidate = this.sessions.get(token)
-    const session = candidate?.localOnly && !isLocalWebRequest(req.socket.remoteAddress, req.headers.host) ? undefined : candidate
+    const session = candidate?.localOnly && !isLocalWebRequest(remoteAddress, req.headers.get("host") ?? undefined) ? undefined : candidate
     if (!this.enabled) return token === this.desktopToken || session?.context ? session : undefined
-    return session ?? (this.requiresPassword(req) ? undefined : this.anonymousSession)
+    return session ?? (this.requiresPassword(req, remoteAddress) ? undefined : this.anonymousSession)
   }
 
-  private json(res: ServerResponse, status: number, body: unknown): void {
-    res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" })
-    res.end(JSON.stringify(body))
+  private json(headers: Headers, status: number, body: unknown): Response {
+    headers.set("Cache-Control", "no-store")
+    return Response.json(body, { status, headers })
   }
 
-  private async body(req: IncomingMessage): Promise<Record<string, unknown>> {
-    if (!req.headers["content-type"]?.startsWith("application/json"))
-      throw new Error("Expected JSON")
-    const chunks: Buffer[] = []
-    let size = 0
-    for await (const chunk of req) {
-      size += chunk.length
-      if (size > 2 * 1024 * 1024)
-        throw new Error("Request exceeds 2 MiB")
-      chunks.push(Buffer.from(chunk))
-    }
-    const value: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"))
-    if (!value || typeof value !== "object" || Array.isArray(value))
-      throw new Error("Expected object")
+  private async body(req: Request): Promise<Record<string, unknown>> {
+    if (!req.headers.get("content-type")?.startsWith("application/json")) throw new Error("Expected JSON")
+    const value: unknown = await req.json()
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Expected object")
     return value as Record<string, unknown>
   }
 
-  private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const host = req.headers.host ?? ""
+  private async handle(req: Request, server: Server, headers: Headers): Promise<Response> {
+    const remoteAddress = server.requestIP(req)?.address
+    const host = req.headers.get("host") ?? ""
     let origin: string
     try {
       const url = new URL(`http://${host}`)
@@ -351,67 +369,55 @@ export class WebServer {
         throw new Error("Invalid Host")
       origin = url.origin
     } catch {
-      this.json(res, 403, { error: { message: "Invalid Host header" } })
-      return
+      return this.json(headers, 403, { error: { message: "Invalid Host header" } })
     }
-    const path = new URL(req.url ?? "/", origin).pathname
-    res.setHeader("X-Content-Type-Options", "nosniff")
-    res.setHeader("Referrer-Policy", "no-referrer")
+    const path = new URL(req.url).pathname
     if (path.startsWith("/api/")) {
       // Local WebViews may serialize their custom scheme origin as null.
       // Only the desktop host receives this per-process session through preload.
-      const desktopOrigin = Boolean(this.desktopToken && ["null", "views://web"].includes(req.headers.origin ?? ""))
-      const hostedOrigin = req.headers.origin === "https://web.newsnext.app"
-      if (req.headers.origin && req.headers.origin !== origin && !hostedOrigin && !desktopOrigin) {
-        this.json(res, 403, { error: { message: "Origin rejected" } })
-        return
+      const desktopOrigin = Boolean(this.desktopToken && ["null", "views://web"].includes(req.headers.get("origin") ?? ""))
+      const hostedOrigin = req.headers.get("origin") === "https://web.newsnext.app"
+      if (req.headers.get("origin") && req.headers.get("origin") !== origin && !hostedOrigin && !desktopOrigin) {
+        return this.json(headers, 403, { error: { message: "Origin rejected" } })
       }
       if (hostedOrigin || desktopOrigin) {
-        res.setHeader("Access-Control-Allow-Origin", req.headers.origin!)
-        res.setHeader("Vary", "Origin")
+        headers.set("Access-Control-Allow-Origin", req.headers.get("origin")!)
+        headers.set("Vary", "Origin")
         if (req.method === "OPTIONS") {
-          const method = req.headers["access-control-request-method"]
-          const headers = String(req.headers["access-control-request-headers"] ?? "").toLowerCase().split(",").map(value => value.trim()).filter(Boolean)
-          if (!["GET", "POST"].includes(String(method)) || headers.some(value => !["authorization", "content-type", "x-newsnext-client"].includes(value))) {
-            this.json(res, 403, { error: { message: "Preflight rejected" } })
-            return
+          const method = req.headers.get("access-control-request-method")
+          const requestedHeaders = String(req.headers.get("access-control-request-headers") ?? "").toLowerCase().split(",").map(value => value.trim()).filter(Boolean)
+          if (!["GET", "POST"].includes(String(method)) || requestedHeaders.some(value => !["authorization", "content-type", "x-newsnext-client"].includes(value))) {
+            return this.json(headers, 403, { error: { message: "Preflight rejected" } })
           }
-          res.setHeader("Access-Control-Allow-Methods", "GET, POST")
-          res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, X-NewsNext-Client")
-          res.setHeader("Access-Control-Max-Age", "600")
-          res.writeHead(204).end()
-          return
+          headers.set("Access-Control-Allow-Methods", "GET, POST")
+          headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-NewsNext-Client")
+          headers.set("Access-Control-Max-Age", "600")
+          return new Response(null, { status: 204, headers })
         }
       }
-      if (desktopOrigin && !equal(req.headers.authorization ?? "", `Bearer ${this.desktopToken}`)) {
-        this.json(res, 403, { error: { message: "Desktop session required" } })
-        return
+      if (desktopOrigin && !equal(req.headers.get("authorization") ?? "", `Bearer ${this.desktopToken}`)) {
+        return this.json(headers, 403, { error: { message: "Desktop session required" } })
       }
-      if (req.method === "POST" && req.headers["x-newsnext-client"] !== "web") {
-        this.json(res, 403, { error: { message: "Missing client header" } })
-        return
+      if (req.method === "POST" && req.headers.get("x-newsnext-client") !== "web") {
+        return this.json(headers, 403, { error: { message: "Missing client header" } })
       }
       if (!this.enabled && (path === "/api/auth" || path === "/api/login")) {
-        this.json(res, 403, { error: { message: "Web access is disabled. Enable it in the NewsNext desktop app" } })
-        return
+        return this.json(headers, 403, { error: { message: "Web access is disabled. Enable it in the NewsNext desktop app" } })
       }
       if (path === "/api/auth") {
         if (req.method !== "GET") {
-          res.writeHead(405).end()
-          return
+          return new Response(null, { status: 405, headers })
         }
-        this.json(res, 200, { requireToken: this.requiresPassword(req) })
-        return
+        return this.json(headers, 200, { requireToken: this.requiresPassword(req, remoteAddress) })
       }
       if (path === "/api/login" || path === "/api/embed") {
         if (req.method !== "POST") {
-          res.writeHead(405).end()
-          return
+          return new Response(null, { status: 405, headers })
         }
         const input = await this.body(req)
         let context: EmbedContext | undefined
-        if (path === "/api/login" && this.requiresPassword(req)) {
-          const key = req.socket.remoteAddress ?? "unknown"
+        if (path === "/api/login" && this.requiresPassword(req, remoteAddress)) {
+          const key = remoteAddress ?? "unknown"
           const attempt = this.attempts.get(key) ?? { count: 0, reset: Date.now() + 60000 }
           if (attempt.reset < Date.now()) {
             attempt.count = 0
@@ -419,20 +425,17 @@ export class WebServer {
           }
           this.attempts.set(key, attempt)
           if (++attempt.count > 10) {
-            this.json(res, 429, { error: { message: "Try again in one minute" } })
-            return
+            return this.json(headers, 429, { error: { message: "Try again in one minute" } })
           }
           if (typeof input.token !== "string" || input.token.length > 256 || !await Bun.password.verify(input.token, this.passwordHash)) {
-            this.json(res, 401, { error: { message: "Incorrect password" } })
-            return
+            return this.json(headers, 401, { error: { message: "Incorrect password" } })
           }
         } else if (path === "/api/embed") {
           const token = String(input.ticket ?? "")
           const ticket = this.tickets.get(token)
           this.tickets.delete(token)
           if (!ticket || ticket.expiresAt < Date.now()) {
-            this.json(res, 401, { error: { message: "Popup expired; reopen the extension" } })
-            return
+            return this.json(headers, 401, { error: { message: "Popup expired; reopen the extension" } })
           }
           context = ticket.context
         }
@@ -440,98 +443,71 @@ export class WebServer {
         if (this.sessions.size >= 1024)
           throw new Error("Too many sessions")
         const token = randomToken()
-        this.sessions.set(token, { expiresAt: Date.now() + 12 * 3600000, context, localOnly: path === "/api/login" && isLocalWebRequest(req.socket.remoteAddress, req.headers.host) })
-        this.json(res, 200, { token })
-        return
+        this.sessions.set(token, { expiresAt: Date.now() + 12 * 3600000, context, localOnly: path === "/api/login" && isLocalWebRequest(remoteAddress, req.headers.get("host") ?? undefined) })
+        return this.json(headers, 200, { token })
       }
-      const session = this.session(req)
+      const session = this.session(req, remoteAddress)
       if (!session) {
-        this.json(res, 401, { error: { message: "Sign in to NewsNext" } })
-        return
+        return this.json(headers, 401, { error: { message: "Sign in to NewsNext" } })
       }
       if (path === "/api/events" && req.method === "GET") {
-        if (this.streams.size >= 128)
-          throw new Error("Too many event streams")
-        res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", "Connection": "keep-alive" })
-        res.write(": connected\n\n")
-        this.streams.add(res)
-        const timer = setInterval(() => {
-          if (session.expiresAt < Date.now())
-            res.end()
-          else
-            res.write(": heartbeat\n\n")
-        }, 20000)
-        res.once("close", () => {
-          clearInterval(timer)
-          this.streams.delete(res)
-        })
-        return
+        server.timeout(req, 0)
+        return this.events(req, session, headers)
       }
-      if (req.method !== "POST") {
-        res.writeHead(405).end()
-        return
-      }
-      const controller = new AbortController()
-      res.once("close", () => controller.abort())
+      if (req.method !== "POST") return new Response(null, { status: 405, headers })
       if (path === "/api/image") {
         const input = await this.body(req)
         if (typeof input.url !== "string" || input.url.length > 16384)
           throw new Error("Invalid image URL")
-        const image = await this.application.app.image(input.url, AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]))
-        res.writeHead(200, { "Content-Type": image.type, "Content-Length": image.body.length, "Cache-Control": "no-store", "Content-Security-Policy": "sandbox; default-src 'none'" })
-        res.end(image.body)
-        return
+        server.timeout(req, 0)
+        const image = await this.application.app.image(input.url, AbortSignal.any([req.signal, AbortSignal.timeout(30000)]))
+        headers.set("Content-Type", image.type)
+        headers.set("Cache-Control", "no-store")
+        headers.set("Content-Security-Policy", "sandbox; default-src 'none'")
+        return new Response(new Uint8Array(image.body), { headers })
       }
       if (path === "/api/rpc" || path === "/api/insight") {
         const input = await this.body(req)
         const request = path === "/api/rpc"
           ? { type: "call" as const, method: input.method as string, params: input.params }
           : { type: "insight" as const, input }
-        const result = await this.client.request(request, { origin, signal: controller.signal, popup: session.context })
-        this.json(res, 200, { result })
-        return
+        server.timeout(req, 0)
+        const result = await this.client.request(request, { origin, signal: req.signal, popup: session.context })
+        return this.json(headers, 200, { result })
       }
-      res.writeHead(404).end()
-      return
+      return new Response(null, { status: 404, headers })
     }
     if (!["GET", "HEAD"].includes(req.method ?? "")) {
-      res.writeHead(405).end()
-      return
+      return new Response(null, { status: 405, headers })
     }
     if (path.startsWith("/insights/")) {
-      await this.serveInsightResource(path, req, res, origin)
-      return
+      return this.serveInsightResource(path, req, headers, origin)
     }
     const webRoot = this.webRoot()
     const relative = decodeURIComponent(path)
     const isAppRoute = relative === "/" || /^\/board\/[^/]+\/?$/.test(relative)
     if (!this.enabled && (isAppRoute || relative === "/index.html")) {
-      res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }).end("Web access is disabled. Enable it in the NewsNext desktop app.")
-      return
+      headers.set("Content-Type", "text/plain; charset=utf-8")
+      headers.set("Cache-Control", "no-store")
+      return new Response("Web access is disabled. Enable it in the NewsNext desktop app.", { status: 403, headers })
     }
     const target = resolve(webRoot, isAppRoute ? "./index.html" : `.${relative}`)
     if (!target.startsWith(resolve(webRoot) + sep)) {
-      res.writeHead(404).end()
-      return
+      return new Response(null, { status: 404, headers })
     }
-    try {
-      const body = await readFile(target)
-      const type = contentTypes[extname(target)] ?? "application/octet-stream"
-      res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self' chrome-extension: moz-extension:")
-      res.writeHead(200, { "Content-Type": type, "Cache-Control": extname(target) === ".html" ? "no-store" : "public, max-age=3600" })
-      res.end(req.method === "HEAD" ? undefined : body)
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT")
-        throw error
-      this.json(res, 404, { error: { message: "Web UI is not built; run bun run build:web" } })
-    }
+    const file = Bun.file(target)
+    if (!await file.exists()) return this.json(headers, 404, { error: { message: "Web UI is not built; run bun run build:web" } })
+    headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self' chrome-extension: moz-extension:")
+    headers.set("Content-Type", contentTypes[extname(target)] ?? "application/octet-stream")
+    headers.set("Cache-Control", extname(target) === ".html" ? "no-store" : "public, max-age=3600")
+    return new Response(req.method === "HEAD" ? null : file, { headers })
   }
 
   private webRoot(directory: "dist" | "public" = "dist"): string {
     return process.env.NEWSNEXT_WEB_DIST ?? fileURLToPath(new URL(import.meta.url.endsWith(".ts") ? `../../web/${directory}/` : "./web/", import.meta.url))
   }
 
-  private async serveInsightResource(path: string, req: IncomingMessage, res: ServerResponse, origin: string): Promise<void> {
+  private async serveInsightResource(path: string, req: Request, headers: Headers, origin: string): Promise<Response> {
     try {
       const resource = path.slice("/insights/".length)
       let file: string
@@ -545,20 +521,30 @@ export class WebServer {
       let body = await readBounded(file)
       const type = contentTypes[extname(file)] ?? "application/octet-stream"
       if (type === "text/html") {
-        let html = body.toString("utf8")
-        if (!/href=["'](?:\/insights\/|\.\.\/)newsnext\.css["']/.test(html)) html = html.replace(/(<head\b[^>]*>)/i, "$1<link rel=\"stylesheet\" href=\"/insights/newsnext.css\">")
+        let linked = false
+        const html = new HTMLRewriter()
+          .on("link[href]", { element: (element) => {
+            if (["/insights/newsnext.css", "../newsnext.css"].includes(element.getAttribute("href") ?? "")) linked = true
+          } })
+          .on("head", { element: (element) => {
+            element.onEndTag((tag) => {
+              if (!linked) tag.before("<link rel=\"stylesheet\" href=\"/insights/newsnext.css\">", { html: true })
+            })
+          } })
+          .transform(body.toString("utf8"))
         body = Buffer.from(html)
       }
-      res.setHeader("Access-Control-Allow-Origin", "*")
-      res.setHeader("Cache-Control", "no-store")
+      headers.set("Access-Control-Allow-Origin", "*")
+      headers.set("Cache-Control", "no-store")
       // WebKit does not match 'self' to HTTP assets in an opaque sandbox origin.
       // Name the validated resource origin explicitly without granting API access.
       const resources = `${origin}/insights/`
-      res.setHeader("Content-Security-Policy", `sandbox allow-scripts; default-src 'self' ${resources} data: blob:; script-src 'self' ${resources} 'unsafe-inline'; style-src 'self' ${resources} 'unsafe-inline'; connect-src 'none'`)
-      res.writeHead(200, { "Content-Type": `${type}${type.startsWith("text/") || type === "application/json" ? "; charset=utf-8" : ""}`, "Content-Length": body.length })
-      res.end(req.method === "HEAD" ? undefined : body)
+      headers.set("Content-Security-Policy", `sandbox allow-scripts; default-src 'self' ${resources} data: blob:; script-src 'self' ${resources} 'unsafe-inline'; style-src 'self' ${resources} 'unsafe-inline'; connect-src 'none'`)
+      headers.set("Content-Type", `${type}${type.startsWith("text/") || type === "application/json" ? "; charset=utf-8" : ""}`)
+      headers.set("Content-Length", String(body.length))
+      return new Response(req.method === "HEAD" ? null : body, { headers })
     } catch {
-      res.writeHead(404).end()
+      return new Response(null, { status: 404, headers })
     }
   }
 
@@ -573,11 +559,8 @@ export class WebServer {
     this.streams.clear()
     this.sessions.clear()
     this.tickets.clear()
-    for (const server of this.retiredServers) server.closeAllConnections()
+    await Promise.all([...this.retiredServers, ...(this.server ? [this.server] : [])].map(server => server.stop(true)))
     this.retiredServers.clear()
-    if (this.server?.listening) {
-      this.server.closeAllConnections()
-      await new Promise<void>(done => this.server!.close(() => done()))
-    }
+    this.server = undefined
   }
 }

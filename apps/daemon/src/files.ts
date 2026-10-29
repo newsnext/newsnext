@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto"
-import { readdir, readFile, realpath, stat } from "node:fs/promises"
+import { Buffer } from "node:buffer"
+import { readdir, realpath, stat } from "node:fs/promises"
 import { isAbsolute, relative, resolve, sep } from "node:path"
 
 export const validId = (value: string) => /^[\w-]+$/.test(value)
@@ -20,14 +20,15 @@ export async function safeFile(root: string, name: string) {
   return path
 }
 export async function readBounded(path: string, limit = 16 * 1024 * 1024) {
-  if ((await stat(path)).size > limit) throw new Error("File exceeds size limit")
-  const content = await readFile(path)
+  const file = Bun.file(path)
+  if ((await file.stat()).size > limit) throw new Error("File exceeds size limit")
+  const content = Buffer.from(await file.arrayBuffer())
   if (content.length > limit) throw new Error("File exceeds size limit")
   return content
 }
 export async function fileHash(path: string) {
   try {
-    return createHash("sha256").update(await readBounded(path, 64 * 1024 * 1024)).digest("hex")
+    return new Bun.CryptoHasher("sha256").update(await readBounded(path, 64 * 1024 * 1024)).digest("hex")
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null
     throw error

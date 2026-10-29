@@ -1,6 +1,4 @@
 import type { Config } from "../src/config.ts"
-import { spawn } from "node:child_process"
-import { once } from "node:events"
 import { mkdir, open } from "node:fs/promises"
 import { join } from "node:path"
 import process from "node:process"
@@ -20,39 +18,37 @@ export async function ensureDaemon(config: Config, daemonEntrypoint: string, ipc
   }
   await mkdir(config.logs, { recursive: true })
   const log = await open(join(config.logs, "startup.log"), "a")
-  const launch = async () => {
-    const child = spawn(process.execPath, launchArgs(config, ipcName), { detached: true, env: { ...process.env, NEWSNEXT_DEV_DAEMON_MODULE: daemonEntrypoint }, stdio: ["ignore", log.fd, log.fd], windowsHide: true })
-    const closed = new Promise<void>(resolve => child.once("close", () => resolve()))
+  const launch = () => {
+    const child = Bun.spawn([process.execPath, ...launchArgs(config, ipcName)], { detached: true, env: { ...process.env, NEWSNEXT_DEV_DAEMON_MODULE: daemonEntrypoint }, stdin: "ignore", stdout: log.fd, stderr: log.fd, windowsHide: true })
     child.unref()
-    await once(child, "spawn")
-    return { child, closed }
+    return child
   }
   try {
-    let candidate = await launch()
+    let candidate = launch()
     const started = Date.now()
     while (Date.now() - started < readyTimeoutMs) {
       try {
         const status = await rpcCall(config.endpoint, "status", {}, 500) as { pid: number }
-        if (status.pid !== candidate.child.pid) {
+        if (status.pid !== candidate.pid) {
           // A different caller won. Reap our candidate before its next lock
           // attempt can take ownership after that daemon shuts down.
-          candidate.child.kill()
-          await candidate.closed
+          candidate.kill()
+          await candidate.exited
         }
         return status
       } catch (error) {
         if (!["ENOENT", "ECONNREFUSED", "TIMEOUT"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error
       }
-      const { exitCode, signalCode } = candidate.child
+      const { exitCode, signalCode } = candidate
       if (exitCode === DAEMON_BUSY_EXIT_CODE) {
         // The owner may be starting or shutting down. Retry acquisition until
         // its endpoint appears or its database handle has closed.
-        await candidate.closed
-        candidate = await launch()
+        await candidate.exited
+        candidate = launch()
       } else if (exitCode !== null || signalCode !== null) {
         throw new Error(`Daemon exited during startup (code=${exitCode}, signal=${signalCode}); see ${join(config.logs, "startup.log")}`)
       }
-      await new Promise(resolve => setTimeout(resolve, 50))
+      await Bun.sleep(50)
     }
     throw new Error(`Daemon is still initializing; see ${join(config.logs, "startup.log")}`)
   } finally {

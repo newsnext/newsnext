@@ -151,12 +151,20 @@ const LiveWidgetCreatedResult = Type.Object({
 const boardCreateAction = defineActionContract({
   name: "board.create",
   kind: "mutation",
-  description: "Create a Board and optional configured LiveCards. Returns the created Board so callers can verify without a follow-up query.",
+  description: "Create a Board and optional configured LiveCards in input order. Returns the created Board so callers can verify without a follow-up query.",
   params: Type.Object({
     ...BoardConfigurationParams.properties,
     liveCards: Type.Optional(Type.Array(LiveCardCreationParams)),
     name: Identifier,
   }, { additionalProperties: false }),
+  result: BoardCreatedResult,
+})
+
+const boardImportOpmlAction = defineActionContract({
+  name: "board.importOpml",
+  kind: "mutation",
+  description: "Import OPML XML into a new Board with RSS LiveCards. The daemon parses and validates the document, deduplicates feed URLs and creates the Board atomically. Requires the configured rss:feed Feed. Returns the created Board.",
+  params: Type.Object({ xml: Type.String({ minLength: 1 }) }, { additionalProperties: false }),
   result: BoardCreatedResult,
 })
 
@@ -504,6 +512,7 @@ function typedArrayResult<Result extends unknown[]>() {
 
 export const applicationActionContracts = [
   boardCreateAction,
+  boardImportOpmlAction,
   boardUpdateAction,
   boardDeleteAction,
   nowLayerSetManualOrderAction,

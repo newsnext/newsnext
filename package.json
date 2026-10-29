@@ -45,7 +45,7 @@
     }
   },
   "engines": {
-    "bun": ">=1.4.0"
+    "bun": ">=1.4.4"
   },
   "scripts": {
     "dev": "bun run --bun concurrently --kill-others --names web,desktop --prefix-colors cyan,magenta \"bun run dev:web\" \"bun run dev:desktop\"",
@@ -78,7 +78,6 @@
     "@newsnext/source-engine": "workspace:*",
     "@newsnext/tsconfigs": "workspace:*",
     "@types/bun": "^1.4.3",
-    "@types/node": "catalog:",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "bumpp": "^12.3.0",

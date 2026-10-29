@@ -21,6 +21,16 @@ function withTarget(data = createData()): ApplicationData {
 }
 
 describe("application mutations", () => {
+  it("preserves the input order when creating a Board with LiveCards", () => {
+    let sequence = 0
+    const urls = ["https://example.com/first", "https://example.com/second"]
+    const created = createBoardMutation(createData(), {
+      name: "Imported",
+      liveCards: urls.map(url => ({ feedId: "rss:feed", source: { color: "orange" as const, title: "RSS" }, patch: { params: { url } } })),
+    }, { ...dependencies, createId: () => `new-${sequence++}` }).data
+    expect(getApplicationBoards(created).at(-1)?.nowLayer.liveCards.map(card => card.patch.params?.url)).toEqual(urls)
+  })
+
   it("persists creation defaults separately from overrides and invalidates them when parameters change", () => {
     const initialMetadata = { title: [{ name: "Alice" }], description: "Discovered profile" }
     const created = createLiveCardMutation(createData(), {

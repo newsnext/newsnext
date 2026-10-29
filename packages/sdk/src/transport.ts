@@ -1,5 +1,4 @@
 import type { CallOptions, ClientOptions } from "./types.js"
-import { spawn } from "node:child_process"
 import process from "node:process"
 import { NewsNextError, parseFrame, prepareRequest } from "./protocol.js"
 
@@ -10,30 +9,28 @@ export async function* stream<T>(client: ClientOptions, request: object, options
   signal?.throwIfAborted()
   const { payload: { timeoutMs }, serialized: input } = prepareRequest(request, options.timeoutMs ?? client.timeoutMs)
   const command = client.command ?? ["newsnext"]
-  const child = spawn(command[0], [...command.slice(1), "__sdk"], {
+  const child = Bun.spawn([...command, "__sdk"], {
     cwd: client.cwd,
-    stdio: ["pipe", "pipe", "pipe"],
+    stdin: new TextEncoder().encode(input),
+    stdout: "pipe",
+    stderr: "pipe",
     detached: process.platform !== "win32",
     windowsHide: true,
   })
   let stderr = ""
   let failure: Error | undefined
-  let closed = false
-  const completion = new Promise<number | null>((resolve) => {
-    child.on("error", (error) => {
-      failure ??= error
-    })
-    child.on("close", (code) => {
-      closed = true
-      resolve(code)
-    })
+  const completion = child.exited
+  const diagnostics = (async () => {
+    for await (const data of child.stderr.pipeThrough(new TextDecoderStream())) stderr = (stderr + data).slice(-8192)
+  })().catch((error) => {
+    failure ??= error
   })
   const kill = (): void => {
-    if (closed || !child.pid) return
     try {
+      // Kill descendants too, including those holding pipes after the CLI exits.
       if (process.platform !== "win32") process.kill(-child.pid, "SIGKILL")
       else child.kill("SIGKILL")
-    } catch { /* The child may have exited between the check and the signal. */ }
+    } catch { /* The process group may already have exited. */ }
   }
   const abort = (): void => {
     failure = new NewsNextError("ABORTED", "NewsNext request was aborted")
@@ -41,14 +38,6 @@ export async function* stream<T>(client: ClientOptions, request: object, options
   }
   signal?.addEventListener("abort", abort, { once: true })
   if (signal?.aborted) abort()
-  child.stderr.setEncoding("utf8")
-  child.stderr.on("data", (data: string) => {
-    stderr = (stderr + data).slice(-8192)
-  })
-  child.stdin.on("error", (error) => {
-    failure ??= error
-  })
-  child.stdin.end(input)
   const timer = setTimeout(() => {
     failure = new NewsNextError("TIMEOUT", "Timed out waiting for NewsNext CLI output")
     kill()
@@ -56,11 +45,10 @@ export async function* stream<T>(client: ClientOptions, request: object, options
   timer.unref()
   let ended = false
   try {
-    child.stdout.setEncoding("utf8")
     let pending = ""
-    for await (const chunk of child.stdout) {
+    for await (const chunk of child.stdout.pipeThrough(new TextDecoderStream())) {
       timer.refresh()
-      pending += String(chunk)
+      pending += chunk
       let newline = pending.indexOf("\n")
       while (newline >= 0) {
         if (failure) throw failure
@@ -83,6 +71,7 @@ export async function* stream<T>(client: ClientOptions, request: object, options
       if (pending.length > MAX_FRAME_LENGTH) throw new NewsNextError("SDK_PROTOCOL_ERROR", "CLI frame exceeds 64 MiB")
     }
     const code = await completion
+    await diagnostics
     if (failure) throw failure
     if (code !== 0) throw new NewsNextError("CLI_EXIT", `NewsNext exited with code ${code}: ${stderr.trim()}`)
     if (!ended || pending.length) throw new NewsNextError("SDK_PROTOCOL_ERROR", "CLI stream ended without a complete terminal frame")
@@ -92,6 +81,6 @@ export async function* stream<T>(client: ClientOptions, request: object, options
     clearTimeout(timer)
     signal?.removeEventListener("abort", abort)
     kill()
-    await completion
+    await Promise.all([completion, diagnostics])
   }
 }

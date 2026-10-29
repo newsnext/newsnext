@@ -1,6 +1,5 @@
 import type { Config } from "./config.ts"
 import { Database } from "bun:sqlite"
-import { spawn } from "node:child_process"
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { mkdir, open } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
@@ -62,7 +61,7 @@ export async function ensureDesktop(config: Config, entrypoint: string, mode: "b
     await mkdir(config.logs, { recursive: true })
     const log = await open(join(config.logs, "desktop.log"), "a")
     try {
-      const child = spawn(launcher, [], {
+      const child = Bun.spawn([launcher], {
         cwd: dirname(launcher),
         detached: true,
         env: {
@@ -74,13 +73,11 @@ export async function ensureDesktop(config: Config, entrypoint: string, mode: "b
           NEWSNEXT_DESKTOP_ENDPOINT: config.endpoint,
           NEWSNEXT_DESKTOP_READONLY: config.readonly ? "1" : "0",
         },
-        stdio: ["ignore", log.fd, log.fd],
+        stdin: "ignore",
+        stdout: log.fd,
+        stderr: log.fd,
       })
       child.unref()
-      await new Promise<void>((resolve, reject) => {
-        child.once("spawn", resolve)
-        child.once("error", reject)
-      })
       while (Date.now() < deadline) {
         if (await connect()) return true
         if (child.exitCode !== null && child.exitCode !== 0)

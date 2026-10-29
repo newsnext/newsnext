@@ -148,7 +148,7 @@ return { execution: result.execution, itemCount: result.data.length, sample: res
 ```
 
 Local JSON and JavaScript use this same validation path; no registry build is
-needed. JavaScript loads directly as ESM in the Bun 1.4.0+ module host, while `ctx.fetch` uses
+needed. Source helper functions run on Bun; `md5(text)` returns its hexadecimal digest synchronously using Bun's native implementation. JavaScript loads directly as ESM in the Bun 1.4.4+ module host, while `ctx.fetch` uses
 the card's bound browser session and `ctx.updateSecrets` updates its browser-scoped secret store.
 Local JavaScript callbacks may opt into host-side networking per request:
 

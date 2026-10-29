@@ -32,7 +32,7 @@ export async function stopDaemon(endpoint: string, timeoutMs = 60000) {
       socket.once("error", () => resolve(false))
     })
     if (!available) return
-    await new Promise(resolve => setTimeout(resolve, 25))
+    await Bun.sleep(25)
   }
   throw new Error("Daemon did not stop")
 }

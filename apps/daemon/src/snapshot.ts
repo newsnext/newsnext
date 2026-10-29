@@ -1,5 +1,4 @@
-import { createHash } from "node:crypto"
-import { constants, createReadStream } from "node:fs"
+import { constants } from "node:fs"
 import { copyFile, link, mkdir, mkdtemp, realpath, rm, stat } from "node:fs/promises"
 import { basename, dirname, join, resolve } from "node:path"
 import { cachePath } from "./database/paths.ts"
@@ -11,8 +10,8 @@ async function hash(path: string): Promise<string | null> {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null
     throw error
   }
-  const digest = createHash("sha256")
-  for await (const chunk of createReadStream(path)) digest.update(chunk)
+  const digest = new Bun.CryptoHasher("sha256")
+  for await (const chunk of Bun.file(path).stream()) digest.update(chunk)
   return digest.digest("hex")
 }
 export async function snapshotDatabase(source: string, target: string) {
