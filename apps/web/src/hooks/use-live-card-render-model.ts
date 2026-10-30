@@ -1,6 +1,5 @@
 import type { LiveCardViewModel, NewsItem } from "@/typings/feed"
 import { applyFeedDescriptor, applyFeedMetadata } from "@/lib/feed"
-import { useFeedDescriptor } from "./use-feed-descriptor"
 import { useFeedQuery } from "./use-feed-query"
 import { useI18n } from "./use-i18n"
 
@@ -20,22 +19,16 @@ export function useLiveCardRenderModel({ cardId, feed }: UseLiveCardRenderModelO
     cardId,
     params: feed.paramsValue,
   })
-  const { descriptor, descriptorError, isDescriptorPending } = useFeedDescriptor(
-    feed.feedId,
-    { enabled: cardId !== undefined },
-  )
-  const feedDescriptor = query.result?.feed ?? descriptor
+  const feedDescriptor = query.definition ?? query.result?.feed
   const resolvedFeed = feedDescriptor ? applyFeedDescriptor(feed, feedDescriptor, query.result?.feed.metadata) : feed
-  const displayFeed = applyFeedMetadata(resolvedFeed, query.result?.metadata)
-  // A removed definition is an error: retained items must not outlive the
-  // executable Feed definition that gives them meaning.
-  const isDefinitionMissing = cardId !== undefined
-    && !isDescriptorPending
-    && descriptorError !== undefined
+  // Search already has a resolved summary; retain it until full content arrives.
+  const retainedMetadata = !query.result && feed.version > 0 && feedDescriptor?.version === feed.version ? feed.feedMetadata : undefined
+  const displayFeed = applyFeedMetadata(resolvedFeed, query.result?.metadata ?? retainedMetadata)
+  const isDefinitionMissing = query.isDefinitionMissing
   const hasPreviousData = query.result !== undefined
   const isBrowserUnavailable = !isDefinitionMissing && ["BROWSER_DISCONNECTED", "BROWSER_NOT_SELECTED", "BROWSER_CHANGED"].includes(query.errorCode ?? "")
   const feedErrorMessage = isDefinitionMissing
-    ? t("loadFeedFailedWithError", { error: descriptorError.message || feed.feedId })
+    ? t("feedDefinitionUnavailable")
     : isBrowserUnavailable
       ? t("feedBrowserUnavailable")
       : query.isError
@@ -46,8 +39,10 @@ export function useLiveCardRenderModel({ cardId, feed }: UseLiveCardRenderModelO
 
   return {
     feed: displayFeed,
-    items: isDefinitionMissing ? EMPTY_ITEMS : query.result?.items ?? EMPTY_ITEMS,
+    items: query.result?.items ?? EMPTY_ITEMS,
     historyParams: query.historyParams,
+    historyVersion: query.historyVersion,
+    isDefinitionMissing,
     isContentFetching: !isDefinitionMissing && query.isLoading,
     feedErrorMessage,
     feedLoginUrl: isDefinitionMissing ? undefined : query.loginUrl,

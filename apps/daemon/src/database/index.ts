@@ -71,6 +71,10 @@ export class Database {
     return result
   }
 
+  cardSnapshotMetadata(cardIds: string[]) {
+    return this.readers.request("cardSnapshotMetadata", cardIds)
+  }
+
   async putCache(namespace: string, entries: { key: string, value: Json }[], ttlMs?: number, createdAt = Date.now()) {
     if (!this.writer) throw new Error("Cache database is read-only or unavailable")
     return this.writer.request("putCache", namespace, entries, ttlMs, createdAt)

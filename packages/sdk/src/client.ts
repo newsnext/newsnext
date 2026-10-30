@@ -1,6 +1,7 @@
 import type { AllActionContract } from "./action/index.js"
 import type { ActionDescriptor, ActionInput, ActionName, ActionResult, FetchInput, FetchResult, RunInput, RunResult } from "./actions.js"
-import type { ActionOptions, CacheEntry, CacheGetQuery, CachePutQuery, CallOptions, CompareQuery, Comparison, Dataset, DatasetPage, DatasetQuery, ExportQuery, HistoryLatestQuery, HistorySearchPage, HistorySearchQuery, HistoryTime, JsonObject, JsonValue, LiveCardDataQuery, LiveCardDataResult, LiveWidgetDataQuery, LiveWidgetDataResult, LiveWidgetSnapshotResult, Observation, ObservationPage, ObservationQuery, ObservationResult, PluginActionDescriptor, PluginDescriptor, StandaloneActionDescriptor, Status } from "./types.js"
+import type { LiveCardReadResult } from "./models/live-card.js"
+import type { ActionOptions, CacheEntry, CacheGetQuery, CachePutQuery, CallOptions, CompareQuery, Comparison, Dataset, DatasetPage, DatasetQuery, ExportQuery, HistoryLatestQuery, HistorySearchPage, HistorySearchQuery, HistoryTime, JsonObject, JsonValue, LiveCardDataQuery, LiveWidgetDataQuery, LiveWidgetDataResult, LiveWidgetSnapshotResult, Observation, ObservationPage, ObservationQuery, ObservationResult, PluginActionDescriptor, PluginDescriptor, StandaloneActionDescriptor, Status } from "./types.js"
 import { FEED_REQUEST_TIMEOUT_MS } from "@newsnext/shared/constants"
 import { createActionsClient } from "./action/client.js"
 import { DEFAULT_TIMEOUT_MS, historyTime, NewsNextError, timeRange } from "./protocol.js"
@@ -103,7 +104,7 @@ export class NewsNextClient {
 
   readonly liveCards = {
     /** Load a saved LiveCard through the daemon with Feed snapshot protection. */
-    data: (query: LiveCardDataQuery, options: ActionOptions = {}): Promise<LiveCardDataResult> =>
+    data: (query: LiveCardDataQuery, options: ActionOptions = {}): Promise<LiveCardReadResult> =>
       this.executeAction("liveCard.load", query, options),
   }
 

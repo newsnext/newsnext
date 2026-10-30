@@ -1,6 +1,7 @@
 import type { SchemaObject, ValidateFunction } from "ajv"
 import type { JsonObject } from "./identity.ts"
 import { actionManifestSchema, insightManifestSchema, pluginManifestSchema } from "@newsnext/sdk/schemas"
+import { LRUCache } from "@newsnext/shared/memory-cache"
 import addFormats from "ajv-formats"
 import { Ajv2020 } from "ajv/dist/2020.js"
 import { invalid } from "./errors.ts"
@@ -8,7 +9,7 @@ import { invalid } from "./errors.ts"
 const ajv = new Ajv2020({ allErrors: true, strict: false, validateFormats: true })
 addFormats.default(ajv)
 const manifests = { action: actionManifestSchema, insight: insightManifestSchema, plugin: pluginManifestSchema }
-const validators = new Map<string, ValidateFunction>()
+const validators = new LRUCache<string, ValidateFunction>({ max: 256, dispose: validator => ajv.removeSchema(validator.schema) })
 export const str = { type: "string", minLength: 1 }
 export const uint = { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER }
 export const strings = { type: "array", items: str }

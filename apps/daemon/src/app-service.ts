@@ -1,7 +1,8 @@
 import type { ApplicationActionContext } from "@newsnext/application/actions/application-actions"
+import type { LiveCardSnapshotMetadata } from "@newsnext/application/feed/live-cards"
 import type { WebAccessSettings, WebAccessUpdate, WebPortCheck } from "@newsnext/application/web-settings"
 import type { Workspace, WorkspaceLiveCard } from "@newsnext/internal-contracts/native-protocol"
-import type { ApplicationData, ConnectedFetchInput, FeedFetchResult, FeedLoadResponse, ResolvedRadarSuggestion, RunDeveloperFeedInput, RunDeveloperFeedOutput } from "@newsnext/sdk/models"
+import type { ApplicationData, ConnectedFetchInput, FeedDescriptor, FeedFetchResult, FeedLoadResponse, LiveCardReadResult, LiveCardSummary, ResolvedRadarSuggestion, RunDeveloperFeedInput, RunDeveloperFeedOutput } from "@newsnext/sdk/models"
 import type { FeedLoaderContext } from "@newsnext/sdk/source"
 import type { RuntimeFeed } from "@newsnext/source-engine/types"
 import type { Application } from "./application.ts"
@@ -14,6 +15,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { applicationActionDefinitions } from "@newsnext/application/actions/application-actions"
 import { createInitialApplicationData, ensureApplicationDataIntegrity } from "@newsnext/application/application/index"
+import { createLiveCardSummary } from "@newsnext/application/feed/live-cards"
 import { toFeedLoadResult } from "@newsnext/application/feed/load-result"
 import { createRadarMatcher } from "@newsnext/application/radar/matcher"
 import { normalizeApplicationData } from "@newsnext/application/settings/persisted-data"
@@ -22,7 +24,7 @@ import { actionContracts } from "@newsnext/sdk/actions"
 import { FeedLoginRequiredError } from "@newsnext/sdk/source"
 import { FEED_REQUEST_PROTECTION_MS } from "@newsnext/shared/constants"
 import { assertNetworkCapability, createFeedFetch, resolveFeedMetadata } from "@newsnext/source-engine/core"
-import { normalizeFeedParams } from "@newsnext/source-engine/request"
+import { FeedRuntimeError, normalizeFeedParams, parseFeedId, toFeedDescriptor } from "@newsnext/source-engine/request"
 import { resolveSource } from "@newsnext/source-engine/source"
 import Value from "typebox/value"
 import { DAEMON_VERSION } from "./config.ts"
@@ -44,6 +46,14 @@ interface State {
 }
 const APPLICATION_KEY = "newsnext-application-data"
 const SETTINGS_KEY = "newsnext-settings"
+
+function compatibleCardSnapshot<T extends LiveCardSnapshotMetadata>(snapshot: T | undefined, feedId: string, definition: FeedDescriptor | null, params?: Record<string, unknown>): T | null {
+  if (!snapshot || snapshot.result.feed.id !== feedId || (definition && snapshot.result.feed.version !== definition.version)) return null
+  // Without a live definition, the snapshot's schema still protects stream identity.
+  const normalized = normalizeFeedParams(definition ?? snapshot.result.feed, params)
+  return fingerprint("params", snapshot.params as Json) === fingerprint("params", normalized as Json) ? snapshot : null
+}
+
 export class AppService extends EventEmitter {
   issueEmbed?: (context: {
     browserId: string
@@ -61,6 +71,7 @@ export class AppService extends EventEmitter {
   private state!: State
   private queue: Promise<unknown> = Promise.resolve()
   private catalog: FeedCatalog = {}
+  private catalogRevisions = new Map<string, string>()
   private feedCatalog = createFeedCatalog(() => this.catalog)
   private loads = new Map<string, { promise: Promise<FeedLoadResponse>, browser: BrowserLease }>()
   private controllers = new Map<string, AbortController>()
@@ -160,6 +171,16 @@ export class AppService extends EventEmitter {
     return card
   }
 
+  hasFeed(feedId: string): boolean {
+    return this.catalog[feedId] !== undefined
+  }
+
+  private readFeedDefinition(feedId: string): FeedDescriptor | null {
+    parseFeedId(feedId)
+    const feed = this.catalog[feedId]
+    return feed ? toFeedDescriptor(feedId, feed) : null
+  }
+
   values(): Record<string, unknown> {
     return { [APPLICATION_KEY]: this.state.data, [SETTINGS_KEY]: this.state.settings }
   }
@@ -200,6 +221,7 @@ export class AppService extends EventEmitter {
   async refreshFeeds(): Promise<void> {
     // Standalone and plugin Sources share discovery and callback execution.
     const feeds: FeedCatalog = {}
+    const revisions = new Map<string, string>()
     for (const [sourceId, local] of this.application.catalog.sources) {
       try {
         let definition: unknown = local.wire.source
@@ -212,13 +234,18 @@ export class AppService extends EventEmitter {
         for (const [key, feed] of Object.entries(resolveSource(sourceId, definition).feeds)) {
           const id = `${sourceId}:${key}`
           feeds[id] = requiresSession?.(key) ? { ...feed, loader: this.application.localSources.createLocalFeedLoader(id, local.revision, feed.loader) } : feed
+          revisions.set(id, local.revision)
         }
       } catch (error) {
         this.application.logs.write("warn", "newsnext::sources", String(error))
       }
     }
+    const restored = Object.keys(feeds).filter(feedId => !this.hasFeed(feedId))
+    const changed = [...new Set([...this.catalogRevisions.keys(), ...revisions.keys()])].filter(feedId => this.catalogRevisions.get(feedId) !== revisions.get(feedId))
     this.catalog = feeds
-    this.emit("event", { name: "source.catalogChanged", payload: {} })
+    this.catalogRevisions = revisions
+    this.emit("feedsChanged", restored)
+    if (changed.length) this.emit("event", { name: "source.catalogChanged", payload: { feedIds: changed } })
   }
 
   async fetch(request: Request, signal: AbortSignal, browser = this.application.browsers.capture()): Promise<Response> {
@@ -309,8 +336,9 @@ export class AppService extends EventEmitter {
   }
 
   async load(feedId: string, params: Record<string, unknown> = {}, requestId?: string, outerSignal?: AbortSignal, browser = this.application.browsers.capture()): Promise<FeedLoadResponse> {
+    const revision = this.catalogRevisions.get(feedId) ?? null
     const request = await this.feedCatalog.prepareFeedRequest(feedId, params)
-    const key = fingerprint("feed-result", [feedId, request.feed.version, request.params, browser.id ?? "daemon", browser.revision, this.generation])
+    const key = fingerprint("feed-result", [feedId, request.feed.version, revision, request.params, browser.id ?? "daemon", browser.revision, this.generation])
     const cached = (await this.application.database.getCache("app-feed", [key])).entries[key]?.value as unknown as { response: FeedLoadResponse, browserUsed: boolean } | undefined
     if (cached && Date.now() - cached.response.fetchedAt < FEED_REQUEST_PROTECTION_MS) {
       browser.used = cached.browserUsed
@@ -350,21 +378,26 @@ export class AppService extends EventEmitter {
     }
   }
 
-  async loadCard(cardId: string, snapshotOnly: boolean, signal?: AbortSignal, retain = true): Promise<FeedLoadResponse | null> {
+  async readCardSnapshot(cardId: string): Promise<LiveCardReadResult> {
+    const cached = (await this.application.database.getCache("app-card", [cardId])).entries[cardId]?.value as unknown as FeedLoadResponse | undefined
     const card = this.card(cardId)
-    if (snapshotOnly) {
-      const cached = (await this.application.database.getCache("app-card", [cardId])).entries[cardId]?.value as unknown as FeedLoadResponse | undefined
-      if (!cached || cached.result.feed.id !== card.feedId)
-        return null
-      const current = await this.feedCatalog.prepareFeedRequest(card.feedId, (card.patch as {
-        params?: Record<string, unknown>
-      }).params)
-      return cached.result.feed.version === current.feed.version && fingerprint("params", cached.params as Json) === fingerprint("params", current.params as Json) ? cached : null
+    const definition = this.readFeedDefinition(card.feedId)
+    return {
+      definition,
+      snapshot: compatibleCardSnapshot(cached, card.feedId, definition, record(card.patch).params as Record<string, unknown> | undefined),
+      checkedAt: Date.now(),
     }
+  }
+
+  async loadCard(cardId: string, signal?: AbortSignal, retain = true): Promise<LiveCardReadResult & { snapshot: FeedLoadResponse }> {
+    const card = this.card(cardId)
+    const revision = this.catalogRevisions.get(card.feedId)
     const browser = this.application.browsers.capture()
     const response = await this.load(card.feedId, (card.patch as {
       params?: Record<string, unknown>
     }).params, undefined, signal, browser)
+    if (this.hasFeed(card.feedId) && (this.catalog[card.feedId]!.version !== response.result.feed.version || this.catalogRevisions.get(card.feedId) !== revision))
+      throw new AppError("ABORTED", "The Feed definition changed while its LiveCard was loading")
     const current = this.card(cardId)
     if (current.historyScopeId !== card.historyScopeId || current.feedId !== card.feedId || current.createdAt !== card.createdAt || fingerprint("params", record(current.patch).params ?? {}) !== fingerprint("params", record(card.patch).params ?? {}))
       throw new AppError("ABORTED", "The LiveCard changed while its Feed was loading")
@@ -376,12 +409,44 @@ export class AppService extends EventEmitter {
         await this.application.database.retain(card.historyScopeId, response as unknown as Parameters<typeof this.application.database.retain>[1])
     }
     if (browser.used) this.application.browsers.assertCurrent(browser)
-    this.emit("event", { name: "liveCard.changed", payload: { cardId, response } })
-    return response
+    const definition = this.readFeedDefinition(card.feedId)
+    if (definition && (definition.version !== response.result.feed.version || this.catalogRevisions.get(card.feedId) !== revision))
+      throw new AppError("ABORTED", "The Feed definition changed while its LiveCard was loading")
+    const state = { definition, snapshot: response, checkedAt: Date.now() }
+    this.emit("event", { name: "liveCard.changed", payload: { cardId, state } })
+    return state
+  }
+
+  async readCardSummaries(cardIds: string[]): Promise<LiveCardSummary[]> {
+    const descriptors = new Map<string, FeedDescriptor | null>()
+    const cards = cardIds.flatMap((cardId) => {
+      const card = this.state.data.liveCards[cardId]
+      return card ? [{ cardId, ...card }] : []
+    })
+    const snapshots = new Map<string, LiveCardSnapshotMetadata>()
+    // The cache repository accepts at most 100 keys per read.
+    for (let offset = 0; offset < cards.length; offset += 100) {
+      const entries = await this.application.database.cardSnapshotMetadata(cards.slice(offset, offset + 100).map(card => card.cardId))
+      for (const { cardId, snapshot } of entries) snapshots.set(cardId, snapshot)
+    }
+    for (const feedId of new Set(cards.map(card => card.feedId))) {
+      descriptors.set(feedId, this.readFeedDefinition(feedId))
+    }
+    return cards.map((card) => {
+      const definition = descriptors.get(card.feedId) ?? null
+      let snapshot: LiveCardSnapshotMetadata | null = null
+      try {
+        snapshot = compatibleCardSnapshot(snapshots.get(card.cardId), card.feedId, definition, card.patch.params)
+      } catch (error) {
+        // Invalid parameters must not prevent other cards from appearing in search.
+        if (!(error instanceof FeedRuntimeError) || error.code !== "INVALID_PARAMS") throw error
+      }
+      return createLiveCardSummary(card, { definition, snapshot, checkedAt: Date.now() })
+    })
   }
 
   actionDescriptors(): unknown[] {
-    const supported = new Set<string>([...applicationActionDefinitions.map(action => action.name), "board.importOpml", "developer.fetch", "developer.runFeed", "feed.load", "feed.cancel", "liveCard.load", "liveCard.readSnapshot", "daemon.getStatus", "daemon.getInsights", "daemon.getLogs", "daemon.setLogLevel"])
+    const supported = new Set<string>([...applicationActionDefinitions.map(action => action.name), "board.importOpml", "developer.fetch", "developer.runFeed", "feed.load", "feed.cancel", "liveCard.load", "liveCard.readSnapshot", "liveCard.readSummaries", "daemon.getStatus", "daemon.getInsights", "daemon.getLogs", "daemon.setLogLevel"])
     return Object.values(actionContracts).filter(contract => supported.has(contract.name)).map(({ name, description, kind, params, result }) => ({ name, description, kind, inputSchema: params, outputSchema: result }))
   }
 
@@ -408,8 +473,12 @@ export class AppService extends EventEmitter {
       }
       case "developer.fetch": return this.developerFetch(value as unknown as ConnectedFetchInput, signal)
       case "developer.runFeed": return this.runFeed(value as unknown as RunDeveloperFeedInput, signal)
-      case "liveCard.load": return this.loadCard(String(value.cardId), false, signal)
-      case "liveCard.readSnapshot": return this.loadCard(String(value.cardId), true, signal)
+      case "liveCard.load": {
+        const cardId = String(value.cardId)
+        return this.hasFeed(this.card(cardId).feedId) ? this.loadCard(cardId, signal) : this.readCardSnapshot(cardId)
+      }
+      case "liveCard.readSnapshot": return this.readCardSnapshot(String(value.cardId))
+      case "liveCard.readSummaries": return this.readCardSummaries(value.cardIds as string[])
       case "feed.load": return this.load(String(value.feedId), value.params as Record<string, unknown> | undefined, value.requestId as string | undefined, signal)
       case "feed.cancel":
         this.controllers.get(String(value.requestId))?.abort()

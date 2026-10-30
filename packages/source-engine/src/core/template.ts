@@ -2,6 +2,7 @@ import type { FeedTemplateVars } from "@newsnext/sdk/models"
 import type { CompiledInterpolation } from "./interpolation"
 import type { FeedTemplateSlot } from "./template-policy"
 import type { CompiledTemplateValue } from "./template-tree"
+import { LRUCache } from "@newsnext/shared/memory-cache"
 import { compileInterpolation } from "./interpolation"
 import { feedTemplatePaths } from "./template-policy"
 import { compileTemplateTree } from "./template-tree"
@@ -32,7 +33,7 @@ export interface FeedTemplateCompileOptions {
 }
 
 const CACHE_LIMIT = 256
-const reportedTemplateErrors = new Map<string, true>()
+const reportedTemplateErrors = new LRUCache<string, true>({ max: CACHE_LIMIT })
 
 export class TemplateValidationError extends Error {
   location: string
@@ -64,12 +65,12 @@ export function reportTemplateError(error: unknown): void {
     : String(error)
   if (reportedTemplateErrors.has(key)) return
 
-  setCached(reportedTemplateErrors, key, true)
+  reportedTemplateErrors.set(key, true)
   console.error("Feed template failed", error)
 }
 
-const feedTemplatePrograms = new Map<string, CompiledInterpolation>()
-const feedTemplateBindings = new Map<string, CompiledFeedTemplate>()
+const feedTemplatePrograms = new LRUCache<string, CompiledInterpolation>({ max: CACHE_LIMIT })
+const feedTemplateBindings = new LRUCache<string, CompiledFeedTemplate>({ max: CACHE_LIMIT })
 
 export { isTemplate } from "./template-tree"
 
@@ -97,7 +98,7 @@ export function compileFeedTemplate(
     },
     slot,
   } satisfies CompiledFeedTemplate)
-  setCached(feedTemplateBindings, bindingKey, compiled)
+  feedTemplateBindings.set(bindingKey, compiled)
   return compiled
 }
 
@@ -116,7 +117,7 @@ export function getFeedTemplateProgram(template: string, options: FeedTemplateCo
   if (cached) return cached
   try {
     const program = compileInterpolation(template, output === "html", feedTemplatePaths[slot])
-    setCached(feedTemplatePrograms, key, program)
+    feedTemplatePrograms.set(key, program)
     return program
   } catch (error) {
     throw new TemplateValidationError(location, error)
@@ -133,14 +134,4 @@ export function createFeedTemplateScope(
       vars: vars ?? {},
     },
   }
-}
-
-function setCached<T>(cache: Map<string, T>, key: string, value: T): void {
-  if (cache.size >= CACHE_LIMIT) {
-    const oldestKey = cache.keys().next().value
-    if (oldestKey !== undefined) {
-      cache.delete(oldestKey)
-    }
-  }
-  cache.set(key, value)
 }

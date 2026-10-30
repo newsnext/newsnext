@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { calculateSymmetricImageScale, findSymmetricVerticalInset } from "./normalize-semantic-image"
+
+const loadProxyImage = vi.hoisted(() => vi.fn())
+vi.mock("../image", () => ({ loadProxyImage }))
 
 describe("semantic image normalization", () => {
   it("finds symmetric transparent vertical padding", () => {
@@ -32,5 +35,67 @@ describe("semantic image normalization", () => {
     pixels[3] = 16
 
     expect(findSymmetricVerticalInset(pixels, 2, 2)).toBeUndefined()
+  })
+})
+
+describe("semantic image analysis cache", () => {
+  let getSemanticImageScale: typeof import("./normalize-semantic-image").getSemanticImageScale
+  let pixels: Uint8ClampedArray
+  const close = vi.fn()
+
+  beforeEach(async () => {
+    vi.resetModules()
+    getSemanticImageScale = (await import("./normalize-semantic-image")).getSemanticImageScale
+    pixels = new Uint8ClampedArray(4 * 16 * 4)
+    pixels[(4 * 4 + 1) * 4 + 3] = 255
+    pixels[(11 * 4 + 1) * 4 + 3] = 255
+    loadProxyImage.mockResolvedValue(new Blob(["image"], { type: "image/png" }))
+    vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue({ width: 4, height: 16, close }))
+    vi.stubGlobal("document", { createElement: () => ({
+      getContext: () => ({ drawImage: vi.fn(), getImageData: () => ({ data: pixels }) }),
+    }) })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.resetAllMocks()
+  })
+
+  it("shares concurrent analysis and reuses the result for the same Feed", async () => {
+    const first = getSemanticImageScale("https://example.com/first.png", "feed")
+    const second = getSemanticImageScale("https://example.com/second.png", "feed")
+    expect(await Promise.all([first, second])).toEqual([1.75, 1.75])
+    expect(await getSemanticImageScale("https://example.com/third.png", "feed")).toBe(1.75)
+    expect(loadProxyImage).toHaveBeenCalledOnce()
+    expect(close).toHaveBeenCalledOnce()
+  })
+
+  it("caches successful analysis that needs no scaling", async () => {
+    pixels.fill(0)
+    expect(await getSemanticImageScale("https://example.com/image.png", "feed")).toBeUndefined()
+    expect(await getSemanticImageScale("https://example.com/image.png", "feed")).toBeUndefined()
+    expect(loadProxyImage).toHaveBeenCalledOnce()
+  })
+
+  it("retries after an analysis failure", async () => {
+    loadProxyImage.mockRejectedValueOnce(new Error("Image unavailable"))
+    await expect(getSemanticImageScale("https://example.com/image.png", "feed")).rejects.toThrow("Image unavailable")
+    expect(await getSemanticImageScale("https://example.com/image.png", "feed")).toBe(1.75)
+    expect(loadProxyImage).toHaveBeenCalledTimes(2)
+  })
+
+  it("lets an evicted analysis finish without restoring it to the cache", async () => {
+    let release!: (blob: Blob) => void
+    loadProxyImage.mockReturnValueOnce(new Promise((resolve) => {
+      release = resolve
+    }))
+    const pending = getSemanticImageScale("https://example.com/first.png", "first")
+    for (let index = 0; index < 64; index++) {
+      await getSemanticImageScale(`https://example.com/${index}.png`, `feed-${index}`)
+    }
+    release(new Blob(["image"], { type: "image/png" }))
+    expect(await pending).toBe(1.75)
+    expect(await getSemanticImageScale("https://example.com/first.png", "first")).toBe(1.75)
+    expect(loadProxyImage).toHaveBeenCalledTimes(66)
   })
 })

@@ -240,6 +240,7 @@ export const en = {
   refreshFeedFailed: "Refresh failed. Showing previous data.",
   refreshFeedFailedWithError: "Refresh failed. Showing previous data: {{error}}",
   feedBrowserUnavailable: "Connect a browser extension to continue updating.",
+  feedDefinitionUnavailable: "Source definition unavailable. Updates are paused.",
   saveLiveCardFailed: "The LiveCard could not be saved.",
   moveLiveCardFailed: "LiveCard could not be moved.",
   deleteLiveCardFailed: "The LiveCard could not be deleted.",

@@ -52,9 +52,10 @@ documented in sdk.md.
 | `liveCard.delete` | mutation | Delete a LiveCard from its Board. |
 | `liveCard.get` | query | Get one configured LiveCard with initialMetadata defaults and patch overrides. Display metadata resolves from overrides, loader metadata, initialMetadata, then Feed defaults. |
 | `liveCard.list` | query | List configured LiveCards with initialMetadata defaults and patch overrides. Display metadata resolves from overrides, loader metadata, initialMetadata, then Feed defaults. Use feed.get for the Feed definition. |
-| `liveCard.load` | query | Load a LiveCard through the Workspace router. |
+| `liveCard.load` | query | Refresh a LiveCard and return its current definition and latest snapshot; unavailable definitions retain readable cached content. |
 | `liveCard.move` | mutation | Move an existing LiveCard to a Board. Returns the moved LiveCard. |
-| `liveCard.readSnapshot` | query | Read a LiveCard's Feed snapshot through the Workspace router. |
+| `liveCard.readSnapshot` | query | Read a LiveCard's current definition and compatible last successful snapshot, including when its Source is unavailable. |
+| `liveCard.readSummaries` | query | Read presentation summaries for configured LiveCards without loading their Feeds or returning items. |
 | `liveCard.resetMetadata` | mutation | Reset a LiveCard's presentation overrides while preserving its parameters. Returns the updated LiveCard. |
 | `liveCard.resetParams` | mutation | Reset a LiveCard's parameters while preserving presentation overrides. Returns the updated LiveCard. |
 | `liveWidget.configure` | mutation | Merge sparse overrides into a LiveWidget. Null resets a section to insight.json defaults. Returns the updated placement. |
@@ -309,11 +310,11 @@ await client.actions.liveCard.list()
 
 ### liveCard.load
 
-*query* — Load a LiveCard through the Workspace router.
+*query* — Refresh a LiveCard and return its current definition and latest snapshot; unavailable definitions retain readable cached content.
 
 ```ts
 await client.actions.liveCard.load(input: { cardId: string })
-// => { fetchProtected: boolean; fetchedAt: number; loadedAt: number; params: Record<string, unknown>; result: {…} }
+// => { definition: {…} | unknown; snapshot: { fetchProtected: boolean; fetchedAt: number; loadedAt: number; params: Record<string, unknown>; result: {…} } | unknown; checkedAt: number }
 ```
 
 ### liveCard.move
@@ -330,11 +331,20 @@ await client.actions.liveCard.move(input: { boardId: string; cardId: string })
 
 ### liveCard.readSnapshot
 
-*query* — Read a LiveCard's Feed snapshot through the Workspace router.
+*query* — Read a LiveCard's current definition and compatible last successful snapshot, including when its Source is unavailable.
 
 ```ts
 await client.actions.liveCard.readSnapshot(input: { cardId: string })
-// => { fetchProtected: boolean; fetchedAt: number; loadedAt: number; params: Record<string, unknown>; result: {…} } | unknown
+// => { definition: {…} | unknown; snapshot: { fetchProtected: boolean; fetchedAt: number; loadedAt: number; params: Record<string, unknown>; result: {…} } | unknown; checkedAt: number }
+```
+
+### liveCard.readSummaries
+
+*query* — Read presentation summaries for configured LiveCards without loading their Feeds or returning items.
+
+```ts
+await client.actions.liveCard.readSummaries(input: { cardIds: string[] })
+// => { cardId: string; checkedAt: number; loadedAt: number | unknown; definitionAvailable: boolean; feed: {…} | unknown; metadata?: {…} }[]
 ```
 
 ### liveCard.resetMetadata

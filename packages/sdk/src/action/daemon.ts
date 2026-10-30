@@ -1,4 +1,4 @@
-import type { ConnectedFetchInput, DaemonStatus, FeedLoadResponse, FetchResponse, RunDeveloperFeedInput, RunDeveloperFeedOutput } from "../models/index.js"
+import type { ConnectedFetchInput, DaemonStatus, FeedLoadResponse, FetchResponse, LiveCardReadResult, LiveCardSummary, RunDeveloperFeedInput, RunDeveloperFeedOutput } from "../models/index.js"
 import Type from "typebox"
 import { insightCatalogEntrySchema, logEntrySchema, logsSetLevelParamsSchema } from "../models/service"
 import { defineActionContract } from "./definition.js"
@@ -12,10 +12,11 @@ const FeedLoadResponseResult = Type.Unsafe<FeedLoadResponse>(Type.Object({
   result: Type.Object({}, { additionalProperties: true }),
 }, { additionalProperties: false }))
 
-const FeedSnapshotResult = Type.Unsafe<FeedLoadResponse | null>(Type.Union([
-  FeedLoadResponseResult,
-  Type.Null(),
-]))
+const LiveCardReadResultSchema = Type.Unsafe<LiveCardReadResult>(Type.Object({
+  definition: Type.Union([Type.Object({}, { additionalProperties: true }), Type.Null()]),
+  snapshot: Type.Union([FeedLoadResponseResult, Type.Null()]),
+  checkedAt: Type.Number(),
+}, { additionalProperties: false }))
 
 const DaemonStatusResult = Type.Unsafe<DaemonStatus>(Type.Object({
   ready: Type.Boolean(),
@@ -155,17 +156,32 @@ const daemonSetLogLevelAction = defineActionContract({
 const liveCardLoadAction = defineActionContract({
   name: "liveCard.load",
   kind: "query",
-  description: "Load a LiveCard through the Workspace router.",
+  description: "Refresh a LiveCard and return its current definition and latest snapshot; unavailable definitions retain readable cached content.",
   params: Type.Object({ cardId: Identifier }, { additionalProperties: false }),
-  result: FeedLoadResponseResult,
+  result: LiveCardReadResultSchema,
 })
 
 const liveCardReadSnapshotAction = defineActionContract({
   name: "liveCard.readSnapshot",
   kind: "query",
-  description: "Read a LiveCard's Feed snapshot through the Workspace router.",
+  description: "Read a LiveCard's current definition and compatible last successful snapshot, including when its Source is unavailable.",
   params: Type.Object({ cardId: Identifier }, { additionalProperties: false }),
-  result: FeedSnapshotResult,
+  result: LiveCardReadResultSchema,
+})
+
+const liveCardReadSummariesAction = defineActionContract({
+  name: "liveCard.readSummaries",
+  kind: "query",
+  description: "Read presentation summaries for configured LiveCards without loading their Feeds or returning items.",
+  params: Type.Object({ cardIds: Type.Array(Identifier, { uniqueItems: true }) }, { additionalProperties: false }),
+  result: Type.Unsafe<LiveCardSummary[]>(Type.Array(Type.Object({
+    cardId: Identifier,
+    checkedAt: Type.Number(),
+    loadedAt: Type.Union([Type.Number(), Type.Null()]),
+    definitionAvailable: Type.Boolean(),
+    feed: Type.Union([Type.Object({}, { additionalProperties: true }), Type.Null()]),
+    metadata: Type.Optional(Type.Object({}, { additionalProperties: true })),
+  }, { additionalProperties: false }))),
 })
 
 function validateFetch(input: ConnectedFetchInput): void {
@@ -232,4 +248,5 @@ export const daemonActionContracts = [
   daemonSetLogLevelAction,
   liveCardLoadAction,
   liveCardReadSnapshotAction,
+  liveCardReadSummariesAction,
 ] as const

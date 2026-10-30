@@ -1,9 +1,10 @@
 import { parseRelativeDate, transformToUTC } from "@newsnext/date-parser"
+import { LRUCache } from "@newsnext/shared/memory-cache"
 import { compileFeedRegex, validateFeedRegexInput } from "@newsnext/shared/source-regex"
 import { getFavicon } from "@newsnext/shared/utils"
 
 const CACHE_LIMIT = 256
-const regexCache = new Map<string, RegExp>()
+const regexCache = new LRUCache<string, RegExp>({ max: CACHE_LIMIT })
 
 /** Shared conversions for declarative fields and direct, typed use in custom loaders. */
 export const fieldTransforms = {
@@ -149,18 +150,8 @@ function getRegex(patternValue: unknown, global = false): RegExp {
   if (cached) return cached
 
   const regex = compileFeedRegex(pattern, global ? "g" : "")
-  setCached(regexCache, key, regex)
+  regexCache.set(key, regex)
   return regex
-}
-
-function setCached<T>(cache: Map<string, T>, key: string, value: T): void {
-  if (cache.size >= CACHE_LIMIT) {
-    const oldestKey = cache.keys().next().value
-    if (oldestKey !== undefined) {
-      cache.delete(oldestKey)
-    }
-  }
-  cache.set(key, value)
 }
 
 function stringify(value: unknown): string {

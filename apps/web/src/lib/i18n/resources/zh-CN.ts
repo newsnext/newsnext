@@ -244,6 +244,7 @@ export const zhCN = {
   refreshFeedFailed: "刷新失败，正在显示上次的数据。",
   refreshFeedFailedWithError: "刷新失败，正在显示上次的数据：{{error}}",
   feedBrowserUnavailable: "请连接浏览器扩展以继续更新。",
+  feedDefinitionUnavailable: "数据源定义不可用，已暂停更新。",
   saveLiveCardFailed: "无法保存实时卡片。",
   moveLiveCardFailed: "无法移动实时卡片。",
   deleteLiveCardFailed: "无法删除实时卡片。",

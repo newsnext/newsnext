@@ -126,6 +126,7 @@ export class Collection {
     }
     for (const [key, value] of state.bindings) this.bindings.set(key, value)
     this.app.on("workspaceChanged", this.changed)
+    this.app.on("feedsChanged", this.feedsChanged)
     this.browsers.on("changed", this.browserChanged)
     this.browsers.on("selectionChanged", this.selectionChanged)
     this.timer = setInterval(this.changed, 1000)
@@ -136,6 +137,20 @@ export class Collection {
     for (const [key, policy] of this.policies) {
       policy.data.next_run_at = Date.now()
       this.dirty.add(key)
+    }
+    this.changed()
+  }
+
+  private feedsChanged = (feedIds: string[]) => {
+    const restored = new Set(feedIds)
+    for (const card of Object.values(this.app.workspace.liveCards)) {
+      if (!restored.has(card.feedId)) continue
+      const key = this.key(card)
+      const policy = this.policies.get(key)
+      if (policy) {
+        policy.data.next_run_at = Date.now()
+        this.dirty.add(key)
+      }
     }
     this.changed()
   }
@@ -221,7 +236,7 @@ export class Collection {
       for (const [key, cards] of [...this.groups()].sort(([a], [b]) => (this.policies.get(a)?.data.next_run_at ?? 0) - (this.policies.get(b)?.data.next_run_at ?? 0) || a.localeCompare(b))) {
         if (this.active.size >= 8) break
         if (this.active.has(key) || (this.policies.get(key)?.data.next_run_at ?? 0) > now) continue
-        const candidates = [...cards].sort((a, b) => (this.probes.get(this.requestKey(a)) ?? 0) - (this.probes.get(this.requestKey(b)) ?? 0) || this.requestKey(a).localeCompare(this.requestKey(b)) || a.cardId.localeCompare(b.cardId))
+        const candidates = cards.filter(card => this.app.hasFeed(card.feedId)).sort((a, b) => (this.probes.get(this.requestKey(a)) ?? 0) - (this.probes.get(this.requestKey(b)) ?? 0) || this.requestKey(a).localeCompare(this.requestKey(b)) || a.cardId.localeCompare(b.cardId))
         const card = candidates[0]
         if (!card) continue
         this.probes.set(this.requestKey(card), now)
@@ -290,6 +305,7 @@ export class Collection {
     this.closed = true
     clearInterval(this.timer)
     this.app.off("workspaceChanged", this.changed)
+    this.app.off("feedsChanged", this.feedsChanged)
     this.browsers.off("changed", this.browserChanged)
     this.browsers.off("selectionChanged", this.selectionChanged)
     this.controller.abort()

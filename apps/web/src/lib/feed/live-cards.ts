@@ -1,6 +1,7 @@
-import type { FeedMetadata, LiveCard, LiveCardMetadata, LiveCardPatch } from "@newsnext/sdk/models"
+import type { FeedMetadata, LiveCard, LiveCardPatch } from "@newsnext/sdk/models"
 import type { FeedDescriptor, LiveCardViewModel } from "@/typings/feed"
-import { FEED_METADATA_KEYS, LIVE_CARD_METADATA_KEYS } from "@newsnext/sdk/models"
+import { resolveLiveCardMetadata } from "@newsnext/application/feed/live-cards"
+import { LIVE_CARD_METADATA_KEYS } from "@newsnext/sdk/models"
 import { resolveFeedMetadata } from "@newsnext/source-engine/core"
 import { pick } from "es-toolkit"
 
@@ -16,7 +17,7 @@ export function applyLiveCardPatch(
 
   return {
     ...liveCard,
-    ...projectFeedMetadata(mergeFeedMetadata(resolveFeedMetadata(liveCard, patch.params), liveCard.initialMetadata), metadata),
+    ...resolveLiveCardMetadata({ defaults: resolveFeedMetadata(liveCard, patch.params), initialMetadata: liveCard.initialMetadata, overrides: metadata }),
     metadataValue: metadata,
     paramsValue: patch.params,
   }
@@ -37,7 +38,7 @@ export function applyFeedDescriptor(
     initialMetadata: liveCard.initialMetadata,
     metadataValue: liveCard.metadataValue,
     paramsValue: liveCard.paramsValue,
-    ...projectFeedMetadata(mergeFeedMetadata(resolvedMetadata, liveCard.initialMetadata), liveCard.metadataValue),
+    ...resolveLiveCardMetadata({ defaults: resolvedMetadata, initialMetadata: liveCard.initialMetadata, overrides: liveCard.metadataValue }),
   }
 }
 
@@ -116,33 +117,6 @@ export function applyFeedMetadata(
 
   return {
     ...liveCard,
-    ...projectFeedMetadata(
-      mergeFeedMetadata(liveCard.feedMetadata, metadata),
-      liveCard.metadataValue,
-    ),
-  }
-}
-
-/** Merge metadata updates before applying any explicit user overrides. */
-function mergeFeedMetadata(current: FeedMetadata, incoming: FeedMetadata | undefined): FeedMetadata {
-  const result = { ...current }
-  for (const key of FEED_METADATA_KEYS) {
-    if (incoming?.[key] !== undefined) Object.assign(result, { [key]: incoming[key] })
-  }
-  return result
-}
-
-/** Keep the collected metadata intact; the view and explicit title override are projections. */
-function projectFeedMetadata(automaticMetadata: FeedMetadata, override?: LiveCardMetadata) {
-  const title = override?.title ?? automaticMetadata.title
-  return {
-    feedMetadata: automaticMetadata,
-    metadata: {
-      title,
-      badge: override?.badge ?? automaticMetadata.icon,
-      home: override?.home ?? automaticMetadata.url,
-      desc: override?.desc ?? automaticMetadata.description,
-      type: override?.type ?? automaticMetadata.type,
-    },
+    ...resolveLiveCardMetadata({ defaults: liveCard.feedMetadata, loaderMetadata: metadata, overrides: liveCard.metadataValue }),
   }
 }

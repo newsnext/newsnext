@@ -1,21 +1,27 @@
-import type { FeedLoadResponse } from "@newsnext/sdk/models"
+import type { LiveCardReadResult } from "@newsnext/sdk/models"
 import type { QueryClient } from "@tanstack/react-query"
 import type { PropsWithChildren } from "react"
 import { ImageProxyContext } from "@newsnext/ui/hooks/use-proxied-image"
 import { QueryClientProvider } from "@tanstack/react-query"
+import { useStore } from "jotai"
 import { domMax, LazyMotion, MotionConfig } from "motion/react"
 import { useEffect } from "react"
 import { I18nProvider } from "@/components/i18n-provider"
 import { getFeedErrorCode } from "@/hooks/feed-login-error"
 import { useDaemonEvent } from "@/hooks/use-daemon-event"
 import { daemonEvents } from "@/lib/daemon"
+import { matchesLiveCardResult, setLiveCardResult } from "@/lib/feed/card-results"
+import { refreshLiveCardSummaries, updateLiveCardSummary } from "@/lib/feed/card-summaries"
+import { feedCatalogQueryFilter } from "@/lib/feed/catalog-queries"
 import { loadProxyImage } from "@/lib/image"
 import { handleThemeModeSwitch, THEME_MODE_KEY } from "@/lib/utils/swith-theme"
+import { applicationDataAtom } from "@/store/board"
 
 interface AppProviderProps {
   queryClient: QueryClient
 }
 export function AppProvider({ children, queryClient }: PropsWithChildren<AppProviderProps>) {
+  const store = useStore()
   useEffect(() => {
     const preference = window.matchMedia("(prefers-color-scheme: dark)")
     const syncSystemTheme = (): void => {
@@ -37,18 +43,25 @@ export function AppProvider({ children, queryClient }: PropsWithChildren<AppProv
     }
     void refresh()
   })
-  useDaemonEvent("source.catalogChanged", () => {
-    void queryClient.invalidateQueries({
-      predicate: query => ["feed-catalog", "feed-descriptor", "feed", "card", "radar"].includes(String(query.queryKey[0])),
-    })
+  useDaemonEvent("source.catalogChanged", ({ feedIds }) => {
+    const data = store.get(applicationDataAtom)
+    const cards = Object.entries(data.liveCards).map(([cardId, card]) => ({ ...card, cardId }))
+    const filter = feedCatalogQueryFilter(feedIds, cards)
+    void queryClient.cancelQueries(filter).then(() => Promise.all([
+      queryClient.invalidateQueries(filter),
+      refreshLiveCardSummaries(queryClient, cards.filter(card => feedIds.includes(card.feedId))),
+    ]))
   })
   useEffect(() => {
     const updated = (event: Event): void => {
-      const { cardId, response } = (event as CustomEvent<{
+      const { cardId, state } = (event as CustomEvent<{
         cardId: string
-        response: FeedLoadResponse
+        state: LiveCardReadResult
       }>).detail
-      queryClient.setQueryData(["card", cardId], response)
+      const card = store.get(applicationDataAtom).liveCards[cardId]
+      if (!card || (state.snapshot && !matchesLiveCardResult(card, state.snapshot))) return
+      const current = setLiveCardResult(queryClient, cardId, state)
+      updateLiveCardSummary(queryClient, { ...card, cardId }, current)
     }
     const reconnected = (): void => {
       void queryClient.invalidateQueries()
@@ -59,7 +72,7 @@ export function AppProvider({ children, queryClient }: PropsWithChildren<AppProv
       daemonEvents.removeEventListener("liveCard.changed", updated)
       daemonEvents.removeEventListener("reconnected", reconnected)
     }
-  }, [queryClient])
+  }, [queryClient, store])
   useEffect(() => {
     const preventChromeContextMenu = (event: MouseEvent) => {
       const target = event.target

@@ -185,15 +185,19 @@ const cachedWidget = await client.liveWidgets.readSnapshot({
   params: { limit: 20 },
 })
 return {
-  cardItemCount: card.result.items.length,
+  cardItemCount: card.snapshot?.result.items.length ?? 0,
   widgetQueries: Object.keys(widget.queries),
   cached: cachedWidget !== null,
 }
 ```
 
 LiveCard data loads the saved Feed in the daemon through the application-selected
-browser when browser capabilities are needed. Its response contains `result`,
-`params`, `fetchedAt`, `loadedAt`, and `fetchProtected`. The first successful browser connection is used automatically; Settings →
+browser when browser capabilities are needed. Both `liveCards.data` and
+`actions.liveCard.readSnapshot` return `{ definition, snapshot, checkedAt }`, matching
+the state in `liveCard.changed` events. The snapshot contains `result`, `params`,
+`fetchedAt`, `loadedAt`, and `fetchProtected`, or is `null` before a successful load.
+If the Source is unavailable, `definition` is `null` and a compatible snapshot
+remains readable. The first successful browser connection is used automatically; Settings →
 Connections can switch it. `client.status().selectedBrowserId` reports the choice.
 Cards have no browser binding or takeover Action. Their `historyScopeId` preserves
 history across browser changes. Configuration is available through

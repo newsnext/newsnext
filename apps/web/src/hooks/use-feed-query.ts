@@ -1,14 +1,13 @@
 import type { LoadedFeedDescriptor } from "@newsnext/sdk/models"
 import { hashKey, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useMemo, useRef } from "react"
+import { isLiveCardReadResult } from "@/lib/feed/card-results"
 import { getFeedErrorCode, getLoginUrlFromError } from "./feed-login-error"
 import {
   createFeedQueryTarget,
   createLiveCardQueryTarget,
   getFeedQueryKey,
   getFeedQueryOptions,
-  getLiveCardSnapshotQueryKey,
-  getLiveCardSnapshotQueryOptions,
 } from "./feed-query"
 import {
   findFeedSnapshot,
@@ -28,14 +27,10 @@ export function useFeedQuery({
   params,
 }: UseFeedQueryOptions) {
   const queryClient = useQueryClient()
-  const liveCardSnapshotQuery = useQuery({
-    ...getLiveCardSnapshotQueryOptions(cardId ?? ""),
-    enabled: cardId !== undefined,
-  })
   const feedSnapshot = cardId
     ? undefined
     : findFeedSnapshot(queryClient, feedId, params)
-  const snapshotResult = liveCardSnapshotQuery.data?.result ?? feedSnapshot?.data
+  const snapshotResult = feedSnapshot?.data
   const target = useMemo(
     () => cardId
       ? createLiveCardQueryTarget(cardId)
@@ -57,30 +52,28 @@ export function useFeedQuery({
     const previous = previousLiveCardRequestRef.current
     previousLiveCardRequestRef.current = { hash: liveCardRequestHash, cardId }
     if (previous?.cardId === cardId && previous.hash !== liveCardRequestHash) {
-      void queryClient.invalidateQueries({
-        exact: true,
-        queryKey: getFeedQueryKey(target),
-      })
+      const filter = { exact: true, queryKey: getFeedQueryKey(target) }
+      void queryClient.cancelQueries(filter).then(() => queryClient.invalidateQueries(filter))
     }
   }, [cardId, liveCardRequestHash, queryClient, target])
   const query = useQuery({
-    ...getFeedQueryOptions(target),
-    enabled: (cardId !== undefined || feed.version > 0)
-      && (cardId === undefined || liveCardSnapshotQuery.isFetched),
+    ...getFeedQueryOptions(target, queryClient),
+    enabled: cardId !== undefined || feed.version > 0,
     // Keep previous items visible across param edits; dropping to empty would flash skeletons on every keystroke.
     placeholderData: prev => prev,
   })
-  useEffect(() => {
-    if (!cardId || !query.data) return
-    queryClient.setQueryData(getLiveCardSnapshotQueryKey(cardId), query.data)
-  }, [cardId, query.data, queryClient])
-  const data = query.data?.result ?? snapshotResult
+  const cardState = isLiveCardReadResult(query.data) ? query.data : undefined
+  const response = isLiveCardReadResult(query.data) ? query.data.snapshot : query.data
+  const data = response?.result ?? snapshotResult
 
   return {
     result: data,
-    historyParams: query.data?.params ?? liveCardSnapshotQuery.data?.params,
+    definition: cardState?.definition,
+    isDefinitionMissing: cardState?.definition === null,
+    historyParams: response?.params,
+    historyVersion: response?.result.feed.version,
     refetch: query.refetch,
-    isLoading: (liveCardSnapshotQuery.isLoading || query.isLoading) && snapshotResult === undefined,
+    isLoading: (query.isLoading || (query.isFetching && cardState?.snapshot === null && cardState.definition !== null)) && snapshotResult === undefined,
     isError: query.isError,
     errorMessage: query.error instanceof Error ? query.error.message : undefined,
     errorCode: getFeedErrorCode(query.error),

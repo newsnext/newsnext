@@ -97,11 +97,11 @@ it("executes configured JavaScript Feed callbacks through browser fetch", async 
       const app = daemon.application.app
       const boards = await app.action("board.list", {}) as { id: string }[]
       const { cardId } = await app.action("liveCard.create", { boardId: boards[0]!.id, feedId: "sample:feed", initialMetadata: { title: [{ name: "Radar owner" }] }, patch: {} }) as { cardId: string }
-      const loaded = await app.loadCard(cardId, false)
-      expect(await app.loadCard(cardId, true)).toEqual(loaded)
-      const refreshed = await app.loadCard(cardId, false)
-      expect(refreshed!.result.items[0]?.info).toEqual({ author: { name: "Reposted author" } })
-      expect(await app.loadCard(cardId, true)).toEqual(refreshed)
+      const loaded = await app.loadCard(cardId)
+      expect((await app.readCardSnapshot(cardId)).snapshot).toEqual(loaded.snapshot)
+      const refreshed = await app.loadCard(cardId)
+      expect(refreshed.snapshot.result.items[0]?.info).toEqual({ author: { name: "Reposted author" } })
+      expect((await app.readCardSnapshot(cardId)).snapshot).toEqual(refreshed.snapshot)
       expect((await app.action("liveCard.get", { cardId }) as LiveCard).initialMetadata).toEqual({ title: [{ name: "Radar owner" }] })
       expect(requests).toHaveLength(1)
     } finally {
@@ -164,8 +164,8 @@ it("uses one selected browser for all popups and cards, preserving selection and
       expect(app.card(second.cardId).historyScopeId).toBe("daemon")
       // Popup ownership controls page inspection, not the selected Feed environment.
       await app.call("app.selectBrowser", { browserId: "two" })
-      const loaded = await action<{ result: { items: { title: string[] }[] } }>(tokenTwo, "liveCard.load", { cardId: first.cardId })
-      expect(loaded.result.items[0]!.title).toEqual(["two:two"])
+      const loaded = await action<{ snapshot: { result: { items: { title: string[] }[] } } }>(tokenTwo, "liveCard.load", { cardId: first.cardId })
+      expect(loaded.snapshot.result.items[0]!.title).toEqual(["two:two"])
       await eventually(async () => (await daemon.database.datasetCounts()).length === 1)
       expect((await daemon.database.datasetCounts()).map(row => row.historyScopeId)).toEqual(["daemon"])
       const stored = JSON.parse(await readFile(join(root, "workspace.json"), "utf8")) as { data: { liveCards: Record<string, { historyScopeId: string }> } }
@@ -175,8 +175,8 @@ it("uses one selected browser for all popups and cards, preserving selection and
       await eventually(() => !daemon.application.browsers.clients.has("two"))
       await app.call("app.clearCaches", {})
       await eventually(() => daemon.application.browsers.status().selectedBrowserId === "one")
-      const fallback = await app.loadCard(first.cardId, false)
-      expect(fallback!.result.items[0]!.title).toEqual(["one:one"])
+      const fallback = await app.loadCard(first.cardId)
+      expect(fallback.snapshot.result.items[0]!.title).toEqual(["one:one"])
       await daemon.close()
       const restarted = await startDaemon({ database: daemon.application.config.database, root, endpoint })
       try {
@@ -185,8 +185,8 @@ it("uses one selected browser for all popups and cards, preserving selection and
         const reconnected = await connect("two")
         try {
           await restarted.application.app.call("app.clearCaches", {})
-          const response = await restarted.application.app.loadCard(first.cardId, false)
-          expect(response!.result.items[0]!.title).toEqual(["two:two"])
+          const response = await restarted.application.app.loadCard(first.cardId)
+          expect(response.snapshot.result.items[0]!.title).toEqual(["two:two"])
         } finally {
           reconnected.peer.destroy()
         }

@@ -58,6 +58,8 @@ function LiveCardContent({ feed, target, dragHandleRef }: LiveCardProps) {
     feed: displayFeed,
     items,
     historyParams,
+    historyVersion,
+    isDefinitionMissing,
     isContentFetching,
     feedErrorMessage,
     feedLoginUrl,
@@ -123,14 +125,15 @@ function LiveCardContent({ feed, target, dragHandleRef }: LiveCardProps) {
       <LiveCardFront
         feed={displayFeed}
         items={items}
-        rankingHistory={cardId && historyParams
+        rankingHistory={cardId && historyParams && historyVersion !== undefined
           ? {
               cardId,
-              feedVersion: displayFeed.version,
+              feedVersion: historyVersion,
               params: historyParams,
             }
           : undefined}
         isContentFetching={isContentFetching}
+        canRefresh={!isDefinitionMissing}
         feedErrorMessage={feedErrorMessage}
         feedLoginUrl={feedLoginUrl}
         feedRecovery={isBrowserUnavailable

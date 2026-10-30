@@ -1,4 +1,3 @@
-import type { FeedLoadResponse } from "./models/load-result.js"
 import type { BrowserConnectionsStatus } from "./models/service"
 
 export type { BrowserConnection, BrowserConnectionsStatus } from "./models/service"
@@ -158,7 +157,6 @@ export interface Status {
 export type ActionOptions = CallOptions
 
 export interface LiveCardDataQuery { cardId: string }
-export type LiveCardDataResult = FeedLoadResponse
 
 /** Data-only execution against the definition. `cardIds` sets standalone scope; installed views use their placement's scope. */
 export interface LiveWidgetDataQuery { insightId: string, cardIds?: string[], params?: Record<string, unknown> }

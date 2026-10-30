@@ -1,10 +1,11 @@
+import type { LiveCardSnapshotMetadata } from "@newsnext/application/feed/live-cards"
 import type { WorkspaceLiveCard } from "@newsnext/internal-contracts/native-protocol"
 import type { Json } from "../identity.ts"
 import type { HistoryRequest, HistoryResult, RetainedLoad } from "./history.ts"
 import type { Search } from "./search.ts"
 import { Buffer } from "node:buffer"
 import { existsSync } from "node:fs"
-import { and, asc, eq, gte, inArray, isNotNull, lte, min, notLike, sql } from "drizzle-orm"
+import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, lte, min, notLike, or, sql } from "drizzle-orm"
 import { canonicalJson, safeInteger, serializeJson } from "../identity.ts"
 import { acquireWriter, connect, initializeHistory, SCHEMA_VERSION, writeTransaction } from "./connection.ts"
 import { queryHistory, retainFeedLoad } from "./history.ts"
@@ -111,6 +112,20 @@ export class DatabaseStore {
       if (includeExpired || row.expiresAt === null || row.expiresAt > Date.now()) entries[row.key] = { value: JSON.parse(row.valueJson) as Json, createdAt: row.createdAt, expiresAt: row.expiresAt }
     }
     return { entries }
+  }
+
+  cardSnapshotMetadata(keys: string[]): { cardId: string, snapshot: LiveCardSnapshotMetadata }[] {
+    validateCache("app-card", keys)
+    if (!this.cache || !keys.length) return []
+    const rows = this.cache.db.select({
+      cardId: cacheEntries.key,
+      // One JSON extraction parses the stored document once and never transfers items.
+      value: sql<string>`json_extract(${cacheEntries.valueJson}, '$.params', '$.result.feed', '$.result.metadata', '$.loadedAt')`,
+    }).from(cacheEntries).where(and(eq(cacheEntries.namespace, "app-card"), inArray(cacheEntries.key, keys), or(isNull(cacheEntries.expiresAt), gt(cacheEntries.expiresAt, Date.now())))).all()
+    return rows.map((row) => {
+      const [params, feed, metadata, loadedAt] = JSON.parse(row.value) as [LiveCardSnapshotMetadata["params"], LiveCardSnapshotMetadata["result"]["feed"], LiveCardSnapshotMetadata["result"]["metadata"] | null, number]
+      return { cardId: row.cardId, snapshot: { params, loadedAt, result: { feed, ...(metadata == null ? {} : { metadata }) } } }
+    })
   }
 
   putCache(namespace: string, entries: { key: string, value: Json }[], ttlMs?: number, createdAt = Date.now()) {

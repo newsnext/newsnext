@@ -12,7 +12,7 @@ export {
   mergeLiveCardPatch,
 } from "./live-cards"
 export type { FeedLoadResponse, FeedLoadResult } from "./loader"
-export { loadFeed, loadLiveCard, readLiveCardSnapshot } from "./loader"
+export { loadFeed } from "./loader"
 export { getNewsItemsPresentation, getTimelineItemTimes } from "./presentation"
 export {
   FEED_QUERY_OFFSCREEN_RETENTION_MS,

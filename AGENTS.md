@@ -14,6 +14,11 @@ This private Bun monorepo is independent of the sibling NewsNext checkouts.
   `packages/source-engine` owns portable Source validation, resolution and Feed processing. `packages/internal-contracts`
   owns Native Messaging and internal events. Feed catalogs and module Worker bridges
   belong to the daemon; the SDK must not depend on these private runtime packages.
+- Use `LRUCache` from `@newsnext/shared/memory-cache` for reusable in-process caches.
+  Give each purpose its own typed instance and an explicit `max` or `maxSize`; set
+  `ttl` only when the data expires. Use `fetchMethod` for asynchronous loading and
+  request deduplication. These caches are local to each process or Worker;
+  React Query owns reactive UI queries and SQLite owns persistent snapshots.
 - Sources and their Feeds live in the daemon configuration's `sources/` directory (local development: `app-config.dev/sources`), not in this app repository. Do not bundle Feed definitions or depend on a configuration checkout for builds or tests. Registry management and synchronized registry loading are temporarily disabled.
 - Do not import or generate files from sibling repositories. Do not run the global development `newsnext` wrapper for this checkout.
 - Use `bun run cli <args>` here. Development uses `~/.config/newsnext.dev`; production uses `~/.config/newsnext`. Keep IPC and native host identities isolated from the archived checkouts. Never reuse archived databases or native host registration without an explicit request.

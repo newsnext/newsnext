@@ -20,17 +20,13 @@ import {
 import { SquircleBox } from "@newsnext/ui/components/squircle"
 import { cn } from "@newsnext/ui/lib/utils"
 import { formatForDisplay, useHotkey } from "@tanstack/react-hotkeys"
-import { useQueries } from "@tanstack/react-query"
 import { useAtomValue } from "jotai"
 import { useMemo, useState } from "react"
 import { FeedIcon } from "@/components/card-shell/feed-icon"
-import {
-  getLiveCardSnapshotMetadataQueryOptions,
-} from "@/hooks/feed-query"
 import { DndContext } from "@/hooks/use-dnd-context"
-import { useFeedDescriptorMap } from "@/hooks/use-feed-descriptor"
 import { useFeedIcon } from "@/hooks/use-feed-icon"
 import { useI18n } from "@/hooks/use-i18n"
+import { useLiveCardSummaries } from "@/hooks/use-live-card-summaries"
 import { createCardPresentation } from "@/lib/card-presentation"
 import {
   applyFeedMetadata,
@@ -128,35 +124,15 @@ export function SearchDialog(): ReactNode {
 function SearchDialogContent(): ReactNode {
   const boards = useAtomValue(boardsAtom)
   const savedCards = useAtomValue(liveCardsAtom)
-  const feedIds = useMemo(
-    () => [...new Set(savedCards.map(card => card.feedId))],
-    [savedCards],
-  )
-  const { descriptors, isPending: isDescriptorPending } = useFeedDescriptorMap(feedIds)
-
-  const liveCards = useMemo<LiveCardViewModel[]>(() => {
+  const summaries = useLiveCardSummaries(savedCards)
+  const resolvedLiveCards = useMemo<LiveCardViewModel[]>(() => {
+    const byCardId = new Map(summaries.data?.map(summary => [summary.cardId, summary]))
     return buildLiveCards({
-      feeds: [...descriptors.values()],
+      feeds: summaries.data?.flatMap(summary => summary.feed ? [summary.feed] : []) ?? [],
       liveCards: savedCards,
       boardId: null,
-    })
-  }, [descriptors, savedCards])
-
-  // Snapshot reads recover the last successful presentation without refreshing cards.
-  const loaderMetadata = useQueries({
-    queries: liveCards.map(liveCard => getLiveCardSnapshotMetadataQueryOptions(liveCard.id)),
-    combine: results => ({
-      metadata: results.map(result => result.data),
-      isPending: results.some(result => result.isPending),
-    }),
-  })
-
-  const resolvedLiveCards = useMemo(
-    () => liveCards.map((liveCard, index) => (
-      applyFeedMetadata(liveCard, loaderMetadata.metadata[index])
-    )),
-    [liveCards, loaderMetadata.metadata],
-  )
+    }).map(liveCard => applyFeedMetadata(liveCard, byCardId.get(liveCard.id)?.metadata))
+  }, [summaries.data, savedCards])
 
   const searchGroups = useMemo(
     () => groupSearchItems(resolvedLiveCards, boards),
@@ -164,7 +140,7 @@ function SearchDialogContent(): ReactNode {
   )
 
   // Open with the saved presentation instead of flashing placeholder titles first.
-  if (isDescriptorPending || loaderMetadata.isPending) return null
+  if (summaries.isPending) return null
 
   return (
     <SearchModalContent groups={searchGroups} />

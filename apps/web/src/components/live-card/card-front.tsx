@@ -28,6 +28,7 @@ interface LiveCardFrontProps {
   items: NewsItem[]
   rankingHistory?: RankingHistoryFeed
   isContentFetching: boolean
+  canRefresh?: boolean
   feedErrorMessage?: string
   feedLoginUrl?: string
   feedRecovery?: ReactNode
@@ -38,6 +39,7 @@ interface LiveCardFrontProps {
 }
 
 interface LiveCardFrontContentProps {
+  canRefresh: boolean
   items: NewsItem[]
   rankingHistory?: LiveCardFrontProps["rankingHistory"]
   markScale?: number
@@ -61,6 +63,7 @@ function LiveCardFrontContent({
   feedLoginUrl,
   feedRecovery,
   onRefresh,
+  canRefresh,
 }: LiveCardFrontContentProps) {
   if (!items.length && feedRecovery) {
     return <div className="flex min-h-56 items-center justify-center px-4">{feedRecovery}</div>
@@ -78,6 +81,7 @@ function LiveCardFrontContent({
     return (
       <FeedErrorState
         onRefresh={onRefresh}
+        disabled={!canRefresh}
       />
     )
   }
@@ -98,6 +102,7 @@ export function LiveCardFront({
   items,
   rankingHistory,
   isContentFetching,
+  canRefresh = true,
   feedErrorMessage,
   feedLoginUrl,
   feedRecovery,
@@ -177,6 +182,7 @@ export function LiveCardFront({
                 feedLoginUrl={feedLoginUrl}
                 feedRecovery={feedRecovery}
                 onRefresh={onRefresh}
+                canRefresh={canRefresh}
               />
             </LiveCardIdentityContext>
           </CardContentTransition>
@@ -184,7 +190,7 @@ export function LiveCardFront({
         {feedStatusMessage && (
           <FeedStatusMessage
             message={feedStatusMessage}
-            action={items.length > 0
+            action={items.length > 0 && canRefresh
               ? feedRecovery ?? (
                 <Button
                   type="button"

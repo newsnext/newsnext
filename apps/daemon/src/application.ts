@@ -52,7 +52,7 @@ export class Application {
     this.localSources = createLocalFeedRunner(this)
     this.app = new AppService(this)
     this.insights = new Insights(config, this.catalog, this.runtime, database, this.app)
-    this.collection = new Collection(database, this.app, this.browsers, this.logs, (id, signal) => this.app.loadCard(id, false, signal, false))
+    this.collection = new Collection(database, this.app, this.browsers, this.logs, (id, signal) => this.app.loadCard(id, signal, false).then(state => state.snapshot))
     this.catalog.on("refresh", () => this.track(this.insights.refresh()))
   }
 

@@ -60,12 +60,15 @@ export function FeedLoginState({
 
 export function FeedErrorState({
   onRefresh,
+  disabled,
 }: {
   onRefresh: () => void
+  disabled?: boolean
 }) {
   const { t } = useI18n()
   return (
     <FeedActionState
+      disabled={disabled}
       label={t("refresh")}
       onClick={onRefresh}
       title={t("refreshFeed")}

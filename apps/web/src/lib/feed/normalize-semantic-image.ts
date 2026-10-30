@@ -1,3 +1,4 @@
+import { LRUCache } from "@newsnext/shared/memory-cache"
 import { loadProxyImage } from "../image"
 
 const ALPHA_THRESHOLD = 16
@@ -7,27 +8,18 @@ const MAX_IMAGE_SCALE = 2
 const TARGET_CONTENT_RATIO = 14 / 16
 const FEED_CACHE_LIMIT = 64
 
-const feedScaleCache = new Map<string, Promise<number | undefined>>()
+const feedScaleCache = new LRUCache<string, { scale: number | undefined }, string>({
+  max: FEED_CACHE_LIMIT,
+  // Eviction drops reuse, but callers already analyzing an image can still finish.
+  ignoreFetchAbort: true,
+  fetchMethod: async (_key, _previous, { context: src }) => ({ scale: await analyzeFeedImage(src) }),
+})
 
 export function getSemanticImageScale(
   src: string,
   feedKey: string,
 ): Promise<number | undefined> {
-  const cached = feedScaleCache.get(feedKey)
-  if (cached) return cached
-
-  const scale = analyzeFeedImage(src)
-  feedScaleCache.set(feedKey, scale)
-  if (feedScaleCache.size > FEED_CACHE_LIMIT) {
-    const oldest = feedScaleCache.keys().next().value
-    if (oldest !== undefined) feedScaleCache.delete(oldest)
-  }
-  void scale.catch(() => {
-    if (feedScaleCache.get(feedKey) === scale) {
-      feedScaleCache.delete(feedKey)
-    }
-  })
-  return scale
+  return feedScaleCache.forceFetch(feedKey, { context: src }).then(result => result.scale)
 }
 
 async function analyzeFeedImage(src: string): Promise<number | undefined> {

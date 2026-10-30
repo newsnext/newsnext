@@ -5,12 +5,16 @@
   "sideEffects": false,
   "exports": {
     "./constants": "./src/constants/index.ts",
+    "./memory-cache": "./src/memory-cache.ts",
     "./utils": "./src/utils/index.ts",
     "./types": "./src/typings/index.ts",
     "./source-regex": "./src/utils/source-regex.ts"
   },
   "scripts": {
     "typecheck": "bun check"
+  },
+  "dependencies": {
+    "lru-cache": "^11.5.3"
   },
   "devDependencies": {
     "@newsnext/tsconfigs": "workspace:*",

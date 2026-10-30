@@ -1,6 +1,7 @@
 import type { FeedTitle } from "@newsnext/shared/types"
 import type { CardMetadata } from "./card.js"
-import type { FeedMetadata, FeedPresentationType } from "./feed.js"
+import type { FeedDescriptor, FeedMetadata, FeedPresentationType } from "./feed.js"
+import type { FeedLoadResponse } from "./load-result.js"
 import type { SourceIdentity } from "./source.js"
 
 export interface LiveCard {
@@ -26,4 +27,22 @@ export const LIVE_CARD_METADATA_KEYS = ["title", "badge", "desc", "home", "type"
 export interface LiveCardPatch {
   params?: Record<string, unknown>
   metadata?: LiveCardMetadata
+}
+
+/** Current execution availability and the last compatible successful result are independent. */
+export interface LiveCardReadResult {
+  definition: FeedDescriptor | null
+  snapshot: FeedLoadResponse | null
+  checkedAt: number
+}
+
+/** Read-only presentation projected from the definition or its retained snapshot. */
+export interface LiveCardSummary {
+  cardId: string
+  checkedAt: number
+  loadedAt: number | null
+  definitionAvailable: boolean
+  /** Current definition, or the captured Feed presentation when the definition is missing. */
+  feed: FeedDescriptor | null
+  metadata?: FeedMetadata
 }

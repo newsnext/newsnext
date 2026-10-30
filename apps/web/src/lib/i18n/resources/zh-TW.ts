@@ -244,6 +244,7 @@ export const zhTW = {
   refreshFeedFailed: "重新整理失敗，正在顯示上次的資料。",
   refreshFeedFailedWithError: "重新整理失敗，正在顯示上次的資料：{{error}}",
   feedBrowserUnavailable: "請連線瀏覽器擴充功能以繼續更新。",
+  feedDefinitionUnavailable: "資料來源定義無法使用，已暫停更新。",
   saveLiveCardFailed: "無法儲存即時卡片。",
   moveLiveCardFailed: "無法移動即時卡片。",
   deleteLiveCardFailed: "無法刪除即時卡片。",

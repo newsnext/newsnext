@@ -4,9 +4,8 @@ import { createEventCatalog, defineEventContract } from "./event-definition"
 
 const EmptyObject = Type.Object({}, { additionalProperties: false })
 
-// Daemon-to-UI broadcasts. Payloads stay empty signals: receivers re-pull
-// authoritative state through the matching query Action instead of trusting a
-// pushed snapshot, so missed messages self-heal on the next poll.
+// Daemon-to-UI invalidation signals. Catalog changes identify affected Feeds;
+// receivers re-pull authoritative state rather than executable definitions.
 const daemonStatusChangedEvent = defineEventContract({
   description: "Insight catalog or daemon state changed; re-read daemon.getStatus and daemon.getInsights.",
   name: "daemon.statusChanged",
@@ -16,7 +15,7 @@ const daemonStatusChangedEvent = defineEventContract({
 const feedCatalogChangedEvent = defineEventContract({
   description: "Feed definitions or catalog priority changed; re-read Feed descriptors and data.",
   name: "source.catalogChanged",
-  payload: EmptyObject,
+  payload: Type.Object({ feedIds: Type.Array(Type.String(), { uniqueItems: true }) }, { additionalProperties: false }),
 })
 
 const browserChangedEvent = defineEventContract({
