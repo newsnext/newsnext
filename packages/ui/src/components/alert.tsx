@@ -1,24 +1,21 @@
-import type { VariantProps } from "class-variance-authority"
+import type * as React from "react"
+import type { VariantProps } from "tailwind-variants"
 import { cn } from "@newsnext/ui/lib/utils"
-import { cva } from "class-variance-authority"
+import { tv } from "tailwind-variants"
 
-import * as React from "react"
-
-const alertVariants = cva(
-  "group/alert relative grid w-full gap-0.5 rounded-lg border px-4 py-3 text-left text-sm has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2.5 *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg]:text-current *:[svg:not([class*='size-'])]:size-4",
-  {
-    variants: {
-      variant: {
-        default: "bg-background text-foreground",
-        destructive:
-          "bg-background text-destructive *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
+const alertVariants = tv({
+  base: "group/alert relative grid w-full gap-0.5 rounded-lg border px-4 py-3 text-left text-sm has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2.5 *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg]:text-current *:[svg:not([class*='size-'])]:size-4",
+  variants: {
+    variant: {
+      default: "bg-background text-foreground",
+      destructive:
+        "bg-background text-destructive *:data-[slot=alert-description]:text-destructive/90",
     },
   },
-)
+  defaultVariants: {
+    variant: "default",
+  },
+})
 
 function Alert({
   className,
@@ -29,7 +26,7 @@ function Alert({
     <div
       data-slot="alert"
       role="alert"
-      className={cn(alertVariants({ variant }), className)}
+      className={alertVariants({ variant, className })}
       {...props}
     />
   )

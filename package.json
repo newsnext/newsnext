@@ -26,7 +26,6 @@
       "@vitejs/plugin-react": "^6.1.2",
       "@wxt-dev/browser": "^0.2.9",
       "cheerio": "^1.2.0",
-      "cn": "^0.2.6",
       "date-fns": "^4.4.0",
       "defu": "^6.1.7",
       "es-toolkit": "^1.52.0",

@@ -1,13 +1,12 @@
 "use client"
 
-import type { VariantProps } from "class-variance-authority"
+import type * as React from "react"
+import type { VariantProps } from "tailwind-variants"
 import { Button } from "@newsnext/ui/components/button"
-
 import { Input } from "@newsnext/ui/components/input"
 import { Textarea } from "@newsnext/ui/components/textarea"
 import { cn } from "@newsnext/ui/lib/utils"
-import { cva } from "class-variance-authority"
-import * as React from "react"
+import { tv } from "tailwind-variants"
 
 function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
   return (
@@ -23,26 +22,24 @@ function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-const inputGroupAddonVariants = cva(
-  "flex h-auto cursor-text items-center justify-center gap-2 py-2 text-sm font-medium text-muted-foreground select-none group-data-[disabled=true]/input-group:opacity-50 **:data-[slot=kbd]:rounded-3xl **:data-[slot=kbd]:bg-muted-foreground/10 **:data-[slot=kbd]:px-1.5 [&>svg:not([class*='size-'])]:size-4",
-  {
-    variants: {
-      align: {
-        "inline-start":
-          "order-first pl-3 has-[>button]:-ml-1 has-[>kbd]:ml-[-0.15rem]",
-        "inline-end":
-          "order-last pr-3 has-[>button]:-mr-1 has-[>kbd]:mr-[-0.15rem]",
-        "block-start":
-          "order-first w-full justify-start px-3 pt-3 group-has-[>input]/input-group:pt-3 [.border-b]:pb-3",
-        "block-end":
-          "order-last w-full justify-start px-3 pb-3 group-has-[>input]/input-group:pb-3 [.border-t]:pt-3",
-      },
-    },
-    defaultVariants: {
-      align: "inline-start",
+const inputGroupAddonVariants = tv({
+  base: "flex h-auto cursor-text items-center justify-center gap-2 py-2 text-sm font-medium text-muted-foreground select-none group-data-[disabled=true]/input-group:opacity-50 **:data-[slot=kbd]:rounded-3xl **:data-[slot=kbd]:bg-muted-foreground/10 **:data-[slot=kbd]:px-1.5 [&>svg:not([class*='size-'])]:size-4",
+  variants: {
+    align: {
+      "inline-start":
+        "order-first pl-3 has-[>button]:-ml-1 has-[>kbd]:ml-[-0.15rem]",
+      "inline-end":
+        "order-last pr-3 has-[>button]:-mr-1 has-[>kbd]:mr-[-0.15rem]",
+      "block-start":
+        "order-first w-full justify-start px-3 pt-3 group-has-[>input]/input-group:pt-3 [.border-b]:pb-3",
+      "block-end":
+        "order-last w-full justify-start px-3 pb-3 group-has-[>input]/input-group:pb-3 [.border-t]:pt-3",
     },
   },
-)
+  defaultVariants: {
+    align: "inline-start",
+  },
+})
 
 function InputGroupAddon({
   className,
@@ -54,7 +51,7 @@ function InputGroupAddon({
       role="group"
       data-slot="input-group-addon"
       data-align={align}
-      className={cn(inputGroupAddonVariants({ align }), className)}
+      className={inputGroupAddonVariants({ align, className })}
       onClick={(e) => {
         if ((e.target as HTMLElement).closest("button")) {
           return
@@ -66,22 +63,20 @@ function InputGroupAddon({
   )
 }
 
-const inputGroupButtonVariants = cva(
-  "flex items-center gap-2 rounded-3xl text-sm shadow-none",
-  {
-    variants: {
-      size: {
-        "xs": "h-6 gap-1 px-1.5 [&>svg:not([class*='size-'])]:size-3.5",
-        "sm": "",
-        "icon-xs": "size-6 p-0 has-[>svg]:p-0",
-        "icon-sm": "size-8 p-0 has-[>svg]:p-0",
-      },
-    },
-    defaultVariants: {
-      size: "xs",
+const inputGroupButtonVariants = tv({
+  base: "flex items-center gap-2 rounded-3xl text-sm shadow-none",
+  variants: {
+    size: {
+      "xs": "h-6 gap-1 px-1.5 [&>svg:not([class*='size-'])]:size-3.5",
+      "sm": "",
+      "icon-xs": "size-6 p-0 has-[>svg]:p-0",
+      "icon-sm": "size-8 p-0 has-[>svg]:p-0",
     },
   },
-)
+  defaultVariants: {
+    size: "xs",
+  },
+})
 
 function InputGroupButton({
   className,
@@ -98,7 +93,10 @@ function InputGroupButton({
       type={type}
       data-size={size}
       variant={variant}
-      className={cn(inputGroupButtonVariants({ size }), className)}
+      className={state => inputGroupButtonVariants({
+        size,
+        className: typeof className === "function" ? className(state) : className,
+      })}
       {...props}
     />
   )

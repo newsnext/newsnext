@@ -20,14 +20,13 @@
     "@newsnext/shared": "workspace:*",
     "@phosphor-icons/react": "^2.1.10",
     "@tanstack/react-virtual": "catalog:",
-    "class-variance-authority": "^0.7.1",
-    "cn": "catalog:",
     "es-toolkit": "catalog:",
     "motion": "catalog:",
     "overlayscrollbars": "^2.16.0",
     "react": "catalog:",
     "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1"
+    "remark-gfm": "^4.0.1",
+    "tailwind-variants": "^4.0.1"
   },
   "devDependencies": {
     "tailwindcss": "catalog:",
