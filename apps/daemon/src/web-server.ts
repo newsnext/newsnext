@@ -384,7 +384,8 @@ export class WebServer {
     if (path.startsWith("/api/")) {
       // Local WebViews may serialize their custom scheme origin as null.
       // Only the desktop host receives this per-process session through preload.
-      const desktopOrigin = Boolean(this.desktopToken && ["null", "views://web"].includes(req.headers.get("origin") ?? ""))
+      const desktopOrigins = ["null", "mygo://localhost", "http://mygo.localhost", ...(this.frontendOrigin ? [this.frontendOrigin] : [])]
+      const desktopOrigin = Boolean(this.desktopToken && desktopOrigins.includes(req.headers.get("origin") ?? ""))
       const hostedOrigin = req.headers.get("origin") === "https://web.newsnext.app"
       if (req.headers.get("origin") && req.headers.get("origin") !== origin && !hostedOrigin && !desktopOrigin) {
         return this.json(headers, 403, { error: { message: "Origin rejected" } })

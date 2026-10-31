@@ -3,6 +3,7 @@ import antfu from "@antfu/eslint-config"
 export default antfu({
   lessOpinionated: true,
   markdown: false,
+  ignores: ["internal/contracts/*.gen.json"],
   stylistic: {
     quotes: "double",
   },

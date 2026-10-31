@@ -1,0 +1,356 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"net/url"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"runtime"
+	"syscall"
+	"time"
+
+	"github.com/egoist/mygo"
+	"newsnext/desktop/internal/protocol"
+	"newsnext/desktop/locales"
+)
+
+type desktopApp struct {
+	backend         *backend
+	connection      protocol.Connection
+	window          *mygo.Window
+	settings        *mygo.Window
+	tray            *mygo.Tray
+	requested       bool
+	quitting        bool
+	canQuit         bool
+	state           string
+	document        string
+	readyTimer      *time.Timer
+	zoom            float64
+	settingsMessage string
+	resources       string
+	cancel          context.CancelFunc
+	started         chan struct{}
+}
+
+// Desktop exposes native actions only. Business data uses the daemon's HTTP API.
+type Desktop struct{ app *desktopApp }
+
+type Connection struct {
+	Backend string `json:"backend"`
+	Token   string `json:"token"`
+}
+
+func (d *Desktop) Connect(ctx context.Context, document string) (Connection, error) {
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	response, err := d.app.backend.call(ctx, protocol.Message{Method: "connect"})
+	if err != nil {
+		return Connection{}, err
+	}
+	if response.Connection == nil {
+		return Connection{}, errors.New("desktop connection is unavailable")
+	}
+	mygo.RunOnMain(func() {
+		if mygo.CallerWindow(ctx) == d.app.window && ctx.Err() == nil {
+			d.app.document = document
+			d.app.waitForRender()
+		}
+	})
+	return Connection{Backend: response.Connection.Backend, Token: response.Connection.Token}, nil
+}
+
+func (d *Desktop) Rendered(ctx context.Context, document, failure string) {
+	mygo.RunOnMain(func() {
+		a := d.app
+		if ctx.Err() != nil || mygo.CallerWindow(ctx) != a.window || document != a.document || a.state != "loading" {
+			return
+		}
+		if a.readyTimer != nil {
+			a.readyTimer.Stop()
+		}
+		if failure != "" {
+			a.state = "failed"
+			a.report(errors.New(failure))
+			return
+		}
+		a.state = "ready"
+		a.reveal()
+	})
+}
+
+// SetLocale mirrors the shared language preference; the native window adds no second setting.
+func (d *Desktop) SetLocale(locale string) error {
+	switch locale {
+	case "", "en", "zh-CN", "zh-TW":
+	default:
+		return errors.New("unsupported app language")
+	}
+	mygo.RunOnMain(func() { mygo.App.SetLocale(locale) })
+	return nil
+}
+
+func (d *Desktop) OpenSettings() { mygo.RunOnMain(d.app.showSettings) }
+func (d *Desktop) OpenExternal(value string) error {
+	u, err := url.Parse(value)
+	if err != nil || u.Host == "" && u.Scheme != "mailto" {
+		return errors.New("invalid external URL")
+	}
+	switch u.Scheme {
+	case "https", "http", "mailto":
+		return mygo.Shell.OpenExternal(value)
+	}
+	return errors.New("unsupported external URL")
+}
+
+func (a *desktopApp) report(err error) {
+	if a.quitting {
+		return
+	}
+	fmt.Fprintln(os.Stderr, err)
+	if a.requested {
+		go mygo.Dialog.Message(mygo.MessageOptions{Type: mygo.MessageError, Title: locales.CouldNotOpen(), Message: err.Error()})
+	}
+}
+
+func (a *desktopApp) waitForRender() {
+	if a.readyTimer != nil {
+		a.readyTimer.Stop()
+	}
+	a.state = "loading"
+	a.readyTimer = time.AfterFunc(30*time.Second, func() {
+		mygo.RunOnMain(func() {
+			if a.state == "loading" && !a.quitting {
+				a.state = "failed"
+				a.report(errors.New("The NewsNext page did not finish rendering. Open NewsNext again to retry."))
+			}
+		})
+	})
+}
+
+func (a *desktopApp) showWindow() {
+	if a.quitting {
+		return
+	}
+	a.requested = true
+	if a.connection.Backend == "" {
+		return
+	}
+	mygo.App.Dock.Show()
+	if a.window == nil {
+		titlebar := mygo.TitleBarDefault
+		if runtime.GOOS == "darwin" {
+			titlebar = mygo.TitleBarHiddenInset
+		}
+		trusted := []string{}
+		if u, err := url.Parse(a.connection.Frontend); err == nil && u.Scheme == "http" {
+			trusted = append(trusted, u.Scheme+"://"+u.Host)
+		}
+		win := mygo.NewWindow(mygo.WindowOptions{Title: "NewsNext", Width: 1280, Height: 820, MinWidth: 720, MinHeight: 480, Hidden: true, TitleBarStyle: titlebar, StateKey: "main", Page: mygo.PageOptions{ZoomFactor: a.zoom, TrustedOrigins: trusted, PreloadScript: "window.__NEWSNEXT_DESKTOP_HOST__ = true;"}})
+		a.window = win
+		configureWebView(a.resources)
+		a.waitForRender()
+		win.OnClosed(func() {
+			if a.readyTimer != nil {
+				a.readyTimer.Stop()
+			}
+			a.window = nil
+			a.state = "closed"
+			a.document = ""
+			a.requested = false
+			if a.settings == nil {
+				mygo.App.Dock.Hide()
+			}
+		})
+		win.Page().OnWillNavigate(func(e *mygo.NavigateEvent) {
+			if !allowedNavigation(e.URL, a.connection.Frontend) {
+				e.PreventDefault()
+				go (&Desktop{a}).OpenExternal(e.URL)
+			}
+		})
+		win.Page().OnDidFailLoad(func(err *mygo.LoadError) { a.state = "failed"; a.report(err) })
+		win.Page().OnRenderProcessGone(func(reason string) { a.state = "failed"; a.report(fmt.Errorf("WebView stopped: %s", reason)) })
+		if err := win.Page().LoadURL(a.connection.Frontend); err != nil {
+			a.report(err)
+		}
+	} else if a.state == "failed" {
+		a.waitForRender()
+		a.window.Page().Reload()
+	}
+	a.reveal()
+}
+
+func allowedNavigation(value, frontend string) bool {
+	u, err := url.Parse(value)
+	base, baseErr := url.Parse(frontend)
+	if err == nil && runtime.GOOS == "windows" && u.Scheme == "http" && u.Host == "mygo.localhost" {
+		u.Scheme = "mygo"
+		u.Host = "localhost"
+	}
+	if err != nil || baseErr != nil || u.User != nil {
+		return false
+	}
+	if u.Scheme != base.Scheme || u.Host != base.Host {
+		return false
+	}
+	return u.Path == "" || u.Path == "/" || u.Path == "/index.html"
+}
+
+func (a *desktopApp) reveal() {
+	if a.window == nil || a.state != "ready" || !a.requested || a.quitting {
+		return
+	}
+	if a.window.IsMinimized() {
+		a.window.Restore()
+	}
+	a.window.Show()
+	a.window.Focus()
+}
+
+func (a *desktopApp) status() *protocol.Status {
+	return &protocol.Status{Resources: a.resources, PID: os.Getpid(), DaemonPID: a.connection.PID, WindowVisible: a.window != nil && a.window.IsVisible(), WindowState: a.state, SettingsVisible: a.settings != nil && a.settings.IsVisible(), TrayVisible: a.tray != nil, Backend: a.connection.Backend, Frontend: a.connection.Frontend}
+}
+
+func (a *desktopApp) control(message protocol.Message) {
+	switch message.Kind {
+	case "request":
+		response := protocol.Message{Kind: "response", ID: message.ID}
+		mygo.RunOnMain(func() {
+			switch message.Method {
+			case "open":
+				a.showWindow()
+			case "status":
+			default:
+				response.Error = "Unknown native control method"
+			}
+			response.Status = a.status()
+		})
+		_ = a.backend.send(response)
+	case "connection":
+		if message.Connection != nil {
+			mygo.RunOnMain(func() {
+				a.connection = *message.Connection
+				if a.window != nil && !a.quitting && message.Method == "restart" {
+					a.waitForRender()
+					a.window.Page().Reload()
+				}
+			})
+		}
+	case "stopped":
+		mygo.RunOnMain(func() { a.quit(false) })
+	}
+}
+
+func (a *desktopApp) quit(explicit bool) {
+	if a.quitting {
+		return
+	}
+	a.quitting = true
+	if a.readyTimer != nil {
+		a.readyTimer.Stop()
+	}
+	a.cancel()
+	go func() {
+		<-a.started
+		a.backend.close(explicit)
+		mygo.RunOnMain(func() {
+			if a.tray != nil {
+				a.tray.Destroy()
+				a.tray = nil
+			}
+			a.canQuit = true
+			mygo.App.Quit()
+		})
+	}()
+}
+
+func (a *desktopApp) start(ctx context.Context) {
+	connection, err := a.backend.start(ctx, a.resources)
+	close(a.started)
+	mygo.RunOnMain(func() {
+		if a.quitting {
+			return
+		}
+		if err != nil {
+			if !errors.Is(err, errForwarded) {
+				a.report(err)
+			}
+			a.quit(false)
+			return
+		}
+		a.connection = connection
+
+		a.loadPreferences()
+		a.makeTray()
+		if a.requested {
+			a.showWindow()
+		}
+	})
+	go func() { <-a.backend.done; mygo.RunOnMain(func() { a.quit(false) }) }()
+}
+
+func main() {
+	ctx, cancel := context.WithCancel(context.Background())
+	a := &desktopApp{requested: os.Getenv("NEWSNEXT_DESKTOP_BACKGROUND") != "1", zoom: 1, state: "closed", cancel: cancel, started: make(chan struct{})}
+	a.backend = newBackend(a.control)
+	mygo.Bind(&Desktop{a})
+	if os.Getenv("MYGO_GENERATE") == "" {
+		resources, err := configurePaths()
+		if err != nil {
+			log.Fatal(err)
+		}
+		a.resources = resources
+	}
+	mygo.App.OnLocaleChanged(func(string) {
+		if !mygo.App.IsReady() {
+			return
+		}
+		a.makeMenu()
+		if a.settings != nil {
+			a.settings.SetTitle(locales.SettingsTitle())
+			a.settings.Invalidate()
+		}
+		if a.tray != nil {
+			a.tray.Destroy()
+			a.tray = nil
+			a.makeTray()
+		}
+	})
+	mygo.App.OnWindowAllClosed(func() {})
+	mygo.App.OnActivate(func(visible bool) {
+		if !visible {
+			a.showWindow()
+		}
+	})
+	mygo.App.OnBeforeQuit(func(e *mygo.QuitEvent) {
+		if !a.canQuit {
+			e.PreventDefault()
+			a.quit(true)
+		}
+	})
+	mygo.App.WhenReady(func() {
+		if err := mygo.Protocol.Handle("mygo", mygo.FileServer(os.DirFS(filepath.Join(a.resources, "app", "daemon", "web")))); err != nil {
+			log.Print(err)
+			close(a.started)
+			a.quit(false)
+			return
+		}
+		if !a.requested {
+			mygo.App.Dock.Hide()
+		}
+		a.makeMenu()
+		go a.start(ctx)
+	})
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, syscall.SIGTERM, syscall.SIGINT)
+	go func() { <-signals; mygo.RunOnMain(func() { a.quit(false) }) }()
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+	signal.Stop(signals)
+	cancel()
+}

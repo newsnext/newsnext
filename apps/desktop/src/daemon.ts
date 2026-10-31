@@ -3,9 +3,11 @@ import { randomBytes } from "node:crypto"
 import { join, resolve } from "node:path"
 import process from "node:process"
 import { pathToFileURL } from "node:url"
-import { configFor, defaultConfigRoot, endpointPath, pauseDesktop, scopedIpcName } from "./host.ts"
+import { configFor, defaultConfigRoot } from "@newsnext/daemon/config"
+import { pauseDesktop } from "@newsnext/daemon/desktop"
+import { endpointPath, scopedIpcName } from "@newsnext/daemon/ipc"
 
-// The daemon is a reusable module in this Bun process. Its own bundle keeps
+// The supervised Bun child loads the reusable daemon module. Its bundle keeps
 // Worker, SDK and Web asset URLs relative to the packaged daemon directory.
 export class DesktopDaemon {
   readonly token = randomBytes(32).toString("base64url")

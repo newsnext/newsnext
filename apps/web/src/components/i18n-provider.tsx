@@ -4,6 +4,7 @@ import { resolveLocale } from "@newsnext/application/i18n/locale"
 import { useAtomValueRawSync, useSetAtom } from "jotai"
 import { useEffect, useLayoutEffect, useMemo, useState } from "react"
 import { I18nextProvider } from "react-i18next"
+import { isDesktop, setDesktopLocale } from "@/lib/desktop"
 import { i18next, I18nRuntimeContext } from "@/lib/i18n"
 import { localePreferenceAtom } from "@/store/settings"
 
@@ -27,6 +28,10 @@ export function I18nProvider({ children }: PropsWithChildren): React.JSX.Element
     void i18next.changeLanguage(locale)
     document.documentElement.lang = locale
   }, [locale])
+
+  useEffect(() => {
+    if (isDesktop()) void setDesktopLocale(preference === "system" ? "" : preference).catch(console.error)
+  }, [preference])
 
   const value = useMemo<I18nRuntimeContextValue>(() => ({
     locale,

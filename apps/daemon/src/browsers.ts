@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto"
 import { EventEmitter } from "node:events"
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { browserOperationSchema, browserRegisterSchema, parseNativeValue } from "@newsnext/internal-contracts/native-protocol"
+import { browserOperationSchema, browserRegisterSchema, parseHostMessage, parseNativeValue } from "@newsnext/internal-contracts/native-protocol"
 import { browserSchema } from "@newsnext/sdk/models"
 import { DAEMON_VERSION, PROTOCOL_VERSION } from "./config.ts"
 import { AppError } from "./errors.ts"
@@ -97,6 +97,7 @@ export class BrowserConnections extends EventEmitter {
 
   async register(peer: RpcPeer, input: unknown) {
     const params = parseNativeValue(browserRegisterSchema, input)
+    peer.validateOutbound = parseHostMessage
     const reject = async (code: string, message: string) => {
       await peer.send({ type: "error", requestId: null, code, message })
       peer.socket.end()

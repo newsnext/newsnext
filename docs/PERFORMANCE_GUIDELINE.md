@@ -31,9 +31,9 @@ LiveCard count, and interaction sequence.
   `VITE_ENABLE_REACT_SCAN=true`; do not start a second server.
   The Vite proxy discovers the running development daemon's port over IPC.
 - Desktop profiling uses `VITE_ENABLE_REACT_SCAN=true bun run dev` for Vite
-  and the desktop with native RPC. For bundled-asset comparisons,
-  use a development build with the same flag through `views://web`. Both paths
-  exercise the system WebView and desktop transport.
+  and the desktop. For bundled-asset comparisons, use a development-identity
+  static build with the same flag through `mygo://localhost/index.html`. Both
+  paths exercise the system WebView and the daemon's authenticated HTTP/SSE API.
 - Keep the toolbar enabled; use temporary `onRender` sampling only while
   auditing and remove probes before completing the change.
 - Use render events as a diagnostic signal: valid when updating visible

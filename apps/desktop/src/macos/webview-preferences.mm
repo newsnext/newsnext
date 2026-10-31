@@ -42,7 +42,7 @@ extern "C" int newsnextEnableHighRefreshRate(void) {
       }
     }
   };
-  // The Bun application runs on a worker; AppKit must run on the main thread.
+  // Keep the exported helper safe for callers from any thread.
   if ([NSThread isMainThread]) configure();
   else dispatch_sync(dispatch_get_main_queue(), configure);
   return count;

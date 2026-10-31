@@ -39,7 +39,7 @@ configuration's `sources/` directory and discover them through
   `doctor`; `status --pretty` selects the full JSON status report. Connection
   and request options may appear before or after the command; command-specific
   options follow their command. Unsupported flags are rejected.
-- Commands and help use citty. Use `newsnext <command> --help` for usage.
+- The standalone Go CLI connects to the App over IPC. Use `newsnext <command> --help` for usage.
   SDK transport and Native Messaging entrypoints are internal and absent from
   the public command list.
 - Offline database inspection/snapshots and standalone daemon startup are

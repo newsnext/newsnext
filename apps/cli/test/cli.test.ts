@@ -1,4 +1,3 @@
-import type { CommandArgs, CommandHandlers } from "../src/commands.ts"
 import { Buffer } from "node:buffer"
 import { spawn } from "node:child_process"
 import { mkdir, mkdtemp, readFile, rm, symlink } from "node:fs/promises"
@@ -6,18 +5,16 @@ import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import process from "node:process"
 import { fileURLToPath } from "node:url"
-import { bundledProduction, configFor } from "@newsnext/daemon/config"
+import { configFor } from "@newsnext/daemon/config"
 import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/daemon/ipc"
 import { createClient, NewsNextError } from "@newsnext/sdk"
-import { renderUsage, runCommand } from "citty"
-import { expect, it } from "vitest"
+import { expect, it, vi } from "vitest"
 import { ensureDaemon } from "../../daemon/scripts/dev-service.ts"
 import { fixture, write } from "../../daemon/test/helpers.ts"
-import { createCLI } from "../src/commands.ts"
 
-const entrypoint = fileURLToPath(new URL("../dist/cli.js", import.meta.url))
+const entrypoint = fileURLToPath(new URL(`../dist/newsnext${process.platform === "win32" ? ".exe" : ""}`, import.meta.url))
 async function cli<T = unknown>(root: string, args: string[], options: { cwd?: string, success?: boolean } = {}) {
-  const child = spawn(process.execPath, [entrypoint, "--config-dir", root, ...args], { cwd: options.cwd ?? root, stdio: ["ignore", "pipe", "pipe"] })
+  const child = spawn(entrypoint, ["--config-dir", root, ...args], { cwd: options.cwd ?? root, stdio: ["ignore", "pipe", "pipe"] })
   let stdout = ""
   let stderr = ""
   child.stdout.on("data", (data) => {
@@ -40,7 +37,7 @@ async function cli<T = unknown>(root: string, args: string[], options: { cwd?: s
 async function developmentDaemon(root: string) {
   const database = join(root, "newsnext.history.db")
   const name = scopedIpcName(database, root)
-  return ensureDaemon(configFor(database, endpointPath(name), { root, create: true }), fileURLToPath(new URL("../../daemon/dist/daemon.js", import.meta.url)), name)
+  return ensureDaemon(configFor(database, endpointPath(name), { root, create: true }), fileURLToPath(new URL("../../daemon/src/daemon.ts", import.meta.url)), name)
 }
 it("cLI operations connect to explicitly started isolated development daemons", { timeout: 15000 }, async ({ onTestFinished }) => {
   const temporary = await mkdtemp(join(tmpdir(), "newsnext-cli-scope-"))
@@ -54,7 +51,7 @@ it("cLI operations connect to explicitly started isolated development daemons", 
   await write(join(one, "sources/slow.mjs"), "await new Promise(resolve => setTimeout(resolve, 150)); export default { title: 'Slow', color: 'slate', feeds: { feed: { loader: { type: 'custom', load: async () => ({items: []}) } } } }")
   try {
     await developmentDaemon(one)
-    const client = createClient({ command: [process.execPath, entrypoint, "--config-dir", one], timeoutMs: 5000 })
+    const client = createClient({ command: [entrypoint, "--config-dir", one], timeoutMs: 5000 })
     const loginError = await client.actions.feed.load({ feedId: "login:feed" }).catch(error => error)
     expect(loginError).toBeInstanceOf(NewsNextError)
     expect(loginError).toMatchObject({ code: "FEED_LOGIN_REQUIRED", loginUrl: "https://example.com/login" })
@@ -76,22 +73,6 @@ it("cLI operations connect to explicitly started isolated development daemons", 
     await cli(two, ["stop"]).catch(() => {})
   }
 })
-it("custom Native Messaging hosts keep separate launchers and reject invalid names", async () => {
-  const root = await mkdtemp(join(tmpdir(), "newsnext-native-registration-"))
-  try {
-    const first = await cli<{ launcher: string }>(root, ["install-native-host", "--current-dir", "chromium-based", "--host-name", "app.newsnext.host.one", "--ipc-name", "one"])
-    const original = await readFile(first.launcher)
-    const second = await cli<{ launcher: string }>(root, ["install-native-host", "--current-dir", "chromium-based", "--host-name", "app.newsnext.host.two", "--ipc-name", "two"])
-    expect(first.launcher).not.toBe(second.launcher)
-    expect(await readFile(first.launcher)).toStrictEqual(original)
-    if (process.platform !== "win32") expect(await readFile(second.launcher, "utf8")).toMatch(/two/)
-    expect(await cli<string>(root, ["install-native-host", "--current-dir", "chromium-based", "--host-name", "../escape"], { success: false })).toMatch(/Invalid Native Messaging/)
-    expect(await cli<string>(root, ["doctor", "--host-name", "../escape"], { success: false })).toMatch(/Invalid Native Messaging/)
-  } finally {
-    await rm(root, { recursive: true, force: true })
-  }
-})
-
 it("ignores synchronized registries while preserving local plugins, Actions and Insights", async () => {
   const temporary = await mkdtemp(join(tmpdir(), "newsnext-registry-cli-"))
   const root = join(temporary, "config")
@@ -138,53 +119,9 @@ it("rejects unknown commands and unsupported flags before creating configuration
   }
 })
 
-it("selects the App configuration from bundle metadata rather than the CLI installation path", async () => {
-  const root = await mkdtemp(join(tmpdir(), "newsnext-cli-bundle-"))
-  const resources = join(root, "Renamed App.app", "Contents", "Resources")
-  const entrypoint = join(resources, "app", "daemon", "cli.js")
-  try {
-    await write(join(resources, "build.json"), { buildEnvironment: "dev" })
-    expect(bundledProduction(entrypoint)).toBe(false)
-    await write(join(resources, "build.json"), { buildEnvironment: "stable" })
-    expect(bundledProduction(entrypoint)).toBe(true)
-    expect(bundledProduction(join(root, "src", "cli.ts"))).toBe(false)
-  } finally {
-    await rm(root, { recursive: true, force: true })
-  }
-})
-
-it("uses citty commands while preserving strict flags, inherited options and machine entrypoints", async () => {
-  const calls: { name: string, args: CommandArgs }[] = []
-  const handlers = new Proxy({} as CommandHandlers, { get: (_, name: string) => (args: CommandArgs) => {
-    calls.push({ name, args })
-  } })
-  const main = createCLI(handlers)
-  const run = (args: string[]) => runCommand(main, { rawArgs: args })
-  for (const args of [["log", "--pretty"], ["--pretty", "log"], ["status", "--input", "{}"], ["insight", "validate", "--run"], ["insight", "validate", "--param", "a=1"], ["status", "--typo"], ["--typo", "status"], ["insight", "--typo", "list"]])
-    await expect(run(args)).rejects.toThrow(/Unknown option|not supported/)
-  await expect(run(["eval", "return 1", "ignored"])).rejects.toThrow(/Unexpected argument/)
-  await expect(run(["insight", "create"])).rejects.toThrow(/Missing required positional/)
-  await expect(run(["insight", "create", "demo", "--preset", "invalid"])).rejects.toThrow(/Invalid value/)
-  await expect(run(["action", "run", "echo"])).rejects.toThrow(/Unknown command/)
-  expect(calls).toEqual([])
-  await run(["--config-dir", "/tmp/example", "eval", "return 1", "--pretty"])
-  expect(calls.at(-1)).toMatchObject({ name: "eval", args: { "config-dir": "/tmp/example", "script": "return 1", "pretty": true } })
-  await run(["insight", "--config-dir", "/tmp/nested", "create", "demo"])
-  expect(calls.at(-1)).toMatchObject({ name: "insight.create", args: { "config-dir": "/tmp/nested", "id": "demo", "preset": "live-card" } })
-  await run(["install-native-host", "--current-dir", "chromium-based"])
-  expect(calls.at(-1)?.args["current-dir"]).toBe("chromium-based")
-  await run(["__sdk", "--ipc-name", "isolated"])
-  expect(calls.at(-1)).toMatchObject({ name: "__sdk", args: { "ipc-name": "isolated" } })
-  await expect(run(["native-host", "--create"])).rejects.toThrow(/Unknown option/)
-  await expect(run(["native-host", "--readonly"])).rejects.toThrow(/Unknown option/)
-  await run(["native-host", "chrome-extension://example", "/tmp/manifest.json"])
-  expect(calls.at(-1)?.args._).toEqual(["chrome-extension://example", "/tmp/manifest.json"])
-  expect(await renderUsage(main)).not.toMatch(/__sdk|__daemon|install-skill|db inspect|action|history/)
-})
-
 it("streams SDK frames through the CLI IPC transport", async () => {
   await fixture(async ({ root, path, endpoint }) => {
-    const child = spawn(process.execPath, [entrypoint, "--db", path, "--config-dir", root, "--ipc-name", basename(endpoint), "__sdk"], { stdio: ["pipe", "pipe", "pipe"] })
+    const child = spawn(entrypoint, ["--db", path, "--config-dir", root, "--ipc-name", basename(endpoint), "__sdk"], { stdio: ["pipe", "pipe", "pipe"] })
     const stdout: Buffer[] = []
     const stderr: Buffer[] = []
     child.stdout.on("data", chunk => stdout.push(chunk))
@@ -197,5 +134,26 @@ it("streams SDK frames through the CLI IPC transport", async () => {
     expect(await completion, Buffer.concat(stderr).toString()).toBe(0)
     const frames = Buffer.concat(stdout).toString().trim().split("\n").map(line => JSON.parse(line))
     expect(frames).toStrictEqual([{ version: 1, type: "data", data: { datasets: [], hasMore: false } }, { version: 1, type: "end" }])
+  })
+})
+
+it("streams paged exports through one native Go SDK process", async () => {
+  await fixture(async ({ root, path, endpoint, daemon }) => {
+    const original = daemon.application.call.bind(daemon.application)
+    const query = vi.spyOn(daemon.application, "call").mockImplementation(async (method, params, context) => {
+      if (method !== "history.query") return original(method, params, context)
+      const input = params as { type: string, cursor?: number, observedAt?: number }
+      if (input.type === "get") return { completeness: { complete: true }, observation: { observedAt: input.observedAt, value: input.observedAt } }
+      return { completeness: { complete: true }, dataset: { lastObservedAt: 3 }, observations: input.cursor ? [{ observedAt: 3 }] : [{ observedAt: 1 }, { observedAt: 2 }], hasMore: !input.cursor, ...(input.cursor ? {} : { nextCursor: 2 }) }
+    })
+    try {
+      const client = createClient({ command: [entrypoint, "--db", path, "--config-dir", root, "--ipc-name", basename(endpoint)], timeoutMs: 5000 })
+      const rows = []
+      for await (const row of client.history.export({ datasetId: "test" })) rows.push(row)
+      expect(rows).toStrictEqual([{ observedAt: 1, value: 1 }, { observedAt: 2, value: 2 }, { observedAt: 3, value: 3 }])
+      expect(query.mock.calls.filter(([method, params]) => method === "history.query" && (params as { type: string }).type === "observations")).toHaveLength(2)
+    } finally {
+      query.mockRestore()
+    }
   })
 })

@@ -7,6 +7,7 @@ import { Application } from "./application.ts"
 import { configFor } from "./config.ts"
 import { rpcCall } from "./ipc.ts"
 import { RpcPeer } from "./rpc.ts"
+import { sdkStream } from "./sdk.ts"
 import { WebServer } from "./web-server.ts"
 
 export interface DaemonOptions { database: string, endpoint: string, root?: string, production?: boolean, create?: boolean, readonly?: boolean, onStop?: () => void, desktopToken?: string, frontendOrigin?: string }
@@ -34,8 +35,20 @@ export async function startDaemon(options: DaemonOptions) {
     peers.add(peer)
     peer.on("failure", error => application.logs.write("warn", "newsnext::rpc", String(error)))
     peer.on("closed", () => peers.delete(peer))
-    peer.handler = (method, params, context) => {
+    peer.handler = async (method, params, context) => {
       if (context?.browserId && !["browser.popup", "browser.badge"].includes(method)) throw new Error("Browser RPC method is not allowed")
+      if (method === "sdk.request") {
+        if (!params || typeof params !== "object" || Array.isArray(params)) throw new Error("Invalid SDK request")
+        for await (const data of sdkStream(params as Record<string, unknown>, {
+          signal: context?.signal,
+          call: (method, params, options) => application.call(method, params, { ...context, signal: options.signal }),
+        })) {
+          // A paged export uses an inactivity limit instead of a total deadline.
+          context?.refreshTimeout?.()
+          await peer.notify("sdk.data", data)
+        }
+        return null
+      }
       return application.call(method, params, context)
     }
     peer.onEnvelope = async (frame) => {

@@ -1,4 +1,4 @@
-import type { ClientEvent, ClientRequest, ClientTransport } from "@newsnext/application/transport"
+import type { ClientEvent, ClientRequest } from "@newsnext/application/transport"
 
 import { POPUP_RECONNECT } from "@newsnext/application/popup"
 import { isWebServerChange } from "@newsnext/application/web-settings"
@@ -8,7 +8,6 @@ import { isExtensionPopup } from "./popup"
 export const daemonEvents = new EventTarget()
 let token = ""
 let backend = ""
-let transport: ClientTransport | undefined
 export const BACKEND_STORAGE_KEY = "newsnext-backend"
 
 export function normalizeBackend(value: string): string {
@@ -21,11 +20,6 @@ export function normalizeBackend(value: string): string {
 export function setDaemonBackend(value: string): void {
   backend = value ? normalizeBackend(value) : ""
   token = ""
-  transport = undefined
-}
-
-export function setDaemonTransport(value: ClientTransport): void {
-  transport = value
 }
 
 export function getDaemonBackend(): string {
@@ -60,7 +54,6 @@ export async function daemonInsight(input: Record<string, unknown>, signal?: Abo
 }
 async function daemonRequest<T>(input: ClientRequest, signal?: AbortSignal): Promise<T> {
   signal?.throwIfAborted()
-  if (transport) return await transport.request(input, signal) as T
   const path = input.type === "call" ? "/api/rpc" : "/api/insight"
   const body = input.type === "call" ? { method: input.method, params: input.params } : input.input
   const response = await daemonFetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal })
@@ -110,16 +103,6 @@ export function connectDaemonEvents(): void {
   if (eventsConnected)
     return
   eventsConnected = true
-  if (transport) {
-    const unsubscribe = transport.subscribe(dispatchDaemonEvent)
-    daemonEvents.dispatchEvent(new Event("reconnected"))
-    window.addEventListener("pagehide", () => {
-      unsubscribe()
-      eventsConnected = false
-      window.addEventListener("pageshow", connectDaemonEvents, { once: true })
-    }, { once: true })
-    return
-  }
   const controller = new AbortController()
   const run = async (): Promise<void> => {
     while (!controller.signal.aborted) {

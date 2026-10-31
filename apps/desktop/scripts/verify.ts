@@ -1,86 +1,139 @@
+import { Database } from "bun:sqlite"
 import assert from "node:assert/strict"
-import { mkdtemp, readFile, rm } from "node:fs/promises"
+import { Buffer } from "node:buffer"
+import { mkdir, mkdtemp, readdir, readFile, readlink, realpath, rm, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
+import { basename, join, resolve } from "node:path"
 import process from "node:process"
-import { pathToFileURL } from "node:url"
+import { encodeFrame, FrameDecoder } from "@newsnext/daemon/framing"
 import { rpcCall } from "@newsnext/daemon/ipc"
-import { installDesktopCLI } from "../src/cli.ts"
-import { DesktopDaemon } from "../src/daemon.ts"
+import { PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
 import { verifyBackground } from "./verify-background.ts"
+import { verificationHost } from "./verify-host.ts"
 import { verifyNative } from "./verify-native.ts"
-import { verifyRPC } from "./verify-rpc.ts"
+import { verifyRuntime } from "./verify-runtime.ts"
 
-const app = resolve(process.argv.slice(2).find(argument => !argument.startsWith("--")) ?? "build/dev-macos-arm64/NewsNext-dev.app")
-const resources = join(app, "Contents", "Resources")
-const runtime = join(app, "Contents", "MacOS", "bun")
-if (!process.argv.includes("--bundled-runtime")) {
-  const child = Bun.spawn([runtime, import.meta.path, app, "--bundled-runtime", ...process.argv.slice(2).filter(argument => argument.startsWith("--"))], { stdin: "inherit", stdout: "inherit", stderr: "inherit" })
-  const code = await child.exited
-  process.exit(code ?? 1)
-}
-const config = JSON.parse(await readFile(join(resources, "build.json"), "utf8"))
-const main = await readFile(join(resources, "app", "bun", "index.js"), "utf8")
-assert.doesNotMatch(main, /from\s*["']@newsnext\//, "Packaged host must resolve its shared runtime without workspace packages")
-const host = await import(pathToFileURL(join(resources, "app", "daemon", "host.js")).href)
-assert.equal(typeof host.configFor, "function")
-assert.equal(typeof host.RpcPeer.connect, "function")
-assert.ok((await readFile(join(resources, "app", "desktop-bridge.js"))).length > 0, "Desktop RPC bridge is missing")
-if (process.platform === "darwin") {
-  assert.ok((await readFile(join(resources, "app", "native", "webview-preferences.dylib"))).length > 0, "Desktop WebView preferences library is missing")
-}
-const html = await readFile(join(resources, "app", "daemon", "web", "index.html"), "utf8")
-assert.ok(html.includes("<html"), "Desktop local Web entrypoint is missing")
-for (const match of html.matchAll(/(?:src|href)="(\/[^"?#]+)"/g)) {
-  await readFile(join(resources, "app", "daemon", "web", match[1]!))
-}
-assert.equal(Bun.version, config.runtimeVersions.bun)
-assert.equal(config.mainProcess, "bun")
-assert.deepEqual(config.availableRenderers, ["native"])
-const root = await mkdtemp(join(tmpdir(), "newsnext-desktop-"))
-process.env.NEWSNEXT_CONFIG_DIR = root
-process.env.NEWSNEXT_WEB_PORT = "0"
-process.env.NEWSNEXT_WEB_HOST = "127.0.0.1"
-const production = config.buildEnvironment !== "dev"
-const owner = new DesktopDaemon(resources, production)
-const contender = new DesktopDaemon(resources, production)
+const rootPath = resolve(import.meta.dirname, "..")
+const platform = `${process.platform === "win32" ? "windows" : process.platform}-${process.arch === "x64" ? "amd64" : process.arch}`
+const builds = join(rootPath, "build/verification", platform)
+const argument = process.argv.slice(2).find(value => !value.startsWith("--"))
+const app = argument ? resolve(argument) : process.platform === "darwin" ? join(builds, (await readdir(builds)).find(name => name.endsWith(".app") && name.includes("Dev")) ?? "NewsNext Dev.app") : builds
+const resources = process.platform === "darwin" ? join(app, "Contents/Resources") : app
+const runtime = join(resources, "bin", process.platform === "win32" ? "bun.exe" : "bun")
+const manifest = JSON.parse(await readFile(join(resources, "build.json"), "utf8"))
+assert.equal(manifest.framework, "mygo")
+const metadata = JSON.parse(await readFile(join(resources, "bin/runtime.json"), "utf8"))
+assert.equal(metadata.cli, false)
+assert.equal(metadata.revision, manifest.bunRevision)
+const html = await readFile(join(resources, "app/daemon/web/index.html"), "utf8")
+assert.ok(html.includes("<html"))
+for (const match of html.matchAll(/(?:src|href)="(\/[^"?#]+)"/g)) await readFile(join(resources, "app/daemon/web", match[1]!))
+const root = await mkdtemp(join(tmpdir(), "newsnext-mygo-"))
+const host = verificationHost(resources, root)
 try {
-  const url = await owner.connect()
-  const cli = await installDesktopCLI(resources, join(root, "command line tools"))
-  const command = Bun.spawn([cli, "eval", "return 42"], {
-    env: { ...process.env, PATH: "/usr/bin:/bin" },
+  await verifyRuntime(runtime, root)
+  const connection = await host.ready()
+  assert.ok(connection)
+  const endpoint = connection.endpoint
+  const status = await rpcCall(endpoint, "status") as { pid: number }
+  assert.equal(status.pid, host.child.pid)
+  const contender = verificationHost(resources, root)
+  try {
+    assert.equal(await contender.ready(), undefined, "A second host must reuse the existing instance")
+  } finally {
+    await contender.close(true)
+  }
+  const executable = join(resources, "bin", process.platform === "win32" ? "newsnext.exe" : "newsnext")
+  const native = join(resources, "bin", process.platform === "win32" ? "newsnext-native-host.exe" : "newsnext-native-host")
+  if (process.platform !== "win32") assert.equal(await readlink(native), "newsnext")
+  const registrationDirectory = join(root, "browser registration")
+  await mkdir(registrationDirectory)
+  const registration = Bun.spawn([executable, "install-native-host", "--current-dir", "chromium-based"], {
+    cwd: registrationDirectory,
+    env: { ...process.env, NEWSNEXT_CONFIG_DIR: join(root, "ignored-custom-config"), PATH: "/usr/bin:/bin" },
     stdout: "pipe",
     stderr: "pipe",
   })
-  const [code, stdout, stderr] = await Promise.all([command.exited, new Response(command.stdout).text(), new Response(command.stderr).text()])
-  assert.equal(code, 0, stderr)
-  assert.equal(JSON.parse(stdout), 42, "Installed CLI must use the App runtime and connect over IPC")
-  await verifyRPC(resources, owner)
-  await assert.rejects(() => contender.connect(), /already open for writing/)
-  assert.equal((await rpcCall(owner.config.endpoint, "status") as { pid: number }).pid, process.pid)
-  const response = await fetch(url)
-  assert.equal(response.status, 200)
-  assert.ok((await response.text()).includes("<html"))
-  const result = await rpcCall(owner.config.endpoint, "javascript.eval", { script: "return { runtime: Bun.version, value: 42 }", timeoutMs: 5000 }) as { stdout: string }
-  assert.deepEqual(JSON.parse(result.stdout), { runtime: Bun.version, value: 42 })
-  await contender.close()
-  assert.equal((await rpcCall(owner.config.endpoint, "status") as { webUrl: string }).webUrl, url)
-  await owner.restart()
-  assert.equal((await rpcCall(owner.config.endpoint, "status") as { pid: number }).pid, process.pid)
-  await owner.close()
-  await assert.rejects(() => rpcCall(owner.config.endpoint, "status"))
-  const interrupted = new DesktopDaemon(resources, production)
-  const starting = assert.rejects(interrupted.connect(), /closing/)
-  await interrupted.close()
-  await starting
-  await assert.rejects(() => rpcCall(interrupted.config.endpoint, "status"))
-  console.log(`Installed CLI, embedded daemon PID, Web assets, SDK Worker, exclusive ownership, shutdown and quitting during startup verified on bundled Bun ${Bun.version}`)
+  const [registrationCode, registrationOutput, registrationError] = await Promise.all([registration.exited, new Response(registration.stdout).text(), new Response(registration.stderr).text()])
+  assert.equal(registrationCode, 0, registrationError)
+  const registered = JSON.parse(registrationOutput)
+  assert.equal(registered.launcher, join(await realpath(resources), "bin", basename(native)))
+  assert.equal(JSON.parse(await readFile(registered.manifests[0], "utf8")).path, registered.launcher)
+  await assert.rejects(() => readFile(join(root, "runtime/native-host")), { code: "ENOENT" })
+  const bridge = Bun.spawn([native, "chrome-extension://browser-supplied-origin/"], {
+    env: { ...process.env, NEWSNEXT_CONFIG_DIR: join(root, "ignored-custom-config"), PATH: "/usr/bin:/bin" },
+    stdin: encodeFrame({ type: "hello", protocolVersion: PROTOCOL_VERSION + 1, browser: { id: "verification", browser: "Test", extensionVersion: "1" } }),
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  const [bridgeCode, bridgeOutput, bridgeError] = await Promise.all([bridge.exited, new Response(bridge.stdout).arrayBuffer(), new Response(bridge.stderr).text()])
+  assert.equal(bridgeCode, 0, bridgeError)
+  const decoder = new FrameDecoder(1024 * 1024)
+  assert.deepEqual(decoder.push(Buffer.from(bridgeOutput)).map(frame => (frame as { code: string }).code), ["PROTOCOL_INCOMPATIBLE"])
+  decoder.end()
+  await assert.rejects(() => readFile(join(resources, "app/daemon/cli.js")), { code: "ENOENT" })
+  let installed = executable
+  if (process.platform !== "win32") {
+    const directory = join(root, "command line tools")
+    await mkdir(directory)
+    installed = join(directory, "newsnext")
+    await symlink(executable, installed)
+  }
+  const cli = Bun.spawn([installed, "--config-dir", root, "eval", "return 42"], { env: { ...process.env, PATH: "/usr/bin:/bin" }, stdout: "pipe", stderr: "pipe" })
+  const [code, output, error] = await Promise.all([cli.exited, new Response(cli.stdout).text(), new Response(cli.stderr).text()])
+  assert.equal(code, 0, error)
+  assert.equal(JSON.parse(output), 42)
+  const sdk = Bun.spawn([installed, "--config-dir", root, "__sdk"], {
+    env: { ...process.env, PATH: "/usr/bin:/bin" },
+    stdin: new TextEncoder().encode(JSON.stringify({ version: 1, method: "history.query", query: { type: "datasets" }, timeoutMs: 5000 })),
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  const [sdkCode, sdkOutput, sdkError] = await Promise.all([sdk.exited, new Response(sdk.stdout).text(), new Response(sdk.stderr).text()])
+  assert.equal(sdkCode, 0, sdkError)
+  assert.deepEqual(sdkOutput.trim().split("\n").map(line => JSON.parse(line)), [{ version: 1, type: "data", data: { datasets: [], hasMore: false } }, { version: 1, type: "end" }])
+  for (const origin of ["null", "mygo://localhost", "http://mygo.localhost"]) {
+    const options: { method: string, headers: Record<string, string>, body: string } = { method: "POST", headers: { "Origin": origin, "Content-Type": "application/json", "X-NewsNext-Client": "web", "Authorization": `Bearer ${connection.token}` }, body: JSON.stringify({ method: "app.state" }) }
+    assert.equal((await fetch(`${connection.backend}/api/rpc`, options)).status, 200)
+    assert.equal((await fetch(`${connection.backend}/api/rpc`, { ...options, headers: { ...options.headers, Authorization: "Bearer incorrect" } })).status, 403)
+  }
+  const worker = await rpcCall(endpoint, "javascript.eval", { script: "return { revision: Bun.revision, value: 42 }", timeoutMs: 5000 }) as { stdout: string }
+  assert.deepEqual(JSON.parse(worker.stdout), { revision: manifest.bunRevision, value: 42 })
+  const reservation = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response() })
+  const nextPort = reservation.port
+  await reservation.stop(true)
+  await rpcCall(endpoint, "app.updateWebAccess", { port: nextPort, lanAccess: false, requirePassword: false })
+  assert.equal((await host.call("connect")).connection?.backend, `http://127.0.0.1:${nextPort}`, "Desktop reconnect must use the changed backend address")
+  await host.call("restart")
+  assert.equal((await rpcCall(endpoint, "status") as { pid: number }).pid, host.child.pid)
+  await host.close(true)
+  await assert.rejects(() => rpcCall(endpoint, "status"))
+  await assert.rejects(() => readFile(join(root, "runtime/desktop/paused")), { code: "ENOENT" })
+  const retiringLock = new Database(join(root, "runtime/desktop/instance.sqlite"))
+  retiringLock.exec("BEGIN EXCLUSIVE")
+  let lockReleased = false
+  const releaseLock = () => {
+    if (lockReleased) return
+    lockReleased = true
+    retiringLock.close()
+  }
+  const releaseRetiringLock = setTimeout(releaseLock, 500)
+  const restarted = verificationHost(resources, root)
+  try {
+    assert.ok(await restarted.ready(), "A new child must acquire ownership after the old child releases its lock")
+    await restarted.call("quit", { explicit: true })
+  } finally {
+    clearTimeout(releaseRetiringLock)
+    releaseLock()
+    await restarted.close(true)
+  }
+  assert.ok((await readFile(join(root, "runtime/desktop/paused"), "utf8")).includes("explicitly stopped"))
+  console.log("Packaged CLI, singleton ownership, authenticated HTTP, SDK Worker, restart, retiring-owner takeover, parent EOF cleanup and explicit-stop suppression verified with isolated data")
   if (process.argv.includes("--native")) {
-    await verifyNative(app)
-    await verifyBackground(app)
+    await verifyNative(app, manifest.production)
+    await verifyBackground(app, manifest.production)
   }
 } finally {
-  await contender.close()
-  await owner.close()
+  await host.close(true)
   await rm(root, { recursive: true, force: true })
 }

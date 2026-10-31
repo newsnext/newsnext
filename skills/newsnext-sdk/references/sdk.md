@@ -152,7 +152,7 @@ take effect without restarting the daemon. Invalid plugins are omitted from
 ## Work efficiently
 
 - Batch independent awaits in one `eval` and return IDs needed by later calls.
-  Each invocation starts a fresh runtime and CLI process.
+  Each invocation starts a Go CLI process; JavaScript executes in the daemon's Worker runtime.
 - Keep the action sequence and its verification in one script: resolve IDs,
   mutate, assert on the returned entity, then return the final state.
 - Query the smallest scope needed: one `liveCard.get` instead of `board.get`,

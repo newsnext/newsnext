@@ -19,7 +19,8 @@ export async function verifyNative(app: string, production = false): Promise<voi
   const root = await mkdtemp(join(tmpdir(), "newsnext-native-"))
   const endpoint = endpointPath(scopedIpcName(join(root, "newsnext.history.db"), root, production))
   const directory = await realpath(join(app, "Contents", "MacOS"))
-  const child = Bun.spawn([join(directory, "launcher")], {
+  const manifest = await Bun.file(join(app, "Contents/Resources/build.json")).json()
+  const child = Bun.spawn([resolve(app, "Contents/Resources", manifest.launcher)], {
     cwd: directory,
     env: { ...process.env, NEWSNEXT_CONFIG_DIR: root, NEWSNEXT_WEB_PORT: "0", NEWSNEXT_WEB_HOST: "127.0.0.1" },
     stdin: "ignore",
@@ -46,7 +47,9 @@ export async function verifyNative(app: string, production = false): Promise<voi
     assert.ok(daemonPid, `Native desktop failed to start its daemon: ${output}`)
     let visible = false
     for (let attempt = 0; attempt < 250; attempt++) {
-      const state = await rpcCall(desktopEndpoint(endpoint), "status") as { windowState?: string, windowVisible: boolean }
+      const state = await rpcCall(desktopEndpoint(endpoint), "status") as { pid: number, daemonPid: number, windowState?: string, windowVisible: boolean }
+      nativePid = state.pid
+      assert.equal(state.daemonPid, daemonPid)
       if (state.windowState === "failed") throw new Error(`Native page failed to render: ${output}`)
       if (state.windowVisible) {
         assert.equal(state.windowState, "ready", "The window became visible before its page rendered")
@@ -56,14 +59,13 @@ export async function verifyNative(app: string, production = false): Promise<voi
       await Bun.sleep(100)
     }
     assert.ok(visible, `The rendered desktop window was not shown: ${output}`)
-    const result = await rpcCall(endpoint, "javascript.eval", { script: "return Bun.version", timeoutMs: 5000 }) as { stdout: string }
-    const config = await Bun.file(join(app, "Contents/Resources/build.json")).json()
-    assert.equal(JSON.parse(result.stdout), config.runtimeVersions.bun)
-    // The desktop host and daemon module must be the same OS process.
+    const result = await rpcCall(endpoint, "javascript.eval", { script: "return Bun.revision", timeoutMs: 5000 }) as { stdout: string }
+    assert.equal(JSON.parse(result.stdout), manifest.bunRevision)
+    assert.ok(nativePid)
+    assert.notEqual(nativePid, daemonPid, "Go and Bun must be separate processes")
     const command = Bun.spawnSync(["ps", "-o", "command=", "-p", String(daemonPid)]).stdout.toString().trim()
-    assert.ok(command.startsWith(`${join(directory, "bun")} `), `Unexpected daemon process: ${command}`)
-    assert.ok(command.includes("/Resources/main.js"), `Daemon is not embedded in the desktop: ${command}`)
-    nativePid = daemonPid
+    assert.ok(command.includes("/Resources/bin/bun"), `Unexpected daemon process: ${command}`)
+    assert.ok(command.includes("/app/daemon/desktop-host.js"), `Unexpected backend entrypoint: ${command}`)
     terminate(nativePid)
     let stopped = false
     for (let attempt = 0; attempt < 100; attempt++) {
@@ -79,7 +81,7 @@ export async function verifyNative(app: string, production = false): Promise<voi
     assert.ok(stopped, `Native shutdown timed out: ${output}`)
     nativePid = undefined
     await assert.rejects(() => rpcCall(endpoint, "status"))
-    console.log("Native macOS desktop showed its window after the first screen rendered, hosted the daemon and shut down cleanly")
+    console.log("Native macOS desktop showed its window after the first screen rendered, supervised its Bun child and shut down cleanly")
   } catch (error) {
     console.error(output)
     throw error

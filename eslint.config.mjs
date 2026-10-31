@@ -12,8 +12,11 @@ export default antfu(
     },
     ignores: [
       "**/.wrangler/**",
-      "**/.hutch/**",
-      "**/.cottontail-tmp/**",
+      "**/.mygo/**",
+      "apps/desktop/.generated/**",
+      "apps/desktop/src/control.gen.ts",
+      "apps/web/src/lib/mygo.gen.ts",
+      "apps/web/src/lib/locales.ts",
       "apps/desktop/build/**",
       "apps/desktop/artifacts/**",
       "apps/cli/**",
@@ -34,6 +37,7 @@ export default antfu(
     name: "newsnext/command-line-scripts",
     files: [
       "scripts/**/*.ts",
+      "apps/desktop/scripts/**/*.ts",
       "packages/ui/scripts/**/*.ts",
     ],
     rules: {

@@ -19,9 +19,9 @@ const name = `newsnext-built-${randomUUID()}`
 const endpoint = endpointPath(name)
 const database = join(root, "newsnext.history.db")
 const args = ["--db", database, "--config-dir", root, "--ipc-name", name]
-const entrypoint = resolve("dist/cli.js")
+const entrypoint = resolve(`dist/newsnext${process.platform === "win32" ? ".exe" : ""}`)
 async function cli(command: string[]) {
-  const child = Bun.spawn([process.execPath, entrypoint, ...args, ...command], { stdin: "ignore", stdout: "pipe", stderr: "pipe" })
+  const child = Bun.spawn([entrypoint, ...args, ...command], { stdin: "ignore", stdout: "pipe", stderr: "pipe" })
   const [code, stdout, stderr] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()])
   assert.equal(code, 0, `${command.join(" ")}: ${stderr}`)
   return stdout.trim() ? JSON.parse(stdout) : null

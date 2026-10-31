@@ -10,7 +10,7 @@ import { cn } from "@newsnext/ui/lib/utils"
 import { useHotkey } from "@tanstack/react-hotkeys"
 import { useLayoutEffect, useState } from "react"
 import { useI18n } from "@/hooks/use-i18n"
-import { isDesktop } from "@/lib/desktop"
+import { isDesktop, openDesktopSettings } from "@/lib/desktop"
 import { consumeSettingsOpenRequest, subscribeToSettingsOpenRequests } from "@/lib/settings"
 import { PhGear, PhUser } from "../icons/ph"
 import { SettingsModal } from "../settings"
@@ -53,6 +53,12 @@ export function UserMenu() {
               <PhGear className="size-4" />
               {t("settings")}
             </DropdownMenuItem>
+            {isDesktop() && (
+              <DropdownMenuItem onClick={() => void openDesktopSettings().catch(console.error)}>
+                <PhGear className="size-4" />
+                {t("desktopSettings")}
+              </DropdownMenuItem>
+            )}
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>

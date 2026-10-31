@@ -1,6 +1,6 @@
 import { POPUP_ERROR } from "@newsnext/application/popup"
-import { BACKEND_STORAGE_KEY, daemonFetch, daemonSessionKey, setDaemonBackend, setDaemonToken, setDaemonTransport } from "./lib/daemon"
-import { isDesktop, notifyDesktopRendered } from "./lib/desktop"
+import { BACKEND_STORAGE_KEY, daemonFetch, daemonSessionKey, setDaemonBackend, setDaemonToken } from "./lib/daemon"
+import { connectDesktop, isDesktop, notifyDesktopRendered, openDesktopExternal } from "./lib/desktop"
 import { isExtensionPopup } from "./lib/popup"
 
 async function authenticate(path: "login" | "embed", input: object): Promise<void> {
@@ -33,12 +33,13 @@ async function start(): Promise<void> {
   }
 
   if (isDesktop()) {
-    const connection = await window.__NEWSNEXT_DESKTOP__
-    if (!connection) throw new Error("Desktop connection is unavailable")
-    // Development HTTP resources share Vite's daemon proxy; actions still use native RPC.
-    setDaemonBackend(import.meta.env.DEV && location.protocol === "http:" ? location.origin : connection.backend)
+    const connection = await connectDesktop()
+    setDaemonBackend(connection.backend)
     setDaemonToken(connection.token)
-    setDaemonTransport(connection.transport)
+    const { openExternalLink } = await import("./lib/desktop-navigation")
+    for (const name of ["click", "auxclick"] as const) {
+      document.addEventListener(name, event => openExternalLink(event, url => void openDesktopExternal(url).catch(console.error)))
+    }
     await mount()
     return
   }

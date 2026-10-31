@@ -3,15 +3,6 @@
     "target": "ES2023",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "paths": {
-      "electrobun/browser": ["./.hutch/devkit/api/browser/index.ts"],
-      "electrobun": [
-        "./.hutch/devkit/api/sdks/main/index.ts"
-      ],
-      "electrobun/main": [
-        "./.hutch/devkit/api/sdks/main/index.ts"
-      ]
-    },
     "resolveJsonModule": true,
     "types": [
       "bun"
@@ -24,8 +15,7 @@
   "include": [
     "src/**/*.ts",
     "../daemon/src/assets.d.ts",
-    "electrobun.config.ts",
-    "hutch.config.ts",
+    "mygo.config.ts",
     "scripts/**/*.ts"
   ]
 }

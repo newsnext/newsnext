@@ -39,10 +39,10 @@ note.md
 
 dist-hosted/
 
-# Electrobun generated SDK, application bundles and release artifacts.
+# Native desktop build caches and release artifacts.
+.mygo/
 .hutch/
+.cottontail-tmp/
 apps/desktop/build/
 apps/desktop/artifacts/
 apps/desktop/.generated/
-
-.cottontail-tmp/

@@ -15,30 +15,34 @@ waits for database initialization; shutdown drains accepted requests before clos
 connections. Interrupted writes fail without automatic replay because their commit
 outcome may be unknown.
 
-The desktop host loads the daemon module in the same Bun process and owns the
-native menu bar and optional WebView windows. The daemon has no dependency on
-Electrobun and remains independently runnable through the headless CLI. Packaged
-Native Messaging hosts bridge each browser connection to the shared daemon and
-request background desktop startup. Closing windows preserves the service;
-explicit quit/stop records a pause that blocks automatic startup until the user
-opens the app or runs `newsnext start`. Explicit CLI startup opens the window;
-automatic browser/SDK startup remains in the background. A crash leaves no pause and permits reconnection recovery.
-The App bundles its CLI and Bun runtime. Its Install Command Line Tool menu
-writes a thin `~/.local/bin/newsnext` launcher pointing to that installation.
-Release CLI invocations select production configuration from the bundle metadata.
+The mygo Go desktop shell owns native menus, tray, windows and App-only settings.
+It supervises a Bun child that loads the daemon module, with a bounded lifecycle
+channel between the two processes. The daemon remains independently runnable
+through repository development scripts. The Go Native Messaging host bridges
+each browser connection to the shared daemon and requests background App startup.
+Closing windows preserves the service; explicit quit/stop records a pause that
+blocks automatic startup until the user opens the app or runs `newsnext start`.
+Explicit CLI startup opens the window; automatic browser/SDK startup remains in
+the background. A crash leaves no pause and permits reconnection recovery.
+The App bundles a standalone Go CLI and a trimmed Bun script runtime. Its Install
+Command Line Tool menu links `~/.local/bin/newsnext` directly to the bundled Go
+executable on Unix. The browser host is another entry into the same Go program,
+registered directly from the App without configuration-directory launchers or
+connection files. Each App keeps its build's development or production identity.
 CLI and Native Messaging startup delegate to the App; they never spawn a separate
 production daemon. Foreground daemon startup and offline database maintenance are
 repository-only development scripts, excluded from the shipped CLI's imports.
-Citty defines commands, required arguments, presets, help and dispatch. A strict
-flag adapter rejects unknown options and forwards shared connection options to
-the selected command. Public commands cover App control, diagnostics and simple
-Insight scaffolding/static validation. Structured business operations use `eval`
+The Go CLI strictly validates commands, required arguments, presets and flags.
+Public commands cover App control, diagnostics and simple Insight
+scaffolding/static validation. Structured business operations use `eval`
 and the SDK; internal SDK and Native Messaging entrypoints stay hidden. CLI
 restart delegates to an active desktop host and restarts its daemon in place.
 
-The Web app calls authenticated `/api/rpc` operations and receives SSE updates
-through `/api/events`. API sessions never enter URLs. The local extension obtains
-one-use popup tickets over Native Messaging; the iframe exchanges its ticket for
+Desktop and Web clients call authenticated `/api/rpc` operations and receive SSE
+updates through `/api/events`. Generated mygo bindings provide native actions,
+readiness and the desktop's private session; business requests bypass Go. API
+sessions never enter URLs. The local extension obtains one-use popup tickets over
+Native Messaging; the iframe exchanges its ticket for
 an in-memory bearer session. No third-party cookie is required.
 
 Browser extensions provide fetch, session reads, request rules and portable Radar
@@ -111,8 +115,8 @@ sessions remain valid. Radar popups cannot change Web access settings.
 
 Disabling Web access blocks the main Web routes, browser authentication and
 ordinary Web API sessions, and revokes existing Web logins. The internal HTTP
-listener remains available on loopback for desktop images, Insights and Radar;
-desktop and ticket-bound popup sessions retain API access. LAN and password
+listener remains available on loopback for desktop requests, images, Insights and
+Radar; desktop and ticket-bound popup sessions retain API access. LAN and password
 preferences survive disabling, restart and re-enabling. An explicit host
 environment override retains its bind address while the access restrictions
 still apply. Re-enable Web access through the desktop app or local IPC.

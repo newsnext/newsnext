@@ -8,11 +8,12 @@ import { encodeFrame, FrameDecoder } from "./framing.ts"
 
 export interface Request { jsonrpc: "2.0", id: string, method: string, params?: unknown }
 export interface CallOptions { timeoutMs?: number, signal?: AbortSignal }
-export interface Context { peer?: RpcPeer, browserId?: string, signal?: AbortSignal, taskDepth?: number }
+export interface Context { peer?: RpcPeer, browserId?: string, signal?: AbortSignal, taskDepth?: number, refreshTimeout?: () => void }
 export type Call = (method: string, params: unknown, context?: Context) => Promise<unknown>
 export class RpcPeer extends EventEmitter {
   readonly socket: Socket
   handler?: Call
+  validateOutbound?: (frame: unknown) => void
   context: Context
   private pending = new Map<string, { resolve: (value: unknown) => void, reject: (error: Error) => void }>()
 
@@ -66,6 +67,7 @@ export class RpcPeer extends EventEmitter {
   }
 
   async send(envelope: unknown) {
+    this.validateOutbound?.(envelope)
     if (this.closed || this.socket.destroyed) throw new AppError("RPC_DISCONNECTED", "RPC connection closed")
     if (this.socket.writableLength > 64 * 1024 * 1024) {
       this.socket.destroy()
@@ -146,7 +148,9 @@ export class RpcPeer extends EventEmitter {
     const timeout = setTimeout(() => controller.abort(new AppError("TIMEOUT", "Request timed out")), 602000)
     void this.first.then(async () => {
       if (!this.handler) throw new AppError("METHOD_NOT_FOUND", "RPC handler is not initialized", -32601)
-      const result = await this.handler(request.method, request.params ?? {}, { ...this.context, signal: controller.signal })
+      const result = await this.handler(request.method, request.params ?? {}, { ...this.context, signal: controller.signal, refreshTimeout: () => {
+        timeout.refresh()
+      } })
       await this.respond(request.id, result)
       this.emit("responded", request.method)
     }).catch(error => this.respond(request.id, undefined, error)).catch(() => this.destroy()).finally(() => {

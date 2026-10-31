@@ -96,6 +96,7 @@ export const en = {
   searchDescription: "Find and open LiveCards from all boards.",
   searchLiveCards: "Search LiveCards",
   searchPlaceholder: "Search by LiveCard, source, or board",
+  desktopSettings: "App settings",
   settings: "Settings",
   shortcuts: "Shortcuts",
   system: "System",

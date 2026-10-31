@@ -1,17 +1,36 @@
-import type { DesktopConnection } from "@newsnext/application/transport"
+import { Desktop } from "./mygo.gen"
 
 declare global {
   interface Window {
-    __NEWSNEXT_DESKTOP__?: Promise<DesktopConnection>
+    __NEWSNEXT_DESKTOP_HOST__?: boolean
   }
 }
 
 export function isDesktop(): boolean {
-  return (location.protocol === "views:" && location.hostname === "web")
-    || window.__NEWSNEXT_DESKTOP__ !== undefined
+  return window.__NEWSNEXT_DESKTOP_HOST__ === true
 }
 
+let documentId: string | undefined
+let connection: ReturnType<typeof Desktop.connect> | undefined
 let notification: Promise<void> | undefined
+
+export function connectDesktop(): ReturnType<typeof Desktop.connect> {
+  documentId ??= crypto.randomUUID()
+  connection ??= Desktop.connect(documentId)
+  return connection
+}
+
+export function setDesktopLocale(locale: string): Promise<void> {
+  return Desktop.setLocale(locale)
+}
+
+export function openDesktopSettings(): Promise<void> {
+  return Desktop.openSettings()
+}
+
+export function openDesktopExternal(url: string): Promise<void> {
+  return Desktop.openExternal(url)
+}
 
 export function isDesktopStarting(): boolean {
   return isDesktop() && !notification
@@ -20,9 +39,8 @@ export function isDesktopStarting(): boolean {
 export function notifyDesktopRendered(error?: string): Promise<void> {
   if (!isDesktop()) return Promise.resolve()
   notification ??= (async () => {
-    const connection = await window.__NEWSNEXT_DESKTOP__
-    if (!connection) throw new Error("Desktop connection is unavailable")
-    await connection.rendered(error)
+    await connectDesktop()
+    await Desktop.rendered(documentId!, error ?? "")
   })()
   return notification
 }

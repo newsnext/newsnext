@@ -3,6 +3,8 @@ import extensionIdentity from "../../../extension-identity.json" with { type: "j
 /** Runtime identity is independent of the frontend's Vite/static loading mode. */
 export function appEnvironment(production = false) {
   return {
+    desktopName: production ? "NewsNext" : "NewsNext Dev",
+    desktopIdentifier: production ? "app.newsnext.desktop" : "app.newsnext.desktop.dev",
     configDirectory: production ? "newsnext" : "newsnext.dev",
     ipcPrefix: production ? "app.newsnext.daemon" : "app.newsnext.daemon.dev",
     nativeHost: production ? "app.newsnext.host" : "app.newsnext.host.dev",

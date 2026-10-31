@@ -98,6 +98,7 @@ export const zhTW = {
   searchDescription: "尋找並開啟所有看板中的即時卡片。",
   searchLiveCards: "搜尋即時卡片",
   searchPlaceholder: "依即時卡片、資料源或看板搜尋",
+  desktopSettings: "App 設定",
   settings: "設定",
   shortcuts: "快速鍵",
   system: "跟隨系統",

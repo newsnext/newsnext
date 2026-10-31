@@ -1,5 +1,6 @@
 import type { HeaderNotification } from "./notification"
 import { useCallback, useState } from "react"
+import { isDesktop } from "@/lib/desktop"
 import { SearchDialog } from "../search"
 import { BoardNav } from "./board-nav"
 import { DateTime } from "./date-time"
@@ -13,10 +14,10 @@ export function Header() {
   return (
     // Only interactive islands and the desktop drag region receive pointer events.
     <header className="sticky top-0 inset-x-0 z-50 shrink-0 px-4 py-6 pointer-events-none sm:px-8">
-      {"__electrobunWindowId" in window && (
+      {isDesktop() && (
         <div
           aria-hidden="true"
-          className="electrobun-webkit-app-region-drag absolute inset-x-0 top-0 h-6 cursor-default pointer-events-auto select-none"
+          className="[--app-region:drag] absolute inset-x-0 top-0 h-6 cursor-default pointer-events-auto select-none"
         />
       )}
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] grid-rows-[2.75rem_auto] items-center gap-2 md:h-11 md:grid-rows-1">

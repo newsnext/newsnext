@@ -1,0 +1,53 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+
+	"github.com/egoist/mygo"
+)
+
+// Configure storage before App.Run initializes locale, window state or WebView data.
+// Binding generation never enters this path or writes user data.
+func configurePaths() (string, error) {
+	resources, err := mygo.App.Path(mygo.PathResources)
+	if err != nil {
+		return "", err
+	}
+	data, err := os.ReadFile(filepath.Join(resources, "build.json"))
+	if err != nil {
+		return "", err
+	}
+	var manifest struct {
+		ConfigDirectory string `json:"configDirectory"`
+	}
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		return "", err
+	}
+	directory := manifest.ConfigDirectory
+	if directory == "" || filepath.Base(directory) != directory {
+		return "", errors.New("invalid desktop configuration directory")
+	}
+	root := os.Getenv("NEWSNEXT_CONFIG_DIR")
+	if root == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		root = filepath.Join(home, ".config", directory)
+	}
+	root, err = filepath.Abs(root)
+	if err != nil {
+		return "", err
+	}
+	mygo.App.SetPath(mygo.PathUserData, filepath.Join(root, "runtime", "desktop", "webview"))
+	mygo.App.SetPath(mygo.PathCache, filepath.Join(root, "runtime", "desktop", "cache"))
+	logs := os.Getenv("NEWSNEXT_LOG_DIR")
+	if logs == "" {
+		logs = filepath.Join(root, "logs")
+	}
+	mygo.App.SetPath(mygo.PathLogs, logs)
+	return resources, nil
+}

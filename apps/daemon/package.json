@@ -14,10 +14,8 @@
     "./service": "./src/service.ts",
     "./framing": "./src/framing.ts",
     "./errors": "./src/errors.ts",
-    "./launcher": "./src/launcher.ts",
     "./application-client": "./src/application-client.ts",
     "./native-validation": "./src/native-validation.ts",
-    "./host": "./src/host.ts",
     "./development": "./src/development.ts"
   },
   "engines": {

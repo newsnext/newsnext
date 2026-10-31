@@ -162,7 +162,7 @@ const data = await localFetch.get(url).json()
 const response = await globalThis.fetch(url, { signal: ctx.signal })
 ```
 
-Host-side requests use the CLI runtime's network environment. They do not use
+Host-side requests use the daemon runtime's network environment. They do not use
 browser cookies or extension request rules. Keep `ctx.fetch` for requests that need browser login state.
 An independently imported ky client also runs locally; bind `ctx.signal` to it.
 This choice applies to local JavaScript callbacks; declarative loaders and

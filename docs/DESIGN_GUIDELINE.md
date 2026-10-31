@@ -56,12 +56,13 @@ Tailwind utilities. Values here are normative; code comments point back here.
 
 - macOS uses a transparent inset title bar with system traffic lights,
   spelling, text editing, application, File, Edit, View and Window menus.
-  Mark the header's existing top padding as an Electrobun drag region without
-  adding height. Use the standard preload for the trusted app UI and restrict
-  window documents to the bundled UI and connected daemon's Insight resources.
+  Mark the header's existing top padding as a mygo drag region without adding
+  height. Restrict the top-level window to the trusted bundled UI or development
+  origin; custom Insight documents remain sandboxed without native bindings.
 - Windows and Linux keep the default system title bar and window controls.
-  Settings uses the existing shared settings surface, opened from the native
-  application menu and the standard platform modifier + comma shortcut. Internal
+  App-only settings use a separate mygo Go UI window, opened from the native
+  application menu and the standard platform modifier + comma shortcut. Shared
+  business settings remain in React. Internal
   shortcut navigation stays in the same window. External links open in the
   default browser through the desktop bridge, including ordinary/modified/middle
   clicks, Enter and programmatic opens; preserve cancelled actions and downloads.

@@ -294,7 +294,7 @@ identity.
 
 Import pure helpers from `@newsnext/sdk/analytics` in a data producer with the SDK
 available in its runtime module resolution. The specifier resolves through the
-workspace and the CLI's bundled SDK, not through a separately installed package.
+workspace and the daemon's bundled SDK, not through a separately installed package.
 This entry has no browser, network,
 or transport dependencies and never mutates inputs:
 

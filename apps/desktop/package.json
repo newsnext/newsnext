@@ -7,21 +7,31 @@
     "bun": ">=1.4.4"
   },
   "scripts": {
-    "prepare:desktop": "bun run --bun electrobun prepare",
-    "dev": "NEWSNEXT_DEV_WEB_URL=http://127.0.0.1:3012 bun run --bun electrobun dev --watch",
-    "build": "bun run --bun electrobun build --env=stable && bun scripts/dmg.ts",
-    "typecheck": "bun run prepare:desktop && bun check",
+    "prepare:desktop": "go generate ./internal/protocol && mygo generate",
+    "dev": "bun scripts/dev.ts",
+    "build": "NEWSNEXT_DESKTOP_PRODUCTION=1 mygo build",
+    "typecheck": "bun run prepare:desktop && bun check && go vet ./...",
+    "test": "go test ./...",
     "verify:build": "bun scripts/verify.ts",
-    "verify": "bun run --bun electrobun build --env=dev && bun run verify:build"
+    "verify": "NEWSNEXT_DEV_WEB_URL= NEWSNEXT_DESKTOP_VERIFY=1 NEWSNEXT_DESKTOP_PRODUCTION=0 mygo build -skip-dmg && bun run verify:build"
   },
   "dependencies": {
     "@newsnext/application": "workspace:*",
-    "@newsnext/daemon": "workspace:*"
+    "@newsnext/daemon": "workspace:*",
+    "@newsnext/internal-contracts": "workspace:*"
+  },
+  "optionalDependencies": {
+    "@oven/bun-darwin-aarch64": "1.4.4-canary.20261029.1",
+    "@oven/bun-darwin-x64": "1.4.4-canary.20261029.1",
+    "@oven/bun-linux-aarch64": "1.4.4-canary.20261029.1",
+    "@oven/bun-linux-x64": "1.4.4-canary.20261029.1",
+    "@oven/bun-windows-aarch64": "1.4.4-canary.20261029.1",
+    "@oven/bun-windows-x64": "1.4.4-canary.20261029.1"
   },
   "devDependencies": {
     "@newsnext/cli": "workspace:*",
     "@types/bun": "^1.4.3",
-    "electrobun": "2.0.5",
+    "mygo-cli": "0.7.3",
     "sharp": "0.35.5"
   }
 }

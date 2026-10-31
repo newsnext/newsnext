@@ -5,7 +5,9 @@ import { chmod, mkdir, rm } from "node:fs/promises"
 import { createServer } from "node:net"
 import { join } from "node:path"
 import process from "node:process"
-import { desktopEndpoint, rpcCall, RpcPeer } from "./host.ts"
+import { desktopEndpoint } from "@newsnext/daemon/desktop"
+import { rpcCall } from "@newsnext/daemon/ipc"
+import { RpcPeer } from "@newsnext/daemon/rpc"
 
 export async function desktopInstance(config: Config, background: boolean, handler: Call): Promise<(() => Promise<void>) | undefined> {
   const directory = join(config.root, "runtime", "desktop")
@@ -14,21 +16,29 @@ export async function desktopInstance(config: Config, background: boolean, handl
   // Keep the file's inode stable, including after crashes.
   const lock = new Database(join(directory, "instance.sqlite"), { create: true })
   const endpoint = desktopEndpoint(config.endpoint)
+  const deadline = Date.now() + 20000
   try {
-    lock.exec("PRAGMA busy_timeout = 0; BEGIN EXCLUSIVE")
-  } catch (error) {
-    lock.close()
-    if ((error as { code?: string }).code !== "SQLITE_BUSY") throw error
-    const deadline = Date.now() + 20000
     while (true) {
       try {
-        await rpcCall(endpoint, background ? "background" : "open", {}, 20000)
-        return
+        lock.exec("PRAGMA busy_timeout = 0; BEGIN EXCLUSIVE")
+        break
       } catch (error) {
-        if (Date.now() >= deadline || !["ENOENT", "ECONNREFUSED"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error
+        if ((error as { code?: string }).code !== "SQLITE_BUSY") throw error
+        try {
+          await rpcCall(endpoint, background ? "background" : "open", {}, 20000)
+          lock.close()
+          return
+        } catch (error) {
+          if (Date.now() >= deadline || !["ENOENT", "ECONNREFUSED", "RPC_DISCONNECTED"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error
+        }
+        // A dead Go parent may leave its child cleaning up. Retry the lock
+        // after that child releases it instead of waiting on a retired socket.
         await Bun.sleep(50)
       }
     }
+  } catch (error) {
+    lock.close()
+    throw error
   }
   const peers = new Set<InstanceType<typeof RpcPeer>>()
   const server = createServer((socket) => {

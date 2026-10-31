@@ -18,7 +18,7 @@ async function webSettings(root: string, requireToken = true) {
 it.each([false, true])("requires the private desktop session for local WebView origins with requireToken=%s", async (requireToken) => {
   const token = randomBytes(32).toString("base64url")
   await fixture(async ({ daemon }) => {
-    for (const origin of ["null", "views://web"]) {
+    for (const origin of ["null", "mygo://localhost", "http://mygo.localhost"]) {
       const url = `${daemon.web.url}/api/rpc`
       const preflight = await fetch(url, { method: "OPTIONS", headers: { "Origin": origin, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization,content-type,x-newsnext-client" } })
       expect(preflight.status).toBe(204)
@@ -34,6 +34,23 @@ it.each([false, true])("requires the private desktop session for local WebView o
     expect((await fetch(`${daemon.web.url}/api/auth`)).status).toBe(200)
     expect((await fetch(`${daemon.web.url}/api/auth`, { headers: { Origin: "https://example.com", Authorization: `Bearer ${token}` } })).status).toBe(403)
   }, { desktopToken: token, setup: root => webSettings(root, requireToken) })
+})
+
+it("accepts direct desktop requests only from the exact Vite origin with the private session", async () => {
+  const token = randomBytes(32).toString("base64url")
+  const frontendOrigin = "http://127.0.0.1:3012"
+  await fixture(async ({ daemon }) => {
+    for (const origin of [frontendOrigin, "http://127.0.0.1:3013"]) {
+      for (const credential of [token, "wrong-session"]) {
+        const response = await fetch(`${daemon.web.url}/api/rpc`, {
+          method: "POST",
+          headers: { "Origin": origin, "Authorization": `Bearer ${credential}`, "Content-Type": "application/json", "X-NewsNext-Client": "web" },
+          body: JSON.stringify({ method: "app.state" }),
+        })
+        expect(response.status).toBe(origin === frontendOrigin && credential === token ? 200 : 403)
+      }
+    }
+  }, { desktopToken: token, frontendOrigin })
 })
 
 it("serves Board deep links and refreshes without falling back for assets or APIs", async () => {

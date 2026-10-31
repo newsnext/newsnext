@@ -5,8 +5,8 @@ import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import process from "node:process"
-import { configFor, PROTOCOL_VERSION } from "@newsnext/daemon/config"
-import { desktopEndpoint, desktopPausePath, ensureDesktop } from "@newsnext/daemon/desktop"
+import { PROTOCOL_VERSION } from "@newsnext/daemon/config"
+import { desktopEndpoint, desktopPausePath } from "@newsnext/daemon/desktop"
 import { encodeFrame, FrameDecoder } from "@newsnext/daemon/framing"
 import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/daemon/ipc"
 import { stopDaemon } from "@newsnext/daemon/service"
@@ -16,9 +16,8 @@ export async function verifyBackground(app: string, production = false): Promise
   const database = join(root, "newsnext.history.db")
   const name = scopedIpcName(database, root, production)
   const endpoint = endpointPath(name)
-  const runtime = join(app, "Contents/MacOS/bun")
-  const entrypoint = join(app, "Contents/Resources/app/daemon/cli.js")
-  const hosts = [0, 1].map(() => Bun.spawn([runtime, entrypoint, "native-host", "--db", database, "--config-dir", root, "--ipc-name", name, ...(production ? ["--production"] : [])], {
+  const entrypoint = join(app, "Contents/Resources/bin/newsnext")
+  const hosts = [0, 1].map(() => Bun.spawn([entrypoint, "native-host", "--db", database, "--config-dir", root, "--ipc-name", name, ...(production ? ["--production"] : [])], {
     env: { ...process.env, PATH: "/usr/bin:/bin", NEWSNEXT_WEB_HOST: "127.0.0.1", NEWSNEXT_WEB_PORT: "0" },
     stdin: "pipe",
     stdout: "pipe",
@@ -57,17 +56,18 @@ export async function verifyBackground(app: string, production = false): Promise
         clearTimeout(timeout)
       }
     }))
-    const state = await rpcCall(desktopEndpoint(endpoint), "status") as { pid: number, windowVisible: boolean, trayVisible: boolean }
+    const state = await rpcCall(desktopEndpoint(endpoint), "status") as { pid: number, daemonPid: number, windowVisible: boolean, trayVisible: boolean }
     desktopPid = state.pid
     assert.equal(state.windowVisible, false, "Extension startup must not create a window")
     assert.equal(state.trayVisible, true, "A running daemon must have a menu bar icon")
     const status = await rpcCall(endpoint, "status") as { pid: number, browsers: unknown[] }
-    assert.equal(status.pid, state.pid, "The daemon must run inside the desktop process")
+    assert.equal(status.pid, state.daemonPid, "The daemon must be the supervised Bun child")
+    assert.notEqual(status.pid, state.pid)
     assert.equal(status.browsers.length, 2, "Both browser connections must share the same daemon")
-    const restarting = Bun.spawn([runtime, entrypoint, "restart", "--db", database, "--config-dir", root, "--ipc-name", name, ...(production ? ["--production"] : [])], { stdout: "pipe", stderr: "pipe" })
+    const restarting = Bun.spawn([entrypoint, "restart", "--db", database, "--config-dir", root, "--ipc-name", name, ...(production ? ["--production"] : [])], { stdout: "pipe", stderr: "pipe" })
     const [code, stdout, stderr] = await Promise.all([restarting.exited, new Response(restarting.stdout).text(), new Response(restarting.stderr).text()])
     assert.equal(code, 0, stderr)
-    assert.equal(JSON.parse(stdout).pid, state.pid, "CLI restart must preserve the desktop process")
+    assert.equal(JSON.parse(stdout).pid, state.daemonPid, "CLI restart must preserve the Bun child")
     const again = await rpcCall(desktopEndpoint(endpoint), "background") as { pid: number, windowVisible: boolean }
     assert.equal(again.pid, state.pid)
     assert.equal(again.windowVisible, false)
@@ -99,13 +99,14 @@ export async function verifyBackground(app: string, production = false): Promise
     }
     assert.ok(stopped, "Desktop and menu bar must exit after the daemon stops")
     desktopPid = undefined
-    const config = configFor(database, endpoint, { root, production, create: true })
-    await assert.rejects(() => ensureDesktop(config, entrypoint), { code: "DESKTOP_PAUSED" })
+    const paused = Bun.spawn([entrypoint, "eval", "return 42", "--db", database, "--config-dir", root, "--ipc-name", name, ...(production ? ["--production"] : [])], { stdout: "pipe", stderr: "pipe" })
+    assert.notEqual(await paused.exited, 0)
+    assert.match(await new Response(paused.stderr).text(), /NewsNext was stopped/)
     await assert.rejects(() => rpcCall(endpoint, "status", {}, 500))
-    const starting = Bun.spawn([runtime, entrypoint, "start", "--db", database, "--config-dir", root, "--ipc-name", name, ...(production ? ["--production"] : [])], { stdout: "pipe", stderr: "pipe" })
-    const [startCode, startOutput, startError] = await Promise.all([starting.exited, new Response(starting.stdout).text(), new Response(starting.stderr).text()])
+    const starting = Bun.spawn([entrypoint, "start", "--db", database, "--config-dir", root, "--ipc-name", name, ...(production ? ["--production"] : [])], { stdout: "pipe", stderr: "pipe" })
+    const [startCode, , startError] = await Promise.all([starting.exited, new Response(starting.stdout).text(), new Response(starting.stderr).text()])
     assert.equal(startCode, 0, startError)
-    desktopPid = JSON.parse(startOutput).pid
+    desktopPid = (await rpcCall(desktopEndpoint(endpoint), "status") as { pid: number }).pid
     assert.ok(desktopPid, "CLI start must resume an explicitly stopped App")
     let resumed = false
     for (let attempt = 0; attempt < 250; attempt++) {
@@ -129,13 +130,14 @@ export async function verifyBackground(app: string, production = false): Promise
       await Bun.sleep(50)
     }
     desktopPid = undefined
-    await ensureDesktop(config, entrypoint)
-    const recovered = await rpcCall(desktopEndpoint(endpoint), "status") as { pid: number, windowVisible: boolean, trayVisible: boolean }
+    const recover = Bun.spawn([entrypoint, "eval", "return 42", "--db", database, "--config-dir", root, "--ipc-name", name, ...(production ? ["--production"] : [])], { stdout: "pipe", stderr: "pipe" })
+    assert.equal(await recover.exited, 0, await new Response(recover.stderr).text())
+    const recovered = await rpcCall(desktopEndpoint(endpoint), "status") as { pid: number, daemonPid: number, windowVisible: boolean, trayVisible: boolean }
     desktopPid = recovered.pid
     assert.equal(recovered.windowVisible, false)
     assert.equal(recovered.trayVisible, true)
-    assert.equal((await rpcCall(endpoint, "status") as { pid: number }).pid, recovered.pid)
-    console.log("Embedded daemon PID, concurrent background hosts, menu bar, CLI restart, opening windows, explicit-stop suppression, CLI start/resume and crash recovery verified")
+    assert.equal((await rpcCall(endpoint, "status") as { pid: number }).pid, recovered.daemonPid)
+    console.log("Supervised Bun child, concurrent background hosts, menu bar, CLI restart, opening windows, explicit-stop suppression, CLI start/resume and crash recovery verified")
   } catch (error) {
     console.error(await readFile(join(root, "logs/desktop.log"), "utf8").catch(() => "No desktop log"))
     console.error(await readFile(join(root, "logs/startup.log"), "utf8").catch(() => "No daemon startup log"))

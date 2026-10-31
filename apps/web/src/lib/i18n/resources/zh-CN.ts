@@ -98,6 +98,7 @@ export const zhCN = {
   searchDescription: "查找并打开所有看板中的实时卡片。",
   searchLiveCards: "搜索实时卡片",
   searchPlaceholder: "按实时卡片、数据源或看板搜索",
+  desktopSettings: "App 设置",
   settings: "设置",
   shortcuts: "快捷键",
   system: "跟随系统",

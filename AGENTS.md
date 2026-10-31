@@ -1,12 +1,12 @@
 # Project instructions
 
-This private Bun monorepo is independent of the sibling NewsNext checkouts.
+This private Bun and Go monorepo is independent of the sibling NewsNext checkouts.
 
-- `apps/desktop` owns the Electrobun shell and native app lifecycle. Use Bun and the system WebView; keep rendering in `apps/web` and persistence in the daemon. The desktop host loads the daemon module in its own Bun process; native hosts only bridge browser connections and request startup. The packaged native host starts the desktop app in the background; keep a menu bar icon while its daemon runs. Closing a window keeps the background app; quitting the app stops its embedded daemon and pauses automatic startup until the app is opened manually.
-- `apps/daemon` owns the embedded daemon, persistence, collection, Feed execution and LAN HTTP server. It exports explicit host/client interfaces for the desktop and CLI; it does not depend on either entrypoint. Its build produces backend code and runtime assets independently of the Web build. Desktop packaging assembles Web and Insight assets around that bundle.
-- `apps/cli` owns command parsing, IPC client commands and the browser Native Messaging host. It must not own daemon business logic or assemble daemon runtime assets.
-- Desktop packaging builds the CLI, daemon, Workers and lightweight host interfaces as one split Bun module graph. Keep runtime assets beside those shared chunks; the desktop shell loads `host.js` instead of bundling another copy. Native protocol validation must stay independent of manifest/AJV validation.
-- `apps/web` owns React presentation. Desktop application calls, SDK requests, and events use Electrobun RPC; browser and popup clients use HTTP. Both transports share the daemon's application client. Images and custom Insight resources use HTTP. Access-token login is temporarily disabled by default; popup tickets still bind Radar to its browser context.
+- `apps/desktop` owns the mygo Go shell, system WebView, menus, tray, windows and native lifecycle. App-only settings use mygo Go UI in a separate window; shared business settings stay in React. Native menus/settings use generated mygo locale catalogs and mirror the shared language preference. The Go host supervises one Bun backend child over a bounded JSON-lines lifecycle channel. Parent pipe EOF stops the child, and shutdown escalates only against that owned process. Native hosts bridge browser connections and request App startup. Closing all windows keeps the background App and tray; explicit Quit stops the backend and pauses automatic startup until the App is opened manually.
+- `apps/daemon` owns persistence, collection, Sources, Workers, IPC and LAN HTTP. It exports explicit host/client interfaces without depending on desktop or CLI. The desktop Bun child loads the daemon module; no daemon business logic belongs in Go.
+- `apps/cli` owns the standalone Go command-line client and browser Native Messaging host. It speaks framed IPC directly without Bun or JavaScript in the CLI process. JavaScript evaluation and SDK streaming belong to the Bun daemon; `__sdk` relays its typed data/error/end frames. Keep command parsing strict, identity/config-root semantics shared, and browser privileges restricted. The CLI must not own daemon business logic or assemble daemon runtime assets. Generate Go identities and the native hello shape from this checkout's TypeScript contracts with `bun run --cwd apps/cli generate`; never maintain a second set of identity constants.
+- Desktop packaging builds the daemon, Workers and Bun host as one split module graph, and separately compiles the native Go CLI into `Resources/bin/newsnext`, with runtime assets beside the shared chunks. Its `Resources/bin/newsnext-native-host` entry uses the same Go client (a relative symlink on Unix) and always selects the App's standard development or production identity. Browser manifests point directly into the App; registration must not generate launchers or connection files under the configuration directory, or support custom host names, databases or IPC endpoints. The bundle contains a script runtime built with official non-AOT `bun build --compile --trim`; JIT, dynamic JS/TS imports, computed eval, Workers and runtime APIs remain available while Bun development CLI commands are removed. Full compiler platform packages are pinned to `1.4.4-canary.20261029.1` and revision `da867c60bf0bcbf9d6d36994f8ca0efa42075115`; do not substitute a mutable canary or the global Bun. mygo Go and npm tooling/runtime are pinned to `0.7.3`; use Go 1.27.3+. The script runner preserves script arguments but imported scripts have `import.meta.main === false`, so shipped entrypoints execute unconditionally.
+- `apps/web` owns React presentation. Desktop, browser and popup business requests/events use the daemon's existing HTTP/SSE application client directly. The desktop uses a private per-process session supplied through generated mygo bindings; exact desktop origins require that token even when ordinary Web login is disabled. Go bindings carry native actions and readiness only. Generate Web/native clients with `bun run desktop:prepare`; Go lifecycle declarations in `apps/desktop/internal/protocol` generate the Bun control types. Never expose native bindings or the desktop token to custom Insight documents or iframes. Images and Insight resources use HTTP. Popup tickets bind Radar to its issuing browser context.
 - Widget runtime and stylesheet assets live in `apps/web/public/insights`. The main HTTP server serves these assets and custom Insight files directly at `/insights/<id>/...`; do not introduce a separate Insight listener or proxy.
 - `apps/extension` owns browser fetch, session access, request rules and Radar page inspection. Render its popup through the daemon's iframe, never React or LiveCards bundled in the extension.
 - Multiple browser extensions may connect. The first successful connection is selected automatically for all Feed fetch, request rules and automatic secrets; persist `selectedBrowserId` locally. New connections never replace a connected selection. If it disconnects, fall back to the earliest remaining connected browser; keep that fallback when the old browser reconnects. Settings permits explicit switching when multiple browsers are connected. Radar page inspection stays with its issuing extension. Cards retain only `historyScopeId`, not browser ownership. Ordinary Actions do not require a browser; local Feed callbacks may explicitly replace `context.fetch`. Capture the selected connection for each execution and reject stale browser results after a selection change.
@@ -21,17 +21,19 @@ This private Bun monorepo is independent of the sibling NewsNext checkouts.
   React Query owns reactive UI queries and SQLite owns persistent snapshots.
 - Sources and their Feeds live in the daemon configuration's `sources/` directory (local development: `app-config.dev/sources`), not in this app repository. Do not bundle Feed definitions or depend on a configuration checkout for builds or tests. Registry management and synchronized registry loading are temporarily disabled.
 - Do not import or generate files from sibling repositories. Do not run the global development `newsnext` wrapper for this checkout.
-- Use `bun run cli <args>` here. Development uses `~/.config/newsnext.dev`; production uses `~/.config/newsnext`. Keep IPC and native host identities isolated from the archived checkouts. Never reuse archived databases or native host registration without an explicit request.
+- Use `bun run cli <args>` here; this delegates to `go -C apps/cli run .`. Development uses `~/.config/newsnext.dev`; production uses `~/.config/newsnext`. Keep IPC and native host identities isolated from the archived checkouts. Never reuse archived databases or native host registration without an explicit request.
 - Runtime identities are defined in `packages/internal-contracts/src/environment.ts`.
   Development and production have separate config roots, IPC prefixes, extension
   identities and Native Messaging hosts (`app.newsnext.host.dev` / `app.newsnext.host`).
   The desktop build channel selects the default runtime identity; Vite loading is
   selected separately by `NEWSNEXT_DEV_WEB_URL` for development builds. Static
   verification bundles use development data with the production Web build.
+  A packaged App keeps its build identity at runtime; CLI startup must not turn a
+  production App into a development App or the reverse through environment overrides.
   After changing connection identities, rebuild/reload the extension and register
   its Native Messaging host again; restart the matching App manually.
 - The local development config path `~/.config/newsnext.dev` links to the wrapper's `app-config.dev` submodule. It is runtime configuration only; building this app must not depend on that checkout. Keep databases, logs, generated runtime files, workspace state, and credentials untracked there.
-- Target Bun 1.4.4+ exclusively for the desktop host, CLI, daemon and subprocess SDK client. Use Bun.serve with Request/Response and bounded, cancellable Web Streams; use Bun.file for byte I/O and Bun.spawn for subprocesses. Use Bun.XML for XML parsing, including OPML imports through the board.importOpml Action. Use HTMLRewriter for linear HTML rewrites; keep DOM parsers where querying or traversal is required. The UI uploads OPML text; parsing and Board creation belong to the daemon. Disable HTTP idle timeouts per request only for SSE and accepted long-running operations. Retain node: APIs where their semantics are useful (atomic filesystem operations, OS integration, framed sockets and Worker startup message queues); these run on Bun and do not establish Node runtime support. Browser/extension code and portable SDK entries must remain browser-safe. Use bun:sqlite and Drizzle; preserve data semantics. Transactions must be synchronous and execute mutations explicitly. Do not add Node runtime compatibility paths.
+- Use Go 1.27.3+ for the CLI and desktop shell. Target Bun 1.4.4+ exclusively for the daemon, desktop Bun child and subprocess SDK client. Use Bun.serve with Request/Response and bounded, cancellable Web Streams; use Bun.file for byte I/O and Bun.spawn for subprocesses. Use Bun.XML for XML parsing, including OPML imports through the board.importOpml Action. Use HTMLRewriter for linear HTML rewrites; keep DOM parsers where querying or traversal is required. The UI uploads OPML text; parsing and Board creation belong to the daemon. Disable HTTP idle timeouts per request only for SSE and accepted long-running operations. Retain node: APIs where their semantics are useful (atomic filesystem operations, OS integration, framed sockets and Worker startup message queues); these run on Bun and do not establish Node runtime support. Browser/extension code and portable SDK entries must remain browser-safe. Use bun:sqlite and Drizzle; preserve data semantics. Transactions must be synchronous and execute mutations explicitly. Do not add Node runtime compatibility paths.
 - Keep the persistent database `.writer-lock` files; never remove them while a writer is running.
 - The product is unreleased. Accept current data and protocol formats; remove obsolete runtime branches, format migrations and aliases rather than preserving compatibility. Keep validation, cancellation and data-integrity protections.
 - Use English in source and comments, Conventional Commits, and the current branch. Do not commit, push, add a remote, or modify wrapper submodule configuration unless requested.
@@ -61,25 +63,35 @@ Run commands from this checkout.
   traffic into trusted loopback requests or trust forwarded peer headers.
   Desktop packaging copies Insight scripts/styles for development; standalone
   packaging builds its Web UI once before assembling it with the runtime.
-  Hutch watches the parent directory of each watch entry. Keep cross-package
-  watch paths absolute, exclude package build outputs, and never watch monorepo-root
-  files such as bun.lock: that scans unrelated Web files and generated outputs.
-  Restart `bun run dev` after dependency installation; Web source changes use Vite
-  HMR, while desktop/daemon/runtime source changes rebuild and relaunch the App.
+  mygo watches Go and prepared resources; the desktop development script watches
+  desktop Bun/native inputs and daemon/CLI/runtime package sources, and replaces
+  the prepared module graph after each successful build. React changes use Vite HMR. Keep frontend assets in the
+  Bun resource tree, served through mygo's protocol for desktop and the daemon
+  for LAN access; do not embed a second copy into the Go executable. Build-time
+  binding generation must not launch Bun or touch user data: initialize runtime
+  resources in `App.WhenReady`. Restart `bun run dev` after dependency changes.
 - `bun run build` builds the SDK, Web UI, daemon, CLI, and extension.
-  `bun run build:desktop` builds the native App and installer.
+  `bun run build:desktop` builds the native App and installer on its target
+  OS/CPU, including that platform's pinned Bun runtime. Go cross-compilation
+  checks shell portability; it does not verify another platform's packaged runtime.
 - Run `bun run lint`, `bun run typecheck`, and `bun run test` for validation.
   `bun run sources:validate` validates development Sources; pass a Source
   directory explicitly to validate another configuration.
 - `bun run verify:desktop` builds a standalone desktop verification bundle and checks
   it with isolated data. It uses the development identity and the same optimized
   static Web build as production; it does not use Vite.
-  Native launch checks require an explicit user request and isolated data.
+  Verification artifacts go to `apps/desktop/build/verification`, separate from
+  release artifacts in `apps/desktop/build/<platform>`. Prepared runtime resources
+  also have separate development, production and verification directories, so
+  packaging cannot replace the running development App's identity or assets. It verifies the shipped
+  runtime and child lifecycle without launching a GUI.
+  Native launch checks (`verify:build <app> --native`) require an explicit user
+  request and isolated data.
 - After a production extension build, load `apps/extension/dist/chrome-mv3`
   and register its browser bridge with
   `bun run cli install-native-host chrome --production`.
 - Use `bun run cli <args>` for checkout operations. The desktop App's
-  **Install Command Line Tool…** menu installs its bundled `newsnext` launcher.
+  **Install Command Line Tool…** menu installs its bundled native Go `newsnext` client.
   Configure Web and LAN access in **Settings → Connections**.
 
 ## Landing website
