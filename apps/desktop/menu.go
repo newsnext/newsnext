@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"runtime"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -34,17 +35,16 @@ func (a *desktopApp) restart() {
 }
 
 func (a *desktopApp) makeMenu() {
+	appItems := []*mygo.MenuItem{{Role: mygo.RoleAbout}, item(locales.CheckForUpdates(), "", a.checkUpdates), mygo.Separator(), item(locales.SettingsMenu(), "CmdOrCtrl+,", a.showSettings), item(locales.InstallCLIMenu(), "", func() { a.showSettings(); a.installCLI() })}
+	if runtime.GOOS == "darwin" {
+		appItems = append(appItems, mygo.Separator(), &mygo.MenuItem{Role: mygo.RoleServices}, mygo.Separator(), &mygo.MenuItem{Role: mygo.RoleHide}, &mygo.MenuItem{Role: mygo.RoleHideOthers}, &mygo.MenuItem{Role: mygo.RoleUnhide})
+	}
+	appItems = append(appItems, mygo.Separator(), item(locales.QuitMenu(), "CmdOrCtrl+Q", func() { a.quit(true) }))
 	mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
-		{Label: "NewsNext", Submenu: []*mygo.MenuItem{
-			{Role: mygo.RoleAbout}, mygo.Separator(),
-			item(locales.SettingsMenu(), "CmdOrCtrl+,", a.showSettings),
-			item(locales.InstallCLIMenu(), "", func() { a.showSettings(); a.installCLI() }), mygo.Separator(),
-			{Role: mygo.RoleHide}, {Role: mygo.RoleHideOthers}, {Role: mygo.RoleUnhide}, mygo.Separator(),
-			item(locales.QuitMenu(), "CmdOrCtrl+Q", func() { a.quit(true) }),
-		}},
-		{Label: "File", Submenu: []*mygo.MenuItem{item(locales.OpenBrowser(), "", a.openBrowser), mygo.Separator(), {Role: mygo.RoleClose}}},
+		{Label: "NewsNext", Submenu: appItems},
+		{Label: locales.FileMenu(), Submenu: []*mygo.MenuItem{item(locales.OpenBrowser(), "", a.openBrowser), mygo.Separator(), {Role: mygo.RoleClose}}},
 		{Role: mygo.RoleEditMenu},
-		{Label: "View", Submenu: []*mygo.MenuItem{
+		{Label: locales.ViewMenu(), Submenu: []*mygo.MenuItem{
 			item(locales.Reload(), "CmdOrCtrl+R", func() {
 				if a.window != nil {
 					a.waitForRender()
@@ -56,7 +56,7 @@ func (a *desktopApp) makeMenu() {
 			item(locales.ZoomOut(), "CmdOrCtrl+-", func() { a.setZoom(a.zoom - .1) }), mygo.Separator(),
 			{Role: mygo.RoleToggleFullScreen}, mygo.Separator(), item(locales.Reconnect(), "", a.restart),
 		}},
-		{Label: "Window", Role: mygo.RoleWindowMenu, Submenu: []*mygo.MenuItem{
+		{Label: locales.WindowMenu(), Role: mygo.RoleWindowMenu, Submenu: []*mygo.MenuItem{
 			{Role: mygo.RoleMinimize}, {Role: mygo.RoleZoom}, mygo.Separator(), item(locales.ShowMain(), "CmdOrCtrl+1", a.showWindow), {Role: mygo.RoleFront},
 		}},
 	}))

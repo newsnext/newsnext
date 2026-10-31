@@ -72,7 +72,8 @@
     "build:app": "bun run build:sdk && bun run build:web && bun run build:daemon && bun run build:cli && bun run build:extension",
     "verify": "bun run assets:check && bun run lint && bun run typecheck && bun run test",
     "assets:generate": "bun scripts/brand-assets.ts",
-    "assets:check": "bun scripts/brand-assets.ts --check"
+    "assets:check": "bun scripts/brand-assets.ts --check",
+    "build:desktop:release": "bun run --cwd apps/desktop build:release"
   },
   "devDependencies": {
     "@antfu/eslint-config": "^9.5.1",

@@ -1,4 +1,4 @@
-import type { CollectionPolicyStatus, CollectionStatus, WorkspaceLiveCard } from "@newsnext/internal-contracts/native-protocol"
+import type { LiveCard } from "@newsnext/sdk/models"
 import type { AppService } from "./app-service.ts"
 import type { BrowserConnections } from "./browsers.ts"
 import type { RetainedLoad } from "./database/history.ts"
@@ -6,14 +6,14 @@ import type { Database } from "./database/index.ts"
 import type { Json } from "./identity.ts"
 import type { Logs } from "./logs.ts"
 import { canonicalJson, feedRequestKey, fingerprint, fingerprintStoredJson } from "./identity.ts"
-import { parse, record, retainedSchema, shape, uint } from "./validation.ts"
+import { parse, retainedSchema, shape, uint } from "./validation.ts"
 
 const INTERVAL = 600000
 const RETRY = 60000
 interface Observation { fetched_at: number, fingerprint: string, items: { url: string, revision: string }[] }
 interface PolicyData { next_run_at: number, interval_ms: number, retry_interval_ms: number, last: Observation | null, last_changes: { added: number, removed: number, edited: number, moved: number }, last_attempt_at: number | null, last_fetched_at: number | null, last_changed_at: number | null, last_outcome: "fresh" | "cached" | "error" | null, last_error: string | null, last_error_code: string | null }
 const nullableTime = { anyOf: [uint, { type: "null" }] }
-const policySchema = shape({ next_run_at: uint, interval_ms: uint, retry_interval_ms: uint, last: { anyOf: [{ type: "null" }, shape({ fetched_at: uint, fingerprint: { type: "string" }, items: { type: "array", items: shape({ url: { type: "string" }, revision: { type: "string" } }, ["url", "revision"], true) } }, ["fetched_at", "fingerprint", "items"], true)] }, last_changes: shape({ added: uint, removed: uint, edited: uint, moved: uint }, ["added", "removed", "edited", "moved"], true), last_attempt_at: nullableTime, last_fetched_at: nullableTime, last_changed_at: nullableTime, last_outcome: { enum: ["fresh", "cached", "error", null] }, last_error: { type: ["null", "string"] }, last_error_code: { type: ["null", "string"] } }, ["next_run_at", "interval_ms", "retry_interval_ms", "last_changes"], true)
+const policySchema = shape({ next_run_at: uint, interval_ms: uint, retry_interval_ms: uint, last: { anyOf: [{ type: "null" }, shape({ fetched_at: uint, fingerprint: { type: "string" }, items: { type: "array", items: shape({ url: { type: "string" }, revision: { type: "string" } }, ["url", "revision"], true) } }, ["fetched_at", "fingerprint", "items"], true)] }, last_changes: shape({ added: uint, removed: uint, edited: uint, moved: uint }, ["added", "removed", "edited", "moved"], true), last_attempt_at: nullableTime, last_fetched_at: nullableTime, last_changed_at: nullableTime, last_outcome: { enum: ["fresh", "cached", "error", null] }, last_error: { type: ["null", "string"] }, last_error_code: { type: ["null", "string"] } }, ["next_run_at", "interval_ms", "retry_interval_ms", "last", "last_changes", "last_attempt_at", "last_fetched_at", "last_changed_at", "last_outcome", "last_error", "last_error_code"])
 export class Policy {
   data: PolicyData
   restored = false
@@ -22,8 +22,7 @@ export class Policy {
     this.data = blank
     if (restored && typeof restored === "object") {
       try {
-        const value = parse<Partial<PolicyData>>("Collection policy", policySchema, restored)
-        this.data = { ...blank, ...value }
+        this.data = parse<PolicyData>("Collection policy", policySchema, restored)
         this.restored = true
       } catch {}
     }
@@ -82,8 +81,8 @@ export class Policy {
     this.data.next_run_at = now + INTERVAL
   }
 
-  status(): CollectionPolicyStatus {
-    return { intervalMs: this.data.interval_ms, nextRunAt: this.data.next_run_at, lastFetchedAt: this.data.last_fetched_at ?? this.data.last?.fetched_at ?? null, lastAttemptAt: this.data.last_attempt_at, lastChangedAt: this.data.last_changed_at, lastError: this.data.last_error, lastOutcome: this.data.last_outcome, ...this.data.last_changes }
+  status() {
+    return { intervalMs: this.data.interval_ms, nextRunAt: this.data.next_run_at, lastFetchedAt: this.data.last_fetched_at, lastAttemptAt: this.data.last_attempt_at, lastChangedAt: this.data.last_changed_at, lastError: this.data.last_error, lastOutcome: this.data.last_outcome, ...this.data.last_changes }
   }
 
   json(): Json {
@@ -143,7 +142,7 @@ export class Collection {
 
   private feedsChanged = (feedIds: string[]) => {
     const restored = new Set(feedIds)
-    for (const card of Object.values(this.app.workspace.liveCards)) {
+    for (const card of this.app.cards) {
       if (!restored.has(card.feedId)) continue
       const key = this.key(card)
       const policy = this.policies.get(key)
@@ -174,8 +173,8 @@ export class Collection {
     }
   }
 
-  requestKey(card: WorkspaceLiveCard) {
-    return feedRequestKey(card.historyScopeId, card.feedId, record(card.patch).params ?? {})
+  requestKey(card: LiveCard) {
+    return feedRequestKey(card.historyScopeId, card.feedId, (card.patch.params ?? {}) as Json)
   }
 
   retryCard(cardId: string) {
@@ -189,14 +188,14 @@ export class Collection {
     this.changed()
   }
 
-  private key(card: WorkspaceLiveCard) {
+  private key(card: LiveCard) {
     const request = this.requestKey(card)
     return this.bindings.get(request) ?? request
   }
 
   private groups() {
-    const groups = new Map<string, WorkspaceLiveCard[]>()
-    for (const card of Object.values(this.app.workspace.liveCards)) {
+    const groups = new Map<string, LiveCard[]>()
+    for (const card of this.app.cards) {
       const key = this.key(card)
       const cards = groups.get(key) ?? []
       cards.push(card)
@@ -205,7 +204,7 @@ export class Collection {
     return groups
   }
 
-  async status(): Promise<CollectionStatus> {
+  async status() {
     const now = Date.now()
     const counts = new Map<string, number>()
     const rows = await this.database.datasetCounts()
@@ -228,7 +227,7 @@ export class Collection {
       }
     }
     this.previousTick = now
-    const liveRequests = new Set(Object.values(this.app.workspace.liveCards).map(card => this.requestKey(card)))
+    const liveRequests = new Set(this.app.cards.map(card => this.requestKey(card)))
     for (const key of this.probes.keys()) {
       if (!liveRequests.has(key)) this.probes.delete(key)
     }
@@ -254,12 +253,12 @@ export class Collection {
     }
   }
 
-  private async collect(card: WorkspaceLiveCard, key: string) {
+  private async collect(card: LiveCard, key: string) {
     const { signal } = this.browsers.capture()
     const current = () => this.app.workspace.liveCards[card.cardId]
     const same = () => {
       const now = current()
-      return !signal.aborted && now && now.historyScopeId === card.historyScopeId && now.feedId === card.feedId && now.createdAt === card.createdAt && canonicalJson(record(now.patch).params ?? {}) === canonicalJson(record(card.patch).params ?? {})
+      return !signal.aborted && now && now.historyScopeId === card.historyScopeId && now.feedId === card.feedId && now.createdAt === card.createdAt && canonicalJson((now.patch.params ?? {}) as Json) === canonicalJson((card.patch.params ?? {}) as Json)
     }
     try {
       const data = await this.loadCard(card.cardId, this.controller.signal)

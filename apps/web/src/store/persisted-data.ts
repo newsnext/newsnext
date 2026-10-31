@@ -26,7 +26,7 @@ export const importPersistedUserDataAtom = atom(
       liveCards: data.liveCards,
       liveWidgets: data.liveWidgets,
     })
-    set(persistedSettingsAtom, data.settings)
+    if (!await set(persistedSettingsAtom, data.settings)) throw new Error("Could not save settings")
     return data
   },
 )
@@ -36,7 +36,7 @@ export const clearPersistedUserDataAtom = atom(null, async (_get, set, boardName
   const boardId = data.boardOrder[0]
   if (!boardId) throw new Error("NewsNext must keep at least one Board")
   await actions.application.replace(data)
-  set(persistedSettingsAtom, createDefaultPersistedSettings())
+  if (!await set(persistedSettingsAtom, createDefaultPersistedSettings())) throw new Error("Could not save settings")
   set(persistedDeviceStateAtom, createDefaultPersistedDeviceState(boardId))
   return data
 })

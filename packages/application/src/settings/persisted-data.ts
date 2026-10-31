@@ -20,24 +20,6 @@ export const PERSISTED_PORTABLE_SLICE_IDS = [
 
 export type PersistedPortableSliceId = typeof PERSISTED_PORTABLE_SLICE_IDS[number]
 
-export const PERSISTED_DATA_SLICES = {
-  settings: {
-    key: "newsnext-settings",
-    scope: "portable",
-  },
-  application: {
-    key: "newsnext-application-data",
-    scope: "portable",
-  },
-  deviceState: {
-    key: "newsnext-device-state",
-    scope: "device",
-  },
-} as const satisfies Record<string, {
-  key: string
-  scope: "device" | "portable"
-}>
-
 export interface PersistedUserData extends ApplicationData {
   settings: PersistedSettings
 }

@@ -1,4 +1,4 @@
-import type { WorkspaceLiveCard } from "@newsnext/internal-contracts/native-protocol"
+import type { LiveCard } from "@newsnext/sdk/models"
 import type { ColumnsSelection, SQL, SQLWrapper } from "drizzle-orm"
 import type { TypedQueryBuilder } from "drizzle-orm/query-builders/query-builder"
 import type { Json, JsonObject } from "../identity.ts"
@@ -9,7 +9,7 @@ import { record } from "../validation.ts"
 import { collectionBindings, datasets, searchItems } from "./tables.ts"
 
 export interface Search { keyword?: string, fullText?: boolean, deduplicateBy?: string, descending?: boolean, limit: number, offset?: number, from?: number, to?: number }
-function logicalKeys(db: Orm, cards: WorkspaceLiveCard[]) {
+function logicalKeys(db: Orm, cards: LiveCard[]) {
   const bindings = new Map(db.select().from(collectionBindings).all().map(row => [row.requestKey, row.streamKey]))
   const params = new Map<string, Json>()
   for (const row of db.select({ historyScopeId: datasets.historyScopeId, feedId: datasets.feedId, feedVersion: datasets.feedVersion, paramsJson: datasets.paramsJson }).from(datasets).all()) params.set(fingerprintStoredJson("stream", `[${JSON.stringify(row.historyScopeId)},${JSON.stringify(row.feedId)},${row.feedVersion},${row.paramsJson}]`), JSON.parse(row.paramsJson))
@@ -35,7 +35,7 @@ function searchCte<TFields extends ColumnsSelection, TName extends string>(db: O
   return { table, definition }
 }
 
-export function searchHistory(db: Orm, cards: WorkspaceLiveCard[], search: Search) {
+export function searchHistory(db: Orm, cards: LiveCard[], search: Search) {
   safeInteger(search.limit, "limit", 1)
   if (search.limit > 500) throw new Error("History search limit must be 1–500")
   const offset = safeInteger(search.offset ?? 0, "offset")

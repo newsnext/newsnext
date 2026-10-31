@@ -1,6 +1,7 @@
 import type { Messages } from "./en"
 
 export const zhCN = {
+  settingsSaveFailed: "设置保存失败，请重试。",
   browsers: "浏览器",
   usingBrowser: "使用的浏览器",
   chooseBrowser: "选择浏览器",

@@ -38,9 +38,9 @@ documented in sdk.md.
 | `board.listLiveWidgets` | query | List the Widget placements in a Board's Next Layer in display order. |
 | `board.update` | mutation | Atomically update a Board. Returns the updated Board so callers can verify without a follow-up query. |
 | `daemon.getInsights` | query | List the renderable Insight definitions the daemon last published, including their entry URLs. |
-| `daemon.getLogs` | query | Get recent NewsNext CLI service logs. |
-| `daemon.getStatus` | query | Get the local NewsNext CLI connection status. |
-| `daemon.setLogLevel` | mutation | Set the NewsNext CLI service log level (off disables logging entirely). |
+| `daemon.getLogs` | query | Get recent NewsNext daemon logs. |
+| `daemon.getStatus` | query | Get the local NewsNext daemon connection status. |
+| `daemon.setLogLevel` | mutation | Set the NewsNext daemon log level (off disables logging entirely). |
 | `developer.fetch` | command | Fetch an HTTP(S) URL through a connected browser session for Feed development. |
 | `developer.runFeed` | command | Run a registered or supplied Feed for development and debugging. |
 | `feed.cancel` | command | Cancel an active daemon Feed load. |
@@ -173,7 +173,7 @@ await client.actions.daemon.getInsights()
 
 ### daemon.getLogs
 
-*query* — Get recent NewsNext CLI service logs.
+*query* — Get recent NewsNext daemon logs.
 
 ```ts
 await client.actions.daemon.getLogs()
@@ -182,7 +182,7 @@ await client.actions.daemon.getLogs()
 
 ### daemon.getStatus
 
-*query* — Get the local NewsNext CLI connection status.
+*query* — Get the local NewsNext daemon connection status.
 
 ```ts
 await client.actions.daemon.getStatus()
@@ -191,7 +191,7 @@ await client.actions.daemon.getStatus()
 
 ### daemon.setLogLevel
 
-*mutation* — Set the NewsNext CLI service log level (off disables logging entirely).
+*mutation* — Set the NewsNext daemon log level (off disables logging entirely).
 
 ```ts
 await client.actions.daemon.setLogLevel(input: { level: "off" | "info" | "warn" | "error" })

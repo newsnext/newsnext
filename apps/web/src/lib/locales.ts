@@ -4,10 +4,6 @@ import { createCatalog } from "mygo-runtime/i18n";
 /** The messages of the app in one language. */
 export interface Messages {
   /**
-   * `Desktop`
-   */
-  desktop(): string;
-  /**
    * `NewsNext settings`
    */
   settingsTitle(): string;
@@ -40,7 +36,7 @@ export interface Messages {
    */
   logs(): string;
   /**
-   * `Closing a window keeps NewsNext running in the menu bar. Quit NewsNext to stop it.`
+   * `Closing a window keeps NewsNext running in the background. Quit NewsNext to stop it.`
    */
   backgroundHelp(): string;
   /**
@@ -99,6 +95,54 @@ export interface Messages {
    * `Could not open NewsNext`
    */
   couldNotOpen(): string;
+  /**
+   * `General`
+   */
+  general(): string;
+  /**
+   * `Integration`
+   */
+  integration(): string;
+  /**
+   * `Local files`
+   */
+  localFiles(): string;
+  /**
+   * `Open…`
+   */
+  open(): string;
+  /**
+   * `Updates`
+   */
+  updates(): string;
+  /**
+   * `Check for Updates…`
+   */
+  checkForUpdates(): string;
+  /**
+   * `Check for updates automatically`
+   */
+  automaticChecks(): string;
+  /**
+   * `Check for a newer version of NewsNext.`
+   */
+  updateHelp(): string;
+  /**
+   * `Updates are unavailable for this version.`
+   */
+  updatesUnavailable(): string;
+  /**
+   * `File`
+   */
+  fileMenu(): string;
+  /**
+   * `View`
+   */
+  viewMenu(): string;
+  /**
+   * `Window`
+   */
+  windowMenu(): string;
 }
 
 const catalog = createCatalog<Messages>({
@@ -110,7 +154,6 @@ const catalog = createCatalog<Messages>({
     "zh-Hant": ["zh-Hant", "en"],
   },
   params: {
-    "desktop": [],
     "settingsTitle": [],
     "windowZoom": [],
     "reset": [],
@@ -134,10 +177,21 @@ const catalog = createCatalog<Messages>({
     "showMain": [],
     "running": [],
     "couldNotOpen": [],
+    "general": [],
+    "integration": [],
+    "localFiles": [],
+    "open": [],
+    "updates": [],
+    "checkForUpdates": [],
+    "automaticChecks": [],
+    "updateHelp": [],
+    "updatesUnavailable": [],
+    "fileMenu": [],
+    "viewMenu": [],
+    "windowMenu": [],
   },
   messages: {
     "en": {
-      "desktop": "Desktop",
       "settingsTitle": "NewsNext settings",
       "windowZoom": "Window zoom",
       "reset": "Reset",
@@ -146,7 +200,7 @@ const catalog = createCatalog<Messages>({
       "installCLI": "Install newsnext…",
       "configurationFolder": "Configuration folder",
       "logs": "Logs",
-      "backgroundHelp": "Closing a window keeps NewsNext running in the menu bar. Quit NewsNext to stop it.",
+      "backgroundHelp": "Closing a window keeps NewsNext running in the background. Quit NewsNext to stop it.",
       "installing": "Installing…",
       "installed": "Installed at {path}. Add its directory to PATH if needed.",
       "settingsMenu": "Settings…",
@@ -161,9 +215,20 @@ const catalog = createCatalog<Messages>({
       "showMain": "Show Main Window",
       "running": "Running",
       "couldNotOpen": "Could not open NewsNext",
+      "general": "General",
+      "integration": "Integration",
+      "localFiles": "Local files",
+      "open": "Open…",
+      "updates": "Updates",
+      "checkForUpdates": "Check for Updates…",
+      "automaticChecks": "Check for updates automatically",
+      "updateHelp": "Check for a newer version of NewsNext.",
+      "updatesUnavailable": "Updates are unavailable for this version.",
+      "fileMenu": "File",
+      "viewMenu": "View",
+      "windowMenu": "Window",
     },
     "zh-Hans": {
-      "desktop": "桌面",
       "settingsTitle": "NewsNext 设置",
       "windowZoom": "窗口缩放",
       "reset": "重置",
@@ -172,7 +237,7 @@ const catalog = createCatalog<Messages>({
       "installCLI": "安装 newsnext…",
       "configurationFolder": "配置目录",
       "logs": "日志",
-      "backgroundHelp": "关闭窗口后 NewsNext 会继续在菜单栏运行。退出 NewsNext 才会停止服务。",
+      "backgroundHelp": "关闭窗口后 NewsNext 会继续在后台运行。退出 NewsNext 才会停止服务。",
       "installing": "正在安装…",
       "installed": "已安装到 {path}。如有需要，请将所在目录加入 PATH。",
       "settingsMenu": "设置…",
@@ -187,9 +252,20 @@ const catalog = createCatalog<Messages>({
       "showMain": "显示主窗口",
       "running": "运行中",
       "couldNotOpen": "无法打开 NewsNext",
+      "general": "通用",
+      "integration": "集成",
+      "localFiles": "本机文件",
+      "open": "打开…",
+      "updates": "更新",
+      "checkForUpdates": "检查更新…",
+      "automaticChecks": "自动检查更新",
+      "updateHelp": "检查是否有新版 NewsNext。",
+      "updatesUnavailable": "此版本暂不支持更新。",
+      "fileMenu": "文件",
+      "viewMenu": "视图",
+      "windowMenu": "窗口",
     },
     "zh-Hant": {
-      "desktop": "桌面",
       "settingsTitle": "NewsNext 設定",
       "windowZoom": "視窗縮放",
       "reset": "重設",
@@ -198,7 +274,7 @@ const catalog = createCatalog<Messages>({
       "installCLI": "安裝 newsnext…",
       "configurationFolder": "設定目錄",
       "logs": "記錄",
-      "backgroundHelp": "關閉視窗後 NewsNext 會繼續在選單列執行。結束 NewsNext 才會停止服務。",
+      "backgroundHelp": "關閉視窗後 NewsNext 會繼續在背景執行。結束 NewsNext 才會停止服務。",
       "installing": "正在安裝…",
       "installed": "已安裝至 {path}。如有需要，請將所在目錄加入 PATH。",
       "settingsMenu": "設定…",
@@ -213,6 +289,18 @@ const catalog = createCatalog<Messages>({
       "showMain": "顯示主視窗",
       "running": "執行中",
       "couldNotOpen": "無法開啟 NewsNext",
+      "general": "一般",
+      "integration": "整合",
+      "localFiles": "本機檔案",
+      "open": "開啟…",
+      "updates": "更新",
+      "checkForUpdates": "檢查更新…",
+      "automaticChecks": "自動檢查更新",
+      "updateHelp": "檢查是否有新版 NewsNext。",
+      "updatesUnavailable": "此版本暫不支援更新。",
+      "fileMenu": "檔案",
+      "viewMenu": "顯示方式",
+      "windowMenu": "視窗",
     },
   },
 });

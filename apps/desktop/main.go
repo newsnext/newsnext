@@ -19,22 +19,26 @@ import (
 )
 
 type desktopApp struct {
-	backend         *backend
-	connection      protocol.Connection
-	window          *mygo.Window
-	settings        *mygo.Window
-	tray            *mygo.Tray
-	requested       bool
-	quitting        bool
-	canQuit         bool
-	state           string
-	document        string
-	readyTimer      *time.Timer
-	zoom            float64
-	settingsMessage string
-	resources       string
-	cancel          context.CancelFunc
-	started         chan struct{}
+	backend             *backend
+	connection          protocol.Connection
+	window              *mygo.Window
+	settings            *mygo.Window
+	tray                *mygo.Tray
+	requested           bool
+	quitting            bool
+	state               string
+	document            string
+	readyTimer          *time.Timer
+	zoom                float64
+	settingsMessage     string
+	settingsInstalling  bool
+	settingsInstallPath string
+	updatesAvailable    bool
+	updatesAutomatic    bool
+	shutdownDone        chan struct{}
+	resources           string
+	cancel              context.CancelFunc
+	started             chan struct{}
 }
 
 // Desktop exposes native actions only. Business data uses the daemon's HTTP API.
@@ -162,9 +166,7 @@ func (a *desktopApp) showWindow() {
 			a.state = "closed"
 			a.document = ""
 			a.requested = false
-			if a.settings == nil {
-				mygo.App.Dock.Hide()
-			}
+			a.syncDock()
 		})
 		win.Page().OnWillNavigate(func(e *mygo.NavigateEvent) {
 			if !allowedNavigation(e.URL, a.connection.Frontend) {
@@ -209,6 +211,15 @@ func (a *desktopApp) reveal() {
 	}
 	a.window.Show()
 	a.window.Focus()
+	mygo.App.Focus()
+}
+
+func (a *desktopApp) syncDock() {
+	if len(mygo.Windows()) == 0 {
+		mygo.App.Dock.Hide()
+	} else {
+		mygo.App.Dock.Show()
+	}
 }
 
 func (a *desktopApp) status() *protocol.Status {
@@ -245,7 +256,9 @@ func (a *desktopApp) control(message protocol.Message) {
 	}
 }
 
-func (a *desktopApp) quit(explicit bool) {
+// Shutdown starts once and finishes before mygo relaunches an updated App.
+// It must not cancel mygo's quit event: doing so cancels Relaunch too.
+func (a *desktopApp) shutdown(explicit bool) {
 	if a.quitting {
 		return
 	}
@@ -254,18 +267,33 @@ func (a *desktopApp) quit(explicit bool) {
 		a.readyTimer.Stop()
 	}
 	a.cancel()
+	a.shutdownDone = make(chan struct{})
 	go func() {
 		<-a.started
 		a.backend.close(explicit)
-		mygo.RunOnMain(func() {
-			if a.tray != nil {
-				a.tray.Destroy()
-				a.tray = nil
-			}
-			a.canQuit = true
-			mygo.App.Quit()
-		})
+		close(a.shutdownDone)
 	}()
+}
+
+func (a *desktopApp) quit(explicit bool) {
+	if a.quitting {
+		return
+	}
+	a.shutdown(explicit)
+	mygo.App.Quit()
+}
+
+func (a *desktopApp) beforeQuit(*mygo.QuitEvent) {
+	// Relaunch opens the new App in the foreground even when a browser
+	// originally started this instance in the background.
+	_ = os.Unsetenv("NEWSNEXT_DESKTOP_BACKGROUND")
+	a.shutdown(true)
+}
+
+func (a *desktopApp) waitForShutdown() {
+	if a.shutdownDone != nil {
+		<-a.shutdownDone
+	}
 }
 
 func (a *desktopApp) start(ctx context.Context) {
@@ -297,6 +325,7 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	a := &desktopApp{requested: os.Getenv("NEWSNEXT_DESKTOP_BACKGROUND") != "1", zoom: 1, state: "closed", cancel: cancel, started: make(chan struct{})}
 	a.backend = newBackend(a.control)
+	a.useUpdater()
 	mygo.Bind(&Desktop{a})
 	if os.Getenv("MYGO_GENERATE") == "" {
 		resources, err := configurePaths()
@@ -320,18 +349,20 @@ func main() {
 			a.makeTray()
 		}
 	})
-	mygo.App.OnWindowAllClosed(func() {})
+	mygo.App.OnWindowAllClosed(a.syncDock)
 	mygo.App.OnActivate(func(visible bool) {
 		if !visible {
 			a.showWindow()
 		}
 	})
-	mygo.App.OnBeforeQuit(func(e *mygo.QuitEvent) {
-		if !a.canQuit {
-			e.PreventDefault()
-			a.quit(true)
+	mygo.App.OnBeforeQuit(a.beforeQuit)
+	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
+		if a.tray != nil {
+			a.tray.Destroy()
+			a.tray = nil
 		}
 	})
+	mygo.App.OnQuit(a.waitForShutdown)
 	mygo.App.WhenReady(func() {
 		if err := mygo.Protocol.Handle("mygo", mygo.FileServer(os.DirFS(filepath.Join(a.resources, "app", "daemon", "web")))); err != nil {
 			log.Print(err)

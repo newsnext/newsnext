@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { browserOperationSchema, nativeHelloSchema, parseHostMessage, parseNativeValue, PROTOCOL_VERSION, workspaceSchema } from "./native-protocol"
+import { browserOperationSchema, nativeHelloSchema, parseHostMessage, parseNativeValue, PROTOCOL_VERSION } from "./native-protocol"
 
 const card = { createdAt: 1, cardId: "card", historyScopeId: "daemon", patch: {}, source: null, feedId: "rss:feed" }
 const board = { color: "slate", createdAt: 1, layer: "now", id: "board", name: "News", nowLayer: { liveCards: ["card"] }, nextLayer: { liveWidgets: [] } }
@@ -12,14 +12,6 @@ describe("native wire validation", () => {
     expect(() => parseNativeValue(nativeHelloSchema, { ...hello, workspace })).toThrow()
     expect(() => parseNativeValue(nativeHelloSchema, { ...hello, browser: { ...hello.browser, extensionVersion: null } })).toThrow()
     expect(parseHostMessage({ type: "ready", protocolVersion: PROTOCOL_VERSION, daemonVersion: "1.0" }).type).toBe("ready")
-  })
-
-  it("validates daemon Workspace data independently of the browser transport", () => {
-    expect(parseNativeValue(workspaceSchema, workspace)).toEqual(workspace)
-    for (const invalidCard of [{ ...card, createdAt: -1 }, { ...card, patch: [] }, { ...card, historyScopeId: "" }, { ...card, feedId: 42 }]) {
-      expect(() => parseNativeValue(workspaceSchema, { ...workspace, liveCards: { card: invalidCard } })).toThrow()
-    }
-    expect(() => parseNativeValue(workspaceSchema, { ...workspace, boardOrder: ["board", "board"] })).toThrow()
   })
 
   it("only accepts browser environment operations", () => {

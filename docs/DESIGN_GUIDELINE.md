@@ -82,6 +82,13 @@ Tailwind utilities. Values here are normative; code comments point back here.
 - Restore normal window geometry and page zoom. Clamp restored geometry to a
   connected display's work area so disconnected displays cannot strand windows.
   Full-screen and maximized frames must not replace the normal saved frame.
+- App-only settings use compact labeled groups with system theme colors and
+  controls. Avoid maximizing/minimizing this utility window; modifier + W and
+  Escape close it. Disable the CLI install button while it runs and show errors
+  with a retry through the same button. Windows/Linux tray icons are colored;
+  the macOS menu bar uses a template icon. Tray activation restores and focuses
+  the existing main window. Update checks and their preferences use the native
+  updater window, follow the shared language and default to manual checking.
 - Native chrome belongs to the desktop shell; the Web UI remains shared with
   browser and LAN clients. Do not imitate window buttons or attach privileged
   application RPC to the WebView.
@@ -622,7 +629,7 @@ Search, Settings, or single-column — all share the modal foundation.
   Brand/source content/user data/technical IDs untranslated.
 - Language follows system by default; explicit choice is synced settings,
   applies immediately, updates document language for AT.
-- Manifest/browser copy in `src/locales/` (WXT i18n); switchable React copy in
+- Manifest/browser copy in `apps/extension/public/_locales/`; switchable React copy in
   typed i18next resources via react-i18next. Browser copy always follows
   browser locale, never in-app override.
 - Labels name exactly what users control. Drop helpers repeating

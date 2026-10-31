@@ -18,7 +18,6 @@ import { createLocalFeedRunner } from "./local-source-runner.ts"
 import { Logs } from "./logs.ts"
 import { Runtime } from "./runtime.ts"
 import { boolean, object, parse, record, shape, str, strings, uint } from "./validation.ts"
-import { scopedCards } from "./workspace.ts"
 
 const timeout = { type: "integer", minimum: 1, maximum: 600000 }
 const historySchema = { oneOf: [
@@ -137,7 +136,7 @@ export class Application {
       case "history.search": {
         const params = parse<{ keyword: string, boardIds?: string[], cardIds?: string[], direction?: string, searchIn?: string, deduplicateBy?: string, from?: number, to?: number, limit?: number, cursor?: string }>(method, shape({ keyword: { type: "string" }, boardIds: strings, cardIds: strings, direction: { enum: ["asc", "desc"] }, searchIn: { enum: ["title", "fullText"] }, deduplicateBy: str, from: uint, to: uint, limit: { type: "integer", minimum: 1, maximum: 250 }, cursor: { type: "string", pattern: "^\\d+$" } }, ["keyword"]), input)
         if (params.from !== undefined && params.to !== undefined && params.from > params.to) invalid("from must not exceed to")
-        const cards = scopedCards(this.app.workspace, params.boardIds, params.cardIds)
+        const cards = this.app.scopedCards(params.boardIds, params.cardIds)
         const limit = params.limit ?? 50
         const offset = Number(params.cursor ?? 0)
         if (!Number.isSafeInteger(offset) || offset > 0xFFFFFFFF) invalid("Invalid search cursor")

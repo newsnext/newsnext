@@ -124,7 +124,7 @@ const feedCancelAction = defineActionContract({
 const daemonGetStatusAction = defineActionContract({
   name: "daemon.getStatus",
   kind: "query",
-  description: "Get the local NewsNext CLI connection status.",
+  description: "Get the local NewsNext daemon connection status.",
   params: EmptyObject,
   result: DaemonStatusResult,
 })
@@ -140,7 +140,7 @@ const daemonGetInsightsAction = defineActionContract({
 const daemonGetLogsAction = defineActionContract({
   name: "daemon.getLogs",
   kind: "query",
-  description: "Get recent NewsNext CLI service logs.",
+  description: "Get recent NewsNext daemon logs.",
   params: EmptyObject,
   result: Type.Array(logEntrySchema),
 })
@@ -148,7 +148,7 @@ const daemonGetLogsAction = defineActionContract({
 const daemonSetLogLevelAction = defineActionContract({
   name: "daemon.setLogLevel",
   kind: "mutation",
-  description: "Set the NewsNext CLI service log level (off disables logging entirely).",
+  description: "Set the NewsNext daemon log level (off disables logging entirely).",
   params: logsSetLevelParamsSchema,
   result: EmptyObject,
 })

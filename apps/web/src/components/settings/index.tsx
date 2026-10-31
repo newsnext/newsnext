@@ -12,6 +12,7 @@ import { revealLiveCard } from "@/lib/board"
 import { boardsAtom } from "@/store/board"
 import {
   defaultBoardIdAtom,
+  settingsSaveErrorAtom,
   settingsTabAtom,
   themeModeAtom,
 } from "@/store/settings"
@@ -79,6 +80,7 @@ function SettingsModalContent({
       onOpenChange={onOpenChange}
       onTabChange={setActiveTab}
     >
+      <SettingsSaveError />
       <TabsContent value="general"><GeneralSettings /></TabsContent>
       <TabsContent value="sources" className="h-full min-h-0"><FeedsSettings /></TabsContent>
       <TabsContent value="cli"><DaemonSettings /></TabsContent>
@@ -91,6 +93,12 @@ function SettingsModalContent({
       </TabsContent>
     </SettingsModalShell>
   )
+}
+
+function SettingsSaveError() {
+  const failed = useAtomValue(settingsSaveErrorAtom)
+  const { t } = useI18n()
+  return failed ? <p role="alert" className="mb-4 text-sm text-destructive">{t("settingsSaveFailed")}</p> : null
 }
 
 function GeneralSettings() {

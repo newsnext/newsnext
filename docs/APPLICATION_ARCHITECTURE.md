@@ -7,6 +7,27 @@ portable data model and mutation definitions used by both the UI and daemon.
 browser storage contains device UI preferences only. There is no Workspace merge
 between extensions. Browser identity and connection state are separate from Workspace ownership.
 
+`WorkspaceStore` persists the canonical `ApplicationData` model directly and
+checks entity relationships before committing a mutation. Existing files must
+contain the complete current format; invalid files are rejected without rewriting.
+Internal collection,
+history and Insight consumers use that same model; transport-specific entity IDs
+are projected only when needed. HTTP reads and SSE updates share
+`{ revision, data, settings }`. The Web client coalesces state reads and rejects
+older revisions, retaining structural sharing for unchanged entities. Both Web
+entrypoints initialize this state once, and read-only Jotai atoms expose its snapshot
+without a second persistence adapter.
+
+Shared settings are validated field patches, merged into the daemon's latest
+settings inside its mutation queue. Optimistic edits are queued per client and
+removed on failure without discarding later edits or newer authoritative state;
+the settings UI reports failed saves. Client normalization never writes a full
+settings object back during initialization. Registered Actions provide both
+their descriptors and handlers, with the same input, custom and result validation.
+
+`app.invalidateFeedRequests` changes the current Feed request-reuse generation.
+It does not delete persisted snapshots or retained history.
+
 SQLite work runs in database Workers rather than the daemon's event loop. One
 persistent writer owns the history/cache write connections and exclusive writer
 lock, serializing complete transactions. Up to two read-only Workers serve search,
@@ -38,6 +59,15 @@ Public commands cover App control, diagnostics and simple Insight
 scaffolding/static validation. Structured business operations use `eval`
 and the SDK; internal SDK and Native Messaging entrypoints stay hidden. CLI
 restart delegates to an active desktop host and restarts its daemon in place.
+
+The desktop integrates mygo's native updater UI. Production builds include the
+public GitHub Releases feed only when their update signing public key is supplied;
+development and isolated verification builds omit it. Updates replace the whole
+App, including its bundled Bun runtime, Workers, CLI and static UI, while data
+remains in the configuration root. User-triggered quit pauses automatic startup.
+On update relaunch the new App opens in the foreground and clears that pause;
+the native quit event stays uncanceled and `OnQuit` waits for the owned backend
+to release its databases and instance lock before mygo starts the replacement.
 
 Desktop and Web clients call authenticated `/api/rpc` operations and receive SSE
 updates through `/api/events`. Generated mygo bindings provide native actions,

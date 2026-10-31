@@ -7,6 +7,16 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
 - `apps/cli` owns the standalone Go command-line client and browser Native Messaging host. It speaks framed IPC directly without Bun or JavaScript in the CLI process. JavaScript evaluation and SDK streaming belong to the Bun daemon; `__sdk` relays its typed data/error/end frames. Keep command parsing strict, identity/config-root semantics shared, and browser privileges restricted. The CLI must not own daemon business logic or assemble daemon runtime assets. Generate Go identities and the native hello shape from this checkout's TypeScript contracts with `bun run --cwd apps/cli generate`; never maintain a second set of identity constants.
 - Development Native Messaging hosts only connect or wait for the existing dev backend; they must never launch the desktop App, including during mygo rebuilds. The user-owned development command controls App startup. Production browser hosts retain background App startup.
 - Tray menus use `mygo.Menu` and the platform's system menu items. Keep the shell cross-compilable; do not replace tray menus with self-drawn Go UI flyouts or add platform-specific menu libraries for decorative layout.
+- Native settings use grouped mygo UI, follow the shared locale and system theme,
+  and close with the platform modifier + W or Escape. CLI installation is a single
+  in-flight operation with a visible result and retry after failure. Use
+  `ui.NewTester` for native control behavior and isolated paths for persistence.
+- Desktop updates use mygo's native updater plugin. Keep update preferences in
+  the native app's own storage, default to manual checks and follow the shared
+  language. Background browser startup never enables development updates.
+  Do not prevent the updater's quit event: drain the owned Bun child in `OnQuit`
+  before mygo relaunches. A requested relaunch opens the App in the foreground
+  so the ordinary explicit-stop pause is cleared by that new launch.
 - Desktop packaging builds the daemon, Workers and Bun host as one split module graph, and separately compiles the native Go CLI into `Resources/bin/newsnext`, with runtime assets beside the shared chunks. Its `Resources/bin/newsnext-native-host` entry uses the same Go client (a relative symlink on Unix) and always selects the App's standard development or production identity. Browser manifests point directly into the App; registration must not generate launchers or connection files under the configuration directory, or support custom host names, databases or IPC endpoints. The bundle contains a script runtime built with official non-AOT `bun build --compile --trim`; JIT, dynamic JS/TS imports, computed eval, Workers and runtime APIs remain available while Bun development CLI commands are removed. Full compiler platform packages are pinned to `1.4.4-canary.20261029.1` and revision `da867c60bf0bcbf9d6d36994f8ca0efa42075115`; do not substitute a mutable canary or the global Bun. mygo Go and npm tooling/runtime are pinned to `0.7.3`; use Go 1.27.3+. The script runner preserves script arguments but imported scripts have `import.meta.main === false`, so shipped entrypoints execute unconditionally.
 - `apps/web` owns React presentation. Desktop, browser and popup business requests/events use the daemon's existing HTTP/SSE application client directly. The desktop uses a private per-process session supplied through generated mygo bindings; exact desktop origins require that token even when ordinary Web login is disabled. Go bindings carry native actions and readiness only. Generate Web/native clients with `bun run desktop:prepare`; Go lifecycle declarations in `apps/desktop/internal/protocol` generate the Bun control types. Never expose native bindings or the desktop token to custom Insight documents or iframes. Images and Insight resources use HTTP. Popup tickets bind Radar to its issuing browser context.
 - Widget runtime and stylesheet assets live in `apps/web/public/insights`. The main HTTP server serves these assets and custom Insight files directly at `/insights/<id>/...`; do not introduce a separate Insight listener or proxy.
@@ -16,6 +26,19 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
   `packages/source-engine` owns portable Source validation, resolution and Feed processing. `packages/internal-contracts`
   owns Native Messaging and internal events. Feed catalogs and module Worker bridges
   belong to the daemon; the SDK must not depend on these private runtime packages.
+- Keep `ApplicationData` canonical in the daemon. `WorkspaceStore` serializes,
+  validates and atomically persists mutations before publishing revisioned
+  `{ revision, data, settings }` state; never maintain a second Native Workspace
+  model. Existing Workspace files must use the current complete format; reject
+  invalid files without rewriting them. The Web client uses read-only atoms over
+  the shared state, with one initialization entrypoint and state reader across SSE
+  reconnection and rejects older revisions. Shared settings use validated field
+  patches applied against current daemon state; optimistic client edits roll back
+  on failure and report the error. Action registration owns descriptors and
+  execution together, with input, custom and result validation for every handler.
+- `app.invalidateFeedRequests` only invalidates Feed request reuse. Keep saved
+  LiveCard/Insight snapshots and retained history independent of this operation;
+  do not present it as deletion of persistent caches.
 - Use `LRUCache` from `@newsnext/shared/memory-cache` for reusable in-process caches.
   Give each purpose its own typed instance and an explicit `max` or `maxSize`; set
   `ttl` only when the data expires. Use `fetchMethod` for asynchronous loading and
@@ -109,6 +132,37 @@ Run commands from this checkout.
 
 - `apps/landing` owns the public marketing, privacy and support website, independently of the daemon Web UI.
 - Run `bun run dev:landing` or `bun run build:landing` from this checkout. Deployment is explicit via `bun run --cwd apps/landing deploy`.
+
+## Desktop release preparation
+
+- The future public update repository is `newsnext/app`. Signing configuration is
+  intentionally unset until release preparation; no update signing key is tracked
+  or generated automatically. Set `NEWSNEXT_UPDATE_PUBLIC_KEY` to the canonical
+  base64 Ed25519 public key for production packaging. Development and verification
+  builds omit the update feed even when that variable is set.
+- Generate the signing pair before the first public release with the pinned
+  `mygo keygen` tool. Keep the private key outside the checkout and in release
+  secrets. Supply its contents through `MYGO_UPDATER_PRIVATE_KEY`; never commit it
+  or add it to runtime resources. Preserve this key across releases.
+- `bun run build:desktop:release` validates the signing pair, matching desktop/app
+  versions and the version's nonempty section in `CHANGELOG.md`, then builds local
+  signed installers, whole-App archives and update manifests.
+  The command does not upload,
+  publish, tag, commit or trigger a workflow. Desktop packaging remains native to
+  its target OS/CPU; Go cross-compilation does not prove another platform's bundle.
+- For macOS public distribution, configure `NEWSNEXT_MACOS_SIGNING_IDENTITY` and
+  `NEWSNEXT_MACOS_NOTARY_PROFILE` with the release machine's Developer ID and
+  notary keychain profile. These are separate from the Ed25519 update identity.
+- Before publishing, open the repository, verify every intended platform's
+  artifacts and update signatures, and keep the tag, package versions and changelog
+  aligned. Publishing or uploading requires an explicit user request. GitHub's
+  normal latest-release feed excludes prereleases; alpha builds therefore do not
+  advertise a stable release until one exists. Update the whole App, including Go,
+  Bun, Workers, CLI and Web resources; keep configuration and data outside it.
+- Native settings can be rendered without a GUI with
+  `NEWSNEXT_SETTINGS_SHOTS=<temporary-directory> go -C apps/desktop test -run TestSettingsSnapshots`.
+  Run new native behavior tests with `-count=5`; actual window/tray interaction
+  remains a separate GUI verification requiring an explicit user request.
 
 ## Workspace ownership and checks
 

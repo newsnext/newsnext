@@ -173,7 +173,7 @@ it("uses one selected browser for all popups and cards, preserving selection and
       expect(stored.data.liveCards[second.cardId]!.historyScopeId).toBe("daemon")
       two.peer.destroy()
       await eventually(() => !daemon.application.browsers.clients.has("two"))
-      await app.call("app.clearCaches", {})
+      await app.call("app.invalidateFeedRequests", {})
       await eventually(() => daemon.application.browsers.status().selectedBrowserId === "one")
       const fallback = await app.loadCard(first.cardId)
       expect(fallback.snapshot.result.items[0]!.title).toEqual(["one:one"])
@@ -184,7 +184,7 @@ it("uses one selected browser for all popups and cards, preserving selection and
         expect(restarted.application.browsers.status().selectedBrowserId).toBe("one")
         const reconnected = await connect("two")
         try {
-          await restarted.application.app.call("app.clearCaches", {})
+          await restarted.application.app.call("app.invalidateFeedRequests", {})
           const response = await restarted.application.app.loadCard(first.cardId)
           expect(response.snapshot.result.items[0]!.title).toEqual(["two:two"])
         } finally {

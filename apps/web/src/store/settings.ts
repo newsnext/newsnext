@@ -7,54 +7,44 @@ import type {
   ShortcutSettings,
 } from "@/lib/settings"
 import type { ThemeMode } from "@/lib/utils/swith-theme"
+import { diffSettings } from "@newsnext/application/settings/settings-patch"
 import { atom } from "jotai"
 import { atomWithStorage } from "jotai/utils"
-import { createDefaultPersistedDeviceState, createDefaultPersistedSettings, normalizePersistedDeviceState, normalizePersistedSettings, PERSISTED_DATA_SLICES } from "@/lib/settings"
-import { handleThemeModeSwitch, THEME_MODE_KEY } from "@/lib/utils/swith-theme"
-import { createDaemonStorage, createLocalStorage } from "./persisted-storage"
+import { createDefaultPersistedDeviceState, normalizePersistedDeviceState } from "@/lib/settings"
+import { applicationStateAtom, daemonState } from "./daemon-state"
+import { createLocalStorage } from "./local-storage"
 
 type SettingsValueUpdate<Value> = Value | ((current: Value) => Value)
 
-const persistedSettingsStorageOptions = {
-  defaultValue: createDefaultPersistedSettings,
-  key: PERSISTED_DATA_SLICES.settings.key,
-  normalize: normalizePersistedSettings,
-  onValue: (settings: PersistedSettings) => {
-    const themeMode = settings.appearance.themeMode
-    if (localStorage.getItem(THEME_MODE_KEY) !== themeMode) {
-      localStorage.setItem(THEME_MODE_KEY, themeMode)
-    }
-    handleThemeModeSwitch(themeMode)
-  },
-}
-
-const persistedDeviceStateStorageOptions = {
-  defaultValue: createDefaultPersistedDeviceState,
-  key: PERSISTED_DATA_SLICES.deviceState.key,
+const deviceStateKey = "newsnext-device-state"
+const deviceStateStorage = createLocalStorage({
+  key: deviceStateKey,
   normalize: normalizePersistedDeviceState,
-}
+})
 
-const deviceStateStorage = createLocalStorage(persistedDeviceStateStorageOptions)
-const settingsStorage = createDaemonStorage(persistedSettingsStorageOptions)
+export const settingsSaveErrorAtom = atom(false)
 
-export const persistedSettingsAtom = atomWithStorage<PersistedSettings>(
-  PERSISTED_DATA_SLICES.settings.key,
-  createDefaultPersistedSettings(),
-  settingsStorage,
-  // getOnInit reads storage synchronously on init; awaiting initialize() alone still misses updates before subscribe.
-  { getOnInit: true },
+export const persistedSettingsAtom = atom(
+  get => get(applicationStateAtom).settings,
+  async (get, set, next: PersistedSettings): Promise<boolean> => {
+    const patch = diffSettings(get(applicationStateAtom).settings, next)
+    set(settingsSaveErrorAtom, false)
+    try {
+      await daemonState.patchSettings(patch)
+      return true
+    } catch {
+      set(settingsSaveErrorAtom, true)
+      return false
+    }
+  },
 )
 
 export const persistedDeviceStateAtom = atomWithStorage<PersistedDeviceState>(
-  PERSISTED_DATA_SLICES.deviceState.key,
+  deviceStateKey,
   createDefaultPersistedDeviceState(),
   deviceStateStorage,
   { getOnInit: true },
 )
-
-export async function initializeSettingsStorage(): Promise<void> {
-  await settingsStorage.initialize()
-}
 
 export const themeModeAtom = atom(
   get => get(persistedSettingsAtom).appearance.themeMode,

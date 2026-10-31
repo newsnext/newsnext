@@ -1,4 +1,4 @@
-export { clearNonPortableUserData } from "./clear-user-data"
+export { invalidateFeedRequests } from "./invalidate-feed-requests"
 export {
   consumeSettingsOpenRequest,
   openSettings,
@@ -13,7 +13,6 @@ export {
   mergePersistedUserData,
   normalizeApplicationData,
   parsePersistedDataExport,
-  PERSISTED_DATA_SLICES,
   PERSISTED_PORTABLE_SLICE_IDS,
   selectPersistedUserData,
   serializePersistedDataExport,

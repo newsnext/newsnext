@@ -1,4 +1,5 @@
 export const en = {
+  settingsSaveFailed: "Could not save settings. Please try again.",
   browsers: "Browsers",
   usingBrowser: "Browser to use",
   chooseBrowser: "Choose a browser",

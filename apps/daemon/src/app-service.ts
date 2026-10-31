@@ -1,8 +1,8 @@
 import type { ApplicationActionContext } from "@newsnext/application/actions/application-actions"
 import type { LiveCardSnapshotMetadata } from "@newsnext/application/feed/live-cards"
 import type { WebAccessSettings, WebAccessUpdate, WebPortCheck } from "@newsnext/application/web-settings"
-import type { Workspace, WorkspaceLiveCard } from "@newsnext/internal-contracts/native-protocol"
-import type { ApplicationData, ConnectedFetchInput, FeedDescriptor, FeedFetchResult, FeedLoadResponse, LiveCardReadResult, LiveCardSummary, ResolvedRadarSuggestion, RunDeveloperFeedInput, RunDeveloperFeedOutput } from "@newsnext/sdk/models"
+import type { ActionDescriptor, ActionInput, ActionName, ActionResult } from "@newsnext/sdk/actions"
+import type { ApplicationData, ConnectedFetchInput, FeedDescriptor, FeedFetchResult, FeedLoadResponse, LiveCard, LiveCardReadResult, LiveCardSummary, ResolvedRadarSuggestion, RunDeveloperFeedInput, RunDeveloperFeedOutput } from "@newsnext/sdk/models"
 import type { FeedLoaderContext } from "@newsnext/sdk/source"
 import type { RuntimeFeed } from "@newsnext/source-engine/types"
 import type { Application } from "./application.ts"
@@ -11,41 +11,24 @@ import type { FeedCatalog } from "./feed/catalog/index"
 import type { Json } from "./identity.ts"
 import { Buffer } from "node:buffer"
 import { EventEmitter } from "node:events"
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
-import { join } from "node:path"
-import { applicationActionDefinitions } from "@newsnext/application/actions/application-actions"
-import { createInitialApplicationData, ensureApplicationDataIntegrity } from "@newsnext/application/application/index"
+import { ensureApplicationDataIntegrity, getApplicationLiveCards, getScopedApplicationLiveCards, toLiveCard } from "@newsnext/application/application/index"
 import { createLiveCardSummary } from "@newsnext/application/feed/live-cards"
 import { toFeedLoadResult } from "@newsnext/application/feed/load-result"
 import { createRadarMatcher } from "@newsnext/application/radar/matcher"
 import { normalizeApplicationData } from "@newsnext/application/settings/persisted-data"
-import { normalizePersistedSettings } from "@newsnext/application/settings/persisted-settings"
-import { actionContracts } from "@newsnext/sdk/actions"
+import { applySettingsPatch } from "@newsnext/application/settings/settings-patch"
 import { FeedLoginRequiredError } from "@newsnext/sdk/source"
 import { FEED_REQUEST_PROTECTION_MS } from "@newsnext/shared/constants"
 import { assertNetworkCapability, createFeedFetch, resolveFeedMetadata } from "@newsnext/source-engine/core"
 import { FeedRuntimeError, normalizeFeedParams, parseFeedId, toFeedDescriptor } from "@newsnext/source-engine/request"
 import { resolveSource } from "@newsnext/source-engine/source"
-import Value from "typebox/value"
-import { DAEMON_VERSION } from "./config.ts"
+import { createDaemonActions } from "./actions.ts"
 import { AppError } from "./errors.ts"
 import { createFeedCatalog } from "./feed/catalog/index"
 import { createId, fingerprint } from "./identity.ts"
 import { imageRequestHeaders } from "./image-request.ts"
-import { parseOpml } from "./opml.ts"
 import { decodeFeedResponse } from "./source/local/index"
-import { record } from "./validation.ts"
-import { toNativeWorkspaceData } from "./workspace-data.ts"
-import { emptyWorkspace, validateWorkspace } from "./workspace.ts"
-
-interface State {
-  data: ApplicationData
-  settings: ReturnType<typeof normalizePersistedSettings>
-  revision: number
-  secrets: Record<string, Record<string, string>>
-}
-const APPLICATION_KEY = "newsnext-application-data"
-const SETTINGS_KEY = "newsnext-settings"
+import { WorkspaceStore } from "./workspace.ts"
 
 function compatibleCardSnapshot<T extends LiveCardSnapshotMetadata>(snapshot: T | undefined, feedId: string, definition: FeedDescriptor | null, params?: Record<string, unknown>): T | null {
   if (!snapshot || snapshot.result.feed.id !== feedId || (definition && snapshot.result.feed.version !== definition.version)) return null
@@ -67,9 +50,16 @@ export class AppService extends EventEmitter {
   webAccess?: { read: () => WebAccessSettings, update: (input: WebAccessUpdate) => Promise<WebAccessSettings>, checkPort: (port: unknown) => Promise<WebPortCheck> }
 
   readonly application: Application
-  workspace: Workspace = emptyWorkspace()
-  private state!: State
-  private queue: Promise<unknown> = Promise.resolve()
+  private store: WorkspaceStore
+
+  get workspace(): ApplicationData {
+    return this.store.data
+  }
+
+  get cards(): LiveCard[] {
+    return getApplicationLiveCards(this.workspace)
+  }
+
   private catalog: FeedCatalog = {}
   private catalogRevisions = new Map<string, string>()
   private feedCatalog = createFeedCatalog(() => this.catalog)
@@ -77,23 +67,28 @@ export class AppService extends EventEmitter {
   private controllers = new Map<string, AbortController>()
   private closing = new AbortController()
   private generation = 0
-  private context: ApplicationActionContext
+  private actions: ReturnType<typeof createDaemonActions>
   constructor(application: Application) {
     super()
     this.application = application
-    this.context = {
+    this.store = new WorkspaceStore(application.config)
+    this.store.on("changed", () => {
+      this.emit("workspaceChanged")
+      this.emit("event", { name: "state", payload: this.snapshot() })
+    })
+    const context: ApplicationActionContext = {
       data: async () => {
-        await this.queue
-        return structuredClone(this.state.data)
+        await this.store.read()
+        return structuredClone(this.workspace)
       },
-      mutate: (operation, options) => this.mutate(async (state) => {
-        const execution = operation(structuredClone(state.data), { createId, now: Date.now })
+      mutate: (operation, options) => this.store.mutate(async (state) => {
+        const execution = operation(state.data, { createId, now: Date.now })
         state.data = execution.data
         if (options?.deletedBoardId === state.settings.general.defaultBoardId)
           state.settings.general.defaultBoardId = options?.targetBoardId ?? state.data.boardOrder[0]!
         return execution.result ?? {}
       }),
-      replace: value => this.mutate(async (state) => {
+      replace: value => this.store.mutate(async (state) => {
         state.data = ensureApplicationDataIntegrity(normalizeApplicationData(value), { boardName: "My Board" })
         if (state.settings.general.defaultBoardId && !state.data.boards[state.settings.general.defaultBoardId])
           state.settings.general.defaultBoardId = state.data.boardOrder[0]!
@@ -111,64 +106,28 @@ export class AppService extends EventEmitter {
         })
       },
     }
+    this.actions = createDaemonActions(this, context)
   }
 
   async start(): Promise<void> {
-    try {
-      this.state = JSON.parse(await readFile(join(this.application.config.root, "workspace.json"), "utf8")) as State
-      this.state.data = ensureApplicationDataIntegrity(normalizeApplicationData(this.state.data), { boardName: "My Board" })
-      this.state.settings = normalizePersistedSettings(this.state.settings)
-      if (!Number.isSafeInteger(this.state.revision) || this.state.revision < 0)
-        throw new Error("Invalid stored Workspace")
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT")
-        throw error
-      this.state = { data: createInitialApplicationData(), settings: normalizePersistedSettings(undefined), revision: 0, secrets: {} }
-    }
-    this.state.secrets ??= {}
-    await this.persist(this.state)
-    this.publishWorkspace()
+    await this.store.start()
     await this.refreshFeeds()
     this.application.insights.on("changed", () => this.emit("event", { name: "daemon.statusChanged", payload: {} }))
     this.application.catalog.on("sources", () => this.application.track(this.refreshFeeds()))
   }
 
-  private async persist(state: State): Promise<void> {
-    if (this.application.config.readonly)
-      return
-    const path = join(this.application.config.root, "workspace.json")
-    await mkdir(this.application.config.root, { recursive: true })
-    await writeFile(`${path}.tmp`, `${JSON.stringify(state)}\n`, { mode: 0o600 })
-    await rename(`${path}.tmp`, path)
-  }
-
-  private publishWorkspace(): void {
-    const data = this.state.data
-    this.workspace = validateWorkspace({ ...toNativeWorkspaceData(data), revision: this.state.revision, updatedAt: Date.now(), settings: JSON.stringify(this.state.settings) })
-    this.emit("workspaceChanged")
-    this.emit("event", { name: "state", payload: this.values() })
-  }
-
-  private mutate<T>(operation: (state: State) => Promise<T>): Promise<T> {
-    const task = this.queue.then(async () => {
-      if (this.application.config.readonly)
-        throw new Error("Workspace is read-only")
-      const state = structuredClone(this.state)
-      const result = await operation(state)
-      state.revision++
-      await this.persist(state)
-      this.state = state
-      this.publishWorkspace()
-      return structuredClone(result)
-    })
-    this.queue = task.catch(() => undefined)
-    return task
-  }
-
-  card(id: string): WorkspaceLiveCard {
-    const card = this.workspace.liveCards[id]
+  card(id: string): LiveCard {
+    const card = Object.hasOwn(this.workspace.liveCards, id) ? this.workspace.liveCards[id] : undefined
     if (!card) throw new AppError("LIVE_CARD_FAILED", "The LiveCard is not available in the Workspace")
-    return card
+    return toLiveCard(id, card)
+  }
+
+  scopedCards(boardIds: string[] = [], cardIds: string[] = []): LiveCard[] {
+    try {
+      return getScopedApplicationLiveCards(this.workspace, boardIds, cardIds)
+    } catch (error) {
+      throw new AppError("INVALID_PARAMS", error instanceof Error ? error.message : "Invalid card scope", -32602)
+    }
   }
 
   hasFeed(feedId: string): boolean {
@@ -181,8 +140,8 @@ export class AppService extends EventEmitter {
     return feed ? toFeedDescriptor(feedId, feed) : null
   }
 
-  values(): Record<string, unknown> {
-    return { [APPLICATION_KEY]: this.state.data, [SETTINGS_KEY]: this.state.settings }
+  snapshot() {
+    return this.store.snapshot()
   }
 
   async image(input: string, signal: AbortSignal): Promise<{ type: string, body: Buffer }> {
@@ -266,7 +225,7 @@ export class AppService extends EventEmitter {
       this.application.browsers.assertCurrent(browser)
       if (!browser.id) throw new AppError("BROWSER_NOT_SELECTED", "Connect a browser extension to continue")
     }
-    const secrets = Object.fromEntries(Object.entries(this.state.secrets[secretsKey] ?? {}).filter(([key]) => definitions.some(secret => secret.key === key && secret.cache !== false)))
+    const secrets = Object.fromEntries(Object.entries(this.store.secrets[secretsKey] ?? {}).filter(([key]) => definitions.some(secret => secret.key === key && secret.cache !== false)))
     const unresolved = definitions.filter(secret => !secrets[secret.key])
     if (unresolved.length) {
       const result = await this.application.browsers.execute({ name: "browser.secrets", input: { definitions: unresolved } }, browser, { signal })
@@ -284,7 +243,7 @@ export class AppService extends EventEmitter {
       if (!entries.length || this.application.config.readonly)
         return
       if (browser.used) this.application.browsers.assertCurrent(browser)
-      await this.mutate(async (state) => {
+      await this.store.mutate(async (state) => {
         if (browser.used) this.application.browsers.assertCurrent(browser)
         state.secrets[secretsKey] = { ...state.secrets[secretsKey], ...Object.fromEntries(entries) }
       })
@@ -301,7 +260,7 @@ export class AppService extends EventEmitter {
     return { signal, fetch: feedFetch, secrets, updateSecrets }
   }
 
-  private async runFeed(input: RunDeveloperFeedInput, outerSignal?: AbortSignal, browser = this.application.browsers.capture()): Promise<RunDeveloperFeedOutput> {
+  async runFeed(input: RunDeveloperFeedInput, outerSignal?: AbortSignal, browser = this.application.browsers.capture()): Promise<RunDeveloperFeedOutput> {
     const started = performance.now()
     const fetches: FeedFetchResult[] | undefined = input.debug ? [] : undefined
     let feedId = input.feedId
@@ -328,7 +287,7 @@ export class AppService extends EventEmitter {
     return { ...rest, metadata: { ...resolveFeedMetadata(feed, params), ...rest.metadata }, data: items, ...(fetches ? { fetches } : {}), execution: { durationMs: Math.round(performance.now() - started), loadedAt: Date.now(), params, sourceId, feedId, feedVersion: feed.version } }
   }
 
-  private async developerFetch(input: ConnectedFetchInput, outerSignal?: AbortSignal, browser = this.application.browsers.capture()): Promise<unknown> {
+  async developerFetch(input: ConnectedFetchInput, outerSignal?: AbortSignal, browser = this.application.browsers.capture()) {
     const signal = AbortSignal.any([this.closing.signal, AbortSignal.timeout(input.timeoutMs), ...(outerSignal ? [outerSignal] : [])])
     const fetch = createFeedFetch(signal).extend({ fetch: (request, init) => this.fetch(new Request(request, init), signal, browser) })
     const response = await fetch(input.url, { method: input.method, headers: input.headers, body: input.body, searchParams: input.searchParams, json: input.json, retry: input.retry, throwHttpErrors: input.throwHttpErrors, redirect: input.redirect, credentials: input.credentials })
@@ -384,7 +343,7 @@ export class AppService extends EventEmitter {
     const definition = this.readFeedDefinition(card.feedId)
     return {
       definition,
-      snapshot: compatibleCardSnapshot(cached, card.feedId, definition, record(card.patch).params as Record<string, unknown> | undefined),
+      snapshot: compatibleCardSnapshot(cached, card.feedId, definition, card.patch.params),
       checkedAt: Date.now(),
     }
   }
@@ -399,7 +358,7 @@ export class AppService extends EventEmitter {
     if (this.hasFeed(card.feedId) && (this.catalog[card.feedId]!.version !== response.result.feed.version || this.catalogRevisions.get(card.feedId) !== revision))
       throw new AppError("ABORTED", "The Feed definition changed while its LiveCard was loading")
     const current = this.card(cardId)
-    if (current.historyScopeId !== card.historyScopeId || current.feedId !== card.feedId || current.createdAt !== card.createdAt || fingerprint("params", record(current.patch).params ?? {}) !== fingerprint("params", record(card.patch).params ?? {}))
+    if (current.historyScopeId !== card.historyScopeId || current.feedId !== card.feedId || current.createdAt !== card.createdAt || fingerprint("params", (current.patch.params ?? {}) as Json) !== fingerprint("params", (card.patch.params ?? {}) as Json))
       throw new AppError("ABORTED", "The LiveCard changed while its Feed was loading")
     if (!this.application.config.readonly) {
       if (browser.used) this.application.browsers.assertCurrent(browser)
@@ -420,7 +379,7 @@ export class AppService extends EventEmitter {
   async readCardSummaries(cardIds: string[]): Promise<LiveCardSummary[]> {
     const descriptors = new Map<string, FeedDescriptor | null>()
     const cards = cardIds.flatMap((cardId) => {
-      const card = this.state.data.liveCards[cardId]
+      const card = this.workspace.liveCards[cardId]
       return card ? [{ cardId, ...card }] : []
     })
     const snapshots = new Map<string, LiveCardSnapshotMetadata>()
@@ -445,52 +404,21 @@ export class AppService extends EventEmitter {
     })
   }
 
-  actionDescriptors(): unknown[] {
-    const supported = new Set<string>([...applicationActionDefinitions.map(action => action.name), "board.importOpml", "developer.fetch", "developer.runFeed", "feed.load", "feed.cancel", "liveCard.load", "liveCard.readSnapshot", "liveCard.readSummaries", "daemon.getStatus", "daemon.getInsights", "daemon.getLogs", "daemon.setLogLevel"])
-    return Object.values(actionContracts).filter(contract => supported.has(contract.name)).map(({ name, description, kind, params, result }) => ({ name, description, kind, inputSchema: params, outputSchema: result }))
+  actionDescriptors(): ActionDescriptor[] {
+    return [...this.actions.values()].map(({ name, description, kind, params, result }) => ({ name, description, kind, inputSchema: params, outputSchema: result }))
   }
 
+  action<Name extends ActionName>(name: Name, input: ActionInput<Name>, signal?: AbortSignal): Promise<ActionResult<Name>>
+  action(name: string, input: unknown, signal?: AbortSignal): Promise<unknown>
   async action(name: string, input: unknown, signal?: AbortSignal): Promise<unknown> {
-    const definition = applicationActionDefinitions.find(action => action.name === name)
-    if (definition) return definition.execute(input, this.context)
-    const contract = Object.values(actionContracts).find(contract => contract.name === name)
-    if (!contract)
-      throw new Error(`Unknown Action '${name}'`)
-    const value = Value.Parse(contract.params, input) as Record<string, unknown>
-    switch (name) {
-      case "board.importOpml": {
-        const { title, feeds } = parseOpml(value.xml as string)
-        return this.action("board.create", {
-          name: title,
-          color: "orange",
-          layer: "now",
-          liveCards: feeds.map(feed => ({
-            feedId: "rss:feed",
-            ...(feed.title ? { initialMetadata: { title: [feed.title] } } : {}),
-            patch: { params: { url: feed.url } },
-          })),
-        }, signal)
-      }
-      case "developer.fetch": return this.developerFetch(value as unknown as ConnectedFetchInput, signal)
-      case "developer.runFeed": return this.runFeed(value as unknown as RunDeveloperFeedInput, signal)
-      case "liveCard.load": {
-        const cardId = String(value.cardId)
-        return this.hasFeed(this.card(cardId).feedId) ? this.loadCard(cardId, signal) : this.readCardSnapshot(cardId)
-      }
-      case "liveCard.readSnapshot": return this.readCardSnapshot(String(value.cardId))
-      case "liveCard.readSummaries": return this.readCardSummaries(value.cardIds as string[])
-      case "feed.load": return this.load(String(value.feedId), value.params as Record<string, unknown> | undefined, value.requestId as string | undefined, signal)
-      case "feed.cancel":
-        this.controllers.get(String(value.requestId))?.abort()
-        return {}
-      case "daemon.getStatus": return { ready: true, state: "connected", capabilities: ["history", "collectionStatus", "insightData"], insightServerOrigin: "", daemonVersion: DAEMON_VERSION }
-      case "daemon.getInsights": return this.application.insights.entries
-      case "daemon.getLogs": return this.application.logs.list()
-      case "daemon.setLogLevel":
-        this.application.logs.level = value.level as "info"
-        return {}
-      default: throw new AppError("ACTION_NOT_AVAILABLE", `Action '${name}' is unavailable in the daemon UI`)
-    }
+    signal?.throwIfAborted()
+    const definition = this.actions.get(name)
+    if (!definition) throw new AppError("ACTION_NOT_AVAILABLE", `Unknown Action '${name}'`)
+    return definition.execute(input, signal)
+  }
+
+  cancelLoad(requestId: string): void {
+    this.controllers.get(requestId)?.abort()
   }
 
   async radarCount(input: {
@@ -525,16 +453,14 @@ export class AppService extends EventEmitter {
 
   async call(method: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
     switch (method) {
-      case "app.state":
-        await this.queue
-        return this.values()
+      case "app.state": return this.store.read()
       case "app.action": return this.action(String(input.name), input.input ?? {}, signal)
-      case "app.settings":
-        if (input.key !== SETTINGS_KEY)
-          throw new Error("Only shared settings may be written")
-        return this.mutate(async (state) => {
-          state.settings = normalizePersistedSettings(input.value)
-          return {}
+      case "app.patchSettings":
+        return this.store.mutate((state) => {
+          state.settings = applySettingsPatch(state.settings, input.patch)
+          const boardId = state.settings.general.defaultBoardId
+          if (boardId !== null && !Object.hasOwn(state.data.boards, boardId)) throw new Error("Default Board is unavailable")
+          return { revision: state.revision + 1, data: state.data, settings: state.settings }
         })
       case "app.webAccess":
         if (!this.webAccess) throw new Error("Web server is unavailable")
@@ -548,7 +474,7 @@ export class AppService extends EventEmitter {
       case "app.connection": return this.application.browsers.status()
       case "app.selectBrowser": return this.application.browsers.select(input.browserId)
       case "app.ranking": return this.application.database.rankingPositions(this.card(String(input.cardId)), Number(input.feedVersion), input.params as Json, String(input.url), Date.now() - 86400000)
-      case "app.clearCaches":
+      case "app.invalidateFeedRequests":
         this.generation++
         return {}
       default: throw new Error(`Unknown web method '${method}'`)
@@ -558,6 +484,6 @@ export class AppService extends EventEmitter {
   async close(): Promise<void> {
     this.closing.abort()
     await Promise.allSettled([...this.loads.values()].map(load => load.promise))
-    await this.queue
+    await this.store.close()
   }
 }

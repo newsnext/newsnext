@@ -1,48 +1,93 @@
-import type { Workspace, WorkspaceLiveCard } from "@newsnext/internal-contracts/native-protocol"
-import { workspaceSchema } from "@newsnext/internal-contracts/native-protocol"
+import type { ApplicationState } from "@newsnext/application/transport"
+import type { Config } from "./config.ts"
+import { EventEmitter } from "node:events"
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
+import { join } from "node:path"
+import { assertApplicationDataIntegrity, createInitialApplicationData } from "@newsnext/application/application/index"
+import { createDefaultPersistedSettings, normalizePersistedSettings, PERSISTED_SETTINGS_VERSION } from "@newsnext/application/settings/persisted-settings"
 import { AppError } from "./errors.ts"
-import { parseNative } from "./native-validation.ts"
+import { object, parse, shape, uint } from "./validation.ts"
 
-export function emptyWorkspace(): Workspace {
-  return { revision: 0, updatedAt: 0, boardOrder: [], boards: {}, liveCards: {}, liveWidgets: {}, settings: "" }
+interface StoredWorkspace extends ApplicationState {
+  secrets: Record<string, Record<string, string>>
 }
-export function validateWorkspace(input: unknown): Workspace {
-  const ws = parseNative(workspaceSchema, input)
-  const fail = (message: string): never => {
-    throw new AppError("WORKSPACE_INVALID_DATA", message)
+
+const storedWorkspaceSchema = shape({
+  data: object,
+  settings: shape({ version: { const: PERSISTED_SETTINGS_VERSION } }, ["version"], true),
+  revision: uint,
+  secrets: { type: "object", additionalProperties: { type: "object", additionalProperties: { type: "string" } } },
+}, ["data", "settings", "revision", "secrets"])
+
+/** Own the single application model and persist accepted mutations before publication. */
+export class WorkspaceStore extends EventEmitter {
+  private state!: StoredWorkspace
+  private queue: Promise<unknown> = Promise.resolve()
+  private config: Config
+  constructor(config: Config) {
+    super()
+    this.config = config
   }
-  if (new Set(ws.boardOrder).size !== ws.boardOrder.length || ws.boardOrder.length !== Object.keys(ws.boards).length || ws.boardOrder.some(id => !Object.hasOwn(ws.boards, id))) fail("Boards require unique IDs and complete order")
-  for (const [id, card] of Object.entries(ws.liveCards)) {
-    if (!id || card.cardId !== id || !card.historyScopeId) fail("LiveCard identity is invalid")
+
+  get data() {
+    return this.state.data
   }
-  const cards = new Set<string>()
-  const widgets = new Set<string>()
-  for (const [id, board] of Object.entries(ws.boards)) {
-    if (!id || board.id !== id || !board.name) fail("Board identity is invalid")
-    for (const cardId of board.nowLayer.liveCards) {
-      if (!ws.liveCards[cardId] || cards.has(cardId)) fail("Each LiveCard must belong to exactly one Board")
-      cards.add(cardId)
+
+  get secrets() {
+    return this.state.secrets
+  }
+
+  async start(): Promise<void> {
+    try {
+      this.state = parse<StoredWorkspace>("Stored Workspace", storedWorkspaceSchema, JSON.parse(await readFile(join(this.config.root, "workspace.json"), "utf8")))
+      this.state.settings = normalizePersistedSettings(this.state.settings)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
+      this.state = { data: createInitialApplicationData(), settings: createDefaultPersistedSettings(), revision: 0, secrets: {} }
     }
-    for (const widgetId of board.nextLayer.liveWidgets) {
-      const widget = ws.liveWidgets[widgetId]
-      if (!widget || widget.liveWidgetId !== widgetId || !widget.insightId || widgets.has(widgetId)) fail("LiveWidget identity is invalid")
-      if (widget!.dataScope.type === "cards" && widget!.dataScope.cardIds.some(id => !board.nowLayer.liveCards.includes(id))) fail("LiveWidget scope must reference its Board LiveCards")
-      widgets.add(widgetId)
-    }
+    assertApplicationDataIntegrity(this.state.data)
+    await this.persist(this.state)
+    this.emit("changed")
   }
-  if (cards.size !== Object.keys(ws.liveCards).length || widgets.size !== Object.keys(ws.liveWidgets).length) fail("All cards and widgets must belong to a Board")
-  return structuredClone(ws)
-}
-export function scopedCards(ws: Workspace, boardIds: string[] = [], cardIds: string[] = []): WorkspaceLiveCard[] {
-  const ids: string[] = []
-  for (const id of boardIds.length || cardIds.length ? boardIds : ws.boardOrder) {
-    if (!ws.boards[id]) throw new AppError("INVALID_PARAMS", `Unknown Board: ${id}`, -32602)
-    ids.push(...ws.boards[id]!.nowLayer.liveCards)
+
+  snapshot(): ApplicationState {
+    return { revision: this.state.revision, data: this.state.data, settings: this.state.settings }
   }
-  ids.push(...(boardIds.length || cardIds.length ? cardIds : Object.keys(ws.liveCards).sort()))
-  return [...new Set(ids)].map((id) => {
-    const card = ws.liveCards[id]
-    if (!card) throw new AppError("INVALID_PARAMS", `Unknown LiveCard: ${id}`, -32602)
-    return card
-  })
+
+  async read(): Promise<ApplicationState> {
+    await this.queue
+    return this.snapshot()
+  }
+
+  mutate<T>(operation: (state: StoredWorkspace) => T | Promise<T>): Promise<T> {
+    const task = this.queue.then(async () => {
+      if (this.config.readonly) throw new Error("Workspace is read-only")
+      const state = structuredClone(this.state)
+      const result = await operation(state)
+      try {
+        assertApplicationDataIntegrity(state.data)
+      } catch (error) {
+        throw new AppError("WORKSPACE_INVALID_DATA", error instanceof Error ? error.message : "Invalid Workspace")
+      }
+      state.revision++
+      await this.persist(state)
+      this.state = state
+      this.emit("changed")
+      return structuredClone(result)
+    })
+    this.queue = task.catch(() => undefined)
+    return task
+  }
+
+  async close(): Promise<void> {
+    await this.queue
+  }
+
+  private async persist(state: StoredWorkspace): Promise<void> {
+    if (this.config.readonly) return
+    const path = join(this.config.root, "workspace.json")
+    await mkdir(this.config.root, { recursive: true })
+    await writeFile(`${path}.tmp`, `${JSON.stringify(state)}\n`, { mode: 0o600 })
+    await rename(`${path}.tmp`, path)
+  }
 }

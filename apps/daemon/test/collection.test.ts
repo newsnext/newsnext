@@ -1,8 +1,20 @@
-import type { CollectionStatus } from "@newsnext/internal-contracts/native-protocol"
+import type { Collection } from "../src/collection.ts"
 import { join } from "node:path"
 import { expect, it } from "vitest"
 import { Policy } from "../src/collection.ts"
 import { eventually, fixture, write } from "./helpers.ts"
+
+it("restores the current policy format and discards incomplete policies", () => {
+  const policy = new Policy(0)
+  policy.cached(100)
+  const restored = new Policy(100, policy.json())
+  expect(restored.restored).toBe(true)
+  expect(restored.status()).toEqual(policy.status())
+  const { last_fetched_at: _lastFetchedAt, ...incomplete } = policy.data
+  const reset = new Policy(100, incomplete)
+  expect(reset.restored).toBe(false)
+  expect(reset.status().lastOutcome).toBeNull()
+})
 
 it("backs off for browser error codes without treating browser text as a connection failure", () => {
   const policy = new Policy(0)
@@ -20,7 +32,7 @@ it("collects through the daemon loader without a connected browser", async () =>
     const app = daemon.application.app
     const boards = await app.action("board.list", {}) as { id: string }[]
     const card = await app.action("liveCard.create", { boardId: boards[0]!.id, feedId: "automatic:feed", patch: {} }) as { cardId: string }
-    let status: CollectionStatus
+    let status: Awaited<ReturnType<Collection["status"]>>
     await eventually(async () => {
       status = await daemon.application.collection.status()
       return status.streams.some(stream => stream.cardIds.includes(card.cardId) && stream.policy.lastOutcome === "fresh" && stream.resolved)

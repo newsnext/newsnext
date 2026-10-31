@@ -1,4 +1,4 @@
-import type { WorkspaceLiveCard } from "@newsnext/internal-contracts/native-protocol"
+import type { LiveCard } from "@newsnext/sdk/models"
 import type { RetainedLoad } from "../src/database/history.ts"
 import type { JsonObject } from "../src/identity.ts"
 import { Database as SQLite } from "bun:sqlite"
@@ -49,7 +49,7 @@ const it = baseIt.extend<{ path: string, db: Database, history: Awaited<ReturnTy
 })
 export const retained = (time: number, items: JsonObject[], params: JsonObject = {}): RetainedLoad => ({ fetchedAt: time, params, result: { items, metadata: { type: "ranking" }, feed: { id: "test:ranking", version: 1 } } })
 
-const searchCards = (params: JsonObject[]): WorkspaceLiveCard[] => params.map((params, index) => ({ cardId: `scope-${index}`, historyScopeId: "worker", feedId: "test:ranking", createdAt: 1, source: null, patch: { params } }))
+const searchCards = (params: JsonObject[]): LiveCard[] => params.map((params, index) => ({ cardId: `scope-${index}`, historyScopeId: "worker", feedId: "test:ranking", createdAt: 1, source: { title: "Test", color: "slate" }, patch: { params } }))
 
 it("history preserves ranking, absent/null stats, content reuse and reopen", async ({ history, db, path }) => {
   const first = retained(1000, [{ url: "a", title: "模型新闻", stats: null }, { url: "b", title: "Other" }])

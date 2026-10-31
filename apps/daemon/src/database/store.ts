@@ -1,5 +1,5 @@
 import type { LiveCardSnapshotMetadata } from "@newsnext/application/feed/live-cards"
-import type { WorkspaceLiveCard } from "@newsnext/internal-contracts/native-protocol"
+import type { LiveCard } from "@newsnext/sdk/models"
 import type { Json } from "../identity.ts"
 import type { HistoryRequest, HistoryResult, RetainedLoad } from "./history.ts"
 import type { Search } from "./search.ts"
@@ -74,11 +74,11 @@ export class DatabaseStore {
     return writeTransaction(this.history.client, db => retainFeedLoad(db, historyScopeId, load))
   }
 
-  search(cards: WorkspaceLiveCard[], query: Search) {
+  search(cards: LiveCard[], query: Search) {
     return searchHistory(this.history.db, cards, query)
   }
 
-  rankingPositions(card: WorkspaceLiveCard, version: number, params: Json, url: string, since: number) {
+  rankingPositions(card: LiveCard, version: number, params: Json, url: string, since: number) {
     const db = this.history.db
     // Resolve each snapshot entry by primary key instead of rescanning content
     // history in a correlated subquery for every position.

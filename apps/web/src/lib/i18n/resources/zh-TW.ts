@@ -1,6 +1,7 @@
 import type { Messages } from "./en"
 
 export const zhTW = {
+  settingsSaveFailed: "設定儲存失敗，請重試。",
   browsers: "瀏覽器",
   usingBrowser: "使用的瀏覽器",
   chooseBrowser: "選擇瀏覽器",

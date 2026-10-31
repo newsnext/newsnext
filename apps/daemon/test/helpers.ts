@@ -1,4 +1,4 @@
-import type { Workspace } from "@newsnext/internal-contracts/native-protocol"
+import type { ApplicationData } from "@newsnext/sdk/models"
 import { randomUUID } from "node:crypto"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -21,8 +21,8 @@ export async function eventually(check: () => boolean | Promise<boolean>, timeou
   }
   throw new Error("Condition did not become true")
 }
-export function workspace(): Workspace {
-  return { revision: 0, updatedAt: 1, boardOrder: ["board"], boards: { board: { id: "board", name: "Board", color: "slate", layer: "now", createdAt: 1, nowLayer: { liveCards: ["a", "z"] }, nextLayer: { liveWidgets: [] } } }, liveCards: { a: { cardId: "a", historyScopeId: "one", feedId: "test:feed", createdAt: 1, patch: {}, source: null }, z: { cardId: "z", historyScopeId: "two", feedId: "test:second", createdAt: 1, patch: {}, source: null } }, liveWidgets: {}, settings: "" }
+export function workspace(): ApplicationData {
+  return { version: 14, boardOrder: ["board"], boards: { board: { name: "Board", color: "slate", layer: "now", createdAt: 1, nowLayer: { liveCards: ["a", "z"] }, nextLayer: { liveWidgets: [] } } }, liveCards: { a: { historyScopeId: "one", feedId: "test:feed", createdAt: 1, patch: {}, source: { title: "Test", color: "slate" } }, z: { historyScopeId: "two", feedId: "test:second", createdAt: 1, patch: {}, source: { title: "Test", color: "slate" } } }, liveWidgets: {} }
 }
 export async function browser(endpoint: string, id: string, handler: (method: string, params: unknown) => Promise<unknown> = async () => []) {
   const peer = await RpcPeer.connect(endpoint)

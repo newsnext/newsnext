@@ -5,8 +5,7 @@ import { isDesktop, notifyDesktopRendered } from "@/lib/desktop"
 import { stageExternalRssRadarIntent } from "@/lib/radar"
 import { renderPersistentReactRoot } from "@/lib/react-root"
 import { syncThemeFavicon, THEME_COLOR_KEY } from "@/lib/utils/swith-theme"
-import { initializeApplicationDataStorage } from "@/store/board"
-import { initializeSettingsStorage } from "@/store/settings"
+import { initializeDaemonState } from "@/store/daemon-state"
 import { routeTree } from "./routeTree"
 import "@/styles/index.css"
 
@@ -41,10 +40,7 @@ function App() {
 }
 
 async function renderApp(): Promise<void> {
-  await Promise.all([
-    initializeApplicationDataStorage(),
-    initializeSettingsStorage(),
-  ])
+  await initializeDaemonState()
 
   const rootElement = document.getElementById("root")!
   renderPersistentReactRoot(rootElement, <App />)

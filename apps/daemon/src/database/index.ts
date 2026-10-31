@@ -1,4 +1,4 @@
-import type { WorkspaceLiveCard } from "@newsnext/internal-contracts/native-protocol"
+import type { LiveCard } from "@newsnext/sdk/models"
 import type { Json } from "../identity.ts"
 import type { HistoryRequest, HistoryResult, RetainedLoad } from "./history.ts"
 import type { Search } from "./search.ts"
@@ -43,11 +43,11 @@ export class Database {
     return this.writer.request("retain", historyScopeId, load)
   }
 
-  search(cards: WorkspaceLiveCard[], query: Search) {
+  search(cards: LiveCard[], query: Search) {
     return this.readers.request("search", cards, query)
   }
 
-  rankingPositions(card: WorkspaceLiveCard, version: number, params: Json, url: string, since: number) {
+  rankingPositions(card: LiveCard, version: number, params: Json, url: string, since: number) {
     return this.readers.request("rankingPositions", card, version, params, url, since)
   }
 

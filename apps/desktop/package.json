@@ -13,7 +13,8 @@
     "typecheck": "bun run prepare:desktop && bun check && go vet ./...",
     "test": "go test ./...",
     "verify:build": "bun scripts/verify.ts",
-    "verify": "NEWSNEXT_DEV_WEB_URL= NEWSNEXT_DESKTOP_VERIFY=1 NEWSNEXT_DESKTOP_PRODUCTION=0 mygo build -skip-dmg && bun run verify:build"
+    "verify": "NEWSNEXT_DEV_WEB_URL= NEWSNEXT_DESKTOP_VERIFY=1 NEWSNEXT_DESKTOP_PRODUCTION=0 mygo build -skip-dmg && bun run verify:build",
+    "build:release": "bun scripts/build-release.ts"
   },
   "dependencies": {
     "@newsnext/application": "workspace:*",

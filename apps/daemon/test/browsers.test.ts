@@ -1,6 +1,6 @@
+import { assertApplicationDataIntegrity } from "@newsnext/application/application/index"
 import { expect, it } from "vitest"
 import { rpcCall } from "../src/ipc.ts"
-import { validateWorkspace } from "../src/workspace.ts"
 import { browser, fixture, workspace } from "./helpers.ts"
 
 it("browser registrations cannot seed or mutate daemon Workspace and only execute environment operations", async () => {
@@ -32,10 +32,10 @@ it("browser registrations cannot seed or mutate daemon Workspace and only execut
 it("workspace validation rejects dangling entities and inherited map keys", () => {
   const invalid = workspace()
   invalid.boardOrder = ["constructor"]
-  expect(() => validateWorkspace(invalid)).toThrow(/Boards/)
+  expect(() => assertApplicationDataIntegrity(invalid)).toThrow(/Boards/)
   const dangling = workspace()
   dangling.boards.board!.nowLayer.liveCards.push("missing")
-  expect(() => validateWorkspace(dangling)).toThrow(/exactly one Board/)
+  expect(() => assertApplicationDataIntegrity(dangling)).toThrow(/exactly one Board/)
 })
 it("closing a browser connection retires outstanding calls and rejects late replies", async () => {
   await fixture(async ({ endpoint, daemon }) => {

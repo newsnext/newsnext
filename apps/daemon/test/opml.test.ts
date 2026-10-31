@@ -74,9 +74,9 @@ it("discovers and invokes OPML import through the agent SDK over IPC", async () 
       { feedId: "rss:feed", initialMetadata: { title: ["Second"] }, patch: { params: { url: "https://example.org/rss" } } },
     ])
     expect(await daemon.application.app.action("board.get", { boardId: imported.boardId })).toEqual(imported.board)
-    const before = daemon.application.app.values()
+    const before = daemon.application.app.snapshot()
     await expect(client.actions.board.importOpml({ xml: "<opml>" })).rejects.toMatchObject({ code: "INVALID_OPML" })
-    expect(daemon.application.app.values()).toEqual(before)
+    expect(daemon.application.app.snapshot()).toEqual(before)
   }, { setup: rssSource })
 })
 
@@ -100,16 +100,16 @@ it("uses the same OPML Action through HTTP and the native application client", a
 
 it("does not create a partial Board when the RSS Feed is missing", async () => {
   await fixture(async ({ daemon }) => {
-    const before = structuredClone(daemon.application.app.values())
+    const before = structuredClone(daemon.application.app.snapshot())
     await expect(daemon.application.app.action("board.importOpml", { xml })).rejects.toThrow("Unknown Feed 'rss:feed'")
-    expect(daemon.application.app.values()).toEqual(before)
+    expect(daemon.application.app.snapshot()).toEqual(before)
   })
 })
 
 it("preserves a read-only workspace when OPML import is requested", async () => {
   await fixture(async ({ daemon }) => {
-    const before = structuredClone(daemon.application.app.values())
+    const before = structuredClone(daemon.application.app.snapshot())
     await expect(daemon.application.app.action("board.importOpml", { xml })).rejects.toThrow("read-only")
-    expect(daemon.application.app.values()).toEqual(before)
+    expect(daemon.application.app.snapshot()).toEqual(before)
   }, { readonly: true, setup: rssSource })
 })

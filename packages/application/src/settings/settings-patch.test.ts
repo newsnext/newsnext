@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest"
+import { createDefaultPersistedSettings } from "./persisted-settings"
+import { applySettingsPatch, diffSettings } from "./settings-patch"
+
+describe("settings patches", () => {
+  it("merges independent edits from clients that read the same old settings", () => {
+    const initial = createDefaultPersistedSettings()
+    const theme = structuredClone(initial)
+    theme.appearance.themeMode = "dark"
+    const icon = structuredClone(initial)
+    icon.general.feedIcon.template = "https://example.com/{hostname}"
+    const shortcuts = structuredClone(initial)
+    shortcuts.shortcuts.search = null
+    const result = [theme, icon, shortcuts].reduce((current, next) => applySettingsPatch(current, diffSettings(initial, next)), initial)
+    expect(result.appearance.themeMode).toBe("dark")
+    expect(result.general.feedIcon).toEqual({ ...initial.general.feedIcon, template: icon.general.feedIcon.template })
+    expect(result.shortcuts).toEqual({ ...initial.shortcuts, search: null })
+    expect(diffSettings(result, result)).toEqual({})
+  })
+
+  it("rejects unknown fields and invalid values instead of resetting settings", () => {
+    const initial = createDefaultPersistedSettings()
+    for (const patch of [{ version: 0 }, { appearance: { themeMode: "invalid" } }, { shortcuts: { search: 1 } }, { general: { feedIcon: { source: "invalid" } } }, { general: { defaultBoardId: false } }, { appearance: { localePreference: "fr" } }, { unknown: {} }]) {
+      expect(() => applySettingsPatch(initial, patch)).toThrow("Invalid settings patch")
+    }
+    expect(initial).toEqual(createDefaultPersistedSettings())
+  })
+})

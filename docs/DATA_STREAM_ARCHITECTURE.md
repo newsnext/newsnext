@@ -13,6 +13,11 @@ After reconnecting, clients re-read persisted state and invalidate queries.
 Device preferences such as current Board selection remain in that device's local
 storage.
 
+Application state reads and SSE publications carry the persisted mutation
+revision. A single client state store rejects older responses and overlays only
+pending settings patches. Independent device edits to different settings fields
+merge in the daemon's serialized mutation queue.
+
 Multiple extensions provide browser capabilities. Settings selects one browser for
 Feed fetch, credentials and request rules; Radar page inspection stays with its
 issuing extension. Browser-dependent loads fail explicitly when the selected

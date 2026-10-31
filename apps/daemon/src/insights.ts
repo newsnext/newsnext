@@ -1,5 +1,4 @@
-import type { WorkspaceLiveCard } from "@newsnext/internal-contracts/native-protocol"
-import type { InsightCatalogEntry } from "@newsnext/sdk/models"
+import type { InsightCatalogEntry, LiveCard } from "@newsnext/sdk/models"
 import type { AppService } from "./app-service.ts"
 import type { Catalog } from "./catalog.ts"
 import type { Config } from "./config.ts"
@@ -17,7 +16,6 @@ import { localAssetPath } from "./config.ts"
 import { directories, exists, fileHash, readBounded, readJson, safeFile, validId } from "./files.ts"
 import { canonicalJson, fingerprint } from "./identity.ts"
 import { record, validateManifest } from "./validation.ts"
-import { scopedCards } from "./workspace.ts"
 
 interface Manifest { params: JsonObject, title: string, color: string, width: number, height: number, view?: JsonObject, custom: boolean, data: { hasScript: boolean, queries: Record<string, JsonObject> } }
 export function windowMs(value: string): number {
@@ -170,12 +168,12 @@ export class Insights extends EventEmitter {
     const params = resolveParams(manifest.params, overrides)
     cardIds = [...new Set(cardIds)].sort()
     const cards = cardIds.map(id => this.app.card(id))
-    const scopes: Record<string, WorkspaceLiveCard[]> = Object.create(null)
+    const scopes: Record<string, LiveCard[]> = Object.create(null)
     for (const [name, query] of Object.entries(manifest.data.queries)) {
       if (query.type !== "file") {
         const boardIds = query.boardIds as string[] | undefined
         const explicit = query.cardIds as string[] | undefined
-        scopes[name] = query.type === "search" && ((boardIds?.length ?? 0) || (explicit?.length ?? 0)) ? scopedCards(this.app.workspace, boardIds, explicit) : cards
+        scopes[name] = query.type === "search" && ((boardIds?.length ?? 0) || (explicit?.length ?? 0)) ? this.app.scopedCards(boardIds, explicit) : cards
       }
     }
     // File changes invalidate computation without moving the previous snapshot.

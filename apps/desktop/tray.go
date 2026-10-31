@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"github.com/egoist/mygo"
 	"newsnext/desktop/locales"
@@ -13,7 +14,11 @@ func (a *desktopApp) makeTray() {
 	if a.tray != nil {
 		return
 	}
-	icon, err := os.ReadFile(filepath.Join(a.resources, "tray.png"))
+	iconName := "tray.png"
+	if runtime.GOOS != "darwin" {
+		iconName = "menu-icon.png"
+	}
+	icon, err := os.ReadFile(filepath.Join(a.resources, iconName))
 	if err != nil {
 		a.report(err)
 		return
@@ -44,10 +49,13 @@ func (a *desktopApp) makeTray() {
 		{Label: "NewsNext " + version, Disabled: true},
 		{Label: "Bun " + info.PackageVersion, Disabled: true},
 		mygo.Separator(), item(locales.OpenBrowser(), "", a.openBrowser), item(locales.SettingsMenu(), "CmdOrCtrl+,", a.showSettings),
+		item(locales.CheckForUpdates(), "", a.checkUpdates),
 		mygo.Separator(), item(locales.QuitMenu(), "CmdOrCtrl+Q", func() { a.quit(true) }),
 	})
-	a.tray, err = mygo.NewTray(mygo.TrayOptions{ID: "newsnext", Icon: icon, IconIsTemplate: true, ToolTip: name, Menu: menu})
+	a.tray, err = mygo.NewTray(mygo.TrayOptions{ID: "newsnext", Icon: icon, IconIsTemplate: runtime.GOOS == "darwin", ToolTip: name, Menu: menu})
 	if err != nil {
 		a.report(err)
+		return
 	}
+	a.tray.OnClick(a.showWindow)
 }

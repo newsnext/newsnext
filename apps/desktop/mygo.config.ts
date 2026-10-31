@@ -1,7 +1,9 @@
 import process from "node:process"
 import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import { defineConfig } from "mygo-cli"
-import { generatedDirectory } from "./scripts/build-environment.ts"
+import packageJson from "./package.json" with { type: "json" }
+import { generatedDirectory, production } from "./scripts/build-environment.ts"
+import { desktopUpdates } from "./scripts/updates.ts"
 
 const identity = appEnvironment(process.env.NEWSNEXT_DESKTOP_VERIFY !== "1")
 
@@ -9,7 +11,8 @@ export default defineConfig({
   name: identity.desktopName,
   slug: process.env.NEWSNEXT_DESKTOP_VERIFY === "1" ? "newsnext-dev" : "newsnext",
   identifier: identity.desktopIdentifier,
-  version: "1.0.0-alpha.2",
+  version: packageJson.version,
+  updates: desktopUpdates(production && process.env.NEWSNEXT_DESKTOP_VERIFY !== "1", process.env.NEWSNEXT_UPDATE_PUBLIC_KEY),
   icon: ".generated/icon.png",
   devUrl: "http://127.0.0.1:3012",
   bindings: "../web/src/lib/mygo.gen.ts",
@@ -19,6 +22,8 @@ export default defineConfig({
   i18n: { dir: "locales", source: "en" },
   macos: {
     minimumSystemVersion: "14.0",
+    signingIdentity: process.env.NEWSNEXT_MACOS_SIGNING_IDENTITY,
+    notarize: process.env.NEWSNEXT_MACOS_NOTARY_PROFILE ? { keychainProfile: process.env.NEWSNEXT_MACOS_NOTARY_PROFILE } : undefined,
     helperEntitlements: { "bin/bun": "bun.entitlements.plist" },
   },
 })

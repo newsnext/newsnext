@@ -12,7 +12,7 @@ import { ConfirmDestructiveButton } from "@/components/common/confirm-destructiv
 import { useAsyncAction } from "@/hooks/use-async-action"
 import { useI18n } from "@/hooks/use-i18n"
 import { DEFAULT_BOARD_COLOR } from "@/lib/board"
-import { clearNonPortableUserData, hasPersistedUserDataSlice, parsePersistedDataExport, PERSISTED_PORTABLE_SLICE_IDS, selectPersistedUserData, serializePersistedDataExport } from "@/lib/settings"
+import { hasPersistedUserDataSlice, invalidateFeedRequests, parsePersistedDataExport, PERSISTED_PORTABLE_SLICE_IDS, selectPersistedUserData, serializePersistedDataExport } from "@/lib/settings"
 import { handleThemeModeSwitch, handleThemeSwitch } from "@/lib/utils/swith-theme"
 import {
   clearPersistedUserDataAtom,
@@ -142,7 +142,7 @@ export function DataTransferSettings({
 
   async function handleClear(): Promise<void> {
     await runClear(async () => {
-      await clearNonPortableUserData()
+      await invalidateFeedRequests()
       const clearedData = await clearPersistedData(t("myBoard"))
       queryClient.clear()
       handleThemeModeSwitch("system")

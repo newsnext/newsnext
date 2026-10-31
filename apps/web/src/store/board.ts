@@ -3,27 +3,12 @@ import type { Board, BoardCreateInput } from "../lib/board"
 import type { LiveCard, LiveCardPatch } from "../lib/feed"
 import { getApplicationBoards, getApplicationLiveCards } from "@newsnext/application/application/index"
 import { atom } from "jotai"
-import { atomWithStorage, selectAtom, splitAtom } from "jotai/utils"
+import { selectAtom, splitAtom } from "jotai/utils"
 import { actions } from "../lib/actions"
-import { normalizeApplicationData, PERSISTED_DATA_SLICES } from "../lib/settings"
-import { createDaemonStorage } from "./persisted-storage"
+import { applicationStateAtom } from "./daemon-state"
 import { currentBoardIdAtom } from "./settings"
 
-const applicationDataStorage = createDaemonStorage({
-  defaultValue: () => normalizeApplicationData(undefined),
-  key: PERSISTED_DATA_SLICES.application.key,
-  normalize: normalizeApplicationData,
-  readOnly: true,
-})
-
-const persistedApplicationDataAtom = atomWithStorage<ApplicationData>(
-  PERSISTED_DATA_SLICES.application.key,
-  normalizeApplicationData(undefined),
-  applicationDataStorage,
-  // getOnInit reads storage synchronously on init; awaiting initialize() alone still misses updates before subscribe.
-  { getOnInit: true },
-)
-export const applicationDataAtom = atom(get => get(persistedApplicationDataAtom))
+export const applicationDataAtom = atom(get => get(applicationStateAtom).data)
 
 let liveCardViewCache = new Map<string, { stored: ApplicationData["liveCards"][string], value: LiveCard }>()
 
@@ -38,10 +23,6 @@ function selectLiveCards(data: ApplicationData): LiveCard[] {
   })
   liveCardViewCache = nextCache
   return values
-}
-
-export async function initializeApplicationDataStorage(): Promise<void> {
-  await applicationDataStorage.initialize()
 }
 
 export const boardsAtom = selectAtom(applicationDataAtom, getApplicationBoards)
