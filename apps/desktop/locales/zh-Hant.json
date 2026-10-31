@@ -21,7 +21,6 @@
   "zoomOut": "縮小",
   "reconnect": "重新連線",
   "showMain": "顯示主視窗",
-  "running": "NewsNext 正在執行",
-  "openApp": "開啟 NewsNext",
+  "running": "執行中",
   "couldNotOpen": "無法開啟 NewsNext"
 }

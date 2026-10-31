@@ -19,11 +19,12 @@ The mygo Go desktop shell owns native menus, tray, windows and App-only settings
 It supervises a Bun child that loads the daemon module, with a bounded lifecycle
 channel between the two processes. The daemon remains independently runnable
 through repository development scripts. The Go Native Messaging host bridges
-each browser connection to the shared daemon and requests background App startup.
+each browser connection to the shared daemon. Production hosts request background
+App startup; development hosts only wait for and reconnect to the dev backend.
 Closing windows preserves the service; explicit quit/stop records a pause that
 blocks automatic startup until the user opens the app or runs `newsnext start`.
-Explicit CLI startup opens the window; automatic browser/SDK startup remains in
-the background. A crash leaves no pause and permits reconnection recovery.
+Explicit CLI startup opens the window; production browser and SDK startup remain
+in the background. A crash leaves no pause and permits reconnection recovery.
 The App bundles a standalone Go CLI and a trimmed Bun script runtime. Its Install
 Command Line Tool menu links `~/.local/bin/newsnext` directly to the bundled Go
 executable on Unix. The browser host is another entry into the same Go program,

@@ -15,10 +15,10 @@ import { desktopDevelopmentUrl } from "./navigation.ts"
 // eslint-disable-next-line no-console -- Reserve stdout for protocol frames.
 console.log = console.info = console.debug = (...args: unknown[]) => console.error(...args)
 const resources = resolve(import.meta.dirname, "../..")
-const build = JSON.parse(readFileSync(join(resources, "build.json"), "utf8")) as { production: boolean }
+const build = JSON.parse(readFileSync(join(resources, "build.json"), "utf8")) as { production: boolean, developmentUrl: string | null }
 const production = build.production
 const background = process.env.NEWSNEXT_DESKTOP_BACKGROUND === "1"
-const developmentUrl = desktopDevelopmentUrl(process.env.NEWSNEXT_DEV_WEB_URL, build.production)
+const developmentUrl = desktopDevelopmentUrl(build.developmentUrl, build.production)
 const daemon = new DesktopDaemon(resources, production, developmentUrl)
 const pending = new Map<number, { resolve: (message: Message) => void, reject: (error: Error) => void }>()
 let nextId = 0
@@ -116,6 +116,9 @@ process.once("SIGTERM", () => terminate(0))
 process.once("SIGINT", () => terminate(0))
 
 async function start(): Promise<void> {
+  if (!developmentUrl && !existsSync(join(resources, "app", "daemon", "web", "index.html"))) {
+    throw new Error("The bundled NewsNext page is missing. Rebuild the desktop App.")
+  }
   if (developmentUrl) {
     const deadline = Date.now() + 10000
     while (true) {

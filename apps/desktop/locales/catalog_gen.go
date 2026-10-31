@@ -256,24 +256,14 @@ func (msgs Messages) ShowMain() string {
 	return Catalog.Format(msgs.locale, "showMain", nil)
 }
 
-// Running says "NewsNext is running"
+// Running says "Running"
 // in the language the app shows.
 func Running() string { return In(i18n.Locale()).Running() }
 
-// Running says "NewsNext is running"
+// Running says "Running"
 // in the language of msgs.
 func (msgs Messages) Running() string {
 	return Catalog.Format(msgs.locale, "running", nil)
-}
-
-// OpenApp says "Open NewsNext"
-// in the language the app shows.
-func OpenApp() string { return In(i18n.Locale()).OpenApp() }
-
-// OpenApp says "Open NewsNext"
-// in the language of msgs.
-func (msgs Messages) OpenApp() string {
-	return Catalog.Format(msgs.locale, "openApp", nil)
 }
 
 // CouldNotOpen says "Could not open NewsNext"

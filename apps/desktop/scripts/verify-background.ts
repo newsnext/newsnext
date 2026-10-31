@@ -17,15 +17,29 @@ export async function verifyBackground(app: string, production = false): Promise
   const name = scopedIpcName(database, root, production)
   const endpoint = endpointPath(name)
   const entrypoint = join(app, "Contents/Resources/bin/newsnext")
-  const hosts = [0, 1].map(() => Bun.spawn([entrypoint, "native-host", "--db", database, "--config-dir", root, "--ipc-name", name, ...(production ? ["--production"] : [])], {
-    env: { ...process.env, PATH: "/usr/bin:/bin", NEWSNEXT_WEB_HOST: "127.0.0.1", NEWSNEXT_WEB_PORT: "0" },
-    stdin: "pipe",
-    stdout: "pipe",
-    stderr: "pipe",
-  }))
+  let owner: Bun.Subprocess<"ignore", "ignore", "ignore"> | undefined
+  const hosts: Bun.Subprocess<"pipe", "pipe", "pipe">[] = []
   const readers: Promise<void>[] = []
   let desktopPid: number | undefined
   try {
+    // Development lifecycle belongs to its owner, never to a browser connection.
+    if (!production) {
+      const manifest = JSON.parse(await readFile(join(app, "Contents/Resources/build.json"), "utf8"))
+      owner = Bun.spawn([resolve(app, "Contents/Resources", manifest.launcher)], {
+        env: { ...process.env, NEWSNEXT_CONFIG_DIR: root, NEWSNEXT_DESKTOP_BACKGROUND: "1", NEWSNEXT_WEB_HOST: "127.0.0.1", NEWSNEXT_WEB_PORT: "0" },
+        stdin: "ignore",
+        stdout: "ignore",
+        stderr: "ignore",
+      })
+    }
+    for (let index = 0; index < 2; index++) {
+      hosts.push(Bun.spawn([entrypoint, "native-host", "--db", database, "--config-dir", root, "--ipc-name", name, ...(production ? ["--production"] : [])], {
+        env: { ...process.env, PATH: "/usr/bin:/bin", NEWSNEXT_WEB_HOST: "127.0.0.1", NEWSNEXT_WEB_PORT: "0" },
+        stdin: "pipe",
+        stdout: "pipe",
+        stderr: "pipe",
+      }))
+    }
     await Promise.all(hosts.map(async (host) => {
       const ready = Promise.withResolvers<void>()
       const decoder = new FrameDecoder()
@@ -149,6 +163,8 @@ export async function verifyBackground(app: string, production = false): Promise
     }
     await Promise.allSettled([...readers, ...hosts.map(host => host.exited)])
     await stopDaemon(endpoint)
+    if (owner && owner.exitCode === null) owner.kill("SIGTERM")
+    await owner?.exited
     if (desktopPid) {
       for (let attempt = 0; attempt < 100; attempt++) {
         try {

@@ -15,6 +15,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"newsnext/cli/internal/contracts"
 )
@@ -190,6 +191,44 @@ func TestNativeManifestIdentity(t *testing.T) {
 	}
 	if _, err := manifestPath("arc", false, "linux", "/user"); err == nil {
 		t.Fatal("unsupported browser accepted")
+	}
+}
+
+func TestDevelopmentNativeHostNeverLaunchesApp(t *testing.T) {
+	root := t.TempDir()
+	endpoint := "/tmp/newsnext-native-dev-" + newID()
+	if runtime.GOOS == "windows" {
+		endpoint = `\\.\pipe\newsnext-native-dev-` + newID()
+	}
+	c := configuration{Root: root, Endpoint: endpoint, Resources: root, Logs: filepath.Join(root, "logs"), Build: buildManifest{Framework: "mygo", Launcher: "must-not-launch"}}
+	var input, output bytes.Buffer
+	if err := writeFrame(&input, map[string]any{"type": "hello", "protocolVersion": contracts.Data.ProtocolVersion, "browser": map[string]any{"id": "development", "browser": "Test", "extensionVersion": "1"}}, maxFrame); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 80*time.Millisecond)
+	defer cancel()
+	if err := nativeHost(ctx, c, &input, &output); err != nil {
+		t.Fatal(err)
+	}
+	var messages []map[string]any
+	for output.Len() > 0 {
+		data, err := readFrame(&output, maxFrame)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var value map[string]any
+		if err := json.Unmarshal(data, &value); err != nil {
+			t.Fatal(err)
+		}
+		messages = append(messages, value)
+	}
+	if len(messages) != 2 || messages[0]["type"] != "initializing" || messages[1]["type"] != "error" || !strings.Contains(fmt.Sprint(messages[1]["message"]), "development backend is unavailable") {
+		t.Fatalf("expected a reconnect wait followed by a development startup hint: %+v", messages)
+	}
+	for _, name := range []string{"runtime", "logs"} {
+		if _, err := os.Stat(filepath.Join(root, name)); !os.IsNotExist(err) {
+			t.Fatalf("development host entered App startup and created %s: %v", name, err)
+		}
 	}
 }
 

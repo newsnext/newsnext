@@ -92,13 +92,9 @@ export interface Messages {
    */
   showMain(): string;
   /**
-   * `NewsNext is running`
+   * `Running`
    */
   running(): string;
-  /**
-   * `Open NewsNext`
-   */
-  openApp(): string;
   /**
    * `Could not open NewsNext`
    */
@@ -137,7 +133,6 @@ const catalog = createCatalog<Messages>({
     "reconnect": [],
     "showMain": [],
     "running": [],
-    "openApp": [],
     "couldNotOpen": [],
   },
   messages: {
@@ -164,8 +159,7 @@ const catalog = createCatalog<Messages>({
       "zoomOut": "Zoom Out",
       "reconnect": "Reconnect",
       "showMain": "Show Main Window",
-      "running": "NewsNext is running",
-      "openApp": "Open NewsNext",
+      "running": "Running",
       "couldNotOpen": "Could not open NewsNext",
     },
     "zh-Hans": {
@@ -191,8 +185,7 @@ const catalog = createCatalog<Messages>({
       "zoomOut": "缩小",
       "reconnect": "重新连接",
       "showMain": "显示主窗口",
-      "running": "NewsNext 正在运行",
-      "openApp": "打开 NewsNext",
+      "running": "运行中",
       "couldNotOpen": "无法打开 NewsNext",
     },
     "zh-Hant": {
@@ -218,8 +211,7 @@ const catalog = createCatalog<Messages>({
       "zoomOut": "縮小",
       "reconnect": "重新連線",
       "showMain": "顯示主視窗",
-      "running": "NewsNext 正在執行",
-      "openApp": "開啟 NewsNext",
+      "running": "執行中",
       "couldNotOpen": "無法開啟 NewsNext",
     },
   },

@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -62,23 +60,4 @@ func (a *desktopApp) makeMenu() {
 			{Role: mygo.RoleMinimize}, {Role: mygo.RoleZoom}, mygo.Separator(), item(locales.ShowMain(), "CmdOrCtrl+1", a.showWindow), {Role: mygo.RoleFront},
 		}},
 	}))
-}
-
-func (a *desktopApp) makeTray() {
-	if a.tray != nil {
-		return
-	}
-	icon, err := os.ReadFile(filepath.Join(a.resources, "tray.png"))
-	if err != nil {
-		a.report(err)
-		return
-	}
-	a.tray, err = mygo.NewTray(mygo.TrayOptions{ID: "newsnext", Icon: icon, IconIsTemplate: true, ToolTip: "NewsNext", Menu: mygo.NewMenu([]*mygo.MenuItem{
-		{Label: locales.Running(), Disabled: true}, mygo.Separator(),
-		item(locales.OpenApp(), "", a.showWindow), item(locales.SettingsMenu(), "", a.showSettings), item(locales.OpenBrowser(), "", a.openBrowser),
-		mygo.Separator(), item(locales.QuitMenu(), "", func() { a.quit(true) }),
-	})})
-	if err != nil {
-		a.report(err)
-	}
 }

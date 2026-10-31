@@ -21,7 +21,6 @@
   "zoomOut": "Zoom Out",
   "reconnect": "Reconnect",
   "showMain": "Show Main Window",
-  "running": "NewsNext is running",
-  "openApp": "Open NewsNext",
+  "running": "Running",
   "couldNotOpen": "Could not open NewsNext"
 }

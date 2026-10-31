@@ -9,6 +9,7 @@ import { encodeFrame, FrameDecoder } from "@newsnext/daemon/framing"
 import { rpcCall } from "@newsnext/daemon/ipc"
 import { PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
 import { verifyBackground } from "./verify-background.ts"
+import { verifyFrontend } from "./verify-frontend.ts"
 import { verificationHost } from "./verify-host.ts"
 import { verifyNative } from "./verify-native.ts"
 import { verifyRuntime } from "./verify-runtime.ts"
@@ -31,6 +32,7 @@ for (const match of html.matchAll(/(?:src|href)="(\/[^"?#]+)"/g)) await readFile
 const root = await mkdtemp(join(tmpdir(), "newsnext-mygo-"))
 const host = verificationHost(resources, root)
 try {
+  await verifyFrontend(resources, join(root, "frontend"))
   await verifyRuntime(runtime, root)
   const connection = await host.ready()
   assert.ok(connection)
