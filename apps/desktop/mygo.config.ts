@@ -18,7 +18,7 @@ export default defineConfig({
   bindings: "../web/src/lib/mygo.gen.ts",
   buildCommand: "bun scripts/pre-build.ts",
   out: process.env.NEWSNEXT_DESKTOP_VERIFY === "1" ? "build/verification" : "build",
-  resources: [`${generatedDirectory}/resources/app`, `${generatedDirectory}/resources/bin`, `${generatedDirectory}/resources/build.json`, ".generated/tray.png", ".generated/menu-icon.png", ".generated/native"],
+  resources: [`${generatedDirectory}/resources/app`, `${generatedDirectory}/resources/bin`, `${generatedDirectory}/resources/build.json`, ".generated/tray.png", ".generated/native"],
   i18n: { dir: "locales", source: "en" },
   macos: {
     minimumSystemVersion: "14.0",

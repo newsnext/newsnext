@@ -2,16 +2,29 @@
 
 This private Bun and Go monorepo is independent of the sibling NewsNext checkouts.
 
-- `apps/desktop` owns the mygo Go shell, system WebView, menus, tray, windows and native lifecycle. App-only settings use mygo Go UI in a separate window; shared business settings stay in React. Native menus/settings use generated mygo locale catalogs and mirror the shared language preference. The Go host supervises one Bun backend child over a bounded JSON-lines lifecycle channel. Parent pipe EOF stops the child, and shutdown escalates only against that owned process. Native hosts bridge browser connections; only production hosts request App startup. Closing all windows keeps the background App and tray; explicit Quit stops the backend and pauses automatic startup until the App is opened manually.
+- `apps/desktop` owns the mygo Go shell, system WebView, menus, tray, windows and native lifecycle. Desktop settings use the main Web application's existing React settings dialog. App menus and the tray bring the main window forward and request that same dialog; do not create a separate settings window or HTML entrypoint. Shared settings continue using the existing HTTP/SSE client and daemon persistence; native bindings carry only local desktop preferences and OS actions. Native menus and desktop-specific text use generated mygo locale catalogs and follow the shared language preference. The Go host supervises one Bun backend child over a bounded JSON-lines lifecycle channel. Parent pipe EOF stops the child, and shutdown escalates only against that owned process. Native hosts bridge browser connections; only production hosts request App startup. Closing all windows keeps the background App and tray; explicit Quit stops the backend and pauses automatic startup until the App is opened manually.
 - `apps/daemon` owns persistence, collection, Sources, Workers, IPC and LAN HTTP. It exports explicit host/client interfaces without depending on desktop or CLI. The desktop Bun child loads the daemon module; no daemon business logic belongs in Go.
 - `apps/cli` owns the standalone Go command-line client and browser Native Messaging host. It speaks framed IPC directly without Bun or JavaScript in the CLI process. JavaScript evaluation and SDK streaming belong to the Bun daemon; `__sdk` relays its typed data/error/end frames. Keep command parsing strict, identity/config-root semantics shared, and browser privileges restricted. The CLI must not own daemon business logic or assemble daemon runtime assets. Generate Go identities and the native hello shape from this checkout's TypeScript contracts with `bun run --cwd apps/cli generate`; never maintain a second set of identity constants.
 - Development Native Messaging hosts only connect or wait for the existing dev backend; they must never launch the desktop App, including during mygo rebuilds. The user-owned development command controls App startup. Production browser hosts retain background App startup.
 - Tray menus use `mygo.Menu` and the platform's system menu items. Keep the shell cross-compilable; do not replace tray menus with self-drawn Go UI flyouts or add platform-specific menu libraries for decorative layout.
-- Native settings use grouped mygo UI, follow the shared locale and system theme,
-  and close with the platform modifier + W or Escape. CLI installation is a single
-  in-flight operation with a visible result and retry after failure. Use
-  `ui.NewTester` for native control behavior and isolated paths for persistence.
-- Desktop updates use mygo's native updater plugin. Keep update preferences in
+- Settings use five shared categories: General, Appearance, Sources,
+  Connections and Data. Shortcuts and desktop update controls belong in General;
+  theme mode and app icons in Appearance; CLI installation in Connections;
+  native folder shortcuts in Data. Do not add tabs for single actions or static
+  permission explanations. Window zoom stays in the native View menu.
+  Keep local icon/zoom preferences separate from shared settings. Cache native
+  preferences in React Query; subscribe once before the initial read, share the
+  snapshot across settings sections and reject older revisions. App menus retain
+  a pending dialog request until the Web UI acknowledges opening, including
+  main-window startup and backend reloads.
+  Native bindings handle icon changes, CLI installation, updates and opening
+  known folders; business settings keep using HTTP/SSE field patches. The
+  lifecycle pipe remains free of business calls. Only the owned main page may
+  obtain the desktop session. Never expose it to arbitrary pages or Insight frames.
+  CLI installation is one in-flight operation with visible feedback and retry.
+  Preserve the monochrome macOS tray template when changing icon colors, and
+  never rewrite a signed App bundle.
+- Desktop updates use mygo's WebView updater plugin. Keep update preferences in
   the native app's own storage, default to manual checks and follow the shared
   language. Background browser startup never enables development updates.
   Do not prevent the updater's quit event: drain the owned Bun child in `OnQuit`
@@ -159,14 +172,13 @@ Run commands from this checkout.
   normal latest-release feed excludes prereleases; alpha builds therefore do not
   advertise a stable release until one exists. Update the whole App, including Go,
   Bun, Workers, CLI and Web resources; keep configuration and data outside it.
-- Native settings can be rendered without a GUI with
-  `NEWSNEXT_SETTINGS_SHOTS=<temporary-directory> go -C apps/desktop test -run TestSettingsSnapshots`.
-  Run new native behavior tests with `-count=5`; actual window/tray interaction
-  remains a separate GUI verification requiring an explicit user request.
+- Run desktop action and preference tests with `go -C apps/desktop test ./... -count=5`.
+  Keep persistence tests isolated. Browser and actual window interaction require
+  an explicit user request; builds and non-GUI runtime checks do not prove layout.
 
 ## Workspace ownership and checks
 
-- Brand SVG originals live in `packages/ui/src/assets/brand`. Landing and popup import these directly. Run `bun run assets:generate` after changing the original and commit the generated Web/extension public icons. `assets:check` checks freshness without writing files and is included in `verify`. Native icon formats remain generated by desktop packaging from the same original.
+- Brand SVG originals live in `packages/ui/src/assets/brand`. Landing and popup import these directly. Run `bun run assets:generate` after changing the original or shared theme palette and commit the generated Web/extension public icons and native runtime variants in `apps/desktop/assets/icons`. `assets:check` checks freshness without writing files and is included in `verify`. Native bundle icon formats remain generated by desktop packaging from the same original.
 - Web development tooling uses `@newsnext/daemon/development`; do not import daemon implementation files through relative paths.
 - `bun run build` builds the application and landing website. `build:app` builds SDK, Web, daemon, CLI and extension; native installers remain explicit via `build:desktop`.
 - `bun run verify` runs repository lint, type checks and tests. Root tests discover apps and packages automatically; CLI and daemon use their own test configurations.

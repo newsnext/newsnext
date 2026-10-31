@@ -22,7 +22,6 @@ type desktopApp struct {
 	backend             *backend
 	connection          protocol.Connection
 	window              *mygo.Window
-	settings            *mygo.Window
 	tray                *mygo.Tray
 	requested           bool
 	quitting            bool
@@ -33,6 +32,12 @@ type desktopApp struct {
 	settingsMessage     string
 	settingsInstalling  bool
 	settingsInstallPath string
+	settingsRequested   bool
+	settingsVisible     bool
+	settingsTab         string
+	settingsRevision    uint64
+	iconColor           string
+	appIconMenuItem     *mygo.MenuItem
 	updatesAvailable    bool
 	updatesAutomatic    bool
 	shutdownDone        chan struct{}
@@ -50,6 +55,14 @@ type Connection struct {
 }
 
 func (d *Desktop) Connect(ctx context.Context, document string) (Connection, error) {
+	trusted := false
+	mygo.RunOnMain(func() {
+		page := mygo.CallerPage(ctx)
+		trusted = page != nil && d.app.window != nil && page == d.app.window.Page()
+	})
+	if !trusted {
+		return Connection{}, errors.New("desktop connection requires a trusted application page")
+	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	response, err := d.app.backend.call(ctx, protocol.Message{Method: "connect"})
@@ -61,6 +74,10 @@ func (d *Desktop) Connect(ctx context.Context, document string) (Connection, err
 	}
 	mygo.RunOnMain(func() {
 		if mygo.CallerWindow(ctx) == d.app.window && ctx.Err() == nil {
+			if d.app.document != document && d.app.settingsVisible {
+				d.app.settingsRequested = true
+				d.app.settingsVisible = false
+			}
 			d.app.document = document
 			d.app.waitForRender()
 		}
@@ -84,6 +101,7 @@ func (d *Desktop) Rendered(ctx context.Context, document, failure string) {
 		}
 		a.state = "ready"
 		a.reveal()
+		a.emitSettingsRequest()
 	})
 }
 
@@ -98,7 +116,14 @@ func (d *Desktop) SetLocale(locale string) error {
 	return nil
 }
 
-func (d *Desktop) OpenSettings() { mygo.RunOnMain(d.app.showSettings) }
+func (d *Desktop) OpenSettings(tab string) error {
+	if !validSettingsTab(tab) {
+		return errors.New("unknown desktop settings tab")
+	}
+	settingsMain(func() { d.app.settingsTab = tab; d.app.showSettings() })
+	return nil
+}
+
 func (d *Desktop) OpenExternal(value string) error {
 	u, err := url.Parse(value)
 	if err != nil || u.Host == "" && u.Scheme != "mailto" {
@@ -166,6 +191,8 @@ func (a *desktopApp) showWindow() {
 			a.state = "closed"
 			a.document = ""
 			a.requested = false
+			a.settingsVisible = false
+			a.settingsRequested = false
 			a.syncDock()
 		})
 		win.Page().OnWillNavigate(func(e *mygo.NavigateEvent) {
@@ -223,7 +250,7 @@ func (a *desktopApp) syncDock() {
 }
 
 func (a *desktopApp) status() *protocol.Status {
-	return &protocol.Status{Resources: a.resources, PID: os.Getpid(), DaemonPID: a.connection.PID, WindowVisible: a.window != nil && a.window.IsVisible(), WindowState: a.state, SettingsVisible: a.settings != nil && a.settings.IsVisible(), TrayVisible: a.tray != nil, Backend: a.connection.Backend, Frontend: a.connection.Frontend}
+	return &protocol.Status{Resources: a.resources, PID: os.Getpid(), DaemonPID: a.connection.PID, WindowVisible: a.window != nil && a.window.IsVisible(), WindowState: a.state, SettingsVisible: a.settingsVisible && a.window != nil && a.window.IsVisible(), TrayVisible: a.tray != nil, Backend: a.connection.Backend, Frontend: a.connection.Frontend}
 }
 
 func (a *desktopApp) control(message protocol.Message) {
@@ -246,6 +273,10 @@ func (a *desktopApp) control(message protocol.Message) {
 			mygo.RunOnMain(func() {
 				a.connection = *message.Connection
 				if a.window != nil && !a.quitting && message.Method == "restart" {
+					if a.settingsVisible {
+						a.settingsRequested = true
+						a.settingsVisible = false
+					}
 					a.waitForRender()
 					a.window.Page().Reload()
 				}
@@ -313,6 +344,9 @@ func (a *desktopApp) start(ctx context.Context) {
 		a.connection = connection
 
 		a.loadPreferences()
+		if err := applyAppIcon(a, appIcon(a.selectedIconColor()).PNG); err != nil {
+			a.report(err)
+		}
 		a.makeTray()
 		if a.requested {
 			a.showWindow()
@@ -339,10 +373,6 @@ func main() {
 			return
 		}
 		a.makeMenu()
-		if a.settings != nil {
-			a.settings.SetTitle(locales.SettingsTitle())
-			a.settings.Invalidate()
-		}
 		if a.tray != nil {
 			a.tray.Destroy()
 			a.tray = nil

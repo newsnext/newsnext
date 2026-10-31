@@ -14,14 +14,15 @@ func (a *desktopApp) makeTray() {
 	if a.tray != nil {
 		return
 	}
-	iconName := "tray.png"
-	if runtime.GOOS != "darwin" {
-		iconName = "menu-icon.png"
-	}
-	icon, err := os.ReadFile(filepath.Join(a.resources, iconName))
-	if err != nil {
-		a.report(err)
-		return
+	a.appIconMenuItem = nil
+	icon := appIcon(a.selectedIconColor()).PNG
+	if runtime.GOOS == "darwin" {
+		var err error
+		icon, err = os.ReadFile(filepath.Join(a.resources, "tray.png"))
+		if err != nil {
+			a.report(err)
+			return
+		}
 	}
 	data, err := os.ReadFile(filepath.Join(a.resources, "bin", "runtime.json"))
 	if err != nil {
@@ -37,10 +38,8 @@ func (a *desktopApp) makeTray() {
 	}
 	name, version := mygo.App.Name(), mygo.App.Version()
 	header := item(name+" · "+locales.Running(), "", a.showWindow)
-	png, err := os.ReadFile(filepath.Join(a.resources, "menu-icon.png"))
-	if err == nil {
-		header.Icon, err = mygo.NewMenuIcon(png, false)
-	}
+	header.Icon, err = mygo.NewMenuIcon(appIcon(a.selectedIconColor()).PNG, false)
+	a.appIconMenuItem = header
 	if err != nil {
 		a.report(err)
 	}

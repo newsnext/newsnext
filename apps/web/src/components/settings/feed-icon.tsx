@@ -73,39 +73,41 @@ export function FeedIconSettings(): React.JSX.Element {
         </Select>
       </ConfigSection>
 
-      <ConfigSection
-        variant="field"
-        title={t("urlTemplate")}
-        htmlFor="source-icon-template"
-        surface={false}
-        description={t("urlTemplateDescription", {
-          hostname: "{hostname}",
-          origin: "{origin}",
-          url: "{url}",
-        })}
-      >
-        <div className="flex gap-1 items-center">
-          {preview && (
-            <ProxiedImage
-              src={preview}
-              alt=""
-              className="size-[2em] rounded-sm"
+      {settings.source === "custom" && (
+        <ConfigSection
+          variant="field"
+          title={t("urlTemplate")}
+          htmlFor="source-icon-template"
+          surface={false}
+          description={t("urlTemplateDescription", {
+            hostname: "{hostname}",
+            origin: "{origin}",
+            url: "{url}",
+          })}
+        >
+          <div className="flex gap-1 items-center">
+            {preview && (
+              <ProxiedImage
+                src={preview}
+                alt=""
+                className="size-[2em] rounded-sm"
+              />
+            )}
+            <Input
+              id="source-icon-template"
+              value={settings.template}
+              placeholder={DEFAULT_FEED_ICON_SETTINGS.template}
+              spellCheck={false}
+              onChange={(event) => {
+                setSettings({
+                  source: "custom",
+                  template: event.target.value,
+                })
+              }}
             />
-          )}
-          <Input
-            id="source-icon-template"
-            value={settings.template}
-            placeholder={DEFAULT_FEED_ICON_SETTINGS.template}
-            spellCheck={false}
-            onChange={(event) => {
-              setSettings({
-                source: "custom",
-                template: event.target.value,
-              })
-            }}
-          />
-        </div>
-      </ConfigSection>
+          </div>
+        </ConfigSection>
+      )}
     </ConfigSection>
   )
 }

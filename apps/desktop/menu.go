@@ -35,7 +35,12 @@ func (a *desktopApp) restart() {
 }
 
 func (a *desktopApp) makeMenu() {
-	appItems := []*mygo.MenuItem{{Role: mygo.RoleAbout}, item(locales.CheckForUpdates(), "", a.checkUpdates), mygo.Separator(), item(locales.SettingsMenu(), "CmdOrCtrl+,", a.showSettings), item(locales.InstallCLIMenu(), "", func() { a.showSettings(); a.installCLI() })}
+	changeZoom := func(value float64) {
+		if err := a.setZoom(value); err != nil {
+			a.report(err)
+		}
+	}
+	appItems := []*mygo.MenuItem{{Role: mygo.RoleAbout}, item(locales.CheckForUpdates(), "", a.checkUpdates), mygo.Separator(), item(locales.SettingsMenu(), "CmdOrCtrl+,", a.showSettings), item(locales.InstallCLIMenu(), "", func() { a.settingsTab = "connections"; a.showSettings(); a.installCLI() })}
 	if runtime.GOOS == "darwin" {
 		appItems = append(appItems, mygo.Separator(), &mygo.MenuItem{Role: mygo.RoleServices}, mygo.Separator(), &mygo.MenuItem{Role: mygo.RoleHide}, &mygo.MenuItem{Role: mygo.RoleHideOthers}, &mygo.MenuItem{Role: mygo.RoleUnhide})
 	}
@@ -51,9 +56,9 @@ func (a *desktopApp) makeMenu() {
 					a.window.Page().Reload()
 				}
 			}), mygo.Separator(),
-			item(locales.ActualSize(), "CmdOrCtrl+0", func() { a.setZoom(1) }),
-			item(locales.ZoomIn(), "CmdOrCtrl++", func() { a.setZoom(a.zoom + .1) }),
-			item(locales.ZoomOut(), "CmdOrCtrl+-", func() { a.setZoom(a.zoom - .1) }), mygo.Separator(),
+			item(locales.ActualSize(), "CmdOrCtrl+0", func() { changeZoom(1) }),
+			item(locales.ZoomIn(), "CmdOrCtrl++", func() { changeZoom(a.zoom + .1) }),
+			item(locales.ZoomOut(), "CmdOrCtrl+-", func() { changeZoom(a.zoom - .1) }), mygo.Separator(),
 			{Role: mygo.RoleToggleFullScreen}, mygo.Separator(), item(locales.Reconnect(), "", a.restart),
 		}},
 		{Label: locales.WindowMenu(), Role: mygo.RoleWindowMenu, Submenu: []*mygo.MenuItem{

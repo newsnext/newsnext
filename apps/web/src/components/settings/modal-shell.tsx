@@ -25,10 +25,9 @@ interface SettingsModalShellProps {
 
 const SETTINGS_TABS: Array<{ id: SettingsTabId, labelKey: StaticMessageKey }> = [
   { id: "general", labelKey: "general" },
+  { id: "appearance", labelKey: "appearance" },
   { id: "sources", labelKey: "sources" },
-  { id: "cli", labelKey: "integration" },
-  { id: "shortcuts", labelKey: "shortcuts" },
-  { id: "permissions", labelKey: "permissions" },
+  { id: "connections", labelKey: "integration" },
   { id: "data", labelKey: "data" },
 ]
 
@@ -40,6 +39,7 @@ export function SettingsModalShell({
   onTabChange,
 }: SettingsModalShellProps): React.JSX.Element {
   const { t } = useI18n()
+  const tabs = SETTINGS_TABS.map(tab => ({ id: tab.id, label: t(tab.labelKey) }))
   const contentRef = useRef<HTMLDivElement>(null)
   const contentScrollRef = useOverlayScrollbars(contentRef)
   const hasListScroll = activeTab === "sources"
@@ -56,7 +56,7 @@ export function SettingsModalShell({
           orientation="vertical"
           value={activeTab}
           onValueChange={(value) => {
-            const tab = SETTINGS_TABS.find(item => item.id === value)
+            const tab = tabs.find(item => item.id === value)
             if (tab) {
               onTabChange(tab.id)
             }
@@ -69,14 +69,14 @@ export function SettingsModalShell({
               className="relative isolate mx-1 w-[calc(100%-0.5rem)] items-stretch gap-1 bg-transparent p-1"
             >
               <PillGroupIndicator orientation="vertical" />
-              {SETTINGS_TABS.map(tab => (
+              {tabs.map(tab => (
                 <TabsTrigger
                   key={tab.id}
                   value={tab.id}
                   className={pillGroupItemClassName({ className: "z-10 h-9 rounded-full text-xs data-active:bg-transparent data-active:text-primary-foreground dark:data-active:border-transparent dark:data-active:bg-transparent dark:data-active:text-primary-foreground sm:text-sm" })}
                 >
-                  <span className="min-w-0 truncate" title={t(tab.labelKey)}>
-                    {t(tab.labelKey)}
+                  <span className="min-w-0 truncate" title={tab.label}>
+                    {tab.label}
                   </span>
                 </TabsTrigger>
               ))}

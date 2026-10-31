@@ -3,7 +3,6 @@ package main
 import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/updater"
-	"github.com/egoist/mygo/plugins/updater/native"
 )
 
 var checkForUpdates = updater.CheckForUpdates
@@ -14,11 +13,12 @@ var bringAppForward = func() {
 }
 
 func (a *desktopApp) useUpdater() {
-	mygo.Use(native.New(updater.Options{DisableAutomaticChecks: true}))
+	mygo.Use(updater.New(updater.Options{DisableAutomaticChecks: true}))
 	sync := func() {
-		a.updatesAutomatic = updater.AutomaticChecks()
-		if a.settings != nil {
-			a.settings.Invalidate()
+		automatic := updater.AutomaticChecks()
+		if automatic != a.updatesAutomatic {
+			a.updatesAutomatic = automatic
+			a.publishDesktopSettings()
 		}
 	}
 	updater.OnChange(sync)
@@ -39,9 +39,10 @@ func (a *desktopApp) checkUpdates() {
 }
 
 func (a *desktopApp) setAutomaticUpdateChecks(enabled bool) {
-	if !a.updatesAvailable || a.quitting {
+	if !a.updatesAvailable || a.quitting || a.updatesAutomatic == enabled {
 		return
 	}
 	setUpdateChecks(enabled)
 	a.updatesAutomatic = enabled
+	a.publishDesktopSettings()
 }

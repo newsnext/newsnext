@@ -1,4 +1,4 @@
-import type { ChangeEvent } from "react"
+import type { ChangeEvent, ReactNode } from "react"
 import type { StaticMessageKey } from "@/lib/i18n"
 import type { PersistedPortableSliceId } from "@/lib/settings"
 import { Button } from "@newsnext/ui/components/button"
@@ -44,7 +44,9 @@ interface TransferStatus {
 
 export function DataTransferSettings({
   onCleared,
+  children,
 }: {
+  children?: ReactNode
   onCleared: () => void
 }): React.JSX.Element {
   const { t } = useI18n()
@@ -216,6 +218,8 @@ export function DataTransferSettings({
           </p>
         )}
       </ConfigSection>
+
+      {children}
 
       <ConfigSection
         title={t("clearData")}

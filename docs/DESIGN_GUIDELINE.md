@@ -82,16 +82,27 @@ Tailwind utilities. Values here are normative; code comments point back here.
 - Restore normal window geometry and page zoom. Clamp restored geometry to a
   connected display's work area so disconnected displays cannot strand windows.
   Full-screen and maximized frames must not replace the normal saved frame.
-- App-only settings use compact labeled groups with system theme colors and
-  controls. Avoid maximizing/minimizing this utility window; modifier + W and
-  Escape close it. Disable the CLI install button while it runs and show errors
-  with a retry through the same button. Windows/Linux tray icons are colored;
-  the macOS menu bar uses a template icon. Tray activation restores and focuses
-  the existing main window. Update checks and their preferences use the native
-  updater window, follow the shared language and default to manual checking.
+- Desktop settings use the existing Web settings dialog in the main window,
+  with the same sidebar, `ConfigSection`, `Button`, `Switch` and shared panels.
+  App menus and the tray open this dialog. Do not create a separate settings
+  window or HTML document. Keep five categories: General, Appearance, Sources,
+  Connections and Data. Fold shortcuts and updates into General, CLI installation
+  into Connections and folder shortcuts into Data. Put theme mode, app icon and
+  Feed icon preferences in Appearance. Show the URL template only for a custom
+  icon provider. Keep window zoom in the View menu and omit static permission or
+  background-lifecycle explanations from settings.
+  Use the same semantic CSS colors, board accent, language and appearance.
+  Reset panel scroll when changing tabs and show installation
+  feedback inline. Appearance shows a six-column grid of the canonical
+  brand icon in the twelve-color palette, accessible radio labels and a matching
+  selection dot. Keep the local icon independent of board colors; show operation
+  errors inline and restore the previous icon when applying or saving it fails.
+  Tray menus and window chrome remain system-owned. The macOS tray is a template
+  icon, while Windows/Linux tray icons are colored. Updates use mygo's WebView
+  updater, follow the shared language and default to manual checking.
 - Native chrome belongs to the desktop shell; the Web UI remains shared with
-  browser and LAN clients. Do not imitate window buttons or attach privileged
-  application RPC to the WebView.
+  browser and LAN clients. Do not imitate window buttons. Expose only explicit desktop actions through
+  native bindings; shared business requests stay on the existing HTTP/SSE API.
 
 ### Landing page
 

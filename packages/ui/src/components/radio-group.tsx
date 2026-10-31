@@ -8,7 +8,7 @@ import {
 import { cn } from "@newsnext/ui/lib/utils"
 import { createContext, use } from "react"
 
-type RadioGroupVariant = "default" | "segmented"
+type RadioGroupVariant = "default" | "segmented" | "icon"
 
 interface RadioGroupStyleContextValue {
   variant: RadioGroupVariant
@@ -30,7 +30,7 @@ function RadioGroup<Value>({
         data-slot="radio-group"
         data-variant={variant}
         className={cn(
-          variant === "default" && "grid w-full gap-3",
+          variant !== "segmented" && "grid w-full gap-3",
           className,
         )}
         {...props}
@@ -67,6 +67,7 @@ function RadioGroupItem<Value>({
         )
         : props.render}
     >
+      {variant === "icon" && children}
       {variant === "default" && (
         <RadioPrimitive.Indicator
           data-slot="radio-group-indicator"

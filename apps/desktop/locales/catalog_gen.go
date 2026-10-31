@@ -36,36 +36,6 @@ type Messages struct{ locale string }
 // source language.
 func In(locale string) Messages { return Messages{locale} }
 
-// SettingsTitle says "NewsNext settings"
-// in the language the app shows.
-func SettingsTitle() string { return In(i18n.Locale()).SettingsTitle() }
-
-// SettingsTitle says "NewsNext settings"
-// in the language of msgs.
-func (msgs Messages) SettingsTitle() string {
-	return Catalog.Format(msgs.locale, "settingsTitle", nil)
-}
-
-// WindowZoom says "Window zoom"
-// in the language the app shows.
-func WindowZoom() string { return In(i18n.Locale()).WindowZoom() }
-
-// WindowZoom says "Window zoom"
-// in the language of msgs.
-func (msgs Messages) WindowZoom() string {
-	return Catalog.Format(msgs.locale, "windowZoom", nil)
-}
-
-// Reset says "Reset"
-// in the language the app shows.
-func Reset() string { return In(i18n.Locale()).Reset() }
-
-// Reset says "Reset"
-// in the language of msgs.
-func (msgs Messages) Reset() string {
-	return Catalog.Format(msgs.locale, "reset", nil)
-}
-
 // CommandLineTool says "Command line tool"
 // in the language the app shows.
 func CommandLineTool() string { return In(i18n.Locale()).CommandLineTool() }
@@ -114,16 +84,6 @@ func Logs() string { return In(i18n.Locale()).Logs() }
 // in the language of msgs.
 func (msgs Messages) Logs() string {
 	return Catalog.Format(msgs.locale, "logs", nil)
-}
-
-// BackgroundHelp says "Closing a window keeps NewsNext running in the background. Quit NewsNext to stop it."
-// in the language the app shows.
-func BackgroundHelp() string { return In(i18n.Locale()).BackgroundHelp() }
-
-// BackgroundHelp says "Closing a window keeps NewsNext running in the background. Quit NewsNext to stop it."
-// in the language of msgs.
-func (msgs Messages) BackgroundHelp() string {
-	return Catalog.Format(msgs.locale, "backgroundHelp", nil)
 }
 
 // Installing says "Installing…"
@@ -266,26 +226,6 @@ func (msgs Messages) CouldNotOpen() string {
 	return Catalog.Format(msgs.locale, "couldNotOpen", nil)
 }
 
-// General says "General"
-// in the language the app shows.
-func General() string { return In(i18n.Locale()).General() }
-
-// General says "General"
-// in the language of msgs.
-func (msgs Messages) General() string {
-	return Catalog.Format(msgs.locale, "general", nil)
-}
-
-// Integration says "Integration"
-// in the language the app shows.
-func Integration() string { return In(i18n.Locale()).Integration() }
-
-// Integration says "Integration"
-// in the language of msgs.
-func (msgs Messages) Integration() string {
-	return Catalog.Format(msgs.locale, "integration", nil)
-}
-
 // LocalFiles says "Local files"
 // in the language the app shows.
 func LocalFiles() string { return In(i18n.Locale()).LocalFiles() }
@@ -294,16 +234,6 @@ func LocalFiles() string { return In(i18n.Locale()).LocalFiles() }
 // in the language of msgs.
 func (msgs Messages) LocalFiles() string {
 	return Catalog.Format(msgs.locale, "localFiles", nil)
-}
-
-// Open says "Open…"
-// in the language the app shows.
-func Open() string { return In(i18n.Locale()).Open() }
-
-// Open says "Open…"
-// in the language of msgs.
-func (msgs Messages) Open() string {
-	return Catalog.Format(msgs.locale, "open", nil)
 }
 
 // Updates says "Updates"
@@ -336,26 +266,6 @@ func (msgs Messages) AutomaticChecks() string {
 	return Catalog.Format(msgs.locale, "automaticChecks", nil)
 }
 
-// UpdateHelp says "Check for a newer version of NewsNext."
-// in the language the app shows.
-func UpdateHelp() string { return In(i18n.Locale()).UpdateHelp() }
-
-// UpdateHelp says "Check for a newer version of NewsNext."
-// in the language of msgs.
-func (msgs Messages) UpdateHelp() string {
-	return Catalog.Format(msgs.locale, "updateHelp", nil)
-}
-
-// UpdatesUnavailable says "Updates are unavailable for this version."
-// in the language the app shows.
-func UpdatesUnavailable() string { return In(i18n.Locale()).UpdatesUnavailable() }
-
-// UpdatesUnavailable says "Updates are unavailable for this version."
-// in the language of msgs.
-func (msgs Messages) UpdatesUnavailable() string {
-	return Catalog.Format(msgs.locale, "updatesUnavailable", nil)
-}
-
 // FileMenu says "File"
 // in the language the app shows.
 func FileMenu() string { return In(i18n.Locale()).FileMenu() }
@@ -384,4 +294,144 @@ func WindowMenu() string { return In(i18n.Locale()).WindowMenu() }
 // in the language of msgs.
 func (msgs Messages) WindowMenu() string {
 	return Catalog.Format(msgs.locale, "windowMenu", nil)
+}
+
+// AppIcon says "App icon"
+// in the language the app shows.
+func AppIcon() string { return In(i18n.Locale()).AppIcon() }
+
+// AppIcon says "App icon"
+// in the language of msgs.
+func (msgs Messages) AppIcon() string {
+	return Catalog.Format(msgs.locale, "appIcon", nil)
+}
+
+// Red says "Red"
+// in the language the app shows.
+func Red() string { return In(i18n.Locale()).Red() }
+
+// Red says "Red"
+// in the language of msgs.
+func (msgs Messages) Red() string {
+	return Catalog.Format(msgs.locale, "red", nil)
+}
+
+// Pink says "Pink"
+// in the language the app shows.
+func Pink() string { return In(i18n.Locale()).Pink() }
+
+// Pink says "Pink"
+// in the language of msgs.
+func (msgs Messages) Pink() string {
+	return Catalog.Format(msgs.locale, "pink", nil)
+}
+
+// Fuchsia says "Fuchsia"
+// in the language the app shows.
+func Fuchsia() string { return In(i18n.Locale()).Fuchsia() }
+
+// Fuchsia says "Fuchsia"
+// in the language of msgs.
+func (msgs Messages) Fuchsia() string {
+	return Catalog.Format(msgs.locale, "fuchsia", nil)
+}
+
+// Purple says "Purple"
+// in the language the app shows.
+func Purple() string { return In(i18n.Locale()).Purple() }
+
+// Purple says "Purple"
+// in the language of msgs.
+func (msgs Messages) Purple() string {
+	return Catalog.Format(msgs.locale, "purple", nil)
+}
+
+// Indigo says "Indigo"
+// in the language the app shows.
+func Indigo() string { return In(i18n.Locale()).Indigo() }
+
+// Indigo says "Indigo"
+// in the language of msgs.
+func (msgs Messages) Indigo() string {
+	return Catalog.Format(msgs.locale, "indigo", nil)
+}
+
+// Blue says "Blue"
+// in the language the app shows.
+func Blue() string { return In(i18n.Locale()).Blue() }
+
+// Blue says "Blue"
+// in the language of msgs.
+func (msgs Messages) Blue() string {
+	return Catalog.Format(msgs.locale, "blue", nil)
+}
+
+// Cyan says "Cyan"
+// in the language the app shows.
+func Cyan() string { return In(i18n.Locale()).Cyan() }
+
+// Cyan says "Cyan"
+// in the language of msgs.
+func (msgs Messages) Cyan() string {
+	return Catalog.Format(msgs.locale, "cyan", nil)
+}
+
+// Teal says "Teal"
+// in the language the app shows.
+func Teal() string { return In(i18n.Locale()).Teal() }
+
+// Teal says "Teal"
+// in the language of msgs.
+func (msgs Messages) Teal() string {
+	return Catalog.Format(msgs.locale, "teal", nil)
+}
+
+// Green says "Green"
+// in the language the app shows.
+func Green() string { return In(i18n.Locale()).Green() }
+
+// Green says "Green"
+// in the language of msgs.
+func (msgs Messages) Green() string {
+	return Catalog.Format(msgs.locale, "green", nil)
+}
+
+// Amber says "Amber"
+// in the language the app shows.
+func Amber() string { return In(i18n.Locale()).Amber() }
+
+// Amber says "Amber"
+// in the language of msgs.
+func (msgs Messages) Amber() string {
+	return Catalog.Format(msgs.locale, "amber", nil)
+}
+
+// Orange says "Orange"
+// in the language the app shows.
+func Orange() string { return In(i18n.Locale()).Orange() }
+
+// Orange says "Orange"
+// in the language of msgs.
+func (msgs Messages) Orange() string {
+	return Catalog.Format(msgs.locale, "orange", nil)
+}
+
+// Slate says "Slate"
+// in the language the app shows.
+func Slate() string { return In(i18n.Locale()).Slate() }
+
+// Slate says "Slate"
+// in the language of msgs.
+func (msgs Messages) Slate() string {
+	return Catalog.Format(msgs.locale, "slate", nil)
+}
+
+// LoadingSettings says "Loading settings…"
+// in the language the app shows.
+func LoadingSettings() string { return In(i18n.Locale()).LoadingSettings() }
+
+// LoadingSettings says "Loading settings…"
+// in the language of msgs.
+func (msgs Messages) LoadingSettings() string {
+	return Catalog.Format(msgs.locale, "loadingSettings", nil)
 }

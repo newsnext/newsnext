@@ -1,4 +1,5 @@
 import type { BrowserConnectionsStatus } from "@newsnext/sdk/models"
+import type { ReactNode } from "react"
 import { Button } from "@newsnext/ui/components/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@newsnext/ui/components/select"
 import { useQueryClient } from "@tanstack/react-query"
@@ -10,7 +11,7 @@ import { daemonCall, getDaemonBackend, selectDaemonBackend } from "@/lib/daemon"
 import { isDesktop } from "@/lib/desktop"
 import { WebAccessSettingsSection } from "./web-access"
 
-export function DaemonSettings() {
+export function ConnectionsSettings({ children }: { children?: ReactNode }) {
   const { t } = useI18n()
   const connection = useBrowserConnection()
   const queryClient = useQueryClient()
@@ -84,6 +85,7 @@ export function DaemonSettings() {
                 </div>
               )}
       </ConfigSection>
+      {children}
     </div>
   )
 }

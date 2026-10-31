@@ -3,12 +3,12 @@ import type { SettingsTabId } from "@/lib/settings"
 import { RadioGroup, RadioGroupItem } from "@newsnext/ui/components/radio-group"
 import { TabsContent } from "@newsnext/ui/components/tabs"
 import { overlayScrollbarsRef } from "@newsnext/ui/hooks/use-overlay-scrollbars"
-import { useNavigate } from "@tanstack/react-router"
 import { useAtom, useAtomValue } from "jotai"
 import { useEffect } from "react"
 import { ConfigSection } from "@/components/common/config-section"
 import { useI18n } from "@/hooks/use-i18n"
-import { revealLiveCard } from "@/lib/board"
+import { isDesktop } from "@/lib/desktop"
+import { Desktop } from "@/lib/mygo.gen"
 import { boardsAtom } from "@/store/board"
 import {
   defaultBoardIdAtom,
@@ -17,11 +17,11 @@ import {
   themeModeAtom,
 } from "@/store/settings"
 import { ThemeModeSelector } from "../theme-mode-selector"
-import { DaemonSettings } from "./daemon"
+import { ConnectionsSettings } from "./connections"
 import { DataTransferSettings } from "./data-transfer"
+import { DesktopAppSettings } from "./desktop"
 import { FeedIconSettings } from "./feed-icon"
 import { SettingsModalShell } from "./modal-shell"
-import { PermissionsSettings } from "./permissions"
 import { ShortcutsSettings } from "./shortcuts"
 import { FeedsSettings } from "./sources"
 
@@ -59,7 +59,7 @@ function SettingsModalContent({
   onOpenChange: (open: boolean) => void
 }) {
   const [activeTab, setActiveTab] = useAtom(settingsTabAtom)
-  const navigate = useNavigate()
+  const desktop = isDesktop()
 
   useEffect(() => {
     if (initialTab) {
@@ -67,11 +67,9 @@ function SettingsModalContent({
     }
   }, [initialTab, setActiveTab])
 
-  async function handleOpenLiveCard(id: string, boardId: string): Promise<void> {
-    onOpenChange(false)
-    await navigate({ to: "/board/$boardId", params: { boardId } })
-    revealLiveCard(id)
-  }
+  useEffect(() => {
+    if (desktop && open) void Desktop.selectSettingsTab(activeTab).catch(console.error)
+  }, [activeTab, desktop, open])
 
   return (
     <SettingsModalShell
@@ -81,15 +79,18 @@ function SettingsModalContent({
       onTabChange={setActiveTab}
     >
       <SettingsSaveError />
-      <TabsContent value="general"><GeneralSettings /></TabsContent>
-      <TabsContent value="sources" className="h-full min-h-0"><FeedsSettings /></TabsContent>
-      <TabsContent value="cli"><DaemonSettings /></TabsContent>
-      <TabsContent value="shortcuts"><ShortcutsSettings /></TabsContent>
-      <TabsContent value="permissions">
-        <PermissionsSettings onOpenLiveCard={handleOpenLiveCard} />
+      <TabsContent value="general">
+        <div className="space-y-6">
+          <GeneralSettings />
+          <ShortcutsSettings />
+          {desktop && <DesktopAppSettings section="general" />}
+        </div>
       </TabsContent>
+      <TabsContent value="appearance"><AppearanceSettings /></TabsContent>
+      <TabsContent value="sources" className="h-full min-h-0"><FeedsSettings /></TabsContent>
+      <TabsContent value="connections"><ConnectionsSettings>{desktop && <DesktopAppSettings section="connections" />}</ConnectionsSettings></TabsContent>
       <TabsContent value="data">
-        <DataTransferSettings onCleared={() => onOpenChange(false)} />
+        <DataTransferSettings onCleared={() => onOpenChange(false)}>{desktop && <DesktopAppSettings section="data" />}</DataTransferSettings>
       </TabsContent>
     </SettingsModalShell>
   )
@@ -103,7 +104,6 @@ function SettingsSaveError() {
 
 function GeneralSettings() {
   const { preference, setPreference, t } = useI18n()
-  const [themeMode, setThemeMode] = useAtom(themeModeAtom)
   const boards = useAtomValue(boardsAtom)
   const [defaultBoardId, setDefaultBoardId] = useAtom(defaultBoardIdAtom)
   const selectedValue = defaultBoardId ?? LAST_USED_BOARD_VALUE
@@ -112,9 +112,6 @@ function GeneralSettings() {
     <div className="space-y-6">
       <ConfigSection title={t("language")}>
         <LanguageSelector value={preference} onValueChange={setPreference} />
-      </ConfigSection>
-      <ConfigSection title={t("themeMode")}>
-        <ThemeModeSelector value={themeMode} onValueChange={setThemeMode} />
       </ConfigSection>
       <ConfigSection title={t("boardDefault")}>
         <RadioGroup
@@ -138,6 +135,17 @@ function GeneralSettings() {
           </RadioGroupItem>
         </RadioGroup>
       </ConfigSection>
+    </div>
+  )
+}
+
+function AppearanceSettings() {
+  const { t } = useI18n()
+  const [themeMode, setThemeMode] = useAtom(themeModeAtom)
+  return (
+    <div className="space-y-6">
+      <ConfigSection title={t("themeMode")}><ThemeModeSelector value={themeMode} onValueChange={setThemeMode} /></ConfigSection>
+      {isDesktop() && <DesktopAppSettings section="appearance" />}
       <FeedIconSettings />
     </div>
   )

@@ -44,16 +44,6 @@ describe("persisted settings", () => {
     }).shortcuts).toEqual(DEFAULT_SHORTCUT_SETTINGS)
   })
 
-  it("discards obsolete board shortcut preferences", () => {
-    expect(normalizePersistedSettings({
-      shortcuts: { previousBoard: "Mod+H", nextBoard: null, search: "Mod+F" },
-      version: 1,
-    }).shortcuts).toEqual({
-      ...DEFAULT_SHORTCUT_SETTINGS,
-      search: "Mod+F",
-    })
-  })
-
   it("normalizes invalid device-only fields", () => {
     expect(normalizePersistedDeviceState({
       currentBoardId: 42,
@@ -62,8 +52,12 @@ describe("persisted settings", () => {
     })).toEqual(createDefaultPersistedDeviceState())
   })
 
-  it("keeps the Integration settings tab", () => {
-    expect(normalizePersistedDeviceState({ settingsTab: "cli", version: 1 }).settingsTab).toBe("cli")
+  it.each(["appearance", "connections"])("keeps the current settings category: %s", (settingsTab) => {
+    expect(normalizePersistedDeviceState({ settingsTab, version: 1 }).settingsTab).toBe(settingsTab)
+  })
+
+  it("rejects unknown categories without losing the current Board", () => {
+    expect(normalizePersistedDeviceState({ currentBoardId: "board", settingsTab: "unknown", version: 1 })).toEqual({ currentBoardId: "board", settingsTab: "general", version: 1 })
   })
 
   it("normalizes the synchronized locale preference", () => {

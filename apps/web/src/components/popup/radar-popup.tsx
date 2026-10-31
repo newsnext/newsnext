@@ -32,7 +32,7 @@ function RadarPopupHeader({ isScanning }: RadarPopupHeaderProps): React.JSX.Elem
         <span className="truncate">{statusLabel}</span>
       </div>
       <div className="flex min-w-0 items-center gap-1">
-        <Button variant="transparent" size="sm" className="min-w-0 max-w-40 text-xs text-muted-foreground" title={browserLabel} onClick={() => void openSettings("cli")}><span className="truncate">{browserLabel}</span></Button>
+        <Button variant="transparent" size="sm" className="min-w-0 max-w-40 text-xs text-muted-foreground" title={browserLabel} onClick={() => void openSettings("connections")}><span className="truncate">{browserLabel}</span></Button>
         <Button
           variant="transparent"
           size="icon-sm"

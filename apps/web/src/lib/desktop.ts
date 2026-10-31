@@ -24,8 +24,8 @@ export function setDesktopLocale(locale: string): Promise<void> {
   return Desktop.setLocale(locale)
 }
 
-export function openDesktopSettings(): Promise<void> {
-  return Desktop.openSettings()
+export function openDesktopSettings(tab = "general"): Promise<void> {
+  return Desktop.openSettings(tab)
 }
 
 export function openDesktopExternal(url: string): Promise<void> {

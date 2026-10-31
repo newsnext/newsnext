@@ -1,0 +1,50 @@
+[
+  {
+    "id": "red",
+    "hex": "#fb2c36"
+  },
+  {
+    "id": "pink",
+    "hex": "#f6339a"
+  },
+  {
+    "id": "fuchsia",
+    "hex": "#e12afb"
+  },
+  {
+    "id": "purple",
+    "hex": "#ad46ff"
+  },
+  {
+    "id": "indigo",
+    "hex": "#615fff"
+  },
+  {
+    "id": "blue",
+    "hex": "#2b7fff"
+  },
+  {
+    "id": "cyan",
+    "hex": "#00b8db"
+  },
+  {
+    "id": "teal",
+    "hex": "#00bba7"
+  },
+  {
+    "id": "green",
+    "hex": "#00c950"
+  },
+  {
+    "id": "amber",
+    "hex": "#f99c00"
+  },
+  {
+    "id": "orange",
+    "hex": "#ff6900"
+  },
+  {
+    "id": "slate",
+    "hex": "#62748e"
+  }
+]

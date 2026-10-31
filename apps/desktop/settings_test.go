@@ -3,158 +3,127 @@ package main
 import (
 	"encoding/json"
 	"errors"
-	"image/png"
+	"newsnext/desktop/internal/protocol"
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
-
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
-	"newsnext/desktop/internal/protocol"
-	"newsnext/desktop/locales"
 )
 
-func settingsTest(t *testing.T) (*desktopApp, *ui.Tester) {
+func settingsTest(t *testing.T) *desktopApp {
 	t.Helper()
-	a := &desktopApp{zoom: 1, connection: protocol.Connection{Root: t.TempDir()}}
-	return a, ui.NewTester(a.settingsView, 560, 560)
+	return &desktopApp{zoom: 1, settingsTab: "general", connection: protocol.Connection{Root: t.TempDir()}}
 }
 
-// Zoom buttons clamp to the supported range, reset and persist the user's choice.
-func TestSettingsZoomControls(t *testing.T) {
-	a, view := settingsTest(t)
-	tx := locales.In("")
-	for range 15 {
-		if err := view.Click(tx.ZoomIn()); err != nil {
+func TestDesktopSettingsZoom(t *testing.T) {
+	old := settingsMain
+	defer func() { settingsMain = old }()
+	settingsMain = func(fn func()) { fn() }
+	a := settingsTest(t)
+	for _, value := range []float64{.5, 1.2, 2, 1} {
+		if err := a.setZoom(value); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if a.zoom != 2 {
-		t.Fatalf("zoom exceeded upper limit: %v", a.zoom)
-	}
-	for range 20 {
-		if err := view.Click(tx.ZoomOut()); err != nil {
-			t.Fatal(err)
+	for _, value := range []float64{0, 3} {
+		if err := a.setZoom(value); err != nil || a.zoom < .5 || a.zoom > 2 {
+			t.Fatal("menu zoom exceeded its bounds")
 		}
 	}
-	if a.zoom != .5 {
-		t.Fatalf("zoom exceeded lower limit: %v", a.zoom)
-	}
-	if err := view.Click(tx.Reset()); err != nil {
+	if err := a.setZoom(1); err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile(filepath.Join(a.connection.Root, "runtime", "desktop", "window.json"))
-	var stored preferences
-	if err != nil || json.Unmarshal(data, &stored) != nil || stored.Zoom != 1 || a.zoom != 1 {
-		t.Fatalf("reset was not persisted: %s, %v", data, err)
+	reopened := &desktopApp{connection: a.connection}
+	reopened.loadPreferences()
+	if reopened.zoom != 1 {
+		t.Fatal("zoom was not persisted")
+	}
+	path := filepath.Join(a.connection.Root, "runtime", "desktop", "window.json")
+	if err := os.Mkdir(path+".tmp", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.setZoom(1.5); err == nil || a.zoom != 1 {
+		t.Fatal("failed persistence did not roll back zoom")
+	}
+	data, err := os.ReadFile(path)
+	var saved preferences
+	if err != nil || json.Unmarshal(data, &saved) != nil || saved.Zoom != 1 {
+		t.Fatal("failed write replaced saved zoom")
 	}
 }
 
-// Repeated install clicks launch one operation, and a failed installation can be retried.
-func TestSettingsInstallRetry(t *testing.T) {
+func TestDesktopSettingsInstallRetry(t *testing.T) {
 	oldInstall, oldMain := installCLICommand, settingsMain
 	defer func() { installCLICommand, settingsMain = oldInstall, oldMain }()
 	callbacks := make(chan func(), 1)
-	installCLICommand = func(string, string) (string, error) { return "", errors.New("Install failed") }
 	settingsMain = func(fn func()) { callbacks <- fn }
-	a, view := settingsTest(t)
-	tx := locales.In("")
-	if err := view.Click(tx.InstallCLI()); err != nil {
-		t.Fatal(err)
-	}
-	first := <-callbacks
-	// A second invocation is rejected even when it comes from the app menu.
-	if a.installCLI() {
-		t.Fatal("duplicate installation was accepted")
-	}
-	if !a.settingsInstalling {
-		t.Fatal("installation did not enter pending state")
-	}
-	select {
-	case <-callbacks:
-		t.Fatal("duplicate installation was started")
-	default:
-	}
-	first()
-	view.Frame()
-	if a.settingsInstalling || a.settingsMessage != "Install failed" {
-		t.Fatal("installation failure was not reported")
-	}
-	installCLICommand = func(string, string) (string, error) { return "/tmp/newsnext", nil }
-	if err := view.Click(tx.InstallCLI()); err != nil {
-		t.Fatal(err)
+	installCLICommand = func(string, string) (string, error) { return "", errors.New("Install failed") }
+	a := settingsTest(t)
+	if !a.installCLI() || a.installCLI() {
+		t.Fatal("installation must run once")
 	}
 	(<-callbacks)()
-	view.Frame()
+	if a.settingsInstalling || a.settingsMessage != "Install failed" {
+		t.Fatal("failed installation was not published")
+	}
+	installCLICommand = func(string, string) (string, error) { return "/tmp/newsnext", nil }
+	if !a.installCLI() {
+		t.Fatal("retry rejected")
+	}
+	(<-callbacks)()
 	if a.settingsInstalling || a.settingsMessage != "" || a.settingsInstallPath != "/tmp/newsnext" {
-		t.Fatal("installation retry did not succeed")
+		t.Fatal("installation retry failed")
 	}
 }
 
-// Close shortcuts invoke the settings window's close operation after keyboard input.
-func TestSettingsCloseKeys(t *testing.T) {
-	oldClose := closeSettingsWindow
-	defer func() { closeSettingsWindow = oldClose }()
-	closed := 0
-	closeSettingsWindow = func(*mygo.Window) { closed++ }
-	_, view := settingsTest(t)
-	view.Key(ui.Cmd, ui.KeyW)
-	view.Key(0, ui.KeyEscape)
-	if closed != 2 {
-		t.Fatalf("close shortcuts invoked %d times", closed)
-	}
-}
-
-// Checking updates raises the App once, and no new updater opens during shutdown.
-func TestSettingsCheckUpdates(t *testing.T) {
-	oldCheck, oldFront := checkForUpdates, bringAppForward
-	defer func() { checkForUpdates, bringAppForward = oldCheck, oldFront }()
-	checks, focused := 0, 0
-	checkForUpdates = func() { checks++ }
-	bringAppForward = func() { focused++ }
-	a, view := settingsTest(t)
-	if err := view.Click(locales.In("").CheckForUpdates()); err != nil {
+func TestDesktopSettingsRequest(t *testing.T) {
+	oldMain, oldShow := settingsMain, showSettingsMainWindow
+	defer func() { settingsMain, showSettingsMainWindow = oldMain, oldShow }()
+	settingsMain = func(fn func()) { fn() }
+	shown := 0
+	showSettingsMainWindow = func(*desktopApp) { shown++ }
+	a := settingsTest(t)
+	d := &Desktop{a}
+	if err := d.OpenSettings("connections"); err != nil {
 		t.Fatal(err)
+	}
+	if shown != 1 || !a.settingsRequested || a.settingsTab != "connections" || !d.GetSettings().OpenRequested {
+		t.Fatal("menu did not request the main Web settings dialog")
+	}
+	d.SetSettingsVisible(true)
+	if a.settingsRequested || !a.settingsVisible {
+		t.Fatal("opening the dialog did not acknowledge its pending request")
+	}
+	d.SetSettingsVisible(false)
+	if a.settingsVisible {
+		t.Fatal("closing the dialog did not clear its visibility")
+	}
+	if err := d.OpenSettings("unknown"); err == nil {
+		t.Fatal("unknown settings category accepted")
 	}
 	a.quitting = true
-	if err := view.Click(locales.In("").CheckForUpdates()); err != nil {
-		t.Fatal(err)
-	}
-	if checks != 1 || focused != 1 {
-		t.Fatalf("update checks %d, focus requests %d", checks, focused)
+	a.showSettings()
+	if shown != 1 || a.settingsRequested {
+		t.Fatal("shutdown reopened settings")
 	}
 }
 
-// Render the actual native view for visual inspection without launching an App.
-func TestSettingsSnapshots(t *testing.T) {
-	directory := os.Getenv("NEWSNEXT_SETTINGS_SHOTS")
-	if directory == "" {
-		t.Skip("set NEWSNEXT_SETTINGS_SHOTS to render native settings")
-	}
-	if err := os.MkdirAll(directory, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	for _, language := range []string{"en", "zh-Hans", "zh-Hant"} {
-		for _, dark := range []bool{false, true} {
-			a, view := settingsTest(t)
-			a.updatesAvailable = true
-			view.SetLocale(language)
-			view.SetDark(dark)
-			view.Advance(time.Second)
-			name := language + "-light.png"
-			if dark {
-				name = language + "-dark.png"
-			}
-			file, err := os.Create(filepath.Join(directory, name))
-			if err != nil {
-				t.Fatal(err)
-			}
-			err = png.Encode(file, view.Image())
-			file.Close()
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
+func TestDesktopUpdateActions(t *testing.T) {
+	oldCheck, oldFront, oldSet := checkForUpdates, bringAppForward, setUpdateChecks
+	defer func() { checkForUpdates, bringAppForward, setUpdateChecks = oldCheck, oldFront, oldSet }()
+	checks, fronts := 0, 0
+	var automatic []bool
+	checkForUpdates = func() { checks++ }
+	bringAppForward = func() { fronts++ }
+	setUpdateChecks = func(value bool) { automatic = append(automatic, value) }
+	a := settingsTest(t)
+	a.updatesAvailable = true
+	a.checkUpdates()
+	a.setAutomaticUpdateChecks(true)
+	a.setAutomaticUpdateChecks(true)
+	a.quitting = true
+	a.checkUpdates()
+	a.setAutomaticUpdateChecks(false)
+	if checks != 1 || fronts != 1 || len(automatic) != 1 || !automatic[0] || a.settingsRevision != 1 {
+		t.Fatal("update actions ignored lifecycle guards")
 	}
 }

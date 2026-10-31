@@ -137,7 +137,7 @@ function LiveCardContent({ feed, target, dragHandleRef }: LiveCardProps) {
         feedErrorMessage={feedErrorMessage}
         feedLoginUrl={feedLoginUrl}
         feedRecovery={isBrowserUnavailable
-          ? <Button variant="outline" size="sm" onClick={() => void openSettings("cli")}>{t("openOptions")}</Button>
+          ? <Button variant="outline" size="sm" onClick={() => void openSettings("connections")}>{t("openOptions")}</Button>
           : undefined}
         onRefresh={() => void refetch()}
         onFlip={handleFlip}

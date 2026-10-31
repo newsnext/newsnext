@@ -11,7 +11,7 @@ type ThemeMode = "system" | "light" | "dark"
 
 export const PERSISTED_SETTINGS_VERSION = 1
 
-export type SettingsTabId = "general" | "sources" | "cli" | "shortcuts" | "permissions" | "data"
+export type SettingsTabId = "general" | "appearance" | "sources" | "connections" | "data"
 
 export interface PersistedSettings {
   appearance: {
@@ -107,10 +107,9 @@ export function normalizePersistedDeviceState(value: unknown): PersistedDeviceSt
 
 export function isSettingsTabId(value: unknown): value is SettingsTabId {
   return value === "general"
+    || value === "appearance"
     || value === "sources"
-    || value === "cli"
-    || value === "shortcuts"
-    || value === "permissions"
+    || value === "connections"
     || value === "data"
 }
 

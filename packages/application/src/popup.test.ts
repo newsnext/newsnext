@@ -2,7 +2,7 @@ import { expect, it } from "vitest"
 import { isPopupRequest, isPopupState, POPUP_REQUEST, POPUP_STATE } from "./popup"
 
 it("only accepts app navigation and rejects obsolete permission messages", () => {
-  expect(isPopupRequest({ type: POPUP_REQUEST, action: "app.open", settingsTab: "cli" })).toBe(true)
+  expect(isPopupRequest({ type: POPUP_REQUEST, action: "app.open", settingsTab: "connections" })).toBe(true)
   for (const action of ["permissions.request", "permissions.contains", "eval"]) {
     expect(isPopupRequest({ type: POPUP_REQUEST, action, request: { permissions: ["cookies"] } })).toBe(false)
   }
