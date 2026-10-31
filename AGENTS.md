@@ -41,6 +41,12 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
 - Use English in source and comments, Conventional Commits, and the current branch. Do not commit, push, add a remote, or modify wrapper submodule configuration unless requested.
 - Run lint, type checks, builds and relevant existing tests. After changing SDK exports, public types or dependencies, also run `bun run --cwd packages/sdk verify:package` to check the packed SDK outside the workspace with strict declaration checking. Only add tests for meaningful pure logic; use isolated directories/databases for integration verification.
 - The user starts development servers and the desktop App. Do not start or restart Vite, the daemon, the desktop App, or development watchers unless the user explicitly asks. Reuse existing services for verification; if a required service is unavailable, report it and provide the startup command. Never start a second user development server. Browser automation requires an explicit user request.
+- Use the Rex CLI to locate and read existing development logs. They are usually
+  in another tab (a Rex window) of the current session, sometimes split into
+  multiple panes. Use `$REX_SESSION` when available; otherwise use
+  `rex whoami --json` and `rex ls --json` to find the matching project session.
+  Inspect tab and pane IDs with `rex session inspect <session-id> --json`, then
+  read logs with `rex capture -s <session-id> -b <block-id> --trim --unwrap`.
 - Follow the copied design guidance in `docs/DESIGN_GUIDELINE.md` for UI changes.
 - Maintain development instructions here. Keep `README.md` to a short project overview, minimal startup commands, and a link to this file; do not maintain a second copy of the architecture or operational guide there.
 
