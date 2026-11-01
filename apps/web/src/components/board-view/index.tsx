@@ -99,7 +99,7 @@ export function BoardView(props: {
       setTransition(previous => keyForView(previous.active) === key && !previous.ready ? { ...previous, ready: true } : previous)
     },
   })
-  useDesktopReady(() => viewReady() && enteredViewKey() === renderedViewKey())
+  useDesktopReady(viewReady)
   const moveSearchLiveCard = async (cardId: string) => {
     try {
       await moveLiveCard({

@@ -3,7 +3,6 @@ import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progres
 import { animateElement, prefersReducedMotion } from "@newsnext/ui/lib/animate"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createEffect, createMemo, onSettled } from "solid-js"
-import { isDesktopStarting } from "@/lib/desktop"
 
 const TRANSITION_OPTIONS: KeyframeAnimationOptions = {
   duration: 480,
@@ -161,11 +160,6 @@ export function ScatterCardLayer(props: ParentProps<ScatterCardLayerProps>) {
       motionRef.current?.animations.forEach(animation => animation.cancel())
       motionRef.current = { state: currentState, animations: [] }
       completeTransition(outgoing)
-      return
-    }
-    if (!outgoing && isDesktopStarting()) {
-      motionRef.current = { state: currentState, animations: [] }
-      completeTransition(false)
       return
     }
     let motion = motionRef.current

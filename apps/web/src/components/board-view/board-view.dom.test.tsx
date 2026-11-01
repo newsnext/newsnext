@@ -4,11 +4,15 @@ import { createEffect, createMemo, createSignal, flush, onSettled, resolve, untr
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { BoardView } from "./index"
 
-const probe = vi.hoisted(() => ({ mounts: [] as string[], ready: (): boolean => true }))
+const probe = vi.hoisted(() => ({ mounts: [] as string[], ready: (): boolean => true, desktopReady: vi.fn() }))
 vi.mock("@tanstack/solid-router", () => ({ useNavigate: () => vi.fn() }))
 vi.mock("@/store/board", () => ({ moveLiveCard: vi.fn() }))
 vi.mock("@/store/settings", () => ({ shortcutSettings: () => ({ toggleNextLayer: null }) }))
-vi.mock("@/hooks/use-desktop-ready", () => ({ useDesktopReady: () => {} }))
+vi.mock("@/hooks/use-desktop-ready", () => ({
+  useDesktopReady: (ready: () => boolean) => {
+    createEffect(ready, currentReady => probe.desktopReady(currentReady))
+  },
+}))
 vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", () => ({ dropTargetForElements: () => () => {} }))
 vi.mock("@/hooks/use-board-scroll-restoration", () => ({
   useBoardScrollRestoration: (props: { contentReady: boolean, viewKey: string, onReady?: (key: string) => void }) => {
@@ -21,9 +25,9 @@ vi.mock("@/hooks/use-board-scroll-restoration", () => ({
   },
 }))
 vi.mock("@/components/nowlayer", () => ({
-  NowLayer: (props: { boardId: string }) => {
+  NowLayer: (props: { boardId: string, viewReady: boolean }) => {
     probe.mounts.push(`now:${untrack(() => props.boardId)}`)
-    return <input data-board={props.boardId} />
+    return <input data-board={props.boardId} data-view-ready={String(props.viewReady)} />
   },
 }))
 vi.mock("@/components/nextlayer", () => ({
@@ -46,6 +50,7 @@ const disposers: Array<() => void> = []
 beforeEach(() => {
   probe.mounts.length = 0
   probe.ready = () => true
+  probe.desktopReady.mockClear()
 })
 afterEach(() => {
   disposers.splice(0).forEach(dispose => dispose())
@@ -71,6 +76,20 @@ function enter(root: HTMLElement) {
   root.querySelector<HTMLButtonElement>("[data-state=active] [data-enter]")!.click()
 }
 describe("board navigation ownership", () => {
+  it("reports desktop readiness once content settles while keeping layout motion disabled until entrance completes", async () => {
+    const [ready, setReady] = createSignal(false)
+    probe.ready = ready
+    const { root } = mountBoard()
+    await settle()
+    expect(probe.desktopReady).toHaveBeenLastCalledWith(false)
+    setReady(true)
+    await settle()
+    expect(probe.desktopReady).toHaveBeenLastCalledWith(true)
+    expect(root.querySelector("input")?.getAttribute("data-view-ready")).toBe("false")
+    enter(root)
+    await settle()
+    expect(root.querySelector("input")?.getAttribute("data-view-ready")).toBe("true")
+  })
   it("keeps the departing card tree and its draft instead of remounting it for exit", async () => {
     const { root, setBoardId } = mountBoard()
     await settle()
