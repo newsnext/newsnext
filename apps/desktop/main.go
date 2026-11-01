@@ -172,7 +172,7 @@ func (a *desktopApp) showWindow() {
 	mygo.App.Dock.Show()
 	if a.window == nil {
 		titlebar := mygo.TitleBarDefault
-		if runtime.GOOS == "darwin" {
+		if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
 			titlebar = mygo.TitleBarHiddenInset
 		}
 		trusted := []string{}

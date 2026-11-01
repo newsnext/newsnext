@@ -6,11 +6,10 @@ import { Button } from "@newsnext/ui/components/button"
 import { createMemo, createSignal } from "solid-js"
 import { CardShell } from "@/components/card-shell"
 import { CardHeader, CardHeaderActionButton } from "@/components/card-shell/card-header"
-import { CardContentBackground, CardContentTransition } from "@/components/card-shell/card-refresh"
+import { CardContentBackground } from "@/components/card-shell/card-refresh"
 import { useFeedIcon } from "@/hooks/use-feed-icon"
 import { useFeedMarkScales } from "@/hooks/use-feed-mark-scales"
 import { useI18n } from "@/hooks/use-i18n"
-import { useLoadedPictures } from "@/hooks/use-loaded-pictures"
 import { PhInfoDuotone } from "../icons/ph"
 import { FeedErrorState, FeedLoginState, FeedStatusMessage, FeedStatusPattern } from "./card-feed-state"
 import { LiveCardItems } from "./card-items"
@@ -51,15 +50,12 @@ export function LiveCardFront(props: LiveCardFrontProps) {
   const feed = createMemo(() => props.feed)
   const metadata = createMemo(() => props.feed.metadata)
   const icon = useFeedIcon(() => props.feed)
-  const headerImages = useLoadedPictures(() => [icon(), metadata().badge])
   const identity = { get badge() {
     return metadata().badge
   }, get icon() {
     return icon()
   }, get collection() {
     return props.feed.feedMetadata
-  }, get loadedPictures() {
-    return headerImages.pictures
   }, get title() {
     const title = metadata().title
     return title?.length ? title : [feed().source.title]
@@ -80,7 +76,6 @@ export function LiveCardFront(props: LiveCardFrontProps) {
         desc={metadata().desc}
         home={metadata().home}
         icon={icon()}
-        onImageStatusChange={headerImages.onImageStatusChange}
         sourceTitle={feed().source.title}
         title={metadata().title}
         dragHandleRef={props.dragHandleRef}
@@ -99,11 +94,12 @@ export function LiveCardFront(props: LiveCardFrontProps) {
         <CardContentBackground isFetching={props.isContentFetching} />
         {feedStatusMessage() && !props.items.length && (<FeedStatusPattern icon={icon()} />)}
         <div ref={setScrollElement} onPointerDown={event => event.stopPropagation()} class="relative min-h-0 flex-1 overflow-y-auto px-2 py-2">
-          <CardContentTransition isFetching={props.isContentFetching}>
+          {/* Saved content is ready to read immediately; Board entrance owns its animation. */}
+          <div aria-busy={props.isContentFetching ? "true" : "false"} class="min-h-full">
             <LiveCardIdentityContext value={identity}>
               <LiveCardFrontContent items={props.items} rankingHistory={props.rankingHistory} markScale={markScale()} sourceTitle={feed().source.title} presentationType={props.feed.metadata.type} scrollElement={scrollElement()} feedErrorMessage={props.feedErrorMessage} feedLoginUrl={props.feedLoginUrl} feedRecovery={props.feedRecovery} onRefresh={props.onRefresh} canRefresh={props.canRefresh ?? true} />
             </LiveCardIdentityContext>
-          </CardContentTransition>
+          </div>
         </div>
         {feedStatusMessage() && (
           <FeedStatusMessage

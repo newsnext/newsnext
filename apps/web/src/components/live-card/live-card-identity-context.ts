@@ -4,7 +4,6 @@ import { createContext, useContext } from "solid-js"
 
 interface LiveCardIdentity extends CardIdentity {
   color: Color
-  loadedPictures?: readonly string[]
 }
 export const LiveCardIdentityContext = createContext<LiveCardIdentity | null>(null)
 export function useLiveCardIdentity(): LiveCardIdentity {

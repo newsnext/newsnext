@@ -18,8 +18,6 @@ export function createCardPresentation(options: {
   card: CardIdentity
   item?: NewsItem
   view?: "card" | "detail"
-  headerPictures?: readonly string[]
-  itemPictures?: readonly string[]
 }) {
   const facts = infoParts(options.item?.info)
   const detailEntity = (options.view ?? "card") === "detail" ? facts.find(part => part.entity) : undefined
@@ -33,20 +31,10 @@ export function createCardPresentation(options: {
   }
   const header = {
     name: feedText(headerTitle),
-    title: headerTitle,
     icon: detailEntity ? detailEntity.entity?.icon : options.card.icon,
     badge: detailEntity || options.card.badge === options.card.icon ? undefined : options.card.badge,
   }
-  const pictures = new Map<string, {
-    loaded: boolean
-    owner?: string
-  }>()
-  for (const src of [header.icon, header.badge]) {
-    if (!src)
-      continue
-    const owner = headerTitle.find(part => typeof part !== "string" && part.icon === src)
-    pictures.set(src, { loaded: (detailEntity ? options.itemPictures ?? [] : options.headerPictures ?? []).includes(src), owner: typeof owner === "object" ? feedEntityIdentity(owner) : undefined })
-  }
+  const headerPictures = [header.icon, header.badge]
   let icon: SemanticPicture | undefined
   const annotation: InformationPart[] = []
   for (const fact of facts) {
@@ -57,25 +45,15 @@ export function createCardPresentation(options: {
       continue
     if (key)
       represented.add(key)
-    let covered = false
     const picture = fact.entity?.icon
-    if (picture) {
-      let shown = pictures.get(picture)
-      if (!shown && !icon) {
-        icon = { src: picture, label: fact.text }
-        shown = { loaded: (options.itemPictures ?? []).includes(picture), owner: key }
-        pictures.set(picture, shown)
-        // The allocated image represents this exact entity even without a public identity.
-        covered = shown.loaded
-      } else if (key && shown?.owner === key) {
-        covered = shown.loaded
-      }
-    }
-    if (!covered && fact.text.trim())
+    if (picture && !headerPictures.includes(picture) && !icon)
+      icon = { src: picture, label: fact.text }
+    // Image loading must not change text, wrapping or the measured row height.
+    if (fact.text.trim())
       annotation.push(fact)
   }
   const thumbnail = options.item?.content?.thumbnail
-  if (!icon && thumbnail && !pictures.has(thumbnail))
+  if (!icon && thumbnail && !headerPictures.includes(thumbnail))
     icon = { src: thumbnail }
   return {
     header,

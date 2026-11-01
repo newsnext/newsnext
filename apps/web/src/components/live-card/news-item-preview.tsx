@@ -1,5 +1,4 @@
-import type { ComponentProps, JSX } from "@solidjs/web"
-import type { createCardPresentation } from "@/lib/card-presentation"
+import type { JSX } from "@solidjs/web"
 import type { RankingHistoryData } from "@/lib/ranking-history"
 import type { NewsItem } from "@/typings/feed"
 import { feedText } from "@newsnext/sdk/models"
@@ -14,11 +13,11 @@ import { createMemo, createSignal, For, Show } from "solid-js"
 import { FeedIcon } from "@/components/card-shell/feed-icon"
 import { useHotkeys } from "@/hooks/use-hotkeys"
 import { useI18n } from "@/hooks/use-i18n"
+import { createCardPresentation } from "@/lib/card-presentation"
 import { useLiveCardIdentity } from "./live-card-identity-context"
 import { getTitleStartRect } from "./news-item-animation"
 import { NewsItemAnnotation } from "./news-item-annotation"
 import { RankingHistory } from "./ranking-history"
-import { useNewsItemPresentation } from "./use-news-item-presentation"
 import { ZoomablePicture } from "./zoomable-picture"
 
 interface NewsItemPreviewProps {
@@ -38,7 +37,7 @@ function getPictures(item: Pick<NewsItem, "content">): string[] {
 function getNextPictureIndex(index: number, offset: number, count: number): number {
   return (Math.min(index, count - 1) + offset + count) % count
 }
-interface NewsItemPreviewIdentityProps extends Pick<ComponentProps<typeof FeedIcon>, "onImageStatusChange"> {
+interface NewsItemPreviewIdentityProps {
   centered: boolean
   presentation: ReturnType<typeof createCardPresentation>["header"]
 }
@@ -46,7 +45,7 @@ function NewsItemPreviewIdentity(props: NewsItemPreviewIdentityProps): JSX.Eleme
   const identity = useLiveCardIdentity()
   return (
     <div class={cn("flex w-full items-center gap-2.5", props.centered && "mx-auto max-w-3xl")}>
-      <FeedIcon color={identity.color} badge={props.presentation.badge} icon={props.presentation.icon} size="default" title={props.presentation.name} onImageStatusChange={props.onImageStatusChange} />
+      <FeedIcon color={identity.color} badge={props.presentation.badge} icon={props.presentation.icon} size="default" title={props.presentation.name} />
       <span class="min-w-0 truncate text-base font-medium">
         {props.presentation.name}
       </span>
@@ -209,13 +208,13 @@ interface NewsItemPreviewDialogProps {
 export function NewsItemPreviewDialog(props: NewsItemPreviewDialogProps): JSX.Element {
   const i18n = useI18n()
   const identity = useLiveCardIdentity()
-  const presentation = useNewsItemPresentation(() => props.item, () => identity, "detail")
+  const presentation = createMemo(() => createCardPresentation({ item: props.item, card: identity, view: "detail" }))
   const previewTitleRef = { current: null as HTMLHeadingElement | null }
   const originalLinkRef = { current: null as HTMLAnchorElement | null }
   const [dialogElement, setDialogElement] = createSignal<HTMLDivElement | null>(null)
-  const pictures = createMemo(() => getPictures(presentation))
+  const pictures = createMemo(() => getPictures(presentation()))
   const hasMedia = createMemo(() => pictures().length > 0)
-  const hasBody = createMemo(() => Boolean(presentation.content?.markdown || presentation.content?.text))
+  const hasBody = createMemo(() => Boolean(presentation().content?.markdown || presentation().content?.text))
   const changePicture = (offset: number): void => {
     props.onIndexChange(getNextPictureIndex(props.index, offset, pictures().length))
   }
@@ -270,7 +269,7 @@ export function NewsItemPreviewDialog(props: NewsItemPreviewDialogProps): JSX.El
           )}
           <section class={cn("flex min-h-0 flex-col select-text", hasMedia() && "border-t border-border/60 lg:border-t-0 lg:border-l")}>
             <header class="flex h-18 shrink-0 items-center px-6">
-              <NewsItemPreviewIdentity centered={!hasMedia()} presentation={presentation.header} onImageStatusChange={presentation.onHeaderImageStatusChange} />
+              <NewsItemPreviewIdentity centered={!hasMedia()} presentation={presentation().header} />
             </header>
             <article ref={overlayScrollbarsRef()} class="min-h-0 flex-1 overflow-y-auto px-6 pb-10">
               <div class={cn(!hasMedia() && "mx-auto w-full max-w-3xl")}>
@@ -280,20 +279,20 @@ export function NewsItemPreviewDialog(props: NewsItemPreviewDialogProps): JSX.El
                   }}
                   class="text-lg text-justify"
                 >
-                  {presentation.title}
+                  {presentation().title}
                 </DialogTitle>
                 {props.currentPosition !== undefined && <RankingHistory history={props.rankingHistory} currentPosition={props.currentPosition} />}
                 {hasBody() && (
                   <div class="mt-4 text-justify text-[16px] text-foreground/90">
-                    {presentation.content?.markdown
-                      ? <Markdown markdown={presentation.content!.markdown!} />
-                      : <p class="whitespace-pre-wrap wrap-break-word">{presentation.content?.text}</p>}
+                    {presentation().content?.markdown
+                      ? <Markdown markdown={presentation().content!.markdown!} />
+                      : <p class="whitespace-pre-wrap wrap-break-word">{presentation().content?.text}</p>}
                   </div>
                 )}
               </div>
             </article>
             <footer class="flex min-h-16 shrink-0 items-center justify-between gap-4 border-t border-border/60 py-4 pr-4 pl-6">
-              <NewsItemAnnotation mark={presentation.mark} stats={presentation.stats} annotation={presentation.annotation} icon={presentation.icon} onImageStatusChange={presentation.onImageStatusChange} annotationSuffix={props.annotationSuffix} markScale={props.markScale} truncate={false} size="large" class="min-w-0 flex-1 flex-wrap gap-2 text-foreground" />
+              <NewsItemAnnotation mark={presentation().mark} stats={presentation().stats} annotation={presentation().annotation} icon={presentation().icon} annotationSuffix={props.annotationSuffix} markScale={props.markScale} truncate={false} size="large" class="min-w-0 flex-1 flex-wrap gap-2 text-foreground" />
               <div class="ml-auto flex shrink-0 items-center gap-1">
                 {(props.onPreviousItem || props.onNextItem) && (
                   <>

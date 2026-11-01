@@ -39,6 +39,9 @@ Chromium; browser results do not establish native playback behavior.
 - Use keyed `For` for replacement/reordered records. Read keyed item accessors in
   JSX or memos. Virtual rows preserve DOM identity by item key, including focus.
   Pass the committed scroll element, and measure against the real container.
+- Deliver virtual-list resize updates through animation frames. Writing row
+  positions and list height inside ResizeObserver delivery can feed WebKit's
+  resize loop and defer notifications to later paints.
 - The shared minute clock only changes at a minute boundary. Subscribe in leaf
   text components; focus/visibility events within a minute must not invalidate
   every timeline.
@@ -47,6 +50,16 @@ Chromium; browser results do not establish native playback behavior.
 - Board cards observe resting list slots for viewport deferral. Animated entrance
   positions must not delay content mounting. Hidden details and preview dialogs
   mount on first use and retain their scope for the content's lifetime.
+- LiveCard snapshots appear at full opacity as soon as they arrive. Board
+  entrance already animates the card; do not add a second content fade that
+  delays readable news while WebKit is compositing the entrance.
+- Mounted card headers and virtualized news rows load their small inline images
+  eagerly. Their owners already defer mounting; browser image lazy loading adds
+  another visibility-dependent wait during card entrance. Full preview pictures
+  and unbounded icon lists retain lazy loading.
+- Inline images reserve both dimensions before loading and contain their pixels
+  within that slot. Entity labels and information allocation do not depend on
+  image load events; network completion must not rewrap titles or resize rows.
 - Custom Widget iframe identity changes on a view revision, while geometry/data
   changes retain the frame. Host messages capture a complete reactive payload;
   custom content remains sandboxed and never receives native session credentials.

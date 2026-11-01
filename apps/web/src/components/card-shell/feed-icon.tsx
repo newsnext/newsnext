@@ -13,15 +13,15 @@ interface FeedIconProps {
   class?: string
   color?: Color
   icon?: string
+  loading?: "eager" | "lazy"
   size?: "default" | "xs" | "sm"
   title: string
-  onImageStatusChange?: (source: string, loaded: boolean) => void
 }
 function FeedIconImage(props: {
   icon: string
   alt: string
   fallback: JSX.Element
-  onImageStatusChange?: FeedIconProps["onImageStatusChange"]
+  loading?: FeedIconProps["loading"]
 }): JSX.Element {
   const source = createMemo(() => props.icon)
   const [failed, setFailed] = createSignal(() => {
@@ -37,9 +37,8 @@ function FeedIconImage(props: {
               class="aspect-square size-full rounded-[inherit] object-cover"
               src={props.icon}
               alt={props.alt}
-              onLoad={() => props.onImageStatusChange?.(props.icon, true)}
+              loading={props.loading}
               onError={() => {
-                props.onImageStatusChange?.(props.icon, false)
                 setFailed(true)
               }}
             />
@@ -58,11 +57,11 @@ export function FeedIcon(props: FeedIconProps): JSX.Element {
   return (
     <Avatar class={cn("rounded-full after:rounded-full after:border-0", props.color, props.class)} size={props.size ?? "xs"}>
       {props.icon
-        ? <FeedIconImage icon={props.icon} alt={alt()} fallback={fallback()} onImageStatusChange={props.onImageStatusChange} />
+        ? <FeedIconImage icon={props.icon} alt={alt()} fallback={fallback()} loading={props.loading} />
         : fallback()}
       {props.badge && (
         <AvatarBadge class="-right-0.5 -bottom-0.5 overflow-hidden bg-transparent drop-shadow-[0_1px_1px_rgba(0,0,0,0.6)] ring-0">
-          <FeedIconImage icon={props.badge} alt={i18n.t("feedBadgeAlt", { title: props.title })} fallback={null} onImageStatusChange={props.onImageStatusChange} />
+          <FeedIconImage icon={props.badge} alt={i18n.t("feedBadgeAlt", { title: props.title })} fallback={null} loading={props.loading} />
         </AvatarBadge>
       )}
     </Avatar>

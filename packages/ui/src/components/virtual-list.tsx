@@ -68,6 +68,9 @@ export function VirtualList<T>(props: VirtualListProps<T>) {
       scrollToFn: elementScroll,
       observeElementRect,
       observeElementOffset,
+      // Resize notifications can update row positions and the list height.
+      // Apply them on a frame boundary instead of feeding WebKit's resize loop.
+      useAnimationFrameWithResizeObserver: true,
       onChange: (instance) => {
         setRows(instance.getVirtualItems())
         setHeight(instance.getTotalSize())

@@ -7,13 +7,13 @@ import { cn } from "@newsnext/ui/lib/utils"
 import { createEffect, createMemo, createSignal, deep, onSettled, untrack, useContext } from "solid-js"
 import { useI18n } from "@/hooks/use-i18n"
 import { RelativeTime } from "@/hooks/useRelativeTime"
+import { createCardPresentation } from "@/lib/card-presentation"
 import { fetchRankingHistory } from "@/lib/ranking-history"
 import { shortcutSettings as storeShortcutSettings } from "@/store/settings"
 import { LiveCardIdentityContext } from "./live-card-identity-context"
 import { animateNewsItemReturn } from "./news-item-animation"
 import { NewsItemAnnotation, SemanticImage } from "./news-item-annotation"
 import { NewsItemPreview, NewsItemPreviewDialog } from "./news-item-preview"
-import { useNewsItemPresentation } from "./use-news-item-presentation"
 
 interface NewsItemLinkProps {
   item: NewsItem
@@ -175,14 +175,14 @@ interface NewsItemSummaryProps {
 }
 export function NewsItemSummary(props: NewsItemSummaryProps) {
   const identity = useContext(LiveCardIdentityContext)
-  const presentation = useNewsItemPresentation(() => props.item, () => identity ?? { title: [] })
+  const presentation = createMemo(() => createCardPresentation({ item: props.item, card: identity ?? { title: [] } }))
   return (
     <span data-news-item-content class={cn("min-w-0 flex-1 leading-none line-clamp-3", props.class)}>
-      {presentation.icon && (<SemanticImage picture={presentation.icon} onImageStatusChange={presentation.onImageStatusChange} class="mr-1 rounded" />)}
+      {presentation().icon && (<SemanticImage picture={presentation().icon!} class="mr-1 rounded" />)}
       <span data-news-item-title class="mr-1 text-base align-middle">
-        {presentation.title}
+        {presentation().title}
       </span>
-      <NewsItemAnnotation mark={presentation.mark} stats={presentation.stats} annotation={presentation.annotation} annotationSuffix={props.annotationSuffix} markScale={props.markScale} />
+      <NewsItemAnnotation mark={presentation().mark} stats={presentation().stats} annotation={presentation().annotation} annotationSuffix={props.annotationSuffix} markScale={props.markScale} />
     </span>
   )
 }

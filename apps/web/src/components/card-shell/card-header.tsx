@@ -9,7 +9,7 @@ import { useI18n } from "@/hooks/use-i18n"
 import { createCardPresentation } from "@/lib/card-presentation"
 
 export type CardDragHandleRef = (node: HTMLDivElement | null) => void
-interface CardHeaderProps extends Pick<ComponentProps<typeof FeedIcon>, "onImageStatusChange"> {
+interface CardHeaderProps {
   avatarSeed?: string
   badge?: string
   desc?: string
@@ -59,7 +59,7 @@ export function CardHeader(props: CardHeaderProps): JSX.Element {
     >
       <div class="ml-1 flex min-w-0 flex-1 items-center gap-2.5">
         <Button data-card-drag-excluded type="button" variant="transparent" size="icon-sm" class="shrink-0 cursor-auto rounded-full transition-transform hover:scale-105" title={props.sourceTitle} onClick={props.home ? () => window.open(props.home, "_blank") : undefined}>
-          <FeedIcon avatarSeed={props.avatarSeed ?? props.sourceTitle} badge={presentation().header.badge} icon={presentation().header.icon} size="default" title={presentation().header.name} onImageStatusChange={props.onImageStatusChange} />
+          <FeedIcon avatarSeed={props.avatarSeed ?? props.sourceTitle} badge={presentation().header.badge} icon={presentation().header.icon} loading="eager" size="default" title={presentation().header.name} />
         </Button>
         <span title={props.desc} class="min-w-0 flex-1 truncate text-base font-bold">{presentation().header.name}</span>
       </div>

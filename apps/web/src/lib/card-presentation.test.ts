@@ -9,11 +9,10 @@ const item: NewsItem = { title: ["Post"], url: "/post", info: { contributor: ali
 const card = { title: ["Latest"], icon: "/platform" }
 
 describe("role-independent information allocation", () => {
-  it("keeps readable entity names until their own image loads", () => {
-    expect(informationText(createCardPresentation({ card, item }).annotation)).toBe("Alice · Tech")
-    const plan = createCardPresentation({ card, item, itemPictures: ["/alice", "/tech"] })
+  it("keeps readable entity names alongside their images", () => {
+    const plan = createCardPresentation({ card, item })
     expect(plan.icon?.src).toBe("/alice")
-    expect(informationText(plan.annotation)).toBe("Tech")
+    expect(informationText(plan.annotation)).toBe("Alice · Tech")
     expect(item.info?.contributor).toEqual(alice)
   })
   it("omits the metadata entity regardless of the relationship key or displayed name", () => {
@@ -23,20 +22,20 @@ describe("role-independent information allocation", () => {
   })
   it("never establishes identity from equal names or a shared placeholder", () => {
     const other = { id: "test:user:bob", name: "Alice", icon: "/alice" }
-    const plan = createCardPresentation({ card: { ...card, badge: "/alice", title: [other] }, item, headerPictures: ["/alice"] })
+    const plan = createCardPresentation({ card: { ...card, badge: "/alice", title: [other] }, item })
     expect(informationText(plan.annotation)).toBe("Alice · Tech")
   })
   it("deduplicates equal pictures without claiming that the platform represents an entity", () => {
-    const plan = createCardPresentation({ card: { ...card, icon: "/alice", badge: "/alice" }, item, headerPictures: ["/alice"] })
+    const plan = createCardPresentation({ card: { ...card, icon: "/alice", badge: "/alice" }, item })
     expect(plan.header.badge).toBeUndefined()
     expect(plan.icon?.src).toBe("/tech")
     expect(informationText(plan.annotation)).toBe("Alice · Tech")
   })
   it("supports multiple artists without conflating an album and a playlist sharing a cover", () => {
     const song: NewsItem = { title: ["Song"], url: "/song", info: { artists: [alice, { id: "test:user:bob", name: "Bob" }], album: { id: "test:album:1", name: "Album", icon: "/cover" }, duration: "03:42" } }
-    const plan = createCardPresentation({ card: { badge: "/cover", title: [{ id: "test:playlist:1", name: "Playlist", icon: "/cover" }] }, item: song, headerPictures: ["/cover"], itemPictures: ["/alice"] })
+    const plan = createCardPresentation({ card: { badge: "/cover", title: [{ id: "test:playlist:1", name: "Playlist", icon: "/cover" }] }, item: song })
     expect(plan.icon?.src).toBe("/alice")
-    expect(informationText(plan.annotation)).toBe("Bob · Album · 03:42")
+    expect(informationText(plan.annotation)).toBe("Alice · Bob · Album · 03:42")
   })
   it("deduplicates one entity across relationship groups and retains unidentified entities", () => {
     const plan = createCardPresentation({ card, item: { ...item, info: { contributors: [alice, alice, { name: "Unknown" }, { name: "Unknown" }] } } })

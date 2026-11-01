@@ -37,8 +37,10 @@ Tailwind utilities. Values here are normative; code comments point back here.
   loader without hidden DOM images. Consumer fallbacks run only after both
   the original remote image and its proxy fail.
 - News item summaries fill the remaining row width and may shrink below their
-  intrinsic content width. Keep icon and mark widths proportional to their
-  images; short titles and marks must not wrap while row space is available.
+  intrinsic content width. Reserve fixed square slots for inline icons and marks
+  before requests start; contain each image within its slot without changing its
+  aspect ratio. Loading, success and failure keep the same inline geometry.
+  Short titles and marks must not wrap while row space is available.
 - Mark size calibration reads image pixels through the daemon image proxy so
   transparent padding can be measured under the app's CSP and across origins.
 - Daemon image requests do not require extension request rules. Compatible
@@ -59,7 +61,10 @@ Tailwind utilities. Values here are normative; code comments point back here.
   Mark the header's existing top padding as a mygo drag region without adding
   height. Restrict the top-level window to the trusted bundled UI or development
   origin; custom Insight documents remain sandboxed without native bindings.
-- Windows and Linux keep the default system title bar and window controls.
+- Windows also uses an inset title bar with native minimize, maximize and close
+  buttons over the shared page. Keep title text and the menu bar out of the page;
+  native menu shortcuts remain active, and Alt/F10 opens the menus as a popup.
+  Linux keeps its default system title bar and window controls.
   Settings use the shared Solid dialog in the main window, opened from the native
   application menu and the standard platform modifier + comma shortcut. Internal
   shortcut navigation stays in the same window. External links open in the
@@ -154,10 +159,11 @@ Tailwind utilities. Values here are normative; code comments point back here.
   entity, independently of the enclosing card; keep the item title in the article.
 - Match entities by explicit namespaced ID, or URL when ID is absent. Names and
   pictures never establish identity. Without reliable identity retain the fact.
-- An entity's loaded image replaces only its own annotation label. Loading/failed
-  images retain text. Deduplicate identical picture URLs without hiding names of
-  different entities sharing a cover or placeholder. Scalar values are independent
-  of entity images. Never duplicate an entity image in body pictures for placement.
+- Entity annotation labels stay visible alongside their images. Image loading,
+  success and failure never add or remove text or change row wrapping. Deduplicate
+  identical picture URLs without hiding names of different entities sharing a
+  cover or placeholder. Scalar values are independent of entity images. Never
+  duplicate an entity image in body pictures for placement.
 - Explicit personal title/image overrides do not claim entity identity or modify
   automatic collection facts. Resetting overrides restores automatic values.
 

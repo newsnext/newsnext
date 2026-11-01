@@ -42,6 +42,7 @@ func (b *backend) start(ctx context.Context, resources string) (protocol.Connect
 		binary += ".exe"
 	}
 	b.cmd = exec.Command(filepath.Join(resources, "bin", binary), filepath.Join(resources, "app", "daemon", "desktop-host.js"))
+	configureBackendProcess(b.cmd)
 	b.cmd.Dir = resources
 	b.cmd.Env = os.Environ()
 	b.cmd.Stderr = os.Stderr
