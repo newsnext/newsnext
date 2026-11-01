@@ -1,7 +1,11 @@
-import type { createJSONStorage } from "jotai/vanilla/utils"
 import { getDaemonBackend } from "@/lib/daemon"
 
-type SyncStorage<Value> = ReturnType<typeof createJSONStorage<Value>>
+interface SyncStorage<Value> {
+  getItem: () => Value
+  setItem: (key: string, value: Value) => void
+  removeItem: () => void
+  subscribe: (key: string, callback: (value: Value) => void) => () => void
+}
 interface StorageOptions<Value> {
   key: string
   normalize: (value: unknown) => Value

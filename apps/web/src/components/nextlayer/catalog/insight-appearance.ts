@@ -1,5 +1,4 @@
 import type { Color } from "@newsnext/shared/types"
-
 /**
  * Appearance snapshot for a removed Insight definition: title/color only, so
  * the error placeholder keeps its identity instead of disappearing. Snapshot
@@ -11,20 +10,17 @@ export interface InsightAppearanceSnapshot {
   title: string
   updatedAt: number
 }
-
 const STORAGE_KEY = "newsnext.insight-appearance-snapshots.v1"
 const MAX_ENTRIES = 200
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
-
 function isColor(value: unknown): value is Color {
   return typeof value === "string" && value.length > 0
 }
-
 function isSnapshot(value: unknown): value is InsightAppearanceSnapshot {
-  if (!isRecord(value)) return false
+  if (!isRecord(value))
+    return false
   const candidate = value
   return typeof candidate.id === "string"
     && candidate.id.length > 0
@@ -33,11 +29,13 @@ function isSnapshot(value: unknown): value is InsightAppearanceSnapshot {
     && isColor(candidate.color)
     && typeof candidate.updatedAt === "number"
 }
-
-export function rememberInsightAppearances(
-  manifests: readonly { color: Color, id: string, title: string }[],
-): void {
-  if (manifests.length === 0) return
+export function rememberInsightAppearances(manifests: readonly {
+  color: Color
+  id: string
+  title: string
+}[]): void {
+  if (manifests.length === 0)
+    return
   try {
     const record = readInsightAppearanceSnapshots()
     const now = Date.now()
@@ -55,13 +53,16 @@ export function rememberInsightAppearances(
     // Appearance cache must never break rendering.
   }
 }
-
 export function readInsightAppearanceSnapshots(): Record<string, InsightAppearanceSnapshot> {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     const parsed: unknown = raw ? JSON.parse(raw) : {}
-    if (!isRecord(parsed)) return {}
-    return Object.fromEntries(Object.entries(parsed).filter((entry): entry is [string, InsightAppearanceSnapshot] => isSnapshot(entry[1])))
+    if (!isRecord(parsed))
+      return {}
+    return Object.fromEntries(Object.entries(parsed).filter((entry): entry is [
+      string,
+      InsightAppearanceSnapshot,
+    ] => isSnapshot(entry[1])))
   } catch {
     return {}
   }

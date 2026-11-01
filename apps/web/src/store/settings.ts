@@ -1,124 +1,72 @@
 import type { LocalePreference } from "@newsnext/application/i18n/locale"
 import type { FeedIconSettings } from "@/lib/feed"
-import type {
-  PersistedDeviceState,
-  PersistedSettings,
-  SettingsTabId,
-  ShortcutSettings,
-} from "@/lib/settings"
+import type { PersistedDeviceState, PersistedSettings, SettingsTabId, ShortcutSettings } from "@/lib/settings"
 import type { ThemeMode } from "@/lib/utils/swith-theme"
 import { diffSettings } from "@newsnext/application/settings/settings-patch"
-import { atom } from "jotai"
-import { atomWithStorage } from "jotai/utils"
-import { createDefaultPersistedDeviceState, normalizePersistedDeviceState } from "@/lib/settings"
-import { applicationStateAtom, daemonState } from "./daemon-state"
+import { createStore, reconcile, snapshot, untrack } from "solid-js"
+import { normalizePersistedDeviceState } from "@/lib/settings"
+import { applicationState, daemonState } from "./daemon-state"
 import { createLocalStorage } from "./local-storage"
 
-type SettingsValueUpdate<Value> = Value | ((current: Value) => Value)
-
+type ValueUpdate<T> = T | ((current: T) => T)
 const deviceStateKey = "newsnext-device-state"
-const deviceStateStorage = createLocalStorage({
-  key: deviceStateKey,
-  normalize: normalizePersistedDeviceState,
+const storage = createLocalStorage({ key: deviceStateKey, normalize: normalizePersistedDeviceState })
+const [state, setState] = createStore({ device: storage.getItem(), saveError: false })
+export const settingsSaveError = () => state.saveError
+export const persistedSettings = () => applicationState().settings
+export const persistedDeviceState = () => state.device
+export async function setPersistedSettings(next: PersistedSettings): Promise<boolean> {
+  const patch = diffSettings(persistedSettings(), next)
+  setState((draft) => {
+    draft.saveError = false
+  })
+  try {
+    await daemonState.patchSettings(patch)
+    return true
+  } catch {
+    setState((draft) => {
+      draft.saveError = true
+    })
+    return false
+  }
+}
+export function setPersistedDeviceState(next: PersistedDeviceState): void {
+  storage.setItem(deviceStateKey, next)
+  setState((draft) => {
+    reconcile(next)(draft.device)
+  })
+}
+storage.subscribe(deviceStateKey, (next) => {
+  setState((draft) => {
+    reconcile(next)(draft.device)
+  })
 })
-
-export const settingsSaveErrorAtom = atom(false)
-
-export const persistedSettingsAtom = atom(
-  get => get(applicationStateAtom).settings,
-  async (get, set, next: PersistedSettings): Promise<boolean> => {
-    const patch = diffSettings(get(applicationStateAtom).settings, next)
-    set(settingsSaveErrorAtom, false)
-    try {
-      await daemonState.patchSettings(patch)
-      return true
-    } catch {
-      set(settingsSaveErrorAtom, true)
-      return false
-    }
-  },
-)
-
-export const persistedDeviceStateAtom = atomWithStorage<PersistedDeviceState>(
-  deviceStateKey,
-  createDefaultPersistedDeviceState(),
-  deviceStateStorage,
-  { getOnInit: true },
-)
-
-export const themeModeAtom = atom(
-  get => get(persistedSettingsAtom).appearance.themeMode,
-  (get, set, themeMode: ThemeMode) => {
-    const settings = get(persistedSettingsAtom)
-    set(persistedSettingsAtom, {
-      ...settings,
-      appearance: { ...settings.appearance, themeMode },
-    })
-  },
-)
-
-export const defaultBoardIdAtom = atom(
-  get => get(persistedSettingsAtom).general.defaultBoardId,
-  (get, set, update: SettingsValueUpdate<string | null>) => {
-    const settings = get(persistedSettingsAtom)
-    const defaultBoardId = typeof update === "function"
-      ? update(settings.general.defaultBoardId)
-      : update
-    set(persistedSettingsAtom, {
-      ...settings,
-      general: { ...settings.general, defaultBoardId },
-    })
-  },
-)
-
-export const feedIconSettingsAtom = atom(
-  get => get(persistedSettingsAtom).general.feedIcon,
-  (get, set, feedIcon: FeedIconSettings) => {
-    const settings = get(persistedSettingsAtom)
-    set(persistedSettingsAtom, {
-      ...settings,
-      general: { ...settings.general, feedIcon },
-    })
-  },
-)
-
-export const shortcutSettingsAtom = atom(
-  get => get(persistedSettingsAtom).shortcuts,
-  (get, set, update: SettingsValueUpdate<ShortcutSettings>) => {
-    const settings = get(persistedSettingsAtom)
-    const shortcuts = typeof update === "function"
-      ? update(settings.shortcuts)
-      : update
-    set(persistedSettingsAtom, { ...settings, shortcuts })
-  },
-)
-
-export const currentBoardIdAtom = atom(
-  get => get(persistedDeviceStateAtom).currentBoardId,
-  (get, set, update: SettingsValueUpdate<string>) => {
-    const state = get(persistedDeviceStateAtom)
-    const currentBoardId = typeof update === "function"
-      ? update(state.currentBoardId)
-      : update
-    set(persistedDeviceStateAtom, { ...state, currentBoardId })
-  },
-)
-
-export const localePreferenceAtom = atom(
-  get => get(persistedSettingsAtom).appearance.localePreference,
-  (get, set, localePreference: LocalePreference) => {
-    const settings = get(persistedSettingsAtom)
-    set(persistedSettingsAtom, {
-      ...settings,
-      appearance: { ...settings.appearance, localePreference },
-    })
-  },
-)
-
-export const settingsTabAtom = atom(
-  get => get(persistedDeviceStateAtom).settingsTab,
-  (get, set, settingsTab: SettingsTabId) => {
-    const state = get(persistedDeviceStateAtom)
-    set(persistedDeviceStateAtom, { ...state, settingsTab })
-  },
-)
+function updateSettings(update: (draft: PersistedSettings) => PersistedSettings): Promise<boolean> {
+  return setPersistedSettings(update(untrack(persistedSettings)))
+}
+export const themeMode = () => persistedSettings().appearance.themeMode
+export const setThemeMode = (value: ThemeMode) => updateSettings(s => ({ ...s, appearance: { ...s.appearance, themeMode: value } }))
+export const localePreference = () => persistedSettings().appearance.localePreference
+export const setLocalePreference = (value: LocalePreference) => updateSettings(s => ({ ...s, appearance: { ...s.appearance, localePreference: value } }))
+export const defaultBoardId = () => persistedSettings().general.defaultBoardId
+export const setDefaultBoardId = (update: ValueUpdate<string | null>) => updateSettings(s => ({ ...s, general: { ...s.general, defaultBoardId: typeof update === "function" ? update(s.general.defaultBoardId) : update } }))
+export const feedIconSettings = () => persistedSettings().general.feedIcon
+export const setFeedIconSettings = (value: FeedIconSettings) => updateSettings(s => ({ ...s, general: { ...s.general, feedIcon: value } }))
+export const shortcutSettings = () => persistedSettings().shortcuts
+export const setShortcutSettings = (update: ValueUpdate<ShortcutSettings>) => updateSettings(s => ({ ...s, shortcuts: typeof update === "function" ? update(s.shortcuts) : update }))
+export const currentBoardId = () => state.device.currentBoardId
+export function setCurrentBoardId(update: ValueUpdate<string>): void {
+  setState((draft) => {
+    const next = { ...snapshot(draft.device), currentBoardId: typeof update === "function" ? update(draft.device.currentBoardId) : update }
+    storage.setItem(deviceStateKey, next)
+    reconcile(next)(draft.device)
+  })
+}
+export const settingsTab = () => state.device.settingsTab
+export function setSettingsTab(value: SettingsTabId): void {
+  setState((draft) => {
+    const next = { ...snapshot(draft.device), settingsTab: value }
+    storage.setItem(deviceStateKey, next)
+    reconcile(next)(draft.device)
+  })
+}

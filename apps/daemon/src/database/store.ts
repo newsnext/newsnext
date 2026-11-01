@@ -48,7 +48,7 @@ export class DatabaseStore {
       const pathCache = cachePath(path)
       if (existsSync(pathCache) || !options.readonly) {
         cache = await connect(pathCache, options.readonly)
-        if (!options.readonly) cache.client.exec("CREATE TABLE IF NOT EXISTS cache_entries (namespace TEXT NOT NULL, key TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER, value_json TEXT NOT NULL, PRIMARY KEY(namespace,key)); CREATE INDEX IF NOT EXISTS cache_expiration ON cache_entries(expires_at);")
+        if (!options.readonly) cache.client.run("CREATE TABLE IF NOT EXISTS cache_entries (namespace TEXT NOT NULL, key TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER, value_json TEXT NOT NULL, PRIMARY KEY(namespace,key)); CREATE INDEX IF NOT EXISTS cache_expiration ON cache_entries(expires_at);")
       }
       return new DatabaseStore(history, cache, options.readonly ?? false, writer)
     } catch (error) {

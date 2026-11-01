@@ -1,31 +1,28 @@
+import type { Accessor } from "solid-js"
 import type { NewsItem } from "@/typings/feed"
-import { useEffect, useState } from "react"
+import { createEffect, createMemo, createSignal } from "solid-js"
 import { getSemanticImageScale } from "@/lib/feed/normalize-semantic-image"
 
 interface FeedMarkScaleGroup {
   items: readonly NewsItem[]
   feedKey: string
 }
-
 const EMPTY_SCALES = new Map<string, number>()
-
-export function useFeedMarkScales(
-  groups: readonly FeedMarkScaleGroup[],
-): ReadonlyMap<string, number> {
-  const [state, setState] = useState<{
-    groups: readonly FeedMarkScaleGroup[]
+export function useFeedMarkScales(groups: Accessor<readonly FeedMarkScaleGroup[]>): Accessor<ReadonlyMap<string, number>> {
+  const targets = createMemo(() => groups().flatMap((group) => {
+    const src = group.items.find(item => item.mark)?.mark?.src
+    return src ? [{ feedKey: group.feedKey, src }] : []
+  }), { equals: (previous, next) => previous.length === next.length && previous.every((target, index) => target.feedKey === next[index]!.feedKey && target.src === next[index]!.src) })
+  const key = createMemo(() => JSON.stringify(targets()))
+  const [state, setState] = createSignal<{
+    key: string
     scales: ReadonlyMap<string, number>
   }>()
-
-  useEffect(() => {
-    const targets = groups.flatMap(({ items, feedKey }) => {
-      const src = items.find(item => item.mark)?.mark?.src
-      return src ? [{ feedKey, src }] : []
-    })
-    if (targets.length === 0) return
-
+  createEffect(() => ({ targets: targets(), key: key() }), ({ targets, key }) => {
+    if (!targets.length)
+      return
     let active = true
-    Promise.all(targets.map(async ({ feedKey, src }) => {
+    void Promise.all(targets.map(async ({ feedKey, src }) => {
       try {
         const scale = await getSemanticImageScale(src, feedKey)
         return scale ? [feedKey, scale] as const : undefined
@@ -33,17 +30,12 @@ export function useFeedMarkScales(
         return undefined
       }
     })).then((entries) => {
-      if (!active) return
-      setState({
-        groups,
-        scales: new Map(entries.filter(entry => entry !== undefined)),
-      })
+      if (active)
+        setState({ key, scales: new Map(entries.filter(entry => entry !== undefined)) })
     })
-
     return () => {
       active = false
     }
-  }, [groups])
-
-  return state?.groups === groups ? state.scales : EMPTY_SCALES
+  })
+  return createMemo(() => state()?.key === key() ? state()!.scales : EMPTY_SCALES)
 }

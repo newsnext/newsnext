@@ -1,31 +1,18 @@
-import { Switch as SwitchPrimitive } from "@base-ui/react/switch"
+import type { ComponentProps } from "@solidjs/web"
+import * as Primitive from "@newsnext/primitives/switch"
+import { omit } from "solid-js"
+import { tv } from "tailwind-variants"
+import { cn } from "../lib/utils"
 
-import { cn } from "@newsnext/ui/lib/utils"
-
-function Switch({
-  className,
-  size = "default",
-  ...props
-}: SwitchPrimitive.Root.Props & {
+const switchStyle = tv({ slots: { root: "peer group/switch relative inline-flex shrink-0 cursor-default items-center rounded-full border border-transparent bg-input outline-none transition-all after:absolute after:-inset-x-3 after:-inset-y-2 has-[:focus-visible]:border-ring has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50 data-checked:bg-primary data-disabled:cursor-not-allowed data-disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 dark:bg-input/80 dark:data-checked:bg-primary", thumb: "pointer-events-none block translate-x-0 rounded-full bg-background ring-0 transition-transform data-checked:translate-x-[calc(100%-2px)] dark:bg-foreground dark:data-checked:bg-primary-foreground" }, variants: { size: { default: { root: "h-[18.4px] w-8", thumb: "size-4" }, sm: { root: "h-3.5 w-6", thumb: "size-3" } } }, defaultVariants: { size: "default" } })
+export function Switch(props: Omit<ComponentProps<typeof Primitive.Root>, "onChange"> & {
+  onCheckedChange?: (checked: boolean) => void
   size?: "sm" | "default"
 }) {
   return (
-    <SwitchPrimitive.Root
-      data-slot="switch"
-      // Transparent border reserves focus-ring space without layout shift; the enlarged ::after hit area must stay or the small thumb becomes hard to tap.
-      data-size={size}
-      className={cn(
-        "peer group/switch relative inline-flex shrink-0 items-center rounded-full border border-transparent transition-all outline-none after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/20 data-[size=default]:h-[18.4px] data-[size=default]:w-[32px] data-[size=sm]:h-[14px] data-[size=sm]:w-[24px] dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:bg-primary data-unchecked:bg-input dark:data-unchecked:bg-input/80 data-disabled:cursor-not-allowed data-disabled:opacity-50",
-        className,
-      )}
-      {...props}
-    >
-      <SwitchPrimitive.Thumb
-        data-slot="switch-thumb"
-        className="pointer-events-none block rounded-full bg-background ring-0 transition-transform group-data-[size=default]/switch:size-4 group-data-[size=sm]/switch:size-3 group-data-[size=default]/switch:data-checked:translate-x-[calc(100%-2px)] group-data-[size=sm]/switch:data-checked:translate-x-[calc(100%-2px)] dark:data-checked:bg-primary-foreground group-data-[size=default]/switch:data-unchecked:translate-x-0 group-data-[size=sm]/switch:data-unchecked:translate-x-0 dark:data-unchecked:bg-foreground"
-      />
-    </SwitchPrimitive.Root>
+    <Primitive.Root {...omit(props, "class", "size", "onCheckedChange", "aria-label", "aria-labelledby")} onChange={props.onCheckedChange} data-slot="switch" class={switchStyle({ size: props.size }).root({ class: cn(props.class) })}>
+      <Primitive.Input aria-label={props["aria-label"]} aria-labelledby={props["aria-labelledby"]} />
+      <Primitive.Control data-slot="switch-control" class="absolute inset-0 flex items-center rounded-[inherit]"><Primitive.Thumb data-slot="switch-thumb" class={switchStyle({ size: props.size }).thumb()} /></Primitive.Control>
+    </Primitive.Root>
   )
 }
-
-export { Switch }

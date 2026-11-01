@@ -1,6 +1,6 @@
 # Design Guideline
 
-Canonical design spec. Keep aligned with implemented React components and
+Canonical design spec. Keep aligned with implemented Solid components and
 Tailwind utilities. Values here are normative; code comments point back here.
 
 ## Shared foundations
@@ -31,7 +31,7 @@ Tailwind utilities. Values here are normative; code comments point back here.
   names and selection state to assistive technology.
 - Follow system appearance changes immediately when theme mode is System;
   explicit Light/Dark choices stay fixed. Direct WAAPI and CSS motion must honor
-  reduced motion as well as shared Motion components.
+  reduced motion as well as shared motion helpers.
 - Feed images share `ProxiedImage`, including icons, badges, image fields,
   previews, and Markdown. CSS status patterns share its `useProxiedImage`
   loader without hidden DOM images. Consumer fallbacks run only after both
@@ -48,7 +48,7 @@ Tailwind utilities. Values here are normative; code comments point back here.
   complete `transform` strings with declarative Motion. Keep JS where gesture
   tracking, derived values, or layout coordination require it. Preserve
   interruption behavior; keep display animation parameters consistent without
-  component-level reduced-motion branches. Keep the shared MotionConfig and
+  component-level reduced-motion branches. Keep the shared reduced-motion helpers and
   CSS `motion-reduce` rules. Verify native playback in the target browser;
   layout and paint costs still apply.
 
@@ -60,9 +60,8 @@ Tailwind utilities. Values here are normative; code comments point back here.
   height. Restrict the top-level window to the trusted bundled UI or development
   origin; custom Insight documents remain sandboxed without native bindings.
 - Windows and Linux keep the default system title bar and window controls.
-  App-only settings use a separate mygo Go UI window, opened from the native
-  application menu and the standard platform modifier + comma shortcut. Shared
-  business settings remain in React. Internal
+  Settings use the shared Solid dialog in the main window, opened from the native
+  application menu and the standard platform modifier + comma shortcut. Internal
   shortcut navigation stays in the same window. External links open in the
   default browser through the desktop bridge, including ordinary/modified/middle
   clicks, Enter and programmatic opens; preserve cancelled actions and downloads.
@@ -211,7 +210,7 @@ Tailwind utilities. Values here are normative; code comments point back here.
   of `bg-background/70` so the gradient includes the base exactly once.
 - Blocking head script resolves light/dark/system + theme color before entry;
   mode + color classes on `<html>`, `html`/`body` on `var(--background)`.
-- App entry syncs themed SVG favicon (`theme-500`) before React mount, reusing
+- App entry syncs themed SVG favicon (`theme-500`) before Solid mount, reusing
   geometry with `currentColor` (shared with theme selector). Independent of
   head bootstrap and source composition.
 
@@ -279,7 +278,7 @@ LiveCards are the primary surface.
   progress, shape transitions, resolution. Priority: direct manipulation >
   notifications > user panels. New states via contract, never shell branches.
 - Reference: `CardSurface` in
-  `apps/web/src/components/live-card/card-surface.tsx`.
+  `apps/web/src/components/card-shell/card-surface.tsx`.
 - Markers: shared column width stable across presentations. Timelines: shared
   rail + grouped relative labels. Rankings: numbered circular markers, brief
   post-refresh movement allowed. Unordered: quiet dot, item times as muted
@@ -364,7 +363,7 @@ LiveCards are the primary surface.
   immediately. Transitions off only for navigation/pointer-resize/reduced
   motion. Dimensions change, order doesn't. Escape/cancel restores sizes.
   Honor the shared two-unit minimum width and manifest minimums.
-- Iframes stay mounted in stable React slots across geometry changes; disable
+- Iframes stay mounted in stable keyed Solid scopes across geometry changes; disable
   iframe pointer events during drag/resize, restore after. Scatter animations
   on inner `data-widget-transition` wrapper follow the Board transition rules
   below. Slot transitions stay off while scatter is pending, entering, or
@@ -537,7 +536,7 @@ Search, Settings, or single-column — all share the modal foundation.
   wash, no nested panel bg. Subtle neutral section backgrounds; headings +
   spacing separate sections, quiet dividers for repeated rows. Hidden
   accessible title. Tabs: vertical semantics, Up/Down + Enter/Space; forward
-  `orientation` to Base UI root, match `data-orientation` (no
+  `orientation` to the local Tabs root, match `data-orientation` (no
   `data-vertical`/`data-horizontal`). Sidebar `w-24` below `sm`, `w-32` above,
   8px gap to flexible panel. `1px border-border/60` left divider on scroller,
   full dialog height. No shell vertical padding for Settings: 10px inset moves
@@ -640,28 +639,15 @@ Search, Settings, or single-column — all share the modal foundation.
   Brand/source content/user data/technical IDs untranslated.
 - Language follows system by default; explicit choice is synced settings,
   applies immediately, updates document language for AT.
-- Manifest/browser copy in `apps/extension/public/_locales/`; switchable React copy in
-  typed i18next resources via react-i18next. Browser copy always follows
+- Manifest/browser copy in `apps/extension/public/_locales/`; switchable Web copy in
+  typed i18next resources via i18next and Solid context. Browser copy always follows
   browser locale, never in-app override.
 - Labels name exactly what users control. Drop helpers repeating
   title/labels/controls. Keep validation + consequence text for recovery and
   destructive decisions.
 
-## Component previews
+## Shared controls
 
-- Cosmos: `Basics` (primitives) / `Patterns` (compositions) / `LiveCards`
-  (complete states). Basics grouped: foundation, actions, forms, feedback,
-  surfaces, navigation, overlays, shapes. Patterns: theme, Dynamic Island,
-  notifications, dialogs. One registration per fixture; real product examples
-  over implementation demos.
-- Basics specimens: category label, title, one-sentence usage, neutral canvas,
-  quiet bordered sections. Monospace state labels for meaningful states only.
-  One Typography fixture (reading hierarchy), one Colors fixture (semantic +
-  source scales).
-- Buttons/Badges separate fixtures: each public variant/size once, then states,
-  icon placement, source tone, render-prop composition. Card header/edit/
-  param/state actions together in source-scoped specimen (no full card in
-  Basics). Buttons intrinsic width (specimen-capped); grids never stretch them.
 - Shared Button variants = reusable hierarchy only. Contextual treatments
   compose (`CardHeaderActionButton`, `island-pill` on transparent Button).
   Never re-add `quiet`/`island`/business-context variant names. Disabled keeps
@@ -673,7 +659,7 @@ Search, Settings, or single-column — all share the modal foundation.
   `PillGroup`/`pillGroupItemClassName`/`PillGroupIndicator` own
   container/item/background; semantics stay in owners. Theme selector is a
   separate palette control (color grid, logo choices, hover scale, moving
-  marker; Base UI radio semantics only).
+  marker; local RadioGroup semantics).
 
 ## Dynamic Islands
 
@@ -715,6 +701,9 @@ Search, Settings, or single-column — all share the modal foundation.
   whole-island illumination at rest.
 - Surface animates as one shape; remounted content enters with brief
   scale/opacity/blur inside clipped surface.
+- Keep shell opacity out of expand/collapse animations: even a constant `1 → 1`
+  animation creates a backdrop root and interrupts the inner surface blur.
+  Shell fading is reserved for the optional initial entrance.
 - Expanded content = one task; outside click/scroll closes.
 - Visible keyboard focus.
 

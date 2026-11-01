@@ -16,7 +16,7 @@ describe("source service", () => {
 
   it("throws for invalid source IDs", () => {
     for (const id of ["", "rss", "rss:latest:extra", "rss:bad id", "constructor:latest"]) {
-      expect(() => parseFeedId(id)).toThrowError(FeedRuntimeError)
+      expect(() => parseFeedId(id)).toThrow(FeedRuntimeError)
     }
   })
 

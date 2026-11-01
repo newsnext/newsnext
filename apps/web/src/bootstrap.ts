@@ -18,27 +18,21 @@ async function authenticate(path: "login" | "embed", input: object): Promise<voi
     sessionStorage.setItem(daemonSessionKey(), value.token)
 }
 async function mount(): Promise<void> {
+  const { initializeMotionPreferences } = await import("./lib/motion-preferences")
+  initializeMotionPreferences()
   if (location.pathname === "/radar.html")
     await import("./entrypoints/radar-popup/main")
   else
     await import("./entrypoints/app/main")
 }
 async function start(): Promise<void> {
-  // Install the DevTools hook before importing React or any renderer.
-  if (import.meta.env.DEV && import.meta.env.VITE_ENABLE_REACT_SCAN === "true") {
-    const { scan } = await import("react-scan")
-    scan({
-      showToolbar: true,
-    })
-  }
-
   if (isDesktop()) {
     const connection = await connectDesktop()
     setDaemonBackend(connection.backend)
     setDaemonToken(connection.token)
-    const { openExternalLink } = await import("./lib/desktop-navigation")
+    const desktopNavigation = await import("./lib/desktop-navigation")
     for (const name of ["click", "auxclick"] as const) {
-      document.addEventListener(name, event => openExternalLink(event, url => void openDesktopExternal(url).catch(console.error)))
+      document.addEventListener(name, event => desktopNavigation.openExternalLink(event, url => void openDesktopExternal(url).catch(console.error)))
     }
     await mount()
     return
@@ -53,7 +47,8 @@ async function start(): Promise<void> {
   }
   if (!isExtensionPopup()) {
     const selected = localStorage.getItem(BACKEND_STORAGE_KEY)
-    if (selected) setDaemonBackend(selected)
+    if (selected)
+      setDaemonBackend(selected)
     if (new URLSearchParams(location.search).has("connect") || (import.meta.env.MODE === "hosted" && !selected)) {
       await showConnection()
       return
@@ -61,16 +56,27 @@ async function start(): Promise<void> {
   }
   await connect()
 }
-async function readAuthenticationSettings(): Promise<{ requireToken: boolean }> {
+async function readAuthenticationSettings(): Promise<{
+  requireToken: boolean
+}> {
   const response = await daemonFetch("/api/auth", { signal: AbortSignal.timeout(10000) })
-  const value = await response.json() as { requireToken?: unknown, error?: { message?: string } }
-  if (!response.ok) throw new Error(value.error?.message ?? "Could not read daemon authentication settings")
-  if (typeof value.requireToken !== "boolean") throw new Error("Invalid NewsNext server")
-  return { requireToken: value.requireToken }
+  const value = await response.json() as {
+    requireToken?: unknown
+    error?: {
+      message?: string
+    }
+  }
+  if (!response.ok)
+    throw new Error(value.error?.message ?? "Could not read daemon authentication settings")
+  if (typeof value.requireToken !== "boolean")
+    throw new Error("Invalid NewsNext server")
+  return {
+    requireToken: value.requireToken,
+  }
 }
 async function connect(): Promise<void> {
-  const { requireToken } = await readAuthenticationSettings()
-  if (!requireToken) {
+  const authentication = await readAuthenticationSettings()
+  if (!authentication.requireToken) {
     await mount()
     return
   }
@@ -87,20 +93,20 @@ async function connect(): Promise<void> {
   await showConnection()
 }
 async function showConnection(error?: string): Promise<void> {
-  const { BackendConnection } = await import("./components/backend-connection")
-  const { createElement } = await import("react")
-  const { renderPersistentReactRoot } = await import("./lib/react-root")
+  const backendConnection = await import("./components/backend-connection")
+  const solidDom = await import("@solidjs/web")
+  const solidRoot = await import("./lib/solid-root")
   const connect = async (address: string, accessToken: string) => {
     setDaemonBackend(address)
     const settings = await readAuthenticationSettings()
-    if (settings.requireToken) await authenticate("login", { token: accessToken })
+    if (settings.requireToken)
+      await authenticate("login", { token: accessToken })
     localStorage.setItem(BACKEND_STORAGE_KEY, address)
     // Reload to dispose every query, event stream and in-memory store from the previous daemon.
     location.replace(new URL("/", location.origin).href)
   }
-  renderPersistentReactRoot(document.getElementById("root")!, createElement(BackendConnection, { connect, initialError: error }))
+  solidRoot.renderPersistentSolidRoot(document.getElementById("root")!, () => solidDom.createComponent(backendConnection.BackendConnection, { connect, initialError: error }))
 }
-
 void start().catch((error) => {
   if (isExtensionPopup()) {
     window.parent.postMessage({ type: POPUP_ERROR, message: String(error) }, "*")

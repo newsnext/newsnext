@@ -1,64 +1,40 @@
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@newsnext/ui/components/dropdown-menu"
+import type { JSX } from "@solidjs/web"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@newsnext/ui/components/dropdown-menu"
 import { cn } from "@newsnext/ui/lib/utils"
-import { useAtomValueRawSync } from "jotai"
+import { createMemo, For } from "solid-js"
 import { useI18n } from "@/hooks/use-i18n"
-import { boardsAtom } from "@/store/board"
+import { boards as storeBoards } from "@/store/board"
 
 interface BoardSelectProps {
   value: string | undefined
   onValueChange: (boardId: string) => void
   ariaLabel: string
   align?: "start" | "center" | "end"
-  className?: string
+  class?: string
   isBoardDisabled?: (boardId: string) => boolean
 }
-
-export function BoardSelect({
-  value,
-  onValueChange,
-  ariaLabel,
-  align = "end",
-  className,
-  isBoardDisabled,
-}: BoardSelectProps): React.JSX.Element {
-  const { t } = useI18n()
-  const boards = useAtomValueRawSync(boardsAtom)
-  const selectedBoard = boards.find(board => board.id === value)
-  const label = selectedBoard?.name ?? t("noBoards")
-
+export function BoardSelect(props: BoardSelectProps): JSX.Element {
+  const i18n = useI18n()
+  const boards = storeBoards
+  const selectedBoard = createMemo(() => boards().find(board => board.id === props.value))
+  const label = createMemo(() => selectedBoard()?.name ?? i18n.t("noBoards"))
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        className={cn(
-          "flex h-8 max-w-48 items-center rounded-3xl bg-background/45 px-3 text-sm outline-none ring-1 ring-foreground/10 hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-theme-400",
-          className,
-        )}
-        onClick={event => event.stopPropagation()}
-        aria-label={ariaLabel}
-      >
-        <span className="truncate">{label}</span>
+    <DropdownMenu placement={props.align === "center" ? "bottom" : `bottom-${props.align ?? "end"}`}>
+      <DropdownMenuTrigger class={cn("flex h-8 max-w-48 items-center rounded-3xl bg-background/45 px-3 text-sm outline-none ring-1 ring-foreground/10 hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-theme-400", props.class)} onClick={event => event.stopPropagation()} aria-label={props.ariaLabel}>
+        <span class="truncate">{label()}</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align={align} onClick={event => event.stopPropagation()}>
-        {boards.length === 0
-          ? <DropdownMenuItem disabled>{t("noBoardsAvailable")}</DropdownMenuItem>
+      <DropdownMenuContent onClick={event => event.stopPropagation()}>
+        {boards().length === 0
+          ? <DropdownMenuItem disabled>{i18n.t("noBoardsAvailable")}</DropdownMenuItem>
           : (
-              <DropdownMenuRadioGroup value={value} onValueChange={onValueChange}>
-                {boards.map(board => (
-                  <DropdownMenuRadioItem
-                    key={board.id}
-                    value={board.id}
-                    disabled={isBoardDisabled?.(board.id)}
-                  >
-                    {board.name}
-                  </DropdownMenuRadioItem>
-                ))}
+              <DropdownMenuRadioGroup value={props.value} onValueChange={props.onValueChange}>
+                <For each={boards()} keyed={value => value.id}>
+                  {board => (
+                    <DropdownMenuRadioItem value={board().id} disabled={props.isBoardDisabled?.(board().id)}>
+                      {board().name}
+                    </DropdownMenuRadioItem>
+                  )}
+                </For>
               </DropdownMenuRadioGroup>
             )}
       </DropdownMenuContent>

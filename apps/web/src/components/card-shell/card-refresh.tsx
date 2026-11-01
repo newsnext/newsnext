@@ -1,14 +1,16 @@
+import type { JSX } from "@solidjs/web"
 import { SquircleBox } from "@newsnext/ui/components/squircle"
 import { cn } from "@newsnext/ui/lib/utils"
 
-export function CardContentBackground({ isFetching = false }: { isFetching?: boolean }): React.JSX.Element {
-  return <SquircleBox aria-hidden radius="2xl" className={cn("pointer-events-none absolute inset-0 zenith-base-background/70 zenith-theme-400", isFetching && "animate-pulse")} />
+export function CardContentBackground(props: {
+  isFetching?: boolean
+}): JSX.Element {
+  return <SquircleBox aria-hidden="true" radius="2xl" class={cn("pointer-events-none absolute inset-0 zenith-base-background/70 zenith-theme-400", (props.isFetching ?? false) && "animate-pulse")} />
 }
-
-export function CardContentTransition({ isFetching, children, className }: {
+export function CardContentTransition(props: {
   isFetching: boolean
-  children: React.ReactNode
-  className?: string
-}): React.JSX.Element {
-  return <div aria-busy={isFetching} className={cn("min-h-full transition-opacity duration-500", isFetching && "opacity-20", className)}>{children}</div>
+  children: JSX.Element
+  class?: string
+}): JSX.Element {
+  return <div aria-busy={props.isFetching ? "true" : "false"} class={cn("min-h-full transition-opacity duration-500", props.isFetching && "opacity-20", props.class)}>{props.children}</div>
 }

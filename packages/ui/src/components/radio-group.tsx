@@ -1,84 +1,39 @@
-import { Radio as RadioPrimitive } from "@base-ui/react/radio"
-import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group"
-
-import {
-  PillGroup,
-  pillGroupItemClassName,
-} from "@newsnext/ui/components/pill-group"
+import type { ComponentProps } from "@solidjs/web"
+import * as Primitive from "@newsnext/primitives/radio-group"
 import { cn } from "@newsnext/ui/lib/utils"
-import { createContext, use } from "react"
+import { createContext, omit, useContext } from "solid-js"
+import { tv } from "tailwind-variants"
+import { PillGroupIndicator, pillGroupItemClassName } from "./pill-group"
 
-type RadioGroupVariant = "default" | "segmented" | "icon"
-
-interface RadioGroupStyleContextValue {
+export type RadioGroupVariant = "default" | "segmented" | "icon"
+const Context = createContext<{
   variant: RadioGroupVariant
-}
-
-const RadioGroupStyleContext = createContext<RadioGroupStyleContextValue>({
-  variant: "default",
-})
-
-function RadioGroup<Value>({
-  className,
-  variant = "default",
-  children,
-  ...props
-}: RadioGroupPrimitive.Props<Value> & { variant?: RadioGroupVariant }): React.JSX.Element {
+}>({ variant: "default" })
+const group = tv({ variants: { variant: { default: "grid w-full gap-3", segmented: "island-pill relative isolate flex w-fit items-center gap-1 p-1 text-xs leading-[18px] text-inherit", icon: "grid w-full gap-3" } } })
+const item = tv({ base: "relative inline-flex shrink-0 cursor-default items-center justify-center outline-none has-[:focus-visible]:border-ring has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50", variants: { variant: { default: "group/radio-group-item peer aspect-square size-4 rounded-full border border-input after:absolute after:-inset-x-3 after:-inset-y-2 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground dark:data-checked:bg-primary", segmented: "", icon: "rounded-full" } } })
+export function RadioGroup<Value extends string = string>(props: Omit<Primitive.RadioGroupRootProps<"div"> & ComponentProps<"div">, "onChange"> & {
+  variant?: RadioGroupVariant
+  onValueChange?: (value: Value) => void
+}) {
+  const context = { get variant() {
+    return props.variant ?? "default"
+  } }
   return (
-    <RadioGroupStyleContext value={{ variant }}>
-      <RadioGroupPrimitive
-        data-slot="radio-group"
-        data-variant={variant}
-        className={cn(
-          variant !== "segmented" && "grid w-full gap-3",
-          className,
-        )}
-        {...props}
-        render={variant === "segmented" ? <PillGroup /> : props.render}
-      >
-        {children}
-      </RadioGroupPrimitive>
-    </RadioGroupStyleContext>
+    <Context value={context}>
+      <Primitive.Root {...omit(props, "class", "variant", "onValueChange", "children")} data-slot="radio-group" data-variant={props.variant ?? "default"} onChange={value => props.onValueChange?.(value as Value)} class={group({ variant: props.variant ?? "default", class: cn(props.class) })}>
+        {context.variant === "segmented" && <PillGroupIndicator />}
+        {props.children}
+      </Primitive.Root>
+    </Context>
   )
 }
-
-function RadioGroupItem<Value>({
-  className,
-  children,
-  ...props
-}: RadioPrimitive.Root.Props<Value>): React.JSX.Element {
-  const { variant } = use(RadioGroupStyleContext)
-
+export function RadioGroupItem(props: ComponentProps<typeof Primitive.Item>) {
+  const context = useContext(Context)
   return (
-    <RadioPrimitive.Root
-      data-slot="radio-group-item"
-      data-variant={variant}
-      className={cn(
-        variant === "default" && "group/radio-group-item peer relative flex aspect-square size-4 shrink-0 rounded-full border border-input outline-none after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 aria-invalid:aria-checked:border-primary dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground dark:data-checked:bg-primary",
-        variant === "segmented" && pillGroupItemClassName(),
-        className,
-      )}
-      {...props}
-      render={variant === "segmented"
-        ? renderProps => (
-          <span {...renderProps}>
-            <span className="relative z-10">{children}</span>
-          </span>
-        )
-        : props.render}
-    >
-      {variant === "icon" && children}
-      {variant === "default" && (
-        <RadioPrimitive.Indicator
-          data-slot="radio-group-indicator"
-          className="flex size-4 items-center justify-center"
-        >
-          <span className="absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary-foreground" />
-        </RadioPrimitive.Indicator>
-      )}
-    </RadioPrimitive.Root>
+    <Primitive.Item {...omit(props, "class", "children", "aria-label", "aria-labelledby")} data-slot="radio-group-item" data-variant={context.variant} class={item({ variant: context.variant, class: cn(context.variant === "segmented" && pillGroupItemClassName(), props.class) })}>
+      <Primitive.ItemInput aria-label={props["aria-label"]} aria-labelledby={props["aria-labelledby"]} />
+      <Primitive.ItemControl data-slot="radio-group-control" class="absolute inset-0 flex items-center justify-center rounded-[inherit]">{context.variant === "default" && <Primitive.ItemIndicator data-slot="radio-group-indicator" class="size-2 rounded-full bg-primary-foreground" />}</Primitive.ItemControl>
+      {context.variant !== "default" && <Primitive.ItemLabel as="span" class="pointer-events-none relative z-10 contents">{props.children}</Primitive.ItemLabel>}
+    </Primitive.Item>
   )
 }
-
-export { RadioGroup, RadioGroupItem }
-export type { RadioGroupVariant }

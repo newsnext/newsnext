@@ -12,7 +12,8 @@
     "typecheck": "bun check"
   },
   "dependencies": {
-    "react": "catalog:"
+    "@solidjs/web": "catalog:",
+    "solid-js": "catalog:"
   },
   "devDependencies": {
     "@newsnext/tsconfigs": "workspace:*",

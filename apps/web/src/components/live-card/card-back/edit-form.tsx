@@ -1,7 +1,9 @@
+import type { JSX } from "@solidjs/web"
 import type { ParameterSettingsProps } from "@/components/card-shell/settings/parameter-settings"
 import type { LiveCardMetadata } from "@/lib/feed"
 import type { LiveCardViewModel } from "@/typings/feed"
 import { feedText } from "@newsnext/sdk/models"
+import { createMemo } from "solid-js"
 import { CardMetadataSettings } from "@/components/card-shell/settings/metadata-settings"
 import { ParameterSettings } from "@/components/card-shell/settings/parameter-settings"
 import { useI18n } from "@/hooks/use-i18n"
@@ -13,50 +15,19 @@ export interface LiveCardEditFormProps extends Omit<ParameterSettingsProps, "par
   onSaveFeedMeta: (meta: LiveCardMetadata) => Promise<void> | void
   onPreviewMetadataChange?: (meta: LiveCardMetadata | null) => void
 }
-
-export function LiveCardEditForm({
-  feed,
-  draftFeedParams,
-  hasFeedParams,
-  hasFeedParamChanges,
-  feedParamValidation,
-  onFeedParamChange,
-  onSaveFeedParams,
-  onResetFeedParams,
-  onDiscardFeedParams,
-  onSaveFeedMeta,
-  onResetFeedMeta,
-  onPreviewMetadataChange,
-}: LiveCardEditFormProps): React.JSX.Element {
-  const { t } = useI18n()
-  const { params, source } = feed
-
+export function LiveCardEditForm(props: LiveCardEditFormProps): JSX.Element {
+  const i18n = useI18n()
+  const feed = createMemo(() => props.feed)
   return (
-    <div className="space-y-4">
-      <CardMetadataSettings
-        metadata={{ ...feed.metadata, title: feedText(feed.metadata.title) || source.title }}
-        onSave={metadata => onSaveFeedMeta({ ...metadata, title: metadata.title === undefined ? undefined : [metadata.title] })}
-        onReset={onResetFeedMeta}
-        onPreviewMetadataChange={metadata => onPreviewMetadataChange?.(metadata ? { ...metadata, title: metadata.title === undefined ? undefined : [metadata.title] } : null)}
-        enableCustomColor={false}
-      />
+    <div class="space-y-4">
+      <CardMetadataSettings metadata={{ ...props.feed.metadata, title: feedText(props.feed.metadata.title) || feed().source.title }} onSave={metadata => props.onSaveFeedMeta({ ...metadata, title: metadata.title === undefined ? undefined : [metadata.title] })} onReset={props.onResetFeedMeta} onPreviewMetadataChange={metadata => props.onPreviewMetadataChange?.(metadata ? { ...metadata, title: metadata.title === undefined ? undefined : [metadata.title] } : null)} enableCustomColor={false} />
 
-      <ParameterSettings
-        params={params}
-        draftFeedParams={draftFeedParams}
-        hasFeedParams={hasFeedParams}
-        hasFeedParamChanges={hasFeedParamChanges}
-        feedParamValidation={feedParamValidation}
-        onFeedParamChange={onFeedParamChange}
-        onSaveFeedParams={onSaveFeedParams}
-        onResetFeedParams={onResetFeedParams}
-        onDiscardFeedParams={onDiscardFeedParams}
-      />
-      <section className="flex flex-col pt-0.5 text-sm">
-        <div className="mb-2 flex items-start justify-between">
-          <span className="inline-block border-b border-border/60 pb-1 font-semibold opacity-80">{t("permissions")}</span>
+      <ParameterSettings params={feed().params} draftFeedParams={props.draftFeedParams} hasFeedParams={props.hasFeedParams} hasFeedParamChanges={props.hasFeedParamChanges} feedParamValidation={props.feedParamValidation} onFeedParamChange={props.onFeedParamChange} onSaveFeedParams={props.onSaveFeedParams} onResetFeedParams={props.onResetFeedParams} onDiscardFeedParams={props.onDiscardFeedParams} />
+      <section class="flex flex-col pt-0.5 text-sm">
+        <div class="mb-2 flex items-start justify-between">
+          <span class="inline-block border-b border-border/60 pb-1 font-semibold opacity-80">{i18n.t("permissions")}</span>
         </div>
-        <FeedCapabilitiesDetails capabilities={feed.capabilities} />
+        <FeedCapabilitiesDetails capabilities={props.feed.capabilities} />
       </section>
     </div>
   )

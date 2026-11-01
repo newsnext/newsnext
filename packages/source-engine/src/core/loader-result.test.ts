@@ -45,7 +45,7 @@ describe("feed loader result", () => {
   ])("rejects removed item field %s at the loader boundary", (field, value) => {
     expect(() => validateFeedLoaderOutput({
       items: [{ title: ["Example"], url: "https://example.com", [field]: value }],
-    })).toThrowError(`items[0].${field} is not supported`)
+    })).toThrow(`items[0].${field} is not supported`)
   })
   it.each([
     "https://example.com/embed",
@@ -57,7 +57,7 @@ describe("feed loader result", () => {
         url: "https://example.com",
         content: { text: "Preview", iframe },
       }],
-    })).toThrowError("items[0].content.iframe is not supported")
+    })).toThrow("items[0].content.iframe is not supported")
   })
   it("limits loader results to the first 50 items", () => {
     const items = Array.from({ length: 51 }, (_, index) => ({
@@ -71,24 +71,24 @@ describe("feed loader result", () => {
       title: [index === 50 ? "" : `Item ${index + 1}`],
       url: `https://example.com/${index + 1}`,
     }))
-    expect(() => validateFeedLoaderOutput({ items })).toThrowError("items[50].title must be a non-empty title array")
+    expect(() => validateFeedLoaderOutput({ items })).toThrow("items[50].title must be a non-empty title array")
   })
   it("rejects empty loader results", () => {
-    expect(() => validateFeedLoaderOutput({ items: [] })).toThrowError("Invalid Feed loader result: No Feed items. Refresh to try again.")
+    expect(() => validateFeedLoaderOutput({ items: [] })).toThrow("Invalid Feed loader result: No Feed items. Refresh to try again.")
   })
   it("rejects loader configuration in execution output", () => {
     expect(() => validateFeedLoaderOutput({
       items: [{ title: ["Example"], url: "https://example.com" }],
       annotation: "{{ scope.item.author.name }}",
-    })).toThrowError("Feed loader output.annotation is not supported")
+    })).toThrow("Feed loader output.annotation is not supported")
   })
   it("rejects invalid news items", () => {
     expect(() => validateFeedLoaderOutput({
       items: [{ title: [""], url: "https://example.com" }],
-    })).toThrowError("items[0].title must be a non-empty title array")
+    })).toThrow("items[0].title must be a non-empty title array")
     expect(() => validateFeedLoaderOutput({
       items: [{ title: ["Example"], url: "https://example.com", publishedAt: Number.NaN }],
-    })).toThrowError("items[0].publishedAt must be a finite number")
+    })).toThrow("items[0].publishedAt must be a finite number")
   })
   it("rejects invalid semantic content", () => {
     expect(() => validateFeedLoaderOutput({
@@ -97,7 +97,7 @@ describe("feed loader result", () => {
         url: "https://example.com",
         content: { text: "Text", html: "<p>Text</p>" },
       }],
-    })).toThrowError("content must contain only one of markdown, text, or html")
+    })).toThrow("content must contain only one of markdown, text, or html")
   })
   it("rejects source-controlled picture presentation", () => {
     expect(() => validateFeedLoaderOutput({
@@ -106,7 +106,7 @@ describe("feed loader result", () => {
         url: "https://example.com",
         mark: { src: "https://example.com/avatar.png", radius: 999 },
       }],
-    })).toThrowError("items[0].mark.radius is not supported")
+    })).toThrow("items[0].mark.radius is not supported")
     expect(() => validateFeedLoaderOutput({
       items: [{
         title: ["Example"],
@@ -115,7 +115,7 @@ describe("feed loader result", () => {
           pictures: [{ src: "https://example.com/picture.png", href: "https://example.com" }],
         },
       }],
-    })).toThrowError("items[0].content.pictures[0] must be a non-empty string")
+    })).toThrow("items[0].content.pictures[0] must be a non-empty string")
   })
   it("normalizes absent optional item fields after loading", () => {
     expect(validateFeedLoaderOutput({
@@ -161,13 +161,13 @@ describe("feed loader result", () => {
       metadata: {
         title: [{ name: 42 }],
       },
-    })).toThrowError("metadata.title[0].name must be a non-empty string")
+    })).toThrow("metadata.title[0].name must be a non-empty string")
     expect(() => validateFeedLoaderOutput({
       items: [{ title: ["Example"], url: "https://example.com" }],
       metadata: {
         type: "timeline",
       },
-    } as unknown as FeedLoaderResult)).toThrowError("metadata.type must be \"list\" or \"ranking\"")
+    } as unknown as FeedLoaderResult)).toThrow("metadata.type must be \"list\" or \"ranking\"")
   })
   it.each(["author", "attributes", "icon"])("rejects the removed %s item shape", (field) => {
     expect(() => validateFeedLoaderOutput({ items: [{ title: ["Post"], url: "/post", [field]: {} }] })).toThrow(`${field} is not supported`)

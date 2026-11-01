@@ -20,7 +20,7 @@ export async function desktopInstance(config: Config, background: boolean, handl
   try {
     while (true) {
       try {
-        lock.exec("PRAGMA busy_timeout = 0; BEGIN EXCLUSIVE")
+        lock.run("PRAGMA busy_timeout = 0; BEGIN EXCLUSIVE")
         break
       } catch (error) {
         if ((error as { code?: string }).code !== "SQLITE_BUSY") throw error

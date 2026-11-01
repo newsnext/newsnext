@@ -1,4 +1,4 @@
-import type { Hotkey } from "@tanstack/react-hotkeys"
+import type { Hotkey } from "@tanstack/hotkeys"
 import { describe, expect, it, vi } from "vitest"
 import { createLayerShortcutHandlers } from "./layer-shortcut"
 

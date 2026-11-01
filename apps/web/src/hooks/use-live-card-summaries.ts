@@ -1,7 +1,10 @@
 import type { LiveCard } from "@newsnext/sdk/models"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import type { Accessor } from "solid-js"
+import { useQuery, useQueryClient } from "@tanstack/solid-query"
+import { displayQuery } from "@/lib/display-query"
 import { getLiveCardSummariesQueryOptions } from "@/lib/feed/card-summaries"
 
-export function useLiveCardSummaries(cards: readonly LiveCard[]) {
-  return useQuery(getLiveCardSummariesQueryOptions(cards, useQueryClient()))
+export function useLiveCardSummaries(cards: Accessor<readonly LiveCard[]>) {
+  const client = useQueryClient()
+  return displayQuery(useQuery(() => getLiveCardSummariesQueryOptions(cards(), client)))
 }

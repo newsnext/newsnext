@@ -1,14 +1,13 @@
-import type { ReactNode } from "react"
+import type { JSX } from "@solidjs/web"
 
 export const TITLE_ISLAND_FEATURE_PRIORITY = {
   panel: 100,
   notification: 200,
   interaction: 300,
 } as const
-
 export interface TitleIslandFeature {
   blockOutsideInteraction?: boolean
-  content: ReactNode
+  content: JSX.Element
   height: number
   id: string
   onDismiss?: () => void
@@ -16,17 +15,12 @@ export interface TitleIslandFeature {
   surfaceClassName?: string
   width: number
 }
-
-export function resolveTitleIslandFeature(
-  features: readonly (TitleIslandFeature | null | undefined)[],
-): TitleIslandFeature | null {
+export function resolveTitleIslandFeature(features: readonly (TitleIslandFeature | null | undefined)[]): TitleIslandFeature | null {
   let activeFeature: TitleIslandFeature | null = null
-
   for (const feature of features) {
     if (feature && (!activeFeature || feature.priority > activeFeature.priority)) {
       activeFeature = feature
     }
   }
-
   return activeFeature
 }

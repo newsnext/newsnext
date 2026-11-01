@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState } from "react"
+import type { Accessor } from "solid-js"
+import { createSignal } from "solid-js"
 
 interface AsyncActionState {
   error: string | undefined
@@ -6,25 +7,18 @@ interface AsyncActionState {
   resetError: () => void
   run: (operation: () => Promise<void>, fallbackError?: string) => Promise<boolean>
 }
-
 function getErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback
 }
-
-export function useAsyncAction(defaultError: string): AsyncActionState {
-  const [isPending, setIsPending] = useState(false)
-  const [error, setError] = useState<string>()
-  const pendingRef = useRef(false)
-  const resetError = useCallback(() => setError(undefined), [])
-
-  const run = useCallback(async (
-    operation: () => Promise<void>,
-    fallbackError = defaultError,
-  ): Promise<boolean> => {
+export function useAsyncAction(defaultError: Accessor<string>): AsyncActionState {
+  const [isPending, setIsPending] = createSignal(false)
+  const [error, setError] = createSignal<string>()
+  const pendingRef = { current: false }
+  const resetError = () => setError(undefined)
+  const run = async (operation: () => Promise<void>, fallbackError = defaultError()): Promise<boolean> => {
     if (pendingRef.current) {
       return false
     }
-
     pendingRef.current = true
     setIsPending(true)
     setError(undefined)
@@ -38,7 +32,15 @@ export function useAsyncAction(defaultError: string): AsyncActionState {
       pendingRef.current = false
       setIsPending(false)
     }
-  }, [defaultError])
-
-  return { error, isPending, resetError, run }
+  }
+  return {
+    get error() {
+      return error()
+    },
+    get isPending() {
+      return isPending()
+    },
+    resetError,
+    run,
+  }
 }

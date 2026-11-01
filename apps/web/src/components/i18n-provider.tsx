@@ -1,47 +1,41 @@
-import type { PropsWithChildren } from "react"
+import type { JSX } from "@solidjs/web"
+import type { ParentProps } from "solid-js"
 import type { I18nRuntimeContextValue, Locale } from "@/lib/i18n"
 import { resolveLocale } from "@newsnext/application/i18n/locale"
-import { useAtomValueRawSync, useSetAtom } from "jotai"
-import { useEffect, useLayoutEffect, useMemo, useState } from "react"
-import { I18nextProvider } from "react-i18next"
+import { createEffect, createMemo, createSignal, onSettled } from "solid-js"
 import { isDesktop, setDesktopLocale } from "@/lib/desktop"
 import { i18next, I18nRuntimeContext } from "@/lib/i18n"
-import { localePreferenceAtom } from "@/store/settings"
+import { localePreference as storeLocalePreference, setLocalePreference as storeSetLocalePreference } from "@/store/settings"
 
 function detectSystemLocale(): Locale {
   return resolveLocale(navigator.languages[0] ?? navigator.language)
 }
-
-export function I18nProvider({ children }: PropsWithChildren): React.JSX.Element {
-  const preference = useAtomValueRawSync(localePreferenceAtom)
-  const setPreference = useSetAtom(localePreferenceAtom)
-  const [systemLocale, setSystemLocale] = useState<Locale>(detectSystemLocale)
-  const locale = preference === "system" ? systemLocale : preference
-
-  useEffect(() => {
+export function I18nProvider(props: ParentProps): JSX.Element {
+  const preference = storeLocalePreference
+  const setPreference = storeSetLocalePreference
+  const [systemLocale, setSystemLocale] = createSignal<Locale>(detectSystemLocale())
+  const locale = createMemo(() => resolveLocale(preference() === "system" ? systemLocale() : preference()))
+  onSettled(() => {
     const update = () => setSystemLocale(detectSystemLocale())
     window.addEventListener("languagechange", update)
     return () => window.removeEventListener("languagechange", update)
-  }, [])
-
-  useLayoutEffect(() => {
-    void i18next.changeLanguage(locale)
-    document.documentElement.lang = locale
-  }, [locale])
-
-  useEffect(() => {
-    if (isDesktop()) void setDesktopLocale(preference === "system" ? "" : preference).catch(console.error)
-  }, [preference])
-
-  const value = useMemo<I18nRuntimeContextValue>(() => ({
-    locale,
-    preference,
-    setPreference,
-  }), [locale, preference, setPreference])
-
+  })
+  createEffect(() => [locale()] as const, ([currentLocale]) => {
+    void i18next.changeLanguage(currentLocale)
+    document.documentElement.lang = currentLocale
+  })
+  createEffect(() => [preference()] as const, ([currentPreference]) => {
+    if (isDesktop())
+      void setDesktopLocale(currentPreference === "system" ? "" : currentPreference).catch(console.error)
+  })
+  const value: I18nRuntimeContextValue = { get locale() {
+    return locale()
+  }, get preference() {
+    return preference()
+  }, setPreference }
   return (
-    <I18nextProvider i18n={i18next}>
-      <I18nRuntimeContext value={value}>{children}</I18nRuntimeContext>
-    </I18nextProvider>
+    <>
+      <I18nRuntimeContext value={value}>{props.children}</I18nRuntimeContext>
+    </>
   )
 }

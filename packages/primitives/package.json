@@ -1,0 +1,45 @@
+{
+  "name": "@newsnext/primitives",
+  "type": "module",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "sideEffects": false,
+  "exports": {
+    "./button": "./src/button/index.tsx",
+    "./image": "./src/image/index.tsx",
+    "./checkbox": "./src/checkbox/index.tsx",
+    "./dialog": "./src/dialog/index.tsx",
+    "./dropdown-menu": "./src/dropdown-menu/index.tsx",
+    "./hover-card": "./src/hover-card/index.tsx",
+    "./popper": "./src/popper/index.tsx",
+    "./radio-group": "./src/radio-group/index.tsx",
+    "./select": "./src/select/index.tsx",
+    "./switch": "./src/switch/index.tsx",
+    "./tabs": "./src/tabs/index.tsx"
+  },
+  "scripts": {
+    "typecheck": "bun check"
+  },
+  "dependencies": {
+    "@floating-ui/dom": "^1.8.0",
+    "@solid-primitives/a11y": "1.0.0-next.3",
+    "@solid-primitives/controlled-signal": "1.0.0-next.3",
+    "@solid-primitives/event-listener": "3.0.0-next.9",
+    "@solid-primitives/focus": "1.0.0-next.4",
+    "@solid-primitives/form": "1.0.0-next.3",
+    "@solid-primitives/interaction": "1.0.0-next.7",
+    "@solid-primitives/keyboard": "2.0.0-next.8",
+    "@solid-primitives/platform": "1.0.0-next.2",
+    "@solid-primitives/presence": "1.0.0-next.2",
+    "@solid-primitives/props": "4.0.0-next.3",
+    "@solid-primitives/resize-observer": "4.0.0-next.7",
+    "@solid-primitives/scroll": "3.0.0-next.7",
+    "@solid-primitives/utils": "7.0.0-next.7",
+    "@solidjs/web": "catalog:",
+    "solid-js": "catalog:"
+  },
+  "devDependencies": {
+    "@newsnext/tsconfigs": "workspace:*"
+  }
+}

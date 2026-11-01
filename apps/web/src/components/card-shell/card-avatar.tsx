@@ -1,4 +1,5 @@
-import Avatar from "boring-avatars"
+import type { JSX } from "@solidjs/web"
+import { GeneratedAvatar as Avatar } from "@newsnext/ui/components/generated-avatar"
 
 const colors = [
   "var(--color-theme-200)",
@@ -7,23 +8,11 @@ const colors = [
   "var(--color-theme-700)",
   "var(--color-theme-900)",
 ]
-
 interface CardAvatarProps {
   seed: string
   title: string
   variant?: "bauhaus" | "beam"
 }
-
-export function CardAvatar({ seed, title, variant = "bauhaus" }: CardAvatarProps): React.JSX.Element {
-  return (
-    <Avatar
-      name={seed}
-      variant={variant}
-      colors={colors}
-      size="100%"
-      aria-label={title}
-      focusable="false"
-      className="size-full overflow-hidden rounded-full"
-    />
-  )
+export function CardAvatar(props: CardAvatarProps): JSX.Element {
+  return (<Avatar name={props.seed} variant={props.variant ?? "bauhaus"} colors={colors} size="100%" aria-label={props.title} focusable="false" class="size-full overflow-hidden rounded-full" />)
 }

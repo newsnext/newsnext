@@ -1,11 +1,9 @@
-import type { Atom } from "jotai"
-import type { ReactNode } from "react"
+import type { JSX } from "@solidjs/web"
 import type { LiveCardProps } from "./index"
 import type { LiveCard as LiveCardModel } from "@/lib/feed"
 import type { FeedDescriptor } from "@/typings/feed"
 import { cn } from "@newsnext/ui/lib/utils"
-import { useAtomValue } from "jotai"
-import { memo, useMemo, useRef } from "react"
+import { createMemo } from "solid-js"
 import { canDragCardHeader, generateCardDragPreview } from "@/components/card-shell/drag-preview"
 import { useSortable } from "@/hooks/use-sortable"
 import { createLiveCard } from "@/lib/feed"
@@ -15,64 +13,48 @@ interface DraggableLiveCardProps {
   boardId: string | null
   descriptor: FeedDescriptor
   dragging: boolean
-  liveCardAtom: Atom<LiveCardModel>
+  liveCard: () => LiveCardModel
   sortable?: boolean
 }
-
-interface SortableLiveCardProps extends Pick<LiveCardProps, "className" | "eager" | "feed" | "visibilityRef"> {
+interface SortableLiveCardProps extends Pick<LiveCardProps, "class" | "eager" | "feed" | "visibilityRef"> {
   dragging?: boolean
   sortable?: boolean
 }
-
-export function SortableLiveCard({
-  className,
-  dragging = false,
-  eager,
-  sortable = true,
-  feed,
-  visibilityRef,
-}: SortableLiveCardProps): ReactNode {
-  const id = feed.id
-  const { setNodeRef, setHandleRef } = useSortable({
-    canDrag: canDragCardHeader,
-    enabled: sortable,
-    id,
-    onGenerateDragPreview: generateCardDragPreview,
+export function SortableLiveCard(props: SortableLiveCardProps): JSX.Element {
+  const id = createMemo(() => props.feed.id)
+  const sortable = useSortable({
+    get canDrag() {
+      return canDragCardHeader
+    },
+    get enabled() {
+      return props.sortable ?? true
+    },
+    get id() {
+      return id()
+    },
+    get onGenerateDragPreview() {
+      return generateCardDragPreview
+    },
   })
-
-  return (
-    <LiveCard
-      feed={feed}
-      target={{ kind: "card", cardId: id }}
-      eager={eager}
-      visibilityRef={visibilityRef}
-      nodeRef={setNodeRef}
-      dragHandleRef={sortable ? setHandleRef : undefined}
-      className={cn(className, dragging && "card-drag-placeholder")}
-    />
-  )
+  return (<LiveCard feed={props.feed} target={{ kind: "card", cardId: id() }} eager={props.eager} visibilityRef={props.visibilityRef} nodeRef={sortable.setNodeRef} dragHandleRef={props.sortable ?? true ? sortable.setHandleRef : undefined} class={cn(props.class, (props.dragging ?? false) && "card-drag-placeholder")} />)
 }
-
-function DraggableLiveCardComponent({ boardId, descriptor, dragging, liveCardAtom, sortable = true }: DraggableLiveCardProps) {
-  const visibilityRef = useRef<HTMLLIElement>(null)
-  const card = useAtomValue(liveCardAtom)
-  const feed = useMemo(
-    () => createLiveCard(descriptor, card, boardId),
-    [boardId, descriptor, card],
-  )
+function DraggableLiveCardComponent(props: DraggableLiveCardProps) {
+  const visibilityRef = { current: null as HTMLLIElement | null }
+  const card = () => props.liveCard()
+  const feed = createMemo(() => createLiveCard(props.descriptor, card(), props.boardId))
   return (
-    <li ref={visibilityRef} data-live-card-id={card.cardId} className="relative">
+    <li
+      ref={(element) => {
+        visibilityRef.current = element
+      }}
+      data-live-card-id={card().cardId}
+      class="relative"
+    >
       <div data-live-card-transition>
-        <SortableLiveCard
-          feed={feed}
-          sortable={sortable}
-          dragging={dragging}
-          visibilityRef={visibilityRef}
-        />
+        <SortableLiveCard feed={feed()} sortable={props.sortable ?? true} dragging={props.dragging} visibilityRef={visibilityRef} />
       </div>
     </li>
   )
 }
-
 // Board animation/layout renders stop here; LiveCard data subtrees stay untouched.
-export const DraggableLiveCard = memo(DraggableLiveCardComponent)
+export const DraggableLiveCard = DraggableLiveCardComponent

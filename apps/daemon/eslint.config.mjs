@@ -1,4 +1,5 @@
 import antfu from "@antfu/eslint-config"
+import semanticNames from "../../scripts/eslint-semantic-names.mjs"
 
 export default antfu({
   lessOpinionated: true,
@@ -14,4 +15,4 @@ export default antfu({
     "no-console": "off",
     "antfu/no-top-level-await": "off",
   },
-})
+}, semanticNames)

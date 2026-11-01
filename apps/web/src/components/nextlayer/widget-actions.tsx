@@ -1,28 +1,33 @@
+import type { JSX } from "@solidjs/web"
 import { CardBoardSelect } from "@/components/card-shell/settings/board-select"
 import { DeleteCardButton } from "@/components/card-shell/settings/delete-card-button"
 import { useI18n } from "@/hooks/use-i18n"
 import { actions } from "@/lib/actions"
 
-export function DeleteWidgetButton({ liveWidgetId }: { liveWidgetId: string }): React.JSX.Element {
-  const { t } = useI18n()
+export function DeleteWidgetButton(props: {
+  liveWidgetId: string
+}): JSX.Element {
+  const i18n = useI18n()
   return (
     <DeleteCardButton
-      label={t("removeLiveWidget")}
-      pendingLabel={t("removingWidget")}
-      errorMessage={t("removeLiveWidgetFailed")}
+      label={i18n.t("removeLiveWidget")}
+      pendingLabel={i18n.t("removingWidget")}
+      errorMessage={i18n.t("removeLiveWidgetFailed")}
       onDelete={async () => {
-        await actions.liveWidget.delete({ liveWidgetId })
+        await actions.liveWidget.delete({ liveWidgetId: props.liveWidgetId })
       }}
     />
   )
 }
-
-export function WidgetBoardSelect({ boardId, liveWidgetId }: { boardId: string, liveWidgetId: string }): React.JSX.Element {
+export function WidgetBoardSelect(props: {
+  boardId: string
+  liveWidgetId: string
+}): JSX.Element {
   return (
     <CardBoardSelect
-      boardId={boardId}
+      boardId={props.boardId}
       onMove={async (targetBoardId) => {
-        await actions.liveWidget.move({ liveWidgetId, boardId: targetBoardId })
+        await actions.liveWidget.move({ liveWidgetId: props.liveWidgetId, boardId: targetBoardId })
       }}
     />
   )

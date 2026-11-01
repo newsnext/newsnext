@@ -22,7 +22,7 @@ export async function acquireWriter(path: string) {
   }
   const lock = new SQLite(`${canonical}.writer-lock`, { create: true })
   try {
-    lock.exec("PRAGMA busy_timeout = 0; BEGIN EXCLUSIVE")
+    lock.run("PRAGMA busy_timeout = 0; BEGIN EXCLUSIVE")
     return lock
   } catch (error) {
     lock.close()
@@ -37,7 +37,7 @@ export async function connect(path: string, readonly = false) {
   if (!readonly) await mkdir(dirname(path), { recursive: true })
   const client = new SQLite(path, { readonly, create: !readonly, strict: true })
   try {
-    client.exec(`PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; ${readonly ? "PRAGMA query_only = 1;" : "PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;"}`)
+    client.run(`PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; ${readonly ? "PRAGMA query_only = 1;" : "PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;"}`)
     return { client, db: drizzle({ client }) }
   } catch (error) {
     client.close()
@@ -53,7 +53,7 @@ export function initializeHistory(client: SQLite, create: boolean) {
     const other = client.query("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' LIMIT 1").get()
     if (other) throw new Error("Refusing to initialize a nonempty, unversioned database")
     client.transaction(() => {
-      client.exec(historySchema)
+      client.run(historySchema)
       db.insert(schemaMetadata).values({ id: 1, version: SCHEMA_VERSION, createdAt: Date.now() }).run()
     }).immediate()
   }

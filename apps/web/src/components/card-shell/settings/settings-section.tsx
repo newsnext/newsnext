@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import type { JSX } from "@solidjs/web"
 import { Button } from "@newsnext/ui/components/button"
 import { useAsyncAction } from "@/hooks/use-async-action"
 import { useI18n } from "@/hooks/use-i18n"
@@ -14,35 +14,34 @@ interface CardSettingsSectionProps {
   onCancel: () => void
   onSave: () => Promise<void>
   onReset?: () => Promise<void>
-  children: ReactNode
+  children: JSX.Element
 }
-
-export function CardSettingsSection({ title, editLabel, editing, dirty, valid = true, errorMessage, onEdit, onCancel, onSave, onReset, children }: CardSettingsSectionProps): React.JSX.Element {
-  const { t } = useI18n()
-  const { error, isPending, resetError, run } = useAsyncAction(errorMessage)
+export function CardSettingsSection(props: CardSettingsSectionProps): JSX.Element {
+  const i18n = useI18n()
+  const action = useAsyncAction(() => props.errorMessage)
   return (
-    <section className="flex flex-col text-sm">
-      <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
-        <span className="inline-block border-b border-border/60 pb-1 font-semibold opacity-80">{title}</span>
-        {editing
+    <section class="flex flex-col text-sm">
+      <div class="mb-2 flex flex-wrap items-start justify-between gap-2">
+        <span class="inline-block border-b border-border/60 pb-1 font-semibold opacity-80">{props.title}</span>
+        {props.editing
           ? (
-              <div className="ml-auto flex flex-wrap gap-1.5">
+              <div class="ml-auto flex flex-wrap gap-1.5">
                 <Button
                   type="button"
                   variant="outline"
                   tone="theme"
                   size="sm"
-                  className="h-6 px-2"
-                  disabled={isPending}
+                  class="h-6 px-2"
+                  disabled={action.isPending}
                   onClick={() => {
-                    resetError()
-                    onCancel()
+                    action.resetError()
+                    props.onCancel()
                   }}
                 >
-                  {t("cancel")}
+                  {i18n.t("cancel")}
                 </Button>
-                {onReset && <Button type="button" variant="outline" tone="theme" size="sm" className="h-6 px-2" disabled={isPending} onClick={() => void run(onReset)}>{t("reset")}</Button>}
-                <Button type="button" tone="theme" size="sm" className="h-6 px-2" disabled={isPending || !dirty || !valid} onClick={() => void run(onSave)}>{t("save")}</Button>
+                {props.onReset && <Button type="button" variant="outline" tone="theme" size="sm" class="h-6 px-2" disabled={action.isPending} onClick={() => void action.run(props.onReset!)}>{i18n.t("reset")}</Button>}
+                <Button type="button" tone="theme" size="sm" class="h-6 px-2" disabled={action.isPending || !props.dirty || !(props.valid ?? true)} onClick={() => void action.run(props.onSave)}>{i18n.t("save")}</Button>
               </div>
             )
           : (
@@ -50,20 +49,20 @@ export function CardSettingsSection({ title, editLabel, editing, dirty, valid = 
                 type="button"
                 tone="theme"
                 size="sm"
-                title={editLabel}
-                className="h-6 px-2"
-                disabled={isPending}
+                title={props.editLabel}
+                class="h-6 px-2"
+                disabled={action.isPending}
                 onClick={() => {
-                  resetError()
-                  onEdit()
+                  action.resetError()
+                  props.onEdit()
                 }}
               >
-                {t("edit")}
+                {i18n.t("edit")}
               </Button>
             )}
       </div>
-      <fieldset disabled={isPending} className="min-w-0">{children}</fieldset>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <fieldset disabled={action.isPending} class="min-w-0">{props.children}</fieldset>
+      {action.error && <p role="alert" class="text-sm text-destructive">{action.error}</p>}
     </section>
   )
 }

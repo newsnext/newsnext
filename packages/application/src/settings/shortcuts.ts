@@ -1,5 +1,5 @@
-import type { Hotkey } from "@tanstack/react-hotkeys"
-import { normalizeHotkey, validateHotkey } from "@tanstack/react-hotkeys"
+import type { HotkeyChord as Hotkey } from "@tanstack/hotkeys"
+import { normalizeHotkey, validateHotkey } from "@tanstack/hotkeys"
 
 export interface ShortcutSettings {
   search: Hotkey | null
@@ -58,7 +58,13 @@ function normalizeHotkeyValue(value: unknown, fallback: Hotkey | null): Hotkey |
   if (typeof value !== "string" || !validateHotkey(value).valid) {
     return fallback
   }
-  return normalizeHotkey(value)
+  const normalized = normalizeHotkey(value)
+  if (typeof normalized !== "string") return fallback
+  const parts = normalized.split("+")
+  const key = parts.at(-1)!
+  const aliases: Record<string, string> = { esc: "Escape", escape: "Escape", space: "Space", spacebar: "Space", return: "Enter", del: "Delete" }
+  parts[parts.length - 1] = aliases[key.toLowerCase()] ?? key
+  return parts.join("+") as Hotkey
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

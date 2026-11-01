@@ -1,5 +1,4 @@
 import type { ClientEvent, ClientRequest } from "@newsnext/application/transport"
-
 import { POPUP_RECONNECT } from "@newsnext/application/popup"
 import { isWebServerChange } from "@newsnext/application/web-settings"
 import { isDesktop } from "./desktop"
@@ -9,27 +8,22 @@ export const daemonEvents = new EventTarget()
 let token = ""
 let backend = ""
 export const BACKEND_STORAGE_KEY = "newsnext-backend"
-
 export function normalizeBackend(value: string): string {
   const url = new URL(value.trim())
   if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.pathname !== "/" || url.search || url.hash)
     throw new Error("Enter an HTTP or HTTPS server address without a path or credentials")
   return url.origin
 }
-
 export function setDaemonBackend(value: string): void {
   backend = value ? normalizeBackend(value) : ""
   token = ""
 }
-
 export function getDaemonBackend(): string {
   return backend || location.origin
 }
-
 export function daemonSessionKey(): string {
   return `newsnext-session:${getDaemonBackend()}`
 }
-
 export function selectDaemonBackend(): void {
   const url = new URL("/", location.origin)
   url.searchParams.set("connect", "1")
@@ -41,8 +35,10 @@ export function setDaemonToken(value: string): void {
 }
 export async function daemonFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers)
-  if (token) headers.set("Authorization", `Bearer ${token}`)
-  else headers.delete("Authorization")
+  if (token)
+    headers.set("Authorization", `Bearer ${token}`)
+  else
+    headers.delete("Authorization")
   headers.set("X-NewsNext-Client", "web")
   return fetch(backend ? new URL(path, backend).href : path, { ...init, headers, credentials: "omit" })
 }
@@ -98,7 +94,6 @@ function dispatchDaemonEvent(event: ClientEvent): void {
   }
   daemonEvents.dispatchEvent(new CustomEvent(event.name, { detail: event.payload }))
 }
-
 export function connectDaemonEvents(): void {
   if (eventsConnected)
     return
@@ -115,10 +110,10 @@ export function connectDaemonEvents(): void {
         const decoder = new TextDecoder()
         let buffer = ""
         while (!controller.signal.aborted) {
-          const { value, done } = await reader.read()
-          if (done)
+          const readResult = await reader.read()
+          if (readResult.done)
             break
-          buffer += decoder.decode(value, { stream: true })
+          buffer += decoder.decode(readResult.value, { stream: true })
           let boundary: number
           while (buffer.includes("\n\n")) {
             boundary = buffer.indexOf("\n\n")

@@ -19,6 +19,5 @@ export function initOverlayScrollbars(element: HTMLElement): () => void {
       clickScroll: "instant",
     },
   })
-
   return () => instance.destroy()
 }

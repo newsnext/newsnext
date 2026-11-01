@@ -1,35 +1,33 @@
 import type { Color } from "@newsnext/shared/types"
 import type { Board, BoardCreateInput, BoardLayer } from "@/lib/board"
 import { Button } from "@newsnext/ui/components/button"
-import {
-  ContentDialogContent,
-  Dialog,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@newsnext/ui/components/dialog"
+import { ContentDialogContent, Dialog, DialogFooter, DialogHeader, DialogTitle } from "@newsnext/ui/components/dialog"
 import { Input } from "@newsnext/ui/components/input"
 import { PillGroup, pillGroupItemClassName } from "@newsnext/ui/components/pill-group"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@newsnext/ui/components/select"
+import { Select, SelectContent, SelectTrigger, SelectValue } from "@newsnext/ui/components/select"
 import { SquircleBox } from "@newsnext/ui/components/squircle"
 import { ThemeSelector } from "@newsnext/ui/components/theme-selector"
 import { overlayScrollbarsRef } from "@newsnext/ui/hooks/use-overlay-scrollbars"
 import { cn } from "@newsnext/ui/lib/utils"
-import { useState } from "react"
+import { createMemo, createSignal } from "solid-js"
 import { ConfigSection } from "@/components/common/config-section"
 import { ConfirmDestructiveButton } from "@/components/common/confirm-destructive-button"
 import { useAsyncAction } from "@/hooks/use-async-action"
 import { useI18n } from "@/hooks/use-i18n"
 import { DEFAULT_BOARD_COLOR, DEFAULT_BOARD_LAYER } from "@/lib/board"
 
-export type BoardDialogTarget
-  = | { mode: "create" }
-    | { mode: "edit", boardId: string }
-
-export type BoardDeleteAction
-  = | { mode: "delete" }
-    | { mode: "transfer", targetBoardId: string }
-
+export type BoardDialogTarget = {
+  mode: "create"
+} | {
+  mode: "edit"
+  boardId: string
+}
+export type BoardDeleteAction = {
+  mode: "delete"
+} | {
+  mode: "transfer"
+  targetBoardId: string
+}
 interface BoardDialogProps {
   boards: Board[]
   currentBoardId: string
@@ -39,204 +37,137 @@ interface BoardDialogProps {
   onDelete: (boardId: string, action: BoardDeleteAction) => Promise<void> | void
   onUpdate: (board: Board) => Promise<void> | void
 }
-
 export function BoardDialog(props: BoardDialogProps) {
   return <ConfigurableBoardDialog {...props} />
 }
-
-function ConfigurableBoardDialog({
-  boards,
-  currentBoardId,
-  target,
-  onClose,
-  onCreate,
-  onDelete,
-  onUpdate,
-}: BoardDialogProps) {
-  const { t } = useI18n()
-  const isEditing = target.mode === "edit"
-  const boardId = isEditing ? target.boardId : undefined
-  const board = boardId ? boards.find(candidate => candidate.id === boardId) : undefined
-  const currentBoard = boards.find(candidate => candidate.id === currentBoardId)
-  const initialColor = board
-    ? board.color
-    : currentBoard
-      ? currentBoard.color
-      : DEFAULT_BOARD_COLOR
-  const [name, setName] = useState(() => board?.name ?? "")
-  const [color, setColor] = useState<Color>(initialColor)
-  const [layer, setLayer] = useState<BoardLayer>(board?.layer ?? currentBoard?.layer ?? DEFAULT_BOARD_LAYER)
-  const transferBoards = boards.filter(candidate => candidate.id !== boardId)
-  const [targetBoardId, setTargetBoardId] = useState(
-    () => transferBoards[0]?.id ?? "",
-  )
-  const targetBoard = transferBoards.find(candidate => candidate.id === targetBoardId)
-  const { error: submitError, isPending: isSubmitting, run: runAction } = useAsyncAction(
-    t("saveBoardFailed"),
-  )
-  const normalizedName = name.trim()
-  const canSubmit = (!isEditing || board !== undefined)
-    && normalizedName.length > 0
-  const canDelete = isEditing && boards.length > 1
-
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
+function ConfigurableBoardDialog(props: BoardDialogProps) {
+  const i18n = useI18n()
+  const isEditing = createMemo(() => props.target.mode === "edit")
+  const boardId = createMemo(() => props.target.mode === "edit" ? props.target.boardId : undefined)
+  const board = createMemo(() => boardId() ? props.boards.find(candidate => candidate.id === boardId()) : undefined)
+  const currentBoard = createMemo(() => props.boards.find(candidate => candidate.id === props.currentBoardId))
+  const initialColor = createMemo(() => board()
+    ? board()!.color
+    : currentBoard()
+      ? currentBoard()!.color
+      : DEFAULT_BOARD_COLOR)
+  const [name, setName] = createSignal(() => board()?.name ?? "")
+  const [color, setColor] = createSignal<Color>(initialColor)
+  const [layer, setLayer] = createSignal<BoardLayer>(() => board()?.layer ?? currentBoard()?.layer ?? DEFAULT_BOARD_LAYER)
+  const transferBoards = createMemo(() => props.boards.filter(candidate => candidate.id !== boardId()))
+  const [targetBoardId, setTargetBoardId] = createSignal(() => transferBoards()[0]?.id ?? "")
+  const targetBoard = createMemo(() => transferBoards().find(candidate => candidate.id === targetBoardId()))
+  const submission = useAsyncAction(() => i18n.t("saveBoardFailed"))
+  const normalizedName = createMemo(() => name().trim())
+  const canSubmit = createMemo(() => (!isEditing() || board() !== undefined)
+    && normalizedName().length > 0)
+  const canDelete = createMemo(() => isEditing() && props.boards.length > 1)
+  async function handleSubmit(event: (SubmitEvent & {
+    currentTarget: HTMLFormElement
+    target: Element
+  })): Promise<void> {
     event.preventDefault()
-    if (!canSubmit) {
+    if (!canSubmit()) {
       return
     }
-    if (isEditing) {
-      if (!board) return
-      const succeeded = await runAction(async () => {
+    if (isEditing()) {
+      if (!board())
+        return
+      const succeeded = await submission.run(async () => {
         const nextBoard: Board = {
-          ...board,
-          color,
-          layer,
-          name: normalizedName,
+          ...board()!,
+          color: color(),
+          layer: layer(),
+          name: normalizedName(),
         }
-        await onUpdate(nextBoard)
+        await props.onUpdate(nextBoard)
       })
-      if (succeeded) onClose()
+      if (succeeded)
+        props.onClose()
       return
     }
-
-    const succeeded = await runAction(async () => {
-      await onCreate({
-        name: normalizedName,
-        color,
-        layer,
+    const succeeded = await submission.run(async () => {
+      await props.onCreate({
+        name: normalizedName(),
+        color: color(),
+        layer: layer(),
       })
     })
-    if (succeeded) onClose()
+    if (succeeded)
+      props.onClose()
   }
-
   async function handleDelete(action: BoardDeleteAction): Promise<void> {
-    if (!boardId || !canDelete) {
+    if (!boardId() || !canDelete()) {
       return
     }
-
-    const succeeded = await runAction(async () => {
-      await onDelete(boardId, action)
-    }, t("deleteBoardFailed"))
-    if (succeeded) onClose()
+    const succeeded = await submission.run(async () => {
+      await props.onDelete(boardId()!, action)
+    }, i18n.t("deleteBoardFailed"))
+    if (succeeded)
+      props.onClose()
   }
-
   return (
     <Dialog
       open
       onOpenChange={(nextOpen) => {
         if (!nextOpen) {
-          onClose()
+          props.onClose()
         }
       }}
     >
-      <ContentDialogContent
-        className="w-[calc(100%-2rem)] sm:max-w-130"
-        surfaceClassName={cn(initialColor, "min-h-0 gap-0 pr-0")}
-      >
-        <form
-          className="grid size-full min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden"
-          onSubmit={handleSubmit}
-        >
-          <DialogHeader className="relative -mt-2.5 mr-2.5 h-12.5 justify-center px-2">
-            <DialogTitle className="font-bold">
-              {t(isEditing ? "editBoard" : "createBoard")}
+      <ContentDialogContent class="w-[calc(100%-2rem)] sm:max-w-130" surfaceClassName={cn(initialColor(), "min-h-0 gap-0 pr-0")}>
+        <form class="grid size-full min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden" onSubmit={handleSubmit}>
+          <DialogHeader class="relative -mt-2.5 mr-2.5 h-12.5 justify-center px-2">
+            <DialogTitle class="font-bold">
+              {i18n.t(isEditing() ? "editBoard" : "createBoard")}
             </DialogTitle>
-            <div className="absolute inset-y-0 right-1 flex items-center">
-              <Button
-                type="submit"
-                size="sm"
-                disabled={!canSubmit || isSubmitting}
-              >
-                {isSubmitting ? t("saving") : t(isEditing ? "saveChanges" : "createBoard")}
+            <div class="absolute inset-y-0 right-1 flex items-center">
+              <Button type="submit" size="sm" disabled={!canSubmit() || submission.isPending}>
+                {submission.isPending ? i18n.t("saving") : i18n.t(isEditing() ? "saveChanges" : "createBoard")}
               </Button>
             </div>
           </DialogHeader>
 
-          <SquircleBox
-            radius="2xl"
-            ref={overlayScrollbarsRef}
-            className="grid min-h-0 gap-6 overflow-y-auto p-6 pr-8.5"
-          >
-            <ConfigSection variant="field" title={t("name")} htmlFor="board-name">
-              <Input
-                id="board-name"
-                autoFocus
-                placeholder={isEditing ? undefined : t("boardNamePlaceholder")}
-                value={name}
-                onChange={event => setName(event.target.value)}
-              />
+          <SquircleBox radius="2xl" ref={overlayScrollbarsRef()} class="grid min-h-0 gap-6 overflow-y-auto p-6 pr-8.5">
+            <ConfigSection variant="field" title={i18n.t("name")} for="board-name">
+              <Input id="board-name" autofocus placeholder={isEditing() ? undefined : i18n.t("boardNamePlaceholder")} value={name()} onInput={event => setName(event.target.value)} />
             </ConfigSection>
 
-            <ConfigSection variant="group" title={t("defaultLayer")}>
+            <ConfigSection variant="group" title={i18n.t("defaultLayer")}>
               <PillGroup>
                 {(["now", "next"] as const).map(option => (
-                  <button
-                    key={option}
-                    type="button"
-                    aria-pressed={layer === option}
-                    data-checked={layer === option ? "" : undefined}
-                    className={pillGroupItemClassName({ active: layer === option })}
-                    onClick={() => setLayer(option)}
-                  >
+                  <button type="button" aria-pressed={layer() === option ? "true" : "false"} data-checked={layer() === option ? "" : undefined} class={pillGroupItemClassName({ active: layer() === option })} onClick={() => setLayer(option)}>
                     {option === "now" ? "Now" : "Next"}
                   </button>
                 ))}
               </PillGroup>
             </ConfigSection>
 
-            <ConfigSection variant="group" title={t("themeColor")}>
-              <div className="h-28">
-                <ThemeSelector
-                  value={color}
-                  onValueChange={setColor}
-                  layoutId="board-dialog-theme-indicator"
-                />
+            <ConfigSection variant="group" title={i18n.t("themeColor")}>
+              <div class="h-28">
+                <ThemeSelector value={color()} onValueChange={setColor} />
               </div>
             </ConfigSection>
 
-            {isEditing && (
-              <DialogFooter className="sm:justify-start">
-                <div className="flex flex-col items-start gap-2">
-                  <ConfirmDestructiveButton
-                    type="button"
-                    disabled={isSubmitting || !canDelete}
-                    title={!canDelete ? t("keepOneBoard") : undefined}
-                    label={t("deleteBoardAndContents")}
-                    confirmLabel={t("confirmDelete")}
-                    pending={isSubmitting}
-                    pendingLabel={t("deleting")}
-                    onConfirm={() => handleDelete({ mode: "delete" })}
-                  />
-                  <div className="flex items-center gap-2">
-                    <ConfirmDestructiveButton
-                      type="button"
-                      disabled={isSubmitting || !canDelete || !targetBoardId}
-                      title={!canDelete ? t("keepOneBoard") : undefined}
-                      label={t("transferContentsAndDeleteBoard")}
-                      confirmLabel={t("confirmTransfer")}
-                      pending={isSubmitting}
-                      pendingLabel={t("transferring")}
-                      onConfirm={() => handleDelete({ mode: "transfer", targetBoardId })}
-                    />
-                    {transferBoards.length > 1 && (
-                      <Select value={targetBoardId} onValueChange={value => value && setTargetBoardId(value)}>
-                        <SelectTrigger className="w-36" aria-label={t("transferTargetBoard")}>
-                          <SelectValue>{targetBoard?.name}</SelectValue>
+            {isEditing() && (
+              <DialogFooter class="sm:justify-start">
+                <div class="flex flex-col items-start gap-2">
+                  <ConfirmDestructiveButton type="button" disabled={submission.isPending || !canDelete()} title={!canDelete() ? i18n.t("keepOneBoard") : undefined} label={i18n.t("deleteBoardAndContents")} confirmLabel={i18n.t("confirmDelete")} pending={submission.isPending} pendingLabel={i18n.t("deleting")} onConfirm={() => handleDelete({ mode: "delete" })} />
+                  <div class="flex items-center gap-2">
+                    <ConfirmDestructiveButton type="button" disabled={submission.isPending || !canDelete() || !targetBoardId()} title={!canDelete() ? i18n.t("keepOneBoard") : undefined} label={i18n.t("transferContentsAndDeleteBoard")} confirmLabel={i18n.t("confirmTransfer")} pending={submission.isPending} pendingLabel={i18n.t("transferring")} onConfirm={() => handleDelete({ mode: "transfer", targetBoardId: targetBoardId() })} />
+                    {transferBoards().length > 1 && (
+                      <Select value={targetBoardId()} onValueChange={value => value && setTargetBoardId(value)} options={transferBoards().map(candidate => ({ value: candidate.id, label: <>{candidate.name}</> }))}>
+                        <SelectTrigger class="w-36" aria-label={i18n.t("transferTargetBoard")}>
+                          <SelectValue>{targetBoard()?.name}</SelectValue>
                         </SelectTrigger>
-                        <SelectContent>
-                          {transferBoards.map(candidate => (
-                            <SelectItem key={candidate.id} value={candidate.id}>{candidate.name}</SelectItem>
-                          ))}
-                        </SelectContent>
+                        <SelectContent />
                       </Select>
                     )}
                   </div>
                 </div>
               </DialogFooter>
             )}
-            {submitError && (
-              <p role="alert" className="text-sm text-destructive">{submitError}</p>
-            )}
+            {submission.error && (<p role="alert" class="text-sm text-destructive">{submission.error}</p>)}
           </SquircleBox>
         </form>
       </ContentDialogContent>

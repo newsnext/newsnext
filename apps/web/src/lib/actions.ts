@@ -2,6 +2,4 @@ import type { AllActionContract } from "@newsnext/sdk/actions"
 import { createActionsClient } from "@newsnext/sdk/actions/client"
 import { daemonCall } from "./daemon"
 
-export const actions = createActionsClient<readonly AllActionContract[]>((name, input) =>
-  daemonCall("app.action", { name, input }),
-)
+export const actions = createActionsClient<readonly AllActionContract[]>((name, input) => daemonCall("app.action", { name, input }))

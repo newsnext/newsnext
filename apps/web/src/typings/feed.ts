@@ -2,7 +2,6 @@ import type { FeedDescriptor, FeedMetadata, LiveCardMetadata } from "@newsnext/s
 import type { NewsItem, SemanticPicture } from "@newsnext/shared/types"
 
 export type { FeedDescriptor, NewsItem, SemanticPicture }
-
 /**
  * Frontend Feed shape used by draggable LiveCards and Boards.
  * `id` is the LiveCard identifier carried by the LiveCard projection.

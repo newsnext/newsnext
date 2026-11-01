@@ -1,14 +1,12 @@
-import type { QueryClient } from "@tanstack/react-query"
+import type { QueryClient } from "@tanstack/solid-query"
 import type { DesktopSettings } from "./mygo.gen"
-import { queryOptions } from "@tanstack/react-query"
+import { queryOptions } from "@tanstack/solid-query"
 import { Desktop, events } from "./mygo.gen"
 
 const queryKey = ["desktop-settings"] as const
-
 function latest(current: DesktopSettings | undefined, next: DesktopSettings): DesktopSettings {
   return current && current.revision > next.revision ? current : next
 }
-
 export function desktopSettingsQuery(client: QueryClient) {
   return queryOptions({
     queryKey,
@@ -20,7 +18,6 @@ export function desktopSettingsQuery(client: QueryClient) {
     staleTime: Infinity,
   })
 }
-
 export function subscribeToDesktopSettings(client: QueryClient): () => void {
   return events.desktopSettingsChanged.on((next) => {
     client.setQueryData<DesktopSettings>(queryKey, current => latest(current, next))

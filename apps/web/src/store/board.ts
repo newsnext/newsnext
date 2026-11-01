@@ -1,44 +1,18 @@
-import type { ApplicationData } from "@newsnext/application/application/index"
 import type { Board, BoardCreateInput } from "../lib/board"
 import type { LiveCard, LiveCardPatch } from "../lib/feed"
 import { getApplicationBoards, getApplicationLiveCards } from "@newsnext/application/application/index"
-import { atom } from "jotai"
-import { selectAtom, splitAtom } from "jotai/utils"
 import { actions } from "../lib/actions"
-import { applicationStateAtom } from "./daemon-state"
-import { currentBoardIdAtom } from "./settings"
+import { applicationState } from "./daemon-state"
+import { currentBoardId } from "./settings"
 
-export const applicationDataAtom = atom(get => get(applicationStateAtom).data)
-
-let liveCardViewCache = new Map<string, { stored: ApplicationData["liveCards"][string], value: LiveCard }>()
-
-function selectLiveCards(data: ApplicationData): LiveCard[] {
-  const nextCache = new Map<string, { stored: ApplicationData["liveCards"][string], value: LiveCard }>()
-  const values = getApplicationLiveCards(data).map((value) => {
-    const stored = data.liveCards[value.cardId]!
-    const cached = liveCardViewCache.get(value.cardId)
-    const selected = cached?.stored === stored ? cached.value : value
-    nextCache.set(value.cardId, { stored, value: selected })
-    return selected
-  })
-  liveCardViewCache = nextCache
-  return values
+export const applicationData = () => applicationState().data
+export const boards = () => getApplicationBoards(applicationData())
+export const currentBoard = () => {
+  const selectedId = currentBoardId()
+  return boards().find(board => board.id === selectedId)
 }
-
-export const boardsAtom = selectAtom(applicationDataAtom, getApplicationBoards)
-export const currentBoardAtom = atom((get) => {
-  const currentBoardId = get(currentBoardIdAtom)
-  return get(boardsAtom).find(board => board.id === currentBoardId)
-})
-export const liveCardsAtom = selectAtom(
-  applicationDataAtom,
-  selectLiveCards,
-  (current, next) => current.length === next.length && current.every((card, index) => card === next[index]),
-)
-// Each LiveCard subscribes to its own item atom keyed by cardId, so edits stay local.
-export const liveCardAtomsAtom = splitAtom(liveCardsAtom, card => card.cardId)
-
-export const setNowLayerManualOrderAtom = atom(null, async (_get, _set, input: {
+export const liveCards = () => getApplicationLiveCards(applicationData())
+export const setNowLayerManualOrder = async (input: {
   boardId: string
   liveCards: string[]
 }) => {
@@ -46,62 +20,50 @@ export const setNowLayerManualOrderAtom = atom(null, async (_get, _set, input: {
     boardId: input.boardId,
     liveCards: input.liveCards,
   })
-})
-
-export const createLiveCardAtom = atom(null, (_get, _set, input: {
+}
+export const createLiveCard = (input: {
   boardId: string
   initialMetadata?: LiveCard["initialMetadata"]
   patch: LiveCardPatch
   feedId: string
-}) => actions.liveCard.create(input))
-
-export const setLiveCardPatchAtom = atom(null, (_get, _set, input: {
+}) => actions.liveCard.create(input)
+export const setLiveCardPatch = (input: {
   cardId: string
   patch: LiveCardPatch
-}) => actions.liveCard.configure(input))
-
-export const deleteLiveCardAtom = atom(null, (_get, _set, cardId: string) => (
-  actions.liveCard.delete({ cardId })
-))
-
-export const createBoardAtom = atom(null, (_get, _set, input: BoardCreateInput) => (
-  actions.board.create({
-    color: input.color,
-    layer: input.layer,
-    name: input.name,
-  })
-))
-
-export const createBoardFromOpmlAtom = atom(null, (_get, _set, xml: string) => (
-  actions.board.importOpml({ xml })
-))
-
-export const updateBoardAtom = atom(null, async (_get, _set, board: Board) => {
+}) => actions.liveCard.configure(input)
+export const deleteLiveCard = (cardId: string) => (actions.liveCard.delete({ cardId }))
+export const createBoard = (input: BoardCreateInput) => (actions.board.create({
+  color: input.color,
+  layer: input.layer,
+  name: input.name,
+}))
+export const createBoardFromOpml = (xml: string) => (actions.board.importOpml({ xml }))
+export const updateBoard = async (board: Board) => {
   await actions.board.update({
     boardId: board.id,
     color: board.color,
     layer: board.layer,
     name: board.name,
   })
-})
-
-type DeleteBoardInput
-  = | { boardId: string, mode: "delete" }
-    | { boardId: string, mode: "transfer", targetBoardId: string }
-
-export const deleteBoardAtom = atom(null, (_get, _set, input: DeleteBoardInput) => (
-  input.mode === "delete"
-    ? actions.board.delete({ boardId: input.boardId, deleteLiveCards: true })
-    : actions.board.delete({ boardId: input.boardId, targetBoardId: input.targetBoardId })
-))
-
-export const moveLiveCardAtom = atom(null, (_get, _set, input: {
+}
+type DeleteBoardInput = {
+  boardId: string
+  mode: "delete"
+} | {
+  boardId: string
+  mode: "transfer"
+  targetBoardId: string
+}
+export const deleteBoard = (input: DeleteBoardInput) => (input.mode === "delete"
+  ? actions.board.delete({ boardId: input.boardId, deleteLiveCards: true })
+  : actions.board.delete({ boardId: input.boardId, targetBoardId: input.targetBoardId }))
+export const moveLiveCard = (input: {
   boardId: string
   cardId: string
-}) => actions.liveCard.move(input))
-
-export const resetLiveCardParamsAtom = atom(null, (get, _set, cardId: string) => {
-  const card = get(liveCardsAtom).find(candidate => candidate.cardId === cardId)
-  if (!card || Object.keys(card.patch.params ?? {}).length === 0) return
+}) => actions.liveCard.move(input)
+export const resetLiveCardParams = (cardId: string) => {
+  const card = liveCards().find(candidate => candidate.cardId === cardId)
+  if (!card || Object.keys(card.patch.params ?? {}).length === 0)
+    return
   return actions.liveCard.resetParams({ cardId })
-})
+}

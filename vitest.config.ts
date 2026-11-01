@@ -1,6 +1,7 @@
 import { existsSync, statSync } from "node:fs"
 import path from "node:path"
 import process from "node:process"
+import solid from "@solidjs/vite-plugin"
 import { defineConfig } from "vitest/config"
 
 const rootDir = process.cwd()
@@ -11,6 +12,7 @@ export default defineConfig({
     ],
   },
   plugins: [
+    solid({ dev: true, refresh: false, ssr: false }),
     {
       name: "newsnext:workspace-local-alias",
       enforce: "pre",
@@ -30,8 +32,12 @@ export default defineConfig({
     },
   ],
   test: {
+    environment: "node",
+    projects: [
+      { extends: true, test: { name: "unit", environment: "node", include: ["apps/**/*.{test,spec}.{ts,tsx}", "packages/**/*.{test,spec}.{ts,tsx}"], exclude: ["**/*.dom.test.tsx", "apps/web/src/store/daemon-state.test.ts", "**/node_modules/**", "**/.*/**", "**/artifacts/**", "**/dist*/**", "apps/cli/**", "apps/daemon/**", "**/build/**"] } },
+      { extends: true, test: { name: "dom", environment: "happy-dom", include: ["**/*.dom.test.tsx", "apps/web/src/store/daemon-state.test.ts"], server: { deps: { inline: [/@solid-primitives\//, /@newsnext[+/]primitives/, /@solidjs[+/]signals/, /@tanstack[+/]solid-query/] } } } },
+    ],
     globals: true,
-    include: ["apps/**/*.{test,spec}.{ts,tsx}", "packages/**/*.{test,spec}.{ts,tsx}"],
     exclude: [
       "**/node_modules/**",
       "**/.*/**",

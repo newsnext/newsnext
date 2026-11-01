@@ -1,9 +1,9 @@
-import type { ReactNode } from "react"
+import type { JSX } from "@solidjs/web"
 import type { CardDragHandleRef } from "@/components/card-shell/card-header"
 import type { RankingHistoryFeed } from "@/lib/ranking-history"
 import type { LiveCardViewModel, NewsItem } from "@/typings/feed"
 import { Button } from "@newsnext/ui/components/button"
-import { useMemo, useState } from "react"
+import { createMemo, createSignal } from "solid-js"
 import { CardShell } from "@/components/card-shell"
 import { CardHeader, CardHeaderActionButton } from "@/components/card-shell/card-header"
 import { CardContentBackground, CardContentTransition } from "@/components/card-shell/card-refresh"
@@ -11,15 +11,8 @@ import { useFeedIcon } from "@/hooks/use-feed-icon"
 import { useFeedMarkScales } from "@/hooks/use-feed-mark-scales"
 import { useI18n } from "@/hooks/use-i18n"
 import { useLoadedPictures } from "@/hooks/use-loaded-pictures"
-import {
-  PhInfoDuotone,
-} from "../icons/ph"
-import {
-  FeedErrorState,
-  FeedLoginState,
-  FeedStatusMessage,
-  FeedStatusPattern,
-} from "./card-feed-state"
+import { PhInfoDuotone } from "../icons/ph"
+import { FeedErrorState, FeedLoginState, FeedStatusMessage, FeedStatusPattern } from "./card-feed-state"
 import { LiveCardItems } from "./card-items"
 import { LiveCardIdentityContext } from "./live-card-identity-context"
 
@@ -31,13 +24,12 @@ interface LiveCardFrontProps {
   canRefresh?: boolean
   feedErrorMessage?: string
   feedLoginUrl?: string
-  feedRecovery?: ReactNode
+  feedRecovery?: JSX.Element
   onRefresh: () => void
   onFlip?: () => void
-  actions?: ReactNode
+  actions?: JSX.Element
   dragHandleRef?: CardDragHandleRef
 }
-
 interface LiveCardFrontContentProps {
   canRefresh: boolean
   items: NewsItem[]
@@ -48,109 +40,53 @@ interface LiveCardFrontContentProps {
   scrollElement: HTMLDivElement | null
   feedErrorMessage?: string
   feedLoginUrl?: string
-  feedRecovery?: ReactNode
+  feedRecovery?: JSX.Element
   onRefresh: () => void
 }
-
-function LiveCardFrontContent({
-  items,
-  rankingHistory,
-  markScale,
-  sourceTitle,
-  presentationType,
-  scrollElement,
-  feedErrorMessage,
-  feedLoginUrl,
-  feedRecovery,
-  onRefresh,
-  canRefresh,
-}: LiveCardFrontContentProps) {
-  if (!items.length && feedRecovery) {
-    return <div className="flex min-h-56 items-center justify-center px-4">{feedRecovery}</div>
-  }
-  if (!items.length && feedLoginUrl) {
-    return (
-      <FeedLoginState
-        sourceTitle={sourceTitle}
-        loginUrl={feedLoginUrl}
-      />
-    )
-  }
-
-  if (!items.length && feedErrorMessage) {
-    return (
-      <FeedErrorState
-        onRefresh={onRefresh}
-        disabled={!canRefresh}
-      />
-    )
-  }
-
-  return (
-    <LiveCardItems
-      items={items}
-      rankingHistory={rankingHistory}
-      markScale={markScale}
-      presentationType={presentationType}
-      scrollElement={scrollElement}
-    />
-  )
+function LiveCardFrontContent(props: LiveCardFrontContentProps) {
+  return <>{!props.items.length && props.feedRecovery ? <div class="flex min-h-56 items-center justify-center px-4">{props.feedRecovery}</div> : <>{!props.items.length && props.feedLoginUrl ? (<FeedLoginState sourceTitle={props.sourceTitle} loginUrl={props.feedLoginUrl} />) : <>{!props.items.length && props.feedErrorMessage ? (<FeedErrorState onRefresh={props.onRefresh} disabled={!props.canRefresh} />) : (<LiveCardItems items={props.items} rankingHistory={props.rankingHistory} markScale={props.markScale} presentationType={props.presentationType} scrollElement={props.scrollElement} />)}</>}</>}</>
 }
-
-export function LiveCardFront({
-  feed,
-  items,
-  rankingHistory,
-  isContentFetching,
-  canRefresh = true,
-  feedErrorMessage,
-  feedLoginUrl,
-  feedRecovery,
-  onRefresh,
-  onFlip,
-  actions,
-  dragHandleRef,
-}: LiveCardFrontProps) {
-  const { t } = useI18n()
-  const { source } = feed
-  const { badge, desc, home, title } = feed.metadata
-  const icon = useFeedIcon(feed)
-  const { pictures, onImageStatusChange } = useLoadedPictures([icon, badge])
-  const identity = useMemo(() => ({
-    badge,
-    icon,
-    collection: feed.feedMetadata,
-    loadedPictures: pictures,
-    title: title?.length ? title : [source.title],
-    color: source.color,
-  }), [badge, icon, source.color, source.title, title, feed.feedMetadata, pictures])
-  const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null)
-  const markScaleGroups = useMemo(
-    () => [{ items, feedKey: feed.id }],
-    [items, feed.id],
-  )
-  const markScale = useFeedMarkScales(markScaleGroups).get(feed.id)
-  const feedStatusMessage = feedLoginUrl
-    ? t("logInToContinue", { source: source.title })
-    : feedErrorMessage
-
+export function LiveCardFront(props: LiveCardFrontProps) {
+  const i18n = useI18n()
+  const feed = createMemo(() => props.feed)
+  const metadata = createMemo(() => props.feed.metadata)
+  const icon = useFeedIcon(() => props.feed)
+  const headerImages = useLoadedPictures(() => [icon(), metadata().badge])
+  const identity = { get badge() {
+    return metadata().badge
+  }, get icon() {
+    return icon()
+  }, get collection() {
+    return props.feed.feedMetadata
+  }, get loadedPictures() {
+    return headerImages.pictures
+  }, get title() {
+    const title = metadata().title
+    return title?.length ? title : [feed().source.title]
+  }, get color() {
+    return feed().source.color
+  } }
+  const [scrollElement, setScrollElement] = createSignal<HTMLDivElement | null>(null)
+  const markScaleGroups = createMemo(() => [{ items: props.items, feedKey: props.feed.id }])
+  const markScales = useFeedMarkScales(() => markScaleGroups())
+  const markScale = createMemo(() => markScales().get(props.feed.id))
+  const feedStatusMessage = createMemo(() => props.feedLoginUrl
+    ? i18n.t("logInToContinue", { source: feed().source.title })
+    : props.feedErrorMessage)
   return (
     <CardShell header={(
       <CardHeader
-        badge={badge}
-        desc={desc}
-        home={home}
-        icon={icon}
-        onImageStatusChange={onImageStatusChange}
-        sourceTitle={source.title}
-        title={title}
-        dragHandleRef={dragHandleRef}
-        actions={actions ?? (onFlip
+        badge={metadata().badge}
+        desc={metadata().desc}
+        home={metadata().home}
+        icon={icon()}
+        onImageStatusChange={headerImages.onImageStatusChange}
+        sourceTitle={feed().source.title}
+        title={metadata().title}
+        dragHandleRef={props.dragHandleRef}
+        actions={props.actions ?? (props.onFlip
           ? (
-              <CardHeaderActionButton
-                onClick={onFlip}
-                aria-label={t("showLiveCardDetails")}
-              >
+              <CardHeaderActionButton onClick={props.onFlip} aria-label={i18n.t("showLiveCardDetails")}>
                 <PhInfoDuotone />
               </CardHeaderActionButton>
             )
@@ -159,47 +95,23 @@ export function LiveCardFront({
     )}
     >
       {/* Content */}
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl">
-        <CardContentBackground isFetching={isContentFetching} />
-        {feedStatusMessage && !items.length && (
-          <FeedStatusPattern icon={icon} />
-        )}
-        <div
-          ref={setScrollElement}
-          onPointerDown={event => event.stopPropagation()}
-          className="relative min-h-0 flex-1 overflow-y-auto px-2 py-2"
-        >
-          <CardContentTransition isFetching={isContentFetching}>
+      <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl">
+        <CardContentBackground isFetching={props.isContentFetching} />
+        {feedStatusMessage() && !props.items.length && (<FeedStatusPattern icon={icon()} />)}
+        <div ref={setScrollElement} onPointerDown={event => event.stopPropagation()} class="relative min-h-0 flex-1 overflow-y-auto px-2 py-2">
+          <CardContentTransition isFetching={props.isContentFetching}>
             <LiveCardIdentityContext value={identity}>
-              <LiveCardFrontContent
-                items={items}
-                rankingHistory={rankingHistory}
-                markScale={markScale}
-                sourceTitle={source.title}
-                presentationType={feed.metadata.type}
-                scrollElement={scrollElement}
-                feedErrorMessage={feedErrorMessage}
-                feedLoginUrl={feedLoginUrl}
-                feedRecovery={feedRecovery}
-                onRefresh={onRefresh}
-                canRefresh={canRefresh}
-              />
+              <LiveCardFrontContent items={props.items} rankingHistory={props.rankingHistory} markScale={markScale()} sourceTitle={feed().source.title} presentationType={props.feed.metadata.type} scrollElement={scrollElement()} feedErrorMessage={props.feedErrorMessage} feedLoginUrl={props.feedLoginUrl} feedRecovery={props.feedRecovery} onRefresh={props.onRefresh} canRefresh={props.canRefresh ?? true} />
             </LiveCardIdentityContext>
           </CardContentTransition>
         </div>
-        {feedStatusMessage && (
+        {feedStatusMessage() && (
           <FeedStatusMessage
-            message={feedStatusMessage}
-            action={items.length > 0 && canRefresh
-              ? feedRecovery ?? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  tone="theme"
-                  size="xs"
-                  onClick={feedLoginUrl ? () => window.open(feedLoginUrl, "_blank") : onRefresh}
-                >
-                  {feedLoginUrl ? t("logIn") : t("retry")}
+            message={feedStatusMessage()}
+            action={props.items.length > 0 && (props.canRefresh ?? true)
+              ? props.feedRecovery ?? (
+                <Button type="button" variant="outline" tone="theme" size="xs" onClick={props.feedLoginUrl ? () => window.open(props.feedLoginUrl, "_blank") : props.onRefresh}>
+                  {props.feedLoginUrl ? i18n.t("logIn") : i18n.t("retry")}
                 </Button>
               )
               : undefined}

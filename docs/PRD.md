@@ -44,10 +44,9 @@ A Widget presents selected inputs or a saved derived result.
 - Reading, collection, History and local Insight snapshots use the application
   daemon. Browser capabilities are required only for acquisition that uses them.
 
-Implementation boundaries live in [Application Architecture](APPLICATION_ARCHITECTURE.md)
-and [Feed Architecture](SOURCE_ARCHITECTURE.md). Future analytical processing
-is defined in [Data Stream Architecture](DATA_STREAM_ARCHITECTURE.md). Keep API
-schemas, transport details, and command syntax in those references and the
+Implementation and data-flow boundaries live in
+[Application Architecture](APPLICATION_ARCHITECTURE.md). API schemas and command
+syntax live in the SDK types and the
 [CLI command reference](../skills/newsnext-sdk/references/commands.md).
 
 ## Implemented baseline and remaining gaps
@@ -62,32 +61,6 @@ schemas, transport details, and command syntax in those references and the
 | Next Layer | Board-owned Widget layouts and scopes, local manifests/assets, sandboxed iframe rendering, on-demand data computation, and request protection caching | Full discovery/preview/maintenance workflow, reusable transformations and templates |
 | Code Widgets | Local iframe assets with host-controlled data delivery | Reviewed executable updates, resource budgets, version history, rollback, and broader acceptance testing |
 | Diagnostics | Development panels expose collection state, observation counts, failures, and shared streams through subscriptions | Production-facing health and evidence inspection |
-
-## Storage and refresh contract
-
-| Data | Owner |
-| --- | --- |
-| Boards, LiveCards, Widget placement/scope, portable Settings | Daemon-owned workspace.json |
-| Browser sessions and extension permissions | Connected browser extension |
-| Declared Feed secrets | Browser reads and daemon-local cache, scoped by Source and browser |
-| Device UI preferences | Browser local storage |
-| Current Feed snapshots | Daemon-owned replaceable Feed snapshot |
-| History, collection policies, Insight data caches | Daemon-owned local SQLite databases |
-| Local Insight manifests and assets | Application configuration Insight directory |
-
-Development and production default to `~/.config/newsnext.dev/` and
-`~/.config/newsnext/`. Each contains `newsnext.history.db`,
-`newsnext.cache.db`, and `insights/`; runtime
-configuration owns environment selection and explicit overrides. Database access
-is daemon-only and requires no cloud account. Browser Workspace data is not moved
-into the database.
-
-Foreground reads refresh the current cache without directly inserting History.
-Automatic daemon collection retains fresh
-results, including unchanged content. It may retain a cached foreground result
-at its original fetch time; dataset/timestamp uniqueness prevents duplicates.
-Widget data is computed when viewed or manually refreshed, with 60-second
-request protection; it has no separate background schedule.
 
 ## User and agent workflows
 

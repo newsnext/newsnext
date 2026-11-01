@@ -1,5 +1,6 @@
 import type { CardMetadata } from "@newsnext/sdk/models"
-import { useEffect, useState } from "react"
+import type { JSX } from "@solidjs/web"
+import { createEffect, createMemo, createSignal, deep, snapshot } from "solid-js"
 import { CardColorSelector } from "@/components/card-shell/settings/card-color-selector"
 import { EditableImage, EditableInput, Info } from "@/components/card-shell/settings/fields"
 import { CardSettingsSection } from "@/components/card-shell/settings/settings-section"
@@ -12,57 +13,52 @@ interface CardMetadataSettingsProps {
   onReset?: () => Promise<void> | void
   enableCustomColor?: boolean
 }
-
-export function CardMetadataSettings({ metadata, onSave, onReset, onPreviewMetadataChange, enableCustomColor = true }: CardMetadataSettingsProps): React.JSX.Element {
-  const { t } = useI18n()
-  const [draft, setDraft] = useState<CardMetadata | null>(null)
-  useEffect(() => {
-    onPreviewMetadataChange?.(draft)
-  }, [draft, onPreviewMetadataChange])
-  const isEditing = draft !== null
-  const current = { ...metadata, ...draft }
-  const isDirty = draft !== null && Object.keys(draft).some(key => draft[key as keyof CardMetadata] !== metadata[key as keyof CardMetadata])
-
+export function CardMetadataSettings(props: CardMetadataSettingsProps): JSX.Element {
+  const i18n = useI18n()
+  const [draft, setDraft] = createSignal<CardMetadata | null>(null)
+  createEffect(() => [snapshot(deep(draft())), props.onPreviewMetadataChange] as const, ([currentDraft, currentOnPreviewMetadataChange]) => {
+    currentOnPreviewMetadataChange?.(currentDraft)
+  })
+  const isEditing = createMemo(() => draft() !== null)
+  const current = createMemo(() => ({ ...props.metadata, ...draft() }))
+  const isDirty = createMemo(() => draft() !== null && Object.keys(draft()!).some(key => draft()![key as keyof CardMetadata] !== props.metadata[key as keyof CardMetadata]))
   return (
     <CardSettingsSection
-      title={t("metadata")}
-      editLabel={t("editMetadata")}
-      editing={isEditing}
-      dirty={isDirty}
-      errorMessage={t("saveCardFailed")}
+      title={i18n.t("metadata")}
+      editLabel={i18n.t("editMetadata")}
+      editing={isEditing()}
+      dirty={isDirty()}
+      errorMessage={i18n.t("saveCardFailed")}
       onEdit={() => setDraft({})}
       onCancel={() => setDraft(null)}
       onSave={async () => {
-        if (!draft) return
-        await onSave(draft)
+        if (!draft())
+          return
+        await props.onSave(draft()!)
         setDraft(null)
       }}
-      onReset={onReset
+      onReset={props.onReset
         ? async () => {
-          await onReset()
+          await props.onReset!()
           setDraft(null)
         }
         : undefined}
     >
-      <Info label={t("title")}>
-        <EditableInput label={t("title")} text={current.title ?? ""} editable={isEditing} onChange={title => setDraft(previous => ({ ...previous, title }))} />
+      <Info label={i18n.t("title")}>
+        <EditableInput label={i18n.t("title")} text={current().title ?? ""} editable={isEditing()} onChange={title => setDraft(previous => ({ ...previous, title }))} />
       </Info>
-      <Info label={t("description")}>
-        <EditableInput label={t("description")} text={current.desc ?? ""} editable={isEditing} onChange={desc => setDraft(previous => ({ ...previous, desc }))} />
+      <Info label={i18n.t("description")}>
+        <EditableInput label={i18n.t("description")} text={current().desc ?? ""} editable={isEditing()} onChange={desc => setDraft(previous => ({ ...previous, desc }))} />
       </Info>
-      <Info label={t("home")}>
-        <EditableInput label={t("home")} text={current.home ?? ""} editable={isEditing} onChange={home => setDraft(previous => ({ ...previous, home }))} />
+      <Info label={i18n.t("home")}>
+        <EditableInput label={i18n.t("home")} text={current().home ?? ""} editable={isEditing()} onChange={home => setDraft(previous => ({ ...previous, home }))} />
       </Info>
-      <Info label={t("badge")}>
-        <EditableImage label={t("badge")} src={current.badge ?? ""} alt={`${current.title ?? ""} badge`} rounded editable={isEditing} onChange={badge => setDraft(previous => ({ ...previous, badge }))} />
+      <Info label={i18n.t("badge")}>
+        <EditableImage label={i18n.t("badge")} src={current().badge ?? ""} alt={`${current().title ?? ""} badge`} rounded editable={isEditing()} onChange={badge => setDraft(previous => ({ ...previous, badge }))} />
       </Info>
-      {enableCustomColor && (
-        <Info label={t("themeColor")}>
-          <CardColorSelector
-            value={current.color ?? "slate"}
-            editable={isEditing}
-            onValueChange={color => setDraft(previous => ({ ...previous, color }))}
-          />
+      {(props.enableCustomColor ?? true) && (
+        <Info label={i18n.t("themeColor")}>
+          <CardColorSelector value={current().color ?? "slate"} editable={isEditing()} onValueChange={color => setDraft(previous => ({ ...previous, color }))} />
         </Info>
       )}
     </CardSettingsSection>

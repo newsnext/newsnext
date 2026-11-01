@@ -1,5 +1,5 @@
 import type { DesktopSettings } from "./mygo.gen"
-import { QueryClient } from "@tanstack/react-query"
+import { QueryClient } from "@tanstack/solid-query"
 import { afterEach, expect, it, vi } from "vitest"
 
 const native = vi.hoisted(() => ({ read: vi.fn(), subscribe: vi.fn() }))

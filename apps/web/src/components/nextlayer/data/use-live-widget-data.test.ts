@@ -1,4 +1,4 @@
-import { QueryClient, QueryObserver } from "@tanstack/react-query"
+import { QueryClient, QueryObserver } from "@tanstack/solid-query"
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
 import { getWidgetDataQueryOptions } from "./use-live-widget-data"
 
@@ -63,7 +63,7 @@ describe("widget visibility refresh", () => {
 
   it("polls every five minutes only while visible and in the foreground", async () => {
     vi.useFakeTimers()
-    const { focusManager } = await import("@tanstack/react-query")
+    const { focusManager } = await import("@tanstack/solid-query")
     focusManager.setFocused(true)
     const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } })
     const options = getWidgetDataQueryOptions(input)

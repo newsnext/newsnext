@@ -1,22 +1,24 @@
-import { Navigate, useSearch } from "@tanstack/react-router"
-import { useAtomValueRawSync } from "jotai"
+import { Navigate, useSearch } from "@tanstack/solid-router"
+import { createMemo } from "solid-js"
 import { useDesktopReady } from "@/hooks/use-desktop-ready"
-import { boardsAtom } from "@/store/board"
-import { currentBoardIdAtom, defaultBoardIdAtom } from "@/store/settings"
+import { boards as storeBoards } from "@/store/board"
+import { currentBoardId as storeCurrentBoardId, defaultBoardId as storeDefaultBoardId } from "@/store/settings"
 
 export function IndexComponent() {
-  const { layer } = useSearch({ from: "/" })
-  // RawSync avoids missing hydration between render and subscribe; useAtomValue can redirect to the wrong fallback board.
-  const currentBoardId = useAtomValueRawSync(currentBoardIdAtom)
-  const defaultBoardId = useAtomValueRawSync(defaultBoardIdAtom)
-  const boards = useAtomValueRawSync(boardsAtom)
-  const preferredBoardId = defaultBoardId ?? currentBoardId
-  const boardId = boards.some(board => board.id === preferredBoardId)
-    ? preferredBoardId
-    : boards[0]?.id
-  useDesktopReady(!boardId)
-
-  return boardId
-    ? <Navigate to="/board/$boardId" params={{ boardId }} search={{ layer }} replace />
-    : null
+  const routeSearch = useSearch({ from: "/" })
+  const currentBoardId = storeCurrentBoardId
+  const defaultBoardId = storeDefaultBoardId
+  const boards = storeBoards
+  const preferredBoardId = createMemo(() => defaultBoardId() ?? currentBoardId())
+  const boardId = createMemo(() => boards().some(board => board.id === preferredBoardId())
+    ? preferredBoardId()
+    : boards()[0]?.id)
+  useDesktopReady(() => !boardId())
+  return (
+    <>
+      {boardId()
+        ? <Navigate to="/board/$boardId" params={{ boardId: boardId()! }} search={{ layer: routeSearch().layer }} replace />
+        : null}
+    </>
+  )
 }

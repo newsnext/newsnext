@@ -19,9 +19,12 @@ export async function copyText(text: string): Promise<void> {
   try {
     field.focus({ preventScroll: true })
     field.select()
-    if (!document.execCommand("copy")) throw new Error("Copy failed")
+    // LAN HTTP cannot use the secure-context Clipboard API; retain this fallback.
+    if (!document.execCommand("copy"))
+      throw new Error("Copy failed")
   } finally {
     field.remove()
-    if (previousFocus instanceof HTMLElement) previousFocus.focus({ preventScroll: true })
+    if (previousFocus instanceof HTMLElement)
+      previousFocus.focus({ preventScroll: true })
   }
 }

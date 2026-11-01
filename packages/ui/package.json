@@ -15,18 +15,17 @@
     "tw:themes": "bun run scripts/tw/themes.ts"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
     "@newsnext/cmdk": "workspace:*",
+    "@newsnext/primitives": "workspace:*",
     "@newsnext/shared": "workspace:*",
-    "@phosphor-icons/react": "^2.1.10",
-    "@tanstack/react-virtual": "catalog:",
-    "es-toolkit": "catalog:",
+    "@solidjs/web": "catalog:",
+    "@tanstack/virtual-core": "3.19.9",
+    "entities": "^7.0.1",
+    "marked": "^17.0.5",
     "motion": "catalog:",
     "overlayscrollbars": "^2.16.0",
-    "react": "catalog:",
-    "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1",
-    "tailwind-variants": "^4.0.1"
+    "solid-js": "catalog:",
+    "tailwind-variants": "catalog:"
   },
   "devDependencies": {
     "tailwindcss": "catalog:",

@@ -1,14 +1,10 @@
+import type { JSX } from "@solidjs/web"
 import type { ResolvedRadarSuggestion } from "@/lib/radar"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@newsnext/ui/components/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@newsnext/ui/components/dialog"
 import { useOverlayScrollbars } from "@newsnext/ui/hooks/use-overlay-scrollbars"
 import { animateElement } from "@newsnext/ui/lib/animate"
-import { useNavigate } from "@tanstack/react-router"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useNavigate } from "@tanstack/solid-router"
+import { createEffect, createMemo, createSignal } from "solid-js"
 import { ScrollProgressProvider } from "@/components/common/scroll-progress-provider"
 import { RadarDeck } from "@/components/popup/radar-deck"
 import { useI18n } from "@/hooks/use-i18n"
@@ -16,10 +12,9 @@ import { actions } from "@/lib/actions"
 import { consumeExternalRssRadarOpenRequest } from "@/lib/radar"
 
 const RSS_FEED_ID = "rss:feed"
-
 async function animateCardToBoard(cardId: string, feedElement: HTMLElement | null): Promise<void> {
-  if (!feedElement) return
-
+  if (!feedElement)
+    return
   const feedRect = feedElement.getBoundingClientRect()
   const clone = feedElement.cloneNode(true) as HTMLElement
   Object.assign(clone.style, {
@@ -36,17 +31,17 @@ async function animateCardToBoard(cardId: string, feedElement: HTMLElement | nul
     zIndex: "100",
   })
   document.body.append(clone)
-
   try {
     const selector = `[data-live-card-id="${CSS.escape(cardId)}"]`
     const deadline = performance.now() + 1500
     let target: HTMLElement | null = null
     while (!target && performance.now() < deadline) {
       target = document.querySelector<HTMLElement>(selector)
-      if (!target) await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+      if (!target)
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
     }
-    if (!target) return
-
+    if (!target)
+      return
     target.scrollIntoView({ block: "center", behavior: "instant" })
     const targetRect = target.getBoundingClientRect()
     const previousVisibility = target.style.visibility
@@ -65,55 +60,65 @@ async function animateCardToBoard(cardId: string, feedElement: HTMLElement | nul
     clone.remove()
   }
 }
-
-type ExternalRssRadarState
-  = | { feedUrl: string, status: "loading" }
-    | { message: string, status: "error" }
-    | { status: "ready", suggestion: ResolvedRadarSuggestion }
-
+type ExternalRssRadarState = {
+  feedUrl: string
+  status: "loading"
+} | {
+  message: string
+  status: "error"
+} | {
+  status: "ready"
+  suggestion: ResolvedRadarSuggestion
+}
 function readInitialState(): ExternalRssRadarState | null {
   const intent = consumeExternalRssRadarOpenRequest()
-  if (!intent) return null
+  if (!intent)
+    return null
   return "feedUrl" in intent
     ? { status: "loading", feedUrl: intent.feedUrl }
     : { status: "error", message: intent.message }
 }
-
-export function ExternalRssRadarDialog(): React.JSX.Element | null {
-  const { t } = useI18n()
+export function ExternalRssRadarDialog(): JSX.Element | null {
+  const i18n = useI18n()
   const navigate = useNavigate()
-  const [state, setState] = useState<ExternalRssRadarState | null>(readInitialState)
-  const [isCelebrating, setIsCelebrating] = useState(false)
-  const scrollContainerRef = useRef<HTMLDivElement>(null)
-  const [scrollContainer, setScrollContainer] = useState<HTMLDivElement | null>(null)
-  const loadingFeedUrl = state?.status === "loading" ? state.feedUrl : null
-
-  const handleScrollContainerRef = useCallback((container: HTMLDivElement | null) => {
+  const [state, setState] = createSignal<ExternalRssRadarState | null>(readInitialState)
+  const [isCelebrating, setIsCelebrating] = createSignal(false)
+  const scrollContainerRef = { current: null as HTMLDivElement | null }
+  const [scrollContainer, setScrollContainer] = createSignal<HTMLDivElement | null>(null)
+  const loadingFeedUrl = createMemo(() => {
+    const current = state()
+    return current?.status === "loading" ? current.feedUrl : null
+  })
+  const errorState = createMemo(() => {
+    const current = state()
+    return current?.status === "error" ? current : undefined
+  })
+  const readyState = createMemo(() => {
+    const current = state()
+    return current?.status === "ready" ? current : undefined
+  })
+  const handleScrollContainerRef = (container: HTMLDivElement | null) => {
     scrollContainerRef.current = container
     setScrollContainer(container)
-  }, [])
-  const overlayScrollRef = useOverlayScrollbars(handleScrollContainerRef)
-
-  const close = useCallback(() => {
+  }
+  const overlayScrollRef = useOverlayScrollbars<HTMLDivElement>(handleScrollContainerRef)
+  const close = () => {
     setState(null)
-  }, [])
-
-  const handleBoardChange = useCallback((boardId: string) => {
+  }
+  const handleBoardChange = (boardId: string) => {
     void navigate({ to: "/board/$boardId", params: { boardId }, search: { layer: "now" } })
-  }, [navigate])
-
-  const handleCreationStart = useCallback(async (cardId: string, feedElement: HTMLElement | null) => {
+  }
+  const handleCreationStart = async (cardId: string, feedElement: HTMLElement | null) => {
     setIsCelebrating(true)
     try {
       await animateCardToBoard(cardId, feedElement)
     } catch (error) {
       console.error("Failed to animate the new LiveCard", error)
     }
-  }, [])
-
-  useEffect(() => {
-    if (!loadingFeedUrl) return
-
+  }
+  createEffect(() => [loadingFeedUrl(), i18n.t] as const, ([currentLoadingFeedUrl, currentT]) => {
+    if (!currentLoadingFeedUrl)
+      return
     let isCancelled = false
     void actions.feed.get({ feedId: RSS_FEED_ID })
       .then((source) => {
@@ -121,10 +126,10 @@ export function ExternalRssRadarDialog(): React.JSX.Element | null {
           setState({
             status: "ready",
             suggestion: {
-              id: `external-rss:${loadingFeedUrl}`,
+              id: `external-rss:${currentLoadingFeedUrl}`,
               ruleId: "external-rss",
               feedId: RSS_FEED_ID,
-              patch: { params: { url: loadingFeedUrl } },
+              patch: { params: { url: currentLoadingFeedUrl } },
               feed: source,
             },
           })
@@ -136,63 +141,48 @@ export function ExternalRssRadarDialog(): React.JSX.Element | null {
             status: "error",
             message: error instanceof Error
               ? error.message
-              : t("prepareRssFeedFailed"),
+              : currentT("prepareRssFeedFailed"),
           })
         }
       })
-
     return () => {
       isCancelled = true
     }
-  }, [loadingFeedUrl, t])
-
-  if (!state) return null
-
+  })
   return (
-    <ScrollProgressProvider
-      rootScrollContainer={scrollContainer}
-      rootScrollContainerRef={scrollContainerRef}
-    >
-      <Dialog
-        open
-        onOpenChange={(open) => {
-          if (!open) close()
-        }}
-      >
-        <DialogContent
-          ref={overlayScrollRef}
-          variant="bare"
-          radius={0}
-          className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-100"
-          overlayClassName={isCelebrating ? "pointer-events-none opacity-0" : undefined}
-          surfaceClassName={isCelebrating ? "min-h-0 overflow-visible opacity-0" : "min-h-0 overflow-visible"}
-        >
-          <DialogTitle className="sr-only">{t("radarTitle")}</DialogTitle>
-          <DialogDescription className="sr-only">
-            {t("radarRssDescription")}
-          </DialogDescription>
-          {state.status === "loading" && (
-            <div className="flex min-h-40 items-center justify-center text-sm text-muted-foreground">
-              {t("preparingRssFeed")}
-            </div>
+    <>
+      {!state()
+        ? null
+        : (
+            <ScrollProgressProvider rootScrollContainer={scrollContainer()} rootScrollContainerRef={scrollContainerRef}>
+              <Dialog
+                open
+                onOpenChange={(open) => {
+                  if (!open)
+                    close()
+                }}
+              >
+                <DialogContent ref={overlayScrollRef} variant="bare" radius={0} class="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-100" overlayClassName={isCelebrating() ? "pointer-events-none opacity-0" : undefined} surfaceClassName={isCelebrating() ? "min-h-0 overflow-visible opacity-0" : "min-h-0 overflow-visible"}>
+                  <DialogTitle class="sr-only">{i18n.t("radarTitle")}</DialogTitle>
+                  <DialogDescription class="sr-only">
+                    {i18n.t("radarRssDescription")}
+                  </DialogDescription>
+                  {state()!.status === "loading" && (
+                    <div class="flex min-h-40 items-center justify-center text-sm text-muted-foreground">
+                      {i18n.t("preparingRssFeed")}
+                    </div>
+                  )}
+                  {state()!.status === "error" && (
+                    <div class="flex min-h-40 flex-col items-center justify-center gap-1 px-6 text-center">
+                      <span class="font-medium text-foreground">{i18n.t("rssFeedUnavailable")}</span>
+                      <span class="text-xs text-muted-foreground">{errorState()!.message}</span>
+                    </div>
+                  )}
+                  {state()!.status === "ready" && (<RadarDeck suggestions={[readyState()!.suggestion]} onCreationStart={handleCreationStart} onBoardChange={handleBoardChange} onCreated={close} layout="dialog" />)}
+                </DialogContent>
+              </Dialog>
+            </ScrollProgressProvider>
           )}
-          {state.status === "error" && (
-            <div className="flex min-h-40 flex-col items-center justify-center gap-1 px-6 text-center">
-              <span className="font-medium text-foreground">{t("rssFeedUnavailable")}</span>
-              <span className="text-xs text-muted-foreground">{state.message}</span>
-            </div>
-          )}
-          {state.status === "ready" && (
-            <RadarDeck
-              suggestions={[state.suggestion]}
-              onCreationStart={handleCreationStart}
-              onBoardChange={handleBoardChange}
-              onCreated={close}
-              layout="dialog"
-            />
-          )}
-        </DialogContent>
-      </Dialog>
-    </ScrollProgressProvider>
+    </>
   )
 }

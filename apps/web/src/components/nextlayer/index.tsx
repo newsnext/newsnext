@@ -6,17 +6,12 @@ interface NextLayerProps {
   onReady?: () => void
   viewReady: boolean
 }
-
-export function NextLayer({ boardId, onReady, viewReady }: NextLayerProps) {
-  const { t } = useI18n()
+export function NextLayer(props: NextLayerProps) {
+  const i18n = useI18n()
   return (
     <>
-      <h1 className="sr-only">{t("nextLayerTitle")}</h1>
-      <LiveWidgetGrid
-        boardId={boardId}
-        onReady={onReady}
-        viewReady={viewReady}
-      />
+      <h1 class="sr-only">{i18n.t("nextLayerTitle")}</h1>
+      <LiveWidgetGrid boardId={props.boardId} onReady={props.onReady} viewReady={props.viewReady} />
     </>
   )
 }

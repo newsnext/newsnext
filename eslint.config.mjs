@@ -1,10 +1,10 @@
 import antfu from "@antfu/eslint-config"
-import eslintReact from "@eslint-react/eslint-plugin"
-import reactHooks from "eslint-plugin-react-hooks"
+import semanticNames from "./scripts/eslint-semantic-names.mjs"
 
 export default antfu(
   {
-    react: true,
+    react: false,
+    jsx: true,
     lessOpinionated: true,
     markdown: false,
     stylistic: {
@@ -44,14 +44,6 @@ export default antfu(
       "no-console": "off",
     },
   },
-  reactHooks.configs.flat["recommended-latest"],
-  eslintReact.configs["disable-conflict-eslint-plugin-react-hooks"],
-  {
-    name: "newsnext/react-compiler-adoption",
-    rules: {
-      "react/refs": "warn",
-    },
-  },
   {
     name: "newsnext/esm-top-level-await",
     files: [
@@ -87,17 +79,6 @@ export default antfu(
       }],
     },
   },
-  {
-    name: "newsnext/react-refresh-boundaries",
-    files: [
-      "apps/web/src/components/card/card-back/fields.tsx",
-      "apps/web/src/entrypoints/**/*.{ts,tsx}",
-      "apps/web/src/pages/**/*.{ts,tsx}",
-      "packages/ui/src/components/**/*.{ts,tsx}",
-      "apps/landing/src/routes/**/*.{ts,tsx}",
-    ],
-    rules: {
-      "react-refresh/only-export-components": "off",
-    },
-  },
+
+  semanticNames,
 )

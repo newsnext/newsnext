@@ -1,0 +1,78 @@
+import type { ValidComponent } from "@solidjs/web"
+import type { Ref } from "solid-js"
+import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx"
+import type { RadioGroupItemDataSet } from "./radio-group-item-context.tsx"
+import { createPresence } from "@solid-primitives/presence"
+import { createSignal, merge, omit, Show } from "solid-js"
+import {
+
+  Polymorphic,
+
+} from "../polymorphic/index.tsx"
+import {
+
+  useRadioGroupItemContext,
+} from "./radio-group-item-context.tsx"
+
+export interface RadioGroupItemIndicatorOptions {
+  /**
+   * Used to force mounting when more control is needed.
+   * Useful when controlling animation with SolidJS animation libraries.
+   */
+  forceMount?: boolean
+}
+
+export interface RadioGroupItemIndicatorCommonProps<
+  T extends HTMLElement = HTMLElement,
+> {
+  id: string
+  ref: Ref<T>
+}
+
+export interface RadioGroupItemIndicatorRenderProps
+  extends RadioGroupItemIndicatorCommonProps,
+  RadioGroupItemDataSet {}
+
+export type RadioGroupItemIndicatorProps<
+  T extends ValidComponent | HTMLElement = HTMLElement,
+> = RadioGroupItemIndicatorOptions
+  & Partial<RadioGroupItemIndicatorCommonProps<ElementOf<T>>>
+
+/**
+ * The visual indicator rendered when the radio item is in a checked state.
+ * You can style this element directly, or you can use it as a wrapper to put an icon into, or both.
+ */
+export function RadioGroupItemIndicator<T extends ValidComponent = "div">(
+  props: PolymorphicProps<T, RadioGroupItemIndicatorProps<T>>,
+) {
+  const context = useRadioGroupItemContext()
+
+  const mergedProps = merge(
+    {
+      get id() {
+        return context.generateId("indicator")
+      },
+    },
+    props as RadioGroupItemIndicatorProps,
+  )
+
+  const others = omit(mergedProps, "ref", "forceMount")
+
+  const [_ref, setRef] = createSignal<HTMLElement>()
+
+  const { isMounted: present } = createPresence(
+    () => mergedProps.forceMount || context.isSelected() || undefined,
+    { transitionDuration: 0 },
+  )
+
+  return (
+    <Show when={present()}>
+      <Polymorphic<RadioGroupItemIndicatorRenderProps>
+        as="div"
+        ref={[setRef, mergedProps.ref]}
+        {...context.dataset()}
+        {...others}
+      />
+    </Show>
+  )
+}

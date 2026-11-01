@@ -3,7 +3,7 @@
   "name": "newsnext-landing",
   "compatibility_date": "2026-08-16",
   "compatibility_flags": ["nodejs_compat"],
-  "main": "@tanstack/react-start/server-entry",
+  "main": "@tanstack/solid-start/server-entry",
   "workers_dev": false,
   "routes": [
     {

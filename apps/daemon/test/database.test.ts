@@ -155,7 +155,7 @@ it("concurrent writes own separate transactions and preserve counts", async ({ d
 })
 
 it("a blocked database write leaves the main event loop responsive", async ({ db, history }) => {
-  history.client.exec("BEGIN IMMEDIATE")
+  history.client.run("BEGIN IMMEDIATE")
   let settled = false
   const writing = db.retain("worker", retained(1000, [{ url: "a", title: "Committed" }])).then(
     value => ({ value }),
@@ -167,7 +167,7 @@ it("a blocked database write leaves the main event loop responsive", async ({ db
     await new Promise(resolve => setTimeout(resolve, 30))
     expect(settled, "The main-thread timer must run while SQLite waits for the write lock").toBe(false)
   } finally {
-    history.client.exec("COMMIT")
+    history.client.run("COMMIT")
   }
   expect(await writing).toStrictEqual({ value: true })
 })
@@ -273,7 +273,7 @@ it("schema mismatch fails closed without mutating version", async ({ history, pa
 
 it("history readers see committed data while the writer transaction is open", async ({ history, db }) => {
   await db.retain("worker", retained(1000, [{ url: "a", title: "Original" }]))
-  history.client.exec("BEGIN IMMEDIATE; UPDATE history_datasets SET observation_count = 99")
+  history.client.run("BEGIN IMMEDIATE; UPDATE history_datasets SET observation_count = 99")
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const reading = await Promise.race([db.query({ type: "datasets" }), new Promise<never>((_resolve, reject) => {
@@ -282,7 +282,7 @@ it("history readers see committed data while the writer transaction is open", as
     expect(reading.datasets[0]!.observationCount).toBe(1)
   } finally {
     clearTimeout(timer)
-    history.client.exec("COMMIT")
+    history.client.run("COMMIT")
   }
   expect((await db.query({ type: "datasets" })).datasets[0]!.observationCount).toBe(99)
 })
@@ -292,11 +292,11 @@ it("background search readers recover from errors and observe committed writes",
   await db.retain("worker", retained(1000, [{ url: "a", title: "Original" }]))
   expect((await db.search(cards, { keyword: "", limit: 50 })).items[0]!.value.title).toBe("Original")
   await expect(db.search(cards, { limit: 0 })).rejects.toThrow(/limit/)
-  history.client.exec(`BEGIN IMMEDIATE; UPDATE history_search_items SET title_folded = 'changed', value_json = '{"title":"Changed","url":"a"}'`)
+  history.client.run(`BEGIN IMMEDIATE; UPDATE history_search_items SET title_folded = 'changed', value_json = '{"title":"Changed","url":"a"}'`)
   try {
     expect((await db.search(cards, { keyword: "", limit: 50 })).items[0]!.value.title).toBe("Original")
   } finally {
-    history.client.exec("COMMIT")
+    history.client.run("COMMIT")
   }
   const results = await Promise.all(Array.from({ length: 8 }, () => db.search(cards, { keyword: "changed", limit: 50 })))
   expect.assert(results.every(result => result.items[0]!.value.title === "Changed"))
@@ -335,7 +335,7 @@ it("fTS triggers preserve updates, deletes and quoted Unicode substrings", async
 
 it("rejects unsupported schema versions without changing history or retaining its lock", async ({ path }) => {
   const unsupported = new SQLite(path, { create: true })
-  unsupported.exec("CREATE TABLE schema_metadata (id INTEGER PRIMARY KEY, version INTEGER, created_at INTEGER); INSERT INTO schema_metadata VALUES (1, 22, 0)")
+  unsupported.run("CREATE TABLE schema_metadata (id INTEGER PRIMARY KEY, version INTEGER, created_at INTEGER); INSERT INTO schema_metadata VALUES (1, 22, 0)")
   unsupported.close()
   const before = await readFile(path)
   for (let attempt = 0; attempt < 2; attempt++) {

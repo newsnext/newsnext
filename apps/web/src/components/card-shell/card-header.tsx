@@ -1,14 +1,14 @@
 import type { FeedTitle } from "@newsnext/sdk/models"
-import type { ComponentProps, ReactNode } from "react"
+import type { ComponentProps, JSX } from "@solidjs/web"
 import { feedText } from "@newsnext/sdk/models"
 import { Button } from "@newsnext/ui/components/button"
 import { cn } from "@newsnext/ui/lib/utils"
+import { createEffect, createMemo, omit } from "solid-js"
 import { FeedIcon } from "@/components/card-shell/feed-icon"
 import { useI18n } from "@/hooks/use-i18n"
 import { createCardPresentation } from "@/lib/card-presentation"
 
 export type CardDragHandleRef = (node: HTMLDivElement | null) => void
-
 interface CardHeaderProps extends Pick<ComponentProps<typeof FeedIcon>, "onImageStatusChange"> {
   avatarSeed?: string
   badge?: string
@@ -17,64 +17,54 @@ interface CardHeaderProps extends Pick<ComponentProps<typeof FeedIcon>, "onImage
   icon?: string
   sourceTitle: string
   title?: string | FeedTitle
-  actions: ReactNode
+  actions: JSX.Element
   dragHandleRef?: CardDragHandleRef
 }
-
+const boundDragHandles = new WeakMap<CardDragHandleRef, HTMLDivElement>()
 type CardHeaderActionButtonProps = Omit<ComponentProps<typeof Button>, "size" | "variant">
-
-export function CardHeaderActionButton({ className, ...props }: CardHeaderActionButtonProps): React.JSX.Element {
+export function CardHeaderActionButton(props: CardHeaderActionButtonProps): JSX.Element {
+  const rest = omit(props, "class")
   // Opacity-only hover: a filled surface here would read as a button, not a header action.
-  return (
-    <Button
-      variant="transparent"
-      size="icon-fit"
-      className={cn("border-0 text-lg opacity-50 hover:opacity-85 active:not-aria-[haspopup]:translate-y-0", className)}
-      {...props}
-    />
-  )
+  return (<Button variant="transparent" size="icon-fit" class={cn("border-0 text-lg opacity-50 hover:opacity-85 active:not-aria-[haspopup]:translate-y-0", props.class)} {...rest} />)
 }
-
-export function CardHeader({
-  avatarSeed,
-  badge,
-  desc,
-  home,
-  icon,
-  sourceTitle,
-  title,
-  actions,
-  dragHandleRef,
-  onImageStatusChange,
-}: CardHeaderProps): React.JSX.Element {
-  const displayTitle = feedText(title) || sourceTitle
-  const { header } = createCardPresentation({ card: { title: typeof title === "string" ? [title] : title?.length ? title : [sourceTitle], icon, badge } })
-  const isDraggable = dragHandleRef !== undefined
-  const { t } = useI18n()
+export function CardHeader(props: CardHeaderProps): JSX.Element {
+  let header: HTMLDivElement | undefined
+  createEffect(() => props.dragHandleRef, (ref) => {
+    if (!ref || !header)
+      return
+    const element = header
+    boundDragHandles.set(ref, element)
+    ref(element)
+    return () => {
+      // Flipped faces share a callback; an old face must not detach the newly active one.
+      if (boundDragHandles.get(ref) === element) {
+        boundDragHandles.delete(ref)
+        ref(null)
+      }
+    }
+  })
+  const displayTitle = createMemo(() => feedText(props.title) || props.sourceTitle)
+  const presentation = createMemo(() => createCardPresentation({ card: { title: typeof props.title === "string" ? [props.title] : props.title?.length ? props.title : [props.sourceTitle], icon: props.icon, badge: props.badge } }))
+  const isDraggable = createMemo(() => props.dragHandleRef !== undefined)
+  const i18n = useI18n()
   return (
     <div
-      ref={dragHandleRef}
+      ref={(element) => {
+        header = element
+      }}
       data-card-header
-      aria-label={isDraggable ? t("dragToMoveCard", { title: displayTitle }) : undefined}
-      role={isDraggable ? "group" : undefined}
-      className={cn("mx-1 mb-2 flex min-h-8 shrink-0 items-center justify-between gap-2", isDraggable && "cursor-grab active:cursor-grabbing")}
+      aria-label={isDraggable() ? i18n.t("dragToMoveCard", { title: displayTitle() }) : undefined}
+      role={isDraggable() ? "group" : undefined}
+      class={cn("mx-1 mb-2 flex min-h-8 shrink-0 items-center justify-between gap-2", isDraggable() && "cursor-grab active:cursor-grabbing")}
     >
-      <div className="ml-1 flex min-w-0 flex-1 items-center gap-2.5">
-        <Button
-          data-card-drag-excluded
-          type="button"
-          variant="transparent"
-          size="icon-sm"
-          className="shrink-0 cursor-auto rounded-full transition-transform hover:scale-105"
-          title={sourceTitle}
-          onClick={home ? () => window.open(home, "_blank") : undefined}
-        >
-          <FeedIcon avatarSeed={avatarSeed ?? sourceTitle} badge={header.badge} icon={header.icon} size="default" title={header.name} onImageStatusChange={onImageStatusChange} />
+      <div class="ml-1 flex min-w-0 flex-1 items-center gap-2.5">
+        <Button data-card-drag-excluded type="button" variant="transparent" size="icon-sm" class="shrink-0 cursor-auto rounded-full transition-transform hover:scale-105" title={props.sourceTitle} onClick={props.home ? () => window.open(props.home, "_blank") : undefined}>
+          <FeedIcon avatarSeed={props.avatarSeed ?? props.sourceTitle} badge={presentation().header.badge} icon={presentation().header.icon} size="default" title={presentation().header.name} onImageStatusChange={props.onImageStatusChange} />
         </Button>
-        <span title={desc} className="min-w-0 flex-1 truncate text-base font-bold">{header.name}</span>
+        <span title={props.desc} class="min-w-0 flex-1 truncate text-base font-bold">{presentation().header.name}</span>
       </div>
-      <div data-card-drag-excluded className="flex shrink-0 cursor-auto items-center gap-1 text-theme-400" onClick={event => event.stopPropagation()}>
-        {actions}
+      <div data-card-drag-excluded class="flex shrink-0 cursor-auto items-center gap-1 text-theme-400" onClick={event => event.stopPropagation()}>
+        {props.actions}
       </div>
     </div>
   )

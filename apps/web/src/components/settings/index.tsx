@@ -1,21 +1,16 @@
+import type { JSX } from "@solidjs/web"
 import type { LocalePreference } from "@/lib/i18n"
 import type { SettingsTabId } from "@/lib/settings"
 import { RadioGroup, RadioGroupItem } from "@newsnext/ui/components/radio-group"
 import { TabsContent } from "@newsnext/ui/components/tabs"
 import { overlayScrollbarsRef } from "@newsnext/ui/hooks/use-overlay-scrollbars"
-import { useAtom, useAtomValue } from "jotai"
-import { useEffect } from "react"
+import { createEffect, createMemo, For } from "solid-js"
 import { ConfigSection } from "@/components/common/config-section"
 import { useI18n } from "@/hooks/use-i18n"
 import { isDesktop } from "@/lib/desktop"
 import { Desktop } from "@/lib/mygo.gen"
-import { boardsAtom } from "@/store/board"
-import {
-  defaultBoardIdAtom,
-  settingsSaveErrorAtom,
-  settingsTabAtom,
-  themeModeAtom,
-} from "@/store/settings"
+import { boards as storeBoards } from "@/store/board"
+import { defaultBoardId as storeDefaultBoardId, setDefaultBoardId as storeSetDefaultBoardId, setSettingsTab as storeSetSettingsTab, setThemeMode as storeSetThemeMode, settingsSaveError as storeSettingsSaveError, settingsTab as storeSettingsTab, themeMode as storeThemeMode } from "@/store/settings"
 import { ThemeModeSelector } from "../theme-mode-selector"
 import { ConnectionsSettings } from "./connections"
 import { DataTransferSettings } from "./data-transfer"
@@ -26,149 +21,113 @@ import { ShortcutsSettings } from "./shortcuts"
 import { FeedsSettings } from "./sources"
 
 const LAST_USED_BOARD_VALUE = "__last_used__"
-
 export type { SettingsTabId } from "@/lib/settings"
-
-export function SettingsModal({
-  initialTab,
-  open,
-  onOpenChange,
-}: {
+export function SettingsModal(props: {
   initialTab?: SettingsTabId
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  const resetKey = `${open}:${initialTab ?? "saved"}`
-  return (
-    <SettingsModalContent
-      key={resetKey}
-      initialTab={initialTab}
-      open={open}
-      onOpenChange={onOpenChange}
-    />
-  )
+  return <SettingsModalContent initialTab={props.initialTab} open={props.open} onOpenChange={props.onOpenChange} />
 }
-
-function SettingsModalContent({
-  initialTab,
-  open,
-  onOpenChange,
-}: {
+function SettingsModalContent(props: {
   initialTab?: SettingsTabId
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  const [activeTab, setActiveTab] = useAtom(settingsTabAtom)
+  const [activeTab, setActiveTab] = [storeSettingsTab, storeSetSettingsTab]
   const desktop = isDesktop()
-
-  useEffect(() => {
-    if (initialTab) {
-      setActiveTab(initialTab)
+  createEffect(() => [props.open, props.initialTab, setActiveTab] as const, ([open, currentInitialTab, currentSetActiveTab]) => {
+    if (open && currentInitialTab) {
+      currentSetActiveTab(currentInitialTab)
     }
-  }, [initialTab, setActiveTab])
-
-  useEffect(() => {
-    if (desktop && open) void Desktop.selectSettingsTab(activeTab).catch(console.error)
-  }, [activeTab, desktop, open])
-
+  })
+  createEffect(() => [activeTab(), desktop, props.open] as const, ([currentActiveTab, currentDesktop, currentOpen]) => {
+    if (currentDesktop && currentOpen)
+      void Desktop.selectSettingsTab(currentActiveTab).catch(console.error)
+  })
   return (
-    <SettingsModalShell
-      activeTab={activeTab}
-      open={open}
-      onOpenChange={onOpenChange}
-      onTabChange={setActiveTab}
-    >
+    <SettingsModalShell activeTab={activeTab()} open={props.open} onOpenChange={props.onOpenChange} onTabChange={setActiveTab}>
       <SettingsSaveError />
       <TabsContent value="general">
-        <div className="space-y-6">
+        <div class="space-y-6">
           <GeneralSettings />
           <ShortcutsSettings />
           {desktop && <DesktopAppSettings section="general" />}
         </div>
       </TabsContent>
       <TabsContent value="appearance"><AppearanceSettings /></TabsContent>
-      <TabsContent value="sources" className="h-full min-h-0"><FeedsSettings /></TabsContent>
+      <TabsContent value="sources" class="h-full min-h-0"><FeedsSettings /></TabsContent>
       <TabsContent value="connections"><ConnectionsSettings>{desktop && <DesktopAppSettings section="connections" />}</ConnectionsSettings></TabsContent>
       <TabsContent value="data">
-        <DataTransferSettings onCleared={() => onOpenChange(false)}>{desktop && <DesktopAppSettings section="data" />}</DataTransferSettings>
+        <DataTransferSettings onCleared={() => props.onOpenChange(false)}>{desktop && <DesktopAppSettings section="data" />}</DataTransferSettings>
       </TabsContent>
     </SettingsModalShell>
   )
 }
-
 function SettingsSaveError() {
-  const failed = useAtomValue(settingsSaveErrorAtom)
-  const { t } = useI18n()
-  return failed ? <p role="alert" className="mb-4 text-sm text-destructive">{t("settingsSaveFailed")}</p> : null
+  const failed = storeSettingsSaveError
+  const i18n = useI18n()
+  return <>{failed() && <p role="alert" class="mb-4 text-sm text-destructive">{i18n.t("settingsSaveFailed")}</p>}</>
 }
-
 function GeneralSettings() {
-  const { preference, setPreference, t } = useI18n()
-  const boards = useAtomValue(boardsAtom)
-  const [defaultBoardId, setDefaultBoardId] = useAtom(defaultBoardIdAtom)
-  const selectedValue = defaultBoardId ?? LAST_USED_BOARD_VALUE
-
+  const i18n = useI18n()
+  const boards = storeBoards
+  const [defaultBoardId, setDefaultBoardId] = [storeDefaultBoardId, storeSetDefaultBoardId]
+  const selectedValue = createMemo(() => defaultBoardId() ?? LAST_USED_BOARD_VALUE)
   return (
-    <div className="space-y-6">
-      <ConfigSection title={t("language")}>
-        <LanguageSelector value={preference} onValueChange={setPreference} />
+    <div class="space-y-6">
+      <ConfigSection title={i18n.t("language")}>
+        <LanguageSelector value={i18n.preference} onValueChange={i18n.setPreference} />
       </ConfigSection>
-      <ConfigSection title={t("boardDefault")}>
+      <ConfigSection title={i18n.t("boardDefault")}>
         <RadioGroup
-          aria-label={t("boardDefault")}
+          aria-label={i18n.t("boardDefault")}
           variant="segmented"
-          className="max-w-full min-w-0 overflow-hidden"
-          value={selectedValue}
+          class="max-w-full min-w-0 overflow-hidden"
+          value={selectedValue()}
           onValueChange={(value: string) => {
             setDefaultBoardId(value === LAST_USED_BOARD_VALUE ? null : value)
           }}
         >
-          <div ref={overlayScrollbarsRef} className="flex min-w-0 items-center gap-1 overflow-x-auto">
-            {boards.map(board => (
-              <RadioGroupItem key={board.id} value={board.id} className="shrink-0">
-                {board.name}
-              </RadioGroupItem>
-            ))}
+          <div ref={overlayScrollbarsRef()} class="flex min-w-0 items-center gap-1 overflow-x-auto">
+            <For each={boards()} keyed={board => board.id}>
+              {board => (
+                <RadioGroupItem value={board().id} class="shrink-0">
+                  {board().name}
+                </RadioGroupItem>
+              )}
+            </For>
           </div>
-          <RadioGroupItem value={LAST_USED_BOARD_VALUE} className="shrink-0">
-            {t("boardLastOpened")}
+          <RadioGroupItem value={LAST_USED_BOARD_VALUE} class="shrink-0">
+            {i18n.t("boardLastOpened")}
           </RadioGroupItem>
         </RadioGroup>
       </ConfigSection>
     </div>
   )
 }
-
 function AppearanceSettings() {
-  const { t } = useI18n()
-  const [themeMode, setThemeMode] = useAtom(themeModeAtom)
+  const i18n = useI18n()
+  const [themeMode, setThemeMode] = [storeThemeMode, storeSetThemeMode]
   return (
-    <div className="space-y-6">
-      <ConfigSection title={t("themeMode")}><ThemeModeSelector value={themeMode} onValueChange={setThemeMode} /></ConfigSection>
+    <div class="space-y-6">
+      <ConfigSection title={i18n.t("themeMode")}><ThemeModeSelector value={themeMode()} onValueChange={setThemeMode} /></ConfigSection>
       {isDesktop() && <DesktopAppSettings section="appearance" />}
       <FeedIconSettings />
     </div>
   )
 }
-
-function LanguageSelector({ value, onValueChange }: {
+function LanguageSelector(props: {
   value: LocalePreference
   onValueChange: (value: LocalePreference) => void
-}): React.JSX.Element {
-  const { t } = useI18n()
+}): JSX.Element {
+  const i18n = useI18n()
   return (
-    <RadioGroup
-      aria-label={t("language")}
-      variant="segmented"
-      ref={overlayScrollbarsRef}
-      className="max-w-full overflow-x-auto"
-      value={value}
-      onValueChange={onValueChange}
-    >
-      <RadioGroupItem value="system" className="shrink-0">{t("systemLanguage")}</RadioGroupItem>
-      <RadioGroupItem value="zh-CN" className="shrink-0">简体中文</RadioGroupItem>
-      <RadioGroupItem value="zh-TW" className="shrink-0">繁體中文</RadioGroupItem>
-      <RadioGroupItem value="en" className="shrink-0">English</RadioGroupItem>
+    <RadioGroup aria-label={i18n.t("language")} variant="segmented" ref={overlayScrollbarsRef()} class="max-w-full overflow-x-auto" value={props.value} onValueChange={props.onValueChange}>
+      <RadioGroupItem value="system" class="shrink-0">{i18n.t("systemLanguage")}</RadioGroupItem>
+      <RadioGroupItem value="zh-CN" class="shrink-0">简体中文</RadioGroupItem>
+      <RadioGroupItem value="zh-TW" class="shrink-0">繁體中文</RadioGroupItem>
+      <RadioGroupItem value="en" class="shrink-0">English</RadioGroupItem>
     </RadioGroup>
   )
 }

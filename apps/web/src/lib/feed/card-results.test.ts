@@ -1,5 +1,5 @@
 import type { FeedLoadResponse, LiveCardReadResult, StoredLiveCard } from "@newsnext/sdk/models"
-import { QueryClient } from "@tanstack/react-query"
+import { QueryClient } from "@tanstack/solid-query"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { getFeedQueryOptions } from "@/hooks/feed-query"
 import { isLiveCardDefinitionMissing, matchesLiveCardResult, setLiveCardResult } from "./card-results"
@@ -89,6 +89,7 @@ describe("liveCard result lifecycle", () => {
     mocks.readSnapshot.mockReturnValue(snapshot.promise)
     const pending = cache.fetchQuery(getFeedQueryOptions({ cardId: "card" }, cache))
     const cancelled = expect(pending).rejects.toThrow()
+    await vi.waitFor(() => expect(mocks.readSnapshot).toHaveBeenCalledOnce())
     await cache.cancelQueries({ queryKey: ["card", "card"] })
     snapshot.resolve(readResult(100))
     await cancelled

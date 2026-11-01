@@ -1,6 +1,6 @@
 import type { LiveCard, LiveCardReadResult } from "@newsnext/sdk/models"
 import { createLiveCardSummary } from "@newsnext/application/feed/live-cards"
-import { QueryClient, QueryObserver } from "@tanstack/react-query"
+import { QueryClient, QueryObserver } from "@tanstack/solid-query"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { setLiveCardResult } from "./card-results"
 import { getLiveCardSummariesQueryOptions, mergeLiveCardSummary, refreshLiveCardSummaries, updateLiveCardSummary } from "./card-summaries"

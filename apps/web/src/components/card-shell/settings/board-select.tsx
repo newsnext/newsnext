@@ -1,27 +1,29 @@
+import type { JSX } from "@solidjs/web"
 import { BoardSelect } from "@/components/common/board-select"
 import { useAsyncAction } from "@/hooks/use-async-action"
 import { useI18n } from "@/hooks/use-i18n"
 
-export function CardBoardSelect({ boardId, onMove, isBoardDisabled }: {
+export function CardBoardSelect(props: {
   boardId?: string
   onMove: (boardId: string) => Promise<void>
   isBoardDisabled?: (boardId: string) => boolean
-}): React.JSX.Element {
-  const { t } = useI18n()
-  const { error, isPending, run } = useAsyncAction(t("moveCardFailed"))
+}): JSX.Element {
+  const i18n = useI18n()
+  const action = useAsyncAction(() => i18n.t("moveCardFailed"))
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <span className="text-sm font-semibold opacity-80">{t("boards")}</span>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <span class="text-sm font-semibold opacity-80">{i18n.t("boards")}</span>
       <BoardSelect
-        value={boardId}
-        className="max-w-full"
+        value={props.boardId}
+        class="max-w-full"
         onValueChange={(id) => {
-          if (boardId && id !== boardId) void run(() => onMove(id))
+          if (props.boardId && id !== props.boardId)
+            void action.run(() => props.onMove(id))
         }}
-        ariaLabel={t("moveCardToBoard")}
-        isBoardDisabled={id => isPending || Boolean(isBoardDisabled?.(id))}
+        ariaLabel={i18n.t("moveCardToBoard")}
+        isBoardDisabled={id => action.isPending || Boolean(props.isBoardDisabled?.(id))}
       />
-      {error && <span role="alert" className="text-sm text-destructive">{error}</span>}
+      {action.error && <span role="alert" class="text-sm text-destructive">{action.error}</span>}
     </div>
   )
 }

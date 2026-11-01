@@ -1,7 +1,7 @@
 # Source and Feed authoring guide
 
 A Feed collects one explicitly chosen stream. The contract describes the
-platform, the collection being followed, and its items. React decides where
+platform, the collection being followed, and its items. The Solid presentation layer decides where
 those facts appear; authors do not configure title/icon/annotation associations.
 
 ## Source and Feed
@@ -222,7 +222,7 @@ Persistence uses the current contract directly.
 
 Authoritative types: `packages/sdk/src/source/definition.ts`,
 `packages/sdk/src/models/source.ts`, `packages/sdk/src/models/feed.ts`, `packages/shared/src/typings/items.ts`.
-Execution boundaries are documented in [Feed architecture](SOURCE_ARCHITECTURE.md).
+Execution boundaries are documented in [Application architecture](APPLICATION_ARCHITECTURE.md#feed-execution).
 
 Schema definitions are organized under `packages/sdk/src/schemas/` by Source,
 loaders, fields, metadata, Radar and request rules. Generated authoring schemas

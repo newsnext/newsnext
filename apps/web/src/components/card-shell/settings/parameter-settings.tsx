@@ -1,5 +1,6 @@
 import type { FeedParamSchemaMap } from "@newsnext/sdk/models"
-import { useState } from "react"
+import type { JSX } from "@solidjs/web"
+import { createMemo, createSignal, For } from "solid-js"
 import { ParamField } from "@/components/card-shell/settings/param-field"
 import { CardSettingsSection } from "@/components/card-shell/settings/settings-section"
 import { useI18n } from "@/hooks/use-i18n"
@@ -8,7 +9,6 @@ export interface FeedParamValidationState {
   errors: Record<string, string | undefined>
   valid: boolean
 }
-
 export interface ParameterSettingsProps {
   params?: FeedParamSchemaMap
   draftFeedParams: Record<string, unknown>
@@ -20,74 +20,47 @@ export interface ParameterSettingsProps {
   onResetFeedParams: () => Promise<void> | void
   onDiscardFeedParams: () => void
 }
-
-export function ParameterSettings({
-  params,
-  draftFeedParams,
-  hasFeedParams,
-  hasFeedParamChanges,
-  feedParamValidation,
-  onFeedParamChange,
-  onSaveFeedParams,
-  onResetFeedParams,
-  onDiscardFeedParams,
-}: ParameterSettingsProps): React.JSX.Element | null {
-  const { t } = useI18n()
-  const [isEditingParams, setIsEditingParams] = useState(false)
-
+export function ParameterSettings(props: ParameterSettingsProps): JSX.Element | null {
+  const i18n = useI18n()
+  const entries = createMemo(() => Object.entries(props.params ?? {}))
+  const [isEditingParams, setIsEditingParams] = createSignal(false)
   function startEditingParams(): void {
-    onDiscardFeedParams()
+    props.onDiscardFeedParams()
     setIsEditingParams(true)
   }
-
   function cancelEditingParams(): void {
-    onDiscardFeedParams()
+    props.onDiscardFeedParams()
     setIsEditingParams(false)
   }
-
   async function saveParams(): Promise<void> {
-    await onSaveFeedParams()
+    await props.onSaveFeedParams()
     setIsEditingParams(false)
   }
-
   async function resetParams(): Promise<void> {
-    await onResetFeedParams()
+    await props.onResetFeedParams()
     setIsEditingParams(false)
   }
-
-  if (!hasFeedParams) return null
-
   return (
-    <CardSettingsSection
-      title={t("parameters")}
-      editLabel={t("editParameters")}
-      editing={isEditingParams}
-      dirty={hasFeedParamChanges}
-      valid={feedParamValidation.valid}
-      errorMessage={t("saveParametersFailed")}
-      onEdit={startEditingParams}
-      onCancel={cancelEditingParams}
-      onSave={saveParams}
-      onReset={resetParams}
-    >
-      {params && Object.entries(params).map(([paramKey, param]) => {
-        const error = feedParamValidation.errors[paramKey]
-        return (
-          <div key={paramKey}>
-            <ParamField
-              param={param}
-              value={draftFeedParams[paramKey]}
-              editable={isEditingParams}
-              onChange={nextValue => onFeedParamChange(paramKey, nextValue)}
-            />
-            {isEditingParams && error && (
-              <p role="alert" className="mb-1 text-right text-xs text-destructive">
-                {error}
-              </p>
-            )}
-          </div>
-        )
-      })}
-    </CardSettingsSection>
+    <>
+      {!props.hasFeedParams
+        ? null
+        : (
+            <CardSettingsSection title={i18n.t("parameters")} editLabel={i18n.t("editParameters")} editing={isEditingParams()} dirty={props.hasFeedParamChanges} valid={props.feedParamValidation.valid} errorMessage={i18n.t("saveParametersFailed")} onEdit={startEditingParams} onCancel={cancelEditingParams} onSave={saveParams} onReset={resetParams}>
+              <For each={entries()} keyed={entry => entry[0]}>
+                {(entry) => {
+                  const paramKey = () => entry()[0]
+                  const param = () => entry()[1]
+                  const error = createMemo(() => props.feedParamValidation.errors[paramKey()])
+                  return (
+                    <div>
+                      <ParamField param={param()} value={props.draftFeedParams[paramKey()]} editable={isEditingParams()} onChange={nextValue => props.onFeedParamChange(paramKey(), nextValue)} />
+                      {isEditingParams() && error() && <p role="alert" class="mb-1 text-right text-xs text-destructive">{error()}</p>}
+                    </div>
+                  )
+                }}
+              </For>
+            </CardSettingsSection>
+          )}
+    </>
   )
 }

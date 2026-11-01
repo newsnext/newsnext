@@ -2,7 +2,7 @@
 
 This private Bun and Go monorepo is independent of the sibling NewsNext checkouts.
 
-- `apps/desktop` owns the mygo Go shell, system WebView, menus, tray, windows and native lifecycle. Desktop settings use the main Web application's existing React settings dialog. App menus and the tray bring the main window forward and request that same dialog; do not create a separate settings window or HTML entrypoint. Shared settings continue using the existing HTTP/SSE client and daemon persistence; native bindings carry only local desktop preferences and OS actions. Native menus and desktop-specific text use generated mygo locale catalogs and follow the shared language preference. The Go host supervises one Bun backend child over a bounded JSON-lines lifecycle channel. Parent pipe EOF stops the child, and shutdown escalates only against that owned process. Native hosts bridge browser connections; only production hosts request App startup. Closing all windows keeps the background App and tray; explicit Quit stops the backend and pauses automatic startup until the App is opened manually.
+- `apps/desktop` owns the mygo Go shell, system WebView, menus, tray, windows and native lifecycle. Desktop settings use the main Web application's existing Solid settings dialog. App menus and the tray bring the main window forward and request that same dialog; do not create a separate settings window or HTML entrypoint. Shared settings continue using the existing HTTP/SSE client and daemon persistence; native bindings carry only local desktop preferences and OS actions. Native menus and desktop-specific text use generated mygo locale catalogs and follow the shared language preference. The Go host supervises one Bun backend child over a bounded JSON-lines lifecycle channel. Parent pipe EOF stops the child, and shutdown escalates only against that owned process. Native hosts bridge browser connections; only production hosts request App startup. Closing all windows keeps the background App and tray; explicit Quit stops the backend and pauses automatic startup until the App is opened manually.
 - `apps/daemon` owns persistence, collection, Sources, Workers, IPC and LAN HTTP. It exports explicit host/client interfaces without depending on desktop or CLI. The desktop Bun child loads the daemon module; no daemon business logic belongs in Go.
 - `apps/cli` owns the standalone Go command-line client and browser Native Messaging host. It speaks framed IPC directly without Bun or JavaScript in the CLI process. JavaScript evaluation and SDK streaming belong to the Bun daemon; `__sdk` relays its typed data/error/end frames. Keep command parsing strict, identity/config-root semantics shared, and browser privileges restricted. The CLI must not own daemon business logic or assemble daemon runtime assets. Generate Go identities and the native hello shape from this checkout's TypeScript contracts with `bun run --cwd apps/cli generate`; never maintain a second set of identity constants.
 - Development Native Messaging hosts only connect or wait for the existing dev backend; they must never launch the desktop App, including during mygo rebuilds. The user-owned development command controls App startup. Production browser hosts retain background App startup.
@@ -13,7 +13,7 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
   native folder shortcuts in Data. Do not add tabs for single actions or static
   permission explanations. Window zoom stays in the native View menu.
   Keep local icon/zoom preferences separate from shared settings. Cache native
-  preferences in React Query; subscribe once before the initial read, share the
+  preferences in TanStack Solid Query; subscribe once before the initial read, share the
   snapshot across settings sections and reject older revisions. App menus retain
   a pending dialog request until the Web UI acknowledges opening, including
   main-window startup and backend reloads.
@@ -31,9 +31,9 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
   before mygo relaunches. A requested relaunch opens the App in the foreground
   so the ordinary explicit-stop pause is cleared by that new launch.
 - Desktop packaging builds the daemon, Workers and Bun host as one split module graph, and separately compiles the native Go CLI into `Resources/bin/newsnext`, with runtime assets beside the shared chunks. Its `Resources/bin/newsnext-native-host` entry uses the same Go client (a relative symlink on Unix) and always selects the App's standard development or production identity. Browser manifests point directly into the App; registration must not generate launchers or connection files under the configuration directory, or support custom host names, databases or IPC endpoints. The bundle contains a script runtime built with official non-AOT `bun build --compile --trim`; JIT, dynamic JS/TS imports, computed eval, Workers and runtime APIs remain available while Bun development CLI commands are removed. Full compiler platform packages are pinned to `1.4.4-canary.20261029.1` and revision `da867c60bf0bcbf9d6d36994f8ca0efa42075115`; do not substitute a mutable canary or the global Bun. mygo Go and npm tooling/runtime are pinned to `0.7.3`; use Go 1.27.3+. The script runner preserves script arguments but imported scripts have `import.meta.main === false`, so shipped entrypoints execute unconditionally.
-- `apps/web` owns React presentation. Desktop, browser and popup business requests/events use the daemon's existing HTTP/SSE application client directly. The desktop uses a private per-process session supplied through generated mygo bindings; exact desktop origins require that token even when ordinary Web login is disabled. Go bindings carry native actions and readiness only. Generate Web/native clients with `bun run desktop:prepare`; Go lifecycle declarations in `apps/desktop/internal/protocol` generate the Bun control types. Never expose native bindings or the desktop token to custom Insight documents or iframes. Images and Insight resources use HTTP. Popup tickets bind Radar to its issuing browser context.
+- `apps/web` owns Solid 2 presentation. Desktop, browser and popup business requests/events use the daemon's existing HTTP/SSE application client directly. The desktop uses a private per-process session supplied through generated mygo bindings; exact desktop origins require that token even when ordinary Web login is disabled. Go bindings carry native actions and readiness only. Generate Web/native clients with `bun run desktop:prepare`; Go lifecycle declarations in `apps/desktop/internal/protocol` generate the Bun control types. Never expose native bindings or the desktop token to custom Insight documents or iframes. Images and Insight resources use HTTP. Popup tickets bind Radar to its issuing browser context.
 - Widget runtime and stylesheet assets live in `apps/web/public/insights`. The main HTTP server serves these assets and custom Insight files directly at `/insights/<id>/...`; do not introduce a separate Insight listener or proxy.
-- `apps/extension` owns browser fetch, session access, request rules and Radar page inspection. Render its popup through the daemon's iframe, never React or LiveCards bundled in the extension.
+- `apps/extension` owns browser fetch, session access, request rules and Radar page inspection. Render its popup through the daemon's iframe, never UI components or LiveCards bundled in the extension.
 - Multiple browser extensions may connect. The first successful connection is selected automatically for all Feed fetch, request rules and automatic secrets; persist `selectedBrowserId` locally. New connections never replace a connected selection. If it disconnects, fall back to the earliest remaining connected browser; keep that fallback when the old browser reconnects. Settings permits explicit switching when multiple browsers are connected. Radar page inspection stays with its issuing extension. Cards retain only `historyScopeId`, not browser ownership. Ordinary Actions do not require a browser; local Feed callbacks may explicitly replace `context.fetch`. Capture the selected connection for each execution and reject stale browser results after a selection change.
 - `packages/application` owns portable application models, mutations and action definitions; `packages/sdk` owns public clients, contracts, author helpers and configuration schemas.
   `packages/source-engine` owns portable Source validation, resolution and Feed processing. `packages/internal-contracts`
@@ -43,7 +43,7 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
   validates and atomically persists mutations before publishing revisioned
   `{ revision, data, settings }` state; never maintain a second Native Workspace
   model. Existing Workspace files must use the current complete format; reject
-  invalid files without rewriting them. The Web client uses read-only atoms over
+  invalid files without rewriting them. The Web client uses a read-only Solid store over
   the shared state, with one initialization entrypoint and state reader across SSE
   reconnection and rejects older revisions. Shared settings use validated field
   patches applied against current daemon state; optimistic client edits roll back
@@ -56,7 +56,7 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
   Give each purpose its own typed instance and an explicit `max` or `maxSize`; set
   `ttl` only when the data expires. Use `fetchMethod` for asynchronous loading and
   request deduplication. These caches are local to each process or Worker;
-  React Query owns reactive UI queries and SQLite owns persistent snapshots.
+  TanStack Solid Query owns reactive UI queries and SQLite owns persistent snapshots.
 - Sources and their Feeds live in the daemon configuration's `sources/` directory (local development: `app-config.dev/sources`), not in this app repository. Do not bundle Feed definitions or depend on a configuration checkout for builds or tests. Registry management and synchronized registry loading are temporarily disabled.
 - Do not import or generate files from sibling repositories. Do not run the global development `newsnext` wrapper for this checkout.
 - Use `bun run cli <args>` here; this delegates to `go -C apps/cli run .`. Development uses `~/.config/newsnext.dev`; production uses `~/.config/newsnext`. Keep IPC and native host identities isolated from the archived checkouts. Never reuse archived databases or native host registration without an explicit request.
@@ -74,6 +74,10 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
 - Use Go 1.27.3+ for the CLI and desktop shell. Target Bun 1.4.4+ exclusively for the daemon, desktop Bun child and subprocess SDK client. Use Bun.serve with Request/Response and bounded, cancellable Web Streams; use Bun.file for byte I/O and Bun.spawn for subprocesses. Use Bun.XML for XML parsing, including OPML imports through the board.importOpml Action. Use HTMLRewriter for linear HTML rewrites; keep DOM parsers where querying or traversal is required. The UI uploads OPML text; parsing and Board creation belong to the daemon. Disable HTTP idle timeouts per request only for SSE and accepted long-running operations. Retain node: APIs where their semantics are useful (atomic filesystem operations, OS integration, framed sockets and Worker startup message queues); these run on Bun and do not establish Node runtime support. Browser/extension code and portable SDK entries must remain browser-safe. Use bun:sqlite and Drizzle; preserve data semantics. Transactions must be synchronous and execute mutations explicitly. Do not add Node runtime compatibility paths.
 - Keep the persistent database `.writer-lock` files; never remove them while a writer is running.
 - The product is unreleased. Accept current data and protocol formats; remove obsolete runtime branches, format migrations and aliases rather than preserving compatibility. Keep validation, cancellation and data-integrity protections.
+- Use semantic names for local bindings and parameters. Numbered placeholders
+  such as `value3`, `props1`, `rest2`, and `cardStyle4` are forbidden and checked
+  by the shared ESLint naming rule. Preserve meaningful domain numbers, protocol
+  fields and generated identifiers.
 - Use English in source and comments, Conventional Commits, and the current branch. Do not commit, push, add a remote, or modify wrapper submodule configuration unless requested.
 - Run lint, type checks, builds and relevant existing tests. After changing SDK exports, public types or dependencies, also run `bun run --cwd packages/sdk verify:package` to check the packed SDK outside the workspace with strict declaration checking. Only add tests for meaningful pure logic; use isolated directories/databases for integration verification.
 - The user starts development servers and the desktop App. Do not start or restart Vite, the daemon, the desktop App, or development watchers unless the user explicitly asks. Reuse existing services for verification; if a required service is unavailable, report it and provide the startup command. Never start a second user development server. Browser automation requires an explicit user request.
@@ -83,7 +87,7 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
   `rex whoami --json` and `rex ls --json` to find the matching project session.
   Inspect tab and pane IDs with `rex session inspect <session-id> --json`, then
   read logs with `rex capture -s <session-id> -b <block-id> --trim --unwrap`.
-- Follow the copied design guidance in `docs/DESIGN_GUIDELINE.md` for UI changes.
+- Follow the design guidance in `docs/DESIGN_GUIDELINE.md` for UI changes.
 - Maintain development instructions here. Keep `README.md` to a short project overview, minimal startup commands, and a link to this file; do not maintain a second copy of the architecture or operational guide there.
 
 ## Development commands
@@ -112,7 +116,7 @@ Run commands from this checkout.
   packaging builds its Web UI once before assembling it with the runtime.
   mygo watches Go and prepared resources; the desktop development script watches
   desktop Bun/native inputs and daemon/CLI/runtime package sources, and replaces
-  the prepared module graph after each successful build. React changes use Vite HMR. Keep frontend assets in the
+  the prepared module graph after each successful build. Solid changes use Vite HMR. Keep frontend assets in the
   Bun resource tree, served through mygo's protocol for desktop and the daemon
   for LAN access; do not embed a second copy into the Go executable. Build-time
   binding generation must not launch Bun or touch user data: initialize runtime
@@ -122,6 +126,10 @@ Run commands from this checkout.
   OS/CPU, including that platform's pinned Bun runtime. Go cross-compilation
   checks shell portability; it does not verify another platform's packaged runtime.
 - Run `bun run lint`, `bun run typecheck`, and `bun run test` for validation.
+- Development keeps Solid's runtime checks enabled. Its full performance tracks
+  adapter is opt-in because recording every reactive scope adds substantial UI
+  work. Start `NEWSNEXT_UI_PERFORMANCE_TRACKS=1 bun run dev:web` only when collecting
+  Solid performance tracks; ordinary development and native Dev windows leave it off.
   `bun run sources:validate` validates development Sources; pass a Source
   directory explicitly to validate another configuration.
 - `bun run verify:desktop` builds a standalone desktop verification bundle and checks
@@ -140,6 +148,91 @@ Run commands from this checkout.
 - Use `bun run cli <args>` for checkout operations. The desktop App's
   **Install Command Line Tool…** menu installs its bundled native Go `newsnext` client.
   Configure Web and LAN access in **Settings → Connections**.
+
+## Solid 2 presentation
+
+- `apps/web`, `apps/landing`, `packages/ui`, `packages/primitives` and `packages/cmdk` use Solid 2. Core
+  reactivity and stores come from `solid-js`; DOM rendering and types come from
+  `@solidjs/web`. JSX uses `preserve` and `jsxImportSource: "@solidjs/web"`.
+- Keep the catalog's Solid core, DOM and compiler versions aligned at
+  `2.0.0-rc.20`; upgrade the set together
+  after checking peer dependencies and runtime behavior. TanStack's Solid 2
+  prereleases must stay compatible with that set. Pin signals to the same
+  `2.0.0-rc.20`. Keep the asynchronous-mount DOM regression when changing
+  this set; it previously caught a signals/runtime mismatch during catalog updates.
+  Do not add a second renderer.
+- `packages/primitives` owns the local MIT-licensed TS/TSX source derived from
+  Kobalte core alpha.4 and its utilities. Its source provenance and pinned upstream
+  commit are in `packages/primitives/UPSTREAM.md`. Maintain this source directly;
+  do not restore `@kobalte/core`, `@kobalte/utils`, Bun patches, compiled source
+  copies or an upstream synchronization step. Import its public subpaths through
+  `@newsnext/primitives`; `packages/ui` owns styled controls and floating presence.
+  Dismissable layers register from a ref-dependent effect and clean up the
+  captured node. HoverCard attaches pointer listeners directly in the effect
+  phase and returns their removal callback. Preserve the dialog Escape/focus
+  and hover preview/page-retention DOM regressions.
+  Derived control IDs and menu handlers must use getters or accessors; native
+  field registration belongs to the primitive's reactive lifecycle. Controlled
+  dialogs without a `DialogTrigger` must retain default opener-focus restoration,
+  and explicit close-focus prevention must be respected.
+  Popper reads placement, middleware options and callbacks in `createEffect`'s
+  compute phase, then positions from that snapshot. `createTrackedEffect` cannot
+  evaluate lazy compiled prop getters safely. Cancel stale positioning results
+  when its refs/options change or its owner disposes.
+  Closed surfaces leave the dismissable-layer stack immediately while their DOM
+  finishes its exit, so a second Escape reaches the parent. Selectable pointer-up
+  handlers respect `defaultPrevented`; opening a select beneath a stationary
+  pointer must not commit the newly exposed option.
+- Build NewsNext controls in `packages/ui` on the local accessible primitives.
+  Use `tailwind-variants` for shared styles, slots, sizes and visual variants;
+  compose class overrides through the Solid-aware `cn` helper. Position floating
+  controls on their primitive root (`placement`, `gutter`, `shift`). Keep native
+  inputs, labels, keyboard operation, focus restoration and disabled semantics.
+- Use `dynamic()` factories from `@solidjs/web`, created once per component
+  instance, for reactive tags/components. Use a direct component for immutable
+  choices; do not add the deprecated `<Dynamic>` wrapper or a separate selector
+  memo. Use the static option only for inputs known to be immutable; keep
+  merged primitive props reactive instead of inspecting their proxy shape.
+- Keep the two required browser deprecation exceptions: `keyCode === 229` with
+  `isComposing` protects IME boundary events; the `execCommand("copy")` fallback
+  supports LAN HTTP/WebViews without Clipboard API access. Do not remove those
+  behaviors merely to eliminate a diagnostic. Other deprecated APIs need current
+  replacements and validation.
+- Components run once. Read changing props and store fields in JSX or memos;
+  pass accessors or getter properties to hooks. Context values must be stable
+  objects with getters. Use keyed `For` for records that survive replacement or
+  reordering; its keyed child receives an accessor. Keep drafts in writable
+  derived signals when external input changes must reset them.
+- `createEffect` separates tracked computation from imperative application.
+  Capture dependencies in its first function and consume the captured values in
+  the second. Put DOM measurement and subscriptions in the settled/effect phase,
+  return their cleanup, and retain an owner for reactive computations. Refs run
+  before DOM insertion. Use `untrack` only for intentional one-time reads.
+- Create scrollbar directives with `overlayScrollbarsRef()` under the element's
+  owner; ref callbacks only assign the node. Measure delayed/portal nodes from
+  a ref-dependent effect. Keep floating roots alive through closing and interrupted
+  reopening; do not key their owners by `open`. Native event handlers must read
+  changing callbacks when the event arrives. Scoped hotkeys wait for a non-null
+  target instead of temporarily registering on `document`.
+- State writes are staged. Mutate Solid stores through their draft setter and
+  use `reconcile` to preserve record identity. Clone daemon snapshots before
+  adoption so UI edits cannot mutate authoritative or rollback state. Keep the
+  revisioned application-state client responsible for optimistic mutations and
+  rollback. Do not restore Jotai or a hook compatibility layer.
+- TanStack Solid Query owns remote data, request deduplication and freshness;
+  its options are accessors. One card result uses `["card", cardId]`. Preserve
+  saved snapshots while refreshing, pause missing definitions, and bound full
+  card reads to six concurrent requests. Keep summaries separate from full
+  content reads. See `docs/PERFORMANCE_GUIDELINE.md`.
+- Each panel owns its loading, stale content and error UI. Read queries through
+  `displayQuery` so an uninitialized disabled request cannot suspend grid
+  readiness. Read reactive inputs before a parse-only `try` block; pending
+  reads must propagate rather than becoming validation errors. Capture scalar
+  effect dependencies directly; deep snapshots are for mutable data records.
+- Resolve Solid's development diagnostics at their source; consult its installed
+  `CHEATSHEET.md` and `skills/reactivity-diagnostics/SKILL.md`. Do not suppress
+  warnings to make a migration appear complete. DOM tests use the client build;
+  server unit tests use a separate Node-environment Vitest project.
 
 ## Landing website
 

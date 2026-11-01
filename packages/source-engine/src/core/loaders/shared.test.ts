@@ -42,6 +42,6 @@ describe("sortLoaderItemsByTimestamp", () => {
 describe("validateSortByTimestamp", () => {
   it("rejects unsupported sort configurations", () => {
     expect(() => validateSortByTimestamp("timestamp", "feed.loader.sortByTimestamp"))
-      .toThrowError("feed.loader.sortByTimestamp must be a boolean")
+      .toThrow("feed.loader.sortByTimestamp must be a boolean")
   })
 })

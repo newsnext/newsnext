@@ -23,8 +23,8 @@ export function bindWidgetSdk(iframe: HTMLIFrameElement): () => void {
     let index = 0
     let pulling = false
     const request = event.data.request
-    channel.onmessage = ({ data }: MessageEvent<unknown>) => {
-      if (!isWidgetSdkControl(data) || data.type === "cancel") {
+    channel.onmessage = (event: MessageEvent<unknown>) => {
+      if (!isWidgetSdkControl(event.data) || event.data.type === "cancel") {
         close()
         return
       }

@@ -1,0 +1,43 @@
+/*
+ * Portions of this file are based on code from react-spectrum.
+ * Apache License Version 2.0, Copyright 2020 Adobe.
+ *
+ * Credits to the React Spectrum team:
+ * https://github.com/adobe/react-spectrum/blob/bfce84fee12a027d9cbc38b43e1747e3e4b4b169/packages/@react-stately/collections/src/useCollection.ts
+ */
+
+import type { Accessor } from "solid-js"
+import type { Collection, CollectionBase, CollectionNode } from "./types.ts"
+
+import { access } from "@solid-primitives/utils"
+import { createMemo } from "solid-js"
+import { buildNodes } from "./utils.ts"
+
+type CollectionFactory<C extends Collection<CollectionNode>> = (
+  node: Iterable<CollectionNode>,
+) => C
+
+export interface CreateCollectionProps<C extends Collection<CollectionNode>>
+  extends CollectionBase {
+  factory: CollectionFactory<C>
+}
+
+export function createCollection<C extends Collection<CollectionNode>>(
+  props: CreateCollectionProps<C>,
+  deps: Array<Accessor<any>> = [],
+) {
+  return createMemo(() => {
+    const nodes = buildNodes({
+      dataSource: access(props.dataSource),
+      getKey: access(props.getKey),
+      getTextValue: access(props.getTextValue),
+      getDisabled: access(props.getDisabled),
+      getSectionChildren: access(props.getSectionChildren),
+    })
+
+    // Subscribe to all deps
+    for (const dependency of deps) dependency()
+
+    return props.factory(nodes)
+  })
+}

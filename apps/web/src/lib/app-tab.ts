@@ -7,7 +7,10 @@ export async function openAppTab(settingsTab?: string): Promise<void> {
     return
   }
   const url = new URL(isDesktop() ? "index.html" : "/", location.href)
-  if (settingsTab) url.searchParams.set("settings", settingsTab)
-  if (isDesktop()) location.assign(url.href)
-  else window.open(url.href, "_blank", "noopener")
+  if (settingsTab)
+    url.searchParams.set("settings", settingsTab)
+  if (isDesktop())
+    location.assign(url.href)
+  else
+    window.open(url.href, "_blank", "noopener")
 }

@@ -9,7 +9,7 @@
     "@newsnext/sdk": "workspace:*",
     "@newsnext/shared": "workspace:*",
     "@newsnext/source-engine": "workspace:*",
-    "@tanstack/react-hotkeys": "catalog:",
+    "@tanstack/hotkeys": "catalog:",
     "es-toolkit": "catalog:",
     "nanoid": "^6.0.2",
     "path-to-regexp": "^8.4.2",

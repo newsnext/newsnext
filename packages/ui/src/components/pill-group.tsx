@@ -1,97 +1,95 @@
+import type { ComponentProps, JSX } from "@solidjs/web"
 import { cn } from "@newsnext/ui/lib/utils"
-import { useLayoutEffect, useRef } from "react"
+import { createEffect, omit } from "solid-js"
+import { tv } from "tailwind-variants"
 
+const pillGroupStyle = tv({
+  base: "island-pill relative isolate flex w-fit items-center gap-1 p-1 text-xs leading-[18px] text-inherit",
+})
+const pillIndicatorStyle = tv({
+  base: "pointer-events-none absolute -z-10 rounded-full bg-primary shadow-md will-change-transform data-[ready]:duration-300 data-[ready]:ease-out motion-reduce:transition-none",
+  variants: {
+    orientation: { vertical: "inset-x-1 top-0 data-[ready]:transition-[transform,height]", horizontal: "inset-y-1 left-0 data-[ready]:transition-[transform,width]" },
+  },
+})
 interface PillGroupItemClassNameOptions {
   active?: boolean
-  className?: string
+  class?: string
 }
-
-export function PillGroup({
-  children,
-  className,
-  indicator = true,
-  ...props
-}: React.ComponentProps<"div"> & { indicator?: boolean }): React.JSX.Element {
+export function PillGroup(props: ComponentProps<"div"> & {
+  indicator?: boolean
+}): JSX.Element {
+  const rest = omit(props, "children", "class", "indicator")
   return (
-    <div
-      data-slot="pill-group"
-      className={cn("island-pill relative isolate flex w-fit items-center gap-1 p-1 text-xs leading-[18px] text-inherit", className)}
-      {...props}
-    >
-      {indicator && <PillGroupIndicator />}
-      {children}
+    <div data-slot="pill-group" class={pillGroupStyle({ class: cn(props.class) })} {...rest}>
+      {(props.indicator ?? true) && <PillGroupIndicator />}
+      {props.children}
     </div>
   )
 }
-
-export function pillGroupItemClassName({
-  active,
-  className,
-}: PillGroupItemClassNameOptions = {}): string {
-  return cn(
-    "relative z-10 inline-flex min-w-0 cursor-default items-center justify-center rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-theme-400 disabled:pointer-events-none disabled:opacity-50",
-    active === true && "text-primary-foreground",
-    active === false && "text-muted-foreground hover:text-foreground",
-    active === undefined && "text-muted-foreground hover:text-foreground data-checked:text-primary-foreground",
-    className,
-  )
+const itemStyle = tv({ base: "relative z-10 inline-flex min-w-0 cursor-default items-center justify-center rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-theme-400 disabled:pointer-events-none disabled:opacity-50", variants: { active: { true: "text-primary-foreground", false: "text-muted-foreground hover:text-foreground", auto: "text-muted-foreground hover:text-foreground data-checked:text-primary-foreground data-selected:text-primary-foreground" } } })
+export function pillGroupItemClassName(props: PillGroupItemClassNameOptions = {}): string {
+  return itemStyle({ active: props.active ?? "auto", class: props.class })
 }
-
-export function PillGroupIndicator({
-  orientation = "horizontal",
-}: { orientation?: "horizontal" | "vertical" } = {}): React.JSX.Element {
-  const indicatorRef = useRef<HTMLSpanElement>(null)
-
-  useLayoutEffect(() => {
+export function PillGroupIndicator(props: {
+  orientation?: "horizontal" | "vertical"
+} = {}): JSX.Element {
+  const indicatorRef = { current: null as HTMLSpanElement | null }
+  createEffect(() => [props.orientation] as const, ([currentOrientation]) => {
     const indicator = indicatorRef.current
     const container = indicator?.parentElement
-    if (!indicator || !container) return
-
+    if (!indicator || !container)
+      return
+    let previousSize: number | undefined
+    let previousOffset: number | undefined
     const update = (): void => {
-      const activeItem = container.querySelector<HTMLElement>("[aria-current=page], [data-checked], [data-active]")
-      if (!activeItem) return
-      if (orientation === "vertical") {
-        indicator.style.height = `${activeItem.offsetHeight}px`
-        indicator.style.transform = `translateY(${activeItem.offsetTop}px)`
+      const activeItem = container.querySelector<HTMLElement>("[aria-current=page], [data-checked], [data-selected]")
+      if (!activeItem)
+        return
+      const vertical = currentOrientation === "vertical"
+      // Read both values before writing. Reading the offset after changing the
+      // indicator's size forces another layout during the navigation update.
+      const size = vertical ? activeItem.offsetHeight : activeItem.offsetWidth
+      const offset = vertical ? activeItem.offsetTop : activeItem.offsetLeft
+      if (size === previousSize && offset === previousOffset)
+        return
+      previousSize = size
+      previousOffset = offset
+      if (vertical) {
+        indicator.style.height = `${size}px`
+        indicator.style.transform = `translate3d(0, ${offset}px, 0)`
       } else {
-        indicator.style.width = `${activeItem.offsetWidth}px`
-        indicator.style.transform = `translateX(${activeItem.offsetLeft}px)`
+        indicator.style.width = `${size}px`
+        indicator.style.transform = `translate3d(${offset}px, 0, 0)`
       }
       if (!indicator.hasAttribute("data-ready")) {
         void indicator.offsetWidth
         indicator.dataset.ready = ""
       }
     }
-
     update()
     const mutationObserver = new MutationObserver(update)
     mutationObserver.observe(container, {
-      attributeFilter: ["aria-current", "data-checked", "data-active"],
+      attributeFilter: ["aria-current", "data-checked", "data-selected"],
       attributes: true,
       childList: true,
       subtree: true,
     })
     const resizeObserver = new ResizeObserver(update)
     resizeObserver.observe(container)
-
     return () => {
       mutationObserver.disconnect()
       resizeObserver.disconnect()
     }
-  }, [orientation])
-
+  })
   return (
     <span
-      ref={indicatorRef}
-      aria-hidden
+      ref={(element) => {
+        indicatorRef.current = element
+      }}
+      aria-hidden="true"
       data-slot="pill-group-indicator"
-      className={cn(
-        // The parent must isolate this negative layer so Safari composites it below labels.
-        "pointer-events-none absolute -z-10 rounded-full bg-primary shadow-md data-[ready]:duration-300 data-[ready]:ease-out motion-reduce:transition-none",
-        orientation === "vertical"
-          ? "inset-x-1 top-0 data-[ready]:transition-[transform,height]"
-          : "inset-y-1 left-0 data-[ready]:transition-[transform,width]",
-      )}
+      class={pillIndicatorStyle({ orientation: props.orientation ?? "horizontal" })}
     />
   )
 }

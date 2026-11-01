@@ -3,13 +3,12 @@ import type { ApplicationState } from "@newsnext/application/transport"
 import { createEmptyApplicationData } from "@newsnext/application/application/index"
 import { createDefaultPersistedSettings } from "@newsnext/application/settings/persisted-settings"
 import { applySettingsPatch } from "@newsnext/application/settings/settings-patch"
-import { replaceEqualDeep } from "@tanstack/react-query"
+import { replaceEqualDeep } from "@tanstack/solid-query"
 
 interface StateTransport {
   read: () => Promise<ApplicationState>
   patch: (patch: SettingsPatch) => Promise<ApplicationState>
 }
-
 /** One authoritative state with ordered, optimistic settings edits layered over it. */
 export class ApplicationStateStore {
   private authoritative: ApplicationState = { revision: -1, data: createEmptyApplicationData(), settings: createDefaultPersistedSettings() }
@@ -18,7 +17,6 @@ export class ApplicationStateStore {
   private writing: Promise<unknown> = Promise.resolve()
   private listeners = new Set<() => void>()
   snapshot = this.authoritative
-
   private transport: StateTransport
   constructor(transport: StateTransport) {
     this.transport = transport
@@ -30,7 +28,8 @@ export class ApplicationStateStore {
   }
 
   receive(state: ApplicationState): void {
-    if (state.revision < this.authoritative.revision) return
+    if (state.revision < this.authoritative.revision)
+      return
     this.authoritative = state
     this.publish()
   }
@@ -48,14 +47,16 @@ export class ApplicationStateStore {
   }
 
   patchSettings(patch: SettingsPatch): Promise<void> {
-    if (!Object.keys(patch).length) return Promise.resolve()
+    if (!Object.keys(patch).length)
+      return Promise.resolve()
     applySettingsPatch(this.snapshot.settings, patch)
     this.pending.push(patch)
     this.publish()
     const task = this.writing.then(async () => {
       try {
         const state = await this.transport.patch(patch)
-        if (state.revision >= this.authoritative.revision) this.authoritative = state
+        if (state.revision >= this.authoritative.revision)
+          this.authoritative = state
       } finally {
         this.pending.splice(this.pending.indexOf(patch), 1)
         this.publish()
@@ -68,8 +69,10 @@ export class ApplicationStateStore {
   private publish(): void {
     const settings = this.pending.reduce(applySettingsPatch, this.authoritative.settings)
     const next = replaceEqualDeep(this.snapshot, { ...this.authoritative, settings })
-    if (next === this.snapshot) return
+    if (next === this.snapshot)
+      return
     this.snapshot = next
-    for (const listener of this.listeners) listener()
+    for (const listener of this.listeners)
+      listener()
   }
 }

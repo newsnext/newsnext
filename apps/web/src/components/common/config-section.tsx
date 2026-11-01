@@ -1,112 +1,84 @@
-import type { ReactNode } from "react"
+import type { JSX } from "@solidjs/web"
 import { Card, CardContent } from "@newsnext/ui/components/card"
 import { cn } from "@newsnext/ui/lib/utils"
+import { dynamic } from "@solidjs/web"
+import { children, createMemo } from "solid-js"
 
 interface ConfigSectionBaseProps {
-  children: ReactNode
-  title: ReactNode
-  className?: string
-  description?: ReactNode
+  children: JSX.Element
+  title: JSX.Element
+  class?: string
+  description?: JSX.Element
   surface?: boolean
   surfaceClassName?: string
-  titleAccessory?: ReactNode
+  titleAccessory?: JSX.Element
 }
-
 interface SectionProps extends ConfigSectionBaseProps {
   variant?: "section"
-  htmlFor?: never
+  for?: never
 }
-
 interface FieldProps extends ConfigSectionBaseProps {
   variant: "field"
-  htmlFor: string
+  for: string
 }
-
 interface GroupProps extends ConfigSectionBaseProps {
   variant: "group"
-  htmlFor?: never
+  for?: never
 }
-
 type ConfigSectionProps = FieldProps | GroupProps | SectionProps
-
-export function ConfigSection(props: ConfigSectionProps): React.JSX.Element {
-  const {
-    children,
-    className,
-    description,
-    surface,
-    surfaceClassName,
-    title,
-    titleAccessory,
-  } = props
-  const variant = props.variant ?? "section"
-  const Root = variant === "group" ? "fieldset" : variant === "field" ? "div" : "section"
-
+export function ConfigSection(props: ConfigSectionProps): JSX.Element {
+  const content = children(() => props.children)
+  const variant = createMemo(() => props.variant ?? "section")
+  const Root = dynamic(() => variant() === "group" ? "fieldset" : variant() === "field" ? "div" : "section")
   return (
-    <Root className={className}>
-      <SettingsTitle
-        htmlFor={variant === "field" ? props.htmlFor : undefined}
-        title={title}
-        titleAccessory={titleAccessory}
-        variant={variant}
-      />
-      {description && (
-        <p className="mt-0.5 px-2.5 text-xs leading-5 text-muted-foreground">
-          {description}
+    <Root class={props.class}>
+      <SettingsTitle for={variant() === "field" ? props.for : undefined} title={props.title} titleAccessory={props.titleAccessory} variant={variant()} />
+      {props.description && (
+        <p class="mt-0.5 px-2.5 text-xs leading-5 text-muted-foreground">
+          {props.description}
         </p>
       )}
-      <div className="mt-2">
-        <ConfigSectionBody className={surfaceClassName} surface={surface}>
-          {children}
+      <div class="mt-2">
+        <ConfigSectionBody class={props.surfaceClassName} surface={props.surface}>
+          {content()}
         </ConfigSectionBody>
       </div>
     </Root>
   )
 }
-
-function SettingsTitle({
-  htmlFor,
-  title,
-  titleAccessory,
-  variant,
-}: {
-  title: ReactNode
-  htmlFor?: string
-  titleAccessory?: ReactNode
+function SettingsTitle(props: {
+  title: JSX.Element
+  for?: string
+  titleAccessory?: JSX.Element
   variant: "field" | "group" | "section"
-}): React.JSX.Element {
-  const content = (
-    <span className="flex items-center justify-between gap-4">
-      <span>{title}</span>
-      {titleAccessory}
+}): JSX.Element {
+  const content = createMemo(() => (
+    <span class="flex items-center justify-between gap-4">
+      <span>{props.title}</span>
+      {props.titleAccessory}
     </span>
-  )
-  const className = "block w-full px-2.5 text-sm font-semibold"
-
-  if (variant === "field") {
-    return <label htmlFor={htmlFor} className={className}>{content}</label>
-  }
-
-  const Title = variant === "group" ? "legend" : "h3"
-  return <Title className={className}>{content}</Title>
+  ))
+  const cssClass = "block w-full px-2.5 text-sm font-semibold"
+  const Title = dynamic(() => props.variant === "field" ? "label" : props.variant === "group" ? "legend" : "h3")
+  return <Title for={props.variant === "field" ? props.for : undefined} class={cssClass}>{content()}</Title>
 }
-
-function ConfigSectionBody({
-  children,
-  className,
-  surface = true,
-}: {
-  children: ReactNode
-  className?: string
+function ConfigSectionBody(props: {
+  children: JSX.Element
+  class?: string
   surface?: boolean
-}): React.JSX.Element {
-  if (!surface) return <>{children}</>
-
+}): JSX.Element {
+  const content = children(() => props.children)
   return (
-    <Card variant="subtle">
-      <CardContent className={cn("grid gap-2 p-2.5", className)}>
-        {children}
-      </CardContent>
-    </Card>
+    <>
+      {!(props.surface ?? true)
+        ? <>{content()}</>
+        : (
+            <Card variant="subtle">
+              <CardContent class={cn("grid gap-2 p-2.5", props.class)}>
+                {content()}
+              </CardContent>
+            </Card>
+          )}
+    </>
   )
 }

@@ -1,0 +1,706 @@
+import type { Locale } from "@/lib/i18n"
+import { Checkbox } from "@newsnext/ui/components/checkbox"
+import { CommandInput, CommandItem, CommandList, Command as CommandRoot } from "@newsnext/ui/components/command"
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@newsnext/ui/components/dialog"
+import { FlipAnimate } from "@newsnext/ui/components/flip-animate"
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@newsnext/ui/components/hover-card"
+import { Markdown } from "@newsnext/ui/components/markdown"
+import { ProxiedImage } from "@newsnext/ui/components/proxied-image"
+import { RadioGroup, RadioGroupItem } from "@newsnext/ui/components/radio-group"
+import { Switch } from "@newsnext/ui/components/switch"
+import { VirtualList } from "@newsnext/ui/components/virtual-list"
+import { ImageProxyContext } from "@newsnext/ui/hooks/use-proxied-image"
+import { render } from "@solidjs/web"
+import { getHotkeyManager } from "@tanstack/hotkeys"
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/solid-query"
+import { createMemo, createSignal, createStore, Errored, flush, For, onSettled, resolve } from "solid-js"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { CardHeader } from "@/components/card-shell/card-header"
+import { ParamField } from "@/components/card-shell/settings/param-field"
+import { ParameterSettings } from "@/components/card-shell/settings/parameter-settings"
+import { LiveCardIdentityContext } from "@/components/live-card/live-card-identity-context"
+import { NewsItemPreviewDialog } from "@/components/live-card/news-item-preview"
+import { RankingHistory } from "@/components/live-card/ranking-history"
+import { SettingsModal } from "@/components/settings"
+import { SettingsModalShell } from "@/components/settings/modal-shell"
+import { useFeedMarkScales } from "@/hooks/use-feed-mark-scales"
+import { useFeedParams } from "@/hooks/use-feed-params"
+import { useHotkeys } from "@/hooks/use-hotkeys"
+import { useI18n } from "@/hooks/use-i18n"
+import { displayQuery } from "@/lib/display-query"
+import { getSemanticImageScale } from "@/lib/feed/normalize-semantic-image"
+import { i18next, I18nRuntimeContext } from "@/lib/i18n"
+
+vi.mock("@/lib/feed/normalize-semantic-image", () => ({ getSemanticImageScale: vi.fn(async () => 1.25) }))
+const disposers: Array<() => void> = []
+afterEach(() => {
+  disposers.splice(0).forEach(dispose => dispose())
+  document.body.replaceChildren()
+})
+async function settle() {
+  flush()
+  await resolve(() => undefined)
+  flush()
+  await Promise.resolve()
+}
+function mount(view: () => ReturnType<typeof Context>) {
+  const root = document.createElement("div")
+  document.body.append(root)
+  disposers.push(render(view, root))
+  return root
+}
+function Context(props: {
+  children?: import("@solidjs/web").JSX.Element
+}) {
+  return (
+    <I18nRuntimeContext value={{ locale: "en", preference: "en", setPreference: () => {
+    } }}
+    >
+      {props.children}
+    </I18nRuntimeContext>
+  )
+}
+describe("solid presentation contracts", () => {
+  it("retains the focused settings tab while its translated label changes", async () => {
+    const [locale, setLocale] = createSignal<Locale>("en")
+    mount(() => (
+      <I18nRuntimeContext value={{ get locale() {
+        return locale()
+      }, preference: "en", setPreference() {} }}
+      >
+        <SettingsModalShell open activeTab="general" onOpenChange={() => {}} onTabChange={() => {}} />
+      </I18nRuntimeContext>
+    ))
+    await settle()
+    const tab = document.querySelector<HTMLElement>("[role=tab][data-selected]")!
+    tab.focus()
+    setLocale("zh-CN")
+    await settle()
+    expect(document.querySelector("[role=tab][data-selected]")).toBe(tab)
+    expect(document.activeElement).toBe(tab)
+    expect(tab.textContent).toBe("通用")
+  })
+  it("uses the current preview navigation callback after the previous button becomes enabled", async () => {
+    const [index, setIndex] = createSignal(0)
+    const items = [{ url: "https://example.com/first", title: ["First"] }, { url: "https://example.com/second", title: ["Second"] }]
+    mount(() => (
+      <Context>
+        <LiveCardIdentityContext value={{ title: ["Feed"], color: "red" }}>
+          <NewsItemPreviewDialog open item={items[index()]!} index={0} onIndexChange={() => {}} onClose={() => {}} onPreviousItem={index() > 0 ? () => setIndex(value => value - 1) : undefined} onNextItem={index() < 1 ? () => setIndex(value => value + 1) : undefined} />
+        </LiveCardIdentityContext>
+      </Context>
+    ))
+    await settle()
+    const previous = document.querySelector<HTMLButtonElement>("button[aria-keyshortcuts=ArrowUp]")!
+    const next = document.querySelector<HTMLButtonElement>("button[aria-keyshortcuts=ArrowDown]")!
+    expect(previous.disabled).toBe(true)
+    next.click()
+    await settle()
+    expect(index()).toBe(1)
+    expect(previous.disabled).toBe(false)
+    expect(next.disabled).toBe(true)
+    previous.click()
+    await settle()
+    expect(index()).toBe(0)
+    expect(previous.disabled).toBe(true)
+  })
+  it("waits for a scoped shortcut target instead of registering it on document", async () => {
+    const register = vi.spyOn(getHotkeyManager(), "register")
+    const [target, setTarget] = createSignal<HTMLElement | null>(null)
+    const root = mount(() => {
+      useHotkeys(() => [{ hotkey: "F8", callback: () => {} }], { get target() {
+        return target()
+      } })
+      return <div />
+    })
+    await settle()
+    expect(register).not.toHaveBeenCalled()
+    setTarget(root.firstElementChild as HTMLElement)
+    await settle()
+    expect(register).toHaveBeenCalledOnce()
+    expect(register.mock.calls[0]![2]?.target).toBe(root.firstElementChild)
+    register.mockRestore()
+  })
+  it("retains the settings dialog owner while its close animation is running", async () => {
+    const [open, setOpen] = createSignal(true)
+    mount(() => <Context><SettingsModal open={open()} initialTab="general" onOpenChange={setOpen} /></Context>)
+    await settle()
+    const dialog = document.querySelector<HTMLElement>("[role=dialog]")!
+    expect(dialog).not.toBeNull()
+    dialog.style.animationName = "exit"
+    dialog.style.animationDuration = "0.08s"
+    setOpen(false)
+    await settle()
+    expect(document.querySelector("[role=dialog]")).toBe(dialog)
+    expect(dialog.hasAttribute("data-closed")).toBe(true)
+    setOpen(true)
+    await settle()
+    expect(document.querySelector("[role=dialog]")).toBe(dialog)
+  })
+  it("reveals ranking history when its asynchronous result arrives after the preview opens", async () => {
+    const [history, setHistory] = createSignal<import("@/lib/ranking-history").RankingHistoryData>()
+    const root = mount(() => <RankingHistory history={history()} currentPosition={2} />)
+    await settle()
+    expect(root.querySelector("svg")).toBeNull()
+    const now = Date.now()
+    setHistory({ queriedAt: now, positions: [{ observedAt: now - 1000, position: 4 }] })
+    await settle()
+    expect(root.querySelector("svg")?.getAttribute("aria-label")).toContain("#4")
+    expect(root.querySelector("svg path")).not.toBeNull()
+    setHistory(undefined)
+    await settle()
+    expect(root.querySelector("svg")).toBeNull()
+  })
+  it("opens hover previews without remounting the page or losing the hovered link", async () => {
+    const [open, setOpen] = createSignal(false)
+    let mounts = 0
+    function Page() {
+      mounts++
+      return (
+        <main>
+          <input aria-label="Unrelated draft" />
+          <HoverCard open={open()} onOpenChange={setOpen}>
+            <HoverCardTrigger as="span">News item</HoverCardTrigger>
+            <HoverCardContent>News preview</HoverCardContent>
+          </HoverCard>
+        </main>
+      )
+    }
+    const root = mount(() => <Errored fallback={error => <p role="alert">{String(error())}</p>}><Page /></Errored>)
+    await settle()
+    const link = root.querySelector("span")!
+    const input = root.querySelector<HTMLInputElement>("input")!
+    input.value = "Draft"
+    setOpen(true)
+    await settle()
+    expect(root.querySelector("[role=alert]")?.textContent).toBeUndefined()
+    expect(document.querySelector("[data-slot=hover-card-content]")?.textContent).toBe("News preview")
+    setOpen(false)
+    await settle()
+    expect(mounts).toBe(1)
+    expect(root.querySelector("span")).toBe(link)
+    expect(root.querySelector("input")).toBe(input)
+    expect(input.value).toBe("Draft")
+  })
+  it("retains dialog content through an interrupted CSS exit", async () => {
+    const [open, setOpen] = createSignal(true)
+    const root = mount(() => (
+      <Dialog open={open()} onOpenChange={setOpen}>
+        <DialogContent style={{ "animation-name": "fade", "animation-duration": "0.08s" }}>
+          <DialogTitle>Details</DialogTitle>
+          <input aria-label="Draft" />
+        </DialogContent>
+      </Dialog>
+    ))
+    await settle()
+    const input = document.querySelector<HTMLInputElement>("input[aria-label=\"Draft\"]")!
+    input.value = "Unfinished edit"
+    setOpen(false)
+    await settle()
+    expect(document.querySelector("input[aria-label=\"Draft\"]")).toBe(input)
+    expect(document.querySelector("[role=\"dialog\"]")?.getAttribute("aria-hidden")).toBe("true")
+    setOpen(true)
+    await settle()
+    expect(document.querySelector("input[aria-label=\"Draft\"]")).toBe(input)
+    expect(input.value).toBe("Unfinished edit")
+    setOpen(false)
+    await settle()
+    await vi.waitFor(() => expect(document.querySelector("[role=\"dialog\"]")).toBeNull())
+    expect(root.textContent).toBe("")
+  })
+  it("waits for the browser exit animation before unmounting a floating surface", async () => {
+    const [open, setOpen] = createSignal(true)
+    mount(() => <Dialog open={open()} onOpenChange={setOpen}><DialogContent style={{ "animation-name": "fade", "animation-duration": "0.01s" }}><DialogTitle>Preview</DialogTitle></DialogContent></Dialog>)
+    await settle()
+    const content = document.querySelector<HTMLElement>("[role=dialog]")!
+    const finished = Promise.withResolvers<void>()
+    Object.defineProperty(content, "getAnimations", { value: () => [{ finished: finished.promise, effect: { getComputedTiming: () => ({ iterations: 1 }) } }] })
+    vi.useFakeTimers()
+    try {
+      setOpen(false)
+      await settle()
+      await vi.advanceTimersByTimeAsync(100)
+      expect(document.querySelector("[role=dialog]")).toBe(content)
+      finished.resolve()
+      await vi.waitFor(() => expect(document.querySelector("[role=dialog]")).toBeNull())
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+  it("keeps loaded images visible when their parent changes without changing the URL", async () => {
+    const [model, setModel] = createSignal({ src: "https://example.com/icon.png", title: "First" })
+    const root = mount(() => <ProxiedImage src={model().src} alt={model().title} loading="eager" />)
+    await settle()
+    const image = root.querySelector("img")!
+    image.dispatchEvent(new Event("load"))
+    await settle()
+    setModel({ src: "https://example.com/icon.png", title: "Updated" })
+    await settle()
+    expect(root.querySelector("img")).toBe(image)
+    expect(image.style.visibility).toBe("")
+    expect(image.alt).toBe("Updated")
+    expect(image.loading).toBe("eager")
+  })
+  it("dismisses primitive dialogs with Escape and restores trigger focus", async () => {
+    function Example() {
+      const [open, setOpen] = createSignal(false)
+      return (
+        <Dialog open={open()} onOpenChange={setOpen}>
+          <DialogTrigger>Open</DialogTrigger>
+          <DialogContent>
+            <DialogTitle>Settings</DialogTitle>
+            <DialogDescription>Preferences</DialogDescription>
+            <input aria-label="Setting" />
+          </DialogContent>
+        </Dialog>
+      )
+    }
+    const root = mount(() => <Example />)
+    await settle()
+    const trigger = root.querySelector<HTMLButtonElement>("button")!
+    trigger.focus()
+    trigger.click()
+    await settle()
+    await vi.waitFor(() => expect(document.querySelector("[role=\"dialog\"][data-expanded]")).not.toBeNull())
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape", bubbles: true, cancelable: true }))
+    await settle()
+    await vi.waitFor(() => expect(document.querySelector("[role=\"dialog\"][data-expanded]")).toBeNull())
+    expect(document.activeElement).toBe(trigger)
+  })
+  it("mounts dependent panel queries after an asynchronous catalog resolves", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const catalogGate = Promise.withResolvers<Array<{ id: string }>>()
+    function Panel(props: { id: string }) {
+      const params = createMemo(() => ({ id: props.id }))
+      const query = displayQuery(useQuery(() => ({ queryKey: ["catalog-panel", params()], queryFn: async () => props.id })))
+      return <output>{query.data ?? "Loading panel"}</output>
+    }
+    function Catalog() {
+      const catalog = displayQuery(useQuery(() => ({ queryKey: ["catalog"], queryFn: () => catalogGate.promise })))
+      return <For each={catalog.data ?? []} keyed={item => item.id}>{item => <Panel id={item().id} />}</For>
+    }
+    const root = mount(() => <QueryClientProvider client={client}><Catalog /></QueryClientProvider>)
+    await settle()
+    catalogGate.resolve([{ id: "gold" }])
+    await vi.waitFor(() => expect(root.textContent).toBe("gold"))
+  })
+  it("retains cached panel content while a refresh fails", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(["retained-panel"], { text: "Saved content" })
+    const gate = Promise.withResolvers<{ text: string }>()
+    const fetch = vi.fn(() => gate.promise)
+    function Panel() {
+      const query = displayQuery(useQuery(() => ({ queryKey: ["retained-panel"], queryFn: fetch, staleTime: Infinity })))
+      return (
+        <output>
+          {query.data?.text}
+          {" "}
+          {query.isError ? "Offline" : query.isFetching ? "Refreshing" : ""}
+        </output>
+      )
+    }
+    const root = mount(() => <QueryClientProvider client={client}><Panel /></QueryClientProvider>)
+    await settle()
+    expect(root.textContent).toBe("Saved content ")
+    const refresh = client.invalidateQueries({ queryKey: ["retained-panel"] })
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce())
+    await vi.waitFor(() => expect(root.textContent).toBe("Saved content Refreshing"))
+    gate.reject(new Error("Offline"))
+    await refresh
+    await vi.waitFor(() => expect(root.textContent).toBe("Saved content Offline"))
+  })
+  it("keeps disabled queries from holding panel readiness and retains local loading/error UI", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const [state, setState] = createStore({ enabled: false })
+    const gate = Promise.withResolvers<{
+      text: string
+    }>()
+    let ready = false
+    function Panel() {
+      const snapshotQuery = displayQuery(useQuery(() => ({ queryKey: ["display-snapshot"], enabled: state.enabled, queryFn: () => gate.promise })))
+      const query = displayQuery(useQuery(() => ({ queryKey: ["display"], enabled: state.enabled && snapshotQuery.isFetched, queryFn: async () => ({ text: "Fresh" }) })))
+      onSettled(() => {
+        ready = true
+      })
+      return <output>{query.data?.text ?? snapshotQuery.data?.text ?? "Loading"}</output>
+    }
+    const root = mount(() => <QueryClientProvider client={client}><Panel /></QueryClientProvider>)
+    await settle()
+    expect(ready).toBe(true)
+    expect(root.textContent).toBe("Loading")
+    setState((d) => {
+      d.enabled = true
+    })
+    await settle()
+    expect(root.textContent).toBe("Loading")
+    gate.resolve({ text: "Ready" })
+    await vi.waitFor(() => expect(root.textContent).toBe("Fresh"))
+    const errorClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    function Failure() {
+      const query = displayQuery(useQuery(() => ({ queryKey: ["error"], queryFn: async () => {
+        throw new Error("Offline")
+      } })))
+      return <output>{query.isError ? "Offline" : query.data ?? "Loading"}</output>
+    }
+    const failed = mount(() => <QueryClientProvider client={errorClient}><Failure /></QueryClientProvider>)
+    await settle()
+    await vi.waitFor(() => expect(failed.textContent).toBe("Offline"))
+  })
+  it("transfers a shared drag handle between flipped headers and clears it when disabled", async () => {
+    const [state, setState] = createStore({ flipped: false, enabled: true })
+    let handle: HTMLDivElement | null = null
+    const bind = (element: HTMLDivElement | null) => {
+      handle = element
+    }
+    const root = mount(() => (
+      <Context>
+        <section data-face="front"><CardHeader sourceTitle="Card" actions={null} dragHandleRef={state.enabled && !state.flipped ? bind : undefined} /></section>
+        <section data-face="back"><CardHeader sourceTitle="Card" actions={null} dragHandleRef={state.enabled && state.flipped ? bind : undefined} /></section>
+      </Context>
+    ))
+    await settle()
+    expect(handle).toBe(root.querySelector("[data-face=\"front\"] [data-card-header]"))
+    setState((d) => {
+      d.flipped = true
+    })
+    await settle()
+    expect(handle).toBe(root.querySelector("[data-face=\"back\"] [data-card-header]"))
+    setState((d) => {
+      d.flipped = false
+    })
+    await settle()
+    expect(handle).toBe(root.querySelector("[data-face=\"front\"] [data-card-header]"))
+    setState((d) => {
+      d.enabled = false
+    })
+    await settle()
+    expect(handle).toBeNull()
+  })
+  it("filters and navigates commands with a signal setter callback", async () => {
+    function Commands() {
+      const [value, setValue] = createSignal<string>()
+      return (
+        <CommandRoot onValueChange={setValue}>
+          <CommandInput />
+          <CommandList>
+            <CommandItem value="Alpha">Alpha</CommandItem>
+            <CommandItem value="Beta">Beta</CommandItem>
+            <CommandItem value="Disabled" disabled>Disabled</CommandItem>
+          </CommandList>
+          <output>{value()}</output>
+        </CommandRoot>
+      )
+    }
+    const root = mount(() => <Commands />)
+    await settle()
+    expect(root.querySelector("output")?.textContent).toBe("Alpha")
+    const input = root.querySelector("input")!
+    input.value = "Beta"
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+    await settle()
+    expect(root.querySelector("output")?.textContent).toBe("Beta")
+    expect(root.querySelector("[data-value=\"Beta\"]")?.getAttribute("data-selected")).toBe("true")
+    input.value = ""
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+    await settle()
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }))
+    await settle()
+    expect(root.querySelector("output")?.textContent).toBe("Alpha")
+    expect(root.querySelector("[data-value=\"Disabled\"]")?.getAttribute("data-disabled")).toBe("true")
+  })
+  it("updates language through a stable context", async () => {
+    const [state, setState] = createStore<{
+      locale: Locale
+    }>({ locale: "en" })
+    function Label() {
+      const i18n = useI18n()
+      return <span>{i18n.t("settings")}</span>
+    }
+    const context = { get locale() {
+      return state.locale
+    }, preference: "en" as const, setPreference: () => {
+    } }
+    const root = mount(() => <I18nRuntimeContext value={context}><Label /></I18nRuntimeContext>)
+    await settle()
+    expect(root.textContent).toBe(i18next.getFixedT("en")("settings"))
+    setState((d) => {
+      d.locale = "zh-CN"
+    })
+    await settle()
+    expect(root.textContent).toBe(i18next.getFixedT("zh-CN")("settings"))
+  })
+  it("opens editing reactively and selects primitive options", async () => {
+    const [state, setState] = createStore({ editing: false, value: "a" })
+    const root = mount(() => (
+      <Context>
+        <ParamField
+          param={{ type: "select", title: "Mode", default: "a", values: [{ value: "a", label: "Alpha" }, { value: "b", label: "Beta" }] }}
+          value={state.value}
+          editable={state.editing}
+          onChange={value => setState((d) => {
+            d.value = String(value)
+          })}
+        />
+      </Context>
+    ))
+    await settle()
+    expect(root.querySelector("[role=\"combobox\"]")).toBeNull()
+    setState((d) => {
+      d.editing = true
+    })
+    await settle()
+    const trigger = root.querySelector<HTMLButtonElement>("button[aria-label=\"Mode\"]")!
+    expect(trigger).not.toBeNull()
+    trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }))
+    await settle()
+    const beta = [...document.querySelectorAll<HTMLElement>("[role=\"option\"]")].find(option => option.textContent?.includes("Beta"))!
+    expect(beta).toBeDefined()
+    beta.click()
+    await settle()
+    expect(state.value).toBe("b")
+    expect(trigger.textContent).toContain("Beta")
+  })
+  it("keeps parameter drafts through unrelated metadata changes and resets external values", async () => {
+    const [state, setState] = createStore({ unrelated: 0, initial: { limit: 5 } })
+    const schema = { limit: { type: "number" as const, title: "Limit", default: 10 } }
+    function Form() {
+      const model = useFeedParams({ get params() {
+        void state.unrelated
+        return schema
+      }, get initialValues() {
+        return state.initial
+      } })
+      return (
+        <>
+          <input value={String(model.draftParams.limit)} onInput={event => model.updateDraftParam("limit", Number(event.currentTarget.value))} />
+          <output>{String(model.isDirty)}</output>
+        </>
+      )
+    }
+    const root = mount(() => <Context><Form /></Context>)
+    await settle()
+    const input = root.querySelector("input")!
+    input.value = "17"
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+    await settle()
+    expect(root.querySelector("output")?.textContent).toBe("true")
+    setState((d) => {
+      d.unrelated++
+    })
+    await settle()
+    expect(input.value).toBe("17")
+    setState((d) => {
+      d.initial.limit = 8
+    })
+    await settle()
+    expect(input.value).toBe("8")
+    expect(root.querySelector("output")?.textContent).toBe("false")
+  })
+  it("keeps parameter input nodes and focus while validation and draft values change", async () => {
+    const schema = { limit: { type: "number" as const, title: "Limit", default: 5, min: 0 } }
+    function Form() {
+      const model = useFeedParams({ params: schema, initialValues: { limit: 5 } })
+      return (
+        <ParameterSettings
+          params={schema}
+          draftFeedParams={model.draftParams}
+          hasFeedParams={model.hasParams}
+          hasFeedParamChanges={model.isDirty}
+          feedParamValidation={model.validation}
+          onFeedParamChange={model.updateDraftParam}
+          onSaveFeedParams={() => {
+          }}
+          onResetFeedParams={() => {
+          }}
+          onDiscardFeedParams={model.discardDraftParams}
+        />
+      )
+    }
+    const root = mount(() => <Context><Form /></Context>)
+    await settle()
+    root.querySelector<HTMLButtonElement>("button[title=\"Edit parameters\"]")!.click()
+    await settle()
+    const input = root.querySelector<HTMLInputElement>("input[aria-label=\"Limit\"]")!
+    input.focus()
+    for (const value of [17, 28]) {
+      input.value = String(value)
+      input.dispatchEvent(new Event("input", { bubbles: true }))
+      await settle()
+      expect(root.querySelector("input[aria-label=\"Limit\"]")).toBe(input)
+      expect(document.activeElement).toBe(input)
+      expect(input.value).toBe(String(value))
+    }
+  })
+  it("retains the card front when details first mount and the card flips", async () => {
+    const [state, setState] = createStore({ visited: false, flipped: false })
+    let fronts = 0
+    function Front() {
+      fronts++
+      return <input value="unsaved" />
+    }
+    const root = mount(() => <FlipAnimate rotate="y" flipped={state.flipped} front={<Front />} back={state.visited && <div>Details</div>} />)
+    await settle()
+    const input = root.querySelector("input")!
+    input.value = "draft"
+    setState((d) => {
+      d.visited = true
+      d.flipped = true
+    })
+    await settle()
+    setState((d) => {
+      d.flipped = false
+    })
+    await settle()
+    expect(root.querySelector(".flip-animate-face")?.getAttribute("data-turned")).toBe("false")
+    expect(root.querySelector(".flip-animate-face[data-reverse]")?.getAttribute("data-turned")).toBe("true")
+    expect(fronts).toBe(1)
+    expect(root.querySelector("input")).toBe(input)
+    expect(input.value).toBe("draft")
+  })
+  it("operates full radio, switch and checkbox surfaces with labeled native inputs", async () => {
+    const [state, setState] = createStore({ choice: "a", enabled: false, checked: false })
+    const root = mount(() => (
+      <>
+        <RadioGroup
+          variant="segmented"
+          value={state.choice}
+          onValueChange={value => setState((d) => {
+            d.choice = String(value)
+          })}
+        >
+          <RadioGroupItem value="a">Alpha</RadioGroupItem>
+          <RadioGroupItem value="b">Beta</RadioGroupItem>
+        </RadioGroup>
+        <Switch
+          aria-label="Enable"
+          checked={state.enabled}
+          onCheckedChange={value => setState((d) => {
+            d.enabled = value
+          })}
+        />
+        <Checkbox
+          aria-label="Accept"
+          checked={state.checked}
+          onCheckedChange={value => setState((d) => {
+            d.checked = value
+          })}
+        />
+      </>
+    ))
+    await settle()
+    root.querySelector<HTMLElement>("[data-slot=\"radio-group-item\"]:has(input[value=\"b\"]) [data-slot=\"radio-group-control\"]")!.click()
+    root.querySelector<HTMLElement>("[data-slot=\"switch-control\"]")!.click()
+    root.querySelector<HTMLElement>("[data-slot=\"checkbox-control\"]")!.click()
+    await settle()
+    expect(state.choice).toBe("b")
+    expect(state.enabled).toBe(true)
+    expect(state.checked).toBe(true)
+    expect(root.querySelector<HTMLInputElement>("input[aria-label=\"Enable\"]")?.checked).toBe(true)
+    expect(root.querySelector<HTMLInputElement>("input[aria-label=\"Accept\"]")?.checked).toBe(true)
+    const input = root.querySelector<HTMLInputElement>("input[value=\"b\"]")!
+    expect(document.getElementById(input.getAttribute("aria-labelledby")!)?.textContent).toBe("Beta")
+  })
+  it("resets image visibility with its source and falls back to the daemon proxy", async () => {
+    const [state, setState] = createStore({ src: "https://example.com/one.png" })
+    const proxy = vi.fn(async () => new Blob(["image"], { type: "image/png" }))
+    const root = mount(() => <ImageProxyContext value={proxy}><ProxiedImage src={state.src} alt="Picture" /></ImageProxyContext>)
+    await settle()
+    const image = root.querySelector("img")!
+    expect(image.src).toBe(state.src)
+    expect(proxy).not.toHaveBeenCalled()
+    image.dispatchEvent(new Event("load"))
+    await settle()
+    expect(image.style.visibility).toBe("")
+    setState((d) => {
+      d.src = "https://example.com/two.png"
+    })
+    flush()
+    expect(image.style.visibility).toBe("hidden")
+    expect(image.src).toBe(state.src)
+    image.dispatchEvent(new Event("error"))
+    await settle()
+    await vi.waitFor(() => expect(image.src.startsWith("blob:")).toBe(true))
+    expect(proxy).toHaveBeenCalledTimes(1)
+    image.dispatchEvent(new Event("load"))
+    await settle()
+    expect(image.style.visibility).toBe("")
+  })
+  it("reuses semantic mark calibration for fresh accessor arrays and recalibrates changed images", async () => {
+    const [state, setState] = createStore({ items: [{ url: "https://example.com/a", title: ["Alpha"], mark: { src: "https://example.com/mark.png" } }] })
+    function Scale() {
+      const scales = useFeedMarkScales(() => [{ feedKey: "feed", items: state.items }])
+      return <output>{scales().get("feed") ?? "pending"}</output>
+    }
+    const root = mount(() => <Scale />)
+    await settle()
+    await vi.waitFor(() => expect(root.textContent).toBe("1.25"))
+    expect(getSemanticImageScale).toHaveBeenCalledTimes(1)
+    setState((d) => {
+      d.items[0]!.title = ["Changed"]
+    })
+    await settle()
+    expect(root.textContent).toBe("1.25")
+    expect(getSemanticImageScale).toHaveBeenCalledTimes(1)
+    setState((d) => {
+      d.items[0]!.mark.src = "https://example.com/new.png"
+    })
+    await settle()
+    await vi.waitFor(() => expect(getSemanticImageScale).toHaveBeenCalledTimes(2))
+    expect(root.textContent).toBe("1.25")
+  })
+  it("renders Markdown headings, lists and aligned tables without executable HTML or URL schemes", async () => {
+    const root = mount(() => <Markdown markdown={"# Heading\n\nA &amp; B **bold** `&amp;`\n\n[Good](https://example.com) [Bad](javascript&#58;alert%281%29)\n\n<img src=x onerror=alert(1)>\n\n3. Ordered item\n\n- Unordered item\n\n|Name|Value|\n|:---|---:|\n|Row|1|"} />)
+    await settle()
+    expect(root.querySelector("h1")?.textContent).toBe("Heading")
+    expect(root.textContent).toContain("A & B bold &amp;")
+    expect(root.querySelector("strong")?.textContent).toBe("bold")
+    expect(root.querySelector("table td")?.textContent).toBe("Row")
+    expect(root.querySelector<HTMLOListElement>("ol")?.start).toBe(3)
+    expect(root.querySelector("ul li")?.textContent).toBe("Unordered item")
+    expect(root.querySelector<HTMLElement>("th")?.style.textAlign).toBe("left")
+    expect(root.querySelector<HTMLElement>("td:nth-child(2)")?.style.textAlign).toBe("right")
+    expect(root.querySelector("[align]")).toBeNull()
+    expect(root.querySelector("[onerror],script")).toBeNull()
+    expect(root.querySelector("a[href=\"https://example.com\"]")).not.toBeNull()
+    expect([...root.querySelectorAll("a")].find(a => a.textContent === "Bad")?.hasAttribute("href")).toBe(false)
+  })
+  it("retains virtual row nodes and focus through content updates and reordering", async () => {
+    const [state, setState] = createStore({ items: [{ id: "a", title: "Alpha" }, { id: "b", title: "Beta" }, { id: "c", title: "Gamma" }] })
+    const scroller = document.createElement("div")
+    document.body.append(scroller)
+    Object.defineProperties(scroller, { clientWidth: { value: 400 }, clientHeight: { value: 180 } })
+    let rows = 0
+    const root = mount(() => (
+      <VirtualList
+        items={state.items}
+        scrollElement={scroller}
+        estimateSize={60}
+        getItemKey={item => item.id}
+        renderItem={(item, index) => {
+          rows++
+          return (
+            <label data-id={item().id}>
+              <span>{String(index())}</span>
+              <input value={item().title} />
+            </label>
+          )
+        }}
+      />
+    ))
+    await settle()
+    const alpha = root.querySelector<HTMLInputElement>("[data-id=\"a\"] input")!
+    expect(alpha).not.toBeNull()
+    alpha.focus()
+    alpha.setSelectionRange(1, 3)
+    setState((d) => {
+      d.items = [{ id: "b", title: "Beta changed" }, { id: "a", title: "Alpha" }, { id: "c", title: "Gamma" }]
+    })
+    await settle()
+    expect(rows).toBe(3)
+    expect(root.querySelector("[data-id=\"a\"] input")).toBe(alpha)
+    expect(document.activeElement).toBe(alpha)
+    expect(alpha.selectionStart).toBe(1)
+    expect(root.querySelector<HTMLInputElement>("[data-id=\"b\"] input")?.value).toBe("Beta changed")
+  })
+})

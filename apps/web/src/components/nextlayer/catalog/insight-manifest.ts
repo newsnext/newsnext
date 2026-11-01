@@ -2,13 +2,14 @@ import type { FeedParamSchemaMap, InsightWordCloudView } from "@newsnext/sdk/mod
 import type { Color } from "@newsnext/shared/types"
 import { isThemeColor, MIN_WIDGET_WIDTH, parseInsightWordCloudView } from "@newsnext/sdk/models"
 import { validateFeedParamDefinitions } from "@newsnext/source-engine/core"
-
 /** `insight.json.view` selector. The daemon selects a custom view when `index.html` exists. */
-export type InsightView
-  = | InsightWordCloudView
-    /** Built-in LiveCard UI; `query` names the manifest query holding NewsItems. Omit `presentation` for auto timeline/list. */
-    | { preset: "live-card", query: string, presentation?: "ranking" | "list" }
-
+export type InsightView = InsightWordCloudView
+/** Built-in LiveCard UI; `query` names the manifest query holding NewsItems. Omit `presentation` for auto timeline/list. */
+  | {
+    preset: "live-card"
+    query: string
+    presentation?: "ranking" | "list"
+  }
 /** Validated Insight definition from the daemon catalog. Directory name is the Insight ID. */
 export interface LocalInsightManifest {
   /** Optional placement-scoped settings; same param schema as Feeds. */
@@ -32,20 +33,17 @@ export interface LocalInsightManifest {
   dataFiles: string[]
   width: number
 }
-
 /** The catalog the daemon publishes, or the reason its definitions cannot be rendered. */
 export interface InsightCatalog {
   error?: string
   insights: LocalInsightManifest[]
 }
-
 /** Validates the catalog returned by the daemon HTTP API. */
-export function parseInsightCatalog(
-  value: unknown,
-  serverOrigin: string | undefined,
-): LocalInsightManifest[] {
-  if (!serverOrigin) return []
-  if (!Array.isArray(value)) throw new Error("The daemon returned an invalid Insight catalog")
+export function parseInsightCatalog(value: unknown, serverOrigin: string | undefined): LocalInsightManifest[] {
+  if (!serverOrigin)
+    return []
+  if (!Array.isArray(value))
+    throw new Error("The daemon returned an invalid Insight catalog")
   const expectedOrigin = new URL(serverOrigin).origin
   const ids = new Set<string>()
   return value.map((candidate) => {
@@ -59,14 +57,16 @@ export function parseInsightCatalog(
       || !isGridSize(candidate.minHeight, candidate.height)) {
       throw new Error("The daemon returned an invalid Insight manifest")
     }
-    if (ids.has(candidate.id)) throw new Error(`Duplicate insight ID '${candidate.id}'`)
+    if (ids.has(candidate.id))
+      throw new Error(`Duplicate insight ID '${candidate.id}'`)
     ids.add(candidate.id)
     validateFeedParamDefinitions(candidate.params, `Insight ${candidate.id}.params`)
     const params = candidate.params as FeedParamSchemaMap | undefined
     const ui = parseInsightView(candidate.view)
     let url: URL | undefined
     if (ui === undefined) {
-      if (typeof candidate.url !== "string") throw new Error("Custom Insight UI requires an entry URL")
+      if (typeof candidate.url !== "string")
+        throw new Error("Custom Insight UI requires an entry URL")
       url = new URL(candidate.url)
       if (url.origin !== expectedOrigin || url.pathname !== `/insights/${candidate.id}/index.html`) {
         throw new Error(`Insight '${candidate.id}' has an invalid entry URL`)
@@ -75,13 +75,17 @@ export function parseInsightCatalog(
       throw new Error("Built-in Insight UI must not declare an entry URL")
     }
     const dataRevision = candidate.dataRevision
-    if (typeof dataRevision !== "string") throw new Error("Invalid Insight data revision")
+    if (typeof dataRevision !== "string")
+      throw new Error("Invalid Insight data revision")
     const viewRevision = candidate.viewRevision
-    if (typeof viewRevision !== "string") throw new Error("Invalid Insight view revision")
+    if (typeof viewRevision !== "string")
+      throw new Error("Invalid Insight view revision")
     const dataFiles = candidate.dataFiles
-    if (!Array.isArray(dataFiles) || !dataFiles.every(isNonEmptyString)) throw new Error("Invalid Insight data files")
+    if (!Array.isArray(dataFiles) || !dataFiles.every(isNonEmptyString))
+      throw new Error("Invalid Insight data files")
     const hasData = candidate.hasData
-    if (typeof hasData !== "boolean") throw new Error("Invalid Insight data flag")
+    if (typeof hasData !== "boolean")
+      throw new Error("Invalid Insight data flag")
     return {
       ...(params ? { params } : {}),
       dataFiles,
@@ -100,26 +104,23 @@ export function parseInsightCatalog(
     }
   })
 }
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
 }
-
 function isIdentifier(value: unknown): value is string {
   return typeof value === "string" && /^[\w-]+$/.test(value)
 }
-
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0
 }
-
 function isGridSize(value: unknown, maximum: number): value is number {
   return Number.isInteger(value) && Number(value) > 0 && Number(value) <= maximum
 }
-
 export function parseInsightView(value: unknown): InsightView | undefined {
-  if (value === undefined) return undefined
-  if (isRecord(value) && value.preset === "word-cloud") return parseInsightWordCloudView(value)
+  if (value === undefined)
+    return undefined
+  if (isRecord(value) && value.preset === "word-cloud")
+    return parseInsightWordCloudView(value)
   if (isRecord(value) && value.preset === "live-card" && isIdentifier(value.query)
     && (value.presentation === undefined || value.presentation === "ranking" || value.presentation === "list")
     && Object.keys(value).every(key => key === "preset" || key === "query" || key === "presentation")) {

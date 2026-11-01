@@ -1,72 +1,73 @@
-import { createContext, use, useCallback, useEffect, useEffectEvent, useState } from "react"
+import type { Accessor } from "solid-js"
+import { createContext, createEffect, createMemo, createStore, useContext } from "solid-js"
 
-export const ImageProxyContext = createContext<((src: string, signal: AbortSignal) => Promise<Blob>) | undefined>(undefined)
-
+export const ImageProxyContext = createContext<((src: string, signal: AbortSignal) => Promise<Blob>) | null>(null)
 interface ImageState {
   source: string
   loaded: boolean
   failed: boolean
   proxySrc?: string
 }
-
 interface ProxiedImageOptions {
   preload?: boolean
   onProxyError?: () => void
 }
-
-export function useProxiedImage(src: string | undefined, { preload = false, onProxyError }: ProxiedImageOptions = {}) {
-  const source = src ?? ""
-  const [storedState, setStoredState] = useState<ImageState>({ source, loaded: false, failed: false })
-  let state = storedState
-  if (state.source !== source) {
-    state = { source, loaded: false, failed: false }
-    setStoredState(state)
+export function useProxiedImage(src: Accessor<string | undefined>, options: ProxiedImageOptions = {}) {
+  const proxy = useContext(ImageProxyContext)
+  const source = createMemo(() => src() ?? "")
+  const [state, setState] = createStore<ImageState>(() => ({ source: source(), loaded: false, failed: false }))
+  const imageSrc = createMemo(() => state.proxySrc ?? state.source)
+  const loaded = () => state.loaded
+  const onLoad = () => setState((d) => {
+    d.loaded = true
+  })
+  const onError = () => {
+    setState((d) => {
+      d.loaded = false
+      d.failed = true
+    })
+    return Boolean(state.proxySrc || !proxy || !/^https?:\/\//i.test(source()))
   }
-  const loadProxyImage = use(ImageProxyContext)
-  const imageSrc = state.proxySrc ?? source
-  const canProxy = Boolean(loadProxyImage && /^https?:\/\//i.test(source))
-  const notifyProxyError = useEffectEvent(() => onProxyError?.())
-
-  const onLoad = useCallback(() => {
-    setStoredState(previous => previous.source === source ? { ...previous, loaded: true } : previous)
-  }, [source])
-
-  // A recoverable original-image error starts the proxy without notifying consumers.
-  const onError = useCallback(() => {
-    setStoredState(previous => previous.source === source ? { ...previous, loaded: false, failed: true } : previous)
-    return Boolean(state.proxySrc || !canProxy)
-  }, [source, state.proxySrc, canProxy])
-
-  useEffect(() => {
-    if (!state.failed || !loadProxyImage || !canProxy) return
+  createEffect(() => ({ source: state.source, failed: state.failed }), ({ source, failed }) => {
+    if (!failed || !proxy || !/^https?:\/\//i.test(source))
+      return
     const controller = new AbortController()
-    let objectUrl: string | undefined
-    void loadProxyImage(source, controller.signal).then((blob) => {
-      if (controller.signal.aborted) return
-      objectUrl = URL.createObjectURL(blob)
-      setStoredState(previous => previous.source === source ? { ...previous, proxySrc: objectUrl } : previous)
+    let url: string | undefined
+    void proxy(source, controller.signal).then((blob) => {
+      if (controller.signal.aborted)
+        return
+      url = URL.createObjectURL(blob)
+      setState((d) => {
+        if (d.source === source)
+          d.proxySrc = url
+      })
     }).catch(() => {
-      if (!controller.signal.aborted) notifyProxyError()
+      if (!controller.signal.aborted)
+        options.onProxyError?.()
     })
     return () => {
       controller.abort()
-      if (objectUrl) URL.revokeObjectURL(objectUrl)
+      if (url)
+        URL.revokeObjectURL(url)
     }
-  }, [state.failed, loadProxyImage, canProxy, source])
-
-  useEffect(() => {
-    if (!preload || !imageSrc) return
+  })
+  createEffect(() => ({ preload: options.preload, src: imageSrc() }), ({ preload, src }) => {
+    if (!preload || !src)
+      return
     const image = new Image()
     image.referrerPolicy = "no-referrer"
     image.onload = onLoad
     image.onerror = onError
-    image.src = imageSrc
+    image.src = src
     return () => {
       image.onload = null
       image.onerror = null
       image.removeAttribute("src")
     }
-  }, [preload, imageSrc, onLoad, onError])
-
-  return { src: imageSrc || undefined, loaded: state.loaded, onLoad, onError }
+  })
+  return { get src() {
+    return imageSrc() || undefined
+  }, get loaded() {
+    return loaded()
+  }, onLoad, onError }
 }

@@ -112,7 +112,7 @@ try {
   await assert.rejects(() => rpcCall(endpoint, "status"))
   await assert.rejects(() => readFile(join(root, "runtime/desktop/paused")), { code: "ENOENT" })
   const retiringLock = new Database(join(root, "runtime/desktop/instance.sqlite"))
-  retiringLock.exec("BEGIN EXCLUSIVE")
+  retiringLock.run("BEGIN EXCLUSIVE")
   let lockReleased = false
   const releaseLock = () => {
     if (lockReleased) return

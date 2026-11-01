@@ -22,9 +22,7 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-
 const CORNER_SMOOTHING = 0.8
-
 interface SquircleCornerValues {
   radius: number
   p: number
@@ -36,11 +34,9 @@ interface SquircleCornerValues {
   d: number
   bc: number
 }
-
 function format(value: number): string {
   return value.toFixed(4)
 }
-
 function getCornerValues(radius: number): SquircleCornerValues {
   const smoothing = CORNER_SMOOTHING
   const p = (1 + smoothing) * radius
@@ -56,37 +52,42 @@ function getCornerValues(radius: number): SquircleCornerValues {
   const ab = a + b
   const abc = ab + c
   const bc = b + c
-
-  return { radius, p, arcSection, a, ab, abc, c, d, bc }
+  return {
+    radius,
+    p,
+    arcSection,
+    a,
+    ab,
+    abc,
+    c,
+    d,
+    bc,
+  }
 }
-
 function getCssShape(cornerRadius: number): string {
   if (cornerRadius === 0) {
     return "inset(0)"
   }
-
-  const { radius, p, arcSection, a, ab, abc, c, d, bc } = getCornerValues(cornerRadius)
+  const corner = getCornerValues(cornerRadius)
   const px = (value: number) => `${format(value)}px`
-
   return [
-    `shape(from calc(100% - ${px(p)}) 0`,
-    `curve by ${px(abc)} ${px(d)} with ${px(a)} 0 from start / ${px(ab)} 0 from start`,
-    `arc by ${px(arcSection)} ${px(arcSection)} of ${px(radius)} cw`,
-    `curve by ${px(d)} ${px(abc)} with ${px(d)} ${px(c)} from start / ${px(d)} ${px(bc)} from start`,
-    `line to 100% calc(100% - ${px(p)})`,
-    `curve by ${px(-d)} ${px(abc)} with 0 ${px(a)} from start / 0 ${px(ab)} from start`,
-    `arc by ${px(-arcSection)} ${px(arcSection)} of ${px(radius)} cw`,
-    `curve by ${px(-abc)} ${px(d)} with ${px(-c)} ${px(d)} from start / ${px(-bc)} ${px(d)} from start`,
-    `line to ${px(p)} 100%`,
-    `curve by ${px(-abc)} ${px(-d)} with ${px(-a)} 0 from start / ${px(-ab)} 0 from start`,
-    `arc by ${px(-arcSection)} ${px(-arcSection)} of ${px(radius)} cw`,
-    `curve by ${px(-d)} ${px(-abc)} with ${px(-d)} ${px(-c)} from start / ${px(-d)} ${px(-bc)} from start`,
-    `line to 0 ${px(p)}`,
-    `curve by ${px(d)} ${px(-abc)} with 0 ${px(-a)} from start / 0 ${px(-ab)} from start`,
-    `arc by ${px(arcSection)} ${px(-arcSection)} of ${px(radius)} cw`,
-    `curve by ${px(abc)} ${px(-d)} with ${px(c)} ${px(-d)} from start / ${px(bc)} ${px(-d)} from start`,
+    `shape(from calc(100% - ${px(corner.p)}) 0`,
+    `curve by ${px(corner.abc)} ${px(corner.d)} with ${px(corner.a)} 0 from start / ${px(corner.ab)} 0 from start`,
+    `arc by ${px(corner.arcSection)} ${px(corner.arcSection)} of ${px(corner.radius)} cw`,
+    `curve by ${px(corner.d)} ${px(corner.abc)} with ${px(corner.d)} ${px(corner.c)} from start / ${px(corner.d)} ${px(corner.bc)} from start`,
+    `line to 100% calc(100% - ${px(corner.p)})`,
+    `curve by ${px(-corner.d)} ${px(corner.abc)} with 0 ${px(corner.a)} from start / 0 ${px(corner.ab)} from start`,
+    `arc by ${px(-corner.arcSection)} ${px(corner.arcSection)} of ${px(corner.radius)} cw`,
+    `curve by ${px(-corner.abc)} ${px(corner.d)} with ${px(-corner.c)} ${px(corner.d)} from start / ${px(-corner.bc)} ${px(corner.d)} from start`,
+    `line to ${px(corner.p)} 100%`,
+    `curve by ${px(-corner.abc)} ${px(-corner.d)} with ${px(-corner.a)} 0 from start / ${px(-corner.ab)} 0 from start`,
+    `arc by ${px(-corner.arcSection)} ${px(-corner.arcSection)} of ${px(corner.radius)} cw`,
+    `curve by ${px(-corner.d)} ${px(-corner.abc)} with ${px(-corner.d)} ${px(-corner.c)} from start / ${px(-corner.d)} ${px(-corner.bc)} from start`,
+    `line to 0 ${px(corner.p)}`,
+    `curve by ${px(corner.d)} ${px(-corner.abc)} with 0 ${px(-corner.a)} from start / 0 ${px(-corner.ab)} from start`,
+    `arc by ${px(corner.arcSection)} ${px(-corner.arcSection)} of ${px(corner.radius)} cw`,
+    `curve by ${px(corner.abc)} ${px(-corner.d)} with ${px(corner.c)} ${px(-corner.d)} from start / ${px(corner.bc)} ${px(-corner.d)} from start`,
     "close)",
   ].join(", ")
 }
-
 export { getCssShape }

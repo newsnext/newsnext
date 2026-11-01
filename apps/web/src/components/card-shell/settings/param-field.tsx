@@ -1,166 +1,68 @@
 import type { FeedParamSchema } from "@newsnext/sdk/models"
 import { Button } from "@newsnext/ui/components/button"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-} from "@newsnext/ui/components/select"
+import { Select, SelectContent, SelectTrigger } from "@newsnext/ui/components/select"
 import { Switch } from "@newsnext/ui/components/switch"
 import { cn } from "@newsnext/ui/lib/utils"
-import {
-  EditableInput,
-  Info,
-  NumberInput,
-  SelectLikeValue,
-  Text,
-} from "@/components/card-shell/settings/fields"
+import { createMemo, For } from "solid-js"
 import { useI18n } from "@/hooks/use-i18n"
+import { EditableInput, Info, NumberInput, SelectLikeValue, Text } from "./fields"
 
-export function ParamField({
-  param,
-  value,
-  editable,
-  onChange,
-}: {
+export function ParamField(props: {
   param: FeedParamSchema
   value: unknown
   editable: boolean
   onChange: (value: unknown) => void
 }) {
-  const { t } = useI18n()
-  const currentValue = value ?? param.default
-
-  if (param.type === "switch") {
-    return (
-      <Info label={param.title}>
-        <div className={cn("flex w-full items-center gap-3 pl-2", editable ? "justify-start pr-2" : "justify-end")}>
-          <span className="text-xs text-muted-foreground">
-            {t(currentValue ? "on" : "off")}
-          </span>
-          <Switch
-            aria-label={param.title}
-            checked={Boolean(currentValue)}
-            disabled={!editable}
-            onCheckedChange={checked => onChange(checked)}
-            size="sm"
-            className="data-disabled:opacity-100"
-          />
-        </div>
-      </Info>
-    )
-  }
-
-  if (param.type === "select") {
-    const selectedOption = param.values.find(option => option.value === String(currentValue))
-
-    if (!editable) {
-      return (
-        <Info label={param.title}>
-          <SelectLikeValue>
-            <span className="truncate text-sm">
-              {selectedOption?.label ?? String(currentValue)}
-            </span>
-          </SelectLikeValue>
-        </Info>
-      )
-    }
-
-    return (
-      <Info label={param.title}>
-        <Select
-          variant="inline"
-          value={String(currentValue)}
-          onValueChange={nextValue => onChange(nextValue)}
-        >
-          <SelectTrigger aria-label={param.title} onClick={e => e.stopPropagation()}>
-            <span className="flex-1 truncate text-left text-sm">
-              {selectedOption?.label ?? String(currentValue)}
-            </span>
-          </SelectTrigger>
-          <SelectContent
-            align="end"
-            alignItemWithTrigger={false}
-          >
-            {param.values.map(option => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Info>
-    )
-  }
-
-  if (param.type === "multiselect") {
-    const selectedValues = Array.isArray(currentValue) ? currentValue.map(String) : []
-    const selectedLabels = param.values.flatMap(option =>
-      selectedValues.includes(option.value) ? [option.label] : [],
-    )
-
-    if (!editable) {
-      return (
-        <Info label={param.title}>
-          <Text text={selectedLabels.length > 0 ? selectedLabels.join(", ") : t("none")} />
-        </Info>
-      )
-    }
-
-    return (
-      <Info label={param.title}>
-        <div role="group" aria-label={param.title} className="flex flex-wrap justify-end gap-1">
-          {param.values.map((option) => {
-            const isSelected = selectedValues.includes(option.value)
-            return (
-              <Button
-                key={option.value}
-                type="button"
-                aria-pressed={isSelected}
-                size="xs"
-                variant={isSelected ? "default" : "outline"}
-                tone="theme"
-                className="h-6"
-                onClick={(event) => {
-                  event.stopPropagation()
-                  const nextValues = isSelected
-                    ? selectedValues.filter(item => item !== option.value)
-                    : [...selectedValues, option.value]
-                  onChange(nextValues)
-                }}
-              >
-                {option.label}
-              </Button>
-            )
-          })}
-        </div>
-      </Info>
-    )
-  }
-
-  if (param.type === "number") {
-    return (
-      <Info label={param.title}>
-        <NumberInput
-          label={param.title}
-          num={typeof currentValue === "number" ? currentValue : Number(currentValue ?? param.default)}
-          editable={editable}
-          min={param.min}
-          max={param.max}
-          onChange={nextValue => onChange(nextValue)}
-        />
-      </Info>
-    )
-  }
-
+  const i18n = useI18n()
+  const value = createMemo(() => props.value ?? props.param.default)
+  const options = createMemo(() => "values" in props.param ? props.param.values : [])
+  const selected = createMemo(() => options().find(option => option.value === String(value())))
+  const selectedValues = createMemo<string[]>(() => Array.isArray(value()) ? (value() as unknown[]).map(String) : [])
+  const selectedLabels = createMemo(() => options().flatMap(option => selectedValues().includes(option.value) ? [option.label] : []))
   return (
-    <Info label={param.title}>
-      <EditableInput
-        label={param.title}
-        text={String(currentValue ?? "")}
-        editable={editable}
-        onChange={nextValue => onChange(nextValue)}
-      />
+    <Info label={props.param.title}>
+      {props.param.type === "switch"
+        ? (
+            <div class={cn("flex w-full items-center gap-3 pl-2", props.editable ? "justify-start pr-2" : "justify-end")}>
+              <span class="text-xs text-muted-foreground">{i18n.t(value() ? "on" : "off")}</span>
+              <Switch aria-label={props.param.title} checked={Boolean(value())} disabled={!props.editable} onCheckedChange={checked => props.onChange(checked)} size="sm" class="data-disabled:opacity-100" />
+            </div>
+          )
+        : props.param.type === "select"
+          ? props.editable
+            ? (
+                <Select alignItemWithTrigger={false} variant="inline" value={String(value())} onValueChange={next => props.onChange(next)} options={options().map(option => ({ value: option.value, label: option.label }))} placement="bottom-end">
+                  <SelectTrigger aria-label={props.param.title} onClick={event => event.stopPropagation()}><span class="flex-1 truncate text-left text-sm">{selected()?.label ?? String(value())}</span></SelectTrigger>
+                  <SelectContent />
+                </Select>
+              )
+            : <SelectLikeValue><span class="truncate text-sm">{selected()?.label ?? String(value())}</span></SelectLikeValue>
+          : props.param.type === "multiselect"
+            ? props.editable
+              ? (
+                  <div role="group" aria-label={props.param.title} class="flex flex-wrap justify-end gap-1">
+                    <For each={options()}>
+                      {option => (
+                        <Button
+                          type="button"
+                          aria-pressed={selectedValues().includes(option.value) ? "true" : "false"}
+                          size="xs"
+                          variant={selectedValues().includes(option.value) ? "default" : "outline"}
+                          tone="theme"
+                          class="h-6"
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            props.onChange(selectedValues().includes(option.value) ? selectedValues().filter(item => item !== option.value) : [...selectedValues(), option.value])
+                          }}
+                        >
+                          {option.label}
+                        </Button>
+                      )}
+                    </For>
+                  </div>
+                )
+              : <Text text={selectedLabels().length ? selectedLabels().join(", ") : i18n.t("none")} />
+            : props.param.type === "number" ? <NumberInput label={props.param.title} num={Number(value() ?? props.param.default)} editable={props.editable} min={props.param.min} max={props.param.max} onChange={next => props.onChange(next)} /> : <EditableInput label={props.param.title} text={String(value() ?? "")} editable={props.editable} onChange={next => props.onChange(next)} />}
     </Info>
   )
 }

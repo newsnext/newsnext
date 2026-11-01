@@ -1,0 +1,51 @@
+import type { ValidComponent } from "@solidjs/web"
+import type { Component } from "solid-js"
+import type { FormControlDescriptionCommonProps, FormControlDescriptionProps, FormControlDescriptionRenderProps } from "../form-control/index.ts"
+import type { PolymorphicProps } from "../polymorphic/index.tsx"
+import type { CheckboxDataSet } from "./checkbox-context.tsx"
+import {
+  FormControlDescription,
+
+} from "../form-control/index.ts"
+import {
+
+  useCheckboxContext,
+} from "./checkbox-context.tsx"
+
+export interface CheckboxDescriptionOptions
+  extends FormControlDescriptionProps {}
+
+export interface CheckboxDescriptionCommonProps
+  extends FormControlDescriptionCommonProps {}
+
+export interface CheckboxDescriptionRenderProps
+  extends CheckboxDescriptionCommonProps,
+  CheckboxDataSet,
+  FormControlDescriptionRenderProps {}
+
+export type CheckboxDescriptionProps<
+  _T extends ValidComponent | HTMLElement = HTMLElement,
+> = CheckboxDescriptionOptions & Partial<CheckboxDescriptionCommonProps>
+
+/**
+ * The description that gives the user more information on the checkbox.
+ */
+export function CheckboxDescription<T extends ValidComponent = "div">(
+  props: PolymorphicProps<T, CheckboxDescriptionProps<T>>,
+) {
+  const context = useCheckboxContext()
+
+  return (
+    <FormControlDescription<
+      Component<
+        Omit<
+          CheckboxDescriptionRenderProps,
+          keyof FormControlDescriptionRenderProps
+        >
+      >
+    >
+      {...context.dataset()}
+      {...(props as CheckboxDescriptionProps)}
+    />
+  )
+}

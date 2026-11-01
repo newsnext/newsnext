@@ -32,6 +32,9 @@
     },
     {
       "path": "./apps/landing/tsconfig.json"
+    },
+    {
+      "path": "./packages/primitives/tsconfig.json"
     }
   ],
   "files": []

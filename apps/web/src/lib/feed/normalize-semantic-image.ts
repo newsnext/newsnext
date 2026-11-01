@@ -3,55 +3,44 @@ import { loadProxyImage } from "../image"
 
 const ALPHA_THRESHOLD = 16
 const MAX_ANALYSIS_DIMENSION = 128
-const MAX_IMAGE_BYTES = 2_000_000
+const MAX_IMAGE_BYTES = 2000000
 const MAX_IMAGE_SCALE = 2
 const TARGET_CONTENT_RATIO = 14 / 16
 const FEED_CACHE_LIMIT = 64
-
-const feedScaleCache = new LRUCache<string, { scale: number | undefined }, string>({
+const feedScaleCache = new LRUCache<string, {
+  scale: number | undefined
+}, string>({
   max: FEED_CACHE_LIMIT,
   // Eviction drops reuse, but callers already analyzing an image can still finish.
   ignoreFetchAbort: true,
-  fetchMethod: async (_key, _previous, { context: src }) => ({ scale: await analyzeFeedImage(src) }),
+  fetchMethod: async (_key, _previous, options) => ({ scale: await analyzeFeedImage(options.context) }),
 })
-
-export function getSemanticImageScale(
-  src: string,
-  feedKey: string,
-): Promise<number | undefined> {
+export function getSemanticImageScale(src: string, feedKey: string): Promise<number | undefined> {
   return feedScaleCache.forceFetch(feedKey, { context: src }).then(result => result.scale)
 }
-
 async function analyzeFeedImage(src: string): Promise<number | undefined> {
   const bitmap = await loadBitmap(src)
-
   try {
     const canvas = document.createElement("canvas")
     canvas.width = Math.min(bitmap.width, MAX_ANALYSIS_DIMENSION)
     canvas.height = Math.min(bitmap.height, MAX_ANALYSIS_DIMENSION)
     const context = canvas.getContext("2d", { willReadFrequently: true })
-    if (!context) throw new Error("Canvas 2D context is unavailable")
+    if (!context)
+      throw new Error("Canvas 2D context is unavailable")
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-
-    const inset = findSymmetricVerticalInset(
-      context.getImageData(0, 0, canvas.width, canvas.height).data,
-      canvas.width,
-      canvas.height,
-    )
-    if (!inset) return undefined
-
+    const inset = findSymmetricVerticalInset(context.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height)
+    if (!inset)
+      return undefined
     const scale = calculateSymmetricImageScale(inset, canvas.height)
     return scale > 1 ? scale : undefined
   } finally {
     bitmap.close()
   }
 }
-
 export function calculateSymmetricImageScale(inset: number, height: number): number {
   const contentRatio = (height - inset * 2) / height
   return Math.min(MAX_IMAGE_SCALE, Math.max(1, TARGET_CONTENT_RATIO / contentRatio))
 }
-
 async function loadBitmap(src: string): Promise<ImageBitmap> {
   const blob = await loadProxyImage(src, AbortSignal.timeout(15000))
   if (!blob.type.startsWith("image/") || blob.size > MAX_IMAGE_BYTES) {
@@ -59,23 +48,17 @@ async function loadBitmap(src: string): Promise<ImageBitmap> {
   }
   return createImageBitmap(blob)
 }
-
-export function findSymmetricVerticalInset(
-  pixels: Uint8ClampedArray,
-  width: number,
-  height: number,
-): number | undefined {
+export function findSymmetricVerticalInset(pixels: Uint8ClampedArray, width: number, height: number): number | undefined {
   let top: number | undefined
   let bottom = 0
-
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
-      if ((pixels[(y * width + x) * 4 + 3] ?? 0) <= ALPHA_THRESHOLD) continue
+      if ((pixels[(y * width + x) * 4 + 3] ?? 0) <= ALPHA_THRESHOLD)
+        continue
       top ??= y
       bottom = y + 1
       break
     }
   }
-
   return top === undefined ? undefined : Math.min(top, height - bottom)
 }

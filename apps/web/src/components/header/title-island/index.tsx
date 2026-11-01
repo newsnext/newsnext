@@ -1,9 +1,8 @@
 import type { HeaderNotification } from "../notification"
 import type { TitleIslandFeature } from "./feature"
 import { DynamicIsland } from "@newsnext/ui/components/dynamic-island"
-import { useAtomValue } from "jotai"
-import { useRef } from "react"
-import { currentBoardAtom } from "@/store/board"
+import { createMemo, createSignal } from "solid-js"
+import { currentBoard as storeCurrentBoard } from "@/store/board"
 import { useHeaderProgress } from "../use-header-progress"
 import { resolveTitleIslandFeature } from "./feature"
 import { useNotificationFeature, useThemeFeature, useTrashFeature } from "./features"
@@ -15,64 +14,52 @@ export interface TitleIslandProps {
   onDismissNotification: () => void
   width?: number
 }
-
-export function TitleIsland({
-  additionalFeatures = [],
-  notification,
-  onDismissNotification,
-  width = 150,
-}: TitleIslandProps) {
-  const surfaceRef = useRef<HTMLDivElement>(null)
+export function TitleIsland(props: TitleIslandProps) {
+  const surfaceRef = { current: null as HTMLDivElement | null }
   const progress = useHeaderProgress()
-  const themeColor = useAtomValue(currentBoardAtom)?.color ?? "red"
+  const themeColor = createMemo(() => storeCurrentBoard()?.color ?? "red")
   const themeFeature = useThemeFeature()
-  const notificationFeature = useNotificationFeature(
-    notification,
-    onDismissNotification,
-  )
+  const notificationFeature = useNotificationFeature(() => props.notification, props.onDismissNotification)
   const trashFeature = useTrashFeature(surfaceRef)
-  const activeFeature = resolveTitleIslandFeature([
+  const activeFeature = createMemo(() => resolveTitleIslandFeature([
     themeFeature.feature,
-    notificationFeature,
-    trashFeature,
-    ...additionalFeatures,
-  ])
-
+    notificationFeature(),
+    trashFeature(),
+    ...props.additionalFeatures ?? [],
+  ]))
+  const [panelFeature] = createSignal<TitleIslandFeature | null>(previous => activeFeature() ?? previous ?? null)
   return (
     <>
-      <div className="h-11 shrink-0" style={{ width: `${width}px` }} />
+      <div class="h-11 shrink-0" style={{ width: `${props.width ?? 150}px` }} />
 
       <DynamicIsland
         top={26}
-        expanded={activeFeature !== null}
-        blockOutsideInteraction={activeFeature?.blockOutsideInteraction ?? false}
+        expanded={activeFeature() !== null}
+        blockOutsideInteraction={activeFeature()?.blockOutsideInteraction ?? false}
         wrapperClassName="absolute inset-x-0"
-        surfaceRef={surfaceRef}
-        className={activeFeature?.surfaceClassName}
+        surfaceRef={(node) => {
+          surfaceRef.current = node
+        }}
+        class={activeFeature()?.surfaceClassName}
         smallClassName="flex items-center gap-2 px-4"
         smallHeight={40}
-        smallWidth={width}
-        largeWidth={activeFeature?.width ?? width}
-        largeHeight={activeFeature?.height ?? 40}
+        smallWidth={props.width ?? 150}
+        largeWidth={activeFeature()?.width ?? (props.width ?? 150)}
+        largeHeight={activeFeature()?.height ?? 40}
         onChange={(isSmall) => {
           if (isSmall) {
-            activeFeature?.onDismiss?.()
+            activeFeature()?.onDismiss?.()
           } else {
             themeFeature.open()
           }
         }}
         outerDecoration={isSmall => isSmall
-          ? (
-              <TitleIslandProgressGlow
-                opacity={progress.opacity}
-                scrollYProgress={progress.scrollYProgress}
-              />
-            )
+          ? (<TitleIslandProgressGlow opacity={progress.opacity} scrollYProgress={progress.scrollYProgress} />)
           : null}
       >
         {isSmall => isSmall
-          ? <TitleIslandProgress {...progress} themeColor={themeColor} />
-          : activeFeature?.content}
+          ? <TitleIslandProgress {...progress} themeColor={themeColor()} />
+          : panelFeature()?.content}
       </DynamicIsland>
     </>
   )

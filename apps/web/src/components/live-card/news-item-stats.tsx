@@ -1,6 +1,7 @@
-import type { ReactNode } from "react"
+import type { JSX } from "@solidjs/web"
 import type { NewsItem } from "@/typings/feed"
 import { cn } from "@newsnext/ui/lib/utils"
+import { createMemo } from "solid-js"
 import { PhArrowFatUp, PhChatCircle, PhEye, PhHeart, PhRepeat, PhStar } from "../icons/ph"
 
 const compactNumberFormatter = new Intl.NumberFormat("en-US", {
@@ -8,60 +9,45 @@ const compactNumberFormatter = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 1,
 })
 const exactNumberFormatter = new Intl.NumberFormat("en-US")
-
-function Stat({ label, value, children, large }: {
+function Stat(props: {
   label: string
   value: number
-  children: ReactNode
+  children: JSX.Element
   large: boolean
-}): ReactNode {
-  const accessibleLabel = `${exactNumberFormatter.format(value)} ${label}`
+}): JSX.Element {
+  const accessibleLabel = createMemo(() => `${exactNumberFormatter.format(props.value)} ${props.label}`)
   return (
-    <span
-      className="inline-flex items-center gap-0.5"
-      title={accessibleLabel}
-      aria-label={accessibleLabel}
-    >
-      <span
-        className={cn(
-          "flex shrink-0 items-center justify-center [&>svg]:size-full",
-          large ? "size-5" : "size-3.5",
-        )}
-        aria-hidden
-      >
-        {children}
+    <span class="inline-flex items-center gap-0.5" title={accessibleLabel()} aria-label={accessibleLabel()}>
+      <span class={cn("flex shrink-0 items-center justify-center [&>svg]:size-full", props.large ? "size-5" : "size-3.5")} aria-hidden="true">
+        {props.children}
       </span>
-      <span className="tabular-nums">
-        {compactNumberFormatter.format(value)}
+      <span class="tabular-nums">
+        {compactNumberFormatter.format(props.value)}
       </span>
     </span>
   )
 }
-
-export function NewsItemStats({ stats, className, size = "default" }: {
+export function NewsItemStats(props: {
   stats?: NewsItem["stats"]
-  className?: string
+  class?: string
   size?: "default" | "large"
-}): ReactNode {
-  const { likes, comments, reposts, views, stars, score } = stats ?? {}
-  const large = size === "large"
-  if (likes === undefined && comments === undefined && reposts === undefined && views === undefined && stars === undefined && score === undefined) {
-    return null
-  }
-
+}): JSX.Element {
+  const stats = createMemo(() => props.stats ?? {})
+  const large = createMemo(() => (props.size ?? "default") === "large")
   return (
-    <span className={cn(
-      "inline-flex items-center gap-2 leading-none",
-      large ? "h-5 text-sm leading-5" : "h-3.5 text-xs leading-3.5",
-      className,
-    )}
-    >
-      {likes !== undefined && <Stat large={large} label={likes === 1 ? "like" : "likes"} value={likes}><PhHeart /></Stat>}
-      {comments !== undefined && <Stat large={large} label={comments === 1 ? "comment" : "comments"} value={comments}><PhChatCircle /></Stat>}
-      {reposts !== undefined && <Stat large={large} label={reposts === 1 ? "repost" : "reposts"} value={reposts}><PhRepeat /></Stat>}
-      {views !== undefined && <Stat large={large} label={views === 1 ? "view" : "views"} value={views}><PhEye /></Stat>}
-      {stars !== undefined && <Stat large={large} label={stars === 1 ? "star" : "stars"} value={stars}><PhStar /></Stat>}
-      {score !== undefined && <Stat large={large} label={score === 1 ? "point" : "points"} value={score}><PhArrowFatUp /></Stat>}
-    </span>
+    <>
+      {stats().likes === undefined && stats().comments === undefined && stats().reposts === undefined && stats().views === undefined && stats().stars === undefined && stats().score === undefined
+        ? null
+        : (
+            <span class={cn("inline-flex items-center gap-2 leading-none", large() ? "h-5 text-sm leading-5" : "h-3.5 text-xs leading-3.5", props.class)}>
+              {stats().likes !== undefined && <Stat large={large()} label={stats().likes === 1 ? "like" : "likes"} value={stats().likes!}><PhHeart /></Stat>}
+              {stats().comments !== undefined && <Stat large={large()} label={stats().comments === 1 ? "comment" : "comments"} value={stats().comments!}><PhChatCircle /></Stat>}
+              {stats().reposts !== undefined && <Stat large={large()} label={stats().reposts === 1 ? "repost" : "reposts"} value={stats().reposts!}><PhRepeat /></Stat>}
+              {stats().views !== undefined && <Stat large={large()} label={stats().views === 1 ? "view" : "views"} value={stats().views!}><PhEye /></Stat>}
+              {stats().stars !== undefined && <Stat large={large()} label={stats().stars === 1 ? "star" : "stars"} value={stats().stars!}><PhStar /></Stat>}
+              {stats().score !== undefined && <Stat large={large()} label={stats().score === 1 ? "point" : "points"} value={stats().score!}><PhArrowFatUp /></Stat>}
+            </span>
+          )}
+    </>
   )
 }

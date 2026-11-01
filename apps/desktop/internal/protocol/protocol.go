@@ -1,5 +1,5 @@
 // Package protocol declares the bounded desktop lifecycle channel.
-// Business requests and events travel directly between React and Bun over HTTP/SSE.
+// Business requests and events travel directly between the Web UI and Bun over HTTP/SSE.
 package protocol
 
 //go:generate go run ../../tools/protocol

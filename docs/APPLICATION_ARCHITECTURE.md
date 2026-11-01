@@ -15,8 +15,9 @@ history and Insight consumers use that same model; transport-specific entity IDs
 are projected only when needed. HTTP reads and SSE updates share
 `{ revision, data, settings }`. The Web client coalesces state reads and rejects
 older revisions, retaining structural sharing for unchanged entities. Both Web
-entrypoints initialize this state once, and read-only Jotai atoms expose its snapshot
-without a second persistence adapter.
+entrypoints initialize this state once; a read-only Solid store reconciles cloned
+snapshots without a second persistence adapter. Device preferences remain in
+browser storage.
 
 Shared settings are validated field patches, merged into the daemon's latest
 settings inside its mutation queue. Optimistic edits are queued per client and
@@ -99,6 +100,52 @@ sandboxed with opaque origins. Their MessagePort SDK bridge forwards read-only
 history and Insight data requests to `/api/insight`, without exposing the parent's
 session. The embedded Radar page uses the normal Web UI and renders LiveCards
 there; the extension popup contains only an iframe and site-authorization controls.
+
+## Feed execution
+
+The SDK owns the public Source definitions, author helpers and configuration schemas.
+`packages/source-engine` owns definition validation, defaults, parameter resolution,
+loaders and normalization. Feed definitions belong to the daemon
+configuration, independently of the app's code and build.
+
+`apps/daemon/src/catalog.ts` discovers standalone configuration Sources and plugin
+Sources. `apps/daemon/src/app-service.ts` resolves them through the Feed engine. Standalone
+Sources replace plugin Sources as a whole. Registry management and
+synchronized registry loading are temporarily disabled. Declarative and JavaScript
+Sources use the same resolver and output pipeline.
+
+The daemon executes every Feed pipeline. Local module callbacks stay in tracked
+JavaScript Workers; `local-source-runner.ts` binds those callbacks to the normal
+loader pipeline without serializing executable code into the browser extension.
+File dependencies and revisions remain authoritative for reloads. The executable
+catalog and local callback/response bridge live under `apps/daemon/src/source`;
+they are not public SDK entrypoints. Each application reads its own current
+Feed catalog and callback sessions; no process-global catalog, callback host or
+duplicate catalog cache is used.
+
+The daemon persists protected Feed results and LiveCard snapshots in its cache
+store. Request identity includes Feed ID, version, normalized parameters and browser
+identity; different sessions do not share protected results. Foreground and scheduled loads
+use the same pipeline. History retention stays on LiveCard paths; previewing a
+Feed does not retain it. Collection runs with daemon lifetime, independently of
+viewing devices and extension UI lifetime.
+
+The Web UI receives descriptors and normalized content over authenticated HTTP.
+It owns presentation and transient query state. The extension receives only
+browser-environment operations and portable Radar page queries; it owns neither
+Source resolution nor Feed output rendering.
+
+Output structures and metadata precedence are defined in the
+[Source and Feed authoring guide](SOURCE_GUIDELINE.md). Persistent content uses
+the current schema; history returns retained facts without read-time repair.
+Explicit user overrides remain separate from automatic collection facts.
+
+Foreground reads refresh the current cache without directly inserting History.
+Automatic daemon collection retains fresh
+results, including unchanged content. It may retain a cached foreground result
+at its original fetch time; dataset/timestamp uniqueness prevents duplicates.
+Widget data is computed when viewed or manually refreshed, with 60-second
+request protection; it has no separate background schedule.
 
 ## Hosted Web client
 

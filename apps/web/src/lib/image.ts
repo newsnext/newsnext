@@ -7,6 +7,7 @@ export async function loadProxyImage(src: string, signal: AbortSignal): Promise<
     body: JSON.stringify({ url: src }),
     signal,
   })
-  if (!response.ok) throw new Error(`Image proxy failed (${response.status})`)
+  if (!response.ok)
+    throw new Error(`Image proxy failed (${response.status})`)
   return response.blob()
 }

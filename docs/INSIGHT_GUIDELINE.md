@@ -85,11 +85,11 @@ overrides apply via `liveWidget.configure`; `{}` restores definition defaults.
   [Feed Authoring Guide](SOURCE_GUIDELINE.md) and
   `@newsnext/sdk/source` / `packages/sdk` TSDoc.
 - Host lifecycle and layering:
-  [Application Architecture](APPLICATION_ARCHITECTURE.md#layers-and-widgets).
+  [Application Architecture](APPLICATION_ARCHITECTURE.md).
 
 ## Scaffold and verify
 
-Scaffold with `newsnext insight create <insight-id>`, validate with
-`newsnext insight validate --run <insight-id>`, install via
-`liveWidget.create` on an explicitly chosen Board. Preview presets are in
-Cosmos **Patterns → Insights**.
+Scaffold with `bun run cli insight create <insight-id>`, validate with
+`bun run cli insight validate --run <insight-id>`, then install via
+`liveWidget.create` on an explicitly chosen Board. See the
+[command reference](../skills/newsnext-sdk/references/commands.md).

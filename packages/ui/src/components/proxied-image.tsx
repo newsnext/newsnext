@@ -1,45 +1,44 @@
-import { useRef } from "react"
+import type { ComponentProps, JSX } from "@solidjs/web"
+import { cn } from "@newsnext/ui/lib/utils"
+import { omit } from "solid-js"
+import { tv } from "tailwind-variants"
 import { useProxiedImage } from "../hooks/use-proxied-image"
-import { cn } from "../lib/utils"
 
-export interface ProxiedImageProps extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, "src"> {
+export interface ProxiedImageProps extends Omit<ComponentProps<"img">, "src" | "style" | "onLoad" | "onError"> {
   src: string
+  style?: JSX.CSSProperties
+  onLoad?: JSX.EventHandler<HTMLImageElement, Event>
+  onError?: JSX.EventHandler<HTMLImageElement, Event>
 }
-
-export function ProxiedImage({ src, alt = "", className, style, onLoad, onError, ...props }: ProxiedImageProps): React.JSX.Element {
-  const originalErrorRef = useRef<React.SyntheticEvent<HTMLImageElement>>(null)
-  const image = useProxiedImage(src, {
-    onProxyError: () => {
-      if (originalErrorRef.current) onError?.(originalErrorRef.current)
-    },
-  })
-
+const styles = tv({ base: "transition-opacity duration-200 motion-reduce:transition-none", variants: { loaded: { true: "opacity-100", false: "opacity-0" } } })
+export function ProxiedImage(props: ProxiedImageProps) {
+  let originalError: Parameters<NonNullable<ProxiedImageProps["onError"]>>[0] | undefined
+  const image = useProxiedImage(() => props.src, { onProxyError: () => {
+    if (originalError)
+      props.onError?.(originalError)
+  } })
   return (
     <img
-      referrerPolicy="no-referrer"
-      // Hidden fallback text must not determine the unloaded image's width.
-      alt={image.loaded ? alt : ""}
+      {...omit(props, "src", "alt", "class", "style", "onLoad", "onError", "srcset", "loading", "decoding")}
+      referrerpolicy="no-referrer"
+      alt={image.loaded ? props.alt ?? "" : ""}
       src={image.src}
-      loading="lazy"
-      decoding="async"
-      className={cn(
-        "transition-opacity duration-200 motion-reduce:transition-none",
-        image.loaded ? "opacity-100" : "opacity-0",
-        className,
-      )}
+      loading={props.loading ?? "lazy"}
+      decoding={props.decoding ?? "async"}
+      class={styles({ loaded: image.loaded, class: cn(props.class) })}
       onLoad={(event) => {
-        originalErrorRef.current = null
+        originalError = undefined
         image.onLoad()
-        onLoad?.(event)
+        props.onLoad?.(event)
       }}
       onError={(event) => {
-        originalErrorRef.current = event
-        if (image.onError()) onError?.(event)
+        originalError = event
+        if (image.onError())
+          props.onError?.(event)
       }}
-      {...props}
-      aria-label={props["aria-label"] ?? (alt || undefined)}
-      style={{ ...style, visibility: image.loaded ? style?.visibility : "hidden" }}
-      srcSet={image.src === src ? props.srcSet : undefined}
+      aria-label={props["aria-label"] ?? (props.alt || undefined)}
+      style={{ ...props.style, visibility: image.loaded ? props.style?.visibility : "hidden" }}
+      srcset={image.src === props.src ? props.srcset : undefined}
     />
   )
 }

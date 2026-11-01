@@ -5,19 +5,18 @@ export function getTitleStartRect(title: HTMLElement): DOMRect {
   range.selectNodeContents(title)
   return range.getClientRects()[0] ?? title.getBoundingClientRect()
 }
-
 export function animateNewsItemReturn(content: HTMLElement, origin: DOMRect): Animation[] {
-  if (prefersReducedMotion()) return []
+  if (prefersReducedMotion())
+    return []
   const title = content.querySelector<HTMLElement>("[data-news-item-title]")
-  if (!title) return []
-
+  if (!title)
+    return []
   const bounds = content.getBoundingClientRect()
   const titleBounds = getTitleStartRect(title)
   const deltaX = origin.left - titleBounds.left
   const deltaY = origin.top - titleBounds.top
   const ratio = 96 / Math.max(96, Math.hypot(deltaX, deltaY))
   const transformOrigin = `${titleBounds.left - bounds.left}px ${titleBounds.top - bounds.top}px`
-
   // Preview text-lg / item text-base = 1.125. Fade in before movement settles.
   return [
     animateElement(content, [

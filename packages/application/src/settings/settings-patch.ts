@@ -1,6 +1,6 @@
 import type { Static, TProperties } from "typebox"
 import type { PersistedSettings } from "./persisted-settings"
-import { validateHotkey } from "@tanstack/react-hotkeys"
+import { validateHotkey } from "@tanstack/hotkeys"
 import Type from "typebox"
 import Value from "typebox/value"
 import { normalizePersistedSettings } from "./persisted-settings"

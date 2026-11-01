@@ -1,25 +1,21 @@
-import type { PropsWithChildren, RefObject } from "react"
+import type { ParentProps } from "solid-js"
 import { ScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
-import { useMemo } from "react"
 
 interface ScrollProgressProviderProps {
   rootScrollContainer: HTMLElement | null
-  rootScrollContainerRef: RefObject<HTMLElement | null>
+  rootScrollContainerRef: {
+    current: HTMLElement | null
+  }
 }
-
-export function ScrollProgressProvider({
-  children,
-  rootScrollContainer,
-  rootScrollContainerRef,
-}: PropsWithChildren<ScrollProgressProviderProps>) {
-  const contextValue = useMemo(() => ({
-    rootScrollContainer,
-    rootScrollContainerRef,
-  }), [rootScrollContainer, rootScrollContainerRef])
-
+export function ScrollProgressProvider(props: ParentProps<ScrollProgressProviderProps>) {
+  const contextValue = { get rootScrollContainer() {
+    return props.rootScrollContainer
+  }, get rootScrollContainerRef() {
+    return props.rootScrollContainerRef
+  } }
   return (
     <ScrollProgressContext value={contextValue}>
-      {children}
+      {props.children}
     </ScrollProgressContext>
   )
 }

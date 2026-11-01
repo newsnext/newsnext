@@ -22,7 +22,6 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-
 const SCORE_CONTINUE_MATCH = 1
 const SCORE_SPACE_WORD_JUMP = 0.9
 const SCORE_NON_SPACE_WORD_JUMP = 0.8
@@ -35,44 +34,22 @@ const SPECIAL_CHARACTER = /[\\/_+.#"@[({&]/
 const SPECIAL_CHARACTERS = /[\\/_+.#"@[({&]/g
 const SPACE_OR_HYPHEN = /[\s-]/
 const SPACES_OR_HYPHENS = /[\s-]/g
-
 function normalize(value: string): string {
   return value.toLowerCase().replace(SPACES_OR_HYPHENS, " ")
 }
-
-function scoreMatch(
-  value: string,
-  search: string,
-  normalizedValue: string,
-  normalizedSearch: string,
-  valueIndex: number,
-  searchIndex: number,
-  memo: Record<string, number>,
-): number {
+function scoreMatch(value: string, search: string, normalizedValue: string, normalizedSearch: string, valueIndex: number, searchIndex: number, memo: Record<string, number>): number {
   if (searchIndex === search.length) {
     return valueIndex === value.length ? SCORE_CONTINUE_MATCH : SCORE_NOT_COMPLETE
   }
-
   const memoKey = `${valueIndex},${searchIndex}`
   if (memo[memoKey] !== undefined) {
     return memo[memoKey]
   }
-
   const searchCharacter = normalizedSearch.charAt(searchIndex)
   let matchIndex = normalizedValue.indexOf(searchCharacter, valueIndex)
   let bestScore = 0
-
   while (matchIndex >= 0) {
-    let score = scoreMatch(
-      value,
-      search,
-      normalizedValue,
-      normalizedSearch,
-      matchIndex + 1,
-      searchIndex + 1,
-      memo,
-    )
-
+    let score = scoreMatch(value, search, normalizedValue, normalizedSearch, matchIndex + 1, searchIndex + 1, memo)
     if (score > bestScore) {
       if (matchIndex === valueIndex) {
         score *= SCORE_CONTINUE_MATCH
@@ -94,49 +71,24 @@ function scoreMatch(
           score *= PENALTY_SKIPPED ** (matchIndex - valueIndex)
         }
       }
-
       if (value.charAt(matchIndex) !== search.charAt(searchIndex)) {
         score *= PENALTY_CASE_MISMATCH
       }
     }
-
-    const transposed = (
-      score < SCORE_TRANSPOSITION
-      && normalizedValue.charAt(matchIndex - 1) === normalizedSearch.charAt(searchIndex + 1)
-    ) || (
-      normalizedSearch.charAt(searchIndex + 1) === normalizedSearch.charAt(searchIndex)
-      && normalizedValue.charAt(matchIndex - 1) !== normalizedSearch.charAt(searchIndex)
-    )
+    const transposed = (score < SCORE_TRANSPOSITION
+      && normalizedValue.charAt(matchIndex - 1) === normalizedSearch.charAt(searchIndex + 1)) || (normalizedSearch.charAt(searchIndex + 1) === normalizedSearch.charAt(searchIndex)
+        && normalizedValue.charAt(matchIndex - 1) !== normalizedSearch.charAt(searchIndex))
     if (transposed) {
-      const transposedScore = scoreMatch(
-        value,
-        search,
-        normalizedValue,
-        normalizedSearch,
-        matchIndex + 1,
-        searchIndex + 2,
-        memo,
-      ) * SCORE_TRANSPOSITION
+      const transposedScore = scoreMatch(value, search, normalizedValue, normalizedSearch, matchIndex + 1, searchIndex + 2, memo) * SCORE_TRANSPOSITION
       score = Math.max(score, transposedScore)
     }
-
     bestScore = Math.max(bestScore, score)
     matchIndex = normalizedValue.indexOf(searchCharacter, matchIndex + 1)
   }
-
   memo[memoKey] = bestScore
   return bestScore
 }
-
 export function commandScore(value: string, search: string, keywords: string[] = []): number {
   const searchableValue = keywords.length > 0 ? `${value} ${keywords.join(" ")}` : value
-  return scoreMatch(
-    searchableValue,
-    search,
-    normalize(searchableValue),
-    normalize(search),
-    0,
-    0,
-    {},
-  )
+  return scoreMatch(searchableValue, search, normalize(searchableValue), normalize(search), 0, 0, {})
 }

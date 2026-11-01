@@ -4,10 +4,7 @@ import type { LiveCardViewModel } from "@/typings/feed"
 import { isEqual } from "es-toolkit"
 import { applyLiveCardPatch, mergeLiveCardPatch } from "@/lib/feed/live-cards"
 
-export function createRadarLiveCardInput(
-  suggestion: ResolvedRadarSuggestion,
-  draftPatch: LiveCardPatch = {},
-): Pick<LiveCard, "feedId" | "initialMetadata" | "patch"> {
+export function createRadarLiveCardInput(suggestion: ResolvedRadarSuggestion, draftPatch: LiveCardPatch = {}): Pick<LiveCard, "feedId" | "initialMetadata" | "patch"> {
   const patch = mergeLiveCardPatch({ params: suggestion.patch.params }, draftPatch)
   return {
     feedId: suggestion.feedId,
@@ -15,16 +12,10 @@ export function createRadarLiveCardInput(
     patch,
   }
 }
-
-export function createRadarLiveCard(
-  suggestion: ResolvedRadarSuggestion,
-  draftPatch?: LiveCardPatch,
-): LiveCardViewModel {
-  const { feed } = suggestion
+export function createRadarLiveCard(suggestion: ResolvedRadarSuggestion, draftPatch?: LiveCardPatch): LiveCardViewModel {
   const input = createRadarLiveCardInput(suggestion, draftPatch)
-
   return applyLiveCardPatch({
-    ...feed,
+    ...suggestion.feed,
     id: `tmp:radar:${suggestion.id}`,
     feedId: suggestion.feedId,
     boardId: null,

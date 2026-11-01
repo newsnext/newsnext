@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import type { JSX } from "@solidjs/web"
 import { Button } from "@newsnext/ui/components/button"
 import { useProxiedImage } from "@newsnext/ui/hooks/use-proxied-image"
 import { FeedIcon } from "@/components/card-shell/feed-icon"
@@ -13,106 +13,65 @@ interface FeedActionStateProps {
   onClick: () => void
   title: string
 }
-
-function FeedActionState({
-  disabled,
-  label,
-  onClick,
-  title,
-}: FeedActionStateProps) {
+function FeedActionState(props: FeedActionStateProps) {
   const identity = useLiveCardIdentity()
-  const { header } = createCardPresentation({ card: identity })
+  const presentation = createCardPresentation({ card: identity })
   return (
-    <div className="flex h-full min-h-56 items-center justify-center px-4 text-center">
-      <Button
-        type="button"
-        disabled={disabled}
-        variant="outline"
-        tone="theme"
-        onClick={onClick}
-        className="h-10 gap-2 bg-background/50 px-4 font-semibold shadow-sm backdrop-blur"
-        aria-label={title}
-        title={title}
-      >
-        <FeedIcon badge={header.badge} icon={header.icon} title={header.name} />
-        {label}
+    <div class="flex h-full min-h-56 items-center justify-center px-4 text-center">
+      <Button type="button" disabled={props.disabled} variant="outline" tone="theme" onClick={props.onClick} class="h-10 gap-2 bg-background/50 px-4 font-semibold shadow-sm backdrop-blur" aria-label={props.title} title={props.title}>
+        <FeedIcon badge={presentation.header.badge} icon={presentation.header.icon} title={presentation.header.name} />
+        {props.label}
       </Button>
     </div>
   )
 }
-
-export function FeedLoginState({
-  sourceTitle,
-  loginUrl,
-}: {
+export function FeedLoginState(props: {
   sourceTitle: string
   loginUrl: string
 }) {
-  const { t } = useI18n()
-  return (
-    <FeedActionState
-      label={t("logIn")}
-      onClick={() => window.open(loginUrl, "_blank")}
-      title={t("logInTo", { source: sourceTitle })}
-    />
-  )
+  const i18n = useI18n()
+  return (<FeedActionState label={i18n.t("logIn")} onClick={() => window.open(props.loginUrl, "_blank")} title={i18n.t("logInTo", { source: props.sourceTitle })} />)
 }
-
-export function FeedErrorState({
-  onRefresh,
-  disabled,
-}: {
+export function FeedErrorState(props: {
   onRefresh: () => void
   disabled?: boolean
 }) {
-  const { t } = useI18n()
-  return (
-    <FeedActionState
-      disabled={disabled}
-      label={t("refresh")}
-      onClick={onRefresh}
-      title={t("refreshFeed")}
-    />
-  )
+  const i18n = useI18n()
+  return (<FeedActionState disabled={props.disabled} label={i18n.t("refresh")} onClick={props.onRefresh} title={i18n.t("refreshFeed")} />)
 }
-
-export function FeedStatusPattern({
-  icon,
-}: {
+export function FeedStatusPattern(props: {
   icon?: string
 }) {
-  const image = useProxiedImage(icon, { preload: true })
-  if (!icon) {
-    return null
-  }
-
+  const image = useProxiedImage(() => props.icon, { preload: true })
   return (
-    <div
-      aria-hidden
-      className="pointer-events-none absolute -inset-8 rotate-[-8deg] opacity-[0.015] saturate-75 mix-blend-multiply dark:mix-blend-screen"
-      style={{
-        backgroundImage: image.loaded ? `url(${JSON.stringify(image.src)})` : undefined,
-        backgroundRepeat: "repeat",
-        backgroundSize: "48px 48px",
-      }}
-    />
+    <>
+      {!props.icon
+        ? null
+        : (
+            <div
+              aria-hidden="true"
+              class="pointer-events-none absolute -inset-8 rotate-[-8deg] opacity-[0.015] saturate-75 mix-blend-multiply dark:mix-blend-screen"
+              style={{
+                "background-image": image.loaded ? `url(${JSON.stringify(image.src)})` : undefined,
+                "background-repeat": "repeat",
+                "background-size": "48px 48px",
+              }}
+            />
+          )}
+    </>
   )
 }
-
-export function FeedStatusMessage({
-  message,
-  action,
-}: {
-  message: ReactNode
-  action?: ReactNode
+export function FeedStatusMessage(props: {
+  message: JSX.Element
+  action?: JSX.Element
 }) {
   return (
-    <div role="alert" className="relative z-10 max-h-40 shrink-0 overflow-y-auto border-t border-foreground/10 bg-background/45 px-3 py-2 backdrop-blur-sm">
-      <div className="flex items-start justify-center gap-1 text-pretty text-xs leading-5 text-muted-foreground">
-        <PhInfo className="mt-1 size-[1em] shrink-0" />
-        <div className="min-w-0 flex-1 wrap-anywhere">{message}</div>
+    <div role="alert" class="relative z-10 max-h-40 shrink-0 overflow-y-auto border-t border-foreground/10 bg-background/45 px-3 py-2 backdrop-blur-sm">
+      <div class="flex items-start justify-center gap-1 text-pretty text-xs leading-5 text-muted-foreground">
+        <PhInfo class="mt-1 size-[1em] shrink-0" />
+        <div class="min-w-0 flex-1 wrap-anywhere">{props.message}</div>
       </div>
-      {action && <div className="mt-2 flex justify-end">{action}</div>}
+      {props.action && <div class="mt-2 flex justify-end">{props.action}</div>}
     </div>
   )
 }

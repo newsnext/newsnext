@@ -1,9 +1,6 @@
-import type { ReactNode } from "react"
-
+import type { JSX } from "@solidjs/web"
 import iconUrl from "@newsnext/ui/assets/brand/icon.svg?url"
-
-import { createRootRoute, HeadContent, Link, Scripts } from "@tanstack/react-router"
-
+import { createRootRoute, HeadContent, Link, Scripts } from "@tanstack/solid-router"
 import { SiteShell } from "../components/site-shell"
 import appCss from "../styles.css?url"
 
@@ -42,28 +39,28 @@ export const Route = createRootRoute({
   notFoundComponent: NotFound,
   shellComponent: RootDocument,
 })
-
 function NotFound() {
   return (
     <SiteShell>
-      <main id="content" className="flex flex-1 flex-col items-center justify-center py-16 text-center">
+      <main id="content" class="flex flex-1 flex-col items-center justify-center py-16 text-center">
         <img src={iconUrl} alt="NewsNext" width="40" height="40" />
-        <h1 className="mt-9 mb-5 text-4xl sm:text-6xl leading-tight font-semibold tracking-tighter">Page not found.</h1>
-        <p className="max-w-md text-base leading-relaxed text-pretty text-(--muted)">The page you are looking for does not exist.</p>
-        <Link to="/" className="mt-7 inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-(--action) px-6 py-3 text-sm leading-normal font-medium text-(--background) transition-colors duration-150 ease-out hover:bg-(--action-hover) motion-reduce:transition-none">Return home</Link>
+        <h1 class="mt-9 mb-5 text-4xl sm:text-6xl leading-tight font-semibold tracking-tighter">Page not found.</h1>
+        <p class="max-w-md text-base leading-relaxed text-pretty text-(--muted)">The page you are looking for does not exist.</p>
+        <Link to="/" class="mt-7 inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-(--action) px-6 py-3 text-sm leading-normal font-medium text-(--background) transition-colors duration-150 ease-out hover:bg-(--action-hover) motion-reduce:transition-none">Return home</Link>
       </main>
     </SiteShell>
   )
 }
-
-function RootDocument({ children }: { children: ReactNode }) {
+function RootDocument(props: {
+  children: JSX.Element
+}) {
   return (
     <html lang="en">
       <head>
         <HeadContent />
       </head>
       <body>
-        {children}
+        {props.children}
         <Scripts />
       </body>
     </html>

@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query"
+import { QueryClient } from "@tanstack/solid-query"
 import { describe, expect, it, vi } from "vitest"
 import {
   createFeedQueryTarget,

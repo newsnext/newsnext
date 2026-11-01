@@ -1,15 +1,16 @@
+import type { Accessor } from "solid-js"
 import type { FeedDescriptor } from "@/typings/feed"
-import { useAtomValue } from "jotai"
+import { createMemo } from "solid-js"
 import { resolveFeedIcon } from "@/lib/feed"
-import { feedIconSettingsAtom } from "@/store/settings"
+import { feedIconSettings as storeFeedIconSettings } from "@/store/settings"
 
-type FeedIconDescriptor = Pick<FeedDescriptor, "source"> & { metadata?: { home?: string, url?: string } }
-
-export function useFeedIcon(feed: FeedIconDescriptor): string | undefined {
-  const settings = useAtomValue(feedIconSettingsAtom)
-  return resolveFeedIcon(
-    feed.source.icon,
-    feed.metadata?.home ?? feed.metadata?.url,
-    settings.template,
-  )
+type FeedIconDescriptor = Pick<FeedDescriptor, "source"> & {
+  metadata?: {
+    home?: string
+    url?: string
+  }
+}
+export function useFeedIcon(feed: Accessor<FeedIconDescriptor>): Accessor<string | undefined> {
+  const settings = storeFeedIconSettings
+  return createMemo(() => resolveFeedIcon(feed().source.icon, feed().metadata?.home ?? feed().metadata?.url, settings().template))
 }

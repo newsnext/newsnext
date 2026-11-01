@@ -1,13 +1,22 @@
 import type { ResolvedRadarSuggestion } from "@/lib/radar"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/solid-query"
 import { daemonCall } from "@/lib/daemon"
+import { displayQuery } from "@/lib/display-query"
 
 export function useCurrentTabRadarSuggestions() {
-  const { data, error, isPending, refetch } = useQuery({
+  const suggestionsQuery = displayQuery(useQuery(() => ({
     queryKey: ["radar"],
-    queryFn: ({ signal }) => daemonCall<ResolvedRadarSuggestion[]>("app.radar", {}, signal),
+    queryFn: queryContext => daemonCall<ResolvedRadarSuggestion[]>("app.radar", {}, queryContext.signal),
     retry: false,
     refetchOnWindowFocus: false,
-  })
-  return { suggestions: data ?? (isPending ? null : []), error: error?.message, retry: () => void refetch() }
+  })))
+  return {
+    get suggestions() {
+      return suggestionsQuery.data ?? (suggestionsQuery.isPending ? null : [])
+    },
+    get error() {
+      return suggestionsQuery.error?.message
+    },
+    retry: () => void suggestionsQuery.refetch(),
+  }
 }

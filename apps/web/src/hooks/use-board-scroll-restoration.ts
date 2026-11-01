@@ -1,6 +1,6 @@
 import type { BoardLayer } from "@/lib/board"
 import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
-import { useLayoutEffect, useState } from "react"
+import { createEffect, createMemo, createSignal } from "solid-js"
 import { isDesktopStarting } from "@/lib/desktop"
 
 interface BoardScrollRestorationOptions {
@@ -8,9 +8,12 @@ interface BoardScrollRestorationOptions {
   layer: BoardLayer
   viewKey: string
   contentReady: boolean
+  onReady?: (viewKey: string) => void
 }
-
-function readPosition(key: string): [number, number] {
+function readPosition(key: string): [
+  number,
+  number,
+] {
   try {
     const value: unknown = JSON.parse(sessionStorage.getItem(key) ?? "null")
     if (Array.isArray(value) && value.length === 2
@@ -23,58 +26,52 @@ function readPosition(key: string): [number, number] {
   }
   return [0, 0]
 }
-
-export function useBoardScrollRestoration({
-  boardId,
-  layer,
-  viewKey,
-  contentReady,
-}: BoardScrollRestorationOptions): boolean {
-  const { rootScrollContainer } = useScrollProgressContext()
-  const [readyViewKey, setReadyViewKey] = useState<string>()
-  const storageKey = `newsnext:board-scroll:${JSON.stringify([boardId, layer])}`
-
-  useLayoutEffect(() => {
-    if (!contentReady || !rootScrollContainer) return
-
-    let position = readPosition(storageKey)
+export function useBoardScrollRestoration(options: BoardScrollRestorationOptions) {
+  const scrollProgress = useScrollProgressContext()
+  const [readyViewKey, setReadyViewKey] = createSignal<string>()
+  const storageKey = createMemo(() => `newsnext:board-scroll:${JSON.stringify([options.boardId, options.layer])}`)
+  createEffect(() => [options.contentReady, scrollProgress.rootScrollContainer, storageKey(), options.viewKey, options.onReady] as const, ([currentContentReady, currentRootScrollContainer, currentStorageKey, currentViewKey, onReady]) => {
+    if (!currentContentReady || !currentRootScrollContainer)
+      return
+    let position = readPosition(currentStorageKey)
     let settled = false
-    // "instant" avoids smooth-scroll animation replaying the old offset; "auto" would visibly glide on restore.
-    rootScrollContainer.scrollTo({ behavior: "instant", left: position[0], top: position[1] })
-
     const capturePosition = () => {
-      position = [rootScrollContainer.scrollLeft, rootScrollContainer.scrollTop]
+      position = [currentRootScrollContainer!.scrollLeft, currentRootScrollContainer!.scrollTop]
     }
     const savePosition = () => {
       // An incoming view interrupted before settling must not overwrite the saved position.
-      if (!settled) return
+      if (!settled)
+        return
       try {
-        sessionStorage.setItem(storageKey, JSON.stringify(position))
+        sessionStorage.setItem(currentStorageKey, JSON.stringify(position))
       } catch {
         // Storage may be unavailable or full.
       }
     }
     const settle = (): void => {
-      // Gate scroll listening one frame after restore; subscribing immediately would save the pre-restore offset.
+      // Departing views have been pinned by this frame. Restore before revealing
+      // the incoming view, so its scroll cannot move the outgoing geometry.
+      currentRootScrollContainer.scrollTo({ behavior: "instant", left: position[0], top: position[1] })
       settled = true
       capturePosition()
-      rootScrollContainer.addEventListener("scroll", capturePosition, { passive: true })
-      setReadyViewKey(viewKey)
+      currentRootScrollContainer!.addEventListener("scroll", capturePosition, { passive: true })
+      setReadyViewKey(currentViewKey)
+      onReady?.(currentViewKey)
     }
     // Hidden native windows can suspend animation frames before first display.
     const hiddenStartup = isDesktopStarting()
     const frameId = hiddenStartup ? window.setTimeout(settle, 0) : window.requestAnimationFrame(settle)
     window.addEventListener("pagehide", savePosition)
-
     return () => {
-      if (hiddenStartup) window.clearTimeout(frameId)
-      else window.cancelAnimationFrame(frameId)
-      rootScrollContainer.removeEventListener("scroll", capturePosition)
+      if (hiddenStartup)
+        window.clearTimeout(frameId)
+      else
+        window.cancelAnimationFrame(frameId)
+      currentRootScrollContainer!.removeEventListener("scroll", capturePosition)
       window.removeEventListener("pagehide", savePosition)
       // Commit the last observed position, before outgoing layout can clamp scroll.
       savePosition()
     }
-  }, [contentReady, rootScrollContainer, storageKey, viewKey])
-
-  return readyViewKey === viewKey
+  })
+  return createMemo(() => readyViewKey() === options.viewKey)
 }

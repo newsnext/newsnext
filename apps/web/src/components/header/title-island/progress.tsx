@@ -1,114 +1,104 @@
 import type { Color } from "@newsnext/shared/types"
-import type { TargetAndTransition } from "motion/react"
 import type { HeaderProgressState } from "../use-header-progress"
 import { ThemeIcon } from "@newsnext/ui/components/theme-icon"
-import {
-  GoToTopWordmark,
-  NewsNowWordmarkLogo,
-  WordmarkLogo,
-} from "@newsnext/ui/components/wordmark-logo"
-import { m } from "motion/react"
+import { GoToTopWordmark, NewsNowWordmarkLogo, WordmarkLogo } from "@newsnext/ui/components/wordmark-logo"
+import { animateElement } from "@newsnext/ui/lib/animate"
+import { createEffect, onSettled } from "solid-js"
 import { PhArrowFatUp } from "../../icons/ph"
 
-const TITLE_TRANSITION = {
-  duration: 0.32,
-  ease: [0.4, 0, 0.2, 1] as const,
-  times: [0, 0.5, 1],
-}
-// Animate transform directly so the browser can advance both labels while a Board renders.
-const TITLE_ENTER: TargetAndTransition = {
-  opacity: [null, 0, 1],
-  transform: [null, "translateY(6px)", "translateY(0px)"],
-}
-const TITLE_EXIT: TargetAndTransition = {
-  opacity: [null, 0, 0],
-  transform: [null, "translateY(-6px)", "translateY(-6px)"],
-}
-
-export function TitleIslandProgress({
-  handleScrollToTop,
-  isAtTop,
-  isNextLayer,
-  opacity,
-  scrollYProgress,
-  themeColor,
-}: HeaderProgressState & { themeColor: Color }) {
+function ProgressRing(props: Pick<HeaderProgressState, "opacity" | "scrollYProgress"> & {
+  glow?: boolean
+}) {
+  let rect: SVGRectElement | undefined
+  createEffect(() => [props.opacity, props.scrollYProgress] as const, ([opacity, progress]) => {
+    const updateOpacity = (value: number) => {
+      if (rect)
+        rect.style.opacity = String(value)
+    }
+    const updateProgress = (value: number) => rect?.setAttribute("stroke-dashoffset", String(1 - value))
+    updateOpacity(opacity.get())
+    updateProgress(progress.get())
+    const stopOpacity = opacity.on("change", updateOpacity)
+    const stopProgress = progress.on("change", updateProgress)
+    return () => {
+      stopOpacity()
+      stopProgress()
+    }
+  })
   return (
-    <div
-      className="relative flex size-full items-center justify-center gap-2"
-      onClick={!isAtTop ? handleScrollToTop : undefined}
-    >
-      <svg className="pointer-events-none absolute inset-0 size-full">
-        <m.rect
-          x="0.5"
-          y="0.5"
-          style={{
-            width: "calc(100% - 1px)",
-            height: "calc(100% - 1px)",
-            pathLength: scrollYProgress,
-            opacity,
-          }}
-          rx="20"
-          ry="20"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="text-theme-400"
-        />
-      </svg>
-      <m.div
-        aria-hidden={!isAtTop}
-        className="absolute flex items-center gap-2"
-        initial={false}
-        animate={isAtTop ? TITLE_ENTER : TITLE_EXIT}
-        transition={TITLE_TRANSITION}
-      >
-        <ThemeIcon className="size-5" color={themeColor} />
-        {isNextLayer
-          ? <WordmarkLogo className="h-auto w-[4.5em] shrink-0 text-xl" />
-          : <NewsNowWordmarkLogo className="h-auto w-[4.5em] shrink-0 text-xl" />}
-      </m.div>
-      <m.div
-        aria-hidden={isAtTop}
-        className="absolute flex items-center gap-2"
-        initial={false}
-        animate={isAtTop ? TITLE_EXIT : TITLE_ENTER}
-        transition={TITLE_TRANSITION}
-      >
-        <PhArrowFatUp className="size-5 text-theme-400" />
-        <GoToTopWordmark className="h-auto w-[4.5em] shrink-0 translate-y-[0.08em] text-xl" />
-      </m.div>
-    </div>
-  )
-}
-
-export function TitleIslandProgressGlow({
-  opacity,
-  scrollYProgress,
-}: Pick<HeaderProgressState, "opacity" | "scrollYProgress">) {
-  return (
-    <svg className="pointer-events-none absolute inset-0 size-full overflow-visible" aria-hidden="true">
-      <m.rect
+    <svg class="pointer-events-none absolute inset-0 size-full overflow-visible" aria-hidden="true">
+      <rect
+        ref={(node) => {
+          rect = node
+        }}
         x="0.5"
         y="0.5"
-        style={{
-          width: "calc(100% - 1px)",
-          height: "calc(100% - 1px)",
-          pathLength: scrollYProgress,
-          opacity,
-          filter: "blur(4px)",
-        }}
+        style={{ width: "calc(100% - 1px)", height: "calc(100% - 1px)", filter: props.glow ? "blur(4px)" : undefined }}
+        pathLength="1"
+        stroke-dasharray="1"
+        stroke-dashoffset="1"
         rx="20"
         ry="20"
         fill="none"
         stroke="currentColor"
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="text-theme-400"
+        stroke-width={props.glow ? "3" : "1"}
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        class="text-theme-400"
       />
     </svg>
   )
+}
+function TitleLabel(props: { visible: boolean, children?: import("@solidjs/web").JSX.Element }) {
+  let element: HTMLDivElement | undefined
+  let animation: Animation | undefined
+  createEffect(() => props.visible, (visible, previous) => {
+    if (!element)
+      return
+    const style = getComputedStyle(element)
+    const from = { opacity: style.opacity, transform: style.transform }
+    animation?.cancel()
+    const to = { opacity: visible ? "1" : "0", transform: visible ? "translateY(0px)" : "translateY(-6px)" }
+    Object.assign(element.style, to)
+    if (previous !== undefined)
+      animation = animateElement(element, [from, { opacity: 0, transform: visible ? "translateY(6px)" : "translateY(-6px)", offset: 0.5 }, to], { duration: 320, easing: "cubic-bezier(.4,0,.2,1)" })
+  })
+  onSettled(() => () => animation?.cancel())
+  return (
+    <div
+      ref={(node) => {
+        element = node
+      }}
+      aria-hidden={props.visible ? "false" : "true"}
+      class="absolute flex items-center gap-2"
+    >
+      {props.children}
+    </div>
+  )
+}
+export function TitleIslandProgress(props: HeaderProgressState & {
+  themeColor: Color
+}) {
+  return (
+    <div
+      class="relative flex size-full items-center justify-center gap-2"
+      onClick={(event) => {
+        if (!props.isAtTop)
+          props.handleScrollToTop(event)
+      }}
+    >
+      <ProgressRing opacity={props.opacity} scrollYProgress={props.scrollYProgress} />
+      <TitleLabel visible={props.isAtTop}>
+        <ThemeIcon class="size-5" color={props.themeColor} />
+        {props.isNextLayer ? <WordmarkLogo class="h-auto w-[4.5em] shrink-0 text-xl" /> : <NewsNowWordmarkLogo class="h-auto w-[4.5em] shrink-0 text-xl" />}
+      </TitleLabel>
+      <TitleLabel visible={!props.isAtTop}>
+        <PhArrowFatUp class="size-5 text-theme-400" />
+        <GoToTopWordmark class="h-auto w-[4.5em] shrink-0 translate-y-[0.08em] text-xl" />
+      </TitleLabel>
+    </div>
+  )
+}
+export function TitleIslandProgressGlow(props: Pick<HeaderProgressState, "opacity" | "scrollYProgress">) {
+  return <ProgressRing opacity={props.opacity} scrollYProgress={props.scrollYProgress} glow />
 }

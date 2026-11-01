@@ -1,19 +1,14 @@
-import type { ReactNode } from "react"
+import type { JSX } from "@solidjs/web"
 import type { RankingHistoryData, RankingHistoryFeed } from "@/lib/ranking-history"
 import type { NewsItem } from "@/typings/feed"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@newsnext/ui/components/popover"
+import { HoverCard as Popover, HoverCardContent as PopoverContent, HoverCardTrigger as PopoverTrigger } from "@newsnext/ui/components/hover-card"
 import { overlayScrollbarsRef } from "@newsnext/ui/hooks/use-overlay-scrollbars"
 import { cn } from "@newsnext/ui/lib/utils"
-import { useAtomValue } from "jotai"
-import { use, useEffect, useRef, useState } from "react"
+import { createEffect, createMemo, createSignal, deep, onSettled, untrack, useContext } from "solid-js"
 import { useI18n } from "@/hooks/use-i18n"
 import { RelativeTime } from "@/hooks/useRelativeTime"
 import { fetchRankingHistory } from "@/lib/ranking-history"
-import { shortcutSettingsAtom } from "@/store/settings"
+import { shortcutSettings as storeShortcutSettings } from "@/store/settings"
 import { LiveCardIdentityContext } from "./live-card-identity-context"
 import { animateNewsItemReturn } from "./news-item-animation"
 import { NewsItemAnnotation, SemanticImage } from "./news-item-annotation"
@@ -22,93 +17,80 @@ import { useNewsItemPresentation } from "./use-news-item-presentation"
 
 interface NewsItemLinkProps {
   item: NewsItem
-  className?: string
-  children: ReactNode
-  annotationSuffix?: ReactNode
+  class?: string
+  children: JSX.Element
+  annotationSuffix?: JSX.Element
   markScale?: number
   previewItems?: NewsItem[]
   previewIndex?: number
   showPreviewTime?: boolean
   rankingHistory?: RankingHistoryFeed
 }
-
-export function NewsItemLink({
-  item,
-  className,
-  children,
-  annotationSuffix,
-  markScale,
-  previewItems,
-  previewIndex = 0,
-  showPreviewTime = false,
-  rankingHistory,
-}: NewsItemLinkProps): ReactNode {
-  const { t } = useI18n()
-  const spacePreviewAvailable = useAtomValue(shortcutSettingsAtom).toggleNextLayer !== "Space"
-  const [pictureIndex, setPictureIndex] = useState(0)
-  const itemLinkRef = useRef<HTMLAnchorElement>(null)
-  const entranceAnimationsRef = useRef<Animation[]>([])
-  const [popoverOpen, setPopoverOpen] = useState(false)
-  const [hasOpenedPopover, setHasOpenedPopover] = useState(false)
-  const [previewDialogOpen, setPreviewDialogOpen] = useState(false)
-  const [hasOpenedPreviewDialog, setHasOpenedPreviewDialog] = useState(false)
-  const [activePreviewIndex, setActivePreviewIndex] = useState(previewIndex)
-  const activeItem = previewItems?.[activePreviewIndex] ?? item
-  const activeTime = showPreviewTime ? activeItem.publishedAt : undefined
-  const activeAnnotationSuffix = activeTime === undefined
-    ? (activePreviewIndex === previewIndex ? annotationSuffix : undefined)
-    : <RelativeTime date={activeTime} />
-  const canNavigateItems = previewItems !== undefined && previewItems.length > 1
-  const [history, setHistory] = useState<RankingHistoryData & { url: string }>()
-  const historyUrl = previewDialogOpen ? activeItem.url : popoverOpen ? item.url : undefined
-  const historyCardId = rankingHistory?.cardId
-  const historyVersion = rankingHistory?.feedVersion
-  const historyParams = rankingHistory?.params
-
-  useEffect(() => () => entranceAnimationsRef.current.forEach(animation => animation.cancel()), [])
-
-  useEffect(() => {
-    if (!historyUrl || !historyCardId || historyVersion === undefined || !historyParams) return
+export function NewsItemLink(props: NewsItemLinkProps): JSX.Element {
+  const i18n = useI18n()
+  const spacePreviewAvailable = createMemo(() => storeShortcutSettings().toggleNextLayer !== "Space")
+  const [pictureIndex, setPictureIndex] = createSignal(0)
+  const itemLinkRef = { current: null as HTMLAnchorElement | null }
+  const entranceAnimationsRef = { current: [] as Animation[] | null }
+  const [popoverOpen, setPopoverOpen] = createSignal(false)
+  const [hasOpenedPopover, setHasOpenedPopover] = createSignal(false)
+  const [previewDialogOpen, setPreviewDialogOpen] = createSignal(false)
+  const [hasOpenedPreviewDialog, setHasOpenedPreviewDialog] = createSignal(false)
+  const [activePreviewIndex, setActivePreviewIndex] = createSignal(untrack(() => props.previewIndex ?? 0))
+  const activeItem = createMemo(() => props.previewItems?.[activePreviewIndex()] ?? props.item)
+  const activeTime = createMemo(() => props.showPreviewTime ?? false ? activeItem().publishedAt : undefined)
+  const activeAnnotationSuffix = createMemo(() => activeTime() === undefined
+    ? (activePreviewIndex() === (props.previewIndex ?? 0) ? props.annotationSuffix : undefined)
+    : <RelativeTime date={activeTime()!} />)
+  const canNavigateItems = createMemo(() => props.previewItems !== undefined && props.previewItems.length > 1)
+  const [history, setHistory] = createSignal<RankingHistoryData & {
+    url: string
+  }>()
+  const historyUrl = createMemo(() => previewDialogOpen() ? activeItem().url : popoverOpen() ? props.item.url : undefined)
+  const historyCardId = createMemo(() => props.rankingHistory?.cardId)
+  const historyVersion = createMemo(() => props.rankingHistory?.feedVersion)
+  const historyParams = createMemo(() => props.rankingHistory?.params)
+  onSettled(() => () => entranceAnimationsRef.current!.forEach(animation => animation.cancel()))
+  createEffect(() => {
+    const params = historyParams()
+    return [historyUrl(), historyCardId(), historyVersion(), params === undefined ? undefined : deep(params)] as const
+  }, ([currentHistoryUrl, currentHistoryCardId, currentHistoryVersion, currentHistoryParams]) => {
+    if (!currentHistoryUrl || !currentHistoryCardId || currentHistoryVersion === undefined || !currentHistoryParams)
+      return
     let cancelled = false
     void fetchRankingHistory({
-      cardId: historyCardId,
-      feedVersion: historyVersion,
-      params: historyParams,
-      url: historyUrl,
+      cardId: currentHistoryCardId!,
+      feedVersion: currentHistoryVersion!,
+      params: currentHistoryParams!,
+      url: currentHistoryUrl!,
     }).then((result) => {
-      if (!cancelled) setHistory({ url: historyUrl, positions: result, queriedAt: Date.now() })
+      if (!cancelled)
+        setHistory({ url: currentHistoryUrl!, positions: result, queriedAt: Date.now() })
     }).catch(() => undefined)
     return () => {
       cancelled = true
     }
-  }, [historyUrl, historyCardId, historyVersion, historyParams])
-
+  })
   const openPreviewDialog = (): void => {
-    entranceAnimationsRef.current.forEach(animation => animation.cancel())
-    setActivePreviewIndex(previewIndex)
+    entranceAnimationsRef.current!.forEach(animation => animation.cancel())
+    setActivePreviewIndex(props.previewIndex ?? 0)
     // Same reset as item navigation: never inherit another item's carousel position.
     setPictureIndex(0)
     setPopoverOpen(false)
     setHasOpenedPreviewDialog(true)
+    itemLinkRef.current?.focus({ preventScroll: true })
     setPreviewDialogOpen(true)
   }
-
   const navigateToItem = (index: number): void => {
     // Carousel position belongs to the previous item; carryover would show the wrong picture.
     setActivePreviewIndex(index)
     setPictureIndex(0)
   }
-
   return (
     <>
       <Popover
-        open={popoverOpen}
-        onOpenChange={(open, eventDetails) => {
-          // The whole row is already a link, so a press would both preview and navigate.
-          if (eventDetails.reason === "trigger-press") {
-            eventDetails.cancel()
-            return
-          }
+        open={popoverOpen()}
+        onOpenChange={(open) => {
           if (open) {
             setHistory(undefined)
             setHasOpenedPopover(true)
@@ -117,129 +99,90 @@ export function NewsItemLink({
         }}
       >
         <a
-          ref={itemLinkRef}
+          ref={(element) => {
+            itemLinkRef.current = element
+          }}
           data-news-item
-          href={item.url}
+          href={props.item.url}
           // Explicit tabindex includes links in macOS WebView's default Tab order.
-          tabIndex={0}
+          tabindex={0}
           target="_blank"
           rel="noreferrer"
-          aria-keyshortcuts={spacePreviewAvailable ? "Space" : undefined}
-          title={spacePreviewAvailable ? `${t("newsItemPreviewTitle")} (Space)` : undefined}
+          aria-keyshortcuts={spacePreviewAvailable() ? "Space" : undefined}
+          title={spacePreviewAvailable() ? `${i18n.t("newsItemPreviewTitle")} (Space)` : undefined}
           onKeyDown={(event) => {
-            if (!spacePreviewAvailable || event.key !== " " || event.nativeEvent.isComposing || event.keyCode === 229
+            if (!spacePreviewAvailable() || event.key !== " " || event.isComposing || event.keyCode === 229
               || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
               return
             }
             event.preventDefault()
             event.stopPropagation()
-            if (!event.repeat) openPreviewDialog()
+            if (!event.repeat)
+              openPreviewDialog()
           }}
           // Rows stay non-selectable so drag/click gestures win; previews re-enable selection.
-          className={cn("relative select-none visited:text-neutral-500 dark:visited:text-neutral-400 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-400", className)}
+          class={cn("relative select-none visited:text-neutral-500 dark:visited:text-neutral-400 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-400", props.class)}
         >
-          {children}
+          {props.children}
           {/* Left-half hover trigger (300ms intent) so the pointer can reach the left-anchored preview without crossing a competing trigger. */}
-          <PopoverTrigger
-            nativeButton={false}
-            openOnHover
-            delay={300}
-            closeDelay={100}
-            render={props => (
-              <span
-                {...props}
-                aria-hidden="true"
-                role="presentation"
-                tabIndex={-1}
-                className="absolute inset-y-0 left-0 w-1/2"
-              />
-            )}
-          />
+          <PopoverTrigger as="span" aria-hidden="true" role="presentation" tabindex={-1} class="absolute inset-y-0 left-0 w-1/2" />
         </a>
         {/* Mount previews on first use, then retain them for closing animations. */}
-        {hasOpenedPopover && (
-          <PopoverContent
-            side="left"
-            align="start"
-            alignOffset={0}
-            ref={overlayScrollbarsRef}
-            className="max-h-96 gap-2 overflow-y-auto"
-            initialFocus={false}
-            finalFocus={false}
-          >
-            <NewsItemPreview
-              item={item}
-              rankingHistory={history?.url === item.url ? history : undefined}
-              currentPosition={previewIndex + 1}
-              pictureIndex={pictureIndex}
-              onPictureIndexChange={setPictureIndex}
-              onOpen={openPreviewDialog}
-            />
+        {hasOpenedPopover() && (
+          <PopoverContent ref={overlayScrollbarsRef()} class="max-h-96 gap-2 overflow-y-auto">
+            <NewsItemPreview item={props.item} rankingHistory={history()?.url === props.item.url ? history() : undefined} currentPosition={(props.previewIndex ?? 0) + 1} pictureIndex={pictureIndex()} onPictureIndexChange={setPictureIndex} onOpen={openPreviewDialog} />
           </PopoverContent>
         )}
       </Popover>
-      {hasOpenedPreviewDialog && (
+      {hasOpenedPreviewDialog() && (
         <NewsItemPreviewDialog
-          item={activeItem}
-          rankingHistory={history?.url === activeItem.url ? history : undefined}
-          currentPosition={activePreviewIndex + 1}
-          open={previewDialogOpen}
-          index={pictureIndex}
+          item={activeItem()}
+          rankingHistory={history()?.url === activeItem().url ? history() : undefined}
+          currentPosition={activePreviewIndex() + 1}
+          open={previewDialogOpen()}
+          index={pictureIndex()}
           onIndexChange={setPictureIndex}
           onClose={(origin) => {
             setPreviewDialogOpen(false)
-            entranceAnimationsRef.current.forEach(animation => animation.cancel())
+            entranceAnimationsRef.current!.forEach(animation => animation.cancel())
             entranceAnimationsRef.current = []
-            const link = activeItem.url === item.url
+            const link = activeItem().url === props.item.url
               ? itemLinkRef.current
               : itemLinkRef.current?.closest("[data-live-card-id]")
-                  ?.querySelector<HTMLAnchorElement>(`a[data-news-item][href="${CSS.escape(activeItem.url)}"]`)
+                  ?.querySelector<HTMLAnchorElement>(`a[data-news-item][href="${CSS.escape(activeItem().url)}"]`)
             const content = link?.querySelector<HTMLElement>("[data-news-item-content]")
-            if (content && origin) entranceAnimationsRef.current = animateNewsItemReturn(content, origin)
+            if (content && origin)
+              entranceAnimationsRef.current = animateNewsItemReturn(content, origin)
           }}
-          annotationSuffix={activeAnnotationSuffix}
-          markScale={markScale}
-          onPreviousItem={canNavigateItems && activePreviewIndex > 0
-            ? () => navigateToItem(activePreviewIndex - 1)
+          annotationSuffix={activeAnnotationSuffix()}
+          markScale={props.markScale}
+          onPreviousItem={canNavigateItems() && activePreviewIndex() > 0
+            ? () => navigateToItem(activePreviewIndex() - 1)
             : undefined}
-          onNextItem={canNavigateItems && activePreviewIndex < previewItems.length - 1
-            ? () => navigateToItem(activePreviewIndex + 1)
+          onNextItem={canNavigateItems() && activePreviewIndex() < props.previewItems!.length - 1
+            ? () => navigateToItem(activePreviewIndex() + 1)
             : undefined}
         />
       )}
     </>
   )
 }
-
 interface NewsItemSummaryProps {
   item: NewsItem
-  className?: string
-  annotationSuffix?: ReactNode
+  class?: string
+  annotationSuffix?: JSX.Element
   markScale?: number
 }
-
-export function NewsItemSummary({ item, className, annotationSuffix, markScale }: NewsItemSummaryProps) {
-  const identity = use(LiveCardIdentityContext)
-  const presentation = useNewsItemPresentation(item, identity)
+export function NewsItemSummary(props: NewsItemSummaryProps) {
+  const identity = useContext(LiveCardIdentityContext)
+  const presentation = useNewsItemPresentation(() => props.item, () => identity ?? { title: [] })
   return (
-    <span data-news-item-content className={cn("min-w-0 flex-1 leading-none line-clamp-3", className)}>
-      {presentation.icon && (
-        <SemanticImage
-          picture={presentation.icon}
-          onImageStatusChange={presentation.onImageStatusChange}
-          className="mr-1 rounded"
-        />
-      )}
-      <span data-news-item-title className="mr-1 text-base align-middle">
+    <span data-news-item-content class={cn("min-w-0 flex-1 leading-none line-clamp-3", props.class)}>
+      {presentation.icon && (<SemanticImage picture={presentation.icon} onImageStatusChange={presentation.onImageStatusChange} class="mr-1 rounded" />)}
+      <span data-news-item-title class="mr-1 text-base align-middle">
         {presentation.title}
       </span>
-      <NewsItemAnnotation
-        mark={presentation.mark}
-        stats={presentation.stats}
-        annotation={presentation.annotation}
-        annotationSuffix={annotationSuffix}
-        markScale={markScale}
-      />
+      <NewsItemAnnotation mark={presentation.mark} stats={presentation.stats} annotation={presentation.annotation} annotationSuffix={props.annotationSuffix} markScale={props.markScale} />
     </span>
   )
 }

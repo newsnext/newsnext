@@ -1,38 +1,38 @@
-import { useAtomValue, useSetAtom } from "jotai"
+import type { JSX } from "@solidjs/web"
+import { createMemo } from "solid-js"
 import { CardBoardSelect } from "@/components/card-shell/settings/board-select"
 import { DeleteCardButton } from "@/components/card-shell/settings/delete-card-button"
 import { useI18n } from "@/hooks/use-i18n"
-import {
-  boardsAtom,
-  deleteLiveCardAtom,
-  moveLiveCardAtom,
-} from "@/store/board"
+import { boards as storeBoards, deleteLiveCard as storeDeleteLiveCard, moveLiveCard as storeMoveLiveCard } from "@/store/board"
 
-export function LiveCardBoardSelect({ id }: { id: string }): React.JSX.Element {
-  const boards = useAtomValue(boardsAtom)
-  const moveLiveCard = useSetAtom(moveLiveCardAtom)
-  const boardId = boards.find(board => board.nowLayer.liveCards.some(card => card.cardId === id))?.id
+export function LiveCardBoardSelect(props: {
+  id: string
+}): JSX.Element {
+  const boards = storeBoards
+  const moveLiveCard = storeMoveLiveCard
+  const boardId = createMemo(() => boards().find(board => board.nowLayer.liveCards.some(card => card.cardId === props.id))?.id)
   return (
     <CardBoardSelect
-      boardId={boardId}
+      boardId={boardId()}
       onMove={async (boardId) => {
-        await moveLiveCard({ boardId, cardId: id })
+        await moveLiveCard({ boardId, cardId: props.id })
       }}
     />
   )
 }
-
-export function DeleteLiveCardButton({ id }: { id: string }): React.JSX.Element {
-  const { t } = useI18n()
-  const deleteLocal = useSetAtom(deleteLiveCardAtom)
+export function DeleteLiveCardButton(props: {
+  id: string
+}): JSX.Element {
+  const i18n = useI18n()
+  const deleteLocal = storeDeleteLiveCard
   return (
     <DeleteCardButton
       onDelete={async () => {
-        await deleteLocal(id)
+        await deleteLocal(props.id)
       }}
-      label={t("deleteLiveCard")}
-      pendingLabel={t("deletingLiveCard")}
-      errorMessage={t("deleteLiveCardFailed")}
+      label={i18n.t("deleteLiveCard")}
+      pendingLabel={i18n.t("deletingLiveCard")}
+      errorMessage={i18n.t("deleteLiveCardFailed")}
     />
   )
 }
