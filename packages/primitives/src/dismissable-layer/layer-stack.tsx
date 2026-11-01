@@ -66,6 +66,8 @@ function removeLayer(node: HTMLElement) {
   }
 
   layers.splice(index, 1)
+  // Exiting nodes keep their DOM after leaving the interactive stack.
+  node.style.pointerEvents = "none"
 }
 
 function assignPointerEventToLayers() {

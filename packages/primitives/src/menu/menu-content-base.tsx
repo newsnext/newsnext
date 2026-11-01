@@ -190,6 +190,7 @@ export function MenuContentBase<T extends ValidComponent = "div">(
   createFocusTrap({
     element: ref,
     enabled: () => isRootModalContent() && context.isOpen(),
+    restoreFocus: () => !context.isOpen(),
     onInitialFocus: (event) => {
       if (optionalMenubarContext === undefined)
         mergedProps.onOpenAutoFocus?.(event)

@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { Avatar, AvatarImage } from "../components/avatar"
 import { Checkbox } from "../components/checkbox"
 import { Dialog, DialogContent, DialogTitle } from "../components/dialog"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "../components/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "../components/dropdown-menu"
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "../components/hover-card"
 import { RadioGroup, RadioGroupItem } from "../components/radio-group"
 import { Select, SelectContent, SelectTrigger, SelectValue } from "../components/select"
 import { Switch } from "../components/switch"
@@ -19,6 +20,7 @@ afterEach(() => {
   disposers.splice(0).forEach(dispose => dispose())
   document.body.replaceChildren()
   vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 async function settle() {
   flush()
@@ -33,6 +35,308 @@ function mount(view: Parameters<typeof render>[0], owner = document) {
   return root
 }
 describe("shared interaction lifecycle", () => {
+  it("cancels pending hover opens when their trigger becomes disabled", async () => {
+    vi.useFakeTimers()
+    const [disabled, setDisabled] = createSignal(false)
+    const root = mount(() => (
+      <HoverCard openDelay={100}>
+        <HoverCardTrigger disabled={disabled()}>Item</HoverCardTrigger>
+        <HoverCardContent>Preview</HoverCardContent>
+      </HoverCard>
+    ))
+    await settle()
+    root.querySelector("a")!.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }))
+    setDisabled(true)
+    await settle()
+    await vi.advanceTimersByTimeAsync(150)
+    await settle()
+    expect(document.querySelector("[data-slot=hover-card-content][data-expanded]")).toBeNull()
+  })
+  it("ignores an old exit animation's completion after its preview reopens", async () => {
+    const [open, setOpen] = createSignal(true)
+    mount(() => (
+      <HoverCard open={open()} onOpenChange={setOpen}>
+        <HoverCardTrigger>Item</HoverCardTrigger>
+        <HoverCardContent style={{ "animation-name": "exit", "animation-duration": "0.08s" }}>Preview</HoverCardContent>
+      </HoverCard>
+    ))
+    await settle()
+    const content = document.querySelector<HTMLElement>("[data-slot=hover-card-content]")!
+    let finishAnimation: () => void = () => undefined
+    const finished = new Promise<void>((resolve) => {
+      finishAnimation = resolve
+    })
+    vi.spyOn(content, "getAnimations").mockReturnValue([{
+      effect: { getComputedTiming: () => ({ iterations: 1 }) },
+      finished,
+    } as unknown as Animation])
+    setOpen(false)
+    await settle()
+    setOpen(true)
+    await settle()
+    finishAnimation()
+    await settle()
+    expect(document.querySelector("[data-slot=hover-card-content][data-expanded]")).toBe(content)
+    expect(content.hasAttribute("inert")).toBe(false)
+    expect(content.style.pointerEvents).toBe("auto")
+  })
+  it("respects prevented menu close focus restoration", async () => {
+    vi.useFakeTimers()
+    const [open, setOpen] = createSignal(true)
+    const root = mount(() => (
+      <DropdownMenu open={open()} onOpenChange={setOpen}>
+        <DropdownMenuTrigger>Menu</DropdownMenuTrigger>
+        <DropdownMenuContent onCloseAutoFocus={event => event.preventDefault()}>
+          <DropdownMenuItem>Item</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    ))
+    await settle()
+    await vi.advanceTimersByTimeAsync(50)
+    const focus = vi.spyOn(root.querySelector("button")!, "focus")
+    setOpen(false)
+    await settle()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(focus).not.toHaveBeenCalled()
+  })
+  it("does not steal focus after a closed select's exit finishes", async () => {
+    vi.useFakeTimers()
+    const [open, setOpen] = createSignal(true)
+    const root = mount(() => (
+      <>
+        <input aria-label="Next field" />
+        <Select open={open()} onOpenChange={setOpen} options={[{ value: "one", label: "One" }]}>
+          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectContent style={{ "animation-name": "exit", "animation-duration": "0.08s" }} />
+        </Select>
+      </>
+    ))
+    await settle()
+    setOpen(false)
+    await settle()
+    const next = root.querySelector("input")!
+    next.focus()
+    await vi.advanceTimersByTimeAsync(100)
+    await settle()
+    expect(document.activeElement).toBe(next)
+  })
+  it.each(["dialog", "menu", "select"] as const)("cancels stale close focus restoration after reopening a %s", async (surface) => {
+    vi.useFakeTimers()
+    const [open, setOpen] = createSignal(true)
+    const restore = vi.fn()
+    mount(() => (
+      <>
+        <button>External opener</button>
+        {surface === "dialog"
+          ? (
+              <Dialog open={open()} onOpenChange={setOpen}>
+                <DialogContent onCloseAutoFocus={restore}>
+                  <DialogTitle>Details</DialogTitle>
+                  <input />
+                </DialogContent>
+              </Dialog>
+            )
+          : surface === "menu"
+            ? (
+                <DropdownMenu open={open()} onOpenChange={setOpen}>
+                  <DropdownMenuTrigger>Menu</DropdownMenuTrigger>
+                  <DropdownMenuContent onCloseAutoFocus={restore}><DropdownMenuItem>Item</DropdownMenuItem></DropdownMenuContent>
+                </DropdownMenu>
+              )
+            : (
+                <Select open={open()} onOpenChange={setOpen} options={[{ value: "one", label: "One" }]}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent onCloseAutoFocus={restore} />
+                </Select>
+              )}
+      </>
+    ))
+    await settle()
+    await vi.advanceTimersByTimeAsync(50)
+    setOpen(false)
+    await settle()
+    restore.mockClear()
+    setOpen(true)
+    await settle()
+    await vi.advanceTimersByTimeAsync(100)
+    await settle()
+    expect(restore).not.toHaveBeenCalled()
+    expect(open()).toBe(true)
+  })
+  it("cancels every pending hover open after pointer and focus leave the trigger", async () => {
+    vi.useFakeTimers()
+    const root = mount(() => (
+      <HoverCard openDelay={100} closeDelay={0}>
+        <HoverCardTrigger>Item</HoverCardTrigger>
+        <HoverCardContent>Preview</HoverCardContent>
+      </HoverCard>
+    ))
+    await settle()
+    const trigger = root.querySelector("a")!
+    trigger.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }))
+    trigger.dispatchEvent(new FocusEvent("focus"))
+    trigger.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }))
+    trigger.dispatchEvent(new FocusEvent("blur"))
+    await vi.advanceTimersByTimeAsync(150)
+    await settle()
+    expect(document.querySelector("[data-slot=hover-card-content]")).toBeNull()
+  })
+  it.each(["pointerleave", "blur", "visibilitychange"])("closes hover previews when leaving the active page (%s)", async (eventName) => {
+    vi.useFakeTimers()
+    const root = mount(() => (
+      <HoverCard openDelay={0} closeDelay={0}>
+        <HoverCardTrigger>Item</HoverCardTrigger>
+        <HoverCardContent>Preview</HoverCardContent>
+      </HoverCard>
+    ))
+    await settle()
+    root.querySelector("a")!.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }))
+    await vi.advanceTimersByTimeAsync(1)
+    await settle()
+    expect(document.querySelector("[data-slot=hover-card-content][data-expanded]")).not.toBeNull()
+    if (eventName === "pointerleave") {
+      document.documentElement.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }))
+    } else if (eventName === "blur") {
+      window.dispatchEvent(new Event("blur"))
+    } else {
+      vi.spyOn(document, "hidden", "get").mockReturnValue(true)
+      document.dispatchEvent(new Event("visibilitychange"))
+    }
+    await vi.advanceTimersByTimeAsync(1)
+    await settle()
+    expect(document.querySelector("[data-slot=hover-card-content][data-expanded]")).toBeNull()
+  })
+  it("releases pointer interception while a dialog and its backdrop finish exiting", async () => {
+    const [open, setOpen] = createSignal(true)
+    mount(() => (
+      <Dialog open={open()} onOpenChange={setOpen}>
+        <DialogContent style={{ "animation-name": "exit", "animation-duration": "0.08s" }}>
+          <DialogTitle>Details</DialogTitle>
+        </DialogContent>
+      </Dialog>
+    ))
+    await settle()
+    const content = document.querySelector<HTMLElement>("[data-slot=dialog-content]")!
+    const overlay = document.querySelector<HTMLElement>("[data-slot=dialog-overlay]")!
+    setOpen(false)
+    await settle()
+    expect(content.isConnected).toBe(true)
+    expect(getComputedStyle(content).pointerEvents).toBe("none")
+    expect(getComputedStyle(overlay).pointerEvents).toBe("none")
+    expect(document.body.style.pointerEvents).not.toBe("none")
+  })
+  it("retires closed floating content even when an animation completion promise never settles", async () => {
+    vi.useFakeTimers()
+    const [open, setOpen] = createSignal(true)
+    mount(() => (
+      <HoverCard open={open()} onOpenChange={setOpen}>
+        <HoverCardTrigger>Item</HoverCardTrigger>
+        <HoverCardContent style={{ "animation-name": "exit", "animation-duration": "0.08s" }}>Preview</HoverCardContent>
+      </HoverCard>
+    ))
+    await settle()
+    const content = document.querySelector<HTMLElement>("[data-slot=hover-card-content]")!
+    vi.spyOn(content, "getAnimations").mockReturnValue([{
+      effect: { getComputedTiming: () => ({ iterations: 1 }) },
+      finished: new Promise(() => {}),
+    } as unknown as Animation])
+    setOpen(false)
+    await settle()
+    await vi.advanceTimersByTimeAsync(1100)
+    await settle()
+    expect(content.isConnected).toBe(false)
+  })
+  it("cancels a pending submenu open when its parent closes before the hover delay expires", async () => {
+    vi.useFakeTimers()
+    const [open, setOpen] = createSignal(true)
+    const changed = vi.fn()
+    mount(() => (
+      <DropdownMenu open={open()} onOpenChange={setOpen}>
+        <DropdownMenuTrigger>Menu</DropdownMenuTrigger>
+        <DropdownMenuContent style={{ "animation-name": "exit", "animation-duration": "0.3s" }}>
+          <DropdownMenuSub onOpenChange={changed}>
+            <DropdownMenuSubTrigger>Submenu</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent><DropdownMenuItem>Nested item</DropdownMenuItem></DropdownMenuSubContent>
+          </DropdownMenuSub>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    ))
+    await settle()
+    document.querySelector<HTMLElement>("[data-slot=dropdown-menu-sub-trigger]")!.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse", clientX: 10, clientY: 10 }))
+    setOpen(false)
+    await settle()
+    await vi.advanceTimersByTimeAsync(150)
+    await settle()
+    expect(changed).not.toHaveBeenCalledWith(true)
+    expect(document.querySelector("[data-slot=dropdown-menu-sub-content][data-expanded]")).toBeNull()
+  })
+  it("retains a submenu through its own exit without mounting its unopened siblings", async () => {
+    vi.useFakeTimers()
+    const [open, setOpen] = createSignal(true)
+    const [subOpen, setSubOpen] = createSignal(true)
+    mount(() => (
+      <DropdownMenu open={open()} onOpenChange={setOpen}>
+        <DropdownMenuTrigger>Menu</DropdownMenuTrigger>
+        <DropdownMenuContent style={{ "animation-name": "exit", "animation-duration": "0.08s" }}>
+          <DropdownMenuSub open={subOpen()} onOpenChange={setSubOpen}>
+            <DropdownMenuSubTrigger>Submenu</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent style={{ "animation-name": "exit", "animation-duration": "0.08s" }}>
+              <DropdownMenuItem>Nested item</DropdownMenuItem>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>Unopened submenu</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent><DropdownMenuItem>Hidden item</DropdownMenuItem></DropdownMenuSubContent>
+          </DropdownMenuSub>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    ))
+    await settle()
+    const submenu = document.querySelector<HTMLElement>("[data-slot=dropdown-menu-sub-content]")!
+    expect(submenu).not.toBeNull()
+    setSubOpen(false)
+    await settle()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(submenu.isConnected).toBe(true)
+    await vi.advanceTimersByTimeAsync(100)
+    await settle()
+    expect(submenu.isConnected).toBe(false)
+    setOpen(false)
+    await settle()
+    expect(document.querySelector("[data-slot=dropdown-menu-sub-content]")).toBeNull()
+  })
+  it("closes the previous hover preview when moving onto adjacent items", async () => {
+    const root = mount(() => (
+      <>
+        {[0, 1, 2].map(index => (
+          <HoverCard openDelay={0} closeDelay={0} placement="left-start" flip={false}>
+            <HoverCardTrigger as="span" data-preview-trigger={index}>{`Item ${index}`}</HoverCardTrigger>
+            <HoverCardContent>{`Preview ${index}`}</HoverCardContent>
+          </HoverCard>
+        ))}
+      </>
+    ))
+    await settle()
+    const triggers = [...root.querySelectorAll<HTMLElement>("[data-preview-trigger]")]
+    for (const [index, trigger] of triggers.entries())
+      vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(new DOMRect(300, index * 60, 100, 40))
+
+    for (const [index, trigger] of triggers.entries()) {
+      const pointer = { bubbles: true, pointerType: "mouse", clientX: 320, clientY: index * 60 + 20 }
+      triggers[index - 1]?.dispatchEvent(new PointerEvent("pointerleave", { ...pointer, relatedTarget: trigger }))
+      trigger.dispatchEvent(new PointerEvent("pointermove", pointer))
+      trigger.dispatchEvent(new PointerEvent("pointerenter", pointer))
+      await vi.waitFor(() => {
+        expect(document.querySelectorAll("[data-slot=hover-card-content]")).toHaveLength(1)
+        expect(document.querySelectorAll("[data-slot=hover-card-content][data-expanded]")).toHaveLength(1)
+        expect(document.querySelector("[data-slot=hover-card-content][data-expanded]")?.textContent).toBe(`Preview ${index}`)
+      })
+      const content = document.querySelector<HTMLElement>("[data-slot=hover-card-content][data-expanded]")!
+      vi.spyOn(content, "getBoundingClientRect").mockReturnValue(new DOMRect(0, index * 60, 296, 300))
+    }
+    document.body.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse", clientX: 700, clientY: 500 }))
+    await vi.waitFor(() => expect(document.querySelector("[data-slot=hover-card-content]")).toBeNull())
+  })
   it("retains a polymorphic node for prop updates and forwards refs after a tag change", async () => {
     const [tag, setTag] = createSignal<"button" | "a">("button")
     const [label, setLabel] = createSignal("First")

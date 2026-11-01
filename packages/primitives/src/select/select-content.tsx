@@ -130,6 +130,7 @@ export function SelectContent<T extends ValidComponent = "div">(
   createFocusTrap({
     element: ref,
     enabled: () => context.isOpen() && context.isModal(),
+    restoreFocus: () => !context.isOpen(),
     onInitialFocus: (e) => {
       // We prevent open autofocus because it's handled by the `Listbox`.
       e.preventDefault()
@@ -142,9 +143,9 @@ export function SelectContent<T extends ValidComponent = "div">(
   // never gets `onFinalFocus`. Restore focus to the trigger ourselves when
   // content closes while non-modal.
   createEffect(
-    () => context.contentPresent() && !context.isModal(),
-    (isNonModalAndPresent) => {
-      if (!isNonModalAndPresent) {
+    () => context.isOpen() && !context.isModal(),
+    (isOpenAndNonModal) => {
+      if (!isOpenAndNonModal) {
         return
       }
 

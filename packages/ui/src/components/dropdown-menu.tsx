@@ -39,7 +39,7 @@ export function DropdownMenuItem(props: ComponentProps<typeof Menu.Item> & ItemS
 }
 export function DropdownMenuSub(props: ComponentProps<typeof Menu.Sub>) {
   const presence = createFloatingPresence(props)
-  return <FloatingPresenceContext value={presence}><Menu.Sub gutter={0} shift={-3} {...omit(props, "open", "defaultOpen", "onOpenChange")} open={presence.open()} onOpenChange={presence.changeOpen} /></FloatingPresenceContext>
+  return <FloatingPresenceContext value={presence}><Menu.Sub gutter={0} shift={-3} {...omit(props, "open", "defaultOpen", "forceMount", "onOpenChange")} open={presence.open()} onOpenChange={presence.changeOpen} forceMount={presence.present()} /></FloatingPresenceContext>
 }
 export function DropdownMenuSubTrigger(props: ComponentProps<typeof Menu.SubTrigger> & ItemStyleProps) {
   return (

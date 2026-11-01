@@ -75,7 +75,6 @@ export function MenuRoot(props: MenuRootProps) {
     "id",
     "modal",
     "preventScroll",
-    "forceMount",
     "open",
     "defaultOpen",
     "onOpenChange",
@@ -92,7 +91,6 @@ export function MenuRoot(props: MenuRootProps) {
   const context: MenuRootContextValue = {
     isModal: () => mergedProps.modal ?? true,
     preventScroll: () => mergedProps.preventScroll ?? context.isModal(),
-    forceMount: () => mergedProps.forceMount ?? false,
     generateId: (suffix: string) => `${mergedProps.id}-${suffix}`,
     value: () => mergedProps.value,
     orientation: () =>

@@ -11,7 +11,7 @@ import type { Component, Ref } from "solid-js"
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx"
 import type { HoverCardDataSet } from "./hover-card-context.tsx"
 
-import { omit, onCleanup } from "solid-js"
+import { createEffect, omit, onCleanup } from "solid-js"
 import * as Link from "../link/index.tsx"
 import { callHandler } from "../utils/index.ts"
 import {
@@ -115,6 +115,11 @@ export function HoverCardTrigger<T extends ValidComponent = "a">(
 
     context.closeWithDelay()
   }
+
+  createEffect(() => others.disabled, (disabled) => {
+    if (disabled)
+      context.close()
+  })
 
   onCleanup(context.cancelOpening)
 

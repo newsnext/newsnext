@@ -64,6 +64,9 @@ export interface MenuOptions
 
   /** Event handler called when the open state of the menu changes. */
   onOpenChange?: (isOpen: boolean) => void
+
+  /** Retain this menu's content independently of its parent menu. */
+  forceMount?: boolean
 }
 
 export interface MenuProps extends ParentProps<MenuOptions> {}
@@ -89,7 +92,7 @@ export function Menu(props: MenuProps) {
     props,
   )
 
-  const others = omit(mergedProps, "open", "defaultOpen", "onOpenChange")
+  const others = omit(mergedProps, "open", "defaultOpen", "onOpenChange", "forceMount")
 
   let pointerGraceTimeoutId = 0
   let pointerGraceIntent: GraceIntent | null = null
@@ -134,7 +137,7 @@ export function Menu(props: MenuProps) {
   })
 
   const { isMounted: contentPresent } = createPresence(
-    () => rootContext.forceMount() || disclosureState.isOpen() || undefined,
+    () => mergedProps.forceMount || disclosureState.isOpen() || undefined,
     { transitionDuration: 0 },
   )
 
@@ -149,6 +152,9 @@ export function Menu(props: MenuProps) {
   }
 
   function close(recursively = false) {
+    clearTimeout(pointerGraceTimeoutId)
+    pointerGraceTimeoutId = 0
+    pointerGraceIntent = null
     disclosureState.close()
 
     if (recursively && parentMenuContext) {
@@ -160,6 +166,14 @@ export function Menu(props: MenuProps) {
     setFocusStrategy(focusStrategy)
     disclosureState.toggle()
   }
+
+  createEffect(
+    () => [parentMenuContext?.isOpen(), disclosureState.isOpen()] as const,
+    ([parentOpen, isOpen]) => {
+      if (parentOpen === false && isOpen)
+        close()
+    },
+  )
 
   const _focusContent = () => {
     const content = contentRef()
@@ -289,6 +303,7 @@ export function Menu(props: MenuProps) {
   )
 
   onCleanup(() => {
+    clearTimeout(pointerGraceTimeoutId)
     if (parentMenuContext !== undefined) return
     optionalMenubarContext?.unregisterMenu(rootContext.value()!)
   })

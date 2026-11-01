@@ -362,6 +362,14 @@ export function MenuSubTrigger<T extends ValidComponent = "div">(
   )
 
   createEffect(
+    () => [context.parentMenuContext()?.isOpen(), mergedProps.disabled] as const,
+    ([parentOpen, disabled]) => {
+      if (!parentOpen || disabled)
+        clearOpenTimeout()
+    },
+  )
+
+  createEffect(
     () => mergedProps.id!,
     id => context.registerTriggerId(id),
   )
@@ -379,7 +387,7 @@ export function MenuSubTrigger<T extends ValidComponent = "div">(
             context.setTriggerRef(el)
             setRef(el)
           },
-          mergedProps.ref,
+          untrack(() => mergedProps.ref),
         ] as any
       }
       id={mergedProps.id}

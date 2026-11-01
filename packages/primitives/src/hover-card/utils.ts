@@ -26,41 +26,38 @@ export function getHoverCardSafeArea(
 
   const polygon: Polygon = []
 
-  const anchorCenterX = anchorRect.left + anchorRect.width / 2
-  const anchorCenterY = anchorRect.top + anchorRect.height / 2
-
   switch (basePlacement) {
     case "top":
-      polygon.push([anchorRect.left, anchorCenterY])
+      polygon.push([anchorRect.left, anchorRect.top])
       polygon.push([floatingRect.left, floatingRect.bottom])
       polygon.push([floatingRect.left, floatingRect.top])
       polygon.push([floatingRect.right, floatingRect.top])
       polygon.push([floatingRect.right, floatingRect.bottom])
-      polygon.push([anchorRect.right, anchorCenterY])
+      polygon.push([anchorRect.right, anchorRect.top])
       break
     case "right":
-      polygon.push([anchorCenterX, anchorRect.top])
+      polygon.push([anchorRect.right, anchorRect.top])
       polygon.push([floatingRect.left, floatingRect.top])
       polygon.push([floatingRect.right, floatingRect.top])
       polygon.push([floatingRect.right, floatingRect.bottom])
       polygon.push([floatingRect.left, floatingRect.bottom])
-      polygon.push([anchorCenterX, anchorRect.bottom])
+      polygon.push([anchorRect.right, anchorRect.bottom])
       break
     case "bottom":
-      polygon.push([anchorRect.left, anchorCenterY])
+      polygon.push([anchorRect.left, anchorRect.bottom])
       polygon.push([floatingRect.left, floatingRect.top])
       polygon.push([floatingRect.left, floatingRect.bottom])
       polygon.push([floatingRect.right, floatingRect.bottom])
       polygon.push([floatingRect.right, floatingRect.top])
-      polygon.push([anchorRect.right, anchorCenterY])
+      polygon.push([anchorRect.right, anchorRect.bottom])
       break
     case "left":
-      polygon.push([anchorCenterX, anchorRect.top])
+      polygon.push([anchorRect.left, anchorRect.top])
       polygon.push([floatingRect.right, floatingRect.top])
       polygon.push([floatingRect.left, floatingRect.top])
       polygon.push([floatingRect.left, floatingRect.bottom])
       polygon.push([floatingRect.right, floatingRect.bottom])
-      polygon.push([anchorCenterX, anchorRect.bottom])
+      polygon.push([anchorRect.left, anchorRect.bottom])
       break
   }
 

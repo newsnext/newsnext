@@ -103,6 +103,7 @@ export function HoverCardRoot(props: HoverCardRootProps) {
 
   let openTimeoutId: number | undefined
   let closeTimeoutId: number | undefined
+  const [opening, setOpening] = createSignal(false)
 
   const [triggerRef, setTriggerRef] = createSignal<HTMLElement | undefined>(
     undefined,
@@ -128,44 +129,46 @@ export function HoverCardRoot(props: HoverCardRootProps) {
     { transitionDuration: 0 },
   )
 
+  const cancelOpening = () => {
+    clearTimeout(openTimeoutId)
+    openTimeoutId = undefined
+    setOpening(false)
+  }
+
+  const cancelClosing = () => {
+    clearTimeout(closeTimeoutId)
+    closeTimeoutId = undefined
+  }
+
+  const close = () => {
+    cancelOpening()
+    cancelClosing()
+    disclosureState.close()
+  }
+
   const openWithDelay = () => {
-    if (isServer) {
+    if (isServer || openTimeoutId !== undefined) {
       return
     }
 
+    setOpening(true)
     openTimeoutId = window.setTimeout(() => {
       openTimeoutId = undefined
+      setOpening(false)
       disclosureState.open()
     }, mergedProps.openDelay)
   }
 
   const closeWithDelay = () => {
-    if (isServer) {
+    if (isServer || closeTimeoutId !== undefined) {
       return
     }
 
+    cancelOpening()
     closeTimeoutId = window.setTimeout(() => {
       closeTimeoutId = undefined
-      disclosureState.close()
+      close()
     }, mergedProps.closeDelay)
-  }
-
-  const cancelOpening = () => {
-    if (isServer) {
-      return
-    }
-
-    window.clearTimeout(openTimeoutId)
-    openTimeoutId = undefined
-  }
-
-  const cancelClosing = () => {
-    if (isServer) {
-      return
-    }
-
-    window.clearTimeout(closeTimeoutId)
-    closeTimeoutId = undefined
   }
 
   const isTargetOnHoverCard = (target: Node | null) => {
@@ -208,24 +211,29 @@ export function HoverCardRoot(props: HoverCardRootProps) {
       }
     }
 
-    // If there's already a scheduled timeout to hide the hovercard, we do nothing.
-    if (closeTimeoutId) {
-      return
-    }
-
-    // Otherwise, hide the hovercard after the close delay.
     closeWithDelay()
   }
 
   createEffect(
-    () => disclosureState.isOpen(),
-    (isOpen) => {
-      if (!isOpen) return
+    () => [disclosureState.isOpen(), opening(), triggerRef()?.ownerDocument] as const,
+    ([isOpen, isOpening, ownerDocument]) => {
+      if (!ownerDocument || (!isOpen && !isOpening)) return
 
-      // Checks whether the mouse is moving outside the hovercard.
-      // If yes, hide the card after the close delay.
-      document.addEventListener("pointermove", onHoverOutside, true)
-      return () => document.removeEventListener("pointermove", onHoverOutside, true)
+      if (isOpen)
+        ownerDocument.addEventListener("pointermove", onHoverOutside, true)
+      const dismissWhenHidden = () => {
+        if (ownerDocument.hidden)
+          close()
+      }
+      ownerDocument.documentElement.addEventListener("pointerleave", close)
+      ownerDocument.defaultView?.addEventListener("blur", close)
+      ownerDocument.addEventListener("visibilitychange", dismissWhenHidden)
+      return () => {
+        ownerDocument.removeEventListener("pointermove", onHoverOutside, true)
+        ownerDocument.documentElement.removeEventListener("pointerleave", close)
+        ownerDocument.defaultView?.removeEventListener("blur", close)
+        ownerDocument.removeEventListener("visibilitychange", dismissWhenHidden)
+      }
     },
   )
 
@@ -248,7 +256,7 @@ export function HoverCardRoot(props: HoverCardRootProps) {
     closeWithDelay,
     cancelOpening,
     cancelClosing,
-    close: disclosureState.close,
+    close,
     isTargetOnHoverCard,
     setTriggerRef,
     setContentRef,

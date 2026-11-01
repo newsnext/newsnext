@@ -293,6 +293,10 @@ LiveCards are the primary surface.
 ### News item preview
 
 - Anchored popover after 300ms hover, incl. items without extended content.
+  Moving onto another item closes the previous preview. Safe pointer areas cover
+  the gap to the preview, never neighboring items.
+  Pending previews cancel when the trigger becomes disabled or the page loses
+  pointer/window visibility.
   Trigger limited to item's left half (pointer path to left-positioned
   preview). Whole item is the link target; press never opens preview.
   Shared composition renders text/Markdown/pictures. Multiple
@@ -502,6 +506,11 @@ Search, Settings, or single-column — all share the modal foundation.
   (Search) may skip visible header (hidden accessible title/description kept).
 - Overlay opacity, shell color, primary radii, motion consistent; layouts vary
   by task. Popovers/anchored transients: no modal overlay.
+- Closing floating surfaces release pointer interception immediately, including
+  backdrops. Exits retain animation DOM only, with bounded cleanup if playback
+  completion stalls. Reopening cancels stale exit and focus-restoration work.
+  Submenus own their exits and close with their parent; unopened siblings stay
+  unmounted. Explicit close-focus prevention is respected.
 - Dropdowns/selects: compact translucent + blur, faint neutral outline,
   restrained shadow. 6px trigger gap, 32px rows, regular labels, uncontained
   theme checkmark for selection, subtle neutral wash for focus. Size to content.

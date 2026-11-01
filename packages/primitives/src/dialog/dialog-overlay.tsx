@@ -56,7 +56,7 @@ export function DialogOverlay<T extends ValidComponent = "div">(
         as="div"
         ref={[context.setOverlayRef, untrack(() => p.ref)]}
         // We re-enable pointer-events prevented by `Dialog.Content` to allow scrolling.
-        style={combineStyle({ "pointer-events": "auto" }, p.style)}
+        style={combineStyle({ "pointer-events": context.isOpen() ? "auto" : "none" }, p.style)}
         data-expanded={context.isOpen() ? "" : undefined}
         data-closed={!context.isOpen() ? "" : undefined}
         onPointerDown={onPointerDown}

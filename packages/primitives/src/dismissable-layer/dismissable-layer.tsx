@@ -167,6 +167,8 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 
   const onFocusOutside = (e: FocusOutsideEvent) => {
     untrack(() => {
+      if (!ref() || props["data-closed"] !== undefined)
+        return
       props.onFocusOutside?.(e)
       props.onInteractOutside?.(e)
 

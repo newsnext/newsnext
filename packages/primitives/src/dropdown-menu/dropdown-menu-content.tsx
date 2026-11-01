@@ -42,7 +42,7 @@ export function DropdownMenuContent<T extends ValidComponent = "div">(
   const onCloseAutoFocus = (e: Event) => {
     props.onCloseAutoFocus?.(e)
 
-    if (!hasInteractedOutside) {
+    if (!e.defaultPrevented && !hasInteractedOutside) {
       context.triggerRef()?.focus({ preventScroll: true })
     }
 

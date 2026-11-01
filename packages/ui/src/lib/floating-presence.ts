@@ -47,14 +47,13 @@ export function createFloatingPresence(props: FloatingPresenceProps): FloatingPr
     }
     let cancelled = false
     const animations = [content, overlay].flatMap(element => element?.getAnimations?.().filter(animation => Number.isFinite(animation.effect?.getComputedTiming().iterations)) ?? [])
-    let timeout: ReturnType<typeof setTimeout> | undefined
+    // Allow the browser to finish playback, but bound stalled animation promises.
+    const timeout = setTimeout(setPresent, animations.length ? Math.max(1000, duration) : duration, false)
     if (animations.length) {
       void Promise.allSettled(animations.map(animation => animation.finished)).then(() => {
         if (!cancelled)
           setPresent(false)
       })
-    } else {
-      timeout = setTimeout(setPresent, duration, false)
     }
     const stop = finishOnReducedMotion(() => setPresent(false))
     return () => {
