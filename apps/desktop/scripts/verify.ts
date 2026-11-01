@@ -1,12 +1,13 @@
 import { Database } from "bun:sqlite"
 import assert from "node:assert/strict"
 import { Buffer } from "node:buffer"
-import { mkdir, mkdtemp, readdir, readFile, readlink, realpath, rm, symlink } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, readlink, realpath, rm, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, join, resolve } from "node:path"
 import process from "node:process"
 import { encodeFrame, FrameDecoder } from "@newsnext/daemon/framing"
 import { rpcCall } from "@newsnext/daemon/ipc"
+import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import { PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
 import { verifyBackground } from "./verify-background.ts"
 import { verifyFrontend } from "./verify-frontend.ts"
@@ -18,7 +19,7 @@ const rootPath = resolve(import.meta.dirname, "..")
 const platform = `${process.platform === "win32" ? "windows" : process.platform}-${process.arch === "x64" ? "amd64" : process.arch}`
 const builds = join(rootPath, "build/verification", platform)
 const argument = process.argv.slice(2).find(value => !value.startsWith("--"))
-const app = argument ? resolve(argument) : process.platform === "darwin" ? join(builds, (await readdir(builds)).find(name => name.endsWith(".app") && name.includes("Dev")) ?? "NewsNext Dev.app") : builds
+const app = argument ? resolve(argument) : process.platform === "darwin" ? join(builds, `${appEnvironment(false).desktopName}.app`) : builds
 const resources = process.platform === "darwin" ? join(app, "Contents/Resources") : app
 const runtime = join(resources, "bin", process.platform === "win32" ? "bun.exe" : "bun")
 const manifest = JSON.parse(await readFile(join(resources, "build.json"), "utf8"))

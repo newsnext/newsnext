@@ -1,4 +1,4 @@
-import type { Connection, Message, Status } from "../src/control.gen.ts"
+import type { Connection, Message, Status } from "../src/bun/control.gen.ts"
 import { join } from "node:path"
 import process from "node:process"
 

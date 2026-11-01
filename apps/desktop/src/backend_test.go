@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"newsnext/desktop/internal/protocol"
+	"newsnext/desktop/src/internal/protocol"
 )
 
 // A real helper process exercises EOF, cancellation and process ownership without a GUI.

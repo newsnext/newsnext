@@ -18,7 +18,7 @@ if (process.platform === "darwin") {
     "-framework",
     "WebKit",
     "-mmacosx-version-min=14.0",
-    join(root, "src", "macos", "webview-preferences.mm"),
+    join(root, "src", "native", "macos", "webview-preferences.mm"),
     "-o",
     join(output, "webview-preferences.dylib"),
   ], { stdout: "inherit", stderr: "inherit" })

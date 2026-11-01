@@ -1,3 +1,4 @@
+import type { Status } from "../src/bun/control.gen.ts"
 import assert from "node:assert/strict"
 import { mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -47,7 +48,7 @@ export async function verifyNative(app: string, production = false): Promise<voi
     assert.ok(daemonPid, `Native desktop failed to start its daemon: ${output}`)
     let visible = false
     for (let attempt = 0; attempt < 250; attempt++) {
-      const state = await rpcCall(desktopEndpoint(endpoint), "status") as { pid: number, daemonPid: number, windowState?: string, windowVisible: boolean }
+      const state = await rpcCall(desktopEndpoint(endpoint), "status") as Status
       nativePid = state.pid
       assert.equal(state.daemonPid, daemonPid)
       if (state.windowState === "failed") throw new Error(`Native page failed to render: ${output}`)

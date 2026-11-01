@@ -14,7 +14,7 @@ export default antfu(
       "**/.wrangler/**",
       "**/.mygo/**",
       "apps/desktop/.generated/**",
-      "apps/desktop/src/control.gen.ts",
+      "apps/desktop/src/bun/control.gen.ts",
       "apps/web/src/lib/mygo.gen.ts",
       "apps/web/src/lib/locales.ts",
       "apps/desktop/build/**",

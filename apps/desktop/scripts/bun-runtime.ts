@@ -18,7 +18,7 @@ export async function buildBunRuntime(directory: string): Promise<void> {
   await mkdir(directory, { recursive: true })
   const output = join(directory, name)
   const temporary = join(directory, process.platform === "win32" ? "bun.tmp.exe" : "bun.tmp")
-  const child = Bun.spawn([compiler, "build", "--compile", "--trim", "--minify", "--compile-autoload-package-json", "--compile-autoload-tsconfig", join(root, "src/script-runner.ts"), "--outfile", temporary], { stdout: "inherit", stderr: "inherit" })
+  const child = Bun.spawn([compiler, "build", "--compile", "--trim", "--minify", "--compile-autoload-package-json", "--compile-autoload-tsconfig", join(root, "src/bun/script-runner.ts"), "--outfile", temporary], { stdout: "inherit", stderr: "inherit" })
   assert.equal(await child.exited, 0, "Bun runtime compilation failed")
   const probe = Bun.spawnSync([temporary, "build", "--help"], { env: { ...process.env, BUN_BE_BUN: "1" } })
   assert.equal(probe.exitCode, 70, "The shipped runtime must exclude Bun's command line")

@@ -12,7 +12,7 @@ async function run(args: string[]): Promise<void> {
   const child = Bun.spawn([compiler, ...args], { cwd: root, env: { ...process.env, PATH: `${dirname(compiler)}${delimiter}${process.env.PATH ?? ""}` }, stdout: "inherit", stderr: "inherit" })
   if (await child.exited !== 0) throw new Error(`Desktop asset preparation failed: ${args.join(" ")}`)
 }
-const generated = Bun.spawn(["go", "generate", "./internal/protocol"], { cwd: root, stdout: "inherit", stderr: "inherit" })
+const generated = Bun.spawn(["go", "generate", "./src/internal/protocol"], { cwd: root, stdout: "inherit", stderr: "inherit" })
 if (await generated.exited !== 0) throw new Error("Desktop control protocol generation failed")
 await mkdir(join(resources, "app"), { recursive: true })
 if (!process.argv.includes("--runtime-only")) {

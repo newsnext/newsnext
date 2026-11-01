@@ -1,0 +1,114 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"net/url"
+	"runtime"
+	"time"
+
+	"github.com/egoist/mygo"
+)
+
+func (a *desktopApp) waitForRender() {
+	if a.readyTimer != nil {
+		a.readyTimer.Stop()
+	}
+	a.state = "loading"
+	a.readyTimer = time.AfterFunc(30*time.Second, func() {
+		mygo.RunOnMain(func() {
+			if a.state == "loading" && !a.quitting {
+				a.state = "failed"
+				a.report(errors.New("The NewsNext page did not finish rendering. Open NewsNext again to retry."))
+			}
+		})
+	})
+}
+
+func (a *desktopApp) showWindow() {
+	if a.quitting {
+		return
+	}
+	a.requested = true
+	if a.connection.Backend == "" {
+		return
+	}
+	mygo.App.Dock.Show()
+	if a.window == nil {
+		titlebar := mygo.TitleBarDefault
+		if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+			titlebar = mygo.TitleBarHiddenInset
+		}
+		trusted := []string{}
+		if u, err := url.Parse(a.connection.Frontend); err == nil && u.Scheme == "http" {
+			trusted = append(trusted, u.Scheme+"://"+u.Host)
+		}
+		win := mygo.NewWindow(mygo.WindowOptions{Title: "NewsNext", Width: 1280, Height: 820, MinWidth: 720, MinHeight: 480, Hidden: true, TitleBarStyle: titlebar, StateKey: "main", Page: mygo.PageOptions{ZoomFactor: a.zoom, TrustedOrigins: trusted, PreloadScript: "window.__NEWSNEXT_DESKTOP_HOST__ = true;"}})
+		a.window = win
+		configureWebView(a.resources)
+		a.waitForRender()
+		win.OnClosed(func() {
+			if a.readyTimer != nil {
+				a.readyTimer.Stop()
+			}
+			a.window = nil
+			a.state = "closed"
+			a.document = ""
+			a.requested = false
+			a.settingsVisible = false
+			a.settingsRequested = false
+			a.syncDock()
+		})
+		win.Page().OnWillNavigate(func(e *mygo.NavigateEvent) {
+			if !allowedNavigation(e.URL, a.connection.Frontend) {
+				e.PreventDefault()
+				go (&Desktop{a}).OpenExternal(e.URL)
+			}
+		})
+		win.Page().OnDidFailLoad(func(err *mygo.LoadError) { a.state = "failed"; a.report(err) })
+		win.Page().OnRenderProcessGone(func(reason string) { a.state = "failed"; a.report(fmt.Errorf("WebView stopped: %s", reason)) })
+		if err := win.Page().LoadURL(a.connection.Frontend); err != nil {
+			a.report(err)
+		}
+	} else if a.state == "failed" {
+		a.waitForRender()
+		a.window.Page().Reload()
+	}
+	a.reveal()
+}
+
+func allowedNavigation(value, frontend string) bool {
+	u, err := url.Parse(value)
+	base, baseErr := url.Parse(frontend)
+	if err == nil && runtime.GOOS == "windows" && u.Scheme == "http" && u.Host == "mygo.localhost" {
+		u.Scheme = "mygo"
+		u.Host = "localhost"
+	}
+	if err != nil || baseErr != nil || u.User != nil {
+		return false
+	}
+	if u.Scheme != base.Scheme || u.Host != base.Host {
+		return false
+	}
+	return u.Path == "" || u.Path == "/" || u.Path == "/index.html"
+}
+
+func (a *desktopApp) reveal() {
+	if a.window == nil || a.state != "ready" || !a.requested || a.quitting {
+		return
+	}
+	if a.window.IsMinimized() {
+		a.window.Restore()
+	}
+	a.window.Show()
+	a.window.Focus()
+	mygo.App.Focus()
+}
+
+func (a *desktopApp) syncDock() {
+	if len(mygo.Windows()) == 0 {
+		mygo.App.Dock.Hide()
+	} else {
+		mygo.App.Dock.Show()
+	}
+}

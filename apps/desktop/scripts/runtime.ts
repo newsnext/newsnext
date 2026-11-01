@@ -6,7 +6,7 @@ import { developmentUrl, generatedDirectory } from "./build-environment.ts"
 
 const root = resolve(import.meta.dirname, "..")
 const outdir = join(root, generatedDirectory, "runtime")
-const result = await buildDaemon(outdir, [join(root, "src/desktop-host.ts")])
+const result = await buildDaemon(outdir, [join(root, "src/bun/desktop-host.ts")])
 // The desktop package assembles UI and runtime assets around the daemon bundle.
 await cp(join(root, developmentUrl ? "../web/public/insights" : "../web/dist"), join(outdir, developmentUrl ? "web/insights" : "web"), { recursive: true })
 const metadata = result.metafile!

@@ -44,6 +44,6 @@ for (const { id, hex } of iconColors) {
   const variant = sourceSVG.replace(/(<svg\b[^>]+\bcolor=")[^"]*(")/, `$1${hex}$2`)
   native.set(`${id}.png`, await sharp(Buffer.from(variant), { density: 384 }).resize(512, 512).png().toBuffer())
 }
-await writeAssets("apps/desktop/assets/icons", native)
+await writeAssets("apps/desktop/src/assets/icons", native)
 if (stale.length) throw new Error(`Brand assets are stale: ${stale.join(", ")}. Run bun run assets:generate and commit the results.`)
 console.log(check ? "Brand assets are up to date." : "Brand assets generated.")

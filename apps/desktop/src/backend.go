@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"newsnext/desktop/internal/protocol"
+	"newsnext/desktop/src/internal/protocol"
 )
 
 const maxControlBytes = 1024 * 1024

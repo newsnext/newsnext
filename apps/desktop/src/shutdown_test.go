@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
-	"newsnext/desktop/internal/protocol"
+	"newsnext/desktop/src/internal/protocol"
 )
 
 // The updater's quit event stays uncanceled and drains the owned backend before relaunch.

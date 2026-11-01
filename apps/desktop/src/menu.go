@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
-	"newsnext/desktop/internal/protocol"
-	"newsnext/desktop/locales"
+	"newsnext/desktop/src/internal/protocol"
+	"newsnext/desktop/src/locales"
 )
 
 func item(label, accelerator string, action func()) *mygo.MenuItem {

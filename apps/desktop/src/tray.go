@@ -7,7 +7,7 @@ import (
 	"runtime"
 
 	"github.com/egoist/mygo"
-	"newsnext/desktop/locales"
+	"newsnext/desktop/src/locales"
 )
 
 func (a *desktopApp) makeTray() {

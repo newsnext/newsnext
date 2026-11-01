@@ -17,9 +17,9 @@ export class DesktopDaemon {
   private readonly modulePath: string
   private readonly frontendOrigin?: string
   private service?: Awaited<ReturnType<typeof StartDaemon>>
-  private starting?: Promise<string>
+  private starting?: Promise<void>
   private closing = false
-  private restarting?: Promise<string>
+  private restarting?: Promise<void>
 
   get backend(): string {
     return this.service?.application.webUrl ?? ""
@@ -40,17 +40,17 @@ export class DesktopDaemon {
     this.closed = new Promise(resolve => this.resolveClosed = resolve)
   }
 
-  connect(): Promise<string> {
+  connect(): Promise<void> {
     if (this.closing) return Promise.reject(new Error("NewsNext is closing"))
     if (this.restarting) return this.restarting
-    if (this.service) return Promise.resolve(this.service.application.webUrl)
+    if (this.service) return Promise.resolve()
     this.starting ??= this.start().finally(() => {
       this.starting = undefined
     })
     return this.starting
   }
 
-  private async start(): Promise<string> {
+  private async start(): Promise<void> {
     const { startDaemon } = await import(pathToFileURL(this.modulePath).href) as { startDaemon: typeof StartDaemon }
     if (this.closing) throw new Error("NewsNext is closing")
     this.service = await startDaemon({ ...this.config, frontendOrigin: this.frontendOrigin, desktopToken: this.token, onStop: () => pauseDesktop(this.config.root) })
@@ -61,10 +61,9 @@ export class DesktopDaemon {
       await this.service.close()
       throw new Error("NewsNext is closing")
     }
-    return this.service.application.webUrl
   }
 
-  restart(): Promise<string> {
+  restart(): Promise<void> {
     if (this.closing) return Promise.reject(new Error("NewsNext is closing"))
     this.restarting ??= (async () => {
       await this.starting

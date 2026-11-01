@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
-	"newsnext/desktop/internal/protocol"
+	"newsnext/desktop/src/internal/protocol"
 	"os"
 	"path/filepath"
 	"testing"
