@@ -7,18 +7,16 @@ const MAX_IMAGE_BYTES = 2000000
 const MAX_IMAGE_SCALE = 2
 const TARGET_CONTENT_RATIO = 14 / 16
 const FEED_CACHE_LIMIT = 64
-const feedScaleCache = new LRUCache<string, {
-  scale: number | undefined
-}, string>({
+const feedScaleCache = new LRUCache<string, number, string>({
   max: FEED_CACHE_LIMIT,
   // Eviction drops reuse, but callers already analyzing an image can still finish.
   ignoreFetchAbort: true,
-  fetchMethod: async (_key, _previous, options) => ({ scale: await analyzeFeedImage(options.context) }),
+  fetchMethod: (_key, _previous, options) => analyzeFeedImage(options.context),
 })
-export function getSemanticImageScale(src: string, feedKey: string): Promise<number | undefined> {
-  return feedScaleCache.forceFetch(feedKey, { context: src }).then(result => result.scale)
+export function getSemanticImageScale(src: string, feedKey: string): Promise<number> {
+  return feedScaleCache.forceFetch(feedKey, { context: src })
 }
-async function analyzeFeedImage(src: string): Promise<number | undefined> {
+async function analyzeFeedImage(src: string): Promise<number> {
   const bitmap = await loadBitmap(src)
   try {
     const canvas = document.createElement("canvas")
@@ -29,10 +27,7 @@ async function analyzeFeedImage(src: string): Promise<number | undefined> {
       throw new Error("Canvas 2D context is unavailable")
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
     const inset = findSymmetricVerticalInset(context.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height)
-    if (!inset)
-      return undefined
-    const scale = calculateSymmetricImageScale(inset, canvas.height)
-    return scale > 1 ? scale : undefined
+    return inset === undefined ? 1 : calculateSymmetricImageScale(inset, canvas.height)
   } finally {
     bitmap.close()
   }

@@ -40,9 +40,19 @@ Tailwind utilities. Values here are normative; code comments point back here.
   intrinsic content width. Reserve fixed square slots for inline icons and marks
   before requests start; contain each image within its slot without changing its
   aspect ratio. Loading, success and failure keep the same inline geometry.
-  Short titles and marks must not wrap while row space is available.
+  Short titles and marks must not wrap while row space is available. Apply the
+  title typography to the summary container and cap it at three of its own line
+  heights as well as line clamping, so virtual rows stay bounded during card motion.
+  Keep the legacy line clamp in an inner box. WebKit uses its inline form to keep
+  short-summary baselines stable; other engines retain the block form to avoid
+  adding a baseline gap below short summaries.
 - Mark size calibration reads image pixels through the daemon image proxy so
-  transparent padding can be measured under the app's CSP and across origins.
+  transparent padding can be measured under the app's CSP and across origins. Keep
+  marks hidden in their reserved slots until calibration settles, then reveal them
+  at their final scale; a failed analysis uses the original size. One provider per
+  Feed owns calibration and shares it with list items and previews.
+- Virtual row gaps depend on the item index, never on which row is currently the
+  last mounted child.
 - Daemon image requests do not require extension request rules. Compatible
   domain-scoped image header overrides remain optional for protected images.
 - Prefer CSS transitions/keyframes or WAAPI for independently timed UI motion.

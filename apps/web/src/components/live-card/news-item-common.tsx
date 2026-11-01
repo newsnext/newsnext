@@ -4,13 +4,13 @@ import type { NewsItem } from "@/typings/feed"
 import { HoverCard as Popover, HoverCardContent as PopoverContent, HoverCardTrigger as PopoverTrigger } from "@newsnext/ui/components/hover-card"
 import { overlayScrollbarsRef } from "@newsnext/ui/hooks/use-overlay-scrollbars"
 import { cn } from "@newsnext/ui/lib/utils"
-import { createEffect, createMemo, createSignal, deep, onSettled, untrack, useContext } from "solid-js"
+import { createEffect, createMemo, createSignal, deep, onSettled, untrack } from "solid-js"
 import { useI18n } from "@/hooks/use-i18n"
 import { RelativeTime } from "@/hooks/useRelativeTime"
 import { createCardPresentation } from "@/lib/card-presentation"
 import { fetchRankingHistory } from "@/lib/ranking-history"
 import { shortcutSettings as storeShortcutSettings } from "@/store/settings"
-import { LiveCardIdentityContext } from "./live-card-identity-context"
+import { useLiveCardIdentity } from "./live-card-identity-context"
 import { animateNewsItemReturn } from "./news-item-animation"
 import { NewsItemAnnotation, SemanticImage } from "./news-item-annotation"
 import { NewsItemPreview, NewsItemPreviewDialog } from "./news-item-preview"
@@ -20,7 +20,6 @@ interface NewsItemLinkProps {
   class?: string
   children: JSX.Element
   annotationSuffix?: JSX.Element
-  markScale?: number
   previewItems?: NewsItem[]
   previewIndex?: number
   showPreviewTime?: boolean
@@ -155,7 +154,6 @@ export function NewsItemLink(props: NewsItemLinkProps): JSX.Element {
               entranceAnimationsRef.current = animateNewsItemReturn(content, origin)
           }}
           annotationSuffix={activeAnnotationSuffix()}
-          markScale={props.markScale}
           onPreviousItem={canNavigateItems() && activePreviewIndex() > 0
             ? () => navigateToItem(activePreviewIndex() - 1)
             : undefined}
@@ -169,20 +167,21 @@ export function NewsItemLink(props: NewsItemLinkProps): JSX.Element {
 }
 interface NewsItemSummaryProps {
   item: NewsItem
-  class?: string
   annotationSuffix?: JSX.Element
-  markScale?: number
 }
 export function NewsItemSummary(props: NewsItemSummaryProps) {
-  const identity = useContext(LiveCardIdentityContext)
-  const presentation = createMemo(() => createCardPresentation({ item: props.item, card: identity ?? { title: [] } }))
+  const identity = useLiveCardIdentity()
+  const presentation = createMemo(() => createCardPresentation({ item: props.item, card: identity }))
   return (
-    <span data-news-item-content class={cn("min-w-0 flex-1 leading-none line-clamp-3", props.class)}>
-      {presentation().icon && (<SemanticImage picture={presentation().icon!} class="mr-1 rounded" />)}
-      <span data-news-item-title class="mr-1 text-base align-middle">
-        {presentation().title}
+    <span data-news-item-content class="min-w-0 flex-1 overflow-hidden text-base max-h-[3lh]">
+      {/* WebKit needs the inline form for stable baselines; Chromium keeps the block form. */}
+      <span class="w-full line-clamp-3 max-h-[3lh] supports-[font:-apple-system-body]:[display:-webkit-inline-box]">
+        {presentation().icon && (<SemanticImage picture={presentation().icon!} class="mr-1 rounded" />)}
+        <span data-news-item-title class="mr-1">
+          {presentation().title}
+        </span>
+        <NewsItemAnnotation mark={presentation().mark} stats={presentation().stats} annotation={presentation().annotation} annotationSuffix={props.annotationSuffix} />
       </span>
-      <NewsItemAnnotation mark={presentation().mark} stats={presentation().stats} annotation={presentation().annotation} annotationSuffix={props.annotationSuffix} markScale={props.markScale} />
     </span>
   )
 }

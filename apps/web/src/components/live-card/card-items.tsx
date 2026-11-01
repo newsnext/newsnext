@@ -10,7 +10,6 @@ import { UnorderedList } from "./unordered-list"
 interface LiveCardItemsProps {
   items: NewsItem[]
   rankingHistory?: RankingHistoryFeed
-  markScale?: number
   presentationType?: LiveCardViewModel["metadata"]["type"]
   scrollElement: HTMLDivElement | null
 }

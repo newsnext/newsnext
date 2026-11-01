@@ -8,11 +8,11 @@ import { CardShell } from "@/components/card-shell"
 import { CardHeader, CardHeaderActionButton } from "@/components/card-shell/card-header"
 import { CardContentBackground } from "@/components/card-shell/card-refresh"
 import { useFeedIcon } from "@/hooks/use-feed-icon"
-import { useFeedMarkScales } from "@/hooks/use-feed-mark-scales"
 import { useI18n } from "@/hooks/use-i18n"
 import { PhInfoDuotone } from "../icons/ph"
 import { FeedErrorState, FeedLoginState, FeedStatusMessage, FeedStatusPattern } from "./card-feed-state"
 import { LiveCardItems } from "./card-items"
+import { FeedMarkScaleProvider } from "./feed-mark-scale"
 import { LiveCardIdentityContext } from "./live-card-identity-context"
 
 interface LiveCardFrontProps {
@@ -33,7 +33,6 @@ interface LiveCardFrontContentProps {
   canRefresh: boolean
   items: NewsItem[]
   rankingHistory?: LiveCardFrontProps["rankingHistory"]
-  markScale?: number
   sourceTitle: string
   presentationType?: LiveCardViewModel["metadata"]["type"]
   scrollElement: HTMLDivElement | null
@@ -43,7 +42,7 @@ interface LiveCardFrontContentProps {
   onRefresh: () => void
 }
 function LiveCardFrontContent(props: LiveCardFrontContentProps) {
-  return <>{!props.items.length && props.feedRecovery ? <div class="flex min-h-56 items-center justify-center px-4">{props.feedRecovery}</div> : <>{!props.items.length && props.feedLoginUrl ? (<FeedLoginState sourceTitle={props.sourceTitle} loginUrl={props.feedLoginUrl} />) : <>{!props.items.length && props.feedErrorMessage ? (<FeedErrorState onRefresh={props.onRefresh} disabled={!props.canRefresh} />) : (<LiveCardItems items={props.items} rankingHistory={props.rankingHistory} markScale={props.markScale} presentationType={props.presentationType} scrollElement={props.scrollElement} />)}</>}</>}</>
+  return <>{!props.items.length && props.feedRecovery ? <div class="flex min-h-56 items-center justify-center px-4">{props.feedRecovery}</div> : <>{!props.items.length && props.feedLoginUrl ? (<FeedLoginState sourceTitle={props.sourceTitle} loginUrl={props.feedLoginUrl} />) : <>{!props.items.length && props.feedErrorMessage ? (<FeedErrorState onRefresh={props.onRefresh} disabled={!props.canRefresh} />) : (<LiveCardItems items={props.items} rankingHistory={props.rankingHistory} presentationType={props.presentationType} scrollElement={props.scrollElement} />)}</>}</>}</>
 }
 export function LiveCardFront(props: LiveCardFrontProps) {
   const i18n = useI18n()
@@ -63,9 +62,6 @@ export function LiveCardFront(props: LiveCardFrontProps) {
     return feed().source.color
   } }
   const [scrollElement, setScrollElement] = createSignal<HTMLDivElement | null>(null)
-  const markScaleGroups = createMemo(() => [{ items: props.items, feedKey: props.feed.id }])
-  const markScales = useFeedMarkScales(() => markScaleGroups())
-  const markScale = createMemo(() => markScales().get(props.feed.id))
   const feedStatusMessage = createMemo(() => props.feedLoginUrl
     ? i18n.t("logInToContinue", { source: feed().source.title })
     : props.feedErrorMessage)
@@ -97,7 +93,9 @@ export function LiveCardFront(props: LiveCardFrontProps) {
           {/* Saved content is ready to read immediately; Board entrance owns its animation. */}
           <div aria-busy={props.isContentFetching ? "true" : "false"} class="min-h-full">
             <LiveCardIdentityContext value={identity}>
-              <LiveCardFrontContent items={props.items} rankingHistory={props.rankingHistory} markScale={markScale()} sourceTitle={feed().source.title} presentationType={props.feed.metadata.type} scrollElement={scrollElement()} feedErrorMessage={props.feedErrorMessage} feedLoginUrl={props.feedLoginUrl} feedRecovery={props.feedRecovery} onRefresh={props.onRefresh} canRefresh={props.canRefresh ?? true} />
+              <FeedMarkScaleProvider items={props.items} feedKey={props.feed.id}>
+                <LiveCardFrontContent items={props.items} rankingHistory={props.rankingHistory} sourceTitle={feed().source.title} presentationType={props.feed.metadata.type} scrollElement={scrollElement()} feedErrorMessage={props.feedErrorMessage} feedLoginUrl={props.feedLoginUrl} feedRecovery={props.feedRecovery} onRefresh={props.onRefresh} canRefresh={props.canRefresh ?? true} />
+              </FeedMarkScaleProvider>
             </LiveCardIdentityContext>
           </div>
         </div>

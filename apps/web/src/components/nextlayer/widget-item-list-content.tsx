@@ -4,8 +4,8 @@ import type { InsightView } from "./catalog/insight-manifest"
 import { createMemo, createSignal } from "solid-js"
 import { FeedErrorState } from "@/components/live-card/card-feed-state"
 import { LiveCardItems } from "@/components/live-card/card-items"
+import { FeedMarkScaleProvider } from "@/components/live-card/feed-mark-scale"
 import { LiveCardIdentityContext } from "@/components/live-card/live-card-identity-context"
-import { useFeedMarkScales } from "@/hooks/use-feed-mark-scales"
 import { parseWidgetItems } from "./data/widget-items"
 
 interface WidgetItemListContentProps {
@@ -39,14 +39,13 @@ export function WidgetItemListContent(props: WidgetItemListContentProps): JSX.El
   }, get color() {
     return props.color
   } }
-  const groups = createMemo(() => [{ items: result().items, feedKey: props.ui.query }])
-  const markScales = useFeedMarkScales(() => groups())
-  const markScale = createMemo(() => markScales().get(props.ui.query))
   return (
     <div ref={setScrollElement} class="relative size-full overflow-y-auto px-2 py-2" onPointerDown={event => event.stopPropagation()}>
       <LiveCardIdentityContext value={identity}>
         {!props.loading && result().error && result().items.length === 0 && <FeedErrorState onRefresh={props.onRefresh} />}
-        <LiveCardItems items={result().items} presentationType={props.ui.presentation} scrollElement={scrollElement()} markScale={markScale()} />
+        <FeedMarkScaleProvider items={result().items} feedKey={props.ui.query}>
+          <LiveCardItems items={result().items} presentationType={props.ui.presentation} scrollElement={scrollElement()} />
+        </FeedMarkScaleProvider>
       </LiveCardIdentityContext>
     </div>
   )

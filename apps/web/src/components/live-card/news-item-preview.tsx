@@ -201,7 +201,6 @@ interface NewsItemPreviewDialogProps {
   onIndexChange: (index: number) => void
   onClose: (origin: DOMRect | undefined) => void
   annotationSuffix?: JSX.Element
-  markScale?: number
   onPreviousItem?: () => void
   onNextItem?: () => void
 }
@@ -292,7 +291,7 @@ export function NewsItemPreviewDialog(props: NewsItemPreviewDialogProps): JSX.El
               </div>
             </article>
             <footer class="flex min-h-16 shrink-0 items-center justify-between gap-4 border-t border-border/60 py-4 pr-4 pl-6">
-              <NewsItemAnnotation mark={presentation().mark} stats={presentation().stats} annotation={presentation().annotation} icon={presentation().icon} annotationSuffix={props.annotationSuffix} markScale={props.markScale} truncate={false} size="large" class="min-w-0 flex-1 flex-wrap gap-2 text-foreground" />
+              <NewsItemAnnotation mark={presentation().mark} stats={presentation().stats} annotation={presentation().annotation} icon={presentation().icon} annotationSuffix={props.annotationSuffix} truncate={false} size="large" class="min-w-0 flex-1 flex-wrap gap-2 text-foreground" />
               <div class="ml-auto flex shrink-0 items-center gap-1">
                 {(props.onPreviousItem || props.onNextItem) && (
                   <>

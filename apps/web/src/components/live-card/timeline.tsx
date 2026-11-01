@@ -9,7 +9,6 @@ import { TimelineRail } from "./timeline-rail"
 
 interface Props {
   items: NewsItem[]
-  markScale?: number
   scrollElement: HTMLDivElement | null
   times: readonly number[]
 }
@@ -25,7 +24,7 @@ export function Timeline(props: Props) {
     return (
       <div class={cn("relative min-w-0 pb-2", index() === props.items.length - 1 && "pb-0")}>
         <TimelineRail gradientId={gradientId} index={index()} showLabel={showTimeLabel()} />
-        <NewsItemLink item={item()} markScale={props.markScale} previewItems={props.items} previewIndex={index()} class="flex min-w-0 rounded-xl transition-colors outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-theme-400">
+        <NewsItemLink item={item()} previewItems={props.items} previewIndex={index()} class="flex min-w-0 rounded-xl transition-colors outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-theme-400">
           <div class="w-5 shrink-0" aria-hidden="true" />
           <div class="min-w-0 flex flex-1 flex-col">
             {showTimeLabel() && (
@@ -35,7 +34,7 @@ export function Timeline(props: Props) {
                 </span>
               </div>
             )}
-            <NewsItemSummary item={item()} markScale={props.markScale} />
+            <NewsItemSummary item={item()} />
           </div>
         </NewsItemLink>
       </div>

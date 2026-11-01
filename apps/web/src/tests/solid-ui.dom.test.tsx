@@ -18,12 +18,13 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { CardHeader } from "@/components/card-shell/card-header"
 import { ParamField } from "@/components/card-shell/settings/param-field"
 import { ParameterSettings } from "@/components/card-shell/settings/parameter-settings"
+import { FeedMarkScaleProvider } from "@/components/live-card/feed-mark-scale"
 import { LiveCardIdentityContext } from "@/components/live-card/live-card-identity-context"
+import { NewsItemAnnotation } from "@/components/live-card/news-item-annotation"
 import { NewsItemPreviewDialog } from "@/components/live-card/news-item-preview"
 import { RankingHistory } from "@/components/live-card/ranking-history"
 import { SettingsModal } from "@/components/settings"
 import { SettingsModalShell } from "@/components/settings/modal-shell"
-import { useFeedMarkScales } from "@/hooks/use-feed-mark-scales"
 import { useFeedParams } from "@/hooks/use-feed-params"
 import { useHotkeys } from "@/hooks/use-hotkeys"
 import { useI18n } from "@/hooks/use-i18n"
@@ -82,15 +83,19 @@ describe("solid presentation contracts", () => {
   })
   it("uses the current preview navigation callback after the previous button becomes enabled", async () => {
     const [index, setIndex] = createSignal(0)
-    const items = [{ url: "https://example.com/first", title: ["First"] }, { url: "https://example.com/second", title: ["Second"] }]
+    const items = [{ url: "https://example.com/first", title: ["First"], mark: { src: "https://example.com/mark.png" } }, { url: "https://example.com/second", title: ["Second"] }]
     mount(() => (
       <Context>
         <LiveCardIdentityContext value={{ title: ["Feed"], color: "red" }}>
-          <NewsItemPreviewDialog open item={items[index()]!} index={0} onIndexChange={() => {}} onClose={() => {}} onPreviousItem={index() > 0 ? () => setIndex(value => value - 1) : undefined} onNextItem={index() < 1 ? () => setIndex(value => value + 1) : undefined} />
+          <FeedMarkScaleProvider items={items} feedKey="feed">
+            <NewsItemPreviewDialog open item={items[index()]!} index={0} onIndexChange={() => {}} onClose={() => {}} onPreviousItem={index() > 0 ? () => setIndex(value => value - 1) : undefined} onNextItem={index() < 1 ? () => setIndex(value => value + 1) : undefined} />
+          </FeedMarkScaleProvider>
         </LiveCardIdentityContext>
       </Context>
     ))
     await settle()
+    const mark = document.querySelector<HTMLImageElement>("[role=dialog] footer img")!
+    await vi.waitFor(() => expect(mark.style.transform).toBe("scale(1.25)"))
     const previous = document.querySelector<HTMLButtonElement>("button[aria-keyshortcuts=ArrowUp]")!
     const next = document.querySelector<HTMLButtonElement>("button[aria-keyshortcuts=ArrowDown]")!
     expect(previous.disabled).toBe(true)
@@ -627,27 +632,48 @@ describe("solid presentation contracts", () => {
     expect(image.style.visibility).toBe("")
   })
   it("reuses semantic mark calibration for fresh accessor arrays and recalibrates changed images", async () => {
+    vi.mocked(getSemanticImageScale).mockClear()
+    let finishCalibration: (scale: number) => void = () => {}
+    vi.mocked(getSemanticImageScale).mockImplementationOnce(() => new Promise((resolve) => {
+      finishCalibration = resolve
+    }))
     const [state, setState] = createStore({ items: [{ url: "https://example.com/a", title: ["Alpha"], mark: { src: "https://example.com/mark.png" } }] })
     function Scale() {
-      const scales = useFeedMarkScales(() => [{ feedKey: "feed", items: state.items }])
-      return <output>{scales().get("feed") ?? "pending"}</output>
+      return (
+        <FeedMarkScaleProvider items={[...state.items]} feedKey="feed">
+          <NewsItemAnnotation mark={state.items[0]!.mark} />
+        </FeedMarkScaleProvider>
+      )
     }
     const root = mount(() => <Scale />)
     await settle()
-    await vi.waitFor(() => expect(root.textContent).toBe("1.25"))
+    const image = root.querySelector("img")!
+    image.dispatchEvent(new Event("load"))
+    await settle()
+    expect(image.style.visibility).toBe("hidden")
+    finishCalibration(1.25)
+    await settle()
+    await vi.waitFor(() => expect(image.style.transform).toBe("scale(1.25)"))
+    expect(image.style.visibility).toBe("")
+    expect(image.style.transform).toBe("scale(1.25)")
     expect(getSemanticImageScale).toHaveBeenCalledTimes(1)
     setState((d) => {
       d.items[0]!.title = ["Changed"]
     })
     await settle()
-    expect(root.textContent).toBe("1.25")
+    expect(image.style.transform).toBe("scale(1.25)")
     expect(getSemanticImageScale).toHaveBeenCalledTimes(1)
+    vi.mocked(getSemanticImageScale).mockRejectedValueOnce(new Error("Unavailable"))
     setState((d) => {
       d.items[0]!.mark.src = "https://example.com/new.png"
     })
     await settle()
     await vi.waitFor(() => expect(getSemanticImageScale).toHaveBeenCalledTimes(2))
-    expect(root.textContent).toBe("1.25")
+    await vi.waitFor(() => expect(image.style.transform).toBe(""))
+    image.dispatchEvent(new Event("load"))
+    await settle()
+    expect(image.style.visibility).toBe("")
+    expect(image.style.transform).toBe("")
   })
   it("renders Markdown headings, lists and aligned tables without executable HTML or URL schemes", async () => {
     const root = mount(() => <Markdown markdown={"# Heading\n\nA &amp; B **bold** `&amp;`\n\n[Good](https://example.com) [Bad](javascript&#58;alert%281%29)\n\n<img src=x onerror=alert(1)>\n\n3. Ordered item\n\n- Unordered item\n\n|Name|Value|\n|:---|---:|\n|Row|1|"} />)

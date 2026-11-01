@@ -22,7 +22,7 @@ describe("semantic image normalization", () => {
     expect(findSymmetricVerticalInset(pixels, 2, 4)).toBe(0)
   })
 
-  it("reproduces the previous mark scale from its visible content height", () => {
+  it("calculates the mark scale from its visible content height", () => {
     expect(calculateSymmetricImageScale(15, 72)).toBe(1.5)
   })
 
@@ -72,8 +72,8 @@ describe("semantic image analysis cache", () => {
 
   it("caches successful analysis that needs no scaling", async () => {
     pixels.fill(0)
-    expect(await getSemanticImageScale("https://example.com/image.png", "feed")).toBeUndefined()
-    expect(await getSemanticImageScale("https://example.com/image.png", "feed")).toBeUndefined()
+    expect(await getSemanticImageScale("https://example.com/image.png", "feed")).toBe(1)
+    expect(await getSemanticImageScale("https://example.com/image.png", "feed")).toBe(1)
     expect(loadProxyImage).toHaveBeenCalledOnce()
   })
 

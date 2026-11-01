@@ -10,7 +10,6 @@ import { NewsItemLink, NewsItemSummary } from "./news-item-common"
 interface Props {
   items: NewsItem[]
   rankingHistory?: RankingHistoryFeed
-  markScale?: number
   scrollElement: HTMLDivElement | null
 }
 const RANK_CHANGE_VISIBLE_MS = 3000
@@ -70,15 +69,16 @@ export function Ranking(props: Props) {
       items={props.items}
       scrollElement={props.scrollElement}
       estimateSize={60}
-      itemClassName="pb-2 last:pb-0"
       renderItem={(item, index) => (
-        <NewsItemLink item={item()} markScale={props.markScale} previewItems={props.items} previewIndex={index()} rankingHistory={props.rankingHistory} class="relative flex items-center gap-2 rounded-xl transition-colors hover:bg-muted">
-          <span class="flex min-h-6 w-6 shrink-0 self-stretch items-center justify-center rounded-full bg-muted text-sm opacity-80">
-            {index() + 1}
-          </span>
-          <RankChangeBadge diff={rankChanges()[item().url]} />
-          <NewsItemSummary item={item()} markScale={props.markScale} />
-        </NewsItemLink>
+        <div class={cn("pb-2", index() === props.items.length - 1 && "pb-0")}>
+          <NewsItemLink item={item()} previewItems={props.items} previewIndex={index()} rankingHistory={props.rankingHistory} class="relative flex items-center gap-2 rounded-xl transition-colors hover:bg-muted">
+            <span class="flex min-h-6 w-6 shrink-0 self-stretch items-center justify-center rounded-full bg-muted text-sm opacity-80">
+              {index() + 1}
+            </span>
+            <RankChangeBadge diff={rankChanges()[item().url]} />
+            <NewsItemSummary item={item()} />
+          </NewsItemLink>
+        </div>
       )}
     />
   )
