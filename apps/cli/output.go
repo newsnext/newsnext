@@ -19,15 +19,47 @@ func terminalOutput(output io.Writer) bool {
 }
 
 func jsonOutput(args arguments, terminal bool) bool {
-	return args.Flags["json"] || args.Flags["pretty"] || (!terminal && args.Command != "status")
+	if !args.Structured {
+		return false
+	}
+	if args.Flags["pretty"] {
+		return true
+	}
+	if enabled, explicit := args.Flags["json"]; explicit {
+		return enabled
+	}
+	return !terminal && args.Command != "status"
+}
+
+// Eval owns its output, and hidden commands own their wire formats.
+func explicitJSON(args arguments) bool {
+	return args.Structured && (args.Flags["json"] || args.Flags["pretty"])
+}
+
+func printCommandError(output io.Writer, args arguments, err error) error {
+	if explicitJSON(args) {
+		return printJSON(output, map[string]any{"error": map[string]string{"message": err.Error()}}, args.Flags["pretty"])
+	}
+	_, writeError := fmt.Fprintf(output, "Error: %s\n", err)
+	return writeError
+}
+
+func printResult(output io.Writer, args arguments, config configuration, value any) error {
+	if jsonOutput(args, terminalOutput(output)) {
+		return printJSON(output, value, args.Flags["pretty"])
+	}
+	return printSummary(output, args.Command, value, config)
 }
 
 type statusReport struct {
-	PID               int            `json:"pid"`
-	Version           string         `json:"daemonVersion"`
-	WebURL            string         `json:"webUrl"`
-	LocalSources      map[string]any `json:"localSources"`
-	SelectedBrowserID *string        `json:"selectedBrowserId"`
+	PID         int    `json:"pid"`
+	Version     string `json:"daemonVersion"`
+	WebURL      string `json:"webUrl"`
+	SourceCount int    `json:"sourceCount"`
+	Paths       struct {
+		Config, Sources, Insights string
+	} `json:"paths"`
+	SelectedBrowserID *string `json:"selectedBrowserId"`
 	Browsers          []struct {
 		ID               string `json:"id"`
 		Browser          string `json:"browser"`
@@ -47,7 +79,7 @@ func statusSummary(output io.Writer, status statusReport, config configuration) 
 	if web == "" {
 		web = "Disabled"
 	}
-	fmt.Fprintf(output, "Web\t%s\nConfig\t%s\nSources\t%s (%d local)\nInsights\t%s\n", web, config.Root, config.Sources, len(status.LocalSources), config.Insights)
+	fmt.Fprintf(output, "Web\t%s\nConfig\t%s\nSources\t%s (%d local)\nInsights\t%s\n", web, status.Paths.Config, status.Paths.Sources, status.SourceCount, status.Paths.Insights)
 	connected := 0
 	for _, browser := range status.Browsers {
 		if browser.Connected {
@@ -220,7 +252,7 @@ func printSummary(output io.Writer, command string, value any, config configurat
 
 func commandError(err error, args arguments, config configuration) error {
 	command := "newsnext"
-	if config.Production {
+	if config.Production && !config.Build.Production {
 		command += " --production"
 	}
 	if unavailable(err) {

@@ -45,9 +45,9 @@ A Widget presents selected inputs or a saved derived result.
   daemon. Browser capabilities are required only for acquisition that uses them.
 
 Implementation and data-flow boundaries live in
-[Application Architecture](APPLICATION_ARCHITECTURE.md). API schemas and command
-syntax live in the SDK types and the
-[CLI command reference](../skills/newsnext-sdk/references/commands.md).
+[Application Architecture](APPLICATION_ARCHITECTURE.md). API schemas live in the
+SDK types; command syntax comes from `bun run cli --help` and
+`bun run cli <command> --help`.
 
 ## Implemented baseline and remaining gaps
 

@@ -53,9 +53,9 @@ try {
   })
   const [registrationCode, registrationOutput, registrationError] = await Promise.all([registration.exited, new Response(registration.stdout).text(), new Response(registration.stderr).text()])
   assert.equal(registrationCode, 0, registrationError)
-  const registered = JSON.parse(registrationOutput)
-  assert.equal(registered.launcher, join(await realpath(resources), "bin", basename(native)))
-  assert.equal(JSON.parse(await readFile(registered.manifests[0], "utf8")).path, registered.launcher)
+  assert.match(registrationOutput, /Registered browser bridge/)
+  const registered = JSON.parse(await readFile(join(registrationDirectory, `${appEnvironment(manifest.production).nativeHost}.json`), "utf8"))
+  assert.equal(registered.path, join(await realpath(resources), "bin", basename(native)))
   await assert.rejects(() => readFile(join(root, "runtime/native-host")), { code: "ENOENT" })
   const bridge = Bun.spawn([native, "chrome-extension://browser-supplied-origin/"], {
     env: { ...process.env, NEWSNEXT_CONFIG_DIR: join(root, "ignored-custom-config"), PATH: "/usr/bin:/bin" },
@@ -76,12 +76,12 @@ try {
     installed = join(directory, "newsnext")
     await symlink(executable, installed)
   }
-  const cli = Bun.spawn([installed, "--config-dir", root, "eval", "return 42"], { env: { ...process.env, PATH: "/usr/bin:/bin" }, stdout: "pipe", stderr: "pipe" })
+  const cli = Bun.spawn([installed, "eval", "return 42"], { env: { ...process.env, NEWSNEXT_CONFIG_DIR: root, PATH: "/usr/bin:/bin" }, stdout: "pipe", stderr: "pipe" })
   const [code, output, error] = await Promise.all([cli.exited, new Response(cli.stdout).text(), new Response(cli.stderr).text()])
   assert.equal(code, 0, error)
   assert.equal(JSON.parse(output), 42)
-  const sdk = Bun.spawn([installed, "--config-dir", root, "__sdk"], {
-    env: { ...process.env, PATH: "/usr/bin:/bin" },
+  const sdk = Bun.spawn([installed, "__sdk"], {
+    env: { ...process.env, NEWSNEXT_CONFIG_DIR: root, PATH: "/usr/bin:/bin" },
     stdin: new TextEncoder().encode(JSON.stringify({ version: 1, method: "history.query", query: { type: "datasets" }, timeoutMs: 5000 })),
     stdout: "pipe",
     stderr: "pipe",

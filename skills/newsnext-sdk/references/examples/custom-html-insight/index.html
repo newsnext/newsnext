@@ -4,16 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Example Custom HTML Widget</title>
-  <!-- The daemon injects its built-in stylesheet (/insights/newsnext.css) into
-       every served HTML document; it provides the NewsNext semantic tokens
-       (resolved through light-dark()) and the base document styles, so this
-       document only adds its own content styles. -->
+  <!-- NewsNext injects /insights/newsnext.css with semantic tokens and base styles. -->
   <style>
-    /* The host owns the shell, surface, and status layer, so this document only
-       styles its own content on top of the injected built-in stylesheet. */
-    /* The document never scrolls and never shows a scrollbar. It keeps its
-       natural height and reports it to the host, whose content panel owns the
-       scrolling state. */
     ol {
       display: flex;
       flex-direction: column;
@@ -59,14 +51,11 @@
       return value === undefined || value === null ? "" : String(value)
     }
 
-    // The host owns loading, empty, and error presentation. This view only reports
-    // its own status so the shell can draw it in the shared status layer.
     function reportStatus(message) {
       parent.postMessage({ type: "newsnext.widget.status", version: PROTOCOL_VERSION, message }, "*")
     }
 
-    // The host sizes the iframe to this height, so the document itself never
-    // scrolls; the content panel scrolls when the content is taller than the card.
+    // The host's content panel owns scrolling; the iframe reports natural height.
     function reportSize() {
       parent.postMessage({
         type: "newsnext.widget.size",
@@ -76,8 +65,6 @@
     }
 
     function render(payload) {
-      // Keep the shell empty until data is ready; the host owns loading and error
-      // presentation, so this view only draws data once it has arrived.
       if (payload.status !== "ready") {
         reportStatus(null)
         root.replaceChildren()

@@ -1,6 +1,3 @@
-// Static sample rows. The view contract (newsnext.widget.data / status / size
-// messages) is what this example demonstrates; the producer only supplies a
-// few fixed rows.
 export default function load() {
   return {
     observations: {

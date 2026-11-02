@@ -1,3 +1,4 @@
+import type { ActionDescriptor, ActionListOptions } from "@newsnext/sdk"
 import type { BrowserConnection, FeedMetadata, FeedRequestRule, InsightCatalogEntry, LiveCardReadResult, NewsItem } from "@newsnext/sdk/models"
 import type { FeedConfig, SourceConfig } from "@newsnext/sdk/source"
 import { createClient, NewsNextError } from "@newsnext/sdk"
@@ -32,6 +33,9 @@ const client = createClientWithTransport(async function* () {
 }, { timeoutMs: 1000 })
 const importOpml: (input: { xml: string }) => Promise<{ boardId: string }> = client.actions.board.importOpml
 const loadCard: (input: { cardId: string }) => Promise<LiveCardReadResult> = client.liveCards.data
+const actionFilter: ActionListOptions = { prefix: "board.", timeoutMs: 1000 }
+const filteredActions: Promise<ActionDescriptor[]> = client.actions.list(actionFilter)
+const configDirectory: Promise<string> = client.status().then(status => status.paths.config)
 const digest: string = md5("newsnext")
 const cli = createClient({ command: ["bun", "newsnext"], cwd: "/tmp" })
 const error = new NewsNextError("FEED_LOGIN_REQUIRED", "Sign in", { loginUrl: "https://example.com/login" })
@@ -39,4 +43,4 @@ const loginUrl: string | undefined = error.loginUrl
 // @ts-expect-error Custom transports must not accept subprocess configuration.
 createClientWithTransport(async function* () {}, { command: ["newsnext"] })
 const exportedModels = null as unknown as [BrowserConnection, InsightCatalogEntry, NewsItem, FeedMetadata, FeedRequestRule]
-void [inheritedSource, conflictingRequest, metadata, song, jsonFeed, source, client, cli, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceSchema, parseHtml, digest, importOpml, loadCard, groupCount]
+void [inheritedSource, conflictingRequest, metadata, song, jsonFeed, source, client, cli, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceSchema, parseHtml, digest, importOpml, loadCard, filteredActions, configDirectory, groupCount]

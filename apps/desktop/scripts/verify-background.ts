@@ -34,8 +34,8 @@ export async function verifyBackground(app: string, production = false): Promise
       })
     }
     for (let index = 0; index < 2; index++) {
-      hosts.push(Bun.spawn([entrypoint, "native-host", "--db", database, "--config-dir", root, "--ipc-name", name, ...(production ? ["--production"] : [])], {
-        env: { ...process.env, PATH: "/usr/bin:/bin", NEWSNEXT_WEB_HOST: "127.0.0.1", NEWSNEXT_WEB_PORT: "0" },
+      hosts.push(Bun.spawn([entrypoint, "native-host"], {
+        env: { ...process.env, NEWSNEXT_CONFIG_DIR: root, PATH: "/usr/bin:/bin", NEWSNEXT_WEB_HOST: "127.0.0.1", NEWSNEXT_WEB_PORT: "0" },
         stdin: "pipe",
         stdout: "pipe",
         stderr: "pipe",
@@ -79,10 +79,11 @@ export async function verifyBackground(app: string, production = false): Promise
     assert.equal(status.pid, state.daemonPid, "The daemon must be the supervised Bun child")
     assert.notEqual(status.pid, state.pid)
     assert.equal(status.browsers.length, 2, "Both browser connections must share the same daemon")
-    const restarting = Bun.spawn([entrypoint, "restart", "--db", database, "--config-dir", root, "--ipc-name", name, ...(production ? ["--production"] : [])], { stdout: "pipe", stderr: "pipe" })
+    const restarting = Bun.spawn([entrypoint, "restart"], { env: { ...process.env, NEWSNEXT_CONFIG_DIR: root }, stdout: "pipe", stderr: "pipe" })
     const [code, stdout, stderr] = await Promise.all([restarting.exited, new Response(restarting.stdout).text(), new Response(restarting.stderr).text()])
     assert.equal(code, 0, stderr)
-    assert.notEqual(JSON.parse(stdout).pid, state.daemonPid, "CLI restart must replace the Bun child")
+    assert.match(stdout, /NewsNext Server is running/)
+    assert.notEqual((await rpcCall(endpoint, "status") as { pid: number }).pid, state.daemonPid, "CLI restart must replace the Bun child")
     const again = await rpcCall(desktopEndpoint(endpoint), "background") as Status
     assert.equal(again.pid, state.pid)
     assert.equal(again.windowVisible, false)
@@ -114,11 +115,11 @@ export async function verifyBackground(app: string, production = false): Promise
     }
     assert.ok(stopped, "Desktop and menu bar must exit after the daemon stops")
     desktopPid = undefined
-    const paused = Bun.spawn([entrypoint, "eval", "return 42", "--db", database, "--config-dir", root, "--ipc-name", name, ...(production ? ["--production"] : [])], { stdout: "pipe", stderr: "pipe" })
+    const paused = Bun.spawn([entrypoint, "eval", "return 42"], { env: { ...process.env, NEWSNEXT_CONFIG_DIR: root }, stdout: "pipe", stderr: "pipe" })
     assert.notEqual(await paused.exited, 0)
     assert.match(await new Response(paused.stderr).text(), /NewsNext was stopped/)
     await assert.rejects(() => rpcCall(endpoint, "status", {}, 500))
-    const starting = Bun.spawn([entrypoint, "start", "--db", database, "--config-dir", root, "--ipc-name", name, ...(production ? ["--production"] : [])], { stdout: "pipe", stderr: "pipe" })
+    const starting = Bun.spawn([entrypoint, "start"], { env: { ...process.env, NEWSNEXT_CONFIG_DIR: root }, stdout: "pipe", stderr: "pipe" })
     const [startCode, , startError] = await Promise.all([starting.exited, new Response(starting.stdout).text(), new Response(starting.stderr).text()])
     assert.equal(startCode, 0, startError)
     desktopPid = (await rpcCall(desktopEndpoint(endpoint), "status") as Status).pid
@@ -145,7 +146,7 @@ export async function verifyBackground(app: string, production = false): Promise
       await Bun.sleep(50)
     }
     desktopPid = undefined
-    const recover = Bun.spawn([entrypoint, "eval", "return 42", "--db", database, "--config-dir", root, "--ipc-name", name, ...(production ? ["--production"] : [])], { stdout: "pipe", stderr: "pipe" })
+    const recover = Bun.spawn([entrypoint, "eval", "return 42"], { env: { ...process.env, NEWSNEXT_CONFIG_DIR: root }, stdout: "pipe", stderr: "pipe" })
     assert.equal(await recover.exited, 0, await new Response(recover.stderr).text())
     const recovered = await rpcCall(desktopEndpoint(endpoint), "status") as Status
     desktopPid = recovered.pid

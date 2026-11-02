@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -154,6 +155,24 @@ func TestConcurrentDesktopLaunch(t *testing.T) {
 	marker, err := os.ReadFile(filepath.Join(root, "launched"))
 	if err != nil || string(marker) != fmt.Sprint(status.PID) {
 		t.Fatal("launch ownership did not match", err)
+	}
+	for _, command := range []string{"start", "restart", "install-native-host", "stop", "stop"} {
+		argv := []string{command}
+		if command == "install-native-host" {
+			argv = append(argv, "--current-dir", "chromium-based")
+		}
+		args, err := parseArguments(argv)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var output, diagnostics bytes.Buffer
+		code, err := run(ctx, args, c, strings.NewReader(""), &output, &diagnostics)
+		if err != nil || code != 0 || diagnostics.Len() != 0 || output.Len() == 0 || json.Valid(output.Bytes()) || output.Len() > 4096 {
+			t.Fatalf("%s output: code=%d stdout=%s stderr=%s error=%v", command, code, &output, &diagnostics, err)
+		}
+		if command == "stop" && !strings.Contains(output.String(), "NewsNext Server is stopped") {
+			t.Fatalf("inconsistent stop result: %s", &output)
+		}
 	}
 }
 func TestPausedAppDoesNotLaunch(t *testing.T) {

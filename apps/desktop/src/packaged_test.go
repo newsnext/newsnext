@@ -22,10 +22,13 @@ func TestPackagedBackendRecovery(t *testing.T) {
 	if resources == "" {
 		t.Skip("requires the isolated desktop verification bundle")
 	}
-	root, endpoint := t.TempDir(), testDesktopEndpoint()
+	root := t.TempDir()
 	t.Setenv("NEWSNEXT_CONFIG_DIR", root)
 	t.Setenv("NEWSNEXT_DESKTOP_DATABASE", filepath.Join(root, "newsnext.history.db"))
-	t.Setenv("NEWSNEXT_DESKTOP_ENDPOINT", endpoint)
+	t.Setenv("NEWSNEXT_DESKTOP_ENDPOINT", "")
+	if err := os.Unsetenv("NEWSNEXT_DESKTOP_ENDPOINT"); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("NEWSNEXT_WEB_PORT", "0")
 	t.Setenv("NEWSNEXT_WEB_HOST", "127.0.0.1")
 	instance, err := claimDesktop(root)
@@ -45,6 +48,8 @@ func TestPackagedBackendRecovery(t *testing.T) {
 	})
 	appMain(a.startBackend)
 	waitBackendState(t, a, "ready")
+	var endpoint string
+	appMain(func() { endpoint = a.connection.Endpoint })
 	contender, err := claimDesktop(root)
 	if err != nil {
 		t.Fatal(err)
@@ -71,28 +76,31 @@ func TestPackagedBackendRecovery(t *testing.T) {
 	}
 	var previous protocol.Connection
 	appMain(func() { previous, previousProcess = a.connection, a.backend })
-	name := strings.TrimPrefix(strings.TrimPrefix(endpoint, "/tmp/"), `\\.\pipe\`)
 	executable := "newsnext"
 	if runtime.GOOS == "windows" {
 		executable += ".exe"
 	}
-	cli := func(command string) []byte {
+	cli := func(args ...string) []byte {
 		t.Helper()
 		request, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		child := exec.CommandContext(request, filepath.Join(resources, "bin", executable), command, "--config-dir", root, "--ipc-name", name)
+		child := exec.CommandContext(request, filepath.Join(resources, "bin", executable), args...)
 		output, err := child.CombinedOutput()
 		if err != nil {
-			t.Fatalf("packaged CLI %s failed: %s, %v", command, output, err)
+			t.Fatalf("packaged CLI %v failed: %s, %v", args, output, err)
 		}
 		return output
 	}
 	output := cli("restart")
+	if !strings.Contains(string(output), "NewsNext Server is running") {
+		t.Fatalf("CLI restart did not report success: %s", output)
+	}
 	var daemon struct {
 		PID int `json:"pid"`
 	}
-	if json.Unmarshal(output, &daemon) != nil || daemon.PID == previous.PID {
-		t.Fatalf("CLI did not replace the healthy child: %s", output)
+	status := cli("status", "--json")
+	if json.Unmarshal(status, &daemon) != nil || daemon.PID == previous.PID {
+		t.Fatalf("CLI did not replace the healthy child: %s", status)
 	}
 	appMain(func() {
 		if a.connection.Token == previous.Token || a.connection.PID != daemon.PID {
@@ -104,9 +112,10 @@ func TestPackagedBackendRecovery(t *testing.T) {
 		t.Fatal("healthy CLI restart did not drain the old process")
 	}
 	crashBackend(t, a)
-	output = cli("restart")
-	if json.Unmarshal(output, &daemon) != nil || daemon.PID == previous.PID {
-		t.Fatalf("CLI did not recover the failed child: %s", output)
+	cli("restart")
+	status = cli("status", "--json")
+	if json.Unmarshal(status, &daemon) != nil || daemon.PID == previous.PID {
+		t.Fatalf("CLI did not recover the failed child: %s", status)
 	}
 	var current protocol.Connection
 	appMain(func() { current = a.connection })
@@ -135,10 +144,7 @@ func TestPackagedBackendRecovery(t *testing.T) {
 	}
 	crashBackend(t, a)
 	output = cli("stop")
-	var stopped struct {
-		Stopped bool `json:"stopped"`
-	}
-	if json.Unmarshal(output, &stopped) != nil || !stopped.Stopped {
+	if !strings.Contains(string(output), "NewsNext Server is stopped") {
 		t.Fatalf("CLI did not stop a failed native owner: %s", output)
 	}
 	if _, err := os.Stat(desktopPausePath(root)); err != nil {

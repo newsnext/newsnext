@@ -36,36 +36,40 @@ func main() {
 		os.Exit(1)
 	}
 	if args.Version {
-		fmt.Fprintln(os.Stdout, contracts.Data.Version)
+		if _, err := fmt.Fprintln(os.Stdout, contracts.Data.Version); err != nil {
+			_ = printCommandError(os.Stderr, args, err)
+			os.Exit(1)
+		}
 		return
 	}
 	if args.Help != "" {
 		fmt.Fprint(os.Stdout, args.Help)
 		return
 	}
-	if args.Command == "skill" || args.Command == "install-skill" {
-		if err := runSkillCommand(args, os.Stdout); err != nil {
-			fmt.Fprintf(os.Stderr, "Error: %s\n", err)
+	if args.Command == "install-skill" {
+		if err := runInstallSkillCommand(args, os.Stdout); err != nil {
+			_ = printCommandError(os.Stderr, args, err)
 			os.Exit(1)
 		}
 		return
 	}
 	config, err := application(args, "")
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error: %s\n", err)
+		_ = printCommandError(os.Stderr, args, err)
 		os.Exit(1)
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	code, err := run(ctx, args, config, os.Stdin, os.Stdout, os.Stderr)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error: %s\n", commandError(err, args, config))
+		_ = printCommandError(os.Stderr, args, commandError(err, args, config))
 		code = 1
 	}
 	if code != 0 {
 		os.Exit(code)
 	}
 }
+
 func limitedInput(input io.Reader, limit int) ([]byte, error) {
 	data, err := io.ReadAll(io.LimitReader(input, int64(limit+1)))
 	if len(data) > limit {
@@ -103,7 +107,7 @@ func run(parent context.Context, a arguments, c configuration, input io.Reader, 
 		return 0, nativeHost(parent, c, input, output)
 	}
 	if a.Command == "log" {
-		return 0, followLogs(parent, c, a.Timeout, output)
+		return 0, runLogs(parent, a, c, output)
 	}
 	if a.Command == "__sdk" {
 		return 0, sdkRequest(parent, a, c, input, output)
@@ -111,10 +115,7 @@ func run(parent context.Context, a arguments, c configuration, input io.Reader, 
 	ctx, cancel := context.WithTimeout(parent, a.Timeout)
 	defer cancel()
 	print := func(value any) error {
-		if jsonOutput(a, terminalOutput(output)) {
-			return printJSON(output, value, a.Flags["pretty"])
-		}
-		return printSummary(output, a.Command, value, c)
+		return printResult(output, a, c, value)
 	}
 	switch a.Command {
 	case "start":
@@ -148,7 +149,7 @@ func run(parent context.Context, a arguments, c configuration, input io.Reader, 
 			for {
 				peer, err := dial(ctx, c.Endpoint+".desktop")
 				if unavailable(err) {
-					return 0, print(map[string]any{"stopped": true})
+					return 0, print(nil)
 				}
 				if err != nil {
 					return 0, err

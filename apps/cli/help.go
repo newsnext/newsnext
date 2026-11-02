@@ -11,6 +11,11 @@ import (
 )
 
 func cliCommand() *cobra.Command {
+	_, manifest := executableBundle()
+	return commandTree(!manifest.Production)
+}
+
+func commandTree(development bool) *cobra.Command {
 	root := &cobra.Command{
 		Use: "newsnext", Short: "Manage NewsNext",
 		Example:       "newsnext install-skill\nnewsnext status\nnewsnext eval 'return await client.actions.board.list()'",
@@ -19,10 +24,12 @@ func cliCommand() *cobra.Command {
 		CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true},
 	}
 	flags := root.PersistentFlags()
-	flags.Bool("production", false, "Use production settings")
-	flags.String("config-dir", "", "Configuration directory `path`")
-	flags.String("db", "", "Database `path`")
-	flags.String("ipc-name", "", "IPC endpoint `name`")
+	if development {
+		flags.Bool("production", false, "Use production settings")
+		flags.String("config-dir", "", "Configuration directory `path`")
+		flags.String("db", "", "Database `path`")
+		flags.String("ipc-name", "", "IPC endpoint `name`")
+	}
 	flags.BoolP("version", "v", false, "Show version")
 	resultFlags(root, true, true, true)
 
@@ -31,7 +38,6 @@ func cliCommand() *cobra.Command {
 		parent.AddCommand(command)
 		return command
 	}
-	add(root, "skill [reference]", "Read the agent guide", "", "newsnext skill\nnewsnext skill references/sdk.md", cobra.MaximumNArgs(1))
 	installSkill := add(root, "install-skill [directory]", "Install the agent skill", "Links newsnext-sdk into ~/.agents/skills and ~/.claude/skills by default.\nA supplied directory replaces both defaults.", "newsnext install-skill\nnewsnext install-skill --force", cobra.MaximumNArgs(1))
 	installSkill.Flags().Bool("force", false, "Replace an existing link")
 	start := add(root, "start", "Open NewsNext", "", "newsnext start", cobra.NoArgs)
@@ -39,7 +45,9 @@ func cliCommand() *cobra.Command {
 	stop := add(root, "stop", "Quit NewsNext", "Automatic startup stays paused until you open NewsNext again.", "newsnext stop", cobra.NoArgs)
 	status := add(root, "status", "Show status and browser connections", "", "newsnext status\nnewsnext status --json", cobra.NoArgs)
 	doctor := add(root, "doctor", "Check the server and browser setup", "", "newsnext doctor", cobra.NoArgs)
-	log := add(root, "log", "Follow server logs across restarts", "Press Ctrl-C to stop.", "newsnext log", cobra.NoArgs)
+	log := add(root, "log", "Show recent server logs", "Shows the latest 50 entries by default. --follow streams new entries across restarts.\nWith --follow, JSON output uses one entry per line (JSON Lines). Press Ctrl-C to stop.", "newsnext log\nnewsnext log --limit 20 --json\nnewsnext log --follow", cobra.NoArgs)
+	log.Flags().Bool("follow", false, "Keep streaming new entries")
+	log.Flags().Int("limit", 50, "Recent entry `count` (0 to 500)")
 	eval := add(root, "eval [script]", "Run JavaScript with the NewsNext SDK", "Use client to access NewsNext. Return a value to print it as JSON.", "newsnext eval 'return await client.actions.board.list()' --pretty\nnewsnext eval < ./script.js", cobra.MaximumNArgs(1))
 	insight := add(root, "insight", "Manage Insights", "", "newsnext insight list\nnewsnext insight create digest --preset word-cloud\nnewsnext insight validate digest", groupArguments)
 	insight.RunE = showHelp
@@ -53,13 +61,15 @@ func cliCommand() *cobra.Command {
 	sdk := add(root, "__sdk", "", "", "", cobra.NoArgs)
 	native := add(root, "native-host [origin ...]", "", "", "", cobra.ArbitraryArgs)
 	sdk.Hidden, native.Hidden = true, true
-	for _, command := range []*cobra.Command{start, restart, stop, status, doctor, insight, list, create, validate} {
+	for _, command := range []*cobra.Command{status, doctor, insight, list, validate} {
 		resultFlags(command, true, true, true)
 	}
+	for _, command := range []*cobra.Command{start, restart, stop, create} {
+		resultFlags(command, true, false, false)
+	}
 	resultFlags(eval, true, false, true)
-	resultFlags(log, true, false, false)
+	resultFlags(log, true, true, false)
 	resultFlags(sdk, true, false, false)
-	resultFlags(install, false, true, true)
 	root.SetHelpFunc(func(command *cobra.Command, _ []string) { fmt.Fprint(command.OutOrStdout(), renderHelp(command)) })
 	// Resolve help through the same command tree and flag definitions. Cobra's
 	// default help command reports unknown topics on stdout with a successful exit.
@@ -99,7 +109,7 @@ func resultFlags(command *cobra.Command, timeout, json, pretty bool) {
 		flags.String("timeout", "60", "Timeout in `seconds` (0.001 to 600)")
 	}
 	if json {
-		flags.Bool("json", false, "Output JSON")
+		flags.Bool("json", false, "Output JSON (false selects text)")
 	}
 	if pretty {
 		flags.Bool("pretty", false, "Output indented JSON")
@@ -140,7 +150,7 @@ func renderHelp(command *cobra.Command) string {
 	var result strings.Builder
 	fmt.Fprintf(&result, "%s - %s\n", command.CommandPath(), command.Short)
 	if !command.HasParent() || command.Name() == "eval" {
-		fmt.Fprintln(&result, "\nAgent guide: newsnext skill")
+		fmt.Fprintln(&result, "\nAgent skill: newsnext-sdk")
 	}
 	fmt.Fprintln(&result, "\nUsage:")
 	if command.HasAvailableSubCommands() {
@@ -181,7 +191,7 @@ func renderHelp(command *cobra.Command) string {
 }
 
 func supportsFlag(command *cobra.Command, name string) bool {
-	if (command.Name() == "skill" || command.Name() == "install-skill") && (name == "production" || name == "config-dir" || name == "db" || name == "ipc-name") {
+	if command.Name() == "install-skill" && (name == "production" || name == "config-dir" || name == "db" || name == "ipc-name") {
 		return false
 	}
 	if command.Name() == "install-native-host" && (name == "config-dir" || name == "db" || name == "ipc-name") {
@@ -191,6 +201,10 @@ func supportsFlag(command *cobra.Command, name string) bool {
 }
 
 func argumentError(output io.Writer, args arguments, err error) {
+	if explicitJSON(args) {
+		_ = printCommandError(output, args, err)
+		return
+	}
 	fmt.Fprintf(output, "Error: %s\n", err)
 	command := ""
 	if args.Command != "" && args.Command != "help" {

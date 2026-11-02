@@ -74,16 +74,21 @@ func bundle(resources string) (buildManifest, error) {
 	}
 	return value, nil
 }
+
+func executableBundle() (string, buildManifest) {
+	if executable, err := executablePath(); err == nil {
+		resources := filepath.Dir(filepath.Dir(executable))
+		if manifest, err := bundle(resources); err == nil {
+			return resources, manifest
+		}
+	}
+	return "", buildManifest{}
+}
+
 func application(a arguments, resources string) (configuration, error) {
 	var c configuration
 	if resources == "" {
-		if executable, err := executablePath(); err == nil {
-			candidate := filepath.Dir(filepath.Dir(executable))
-			if manifest, err := bundle(candidate); err == nil {
-				c.Resources = candidate
-				c.Build = manifest
-			}
-		}
+		c.Resources, c.Build = executableBundle()
 	} else {
 		manifest, err := bundle(resources)
 		if err != nil {

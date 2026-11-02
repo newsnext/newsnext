@@ -90,10 +90,23 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
 - CLI commands and options are defined in one Cobra command tree. Let Cobra/pflag
   handle parsing, argument counts, option help and spelling suggestions; keep
   application-specific identity, enum and timeout validation explicit.
-  The SDK skill is the primary agent interface: `newsnext skill` reads the guide,
-  and `newsnext skill <reference>` reads its linked resources without a running
-  Server. Maintain it in `skills/newsnext-sdk`; CLI builds ship that complete
+  Expose `--config-dir`, `--db`, `--ipc-name`, and `--production` only in the
+  development CLI. The installed production App's CLI omits and rejects those
+  options according to its own bundle identity.
+  The SDK skill is the primary agent interface. Agents load `newsnext-sdk` through
+  their built-in skill support and read linked references relative to its
+  `SKILL.md`. Maintain it in `skills/newsnext-sdk`; CLI builds ship that complete
   directory beside the executable, including inside the desktop bundle.
+  Keep the entrypoint a short task index. Document each behavior in one focused
+  reference. Keep only common Action examples and discover other Actions through
+  `client.actions.list()`; generate configuration schemas from their owning contracts.
+  Write the shipped skill for the installed App, using `newsnext` and discovering
+  local directories with `newsnext status`. Keep checkout commands and environment
+  selection here.
+  The daemon reports effective local directories in status `paths`; CLI text,
+  JSON, and SDK clients read those same values.
+  Keep status diagnostic-only: report Source count, not Workspace data or Source
+  definitions. Read business data through the corresponding Actions.
   `newsnext install-skill` creates `newsnext-sdk` directory symlinks to that guide
   under both `~/.agents/skills` and `~/.claude/skills`. An explicit directory
   replaces both defaults. Existing links to the same guide are a no-op;
@@ -105,11 +118,20 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
   Options and Examples; include Notes only for necessary usage constraints or
   consequences. Omit internal packaging, runtime and environment explanations
   from ordinary help. Keep copy direct and avoid repeating option descriptions.
-  Name the user-facing service NewsNext Server. Structured commands show
-  terminal summaries and retain JSON
-  when piped; `status` keeps its default text summary. `--json` explicitly selects
-  JSON and `--pretty` selects indented JSON. Keep eval stdout/stderr and internal
-  SDK/Native Messaging framing independent of presentation.
+  Name the user-facing service NewsNext Server. Keep lifecycle, installation,
+  Insight creation and version output as short text, including when piped.
+  Reserve `--json`/`--pretty` for status, doctor, Insight list and validation;
+  logs support compact `--json`, and eval supports `--pretty` for script results.
+  Structured reads show terminal summaries and use JSON when piped; `status`
+  keeps its default text summary. `--json=false` forces text.
+  Keep eval stdout/stderr and internal SDK/Native Messaging framing independent
+  of presentation.
+  Explicit JSON modes also report command errors as JSON on stderr, with a
+  nonzero exit code and no success result on stdout. Validation findings stay
+  on stdout even when invalid manifests cause exit code 1.
+  Logs default to the latest 50 entries and exit; `--limit` accepts 0–500.
+  `--follow` explicitly streams across restarts, using JSON Lines in JSON mode.
+  Do not silently truncate JSON values or user-selected eval results.
 - Runtime identities are defined in `packages/internal-contracts/src/environment.ts`.
   Development and production have separate config roots, IPC prefixes, extension
   identities and Native Messaging hosts (`app.newsnext.host.dev` / `app.newsnext.host`).

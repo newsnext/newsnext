@@ -20,11 +20,11 @@ const endpoint = endpointPath(name)
 const database = join(root, "newsnext.history.db")
 const args = ["--db", database, "--config-dir", root, "--ipc-name", name]
 const entrypoint = resolve(`dist/newsnext${process.platform === "win32" ? ".exe" : ""}`)
-async function cli(command: string[]) {
+async function cli(command: string[], parseJSON = true) {
   const child = Bun.spawn([entrypoint, ...args, ...command], { stdin: "ignore", stdout: "pipe", stderr: "pipe" })
   const [code, stdout, stderr] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()])
   assert.equal(code, 0, `${command.join(" ")}: ${stderr}`)
-  return stdout.trim() ? JSON.parse(stdout) : null
+  return parseJSON && stdout.trim() ? JSON.parse(stdout) : stdout
 }
 let connection: Awaited<ReturnType<typeof browser>> | undefined
 try {
@@ -57,7 +57,7 @@ try {
   assert.deepEqual(await cli(["eval", `return await client.localActions.runDirectory(${JSON.stringify(join(root, "actions", "echo"))}, {value:42})`]), { value: 42 })
 
   for (const preset of ["data-only", "live-card", "word-cloud", "custom"]) {
-    await cli(["insight", "create", preset, "--preset", preset])
+    await cli(["insight", "create", preset, "--preset", preset], false)
     assert.equal((await cli(["insight", "validate", preset]))[0].valid, true)
     await cli(["eval", `return await client.liveWidgets.data({insightId:${JSON.stringify(preset)}})`])
   }
@@ -89,12 +89,12 @@ try {
   connection.peer.destroy()
   connection = undefined
   await eventually(async () => ((await rpcCall(endpoint, "status")) as { browsers: { connected: boolean }[] }).browsers.every(browser => !browser.connected))
-  await cli(["stop"])
+  await cli(["stop"], false)
   await ensureDaemon(config, resolve("../daemon/dist/daemon.js"), name)
   assert.equal((await cli(["eval", "return 42"])), 42)
   console.log("Compiled CLI, OPML import Action, configuration Feed discovery, Action discovery, SDK eval, daemon Feed/browser bridge, four Insight presets and development daemon restart verified")
 } finally {
   connection?.peer.destroy()
-  await cli(["stop"]).catch(() => {})
+  await cli(["stop"], false).catch(() => {})
   await rm(root, { recursive: true, force: true })
 }

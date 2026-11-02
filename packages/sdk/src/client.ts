@@ -1,7 +1,7 @@
 import type { AllActionContract } from "./action/index.js"
 import type { ActionDescriptor, ActionInput, ActionName, ActionResult, FetchInput, FetchResult, RunInput, RunResult } from "./actions.js"
 import type { LiveCardReadResult } from "./models/live-card.js"
-import type { ActionOptions, CacheEntry, CacheGetQuery, CachePutQuery, CallOptions, CompareQuery, Comparison, Dataset, DatasetPage, DatasetQuery, ExportQuery, HistoryLatestQuery, HistorySearchPage, HistorySearchQuery, HistoryTime, JsonObject, JsonValue, LiveCardDataQuery, LiveWidgetDataQuery, LiveWidgetDataResult, LiveWidgetSnapshotResult, Observation, ObservationPage, ObservationQuery, ObservationResult, PluginActionDescriptor, PluginDescriptor, StandaloneActionDescriptor, Status } from "./types.js"
+import type { ActionListOptions, CacheEntry, CacheGetQuery, CachePutQuery, CallOptions, CompareQuery, Comparison, Dataset, DatasetPage, DatasetQuery, ExportQuery, HistoryLatestQuery, HistorySearchPage, HistorySearchQuery, HistoryTime, JsonObject, JsonValue, LiveCardDataQuery, LiveWidgetDataQuery, LiveWidgetDataResult, LiveWidgetSnapshotResult, Observation, ObservationPage, ObservationQuery, ObservationResult, PluginActionDescriptor, PluginDescriptor, StandaloneActionDescriptor, Status } from "./types.js"
 import { FEED_REQUEST_TIMEOUT_MS } from "@newsnext/shared/constants"
 import { createActionsClient } from "./action/client.js"
 import { DEFAULT_TIMEOUT_MS, historyTime, NewsNextError, timeRange } from "./protocol.js"
@@ -9,10 +9,10 @@ import { DEFAULT_TIMEOUT_MS, historyTime, NewsNextError, timeRange } from "./pro
 export type SdkTransport = (request: object, options: CallOptions) => AsyncGenerator<unknown>
 
 export class NewsNextClient {
-  private readonly options: ActionOptions
+  private readonly options: CallOptions
   private readonly transport: SdkTransport
   constructor(
-    options: ActionOptions,
+    options: CallOptions,
     transport: SdkTransport,
   ) {
     this.options = { ...options }
@@ -61,7 +61,7 @@ export class NewsNextClient {
       this.call({ method: "actions.runDirectory", directory, input }, options),
   }
 
-  private executeAction<T>(name: string, input: unknown, options: ActionOptions): Promise<T> {
+  private executeAction<T>(name: string, input: unknown, options: CallOptions): Promise<T> {
     return this.call({
       method: "actions.execute",
       name,
@@ -81,11 +81,11 @@ export class NewsNextClient {
     }, options)
   }
 
-  run(input: RunInput, options: ActionOptions = {}): Promise<RunResult> {
+  run(input: RunInput, options: CallOptions = {}): Promise<RunResult> {
     return this.executeAction("developer.runFeed", { ...input, debug: input.debug ?? false }, options)
   }
 
-  fetch(input: FetchInput, options: ActionOptions = {}): Promise<FetchResult> {
+  fetch(input: FetchInput, options: CallOptions = {}): Promise<FetchResult> {
     // HTTP defaults mirror the Feed runtime (see source request config):
     // 10s per-attempt timeout, shared retry policy, HTTP errors reject.
     // The RPC timeout stays at the SDK default so retries/backoff can complete.
@@ -104,7 +104,7 @@ export class NewsNextClient {
 
   readonly liveCards = {
     /** Load a saved LiveCard through the daemon with Feed snapshot protection. */
-    data: (query: LiveCardDataQuery, options: ActionOptions = {}): Promise<LiveCardReadResult> =>
+    data: (query: LiveCardDataQuery, options: CallOptions = {}): Promise<LiveCardReadResult> =>
       this.executeAction("liveCard.load", query, options),
   }
 
@@ -209,16 +209,17 @@ export class NewsNextClient {
   }
 
   readonly actions = Object.assign(
-    createActionsClient<readonly AllActionContract[], ActionOptions>((name, input, options = {}) => (
+    createActionsClient<readonly AllActionContract[], CallOptions>((name, input, options = {}) => (
       this.executeAction(name, input, options)
     )),
     {
-      /** Returns the daemon's runtime action catalog and input schemas. */
-      list: (options: ActionOptions = {}): Promise<ActionDescriptor[]> => {
-        return this.call({ method: "actions.list" }, options)
+      /** Returns Action schemas, optionally filtered by exact name or prefix. */
+      list: (options: ActionListOptions = {}): Promise<ActionDescriptor[]> => {
+        const { name, prefix, ...callOptions } = options
+        return this.call({ method: "actions.list", ...(name === undefined ? {} : { name }), ...(prefix === undefined ? {} : { prefix }) }, callOptions)
       },
       /** Statically typed public Actions; no catalog request is needed before calling. */
-      execute: <Name extends ActionName>(name: Name, input: ActionInput<NoInfer<Name>>, options: ActionOptions = {}): Promise<ActionResult<Name>> => {
+      execute: <Name extends ActionName>(name: Name, input: ActionInput<NoInfer<Name>>, options: CallOptions = {}): Promise<ActionResult<Name>> => {
         return this.executeAction(name, input, options)
       },
     },

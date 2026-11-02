@@ -1,47 +1,11 @@
 package main
 
 import (
-	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
-
-func TestSkillReferencesStayWithinGuide(t *testing.T) {
-	root := t.TempDir()
-	directory := filepath.Join(root, "skill")
-	if err := os.MkdirAll(filepath.Join(directory, "references"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	for path, contents := range map[string]string{
-		filepath.Join(directory, "SKILL.md"):             "Agent guide",
-		filepath.Join(directory, "references", "sdk.md"): "SDK reference",
-		filepath.Join(root, "outside.md"):                "Outside the guide",
-	} {
-		if err := os.WriteFile(path, []byte(contents), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for reference, contents := range map[string]string{"": "Agent guide", "references/sdk.md": "SDK reference"} {
-		var output bytes.Buffer
-		if err := printSkill(&output, directory, reference); err != nil || !strings.Contains(output.String(), contents) {
-			t.Fatalf("reference %q: %s, %v", reference, &output, err)
-		}
-	}
-	for _, reference := range []string{"../outside.md", filepath.Join(root, "outside.md"), `..\outside.md`, "missing.md"} {
-		var output bytes.Buffer
-		if err := printSkill(&output, directory, reference); err == nil || output.Len() != 0 {
-			t.Fatalf("read outside or missing reference %q: %s, %v", reference, &output, err)
-		}
-	}
-	if err := os.Symlink(filepath.Join(root, "outside.md"), filepath.Join(directory, "outside-link.md")); err == nil {
-		var output bytes.Buffer
-		if err := printSkill(&output, directory, "outside-link.md"); err == nil || output.Len() != 0 {
-			t.Fatalf("followed an external symlink: %s, %v", &output, err)
-		}
-	}
-}
 
 func TestSkillInstallationAndReplacement(t *testing.T) {
 	root := t.TempDir()
@@ -164,8 +128,8 @@ func TestDefaultSkillInstallationsAndCustomDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	home := filepath.Join(root, "user")
-	var output bytes.Buffer
-	if err := installSkills(source, home, nil, false, &output); err != nil {
+	installed, err := installSkills(source, home, nil, false)
+	if err != nil {
 		t.Fatal(err)
 	}
 	for _, agent := range []string{".agents", ".claude"} {
@@ -176,8 +140,8 @@ func TestDefaultSkillInstallationsAndCustomDirectory(t *testing.T) {
 		if data, err := os.ReadFile(guide); err != nil || string(data) != "Guide" {
 			t.Fatalf("missing %s installation: %s, %v", agent, data, err)
 		}
-		if !strings.Contains(output.String(), agent) {
-			t.Fatalf("did not report %s installation: %s", agent, &output)
+		if !strings.Contains(strings.Join(installed, "\n"), agent) {
+			t.Fatalf("did not report %s installation: %s", agent, installed)
 		}
 		if err := os.Remove(filepath.Dir(guide)); err != nil {
 			t.Fatal(err)
@@ -186,7 +150,7 @@ func TestDefaultSkillInstallationsAndCustomDirectory(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := installSkills(source, home, nil, true, &output); err != nil {
+	if _, err := installSkills(source, home, nil, true); err != nil {
 		t.Fatal(err)
 	}
 	for _, agent := range []string{".agents", ".claude"} {
@@ -196,7 +160,7 @@ func TestDefaultSkillInstallationsAndCustomDirectory(t *testing.T) {
 	}
 	unusedHome := filepath.Join(root, "unused-user")
 	custom := filepath.Join(root, "custom")
-	if err := installSkills(source, unusedHome, []string{custom}, false, &output); err != nil {
+	if _, err := installSkills(source, unusedHome, []string{custom}, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(custom, "newsnext-sdk", "SKILL.md")); err != nil {

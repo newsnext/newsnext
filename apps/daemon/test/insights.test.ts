@@ -94,11 +94,25 @@ it("all Insight scaffold presets validate and execute without a browser", async 
     for (const preset of ["live-card", "data-only", "word-cloud", "custom"]) {
       const id = preset.replaceAll("-", "_")
       await rpcCall(endpoint, "insights.create", { insightId: id, preset })
-      const validation = await rpcCall(endpoint, "insights.validate", { insightId: id, run: true }) as { valid: boolean }[]
+      const validation = await rpcCall(endpoint, "insights.validate", { insightId: id }) as { valid: boolean }[]
       expect(validation[0]!.valid).toBe(true)
+      expect(await rpcCall(endpoint, "insights.data", { insightId: id })).toMatchObject({ queries: expect.any(Object), errors: [] })
       await expect(rpcCall(endpoint, "insights.create", { insightId: id, preset })).rejects.toThrow(/already exists/)
     }
   })
+})
+
+it("validates manifests without executing scripts and rejects the removed execution options", async () => {
+  await fixture(async ({ endpoint }) => {
+    expect(await rpcCall(endpoint, "insights.validate", { insightId: "broken-data" })).toEqual([{ id: "broken-data", title: "Broken data", valid: true }])
+    await expect(rpcCall(endpoint, "insights.validate", { insightId: "broken-data", run: true })).rejects.toThrow()
+    await expect(rpcCall(endpoint, "insights.validate", { insightId: "broken-data", params: {} })).rejects.toThrow()
+    await expect(rpcCall(endpoint, "insights.data", { insightId: "broken-data" })).rejects.toThrow("Invalid word cloud row")
+    expect(await rpcCall(endpoint, "insights.readSnapshot", { insightId: "broken-data" })).toBeNull()
+  }, { setup: async (root) => {
+    await write(join(root, "insights/broken-data/insight.json"), { title: "Broken data", view: { preset: "word-cloud", query: "cloud" } })
+    await write(join(root, "insights/broken-data/data.mjs"), "export default () => ({ cloud: { rows: [{ label: 'invalid', value: -1 }] } })")
+  } })
 })
 
 it("invalid plugin Insights remain visible to listing and validation", async () => {

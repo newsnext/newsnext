@@ -150,11 +150,28 @@ export interface Status {
   startedAt: number
   browsers: BrowserConnectionsStatus["browsers"]
   selectedBrowserId: string | null
-  workspace: JsonObject
+  /** Number of configured local Sources, including plugin Sources. */
+  sourceCount: number
+  /** Effective local paths reported by the running Server. */
+  paths: {
+    config: string
+    database: string
+    sources: string
+    insights: string
+    actions: string
+    plugins: string
+    logs: string
+  }
   /** Main Web origin; custom Insight views are served under /insights/. */
   webUrl: string
 }
-export type ActionOptions = CallOptions
+
+export interface ActionListOptions extends CallOptions {
+  /** Exact Action name. */
+  name?: string
+  /** Action name prefix, such as "liveCard.". */
+  prefix?: string
+}
 
 export interface LiveCardDataQuery { cardId: string }
 

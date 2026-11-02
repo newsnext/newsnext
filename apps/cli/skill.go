@@ -6,21 +6,12 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-
-	"newsnext/cli/internal/contracts"
 )
 
-func runSkillCommand(args arguments, output io.Writer) error {
+func runInstallSkillCommand(args arguments, output io.Writer) error {
 	directory, err := skillDirectory()
 	if err != nil {
 		return err
-	}
-	if args.Command == "skill" {
-		reference := ""
-		if len(args.Positionals) > 0 {
-			reference = args.Positionals[0]
-		}
-		return printSkill(output, directory, reference)
 	}
 	home := ""
 	if len(args.Positionals) == 0 {
@@ -29,23 +20,31 @@ func runSkillCommand(args arguments, output io.Writer) error {
 			return err
 		}
 	}
-	return installSkills(directory, home, args.Positionals, args.Flags["force"], output)
-}
-
-func installSkills(source, home string, directories []string, force bool, output io.Writer) error {
-	if len(directories) == 0 {
-		directories = []string{filepath.Join(home, ".agents", "skills"), filepath.Join(home, ".claude", "skills")}
+	installed, err := installSkills(directory, home, args.Positionals, args.Flags["force"])
+	if err != nil {
+		return err
 	}
-	for _, directory := range directories {
-		installed, err := installSkill(source, directory, force)
-		if err != nil {
-			return err
-		}
-		if _, err := fmt.Fprintf(output, "Installed newsnext-sdk to %s\n", installed); err != nil {
+	for _, destination := range installed {
+		if _, err := fmt.Fprintf(output, "Installed newsnext-sdk to %s\n", destination); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func installSkills(source, home string, directories []string, force bool) ([]string, error) {
+	if len(directories) == 0 {
+		directories = []string{filepath.Join(home, ".agents", "skills"), filepath.Join(home, ".claude", "skills")}
+	}
+	installed := make([]string, 0, len(directories))
+	for _, directory := range directories {
+		destination, err := installSkill(source, directory, force)
+		if err != nil {
+			return nil, err
+		}
+		installed = append(installed, destination)
+	}
+	return installed, nil
 }
 
 func installSkill(source, directory string, force bool) (string, error) {
@@ -115,7 +114,7 @@ func skillDirectory() (string, error) {
 	if _, err := os.Stat(filepath.Join(directory, "SKILL.md")); err == nil {
 		return directory, nil
 	}
-	// go run reads this checkout's guide; built clients use -trimpath and ship it beside the binary.
+	// go run installs this checkout's guide; built clients use -trimpath and ship it beside the binary.
 	if _, source, _, ok := runtime.Caller(0); ok && filepath.IsAbs(source) {
 		directory = filepath.Clean(filepath.Join(filepath.Dir(source), "../../skills/newsnext-sdk"))
 		if _, err := os.Stat(filepath.Join(directory, "SKILL.md")); err == nil {
@@ -123,21 +122,4 @@ func skillDirectory() (string, error) {
 		}
 	}
 	return "", fmt.Errorf("the NewsNext skill is missing; rebuild or reinstall the CLI")
-}
-
-func printSkill(output io.Writer, directory, reference string) error {
-	if reference == "" {
-		reference = "SKILL.md"
-	}
-	root, err := os.OpenRoot(directory)
-	if err != nil {
-		return err
-	}
-	defer root.Close()
-	data, err := root.ReadFile(reference)
-	if err != nil {
-		return fmt.Errorf("cannot read skill reference %s: %w", reference, err)
-	}
-	text := fmt.Sprintf("[newsnext:skill] %s (%s)\n\n%s\n[newsnext:skill] end of %s\n", reference, contracts.Data.Version, data, reference)
-	return writeAll(output, []byte(text))
 }

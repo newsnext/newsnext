@@ -1,4 +1,4 @@
-import type { ActionOptions, CallOptions } from "./types.js"
+import type { CallOptions } from "./types.js"
 import { NewsNextClient as BaseClient } from "./client.js"
 import { streamMessages } from "./message-transport.js"
 
@@ -10,12 +10,12 @@ export type * from "./types.js"
 
 /** Uses the embedding Web host's read-only SDK bridge. */
 export class NewsNextClient extends BaseClient {
-  constructor(options: ActionOptions = {}) {
+  constructor(options: CallOptions = {}) {
     super(options, stream)
   }
 }
 
-export function createClient(options: ActionOptions = {}): NewsNextClient {
+export function createClient(options: CallOptions = {}): NewsNextClient {
   return new NewsNextClient(options)
 }
 

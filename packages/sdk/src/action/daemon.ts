@@ -50,7 +50,7 @@ const FetchParams = Type.Unsafe<ConnectedFetchInput>(Type.Object({
 const developerFetchAction = defineActionContract({
   name: "developer.fetch",
   kind: "command",
-  description: "Fetch an HTTP(S) URL through a connected browser session for Feed development.",
+  description: "Fetch an HTTP(S) URL through a connected browser session.",
   params: FetchParams,
   result: Type.Unsafe<FetchResponse>(Type.Object({
     body: Type.String(),
@@ -96,7 +96,7 @@ const DeveloperRunFeedResult = Type.Unsafe<RunDeveloperFeedOutput>(Type.Object({
 const developerRunFeedAction = defineActionContract({
   name: "developer.runFeed",
   kind: "command",
-  description: "Run a registered or supplied Feed for development and debugging.",
+  description: "Run a registered or supplied Feed and inspect its results.",
   params: DeveloperRunFeedParams,
   result: DeveloperRunFeedResult,
 })

@@ -14,8 +14,8 @@ export class Logs extends EventEmitter {
     this.directory = directory
   }
 
-  list() {
-    return [...this.entries]
+  list(limit = 500) {
+    return this.entries.slice(Math.max(0, this.entries.length - limit))
   }
 
   write(level: LogLevel, target: string, message: string) {

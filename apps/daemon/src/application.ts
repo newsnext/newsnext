@@ -1,3 +1,4 @@
+import type { ActionListOptions } from "@newsnext/sdk"
 import type { Config } from "./config.ts"
 import type { HistoryRequest } from "./database/history.ts"
 import type { Json, JsonObject } from "./identity.ts"
@@ -105,7 +106,7 @@ export class Application {
         return this.app.issueEmbed({ browserId: client.browser.id, ...params })
       }
       case "status": { parse("status", shape({}), input)
-        return { capabilities: CAPABILITIES, daemonVersion: DAEMON_VERSION, pid: process.pid, protocolVersion: PROTOCOL_VERSION, startedAt: this.startedAt, ...this.browsers.status(), workspace: this.app.workspace, webUrl: this.webUrl, localSources: this.catalog.localSources() } }
+        return { capabilities: CAPABILITIES, daemonVersion: DAEMON_VERSION, pid: process.pid, protocolVersion: PROTOCOL_VERSION, startedAt: this.startedAt, ...this.browsers.status(), webUrl: this.webUrl, sourceCount: this.catalog.sourceCount, paths: { config: this.config.root, database: this.config.database, sources: this.config.sources, insights: this.config.insights, actions: this.config.actions, plugins: this.config.plugins, logs: this.config.logs } } }
       case "stop": { parse(method, shape({}), input)
         return null }
       case "history.query": return this.database.query(parse<HistoryRequest>(method, historySchema, input))
@@ -116,8 +117,8 @@ export class Application {
       case "javascript.eval": { const params = parse<{ script: string, timeoutMs?: number, pretty?: boolean }>(method, shape({ script: str, timeoutMs: timeout, pretty: boolean }, ["script"]), input)
         if (!params.script.trim() || Buffer.byteLength(params.script) > 1024 * 1024) invalid("Eval script must be nonempty and <= 1 MiB")
         return this.runtime.execute({ kind: "eval", script: params.script, pretty: params.pretty ?? false }, this.timeout(params.timeoutMs), context) }
-      case "actions.list": { parse(method, shape({}), input)
-        return this.app.actionDescriptors() }
+      case "actions.list": { const filter = parse<Pick<ActionListOptions, "name" | "prefix">>(method, shape({ name: str, prefix: str }), input)
+        return this.app.actionDescriptors(filter) }
       case "actions.execute": { const params = parse<{ name: string, input: JsonObject }>(method, shape({ name: str, input: object }, ["name", "input"]), input)
         return this.app.action(params.name, params.input, context.signal) }
       case "localSources.context": {
@@ -125,14 +126,17 @@ export class Application {
         if (!context.taskDepth) throw new AppError("FEED_FAILED", "Feed context requires a daemon task")
         return this.localSources.executeLocalFeedContext(params.executionId, params.operation)
       }
-      case "logsFollow": { parse(method, shape({}), input)
+      case "logsFollow": { const params = parse<{ limit: number, follow: boolean }>(method, shape({ limit: { type: "integer", minimum: 0, maximum: 500 }, follow: boolean }, ["limit", "follow"]), input)
         if (!context.peer) throw new Error("logsFollow requires IPC")
-        const peer = context.peer
-        const listener = (entries: unknown) => {
-          void peer.notify("logsChanged", { entries }).catch(() => peer.destroy())
+        if (params.follow) {
+          const peer = context.peer
+          const listener = (entries: unknown) => {
+            void peer.notify("logsChanged", { entries }).catch(() => peer.destroy())
+          }
+          this.logs.on("entries", listener)
+          peer.once("closed", () => this.logs.off("entries", listener))
         }
-        peer.once("closed", () => this.logs.off("entries", listener))
-        return { pid: process.pid, entries: this.logs.list() } }
+        return { pid: process.pid, entries: this.logs.list(params.limit) } }
       case "history.search": {
         const params = parse<{ keyword: string, boardIds?: string[], cardIds?: string[], direction?: string, searchIn?: string, deduplicateBy?: string, from?: number, to?: number, limit?: number, cursor?: string }>(method, shape({ keyword: { type: "string" }, boardIds: strings, cardIds: strings, direction: { enum: ["asc", "desc"] }, searchIn: { enum: ["title", "fullText"] }, deduplicateBy: str, from: uint, to: uint, limit: { type: "integer", minimum: 1, maximum: 250 }, cursor: { type: "string", pattern: "^\\d+$" } }, ["keyword"]), input)
         if (params.from !== undefined && params.to !== undefined && params.from > params.to) invalid("from must not exceed to")
@@ -165,14 +169,14 @@ export class Application {
           }
         }
         return result }
-      case "insights.validate": { const params = parse<{ insightId?: string, run?: boolean, params?: JsonObject }>(method, shape({ insightId: str, run: boolean, params: object }), input)
+      case "insights.validate": { const params = parse<{ insightId?: string }>(method, shape({ insightId: str }), input)
         const locations = await this.insights.allLocations()
         const result = []
         for (const [id, directory] of locations) {
           if (!params.insightId || id === params.insightId) {
             try {
               const manifest = await this.insights.manifest(directory)
-              result.push({ id, valid: true, ...(params.run ? { data: await this.insights.data(id, [], params.params ?? {}, context, true) } : {}), title: manifest.title })
+              result.push({ id, valid: true, title: manifest.title })
             } catch (error) {
               result.push({ id, valid: false, error: errorInfo(error).message })
             }

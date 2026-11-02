@@ -90,6 +90,6 @@ overrides apply via `liveWidget.configure`; `{}` restores definition defaults.
 ## Scaffold and verify
 
 Scaffold with `bun run cli insight create <insight-id>`, validate with
-`bun run cli insight validate --run <insight-id>`, then install via
+`bun run cli insight validate <insight-id>`, then test data and install via
 `liveWidget.create` on an explicitly chosen Board. See the
-[command reference](../skills/newsnext-sdk/references/commands.md).
+[validation and installation workflow](../skills/newsnext-sdk/references/insight-authoring.md#validate-and-install).

@@ -1,6 +1,7 @@
 import type { ApplicationActionContext } from "@newsnext/application/actions/application-actions"
 import type { LiveCardSnapshotMetadata } from "@newsnext/application/feed/live-cards"
 import type { WebAccessSettings, WebAccessUpdate, WebPortCheck } from "@newsnext/application/web-settings"
+import type { ActionListOptions } from "@newsnext/sdk"
 import type { ActionDescriptor, ActionInput, ActionName, ActionResult } from "@newsnext/sdk/actions"
 import type { ApplicationData, ConnectedFetchInput, FeedDescriptor, FeedFetchResult, FeedLoadResponse, LiveCard, LiveCardReadResult, LiveCardSummary, ResolvedRadarSuggestion, RunDeveloperFeedInput, RunDeveloperFeedOutput } from "@newsnext/sdk/models"
 import type { FeedLoaderContext } from "@newsnext/sdk/source"
@@ -404,8 +405,10 @@ export class AppService extends EventEmitter {
     })
   }
 
-  actionDescriptors(): ActionDescriptor[] {
-    return [...this.actions.values()].map(({ name, description, kind, params, result }) => ({ name, description, kind, inputSchema: params, outputSchema: result }))
+  actionDescriptors(filter: Pick<ActionListOptions, "name" | "prefix"> = {}): ActionDescriptor[] {
+    return [...this.actions.values()]
+      .filter(action => (filter.name === undefined || action.name === filter.name) && (filter.prefix === undefined || action.name.startsWith(filter.prefix)))
+      .map(({ name, description, kind, params, result }) => ({ name, description, kind, inputSchema: params, outputSchema: result }))
   }
 
   action<Name extends ActionName>(name: Name, input: ActionInput<Name>, signal?: AbortSignal): Promise<ActionResult<Name>>

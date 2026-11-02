@@ -40,6 +40,10 @@ export class Catalog extends EventEmitter {
     this.logs = logs
   }
 
+  get sourceCount() {
+    return this.sources.size
+  }
+
   localSources() {
     return Object.fromEntries([...this.sources].sort(([a], [b]) => a.localeCompare(b)).map(([id, source]) => [id, source.wire]))
   }

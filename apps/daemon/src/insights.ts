@@ -188,24 +188,22 @@ export class Insights extends EventEmitter {
     return snapshot ? { queries: snapshot.value, errors: [], refreshedAt: snapshot.createdAt } : null
   }
 
-  async data(id: string, cardIds: string[], params: JsonObject, context: Context = {}, validation = false) {
+  async data(id: string, cardIds: string[], params: JsonObject, context: Context = {}) {
     const plan = await this.plan(id, cardIds, params)
     // Persist hashes beside the result so dependency checks survive daemon restarts.
     const inputsKey = `${plan.key}:inputs`
-    const cache = validation ? undefined : await this.database.getCache("insight-snapshot:", [plan.key, inputsKey], true)
-    const metadata = cache?.entries[inputsKey]
+    const cache = await this.database.getCache("insight-snapshot:", [plan.key, inputsKey], true)
+    const metadata = cache.entries[inputsKey]
     const storedInputs = metadata ? record(metadata.value) : undefined
     let { files: inputs, declared: declaredInputs } = await this.inputs(plan.directory, plan.manifest, storedInputs ?? this.dependencies.get(plan.directory))
-    const cached = cache?.entries[plan.key]
+    const cached = cache.entries[plan.key]
     if (cached && (cached.expiresAt === null || cached.expiresAt > Date.now()) && storedInputs && canonicalJson(storedInputs) === canonicalJson(inputs)) {
       this.dependencies.set(plan.directory, inputs)
       return { queries: cached.value, errors: [], refreshedAt: cached.createdAt }
     }
     const executionKey = `${plan.key}:${fingerprint("insight-inputs", inputs)}`
-    if (!validation) {
-      const active = this.running.get(executionKey)
-      if (active) return active
-    }
+    const active = this.running.get(executionKey)
+    if (active) return active
     const compute = async () => {
       inputs = { ...declaredInputs }
       const queries: JsonObject = Object.create(null)
@@ -215,7 +213,7 @@ export class Insights extends EventEmitter {
           queries[name] = materialize(await readJson(await safeFile(plan.directory, String(q.path))))
         } else {
           const search: Search = { keyword: typeof q.keyword === "string" ? q.keyword : undefined, fullText: q.searchIn === "fullText", deduplicateBy: q.type === "search" ? String(q.deduplicateBy ?? "url") : typeof q.deduplicateBy === "string" ? q.deduplicateBy : undefined, descending: q.direction !== "asc", limit: Number(q.limit), from: typeof q.window === "string" ? Math.max(0, now - windowMs(q.window)) : typeof q.from === "number" ? q.from : undefined, to: typeof q.to === "number" ? q.to : undefined }
-          queries[name] = validation ? { items: [] } : await this.database.search(plan.scopes[name] ?? [], search)
+          queries[name] = await this.database.search(plan.scopes[name] ?? [], search)
         }
       }
       let output = queries
@@ -230,20 +228,20 @@ export class Insights extends EventEmitter {
           output[name] = value && typeof value === "object" && !Array.isArray(value) && Object.hasOwn(value, "items") ? materialize(value) : value
         }
       }
-      if (validation) this.validateOutput(await this.manifest(plan.directory), output)
+      this.validateOutput(plan.manifest, output)
       const refreshedAt = Date.now()
       if (await this.unchanged(inputs)) {
         this.dependencies.set(plan.directory, inputs)
-        if (!validation && !this.database.readonly) await this.database.putCache("insight-snapshot:", [{ key: plan.key, value: output }, { key: inputsKey, value: inputs }], 60000, refreshedAt)
+        if (!this.database.readonly) await this.database.putCache("insight-snapshot:", [{ key: plan.key, value: output }, { key: inputsKey, value: inputs }], 60000, refreshedAt)
       }
       return { queries: output, errors: [], refreshedAt }
     }
     const promise = compute()
-    if (!validation) this.running.set(executionKey, promise)
+    this.running.set(executionKey, promise)
     try {
       return await promise
     } finally {
-      if (!validation && this.running.get(executionKey) === promise) this.running.delete(executionKey)
+      if (this.running.get(executionKey) === promise) this.running.delete(executionKey)
     }
   }
 
