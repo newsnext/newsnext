@@ -42,5 +42,10 @@
   "backendStopped": "已停止",
   "restarting": "正在重新啟動…",
   "serverStatus": "服務：{status}",
-  "restartServer": "重新啟動服務"
+  "restartServer": "重新啟動服務",
+  "peekBack": "上一頁",
+  "peekForward": "下一頁",
+  "peekClose": "關閉 Peek",
+  "peekLoadFailed": "無法載入此網頁",
+  "peekPageStopped": "網頁已停止回應，請重新載入。"
 }

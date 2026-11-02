@@ -17,10 +17,12 @@ if (process.platform === "darwin") {
     "AppKit",
     "-framework",
     "WebKit",
+    "-framework",
+    "QuartzCore",
     "-mmacosx-version-min=14.0",
-    join(root, "src", "native", "macos", "webview-preferences.mm"),
+    join(root, "src", "native", "macos", "webview.mm"),
     "-o",
-    join(output, "webview-preferences.dylib"),
+    join(output, "webview.dylib"),
   ], { stdout: "inherit", stderr: "inherit" })
-  if (await result.exited !== 0) throw new Error("Could not build macOS WebView preferences")
+  if (await result.exited !== 0) throw new Error("Could not build macOS WebView helpers")
 }

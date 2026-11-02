@@ -475,3 +475,53 @@ func RestartServer() string { return In(i18n.Locale()).RestartServer() }
 func (msgs Messages) RestartServer() string {
 	return Catalog.Format(msgs.locale, "restartServer", nil)
 }
+
+// PeekBack says "Back"
+// in the language the app shows.
+func PeekBack() string { return In(i18n.Locale()).PeekBack() }
+
+// PeekBack says "Back"
+// in the language of msgs.
+func (msgs Messages) PeekBack() string {
+	return Catalog.Format(msgs.locale, "peekBack", nil)
+}
+
+// PeekForward says "Forward"
+// in the language the app shows.
+func PeekForward() string { return In(i18n.Locale()).PeekForward() }
+
+// PeekForward says "Forward"
+// in the language of msgs.
+func (msgs Messages) PeekForward() string {
+	return Catalog.Format(msgs.locale, "peekForward", nil)
+}
+
+// PeekClose says "Close Peek"
+// in the language the app shows.
+func PeekClose() string { return In(i18n.Locale()).PeekClose() }
+
+// PeekClose says "Close Peek"
+// in the language of msgs.
+func (msgs Messages) PeekClose() string {
+	return Catalog.Format(msgs.locale, "peekClose", nil)
+}
+
+// PeekLoadFailed says "Could not load this page"
+// in the language the app shows.
+func PeekLoadFailed() string { return In(i18n.Locale()).PeekLoadFailed() }
+
+// PeekLoadFailed says "Could not load this page"
+// in the language of msgs.
+func (msgs Messages) PeekLoadFailed() string {
+	return Catalog.Format(msgs.locale, "peekLoadFailed", nil)
+}
+
+// PeekPageStopped says "The page stopped responding. Reload to try again."
+// in the language the app shows.
+func PeekPageStopped() string { return In(i18n.Locale()).PeekPageStopped() }
+
+// PeekPageStopped says "The page stopped responding. Reload to try again."
+// in the language of msgs.
+func (msgs Messages) PeekPageStopped() string {
+	return Catalog.Format(msgs.locale, "peekPageStopped", nil)
+}

@@ -12,12 +12,22 @@ func item(label, accelerator string, action func()) *mygo.MenuItem {
 }
 
 func (a *desktopApp) openBrowser() {
+	if a.peek != nil {
+		a.peek.openExternal()
+		return
+	}
 	if a.connection.Backend != "" {
 		address := a.connection.Backend
 		if a.connection.Frontend != "mygo://localhost/index.html" {
 			address = a.connection.Frontend
 		}
 		go mygo.Shell.OpenExternal(address)
+	}
+}
+
+func (a *desktopApp) syncPeekMenu() {
+	for _, entry := range a.peekMenuItems {
+		entry.SetEnabled(a.peek != nil)
 	}
 }
 
@@ -32,12 +42,36 @@ func (a *desktopApp) makeMenu() {
 		appItems = append(appItems, mygo.Separator(), &mygo.MenuItem{Role: mygo.RoleServices}, mygo.Separator(), &mygo.MenuItem{Role: mygo.RoleHide}, &mygo.MenuItem{Role: mygo.RoleHideOthers}, &mygo.MenuItem{Role: mygo.RoleUnhide})
 	}
 	appItems = append(appItems, mygo.Separator(), item(locales.QuitMenu(), "CmdOrCtrl+Q", func() { a.quit(true) }))
+	closePeek := item(locales.PeekClose(), "Escape", func() {
+		if a.peek != nil {
+			a.peek.window.Close()
+		}
+	})
+	back := item(locales.PeekBack(), "CmdOrCtrl+[", func() {
+		if a.peek != nil {
+			a.peek.view.Page().GoBack()
+		}
+	})
+	forward := item(locales.PeekForward(), "CmdOrCtrl+]", func() {
+		if a.peek != nil {
+			a.peek.view.Page().GoForward()
+		}
+	})
+	a.peekMenuItems = []*mygo.MenuItem{closePeek, back, forward}
+	for _, entry := range a.peekMenuItems {
+		entry.Disabled = a.peek == nil
+	}
 	mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
 		{Label: "NewsNext", Submenu: appItems},
-		{Label: locales.FileMenu(), Submenu: []*mygo.MenuItem{item(locales.OpenBrowser(), "", a.openBrowser), mygo.Separator(), {Role: mygo.RoleClose}}},
+		{Label: locales.FileMenu(), Submenu: []*mygo.MenuItem{item(locales.OpenBrowser(), "", a.openBrowser), closePeek, mygo.Separator(), {Role: mygo.RoleClose}}},
 		{Role: mygo.RoleEditMenu},
 		{Label: locales.ViewMenu(), Submenu: []*mygo.MenuItem{
+			back, forward, mygo.Separator(),
 			item(locales.Reload(), "CmdOrCtrl+R", func() {
+				if a.peek != nil {
+					a.peek.reload()
+					return
+				}
 				if a.backendState == "failed" {
 					a.startBackend()
 					return

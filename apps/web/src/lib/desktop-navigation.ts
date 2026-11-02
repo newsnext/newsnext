@@ -1,5 +1,5 @@
-/** External links leave the trusted top-level document through the native host. */
-export function openExternalLink(event: MouseEvent, open: (url: string) => void, page = location.href): void {
+/** Ordinary links use Peek; modified clicks and mail links use the default browser. */
+export function openDesktopLink(event: MouseEvent, open: (url: string, external: boolean) => void, page = location.href): void {
   if (event.defaultPrevented || (event.type === "click" ? event.button !== 0 : event.type !== "auxclick" || event.button !== 1))
     return
   const anchor = (event.target as Element | null)?.closest?.<HTMLAnchorElement>("a[href]")
@@ -17,5 +17,5 @@ export function openExternalLink(event: MouseEvent, open: (url: string) => void,
   if (url.origin === current.origin && ["/", "/index.html"].includes(url.pathname))
     return
   event.preventDefault()
-  open(url.href)
+  open(url.href, url.protocol === "mailto:" || event.button === 1 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
 }

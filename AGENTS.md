@@ -58,6 +58,30 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
   permanent title/menu strip, matching the shared macOS page layout; native menu
   accelerators and Alt/F10 popup access remain available.
 - `apps/web` owns Solid 2 presentation. Desktop, browser and popup business requests/events use the daemon's existing HTTP/SSE application client directly. The desktop uses a private per-process session supplied through generated mygo bindings; exact desktop origins require that token even when ordinary Web login is disabled. Go bindings carry native actions and readiness only. Generate Web/native clients with `bun run desktop:prepare`; Go lifecycle declarations in `apps/desktop/src/internal/protocol` generate the Bun control types. Never expose native bindings or the desktop token to custom Insight documents or iframes. Images and Insight resources use HTTP. Popup tickets bind Radar to its issuing browser context.
+- Desktop website links open in one native Peek overlay over the main window,
+  with floating native controls and an untrusted WebView in the separate persistent
+  `peek` session. Closing it leaves the main page intact. Keep native bindings,
+  desktop credentials and application storage inaccessible to website content.
+  Modified/middle clicks, mail links and Feed login actions use the default
+  browser. Ordinary website popups stay in Peek; never trust their origins.
+  macOS Peek appends Safari compatibility tokens using the installed Safari's
+  version, because bare WKWebView omits the browser version and trips website
+  version gates. Keep its system UA intact and other application pages unchanged.
+  Match the Web preview dialog's 24px corners, desktop width and 75% black
+  backdrop, with no background blur. Keep the two floating buttons in place.
+  Mirror the shared appearance preference to native chrome without persisting
+  a second preference. Keep the native UI root transparent so the parent window
+  stays visible behind the backdrop.
+  On macOS, clip the embedded WebView's native container to the same corner
+  radius as the Peek surface; a rounded UI hole alone leaves webpage corners
+  visible through the transparent overlay.
+  Match Web dialog motion: 100ms CSS ease for content opacity and centered
+  95%-100% scale, with a separate 150ms backdrop fade. On macOS, a native
+  presentation view scales the page, UI and controls together without changing
+  the webpage's layout size; leave the backdrop outside that transform.
+  Intercept close until the exit completes, cancel pending destruction when
+  reopening, and bound cleanup when an occluded window stops drawing. Reduced
+  motion skips the transition.
 - Widget runtime and stylesheet assets live in `apps/web/public/insights`. The main HTTP server serves these assets and custom Insight files directly at `/insights/<id>/...`; do not introduce a separate Insight listener or proxy.
 - Web builds generate Brotli/gzip sidecars for text assets. The daemon negotiates
   compression, caches content-hashed assets as immutable and revalidates shared

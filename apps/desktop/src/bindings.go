@@ -94,6 +94,24 @@ func (d *Desktop) SetLocale(locale string) error {
 	return nil
 }
 
+// SetAppearance mirrors the shared theme preference for native surfaces.
+func (d *Desktop) SetAppearance(ctx context.Context, mode string) error {
+	switch mode {
+	case "light", "dark", "system":
+	default:
+		return errors.New("unsupported app appearance")
+	}
+	var err error
+	mygo.RunOnMain(func() {
+		if ctx.Err() != nil || d.app.window == nil || mygo.CallerPage(ctx) != d.app.window.Page() {
+			err = errors.New("appearance requires the application page")
+			return
+		}
+		mygo.Theme.SetSource(mygo.ThemeSource(mode))
+	})
+	return err
+}
+
 func (d *Desktop) OpenSettings(tab string) error {
 	if !validSettingsTab(tab) {
 		return errors.New("unknown desktop settings tab")

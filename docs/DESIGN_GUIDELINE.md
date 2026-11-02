@@ -66,6 +66,25 @@ Tailwind utilities. Values here are normative; code comments point back here.
 
 ### Desktop shell
 
+- Website links open in a centered native Peek matching the Web item preview:
+  a 75% black backdrop without blur, 24px corners and vertical margins, and a
+  maximum width of 1152px. At desktop widths, use the same viewport width minus
+  176px; narrower windows reserve space for the floating controls. Follow the
+  shared appearance and dialog background colors. Two 30px round buttons float
+  outside its upper-right edge: close and open in browser. Keep browser chrome
+  out of the reading surface. While loading, the close button shows a spinner;
+  hover or keyboard focus reveals its close icon, and it always closes Peek.
+  Escape or a click on the backdrop dismisses Peek; the Board stays mounted at
+  its current scroll. Website content uses an independent WebView rather than
+  an iframe.
+  Match Web dialog motion: enter and exit with a 100ms CSS `ease` fade and
+  centered 95%-100% scale, without translation or bounce. Fade the backdrop
+  independently over 150ms. On macOS, transform the native presentation layer
+  without resizing the webpage's layout, and clip the native page's corners.
+  Windows and Linux currently use a whole-window fade and rectangular native
+  page clipping. Interrupted motion resumes from its current pose.
+  Honor reduced motion and keep the WebView alive until the exit finishes.
+
 - macOS uses a transparent inset title bar with system traffic lights,
   spelling, text editing, application, File, Edit, View and Window menus.
   Mark the header's existing top padding as a mygo drag region without adding
@@ -77,9 +96,9 @@ Tailwind utilities. Values here are normative; code comments point back here.
   Linux keeps its default system title bar and window controls.
   Settings use the shared Solid dialog in the main window, opened from the native
   application menu and the standard platform modifier + comma shortcut. Internal
-  shortcut navigation stays in the same window. External links open in the
-  default browser through the desktop bridge, including ordinary/modified/middle
-  clicks, Enter and programmatic opens; preserve cancelled actions and downloads.
+  shortcut navigation stays in the same window. Modified/middle clicks, mail
+  links and Feed login actions open in the default browser through the desktop
+  bridge; preserve cancelled actions and downloads.
 - Keep a native menu bar icon visible while the desktop-managed daemon runs.
   Its mygo system menu groups the app icon/header, server status and restart
   action together, then browser access, Settings and update checks, then Quit.

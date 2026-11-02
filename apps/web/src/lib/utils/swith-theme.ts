@@ -1,9 +1,11 @@
 import type { Color } from "@newsnext/shared/types"
 import { isThemeColor } from "@newsnext/sdk/models"
+import { isDesktop, setDesktopAppearance } from "../desktop"
 
 export const THEME_COLOR_KEY = "newsnext-theme-color"
 export const THEME_MODE_KEY = "newsnext-theme-mode"
 export type ThemeMode = "light" | "dark" | "system"
+let desktopAppearance: ThemeMode | undefined
 let syncedFaviconColor: Color | null = null
 let requestedFaviconColor: Color | null = null
 let faviconSvgFeedPromise: Promise<string> | null = null
@@ -78,4 +80,11 @@ export function handleThemeModeSwitch(mode: ThemeMode): void {
   const isDark = mode === "dark" || (mode === "system" && prefersDark())
   root.classList.toggle("dark", isDark)
   root.style.colorScheme = isDark ? "dark" : "light"
+  if (isDesktop() && desktopAppearance !== mode) {
+    desktopAppearance = mode
+    void setDesktopAppearance(mode).catch((error) => {
+      desktopAppearance = undefined
+      console.error(error)
+    })
+  }
 }

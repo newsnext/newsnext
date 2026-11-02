@@ -1,24 +1,38 @@
 import { expect, it } from "vitest"
-import { openExternalLink } from "./desktop-navigation"
+import { openDesktopLink } from "./desktop-navigation"
 
-function linkEvent(href: string, { type = "click", button = 0, download = false } = {}): MouseEvent {
+function linkEvent(href: string, { type = "click", button = 0, download = false, metaKey = false, ctrlKey = false, shiftKey = false, altKey = false } = {}): MouseEvent {
   const event = new Event(type, { cancelable: true })
   const anchor = { href, hasAttribute: (name: string) => name === "download" && download }
   Object.defineProperties(event, {
     button: { value: button },
+    metaKey: { value: metaKey },
+    ctrlKey: { value: ctrlKey },
+    shiftKey: { value: shiftKey },
+    altKey: { value: altKey },
     target: { value: { closest: (selector: string) => selector === "a[href]" ? anchor : null } },
   })
   return event as MouseEvent
 }
 
-it("routes ordinary, keyboard and middle link activation before native navigation", () => {
-  const opened: string[] = []
+it("routes ordinary and keyboard activation to Peek and mail and middle clicks externally", () => {
+  const opened: [string, boolean][] = []
   // Enter and programmatic anchor.click() both activate a link with button 0.
   for (const event of [linkEvent("https://example.com/article"), linkEvent("mailto:hello@example.com"), linkEvent("https://example.com/article", { type: "auxclick", button: 1 })]) {
-    openExternalLink(event, url => opened.push(url), "mygo://localhost/index.html")
+    openDesktopLink(event, (url, external) => opened.push([url, external]), "mygo://localhost/index.html")
     expect(event.defaultPrevented).toBe(true)
   }
-  expect(opened).toEqual(["https://example.com/article", "mailto:hello@example.com", "https://example.com/article"])
+  expect(opened).toEqual([["https://example.com/article", false], ["mailto:hello@example.com", true], ["https://example.com/article", true]])
+})
+
+it("keeps modified link activation in the default browser", () => {
+  const opened: boolean[] = []
+  for (const modifiers of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { altKey: true }]) {
+    const event = linkEvent("https://example.com/article", modifiers)
+    openDesktopLink(event, (_, external) => opened.push(external), "http://127.0.0.1:3012/")
+    expect(event.defaultPrevented).toBe(true)
+  }
+  expect(opened).toEqual([true, true, true, true])
 })
 
 it("preserves internal routes, downloads, cancelled actions and other mouse buttons", () => {
@@ -34,7 +48,7 @@ it("preserves internal routes, downloads, cancelled actions and other mouse butt
     cancelled,
   ]) {
     const prevented = event.defaultPrevented
-    openExternalLink(event, url => opened.push(url), "mygo://localhost/index.html")
+    openDesktopLink(event, url => opened.push(url), "mygo://localhost/index.html")
     expect(event.defaultPrevented).toBe(prevented)
   }
   expect(opened).toEqual([])

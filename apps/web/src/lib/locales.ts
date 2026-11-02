@@ -179,6 +179,26 @@ export interface Messages {
    * `Restart Server`
    */
   restartServer(): string;
+  /**
+   * `Back`
+   */
+  peekBack(): string;
+  /**
+   * `Forward`
+   */
+  peekForward(): string;
+  /**
+   * `Close Peek`
+   */
+  peekClose(): string;
+  /**
+   * `Could not load this page`
+   */
+  peekLoadFailed(): string;
+  /**
+   * `The page stopped responding. Reload to try again.`
+   */
+  peekPageStopped(): string;
 }
 
 const catalog = createCatalog<Messages>({
@@ -234,6 +254,11 @@ const catalog = createCatalog<Messages>({
     "restarting": [],
     "serverStatus": ["status"],
     "restartServer": [],
+    "peekBack": [],
+    "peekForward": [],
+    "peekClose": [],
+    "peekLoadFailed": [],
+    "peekPageStopped": [],
   },
   messages: {
     "en": {
@@ -281,6 +306,11 @@ const catalog = createCatalog<Messages>({
       "restarting": "Restarting…",
       "serverStatus": "Server: {status}",
       "restartServer": "Restart Server",
+      "peekBack": "Back",
+      "peekForward": "Forward",
+      "peekClose": "Close Peek",
+      "peekLoadFailed": "Could not load this page",
+      "peekPageStopped": "The page stopped responding. Reload to try again.",
     },
     "zh-Hans": {
       "commandLineTool": "命令行工具",
@@ -327,6 +357,11 @@ const catalog = createCatalog<Messages>({
       "restarting": "正在重启…",
       "serverStatus": "服务：{status}",
       "restartServer": "重启服务",
+      "peekBack": "后退",
+      "peekForward": "前进",
+      "peekClose": "关闭 Peek",
+      "peekLoadFailed": "无法加载此网页",
+      "peekPageStopped": "网页已停止响应，请重新载入。",
     },
     "zh-Hant": {
       "commandLineTool": "命令列工具",
@@ -373,6 +408,11 @@ const catalog = createCatalog<Messages>({
       "restarting": "正在重新啟動…",
       "serverStatus": "服務：{status}",
       "restartServer": "重新啟動服務",
+      "peekBack": "上一頁",
+      "peekForward": "下一頁",
+      "peekClose": "關閉 Peek",
+      "peekLoadFailed": "無法載入此網頁",
+      "peekPageStopped": "網頁已停止回應，請重新載入。",
     },
   },
 });

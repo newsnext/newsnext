@@ -50,6 +50,9 @@ export const Desktop = {
   openFolder(folder: string): Promise<void> {
     return call("Desktop.OpenFolder", folder);
   },
+  openPeek(value: string): Promise<void> {
+    return call("Desktop.OpenPeek", value);
+  },
   openSettings(tab: string): Promise<void> {
     return call("Desktop.OpenSettings", tab);
   },
@@ -58,6 +61,10 @@ export const Desktop = {
   },
   selectSettingsTab(tab: string): Promise<void> {
     return call("Desktop.SelectSettingsTab", tab);
+  },
+  /** SetAppearance mirrors the shared theme preference for native surfaces. */
+  setAppearance(mode: string): Promise<void> {
+    return call("Desktop.SetAppearance", mode);
   },
   setAutomaticUpdates(enabled: boolean): Promise<void> {
     return call("Desktop.SetAutomaticUpdates", enabled);

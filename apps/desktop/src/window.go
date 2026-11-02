@@ -75,8 +75,12 @@ func (a *desktopApp) showWindow() {
 		win.Page().OnWillNavigate(func(e *mygo.NavigateEvent) {
 			if !allowedNavigation(e.URL, a.connection.Frontend) {
 				e.PreventDefault()
-				go (&Desktop{a}).OpenExternal(e.URL)
+				a.openLink(e.URL)
 			}
+		})
+		win.Page().SetWindowOpenHandler(func(request mygo.WindowOpenRequest) *mygo.WindowOptions {
+			a.openLink(request.URL)
+			return nil
 		})
 		win.Page().OnDidFailLoad(func(err *mygo.LoadError) { a.state = "failed"; a.report(err) })
 		win.Page().OnRenderProcessGone(func(reason string) { a.state = "failed"; a.report(fmt.Errorf("WebView stopped: %s", reason)) })

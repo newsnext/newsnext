@@ -24,6 +24,8 @@ type desktopApp struct {
 	backend             *backend
 	connection          protocol.Connection
 	window              *mygo.Window
+	peek                *peekBrowser
+	peekMenuItems       []*mygo.MenuItem
 	tray                *mygo.Tray
 	requested           bool
 	quitting            bool

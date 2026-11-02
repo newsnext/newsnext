@@ -1,6 +1,6 @@
 import { POPUP_ERROR } from "@newsnext/application/popup"
 import { BACKEND_STORAGE_KEY, daemonFetch, daemonSessionKey, setDaemonBackend, setDaemonToken } from "./lib/daemon"
-import { connectDesktop, isDesktop, notifyDesktopRendered, openDesktopExternal } from "./lib/desktop"
+import { connectDesktop, isDesktop, notifyDesktopRendered, openDesktopExternal, openDesktopPeek } from "./lib/desktop"
 import { isExtensionPopup } from "./lib/popup"
 
 async function authenticate(path: "login" | "embed", input: object): Promise<void> {
@@ -32,7 +32,9 @@ async function start(): Promise<void> {
     setDaemonToken(connection.token)
     const desktopNavigation = await import("./lib/desktop-navigation")
     for (const name of ["click", "auxclick"] as const) {
-      document.addEventListener(name, event => desktopNavigation.openExternalLink(event, url => void openDesktopExternal(url).catch(console.error)))
+      document.addEventListener(name, event => desktopNavigation.openDesktopLink(event, (url, external) => {
+        void (external ? openDesktopExternal(url) : openDesktopPeek(url)).catch(console.error)
+      }))
     }
     await mount()
     return

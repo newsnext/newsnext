@@ -9,6 +9,7 @@ import { CardHeader, CardHeaderActionButton } from "@/components/card-shell/card
 import { CardContentBackground } from "@/components/card-shell/card-refresh"
 import { useFeedIcon } from "@/hooks/use-feed-icon"
 import { useI18n } from "@/hooks/use-i18n"
+import { openLoginUrl } from "@/lib/desktop"
 import { PhInfoDuotone } from "../icons/ph"
 import { FeedErrorState, FeedLoginState, FeedStatusMessage, FeedStatusPattern } from "./card-feed-state"
 import { LiveCardItems } from "./card-items"
@@ -104,7 +105,7 @@ export function LiveCardFront(props: LiveCardFrontProps) {
             message={feedStatusMessage()}
             action={props.items.length > 0 && (props.canRefresh ?? true)
               ? props.feedRecovery ?? (
-                <Button type="button" variant="outline" tone="theme" size="xs" onClick={props.feedLoginUrl ? () => window.open(props.feedLoginUrl, "_blank") : props.onRefresh}>
+                <Button type="button" variant="outline" tone="theme" size="xs" onClick={props.feedLoginUrl ? () => openLoginUrl(props.feedLoginUrl!) : props.onRefresh}>
                   {props.feedLoginUrl ? i18n.t("logIn") : i18n.t("retry")}
                 </Button>
               )

@@ -42,5 +42,10 @@
   "backendStopped": "Stopped",
   "restarting": "Restarting…",
   "serverStatus": "Server: {status}",
-  "restartServer": "Restart Server"
+  "restartServer": "Restart Server",
+  "peekBack": "Back",
+  "peekForward": "Forward",
+  "peekClose": "Close Peek",
+  "peekLoadFailed": "Could not load this page",
+  "peekPageStopped": "The page stopped responding. Reload to try again."
 }
