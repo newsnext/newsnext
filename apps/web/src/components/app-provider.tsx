@@ -72,21 +72,6 @@ export function AppProvider(props: ParentProps<AppProviderProps>) {
       daemonEvents.removeEventListener("reconnected", reconnected)
     }
   })
-  onSettled(() => {
-    const preventChromeContextMenu = (event: MouseEvent) => {
-      const target = event.target
-      if (target instanceof Element) {
-        // Keep platform editing, spelling and copy actions in content areas.
-        if (target.closest("input, textarea, [data-news-item], .select-text")
-          || (target instanceof HTMLElement && target.isContentEditable)) {
-          return
-        }
-      }
-      event.preventDefault()
-    }
-    document.addEventListener("contextmenu", preventChromeContextMenu)
-    return () => document.removeEventListener("contextmenu", preventChromeContextMenu)
-  })
   return (
     <>
       <>

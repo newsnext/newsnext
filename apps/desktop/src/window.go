@@ -60,6 +60,11 @@ func (a *desktopApp) showWindow() {
 		}
 		win := mygo.NewWindow(mygo.WindowOptions{Title: "NewsNext", Width: 1280, Height: 820, MinWidth: 720, MinHeight: 480, Hidden: true, TitleBarStyle: titlebar, StateKey: "main", Page: mygo.PageOptions{ZoomFactor: a.zoom, TrustedOrigins: trusted, PreloadScript: "window.__NEWSNEXT_DESKTOP_HOST__ = true;"}})
 		a.window = win
+		win.Page().OnContextMenu(func(event *mygo.ContextMenuEvent) {
+			if !event.Editable {
+				event.PreventDefault()
+			}
+		})
 		configureWebView(a.resources)
 		a.waitForRender()
 		win.OnClosed(func() {

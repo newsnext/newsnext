@@ -16,9 +16,9 @@ Tailwind utilities. Values here are normative; code comments point back here.
 - Page chrome and blank areas are non-selectable and use the default arrow
   cursor. Reading content and editable fields retain text selection.
 - Navigation pills, color choices and form labels use the default arrow cursor;
-  keep specialized cursors for resizing, dragging and image zoom. Suppress the
-  browser context menu on chrome, while preserving platform editing/spelling
-  menus in inputs and copy/link actions in reading content. News links explicitly
+  keep specialized cursors for resizing, dragging and image zoom. Suppress context
+  menus outside editable fields in the desktop main window. Keep context menus
+  available in editable fields, desktop Peek and LAN Web. News links explicitly
   use `tabIndex={0}` so Tab/Shift+Tab reach them in macOS WebView, and show an
   inset theme focus ring during keyboard navigation.
 - The configured layer shortcut has priority over news previews, controls and
