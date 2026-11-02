@@ -34,7 +34,11 @@ func TestStrictArguments(t *testing.T) {
 	if err != nil || nested.Command != "insight.create" || nested.Values["config-dir"] != "/tmp/nested" {
 		t.Fatalf("invalid nested command: %+v %v", nested, err)
 	}
-	if strings.Contains(usage, "__sdk") || strings.Contains(usage, "native-host\n") {
+	help, err := parseArguments([]string{"--help"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(help.Help, "__sdk") || strings.Contains(help.Help, "native-host\n") {
 		t.Fatal("internal entrypoints leaked into help")
 	}
 }

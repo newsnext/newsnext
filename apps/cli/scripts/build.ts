@@ -1,4 +1,4 @@
-import { copyFile, mkdir, rename, rm, symlink } from "node:fs/promises"
+import { copyFile, cp, mkdir, rename, rm, symlink } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import process from "node:process"
 
@@ -18,3 +18,7 @@ await rm(temporary, { force: true })
 if (process.platform === "win32") await copyFile(join(output, name), temporary)
 else await symlink(name, temporary)
 await rename(temporary, native)
+
+const skill = join(output, "skills/newsnext-sdk")
+await rm(skill, { recursive: true, force: true })
+await cp(resolve(root, "../../skills/newsnext-sdk"), skill, { recursive: true })

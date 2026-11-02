@@ -19,17 +19,20 @@ the default return format is compact JSON.
 
 ## Installation
 
-Install the NewsNext desktop App and choose **NewsNext → Install Command Line Tool…**
-to install its CLI in `~/.local/bin`. Add that directory to your shell's PATH,
-then check the daemon connection:
+Install the CLI from **Settings → Connections** in NewsNext, then check the
+connection:
 
 ```sh
 newsnext status
 ```
 
-The App owns the CLI and its Bun runtime; no npm CLI or separate production Bun
-installation is needed. In this repository, use `bun run cli <args>` from `app`
-for development and verification.
+Install the agent skill with `newsnext install-skill`. It links `newsnext-sdk`
+into both `~/.agents/skills` and `~/.claude/skills`.
+Pass a skills directory to link only there.
+
+Use `newsnext install-skill --force` to replace conflicting links.
+Read `newsnext skill` for the agent guide. In this repository, use
+`bun run cli <args>` from `app` for development and verification.
 
 ## Client
 

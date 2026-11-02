@@ -1,8 +1,8 @@
 import { Buffer } from "node:buffer"
 import { spawn } from "node:child_process"
-import { mkdir, mkdtemp, readFile, rm, symlink } from "node:fs/promises"
+import { cp, lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { basename, join } from "node:path"
+import { basename, dirname, join } from "node:path"
 import process from "node:process"
 import { fileURLToPath } from "node:url"
 import { configFor } from "@newsnext/daemon/config"
@@ -13,6 +13,50 @@ import { ensureDaemon } from "../../daemon/scripts/dev-service.ts"
 import { fixture, write } from "../../daemon/test/helpers.ts"
 
 const entrypoint = fileURLToPath(new URL(`../dist/newsnext${process.platform === "win32" ? ".exe" : ""}`, import.meta.url))
+
+it("ships its complete skill and reads it offline after relocation", async ({ onTestFinished }) => {
+  const temporary = await mkdtemp(join(tmpdir(), "newsnext-cli-skill-"))
+  onTestFinished(() => rm(temporary, { recursive: true, force: true }))
+  const binary = join(temporary, "bin", basename(entrypoint))
+  await mkdir(dirname(binary))
+  await cp(entrypoint, binary)
+  await cp(join(dirname(entrypoint), "skills"), join(dirname(binary), "skills"), { recursive: true })
+  await write(join(temporary, "build.json"), { framework: "mygo", production: true, launcher: "unused" })
+  const run = async (command: string, ...args: string[]) => {
+    const child = Bun.spawn([binary, command, ...args], {
+      cwd: temporary,
+      env: { ...process.env, NEWSNEXT_CONFIG_DIR: join(temporary, "unused-config") },
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+    const [code, stdout, stderr] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()])
+    return { code, stdout, stderr }
+  }
+  for (const reference of ["SKILL.md", "references/sdk.md", "references/schemas/source/feed.json", "references/examples/custom-html-insight/index.html"]) {
+    const result = await run("skill", ...(reference === "SKILL.md" ? [] : [reference]))
+    expect(result.code, result.stderr).toBe(0)
+    expect(result.stdout).toContain(await readFile(new URL(`../../../skills/newsnext-sdk/${reference}`, import.meta.url), "utf8"))
+  }
+  const skills = join(temporary, "agent-skills")
+  const installed = await run("install-skill", skills)
+  expect(installed.code, installed.stderr).toBe(0)
+  expect((await lstat(join(skills, "newsnext-sdk"))).isSymbolicLink()).toBe(true)
+  expect(await realpath(join(skills, "newsnext-sdk"))).toBe(await realpath(join(dirname(binary), "skills/newsnext-sdk")))
+  for (const reference of ["SKILL.md", "references/sdk.md", "references/schemas/source/feed.json", "references/examples/custom-html-insight/index.html"]) {
+    expect(await readFile(join(skills, "newsnext-sdk", reference), "utf8")).toBe(await readFile(new URL(`../../../skills/newsnext-sdk/${reference}`, import.meta.url), "utf8"))
+  }
+  const repeated = await run("install-skill", skills)
+  expect(repeated.code, repeated.stderr).toBe(0)
+  const replaced = await run("install-skill", skills, "--force")
+  expect(replaced.code, replaced.stderr).toBe(0)
+  await expect(readFile(join(temporary, "unused-config/newsnext.history.db"))).rejects.toThrow()
+  await rename(join(dirname(binary), "skills"), join(temporary, "removed-skills"))
+  const missing = await run("skill")
+  expect(missing.code).not.toBe(0)
+  expect(missing.stdout).toBe("")
+  expect(missing.stderr).toContain("skill is missing")
+})
+
 async function cli<T = unknown>(root: string, args: string[], options: { cwd?: string, success?: boolean } = {}) {
   const child = spawn(entrypoint, ["--config-dir", root, ...args], { cwd: options.cwd ?? root, stdio: ["ignore", "pipe", "pipe"] })
   let stdout = ""
@@ -67,7 +111,7 @@ it("cLI operations connect to explicitly started isolated development daemons", 
     const alias = join(temporary, "alias")
     await symlink(one, alias, "junction")
     expect(await cli(alias, ["eval", read])).toBe("one")
-    expect(await cli<string>(one, ["status", "--create"], { success: false })).toMatch(/Unknown option/)
+    expect(await cli<string>(one, ["status", "--create"], { success: false })).toMatch(/unknown (?:option|flag)/i)
   } finally {
     await cli(one, ["stop"]).catch(() => {})
     await cli(two, ["stop"]).catch(() => {})
@@ -112,7 +156,7 @@ it("rejects unknown commands and unsupported flags before creating configuration
   const root = await mkdtemp(join(tmpdir(), "newsnext-cli-invalid-"))
   try {
     for (const args of [["unknown"], ["insight", "unknown"], ["start", "--create"], ["start", "--port", "7332"]])
-      expect(await cli<string>(root, args, { success: false })).toMatch(/Unknown command|Unknown option/)
+      expect(await cli<string>(root, args, { success: false })).toMatch(/unknown (?:command|option|flag)/i)
     await expect(readFile(join(root, "newsnext.history.db"))).rejects.toThrow()
   } finally {
     await rm(root, { recursive: true, force: true })

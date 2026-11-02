@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -29,30 +30,36 @@ func main() {
 		_ = nativeHost(ctx, config, os.Stdin, os.Stdout)
 		return
 	}
-	argv := os.Args[1:]
-	args, err := parseArguments(argv)
+	args, err := parseArguments(os.Args[1:])
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		argumentError(os.Stderr, args, err)
 		os.Exit(1)
 	}
 	if args.Version {
 		fmt.Fprintln(os.Stdout, contracts.Data.Version)
 		return
 	}
-	if args.Help {
-		fmt.Fprint(os.Stdout, usage)
+	if args.Help != "" {
+		fmt.Fprint(os.Stdout, args.Help)
+		return
+	}
+	if args.Command == "skill" || args.Command == "install-skill" {
+		if err := runSkillCommand(args, os.Stdout); err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %s\n", err)
+			os.Exit(1)
+		}
 		return
 	}
 	config, err := application(args, "")
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintf(os.Stderr, "Error: %s\n", err)
 		os.Exit(1)
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	code, err := run(ctx, args, config, os.Stdin, os.Stdout, os.Stderr)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintf(os.Stderr, "Error: %s\n", commandError(err, args, config))
 		code = 1
 	}
 	if code != 0 {
@@ -72,14 +79,11 @@ func printJSON(output io.Writer, value any, pretty bool) error {
 		return err
 	}
 	if pretty {
-		var formatted any
-		if err := json.Unmarshal(data, &formatted); err != nil {
+		var formatted bytes.Buffer
+		if err := json.Indent(&formatted, data, "", "  "); err != nil {
 			return err
 		}
-		data, err = json.MarshalIndent(formatted, "", "  ")
-		if err != nil {
-			return err
-		}
+		data = formatted.Bytes()
 	}
 	return writeAll(output, append(data, '\n'))
 }
@@ -106,7 +110,12 @@ func run(parent context.Context, a arguments, c configuration, input io.Reader, 
 	}
 	ctx, cancel := context.WithTimeout(parent, a.Timeout)
 	defer cancel()
-	print := func(value any) error { return printJSON(output, value, a.Flags["pretty"]) }
+	print := func(value any) error {
+		if jsonOutput(a, terminalOutput(output)) {
+			return printJSON(output, value, a.Flags["pretty"])
+		}
+		return printSummary(output, a.Command, value, c)
+	}
 	switch a.Command {
 	case "start":
 		startup, stop := context.WithTimeout(ctx, 20*time.Second)
@@ -179,46 +188,7 @@ func run(parent context.Context, a arguments, c configuration, input io.Reader, 
 		if err != nil {
 			return 0, err
 		}
-		if a.Flags["pretty"] {
-			return 0, print(value)
-		}
-		var status struct {
-			PID               int            `json:"pid"`
-			WebURL            string         `json:"webUrl"`
-			LocalSources      map[string]any `json:"localSources"`
-			SelectedBrowserID *string        `json:"selectedBrowserId"`
-			Browsers          []struct {
-				ID               string `json:"id"`
-				Browser          string `json:"browser"`
-				ExtensionVersion string `json:"extensionVersion"`
-				Connected        bool   `json:"connected"`
-			} `json:"browsers"`
-		}
-		if err := json.Unmarshal(value, &status); err != nil {
-			return 0, err
-		}
-		count := 0
-		for _, browser := range status.Browsers {
-			if browser.Connected {
-				count++
-			}
-		}
-		fmt.Fprintf(output, "NewsNext is running (PID %d).\nWeb: %s\nInsight files: %s\nSource files: %s (%d local sources)\nBrowsers: %d\n", status.PID, status.WebURL, c.Insights, c.Sources, len(status.LocalSources), count)
-		for _, browser := range status.Browsers {
-			suffix := ""
-			if status.SelectedBrowserID != nil && *status.SelectedBrowserID == browser.ID {
-				suffix += " [selected]"
-			}
-			if !browser.Connected {
-				suffix += " [disconnected]"
-			}
-			id := browser.ID
-			if len(id) > 8 {
-				id = id[:8]
-			}
-			fmt.Fprintf(output, "  %s %s (%s)%s\n", browser.Browser, browser.ExtensionVersion, id, suffix)
-		}
-		return 0, nil
+		return 0, print(value)
 	case "eval":
 		var script string
 		if len(a.Positionals) > 0 {
@@ -305,11 +275,7 @@ func run(parent context.Context, a arguments, c configuration, input io.Reader, 
 			}
 			hosts = append(hosts, value)
 		}
-		platform := runtime.GOOS
-		if platform == "windows" {
-			platform = "win32"
-		}
-		return 0, print(map[string]any{"runtime": map[string]any{"name": "go", "version": runtime.Version()}, "platform": platform, "database": c.Database, "configDirectory": c.Root, "daemon": daemon, "nativeHosts": hosts})
+		return 0, print(map[string]any{"runtime": map[string]any{"name": "go", "version": runtime.Version()}, "platform": runtime.GOOS, "database": c.Database, "configDirectory": c.Root, "daemon": daemon, "nativeHosts": hosts})
 	}
 	return 0, errors.New("Unknown command")
 }

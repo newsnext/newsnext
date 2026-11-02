@@ -5,22 +5,29 @@ description: Use the NewsNext CLI and TypeScript SDK to query history, manage Bo
 
 # NewsNext SDK
 
-Run terminal commands with `newsnext`.
+Use this skill to complete NewsNext tasks through the SDK. Read this guide with
+`newsnext skill` and its linked references with `newsnext skill <path>`.
+Read only the references needed for the task.
 
-Consult `newsnext <command> --help` for command usage and
-[references/commands.md](references/commands.md) for additional conventions.
+```sh
+newsnext skill references/sdk.md
+newsnext skill references/actions.md
+```
 
-Use `newsnext eval` for Board/LiveCard operations, structured history analysis,
-full snapshot exports, and other typed Actions. It provides a preconfigured
-`client` variable. Eval scripts are async function bodies: use `await`, return
-the final value for JSON output, and use `await import(...)` for modules. Read
+Use `newsnext <command> --help` for command options.
+
+Run SDK scripts with `newsnext eval`. A `client` variable is ready to use:
+
+```sh
+newsnext eval 'return await client.actions.board.list()'
+```
+
+Scripts are async function bodies: use `await`, return the final value for JSON
+output, and use `await import(...)` for modules. Read
 [references/sdk.md](references/sdk.md) for client, Action, and history usage.
 Call `client.actions.<domain>.<method>` using the signatures in the generated
 [Actions catalog](references/actions.md). Use `history.export()` for complete
 observations.
-Feeds live in the daemon configuration's `sources/` directory and installed plugins.
-The app does not bundle Feed definitions.
-Registry management and synchronized registry loading are temporarily disabled.
 Discover available Feeds with `client.actions.feed.list()`.
 Use `client.plugins.list()` to discover locally installed packages and
 `client.plugins.actions()` / `client.plugins.execute()` for their Actions; see
@@ -50,3 +57,7 @@ Read [references/source-authoring.md](references/source-authoring.md) for Feed
 discovery, implementation, and verification. Read the generated
 [Feed](references/schemas/source.json) and
 [parameter](references/schemas/params.json) schemas for manifest fields.
+
+For connection problems, use `newsnext status` and `newsnext doctor`; see
+[command reference](references/commands.md). In this repository, run
+`bun run cli <args>` from the app checkout instead of the installed `newsnext`.

@@ -1,0 +1,236 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+	"text/tabwriter"
+)
+
+func terminalOutput(output io.Writer) bool {
+	file, ok := output.(*os.File)
+	if !ok {
+		return false
+	}
+	info, err := file.Stat()
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
+}
+
+func jsonOutput(args arguments, terminal bool) bool {
+	return args.Flags["json"] || args.Flags["pretty"] || (!terminal && args.Command != "status")
+}
+
+type statusReport struct {
+	PID               int            `json:"pid"`
+	Version           string         `json:"daemonVersion"`
+	WebURL            string         `json:"webUrl"`
+	LocalSources      map[string]any `json:"localSources"`
+	SelectedBrowserID *string        `json:"selectedBrowserId"`
+	Browsers          []struct {
+		ID               string `json:"id"`
+		Browser          string `json:"browser"`
+		ExtensionVersion string `json:"extensionVersion"`
+		Connected        bool   `json:"connected"`
+	} `json:"browsers"`
+}
+
+func statusSummary(output io.Writer, status statusReport, config configuration) {
+	channel := "development"
+	if config.Production {
+		channel = "production"
+	}
+	fmt.Fprintf(output, "NewsNext Server is running (%s).\n\n", channel)
+	fmt.Fprintf(output, "Version\t%s\nPID\t%d\n", status.Version, status.PID)
+	web := status.WebURL
+	if web == "" {
+		web = "Disabled"
+	}
+	fmt.Fprintf(output, "Web\t%s\nConfig\t%s\nSources\t%s (%d local)\nInsights\t%s\n", web, config.Root, config.Sources, len(status.LocalSources), config.Insights)
+	connected := 0
+	for _, browser := range status.Browsers {
+		if browser.Connected {
+			connected++
+		}
+	}
+	fmt.Fprintf(output, "\nBrowsers\t%d connected\n", connected)
+	for _, browser := range status.Browsers {
+		state := "connected"
+		if !browser.Connected {
+			state = "disconnected"
+		}
+		if status.SelectedBrowserID != nil && *status.SelectedBrowserID == browser.ID {
+			state += ", selected"
+		}
+		id := browser.ID
+		if len(id) > 8 {
+			id = id[:8]
+		}
+		fmt.Fprintf(output, "  %s\t%s (%s) · %s\n", browser.Browser, browser.ExtensionVersion, id, state)
+	}
+	if connected == 0 {
+		fmt.Fprintln(output, "  Enable the NewsNext extension in a browser to connect it.")
+	}
+}
+
+func printSummary(output io.Writer, command string, value any, config configuration) error {
+	data, err := encode(value)
+	if err != nil {
+		return err
+	}
+	var result strings.Builder
+	rows := tabwriter.NewWriter(&result, 0, 0, 2, ' ', 0)
+	switch command {
+	case "start", "restart", "status":
+		var status statusReport
+		if err := json.Unmarshal(data, &status); err != nil {
+			return err
+		}
+		statusSummary(rows, status, config)
+	case "stop":
+		fmt.Fprintln(rows, "NewsNext Server is stopped.\nOpen the App or run 'newsnext start' to resume.")
+	case "doctor":
+		var report struct {
+			Runtime struct {
+				Name, Version string
+			}
+			Platform, Database, ConfigDirectory string
+			Daemon                              json.RawMessage
+			NativeHosts                         []struct {
+				Browser, Path, Error string
+				Present, Valid       bool
+				Supported            *bool
+			}
+		}
+		if err := json.Unmarshal(data, &report); err != nil {
+			return err
+		}
+		fmt.Fprint(rows, "NewsNext diagnostics\n\n")
+		fmt.Fprintf(rows, "Config\t%s\nDatabase\t%s\nCLI runtime\t%s %s (%s)\n", report.ConfigDirectory, report.Database, report.Runtime.Name, strings.TrimPrefix(report.Runtime.Version, report.Runtime.Name), report.Platform)
+		var daemon struct {
+			PID    int
+			WebURL string `json:"webUrl"`
+			Error  string
+		}
+		if err := json.Unmarshal(report.Daemon, &daemon); err != nil {
+			return err
+		}
+		if daemon.Error != "" {
+			fmt.Fprintf(rows, "\nServer\tUnavailable\n  %s\n  Open the matching App or run 'newsnext start'.\n", daemon.Error)
+		} else {
+			fmt.Fprintf(rows, "\nServer\tRunning (PID %d)\n", daemon.PID)
+			if daemon.WebURL != "" {
+				fmt.Fprintf(rows, "Web\t%s\n", daemon.WebURL)
+			}
+		}
+		fmt.Fprintln(rows, "\nBrowser bridges")
+		needsRegistration := false
+		for _, host := range report.NativeHosts {
+			state := "Registered"
+			switch {
+			case host.Supported != nil && !*host.Supported:
+				state = "Unsupported on this platform"
+			case !host.Present:
+				state = "Not registered"
+				needsRegistration = true
+			case !host.Valid:
+				state = "Invalid registration"
+				needsRegistration = true
+			}
+			fmt.Fprintf(rows, "  %s\t%s\n", host.Browser, state)
+			if host.Present && !host.Valid {
+				fmt.Fprintf(rows, "    %s\n", host.Path)
+				if host.Error != "" {
+					fmt.Fprintf(rows, "    %s\n", host.Error)
+				}
+			}
+		}
+		if needsRegistration {
+			fmt.Fprintln(rows, "\nTo register a browser: newsnext install-native-host <browser>")
+		}
+	case "insight.list", "insight.validate":
+		var insights []struct {
+			ID, Title, Directory, Error string
+			Valid                       bool
+		}
+		if err := json.Unmarshal(data, &insights); err != nil {
+			return err
+		}
+		if len(insights) == 0 {
+			fmt.Fprintln(rows, "No Insights installed.\nCreate one with 'newsnext insight create <id>'.")
+			break
+		}
+		width := len("ID")
+		for _, insight := range insights {
+			width = max(width, len(insight.ID))
+		}
+		fmt.Fprintf(rows, "%-*s  %-7s  %s\n", width, "ID", "STATUS", "TITLE")
+		invalid := 0
+		for _, insight := range insights {
+			state := "Valid"
+			if !insight.Valid {
+				state = "Invalid"
+				invalid++
+			}
+			fmt.Fprintf(rows, "%-*s  %-7s  %s\n", width, insight.ID, state, insight.Title)
+			if command == "insight.list" {
+				fmt.Fprintf(rows, "  %s\n", insight.Directory)
+			}
+			if insight.Error != "" {
+				fmt.Fprintf(rows, "  %s\n", insight.Error)
+			}
+		}
+		fmt.Fprintf(rows, "\n%d Insights, %d invalid.\n", len(insights), invalid)
+	case "insight.create":
+		var insight struct {
+			ID, Directory string
+			Files         []string
+		}
+		if err := json.Unmarshal(data, &insight); err != nil {
+			return err
+		}
+		fmt.Fprintf(rows, "Created Insight '%s'.\n\nDirectory\t%s\n", insight.ID, insight.Directory)
+		for _, file := range insight.Files {
+			fmt.Fprintf(rows, "  %s\n", file)
+		}
+		fmt.Fprintf(rows, "\nValidate with 'newsnext insight validate %s'.\n", insight.ID)
+	case "install-native-host":
+		var registration struct {
+			Launcher  string
+			Manifests []string
+		}
+		if err := json.Unmarshal(data, &registration); err != nil {
+			return err
+		}
+		fmt.Fprint(rows, "Registered browser bridge.\n\n")
+		fmt.Fprintf(rows, "Executable\t%s\n", registration.Launcher)
+		for _, path := range registration.Manifests {
+			fmt.Fprintf(rows, "Manifest\t%s\n", path)
+		}
+		fmt.Fprintln(rows, "\nEnable the NewsNext extension in the browser, then run 'newsnext status'.")
+	default:
+		return fmt.Errorf("no summary defined for %s", command)
+	}
+	if err := rows.Flush(); err != nil {
+		return err
+	}
+	return writeAll(output, []byte(result.String()))
+}
+
+func commandError(err error, args arguments, config configuration) error {
+	command := "newsnext"
+	if config.Production {
+		command += " --production"
+	}
+	if unavailable(err) {
+		return fmt.Errorf("Cannot connect to the NewsNext Server.\nConfig: %s\nOpen the matching App or run '%s start'.\nRun '%s doctor' with the same connection options for details.\n\n%w", config.Root, command, command, err)
+	}
+	if errorInfo(err)["code"] == "TIMEOUT" {
+		if args.Command == "start" {
+			return fmt.Errorf("The App did not respond within the startup deadline.\nRun '%s doctor' with the same connection options for details.\n\n%w", command, err)
+		}
+		return fmt.Errorf("The request timed out.\nRun '%s status' with the same connection options to check the Server.\nUse --timeout to adjust the request deadline (maximum 600 seconds).\n\n%w", command, err)
+	}
+	return err
+}

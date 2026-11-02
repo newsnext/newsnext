@@ -1,8 +1,8 @@
 # NewsNext CLI command reference
 
-Install the command from the desktop App's **NewsNext → Install Command Line
-Tool…** menu. The launcher uses that App's bundled CLI and Bun runtime.
-Use `newsnext <command> --help` for flags and arguments.
+Install the command from **Settings → Connections** in NewsNext.
+Start with `newsnext skill` for the agent guide and read linked references with
+`newsnext skill <path>`. Use `newsnext <command> --help` for command options.
 
 ## Available commands
 
@@ -11,12 +11,17 @@ configuration's `sources/` directory and discover them through
 `client.actions.feed.list()`. The app does not bundle Feed definitions.
 
 - `start`: open the App window, resuming after an explicit stop or quit.
-- `restart`: restart the running App's daemon in place.
-- `stop`: stop the daemon; open the App or run `start` to resume.
+- `skill [reference]`: read the agent guide or one of its references without
+  connecting to the Server.
+- `install-skill [directory]`: link the skill into both `~/.agents/skills` and
+  `~/.claude/skills`. Supplying a directory links only there. Existing links to
+  the same skill are kept; use `--force` to replace conflicting links.
+- `restart`: restart the running App's NewsNext Server in place.
+- `stop`: stop the App and its Server; open the App or run `start` to resume.
 - `status`: read the daemon PID, Web URL, Feed/Insight directories and browser
   connections without starting the App.
 - `log`: follow logs across daemon restarts.
-- `doctor`: report the Bun runtime, configuration/database paths, daemon status
+- `doctor`: report the Go CLI runtime, configuration/database paths, Server status
   and Native Messaging registrations.
 - `insight create`: scaffold an Insight directory with a preset manifest.
 - `insight list`: list installed Insights.
@@ -35,10 +40,12 @@ configuration's `sources/` directory and discover them through
 - Commands that contact a selected browser require the daemon and browser
   extension to be connected. Start with `newsnext status` and use
   `newsnext doctor` when connectivity fails.
-- `--pretty` formats JSON for commands that support it, including `eval` and
-  `doctor`; `status --pretty` selects the full JSON status report. Connection
-  and request options may appear before or after the command; command-specific
-  options follow their command. Unsupported flags are rejected.
+- `status` prints a text summary by default. Other structured commands print
+  summaries in a terminal and retain JSON when piped. `--json` explicitly selects
+  JSON; `--pretty` selects indented JSON. Both include the full result.
+  `eval` retains its script stdout/stderr and supports `--pretty`, not `--json`.
+  Connection and request options may appear before or after the command;
+  command-specific options follow their command. Unsupported flags are rejected.
 - The standalone Go CLI connects to the App over IPC. Use `newsnext <command> --help` for usage.
   SDK transport and Native Messaging entrypoints are internal and absent from
   the public command list.
