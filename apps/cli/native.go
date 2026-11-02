@@ -97,12 +97,8 @@ func nativeHost(ctx context.Context, c configuration, input io.Reader, output io
 		}
 		startup, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
-		if c.Production {
-			if err := ensureApp(startup, c); err != nil {
-				return err
-			}
-		} else if _, err := waitDaemon(startup, c); err != nil {
-			return fmt.Errorf("NewsNext development backend is unavailable; run bun run dev from the app checkout: %w", err)
+		if _, err := waitDaemon(startup, c); err != nil {
+			return fmt.Errorf("NewsNext Server is unavailable: %w", err)
 		}
 		connection, err := dial(ctx, c.Endpoint)
 		if err != nil {

@@ -23,16 +23,13 @@ export async function verifyBackground(app: string, production = false): Promise
   const readers: Promise<void>[] = []
   let desktopPid: number | undefined
   try {
-    // Development lifecycle belongs to its owner, never to a browser connection.
-    if (!production) {
-      const manifest = JSON.parse(await readFile(join(app, "Contents/Resources/build.json"), "utf8"))
-      owner = Bun.spawn([resolve(app, "Contents/Resources", manifest.launcher)], {
-        env: { ...process.env, NEWSNEXT_CONFIG_DIR: root, NEWSNEXT_DESKTOP_BACKGROUND: "1", NEWSNEXT_WEB_HOST: "127.0.0.1", NEWSNEXT_WEB_PORT: "0" },
-        stdin: "ignore",
-        stdout: "ignore",
-        stderr: "ignore",
-      })
-    }
+    const manifest = JSON.parse(await readFile(join(app, "Contents/Resources/build.json"), "utf8"))
+    owner = Bun.spawn([resolve(app, "Contents/Resources", manifest.launcher)], {
+      env: { ...process.env, NEWSNEXT_CONFIG_DIR: root, NEWSNEXT_DESKTOP_BACKGROUND: "1", NEWSNEXT_WEB_HOST: "127.0.0.1", NEWSNEXT_WEB_PORT: "0" },
+      stdin: "ignore",
+      stdout: "ignore",
+      stderr: "ignore",
+    })
     for (let index = 0; index < 2; index++) {
       hosts.push(Bun.spawn([entrypoint, "native-host"], {
         env: { ...process.env, NEWSNEXT_CONFIG_DIR: root, PATH: "/usr/bin:/bin", NEWSNEXT_WEB_HOST: "127.0.0.1", NEWSNEXT_WEB_PORT: "0" },
@@ -73,7 +70,7 @@ export async function verifyBackground(app: string, production = false): Promise
     }))
     const state = await rpcCall(desktopEndpoint(endpoint), "status") as Status
     desktopPid = state.pid
-    assert.equal(state.windowVisible, false, "Extension startup must not create a window")
+    assert.equal(state.windowVisible, false, "The background App must keep its window hidden")
     assert.equal(state.trayVisible, true, "A running daemon must have a menu bar icon")
     const status = await rpcCall(endpoint, "status") as { pid: number, browsers: unknown[] }
     assert.equal(status.pid, state.daemonPid, "The daemon must be the supervised Bun child")

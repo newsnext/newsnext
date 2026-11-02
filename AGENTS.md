@@ -2,7 +2,7 @@
 
 This private Bun and Go monorepo is independent of the sibling NewsNext checkouts.
 
-- `apps/desktop` owns the mygo Go shell, system WebView, menus, tray, windows and native lifecycle. Desktop settings use the main Web application's existing Solid settings dialog. App menus and the tray bring the main window forward and request that same dialog; do not create a separate settings window or HTML entrypoint. Shared settings continue using the existing HTTP/SSE client and daemon persistence; native bindings carry only local desktop preferences and OS actions. Native menus and desktop-specific text use generated mygo locale catalogs and follow the shared language preference. The Go host supervises one Bun backend child over a bounded JSON-lines lifecycle channel. Parent pipe EOF stops the child, and shutdown escalates only against that owned process. Native hosts bridge browser connections; only production hosts request App startup. Closing all windows keeps the background App and tray; explicit Quit stops the backend and pauses automatic startup until the App is opened manually.
+- `apps/desktop` owns the mygo Go shell, system WebView, menus, tray, windows and native lifecycle. Desktop settings use the main Web application's existing Solid settings dialog. App menus and the tray bring the main window forward and request that same dialog; do not create a separate settings window or HTML entrypoint. Shared settings continue using the existing HTTP/SSE client and daemon persistence; native bindings carry only local desktop preferences and OS actions. Native menus and desktop-specific text use generated mygo locale catalogs and follow the shared language preference. The Go host supervises one Bun backend child over a bounded JSON-lines lifecycle channel. Parent pipe EOF stops the child, and shutdown escalates only against that owned process. Native hosts bridge browser connections. Closing all windows keeps the background App and tray; explicit Quit stops the backend and pauses automatic startup until the App is opened manually.
 - Keep desktop application sources under `apps/desktop/src`: the Go main package
   lives directly in `src`, the Bun host in `src/bun`, platform helpers in
   `src/native`, and lifecycle contracts and their generator in `src/internal/protocol`
@@ -28,7 +28,6 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
   CLI launch serialization separate from native ownership and resource draining.
 - `apps/daemon` owns persistence, collection, Sources, Workers, IPC and LAN HTTP. It exports explicit host/client interfaces without depending on desktop or CLI. The desktop Bun child loads the daemon module; no daemon business logic belongs in Go.
 - `apps/cli` owns the standalone Go command-line client and browser Native Messaging host. It speaks framed IPC directly without Bun or JavaScript in the CLI process. JavaScript evaluation and SDK streaming belong to the Bun daemon; `__sdk` relays its typed data/error/end frames. Keep command parsing strict, identity/config-root semantics shared, and browser privileges restricted. The CLI must not own daemon business logic or assemble daemon runtime assets. Generate Go identities and the native hello shape from this checkout's TypeScript contracts with `bun run --cwd apps/cli generate`; never maintain a second set of identity constants.
-- Development Native Messaging hosts only connect or wait for the existing dev backend; they must never launch the desktop App, including during mygo rebuilds. The user-owned development command controls App startup. Production browser hosts retain background App startup.
 - Tray menus use `mygo.Menu` and the platform's system menu items. Keep the shell cross-compilable; do not replace tray menus with self-drawn Go UI flyouts or add platform-specific menu libraries for decorative layout.
 - Settings use five shared categories: General, Appearance, Sources,
   Connections and Data. Shortcuts and desktop update controls belong in General;
@@ -49,7 +48,7 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
   never rewrite a signed App bundle.
 - Desktop updates use mygo's WebView updater plugin. Keep update preferences in
   the native app's own storage, default to manual checks and follow the shared
-  language. Background browser startup never enables development updates.
+  language.
   Do not prevent the updater's quit event: drain the owned Bun child in `OnQuit`
   before mygo relaunches. A requested relaunch opens the App in the foreground
   so the ordinary explicit-stop pause is cleared by that new launch.
@@ -146,6 +145,9 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
 - Use Go 1.27.3+ for the CLI and desktop shell. Target Bun 1.4.4+ exclusively for the daemon, desktop Bun child and subprocess SDK client. Use Bun.serve with Request/Response and bounded, cancellable Web Streams; use Bun.file for byte I/O and Bun.spawn for subprocesses. Use Bun.XML for XML parsing, including OPML imports through the board.importOpml Action. Use HTMLRewriter for linear HTML rewrites; keep DOM parsers where querying or traversal is required. The UI uploads OPML text; parsing and Board creation belong to the daemon. Disable HTTP idle timeouts per request only for SSE and accepted long-running operations. Retain node: APIs where their semantics are useful (atomic filesystem operations, OS integration, framed sockets and Worker startup message queues); these run on Bun and do not establish Node runtime support. Browser/extension code and portable SDK entries must remain browser-safe. Use bun:sqlite and Drizzle; preserve data semantics. Transactions must be synchronous and execute mutations explicitly. Do not add Node runtime compatibility paths.
 - Keep the persistent database `.writer-lock` files; never remove them while a writer is running.
 - The product is unreleased. Accept current data and protocol formats; remove obsolete runtime branches, format migrations and aliases rather than preserving compatibility. Keep validation, cancellation and data-integrity protections.
+- Keep code, comments and documentation concise. Remove redundant logic, tests
+  and explanations when changing behavior. Describe the current design directly;
+  omit reminders about removed behavior.
 - Use semantic names for local bindings and parameters. Numbered placeholders
   such as `value3`, `props1`, `rest2`, and `cardStyle4` are forbidden and checked
   by the shared ESLint naming rule. Preserve meaningful domain numbers, protocol

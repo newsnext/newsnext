@@ -133,8 +133,7 @@ func (a *desktopApp) quit(explicit bool) {
 }
 
 func (a *desktopApp) beforeQuit(*mygo.QuitEvent) {
-	// Relaunch opens the new App in the foreground even when a browser
-	// originally started this instance in the background.
+	// Clear background mode for update relaunch.
 	_ = os.Unsetenv("NEWSNEXT_DESKTOP_BACKGROUND")
 	a.shutdown(true)
 }

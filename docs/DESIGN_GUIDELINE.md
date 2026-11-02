@@ -95,13 +95,8 @@ Tailwind utilities. Values here are normative; code comments point back here.
   It drains and replaces the Bun process, retains the Go shell and window, and
   reloads the page with its new session. Retain the last error in the icon's
   tooltip until recovery succeeds.
-  Production extension startup opens the app in the background without a window
-  or Dock icon. Opening the app or choosing the menu header shows the window and Dock;
+  Opening the app or choosing the menu header shows the window and Dock;
   closing the window returns to the menu bar. Command-Q stops the daemon and app.
-  Explicit quit pauses automatic extension startup until the app is opened again;
-  browser disconnection and window closure do not stop background service.
-  Development extensions only reconnect to the backend started by the development
-  command; they never launch an App during startup or a rebuild.
 - Restore normal window geometry and page zoom. Clamp restored geometry to a
   connected display's work area so disconnected displays cannot strand windows.
   Full-screen and maximized frames must not replace the normal saved frame.

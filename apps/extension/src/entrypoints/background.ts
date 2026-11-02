@@ -178,7 +178,7 @@ async function hostCall(method: string, input: {
   url: string
   title?: string
 }): Promise<unknown> {
-  await Promise.race([connect(), new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Install and start the NewsNext App native host")), 10000))])
+  await Promise.race([connect(), new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Open NewsNext to connect")), 10000))])
   const id = `popup-${++counter}`
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
