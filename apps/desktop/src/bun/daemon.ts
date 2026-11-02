@@ -4,7 +4,6 @@ import { join, resolve } from "node:path"
 import process from "node:process"
 import { pathToFileURL } from "node:url"
 import { configFor, defaultConfigRoot } from "@newsnext/daemon/config"
-import { pauseDesktop } from "@newsnext/daemon/desktop"
 import { endpointPath, scopedIpcName } from "@newsnext/daemon/ipc"
 
 // The supervised Bun child loads the reusable daemon module. Its bundle keeps
@@ -12,27 +11,8 @@ import { endpointPath, scopedIpcName } from "@newsnext/daemon/ipc"
 export class DesktopDaemon {
   readonly token = randomBytes(32).toString("base64url")
   readonly config: ReturnType<typeof configFor>
-  readonly closed: Promise<void>
-  private resolveClosed!: () => void
   private readonly modulePath: string
   private readonly frontendOrigin?: string
-  private service?: Awaited<ReturnType<typeof StartDaemon>>
-  private starting?: Promise<void>
-  private closing = false
-  private stopRequested = false
-
-  get stoppedExplicitly(): boolean {
-    return this.stopRequested
-  }
-
-  get backend(): string {
-    return this.service?.application.webUrl ?? ""
-  }
-
-  get client() {
-    if (!this.service) throw new Error("Desktop daemon is not connected")
-    return this.service.client
-  }
 
   constructor(resources: string, production: boolean, frontendOrigin?: string) {
     const root = resolve(process.env.NEWSNEXT_CONFIG_DIR ?? defaultConfigRoot(production))
@@ -41,32 +21,11 @@ export class DesktopDaemon {
     this.config = configFor(database, endpoint, { root, production, create: true, readonly: process.env.NEWSNEXT_DESKTOP_READONLY === "1" })
     this.modulePath = join(resources, "app", "daemon", "daemon.js")
     this.frontendOrigin = frontendOrigin
-    this.closed = new Promise(resolve => this.resolveClosed = resolve)
   }
 
-  connect(): Promise<void> {
-    if (this.closing) return Promise.reject(new Error("NewsNext is closing"))
-    return this.starting ??= this.start()
-  }
-
-  private async start(): Promise<void> {
+  async start(signal: AbortSignal, onStop: () => void): Promise<Awaited<ReturnType<typeof StartDaemon>>> {
     const { startDaemon } = await import(pathToFileURL(this.modulePath).href) as { startDaemon: typeof StartDaemon }
-    if (this.closing) throw new Error("NewsNext is closing")
-    this.service = await startDaemon({ ...this.config, frontendOrigin: this.frontendOrigin, desktopToken: this.token, onStop: () => {
-      this.stopRequested = true
-      pauseDesktop(this.config.root)
-    } })
-    void this.service.closed.then(this.resolveClosed)
-    if (this.closing) {
-      await this.service.close()
-      throw new Error("NewsNext is closing")
-    }
-  }
-
-  async close(): Promise<void> {
-    this.closing = true
-    await this.starting?.catch(() => {})
-    await this.service?.close()
-    this.resolveClosed()
+    signal.throwIfAborted()
+    return startDaemon({ ...this.config, frontendOrigin: this.frontendOrigin, desktopToken: this.token, onStop })
   }
 }

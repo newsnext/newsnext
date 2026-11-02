@@ -1,4 +1,7 @@
 import type { Connection, Message } from "../src/bun/control.gen.ts"
+import { Database } from "bun:sqlite"
+import assert from "node:assert/strict"
+import { mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import process from "node:process"
 
@@ -95,4 +98,43 @@ export function verificationHost(resources: string, root: string) {
       }
     },
   }
+}
+
+export async function verifyStartupShutdown(resources: string, root: string): Promise<void> {
+  const started = join(root, "starting")
+  const resume = join(root, "resume")
+  await mkdir(join(root, "sources"), { recursive: true })
+  await writeFile(join(root, "sources/slow.mjs"), `
+    await Bun.write(${JSON.stringify(started)}, "starting");
+    while (!await Bun.file(${JSON.stringify(resume)}).exists()) await Bun.sleep(10);
+    export default { title: "Slow", color: "slate", feeds: { feed: { loader: { type: "rss", url: "https://example.com/feed" } } } };
+  `)
+  const host = verificationHost(resources, root)
+  const ready = host.ready().then(() => true, () => false)
+  try {
+    const deadline = Date.now() + 15000
+    while (!await Bun.file(started).exists()) {
+      assert.ok(Date.now() < deadline && host.child.exitCode === null, "The Source must begin initialization")
+      await Bun.sleep(20)
+    }
+    const stopping = host.call("quit")
+    void stopping.catch(() => {})
+    await assert.rejects(() => host.call("connect"), /NewsNext is closing/)
+    const lease = new Database(join(root, "runtime/desktop/instance.sqlite"))
+    try {
+      lease.run("PRAGMA busy_timeout = 0")
+      assert.throws(() => lease.run("BEGIN EXCLUSIVE"), { code: "SQLITE_BUSY" })
+      await writeFile(resume, "resume")
+      await stopping
+      lease.run("BEGIN EXCLUSIVE")
+    } finally {
+      lease.close()
+    }
+  } finally {
+    await writeFile(resume, "resume")
+    await host.close(true)
+  }
+  assert.equal(await ready, false, "An interrupted startup must not report ready")
+  assert.equal(host.child.exitCode, 0)
+  console.log("Startup shutdown drains initialization before releasing ownership")
 }

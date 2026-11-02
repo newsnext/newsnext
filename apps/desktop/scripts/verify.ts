@@ -11,7 +11,7 @@ import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import { PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
 import { verifyBackground } from "./verify-background.ts"
 import { verifyFrontend } from "./verify-frontend.ts"
-import { verificationHost } from "./verify-host.ts"
+import { verificationHost, verifyStartupShutdown } from "./verify-host.ts"
 import { verifyNative } from "./verify-native.ts"
 import { verifyRuntime } from "./verify-runtime.ts"
 
@@ -34,6 +34,7 @@ const root = await mkdtemp(join(tmpdir(), "newsnext-mygo-"))
 const host = verificationHost(resources, root)
 try {
   await verifyFrontend(resources, join(root, "frontend"))
+  await verifyStartupShutdown(resources, join(root, "startup"))
   await verifyRuntime(runtime, root)
   const connection = await host.ready()
   assert.ok(connection)
