@@ -1,4 +1,4 @@
-import type { Connection, Message, Status } from "../src/bun/control.gen.ts"
+import type { Connection, Message } from "../src/bun/control.gen.ts"
 import { join } from "node:path"
 import process from "node:process"
 
@@ -22,10 +22,9 @@ export function verificationHost(resources: string, root: string) {
     stdout: "pipe",
     stderr: "pipe",
   })
-  const ready = Promise.withResolvers<Connection | undefined>()
+  const ready = Promise.withResolvers<Connection>()
   const pending = new Map<number, ReturnType<typeof Promise.withResolvers<Message>>>()
   let nextId = 0
-  let connection: Connection | undefined
   let output = ""
   const send = (message: Message) => {
     child.stdin.write(`${JSON.stringify(message)}\n`)
@@ -44,24 +43,21 @@ export function verificationHost(resources: string, root: string) {
         const frame = JSON.parse(buffer.slice(0, end)) as Message
         buffer = buffer.slice(end + 1)
         if (frame.kind === "ready") {
-          if (frame.error) {
-            ready.reject(new Error(`${frame.error}\n${output}`))
+          if (frame.error || !frame.connection) {
+            ready.reject(new Error(`${frame.error ?? "Missing desktop connection"}\n${output}`))
           } else {
-            connection = frame.connection
-            ready.resolve(connection)
+            ready.resolve(frame.connection)
           }
         } else if (frame.kind === "forwarded") {
-          ready.resolve(undefined)
+          ready.reject(new Error("Unexpected forwarding from an isolated Bun child"))
         } else if (frame.kind === "response") {
           const waiter = pending.get(frame.id!)
           pending.delete(frame.id!)
           if (frame.error) waiter?.reject(new Error(frame.error))
           else waiter?.resolve(frame)
-        } else if (frame.kind === "connection") {
-          connection = frame.connection
         } else if (frame.kind === "request") {
-          const status: Status = { resources, pid: process.pid, daemonPid: child.pid, windowVisible: false, windowState: "closed", settingsVisible: false, trayVisible: false, backend: connection?.backend ?? "", frontend: connection?.frontend ?? "" }
-          send({ kind: "response", id: frame.id, status })
+          if (frame.method !== "claim") throw new Error(`Unexpected native request: ${frame.method}`)
+          send({ kind: "response", id: frame.id, owned: true })
         }
       }
     }

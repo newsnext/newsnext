@@ -1,12 +1,9 @@
 package main
 
 import (
-	"context"
 	"runtime"
-	"time"
 
 	"github.com/egoist/mygo"
-	"newsnext/desktop/src/internal/protocol"
 	"newsnext/desktop/src/locales"
 )
 
@@ -22,16 +19,6 @@ func (a *desktopApp) openBrowser() {
 		}
 		go mygo.Shell.OpenExternal(address)
 	}
-}
-
-func (a *desktopApp) restart() {
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		if _, err := a.backend.call(ctx, protocol.Message{Method: "restart"}); err != nil {
-			mygo.RunOnMain(func() { a.report(err) })
-		}
-	}()
 }
 
 func (a *desktopApp) makeMenu() {
@@ -51,6 +38,10 @@ func (a *desktopApp) makeMenu() {
 		{Role: mygo.RoleEditMenu},
 		{Label: locales.ViewMenu(), Submenu: []*mygo.MenuItem{
 			item(locales.Reload(), "CmdOrCtrl+R", func() {
+				if a.backendState == "failed" {
+					a.startBackend()
+					return
+				}
 				if a.window != nil {
 					a.waitForRender()
 					a.window.Page().Reload()
@@ -59,7 +50,7 @@ func (a *desktopApp) makeMenu() {
 			item(locales.ActualSize(), "CmdOrCtrl+0", func() { changeZoom(1) }),
 			item(locales.ZoomIn(), "CmdOrCtrl++", func() { changeZoom(a.zoom + .1) }),
 			item(locales.ZoomOut(), "CmdOrCtrl+-", func() { changeZoom(a.zoom - .1) }), mygo.Separator(),
-			{Role: mygo.RoleToggleFullScreen}, mygo.Separator(), item(locales.Reconnect(), "", a.restart),
+			{Role: mygo.RoleToggleFullScreen}, mygo.Separator(), item(locales.RestartServer(), "", a.startBackend),
 		}},
 		{Label: locales.WindowMenu(), Role: mygo.RoleWindowMenu, Submenu: []*mygo.MenuItem{
 			{Role: mygo.RoleMinimize}, {Role: mygo.RoleZoom}, mygo.Separator(), item(locales.ShowMain(), "CmdOrCtrl+1", a.showWindow), {Role: mygo.RoleFront},

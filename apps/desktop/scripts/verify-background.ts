@@ -82,7 +82,7 @@ export async function verifyBackground(app: string, production = false): Promise
     const restarting = Bun.spawn([entrypoint, "restart", "--db", database, "--config-dir", root, "--ipc-name", name, ...(production ? ["--production"] : [])], { stdout: "pipe", stderr: "pipe" })
     const [code, stdout, stderr] = await Promise.all([restarting.exited, new Response(restarting.stdout).text(), new Response(restarting.stderr).text()])
     assert.equal(code, 0, stderr)
-    assert.equal(JSON.parse(stdout).pid, state.daemonPid, "CLI restart must preserve the Bun child")
+    assert.notEqual(JSON.parse(stdout).pid, state.daemonPid, "CLI restart must replace the Bun child")
     const again = await rpcCall(desktopEndpoint(endpoint), "background") as Status
     assert.equal(again.pid, state.pid)
     assert.equal(again.windowVisible, false)

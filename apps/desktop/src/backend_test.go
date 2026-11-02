@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -21,13 +22,25 @@ func TestMain(m *testing.M) {
 	if mode := os.Getenv("NEWSNEXT_BACKEND_TEST_CHILD"); mode != "" {
 		encoder := json.NewEncoder(os.Stdout)
 		connection := protocol.Connection{Backend: "http://127.0.0.1:7332", PID: os.Getpid()}
+		scanner := bufio.NewScanner(os.Stdin)
+		if mode == "claimed" {
+			connection.Root, connection.Endpoint = os.Getenv("NEWSNEXT_BACKEND_TEST_ROOT"), os.Getenv("NEWSNEXT_BACKEND_TEST_ENDPOINT")
+			connection.Token = fmt.Sprint(os.Getpid())
+			_ = encoder.Encode(protocol.Message{Kind: "request", ID: 1, Method: "claim", Connection: &connection})
+			if !scanner.Scan() {
+				os.Exit(2)
+			}
+			var response protocol.Message
+			if json.Unmarshal(scanner.Bytes(), &response) != nil || !response.Owned {
+				os.Exit(2)
+			}
+		}
 		if mode == "oversize" {
 			fmt.Fprint(os.Stdout, strings.Repeat("x", maxControlBytes+1))
 		}
-		if mode == "ready" {
+		if mode == "ready" || mode == "claimed" {
 			_ = encoder.Encode(protocol.Message{Kind: "ready", Connection: &connection})
 		}
-		scanner := bufio.NewScanner(os.Stdin)
 		for scanner.Scan() {
 			var message protocol.Message
 			if json.Unmarshal(scanner.Bytes(), &message) != nil {
@@ -44,6 +57,10 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(0)
 	}
+	// Headless recovery tests serialize native callbacks without starting a GUI.
+	var mainThread sync.Mutex
+	appMain = func(fn func()) { mainThread.Lock(); defer mainThread.Unlock(); fn() }
+	quitApp = func() {}
 	os.Exit(m.Run())
 }
 

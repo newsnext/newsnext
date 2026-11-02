@@ -19,7 +19,11 @@ export class DesktopDaemon {
   private service?: Awaited<ReturnType<typeof StartDaemon>>
   private starting?: Promise<void>
   private closing = false
-  private restarting?: Promise<void>
+  private stopRequested = false
+
+  get stoppedExplicitly(): boolean {
+    return this.stopRequested
+  }
 
   get backend(): string {
     return this.service?.application.webUrl ?? ""
@@ -42,44 +46,26 @@ export class DesktopDaemon {
 
   connect(): Promise<void> {
     if (this.closing) return Promise.reject(new Error("NewsNext is closing"))
-    if (this.restarting) return this.restarting
-    if (this.service) return Promise.resolve()
-    this.starting ??= this.start().finally(() => {
-      this.starting = undefined
-    })
-    return this.starting
+    return this.starting ??= this.start()
   }
 
   private async start(): Promise<void> {
     const { startDaemon } = await import(pathToFileURL(this.modulePath).href) as { startDaemon: typeof StartDaemon }
     if (this.closing) throw new Error("NewsNext is closing")
-    this.service = await startDaemon({ ...this.config, frontendOrigin: this.frontendOrigin, desktopToken: this.token, onStop: () => pauseDesktop(this.config.root) })
-    void this.service.closed.then(() => {
-      if (!this.restarting) this.resolveClosed()
-    })
+    this.service = await startDaemon({ ...this.config, frontendOrigin: this.frontendOrigin, desktopToken: this.token, onStop: () => {
+      this.stopRequested = true
+      pauseDesktop(this.config.root)
+    } })
+    void this.service.closed.then(this.resolveClosed)
     if (this.closing) {
       await this.service.close()
       throw new Error("NewsNext is closing")
     }
   }
 
-  restart(): Promise<void> {
-    if (this.closing) return Promise.reject(new Error("NewsNext is closing"))
-    this.restarting ??= (async () => {
-      await this.starting
-      await this.service?.close()
-      this.service = undefined
-      return this.start()
-    })().finally(() => {
-      this.restarting = undefined
-    })
-    return this.restarting
-  }
-
   async close(): Promise<void> {
     this.closing = true
     await this.starting?.catch(() => {})
-    await this.restarting?.catch(() => {})
     await this.service?.close()
     this.resolveClosed()
   }

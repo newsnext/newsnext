@@ -64,10 +64,6 @@ export interface Messages {
    */
   zoomOut(): string;
   /**
-   * `Reconnect`
-   */
-  reconnect(): string;
-  /**
    * `Show Main Window`
    */
   showMain(): string;
@@ -163,6 +159,26 @@ export interface Messages {
    * `Loading settings…`
    */
   loadingSettings(): string;
+  /**
+   * `Starting…`
+   */
+  starting(): string;
+  /**
+   * `Stopped`
+   */
+  backendStopped(): string;
+  /**
+   * `Restarting…`
+   */
+  restarting(): string;
+  /**
+   * `Server: {status}`
+   */
+  serverStatus(status: string): string;
+  /**
+   * `Restart Server`
+   */
+  restartServer(): string;
 }
 
 const catalog = createCatalog<Messages>({
@@ -189,7 +205,6 @@ const catalog = createCatalog<Messages>({
     "actualSize": [],
     "zoomIn": [],
     "zoomOut": [],
-    "reconnect": [],
     "showMain": [],
     "running": [],
     "couldNotOpen": [],
@@ -214,6 +229,11 @@ const catalog = createCatalog<Messages>({
     "orange": [],
     "slate": [],
     "loadingSettings": [],
+    "starting": [],
+    "backendStopped": [],
+    "restarting": [],
+    "serverStatus": ["status"],
+    "restartServer": [],
   },
   messages: {
     "en": {
@@ -232,7 +252,6 @@ const catalog = createCatalog<Messages>({
       "actualSize": "Actual Size",
       "zoomIn": "Zoom In",
       "zoomOut": "Zoom Out",
-      "reconnect": "Reconnect",
       "showMain": "Show Main Window",
       "running": "Running",
       "couldNotOpen": "Could not open NewsNext",
@@ -257,6 +276,11 @@ const catalog = createCatalog<Messages>({
       "orange": "Orange",
       "slate": "Slate",
       "loadingSettings": "Loading settings…",
+      "starting": "Starting…",
+      "backendStopped": "Stopped",
+      "restarting": "Restarting…",
+      "serverStatus": "Server: {status}",
+      "restartServer": "Restart Server",
     },
     "zh-Hans": {
       "commandLineTool": "命令行工具",
@@ -274,7 +298,6 @@ const catalog = createCatalog<Messages>({
       "actualSize": "实际大小",
       "zoomIn": "放大",
       "zoomOut": "缩小",
-      "reconnect": "重新连接",
       "showMain": "显示主窗口",
       "running": "运行中",
       "couldNotOpen": "无法打开 NewsNext",
@@ -299,6 +322,11 @@ const catalog = createCatalog<Messages>({
       "orange": "橙色",
       "slate": "灰蓝色",
       "loadingSettings": "正在加载设置…",
+      "starting": "正在启动…",
+      "backendStopped": "已停止",
+      "restarting": "正在重启…",
+      "serverStatus": "服务：{status}",
+      "restartServer": "重启服务",
     },
     "zh-Hant": {
       "commandLineTool": "命令列工具",
@@ -316,7 +344,6 @@ const catalog = createCatalog<Messages>({
       "actualSize": "實際大小",
       "zoomIn": "放大",
       "zoomOut": "縮小",
-      "reconnect": "重新連線",
       "showMain": "顯示主視窗",
       "running": "執行中",
       "couldNotOpen": "無法開啟 NewsNext",
@@ -341,6 +368,11 @@ const catalog = createCatalog<Messages>({
       "orange": "橙色",
       "slate": "灰藍色",
       "loadingSettings": "正在載入設定…",
+      "starting": "正在啟動…",
+      "backendStopped": "已停止",
+      "restarting": "正在重新啟動…",
+      "serverStatus": "服務：{status}",
+      "restartServer": "重新啟動服務",
     },
   },
 });

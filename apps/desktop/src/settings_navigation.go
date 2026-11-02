@@ -6,8 +6,6 @@ var settingsTabIDs = []string{"general", "appearance", "sources", "connections",
 
 func validSettingsTab(id string) bool { return slices.Contains(settingsTabIDs, id) }
 
-var showSettingsMainWindow = func(a *desktopApp) { a.showWindow() }
-
 // Keep requests pending until the Web dialog acknowledges opening, including startup.
 func (a *desktopApp) showSettings() {
 	if a.quitting {
@@ -17,7 +15,7 @@ func (a *desktopApp) showSettings() {
 		a.settingsTab = "general"
 	}
 	a.settingsRequested = true
-	showSettingsMainWindow(a)
+	a.showWindow()
 	a.emitSettingsRequest()
 }
 

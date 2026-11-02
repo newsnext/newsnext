@@ -7,7 +7,7 @@ import process from "node:process"
 import { isWebServerChange } from "@newsnext/application/web-settings"
 import { desktopPausePath, pauseDesktop } from "@newsnext/daemon/desktop"
 import { DesktopDaemon } from "./daemon.ts"
-import { desktopInstance } from "./instance.ts"
+import { acquireBackendOwnership } from "./instance.ts"
 import { JsonLineDecoder } from "./json-lines.ts"
 import { desktopDevelopmentUrl } from "./navigation.ts"
 
@@ -20,52 +20,27 @@ const production = build.production
 const background = process.env.NEWSNEXT_DESKTOP_BACKGROUND === "1"
 const developmentUrl = desktopDevelopmentUrl(build.developmentUrl, build.production)
 const daemon = new DesktopDaemon(resources, production, developmentUrl)
-const pending = new Map<number, { resolve: (message: Message) => void, reject: (error: Error) => void }>()
-let nextId = 0
-let release: (() => Promise<void>) | undefined
+const ownership = Promise.withResolvers<boolean>()
+let release: (() => void) | undefined
 let unsubscribeBackend: (() => void) | undefined
 let closing = false
 let closePromise: Promise<void> | undefined
+const startup = new AbortController()
 const send = (message: Message) => process.stdout.write(`${JSON.stringify(message)}\n`)
-function parent(method: string): Promise<Message> {
-  if (closing) return Promise.reject(new Error("NewsNext is closing"))
-  if (pending.size >= 64) return Promise.reject(new Error("Desktop control channel is full"))
-  const id = ++nextId
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      pending.delete(id)
-      reject(new Error(`Desktop control timed out: ${method}`))
-    }, 20000)
-    pending.set(id, { resolve: (value) => {
-      clearTimeout(timer)
-      resolve(value)
-    }, reject: (error) => {
-      clearTimeout(timer)
-      reject(error)
-    } })
-    send({ kind: "request", id, method })
-  })
-}
 function connection(): Connection {
   return { backend: daemon.backend, token: daemon.token, root: daemon.config.root, endpoint: daemon.config.endpoint, pid: process.pid, frontend: developmentUrl ?? "mygo://localhost/index.html" }
-}
-function observeBackend(): void {
-  unsubscribeBackend?.()
-  unsubscribeBackend = daemon.client.subscribe((event) => {
-    if (isWebServerChange(event)) send({ kind: "connection", connection: connection() })
-  })
 }
 async function close(explicit = false): Promise<void> {
   if (closePromise) return closePromise
   closing = true
+  startup.abort(new Error("Desktop parent disconnected"))
   closePromise = (async () => {
     if (release && explicit) pauseDesktop(daemon.config.root)
-    for (const waiter of pending.values()) waiter.reject(new Error("Desktop parent disconnected"))
-    pending.clear()
+    ownership.reject(new Error("Desktop parent disconnected"))
     unsubscribeBackend?.()
     await daemon.close()
-    await release?.()
-    send({ kind: "stopped" })
+    release?.()
+    send({ kind: "stopped", explicit: explicit || daemon.stoppedExplicitly })
   })()
   return closePromise
 }
@@ -75,21 +50,16 @@ async function command(input: Message): Promise<Message> {
     return { kind: "response" }
   }
   if (closing) throw new Error("NewsNext is closing")
-  if (input.method === "restart") {
-    await daemon.restart()
-    observeBackend()
-    send({ kind: "connection", method: "restart", connection: connection() })
-  } else if (input.method !== "connect") {
+  if (input.method !== "connect") {
     throw new Error("Unknown desktop control method")
   }
   return { kind: "response", connection: connection() }
 }
 function receive(input: Message): void {
   if (input.kind === "response") {
-    const waiter = pending.get(input.id!)
-    pending.delete(input.id!)
-    if (input.error) waiter?.reject(new Error(input.error))
-    else waiter?.resolve(input)
+    if (input.id !== 1) return
+    if (input.error) ownership.reject(new Error(input.error))
+    else ownership.resolve(input.owned === true)
   } else if (input.kind === "request") {
     void command(input).then(value => send({ ...value, id: input.id })).catch(error => send({ kind: "response", id: input.id, error: String(error) }))
   }
@@ -116,6 +86,14 @@ process.once("SIGTERM", () => terminate(0))
 process.once("SIGINT", () => terminate(0))
 
 async function start(): Promise<void> {
+  const timeout = setTimeout(() => ownership.reject(new Error("Desktop ownership claim timed out")), 20000)
+  send({ kind: "request", id: 1, method: "claim", connection: connection() })
+  const owned = await ownership.promise.finally(() => clearTimeout(timeout))
+  if (!owned) {
+    send({ kind: "forwarded" })
+    await close()
+    return
+  }
   if (!developmentUrl && !existsSync(join(resources, "app", "daemon", "web", "index.html"))) {
     throw new Error("The bundled NewsNext page is missing. Rebuild the desktop App.")
   }
@@ -135,26 +113,19 @@ async function start(): Promise<void> {
     }
   }
   if (closing) return
-  const acquired = await desktopInstance(daemon.config, background, async (method) => {
-    if (!["background", "open", "status", "restart"].includes(method)) throw new Error("Unknown desktop command")
-    if (method === "restart") await command({ kind: "request", method: "restart" })
-    return (await parent(method === "open" ? "open" : "status")).status
-  })
+  const acquired = await acquireBackendOwnership(daemon.config.root, startup.signal)
   if (closing) {
-    await acquired?.()
+    acquired()
     return
   }
   release = acquired
-  if (!release) {
-    send({ kind: "forwarded" })
-    await close()
-    return
-  }
   if (background && existsSync(desktopPausePath(daemon.config.root))) throw new Error("NewsNext was stopped. Open the app to resume.")
   if (!background) await rm(desktopPausePath(daemon.config.root), { force: true })
   await daemon.connect()
   if (closing) return
-  observeBackend()
+  unsubscribeBackend = daemon.client.subscribe((event) => {
+    if (isWebServerChange(event)) send({ kind: "connection", connection: connection() })
+  })
   send({ kind: "ready", connection: connection() })
   void daemon.closed.then(() => {
     if (!closing) void close()

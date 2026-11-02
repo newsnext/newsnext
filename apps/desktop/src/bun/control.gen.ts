@@ -19,6 +19,8 @@ export interface Status {
   settingsVisible: boolean
   backend: string
   frontend: string
+  backendState: string
+  backendError: string
 }
 
 export interface Message {
@@ -27,6 +29,6 @@ export interface Message {
   method?: string
   error?: string
   connection?: Connection
-  status?: Status
   explicit?: boolean
+  owned?: boolean
 }

@@ -14,7 +14,6 @@
   "actualSize": "實際大小",
   "zoomIn": "放大",
   "zoomOut": "縮小",
-  "reconnect": "重新連線",
   "showMain": "顯示主視窗",
   "running": "執行中",
   "couldNotOpen": "無法開啟 NewsNext",
@@ -38,5 +37,10 @@
   "amber": "琥珀色",
   "orange": "橙色",
   "slate": "灰藍色",
-  "loadingSettings": "正在載入設定…"
+  "loadingSettings": "正在載入設定…",
+  "starting": "正在啟動…",
+  "backendStopped": "已停止",
+  "restarting": "正在重新啟動…",
+  "serverStatus": "服務：{status}",
+  "restartServer": "重新啟動服務"
 }

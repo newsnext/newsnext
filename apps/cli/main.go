@@ -133,6 +133,25 @@ func run(parent context.Context, a arguments, c configuration, input io.Reader, 
 		}
 		return 0, print(value)
 	case "stop":
+		if running, err := desktopRequest(ctx, c, "stop"); err != nil {
+			return 0, err
+		} else if running {
+			for {
+				peer, err := dial(ctx, c.Endpoint+".desktop")
+				if unavailable(err) {
+					return 0, print(map[string]any{"stopped": true})
+				}
+				if err != nil {
+					return 0, err
+				}
+				peer.Close()
+				select {
+				case <-ctx.Done():
+					return 0, ctx.Err()
+				case <-time.After(50 * time.Millisecond):
+				}
+			}
+		}
 		_, err := rpc(ctx, c.Endpoint, "stop", map[string]any{}, nil)
 		if err != nil && !unavailable(err) {
 			return 0, err

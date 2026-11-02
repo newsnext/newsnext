@@ -9,6 +9,23 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
   and `src/tools/protocol`. Locale catalogs and embedded assets live in
   `src/locales` and `src/assets`. Keep build/development scripts in `scripts`
   and configuration at the package root; mygo's `main` points to `./src`.
+- The Go shell owns a configuration-scoped OS lock and the desktop control
+  endpoint. Keep both alive when its Bun child fails. The system tray shows the
+  NewsNext Server's starting/running/restarting/stopped status and always offers
+  Restart Server; disable it during startup/restart. Tray, application-menu and
+  CLI restarts share one Go-supervised path that drains and replaces the Bun
+  process while preserving the Go shell and main window.
+  The user-facing service is NewsNext Server. Within its own tray, shorten labels
+  to Server and Restart Server (localized) rather than repeating the product name.
+  Keep the app version in About and the tray tooltip; keep runtime names and
+  versions in diagnostics rather than the tray's normal product UI.
+  Retry only on explicit Open/Restart Server/CLI start or
+  restart, coalesce concurrent retries, drain the retired child, rotate the
+  desktop session and reload the main page. Background browser/SDK requests
+  report the failure without retry loops. Native CLI stop must also close a
+  failed shell. Bun retains its separate resource lock through database cleanup
+  after parent EOF; a replacement waits for that lease before starting. Keep
+  CLI launch serialization separate from native ownership and resource draining.
 - `apps/daemon` owns persistence, collection, Sources, Workers, IPC and LAN HTTP. It exports explicit host/client interfaces without depending on desktop or CLI. The desktop Bun child loads the daemon module; no daemon business logic belongs in Go.
 - `apps/cli` owns the standalone Go command-line client and browser Native Messaging host. It speaks framed IPC directly without Bun or JavaScript in the CLI process. JavaScript evaluation and SDK streaming belong to the Bun daemon; `__sdk` relays its typed data/error/end frames. Keep command parsing strict, identity/config-root semantics shared, and browser privileges restricted. The CLI must not own daemon business logic or assemble daemon runtime assets. Generate Go identities and the native hello shape from this checkout's TypeScript contracts with `bun run --cwd apps/cli generate`; never maintain a second set of identity constants.
 - Development Native Messaging hosts only connect or wait for the existing dev backend; they must never launch the desktop App, including during mygo rebuilds. The user-owned development command controls App startup. Production browser hosts retain background App startup.

@@ -40,12 +40,6 @@ try {
   const endpoint = connection.endpoint
   const status = await rpcCall(endpoint, "status") as { pid: number }
   assert.equal(status.pid, host.child.pid)
-  const contender = verificationHost(resources, root)
-  try {
-    assert.equal(await contender.ready(), undefined, "A second host must reuse the existing instance")
-  } finally {
-    await contender.close(true)
-  }
   const executable = join(resources, "bin", process.platform === "win32" ? "newsnext.exe" : "newsnext")
   const native = join(resources, "bin", process.platform === "win32" ? "newsnext-native-host.exe" : "newsnext-native-host")
   if (process.platform !== "win32") assert.equal(await readlink(native), "newsnext")
@@ -107,8 +101,6 @@ try {
   await reservation.stop(true)
   await rpcCall(endpoint, "app.updateWebAccess", { port: nextPort, lanAccess: false, requirePassword: false })
   assert.equal((await host.call("connect")).connection?.backend, `http://127.0.0.1:${nextPort}`, "Desktop reconnect must use the changed backend address")
-  await host.call("restart")
-  assert.equal((await rpcCall(endpoint, "status") as { pid: number }).pid, host.child.pid)
   await host.close(true)
   await assert.rejects(() => rpcCall(endpoint, "status"))
   await assert.rejects(() => readFile(join(root, "runtime/desktop/paused")), { code: "ENOENT" })
@@ -131,7 +123,14 @@ try {
     await restarted.close(true)
   }
   assert.ok((await readFile(join(root, "runtime/desktop/paused"), "utf8")).includes("explicitly stopped"))
-  console.log("Packaged CLI, singleton ownership, authenticated HTTP, SDK Worker, restart, retiring-owner takeover, parent EOF cleanup and explicit-stop suppression verified with isolated data")
+  const recovery = Bun.spawn(["go", "test", "./src", "-run", "^TestPackagedBackendRecovery$", "-count=1"], {
+    cwd: rootPath,
+    env: { ...process.env, NEWSNEXT_DESKTOP_TEST_RESOURCES: resources },
+    stdout: "inherit",
+    stderr: "inherit",
+  })
+  assert.equal(await recovery.exited, 0, "Packaged native control and backend crash recovery failed")
+  console.log("Packaged CLI, native singleton ownership, authenticated HTTP, SDK Worker, server restart/recovery, retiring-owner takeover, parent EOF cleanup and explicit-stop suppression verified with isolated data")
   if (process.argv.includes("--native")) {
     await verifyNative(app, manifest.production)
     await verifyBackground(app, manifest.production)

@@ -21,15 +21,17 @@ const maxControlBytes = 1024 * 1024
 
 // backend owns exactly one Bun child. It never signals a PID discovered on disk.
 type backend struct {
-	cmd       *exec.Cmd
-	stdin     io.WriteCloser
-	writeMu   sync.Mutex
-	mu        sync.Mutex
-	pending   map[int]chan protocol.Message
-	nextID    int
-	done      chan struct{}
-	ready     chan protocol.Message
-	onMessage func(protocol.Message)
+	cmd        *exec.Cmd
+	stdin      io.WriteCloser
+	writeMu    sync.Mutex
+	mu         sync.Mutex
+	pending    map[int]chan protocol.Message
+	nextID     int
+	done       chan struct{}
+	ready      chan protocol.Message
+	onMessage  func(protocol.Message)
+	background bool
+	exitError  error
 }
 
 func newBackend(onMessage func(protocol.Message)) *backend {
@@ -37,6 +39,10 @@ func newBackend(onMessage func(protocol.Message)) *backend {
 }
 
 func (b *backend) start(ctx context.Context, resources string) (protocol.Connection, error) {
+	if err := ctx.Err(); err != nil {
+		close(b.done)
+		return protocol.Connection{}, err
+	}
 	binary := "bun"
 	if runtime.GOOS == "windows" {
 		binary += ".exe"
@@ -44,7 +50,11 @@ func (b *backend) start(ctx context.Context, resources string) (protocol.Connect
 	b.cmd = exec.Command(filepath.Join(resources, "bin", binary), filepath.Join(resources, "app", "daemon", "desktop-host.js"))
 	configureBackendProcess(b.cmd)
 	b.cmd.Dir = resources
-	b.cmd.Env = os.Environ()
+	background := "0"
+	if b.background {
+		background = "1"
+	}
+	b.cmd.Env = append(os.Environ(), "NEWSNEXT_DESKTOP_BACKGROUND="+background)
 	b.cmd.Stderr = os.Stderr
 	var err error
 	b.stdin, err = b.cmd.StdinPipe()
@@ -66,6 +76,7 @@ func (b *backend) start(ctx context.Context, resources string) (protocol.Connect
 	go func() {
 		b.read(stdout)
 		if err := b.cmd.Wait(); err != nil {
+			b.exitError = err
 			fmt.Fprintln(os.Stderr, "Bun backend:", err)
 		}
 		close(b.done)
@@ -148,6 +159,11 @@ func (b *backend) send(message protocol.Message) error {
 }
 
 func (b *backend) call(ctx context.Context, message protocol.Message) (protocol.Message, error) {
+	select {
+	case <-b.done:
+		return protocol.Message{}, errors.New("Bun backend disconnected")
+	default:
+	}
 	b.mu.Lock()
 	if len(b.pending) >= 64 {
 		b.mu.Unlock()
@@ -177,6 +193,11 @@ func (b *backend) call(ctx context.Context, message protocol.Message) (protocol.
 }
 
 func (b *backend) close(explicit bool) {
+	select {
+	case <-b.done:
+		return
+	default:
+	}
 	if b.cmd == nil || b.cmd.Process == nil {
 		return
 	}

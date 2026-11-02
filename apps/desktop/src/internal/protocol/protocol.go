@@ -1,4 +1,4 @@
-// Package protocol declares the bounded desktop lifecycle channel.
+// Package protocol declares native control status and the bounded child lifecycle channel.
 // Business requests and events travel directly between the Web UI and Bun over HTTP/SSE.
 package protocol
 
@@ -23,6 +23,8 @@ type Status struct {
 	SettingsVisible bool   `json:"settingsVisible"`
 	Backend         string `json:"backend"`
 	Frontend        string `json:"frontend"`
+	BackendState    string `json:"backendState"`
+	BackendError    string `json:"backendError"`
 }
 
 // Message is a newline-delimited JSON frame, limited to 1 MiB in both directions.
@@ -33,6 +35,6 @@ type Message struct {
 	Method     string      `json:"method,omitempty"`
 	Error      string      `json:"error,omitempty"`
 	Connection *Connection `json:"connection,omitempty"`
-	Status     *Status     `json:"status,omitempty"`
 	Explicit   bool        `json:"explicit,omitempty"`
+	Owned      bool        `json:"owned,omitempty"`
 }

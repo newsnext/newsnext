@@ -14,7 +14,6 @@
   "actualSize": "Actual Size",
   "zoomIn": "Zoom In",
   "zoomOut": "Zoom Out",
-  "reconnect": "Reconnect",
   "showMain": "Show Main Window",
   "running": "Running",
   "couldNotOpen": "Could not open NewsNext",
@@ -38,5 +37,10 @@
   "amber": "Amber",
   "orange": "Orange",
   "slate": "Slate",
-  "loadingSettings": "Loading settings…"
+  "loadingSettings": "Loading settings…",
+  "starting": "Starting…",
+  "backendStopped": "Stopped",
+  "restarting": "Restarting…",
+  "serverStatus": "Server: {status}",
+  "restartServer": "Restart Server"
 }

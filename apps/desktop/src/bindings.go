@@ -20,16 +20,23 @@ type Connection struct {
 
 func (d *Desktop) Connect(ctx context.Context, document string) (Connection, error) {
 	trusted := false
+	var b *backend
 	mygo.RunOnMain(func() {
 		page := mygo.CallerPage(ctx)
 		trusted = page != nil && d.app.window != nil && page == d.app.window.Page()
+		if d.app.backendState == "ready" {
+			b = d.app.backend
+		}
 	})
 	if !trusted {
 		return Connection{}, errors.New("desktop connection requires a trusted application page")
 	}
+	if b == nil {
+		return Connection{}, errors.New("desktop backend is unavailable")
+	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	response, err := d.app.backend.call(ctx, protocol.Message{Method: "connect"})
+	response, err := b.call(ctx, protocol.Message{Method: "connect"})
 	if err != nil {
 		return Connection{}, err
 	}
@@ -37,6 +44,10 @@ func (d *Desktop) Connect(ctx context.Context, document string) (Connection, err
 		return Connection{}, errors.New("desktop connection is unavailable")
 	}
 	mygo.RunOnMain(func() {
+		if d.app.backend != b || d.app.backendState != "ready" || !backendAlive(b) {
+			err = errors.New("desktop backend changed during connection")
+			return
+		}
 		if mygo.CallerWindow(ctx) == d.app.window && ctx.Err() == nil {
 			if d.app.document != document && d.app.settingsVisible {
 				d.app.settingsRequested = true
@@ -46,6 +57,9 @@ func (d *Desktop) Connect(ctx context.Context, document string) (Connection, err
 			d.app.waitForRender()
 		}
 	})
+	if err != nil {
+		return Connection{}, err
+	}
 	return Connection{Backend: response.Connection.Backend, Token: response.Connection.Token}, nil
 }
 
@@ -55,9 +69,7 @@ func (d *Desktop) Rendered(ctx context.Context, document, failure string) {
 		if ctx.Err() != nil || mygo.CallerWindow(ctx) != a.window || document != a.document || a.state != "loading" {
 			return
 		}
-		if a.readyTimer != nil {
-			a.readyTimer.Stop()
-		}
+		a.stopRenderTimer()
 		if failure != "" {
 			a.state = "failed"
 			a.report(errors.New(failure))

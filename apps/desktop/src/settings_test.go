@@ -76,17 +76,15 @@ func TestDesktopSettingsInstallRetry(t *testing.T) {
 }
 
 func TestDesktopSettingsRequest(t *testing.T) {
-	oldMain, oldShow := settingsMain, showSettingsMainWindow
-	defer func() { settingsMain, showSettingsMainWindow = oldMain, oldShow }()
+	oldMain := settingsMain
+	defer func() { settingsMain = oldMain }()
 	settingsMain = func(fn func()) { fn() }
-	shown := 0
-	showSettingsMainWindow = func(*desktopApp) { shown++ }
 	a := settingsTest(t)
 	d := &Desktop{a}
 	if err := d.OpenSettings("connections"); err != nil {
 		t.Fatal(err)
 	}
-	if shown != 1 || !a.settingsRequested || a.settingsTab != "connections" || !d.GetSettings().OpenRequested {
+	if !a.requested || !a.settingsRequested || a.settingsTab != "connections" || !d.GetSettings().OpenRequested {
 		t.Fatal("menu did not request the main Web settings dialog")
 	}
 	d.SetSettingsVisible(true)
@@ -101,8 +99,9 @@ func TestDesktopSettingsRequest(t *testing.T) {
 		t.Fatal("unknown settings category accepted")
 	}
 	a.quitting = true
+	a.requested = false
 	a.showSettings()
-	if shown != 1 || a.settingsRequested {
+	if a.requested || a.settingsRequested {
 		t.Fatal("shutdown reopened settings")
 	}
 }

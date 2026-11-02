@@ -10,19 +10,27 @@ import (
 	"github.com/egoist/mygo"
 )
 
-func (a *desktopApp) waitForRender() {
+func (a *desktopApp) stopRenderTimer() {
 	if a.readyTimer != nil {
 		a.readyTimer.Stop()
+		a.readyTimer = nil
 	}
+}
+
+func (a *desktopApp) waitForRender() {
+	a.stopRenderTimer()
 	a.state = "loading"
-	a.readyTimer = time.AfterFunc(30*time.Second, func() {
+	var timer *time.Timer
+	timer = time.AfterFunc(30*time.Second, func() {
 		mygo.RunOnMain(func() {
-			if a.state == "loading" && !a.quitting {
+			if a.readyTimer == timer && a.state == "loading" && !a.quitting {
+				a.readyTimer = nil
 				a.state = "failed"
 				a.report(errors.New("The NewsNext page did not finish rendering. Open NewsNext again to retry."))
 			}
 		})
 	})
+	a.readyTimer = timer
 }
 
 func (a *desktopApp) showWindow() {
@@ -30,6 +38,10 @@ func (a *desktopApp) showWindow() {
 		return
 	}
 	a.requested = true
+	if a.backendState == "failed" {
+		a.startBackend()
+		return
+	}
 	if a.connection.Backend == "" {
 		return
 	}
@@ -48,9 +60,7 @@ func (a *desktopApp) showWindow() {
 		configureWebView(a.resources)
 		a.waitForRender()
 		win.OnClosed(func() {
-			if a.readyTimer != nil {
-				a.readyTimer.Stop()
-			}
+			a.stopRenderTimer()
 			a.window = nil
 			a.state = "closed"
 			a.document = ""

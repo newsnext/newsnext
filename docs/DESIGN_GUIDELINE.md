@@ -81,11 +81,20 @@ Tailwind utilities. Values here are normative; code comments point back here.
   default browser through the desktop bridge, including ordinary/modified/middle
   clicks, Enter and programmatic opens; preserve cancelled actions and downloads.
 - Keep a native menu bar icon visible while the desktop-managed daemon runs.
-  Its mygo system menu shows the app icon and running status, app/Bun versions,
-  browser access, Settings and Quit with platform shortcuts.
+  Its mygo system menu groups the app icon/header, server status and restart
+  action together, then browser access, Settings and update checks, then Quit.
+  Keep the app version in About and the icon's tooltip, not a separate menu row.
   Use standard system menu items for fonts, spacing, highlighting, keyboard
   navigation, accessibility and dismissal. Choosing the header opens the main
   window. Do not recreate the tray menu as a self-drawn Go UI flyout.
+  A failed backend keeps the native icon and control endpoint alive. The menu
+  shows a separate server status row: Starting, Running, Restarting or Stopped.
+  Use concise localized Server and Restart Server labels within the tray;
+  the header already identifies NewsNext. Restart Server is always present,
+  disabled during startup/restart.
+  It drains and replaces the Bun process, retains the Go shell and window, and
+  reloads the page with its new session. Retain the last error in the icon's
+  tooltip until recovery succeeds.
   Production extension startup opens the app in the background without a window
   or Dock icon. Opening the app or choosing the menu header shows the window and Dock;
   closing the window returns to the menu bar. Command-Q stops the daemon and app.

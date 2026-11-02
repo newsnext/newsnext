@@ -13,31 +13,28 @@ import (
 
 func main() {
 	ctx, cancel := context.WithCancel(context.Background())
-	a := &desktopApp{requested: os.Getenv("NEWSNEXT_DESKTOP_BACKGROUND") != "1", zoom: 1, state: "closed", cancel: cancel, started: make(chan struct{})}
-	a.backend = newBackend(a.control)
+	a := &desktopApp{ctx: ctx, requested: os.Getenv("NEWSNEXT_DESKTOP_BACKGROUND") != "1", zoom: 1, state: "closed", cancel: cancel, started: make(chan struct{})}
+	close(a.started)
 	a.useUpdater()
 	mygo.Bind(&Desktop{a})
 	if os.Getenv("MYGO_GENERATE") == "" {
-		resources, err := configurePaths()
+		resources, root, err := configurePaths()
 		if err != nil {
 			log.Fatal(err)
 		}
-		a.resources = resources
+		a.resources, a.root, a.connection.Root = resources, root, root
+		a.instance, err = claimDesktop(root)
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer a.instance.close()
 	}
 	mygo.App.OnLocaleChanged(func(string) {
-		if !mygo.App.IsReady() {
-			return
-		}
-		a.makeMenu()
-		if a.tray != nil {
-			a.tray.Destroy()
-			a.tray = nil
-			a.makeTray()
-		}
+		a.refreshTray()
 	})
 	mygo.App.OnWindowAllClosed(a.syncDock)
 	mygo.App.OnActivate(func(visible bool) {
-		if !visible {
+		if !visible || a.backendState == "failed" {
 			a.showWindow()
 		}
 	})
@@ -52,15 +49,19 @@ func main() {
 	mygo.App.WhenReady(func() {
 		if err := mygo.Protocol.Handle("mygo", mygo.FileServer(os.DirFS(filepath.Join(a.resources, "app", "daemon", "web")))); err != nil {
 			log.Print(err)
-			close(a.started)
 			a.quit(false)
 			return
 		}
-		if !a.requested {
+		if !a.requested || !a.instance.owns() {
 			mygo.App.Dock.Hide()
 		}
-		a.makeMenu()
-		go a.start(ctx)
+		a.loadPreferences()
+		if a.instance.owns() {
+			if err := applyAppIcon(a, appIcon(a.selectedIconColor()).PNG); err != nil {
+				a.report(err)
+			}
+		}
+		a.startBackend()
 	})
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGTERM, syscall.SIGINT)

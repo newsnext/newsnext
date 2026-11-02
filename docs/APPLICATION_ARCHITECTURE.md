@@ -45,6 +45,20 @@ each browser connection to the shared daemon. Production hosts request backgroun
 App startup; development hosts only wait for and reconnect to the dev backend.
 Closing windows preserves the service; explicit quit/stop records a pause that
 blocks automatic startup until the user opens the app or runs `newsnext start`.
+The Go shell owns the configuration-scoped native lock and desktop control
+endpoint. An unexpected Bun exit keeps the shell, tray and control endpoint
+alive. The tray shows the NewsNext Server's starting/running/restarting/stopped
+status and always offers Restart Server, disabled while busy. Tray, application-menu
+and CLI restarts share one Go-supervised path that drains and replaces even a
+healthy Bun process while preserving the native shell. Opening the App, Restart
+Server, CLI start and CLI restart can replace a failed child; concurrent requests
+share one attempt. A successful replacement supplies a new private session and
+reloads the main page. Background browser/SDK requests report an unavailable
+backend instead of repeatedly spawning it. CLI stop also shuts down a failed
+shell. The Bun child retains a separate resource lease until its databases finish
+draining, including after parent EOF; a replacement must wait for that lease.
+The CLI launch lock serializes launches, the Go lock identifies the native owner,
+and the Bun lease protects resource cleanup. They have different lifetimes.
 Explicit CLI startup opens the window; production browser and SDK startup remain
 in the background. A crash leaves no pause and permits reconnection recovery.
 The App bundles a standalone Go CLI and a trimmed Bun script runtime. Its Install
@@ -59,7 +73,7 @@ The Go CLI strictly validates commands, required arguments, presets and flags.
 Public commands cover App control, diagnostics and simple Insight
 scaffolding/static validation. Structured business operations use `eval`
 and the SDK; internal SDK and Native Messaging entrypoints stay hidden. CLI
-restart delegates to an active desktop host and restarts its daemon in place.
+restart delegates to an active desktop host and replaces its Bun child.
 
 The desktop integrates mygo's native updater UI. Production builds include the
 public GitHub Releases feed only when their update signing public key is supplied;

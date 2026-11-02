@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -10,8 +9,24 @@ import (
 	"newsnext/desktop/src/locales"
 )
 
+func (a *desktopApp) serverMenuItems() (*mygo.MenuItem, *mygo.MenuItem) {
+	status := locales.BackendStopped()
+	switch a.backendState {
+	case "ready":
+		status = locales.Running()
+	case "starting":
+		status = locales.Starting()
+	case "restarting":
+		status = locales.Restarting()
+	}
+	// This replaces the owned Bun process, including while it is healthy.
+	restart := item(locales.RestartServer(), "", a.startBackend)
+	restart.Disabled = a.backendBusy()
+	return &mygo.MenuItem{Label: locales.ServerStatus(status), Disabled: true}, restart
+}
+
 func (a *desktopApp) makeTray() {
-	if a.tray != nil {
+	if a.tray != nil || a.instance != nil && !a.instance.owns() {
 		return
 	}
 	a.appIconMenuItem = nil
@@ -24,37 +39,44 @@ func (a *desktopApp) makeTray() {
 			return
 		}
 	}
-	data, err := os.ReadFile(filepath.Join(a.resources, "bin", "runtime.json"))
-	if err != nil {
-		a.report(err)
-		return
-	}
-	var info struct {
-		PackageVersion string `json:"packageVersion"`
-	}
-	if err := json.Unmarshal(data, &info); err != nil {
-		a.report(err)
-		return
-	}
+	var err error
 	name, version := mygo.App.Name(), mygo.App.Version()
-	header := item(name+" · "+locales.Running(), "", a.showWindow)
+	header := item(name, "", a.showWindow)
 	header.Icon, err = mygo.NewMenuIcon(appIcon(a.selectedIconColor()).PNG, false)
 	a.appIconMenuItem = header
 	if err != nil {
 		a.report(err)
 	}
-	menu := mygo.NewMenu([]*mygo.MenuItem{
-		header, mygo.Separator(),
-		{Label: "NewsNext " + version, Disabled: true},
-		{Label: "Bun " + info.PackageVersion, Disabled: true},
-		mygo.Separator(), item(locales.OpenBrowser(), "", a.openBrowser), item(locales.SettingsMenu(), "CmdOrCtrl+,", a.showSettings),
+	status, restart := a.serverMenuItems()
+	items := []*mygo.MenuItem{
+		header, status, restart,
+		mygo.Separator(),
+		item(locales.OpenBrowser(), "", a.openBrowser),
+		item(locales.SettingsMenu(), "CmdOrCtrl+,", a.showSettings),
 		item(locales.CheckForUpdates(), "", a.checkUpdates),
-		mygo.Separator(), item(locales.QuitMenu(), "CmdOrCtrl+Q", func() { a.quit(true) }),
-	})
-	a.tray, err = mygo.NewTray(mygo.TrayOptions{ID: "newsnext", Icon: icon, IconIsTemplate: runtime.GOOS == "darwin", ToolTip: name, Menu: menu})
+		mygo.Separator(),
+		item(locales.QuitMenu(), "CmdOrCtrl+Q", func() { a.quit(true) }),
+	}
+	tooltip := name + " " + version + "\n" + status.Label
+	if a.backendError != "" {
+		tooltip += "\n" + a.backendError
+	}
+	a.tray, err = mygo.NewTray(mygo.TrayOptions{ID: "newsnext", Icon: icon, IconIsTemplate: runtime.GOOS == "darwin", ToolTip: tooltip, Menu: mygo.NewMenu(items)})
 	if err != nil {
 		a.report(err)
 		return
 	}
 	a.tray.OnClick(a.showWindow)
+}
+
+func (a *desktopApp) refreshTray() {
+	if !mygo.App.IsReady() {
+		return
+	}
+	a.makeMenu()
+	if a.tray != nil {
+		a.tray.Destroy()
+		a.tray = nil
+	}
+	a.makeTray()
 }

@@ -186,16 +186,6 @@ func (msgs Messages) ZoomOut() string {
 	return Catalog.Format(msgs.locale, "zoomOut", nil)
 }
 
-// Reconnect says "Reconnect"
-// in the language the app shows.
-func Reconnect() string { return In(i18n.Locale()).Reconnect() }
-
-// Reconnect says "Reconnect"
-// in the language of msgs.
-func (msgs Messages) Reconnect() string {
-	return Catalog.Format(msgs.locale, "reconnect", nil)
-}
-
 // ShowMain says "Show Main Window"
 // in the language the app shows.
 func ShowMain() string { return In(i18n.Locale()).ShowMain() }
@@ -434,4 +424,54 @@ func LoadingSettings() string { return In(i18n.Locale()).LoadingSettings() }
 // in the language of msgs.
 func (msgs Messages) LoadingSettings() string {
 	return Catalog.Format(msgs.locale, "loadingSettings", nil)
+}
+
+// Starting says "Starting…"
+// in the language the app shows.
+func Starting() string { return In(i18n.Locale()).Starting() }
+
+// Starting says "Starting…"
+// in the language of msgs.
+func (msgs Messages) Starting() string {
+	return Catalog.Format(msgs.locale, "starting", nil)
+}
+
+// BackendStopped says "Stopped"
+// in the language the app shows.
+func BackendStopped() string { return In(i18n.Locale()).BackendStopped() }
+
+// BackendStopped says "Stopped"
+// in the language of msgs.
+func (msgs Messages) BackendStopped() string {
+	return Catalog.Format(msgs.locale, "backendStopped", nil)
+}
+
+// Restarting says "Restarting…"
+// in the language the app shows.
+func Restarting() string { return In(i18n.Locale()).Restarting() }
+
+// Restarting says "Restarting…"
+// in the language of msgs.
+func (msgs Messages) Restarting() string {
+	return Catalog.Format(msgs.locale, "restarting", nil)
+}
+
+// ServerStatus says "Server: {status}"
+// in the language the app shows.
+func ServerStatus(status string) string { return In(i18n.Locale()).ServerStatus(status) }
+
+// ServerStatus says "Server: {status}"
+// in the language of msgs.
+func (msgs Messages) ServerStatus(status string) string {
+	return Catalog.Format(msgs.locale, "serverStatus", map[string]any{"status": status})
+}
+
+// RestartServer says "Restart Server"
+// in the language the app shows.
+func RestartServer() string { return In(i18n.Locale()).RestartServer() }
+
+// RestartServer says "Restart Server"
+// in the language of msgs.
+func (msgs Messages) RestartServer() string {
+	return Catalog.Format(msgs.locale, "restartServer", nil)
 }
