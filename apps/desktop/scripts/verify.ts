@@ -41,6 +41,21 @@ try {
   const endpoint = connection.endpoint
   const status = await rpcCall(endpoint, "status") as { pid: number }
   assert.equal(status.pid, host.child.pid)
+  const logs = await rpcCall(endpoint, "logsFollow", { limit: 20, follow: false }) as { entries: { target: string, message: string }[] }
+  const timings = logs.entries.filter(entry => entry.target === "newsnext::startup").map(entry => entry.message).join("\n")
+  assert.match(timings, /database=[\d.]+ms/)
+  assert.match(timings, /http=[\d.]+ms, ipc=[\d.]+ms/)
+  console.log(timings)
+  const script = /src="(\/assets\/[^"?#]+\.js)"/.exec(html)![1]!
+  const scriptFile = Bun.file(join(resources, "app/daemon/web", script))
+  const compressedFile = Bun.file(`${scriptFile.name}.br`)
+  const compressed = await fetch(`${connection.backend}${script}`, { headers: { "Accept-Encoding": "br" } })
+  assert.equal(compressed.headers.get("content-encoding"), "br")
+  assert.equal(compressed.headers.get("content-length"), String(compressedFile.size))
+  assert.equal(await compressed.text(), await scriptFile.text())
+  assert.match(compressed.headers.get("cache-control") ?? "", /immutable/)
+  assert.equal((await fetch(`${connection.backend}${script}`, { headers: { "Accept-Encoding": "br", "If-None-Match": compressed.headers.get("etag")! } })).status, 304)
+  console.log(`Packaged static asset: ${scriptFile.size} bytes → ${compressedFile.size} bytes with Brotli`)
   const executable = join(resources, "bin", process.platform === "win32" ? "newsnext.exe" : "newsnext")
   const native = join(resources, "bin", process.platform === "win32" ? "newsnext-native-host.exe" : "newsnext-native-host")
   if (process.platform !== "win32") assert.equal(await readlink(native), "newsnext")

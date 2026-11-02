@@ -30,6 +30,7 @@ type desktopApp struct {
 	state               string
 	document            string
 	readyTimer          *time.Timer
+	renderStartedAt     time.Time
 	zoom                float64
 	settingsMessage     string
 	settingsInstalling  bool

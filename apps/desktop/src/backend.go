@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -39,6 +40,7 @@ func newBackend(onMessage func(protocol.Message)) *backend {
 }
 
 func (b *backend) start(ctx context.Context, resources string) (protocol.Connection, error) {
+	started := time.Now()
 	if err := ctx.Err(); err != nil {
 		close(b.done)
 		return protocol.Connection{}, err
@@ -94,6 +96,7 @@ func (b *backend) start(ctx context.Context, resources string) (protocol.Connect
 		if message.Connection == nil {
 			return protocol.Connection{}, errors.New("Bun did not supply a desktop connection")
 		}
+		log.Printf("Backend ready in %s", time.Since(started))
 		return *message.Connection, nil
 	case <-b.done:
 		return protocol.Connection{}, errors.New("Bun exited before becoming ready")

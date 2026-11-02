@@ -12,18 +12,18 @@ export async function directories(root: string) {
   }
 }
 export async function safeFile(root: string, name: string) {
-  if (!name || isAbsolute(name) || name.split(/[\\/]/).some(segment => !segment || segment === ".." || segment === ".")) throw new Error("File path must stay inside its directory")
+  if (!name || isAbsolute(name) || name.split(/[\\/]/).some(segment => !segment || segment === ".." || segment === ".")) throw Object.assign(new Error("File path must stay inside its directory"), { code: "EINVAL" })
   const parent = await realpath(root)
   const path = await realpath(resolve(parent, name))
   const rel = relative(parent, path)
-  if (rel.startsWith(`..${sep}`) || rel === ".." || isAbsolute(rel) || !(await stat(path)).isFile()) throw new Error("File path must name a file inside its directory")
+  if (rel.startsWith(`..${sep}`) || rel === ".." || isAbsolute(rel) || !(await stat(path)).isFile()) throw Object.assign(new Error("File path must name a file inside its directory"), { code: "EINVAL" })
   return path
 }
 export async function readBounded(path: string, limit = 16 * 1024 * 1024) {
   const file = Bun.file(path)
-  if ((await file.stat()).size > limit) throw new Error("File exceeds size limit")
+  if ((await file.stat()).size > limit) throw Object.assign(new Error("File exceeds size limit"), { code: "EFBIG" })
   const content = Buffer.from(await file.arrayBuffer())
-  if (content.length > limit) throw new Error("File exceeds size limit")
+  if (content.length > limit) throw Object.assign(new Error("File exceeds size limit"), { code: "EFBIG" })
   return content
 }
 export async function fileHash(path: string) {

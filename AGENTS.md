@@ -59,6 +59,13 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
   accelerators and Alt/F10 popup access remain available.
 - `apps/web` owns Solid 2 presentation. Desktop, browser and popup business requests/events use the daemon's existing HTTP/SSE application client directly. The desktop uses a private per-process session supplied through generated mygo bindings; exact desktop origins require that token even when ordinary Web login is disabled. Go bindings carry native actions and readiness only. Generate Web/native clients with `bun run desktop:prepare`; Go lifecycle declarations in `apps/desktop/src/internal/protocol` generate the Bun control types. Never expose native bindings or the desktop token to custom Insight documents or iframes. Images and Insight resources use HTTP. Popup tickets bind Radar to its issuing browser context.
 - Widget runtime and stylesheet assets live in `apps/web/public/insights`. The main HTTP server serves these assets and custom Insight files directly at `/insights/<id>/...`; do not introduce a separate Insight listener or proxy.
+- Web builds generate Brotli/gzip sidecars for text assets. The daemon negotiates
+  compression, caches content-hashed assets as immutable and revalidates shared
+  Insight assets. Custom Insight files stay immediately editable; rewritten HTML
+  uses a bounded cache keyed by verified file metadata. Retain path, size and
+  sandbox checks when changing resource serving.
+- Startup phase timings go to daemon logs; native backend and page timings go
+  to desktop logs.
 - `apps/extension` owns browser fetch, session access, request rules and Radar page inspection. Render its popup through the daemon's iframe, never UI components or LiveCards bundled in the extension.
 - Multiple browser extensions may connect. The first successful connection is selected automatically for all Feed fetch, request rules and automatic secrets; persist `selectedBrowserId` locally. New connections never replace a connected selection. If it disconnects, fall back to the earliest remaining connected browser; keep that fallback when the old browser reconnects. Settings permits explicit switching when multiple browsers are connected. Radar page inspection stays with its issuing extension. Cards retain only `historyScopeId`, not browser ownership. Ordinary Actions do not require a browser; local Feed callbacks may explicitly replace `context.fetch`. Capture the selected connection for each execution and reject stale browser results after a selection change.
 - `packages/application` owns portable application models, mutations and action definitions; `packages/sdk` owns public clients, contracts, author helpers and configuration schemas.
@@ -307,6 +314,8 @@ Run commands from this checkout.
   `CHEATSHEET.md` and `skills/reactivity-diagnostics/SKILL.md`. Do not suppress
   warnings to make a migration appear complete. DOM tests use the client build;
   server unit tests use a separate Node-environment Vitest project.
+- Validate bottom-of-page refreshes in the native App after changing scroll
+  restoration or Board transitions.
 
 ## Landing website
 

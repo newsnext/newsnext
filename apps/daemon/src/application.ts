@@ -57,16 +57,31 @@ export class Application {
   }
 
   static async create(config: Config) {
+    const started = performance.now()
+    let previous = started
+    const timings: string[] = []
+    const record = (phase: string) => {
+      const now = performance.now()
+      timings.push(`${phase}=${(now - previous).toFixed(1)}ms`)
+      previous = now
+    }
     const db = await Database.open(config.database, { readonly: config.readonly, create: config.create })
+    record("database")
     const application = new Application(config, db)
     try {
       await application.browsers.start()
+      record("browsers")
       await application.catalog.refresh()
+      record("sources")
       await application.app.start()
+      record("workspace")
       await application.insights.refresh()
+      record("insights")
       await application.collection.start()
+      record("collection")
       await application.catalog.start()
-      application.logs.write("info", "newsnext::daemon", "Desktop service ready")
+      record("watchers")
+      application.logs.write("info", "newsnext::startup", `Application ready in ${(performance.now() - started).toFixed(1)}ms: ${timings.join(", ")}`)
       return application
     } catch (error) {
       await application.close()

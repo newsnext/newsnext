@@ -19,6 +19,9 @@ func (a *desktopApp) stopRenderTimer() {
 
 func (a *desktopApp) waitForRender() {
 	a.stopRenderTimer()
+	if a.state != "loading" || a.renderStartedAt.IsZero() {
+		a.renderStartedAt = time.Now()
+	}
 	a.state = "loading"
 	var timer *time.Timer
 	timer = time.AfterFunc(30*time.Second, func() {

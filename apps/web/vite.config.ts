@@ -5,11 +5,12 @@ import solid from "@solidjs/vite-plugin"
 import tailwindcss from "@tailwindcss/vite"
 import { defineConfig } from "vite"
 import { developmentProxy } from "./dev/daemon-proxy.ts"
+import { precompressAssets } from "./scripts/precompress.ts"
 
 const endpoint = developmentEndpoint()
 
 export default defineConfig({
-  plugins: [tailwindcss(), solid({ performanceTracks: process.env.NEWSNEXT_UI_PERFORMANCE_TRACKS === "1" }), {
+  plugins: [tailwindcss(), solid({ performanceTracks: process.env.NEWSNEXT_UI_PERFORMANCE_TRACKS === "1" }), precompressAssets(), {
     name: "newsnext-dev-server",
     configureServer(server) {
       server.middlewares.use("/__newsnext_dev", (_request, response) => {

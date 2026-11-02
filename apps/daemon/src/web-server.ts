@@ -6,14 +6,15 @@ import { randomBytes, timingSafeEqual } from "node:crypto"
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { isIP } from "node:net"
 import { networkInterfaces } from "node:os"
-import { extname, join, resolve, sep } from "node:path"
+import { join, resolve, sep } from "node:path"
 import process from "node:process"
 import { fileURLToPath } from "node:url"
 import { isWebPort, WEB_SERVER_CHANGED } from "@newsnext/application/web-settings"
 import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import { errorInfo } from "./errors.ts"
-import { readBounded, safeFile } from "./files.ts"
+import { safeFile } from "./files.ts"
 import { isLocalWebRequest } from "./web-access.ts"
+import { contentType, resourceCacheControl, WebResources } from "./web-resources.ts"
 
 type Server = Bun.Server<undefined>
 interface EventStream { write: (data: Uint8Array) => void, end: () => void }
@@ -40,7 +41,6 @@ const equal = (left: string, right: string): boolean => {
   const b = Buffer.from(right)
   return a.length === b.length && timingSafeEqual(a, b)
 }
-const contentTypes: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".woff2": "font/woff2" }
 export class WebServer {
   readonly application: Application
   private readonly desktopToken?: string
@@ -62,6 +62,8 @@ export class WebServer {
     count: number
     reset: number
   }>()
+
+  private resources = new WebResources()
 
   port = 0
   url = ""
@@ -517,12 +519,16 @@ export class WebServer {
     if (!target.startsWith(resolve(webRoot) + sep)) {
       return new Response(null, { status: 404, headers })
     }
-    const file = Bun.file(target)
-    if (!await file.exists()) return this.json(headers, 404, { error: { message: "Web UI is not built; run bun run build:web" } })
     headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self' chrome-extension: moz-extension:")
-    headers.set("Content-Type", contentTypes[extname(target)] ?? "application/octet-stream")
-    headers.set("Cache-Control", extname(target) === ".html" ? "no-store" : "public, max-age=3600")
-    return new Response(req.method === "HEAD" ? null : file, { headers })
+    headers.set("Content-Type", contentType(target))
+    headers.set("Cache-Control", resourceCacheControl(isAppRoute ? "/index.html" : relative))
+    try {
+      return await this.resources.serve(req, target, headers, { precompressed: true })
+    } catch (error) {
+      if (["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) return this.json(headers, 404, { error: { message: "Web UI is not built; run bun run build:web" } })
+      this.application.logs.write("error", "newsnext::web", `Web resource ${path}: ${errorInfo(error).message}`)
+      return this.json(headers, 500, { error: { message: "Could not load Web resource" } })
+    }
   }
 
   private webRoot(directory: "dist" | "public" = "dist"): string {
@@ -532,41 +538,30 @@ export class WebServer {
   private async serveInsightResource(path: string, req: Request, headers: Headers, origin: string): Promise<Response> {
     try {
       const resource = path.slice("/insights/".length)
+      const shared = /^newsnext\.(?:css|js)$/.test(resource)
       let file: string
-      if (/^newsnext\.(?:css|js)$/.test(resource)) {
+      if (shared) {
         file = await safeFile(this.webRoot("public"), `insights/${resource}`)
       } else {
         const match = /^([\w-]+)\/(.+)$/.exec(resource)
-        if (!match) throw new Error("Invalid Insight resource")
+        if (!match) return new Response(null, { status: 404, headers })
         file = await this.application.insights.viewFile(match[1]!, decodeURIComponent(match[2]!))
       }
-      let body = await readBounded(file)
-      const type = contentTypes[extname(file)] ?? "application/octet-stream"
-      if (type === "text/html") {
-        let linked = false
-        const html = new HTMLRewriter()
-          .on("link[href]", { element: (element) => {
-            if (["/insights/newsnext.css", "../newsnext.css"].includes(element.getAttribute("href") ?? "")) linked = true
-          } })
-          .on("head", { element: (element) => {
-            element.onEndTag((tag) => {
-              if (!linked) tag.before("<link rel=\"stylesheet\" href=\"/insights/newsnext.css\">", { html: true })
-            })
-          } })
-          .transform(body.toString("utf8"))
-        body = Buffer.from(html)
-      }
+      const type = contentType(file)
       headers.set("Access-Control-Allow-Origin", "*")
-      headers.set("Cache-Control", "no-store")
+      headers.set("Cache-Control", shared ? "public, no-cache" : "no-store")
       // WebKit does not match 'self' to HTTP assets in an opaque sandbox origin.
       // Name the validated resource origin explicitly without granting API access.
       const resources = `${origin}/insights/`
       headers.set("Content-Security-Policy", `sandbox allow-scripts; default-src 'self' ${resources} data: blob:; script-src 'self' ${resources} 'unsafe-inline'; style-src 'self' ${resources} 'unsafe-inline'; connect-src 'none'`)
       headers.set("Content-Type", `${type}${type.startsWith("text/") || type === "application/json" ? "; charset=utf-8" : ""}`)
-      headers.set("Content-Length", String(body.length))
-      return new Response(req.method === "HEAD" ? null : body, { headers })
-    } catch {
-      return new Response(null, { status: 404, headers })
+      return await this.resources.serve(req, file, headers, { precompressed: shared, rewriteHtml: type === "text/html", maxSize: 16 * 1024 * 1024 })
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (error instanceof URIError || ["ENOENT", "ENOTDIR", "EINVAL"].includes(code ?? "")) return new Response(null, { status: 404, headers })
+      const status = code === "EFBIG" ? 413 : 500
+      this.application.logs.write(status === 500 ? "error" : "warn", "newsnext::web", `Insight resource ${path}: ${errorInfo(error).message}`)
+      return this.json(headers, status, { error: { message: status === 413 ? "Insight resource exceeds the size limit" : "Could not load Insight resource" } })
     }
   }
 
@@ -581,6 +576,7 @@ export class WebServer {
     this.streams.clear()
     this.sessions.clear()
     this.tickets.clear()
+    this.resources.clear()
     await Promise.all([...this.retiredServers, ...(this.server ? [this.server] : [])].map(server => server.stop(true)))
     this.retiredServers.clear()
     this.server = undefined

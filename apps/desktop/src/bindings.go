@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"log"
 	"net/url"
 	"time"
 
@@ -76,6 +77,7 @@ func (d *Desktop) Rendered(ctx context.Context, document, failure string) {
 			return
 		}
 		a.state = "ready"
+		log.Printf("Desktop page ready in %s", time.Since(a.renderStartedAt))
 		a.reveal()
 		a.emitSettingsRequest()
 	})

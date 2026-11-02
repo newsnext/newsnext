@@ -79,7 +79,7 @@ export class Insights extends EventEmitter {
 
   async viewFile(id: string, name: string): Promise<string> {
     const directory = this.locations.get(id)
-    if (!directory || !this.entries.some(entry => entry.id === id && entry.url)) throw new Error("Unknown custom Insight")
+    if (!directory || !this.entries.some(entry => entry.id === id && entry.url)) throw Object.assign(new Error("Unknown custom Insight"), { code: "ENOENT" })
     return safeFile(directory, name)
   }
 

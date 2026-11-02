@@ -12,6 +12,7 @@ import { WebServer } from "./web-server.ts"
 
 export interface DaemonOptions { database: string, endpoint: string, root?: string, production?: boolean, create?: boolean, readonly?: boolean, onStop?: () => void, desktopToken?: string, frontendOrigin?: string }
 export async function startDaemon(options: DaemonOptions) {
+  const started = performance.now()
   await mkdir(dirname(options.database), { recursive: true })
   let database: string
   try {
@@ -23,6 +24,7 @@ export async function startDaemon(options: DaemonOptions) {
   options = { ...options, database }
   const peers = new Set<RpcPeer>()
   const application = await Application.create(configFor(options.database, options.endpoint, options))
+  const initialized = performance.now()
   const client = new ApplicationClient(application)
   const web = new WebServer(client, options.desktopToken, options.frontendOrigin)
   let closing = false
@@ -78,6 +80,7 @@ export async function startDaemon(options: DaemonOptions) {
   }
   try {
     await web.start()
+    const httpReady = performance.now()
     if (process.platform !== "win32") {
       try {
         const existing = await lstat(options.endpoint)
@@ -100,6 +103,8 @@ export async function startDaemon(options: DaemonOptions) {
       server.listen(options.endpoint, resolve)
     })
     if (process.platform !== "win32") await chmod(options.endpoint, 0o600)
+    const ready = performance.now()
+    application.logs.write("info", "newsnext::startup", `Server ready in ${(ready - started).toFixed(1)}ms: application=${(initialized - started).toFixed(1)}ms, http=${(httpReady - initialized).toFixed(1)}ms, ipc=${(ready - httpReady).toFixed(1)}ms`)
     return { close, closed, database: application.database, application, client, web, endpoint: options.endpoint }
   } catch (error) {
     await close()
