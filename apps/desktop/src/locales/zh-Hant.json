@@ -47,5 +47,9 @@
   "peekForward": "下一頁",
   "peekClose": "關閉 Peek",
   "peekLoadFailed": "無法載入此網頁",
-  "peekPageStopped": "網頁已停止回應，請重新載入。"
+  "peekPageStopped": "網頁已停止回應，請重新載入。",
+  "peekReader": "閱讀模式",
+  "peekReaderOff": "關閉",
+  "peekReaderAlways": "此網站一律開啟",
+  "peekReaderUnavailable": "此頁面未找到可閱讀的正文。"
 }

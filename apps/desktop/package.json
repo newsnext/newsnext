@@ -19,7 +19,9 @@
   "dependencies": {
     "@newsnext/application": "workspace:*",
     "@newsnext/daemon": "workspace:*",
-    "@newsnext/internal-contracts": "workspace:*"
+    "@newsnext/internal-contracts": "workspace:*",
+    "defuddle": "0.19.6",
+    "dompurify": "3.4.17"
   },
   "optionalDependencies": {
     "@oven/bun-darwin-aarch64": "1.4.4-canary.20261029.1",

@@ -47,5 +47,9 @@
   "peekForward": "前进",
   "peekClose": "关闭 Peek",
   "peekLoadFailed": "无法加载此网页",
-  "peekPageStopped": "网页已停止响应，请重新载入。"
+  "peekPageStopped": "网页已停止响应，请重新载入。",
+  "peekReader": "阅读模式",
+  "peekReaderOff": "关闭",
+  "peekReaderAlways": "当前网站始终开启",
+  "peekReaderUnavailable": "此页面未找到可阅读的正文。"
 }

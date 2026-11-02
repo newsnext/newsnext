@@ -15,6 +15,7 @@ async function run(args: string[]): Promise<void> {
 const generated = Bun.spawn(["go", "generate", "./src/internal/protocol"], { cwd: root, stdout: "inherit", stderr: "inherit" })
 if (await generated.exited !== 0) throw new Error("Desktop control protocol generation failed")
 await mkdir(join(resources, "app"), { recursive: true })
+await run(["scripts/reader.ts"])
 if (!process.argv.includes("--runtime-only")) {
   if (!developmentUrl) await run(["run", "--cwd", "../web", "build"])
   await run(["scripts/icons.ts"])

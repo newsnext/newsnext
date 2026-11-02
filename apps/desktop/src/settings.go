@@ -2,20 +2,24 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
 )
 
 type preferences struct {
-	Zoom      float64 `json:"zoom"`
-	IconColor string  `json:"iconColor"`
+	Zoom        float64         `json:"zoom"`
+	IconColor   string          `json:"iconColor"`
+	ReaderSites map[string]bool `json:"readerSites,omitempty"`
 }
 
 func (a *desktopApp) loadPreferences() {
 	data, err := os.ReadFile(filepath.Join(a.connection.Root, "runtime", "desktop", "window.json"))
 	var p preferences
 	if err == nil && json.Unmarshal(data, &p) == nil {
+		a.readerSites = p.ReaderSites
 		if p.Zoom >= .5 && p.Zoom <= 2 {
 			a.zoom = p.Zoom
 		}
@@ -41,8 +45,32 @@ func (a *desktopApp) setZoom(value float64) error {
 	return nil
 }
 
+func (a *desktopApp) setReaderSite(site string, enabled bool) error {
+	if site == "" {
+		return errors.New("reader preferences require a website")
+	}
+	if a.readerSites[site] == enabled {
+		return nil
+	}
+	previous := a.readerSites
+	a.readerSites = maps.Clone(previous)
+	if enabled {
+		if a.readerSites == nil {
+			a.readerSites = make(map[string]bool)
+		}
+		a.readerSites[site] = true
+	} else {
+		delete(a.readerSites, site)
+	}
+	if err := a.savePreferences(); err != nil {
+		a.readerSites = previous
+		return err
+	}
+	return nil
+}
+
 func (a *desktopApp) savePreferences() error {
-	p := preferences{Zoom: a.zoom, IconColor: a.selectedIconColor()}
+	p := preferences{Zoom: a.zoom, IconColor: a.selectedIconColor(), ReaderSites: a.readerSites}
 	path := filepath.Join(a.connection.Root, "runtime", "desktop", "window.json")
 	// Preference writes are serialized on the native event thread.
 	data, err := json.Marshal(p)

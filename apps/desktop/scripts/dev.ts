@@ -30,7 +30,7 @@ async function rebuild(): Promise<void> {
     building = false
   }
 }
-const roots = ["src/bun", "src/native", "scripts", "src/internal/protocol", "src/assets/tray.svg", "../../packages/ui/src/assets/brand", "../daemon/src", "../daemon/assets", "../cli", ...["application", "date-parser", "internal-contracts", "sdk", "shared", "source-engine"].map(name => `../../packages/${name}/src`)]
+const roots = ["src/bun", "src/native", "src/reader", "scripts", "src/internal/protocol", "src/assets/tray.svg", "../../packages/ui/src/assets/brand", "../daemon/src", "../daemon/assets", "../cli", ...["application", "date-parser", "internal-contracts", "sdk", "shared", "source-engine"].map(name => `../../packages/${name}/src`)]
 const watchers = roots.map(path => watch(resolve(root, path), { recursive: true }, (_event, filename) => {
   if (path === "../cli" && /(?:^|[\\/])(?:dist|node_modules|\.git)(?:[\\/]|$)/.test(String(filename))) return
   fullRebuild ||= path === "scripts" || path === "src/assets/tray.svg" || path.includes("assets/brand") || String(filename).endsWith("script-runner.ts") || String(filename).endsWith(".mm")

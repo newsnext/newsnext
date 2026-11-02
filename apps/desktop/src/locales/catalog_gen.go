@@ -525,3 +525,43 @@ func PeekPageStopped() string { return In(i18n.Locale()).PeekPageStopped() }
 func (msgs Messages) PeekPageStopped() string {
 	return Catalog.Format(msgs.locale, "peekPageStopped", nil)
 }
+
+// PeekReader says "Reader Mode"
+// in the language the app shows.
+func PeekReader() string { return In(i18n.Locale()).PeekReader() }
+
+// PeekReader says "Reader Mode"
+// in the language of msgs.
+func (msgs Messages) PeekReader() string {
+	return Catalog.Format(msgs.locale, "peekReader", nil)
+}
+
+// PeekReaderOff says "Off"
+// in the language the app shows.
+func PeekReaderOff() string { return In(i18n.Locale()).PeekReaderOff() }
+
+// PeekReaderOff says "Off"
+// in the language of msgs.
+func (msgs Messages) PeekReaderOff() string {
+	return Catalog.Format(msgs.locale, "peekReaderOff", nil)
+}
+
+// PeekReaderAlways says "Always for This Website"
+// in the language the app shows.
+func PeekReaderAlways() string { return In(i18n.Locale()).PeekReaderAlways() }
+
+// PeekReaderAlways says "Always for This Website"
+// in the language of msgs.
+func (msgs Messages) PeekReaderAlways() string {
+	return Catalog.Format(msgs.locale, "peekReaderAlways", nil)
+}
+
+// PeekReaderUnavailable says "No readable article found on this page."
+// in the language the app shows.
+func PeekReaderUnavailable() string { return In(i18n.Locale()).PeekReaderUnavailable() }
+
+// PeekReaderUnavailable says "No readable article found on this page."
+// in the language of msgs.
+func (msgs Messages) PeekReaderUnavailable() string {
+	return Catalog.Format(msgs.locale, "peekReaderUnavailable", nil)
+}

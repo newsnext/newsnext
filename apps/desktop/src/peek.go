@@ -21,6 +21,7 @@ type peekBrowser struct {
 	visible            bool
 	closing            bool
 	closeTimer         *time.Timer
+	reader             peekReader
 	nativePresentation bool
 }
 
@@ -125,6 +126,7 @@ func (a *desktopApp) openPeek(value string) error {
 	p.window.OnClosed(func() {
 		p.visible = false
 		p.stopCloseTimer()
+		p.reader.stop()
 		offResize()
 		if a.peek == p {
 			a.peek = nil
@@ -151,6 +153,7 @@ func (a *desktopApp) openPeek(value string) error {
 			return
 		}
 		p.failure = ""
+		p.reader.stop()
 		p.window.Invalidate()
 	})
 	page.SetWindowOpenHandler(func(request mygo.WindowOpenRequest) *mygo.WindowOptions {
@@ -167,9 +170,21 @@ func (a *desktopApp) openPeek(value string) error {
 	})
 	page.OnDidNavigate(func(address string) {
 		p.address = address
+		p.resetReader()
+		p.window.Invalidate()
+	})
+	page.OnDOMReady(func() {
+		p.reader.ready = true
+		p.applyReader()
 		p.window.Invalidate()
 	})
 	page.OnDidFinishLoad(func() { p.window.Invalidate() })
+	offTheme := mygo.Theme.OnUpdated(func() {
+		if p.visible && !p.closing && p.app.readerSites[p.reader.site] && p.reader.ready && p.failure == "" {
+			p.applyReader()
+		}
+	})
+	p.window.OnClosed(offTheme)
 	page.OnDidFailLoad(func(failure *mygo.LoadError) { p.failed(failure.Description) })
 	page.OnRenderProcessGone(func(string) { p.failed(locales.PeekPageStopped()) })
 	if err := p.load(value); err != nil {
@@ -201,6 +216,7 @@ func (p *peekBrowser) close(event *mygo.CloseEvent) {
 		return
 	}
 	p.closing = true
+	p.reader.stop()
 	// Occluded windows may stop drawing before their exit finishes.
 	var timer *time.Timer
 	timer = time.AfterFunc(peekBackdropDuration+100*time.Millisecond, func() {
@@ -216,11 +232,13 @@ func (p *peekBrowser) close(event *mygo.CloseEvent) {
 
 func (p *peekBrowser) load(address string) error {
 	p.address, p.failure = address, ""
+	p.resetReader()
 	p.window.Invalidate()
 	return p.view.Page().LoadURL(address)
 }
 
 func (p *peekBrowser) failed(message string) {
+	p.reader.stop()
 	p.failure = message
 	p.window.Invalidate()
 }
@@ -248,7 +266,7 @@ func (p *peekBrowser) openExternal() {
 var peekCloseIcon = ui.MustParseSVG([]byte(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m7 7 10 10M17 7 7 17"/></svg>`))
 var peekOpenIcon = ui.MustParseSVG([]byte(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 5h5v5m-8 3 8-8M10 5H5v14h14v-5"/></svg>`))
 
-func peekAction(c *ui.Context, icon *ui.SVG, label string, loading bool) bool {
+func peekButton(c *ui.Context, icon *ui.SVG, label string, loading bool) ui.Element {
 	theme := c.Theme()
 	button := ui.ButtonBase(c).Size(30, 30).Radius(15).Background(theme.Background).
 		TextColor(theme.TextMuted).Shadow(0, 2, 8, 0, ui.RGBA(0, 0, 0, .16)).Label(label).Tooltip(label)
@@ -263,7 +281,7 @@ func peekAction(c *ui.Context, icon *ui.SVG, label string, loading bool) bool {
 			ui.Icon(c, icon).Size(18, 18)
 		}
 	})
-	return button.Clicked()
+	return button
 }
 
 func (p *peekBrowser) content(c *ui.Context) {
@@ -330,12 +348,13 @@ func (p *peekBrowser) content(c *ui.Context) {
 			}
 		})
 		ui.Column(c).Absolute().Left(float32(bounds.X + bounds.Width + 12)).Top(float32(bounds.Y + 4)).Gap(8).Children(func() {
-			if peekAction(c, peekCloseIcon, locales.PeekClose()+" (Esc)", page.IsLoading() && p.failure == "") {
+			if peekButton(c, peekCloseIcon, locales.PeekClose()+" (Esc)", page.IsLoading() && p.failure == "").Clicked() {
 				p.window.Update(p.window.Close)
 			}
-			if peekAction(c, peekOpenIcon, locales.OpenBrowser()+"\n"+p.address, false) {
+			if peekButton(c, peekOpenIcon, locales.OpenBrowser()+"\n"+p.address, false).Clicked() {
 				p.openExternal()
 			}
+			p.readerButton(c)
 		})
 	})
 }

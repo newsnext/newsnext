@@ -70,9 +70,9 @@ Tailwind utilities. Values here are normative; code comments point back here.
   a 75% black backdrop without blur, 24px corners and vertical margins, and a
   maximum width of 1152px. At desktop widths, use the same viewport width minus
   176px; narrower windows reserve space for the floating controls. Follow the
-  shared appearance and dialog background colors. Two 30px round buttons float
-  outside its upper-right edge: close and open in browser. Keep browser chrome
-  out of the reading surface. While loading, the close button shows a spinner;
+  shared appearance and dialog background colors. 30px round buttons float
+  outside its upper-right edge: close, open in browser, and Reader. Keep browser
+  chrome out of the reading surface. While loading, the close button shows a spinner;
   hover or keyboard focus reveals its close icon, and it always closes Peek.
   Escape or a click on the backdrop dismisses Peek; the Board stays mounted at
   its current scroll. Website content uses an independent WebView rather than
@@ -84,6 +84,14 @@ Tailwind utilities. Values here are normative; code comments point back here.
   Windows and Linux currently use a whole-window fade and rectangular native
   page clipping. Interrupted motion resumes from its current pose.
   Honor reduced motion and keep the WebView alive until the exit finishes.
+  Reader toggles Off ↔ Always for this website on each click, with muted and
+  filled button styles for the two states. Remember enabled website hostnames
+  across restarts; other hosts keep their own defaults. Preserve the live page
+  beneath a reading surface that follows the app's theme, uses the system font,
+  and centers its article column. Inspired by iOS
+  Safari Reader, fade the surface and gently raise its text over 260ms; exit over
+  180ms. Keep the Peek shell and controls still, support interrupted transitions,
+  and skip motion when reduced motion is enabled.
 
 - macOS uses a transparent inset title bar with system traffic lights,
   spelling, text editing, application, File, Edit, View and Window menus.

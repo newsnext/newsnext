@@ -47,5 +47,9 @@
   "peekForward": "Forward",
   "peekClose": "Close Peek",
   "peekLoadFailed": "Could not load this page",
-  "peekPageStopped": "The page stopped responding. Reload to try again."
+  "peekPageStopped": "The page stopped responding. Reload to try again.",
+  "peekReader": "Reader Mode",
+  "peekReaderOff": "Off",
+  "peekReaderAlways": "Always for This Website",
+  "peekReaderUnavailable": "No readable article found on this page."
 }

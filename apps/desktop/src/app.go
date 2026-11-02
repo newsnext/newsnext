@@ -26,6 +26,7 @@ type desktopApp struct {
 	window              *mygo.Window
 	peek                *peekBrowser
 	peekMenuItems       []*mygo.MenuItem
+	readerSites         map[string]bool
 	tray                *mygo.Tray
 	requested           bool
 	quitting            bool

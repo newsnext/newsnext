@@ -82,6 +82,16 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
   Intercept close until the exit completes, cancel pending destruction when
   reopening, and bound cleanup when an occluded window stops drawing. Reduced
   motion skips the transition.
+  The Reader button below the existing controls toggles between Off and Always
+  for this website. Show those states with muted and filled button styles.
+  Persist enabled website hostnames in desktop preferences; pages on other hosts
+  keep their own defaults.
+  Extract loaded content locally with Defuddle, sanitize it with DOMPurify, and
+  show it in a reading layer with isolated styles while preserving the original
+  document.
+  Pages without readable content stay on the original site. Keep extraction
+  cancellable across navigation and close. Bundle the injected reader from
+  `src/reader` into `Resources/app/peek-reader.js`; it has no native bindings.
 - Widget runtime and stylesheet assets live in `apps/web/public/insights`. The main HTTP server serves these assets and custom Insight files directly at `/insights/<id>/...`; do not introduce a separate Insight listener or proxy.
 - Web builds generate Brotli/gzip sidecars for text assets. The daemon negotiates
   compression, caches content-hashed assets as immutable and revalidates shared

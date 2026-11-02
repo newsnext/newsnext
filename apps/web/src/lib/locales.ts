@@ -199,6 +199,22 @@ export interface Messages {
    * `The page stopped responding. Reload to try again.`
    */
   peekPageStopped(): string;
+  /**
+   * `Reader Mode`
+   */
+  peekReader(): string;
+  /**
+   * `Off`
+   */
+  peekReaderOff(): string;
+  /**
+   * `Always for This Website`
+   */
+  peekReaderAlways(): string;
+  /**
+   * `No readable article found on this page.`
+   */
+  peekReaderUnavailable(): string;
 }
 
 const catalog = createCatalog<Messages>({
@@ -259,6 +275,10 @@ const catalog = createCatalog<Messages>({
     "peekClose": [],
     "peekLoadFailed": [],
     "peekPageStopped": [],
+    "peekReader": [],
+    "peekReaderOff": [],
+    "peekReaderAlways": [],
+    "peekReaderUnavailable": [],
   },
   messages: {
     "en": {
@@ -311,6 +331,10 @@ const catalog = createCatalog<Messages>({
       "peekClose": "Close Peek",
       "peekLoadFailed": "Could not load this page",
       "peekPageStopped": "The page stopped responding. Reload to try again.",
+      "peekReader": "Reader Mode",
+      "peekReaderOff": "Off",
+      "peekReaderAlways": "Always for This Website",
+      "peekReaderUnavailable": "No readable article found on this page.",
     },
     "zh-Hans": {
       "commandLineTool": "命令行工具",
@@ -362,6 +386,10 @@ const catalog = createCatalog<Messages>({
       "peekClose": "关闭 Peek",
       "peekLoadFailed": "无法加载此网页",
       "peekPageStopped": "网页已停止响应，请重新载入。",
+      "peekReader": "阅读模式",
+      "peekReaderOff": "关闭",
+      "peekReaderAlways": "当前网站始终开启",
+      "peekReaderUnavailable": "此页面未找到可阅读的正文。",
     },
     "zh-Hant": {
       "commandLineTool": "命令列工具",
@@ -413,6 +441,10 @@ const catalog = createCatalog<Messages>({
       "peekClose": "關閉 Peek",
       "peekLoadFailed": "無法載入此網頁",
       "peekPageStopped": "網頁已停止回應，請重新載入。",
+      "peekReader": "閱讀模式",
+      "peekReaderOff": "關閉",
+      "peekReaderAlways": "此網站一律開啟",
+      "peekReaderUnavailable": "此頁面未找到可閱讀的正文。",
     },
   },
 });
