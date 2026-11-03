@@ -10,7 +10,7 @@ import { useI18n } from "@/hooks/use-i18n"
 import { isDesktop } from "@/lib/desktop"
 import { Desktop } from "@/lib/mygo.gen"
 import { boards as storeBoards } from "@/store/board"
-import { defaultBoardId as storeDefaultBoardId, setDefaultBoardId as storeSetDefaultBoardId, setSettingsTab as storeSetSettingsTab, setThemeMode as storeSetThemeMode, settingsSaveError as storeSettingsSaveError, settingsTab as storeSettingsTab, themeMode as storeThemeMode } from "@/store/settings"
+import { linkOpening, setLinkOpening, defaultBoardId as storeDefaultBoardId, setDefaultBoardId as storeSetDefaultBoardId, setSettingsTab as storeSetSettingsTab, setThemeMode as storeSetThemeMode, settingsSaveError as storeSettingsSaveError, settingsTab as storeSettingsTab, themeMode as storeThemeMode } from "@/store/settings"
 import { ThemeModeSelector } from "../theme-mode-selector"
 import { ConnectionsSettings } from "./connections"
 import { DataTransferSettings } from "./data-transfer"
@@ -79,6 +79,14 @@ function GeneralSettings() {
       <ConfigSection title={i18n.t("language")}>
         <LanguageSelector value={i18n.preference} onValueChange={i18n.setPreference} />
       </ConfigSection>
+      {isDesktop() && (
+        <ConfigSection title={i18n.t("linkOpening")} description={i18n.t("linkOpeningShiftHint")}>
+          <RadioGroup aria-label={i18n.t("linkOpening")} variant="segmented" value={linkOpening()} onValueChange={setLinkOpening}>
+            <RadioGroupItem value="peek">{i18n.t("linkOpeningPeek")}</RadioGroupItem>
+            <RadioGroupItem value="system">{i18n.t("linkOpeningSystem")}</RadioGroupItem>
+          </RadioGroup>
+        </ConfigSection>
+      )}
       <ConfigSection title={i18n.t("boardDefault")}>
         <RadioGroup
           aria-label={i18n.t("boardDefault")}

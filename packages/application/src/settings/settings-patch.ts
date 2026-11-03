@@ -14,6 +14,7 @@ const patchSchema = optionalObject({
   }),
   general: optionalObject({
     defaultBoardId: nullableString,
+    linkOpening: Type.Union([Type.Literal("peek"), Type.Literal("system")]),
     feedIcon: optionalObject({
       source: Type.Union([Type.Literal("faviconIm"), Type.Literal("google"), Type.Literal("vemetric"), Type.Literal("duckDuckGo"), Type.Literal("custom")]),
       template: Type.String(),
@@ -46,6 +47,7 @@ export function diffSettings(before: PersistedSettings, after: PersistedSettings
   const shortcuts = changed(before.shortcuts, after.shortcuts)
   const feedIcon = changed(before.general.feedIcon, after.general.feedIcon)
   const general = {
+    ...(before.general.linkOpening !== after.general.linkOpening ? { linkOpening: after.general.linkOpening } : {}),
     ...(before.general.defaultBoardId !== after.general.defaultBoardId ? { defaultBoardId: after.general.defaultBoardId } : {}),
     ...(Object.keys(feedIcon).length ? { feedIcon } : {}),
   }

@@ -8,6 +8,12 @@ import { DEFAULT_SHORTCUT_SETTINGS } from "@newsnext/application/settings/shortc
 import { describe, expect, it } from "vitest"
 
 describe("persisted settings", () => {
+  it("defaults missing link preferences to Peek and preserves the system browser preference", () => {
+    for (const linkOpening of [undefined, "invalid", null]) {
+      expect(normalizePersistedSettings({ version: 1, general: { linkOpening } }).general.linkOpening).toBe("peek")
+    }
+    expect(normalizePersistedSettings({ version: 1, general: { linkOpening: "system" } }).general.linkOpening).toBe("system")
+  })
   it("normalizes invalid imported fields to their defaults", () => {
     const settings = normalizePersistedSettings({
       appearance: { themeMode: "sepia" },

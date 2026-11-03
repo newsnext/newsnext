@@ -25,4 +25,16 @@ describe("settings patches", () => {
     }
     expect(initial).toEqual(createDefaultPersistedSettings())
   })
+
+  it("persists the link preference without overwriting concurrent general settings", () => {
+    const initial = createDefaultPersistedSettings()
+    expect(initial.general.linkOpening).toBe("peek")
+    const edited = structuredClone(initial)
+    edited.general.linkOpening = "system"
+    const patch = diffSettings(initial, edited)
+    expect(patch).toEqual({ general: { linkOpening: "system" } })
+    const current = applySettingsPatch(initial, { general: { feedIcon: { source: "google" } } })
+    expect(applySettingsPatch(current, patch).general).toEqual({ ...current.general, linkOpening: "system" })
+    expect(() => applySettingsPatch(current, { general: { linkOpening: "invalid" } })).toThrow("Invalid settings patch")
+  })
 })

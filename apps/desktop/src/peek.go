@@ -76,16 +76,6 @@ func (d *Desktop) OpenPeek(ctx context.Context, value string) error {
 	return err
 }
 
-func (a *desktopApp) openLink(value string) {
-	if browserURL(value) {
-		if err := a.openPeek(value); err != nil {
-			a.report(err)
-		}
-	} else {
-		go (&Desktop{a}).OpenExternal(value)
-	}
-}
-
 func (a *desktopApp) openPeek(value string) error {
 	if !browserURL(value) {
 		return errors.New("Peek requires an HTTP or HTTPS URL")

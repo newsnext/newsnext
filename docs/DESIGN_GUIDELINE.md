@@ -26,6 +26,13 @@ Tailwind utilities. Values here are normative; code comments point back here.
   focused news link opens its preview only when Space is not assigned to layer
   navigation; Enter opens the original. Preserve text entry, IME composition and
   shortcut recording.
+- General → Open links offers In NewsNext and In default browser for desktop
+  website links. Peek is the initial default; failures use the existing header
+  notification. Show a hint below the title, above the options: Shift-click
+  temporarily switches between them without changing the saved preference.
+  Cmd/Ctrl/Alt-modified clicks, middle clicks and mail links retain OS handling
+  even with Shift. LAN Web retains
+  normal browser navigation.
 - Interactive island panels accept Escape and restore keyboard focus;
   notifications never take focus. Editable metadata/parameters expose field
   names and selection state to assistive technology.
@@ -66,7 +73,8 @@ Tailwind utilities. Values here are normative; code comments point back here.
 
 ### Desktop shell
 
-- Website links open in a centered native Peek matching the Web item preview:
+- With In NewsNext selected, website links open in a centered native Peek matching
+  the Web item preview:
   a 75% black backdrop without blur, 24px corners and vertical margins, and a
   maximum width of 1152px. At desktop widths, use the same viewport width minus
   176px; narrower windows keep 24px side margins. Follow the shared appearance
@@ -112,9 +120,9 @@ Tailwind utilities. Values here are normative; code comments point back here.
   Linux keeps its default system title bar and window controls.
   Settings use the shared Solid dialog in the main window, opened from the native
   application menu and the standard platform modifier + comma shortcut. Internal
-  shortcut navigation stays in the same window. Modified/middle clicks, mail
-  links and Feed login actions open in the default browser through the desktop
-  bridge; preserve cancelled actions and downloads.
+  shortcut navigation stays in the same window. Cmd/Ctrl/Alt-modified or middle
+  clicks, mail links and Feed login actions open in the default browser through
+  the desktop bridge; preserve cancelled actions and downloads.
 - Keep a native menu bar icon visible while the desktop-managed daemon runs.
   Its mygo system menu groups the app icon/header, server status and restart
   action together, then browser access, Settings and update checks, then Quit.

@@ -1,6 +1,12 @@
 import type { Messages } from "./en"
 
 export const zhTW = {
+  linkOpening: "開啟連結",
+  linkOpeningPeek: "在應用程式內開啟",
+  linkOpeningSystem: "在預設瀏覽器開啟",
+  linkOpeningShiftHint: "按住 Shift 點擊連結，可暫時切換開啟方式。",
+  linkOpeningFailed: "無法開啟連結",
+  linkOpeningRetry: "請重新開啟連結。",
   settingsLoadFailed: "無法載入設定。",
   appearance: "外觀",
   settingsSaveFailed: "設定儲存失敗，請重試。",

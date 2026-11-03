@@ -58,12 +58,19 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
   permanent title/menu strip, matching the shared macOS page layout; native menu
   accelerators and Alt/F10 popup access remain available.
 - `apps/web` owns Solid 2 presentation. Desktop, browser and popup business requests/events use the daemon's existing HTTP/SSE application client directly. The desktop uses a private per-process session supplied through generated mygo bindings; exact desktop origins require that token even when ordinary Web login is disabled. Go bindings carry native actions and readiness only. Generate Web/native clients with `bun run desktop:prepare`; Go lifecycle declarations in `apps/desktop/src/internal/protocol` generate the Bun control types. Never expose native bindings or the desktop token to custom Insight documents or iframes. Images and Insight resources use HTTP. Popup tickets bind Radar to its issuing browser context.
-- Desktop website links open in one native Peek overlay over the main window,
+- Desktop website links follow General → Open links: In NewsNext (Peek,
+  the initial default) or In default browser (the OS URL handler). Native navigation
+  and window.open requests go back to the trusted main Web page to apply the same
+  preference through existing native actions. LAN Web retains normal navigation.
+  Peek opens in one native overlay over the main window,
   with a shared MyGo toolbar and an untrusted WebView in the separate persistent
   `peek` session. Closing it leaves the main page intact. Keep native bindings,
   desktop credentials and application storage inaccessible to website content.
-  Modified/middle clicks, mail links and Feed login actions use the default
-  browser. Ordinary website popups stay in Peek; never trust their origins.
+  Shift-click temporarily reverses the selected opening method without saving a
+  new preference. Show its hint below the title and above the two options.
+  Cmd/Ctrl/Alt-modified clicks, middle clicks, mail links and Feed login actions
+  use the default browser even with Shift. Ordinary website popups stay in Peek;
+  never trust their origins.
   macOS Peek appends Safari compatibility tokens using the installed Safari's
   version, because bare WKWebView omits the browser version and trips website
   version gates. Keep its system UA intact and other application pages unchanged.

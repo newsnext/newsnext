@@ -87,4 +87,6 @@ export const Desktop = {
 export const events = {
   desktopSettingsChanged: event<DesktopSettings>("desktopSettingsChanged"),
   desktopSettingsRequested: event<string>("desktopSettingsRequested"),
+  /** Native navigation and window.open share the Web UI's current link preference. */
+  desktopLinkRequested: event<string>("desktopLinkRequested"),
 } as const;

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest"
-import { openDesktopLink } from "./desktop-navigation"
+import { resolveDesktopLink } from "./desktop-navigation"
 
 function linkEvent(href: string, { type = "click", button = 0, download = false, metaKey = false, ctrlKey = false, shiftKey = false, altKey = false } = {}): MouseEvent {
   const event = new Event(type, { cancelable: true })
@@ -15,28 +15,28 @@ function linkEvent(href: string, { type = "click", button = 0, download = false,
   return event as MouseEvent
 }
 
-it("routes ordinary and keyboard activation to Peek and mail and middle clicks externally", () => {
-  const opened: [string, boolean][] = []
-  // Enter and programmatic anchor.click() both activate a link with button 0.
-  for (const event of [linkEvent("https://example.com/article"), linkEvent("mailto:hello@example.com"), linkEvent("https://example.com/article", { type: "auxclick", button: 1 })]) {
-    openDesktopLink(event, (url, external) => opened.push([url, external]), "mygo://localhost/index.html")
-    expect(event.defaultPrevented).toBe(true)
-  }
-  expect(opened).toEqual([["https://example.com/article", false], ["mailto:hello@example.com", true], ["https://example.com/article", true]])
+it.each(["peek", "system"] as const)("resolves ordinary and Shift activation with the %s preference", (preference) => {
+  const url = "https://example.com/article"
+  const page = "mygo://localhost/index.html"
+  const ordinary = linkEvent(url)
+  const shifted = linkEvent(url, { shiftKey: true })
+  expect(resolveDesktopLink(ordinary, preference, page)).toEqual({ url, target: preference })
+  expect(resolveDesktopLink(shifted, preference, page)).toEqual({ url, target: preference === "peek" ? "system" : "peek" })
+  expect(ordinary.defaultPrevented).toBe(false)
+  expect(shifted.defaultPrevented).toBe(false)
 })
 
-it("keeps modified link activation in the default browser", () => {
-  const opened: boolean[] = []
-  for (const modifiers of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { altKey: true }]) {
-    const event = linkEvent("https://example.com/article", modifiers)
-    openDesktopLink(event, (_, external) => opened.push(external), "http://127.0.0.1:3012/")
-    expect(event.defaultPrevented).toBe(true)
+it.each([false, true])("keeps mail, middle and Cmd/Ctrl/Alt activation external with Shift=%s", (shiftKey) => {
+  const url = "https://example.com/article"
+  const page = "http://127.0.0.1:3012/"
+  for (const modifiers of [{ metaKey: true }, { ctrlKey: true }, { altKey: true }, { type: "auxclick", button: 1 }]) {
+    expect(resolveDesktopLink(linkEvent(url, { ...modifiers, shiftKey }), "system", page)).toEqual({ url, target: "system" })
+    expect(resolveDesktopLink(linkEvent(url, { ...modifiers, shiftKey }), "peek", page)).toEqual({ url, target: "system" })
   }
-  expect(opened).toEqual([true, true, true, true])
+  expect(resolveDesktopLink(linkEvent("mailto:hello@example.com", { shiftKey }), "peek", page)).toEqual({ url: "mailto:hello@example.com", target: "system" })
 })
 
-it("preserves internal routes, downloads, cancelled actions and other mouse buttons", () => {
-  const opened: string[] = []
+it("ignores internal routes, unsafe URLs, downloads, cancelled actions and other mouse buttons", () => {
   const cancelled = linkEvent("https://example.com/cancelled")
   cancelled.preventDefault()
   for (const event of [
@@ -45,11 +45,13 @@ it("preserves internal routes, downloads, cancelled actions and other mouse butt
     linkEvent("https://example.com/export", { download: true }),
     linkEvent("https://example.com/context", { type: "auxclick", button: 2 }),
     linkEvent("https://example.com/middle", { button: 1 }),
+    linkEvent("https://example.com/press", { type: "mousedown" }),
+    linkEvent("javascript:alert(1)"),
+    linkEvent("file:///tmp/private"),
+    linkEvent("invalid"),
     cancelled,
   ]) {
-    const prevented = event.defaultPrevented
-    openDesktopLink(event, url => opened.push(url), "mygo://localhost/index.html")
-    expect(event.defaultPrevented).toBe(prevented)
+    expect(resolveDesktopLink(event, "peek", "mygo://localhost/index.html")).toBeUndefined()
   }
-  expect(opened).toEqual([])
+  expect(resolveDesktopLink(linkEvent("http://127.0.0.1:3012/#/board/main"), "peek", "http://127.0.0.1:3012/")).toBeUndefined()
 })

@@ -1,6 +1,12 @@
 import type { Messages } from "./en"
 
 export const zhCN = {
+  linkOpening: "打开链接",
+  linkOpeningPeek: "在应用内打开",
+  linkOpeningSystem: "在默认浏览器打开",
+  linkOpeningShiftHint: "按住 Shift 点击链接，可临时切换打开方式。",
+  linkOpeningFailed: "无法打开链接",
+  linkOpeningRetry: "请重新打开链接。",
   settingsLoadFailed: "无法加载设置。",
   appearance: "外观",
   settingsSaveFailed: "设置保存失败，请重试。",

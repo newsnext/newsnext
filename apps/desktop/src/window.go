@@ -10,6 +10,22 @@ import (
 	"github.com/egoist/mygo"
 )
 
+// Native navigation and window.open share the Web UI's current link preference.
+var DesktopLinkRequested = mygo.NewEvent[string]("desktopLinkRequested")
+
+func (a *desktopApp) openLink(value string) {
+	if !browserURL(value) {
+		go (&Desktop{a}).OpenExternal(value)
+		return
+	}
+	if a.window == nil {
+		return
+	}
+	if err := DesktopLinkRequested.Emit(a.window, value); err != nil {
+		a.report(err)
+	}
+}
+
 func (a *desktopApp) stopRenderTimer() {
 	if a.readyTimer != nil {
 		a.readyTimer.Stop()

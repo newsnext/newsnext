@@ -1,4 +1,5 @@
 import type { LocalePreference } from "@newsnext/application/i18n/locale"
+import type { LinkOpening } from "@newsnext/application/settings/persisted-settings"
 import type { FeedIconSettings } from "@/lib/feed"
 import type { PersistedDeviceState, PersistedSettings, SettingsTabId, ShortcutSettings } from "@/lib/settings"
 import type { ThemeMode } from "@/lib/utils/swith-theme"
@@ -49,6 +50,8 @@ export const setThemeMode = (value: ThemeMode) => updateSettings(s => ({ ...s, a
 export const localePreference = () => persistedSettings().appearance.localePreference
 export const setLocalePreference = (value: LocalePreference) => updateSettings(s => ({ ...s, appearance: { ...s.appearance, localePreference: value } }))
 export const defaultBoardId = () => persistedSettings().general.defaultBoardId
+export const linkOpening = () => persistedSettings().general.linkOpening
+export const setLinkOpening = (value: LinkOpening) => updateSettings(s => ({ ...s, general: { ...s.general, linkOpening: value } }))
 export const setDefaultBoardId = (update: ValueUpdate<string | null>) => updateSettings(s => ({ ...s, general: { ...s.general, defaultBoardId: typeof update === "function" ? update(s.general.defaultBoardId) : update } }))
 export const feedIconSettings = () => persistedSettings().general.feedIcon
 export const setFeedIconSettings = (value: FeedIconSettings) => updateSettings(s => ({ ...s, general: { ...s.general, feedIcon: value } }))

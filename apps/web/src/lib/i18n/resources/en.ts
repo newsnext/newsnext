@@ -1,4 +1,10 @@
 export const en = {
+  linkOpening: "Open links",
+  linkOpeningPeek: "In NewsNext",
+  linkOpeningSystem: "In default browser",
+  linkOpeningShiftHint: "Hold Shift while clicking a link to use the other option.",
+  linkOpeningFailed: "Could not open link",
+  linkOpeningRetry: "Please try opening the link again.",
   settingsLoadFailed: "Could not load settings.",
   appearance: "Appearance",
   settingsSaveFailed: "Could not save settings. Please try again.",

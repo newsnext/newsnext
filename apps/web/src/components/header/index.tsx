@@ -1,5 +1,6 @@
 import type { HeaderNotification } from "./notification"
 import { createSignal } from "solid-js"
+import { useDesktopNavigation } from "@/hooks/use-desktop-navigation"
 import { isDesktop } from "@/lib/desktop"
 import { SearchDialog } from "../search"
 import { BoardNav } from "./board-nav"
@@ -9,6 +10,7 @@ import { UserMenu } from "./user-menu"
 
 export function Header() {
   const [notification, setNotification] = createSignal<HeaderNotification | null>(null)
+  useDesktopNavigation(setNotification)
   const dismissNotification = () => setNotification(null)
   return (
     // Only interactive islands and the desktop drag region receive pointer events.

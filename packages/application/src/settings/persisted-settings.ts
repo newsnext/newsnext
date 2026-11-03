@@ -8,6 +8,7 @@ import { isLocalePreference } from "../i18n/locale"
 import { DEFAULT_SHORTCUT_SETTINGS, normalizeShortcutSettings } from "./shortcuts"
 
 type ThemeMode = "system" | "light" | "dark"
+export type LinkOpening = "peek" | "system"
 
 export const PERSISTED_SETTINGS_VERSION = 1
 
@@ -20,6 +21,7 @@ export interface PersistedSettings {
   }
   general: {
     defaultBoardId: string | null
+    linkOpening: LinkOpening
     feedIcon: FeedIconSettings
   }
   shortcuts: ShortcutSettings
@@ -40,6 +42,7 @@ export function createDefaultPersistedSettings(): PersistedSettings {
     },
     general: {
       defaultBoardId: null,
+      linkOpening: "peek",
       feedIcon: { ...DEFAULT_FEED_ICON_SETTINGS },
     },
     shortcuts: { ...DEFAULT_SHORTCUT_SETTINGS },
@@ -78,6 +81,7 @@ export function normalizePersistedSettings(value: unknown): PersistedSettings {
         : general?.defaultBoardId === null
           ? null
           : defaults.general.defaultBoardId,
+      linkOpening: general?.linkOpening === "system" ? "system" : defaults.general.linkOpening,
       feedIcon: normalizeFeedIconSettings(
         general?.feedIcon,
         defaults.general.feedIcon,
