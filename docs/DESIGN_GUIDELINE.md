@@ -69,25 +69,29 @@ Tailwind utilities. Values here are normative; code comments point back here.
 - Website links open in a centered native Peek matching the Web item preview:
   a 75% black backdrop without blur, 24px corners and vertical margins, and a
   maximum width of 1152px. At desktop widths, use the same viewport width minus
-  176px; narrower windows reserve space for the floating controls. Follow the
-  shared appearance and dialog background colors. 30px round buttons float
-  outside its upper-right edge: close, open in browser, and Reader. Keep browser
-  chrome out of the reading surface. While loading, the close button shows a spinner;
-  hover or keyboard focus reveals its close icon, and it always closes Peek.
+  176px; narrower windows keep 24px side margins. Follow the shared appearance
+  and dialog background colors. An 8px opaque frame surrounds the inset webpage,
+  with 24px outer and 16px inner corners. A compact toolbar sits inside the frame
+  above the page: back, forward, reload, an editable address bar, Reader, open in
+  browser and close. Use 30px circular icon buttons. The address bar fills the
+  remaining width, supports clicking to edit and Enter to navigate, and follows
+  navigation while preserving an active edit. Omitted URL schemes default to
+  HTTPS. While loading, reload shows a spinner; hover or keyboard focus reveals
+  its reload icon. The close icon stays available. Reload retries the requested
+  URL after a load failure; Open in browser uses that same navigation URL.
   Escape or a click on the backdrop dismisses Peek; the Board stays mounted at
   its current scroll. Website content uses an independent WebView rather than
   an iframe.
-  Match Web dialog motion: enter and exit with a 100ms CSS `ease` fade and
-  centered 95%-100% scale, without translation or bounce. Fade the backdrop
-  independently over 150ms. On macOS, transform the native presentation layer
-  without resizing the webpage's layout, and clip the native page's corners.
-  Windows and Linux currently use a whole-window fade and rectangular native
-  page clipping. Interrupted motion resumes from its current pose.
+  The opaque frame masks the rectangular native page's corners through the
+  shared MyGo surface. All platforms use the same 150ms CSS `ease` whole-window
+  fade, keeping the webpage's layout size fixed. Interrupted motion resumes
+  from its current opacity.
   Honor reduced motion and keep the WebView alive until the exit finishes.
   Reader toggles Off ↔ Always for this website on each click, with muted and
-  filled button styles for the two states. Remember enabled website hostnames
-  across restarts; other hosts keep their own defaults. Preserve the live page
-  beneath a reading surface that follows the app's theme, uses the system font,
+  softly filled button styles for the two states. Use the same 30px circle and
+  18px icon in both states. Remember enabled website hostnames across restarts;
+  other hosts keep their own defaults. Preserve the live page beneath a reading
+  surface that follows the app's theme, uses the system font,
   and centers its article column. Inspired by iOS
   Safari Reader, fade the surface and gently raise its text over 260ms; exit over
   180ms. Keep the Peek shell and controls still, support interrupted transitions,

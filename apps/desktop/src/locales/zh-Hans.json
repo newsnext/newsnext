@@ -45,6 +45,8 @@
   "restartServer": "重启服务",
   "peekBack": "后退",
   "peekForward": "前进",
+  "peekAddress": "地址",
+  "peekInvalidAddress": "请输入 HTTP 或 HTTPS 网页地址。",
   "peekClose": "关闭 Peek",
   "peekLoadFailed": "无法加载此网页",
   "peekPageStopped": "网页已停止响应，请重新载入。",

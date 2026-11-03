@@ -496,6 +496,26 @@ func (msgs Messages) PeekForward() string {
 	return Catalog.Format(msgs.locale, "peekForward", nil)
 }
 
+// PeekAddress says "Address"
+// in the language the app shows.
+func PeekAddress() string { return In(i18n.Locale()).PeekAddress() }
+
+// PeekAddress says "Address"
+// in the language of msgs.
+func (msgs Messages) PeekAddress() string {
+	return Catalog.Format(msgs.locale, "peekAddress", nil)
+}
+
+// PeekInvalidAddress says "Enter an HTTP or HTTPS website address."
+// in the language the app shows.
+func PeekInvalidAddress() string { return In(i18n.Locale()).PeekInvalidAddress() }
+
+// PeekInvalidAddress says "Enter an HTTP or HTTPS website address."
+// in the language of msgs.
+func (msgs Messages) PeekInvalidAddress() string {
+	return Catalog.Format(msgs.locale, "peekInvalidAddress", nil)
+}
+
 // PeekClose says "Close Peek"
 // in the language the app shows.
 func PeekClose() string { return In(i18n.Locale()).PeekClose() }

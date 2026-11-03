@@ -129,9 +129,9 @@ func (p *peekBrowser) readerButton(c *ui.Context) {
 	button := peekButton(c, peekReaderIcon, label, p.reader.busy)
 	theme := c.Theme()
 	if enabled {
-		button.TextColor(theme.Background).Background(theme.Text)
+		button.TextColor(theme.Text).Background(theme.SurfaceHover)
 		if button.Hovered() {
-			button.Background(theme.TextMuted)
+			button.Background(theme.SurfacePressed)
 		}
 	}
 	if button.Disabled(!p.reader.ready || p.failure != "").Clicked() {

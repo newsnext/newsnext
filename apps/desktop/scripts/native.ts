@@ -17,8 +17,6 @@ if (process.platform === "darwin") {
     "AppKit",
     "-framework",
     "WebKit",
-    "-framework",
-    "QuartzCore",
     "-mmacosx-version-min=14.0",
     join(root, "src", "native", "macos", "webview.mm"),
     "-o",

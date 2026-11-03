@@ -45,6 +45,8 @@
   "restartServer": "Restart Server",
   "peekBack": "Back",
   "peekForward": "Forward",
+  "peekAddress": "Address",
+  "peekInvalidAddress": "Enter an HTTP or HTTPS website address.",
   "peekClose": "Close Peek",
   "peekLoadFailed": "Could not load this page",
   "peekPageStopped": "The page stopped responding. Reload to try again.",

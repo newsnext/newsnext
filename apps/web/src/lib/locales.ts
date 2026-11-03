@@ -188,6 +188,14 @@ export interface Messages {
    */
   peekForward(): string;
   /**
+   * `Address`
+   */
+  peekAddress(): string;
+  /**
+   * `Enter an HTTP or HTTPS website address.`
+   */
+  peekInvalidAddress(): string;
+  /**
    * `Close Peek`
    */
   peekClose(): string;
@@ -272,6 +280,8 @@ const catalog = createCatalog<Messages>({
     "restartServer": [],
     "peekBack": [],
     "peekForward": [],
+    "peekAddress": [],
+    "peekInvalidAddress": [],
     "peekClose": [],
     "peekLoadFailed": [],
     "peekPageStopped": [],
@@ -328,6 +338,8 @@ const catalog = createCatalog<Messages>({
       "restartServer": "Restart Server",
       "peekBack": "Back",
       "peekForward": "Forward",
+      "peekAddress": "Address",
+      "peekInvalidAddress": "Enter an HTTP or HTTPS website address.",
       "peekClose": "Close Peek",
       "peekLoadFailed": "Could not load this page",
       "peekPageStopped": "The page stopped responding. Reload to try again.",
@@ -383,6 +395,8 @@ const catalog = createCatalog<Messages>({
       "restartServer": "重启服务",
       "peekBack": "后退",
       "peekForward": "前进",
+      "peekAddress": "地址",
+      "peekInvalidAddress": "请输入 HTTP 或 HTTPS 网页地址。",
       "peekClose": "关闭 Peek",
       "peekLoadFailed": "无法加载此网页",
       "peekPageStopped": "网页已停止响应，请重新载入。",
@@ -438,6 +452,8 @@ const catalog = createCatalog<Messages>({
       "restartServer": "重新啟動服務",
       "peekBack": "上一頁",
       "peekForward": "下一頁",
+      "peekAddress": "網址",
+      "peekInvalidAddress": "請輸入 HTTP 或 HTTPS 網頁網址。",
       "peekClose": "關閉 Peek",
       "peekLoadFailed": "無法載入此網頁",
       "peekPageStopped": "網頁已停止回應，請重新載入。",

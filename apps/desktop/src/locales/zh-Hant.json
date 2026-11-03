@@ -45,6 +45,8 @@
   "restartServer": "重新啟動服務",
   "peekBack": "上一頁",
   "peekForward": "下一頁",
+  "peekAddress": "網址",
+  "peekInvalidAddress": "請輸入 HTTP 或 HTTPS 網頁網址。",
   "peekClose": "關閉 Peek",
   "peekLoadFailed": "無法載入此網頁",
   "peekPageStopped": "網頁已停止回應，請重新載入。",
