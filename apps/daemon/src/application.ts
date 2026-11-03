@@ -1,3 +1,4 @@
+import type { DiscoveredRssFeed } from "@newsnext/application/radar/rss"
 import type { ActionListOptions } from "@newsnext/sdk"
 import type { Config } from "./config.ts"
 import type { HistoryRequest } from "./database/history.ts"
@@ -21,6 +22,7 @@ import { Runtime } from "./runtime.ts"
 import { boolean, object, parse, record, shape, str, strings, uint } from "./validation.ts"
 
 const timeout = { type: "integer", minimum: 1, maximum: 600000 }
+const pageFeedsSchema = { type: "array", maxItems: 64, items: shape({ url: { type: "string", maxLength: 8192 }, title: { type: "string", maxLength: 500 }, icon: { type: "string", maxLength: 8192 } }, ["url"]) }
 const historySchema = { oneOf: [
   shape({ type: { const: "datasets" }, cursor: str, limit: uint, historyScopeId: str, sourceId: str, feedId: str, feedVersion: uint }, ["type"]),
   shape({ type: { const: "observations" }, datasetId: str, cursor: uint, from: uint, to: uint, limit: uint }, ["type", "datasetId"]),
@@ -113,12 +115,17 @@ export class Application {
     if (this.closed) throw new AppError("DAEMON_STOPPING", "Daemon is stopping")
     if (method.startsWith("app.")) return this.app.call(method, record(input), context.signal)
     switch (method) {
-      case "browser.badge": case "browser.popup": {
+      case "browser.badge": {
+        this.browsers.require(context)
+        const params = parse<{ tabId: number, url: string, title?: string, pageFeeds: DiscoveredRssFeed[] }>(method, shape({ tabId: uint, url: str, title: str, pageFeeds: pageFeedsSchema }, ["tabId", "url", "pageFeeds"]), input)
+        return this.app.radarCount(params)
+      }
+      case "browser.openRadar": {
         const client = this.browsers.require(context)
         const params = parse<{ tabId: number, url: string, title?: string }>(method, shape({ tabId: uint, url: str, title: str }, ["tabId", "url"]), input)
-        if (method === "browser.badge") return this.app.radarCount(params)
-        if (!this.app.issueEmbed) throw new Error("Web server is unavailable")
-        return this.app.issueEmbed({ browserId: client.browser.id, ...params })
+        if (!this.app.openRadar) throw new Error("Radar window is unavailable")
+        await this.app.openRadar({ browserId: client.browser.id, tabId: params.tabId, url: params.url, title: params.title })
+        return null
       }
       case "status": { parse("status", shape({}), input)
         return { capabilities: CAPABILITIES, daemonVersion: DAEMON_VERSION, pid: process.pid, protocolVersion: PROTOCOL_VERSION, startedAt: this.startedAt, ...this.browsers.status(), webUrl: this.webUrl, sourceCount: this.catalog.sourceCount, paths: { config: this.config.root, database: this.config.database, sources: this.config.sources, insights: this.config.insights, actions: this.config.actions, plugins: this.config.plugins, logs: this.config.logs } } }

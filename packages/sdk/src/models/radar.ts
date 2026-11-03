@@ -4,6 +4,7 @@ export interface RadarSuggestion {
   id: string
   ruleId: string
   feedId: string
+  kind?: "rss"
   patch: { params?: Record<string, unknown>, metadata?: FeedMetadata }
 }
 

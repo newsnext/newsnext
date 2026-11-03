@@ -162,8 +162,9 @@ Tailwind utilities. Values here are normative; code comments point back here.
   icon, while Windows/Linux tray icons are colored. Updates use mygo's WebView
   updater, follow the shared language and default to manual checking.
 - Native chrome belongs to the desktop shell; the Web UI remains shared with
-  browser and LAN clients. Do not imitate window buttons. Expose only explicit desktop actions through
-  native bindings; shared business requests stay on the existing HTTP/SSE API.
+  browser and LAN clients. Main-window buttons stay native; Radar has the
+  explicit frameless close-dot treatment described below. Expose only explicit
+  desktop actions through native bindings; shared business requests stay on the existing HTTP/SSE API.
 
 ### Landing page
 
@@ -351,6 +352,9 @@ LiveCards are the primary surface.
 ### News item preview
 
 - Anchored popover after 300ms hover, incl. items without extended content.
+  Keep it inside the viewport with a 16px margin, including the fixed Radar
+  window. Allow overlap with the trigger when neither side has enough room;
+  constrain content width/height to the available space and scroll long content.
   Moving onto another item closes the previous preview. Safe pointer areas cover
   the gap to the preview, never neighboring items.
   Pending previews cancel when the trigger becomes disabled or the page loses
@@ -361,7 +365,13 @@ LiveCards are the primary surface.
   pictures = one stable carousel (wrapping prev/next, active picture kept
   into full-size viewer). Picture + text both enter viewer; title used when no
   actionable content.
-- Expanded: media + text side-by-side wide, stacked narrow. Media region
+- Expanded: media + text side-by-side wide, stacked narrow. Bound every grid
+  column and flex reading region with a zero minimum width, including text-only
+  previews. Titles and long URLs wrap within the reading column; code and tables
+  keep their own horizontal scrollers. Below 640px, use 16px dialog margins and
+  content insets with a compact header/footer; wider layouts retain 24px
+  document insets. Footer navigation and the original link stay within view.
+  Media region
   neutral: light `bg-neutral-200/50`, dark `bg-neutral-800/25` over dialog
   `neutral-900` (≈`#1B1B1B`), covering letterbox gutters. Text region
   `bg-background`; text-only items take full surface (no empty media column).
@@ -702,9 +712,26 @@ Search, Settings, or single-column — all share the modal foundation.
   `background` behind card for separation; no gradient/offset/diffuse shadow.
 - Overlay fades as creation celebration starts (confetti lands on board).
   Celebration ends → close, no card move/scale. Prev/next hidden for single
-  suggestion; appear only when usable. SR-only title/description. Standalone
-  popup declares red document theme pre-paint regardless of board colors;
-  source color stays scoped to card + action.
+  suggestion; appear only when usable. SR-only title/description. Source color
+  stays scoped to card + action.
+- Radar uses a fixed 424×576 native window with resizing disabled. Its macOS
+  frame is fully borderless; the 36px outer corners account for the card's 24px
+  corners and 12px inset. Disable the macOS system shadow to remove its black
+  outer rim. Do not restore a previously resized window. Draw
+  one 12px macOS-style red close dot inside a 28px hit target, inset 18px from
+  the upper-left corner.
+  Show its dark cross on hover or keyboard focus, darken it while pressed and
+  use neutral gray while inactive. Keep a visible keyboard focus indicator.
+  Closing affects Radar only; Escape and Cmd/Ctrl-W remain available. Put
+  destination and creation controls in the same draggable 56px top row, with
+  8px top padding and a 24px right inset to clear the window arc. Keep their
+  centers aligned with the close dot; card navigation shares that row. Omit the Radar heading,
+  browser selection, home and settings controls. Use a plain background, 12px
+  side/bottom insets and compact 28px toolbar controls without
+  an enclosing capsule. Show a quiet dropdown indicator on destination selection.
+  Start focus on the window surface; keyboard navigation keeps visible focus.
+  The preview itself fills the remaining width and height. The main App RSS
+  import keeps its floating controls below the card.
 
 ## Copy
 

@@ -91,7 +91,6 @@ export const zhTW = {
   previousImage: "上一張圖片",
   previousItem: "上一則",
   previousRadarSuggestion: "上一則 Radar 建議",
-  radarScanning: "Radar · 掃描中…",
   radarScanFailed: "無法辨識目前頁面",
   radarSuggestions: "Radar 建議",
   search: "搜尋",
@@ -252,6 +251,7 @@ export const zhTW = {
   newsItemPreviewTitle: "資訊預覽",
   notFound: "找不到頁面",
   nextLayerTitle: "Next Layer",
+  radarEmpty: "目前頁面沒有發現訂閱來源",
   radarTitle: "Radar",
   invalidFeedParameters: "資料源參數無效",
 } satisfies Messages

@@ -59,7 +59,6 @@ it("serves Board deep links and refreshes without falling back for assets or API
       const html = "<!doctype html><div id='root'>NewsNext</div>"
       const web = join(root, "web")
       await write(join(web, "index.html"), html)
-      await write(join(web, "radar.html"), "<title>Radar</title>")
       vi.stubEnv("NEWSNEXT_WEB_DIST", web)
       for (const path of ["/", "/board/example", "/board/example/?layer=next"]) {
         const response = await fetch(`${daemon.web.url}${path}`)
@@ -71,7 +70,7 @@ it("serves Board deep links and refreshes without falling back for assets or API
       const head = await fetch(`${daemon.web.url}/board/example`, { method: "HEAD" })
       expect(head.status).toBe(200)
       expect(await head.text()).toBe("")
-      expect(await (await fetch(`${daemon.web.url}/radar.html`)).text()).toBe("<title>Radar</title>")
+      expect((await fetch(`${daemon.web.url}/radar.html`)).status).toBe(404)
       expect((await fetch(`${daemon.web.url}/assets/missing.js`)).status).toBe(404)
       expect((await fetch(`${daemon.web.url}/api/state`)).status).toBe(405)
     })
@@ -80,7 +79,7 @@ it("serves Board deep links and refreshes without falling back for assets or API
   }
 })
 
-it("opens Web RPC and events without a token while preserving popup context and origin checks", async () => {
+it("opens Web RPC and events without a token while preserving Radar context and origin checks", async () => {
   await fixture(async ({ daemon }) => {
     const base = daemon.web.url
     const post = (path: string, body: unknown, headers: Record<string, string> = {}) => fetch(`${base}${path}`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web", ...headers }, body: JSON.stringify(body) })
@@ -88,7 +87,6 @@ it("opens Web RPC and events without a token while preserving popup context and 
     expect((await post("/api/rpc", { method: "app.state" })).status).toBe(200)
     expect((await post("/api/rpc", { method: "app.state" }, { Authorization: "Bearer expired-session" })).status).toBe(200)
     expect((await post("/api/rpc", { method: "app.radar" })).status).toBe(400)
-    expect((await post("/api/embed", { ticket: "invalid-ticket" })).status).toBe(401)
     expect((await post("/api/rpc", { method: "app.state" }, { Origin: "https://example.com" })).status).toBe(403)
     expect((await post("/api/rpc", { method: "app.state" }, { "X-NewsNext-Client": "" })).status).toBe(403)
     const controller = new AbortController()
@@ -199,16 +197,16 @@ it("allows the hosted Web origin with explicit preflights and preserves token en
   }, { setup: root => webSettings(root) })
 })
 
-it("applies LAN and password settings live, persists hashes and revokes Web sessions without breaking desktop or popup access", async () => {
+it("applies LAN and password settings live, persists hashes and revokes Web sessions without breaking desktop or Radar access", async () => {
   const desktopToken = randomBytes(32).toString("base64url")
   await fixture(async ({ root, daemon }) => {
     const base = daemon.web.url
-    const post = (path: string, body: unknown, token?: string) => fetch(`${base}${path}`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web", "Host": lanHost(base), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) })
+    let radarToken: string | undefined
+    const post = (path: string, body: unknown, token?: string) => fetch(`${base}${path}`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web", ...(token && token === radarToken ? { Origin: "mygo://localhost" } : { Host: lanHost(base) }), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) })
     const rpc = (method: string, params = {}, token?: string) => post("/api/rpc", { method, params }, token)
     expect(await (await rpc("app.webAccess")).json()).toMatchObject({ result: { localAddress: base, lanAccess: false, requirePassword: false, hasPassword: false } })
-    const popup = daemon.application.app.issueEmbed!({ browserId: "test", tabId: 1, url: "https://example.com" })
-    const ticket = new URLSearchParams(new URL(popup.url).hash.slice(1)).get("ticket")
-    const popupToken = (await (await post("/api/embed", { ticket })).json() as { token: string }).token
+    const radar = daemon.web.connectRadar({ browserId: "test", tabId: 1, url: "https://example.com" })
+    radarToken = radar.token
     const update = await rpc("app.updateWebAccess", { lanAccess: true, requirePassword: true, password: "first-password" })
     expect(update.status).toBe(200)
     const settings = await update.json() as { result: { addresses: string[] } }
@@ -233,13 +231,13 @@ it("applies LAN and password settings live, persists hashes and revokes Web sess
     expect(login.status).toBe(200)
     const session = (await login.json() as { token: string }).token
     expect((await rpc("app.state", {}, session)).status).toBe(200)
-    expect((await rpc("app.state", {}, popupToken)).status).toBe(200)
-    expect((await rpc("app.updateWebAccess", { lanAccess: false, requirePassword: false }, popupToken)).status).toBe(400)
+    expect((await rpc("app.state", {}, radarToken)).status).toBe(200)
+    expect((await rpc("app.updateWebAccess", { lanAccess: false, requirePassword: false }, radarToken)).status).toBe(400)
     const changed = await rpc("app.updateWebAccess", { lanAccess: false, requirePassword: true, password: "second-password" }, session)
     expect(changed.status).toBe(200)
     expect(await changed.json()).toMatchObject({ result: { lanAccess: false, addresses: [] } })
     expect((await rpc("app.state", {}, session)).status).toBe(401)
-    expect((await rpc("app.state", {}, popupToken)).status).toBe(200)
+    expect((await rpc("app.state", {}, radarToken)).status).toBe(200)
     expect((await rpc("app.state", {}, desktopToken)).status).toBe(200)
     expect((await post("/api/login", { token: "first-password" })).status).toBe(401)
     expect((await post("/api/login", { token: "second-password" })).status).toBe(200)
@@ -291,12 +289,13 @@ it("disables browser pages and existing Web sessions while keeping desktop and R
   const desktopToken = randomBytes(32).toString("base64url")
   await fixture(async ({ root, endpoint, daemon }) => {
     const base = daemon.web.url
-    const post = (path: string, body: unknown, token?: string) => fetch(`${base}${path}`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) })
+    let radarSession: string | undefined
+    let nextRadarToken: string | undefined
+    const post = (path: string, body: unknown, token?: string) => fetch(`${base}${path}`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web", ...(token ? { Authorization: `Bearer ${token}`, ...(token === desktopToken || token === radarSession || token === nextRadarToken ? { Origin: "mygo://localhost" } : {}) } : {}) }, body: JSON.stringify(body) })
     const rpc = (method: string, params = {}, token?: string) => post("/api/rpc", { method, params }, token)
     const browserSession = (await (await post("/api/login", {})).json() as { token: string }).token
-    const popup = daemon.application.app.issueEmbed!({ browserId: "test", tabId: 1, url: "https://example.com" })
-    const ticket = new URLSearchParams(new URL(popup.url).hash.slice(1)).get("ticket")
-    const popupSession = (await (await post("/api/embed", { ticket })).json() as { token: string }).token
+    const radar = daemon.web.connectRadar({ browserId: "test", tabId: 1, url: "https://example.com" })
+    radarSession = radar.token
     const update = await rpc("app.updateWebAccess", { enabled: false, lanAccess: true, requirePassword: false }, desktopToken)
     expect(update.status).toBe(200)
     expect(await update.json()).toMatchObject({ result: { enabled: false, lanAccess: true, addresses: [] } })
@@ -305,10 +304,11 @@ it("disables browser pages and existing Web sessions while keeping desktop and R
     expect((await post("/api/login", {})).status).toBe(403)
     expect((await rpc("app.state")).status).toBe(401)
     expect((await rpc("app.state", {}, browserSession)).status).toBe(401)
-    expect((await rpc("app.state", {}, popupSession)).status).toBe(200)
+    expect((await rpc("app.state", {}, radarSession)).status).toBe(200)
     expect((await rpc("app.state", {}, desktopToken)).status).toBe(200)
-    const embed = daemon.application.app.issueEmbed!({ browserId: "test", tabId: 1, url: "https://example.com" })
-    expect((await post("/api/embed", { ticket: new URLSearchParams(new URL(embed.url).hash.slice(1)).get("ticket") })).status).toBe(200)
+    const nextRadar = daemon.web.connectRadar({ browserId: "test", tabId: 1, url: "https://example.com" })
+    nextRadarToken = nextRadar.token
+    expect((await rpc("app.state", {}, nextRadarToken)).status).toBe(200)
     const image = vi.spyOn(daemon.application.app, "image").mockResolvedValue({ type: "image/png", body: Buffer.from("image") })
     expect((await post("/api/image", { url: "https://example.com/image.png" }, desktopToken)).status).toBe(200)
     image.mockRestore()
@@ -373,7 +373,7 @@ it("changes the Web port live, notifies clients on the old connection and restor
     expect((await fetch(`${nextAddress}/api/auth`)).status).toBe(200)
     await expect(fetch(`${oldAddress}/api/auth`, { signal: AbortSignal.timeout(1000) })).rejects.toThrow()
     expect(daemon.application.webUrl).toBe(nextAddress)
-    expect(daemon.application.app.issueEmbed!({ browserId: "test", tabId: 1, url: "https://example.com" }).url).toMatch(new RegExp(`^${nextAddress}/radar`))
+    expect(daemon.web.connectRadar({ browserId: "test", tabId: 1, url: "https://example.com" }).backend).toBe(nextAddress)
     expect(JSON.parse(await readFile(join(root, "web-server.json"), "utf8"))).toMatchObject({ port: spare.port })
     await daemon.close()
     vi.stubEnv("NEWSNEXT_WEB_PORT", undefined)
@@ -388,7 +388,7 @@ it("changes the Web port live, notifies clients on the old connection and restor
     } finally {
       vi.unstubAllEnvs()
     }
-  })
+  }, { desktopToken: "desktop-session" })
 })
 
 it("keeps the old listener when a port is occupied, invalid, managed or cannot be persisted", async () => {

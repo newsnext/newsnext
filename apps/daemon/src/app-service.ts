@@ -1,5 +1,7 @@
 import type { ApplicationActionContext } from "@newsnext/application/actions/application-actions"
 import type { LiveCardSnapshotMetadata } from "@newsnext/application/feed/live-cards"
+import type { DiscoveredRssFeed } from "@newsnext/application/radar/rss"
+import type { RadarWindowContext } from "@newsnext/application/radar/window"
 import type { WebAccessSettings, WebAccessUpdate, WebPortCheck } from "@newsnext/application/web-settings"
 import type { ActionListOptions } from "@newsnext/sdk"
 import type { ActionDescriptor, ActionInput, ActionName, ActionResult } from "@newsnext/sdk/actions"
@@ -16,6 +18,7 @@ import { ensureApplicationDataIntegrity, getApplicationLiveCards, getScopedAppli
 import { createLiveCardSummary } from "@newsnext/application/feed/live-cards"
 import { toFeedLoadResult } from "@newsnext/application/feed/load-result"
 import { createRadarMatcher } from "@newsnext/application/radar/matcher"
+import { createRssRadarSuggestions, RSS_FEED_ID } from "@newsnext/application/radar/rss"
 import { normalizeApplicationData } from "@newsnext/application/settings/persisted-data"
 import { applySettingsPatch } from "@newsnext/application/settings/settings-patch"
 import { FeedLoginRequiredError } from "@newsnext/sdk/source"
@@ -39,14 +42,7 @@ function compatibleCardSnapshot<T extends LiveCardSnapshotMetadata>(snapshot: T 
 }
 
 export class AppService extends EventEmitter {
-  issueEmbed?: (context: {
-    browserId: string
-    tabId: number
-    url: string
-    title?: string
-  }) => {
-    url: string
-  }
+  openRadar?: (context: RadarWindowContext) => Promise<void>
 
   webAccess?: { read: () => WebAccessSettings, update: (input: WebAccessUpdate) => Promise<WebAccessSettings>, checkPort: (port: unknown) => Promise<WebPortCheck> }
 
@@ -427,11 +423,14 @@ export class AppService extends EventEmitter {
   async radarCount(input: {
     url: string
     title?: string
+    pageFeeds: DiscoveredRssFeed[]
   }): Promise<{
     count: number
   }> {
-    const matcher = createRadarMatcher(await this.feedCatalog.loadFeedDescriptors())
-    return { count: matcher.getSuggestions(input).length }
+    const descriptors = await this.feedCatalog.loadFeedDescriptors()
+    const matcher = createRadarMatcher(descriptors)
+    const rss = createRssRadarSuggestions(descriptors.find(feed => feed.id === RSS_FEED_ID), input.url, input.pageFeeds)
+    return { count: matcher.getSuggestions(input).length + rss.length }
   }
 
   async radar(browserId: string, input: {
@@ -442,16 +441,18 @@ export class AppService extends EventEmitter {
     const descriptors = await this.feedCatalog.loadFeedDescriptors()
     const matcher = createRadarMatcher(descriptors)
     const context = { url: input.url, title: input.title }
-    const result = await this.application.browsers.execute({ name: "browser.radar", input: { ...input, pageQueries: matcher.getPageQueries(context), pageParams: matcher.getPageParams(context) } }, browserId)
+    const result = await this.application.browsers.execute({ name: "browser.radar", input: { ...input, pageQueries: matcher.getPageQueries(context), pageParams: matcher.getPageParams(context), discoverFeeds: descriptors.some(feed => feed.id === RSS_FEED_ID) } }, browserId)
     const page = result as {
       pageSelections: Record<string, string>
       pageParamValues: Record<string, unknown>
+      pageFeeds: DiscoveredRssFeed[]
     }
     const byId = new Map(descriptors.map(feed => [feed.id, feed]))
-    return matcher.getSuggestions({ ...context, ...page }).flatMap((suggestion) => {
+    const suggestions = matcher.getSuggestions({ ...context, ...page }).flatMap((suggestion) => {
       const feed = byId.get(suggestion.feedId)
       return feed ? [{ ...suggestion, feed }] : []
     })
+    return [...suggestions, ...createRssRadarSuggestions(byId.get(RSS_FEED_ID), input.url, page.pageFeeds)]
   }
 
   async call(method: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {

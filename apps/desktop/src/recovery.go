@@ -30,6 +30,7 @@ func (a *desktopApp) startBackend() {
 	if a.quitting || a.backendBusy() {
 		return
 	}
+	a.closeRadar()
 	previous := a.backend
 	var b *backend
 	b = newBackend(func(message protocol.Message) { a.control(b, message) })
@@ -97,6 +98,7 @@ func (a *desktopApp) startBackend() {
 }
 
 func (a *desktopApp) backendFailed(err error) {
+	a.closeRadar()
 	a.backendState, a.backendError = "failed", err.Error()
 	a.connection.Backend, a.connection.Token, a.connection.PID = "", "", 0
 	a.stopRenderTimer()
@@ -146,6 +148,13 @@ func (a *desktopApp) nativeRequest(ctx context.Context, method string, params js
 			}
 			a.showWindow()
 			a.emitNavigationRequest()
+		case "radar":
+			var connection Connection
+			if err := json.Unmarshal(params, &connection); err != nil {
+				requestError = errors.New("invalid Radar connection")
+			} else {
+				requestError = a.openRadar(connection)
+			}
 		case "restart":
 			a.startBackend()
 		case "background":

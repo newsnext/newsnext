@@ -1,3 +1,4 @@
+import type { RadarWindowContext } from "@newsnext/application/radar/window"
 import type { ClientEvent, ClientRequest } from "@newsnext/application/transport"
 import type { Application } from "./application.ts"
 import { actionContracts } from "@newsnext/sdk/actions"
@@ -9,7 +10,7 @@ const QUERY_ACTIONS = new Set<string>(Object.values(actionContracts).filter(cont
 export interface ClientContext {
   origin: string
   signal: AbortSignal
-  popup?: { browserId: string, tabId: number, url: string, title?: string }
+  radar?: RadarWindowContext
 }
 
 /** The application surface shared by browser HTTP and native desktop RPC. */
@@ -23,11 +24,11 @@ export class ApplicationClient {
     context.signal.throwIfAborted()
     if (input.type === "call") {
       const params = input.params && typeof input.params === "object" && !Array.isArray(input.params) ? input.params as Record<string, unknown> : {}
-      if (context.popup && input.method === "app.updateWebAccess")
+      if (context.radar && input.method === "app.updateWebAccess")
         throw new Error("Web access settings are unavailable in Radar")
       if (input.method === "app.radar") {
-        if (!context.popup) throw new Error("Radar requires an extension popup context")
-        return this.application.app.radar(context.popup.browserId, context.popup)
+        if (!context.radar) throw new Error("Radar requires a Radar window context")
+        return this.application.app.radar(context.radar.browserId, context.radar)
       }
       if (typeof input.method !== "string" || !input.method.startsWith("app."))
         throw new Error("Method unavailable to application clients")

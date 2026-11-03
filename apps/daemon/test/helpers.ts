@@ -1,4 +1,5 @@
 import type { ApplicationData } from "@newsnext/sdk/models"
+import type { DaemonOptions } from "../src/daemon.ts"
 import { randomUUID } from "node:crypto"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -35,7 +36,7 @@ export async function browser(endpoint: string, id: string, handler: (method: st
   await peer.send({ type: "register", protocolVersion: PROTOCOL_VERSION, browser: { id, browser: "Test", extensionVersion: "1" } })
   return { peer, ready: await ready, notifications }
 }
-export async function fixture(fn: (context: { root: string, path: string, endpoint: string, daemon: Awaited<ReturnType<typeof startDaemon>> }) => Promise<void>, options: { readonly?: boolean, frontendOrigin?: string, desktopToken?: string, setup?: (root: string, db: Database) => Promise<void> } = {}) {
+export async function fixture(fn: (context: { root: string, path: string, endpoint: string, daemon: Awaited<ReturnType<typeof startDaemon>> }) => Promise<void>, options: { readonly?: boolean, frontendOrigin?: string, desktopToken?: string, onOpenRadar?: DaemonOptions["onOpenRadar"], setup?: (root: string, db: Database) => Promise<void> } = {}) {
   const root = await mkdtemp(join(tmpdir(), "newsnext-full-"))
   try {
     const path = join(root, "newsnext.history.db")
@@ -46,7 +47,7 @@ export async function fixture(fn: (context: { root: string, path: string, endpoi
       await seed.close()
     }
     const endpoint = endpointPath(`newsnext-full-${randomUUID()}`)
-    const daemon = await startDaemon({ database: path, root, endpoint, readonly: options.readonly, frontendOrigin: options.frontendOrigin, desktopToken: options.desktopToken })
+    const daemon = await startDaemon({ database: path, root, endpoint, readonly: options.readonly, frontendOrigin: options.frontendOrigin, desktopToken: options.desktopToken, onOpenRadar: options.onOpenRadar })
     try {
       await fn({ root, path, endpoint, daemon })
     } finally {

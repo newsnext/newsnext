@@ -57,7 +57,7 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
   its lifecycle pipes. Use an inset title bar with system window buttons and no
   permanent title/menu strip, matching the shared macOS page layout; native menu
   accelerators and Alt/F10 popup access remain available.
-- `apps/web` owns Solid 2 presentation. Desktop, browser and popup business requests/events use the daemon's existing HTTP/SSE application client directly. The desktop uses a private per-process session supplied through generated mygo bindings; exact desktop origins require that token even when ordinary Web login is disabled. Go bindings carry native actions and readiness only. Generate Web/native clients with `bun run desktop:prepare`; Go lifecycle declarations in `apps/desktop/src/internal/protocol` generate the Bun control types. Never expose native bindings or the desktop token to custom Insight documents or iframes. Images and Insight resources use HTTP. Popup tickets bind Radar to its issuing browser context.
+- `apps/web` owns Solid 2 presentation. Desktop, browser and Radar business requests/events use the daemon's existing HTTP/SSE application client directly. The main desktop uses a private per-process session supplied through generated mygo bindings; exact desktop origins require an owned native session even when ordinary Web login is disabled. Go bindings carry native actions and readiness only. Generate Web/native clients with `bun run desktop:prepare`; Go lifecycle declarations in `apps/desktop/src/internal/protocol` generate the Bun control types. Never expose native bindings or the desktop token to custom Insight documents or iframes. Images and Insight resources use HTTP. Radar uses a separate local session bound to its issuing browser context, supplied only to its owned native page. The main desktop session remains main-page-only.
 - Desktop website links follow General → Open links: In NewsNext (Peek,
   the initial default) or In default browser (the OS URL handler). Native navigation
   and window.open requests go back to the trusted main Web page to apply the same
@@ -113,7 +113,8 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
   sandbox checks when changing resource serving.
 - Startup phase timings go to daemon logs; native backend and page timings go
   to desktop logs.
-- `apps/extension` owns browser fetch, session access, request rules and Radar page inspection. Render its popup through the daemon's iframe, never UI components or LiveCards bundled in the extension. Its home and settings buttons send a local route to the extension, which opens the corresponding desktop deep link. Background connections never launch or foreground the App.
+- `apps/extension` owns browser fetch, session access, request rules and Radar page inspection. Clicking its toolbar action requests the App's single Radar tool window over Native Messaging. The App renders the shared RSS import card deck directly in its own WebView. Keep matching, data loading and persistence in the daemon; business calls use HTTP/SSE with a local Radar session. Native control passes only that session and window actions, never business data. On every explicit click, place Radar on the current display and active desktop/Space, using a fixed 424×576 content size rather than its old geometry. On macOS use a nonactivating panel that moves to the active Space without activating the main App or joining every Space. Disable user resizing and size restoration. Use a fully frameless window with a 36px radius on macOS, matching the card's 24px corners plus its 12px inset. Remove the remaining native titled-window frame while retaining the nonactivating panel style. Disable the macOS system shadow, whose outer rim draws an unwanted black edge. The shared Web UI draws one macOS-style red close dot at the upper left; hover shows its cross and click closes only Radar. Keep a 28px hit target around its 12px dot and an accessible keyboard focus indicator. Align Board selection and creation in the draggable top toolbar beside it, with no Radar heading, browser, home or settings controls. Keep it open on blur; Escape and Cmd/Ctrl-W close it. Discovery results from Sources and RSS share card previews, editing, Board selection and creation. Background connections never launch or foreground the App.
+- Radar combines configured Feed rules with RSS/Atom/JSON Feed discovery. Discovered subscriptions use the runtime configuration's `rss:feed`; do not bundle a duplicate Feed definition. Keep RSSHub URLs usable as ordinary RSS URLs without a separate route catalog or instance setting.
 - Desktop deep links use `newsnext:///<path>` for the Web Router's `/<path>`, preserving query and fragment; development uses `newsnext-dev`. Examples: `newsnext:///`, `newsnext:///board/<id>?layer=next`, and `newsnext:///?settings=connections`. Use `router.buildLocation` for parameterized links and `@newsnext/application/app-link` for local-route validation and scheme serialization. The shared Router validates `layer` (now, next) and `settings` (general, appearance, sources, connections, data); settings requests are consumed from the current route. The native shell validates the scheme and local route, brings the window forward, and retains the latest revisioned route until the Web UI acknowledges navigation. Startup arguments seed the latest valid route before forwarding through the configuration-scoped owner; consume MyGo's initial replay once while allowing subsequent activations of the same URL. Navigation failures retain the pending target and report through the existing Header notification. Register schemes through mygo packaging.
 - Multiple browser extensions may connect. The first successful connection is selected automatically for all Feed fetch, request rules and automatic secrets; persist `selectedBrowserId` locally. New connections never replace a connected selection. If it disconnects, fall back to the earliest remaining connected browser; keep that fallback when the old browser reconnects. Settings permits explicit switching when multiple browsers are connected. Radar page inspection stays with its issuing extension. Cards retain only `historyScopeId`, not browser ownership. Ordinary Actions do not require a browser; local Feed callbacks may explicitly replace `context.fetch`. Capture the selected connection for each execution and reject stale browser results after a selection change.
 - `packages/application` owns portable application models, mutations and action definitions; `packages/sdk` owns public clients, contracts, author helpers and configuration schemas.
@@ -229,12 +230,13 @@ Run commands from this checkout.
   `dev:daemon` is repository tooling, not a shipped CLI command. Run `dev:web`
   alongside focused desktop/daemon development. These development hosts require
   Vite at `http://127.0.0.1:3012` and do not build or fall back to a static Web UI.
-  Desktop, browser pages and extension popup frames load Vite directly; Vite owns
+  Desktop and browser pages, including the native Radar window, load Vite directly;
+  WXT (`dev:extension`) builds the browser bridge. Vite owns
   HTML, modules and HMR and proxies API/Insight requests to the daemon. The host
   records the Vite origin in build.json during preparation, so reopening the
   development App manually keeps the same frontend without inheriting the
   development command's environment. Vite must be running.
-  The host supplies `frontendOrigin` to the daemon for popup URLs and Web-page redirects;
+  The host supplies `frontendOrigin` to the daemon for Web-page redirects;
   the daemon must not proxy frontend requests or implement HMR. It keeps serving
   APIs and sandboxed Insight resources independently of Vite. Vite listens on
   `0.0.0.0:3012` for LAN development; its proxy checks the daemon's LAN access
@@ -250,6 +252,7 @@ Run commands from this checkout.
   for LAN access; do not embed a second copy into the Go executable. Build-time
   binding generation must not launch Bun or touch user data: initialize runtime
   resources in `App.WhenReady`. Restart `bun run dev` after dependency changes.
+  Restart `bun run dev:extension` after changing its compiler plugins or dependencies.
 - `bun run build` builds the SDK, Web UI, daemon, CLI, and extension.
   `bun run build:desktop` builds the native App and installer on its target
   OS/CPU, including that platform's pinned Bun runtime. Go cross-compilation
@@ -403,7 +406,7 @@ Run commands from this checkout.
 
 ## Workspace ownership and checks
 
-- Brand SVG originals live in `packages/ui/src/assets/brand`. Landing and popup import these directly. Run `bun run assets:generate` after changing the original or shared theme palette and commit the generated Web/extension public icons and native runtime variants in `apps/desktop/src/assets/icons`. `assets:check` checks freshness without writing files and is included in `verify`. Native bundle icon formats remain generated by desktop packaging from the same original.
+- Brand SVG originals live in `packages/ui/src/assets/brand`. Landing and Web UI import these directly. Run `bun run assets:generate` after changing the original or shared theme palette and commit the generated Web/extension public icons and native runtime variants in `apps/desktop/src/assets/icons`. `assets:check` checks freshness without writing files and is included in `verify`. Native bundle icon formats remain generated by desktop packaging from the same original.
 - Web development tooling uses `@newsnext/daemon/development`; do not import daemon implementation files through relative paths.
 - `bun run build` builds the application and landing website. `build:app` builds SDK, Web, daemon, CLI and extension; native installers remain explicit via `build:desktop`.
 - `bun run verify` runs repository lint, type checks and tests. Root tests discover apps and packages automatically; CLI and daemon use their own test configurations.
@@ -421,4 +424,4 @@ Run commands from this checkout.
 
 ## Current data formats
 
-- Application data is v14, Native Messaging protocol is 43, export format is v10 and SQLite schema is v21. The one-time browser model conversion is complete; retain only current-format validation in application code.
+- Application data is v14, Native Messaging protocol is 45, export format is v10 and SQLite schema is v21. The one-time browser model conversion is complete; retain only current-format validation in application code.

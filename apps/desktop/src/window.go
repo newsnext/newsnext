@@ -144,7 +144,7 @@ func (a *desktopApp) reveal() {
 }
 
 func (a *desktopApp) syncDock() {
-	if len(mygo.Windows()) == 0 {
+	if a.window == nil {
 		mygo.App.Dock.Hide()
 	} else {
 		mygo.App.Dock.Show()

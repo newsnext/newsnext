@@ -25,6 +25,8 @@ type desktopApp struct {
 	backend             *backend
 	connection          protocol.Connection
 	window              *mygo.Window
+	radar               *radarWindow
+	radarRevision       uint64
 	peek                *peekBrowser
 	peekMenuItems       []*mygo.MenuItem
 	readerSites         map[string]bool

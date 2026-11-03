@@ -1,17 +1,17 @@
 import type { JSX } from "@solidjs/web"
 import type { ResolvedRadarSuggestion } from "@/lib/radar"
+import { RSS_FEED_ID } from "@newsnext/application/radar/rss"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@newsnext/ui/components/dialog"
 import { useOverlayScrollbars } from "@newsnext/ui/hooks/use-overlay-scrollbars"
 import { animateElement } from "@newsnext/ui/lib/animate"
 import { useNavigate } from "@tanstack/solid-router"
 import { createEffect, createMemo, createSignal } from "solid-js"
 import { ScrollProgressProvider } from "@/components/common/scroll-progress-provider"
-import { RadarDeck } from "@/components/popup/radar-deck"
+import { RadarDeck } from "@/components/radar/radar-deck"
 import { useI18n } from "@/hooks/use-i18n"
 import { actions } from "@/lib/actions"
 import { consumeExternalRssRadarOpenRequest } from "@/lib/radar"
 
-const RSS_FEED_ID = "rss:feed"
 async function animateCardToBoard(cardId: string, feedElement: HTMLElement | null): Promise<void> {
   if (!feedElement)
     return
@@ -128,6 +128,7 @@ export function ExternalRssRadarDialog(): JSX.Element | null {
             suggestion: {
               id: `external-rss:${currentLoadingFeedUrl}`,
               ruleId: "external-rss",
+              kind: "rss",
               feedId: RSS_FEED_ID,
               patch: { params: { url: currentLoadingFeedUrl } },
               feed: source,
@@ -178,7 +179,7 @@ export function ExternalRssRadarDialog(): JSX.Element | null {
                       <span class="text-xs text-muted-foreground">{errorState()!.message}</span>
                     </div>
                   )}
-                  {state()!.status === "ready" && (<RadarDeck suggestions={[readyState()!.suggestion]} onCreationStart={handleCreationStart} onBoardChange={handleBoardChange} onCreated={close} layout="dialog" />)}
+                  {state()!.status === "ready" && (<RadarDeck suggestions={[readyState()!.suggestion]} onCreationStart={handleCreationStart} onBoardChange={handleBoardChange} onCreated={close} />)}
                 </DialogContent>
               </Dialog>
             </ScrollProgressProvider>

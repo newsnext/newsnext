@@ -17,6 +17,7 @@ func main() {
 	close(a.started)
 	a.useUpdater()
 	mygo.Bind(&Desktop{a})
+	mygo.Bind(&Radar{a})
 	if os.Getenv("MYGO_GENERATE") == "" {
 		resources, root, scheme, err := configurePaths()
 		if err != nil {

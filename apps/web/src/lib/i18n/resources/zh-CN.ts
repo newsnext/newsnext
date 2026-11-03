@@ -91,7 +91,6 @@ export const zhCN = {
   previousImage: "上一张图片",
   previousItem: "上一条",
   previousRadarSuggestion: "上一条 Radar 建议",
-  radarScanning: "Radar · 扫描中…",
   radarScanFailed: "无法识别当前页面",
   radarSuggestions: "Radar 建议",
   search: "搜索",
@@ -252,6 +251,7 @@ export const zhCN = {
   newsItemPreviewTitle: "资讯预览",
   notFound: "页面不存在",
   nextLayerTitle: "Next Layer",
+  radarEmpty: "当前页面没有发现订阅源",
   radarTitle: "Radar",
   invalidFeedParameters: "数据源参数无效",
 } satisfies Messages

@@ -89,7 +89,6 @@ export const en = {
   previousImage: "Previous image",
   previousItem: "Previous item",
   previousRadarSuggestion: "Previous Radar suggestion",
-  radarScanning: "Radar · Scanning…",
   radarScanFailed: "Could not scan this page",
   radarSuggestions: "Radar suggestions",
   search: "Search",
@@ -250,6 +249,7 @@ export const en = {
   newsItemPreviewTitle: "News item preview",
   notFound: "Not Found",
   nextLayerTitle: "Next Layer",
+  radarEmpty: "No subscriptions found on this page",
   radarTitle: "Radar",
   invalidFeedParameters: "Invalid source parameters",
 } as const

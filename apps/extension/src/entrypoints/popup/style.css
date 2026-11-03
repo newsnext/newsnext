@@ -1,9 +1,0 @@
-@import "tailwindcss" source(none);
-@import "@newsnext/ui/styles/app.css";
-@source "./index.html";
-
-html, body { width: 424px; height: 64px; min-height: 64px; overflow: hidden; }
-body { margin: 0; }
-[hidden] { display: none !important; }
-#radar { display: block; width: 424px; height: 100%; border: 0; }
-#connection { min-height: 64px; }

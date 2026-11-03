@@ -9,7 +9,7 @@ import confetti from "canvas-confetti"
 import { animate, motionValue } from "motion"
 import { createEffect, createMemo, createSignal, For, onSettled } from "solid-js"
 import { BoardSelect } from "@/components/common/board-select"
-import { PhArrowCircleLeft, PhCircleDashed, PhPlusCircle } from "@/components/icons/ph"
+import { PhArrowCircleLeft, PhCircleDashed, PhPlus, PhPlusCircle } from "@/components/icons/ph"
 import { LiveCard } from "@/components/live-card"
 import { useAsyncAction } from "@/hooks/use-async-action"
 import { useI18n } from "@/hooks/use-i18n"
@@ -82,13 +82,6 @@ function launchRadarConfetti(options: RadarConfettiOptions): void {
     zIndex: 50,
   })
 }
-interface RadarLiveCardProps {
-  liveCard: LiveCardViewModel
-  onPatchChange: (patch: LiveCardPatch) => void
-}
-function RadarLiveCard(props: RadarLiveCardProps) {
-  return (<LiveCard feed={props.liveCard} target={{ kind: "draft", onPatchChange: props.onPatchChange }} class="overflow-hidden rounded-3xl" />)
-}
 interface RadarTrackCardProps {
   index: number
   liveCard: LiveCardViewModel
@@ -117,36 +110,35 @@ function RadarTrackCard(props: RadarTrackCardProps) {
       ref={(node) => {
         element = node
       }}
-      class="relative h-125 w-100 shrink-0 origin-bottom will-change-transform"
+      class="relative w-full shrink-0 origin-bottom will-change-transform"
+      style={{ height: "var(--radar-card-height, 31.25rem)" }}
     >
       <div class="h-full w-full" style={{ "touch-action": "pan-y" }} onPointerDown={event => props.onDragHandlePointerDown(event)}>
-        <RadarLiveCard liveCard={props.liveCard} onPatchChange={props.onPatchChange} />
+        <LiveCard feed={props.liveCard} target={{ kind: "draft", onPatchChange: props.onPatchChange }} class="h-full w-full overflow-hidden rounded-3xl" />
       </div>
     </div>
   )
 }
 interface RadarDeckProps {
-  layout?: "dialog" | "popup"
+  layout?: "dialog" | "window"
   onCreationStart?: (cardId: string, feedElement: HTMLElement | null) => Promise<void> | void
   onBoardChange?: (boardId: string) => void
-  onCreated?: () => void
+  onCreated: () => void
   suggestions: ResolvedRadarSuggestion[]
 }
 interface RadarDeckContentProps extends RadarDeckProps {
   initialBoardId?: string
-  layout: "dialog" | "popup"
 }
 export function RadarDeck(props: RadarDeckProps) {
   const boards = storeBoards
   const currentBoardId = storeCurrentBoardId
   const initialBoardId = createMemo(() => boards().find(board => board.id === currentBoardId())?.id
     ?? boards()[0]?.id)
-  const deckKey = createMemo(() => `${props.suggestions.map(suggestion => suggestion.id).join("\0")}\0${(props.layout ?? "popup") === "popup" ? initialBoardId() ?? "" : ""}`)
-  return (<For each={[deckKey()]}>{() => <RadarDeckContent layout={props.layout ?? "popup"} initialBoardId={initialBoardId()} onCreated={props.onCreated} onCreationStart={props.onCreationStart} onBoardChange={props.onBoardChange} suggestions={props.suggestions} />}</For>)
+  const deckKey = createMemo(() => props.suggestions.map(suggestion => suggestion.id).join("\0"))
+  return (<For each={[deckKey()]}>{() => <RadarDeckContent layout={props.layout} initialBoardId={initialBoardId()} onCreated={props.onCreated} onCreationStart={props.onCreationStart} onBoardChange={props.onBoardChange} suggestions={props.suggestions} />}</For>)
 }
 function RadarDeckContent(props: RadarDeckContentProps) {
   const i18n = useI18n()
-  const isDialog = createMemo(() => props.layout === "dialog")
   const createLiveCard = storeCreateLiveCard
   const [targetBoardId, setTargetBoardId] = createSignal(() => props.initialBoardId)
   const [activeIndex, setActiveIndex] = createSignal(0)
@@ -173,17 +165,10 @@ function RadarDeckContent(props: RadarDeckContentProps) {
       x.destroy()
     }
   })
-  const finishCreation = () => {
-    if (props.onCreated) {
-      props.onCreated()
-    } else {
-      window.close()
-    }
-  }
-  createEffect(() => [finishCreation, isCreated(), props.onCreationStart] as const, ([currentFinishCreation, currentIsCreated, currentOnCreationStart]) => {
+  createEffect(() => [props.onCreated, isCreated(), props.onCreationStart] as const, ([onCreated, currentIsCreated, currentOnCreationStart]) => {
     if (!currentIsCreated || currentOnCreationStart)
       return
-    const timeout = window.setTimeout(currentFinishCreation, RADAR_CELEBRATION_DURATION)
+    const timeout = window.setTimeout(onCreated, RADAR_CELEBRATION_DURATION)
     return () => window.clearTimeout(timeout)
   })
   createEffect(() => [activeIndex(), trackItemOffset(), x] as const, ([currentActiveIndex, currentTrackItemOffset, currentX]) => {
@@ -216,6 +201,7 @@ function RadarDeckContent(props: RadarDeckContentProps) {
     }))
   })
   const activeSuggestion = createMemo(() => props.suggestions[activeIndex()])
+  const discoveryLabel = createMemo(() => activeSuggestion()?.kind === "rss" ? "RSS" : undefined)
   const activeLiveCard = createMemo(() => radarLiveCards()[activeIndex()]?.liveCard ?? null)
   const canGoPrevious = createMemo(() => activeIndex() > 0)
   const canGoNext = createMemo(() => activeIndex() < props.suggestions.length - 1)
@@ -309,7 +295,7 @@ function RadarDeckContent(props: RadarDeckContentProps) {
       if (props.onCreationStart) {
         const feedElement = deck()?.children[0]?.children[activeIndex()]
         await props.onCreationStart(result.cardId, feedElement instanceof HTMLElement ? feedElement : null)
-        finishCreation()
+        props.onCreated()
       }
     })
   }
@@ -326,12 +312,65 @@ function RadarDeckContent(props: RadarDeckContentProps) {
     })
   }
   const radarActionStyle = createMemo(() => getRadarActionStyle(activeLiveCard()?.source.color ?? "blue"))
+  function Controls() {
+    return (
+      <div class={cn("flex items-center gap-3 px-1", props.layout === "window" && "radar-window-toolbar", props.suggestions.length > 1 || discoveryLabel() ? "justify-between" : "justify-end")}>
+        {(props.suggestions.length > 1 || discoveryLabel()) && (
+          <div class="flex shrink-0 items-center gap-1">
+            {props.suggestions.length > 1 && (
+              <>
+                <Button variant="ghost" size="icon" onClick={() => moveDeck(-1)} disabled={!canGoPrevious()} aria-label={i18n.t("previousRadarSuggestion")} title={i18n.t("previousRadarSuggestion")} class={cn("size-auto gap-0 p-0 [&_svg:not([class*='size-'])]:size-[1.2em]", RADAR_DECK_NAV_BUTTON_CLASS_NAME, !canGoPrevious() && "opacity-20")}>
+                  <PhArrowCircleLeft />
+                </Button>
+                <span class="min-w-8 text-center text-xs tabular-nums text-muted-foreground" aria-live="polite">
+                  {`${activeIndex() + 1}/${props.suggestions.length}`}
+                </span>
+                <Button variant="ghost" size="icon" onClick={() => moveDeck(1)} disabled={!canGoNext()} aria-label={i18n.t("nextRadarSuggestion")} title={i18n.t("nextRadarSuggestion")} class={cn("size-auto gap-0 p-0 [&_svg:not([class*='size-'])]:size-[1.2em]", RADAR_DECK_NAV_BUTTON_CLASS_NAME, "rotate-180", !canGoNext() && "opacity-20")}>
+                  <PhArrowCircleLeft />
+                </Button>
+              </>
+            )}
+            {discoveryLabel() && <span class="ml-1 text-xs font-medium text-muted-foreground">{discoveryLabel()}</span>}
+          </div>
+        )}
+        <div
+          ref={(element) => {
+            actionRef.current = element
+          }}
+          class={cn("flex min-w-0 items-center", props.layout === "window" ? "gap-2" : "gap-1.5 rounded-full bg-background p-1 ring-1 ring-foreground/10")}
+          style={radarActionStyle()}
+        >
+          <BoardSelect
+            value={targetBoardId()}
+            onValueChange={(boardId) => {
+              setTargetBoardId(boardId)
+              props.onBoardChange?.(boardId)
+            }}
+            ariaLabel={i18n.t("destinationBoard")}
+            align="end"
+            showIndicator={props.layout === "window"}
+            class={cn("min-w-0 border-0 text-xs shadow-none", props.layout === "window" ? "h-7 max-w-28 gap-1.5 bg-foreground/5 px-2.5 font-medium text-muted-foreground ring-0 hover:bg-foreground/10 hover:text-foreground" : "max-w-36 bg-transparent hover:bg-foreground/5")}
+          />
+          <Button size="sm" onClick={handleCreate} disabled={isCreated() || createAction.isPending || targetBoardId() === undefined} aria-label={i18n.t("createLiveCard")} title={i18n.t("createLiveCard")} class={cn("flex shrink-0 items-center gap-1 rounded-3xl bg-(--radar-action-card-bg) text-xs font-semibold transition-colors enabled:hover:bg-(--radar-action-card-bg-hover) enabled:hover:text-foreground", props.layout === "window" ? "h-7 px-3 py-0" : "h-8 px-3.5 py-0.5")}>
+            {createAction.isPending
+              ? <PhCircleDashed class="animate-spin text-sm text-(--radar-action-chip-text)" />
+              : props.layout === "window"
+                ? <PhPlus class="text-sm text-(--radar-action-chip-text)" />
+                : <PhPlusCircle class="text-sm text-(--radar-action-chip-text)" />}
+            {i18n.t("createLiveCard")}
+          </Button>
+          {createAction.error && <span role="alert" class="text-xs text-destructive">{createAction.error}</span>}
+        </div>
+      </div>
+    )
+  }
   return (
     <>
       {activeSuggestion() && activeLiveCard() && (
-        <section class="relative space-y-2" aria-label={i18n.t("radarSuggestions")}>
-          <div class={cn("flex justify-center", isDialog() ? "overflow-visible" : "overflow-hidden")}>
-            <div ref={setDeck} class={cn("w-full max-w-100 overflow-hidden", isDialog() && "relative isolate overflow-visible before:absolute before:inset-0 before:-z-10 before:rounded-3xl before:bg-background before:content-['']")}>
+        <section class={cn("relative mx-auto w-full space-y-2", props.layout !== "window" && "max-w-100")} aria-label={i18n.t("radarSuggestions")}>
+          {props.layout === "window" && <Controls />}
+          <div class="flex justify-center overflow-visible">
+            <div ref={setDeck} class={cn("relative isolate w-full overflow-visible before:absolute before:inset-0 before:-z-10 before:rounded-3xl before:bg-background before:content-['']", props.layout !== "window" && "max-w-100")}>
               <div
                 ref={(node) => {
                   track = node
@@ -343,46 +382,7 @@ function RadarDeckContent(props: RadarDeckContentProps) {
               </div>
             </div>
           </div>
-          <div class={cn("flex items-center gap-3", props.suggestions.length > 1 ? "justify-between" : "justify-end", isDialog() ? "px-1" : "px-5")}>
-            {props.suggestions.length > 1 && (
-              <div class="flex shrink-0 items-center gap-1">
-                <Button variant="ghost" size="icon" onClick={() => moveDeck(-1)} disabled={!canGoPrevious()} aria-label={i18n.t("previousRadarSuggestion")} title={i18n.t("previousRadarSuggestion")} class={cn("size-auto gap-0 p-0 [&_svg:not([class*='size-'])]:size-[1.2em]", RADAR_DECK_NAV_BUTTON_CLASS_NAME, !canGoPrevious() && "opacity-20")}>
-                  <PhArrowCircleLeft />
-                </Button>
-                <span class="min-w-8 text-center text-xs tabular-nums text-muted-foreground" aria-live="polite">
-                  {`${activeIndex() + 1}/${props.suggestions.length}`}
-                </span>
-                <Button variant="ghost" size="icon" onClick={() => moveDeck(1)} disabled={!canGoNext()} aria-label={i18n.t("nextRadarSuggestion")} title={i18n.t("nextRadarSuggestion")} class={cn("size-auto gap-0 p-0 [&_svg:not([class*='size-'])]:size-[1.2em]", RADAR_DECK_NAV_BUTTON_CLASS_NAME, "rotate-180", !canGoNext() && "opacity-20")}>
-                  <PhArrowCircleLeft />
-                </Button>
-              </div>
-            )}
-            <div
-              ref={(element) => {
-                actionRef.current = element
-              }}
-              class={cn("flex min-w-0 items-center gap-1.5", isDialog() && "rounded-full bg-background p-1 ring-1 ring-foreground/10")}
-              style={radarActionStyle()}
-            >
-              <BoardSelect
-                value={targetBoardId()}
-                onValueChange={(boardId) => {
-                  setTargetBoardId(boardId)
-                  props.onBoardChange?.(boardId)
-                }}
-                ariaLabel={i18n.t("destinationBoard")}
-                align="end"
-                class={cn("max-w-36 border-0 text-xs shadow-none", isDialog() ? "bg-transparent hover:bg-foreground/5" : "bg-background/50")}
-              />
-              <Button size="sm" onClick={handleCreate} disabled={isCreated() || createAction.isPending || targetBoardId() === undefined} aria-label={i18n.t("createLiveCard")} title={i18n.t("createLiveCard")} class={cn("flex h-8 items-center gap-1 rounded-3xl bg-(--radar-action-card-bg) px-3 py-0.5 text-xs font-semibold transition-colors enabled:hover:bg-(--radar-action-card-bg-hover) enabled:hover:text-foreground", isDialog() && "px-3.5")}>
-                {createAction.isPending
-                  ? <PhCircleDashed class="animate-spin text-sm text-(--radar-action-chip-text)" />
-                  : <PhPlusCircle class="text-sm text-(--radar-action-chip-text)" />}
-                {i18n.t("createLiveCard")}
-              </Button>
-              {createAction.error && <span role="alert" class="text-xs text-destructive">{createAction.error}</span>}
-            </div>
-          </div>
+          {props.layout !== "window" && <Controls />}
         </section>
       )}
     </>

@@ -92,6 +92,22 @@ export const Desktop = {
   },
 } as const;
 
+/** Radar exposes only the owned tool window's scoped session and native actions. */
+export const Radar = {
+  close(revision: string): Promise<void> {
+    return call("Radar.Close", revision);
+  },
+  connect(revision: string, document: string): Promise<Connection> {
+    return call("Radar.Connect", revision, document);
+  },
+  openApp(revision: string, href: string): Promise<void> {
+    return call("Radar.OpenApp", revision, href);
+  },
+  rendered(revision: string, document: string): Promise<void> {
+    return call("Radar.Rendered", revision, document);
+  },
+} as const;
+
 // ---- Events ----
 
 /** Events sent by the Go side. Subscribe with `events.name.on(listener)`. */

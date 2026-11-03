@@ -4,7 +4,8 @@ import { join, resolve } from "node:path"
 import process from "node:process"
 import { pathToFileURL } from "node:url"
 import { configFor, defaultConfigRoot } from "@newsnext/daemon/config"
-import { endpointPath, scopedIpcName } from "@newsnext/daemon/ipc"
+import { desktopEndpoint } from "@newsnext/daemon/desktop"
+import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/daemon/ipc"
 
 // The supervised Bun child loads the reusable daemon module. Its bundle keeps
 // Worker, SDK and Web asset URLs relative to the packaged daemon directory.
@@ -26,6 +27,8 @@ export class DesktopDaemon {
   async start(signal: AbortSignal, onStop: () => void): Promise<Awaited<ReturnType<typeof StartDaemon>>> {
     const { startDaemon } = await import(pathToFileURL(this.modulePath).href) as { startDaemon: typeof StartDaemon }
     signal.throwIfAborted()
-    return startDaemon({ ...this.config, frontendOrigin: this.frontendOrigin, desktopToken: this.token, onStop })
+    return startDaemon({ ...this.config, frontendOrigin: this.frontendOrigin, desktopToken: this.token, onStop, onOpenRadar: async (connection) => {
+      await rpcCall(desktopEndpoint(this.config.endpoint), "radar", connection, 15000, signal)
+    } })
   }
 }

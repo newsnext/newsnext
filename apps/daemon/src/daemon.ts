@@ -1,3 +1,4 @@
+import type { RadarWindowConnection } from "@newsnext/application/radar/window"
 import { chmod, lstat, mkdir, realpath, rm } from "node:fs/promises"
 import { createServer } from "node:net"
 import { basename, dirname, join } from "node:path"
@@ -10,7 +11,7 @@ import { RpcPeer } from "./rpc.ts"
 import { sdkStream } from "./sdk.ts"
 import { WebServer } from "./web-server.ts"
 
-export interface DaemonOptions { database: string, endpoint: string, root?: string, production?: boolean, create?: boolean, readonly?: boolean, onStop?: () => void, desktopToken?: string, frontendOrigin?: string }
+export interface DaemonOptions { database: string, endpoint: string, root?: string, production?: boolean, create?: boolean, readonly?: boolean, onStop?: () => void, desktopToken?: string, frontendOrigin?: string, onOpenRadar?: (connection: RadarWindowConnection) => Promise<void> }
 export async function startDaemon(options: DaemonOptions) {
   const started = performance.now()
   await mkdir(dirname(options.database), { recursive: true })
@@ -26,7 +27,7 @@ export async function startDaemon(options: DaemonOptions) {
   const application = await Application.create(configFor(options.database, options.endpoint, options))
   const initialized = performance.now()
   const client = new ApplicationClient(application)
-  const web = new WebServer(client, options.desktopToken, options.frontendOrigin)
+  const web = new WebServer(client, options.desktopToken, options.frontendOrigin, options.onOpenRadar)
   let closing = false
   let resolveClosed: () => void
   const closed = new Promise<void>((resolve) => {
@@ -38,7 +39,7 @@ export async function startDaemon(options: DaemonOptions) {
     peer.on("failure", error => application.logs.write("warn", "newsnext::rpc", String(error)))
     peer.on("closed", () => peers.delete(peer))
     peer.handler = async (method, params, context) => {
-      if (context?.browserId && !["browser.popup", "browser.badge"].includes(method)) throw new Error("Browser RPC method is not allowed")
+      if (context?.browserId && !["browser.openRadar", "browser.badge"].includes(method)) throw new Error("Browser RPC method is not allowed")
       if (method === "sdk.request") {
         if (!params || typeof params !== "object" || Array.isArray(params)) throw new Error("Invalid SDK request")
         for await (const data of sdkStream(params as Record<string, unknown>, {

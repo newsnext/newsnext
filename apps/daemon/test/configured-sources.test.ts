@@ -1,4 +1,5 @@
 import type { RadarPageQuery } from "@newsnext/application/radar/page-query"
+import type { RadarWindowConnection } from "@newsnext/application/radar/window"
 import type { FeedDescriptor, LiveCard, ResolvedRadarSuggestion } from "@newsnext/sdk/models"
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
@@ -8,7 +9,7 @@ import { startDaemon } from "../src/daemon.ts"
 import { encodeFeedResponse } from "../src/source/local/index"
 import { browser, eventually, fixture, write } from "./helpers.ts"
 
-it("loads configuration Feeds and resolves popup Radar through its issuing browser", async () => {
+it("loads configuration Feeds and resolves Radar through its issuing browser", async () => {
   await fixture(async ({ root, endpoint, daemon }) => {
     const sources = await daemon.application.app.action("feed.list", {}) as FeedDescriptor[]
     expect(sources.map(source => source.id)).toEqual(["sample:user"])
@@ -24,17 +25,20 @@ it("loads configuration Feeds and resolves popup Radar through its issuing brows
       const { request } = params as { request: { name: string, input: { pageQueries: RadarPageQuery[], url: string } } }
       expect(request.name).toBe("browser.radar")
       pageReads.push(request.input.url)
-      return { pageSelections: Object.fromEntries(request.input.pageQueries.map(query => [getRadarPageQueryKey(query), "Profile title"])), pageParamValues: {} }
+      return { pageSelections: Object.fromEntries(request.input.pageQueries.map(query => [getRadarPageQueryKey(query), "Profile title"])), pageParamValues: {}, pageFeeds: [] }
     })
     const other = await browser(endpoint, "another-browser", async () => {
-      throw new Error("Radar must use the browser that opened the popup")
+      throw new Error("Radar must use the browser that opened Radar")
     })
     try {
-      const popup = await client.peer.call("browser.popup", { tabId: 7, url: "https://example.com/users/example" }) as { url: string }
-      const ticket = new URLSearchParams(new URL(popup.url).hash.slice(1)).get("ticket")
-      const post = (path: string, body: unknown, token?: string) => fetch(`${daemon.web.url}${path}`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) })
-      const auth = await (await post("/api/embed", { ticket })).json() as { token: string }
-      const response = await post("/api/rpc", { method: "app.radar", params: {} }, auth.token)
+      let connection: RadarWindowConnection | undefined
+      daemon.application.app.openRadar = async (context) => {
+        connection = daemon.web.connectRadar(context)
+      }
+      await client.peer.call("browser.openRadar", { tabId: 7, url: "https://example.com/users/example" })
+      const radar = connection!
+      const post = (path: string, body: unknown, token?: string) => fetch(`${daemon.web.url}${path}`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web", "Origin": "mygo://localhost", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) })
+      const response = await post("/api/rpc", { method: "app.radar", params: {} }, radar.token)
       const value = await response.json() as { result: ResolvedRadarSuggestion[] }
       expect(response.status).toBe(200)
       expect(value.result).toEqual(expect.arrayContaining([expect.objectContaining({ feedId: "sample:user", patch: expect.objectContaining({ params: { user: "example" }, metadata: expect.objectContaining({ title: [{ name: "Profile title" }] }) }), feed: expect.objectContaining({ id: "sample:user" }) })]))
@@ -49,7 +53,7 @@ it("loads configuration Feeds and resolves popup Radar through its issuing brows
           initialMetadata: suggestion.patch.metadata,
           patch: { params: suggestion.patch.params },
         } },
-      }, auth.token)
+      }, radar.token)
       expect(createdResponse.status).toBe(200)
       const created = (await createdResponse.json() as { result: { cardId: string, liveCard: LiveCard } }).result
       expect(created.liveCard).toMatchObject({
@@ -67,7 +71,7 @@ it("loads configuration Feeds and resolves popup Radar through its issuing brows
       client.peer.destroy()
       other.peer.destroy()
     }
-  }, { setup: async root => write(join(root, "sources/sample.json"), {
+  }, { desktopToken: "desktop-session", setup: async root => write(join(root, "sources/sample.json"), {
     title: "Sample",
     color: "slate",
     feeds: { user: {
@@ -122,7 +126,7 @@ it("replaces plugin Sources as a unit when a standalone override exists", async 
   } })
 }, 30000)
 
-it("uses one selected browser for all popups and cards, preserving selection and history across restart", async () => {
+it("uses one selected browser for Radar and cards, preserving selection and history across restart", async () => {
   await fixture(async ({ root, endpoint, daemon }) => {
     const app = daemon.application.app
     const requests: string[] = []
@@ -139,30 +143,31 @@ it("uses one selected browser for all popups and cards, preserving selection and
     try {
       const boards = await app.action("board.list", {}) as { id: string }[]
       const open = async (client: typeof one) => {
-        const popup = await client.peer.call("browser.popup", { tabId: 1, url: "https://example.com/" }) as { url: string }
-        const ticket = new URLSearchParams(new URL(popup.url).hash.slice(1)).get("ticket")
-        const response = await fetch(`${daemon.web.url}/api/embed`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web" }, body: JSON.stringify({ ticket }) })
-        return (await response.json() as { token: string }).token
+        let connection: RadarWindowConnection | undefined
+        app.openRadar = async (context) => {
+          connection = daemon.web.connectRadar(context)
+        }
+        await client.peer.call("browser.openRadar", { tabId: 1, url: "https://example.com/" })
+        return connection!.token
       }
       const action = async <T>(token: string, name: string, input: unknown): Promise<T> => {
-        const response = await fetch(`${daemon.web.url}/api/rpc`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web", "Authorization": `Bearer ${token}` }, body: JSON.stringify({ method: "app.action", params: { name, input } }) })
+        const response = await fetch(`${daemon.web.url}/api/rpc`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web", "Origin": "mygo://localhost", "Authorization": `Bearer ${token}` }, body: JSON.stringify({ method: "app.action", params: { name, input } }) })
         const frame = await response.json() as { result: T, error?: unknown }
         expect(frame.error).toBeUndefined()
         expect(response.status).toBe(200)
         return frame.result
       }
       const tokenOne = await open(one)
-      const tokenTwo = await open(two)
       const preview = (token: string) => action<{ result: { items: { title: string[] }[] } }>(token, "feed.load", { feedId: "session:feed" })
-      const [previewOne, previewTwo] = await Promise.all([preview(tokenOne), preview(tokenTwo)])
-      expect(previewOne.result.items[0]!.title).toEqual(["one:one"])
-      expect(previewTwo.result.items[0]!.title).toEqual(["one:one"])
+      expect((await preview(tokenOne)).result.items[0]!.title).toEqual(["one:one"])
       const create = (token: string) => action<{ cardId: string }>(token, "liveCard.create", { boardId: boards[0]!.id, feedId: "session:feed", patch: {} })
       const first = await create(tokenOne)
+      const tokenTwo = await open(two)
+      expect((await preview(tokenTwo)).result.items[0]!.title).toEqual(["one:one"])
       const second = await create(tokenTwo)
       expect(app.card(first.cardId).historyScopeId).toBe("daemon")
       expect(app.card(second.cardId).historyScopeId).toBe("daemon")
-      // Popup ownership controls page inspection, not the selected Feed environment.
+      // Radar ownership controls page inspection, not the selected Feed environment.
       await app.call("app.selectBrowser", { browserId: "two" })
       const loaded = await action<{ snapshot: { result: { items: { title: string[] }[] } } }>(tokenTwo, "liveCard.load", { cardId: first.cardId })
       expect(loaded.snapshot.result.items[0]!.title).toEqual(["two:two"])
@@ -197,7 +202,7 @@ it("uses one selected browser for all popups and cards, preserving selection and
       one.peer.destroy()
       two.peer.destroy()
     }
-  }, { setup: async root => write(join(root, "sources/session.mjs"), `export default { title: "Session", color: "slate", defaults: { capabilities: { network: ["example.com"] }, secrets: [{ type: "cookie", key: "token", origin: "https://example.com", itemKey: "token" }] }, feeds: { feed: { loader: { type: "custom", load: async (_, ctx) => { const data = await ctx.fetch.get("https://example.com/feed").json(); return { items: [{ title: data.title + ":" + ctx.secrets.token, url: "https://example.com/item" }] }; } } } } }`) })
+  }, { desktopToken: "desktop-session", setup: async root => write(join(root, "sources/session.mjs"), `export default { title: "Session", color: "slate", defaults: { capabilities: { network: ["example.com"] }, secrets: [{ type: "cookie", key: "token", origin: "https://example.com", itemKey: "token" }] }, feeds: { feed: { loader: { type: "custom", load: async (_, ctx) => { const data = await ctx.fetch.get("https://example.com/feed").json(); return { items: [{ title: data.title + ":" + ctx.secrets.token, url: "https://example.com/item" }] }; } } } } }`) })
 }, 30000)
 
 it("allows local Feed callbacks to replace browser fetch with native fetch", async () => {

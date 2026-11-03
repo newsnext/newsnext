@@ -17,7 +17,7 @@ it("shares application results and access restrictions between HTTP and direct d
       expect((await response.json() as { result: unknown }).result).toEqual(JSON.parse(JSON.stringify(direct)))
     }
     await expect(daemon.client.request({ type: "call", method: "stop" }, context)).rejects.toThrow("Method unavailable")
-    await expect(daemon.client.request({ type: "call", method: "app.radar" }, context)).rejects.toThrow("popup context")
+    await expect(daemon.client.request({ type: "call", method: "app.radar" }, context)).rejects.toThrow("Radar window context")
     await expect(daemon.client.request({ type: "insight", input: { method: "javascript.eval" } }, context)).rejects.toThrow("not permitted")
     await expect(daemon.client.request({ type: "insight", input: { method: "actions.execute", name: "board.create" } }, context)).rejects.toThrow("query Actions")
   })

@@ -44,7 +44,7 @@ interface NewsItemPreviewIdentityProps {
 function NewsItemPreviewIdentity(props: NewsItemPreviewIdentityProps): JSX.Element {
   const identity = useLiveCardIdentity()
   return (
-    <div class={cn("flex w-full items-center gap-2.5", props.centered && "mx-auto max-w-3xl")}>
+    <div class={cn("flex min-w-0 w-full items-center gap-2.5", props.centered && "mx-auto max-w-3xl")}>
       <FeedIcon color={identity.color} badge={props.presentation.badge} icon={props.presentation.icon} size="default" title={props.presentation.name} />
       <span class="min-w-0 truncate text-base font-medium">
         {props.presentation.name}
@@ -259,39 +259,39 @@ export function NewsItemPreviewDialog(props: NewsItemPreviewDialogProps): JSX.El
           props.onClose(previewTitleRef.current ? getTitleStartRect(previewTitleRef.current) : undefined)
       }}
     >
-      <DialogContent ref={setDialogElement} variant="bare" class="h-[calc(100dvh-3rem)] w-[calc(100%-3rem)] [text-autospace:normal] sm:max-w-6xl lg:w-[calc(100%-11rem)]" surfaceClassName="overflow-hidden bg-background shadow-2xl">
-        <div class={cn("grid size-full min-h-0", hasMedia() && "grid-rows-[42dvh_minmax(0,1fr)] lg:grid-cols-[minmax(0,3fr)_minmax(22rem,2fr)] lg:grid-rows-1")}>
+      <DialogContent ref={setDialogElement} variant="bare" class="h-[calc(100dvh-2rem)] w-[calc(100dvw-2rem)] [text-autospace:normal] sm:h-[calc(100dvh-3rem)] sm:w-[calc(100dvw-3rem)] sm:max-w-6xl lg:w-[calc(100dvw-11rem)]" surfaceClassName="min-h-0 min-w-0 overflow-hidden bg-background shadow-2xl">
+        <div class={cn("grid size-full min-h-0 min-w-0 grid-cols-1", hasMedia() && "grid-rows-[42dvh_minmax(0,1fr)] lg:grid-cols-[minmax(0,3fr)_minmax(22rem,2fr)] lg:grid-rows-1")}>
           {hasMedia() && (
-            <div class="min-h-0 bg-neutral-200/50 lg:h-full dark:bg-neutral-800/25">
+            <div class="min-h-0 min-w-0 bg-neutral-200/50 lg:h-full dark:bg-neutral-800/25">
               <For each={[props.item.url]}>{() => <NewsItemPictureCarousel expanded pictures={pictures()} title={feedText(props.item.title)} index={props.index} onIndexChange={props.onIndexChange} />}</For>
             </div>
           )}
-          <section class={cn("flex min-h-0 flex-col select-text", hasMedia() && "border-t border-border/60 lg:border-t-0 lg:border-l")}>
-            <header class="flex h-18 shrink-0 items-center px-6">
+          <section class={cn("flex min-h-0 min-w-0 flex-col select-text", hasMedia() && "border-t border-border/60 lg:border-t-0 lg:border-l")}>
+            <header class="flex h-16 shrink-0 items-center px-4 sm:h-18 sm:px-6">
               <NewsItemPreviewIdentity centered={!hasMedia()} presentation={presentation().header} />
             </header>
-            <article ref={overlayScrollbarsRef()} class="min-h-0 flex-1 overflow-y-auto px-6 pb-10">
-              <div class={cn(!hasMedia() && "mx-auto w-full max-w-3xl")}>
+            <article ref={overlayScrollbarsRef()} class="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 pb-6 sm:px-6 sm:pb-10">
+              <div class={cn("min-w-0", !hasMedia() && "mx-auto w-full max-w-3xl")}>
                 <DialogTitle
                   ref={(element) => {
                     previewTitleRef.current = element
                   }}
-                  class="text-lg text-justify"
+                  class="wrap-anywhere text-lg leading-snug text-justify"
                 >
                   {presentation().title}
                 </DialogTitle>
                 {props.currentPosition !== undefined && <RankingHistory history={props.rankingHistory} currentPosition={props.currentPosition} />}
                 {hasBody() && (
-                  <div class="mt-4 text-justify text-[16px] text-foreground/90">
+                  <div class="mt-4 min-w-0 text-justify text-[16px] text-foreground/90">
                     {presentation().content?.markdown
-                      ? <Markdown markdown={presentation().content!.markdown!} />
-                      : <p class="whitespace-pre-wrap wrap-break-word">{presentation().content?.text}</p>}
+                      ? <Markdown markdown={presentation().content!.markdown!} class="min-w-0 wrap-anywhere" />
+                      : <p class="whitespace-pre-wrap wrap-anywhere">{presentation().content?.text}</p>}
                   </div>
                 )}
               </div>
             </article>
-            <footer class="flex min-h-16 shrink-0 items-center justify-between gap-4 border-t border-border/60 py-4 pr-4 pl-6">
-              <NewsItemAnnotation mark={presentation().mark} stats={presentation().stats} annotation={presentation().annotation} icon={presentation().icon} annotationSuffix={props.annotationSuffix} truncate={false} size="large" class="min-w-0 flex-1 flex-wrap gap-2 text-foreground" />
+            <footer class="flex min-h-14 shrink-0 items-center justify-between gap-2 border-t border-border/60 py-3 pr-3 pl-4 sm:min-h-16 sm:gap-4 sm:py-4 sm:pr-4 sm:pl-6">
+              <NewsItemAnnotation mark={presentation().mark} stats={presentation().stats} annotation={presentation().annotation} icon={presentation().icon} annotationSuffix={props.annotationSuffix} truncate={false} size="large" class="min-w-0 flex-1 flex-wrap gap-2 wrap-anywhere text-foreground" />
               <div class="ml-auto flex shrink-0 items-center gap-1">
                 {(props.onPreviousItem || props.onNextItem) && (
                   <>

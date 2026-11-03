@@ -88,6 +88,9 @@ export function NewsItemLink(props: NewsItemLinkProps): JSX.Element {
   return (
     <>
       <Popover
+        overlap
+        fitViewport
+        overflowPadding={16}
         open={popoverOpen()}
         onOpenChange={(open) => {
           if (open) {
@@ -128,7 +131,7 @@ export function NewsItemLink(props: NewsItemLinkProps): JSX.Element {
         </a>
         {/* Mount previews on first use, then retain them for closing animations. */}
         {hasOpenedPopover() && (
-          <PopoverContent ref={overlayScrollbarsRef()} class="max-h-96 gap-2 overflow-y-auto">
+          <PopoverContent ref={overlayScrollbarsRef()} class="max-h-[min(24rem,var(--kb-popper-content-available-height,24rem))] max-w-[min(calc(100dvw-2rem),var(--kb-popper-content-available-width,18rem))] gap-2 overflow-y-auto">
             <NewsItemPreview item={props.item} rankingHistory={history()?.url === props.item.url ? history() : undefined} currentPosition={(props.previewIndex ?? 0) + 1} pictureIndex={pictureIndex()} onPictureIndexChange={setPictureIndex} onOpen={openPreviewDialog} />
           </PopoverContent>
         )}

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/solid-query"
 import { daemonCall } from "@/lib/daemon"
 import { displayQuery } from "@/lib/display-query"
 
-export function useCurrentTabRadarSuggestions() {
+export function useRadarSuggestions() {
   const suggestionsQuery = displayQuery(useQuery(() => ({
     queryKey: ["radar"],
     queryFn: queryContext => daemonCall<ResolvedRadarSuggestion[]>("app.radar", {}, queryContext.signal),

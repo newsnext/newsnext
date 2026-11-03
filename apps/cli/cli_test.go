@@ -119,12 +119,12 @@ func TestBundledNativeDefaults(t *testing.T) {
 }
 
 func TestNativeHelloValidation(t *testing.T) {
-	for _, input := range []string{`{}`, `{"type":"hello","protocolVersion":43,"browser":{"id":"","browser":"Test","extensionVersion":"1"}}`, `{"type":"hello","protocolVersion":43,"browser":{"id":"one","browser":"Test","extensionVersion":"1","extra":1}}`, `{"type":"hello","protocolVersion":43.5,"browser":{"id":"one","browser":"Test","extensionVersion":"1"}}`} {
+	for _, input := range []string{`{}`, fmt.Sprintf(`{"type":"hello","protocolVersion":%d,"browser":{"id":"","browser":"Test","extensionVersion":"1"}}`, contracts.Data.ProtocolVersion), fmt.Sprintf(`{"type":"hello","protocolVersion":%d,"browser":{"id":"one","browser":"Test","extensionVersion":"1","extra":1}}`, contracts.Data.ProtocolVersion), fmt.Sprintf(`{"type":"hello","protocolVersion":%d.5,"browser":{"id":"one","browser":"Test","extensionVersion":"1"}}`, contracts.Data.ProtocolVersion)} {
 		if _, err := parseHello([]byte(input)); err == nil {
 			t.Errorf("accepted invalid hello: %s", input)
 		}
 	}
-	value, err := parseHello([]byte(`{"type":"hello","protocolVersion":43,"browser":{"id":"one","browser":"Test","extensionVersion":"1"}}`))
+	value, err := parseHello([]byte(fmt.Sprintf(`{"type":"hello","protocolVersion":%d,"browser":{"id":"one","browser":"Test","extensionVersion":"1"}}`, contracts.Data.ProtocolVersion)))
 	if err != nil || *value.ProtocolVersion != contracts.Data.ProtocolVersion {
 		t.Fatal(value, err)
 	}

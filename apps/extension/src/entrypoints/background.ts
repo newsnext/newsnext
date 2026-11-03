@@ -1,5 +1,6 @@
 import type { RadarPageParam } from "@newsnext/application/radar/matcher"
 import type { RadarPageQuery } from "@newsnext/application/radar/page-query"
+import type { DiscoveredRssFeed } from "@newsnext/application/radar/rss"
 import type { FeedRequestRule, FeedSecretDefinition } from "@newsnext/sdk/models"
 import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import { PROTOCOL_VERSION } from "@newsnext/internal-contracts/protocol-version"
@@ -8,6 +9,7 @@ import { defineBackground } from "wxt/utils/define-background"
 import { NativeMessageChunkAssembler } from "../chunks"
 import { configureRequestRules, readSessionSecrets } from "../environment"
 import { readRadarPageParamValues, readRadarPageSelections } from "../radar"
+import { readPageFeeds } from "../rss-discovery"
 
 type Port = ReturnType<typeof browser.runtime.connectNative>
 let port: Port | undefined
@@ -15,6 +17,7 @@ let ready: ReturnType<typeof Promise.withResolvers<void>> | undefined
 let reconnectTimer: ReturnType<typeof setTimeout> | undefined
 let reconnectDelay = 0
 let counter = 0
+let badgeRevision = 0
 const pending = new Map<string, {
   resolve: (value: unknown) => void
   reject: (error: Error) => void
@@ -153,7 +156,12 @@ async function execute(name: string, input: Record<string, unknown>, signal: Abo
   if (name === "browser.secrets")
     return readSessionSecrets(input.definitions as FeedSecretDefinition[])
   if (name === "browser.radar") {
-    return { pageSelections: await readRadarPageSelections(Number(input.tabId), input.pageQueries as RadarPageQuery[]), pageParamValues: await readRadarPageParamValues(Number(input.tabId), String(input.url), input.pageParams as RadarPageParam[]) }
+    const [pageSelections, pageParamValues, pageFeeds] = await Promise.all([
+      readRadarPageSelections(Number(input.tabId), input.pageQueries as RadarPageQuery[]),
+      readRadarPageParamValues(Number(input.tabId), String(input.url), input.pageParams as RadarPageParam[]),
+      input.discoverFeeds ? readPageFeeds(Number(input.tabId), String(input.url)) : Promise.resolve([]),
+    ])
+    return { pageSelections, pageParamValues, pageFeeds }
   }
   if (name !== "browser.fetch")
     throw new Error("Unsupported browser operation")
@@ -177,30 +185,34 @@ async function hostCall(method: string, input: {
   tabId: number
   url: string
   title?: string
+  pageFeeds?: DiscoveredRssFeed[]
 }): Promise<unknown> {
   await Promise.race([connect(), new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Open NewsNext to connect")), 10000))])
-  const id = `popup-${++counter}`
+  const id = `browser-${++counter}`
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       pending.delete(id)
-      reject(new Error("Popup initialization timed out"))
+      reject(new Error("Radar request timed out"))
     }, 15000)
     pending.set(id, { resolve, reject, timer })
     port!.postMessage({ type: "rpc", message: { jsonrpc: "2.0", id, method, params: input } })
   })
 }
 async function refreshBadge(): Promise<void> {
+  const revision = ++badgeRevision
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true })
   if (tab?.id === undefined)
     return
   let count = 0
   if (tab.url && /^https?:/.test(tab.url)) {
     try {
-      count = (await hostCall("browser.badge", { tabId: tab.id, url: tab.url, title: tab.title }) as {
+      const pageFeeds = await readPageFeeds(tab.id, tab.url)
+      count = (await hostCall("browser.badge", { tabId: tab.id, url: tab.url, title: tab.title, pageFeeds }) as {
         count: number
       }).count
     } catch { /* The daemon may be offline. */ }
   }
+  if (revision !== badgeRevision) return
   await browser.action.setBadgeText({ tabId: tab.id, text: count ? String(count) : "" })
   if (count)
     await browser.action.setBadgeBackgroundColor({ tabId: tab.id, color: "#ef4444" })
@@ -220,18 +232,16 @@ export default defineBackground(() => {
     if (alarm.name === "reconnect")
       void connect().catch(console.error)
   })
-  browser.runtime.onMessage.addListener((message: unknown, sender) => {
-    if (sender.id !== browser.runtime.id || sender.url?.split("?")[0] !== browser.runtime.getURL("/popup.html"))
-      return undefined
-    const input = message as {
-      type: string
-      context: {
-        tabId: number
-        url: string
-        title?: string
-      }
-    }
-    return input.type === "popup" ? hostCall("browser.popup", input.context) : undefined
+  browser.action.onClicked.addListener((tab) => {
+    if (tab.id === undefined) return
+    void hostCall("browser.openRadar", { tabId: tab.id, url: tab.url ?? "about:blank", title: tab.title })
+      .then(() => browser.action.setTitle({ tabId: tab.id, title: browser.runtime.getManifest().name }))
+      .catch(async (error: unknown) => {
+        console.error(error)
+        await browser.action.setTitle({ tabId: tab.id, title: `${String(error)}. Open NewsNext and try again.` })
+        await browser.action.setBadgeText({ tabId: tab.id, text: "!" })
+        await browser.action.setBadgeBackgroundColor({ tabId: tab.id, color: "#ef4444" })
+      })
   })
   void connect().catch(console.error)
 })

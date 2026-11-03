@@ -1,8 +1,7 @@
 import type { ClientEvent, ClientRequest } from "@newsnext/application/transport"
-import { POPUP_RECONNECT } from "@newsnext/application/popup"
 import { isWebServerChange } from "@newsnext/application/web-settings"
 import { isDesktop } from "./desktop"
-import { isExtensionPopup } from "./popup"
+import { isRadarWindow } from "./radar/window"
 
 export const daemonEvents = new EventTarget()
 let token = ""
@@ -72,10 +71,8 @@ async function daemonRequest<T>(input: ClientRequest, signal?: AbortSignal): Pro
 }
 function dispatchDaemonEvent(event: ClientEvent): void {
   if (isWebServerChange(event)) {
-    if (isDesktop()) {
+    if (isDesktop() || isRadarWindow()) {
       location.reload()
-    } else if (isExtensionPopup()) {
-      window.parent.postMessage({ type: POPUP_RECONNECT }, "*")
     } else {
       const next = new URL(getDaemonBackend())
       const servedByBackend = next.origin === location.origin

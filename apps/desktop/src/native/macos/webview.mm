@@ -2,6 +2,23 @@
 #import <WebKit/WebKit.h>
 #import <objc/message.h>
 
+extern "C" void newsnextPrepareRadarWindow(void *handle) {
+  NSWindow *window = (__bridge NSWindow *)handle;
+  // MyGo's frameless content keeps a titled NSWindow. Remove its remaining
+  // frame so only the rounded content layer defines the edge and shadow.
+  window.styleMask = NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel;
+  window.opaque = NO;
+  window.backgroundColor = NSColor.clearColor;
+  [window invalidateShadow];
+  // A nonactivating panel follows the browser's Space without activating the
+  // main application or appearing on every Space.
+  window.collectionBehavior = NSWindowCollectionBehaviorMoveToActiveSpace |
+    NSWindowCollectionBehaviorFullScreenAuxiliary |
+    NSWindowCollectionBehaviorCanJoinAllApplications |
+    NSWindowCollectionBehaviorTransient |
+    NSWindowCollectionBehaviorIgnoresCycle;
+}
+
 extern "C" const char *newsnextPeekUserAgentSuffix(void) {
   static NSString *suffix;
   static dispatch_once_t once;

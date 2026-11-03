@@ -4,7 +4,7 @@ import { basename } from "node:path"
 import process from "node:process"
 import { encodeFrame, FrameDecoder } from "@newsnext/daemon/framing"
 import { PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
-import { expect, it } from "vitest"
+import { expect, it, vi } from "vitest"
 import { fixture } from "../../daemon/test/helpers.ts"
 
 const executable = new URL(`../dist/newsnext${process.platform === "win32" ? ".exe" : ""}`, import.meta.url).pathname
@@ -46,8 +46,10 @@ it("native Go host relays browser RPC and preserves browser isolation", async ()
     })
     try {
       await expect.poll(() => ready, { timeout: 5000 }).toBe(true)
-      const popup = await call("browser.popup", { tabId: 1, url: "https://example.com", title: "Test" }) as { url: string }
-      expect(popup.url).toMatch(/radar\.html#ticket=/)
+      const openRadar = vi.fn(async (_context: unknown) => {})
+      daemon.application.app.openRadar = openRadar
+      expect(await call("browser.openRadar", { tabId: 1, url: "https://example.com", title: "Test" })).toBeNull()
+      expect(openRadar).toHaveBeenCalledWith(expect.objectContaining({ tabId: 1, url: "https://example.com", title: "Test" }))
       await expect(call("app.state", {})).rejects.toThrow(/not allowed/)
       await expect(call("sdk.request", { version: 1, method: "app.state" })).rejects.toThrow(/not allowed/)
       expect(await daemon.application.browsers.execute({ name: "browser.fetch", input: { url: "https://example.com" } }, "one")).toStrictEqual({ url: "https://example.com" })

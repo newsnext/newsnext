@@ -1,3 +1,4 @@
+import type { RadarWindowConnection, RadarWindowContext } from "@newsnext/application/radar/window"
 import type { WebAccessSettings, WebAccessUpdate, WebPortCheck } from "@newsnext/application/web-settings"
 import type { ApplicationClient } from "./application-client.ts"
 import type { Application } from "./application.ts"
@@ -17,19 +18,13 @@ import { isLocalWebRequest } from "./web-access.ts"
 import { contentType, resourceCacheControl, WebResources } from "./web-resources.ts"
 
 type Server = Bun.Server<undefined>
-interface EventStream { write: (data: Uint8Array) => void, end: () => void }
+interface EventStream { session: Session, write: (data: Uint8Array) => void, end: () => void }
 const encoder = new TextEncoder()
 
-interface EmbedContext {
-  browserId: string
-  tabId: number
-  url: string
-  title?: string
-}
 interface Session {
   expiresAt: number
   localOnly?: boolean
-  context?: EmbedContext
+  context?: RadarWindowContext
 }
 const randomToken = (): string => randomBytes(32).toString("base64url")
 async function writePrivateFile(path: string, value: string): Promise<void> {
@@ -44,6 +39,7 @@ const equal = (left: string, right: string): boolean => {
 export class WebServer {
   readonly application: Application
   private readonly desktopToken?: string
+  private readonly onOpenRadar?: (connection: RadarWindowConnection) => Promise<void>
   private readonly client: ApplicationClient
   private frontendOrigin?: string
   private unsubscribe?: () => void
@@ -56,7 +52,7 @@ export class WebServer {
   private retiredServers = new Set<Server>()
   private anonymousSession: Session = { expiresAt: Number.POSITIVE_INFINITY }
   private sessions = new Map<string, Session>()
-  private tickets = new Map<string, Session>()
+  private radarToken?: string
   private streams = new Set<EventStream>()
   private attempts = new Map<string, {
     count: number
@@ -68,10 +64,11 @@ export class WebServer {
   port = 0
   url = ""
   requireToken = false
-  constructor(client: ApplicationClient, desktopToken?: string, frontendOrigin?: string) {
+  constructor(client: ApplicationClient, desktopToken?: string, frontendOrigin?: string, onOpenRadar?: (connection: RadarWindowConnection) => Promise<void>) {
     this.client = client
     this.application = client.application
     this.desktopToken = desktopToken
+    this.onOpenRadar = onOpenRadar
     this.frontendOrigin = frontendOrigin
     if (desktopToken) this.sessions.set(desktopToken, { expiresAt: Number.POSITIVE_INFINITY })
   }
@@ -121,15 +118,36 @@ export class WebServer {
     this.url = `http://127.0.0.1:${this.port}`
     this.application.webUrl = this.url
     this.application.app.webAccess = { read: () => this.settings(), update: input => this.configure(input), checkPort: port => this.checkPort(port) }
-    this.application.app.issueEmbed = (context) => {
-      this.prune()
-      if (this.tickets.size >= 256)
-        throw new Error("Too many open extension popups")
-      const token = randomToken()
-      this.tickets.set(token, { expiresAt: Date.now() + 30000, context })
-      return { url: `${this.frontendOrigin ?? this.url}/radar.html#ticket=${token}` }
+    this.application.app.openRadar = async (context) => {
+      if (!this.onOpenRadar) throw new Error("Open Radar from the NewsNext desktop app")
+      const connection = this.connectRadar(context)
+      try {
+        await this.onOpenRadar(connection)
+      } catch (error) {
+        this.revokeSession(connection.token)
+        throw error
+      }
     }
     this.unsubscribe = this.client.subscribe(this.broadcast)
+  }
+
+  connectRadar(context: RadarWindowContext): RadarWindowConnection {
+    if (!this.desktopToken) throw new Error("Radar requires the NewsNext desktop app")
+    if (this.radarToken) this.revokeSession(this.radarToken)
+    const token = randomToken()
+    this.radarToken = token
+    this.sessions.set(token, { expiresAt: Date.now() + 12 * 3600000, context, localOnly: true })
+    return { backend: this.url, token }
+  }
+
+  private revokeSession(token: string): void {
+    const session = this.sessions.get(token)
+    if (!session) return
+    session.expiresAt = 0
+    this.sessions.delete(token)
+    for (const stream of this.streams) {
+      if (stream.session === session) stream.end()
+    }
   }
 
   private createListener(port: number, hostname: string): Server {
@@ -294,6 +312,7 @@ export class WebServer {
         let closed = false
         let timer: ReturnType<typeof setInterval> | undefined
         const stream: EventStream = {
+          session,
           write: (data) => {
             if (closed) return
             if ((controller.desiredSize ?? 0) < data.byteLength) {
@@ -332,11 +351,9 @@ export class WebServer {
   }
 
   private prune(): void {
-    for (const entries of [this.sessions, this.tickets]) {
-      for (const [token, session] of entries) {
-        if (session.expiresAt <= Date.now())
-          entries.delete(token)
-      }
+    for (const [token, session] of this.sessions) {
+      if (session.expiresAt <= Date.now())
+        this.sessions.delete(token)
     }
     for (const [key, attempt] of this.attempts) {
       if (attempt.reset <= Date.now())
@@ -407,9 +424,12 @@ export class WebServer {
           return new Response(null, { status: 204, headers })
         }
       }
-      if (desktopOrigin && !equal(req.headers.get("authorization") ?? "", `Bearer ${this.desktopToken}`)) {
+      const session = this.session(req, remoteAddress)
+      if (desktopOrigin && !session?.context && !equal(req.headers.get("authorization") ?? "", `Bearer ${this.desktopToken}`)) {
         return this.json(headers, 403, { error: { message: "Desktop session required" } })
       }
+      if (session?.context && !desktopOrigin)
+        return this.json(headers, 403, { error: { message: "Radar requires a desktop origin" } })
       if (req.method === "POST" && req.headers.get("x-newsnext-client") !== "web") {
         return this.json(headers, 403, { error: { message: "Missing client header" } })
       }
@@ -422,13 +442,14 @@ export class WebServer {
         }
         return this.json(headers, 200, { requireToken: this.requiresPassword(req, remoteAddress) })
       }
-      if (path === "/api/login" || path === "/api/embed") {
+      if (path === "/api/login") {
+        if (session?.context)
+          return this.json(headers, 403, { error: { message: "Web login is unavailable in Radar" } })
         if (req.method !== "POST") {
           return new Response(null, { status: 405, headers })
         }
         const input = await this.body(req)
-        let context: EmbedContext | undefined
-        if (path === "/api/login" && this.requiresPassword(req, remoteAddress)) {
+        if (this.requiresPassword(req, remoteAddress)) {
           const key = remoteAddress ?? "unknown"
           const attempt = this.attempts.get(key) ?? { count: 0, reset: Date.now() + 60000 }
           if (attempt.reset < Date.now()) {
@@ -442,23 +463,14 @@ export class WebServer {
           if (typeof input.token !== "string" || input.token.length > 256 || !await Bun.password.verify(input.token, this.passwordHash)) {
             return this.json(headers, 401, { error: { message: "Incorrect password" } })
           }
-        } else if (path === "/api/embed") {
-          const token = String(input.ticket ?? "")
-          const ticket = this.tickets.get(token)
-          this.tickets.delete(token)
-          if (!ticket || ticket.expiresAt < Date.now()) {
-            return this.json(headers, 401, { error: { message: "Popup expired; reopen the extension" } })
-          }
-          context = ticket.context
         }
         this.prune()
         if (this.sessions.size >= 1024)
           throw new Error("Too many sessions")
         const token = randomToken()
-        this.sessions.set(token, { expiresAt: Date.now() + 12 * 3600000, context, localOnly: path === "/api/login" && isLocalWebRequest(remoteAddress, req.headers.get("host") ?? undefined) })
+        this.sessions.set(token, { expiresAt: Date.now() + 12 * 3600000, localOnly: isLocalWebRequest(remoteAddress, req.headers.get("host") ?? undefined) })
         return this.json(headers, 200, { token })
       }
-      const session = this.session(req, remoteAddress)
       if (!session) {
         return this.json(headers, 401, { error: { message: "Sign in to NewsNext" } })
       }
@@ -484,7 +496,7 @@ export class WebServer {
           ? { type: "call" as const, method: input.method as string, params: input.params }
           : { type: "insight" as const, input }
         server.timeout(req, 0)
-        const result = await this.client.request(request, { origin, signal: req.signal, popup: session.context })
+        const result = await this.client.request(request, { origin, signal: req.signal, radar: session.context })
         return this.json(headers, 200, { result })
       }
       return new Response(null, { status: 404, headers })
@@ -503,7 +515,7 @@ export class WebServer {
       headers.set("Cache-Control", "no-store")
       return new Response("Web access is disabled. Enable it in the NewsNext desktop app.", { status: 403, headers })
     }
-    if (this.frontendOrigin && (isAppRoute || relative === "/index.html" || relative === "/radar.html")) {
+    if (this.frontendOrigin && (isAppRoute || relative === "/index.html")) {
       const target = new URL(this.frontendOrigin)
       const requested = new URL(req.url)
       if (isLocalWebRequest("127.0.0.1", target.host) && !isLocalWebRequest("127.0.0.1", requested.host))
@@ -519,7 +531,7 @@ export class WebServer {
     if (!target.startsWith(resolve(webRoot) + sep)) {
       return new Response(null, { status: 404, headers })
     }
-    headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self' chrome-extension: moz-extension:")
+    headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'")
     headers.set("Content-Type", contentType(target))
     headers.set("Cache-Control", resourceCacheControl(isAppRoute ? "/index.html" : relative))
     try {
@@ -568,6 +580,7 @@ export class WebServer {
   async close(): Promise<void> {
     await this.updating
     this.application.app.webAccess = undefined
+    this.application.app.openRadar = undefined
     this.application.webUrl = ""
     this.unsubscribe?.()
     this.unsubscribe = undefined
@@ -575,7 +588,6 @@ export class WebServer {
       stream.end()
     this.streams.clear()
     this.sessions.clear()
-    this.tickets.clear()
     this.resources.clear()
     await Promise.all([...this.retiredServers, ...(this.server ? [this.server] : [])].map(server => server.stop(true)))
     this.retiredServers.clear()
