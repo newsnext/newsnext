@@ -56,6 +56,7 @@ type desktopRPC struct {
 		JSONRPC string           `json:"jsonrpc"`
 		ID      string           `json:"id,omitempty"`
 		Method  string           `json:"method,omitempty"`
+		Params  json.RawMessage  `json:"params,omitempty"`
 		Result  *protocol.Status `json:"result,omitempty"`
 		Error   *desktopRPCError `json:"error,omitempty"`
 	} `json:"message"`
@@ -69,7 +70,7 @@ type desktopRPCError struct {
 
 func (e *desktopRPCError) Error() string { return e.Message }
 
-func (i *desktopInstance) attach(ctx context.Context, endpoint string, background bool, handle func(context.Context, string) (*protocol.Status, error)) (bool, error) {
+func (i *desktopInstance) attach(ctx context.Context, endpoint string, background bool, params json.RawMessage, handle func(context.Context, string, json.RawMessage) (*protocol.Status, error)) (bool, error) {
 	endpoint += ".desktop"
 	if !i.owns() {
 		forwardCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
@@ -79,7 +80,7 @@ func (i *desktopInstance) attach(ctx context.Context, endpoint string, backgroun
 			method = "background"
 		}
 		for {
-			_, err := desktopCall(forwardCtx, endpoint, method)
+			_, err := desktopCall(forwardCtx, endpoint, method, params)
 			if err == nil {
 				return false, nil
 			}
@@ -134,7 +135,7 @@ func (i *desktopInstance) attach(ctx context.Context, endpoint string, backgroun
 	return true, nil
 }
 
-func (i *desktopInstance) serve(ctx context.Context, listener net.Listener, handle func(context.Context, string) (*protocol.Status, error)) {
+func (i *desktopInstance) serve(ctx context.Context, listener net.Listener, handle func(context.Context, string, json.RawMessage) (*protocol.Status, error)) {
 	for {
 		peer, err := listener.Accept()
 		if err != nil {
@@ -166,7 +167,7 @@ func (i *desktopInstance) serve(ctx context.Context, listener net.Listener, hand
 			if method == "stop" {
 				method = "status"
 			}
-			status, err := handle(requestCtx, method)
+			status, err := handle(requestCtx, method, request.Message.Params)
 			response := desktopRPC{Type: "rpc"}
 			response.Message.JSONRPC, response.Message.ID = "2.0", request.Message.ID
 			if err != nil {
@@ -180,7 +181,7 @@ func (i *desktopInstance) serve(ctx context.Context, listener net.Listener, hand
 			_ = writeDesktopFrame(peer, response)
 			// Acknowledge explicit stop before shutdown closes this endpoint.
 			if request.Message.Method == "stop" && err == nil {
-				_, _ = handle(requestCtx, "stop")
+				_, _ = handle(requestCtx, "stop", nil)
 			}
 		}()
 	}
@@ -203,7 +204,7 @@ func (i *desktopInstance) close() {
 	i.owned.Store(false)
 }
 
-func desktopCall(ctx context.Context, endpoint, method string) (*protocol.Status, error) {
+func desktopCall(ctx context.Context, endpoint, method string, params json.RawMessage) (*protocol.Status, error) {
 	peer, err := dialDesktop(ctx, endpoint)
 	if err != nil {
 		return nil, err
@@ -216,6 +217,7 @@ func desktopCall(ctx context.Context, endpoint, method string) (*protocol.Status
 	}
 	request := desktopRPC{Type: "rpc"}
 	request.Message.JSONRPC, request.Message.ID, request.Message.Method = "2.0", "desktop", method
+	request.Message.Params = params
 	if err := writeDesktopFrame(peer, request); err != nil {
 		return nil, err
 	}

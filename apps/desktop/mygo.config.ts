@@ -13,6 +13,7 @@ export default defineConfig({
   slug: process.env.NEWSNEXT_DESKTOP_VERIFY === "1" ? "newsnext-dev" : "newsnext",
   identifier: identity.desktopIdentifier,
   version: packageJson.version,
+  urlSchemes: [appEnvironment(production).deepLinkScheme],
   updates: desktopUpdates(production && process.env.NEWSNEXT_DESKTOP_VERIFY !== "1", process.env.NEWSNEXT_UPDATE_PUBLIC_KEY),
   icon: ".generated/icon.png",
   devUrl: "http://127.0.0.1:3012",

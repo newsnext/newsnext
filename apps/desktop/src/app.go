@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"time"
@@ -48,6 +49,9 @@ type desktopApp struct {
 	updatesAutomatic    bool
 	shutdownDone        chan struct{}
 	resources           string
+	deepLinkScheme      string
+	startupDeepLinks    []string
+	navigation          DesktopNavigationRequest
 	cancel              context.CancelFunc
 	started             chan struct{}
 }
@@ -74,7 +78,13 @@ func (a *desktopApp) control(b *backend, message protocol.Message) {
 		} else if message.Connection == nil || message.Connection.Root != a.root || message.Connection.Endpoint == "" || message.Connection.PID != b.cmd.Process.Pid {
 			response.Error = "Invalid desktop configuration"
 		} else {
-			owned, err := a.instance.attach(a.ctx, message.Connection.Endpoint, b.background, a.nativeRequest)
+			var params json.RawMessage
+			appMain(func() {
+				if a.navigation.Href != "" {
+					params, _ = json.Marshal(map[string]string{"route": a.navigation.Href})
+				}
+			})
+			owned, err := a.instance.attach(a.ctx, message.Connection.Endpoint, b.background, params, a.nativeRequest)
 			response.Owned = owned
 			if err != nil {
 				response.Error = err.Error()

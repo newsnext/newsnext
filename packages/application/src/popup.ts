@@ -1,3 +1,5 @@
+import { isAppHref } from "./app-link"
+
 export const POPUP_REQUEST = "newsnext.popup.request"
 export const POPUP_RECONNECT = "newsnext.popup.reconnect"
 export const POPUP_ERROR = "newsnext.popup.error"
@@ -7,7 +9,7 @@ export const POPUP_MAX_HEIGHT = 600
 export interface PopupRequest {
   type: typeof POPUP_REQUEST
   action: "app.open"
-  settingsTab?: string
+  href: string
 }
 export interface PopupState {
   type: typeof POPUP_STATE
@@ -19,7 +21,7 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 export function isPopupRequest(value: unknown): value is PopupRequest {
   return record(value) && value.type === POPUP_REQUEST && value.action === "app.open"
-    && (value.settingsTab === undefined || typeof value.settingsTab === "string")
+    && isAppHref(value.href)
 }
 export function isPopupState(value: unknown): value is PopupState {
   return record(value) && value.type === POPUP_STATE && typeof value.dark === "boolean" && typeof value.height === "number" && Number.isFinite(value.height) && value.height >= POPUP_MIN_HEIGHT && value.height <= POPUP_MAX_HEIGHT

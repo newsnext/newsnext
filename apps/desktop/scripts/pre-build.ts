@@ -25,7 +25,7 @@ if (!process.argv.includes("--runtime-only")) {
 await run(["../cli/scripts/build.ts", join(resources, "bin")])
 const environment = appEnvironment(production)
 const launcher = process.platform === "darwin" ? `../MacOS/${environment.desktopName}` : process.platform === "win32" ? `${environment.desktopName}.exe` : production ? "newsnext" : "newsnext-dev"
-await writeFile(join(resources, "build.json"), `${JSON.stringify({ framework: "mygo", production, developmentUrl: developmentUrl ?? null, configDirectory: environment.configDirectory, bunRevision, launcher }, null, 2)}\n`)
+await writeFile(join(resources, "build.json"), `${JSON.stringify({ framework: "mygo", production, developmentUrl: developmentUrl ?? null, configDirectory: environment.configDirectory, deepLinkScheme: environment.deepLinkScheme, bunRevision, launcher }, null, 2)}\n`)
 await run(["scripts/runtime.ts"])
 const destination = join(resources, "app/daemon")
 const backup = join(generatedRoot, "previous-runtime")

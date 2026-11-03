@@ -1,7 +1,9 @@
 import { QueryClient } from "@tanstack/solid-query"
 import { createBrowserHistory, createHashHistory, createRouter, RouterProvider } from "@tanstack/solid-router"
+import { onCleanup } from "solid-js"
 import { AppProvider } from "@/components/app-provider"
 import { isDesktop, notifyDesktopRendered } from "@/lib/desktop"
+import { subscribeToDesktopRoutes } from "@/lib/desktop-router"
 import { stageExternalRssRadarIntent } from "@/lib/radar"
 import { renderPersistentSolidRoot } from "@/lib/solid-root"
 import { syncThemeFavicon, THEME_COLOR_KEY } from "@/lib/utils/swith-theme"
@@ -34,8 +36,12 @@ function App() {
 }
 async function renderApp(): Promise<void> {
   await initializeDaemonState()
+  const unsubscribe = await subscribeToDesktopRoutes(href => router.navigate({ href }))
   const rootElement = document.getElementById("root")!
-  renderPersistentSolidRoot(rootElement, () => <App />)
+  renderPersistentSolidRoot(rootElement, () => {
+    onCleanup(unsubscribe)
+    return <App />
+  })
 }
 void renderApp().catch((error) => {
   console.error(error)

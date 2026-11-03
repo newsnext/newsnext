@@ -55,7 +55,7 @@ func TestPackagedBackendRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer contender.close()
-	if owned, err := contender.attach(ctx, endpoint, true, nil); err != nil || owned {
+	if owned, err := contender.attach(ctx, endpoint, true, nil, nil); err != nil || owned {
 		t.Fatal("secondary launch did not forward to the packaged native owner", err)
 	}
 	var initial protocol.Connection

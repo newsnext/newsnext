@@ -9,15 +9,19 @@ const mocks = vi.hoisted(() => ({
   external: vi.fn(),
   unsubscribe: vi.fn(),
   subscribe: vi.fn(),
+  routeErrors: vi.fn(),
+  offRouteErrors: vi.fn(),
   preference: "peek" as "peek" | "system",
 }))
 vi.mock("@/lib/desktop", () => ({ isDesktop: () => true, openDesktopPeek: mocks.peek, openDesktopExternal: mocks.external }))
 vi.mock("@/store/settings", () => ({ linkOpening: () => mocks.preference }))
 vi.mock("@/lib/mygo.gen", () => ({ events: { desktopLinkRequested: { on: mocks.subscribe } } }))
+vi.mock("@/lib/desktop-router", () => ({ subscribeToDesktopRouteErrors: mocks.routeErrors }))
 const disposers: Array<() => void> = []
 beforeEach(() => {
   mocks.peek.mockResolvedValue(undefined)
   mocks.external.mockResolvedValue(undefined)
+  mocks.routeErrors.mockReturnValue(mocks.offRouteErrors)
 })
 afterEach(() => {
   disposers.splice(0).forEach(dispose => dispose())
@@ -89,4 +93,12 @@ it("removes document and native listeners when the owner unmounts", async () => 
   anchor.click()
   expect(mocks.peek).not.toHaveBeenCalled()
   expect(mocks.unsubscribe).toHaveBeenCalledOnce()
+  expect(mocks.offRouteErrors).toHaveBeenCalledOnce()
+})
+
+it("shows native route failures through the same header notification", async () => {
+  const { notify } = await mount()
+  const receive = mocks.routeErrors.mock.calls[0]![0] as () => void
+  receive()
+  expect(notify).toHaveBeenCalledExactlyOnceWith({ tone: "error", title: "Could not open link", description: "Please try opening the link again." })
 })

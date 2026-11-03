@@ -5,6 +5,7 @@
     "development": {
       "desktopName": "NewsNext Dev",
       "desktopIdentifier": "app.newsnext.desktop.dev",
+      "deepLinkScheme": "newsnext-dev",
       "configDirectory": "newsnext.dev",
       "ipcPrefix": "app.newsnext.daemon.dev",
       "nativeHost": "app.newsnext.host.dev",
@@ -19,6 +20,7 @@
     "production": {
       "desktopName": "NewsNext",
       "desktopIdentifier": "app.newsnext.desktop",
+      "deepLinkScheme": "newsnext",
       "configDirectory": "newsnext",
       "ipcPrefix": "app.newsnext.daemon",
       "nativeHost": "app.newsnext.host",

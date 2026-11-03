@@ -1,12 +1,13 @@
 import { expect, it } from "vitest"
 import { isPopupRequest, isPopupState, POPUP_REQUEST, POPUP_STATE } from "./popup"
 
-it("only accepts app navigation and rejects obsolete permission messages", () => {
-  expect(isPopupRequest({ type: POPUP_REQUEST, action: "app.open", settingsTab: "connections" })).toBe(true)
+it("accepts only App navigation with a valid local route", () => {
+  expect(isPopupRequest({ type: POPUP_REQUEST, action: "app.open", href: "/board/main?layer=next&settings=connections" })).toBe(true)
   for (const action of ["permissions.request", "permissions.contains", "eval"]) {
-    expect(isPopupRequest({ type: POPUP_REQUEST, action, request: { permissions: ["cookies"] } })).toBe(false)
+    expect(isPopupRequest({ type: POPUP_REQUEST, action, href: "/" })).toBe(false)
   }
-  expect(isPopupRequest({ type: POPUP_REQUEST, action: "app.open", settingsTab: 1 })).toBe(false)
+  expect(isPopupRequest({ type: POPUP_REQUEST, action: "app.open", href: "https://example.com" })).toBe(false)
+  expect(isPopupRequest({ type: POPUP_REQUEST, action: "app.open" })).toBe(false)
 })
 it("accepts only bounded popup heights and explicit color schemes", () => {
   for (const height of [64, 600])

@@ -14,6 +14,11 @@ export interface DesktopIcon {
   hex: string;
 }
 
+export interface DesktopNavigationRequest {
+  revision: number;
+  href: string;
+}
+
 export interface DesktopSettings {
   revision: number;
   tab: string;
@@ -32,11 +37,17 @@ export interface DesktopSettings {
 
 /** Desktop exposes native actions only. Business data uses the daemon's HTTP API. */
 export const Desktop = {
+  acknowledgeNavigation(revision: number): Promise<void> {
+    return call("Desktop.AcknowledgeNavigation", revision);
+  },
   checkUpdates(): Promise<void> {
     return call("Desktop.CheckUpdates");
   },
   connect(document: string): Promise<Connection> {
     return call("Desktop.Connect", document);
+  },
+  getNavigation(): Promise<DesktopNavigationRequest> {
+    return call("Desktop.GetNavigation");
   },
   getSettings(): Promise<DesktopSettings> {
     return call("Desktop.GetSettings");
@@ -85,6 +96,7 @@ export const Desktop = {
 
 /** Events sent by the Go side. Subscribe with `events.name.on(listener)`. */
 export const events = {
+  desktopNavigationRequested: event<DesktopNavigationRequest>("desktopNavigationRequested"),
   desktopSettingsChanged: event<DesktopSettings>("desktopSettingsChanged"),
   desktopSettingsRequested: event<string>("desktopSettingsRequested"),
   /** Native navigation and window.open share the Web UI's current link preference. */

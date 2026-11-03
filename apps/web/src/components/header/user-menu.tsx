@@ -3,23 +3,24 @@ import { isSettingsTabId } from "@newsnext/application/settings/persisted-settin
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "@newsnext/ui/components/dropdown-menu"
 import { cn } from "@newsnext/ui/lib/utils"
 import { useQueryClient } from "@tanstack/solid-query"
+import { useNavigate, useSearch } from "@tanstack/solid-router"
 import { createEffect, createSignal } from "solid-js"
 import { useHotkey } from "@/hooks/use-hotkeys"
 import { useI18n } from "@/hooks/use-i18n"
 import { isDesktop } from "@/lib/desktop"
 import { desktopSettingsQuery, subscribeToDesktopSettings } from "@/lib/desktop-settings"
 import { Desktop, events } from "@/lib/mygo.gen"
-import { consumeSettingsOpenRequest, subscribeToSettingsOpenRequests } from "@/lib/settings"
 import { PhGear, PhUser } from "../icons/ph"
 import { SettingsModal } from "../settings"
 
-const initialSettingsTab = consumeSettingsOpenRequest()
 export function UserMenu() {
   let trigger: HTMLButtonElement | undefined
   const i18n = useI18n()
   const client = useQueryClient()
-  const [isSettingsOpen, setIsSettingsOpen] = createSignal(Boolean(initialSettingsTab))
-  const [settingsTab, setSettingsTab] = createSignal<SettingsTabId>(initialSettingsTab ?? "general")
+  const navigate = useNavigate()
+  const search = useSearch({ strict: false })
+  const [isSettingsOpen, setIsSettingsOpen] = createSignal(false)
+  const [settingsTab, setSettingsTab] = createSignal<SettingsTabId>("general")
   const changeSettingsOpen = (open: boolean): void => {
     setIsSettingsOpen(open)
     if (isDesktop())
@@ -29,7 +30,12 @@ export function UserMenu() {
     setSettingsTab(tab)
     changeSettingsOpen(true)
   }
-  createEffect(() => [openSettings] as const, ([currentOpenSettings]) => subscribeToSettingsOpenRequests(currentOpenSettings))
+  createEffect(() => search().settings, (tab) => {
+    if (!tab)
+      return
+    openSettings(tab)
+    void navigate({ to: ".", search: previous => ({ ...previous, settings: undefined }), replace: true })
+  })
   createEffect(() => [client, openSettings] as const, ([currentClient, currentOpenSettings]) => {
     if (!isDesktop())
       return
@@ -42,8 +48,6 @@ export function UserMenu() {
         currentOpenSettings(tab)
       }
     })
-    if (initialSettingsTab)
-      void Desktop.setSettingsVisible(true).catch(console.error)
     void currentClient.fetchQuery({ ...desktopSettingsQuery(currentClient), staleTime: 0 }).then((state) => {
       if (active && !received && state.openRequested && isSettingsTabId(state.tab))
         currentOpenSettings(state.tab)

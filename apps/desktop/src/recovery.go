@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -118,9 +119,17 @@ func (a *desktopApp) reloadWindow() {
 	a.window.Page().Reload()
 }
 
-func (a *desktopApp) nativeRequest(ctx context.Context, method string) (*protocol.Status, error) {
+func (a *desktopApp) nativeRequest(ctx context.Context, method string, params json.RawMessage) (*protocol.Status, error) {
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
+	}
+	var route string
+	if method == "open" {
+		var err error
+		route, err = desktopOpenRoute(params)
+		if err != nil {
+			return nil, err
+		}
 	}
 	var wait <-chan struct{}
 	var status *protocol.Status
@@ -132,7 +141,11 @@ func (a *desktopApp) nativeRequest(ctx context.Context, method string) (*protoco
 		}
 		switch method {
 		case "open":
+			if route != "" {
+				a.requestNavigation(route)
+			}
 			a.showWindow()
+			a.emitNavigationRequest()
 		case "restart":
 			a.startBackend()
 		case "background":

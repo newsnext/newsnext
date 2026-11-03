@@ -1,4 +1,6 @@
+import { toAppDeepLink } from "@newsnext/application/app-link"
 import { isPopupError, isPopupRequest, isPopupState, POPUP_MIN_HEIGHT, POPUP_RECONNECT } from "@newsnext/application/popup"
+import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import iconUrl from "@newsnext/ui/assets/brand/icon.svg?url"
 import { browser } from "@wxt-dev/browser"
 import "./style.css";
@@ -11,11 +13,6 @@ const message = document.getElementById("connection-message")!
 const errorPanel = document.getElementById("connection-error")!
 const iframe = document.getElementById("radar") as HTMLIFrameElement
 let frameOrigin: string | undefined
-let context: {
-  tabId: number
-  url: string
-  title?: string
-}
 function resize(height: number): void {
   document.documentElement.style.height = `${height}px`
   document.body.style.height = `${height}px`
@@ -48,18 +45,15 @@ window.addEventListener("message", (event: MessageEvent<unknown>) => {
     return
   const request = event.data
   const port = event.ports[0]!
-  const run = async (): Promise<unknown> => {
-    const result = await browser.runtime.sendMessage({ type: "popup", context }) as {
-      url: string
-    }
-    const url = validatedPopupUrl(result.url)
-    url.pathname = "/"
-    if (request.settingsTab)
-      url.searchParams.set("settings", request.settingsTab)
-    await browser.tabs.create({ url: url.href })
-    return true
+  try {
+    const scheme = appEnvironment(!import.meta.env.DEV).deepLinkScheme
+    window.location.assign(toAppDeepLink(request.href, scheme))
+    port.postMessage({ result: true })
+  } catch (error) {
+    port.postMessage({ error: String(error) })
+  } finally {
+    port.close()
   }
-  void run().then(result => port.postMessage({ result }), error => port.postMessage({ error: String(error) })).finally(() => port.close())
 })
 function validatedPopupUrl(value: string): URL {
   const url = new URL(value)
@@ -76,7 +70,7 @@ async function start(): Promise<void> {
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true })
   if (tab?.id === undefined)
     throw new Error("Open a browser tab to use Radar.")
-  context = { tabId: tab.id, url: tab.url ?? "about:blank", title: tab.title }
+  const context = { tabId: tab.id, url: tab.url ?? "about:blank", title: tab.title }
   const result = await browser.runtime.sendMessage({ type: "popup", context }) as {
     url: string
   }

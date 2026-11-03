@@ -10,7 +10,7 @@ import { RadarDeck } from "@/components/popup/radar-deck"
 import { useBrowserConnection } from "@/hooks/use-browser-connection"
 import { useCurrentTabRadarSuggestions } from "@/hooks/use-current-tab-radar-suggestions"
 import { useI18n } from "@/hooks/use-i18n"
-import { openAppTab } from "@/lib/app-tab"
+import { openApp } from "@/lib/open-app"
 import { openSettings } from "@/lib/settings"
 
 interface RadarPopupHeaderProps {
@@ -32,7 +32,7 @@ function RadarPopupHeader(props: RadarPopupHeaderProps): JSX.Element {
       </div>
       <div class="flex min-w-0 items-center gap-1">
         <Button variant="ghost" size="sm" class="min-w-0 max-w-40 text-xs text-muted-foreground" title={browserLabel()} onClick={() => void openSettings("connections")}><span class="truncate">{browserLabel()}</span></Button>
-        <Button variant="ghost" size="icon" onClick={() => void openAppTab()} aria-label={i18n.t("openNewsNext")} title={i18n.t("openNewsNext")} class="size-8 island-pill text-primary">
+        <Button variant="ghost" size="icon" onClick={() => void openApp()} aria-label={i18n.t("openNewsNext")} title={i18n.t("openNewsNext")} class="size-8 island-pill text-primary">
           <PhHouse class="size-5" />
         </Button>
         <Button variant="ghost" size="icon" onClick={() => void openSettings()} aria-label={i18n.t("openOptions")} title={i18n.t("openOptions")} class="size-8 island-pill text-muted-foreground hover:text-foreground">

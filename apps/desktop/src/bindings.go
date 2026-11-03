@@ -80,6 +80,7 @@ func (d *Desktop) Rendered(ctx context.Context, document, failure string) {
 		log.Printf("Desktop page ready in %s", time.Since(a.renderStartedAt))
 		a.reveal()
 		a.emitSettingsRequest()
+		a.emitNavigationRequest()
 	})
 }
 

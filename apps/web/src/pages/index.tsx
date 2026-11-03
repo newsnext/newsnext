@@ -17,7 +17,7 @@ export function IndexComponent() {
   return (
     <>
       {boardId()
-        ? <Navigate to="/board/$boardId" params={{ boardId: boardId()! }} search={{ layer: routeSearch().layer }} replace />
+        ? <Navigate to="/board/$boardId" params={{ boardId: boardId()! }} search={routeSearch()} replace />
         : null}
     </>
   )

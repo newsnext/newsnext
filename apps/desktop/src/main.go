@@ -18,17 +18,26 @@ func main() {
 	a.useUpdater()
 	mygo.Bind(&Desktop{a})
 	if os.Getenv("MYGO_GENERATE") == "" {
-		resources, root, err := configurePaths()
+		resources, root, scheme, err := configurePaths()
 		if err != nil {
 			log.Fatal(err)
 		}
-		a.resources, a.root, a.connection.Root = resources, root, root
+		a.resources, a.root, a.connection.Root, a.deepLinkScheme = resources, root, root, scheme
 		a.instance, err = claimDesktop(root)
 		if err != nil {
 			log.Fatal(err)
 		}
 		defer a.instance.close()
+		a.prepareDeepLinks(os.Args[1:])
+		if err := mygo.App.RegisterURLScheme(scheme); err != nil {
+			log.Print(err)
+		}
 	}
+	mygo.App.OnOpenURL(func(value string) {
+		if err := a.openDeepLink(value); err != nil {
+			log.Print(err)
+		}
+	})
 	mygo.App.OnLocaleChanged(func(string) {
 		a.refreshTray()
 	})

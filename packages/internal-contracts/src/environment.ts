@@ -5,6 +5,7 @@ export function appEnvironment(production = false) {
   return {
     desktopName: production ? "NewsNext" : "NewsNext Dev",
     desktopIdentifier: production ? "app.newsnext.desktop" : "app.newsnext.desktop.dev",
+    deepLinkScheme: production ? "newsnext" : "newsnext-dev",
     configDirectory: production ? "newsnext" : "newsnext.dev",
     ipcPrefix: production ? "app.newsnext.daemon" : "app.newsnext.daemon.dev",
     nativeHost: production ? "app.newsnext.host" : "app.newsnext.host.dev",

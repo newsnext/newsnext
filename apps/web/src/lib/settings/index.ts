@@ -1,5 +1,5 @@
 export { invalidateFeedRequests } from "./invalidate-feed-requests"
-export { consumeSettingsOpenRequest, openSettings, subscribeToSettingsOpenRequests } from "./navigation"
+export { openSettings } from "./navigation"
 export type { PersistedPortableSliceId, PersistedUserData } from "@newsnext/application/settings/persisted-data"
 export { hasPersistedUserDataSlice, mergePersistedUserData, normalizeApplicationData, parsePersistedDataExport, PERSISTED_PORTABLE_SLICE_IDS, selectPersistedUserData, serializePersistedDataExport } from "@newsnext/application/settings/persisted-data"
 export type { PersistedDeviceState, PersistedSettings, SettingsTabId } from "@newsnext/application/settings/persisted-settings"

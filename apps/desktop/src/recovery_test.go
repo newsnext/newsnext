@@ -124,11 +124,11 @@ func TestNativeOwnerSurvivesBackendCrashAndCoalescesRetries(t *testing.T) {
 	old := crashBackend(t, a)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	status, err := desktopCall(ctx, connection.Endpoint+".desktop", "status")
+	status, err := desktopCall(ctx, connection.Endpoint+".desktop", "status", nil)
 	if err != nil || status.PID != os.Getpid() || status.BackendState != "failed" || status.DaemonPID != 0 || status.BackendError == "" {
 		t.Fatalf("native control did not survive its child: %+v, %v", status, err)
 	}
-	if _, err := desktopCall(ctx, connection.Endpoint+".desktop", "background"); err == nil || !strings.Contains(err.Error(), "newsnext start") {
+	if _, err := desktopCall(ctx, connection.Endpoint+".desktop", "background", nil); err == nil || !strings.Contains(err.Error(), "newsnext start") {
 		t.Fatal("background startup silently retried a failed backend", err)
 	}
 	appMain(func() {
@@ -141,7 +141,7 @@ func TestNativeOwnerSurvivesBackendCrashAndCoalescesRetries(t *testing.T) {
 	errors := make(chan error, 3)
 	for range 3 {
 		callers.Go(func() {
-			status, err := desktopCall(ctx, connection.Endpoint+".desktop", "restart")
+			status, err := desktopCall(ctx, connection.Endpoint+".desktop", "restart", nil)
 			results <- status
 			errors <- err
 		})
@@ -190,17 +190,17 @@ func TestFailedRetryKeepsNativeOwnerAndCanRetryAgain(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	endpoint := os.Getenv("NEWSNEXT_BACKEND_TEST_ENDPOINT") + ".desktop"
-	if _, err := desktopCall(ctx, endpoint, "restart"); err == nil {
+	if _, err := desktopCall(ctx, endpoint, "restart", nil); err == nil {
 		t.Fatal("missing runtime succeeded")
 	}
-	status, err := desktopCall(ctx, endpoint, "status")
+	status, err := desktopCall(ctx, endpoint, "status", nil)
 	if err != nil || status.BackendState != "failed" || status.BackendError == "" {
 		t.Fatalf("failed retry lost the native owner: %+v, %v", status, err)
 	}
 	if err := os.Rename(binary+".unavailable", binary); err != nil {
 		t.Fatal(err)
 	}
-	status, err = desktopCall(ctx, endpoint, "restart")
+	status, err = desktopCall(ctx, endpoint, "restart", nil)
 	if err != nil || status.BackendState != "ready" || status.BackendError != "" {
 		t.Fatalf("second retry failed: %+v, %v", status, err)
 	}

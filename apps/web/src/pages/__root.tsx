@@ -6,6 +6,7 @@ import { Header } from "@/components/header"
 import { ExternalRssRadarDialog } from "@/components/radar/external-rss-radar-dialog"
 import { useDesktopReady } from "@/hooks/use-desktop-ready"
 import { useI18n } from "@/hooks/use-i18n"
+import { validateAppRouteSearch } from "@/lib/app-route-search"
 import { boards as storeBoards } from "@/store/board"
 import { currentBoardId as storeCurrentBoardId } from "@/store/settings"
 
@@ -13,6 +14,7 @@ export const Route = createRootRouteWithContext<{
   queryClient: QueryClient
 }>()({
   component: RootComponent,
+  validateSearch: validateAppRouteSearch,
   notFoundComponent: NotFoundComponent,
 })
 function NotFoundComponent() {
