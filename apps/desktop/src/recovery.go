@@ -34,7 +34,7 @@ func (a *desktopApp) startBackend() {
 	previous := a.backend
 	var b *backend
 	b = newBackend(func(message protocol.Message) { a.control(b, message) })
-	b.background = !a.requested
+	b.background = !a.requested && a.pendingRadarRoute == ""
 	a.backend, a.backendState = b, "starting"
 	if previous != nil {
 		a.backendState = "restarting"
@@ -77,9 +77,8 @@ func (a *desktopApp) startBackend() {
 				a.refreshTray()
 				if a.window != nil {
 					a.reloadWindow()
-				} else if a.requested {
-					a.showWindow()
 				}
+				a.openRequestedRoute()
 			}
 		})
 		if err == nil {
@@ -144,10 +143,12 @@ func (a *desktopApp) nativeRequest(ctx context.Context, method string, params js
 		switch method {
 		case "open":
 			if route != "" {
-				a.requestNavigation(route)
+				a.queueDeepLinkRoute(route)
+			} else {
+				a.requested = true
+				a.pendingRadarRoute = ""
 			}
-			a.showWindow()
-			a.emitNavigationRequest()
+			a.openRequestedRoute()
 		case "radar":
 			var connection Connection
 			if err := json.Unmarshal(params, &connection); err != nil {

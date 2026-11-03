@@ -197,10 +197,6 @@ export const zhCN = {
   boardColor: "看板颜色",
   noBoards: "无看板",
   noBoardsAvailable: "没有可用的看板",
-  radarRssDescription: "查看 RSS 订阅并创建实时卡片。",
-  preparingRssFeed: "正在准备 RSS 订阅…",
-  rssFeedUnavailable: "RSS 订阅不可用",
-  prepareRssFeedFailed: "NewsNext 无法准备此 RSS 订阅。",
   connectCliForWidgets: "连接 NewsNext CLI 以使用实时小组件。",
   loadWidgetsFailed: "无法加载实时小组件：{{error}}",
   noLocalWidgets: "此看板未安装实时小组件。",
@@ -251,7 +247,6 @@ export const zhCN = {
   newsItemPreviewTitle: "资讯预览",
   notFound: "页面不存在",
   nextLayerTitle: "Next Layer",
-  radarEmpty: "当前页面没有发现订阅源",
   radarTitle: "Radar",
   invalidFeedParameters: "数据源参数无效",
 } satisfies Messages

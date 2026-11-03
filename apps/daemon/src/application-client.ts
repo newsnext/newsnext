@@ -28,7 +28,9 @@ export class ApplicationClient {
         throw new Error("Web access settings are unavailable in Radar")
       if (input.method === "app.radar") {
         if (!context.radar) throw new Error("Radar requires a Radar window context")
-        return this.application.app.radar(context.radar.browserId, context.radar)
+        return "subscription" in context.radar
+          ? this.application.app.rssRadar(context.radar.subscription)
+          : this.application.app.radar(context.radar.browserId, context.radar)
       }
       if (typeof input.method !== "string" || !input.method.startsWith("app."))
         throw new Error("Method unavailable to application clients")

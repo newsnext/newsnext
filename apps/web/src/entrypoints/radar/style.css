@@ -1,5 +1,13 @@
 @import "../../styles/index.css";
 
+:root {
+  --background: #f7f7f7;
+}
+
+:root.dark {
+  --background: #171717;
+}
+
 html,
 body,
 #root {

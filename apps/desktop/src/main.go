@@ -44,6 +44,9 @@ func main() {
 	})
 	mygo.App.OnWindowAllClosed(a.syncDock)
 	mygo.App.OnActivate(func(visible bool) {
+		if a.pendingRadarRoute != "" || a.radar != nil {
+			return
+		}
 		if !visible || a.backendState == "failed" {
 			a.showWindow()
 		}

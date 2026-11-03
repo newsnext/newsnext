@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"slices"
 	"strings"
@@ -25,8 +26,14 @@ func appRoute(value string) bool {
 
 func deepLinkRoute(value, scheme string) (string, error) {
 	u, err := url.Parse(value)
-	if err != nil || scheme == "" || u.Scheme != scheme || u.User != nil || u.Opaque != "" || u.Host != "" {
-		return "", errors.New("invalid NewsNext deep link")
+	if err != nil {
+		return "", errors.New("invalid NewsNext deep link syntax")
+	}
+	if scheme == "" || u.Scheme != scheme {
+		return "", fmt.Errorf("invalid NewsNext deep link scheme %q; expected %q", u.Scheme, scheme)
+	}
+	if u.User != nil || u.Opaque != "" || u.Host != "" {
+		return "", fmt.Errorf("invalid NewsNext deep link authority; use %s:///?", scheme)
 	}
 	u.Scheme = ""
 	route := u.String()
@@ -71,8 +78,7 @@ func (a *desktopApp) prepareDeepLinks(arguments []string) {
 		}
 	}
 	if route != "" {
-		a.requested = true
-		a.requestNavigation(route)
+		a.queueDeepLinkRoute(route)
 	}
 }
 
@@ -86,13 +92,11 @@ func (a *desktopApp) openDeepLink(value string) error {
 	if err != nil || a.quitting {
 		return err
 	}
-	a.requested = true
-	a.requestNavigation(route)
+	a.queueDeepLinkRoute(route)
 	if a.instance != nil && !a.instance.owns() {
 		return nil
 	}
-	a.showWindow()
-	a.emitNavigationRequest()
+	a.openRequestedRoute()
 	return nil
 }
 

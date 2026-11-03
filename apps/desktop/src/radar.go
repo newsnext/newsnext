@@ -57,7 +57,8 @@ func (a *desktopApp) openRadar(connection Connection) error {
 		if u, err := url.Parse(a.connection.Frontend); err == nil && u.Scheme == "http" {
 			trusted = append(trusted, u.Scheme+"://"+u.Host)
 		}
-		win := mygo.NewWindow(mygo.WindowOptions{Title: "Radar", Width: radarWidth, Height: radarHeight, UseContentSize: true, Hidden: true, Panel: true, Frameless: true, CornerRadius: radarCornerRadius, DisableResize: true, DisableShadow: runtime.GOOS == "darwin", DisableFullScreen: true, Page: mygo.PageOptions{TrustedOrigins: trusted}})
+		// The first Radar page must finish loading while its window is hidden.
+		win := mygo.NewWindow(mygo.WindowOptions{Title: "Radar", Width: radarWidth, Height: radarHeight, UseContentSize: true, Hidden: true, Panel: true, Frameless: true, CornerRadius: radarCornerRadius, DisableResize: true, DisableShadow: runtime.GOOS == "darwin", DisableFullScreen: true, Page: mygo.PageOptions{TrustedOrigins: trusted, BackgroundThrottling: mygo.ThrottlingOff}})
 		r := &radarWindow{window: win}
 		a.radar = r
 		win.OnClosed(func() {

@@ -4,7 +4,7 @@ import "testing"
 
 func TestDeepLinkDestinationsAndEnvironmentIsolation(t *testing.T) {
 	for _, scheme := range []string{"newsnext", "newsnext-dev"} {
-		for _, route := range []string{"/", "/?layer=next", "/?settings=connections", "/board/main?layer=now", "/board/main?layer=next&settings=data", "/board/name%20with%20spaces?layer=next#card", "/future/page?value=one%26two"} {
+		for _, route := range []string{"/", "/?layer=next", "/?settings=connections", "/board/main?layer=now", "/board/main?layer=next&settings=data", "/board/name%20with%20spaces?layer=next#card", "/future/page?value=one%26two", "/?feed=https%3A%2F%2Fexample.com%2Frss%3Fkey%3Done%26limit%3D20", "/?/?add_feed=https%3A%2F%2Frsshub.app%2Fdedao%2Fknowledge", "/?/i/?c=feed&a=add&url_rss=https%3A%2F%2Fexample.com%2Frss", "/?/public.php?op=bookmarklets--subscribe&feed_url=https%3A%2F%2Fexample.com%2Frss"} {
 			value := scheme + "://" + route
 			if href, err := deepLinkRoute(value, scheme); err != nil || href != route {
 				t.Errorf("%s: got %q, %v", value, href, err)

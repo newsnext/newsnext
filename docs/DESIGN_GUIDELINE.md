@@ -703,17 +703,14 @@ Search, Settings, or single-column — all share the modal foundation.
   atomically transfers result from source board (quiet dashed board-wide
   indicator). No decorative illustration or helper copy.
 
-### Radar dialog
+### Radar window
 
-- App-level Radar = focused card review, not form-around-preview. No visible
-  title, outer shell, or nested surface — card stands alone. Destination +
-  create controls in separate neutral floating capsule below. Source color on
-  card + primary action only; never wrap card in same-color block. Solid
-  `background` behind card for separation; no gradient/offset/diffuse shadow.
-- Overlay fades as creation celebration starts (confetti lands on board).
-  Celebration ends → close, no card move/scale. Prev/next hidden for single
-  suggestion; appear only when usable. SR-only title/description. Source color
-  stays scoped to card + action.
+- Radar focuses on card review, with source color scoped to the card and primary
+  action. Match Peek's solid window background: `#f7f7f7` in light mode and
+  `#171717` in dark mode. Use the same background behind the card, with no
+  gradient, offset or diffuse shadow. Hide previous/next controls for a single
+  suggestion. Use an accessible, visually hidden window title.
+- Creating a LiveCard shows confetti in Radar and closes it after the celebration.
 - Radar uses a fixed 424×576 native window with resizing disabled. Its macOS
   frame is fully borderless; the 36px outer corners account for the card's 24px
   corners and 12px inset. Disable the macOS system shadow to remove its black
@@ -730,8 +727,20 @@ Search, Settings, or single-column — all share the modal foundation.
   side/bottom insets and compact 28px toolbar controls without
   an enclosing capsule. Show a quiet dropdown indicator on destination selection.
   Start focus on the window surface; keyboard navigation keeps visible focus.
-  The preview itself fills the remaining width and height. The main App RSS
-  import keeps its floating controls below the card.
+  The preview itself fills the remaining width and height.
+- Finish discovery before revealing Radar. When no subscriptions are found,
+  open the main App home and close the hidden tool window. Scan failures keep
+  the Radar error and retry controls; an empty retry result also opens home.
+  Its hidden WebView must keep executing during startup, including when no
+  main window has ever opened in the current App process.
+  Windows must configure the shared WebView2 environment from either initial
+  window, so opening the main window first does not change Radar readiness.
+- Extension Radar discovers configured Source Feed matches only. RSS feeds
+  arrive through explicit subscription deeplinks.
+- Desktop RSS subscription deep links reuse the same native Radar window on
+  startup or while the App is running, on the current display and active Space.
+  Open its shared card preview, destination and creation controls directly;
+  keep the main window out of the subscription-opening flow.
 
 ## Copy
 

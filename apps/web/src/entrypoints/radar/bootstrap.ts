@@ -9,7 +9,7 @@ const close = async () => Radar.close(revision)
 async function start(): Promise<void> {
   try {
     const connection = await Radar.connect(revision, documentId)
-    await mountRadarWindow({ ...connection, openApp: href => Radar.openApp(revision, href), close })
+    if (!await mountRadarWindow({ ...connection, openApp: href => Radar.openApp(revision, href), close })) return
   } catch (error) {
     const root = document.getElementById("root")!
     root.className = "flex items-center justify-center p-6 text-sm text-muted-foreground"

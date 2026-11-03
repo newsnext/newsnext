@@ -197,10 +197,6 @@ export const zhTW = {
   boardColor: "看板顏色",
   noBoards: "無看板",
   noBoardsAvailable: "沒有可用的看板",
-  radarRssDescription: "檢視 RSS 訂閱並建立即時卡片。",
-  preparingRssFeed: "正在準備 RSS 訂閱…",
-  rssFeedUnavailable: "RSS 訂閱無法使用",
-  prepareRssFeedFailed: "NewsNext 無法準備此 RSS 訂閱。",
   connectCliForWidgets: "連線至 NewsNext CLI 以使用即時小工具。",
   loadWidgetsFailed: "無法載入即時小工具：{{error}}",
   noLocalWidgets: "此看板未安裝即時小工具。",
@@ -251,7 +247,6 @@ export const zhTW = {
   newsItemPreviewTitle: "資訊預覽",
   notFound: "找不到頁面",
   nextLayerTitle: "Next Layer",
-  radarEmpty: "目前頁面沒有發現訂閱來源",
   radarTitle: "Radar",
   invalidFeedParameters: "資料源參數無效",
 } satisfies Messages

@@ -193,10 +193,6 @@ export const en = {
   boardColor: "Board color",
   noBoards: "No boards",
   noBoardsAvailable: "No boards available",
-  radarRssDescription: "Review the RSS feed and create a LiveCard.",
-  preparingRssFeed: "Preparing RSS feed…",
-  rssFeedUnavailable: "RSS feed unavailable",
-  prepareRssFeedFailed: "NewsNext could not prepare this RSS feed.",
   connectCliForWidgets: "Connect NewsNext CLI to use local LiveWidgets.",
   loadWidgetsFailed: "Could not load local LiveWidgets: {{error}}",
   noLocalWidgets: "No local LiveWidgets are installed on this board.",
@@ -249,7 +245,6 @@ export const en = {
   newsItemPreviewTitle: "News item preview",
   notFound: "Not Found",
   nextLayerTitle: "Next Layer",
-  radarEmpty: "No subscriptions found on this page",
   radarTitle: "Radar",
   invalidFeedParameters: "Invalid source parameters",
 } as const

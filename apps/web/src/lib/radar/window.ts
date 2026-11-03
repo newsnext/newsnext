@@ -16,3 +16,8 @@ export async function openAppFromRadar(href: string): Promise<void> {
 export async function closeRadarWindow(): Promise<void> {
   await host?.close()
 }
+
+export async function openRadarHome(): Promise<void> {
+  await openAppFromRadar("/")
+  await closeRadarWindow()
+}

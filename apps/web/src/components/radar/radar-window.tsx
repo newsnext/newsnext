@@ -1,11 +1,11 @@
 import { Button } from "@newsnext/ui/components/button"
 import { useOverlayScrollbars } from "@newsnext/ui/hooks/use-overlay-scrollbars"
-import { createMemo, createSignal, onSettled } from "solid-js"
+import { createEffect, createMemo, createSignal, onSettled } from "solid-js"
 import { ScrollProgressProvider } from "@/components/common/scroll-progress-provider"
 import { RadarDeck } from "@/components/radar/radar-deck"
 import { useI18n } from "@/hooks/use-i18n"
 import { useRadarSuggestions } from "@/hooks/use-radar-suggestions"
-import { closeRadarWindow } from "@/lib/radar/window"
+import { closeRadarWindow, openRadarHome } from "@/lib/radar/window"
 
 export function RadarWindow() {
   const i18n = useI18n()
@@ -18,6 +18,9 @@ export function RadarWindow() {
   const overlayScrollRef = useOverlayScrollbars(handleScrollContainerRef)
   const radarQuery = useRadarSuggestions()
   const hasSuggestions = createMemo(() => (radarQuery.suggestions?.length ?? 0) > 0)
+  createEffect(() => [radarQuery.suggestions, radarQuery.error] as const, ([suggestions, error]) => {
+    if (!error && suggestions?.length === 0) void openRadarHome().catch(console.error)
+  })
   const [isWindowFocused, setIsWindowFocused] = createSignal(false)
   let main: HTMLElement | undefined
   onSettled(() => {
@@ -58,16 +61,13 @@ export function RadarWindow() {
           </span>
         </button>
         {!hasSuggestions() && <div aria-hidden="true" class="radar-window-toolbar shrink-0" />}
-        <RadarDeck layout="window" suggestions={radarQuery.suggestions ?? []} onCreated={() => void closeRadarWindow()} />
+        <RadarDeck suggestions={radarQuery.suggestions ?? []} onCreated={() => void closeRadarWindow()} />
         {radarQuery.error && (
           <div class="mx-2 space-y-2 rounded-2xl bg-background/70 p-4 text-sm" role="alert">
             <p class="font-semibold">{i18n.t("radarScanFailed")}</p>
             <p class="break-words text-xs text-muted-foreground">{radarQuery.error}</p>
             <Button size="sm" variant="ghost" onClick={radarQuery.retry}>{i18n.t("retry")}</Button>
           </div>
-        )}
-        {!hasSuggestions() && !radarQuery.error && radarQuery.suggestions !== null && (
-          <p class="flex flex-1 items-center justify-center text-sm text-muted-foreground">{i18n.t("radarEmpty")}</p>
         )}
       </main>
     </ScrollProgressProvider>

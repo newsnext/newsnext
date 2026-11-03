@@ -1,6 +1,7 @@
 import type { RadarWindowConnection } from "@newsnext/application/radar/window"
+import { join } from "node:path"
 import { expect, it, vi } from "vitest"
-import { browser, fixture } from "./helpers.ts"
+import { browser, fixture, write } from "./helpers.ts"
 
 it("opens a native Radar window without returning its credentials to the browser", async () => {
   let connection: RadarWindowConnection | undefined
@@ -83,4 +84,80 @@ it("closes the previous Radar event stream when replacing its session", async ()
       await reader.cancel()
     }
   }, { desktopToken: "main-session" })
+})
+
+it.each([false, true])("orders overlapping Radar opens when the first host call fails: %s", async (failFirst) => {
+  const entered = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  const connections: RadarWindowConnection[] = []
+  await fixture(async ({ daemon }) => {
+    const open = daemon.application.app.openRadar!
+    const first = open({ browserId: "issuer", tabId: 1, url: "https://example.com/first" })
+    await entered.promise
+    const second = open({ subscription: { feedUrl: "https://example.com/rss" } })
+    const results = Promise.allSettled([first, second])
+    try {
+      await Promise.resolve()
+      expect(connections).toHaveLength(1)
+      release.resolve()
+      expect((await results).map(result => result.status)).toEqual([failFirst ? "rejected" : "fulfilled", "fulfilled"])
+      expect(connections).toHaveLength(2)
+      for (const [index, connection] of connections.entries()) {
+        const response = await fetch(`${connection.backend}/api/rpc`, {
+          method: "POST",
+          headers: { "Origin": "mygo://localhost", "Authorization": `Bearer ${connection.token}`, "Content-Type": "application/json", "X-NewsNext-Client": "web" },
+          body: JSON.stringify({ method: "app.state" }),
+        })
+        expect(response.status).toBe(index === 0 ? 403 : 200)
+      }
+    } finally {
+      release.resolve()
+      await results
+    }
+  }, { desktopToken: "main-session", onOpenRadar: async (connection) => {
+    connections.push(connection)
+    if (connections.length === 1) {
+      entered.resolve()
+      await release.promise
+      if (failFirst) throw new Error("First host call failed")
+    }
+  } })
+})
+
+it("reuses the native Radar window for an RSS deeplink without inspecting a browser tab", async () => {
+  const connections: RadarWindowConnection[] = []
+  await fixture(async ({ daemon }) => {
+    const post = (path: string, token: string, body: unknown) => fetch(`${daemon.web.url}${path}`, {
+      method: "POST",
+      headers: { "Origin": "mygo://localhost", "Authorization": `Bearer ${token}`, "Content-Type": "application/json", "X-NewsNext-Client": "web" },
+      body: JSON.stringify(body),
+    })
+    const url = "https://rsshub.app/dedao/knowledge?limit=20&key=one"
+    const href = `/?/?add_feed=${encodeURIComponent(url)}`
+    expect((await post("/api/radar", "wrong-session", { href })).status).toBe(403)
+    expect(connections).toHaveLength(0)
+    expect((await post("/api/radar", "main-session", { href })).status).toBe(200)
+    expect(connections).toHaveLength(1)
+    const connection = connections[0]!
+    expect(Object.keys(connection).sort()).toEqual(["backend", "token"])
+    expect(connection.token).not.toBe("main-session")
+    const response = await post("/api/rpc", connection.token, { method: "app.radar", params: { subscription: { feedUrl: "https://other.com/rss" }, browserId: "other", tabId: 99 } })
+    const result = await response.json()
+    expect(response.status, JSON.stringify(result)).toBe(200)
+    expect(result).toMatchObject({ result: [{ kind: "rss", feedId: "rss:feed", patch: { params: { url } } }] })
+    expect((await post("/api/radar", connection.token, { href })).status).toBe(403)
+    expect((await post("/api/radar", "main-session", { href: "/?settings=connections" })).status).toBe(400)
+    expect((await post("/api/radar", "main-session", { href })).status).toBe(200)
+    expect(connections).toHaveLength(2)
+    expect((await post("/api/rpc", connection.token, { method: "app.radar", params: {} })).status).toBe(403)
+    expect((await post("/api/radar", "main-session", { href: "/?feed=file:///tmp/feed.xml" })).status).toBe(200)
+    const invalid = await post("/api/rpc", connections.at(-1)!.token, { method: "app.radar", params: {} })
+    expect(await invalid.json()).toMatchObject({ error: { message: "The RSS feed URL must use HTTP or HTTPS." } })
+  }, { desktopToken: "main-session", onOpenRadar: async (connection) => {
+    connections.push(connection)
+  }, setup: async root => write(join(root, "sources/rss.json"), {
+    title: "RSS",
+    color: "orange",
+    feeds: { feed: { params: { url: { type: "url", title: "Feed URL", default: "https://example.com/rss" } }, capabilities: { network: ["*"] }, loader: { type: "rss", url: "{{ scope.params.url }}" } } },
+  }) })
 })

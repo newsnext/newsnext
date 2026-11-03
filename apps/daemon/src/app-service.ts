@@ -1,6 +1,6 @@
 import type { ApplicationActionContext } from "@newsnext/application/actions/application-actions"
 import type { LiveCardSnapshotMetadata } from "@newsnext/application/feed/live-cards"
-import type { DiscoveredRssFeed } from "@newsnext/application/radar/rss"
+import type { RssSubscription } from "@newsnext/application/radar/subscription"
 import type { RadarWindowContext } from "@newsnext/application/radar/window"
 import type { WebAccessSettings, WebAccessUpdate, WebPortCheck } from "@newsnext/application/web-settings"
 import type { ActionListOptions } from "@newsnext/sdk"
@@ -18,7 +18,7 @@ import { ensureApplicationDataIntegrity, getApplicationLiveCards, getScopedAppli
 import { createLiveCardSummary } from "@newsnext/application/feed/live-cards"
 import { toFeedLoadResult } from "@newsnext/application/feed/load-result"
 import { createRadarMatcher } from "@newsnext/application/radar/matcher"
-import { createRssRadarSuggestions, RSS_FEED_ID } from "@newsnext/application/radar/rss"
+import { RSS_FEED_ID } from "@newsnext/application/radar/subscription"
 import { normalizeApplicationData } from "@newsnext/application/settings/persisted-data"
 import { applySettingsPatch } from "@newsnext/application/settings/settings-patch"
 import { FeedLoginRequiredError } from "@newsnext/sdk/source"
@@ -420,17 +420,29 @@ export class AppService extends EventEmitter {
     this.controllers.get(requestId)?.abort()
   }
 
+  async rssRadar(subscription: RssSubscription): Promise<ResolvedRadarSuggestion[]> {
+    if ("message" in subscription) throw new Error(subscription.message)
+    const feed = await this.action("feed.get", { feedId: RSS_FEED_ID })
+    const url = subscription.feedUrl.split("#", 1)[0]!
+    return [{
+      id: `rss:${url}`,
+      ruleId: "rss-subscription",
+      kind: "rss",
+      feedId: feed.id,
+      feed,
+      patch: { params: { url }, metadata: { url: subscription.feedUrl } },
+    }]
+  }
+
   async radarCount(input: {
     url: string
     title?: string
-    pageFeeds: DiscoveredRssFeed[]
   }): Promise<{
     count: number
   }> {
     const descriptors = await this.feedCatalog.loadFeedDescriptors()
     const matcher = createRadarMatcher(descriptors)
-    const rss = createRssRadarSuggestions(descriptors.find(feed => feed.id === RSS_FEED_ID), input.url, input.pageFeeds)
-    return { count: matcher.getSuggestions(input).length + rss.length }
+    return { count: matcher.getSuggestions(input).length }
   }
 
   async radar(browserId: string, input: {
@@ -441,18 +453,16 @@ export class AppService extends EventEmitter {
     const descriptors = await this.feedCatalog.loadFeedDescriptors()
     const matcher = createRadarMatcher(descriptors)
     const context = { url: input.url, title: input.title }
-    const result = await this.application.browsers.execute({ name: "browser.radar", input: { ...input, pageQueries: matcher.getPageQueries(context), pageParams: matcher.getPageParams(context), discoverFeeds: descriptors.some(feed => feed.id === RSS_FEED_ID) } }, browserId)
+    const result = await this.application.browsers.execute({ name: "browser.radar", input: { ...input, pageQueries: matcher.getPageQueries(context), pageParams: matcher.getPageParams(context) } }, browserId)
     const page = result as {
       pageSelections: Record<string, string>
       pageParamValues: Record<string, unknown>
-      pageFeeds: DiscoveredRssFeed[]
     }
     const byId = new Map(descriptors.map(feed => [feed.id, feed]))
-    const suggestions = matcher.getSuggestions({ ...context, ...page }).flatMap((suggestion) => {
+    return matcher.getSuggestions({ ...context, ...page }).flatMap((suggestion) => {
       const feed = byId.get(suggestion.feedId)
       return feed ? [{ ...suggestion, feed }] : []
     })
-    return [...suggestions, ...createRssRadarSuggestions(byId.get(RSS_FEED_ID), input.url, page.pageFeeds)]
   }
 
   async call(method: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {

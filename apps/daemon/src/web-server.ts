@@ -10,6 +10,7 @@ import { networkInterfaces } from "node:os"
 import { join, resolve, sep } from "node:path"
 import process from "node:process"
 import { fileURLToPath } from "node:url"
+import { readRssSubscription } from "@newsnext/application/radar/subscription"
 import { isWebPort, WEB_SERVER_CHANGED } from "@newsnext/application/web-settings"
 import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import { errorInfo } from "./errors.ts"
@@ -53,6 +54,7 @@ export class WebServer {
   private anonymousSession: Session = { expiresAt: Number.POSITIVE_INFINITY }
   private sessions = new Map<string, Session>()
   private radarToken?: string
+  private radarOpening: Promise<void> = Promise.resolve()
   private streams = new Set<EventStream>()
   private attempts = new Map<string, {
     count: number
@@ -118,15 +120,20 @@ export class WebServer {
     this.url = `http://127.0.0.1:${this.port}`
     this.application.webUrl = this.url
     this.application.app.webAccess = { read: () => this.settings(), update: input => this.configure(input), checkPort: port => this.checkPort(port) }
-    this.application.app.openRadar = async (context) => {
-      if (!this.onOpenRadar) throw new Error("Open Radar from the NewsNext desktop app")
-      const connection = this.connectRadar(context)
-      try {
-        await this.onOpenRadar(connection)
-      } catch (error) {
-        this.revokeSession(connection.token)
-        throw error
-      }
+    this.application.app.openRadar = (context) => {
+      // Replace sessions in the same order as native window requests.
+      const task = this.radarOpening.then(async () => {
+        if (!this.onOpenRadar || !this.application.app.openRadar) throw new Error("Open Radar from the NewsNext desktop app")
+        const connection = this.connectRadar(context)
+        try {
+          await this.onOpenRadar(connection)
+        } catch (error) {
+          this.revokeSession(connection.token)
+          throw error
+        }
+      })
+      this.radarOpening = task.catch(() => {})
+      return task
     }
     this.unsubscribe = this.client.subscribe(this.broadcast)
   }
@@ -432,6 +439,21 @@ export class WebServer {
         return this.json(headers, 403, { error: { message: "Radar requires a desktop origin" } })
       if (req.method === "POST" && req.headers.get("x-newsnext-client") !== "web") {
         return this.json(headers, 403, { error: { message: "Missing client header" } })
+      }
+      if (path === "/api/radar") {
+        if (!desktopOrigin || !equal(req.headers.get("authorization") ?? "", `Bearer ${this.desktopToken}`))
+          return this.json(headers, 403, { error: { message: "Desktop session required" } })
+        if (req.method !== "POST") return new Response(null, { status: 405, headers })
+        const input = await this.body(req)
+        if (typeof input.href !== "string" || input.href.length > 32768)
+          throw new Error("Invalid RSS subscription route")
+        const subscription = readRssSubscription(input.href)
+        if (!subscription)
+          throw new Error("Invalid RSS subscription route")
+        const openRadar = this.application.app.openRadar
+        if (!openRadar) throw new Error("Radar window is unavailable")
+        await openRadar({ subscription })
+        return this.json(headers, 200, { result: null })
       }
       if (!this.enabled && (path === "/api/auth" || path === "/api/login")) {
         return this.json(headers, 403, { error: { message: "Web access is disabled. Enable it in the NewsNext desktop app" } })

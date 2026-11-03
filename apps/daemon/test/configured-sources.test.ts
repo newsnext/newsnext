@@ -25,7 +25,7 @@ it("loads configuration Feeds and resolves Radar through its issuing browser", a
       const { request } = params as { request: { name: string, input: { pageQueries: RadarPageQuery[], url: string } } }
       expect(request.name).toBe("browser.radar")
       pageReads.push(request.input.url)
-      return { pageSelections: Object.fromEntries(request.input.pageQueries.map(query => [getRadarPageQueryKey(query), "Profile title"])), pageParamValues: {}, pageFeeds: [] }
+      return { pageSelections: Object.fromEntries(request.input.pageQueries.map(query => [getRadarPageQueryKey(query), "Profile title"])), pageParamValues: {} }
     })
     const other = await browser(endpoint, "another-browser", async () => {
       throw new Error("Radar must use the browser that opened Radar")
@@ -35,6 +35,7 @@ it("loads configuration Feeds and resolves Radar through its issuing browser", a
       daemon.application.app.openRadar = async (context) => {
         connection = daemon.web.connectRadar(context)
       }
+      expect(await client.peer.call("browser.badge", { tabId: 7, url: "https://example.com/users/example" })).toEqual({ count: 1 })
       await client.peer.call("browser.openRadar", { tabId: 7, url: "https://example.com/users/example" })
       const radar = connection!
       const post = (path: string, body: unknown, token?: string) => fetch(`${daemon.web.url}${path}`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web", "Origin": "mygo://localhost", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) })

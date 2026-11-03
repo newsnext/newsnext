@@ -1,6 +1,5 @@
 import type { RadarPageParam } from "@newsnext/application/radar/matcher"
 import type { RadarPageQuery } from "@newsnext/application/radar/page-query"
-import type { DiscoveredRssFeed } from "@newsnext/application/radar/rss"
 import type { FeedRequestRule, FeedSecretDefinition } from "@newsnext/sdk/models"
 import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import { PROTOCOL_VERSION } from "@newsnext/internal-contracts/protocol-version"
@@ -9,7 +8,6 @@ import { defineBackground } from "wxt/utils/define-background"
 import { NativeMessageChunkAssembler } from "../chunks"
 import { configureRequestRules, readSessionSecrets } from "../environment"
 import { readRadarPageParamValues, readRadarPageSelections } from "../radar"
-import { readPageFeeds } from "../rss-discovery"
 
 type Port = ReturnType<typeof browser.runtime.connectNative>
 let port: Port | undefined
@@ -156,12 +154,11 @@ async function execute(name: string, input: Record<string, unknown>, signal: Abo
   if (name === "browser.secrets")
     return readSessionSecrets(input.definitions as FeedSecretDefinition[])
   if (name === "browser.radar") {
-    const [pageSelections, pageParamValues, pageFeeds] = await Promise.all([
+    const [pageSelections, pageParamValues] = await Promise.all([
       readRadarPageSelections(Number(input.tabId), input.pageQueries as RadarPageQuery[]),
       readRadarPageParamValues(Number(input.tabId), String(input.url), input.pageParams as RadarPageParam[]),
-      input.discoverFeeds ? readPageFeeds(Number(input.tabId), String(input.url)) : Promise.resolve([]),
     ])
-    return { pageSelections, pageParamValues, pageFeeds }
+    return { pageSelections, pageParamValues }
   }
   if (name !== "browser.fetch")
     throw new Error("Unsupported browser operation")
@@ -185,7 +182,6 @@ async function hostCall(method: string, input: {
   tabId: number
   url: string
   title?: string
-  pageFeeds?: DiscoveredRssFeed[]
 }): Promise<unknown> {
   await Promise.race([connect(), new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Open NewsNext to connect")), 10000))])
   const id = `browser-${++counter}`
@@ -206,8 +202,7 @@ async function refreshBadge(): Promise<void> {
   let count = 0
   if (tab.url && /^https?:/.test(tab.url)) {
     try {
-      const pageFeeds = await readPageFeeds(tab.id, tab.url)
-      count = (await hostCall("browser.badge", { tabId: tab.id, url: tab.url, title: tab.title, pageFeeds }) as {
+      count = (await hostCall("browser.badge", { tabId: tab.id, url: tab.url, title: tab.title }) as {
         count: number
       }).count
     } catch { /* The daemon may be offline. */ }

@@ -3,7 +3,6 @@ import { createRootRouteWithContext, Outlet, useNavigate, useParams } from "@tan
 import { createEffect, createSignal, untrack } from "solid-js"
 import { ScrollProgressProvider } from "@/components/common/scroll-progress-provider"
 import { Header } from "@/components/header"
-import { ExternalRssRadarDialog } from "@/components/radar/external-rss-radar-dialog"
 import { useDesktopReady } from "@/hooks/use-desktop-ready"
 import { useI18n } from "@/hooks/use-i18n"
 import { validateAppRouteSearch } from "@/lib/app-route-search"
@@ -61,8 +60,6 @@ function RootComponent() {
           </main>
         </div>
       </div>
-      <ExternalRssRadarDialog />
-
     </ScrollProgressProvider>
   )
 }
