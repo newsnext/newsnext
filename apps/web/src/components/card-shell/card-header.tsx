@@ -25,7 +25,7 @@ type CardHeaderActionButtonProps = Omit<ComponentProps<typeof Button>, "size" | 
 export function CardHeaderActionButton(props: CardHeaderActionButtonProps): JSX.Element {
   const rest = omit(props, "class")
   // Opacity-only hover: a filled surface here would read as a button, not a header action.
-  return (<Button variant="transparent" size="icon-fit" class={cn("border-0 text-lg opacity-50 hover:opacity-85 active:not-aria-[haspopup]:translate-y-0", props.class)} {...rest} />)
+  return (<Button variant="ghost" size="icon" class={cn("size-auto gap-0 p-0 [&_svg:not([class*='size-'])]:size-[1.2em]", "border-0 text-lg opacity-50 hover:opacity-85 active:not-aria-[haspopup]:translate-y-0", props.class)} {...rest} />)
 }
 export function CardHeader(props: CardHeaderProps): JSX.Element {
   let header: HTMLDivElement | undefined
@@ -58,7 +58,7 @@ export function CardHeader(props: CardHeaderProps): JSX.Element {
       class={cn("mx-1 mb-2 flex min-h-8 shrink-0 items-center justify-between gap-2", isDraggable() && "cursor-grab active:cursor-grabbing")}
     >
       <div class="ml-1 flex min-w-0 flex-1 items-center gap-2.5">
-        <Button data-card-drag-excluded type="button" variant="transparent" size="icon-sm" class="shrink-0 cursor-auto rounded-full transition-transform hover:scale-105" title={props.sourceTitle} onClick={props.home ? () => window.open(props.home, "_blank") : undefined}>
+        <Button data-card-drag-excluded type="button" variant="ghost" size="icon" class="size-8 shrink-0 cursor-auto rounded-full transition-transform hover:scale-105" title={props.sourceTitle} onClick={props.home ? () => window.open(props.home, "_blank") : undefined}>
           <FeedIcon avatarSeed={props.avatarSeed ?? props.sourceTitle} badge={presentation().header.badge} icon={presentation().header.icon} loading="eager" size="default" title={presentation().header.name} />
         </Button>
         <span title={props.desc} class="min-w-0 flex-1 truncate text-base font-bold">{presentation().header.name}</span>

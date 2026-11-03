@@ -49,9 +49,9 @@ export function ConfirmDestructiveButton(props: ConfirmDestructiveButtonProps): 
   return (
     <Button
       {...rest}
-      variant={isArmed() || !isExpandingIcon() ? "outline" : "transparent"}
+      variant={isArmed() || !isExpandingIcon() ? "secondary" : "ghost"}
       // Idle stays neutral: red is the default board theme, so resting red reads as emphasis, not danger.
-      class={cn("transition-[opacity,color,background-color,border-color] duration-300 ease-out motion-reduce:transition-none", props.class, isArmed() && "border-destructive/40 bg-destructive/10 text-destructive enabled:hover:border-destructive/50 enabled:hover:bg-destructive/20 enabled:hover:text-destructive focus-visible:border-destructive/50 focus-visible:ring-destructive/20 dark:border-destructive/50 dark:bg-destructive/20 dark:enabled:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40")}
+      class={cn("transition-[opacity,color,background-color] duration-300 ease-out motion-reduce:transition-none", props.class, isArmed() && "bg-destructive/10 text-destructive enabled:hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:enabled:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40")}
       data-confirmation={isArmed() ? "armed" : "idle"}
       disabled={rest.disabled || (props.pending ?? false)}
       aria-label={rest["aria-label"] ?? accessibleLabel()}

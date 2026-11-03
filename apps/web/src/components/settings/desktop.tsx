@@ -32,7 +32,7 @@ export function DesktopAppSettings(props: {
         <div class="space-y-2 text-sm text-muted-foreground">
           <p>{settings.isError ? i18n.t("settingsLoadFailed") : tx().loadingSettings()}</p>
           {settings.isError && (
-            <Button variant="outline" disabled={settings.isFetching} onClick={() => void settings.refetch()}>
+            <Button variant="secondary" disabled={settings.isFetching} onClick={() => void settings.refetch()}>
               {i18n.t("retry")}
             </Button>
           )}
@@ -41,8 +41,8 @@ export function DesktopAppSettings(props: {
       <Show when={props.section === "data"}>
         <ConfigSection title={tx().localFiles()}>
           <div class="flex flex-wrap gap-2">
-            <Button variant="outline" disabled={action.isPending} onClick={() => run(() => Desktop.openFolder("configuration"))}>{tx().configurationFolder()}</Button>
-            <Button variant="outline" disabled={action.isPending} onClick={() => run(() => Desktop.openFolder("logs"))}>{tx().logs()}</Button>
+            <Button variant="secondary" disabled={action.isPending} onClick={() => run(() => Desktop.openFolder("configuration"))}>{tx().configurationFolder()}</Button>
+            <Button variant="secondary" disabled={action.isPending} onClick={() => run(() => Desktop.openFolder("logs"))}>{tx().logs()}</Button>
           </div>
         </ConfigSection>
       </Show>
@@ -74,7 +74,7 @@ export function DesktopAppSettings(props: {
               <div class="space-y-4">
                 {current().updatesAvailable && (
                   <ConfigSection title={tx().updates()}>
-                    <div><Button variant="outline" disabled={action.isPending} onClick={() => run(() => Desktop.checkUpdates())}>{tx().checkForUpdates()}</Button></div>
+                    <div><Button variant="secondary" disabled={action.isPending} onClick={() => run(() => Desktop.checkUpdates())}>{tx().checkForUpdates()}</Button></div>
                     <label class="flex items-center justify-between gap-4 text-sm">
                       <span>{tx().automaticChecks()}</span>
                       <Switch checked={current().automaticUpdates} disabled={action.isPending} onCheckedChange={value => run(() => Desktop.setAutomaticUpdates(value))} />

@@ -11,7 +11,7 @@ import type { Ref } from "solid-js"
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx"
 import type { Orientation } from "../utils/index.ts"
 
-import { createSignal, merge, omit } from "solid-js"
+import { createSignal, merge, omit, untrack } from "solid-js"
 import {
 
   Polymorphic,
@@ -62,7 +62,7 @@ export function SeparatorRoot<T extends ValidComponent = "hr">(
   return (
     <Polymorphic<SeparatorRootRenderProps>
       as="hr"
-      ref={[setRef, mergedProps.ref]}
+      ref={[setRef, untrack(() => mergedProps.ref)]}
       role={tagName() !== "hr" ? "separator" : undefined}
       aria-orientation={
         mergedProps.orientation === "vertical" ? "vertical" : undefined

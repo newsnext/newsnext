@@ -66,7 +66,7 @@ export function FeedsSettings(): JSX.Element {
           <Match when={catalog.isError}>
             <div role="alert" class="space-y-2 px-2.5 py-4">
               <p class="text-sm text-destructive">{i18n.t("loadFeedsFailed")}</p>
-              <Button size="sm" variant="outline" disabled={catalog.isFetching} onClick={() => void catalog.refetch()}>
+              <Button size="sm" variant="secondary" disabled={catalog.isFetching} onClick={() => void catalog.refetch()}>
                 {i18n.t("retry")}
               </Button>
             </div>

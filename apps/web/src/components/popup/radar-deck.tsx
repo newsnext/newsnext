@@ -346,13 +346,13 @@ function RadarDeckContent(props: RadarDeckContentProps) {
           <div class={cn("flex items-center gap-3", props.suggestions.length > 1 ? "justify-between" : "justify-end", isDialog() ? "px-1" : "px-5")}>
             {props.suggestions.length > 1 && (
               <div class="flex shrink-0 items-center gap-1">
-                <Button variant="transparent" size="icon-fit" onClick={() => moveDeck(-1)} disabled={!canGoPrevious()} aria-label={i18n.t("previousRadarSuggestion")} title={i18n.t("previousRadarSuggestion")} class={cn(RADAR_DECK_NAV_BUTTON_CLASS_NAME, !canGoPrevious() && "opacity-20")}>
+                <Button variant="ghost" size="icon" onClick={() => moveDeck(-1)} disabled={!canGoPrevious()} aria-label={i18n.t("previousRadarSuggestion")} title={i18n.t("previousRadarSuggestion")} class={cn("size-auto gap-0 p-0 [&_svg:not([class*='size-'])]:size-[1.2em]", RADAR_DECK_NAV_BUTTON_CLASS_NAME, !canGoPrevious() && "opacity-20")}>
                   <PhArrowCircleLeft />
                 </Button>
                 <span class="min-w-8 text-center text-xs tabular-nums text-muted-foreground" aria-live="polite">
                   {`${activeIndex() + 1}/${props.suggestions.length}`}
                 </span>
-                <Button variant="transparent" size="icon-fit" onClick={() => moveDeck(1)} disabled={!canGoNext()} aria-label={i18n.t("nextRadarSuggestion")} title={i18n.t("nextRadarSuggestion")} class={cn(RADAR_DECK_NAV_BUTTON_CLASS_NAME, "rotate-180", !canGoNext() && "opacity-20")}>
+                <Button variant="ghost" size="icon" onClick={() => moveDeck(1)} disabled={!canGoNext()} aria-label={i18n.t("nextRadarSuggestion")} title={i18n.t("nextRadarSuggestion")} class={cn("size-auto gap-0 p-0 [&_svg:not([class*='size-'])]:size-[1.2em]", RADAR_DECK_NAV_BUTTON_CLASS_NAME, "rotate-180", !canGoNext() && "opacity-20")}>
                   <PhArrowCircleLeft />
                 </Button>
               </div>

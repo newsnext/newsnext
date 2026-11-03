@@ -30,7 +30,7 @@ export function WebAccessSettingsSection() {
               <div class="space-y-3">
                 <p role="alert" class="text-sm text-destructive">{i18n.t("loadWebAccessFailed")}</p>
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   onClick={() => {
                     void settings.refetch()
                   }}
@@ -194,9 +194,9 @@ function CopyAddress(props: {
     <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
       <Button
         type="button"
-        variant="link"
-        size="icon-fit"
-        class="max-w-full justify-start text-left font-normal whitespace-normal break-all"
+        variant="ghost"
+        size="icon"
+        class="text-primary underline-offset-4 enabled:hover:underline size-auto p-0 max-w-full justify-start text-left font-normal whitespace-normal break-all"
         title={i18n.t("copyWebAddress")}
         aria-label={`${i18n.t("copyWebAddress")}: ${props.address}`}
         onClick={() => {
@@ -281,7 +281,7 @@ function WebPortSettings(props: {
           />
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             disabled={!canApply()}
             onClick={() => {
               void apply()

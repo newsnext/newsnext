@@ -3,11 +3,8 @@ import { cn } from "@newsnext/ui/lib/utils"
 import { createEffect, omit } from "solid-js"
 import { tv } from "tailwind-variants"
 
-const pillGroupStyle = tv({
-  base: "island-pill relative isolate flex w-fit items-center gap-1 p-1 text-xs leading-[18px] text-inherit",
-})
 const pillIndicatorStyle = tv({
-  base: "pointer-events-none absolute -z-10 rounded-full bg-primary shadow-md will-change-transform data-[ready]:duration-300 data-[ready]:ease-out motion-reduce:transition-none",
+  base: "primary-surface pointer-events-none absolute -z-10 rounded-full bg-primary will-change-transform data-[ready]:duration-300 data-[ready]:ease-out motion-reduce:transition-none",
   variants: {
     orientation: { vertical: "inset-x-1 top-0 data-[ready]:transition-[transform,height]", horizontal: "inset-y-1 left-0 data-[ready]:transition-[transform,width]" },
   },
@@ -21,7 +18,7 @@ export function PillGroup(props: ComponentProps<"div"> & {
 }): JSX.Element {
   const rest = omit(props, "children", "class", "indicator")
   return (
-    <div data-slot="pill-group" class={pillGroupStyle({ class: cn(props.class) })} {...rest}>
+    <div data-slot="pill-group" class={cn("island-pill relative isolate flex w-fit items-center gap-1 p-1 text-xs leading-[18px] text-inherit", props.class)} {...rest}>
       {(props.indicator ?? true) && <PillGroupIndicator />}
       {props.children}
     </div>

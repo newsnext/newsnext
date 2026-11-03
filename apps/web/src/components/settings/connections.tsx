@@ -28,7 +28,7 @@ export function ConnectionsSettings(props: {
         <ConfigSection title={i18n.t("backendAddress")}>
           <div class="flex flex-wrap items-center justify-between gap-3">
             <p class="min-w-0 break-all text-sm text-muted-foreground">{getDaemonBackend()}</p>
-            <Button variant="outline" onClick={selectDaemonBackend}>{i18n.t("backendSwitch")}</Button>
+            <Button variant="secondary" onClick={selectDaemonBackend}>{i18n.t("backendSwitch")}</Button>
           </div>
         </ConfigSection>
       )}
@@ -40,7 +40,7 @@ export function ConnectionsSettings(props: {
             ? (
                 <div class="space-y-3">
                   <p role="alert" class="text-sm text-muted-foreground">{i18n.t("loadConnectionsFailed")}</p>
-                  <Button variant="outline" onClick={() => void connection.refetch()}>{i18n.t("retry")}</Button>
+                  <Button variant="secondary" onClick={() => void connection.refetch()}>{i18n.t("retry")}</Button>
                 </div>
               )
             : (

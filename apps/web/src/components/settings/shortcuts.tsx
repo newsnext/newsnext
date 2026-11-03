@@ -115,8 +115,8 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
         <Button
           type="button"
           variant="ghost"
-          size="lg"
-          class={cn("island-pill w-28 max-w-full", props.isRecording && "border-theme-400 ring-2 ring-theme-400/40")}
+          size="default"
+          class={cn("island-pill h-10 w-28 max-w-full px-4", props.isRecording && "border-theme-400 ring-2 ring-theme-400/40")}
           aria-label={props.isRecording
             ? i18n.t("recordShortcut", { label: props.label })
             : i18n.t("changeShortcut", { hotkey: displayHotkey(), label: props.label })}
@@ -127,7 +127,7 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
             {displayHotkey()}
           </kbd>
         </Button>
-        <Button type="button" variant="ghost" size="icon-lg" class="island-pill" disabled={props.isDefault} aria-label={i18n.t("resetShortcut", { label: props.label })} title={i18n.t("resetShortcut", { label: props.label })} onClick={props.onReset}>
+        <Button type="button" variant="ghost" size="icon" class="size-10 island-pill" disabled={props.isDefault} aria-label={i18n.t("resetShortcut", { label: props.label })} title={i18n.t("resetShortcut", { label: props.label })} onClick={props.onReset}>
           <PhArrowCounterClockwise />
         </Button>
       </div>

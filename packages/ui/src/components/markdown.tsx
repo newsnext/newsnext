@@ -4,7 +4,6 @@ import { dynamic } from "@solidjs/web"
 import { decodeHTML } from "entities"
 import { marked } from "marked"
 import { createMemo, For, untrack } from "solid-js"
-import { tv } from "tailwind-variants"
 import { cn } from "../lib/utils"
 import { ProxiedImage } from "./proxied-image"
 
@@ -83,8 +82,8 @@ function MarkdownToken(props: {
     default: return "text" in token ? String(token.text) : null
   }
 }
-const styles = tv({ base: "wrap-break-word [&_p]:mb-4 [&_p:last-child]:mb-0 [&_a]:underline [&_a]:underline-offset-3 [&_a:focus-visible]:rounded-sm [&_a:focus-visible]:ring-2 [&_a:focus-visible]:ring-theme-400 [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-6 [&_ol]:pl-6 [&_li]:my-1 [&_blockquote]:border-l-2 [&_blockquote]:pl-4 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_code]:font-mono [&_table]:block [&_table]:overflow-x-auto [&_th]:border [&_th]:p-2 [&_td]:border [&_td]:p-2 [&_img]:max-w-full [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_h1]:my-4 [&_h2]:my-4 [&_h3]:my-3" })
+
 export function Markdown(props: MarkdownProps) {
   const tokens = createMemo(() => marked.lexer(props.markdown, { gfm: true }))
-  return <div class={styles({ class: cn(props.class) })}><TokenList tokens={tokens()} /></div>
+  return <div class={cn("wrap-break-word [&_p]:mb-4 [&_p:last-child]:mb-0 [&_a]:underline [&_a]:underline-offset-3 [&_a:focus-visible]:rounded-sm [&_a:focus-visible]:ring-2 [&_a:focus-visible]:ring-theme-400 [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-6 [&_ol]:pl-6 [&_li]:my-1 [&_blockquote]:border-l-2 [&_blockquote]:pl-4 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_code]:font-mono [&_table]:block [&_table]:overflow-x-auto [&_th]:border [&_th]:p-2 [&_td]:border [&_td]:p-2 [&_img]:max-w-full [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_h1]:my-4 [&_h2]:my-4 [&_h3]:my-3", props.class)}><TokenList tokens={tokens()} /></div>
 }

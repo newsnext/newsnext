@@ -299,8 +299,9 @@ Run commands from this checkout.
   handlers respect `defaultPrevented`; opening a select beneath a stationary
   pointer must not commit the newly exposed option.
 - Build NewsNext controls in `packages/ui` on the local accessible primitives.
-  Use `tailwind-variants` for shared styles, slots, sizes and visual variants;
-  compose class overrides through the Solid-aware `cn` helper. Position floating
+  Use `tailwind-variants` for slots, sizes and visual variants. Compose static
+  classes and overrides through the Solid-aware `cn` helper; do not wrap static
+  classes in base-only recipes or create recipes inside JSX. Position floating
   controls on their primitive root (`placement`, `gutter`, `shift`). Keep native
   inputs, labels, keyboard operation, focus restoration and disabled semantics.
 - Use `dynamic()` factories from `@solidjs/web`, created once per component
@@ -392,6 +393,17 @@ Run commands from this checkout.
 - Web development tooling uses `@newsnext/daemon/development`; do not import daemon implementation files through relative paths.
 - `bun run build` builds the application and landing website. `build:app` builds SDK, Web, daemon, CLI and extension; native installers remain explicit via `build:desktop`.
 - `bun run verify` runs repository lint, type checks and tests. Root tests discover apps and packages automatically; CLI and daemon use their own test configurations.
+- Component previews use the existing Web development server at
+  `http://127.0.0.1:3012/playground.html`. The standalone Solid entry in
+  `apps/web/src/playground` owns the fixture list and local preview state; it does not
+  initialize the daemon connection or persist preview edits. Keep it outside
+  production build inputs and reuse real controls and LiveCard presentation.
+  Register previews in `fixtures.tsx`; keep examples in the adjacent focused
+  modules. Show meaningful states side by side with labels, including open,
+  selected, disabled, empty, validation, loading and failure states; inspecting a
+  state must not require interacting with another example. Keep each example's
+  state independent. Open floating surfaces use isolated preview frames that
+  follow the page theme. Card edits and failure simulations use local callbacks.
 
 ## Current data formats
 

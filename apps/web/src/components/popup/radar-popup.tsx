@@ -31,11 +31,11 @@ function RadarPopupHeader(props: RadarPopupHeaderProps): JSX.Element {
         <span class="truncate">{statusLabel()}</span>
       </div>
       <div class="flex min-w-0 items-center gap-1">
-        <Button variant="transparent" size="sm" class="min-w-0 max-w-40 text-xs text-muted-foreground" title={browserLabel()} onClick={() => void openSettings("connections")}><span class="truncate">{browserLabel()}</span></Button>
-        <Button variant="transparent" size="icon-sm" onClick={() => void openAppTab()} aria-label={i18n.t("openNewsNext")} title={i18n.t("openNewsNext")} class="island-pill text-primary">
+        <Button variant="ghost" size="sm" class="min-w-0 max-w-40 text-xs text-muted-foreground" title={browserLabel()} onClick={() => void openSettings("connections")}><span class="truncate">{browserLabel()}</span></Button>
+        <Button variant="ghost" size="icon" onClick={() => void openAppTab()} aria-label={i18n.t("openNewsNext")} title={i18n.t("openNewsNext")} class="size-8 island-pill text-primary">
           <PhHouse class="size-5" />
         </Button>
-        <Button variant="transparent" size="icon-sm" onClick={() => void openSettings()} aria-label={i18n.t("openOptions")} title={i18n.t("openOptions")} class="island-pill text-muted-foreground hover:text-foreground">
+        <Button variant="ghost" size="icon" onClick={() => void openSettings()} aria-label={i18n.t("openOptions")} title={i18n.t("openOptions")} class="size-8 island-pill text-muted-foreground hover:text-foreground">
           <PhGear class="size-5" />
         </Button>
       </div>

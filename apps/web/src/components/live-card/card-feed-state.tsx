@@ -1,6 +1,7 @@
 import type { JSX } from "@solidjs/web"
 import { Button } from "@newsnext/ui/components/button"
 import { useProxiedImage } from "@newsnext/ui/hooks/use-proxied-image"
+import { createMemo } from "solid-js"
 import { FeedIcon } from "@/components/card-shell/feed-icon"
 import { useI18n } from "@/hooks/use-i18n"
 import { createCardPresentation } from "@/lib/card-presentation"
@@ -16,11 +17,11 @@ interface FeedActionStateProps {
 }
 function FeedActionState(props: FeedActionStateProps) {
   const identity = useLiveCardIdentity()
-  const presentation = createCardPresentation({ card: identity })
+  const presentation = createMemo(() => createCardPresentation({ card: identity }))
   return (
     <div class="flex h-full min-h-56 items-center justify-center px-4 text-center">
-      <Button type="button" disabled={props.disabled} variant="outline" tone="theme" onClick={props.onClick} class="h-10 gap-2 bg-background/50 px-4 font-semibold shadow-sm backdrop-blur" aria-label={props.title} title={props.title}>
-        <FeedIcon badge={presentation.header.badge} icon={presentation.header.icon} title={presentation.header.name} />
+      <Button type="button" disabled={props.disabled} variant="secondary" onClick={props.onClick} class="h-10 gap-2 bg-background/50 px-4 font-semibold shadow-sm backdrop-blur" aria-label={props.title} title={props.title}>
+        <FeedIcon badge={presentation().header.badge} icon={presentation().header.icon} title={presentation().header.name} />
         {props.label}
       </Button>
     </div>

@@ -18,6 +18,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { CardHeader } from "@/components/card-shell/card-header"
 import { ParamField } from "@/components/card-shell/settings/param-field"
 import { ParameterSettings } from "@/components/card-shell/settings/parameter-settings"
+import { FeedErrorState } from "@/components/live-card/card-feed-state"
 import { FeedMarkScaleProvider } from "@/components/live-card/feed-mark-scale"
 import { LiveCardIdentityContext } from "@/components/live-card/live-card-identity-context"
 import { NewsItemAnnotation } from "@/components/live-card/news-item-annotation"
@@ -62,6 +63,24 @@ function Context(props: {
   )
 }
 describe("solid presentation contracts", () => {
+  it("updates the recovery icon identity when the card title changes", async () => {
+    const [title, setTitle] = createSignal("First collection")
+    const root = mount(() => (
+      <Context>
+        <LiveCardIdentityContext value={{ get title() {
+          return [title()]
+        }, color: "blue" }}
+        >
+          <FeedErrorState onRefresh={() => {}} />
+        </LiveCardIdentityContext>
+      </Context>
+    ))
+    await settle()
+    expect(root.querySelector("svg[aria-label]")?.getAttribute("aria-label")).toContain("First collection")
+    setTitle("Second collection")
+    await settle()
+    expect(root.querySelector("svg[aria-label]")?.getAttribute("aria-label")).toContain("Second collection")
+  })
   it("retains the focused settings tab while its translated label changes", async () => {
     const [locale, setLocale] = createSignal<Locale>("en")
     mount(() => (

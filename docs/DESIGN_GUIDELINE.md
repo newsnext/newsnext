@@ -304,9 +304,10 @@ LiveCards are the primary surface.
   browsers. New connections do not replace the current browser. Disconnect uses
   the earliest remaining connected browser. Changes apply to every card; cards
   have no takeover or browser ownership.
-- Buttons default to app primary; inside source cards use `tone="theme"`
-  (filled + outline). No color-context variant names. Theme outlines:
-  transparent at rest, tinted on hover/focus.
+- Default buttons use the app theme as their background with white text; inside
+  source cards use `tone="theme"` to follow the source color. Secondary buttons
+  stay neutral. Both share a top highlight, without resting outlines or
+  color-context variant names.
 - Header island expands to 270×110 board-color panel; only control is the
   six-column theme palette, 232×72 grid centered (19px clearance/side).
   Collapsed: active board SVG icon via `currentColor` (no legacy logo).
@@ -557,8 +558,8 @@ Search, Settings, or single-column — all share the modal foundation.
   theme checkmark for selection, subtle neutral wash for focus. Size to content.
 - Destructive = shared inline two-step confirm, never another modal. Idle:
   never `destructive` variant/text/background — red is the default theme, so
-  resting red competes with accents. Neutral first; armed = destructive outline
-  + restrained bg + concise label + confirmation icon (never color/text alone).
+  resting red competes with accents. Neutral first; armed = destructive text
+  + restrained fill + concise label + confirmation icon (never color/text alone).
   Second activation executes; focus-away cancels. Constrained header variant:
   icon-only idle → compact labeled button armed, 150ms reveal, 3s reset.
 
@@ -611,10 +612,10 @@ Search, Settings, or single-column — all share the modal foundation.
   thumb (light theme shade), legible on neutral surface. 32px ordinary buttons,
   adjacent same height/size; text-only tertiary = `ghost` (never card-action
   composition). Removals grouped with their buttons, neutral until armed (only
-  armed uses destructive outline); never detached text. Theme-colored buttons:
-  white text both modes. Related controls in columns when width permits; labels/
-  values/recovery adjacent to control. No helper text when label + control
-  suffice.
+  armed uses destructive fill/text); never detached text. Theme-colored buttons
+  use white text on a theme-colored background. Related controls in columns when
+  width permits; labels/values/recovery adjacent to control. No helper text when
+  label + control suffice.
 - `ConfigSection` for panel headings + vertical fields (shared 8px rhythm);
   semantic variants share weight/inset/placement/spacing, differ in HTML only.
   Default subtle `2xl` Card + inset; `surface={false}` for nested/specialized
@@ -704,13 +705,45 @@ Search, Settings, or single-column — all share the modal foundation.
 
 ## Shared controls
 
-- Shared Button variants = reusable hierarchy only. Contextual treatments
-  compose (`CardHeaderActionButton`, `island-pill` on transparent Button).
-  Never re-add `quiet`/`island`/business-context variant names. Disabled keeps
+- The development Playground page groups previews into Basics, Patterns and
+  LiveCards. Use real shared controls and local sample data, with one registration
+  per preview. Global appearance controls affect the whole page, including portals;
+  Reset preview remounts only the active example. The sidebar searches preview
+  names and descriptions. Cover shared control variants and composed reading,
+  settings and card-editing flows, including disabled, empty and recovery states.
+  State labels use the same 12px muted heading above a shared preview surface
+  (16px radius/inset, faint neutral border). Group headings stay separate. Preview
+  frames share that surface and stay transparent, without page gradients or grids;
+  the showcased component keeps its own backdrop and surface treatments.
+- The Island pills preview isolates `island-pill` resting, hover and focus
+  treatments, alongside board selections, search and user controls, the live
+  clock, title states and full/narrow header compositions. Keep open menus in
+  isolated frames and sample interactions local. Global theme controls also
+  update title icons and framed examples.
+- Shared Button variants = `default`, `secondary`, `ghost`; sizes = `xs`, `sm`,
+  `default`, `icon`. Contextual treatments compose (`CardHeaderActionButton`,
+  `island-pill` on ghost Button). Link appearance, destructive confirmation and
+  special icon dimensions stay with their owning components. Never re-add
+  business-context variant names or aliases. Disabled keeps
   variant colors + not-allowed cursor, suppresses hover/active, never opacity.
+- Buttons and text fields have no resting outline or surrounding inset rim.
+  Filled buttons use a glass surface without an outer shadow, plus a small press
+  compression. Default uses a theme-colored background with white text and a
+  stronger top light (65% white in light appearance, 38% in dark), a short inner
+  glow and a 22% top wash fading to transparent. Secondary preserves its quiet
+  neutral surface: 10%-3% white wash and a single top light (45% white in light
+  appearance, 14% in dark). Strengthening default must not alter secondary.
+  Do not replace the default background with a faint tint or add a surrounding rim.
+  Fields keep a neutral 5% foreground wash without inner shadows or gloss.
+  Select triggers and input groups share that field treatment; inline editors
+  remain transparent. Buttons use 2px focus/validation rings; fields retain 3px.
+- Checkbox and Switch hit-area expansion belongs to the interactive Control;
+  root decorations must not intercept pointer input.
 - Segmented radio groups speak board-nav-pill language: 4px gaps in shared
   island surface, muted inactive labels (contrast on hover only, no scale/bg),
-  theme active pill, theme focus ring. Active pill moves
+  theme active pill, theme focus ring. The active pill reuses the default Button's
+  `primary-surface` top highlight and inner glow, without an outer shadow.
+  Active pill moves
   via shared-layout spring of Board Nav; isolated layout identity per group.
   `PillGroup`/`pillGroupItemClassName`/`PillGroupIndicator` own
   container/item/background; semantics stay in owners. Theme selector is a
@@ -720,17 +753,16 @@ Search, Settings, or single-column — all share the modal foundation.
 ## Dynamic Islands
 
 - Compact centered controls expanding in place for one focused interaction.
-  Shared component owns translucent semantic bg + restrained `theme-400` wash,
-  top light, appearance-aware shadow, clipping, spring size/radius. Light
-  collapsed: 88% white + 3% wash + neutral contact shadow (theme-strengthened
-  on hover). Light expanded: 76% bg + 4% wash, same material calmer, broader
-  elevation. Shadow in CSS (200ms ease-out hover/state; Motion owns size/
-  radius); reduced motion off. Dark: 5% collapsed / 7% expanded wash, neutral
-  deep resting shadow. Real light/dark surfaces, never forced dark colors.
-  Subtle vertical top light + separate contact/ambient shadows; no inset
-  shadows (border-like rim), uniform borders, noise, directional refraction, or
-  animated specular. Expanded keeps blur translucency + faint theme identity +
-  broad top light, neutral ambient shadow, no caller washes. Collapsed = round
+  Shared component owns the same translucent glass in both forms: 82% semantic
+  background + 4% theme wash in light appearance, 78% + 5% in dark, with a short
+  vertical highlight and one inset top light (65% white light / 24% dark).
+  Use 32px backdrop blur in both forms. Collapsed has a neutral contact shadow;
+  expanded adds a wider ambient shadow. Hover strengthens only neutral contact
+  shading. Shadow in CSS (200ms ease-out hover/state; Motion owns size/radius);
+  reduced motion off. Real light/dark surfaces, never forced dark colors.
+  Keep the top light directional, without a surrounding rim, uniform borders,
+  noise, directional refraction or animated specular. Expanded keeps the same
+  material and faint theme identity, without caller washes. Collapsed = round
   pill; expanded = progressive squircle (`corner-shape` → `clip-path: shape()`
   → `border-radius`). Animated island shadow on unclipped Motion shell,
   squircle on inner surface (fallback clipping never cuts elevation). Static

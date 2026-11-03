@@ -47,7 +47,7 @@ export function ParamField(props: {
                           type="button"
                           aria-pressed={selectedValues().includes(option.value) ? "true" : "false"}
                           size="xs"
-                          variant={selectedValues().includes(option.value) ? "default" : "outline"}
+                          variant={selectedValues().includes(option.value) ? "default" : "secondary"}
                           tone="theme"
                           class="h-6"
                           onClick={(event) => {

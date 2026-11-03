@@ -28,8 +28,7 @@ export function CardSettingsSection(props: CardSettingsSectionProps): JSX.Elemen
               <div class="ml-auto flex flex-wrap gap-1.5">
                 <Button
                   type="button"
-                  variant="outline"
-                  tone="theme"
+                  variant="secondary"
                   size="sm"
                   class="h-6 px-2"
                   disabled={action.isPending}
@@ -40,7 +39,7 @@ export function CardSettingsSection(props: CardSettingsSectionProps): JSX.Elemen
                 >
                   {i18n.t("cancel")}
                 </Button>
-                {props.onReset && <Button type="button" variant="outline" tone="theme" size="sm" class="h-6 px-2" disabled={action.isPending} onClick={() => void action.run(props.onReset!)}>{i18n.t("reset")}</Button>}
+                {props.onReset && <Button type="button" variant="secondary" size="sm" class="h-6 px-2" disabled={action.isPending} onClick={() => void action.run(props.onReset!)}>{i18n.t("reset")}</Button>}
                 <Button type="button" tone="theme" size="sm" class="h-6 px-2" disabled={action.isPending || !props.dirty || !(props.valid ?? true)} onClick={() => void action.run(props.onSave)}>{i18n.t("save")}</Button>
               </div>
             )

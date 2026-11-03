@@ -47,7 +47,7 @@ export function EditableImage(props: {
               {!props.src
                 ? <Text text="" />
                 : (
-                    <Button type="button" variant="transparent" size="icon-xs" class={cn("ml-auto size-5 shrink-0 overflow-hidden bg-background/40 p-0", props.rounded ?? false ? "rounded-full" : "rounded-md")} title={props.src} onClick={() => window.open(props.src, "_blank")}>
+                    <Button type="button" variant="ghost" size="icon" class={cn("size-6 [&_svg:not([class*='size-'])]:size-3", "ml-auto size-5 shrink-0 overflow-hidden bg-background/40 p-0", props.rounded ?? false ? "rounded-full" : "rounded-md")} title={props.src} onClick={() => window.open(props.src, "_blank")}>
                       <ProxiedImage class="size-full object-cover" src={props.src} alt={props.alt} />
                     </Button>
                   )}

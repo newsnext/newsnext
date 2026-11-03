@@ -159,7 +159,7 @@ export function DataTransferSettings(props: {
           <Button type="button" size="sm" disabled={!hasSelection()} onClick={handleExport}>
             {i18n.t("exportSelected")}
           </Button>
-          <Button type="button" variant="outline" size="sm" disabled={!hasSelection()} onClick={() => fileInputRef.current?.click()}>
+          <Button type="button" variant="secondary" size="sm" disabled={!hasSelection()} onClick={() => fileInputRef.current?.click()}>
             {i18n.t("importSelected")}
           </Button>
           <input

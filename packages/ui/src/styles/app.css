@@ -24,6 +24,7 @@
   --border: color-mix(in oklab, var(--color-neutral-700) 20%, transparent);
   --input: color-mix(in oklab, var(--color-neutral-700) 15%, transparent);
   --ring: var(--color-theme-400);
+  --control-highlight: rgb(255 255 255 / 45%);
 }
 
 .dark {
@@ -41,6 +42,7 @@
   --border: color-mix(in oklab, var(--color-white) 10%, transparent);
   --input: color-mix(in oklab, var(--color-white) 15%, transparent);
   --ring: var(--color-theme-400);
+  --control-highlight: rgb(255 255 255 / 14%);
 }
 
 @theme inline {

@@ -3,7 +3,6 @@ import type { VirtualItem, VirtualizerOptions } from "@tanstack/virtual-core"
 import type { Accessor } from "solid-js"
 import { elementScroll, observeElementOffset, observeElementRect, Virtualizer } from "@tanstack/virtual-core"
 import { createEffect, createMemo, createSignal, For, onSettled, untrack } from "solid-js"
-import { tv } from "tailwind-variants"
 import { cn } from "../lib/utils"
 
 export interface VirtualListProps<T> {
@@ -20,8 +19,7 @@ interface Entry<T> {
   item: T
   index: number
 }
-const listStyle = tv({ base: "relative w-full" })
-const rowStyle = tv({ base: "absolute top-0 left-0 w-full" })
+
 function VirtualRow<T>(props: {
   row: VirtualItem
   list: VirtualListProps<T>
@@ -44,7 +42,7 @@ function VirtualRow<T>(props: {
         element = node
       }}
       data-index={index()}
-      class={rowStyle({ class: props.list.itemClassName })}
+      class={cn("absolute top-0 left-0 w-full", props.list.itemClassName)}
       style={{ transform: `translateY(${props.row.start}px)` }}
     >
       {props.list.renderItem(item, index)}
@@ -87,5 +85,5 @@ export function VirtualList<T>(props: VirtualListProps<T>) {
     setHeight(virtualizer.getTotalSize())
   })
   onSettled(() => virtualizer._didMount())
-  return <div class={listStyle({ class: cn(props.class) })} style={{ height: `${height()}px` }}><For each={visibleRows()} keyed={row => row.key}>{row => <VirtualRow row={row()} list={props} entries={entries} virtualizer={virtualizer} />}</For></div>
+  return <div class={cn("relative w-full", props.class)} style={{ height: `${height()}px` }}><For each={visibleRows()} keyed={row => row.key}>{row => <VirtualRow row={row()} list={props} entries={entries} virtualizer={virtualizer} />}</For></div>
 }

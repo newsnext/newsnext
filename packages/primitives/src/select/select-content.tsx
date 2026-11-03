@@ -18,6 +18,7 @@ import {
   createSignal,
   omit,
   Show,
+  untrack,
 } from "solid-js"
 import {
   DismissableLayer,
@@ -118,14 +119,15 @@ export function SelectContent<T extends ValidComponent = "div">(
     enabled: () => context.contentPresent() && context.preventScroll(),
   })
 
-  const onFinalFocus = (e: Event) => {
+  // Read the current callback and trigger once when closing, including effect cleanup.
+  const onFinalFocus = (e: Event) => untrack(() => {
     props.onCloseAutoFocus?.(e)
 
     if (!e.defaultPrevented) {
       context.triggerRef()?.focus({ preventScroll: true })
       e.preventDefault()
     }
-  }
+  })
 
   createFocusTrap({
     element: ref,

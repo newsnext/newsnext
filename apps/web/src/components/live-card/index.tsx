@@ -115,7 +115,7 @@ function LiveCardContent(props: LiveCardProps) {
           feedErrorMessage={renderModel.feedErrorMessage}
           feedLoginUrl={renderModel.feedLoginUrl}
           feedRecovery={renderModel.isBrowserUnavailable
-            ? <Button variant="outline" size="sm" onClick={() => void openSettings("connections")}>{i18n.t("openOptions")}</Button>
+            ? <Button variant="secondary" size="sm" onClick={() => void openSettings("connections")}>{i18n.t("openOptions")}</Button>
             : undefined}
           onRefresh={() => void renderModel.refetch()}
           onFlip={handleFlip}

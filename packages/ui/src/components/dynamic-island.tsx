@@ -4,19 +4,12 @@ import type { SquircleFallback, SquircleRendering } from "../lib/squircle"
 import { spring } from "motion"
 import { animate } from "motion/mini"
 import { createEffect, createMemo, createSignal, For, onSettled } from "solid-js"
-import { tv } from "tailwind-variants"
 import { useClickAway } from "../hooks/use-click-away"
 import { animateElement, finishOnReducedMotion, prefersReducedMotion } from "../lib/animate"
 import { getSquircleRendering, resolveSquircleRendering, resolveSquircleStyle } from "../lib/squircle"
 import { cn } from "../lib/utils"
 import "./dynamic-island.css"
 
-const islandOverlayStyle = tv({
-  base: "pointer-events-none fixed inset-x-0 top-(--top) z-9999",
-})
-const islandSurfaceStyle = tv({
-  base: "dynamic-island-surface absolute inset-0 overflow-hidden rounded-[inherit] text-foreground",
-})
 const unit = (value: number | string) => typeof value === "number" ? `${value}px` : value
 export interface DynamicIslandProps {
   class?: string
@@ -41,7 +34,7 @@ export interface DynamicIslandProps {
     close: () => void
   }) => JSX.Element
 }
-const shell = tv({ base: "dynamic-island-shell relative transform-gpu focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background" })
+
 const shapeSpring = { type: spring, stiffness: 420, damping: 34, mass: 0.82 } as const
 interface IslandPanelState { small: boolean, animate: boolean }
 function IslandPanel(props: { active: boolean, animate: boolean, panelRef: (node: HTMLDivElement) => void, onExit: () => void, children?: JSX.Element }) {
@@ -203,7 +196,7 @@ export function DynamicIsland(props: DynamicIslandProps) {
       ref={(node) => {
         wrapper = node
       }}
-      class={islandOverlayStyle({ class: cn(props.wrapperClassName) })}
+      class={cn("pointer-events-none fixed inset-x-0 top-(--top) z-9999", props.wrapperClassName)}
       style={{ "--top": unit(props.top ?? 10) }}
     >
       {expanded() && props.blockOutsideInteraction !== false && <div class="pointer-events-auto fixed inset-0" onClick={close} />}
@@ -216,7 +209,7 @@ export function DynamicIsland(props: DynamicIslandProps) {
           role={expanded() ? undefined : "button"}
           tabindex={expanded() ? undefined : 0}
           aria-expanded={expanded() ? undefined : "false"}
-          class={shell()}
+          class="dynamic-island-shell relative transform-gpu focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           style={{ "corner-shape": expanded() ? shape()["corner-shape"] : undefined } as import("../lib/squircle").SquircleStyle}
           onPointerDown={() => press(true)}
           onPointerUp={() => press(false)}
@@ -240,7 +233,7 @@ export function DynamicIsland(props: DynamicIslandProps) {
             }}
             data-state={expanded() ? "large" : "small"}
             style={expanded() ? { "clip-path": shape()["clip-path"], "corner-shape": shape()["corner-shape"] } as import("../lib/squircle").SquircleStyle : undefined}
-            class={islandSurfaceStyle({ class: cn(props.class, expanded() ? props.largeClassName : ["select-none", props.smallClassName]) })}
+            class={cn("dynamic-island-surface absolute inset-0 overflow-hidden rounded-[inherit] text-foreground", props.class, expanded() ? props.largeClassName : ["select-none", props.smallClassName])}
           >
             <For each={panels()}>
               {entry => (

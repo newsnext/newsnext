@@ -6,10 +6,8 @@ import { ThemeIcon } from "@newsnext/ui/components/theme-icon"
 import { cn } from "@newsnext/ui/lib/utils"
 import { animate, spring } from "motion"
 import { createEffect, createSignal, onSettled } from "solid-js"
-import { tv } from "tailwind-variants"
 import { finishOnReducedMotion, prefersReducedMotion } from "../lib/animate"
 
-const themeOptionStyle = tv({ base: "text-theme-500 relative size-8 cursor-default self-center justify-self-center outline-none transition-transform hover:scale-110 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50" })
 export interface ThemeSelectorProps {
   value: Color
   onValueChange: (color: Color) => void
@@ -78,7 +76,7 @@ export function ThemeSelector(props: ThemeSelectorProps): JSX.Element {
         style={{ visibility: "hidden" }}
       />
       {COLORS.map(color => (
-        <RadioGroupItem data-slot="theme-selector-item" value={color} class={themeOptionStyle({ class: cn(color) })} title={color} aria-label={`${color} theme`}>
+        <RadioGroupItem data-slot="theme-selector-item" value={color} class={cn("text-theme-500 relative size-8 cursor-default self-center justify-self-center outline-none transition-transform hover:scale-110 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50", color)} title={color} aria-label={`${color} theme`}>
           <ThemeIcon class="size-full p-0.5" color={color} />
         </RadioGroupItem>
       ))}

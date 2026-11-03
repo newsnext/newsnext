@@ -105,7 +105,7 @@ export function LiveCardFront(props: LiveCardFrontProps) {
             message={feedStatusMessage()}
             action={props.items.length > 0 && (props.canRefresh ?? true)
               ? props.feedRecovery ?? (
-                <Button type="button" variant="outline" tone="theme" size="xs" onClick={props.feedLoginUrl ? () => openLoginUrl(props.feedLoginUrl!) : props.onRefresh}>
+                <Button type="button" variant="secondary" size="xs" onClick={props.feedLoginUrl ? () => openLoginUrl(props.feedLoginUrl!) : props.onRefresh}>
                   {props.feedLoginUrl ? i18n.t("logIn") : i18n.t("retry")}
                 </Button>
               )

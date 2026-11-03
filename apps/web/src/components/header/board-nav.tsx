@@ -159,7 +159,7 @@ export function BoardNav(props: BoardNavProps) {
                 <Button
                   data-board-tab=""
                   type="button"
-                  variant="transparent"
+                  variant="ghost"
                   size="sm"
                   onPointerEnter={event => event.currentTarget.toggleAttribute("data-editable", isEditable())}
                   onPointerLeave={event => event.currentTarget.removeAttribute("data-editable")}
@@ -193,7 +193,7 @@ export function BoardNav(props: BoardNavProps) {
           </For>
         </div>
         <DropdownMenu placement="bottom-end">
-          <DropdownMenuTrigger as={Button} type="button" variant="ghost" size="icon-sm" disabled={isImporting()} class="shrink-0 text-muted-foreground enabled:hover:bg-foreground/5" aria-label={i18n.t("createBoard")} title={i18n.t("createBoard")}>
+          <DropdownMenuTrigger as={Button} type="button" variant="ghost" size="icon" disabled={isImporting()} class="size-8 shrink-0 text-muted-foreground enabled:hover:bg-foreground/5" aria-label={i18n.t("createBoard")} title={i18n.t("createBoard")}>
             {isImporting() ? <PhCircleDashed class="animate-spin" /> : <PhPlusCircle />}
           </DropdownMenuTrigger>
           <DropdownMenuContent class="w-60">
