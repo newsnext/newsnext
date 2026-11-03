@@ -19,12 +19,14 @@ type peekBrowser struct {
 	address        string
 	addressDraft   string
 	addressEditing bool
+	addressFocus   bool
 	addressInvalid bool
 	failure        string
 	visible        bool
 	closing        bool
 	closeTimer     *time.Timer
 	reader         peekReader
+	metadata       peekMetadata
 }
 
 const peekCornerRadius = 24
@@ -118,6 +120,7 @@ func (a *desktopApp) openPeek(value string) error {
 		p.visible = false
 		p.stopCloseTimer()
 		p.reader.stop()
+		p.metadata.stop()
 		offResize()
 		if a.peek == p {
 			a.peek = nil
@@ -144,6 +147,7 @@ func (a *desktopApp) openPeek(value string) error {
 		}
 		p.failure = ""
 		p.reader.stop()
+		p.metadata.stop()
 		p.window.Invalidate()
 	})
 	page.SetWindowOpenHandler(func(request mygo.WindowOpenRequest) *mygo.WindowOptions {
@@ -159,19 +163,31 @@ func (a *desktopApp) openPeek(value string) error {
 		return nil
 	})
 	page.OnDidNavigate(func(address string) {
-		p.address = address
-		if !p.addressEditing {
-			p.addressDraft, p.addressInvalid = address, false
-		}
+		p.setAddress(address)
+		p.metadata.reset()
 		p.resetReader()
 		p.window.Invalidate()
 	})
 	page.OnDOMReady(func() {
 		p.reader.ready = true
+		p.loadMetadata()
 		p.applyReader()
 		p.window.Invalidate()
 	})
 	page.OnDidFinishLoad(func() { p.window.Invalidate() })
+	page.OnPageTitleUpdated(func(event *mygo.TitleEvent) {
+		if p.failure != "" {
+			return
+		}
+		if address := page.URL(); address != p.address {
+			if page.IsLoading() || !browserURL(address) {
+				return
+			}
+			p.setAddress(address)
+		}
+		p.metadata.title = peekTitle(event.Title)
+		p.window.Invalidate()
+	})
 	offTheme := mygo.Theme.OnUpdated(func() {
 		if p.visible && !p.closing && p.app.readerSites[p.reader.site] && p.reader.ready && p.failure == "" {
 			p.applyReader()
@@ -210,6 +226,7 @@ func (p *peekBrowser) close(event *mygo.CloseEvent) {
 	}
 	p.closing = true
 	p.reader.stop()
+	p.metadata.stop()
 	// Occluded windows may stop drawing before their exit finishes.
 	var timer *time.Timer
 	timer = time.AfterFunc(peekFadeDuration+100*time.Millisecond, func() {
@@ -225,14 +242,23 @@ func (p *peekBrowser) close(event *mygo.CloseEvent) {
 
 func (p *peekBrowser) load(address string) error {
 	p.address, p.failure = address, ""
-	p.addressDraft, p.addressEditing, p.addressInvalid = address, false, false
+	p.resetAddressEdit()
 	p.resetReader()
+	p.metadata.reset()
 	p.window.Invalidate()
 	return p.view.Page().LoadURL(address)
 }
 
+func (p *peekBrowser) setAddress(address string) {
+	p.address = address
+	if !p.addressEditing {
+		p.addressDraft, p.addressInvalid = address, false
+	}
+}
+
 func (p *peekBrowser) failed(message string) {
 	p.reader.stop()
+	p.metadata.reset()
 	p.failure = message
 	p.window.Invalidate()
 }

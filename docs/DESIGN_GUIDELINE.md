@@ -74,14 +74,18 @@ Tailwind utilities. Values here are normative; code comments point back here.
   with 24px outer and 16px inner corners. A compact toolbar sits inside the frame
   above the page: back, forward, reload, an editable address bar, Reader, open in
   browser and close. Use 30px circular icon buttons. The address bar fills the
-  remaining width, supports clicking to edit and Enter to navigate, and follows
-  navigation while preserving an active edit. Omitted URL schemes default to
-  HTTPS. While loading, reload shows a spinner; hover or keyboard focus reveals
+  remaining width and normally shows a 16px website icon, semibold hostname and
+  muted page title on one line. Truncate the title at the right edge and show
+  the full URL in its tooltip. Clicking switches to a complete URL editor with
+  its text selected; Enter navigates, while blur or Escape cancels the edit.
+  Native title updates preserve an active address edit. Missing icons use a
+  globe in the same reserved slot. Omitted URL schemes default to HTTPS. While
+  loading, reload shows a spinner; hover or keyboard focus reveals
   its reload icon. The close icon stays available. Reload retries the requested
   URL after a load failure; Open in browser uses that same navigation URL.
-  Escape or a click on the backdrop dismisses Peek; the Board stays mounted at
-  its current scroll. Website content uses an independent WebView rather than
-  an iframe.
+  Escape outside address editing or a click on the backdrop dismisses Peek;
+  the Board stays mounted at its current scroll. Website content uses an
+  independent WebView rather than an iframe.
   The opaque frame masks the rectangular native page's corners through the
   shared MyGo surface. All platforms use the same 150ms CSS `ease` whole-window
   fade, keeping the webpage's layout size fixed. Interrupted motion resumes

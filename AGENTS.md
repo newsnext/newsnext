@@ -71,9 +71,14 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
   backdrop, with no background blur. Frame the webpage with an 8px border in the
   dialog background color; its inset page has 16px corners. Keep the toolbar
   inside that frame: back, forward, reload, an editable address bar, Reader,
-  open in browser and close. Enter navigates to an HTTP/HTTPS address, adding
-  HTTPS when its scheme is omitted.
+  open in browser and close. The address display shows a 16px website icon,
+  emphasized hostname and muted, truncated page title. Click to edit and select
+  the complete URL; blur or Escape cancels editing, and Enter navigates to an
+  HTTP/HTTPS address, adding HTTPS when its scheme is omitted.
   Navigation updates the address without replacing an active edit.
+  Follow page titles through native events. Load favicon pixels once after DOM
+  readiness inside the untrusted page, with bounded size/time and cancellation
+  across navigation and close. Use a globe when the website icon is unavailable.
   Mirror the shared appearance preference to native chrome without persisting
   a second preference. Keep the native UI root transparent so the parent window
   stays visible behind the backdrop.

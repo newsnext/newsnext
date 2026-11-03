@@ -44,7 +44,11 @@ func (a *desktopApp) makeMenu() {
 	appItems = append(appItems, mygo.Separator(), item(locales.QuitMenu(), "CmdOrCtrl+Q", func() { a.quit(true) }))
 	closePeek := item(locales.PeekClose(), "Escape", func() {
 		if a.peek != nil {
-			a.peek.window.Close()
+			if a.peek.addressEditing {
+				a.peek.cancelAddressEdit()
+			} else {
+				a.peek.window.Close()
+			}
 		}
 	})
 	back := item(locales.PeekBack(), "CmdOrCtrl+[", func() {
