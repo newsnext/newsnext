@@ -1,13 +1,9 @@
 import type { MacOSConfig } from "mygo-cli"
+import { $ } from "bun"
 import { createHash } from "node:crypto"
 import { copyFile, mkdir, mkdtemp, open, rename, rm } from "node:fs/promises"
 import { basename, dirname, join } from "node:path"
 import { renderDmgArtwork } from "./dmg-artwork.ts"
-
-async function run(command: string[]): Promise<void> {
-  const child = Bun.spawn(command, { stdout: "inherit", stderr: "inherit" })
-  if (await child.exited !== 0) throw new Error(`DMG packaging failed: ${command[0]}`)
-}
 
 export async function customizeDmg(target: string, appName: string, macos: MacOSConfig = {}): Promise<void> {
   const artwork = await renderDmgArtwork()
@@ -18,18 +14,17 @@ export async function customizeDmg(target: string, appName: string, macos: MacOS
     const writable = join(work, "writable.dmg")
     const image = join(work, basename(target))
     const source = join(dirname(target), appName)
-    const measure = Bun.spawn(["du", "-Ask", source], { stdout: "pipe", stderr: "inherit" })
-    const kilobytes = Number.parseInt(await new Response(measure.stdout).text(), 10)
-    if (await measure.exited !== 0 || !Number.isSafeInteger(kilobytes)) throw new Error("Could not measure the App bundle")
-    await run(["hdiutil", "convert", new URL("../src/assets/dmg/layout.dmg", import.meta.url).pathname, "-format", "UDRW", "-o", writable])
+    const kilobytes = Number.parseInt(await $`du -Ask ${source}`.text(), 10)
+    if (!Number.isSafeInteger(kilobytes)) throw new Error("Could not measure the App bundle")
+    await $`hdiutil convert ${join(import.meta.dirname, "../src/assets/dmg/layout.dmg")} -format UDRW -o ${writable}`
     const size = Math.ceil((Bun.file(writable).size + kilobytes * 1024) / 1024 / 1024) + 8
-    await run(["hdiutil", "resize", "-size", `${size}m`, writable])
+    await $`hdiutil resize -size ${size}m ${writable}`
     await mkdir(mount)
-    await run(["hdiutil", "attach", "-readwrite", "-noverify", "-noautoopen", "-nobrowse", "-mountpoint", mount, writable])
+    await $`hdiutil attach -readwrite -noverify -noautoopen -nobrowse -mountpoint ${mount} ${writable}`
     attached = true
-    await run(["ditto", "--noclone", source, join(mount, appName)])
+    await $`ditto --noclone ${source} ${join(mount, appName)}`
     await copyFile(join(source, "Contents/Resources/AppIcon.icns"), join(mount, ".VolumeIcon.icns"))
-    await run(["tiffutil", "-cathidpicheck", join(artwork, "background.png"), join(artwork, "background@2x.png"), "-out", join(work, "background.tiff")])
+    await $`tiffutil -cathidpicheck ${join(artwork, "background.png")} ${join(artwork, "background@2x.png")} -out ${join(work, "background.tiff")}`
     // Finder's background alias refers to this file ID; keep it when replacing the pixels.
     const background = await open(join(mount, ".background.tiff"), "r+")
     try {
@@ -38,27 +33,25 @@ export async function customizeDmg(target: string, appName: string, macos: MacOS
     } finally {
       await background.close()
     }
-    await run(["codesign", "--verify", "--deep", "--strict", join(mount, appName)])
+    await $`codesign --verify --deep --strict ${join(mount, appName)}`
     await rm(join(mount, ".fseventsd"), { recursive: true, force: true })
-    await run(["hdiutil", "detach", mount])
+    await $`hdiutil detach ${mount}`
     attached = false
-    await run(["hdiutil", "convert", writable, "-format", "ULMO", "-o", image])
+    await $`hdiutil convert ${writable} -format ULMO -o ${image}`
     const identity = macos.signingIdentity
-    if (identity && identity !== "-") await run(["codesign", "--force", "--timestamp", "--sign", identity, image])
+    if (identity && identity !== "-") await $`codesign --force --timestamp --sign ${identity} ${image}`
     if (macos.notarize) {
       if (!identity || identity === "-") throw new Error("DMG notarization requires a Developer ID signing identity")
-      const args = ["xcrun", "notarytool", "submit", image, "--keychain-profile", macos.notarize.keychainProfile, "--wait", "--output-format", "json"]
-      if (macos.notarize.keychain) args.push("--keychain", macos.notarize.keychain)
-      const notary = Bun.spawn(args, { stdout: "pipe", stderr: "inherit" })
-      const result = await new Response(notary.stdout).text()
-      if (await notary.exited !== 0 || (JSON.parse(result) as { status: string }).status !== "Accepted")
+      const keychain = macos.notarize.keychain ? ["--keychain", macos.notarize.keychain] : []
+      const result = await $`xcrun notarytool submit ${image} --keychain-profile ${macos.notarize.keychainProfile} --wait --output-format json ${keychain}`.text()
+      if ((JSON.parse(result) as { status: string }).status !== "Accepted")
         throw new Error(`DMG notarization failed: ${result}`)
-      await run(["xcrun", "stapler", "staple", image])
+      await $`xcrun stapler staple ${image}`
     }
     await rename(image, target)
     console.log(`NewsNext installer: ${target}`)
   } finally {
-    if (attached) await run(["hdiutil", "detach", "-force", mount])
+    if (attached) await $`hdiutil detach -force ${mount}`
     await rm(work, { recursive: true, force: true })
   }
 }

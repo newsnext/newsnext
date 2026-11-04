@@ -1,3 +1,4 @@
+import { $ } from "bun"
 import { Buffer } from "node:buffer"
 import { mkdir } from "node:fs/promises"
 import { join, resolve } from "node:path"
@@ -17,7 +18,7 @@ const root = resolve(import.meta.dirname, "..")
 
 export async function renderDmgArtwork(): Promise<string> {
   const directory = join(root, ".generated/dmg")
-  const { default: palette } = await import(Bun.resolveSync("tailwindcss/colors", new URL("../../../packages/ui/", import.meta.url).pathname)) as {
+  const { default: palette } = await import(Bun.resolveSync("tailwindcss/colors", resolve(root, "../../packages/ui"))) as {
     default: Record<"red" | "neutral", Record<number, string>>
   }
   const accent = Bun.color(palette.red[400], "hex")
@@ -72,11 +73,10 @@ export async function renderDmgArtwork(): Promise<string> {
 async function renderPreview(directory: string): Promise<void> {
   if (process.platform !== "darwin") throw new Error("The DMG preview uses the macOS Applications folder icon")
   const folder = join(directory, "applications.png")
-  const converted = Bun.spawn(["sips", "-s", "format", "png", "/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/ApplicationsFolderIcon.icns", "--out", folder], { stdout: "ignore", stderr: "inherit" })
-  if (await converted.exited !== 0) throw new Error("Could not render the macOS Applications icon")
+  await $`sips -s format png /System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/ApplicationsFolderIcon.icns --out ${folder} > /dev/null`
   const { width, height, iconSize, textSize, app, applications } = dmgLayout
   const size = iconSize * 2
-  const brand = await sharp(new URL("../../../packages/ui/src/assets/brand/icon.svg", import.meta.url).pathname, { density: 144 }).resize(size, size).png().toBuffer()
+  const brand = await sharp(resolve(root, "../../packages/ui/src/assets/brand/icon.svg"), { density: 144 }).resize(size, size).png().toBuffer()
   const folderIcon = await sharp(folder).resize(size, size).png().toBuffer()
   const labelY = app.y + iconSize / 2 + 22
   const labels = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width * 2}" height="${height * 2}" viewBox="0 0 ${width} ${height}"><g fill="#303030" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="${textSize}" text-anchor="middle"><text x="${app.x}" y="${labelY}">NewsNext</text><text x="${applications.x}" y="${labelY}">Applications</text></g></svg>`)

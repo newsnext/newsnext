@@ -1,3 +1,4 @@
+import { $ } from "bun"
 import { join, resolve } from "node:path"
 import process from "node:process"
 import config from "../mygo.config.ts"
@@ -7,8 +8,7 @@ if (process.argv.length > 2) throw new Error("Desktop packaging accepts no argum
 const root = resolve(import.meta.dirname, "..")
 const { out, name, slug, version } = config
 if (!out || !name || !slug || !version) throw new Error("Desktop packaging requires explicit output, name, slug and version")
-const child = Bun.spawn(["mygo", "build"], { cwd: root, stdin: "inherit", stdout: "inherit", stderr: "inherit" })
-if (await child.exited !== 0) throw new Error("Desktop build failed")
+await $`mygo build`.cwd(root)
 
 if (process.platform === "darwin") {
   const architecture = process.arch === "x64" ? "amd64" : process.arch
