@@ -5,7 +5,7 @@ import { createMemo, createSignal } from "solid-js"
 import { currentBoard as storeCurrentBoard } from "@/store/board"
 import { useHeaderProgress } from "../use-header-progress"
 import { resolveTitleIslandFeature } from "./feature"
-import { useNotificationFeature, useThemeFeature, useTrashFeature } from "./features"
+import { useNotificationFeature, useThemeFeature } from "./features"
 import { TitleIslandProgress, TitleIslandProgressGlow } from "./progress"
 
 export interface TitleIslandProps {
@@ -15,16 +15,13 @@ export interface TitleIslandProps {
   width?: number
 }
 export function TitleIsland(props: TitleIslandProps) {
-  const [surface, setSurface] = createSignal<HTMLDivElement | null>(null)
   const progress = useHeaderProgress()
   const themeColor = createMemo(() => storeCurrentBoard()?.color ?? "red")
   const themeFeature = useThemeFeature()
   const notificationFeature = useNotificationFeature(() => props.notification, props.onDismissNotification)
-  const trashFeature = useTrashFeature(surface)
   const activeFeature = createMemo(() => resolveTitleIslandFeature([
     themeFeature.feature,
     notificationFeature(),
-    trashFeature(),
     ...props.additionalFeatures ?? [],
   ]))
   const [panelFeature] = createSignal<TitleIslandFeature | null>(previous => activeFeature() ?? previous ?? null)
@@ -37,8 +34,6 @@ export function TitleIsland(props: TitleIslandProps) {
         expanded={activeFeature() !== null}
         blockOutsideInteraction={activeFeature()?.blockOutsideInteraction ?? false}
         wrapperClassName="absolute inset-x-0"
-        surfaceRef={setSurface}
-        class={activeFeature()?.surfaceClassName}
         smallClassName="flex items-center gap-2 px-4"
         smallHeight={40}
         smallWidth={props.width ?? 150}

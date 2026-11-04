@@ -12,7 +12,6 @@ export interface TitleIslandFeature {
   id: string
   onDismiss?: () => void
   priority: number
-  surfaceClassName?: string
   width: number
 }
 export function resolveTitleIslandFeature(features: readonly (TitleIslandFeature | null | undefined)[]): TitleIslandFeature | null {

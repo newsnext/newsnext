@@ -26,7 +26,6 @@ export interface DynamicIslandProps {
   fallback?: SquircleFallback
   cornerRendering?: SquircleRendering
   wrapperClassName?: string
-  surfaceRef?: (element: HTMLDivElement) => void
   initialAnimation?: boolean
   onChange?: (isSmall: boolean) => void
   outerDecoration?: (isSmall: boolean) => JSX.Element
@@ -71,16 +70,11 @@ export function DynamicIsland(props: DynamicIslandProps) {
   let wrapper: HTMLDivElement | undefined, element: HTMLDivElement | undefined, panel: HTMLDivElement | undefined
   let focusPanel = false
   let restoreFocus = false
-  let surface: HTMLDivElement | undefined
   let shapeAnimation: AnimationPlaybackControls | undefined
   let pressAnimation: AnimationPlaybackControls | undefined
   const [panels, setPanels] = createSignal<IslandPanelState[]>((previous) => {
     const small = !expanded()
     return previous?.at(-1)?.small === small ? previous : [...(previous?.slice(-1) ?? []), { small, animate: Boolean(previous) }]
-  })
-  createEffect(() => props.surfaceRef, (ref) => {
-    if (surface)
-      ref?.(surface)
   })
   const close = () => {
     if (!expanded())
@@ -228,9 +222,6 @@ export function DynamicIsland(props: DynamicIslandProps) {
         >
           {props.outerDecoration?.(!expanded())}
           <div
-            ref={(element) => {
-              surface = element
-            }}
             data-state={expanded() ? "large" : "small"}
             style={expanded() ? { "clip-path": shape()["clip-path"], "corner-shape": shape()["corner-shape"] } as import("../lib/squircle").SquircleStyle : undefined}
             class={cn("dynamic-island-surface absolute inset-0 overflow-hidden rounded-[inherit] text-foreground", props.class, expanded() ? props.largeClassName : ["select-none", props.smallClassName])}

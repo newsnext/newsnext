@@ -339,12 +339,23 @@ LiveCards are the primary surface.
   six-column menu when editing, shared Select surface, circular hover/rings;
   never the board icon palette). LiveCards: no color editing (palette always
   from source).
-- Drag: island becomes enlarged red trash target; stronger tint + icon motion
-  on pointer-enter. Valid drop deletes card / removes widget from originating
-  board. Drag end restores title state. Trash/outside drops cancel preview
-  without saving order.
+- Drag: island expands into Board navigation and a separate trash target,
+  sharing the normal navigation's Board pills in a vertical menu. Each destination
+  fills a 56px row across the 256px panel, with matching typography and centered
+  labels. Anchor the trash icon separately so its label shares the Board labels'
+  centerline. Height follows the destination count without extra instruction
+  space. Keep the original Board navigation visible
+  during dragging. Omit the source Board from drop destinations and highlight
+  only a valid destination.
+  Long menus scroll vertically near their edges; the trash stays visible in its
+  own full-width row and turns red on drag-enter.
+  Release on a Board moves the LiveCard or LiveWidget to that Board's matching
+  layer, retaining the current view for continued sorting. Report success or
+  failure through the island notification. Only the trash target deletes.
+  Leaving the list for the island cancels its order preview. Escape/outside
+  drops do not move, delete or save order. Drag end restores the title state.
 - Expanded Title Island states are composable `TitleIslandFeature`s (content,
-  size, treatment, dismissal, blocking, priority); shell owns collapsed
+  size, dismissal, blocking, priority); shell owns collapsed
   progress, shape transitions, resolution. Priority: direct manipulation >
   notifications > user panels. New states via contract, never shell branches.
 - Reference: `CardSurface` in

@@ -42,7 +42,7 @@ export function isSortableData(data: Record<string | symbol, unknown>, kind: Sor
     && typeof data.id === "string"
     && typeof data.cardId === "string"
 }
-export type SortableRemovalTarget = {
+export type SortableTarget = {
   kind: "card"
   cardId: string
 } | {
@@ -50,7 +50,7 @@ export type SortableRemovalTarget = {
   boardId: string
   liveWidgetId: string
 }
-export function getSortableRemovalTarget(data: Record<string | symbol, unknown>): SortableRemovalTarget | undefined {
+export function getSortableTarget(data: Record<string | symbol, unknown>): SortableTarget | undefined {
   if (isSortableData(data)) {
     return {
       kind: "card",

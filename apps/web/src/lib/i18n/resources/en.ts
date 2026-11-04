@@ -205,6 +205,8 @@ export const en = {
   nextLayerWidgets: "Next Layer LiveWidgets",
   releaseToDelete: "Release to delete",
   dropToDelete: "Drop to delete",
+  releaseToMoveToBoard: "Release to move to {{board}}",
+  cardMovedToBoard: "Moved to {{board}}",
   shortcutConflict: "{{hotkey}} is already assigned to {{label}}.",
   widgetDataFeeds: "Data sources",
   widgetDetails: "LiveWidget details",

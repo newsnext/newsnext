@@ -15,9 +15,7 @@ export function IslandNotification(props: IslandNotificationProps): JSX.Element 
       <NotificationIcon class={isError() ? "size-5 text-destructive" : "size-5 text-theme-400"} aria-hidden="true" />
       <div class="min-w-0">
         <h2 class="text-sm font-semibold">{props.notification.title}</h2>
-        <p class="mt-1 line-clamp-2 text-xs leading-4 text-muted-foreground">
-          {props.notification.description}
-        </p>
+        {props.notification.description && <p class="mt-1 line-clamp-2 text-xs leading-4 text-muted-foreground">{props.notification.description}</p>}
       </div>
     </section>
   )

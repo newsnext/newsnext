@@ -1,6 +1,6 @@
 import type { ElementEventBasePayload } from "@atlaskit/pragmatic-drag-and-drop/element/adapter"
 
-export function isDropWithin(event: Pick<ElementEventBasePayload, "location">, element: HTMLElement | null): boolean {
+export function isDropWithin(event: Pick<ElementEventBasePayload, "location">, element: Element | null): boolean {
   if (!element || !event.location.current.dropTargets.some(target => target.element === element))
     return false
   const pointer = event.location.current.input

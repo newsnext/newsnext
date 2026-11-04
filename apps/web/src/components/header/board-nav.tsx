@@ -3,8 +3,7 @@ import type { HeaderNotification } from "@/components/header/notification"
 import type { BoardCreateInput, BoardLayer } from "@/lib/board"
 import { Button } from "@newsnext/ui/components/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@newsnext/ui/components/dropdown-menu"
-import { PillGroup, PillGroupIndicator, pillGroupItemClassName } from "@newsnext/ui/components/pill-group"
-import { cn } from "@newsnext/ui/lib/utils"
+import { PillGroup, PillGroupIndicator } from "@newsnext/ui/components/pill-group"
 import { useNavigate, useParams, useSearch } from "@tanstack/solid-router"
 import { createEffect, createMemo, createSignal, For } from "solid-js"
 import { BoardDialog } from "@/components/board-dialog"
@@ -14,6 +13,7 @@ import { useI18n } from "@/hooks/use-i18n"
 import { getAdjacentBoardId } from "@/lib/board"
 import { boards as storeBoards, createBoard as storeCreateBoard, createBoardFromOpml as storeCreateBoardFromOpml, deleteBoard as storeDeleteBoard, updateBoard as storeUpdateBoard } from "@/store/board"
 import { currentBoardId as storeCurrentBoardId } from "@/store/settings"
+import { BoardNavItem } from "./board-nav-item"
 
 const INTERACTIVE_BOARD_NAV_SELECTOR = [
   "button",
@@ -45,7 +45,7 @@ export function BoardNav(props: BoardNavProps) {
   const deleteBoard = storeDeleteBoard
   const [dialogTarget, setDialogTarget] = createSignal<BoardDialogTarget | null>(null)
   const [isImporting, setIsImporting] = createSignal(false)
-  const boardLayersRef = { current: {} as Record<string, BoardLayer> | null }
+  const boardLayers = new Map<string, BoardLayer>()
   const opmlInputRef = { current: null as HTMLInputElement | null }
   createEffect(() => [currentBoardId()] as const, ([_currentBoardId]) => {
     document.querySelector<HTMLElement>("[data-board-tab][aria-current=\"page\"]")?.scrollIntoView({
@@ -55,15 +55,16 @@ export function BoardNav(props: BoardNavProps) {
     })
   })
   function openBoard(boardId: string): void {
-    if (routeSearch().layer) {
-      boardLayersRef.current![currentBoardId()] = routeSearch().layer!
+    const layer = routeSearch().layer
+    if (layer) {
+      boardLayers.set(currentBoardId(), layer)
     } else {
-      delete boardLayersRef.current![currentBoardId()]
+      boardLayers.delete(currentBoardId())
     }
     void navigate({
       to: "/board/$boardId",
       params: { boardId },
-      search: { layer: boardLayersRef.current![boardId] },
+      search: { layer: boardLayers.get(boardId) },
     })
   }
   function switchBoard(offset: -1 | 1, event: KeyboardEvent): void {
@@ -154,40 +155,22 @@ export function BoardNav(props: BoardNavProps) {
           <For each={boards()} keyed={value => value.id}>
             {(board) => {
               const isActive = createMemo(() => currentBoardId() === board().id)
-              const isEditable = createMemo(() => isActive())
               return (
-                <Button
+                <BoardNavItem
                   data-board-tab=""
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onPointerEnter={event => event.currentTarget.toggleAttribute("data-editable", isEditable())}
-                  onPointerLeave={event => event.currentTarget.removeAttribute("data-editable")}
+                  name={board().name}
+                  active={isActive()}
+                  editable={isActive()}
                   onClick={() => {
-                    if (isEditable()) {
-                      setDialogTarget({ mode: "edit", boardId: board().id })
-                      return
-                    }
                     if (isActive()) {
+                      setDialogTarget({ mode: "edit", boardId: board().id })
                       return
                     }
                     openBoard(board().id)
                   }}
-                  class={cn(pillGroupItemClassName({ active: isActive() }), "group/board-tab h-auto shrink-0 focus-visible:ring-[3px] focus-visible:ring-ring/50")}
                   aria-current={isActive() ? "page" : undefined}
-                  title={isEditable() ? i18n.t("editBoard") : undefined}
-                >
-                  <span class="relative z-10 block max-w-8 truncate sm:max-w-16" title={board().name}>
-                    {board().name}
-                  </span>
-                  {isEditable() && (
-                    <span aria-hidden="true" class="absolute bottom-1 left-1/2 z-10 flex -translate-x-1/2 gap-[2px] opacity-0 group-data-[editable]/board-tab:opacity-80">
-                      <span class="size-[3px] rounded-full bg-current" />
-                      <span class="size-[3px] rounded-full bg-current" />
-                      <span class="size-[3px] rounded-full bg-current" />
-                    </span>
-                  )}
-                </Button>
+                  title={isActive() ? i18n.t("editBoard") : undefined}
+                />
               )
             }}
           </For>

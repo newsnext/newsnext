@@ -7,9 +7,11 @@ import { BoardNav } from "./board-nav"
 import { DateTime } from "./date-time"
 import { SettingsMenu } from "./settings-menu"
 import { TitleIsland } from "./title-island"
+import { useCardDragFeature } from "./title-island/card-drag"
 
 export function Header() {
   const [notification, setNotification] = createSignal<HeaderNotification | null>(null)
+  const cardDragFeature = useCardDragFeature(setNotification)
   useDesktopNavigation(setNotification)
   const dismissNotification = () => setNotification(null)
   return (
@@ -28,7 +30,7 @@ export function Header() {
 
         {/* Center Section - Title Island */}
         <div class="col-start-2 row-start-1">
-          <TitleIsland width={150} notification={notification()} onDismissNotification={dismissNotification} />
+          <TitleIsland width={150} notification={notification()} onDismissNotification={dismissNotification} additionalFeatures={cardDragFeature() ? [cardDragFeature()!] : []} />
         </div>
 
         {/* Right Section - DateTime, Settings */}

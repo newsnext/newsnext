@@ -4,17 +4,18 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { ContentDialogContent, Dialog, DialogDescription, DialogTitle } from "@newsnext/ui/components/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@newsnext/ui/components/dropdown-menu"
 import { DynamicIsland } from "@newsnext/ui/components/dynamic-island"
-import { PillGroup, PillGroupIndicator, pillGroupItemClassName } from "@newsnext/ui/components/pill-group"
+import { PillGroup, PillGroupIndicator } from "@newsnext/ui/components/pill-group"
 import { ThemeSelector } from "@newsnext/ui/components/theme-selector"
-import { cn } from "@newsnext/ui/lib/utils"
 import { motionValue } from "motion"
 import { createSignal, For, onSettled, untrack, useContext } from "solid-js"
+import { BoardNavItem } from "@/components/header/board-nav-item"
 import { DateTime } from "@/components/header/date-time"
 import { TitleIslandProgress } from "@/components/header/title-island/progress"
 import { PhCircleDashed, PhFileArrowUp, PhGear, PhMagnifyingGlass, PhPlusCircle } from "@/components/icons/ph"
 import { useI18n } from "@/hooks/use-i18n"
 import { SETTINGS_TABS } from "@/lib/settings/tabs"
 import { PreviewThemeContext } from "./context"
+import { IslandCardDrag } from "./island-card-drag"
 import { initializeState, Section, State, StateGrid } from "./section"
 import { StateFrame } from "./state-frame"
 
@@ -68,7 +69,7 @@ function BoardPill(props: { selected?: string, overflow?: boolean, importing?: b
     <PillGroup indicator={false} class="max-w-full min-w-0 overflow-hidden">
       <div class="relative isolate -m-1 flex min-w-0 items-center gap-1 overflow-x-auto p-1 scrollbar-hidden">
         <PillGroupIndicator />
-        <For each={names()}>{name => <Button variant="ghost" size="sm" aria-current={selected() === name ? "page" : undefined} onClick={() => setSelected(name)} class={cn(pillGroupItemClassName({ active: selected() === name }), "h-auto shrink-0 focus-visible:ring-3 focus-visible:ring-ring/50")}><span class="block max-w-8 truncate sm:max-w-16" title={name}>{name}</span></Button>}</For>
+        <For each={names()}>{name => <BoardNavItem name={name} active={selected() === name} aria-current={selected() === name ? "page" : undefined} onClick={() => setSelected(name)} />}</For>
       </div>
       <DropdownMenu placement="bottom-end" open={props.open}>
         <DropdownMenuTrigger as={Button} variant="ghost" size="icon" class="size-8 shrink-0 text-muted-foreground enabled:hover:bg-foreground/5" aria-label="Create board" disabled={props.importing}>
@@ -164,6 +165,7 @@ export function IslandPills() {
         <State title="Collapsed · interactive"><div class="min-h-28"><HeaderPillSample /></div></State>
         <State title="Expanded"><div class="min-h-40"><HeaderPillSample expanded /></div></State>
       </Section>
+      <IslandCardDrag />
       <Section title="island-pill material">
         <StateGrid>
           <For each={["default", "hover", "focus"] as const}>{state => <State title={state}><button type="button" class="island-pill px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-theme-400" data-preview-state={state}>Morning reading</button></State>}</For>

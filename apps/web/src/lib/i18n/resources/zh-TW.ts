@@ -209,6 +209,8 @@ export const zhTW = {
   nextLayerWidgets: "Next Layer 即時小工具",
   releaseToDelete: "放開以刪除",
   dropToDelete: "拖放以刪除",
+  releaseToMoveToBoard: "放開以移至「{{board}}」",
+  cardMovedToBoard: "已移至「{{board}}」",
   shortcutConflict: "{{hotkey}} 已指派給 {{label}}。",
   widgetDataFeeds: "資料源",
   widgetDetails: "即時小工具詳細資料",

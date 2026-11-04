@@ -1,5 +1,5 @@
 import { expect, it } from "vitest"
-import { getSortableData, getSortableRemovalTarget, isSortableData } from "./sortable-data"
+import { getSortableData, getSortableTarget, isSortableData } from "./sortable-data"
 
 it("isolates Widget sorting from LiveCard drop targets", () => {
   const widget = getSortableData({ id: "widget-weather", cardId: "grid", kind: "widget" })
@@ -11,10 +11,10 @@ it("isolates Widget sorting from LiveCard drop targets", () => {
   expect(isSortableData({ id: "weather", cardId: "board", kind: "card" })).toBe(false)
 })
 
-it("resolves removal targets without confusing grid IDs with Widget IDs", () => {
-  expect(getSortableRemovalTarget(getSortableData({ id: "weather", cardId: "board" })))
+it("resolves action targets without confusing grid IDs with Widget IDs", () => {
+  expect(getSortableTarget(getSortableData({ id: "weather", cardId: "board" })))
     .toEqual({ kind: "card", cardId: "weather" })
-  expect(getSortableRemovalTarget(getSortableData({
+  expect(getSortableTarget(getSortableData({
     id: "widget-weather",
     cardId: "grid",
     kind: "widget",
@@ -23,12 +23,12 @@ it("resolves removal targets without confusing grid IDs with Widget IDs", () => 
   }))).toEqual({ kind: "widget", boardId: "original-board", liveWidgetId: "weather" })
 })
 
-it("rejects unscoped or malformed Widget removal targets", () => {
+it("rejects unscoped or malformed Widget targets", () => {
   const widget = getSortableData({ id: "widget-weather", cardId: "grid", kind: "widget" })
-  expect(getSortableRemovalTarget(widget)).toBeUndefined()
+  expect(getSortableTarget(widget)).toBeUndefined()
   for (const invalid of [undefined, "", 42, null]) {
-    expect(getSortableRemovalTarget({ ...widget, boardId: invalid, liveWidgetId: "weather" })).toBeUndefined()
-    expect(getSortableRemovalTarget({ ...widget, boardId: "board", liveWidgetId: invalid })).toBeUndefined()
+    expect(getSortableTarget({ ...widget, boardId: invalid, liveWidgetId: "weather" })).toBeUndefined()
+    expect(getSortableTarget({ ...widget, boardId: "board", liveWidgetId: invalid })).toBeUndefined()
   }
-  expect(getSortableRemovalTarget({ id: "weather", cardId: "board", kind: "card" })).toBeUndefined()
+  expect(getSortableTarget({ id: "weather", cardId: "board", kind: "card" })).toBeUndefined()
 })

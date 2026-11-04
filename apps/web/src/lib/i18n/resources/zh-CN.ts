@@ -209,6 +209,8 @@ export const zhCN = {
   nextLayerWidgets: "Next Layer 实时小组件",
   releaseToDelete: "松开以删除",
   dropToDelete: "拖放以删除",
+  releaseToMoveToBoard: "松开以移至「{{board}}」",
+  cardMovedToBoard: "已移至「{{board}}」",
   shortcutConflict: "{{hotkey}} 已分配给 {{label}}。",
   widgetDataFeeds: "数据源",
   widgetDetails: "实时小组件详情",
