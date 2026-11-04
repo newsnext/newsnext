@@ -396,6 +396,17 @@ Run commands from this checkout.
 - For macOS public distribution, configure `NEWSNEXT_MACOS_SIGNING_IDENTITY` and
   `NEWSNEXT_MACOS_NOTARY_PROFILE` with the release machine's Developer ID and
   notary keychain profile. These are separate from the Ed25519 update identity.
+- macOS installer customization uses Bun and macOS's disk tools. The small
+  `src/assets/dmg/layout.dmg` template holds the approved Finder metadata and
+  a blank background slot, without an App. Preserve that slot's file ID when
+  writing the generated Retina background; update the template and `dmgLayout`
+  together when changing geometry. `scripts/dmg-artwork.ts` owns the 600×400
+  artwork, following the landing page's typography, red-400 wash and outcome
+  illustrations, with quiet label backplates.
+  Run `bun run --cwd apps/desktop preview:dmg` for `apps/desktop/build/dmg-preview.png`.
+  Desktop builds fill the template with MyGo's signed App without changing
+  its update archives, sign/notarize the final image when configured,
+  and refresh its SHA256SUMS entry. Notarized builds submit both images.
 - Before publishing, open the repository, verify every intended platform's
   artifacts and update signatures, and keep the tag, package versions and changelog
   aligned. Publishing or uploading requires an explicit user request. GitHub's

@@ -9,7 +9,8 @@
   "scripts": {
     "prepare:desktop": "go generate ./src/internal/protocol && mygo generate",
     "dev": "bun scripts/dev.ts",
-    "build": "NEWSNEXT_DESKTOP_PRODUCTION=1 mygo build",
+    "build": "NEWSNEXT_DESKTOP_PRODUCTION=1 bun scripts/build.ts",
+    "preview:dmg": "bun scripts/dmg-artwork.ts",
     "typecheck": "bun run prepare:desktop && bun check && go vet ./...",
     "test": "go test ./...",
     "verify:build": "bun scripts/verify.ts",

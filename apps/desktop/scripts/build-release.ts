@@ -16,7 +16,7 @@ if (desktopPackage.version !== appPackage.version) throw new Error("Desktop and 
 releaseNotes(await readFile(new URL("../../../CHANGELOG.md", import.meta.url), "utf8"), desktopPackage.version)
 // Packaging includes the Go shell, Bun host/Workers, CLI and static Web resources.
 // Uploading or publishing is a separate, explicit release operation.
-const child = Bun.spawn(["mygo", "build"], {
+const child = Bun.spawn(["bun", "scripts/build.ts"], {
   cwd: fileURLToPath(root),
   env: { ...process.env, NEWSNEXT_DESKTOP_PRODUCTION: "1", NEWSNEXT_DESKTOP_VERIFY: "0", NEWSNEXT_DEV_WEB_URL: "" },
   stdin: "inherit",
