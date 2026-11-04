@@ -240,10 +240,11 @@ Tailwind utilities. Values here are normative; code comments point back here.
   Rest `shadow-sm` + `shadow-theme-400/15` (light) / `/5` (dark); hover adds
   blur + `shadow-theme-400/30` both modes, 200ms ease, disabled on reduced
   motion. Buttons: `background-clip` + `background-origin` = `border-box`.
-- The settings-menu button uses a gear and directly lists General, Appearance,
-  Sources, Connections and Data; each opens its matching settings tab. Keep a
-  40px control and 20px icon across font-size changes. Prevent flex shrinking;
-  transition only its background and shadow.
+- Search and settings flank the Header Dynamic Island, with search on the left
+  and settings on the right before the clock. Both use the same ghost Button
+  with `island-pill`, a 40px control and a 20px icon. The settings gear directly
+  lists General, Appearance, Sources, Connections and Data; each opens its
+  matching settings tab.
 - Depth via layered translucency, never opaque panels/heavy borders. No
   hairline rings on LiveCards/modals/nested modal surfaces. No close buttons
   (Escape + backdrop; explicit Cancel only for consequential confirms).

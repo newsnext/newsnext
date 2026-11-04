@@ -49,11 +49,14 @@ function SettingsPill(props: { state?: Exclude<PreviewState, "disabled">, open?:
   return (
     <DropdownMenu placement="bottom-end" open={props.open}>
       <DropdownMenuTrigger
-        class="island-pill flex size-10 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-theme-400 to-theme-600 text-primary-foreground outline-none transition-[background-color,box-shadow] motion-reduce:transition-none hover:from-theme-500 hover:to-theme-700 focus-visible:ring-2 focus-visible:ring-theme-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        as={Button}
+        variant="ghost"
+        size="icon"
+        class="island-pill size-10"
         aria-label={i18n.t("settings")}
         data-preview-state={props.state}
       >
-        <PhGear class="size-5 shrink-0" />
+        <PhGear class="size-5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent onOpenAutoFocus={event => props.open && event.preventDefault()}>
         <For each={SETTINGS_TABS}>{tab => <DropdownMenuItem>{i18n.t(tab.labelKey)}</DropdownMenuItem>}</For>
@@ -142,8 +145,8 @@ function HeaderPillSample(props: { expanded?: boolean }) {
         <div class="col-start-1 row-start-1 justify-self-end"><SearchPill /></div>
         <div class="col-start-2 row-start-1"><TitleIslandSample header expanded={props.expanded} /></div>
         <div class="col-start-3 row-start-1 flex min-w-0 items-center justify-start gap-2">
-          <DateTime class="max-md:hidden" />
           <SettingsPill />
+          <DateTime class="max-md:hidden" />
         </div>
       </div>
     </header>
