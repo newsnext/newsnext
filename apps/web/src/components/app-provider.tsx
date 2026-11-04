@@ -7,6 +7,7 @@ import { createEffect, onSettled } from "solid-js"
 import { I18nProvider } from "@/components/i18n-provider"
 import { getFeedErrorCode } from "@/hooks/feed-login-error"
 import { useDaemonEvent } from "@/hooks/use-daemon-event"
+import { useTypography } from "@/hooks/use-typography"
 import { daemonEvents } from "@/lib/daemon"
 import { matchesLiveCardResult, setLiveCardResult } from "@/lib/feed/card-results"
 import { refreshLiveCardSummaries, updateLiveCardSummary } from "@/lib/feed/card-summaries"
@@ -19,6 +20,7 @@ interface AppProviderProps {
   queryClient: QueryClient
 }
 export function AppProvider(props: ParentProps<AppProviderProps>) {
+  useTypography()
   onSettled(() => {
     const preference = window.matchMedia("(prefers-color-scheme: dark)")
     const syncSystemTheme = (): void => {
@@ -73,16 +75,12 @@ export function AppProvider(props: ParentProps<AppProviderProps>) {
     }
   })
   return (
-    <>
-      <>
-        <I18nProvider>
-          <QueryClientProvider client={props.queryClient}>
-            <ImageProxyContext value={loadProxyImage}>
-              {props.children}
-            </ImageProxyContext>
-          </QueryClientProvider>
-        </I18nProvider>
-      </>
-    </>
+    <I18nProvider>
+      <QueryClientProvider client={props.queryClient}>
+        <ImageProxyContext value={loadProxyImage}>
+          {props.children}
+        </ImageProxyContext>
+      </QueryClientProvider>
+    </I18nProvider>
   )
 }

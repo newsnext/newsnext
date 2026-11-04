@@ -19,6 +19,7 @@ import { FeedIconSettings } from "./feed-icon"
 import { SettingsModalShell } from "./modal-shell"
 import { ShortcutsSettings } from "./shortcuts"
 import { FeedsSettings } from "./sources"
+import { TypographySettings } from "./typography"
 
 const LAST_USED_BOARD_VALUE = "__last_used__"
 export type { SettingsTabId } from "@/lib/settings"
@@ -120,6 +121,7 @@ function AppearanceSettings() {
   return (
     <div class="space-y-6">
       <ConfigSection title={i18n.t("themeMode")}><ThemeModeSelector value={themeMode()} onValueChange={setThemeMode} /></ConfigSection>
+      {isDesktop() && <TypographySettings />}
       {isDesktop() && <DesktopAppSettings section="appearance" />}
       <FeedIconSettings />
     </div>

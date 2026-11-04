@@ -47,6 +47,10 @@ function updateSettings(update: (draft: PersistedSettings) => PersistedSettings)
 }
 export const themeMode = () => persistedSettings().appearance.themeMode
 export const setThemeMode = (value: ThemeMode) => updateSettings(s => ({ ...s, appearance: { ...s.appearance, themeMode: value } }))
+export const fontFamily = () => persistedSettings().appearance.fontFamily
+export const setFontFamily = (value: string) => updateSettings(s => ({ ...s, appearance: { ...s.appearance, fontFamily: value } }))
+export const fontSize = () => persistedSettings().appearance.fontSize
+export const setFontSize = (value: number) => updateSettings(s => ({ ...s, appearance: { ...s.appearance, fontSize: value } }))
 export const localePreference = () => persistedSettings().appearance.localePreference
 export const setLocalePreference = (value: LocalePreference) => updateSettings(s => ({ ...s, appearance: { ...s.appearance, localePreference: value } }))
 export const defaultBoardId = () => persistedSettings().general.defaultBoardId

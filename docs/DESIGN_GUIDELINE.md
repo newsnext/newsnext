@@ -239,6 +239,10 @@ Tailwind utilities. Values here are normative; code comments point back here.
   Rest `shadow-sm` + `shadow-theme-400/15` (light) / `/5` (dark); hover adds
   blur + `shadow-theme-400/30` both modes, 200ms ease, disabled on reduced
   motion. Buttons: `background-clip` + `background-origin` = `border-box`.
+- The settings-menu button uses a gear and directly lists General, Appearance,
+  Sources, Connections and Data; each opens its matching settings tab. Keep a
+  40px control and 20px icon across font-size changes. Prevent flex shrinking;
+  transition only its background and shadow.
 - Depth via layered translucency, never opaque panels/heavy borders. No
   hairline rings on LiveCards/modals/nested modal surfaces. No close buttons
   (Escape + backdrop; explicit Cancel only for consequential confirms).
@@ -633,7 +637,15 @@ Search, Settings, or single-column — all share the modal foundation.
 - Content scroller `pl-4 pr-6.5 py-6.5 sm:pl-6 sm:pr-8.5 sm:py-8.5`, shell no
   right padding; sidebar `py-4.5`. Fills belong to sections/selected
   nav/controls/records, never stacked wrappers.
-- Opens on General. Language first, theme mode second; no Appearance tab.
+- Opens on General, with Language first. Appearance contains theme mode,
+  font and font size, desktop app icon, and LiveCard icons. Desktop fonts come
+  from the installed system families, with System default first and keyboard
+  typeahead in the picker. Base font size is 16px, adjustable from 12–24px;
+  scale typography while preserving card and layout dimensions. Font choices
+  and sizes are shared settings. Configure them in the desktop App; LAN Web
+  follows immediately through the existing state synchronization, without
+  separate controls or font permissions. A client lacking the selected font
+  uses its system fallback.
 - Controls compact + consistent: 6px slider track (visible themed range), 14px
   thumb (light theme shade), legible on neutral surface. 32px ordinary buttons,
   adjacent same height/size; text-only tertiary = `ghost` (never card-action
@@ -752,7 +764,7 @@ Search, Settings, or single-column — all share the modal foundation.
   frames share that surface and stay transparent, without page gradients or grids;
   the showcased component keeps its own backdrop and surface treatments.
 - The Island pills preview isolates `island-pill` resting, hover and focus
-  treatments, alongside board selections, search and user controls, the live
+  treatments, alongside board selections, search and settings controls, the live
   clock, title states and full/narrow header compositions. Keep open menus in
   isolated frames and sample interactions local. Global theme controls also
   update title icons and framed examples.

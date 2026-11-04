@@ -46,17 +46,17 @@ it("rolls back a rejected edit while preserving later edits and authoritative up
   })
   const store = new ApplicationStateStore({ read: async () => authoritative, patch })
   await store.refresh()
-  const theme = store.patchSettings({ appearance: { themeMode: "dark" } })
+  const theme = store.patchSettings({ appearance: { themeMode: "dark", fontFamily: "Arial", fontSize: 18 } })
   const rejected = expect(theme).rejects.toThrow("Save failed")
   const shortcut = store.patchSettings({ shortcuts: { search: null } })
   expect(store.snapshot.settings.appearance.themeMode).toBe("dark")
   expect(store.snapshot.settings.shortcuts.search).toBeNull()
-  authoritative = { ...state(3), settings: applySettingsPatch(state().settings, { appearance: { localePreference: "zh-CN" } }) }
+  authoritative = { ...state(3), settings: applySettingsPatch(state().settings, { appearance: { localePreference: "zh-CN", fontFamily: "PingFang SC", fontSize: 20 } }) }
   store.receive(authoritative)
   failure.reject(new Error("Save failed"))
   await rejected
   await shortcut
-  expect(store.snapshot.settings.appearance).toEqual({ themeMode: "system", localePreference: "zh-CN" })
+  expect(store.snapshot.settings.appearance).toEqual({ themeMode: "system", localePreference: "zh-CN", fontFamily: "PingFang SC", fontSize: 20 })
   expect(store.snapshot.settings.shortcuts.search).toBeNull()
   expect(patch).toHaveBeenCalledTimes(2)
 })
@@ -65,10 +65,12 @@ it("keeps a newer SSE state when an earlier settings save finishes", async () =>
   const response = Promise.withResolvers<ApplicationState>()
   const store = new ApplicationStateStore({ read: async () => state(), patch: () => response.promise })
   await store.refresh()
-  const saved = store.patchSettings({ appearance: { themeMode: "dark" } })
-  store.receive({ ...state(2), settings: applySettingsPatch(state().settings, { appearance: { themeMode: "light" } }) })
-  response.resolve({ ...state(1), settings: applySettingsPatch(state().settings, { appearance: { themeMode: "dark" } }) })
+  const saved = store.patchSettings({ appearance: { themeMode: "dark", fontFamily: "Arial", fontSize: 18 } })
+  store.receive({ ...state(2), settings: applySettingsPatch(state().settings, { appearance: { themeMode: "light", fontFamily: "PingFang SC", fontSize: 20 } }) })
+  response.resolve({ ...state(1), settings: applySettingsPatch(state().settings, { appearance: { themeMode: "dark", fontFamily: "Arial", fontSize: 18 } }) })
   await saved
   expect(store.snapshot.revision).toBe(2)
   expect(store.snapshot.settings.appearance.themeMode).toBe("light")
+  expect(store.snapshot.settings.appearance.fontFamily).toBe("PingFang SC")
+  expect(store.snapshot.settings.appearance.fontSize).toBe(20)
 })

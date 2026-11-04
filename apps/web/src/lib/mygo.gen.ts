@@ -55,6 +55,9 @@ export const Desktop = {
   connect(document: string): Promise<Connection> {
     return call("Desktop.Connect", document);
   },
+  getFontFamilies(): Promise<string[]> {
+    return call("Desktop.GetFontFamilies");
+  },
   getNavigation(): Promise<DesktopNavigationRequest> {
     return call("Desktop.GetNavigation");
   },

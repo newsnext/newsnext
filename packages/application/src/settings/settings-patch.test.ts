@@ -26,6 +26,22 @@ describe("settings patches", () => {
     expect(initial).toEqual(createDefaultPersistedSettings())
   })
 
+  it("shares typography without overwriting concurrent appearance edits", () => {
+    const initial = createDefaultPersistedSettings()
+    const family = structuredClone(initial)
+    family.appearance.fontFamily = "PingFang SC"
+    const size = structuredClone(initial)
+    size.appearance.fontSize = 20
+    const current = applySettingsPatch(initial, { appearance: { themeMode: "dark", localePreference: "zh-CN" } })
+    const result = [family, size].reduce((settings, next) => applySettingsPatch(settings, diffSettings(initial, next)), current)
+    expect(result.appearance).toEqual({ themeMode: "dark", localePreference: "zh-CN", fontFamily: "PingFang SC", fontSize: 20 })
+    for (const fontSize of [11, 25, 16.5, "20", null])
+      expect(() => applySettingsPatch(result, { appearance: { fontSize } })).toThrow("Invalid settings patch")
+    for (const fontFamily of ["a\nb", "\u0000", "x".repeat(201)])
+      expect(() => applySettingsPatch(result, { appearance: { fontFamily } })).toThrow()
+    expect(result.appearance.fontSize).toBe(20)
+  })
+
   it("persists the link preference without overwriting concurrent general settings", () => {
     const initial = createDefaultPersistedSettings()
     expect(initial.general.linkOpening).toBe("peek")

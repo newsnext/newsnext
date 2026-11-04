@@ -26,7 +26,7 @@ const states: Record<string, () => JSX.Element> = {
   "article-text": () => <ArticleDialogExample media={false} />,
   "article-media": () => <ArticleDialogExample media />,
   "pill-board-menu": () => <IslandPillFrame state="board" />,
-  "pill-user-menu": () => <IslandPillFrame state="user" />,
+  "pill-settings-menu": () => <IslandPillFrame state="settings" />,
   "pill-search": () => <IslandPillFrame state="search" />,
   "pill-header": () => <IslandPillFrame state="header" />,
   "pill-header-expanded": () => <IslandPillFrame state="header-expanded" />,

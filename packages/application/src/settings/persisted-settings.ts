@@ -11,6 +11,9 @@ type ThemeMode = "system" | "light" | "dark"
 export type LinkOpening = "peek" | "system"
 
 export const PERSISTED_SETTINGS_VERSION = 1
+export const DEFAULT_FONT_SIZE = 16
+export const MIN_FONT_SIZE = 12
+export const MAX_FONT_SIZE = 24
 
 export type SettingsTabId = "general" | "appearance" | "sources" | "connections" | "data"
 
@@ -18,6 +21,8 @@ export interface PersistedSettings {
   appearance: {
     localePreference: LocalePreference
     themeMode: ThemeMode
+    fontFamily: string
+    fontSize: number
   }
   general: {
     defaultBoardId: string | null
@@ -39,6 +44,8 @@ export function createDefaultPersistedSettings(): PersistedSettings {
     appearance: {
       localePreference: "system",
       themeMode: "system",
+      fontFamily: "",
+      fontSize: DEFAULT_FONT_SIZE,
     },
     general: {
       defaultBoardId: null,
@@ -74,6 +81,8 @@ export function normalizePersistedSettings(value: unknown): PersistedSettings {
       themeMode: isThemeMode(appearance?.themeMode)
         ? appearance.themeMode
         : defaults.appearance.themeMode,
+      fontFamily: isFontFamily(appearance?.fontFamily) ? appearance.fontFamily.trim() : defaults.appearance.fontFamily,
+      fontSize: isFontSize(appearance?.fontSize) ? appearance.fontSize : defaults.appearance.fontSize,
     },
     general: {
       defaultBoardId: typeof general?.defaultBoardId === "string"
@@ -115,6 +124,14 @@ export function isSettingsTabId(value: unknown): value is SettingsTabId {
     || value === "sources"
     || value === "connections"
     || value === "data"
+}
+
+export function isFontFamily(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 200 && !/\p{Cc}/u.test(value)
+}
+
+function isFontSize(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= MIN_FONT_SIZE && value <= MAX_FONT_SIZE
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

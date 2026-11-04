@@ -282,7 +282,7 @@ export function NewsItemPreviewDialog(props: NewsItemPreviewDialogProps): JSX.El
                 </DialogTitle>
                 {props.currentPosition !== undefined && <RankingHistory history={props.rankingHistory} currentPosition={props.currentPosition} />}
                 {hasBody() && (
-                  <div class="mt-4 min-w-0 text-justify text-[16px] text-foreground/90">
+                  <div class="mt-4 min-w-0 text-justify text-base text-foreground/90">
                     {presentation().content?.markdown
                       ? <Markdown markdown={presentation().content!.markdown!} class="min-w-0 wrap-anywhere" />
                       : <p class="whitespace-pre-wrap wrap-anywhere">{presentation().content?.text}</p>}

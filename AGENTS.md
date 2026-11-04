@@ -34,9 +34,16 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
   theme mode and app icons in Appearance; CLI installation in Connections;
   native folder shortcuts in Data. Do not add tabs for single actions or static
   permission explanations. Window zoom stays in the native View menu.
-  Keep local icon/zoom preferences separate from shared settings. Cache native
-  preferences in TanStack Solid Query; subscribe once before the initial read, share the
-  snapshot across settings sections and reject older revisions. App menus retain
+  Font family and size persist in the Workspace's shared appearance settings,
+  alongside theme mode. They apply in desktop and
+  LAN Web through the daemon state. Configure them in the desktop Appearance
+  panel using mygo's system font list; LAN follows without separate controls or
+  browser font permissions. Fonts unavailable on a client use its system fallback.
+  Keep local icon and zoom preferences separate. Font size scales typography
+  without resizing the rem layout. The initial font is system default and the
+  base size is 16px (12–24px). Cache native preferences in TanStack Solid Query;
+  subscribe once before the initial read, share the snapshot across settings
+  sections and reject older revisions. App menus retain
   a pending dialog request until the Web UI acknowledges opening, including
   main-window startup and backend reloads.
   Native bindings handle icon changes, CLI installation, updates and opening

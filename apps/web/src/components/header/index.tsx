@@ -5,8 +5,8 @@ import { isDesktop } from "@/lib/desktop"
 import { SearchDialog } from "../search"
 import { BoardNav } from "./board-nav"
 import { DateTime } from "./date-time"
+import { SettingsMenu } from "./settings-menu"
 import { TitleIsland } from "./title-island"
-import { UserMenu } from "./user-menu"
 
 export function Header() {
   const [notification, setNotification] = createSignal<HeaderNotification | null>(null)
@@ -31,10 +31,10 @@ export function Header() {
           <TitleIsland width={150} notification={notification()} onDismissNotification={dismissNotification} />
         </div>
 
-        {/* Right Section - DateTime, User */}
+        {/* Right Section - DateTime, Settings */}
         <div class="col-start-3 row-start-1 flex min-w-0 items-center justify-start gap-2">
           <DateTime class="max-md:hidden" />
-          <UserMenu />
+          <SettingsMenu />
         </div>
       </div>
     </header>

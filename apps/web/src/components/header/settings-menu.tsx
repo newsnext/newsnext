@@ -4,16 +4,17 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
 import { cn } from "@newsnext/ui/lib/utils"
 import { useQueryClient } from "@tanstack/solid-query"
 import { useNavigate, useSearch } from "@tanstack/solid-router"
-import { createEffect, createSignal } from "solid-js"
+import { createEffect, createSignal, For } from "solid-js"
 import { useHotkey } from "@/hooks/use-hotkeys"
 import { useI18n } from "@/hooks/use-i18n"
 import { isDesktop } from "@/lib/desktop"
 import { desktopSettingsQuery, subscribeToDesktopSettings } from "@/lib/desktop-settings"
 import { Desktop, events } from "@/lib/mygo.gen"
-import { PhGear, PhUser } from "../icons/ph"
+import { SETTINGS_TABS } from "@/lib/settings/tabs"
+import { PhGear } from "../icons/ph"
 import { SettingsModal } from "../settings"
 
-export function UserMenu() {
+export function SettingsMenu() {
   let trigger: HTMLButtonElement | undefined
   const i18n = useI18n()
   const client = useQueryClient()
@@ -72,22 +73,26 @@ export function UserMenu() {
           ref={(node: HTMLButtonElement) => {
             trigger = node
           }}
-          class={cn("flex size-10 items-center justify-center rounded-full text-primary-foreground font-semibold text-base pointer-events-auto outline-none focus-visible:ring-2 focus-visible:ring-theme-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background", "island-pill bg-linear-to-br from-theme-400 to-theme-600 hover:from-theme-500 hover:to-theme-700")}
+          class={cn("flex size-10 shrink-0 items-center justify-center rounded-full text-primary-foreground pointer-events-auto outline-none focus-visible:ring-2 focus-visible:ring-theme-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background", "island-pill transition-[background-color,box-shadow] motion-reduce:transition-none bg-linear-to-br from-theme-400 to-theme-600 hover:from-theme-500 hover:to-theme-700")}
           title={i18n.t("settings")}
+          aria-label={i18n.t("settings")}
         >
-          <PhUser class="size-5" />
+          <PhGear class="size-5 shrink-0" />
         </DropdownMenuTrigger>
         <DropdownMenuContent>
           <DropdownMenuGroup>
-            <DropdownMenuItem onClick={() => {
-              // The menu item disappears; retain its trigger as the dialog's focus origin.
-              trigger?.focus({ preventScroll: true })
-              openSettings()
-            }}
-            >
-              <PhGear class="size-4" />
-              {i18n.t("settings")}
-            </DropdownMenuItem>
+            <For each={SETTINGS_TABS}>
+              {tab => (
+                <DropdownMenuItem onClick={() => {
+                  // The menu item disappears; retain its trigger as the dialog's focus origin.
+                  trigger?.focus({ preventScroll: true })
+                  openSettings(tab.id)
+                }}
+                >
+                  {i18n.t(tab.labelKey)}
+                </DropdownMenuItem>
+              )}
+            </For>
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>

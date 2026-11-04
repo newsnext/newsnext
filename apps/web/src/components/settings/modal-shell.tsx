@@ -1,5 +1,4 @@
 import type { JSX } from "@solidjs/web"
-import type { StaticMessageKey } from "@/lib/i18n"
 import type { SettingsTabId } from "@/lib/settings"
 import { ContentDialogContent, Dialog, DialogTitle } from "@newsnext/ui/components/dialog"
 import { PillGroupIndicator, pillGroupItemClassName } from "@newsnext/ui/components/pill-group"
@@ -8,6 +7,7 @@ import { initializeOverlayScrollbars, overlayScrollbarsRef } from "@newsnext/ui/
 import { cn } from "@newsnext/ui/lib/utils"
 import { createEffect, createMemo, createSignal, For } from "solid-js"
 import { useI18n } from "@/hooks/use-i18n"
+import { SETTINGS_TABS } from "@/lib/settings/tabs"
 
 export type { SettingsTabId } from "@/lib/settings"
 interface SettingsModalShellProps {
@@ -17,16 +17,6 @@ interface SettingsModalShellProps {
   onOpenChange: (open: boolean) => void
   onTabChange: (tabId: SettingsTabId) => void
 }
-const SETTINGS_TABS: Array<{
-  id: SettingsTabId
-  labelKey: StaticMessageKey
-}> = [
-  { id: "general", labelKey: "general" },
-  { id: "appearance", labelKey: "appearance" },
-  { id: "sources", labelKey: "sources" },
-  { id: "connections", labelKey: "integration" },
-  { id: "data", labelKey: "data" },
-]
 export function SettingsModalShell(props: SettingsModalShellProps): JSX.Element {
   const i18n = useI18n()
   const [content, setContent] = createSignal<HTMLDivElement | null>(null, { ownedWrite: true })

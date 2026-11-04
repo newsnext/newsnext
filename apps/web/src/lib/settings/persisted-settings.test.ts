@@ -8,6 +8,15 @@ import { DEFAULT_SHORTCUT_SETTINGS } from "@newsnext/application/settings/shortc
 import { describe, expect, it } from "vitest"
 
 describe("persisted settings", () => {
+  it("normalizes shared font settings without changing other appearance preferences", () => {
+    const appearance = { themeMode: "dark", localePreference: "zh-CN", fontFamily: "  PingFang SC  ", fontSize: 18 }
+    expect(normalizePersistedSettings({ version: 1, appearance }).appearance).toEqual({ ...appearance, fontFamily: "PingFang SC" })
+    for (const fontSize of [12, 24])
+      expect(normalizePersistedSettings({ version: 1, appearance: { ...appearance, fontSize } }).appearance.fontSize).toBe(fontSize)
+    for (const fontSize of [undefined, 11, 25, 16.5, "18", Number.NaN, Number.POSITIVE_INFINITY])
+      expect(normalizePersistedSettings({ version: 1, appearance: { ...appearance, fontFamily: "a\nb", fontSize } }).appearance).toEqual({ themeMode: "dark", localePreference: "zh-CN", fontFamily: "", fontSize: 16 })
+  })
+
   it("defaults missing link preferences to Peek and preserves the system browser preference", () => {
     for (const linkOpening of [undefined, "invalid", null]) {
       expect(normalizePersistedSettings({ version: 1, general: { linkOpening } }).general.linkOpening).toBe("peek")

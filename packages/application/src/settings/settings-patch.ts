@@ -3,7 +3,7 @@ import type { PersistedSettings } from "./persisted-settings"
 import { validateHotkey } from "@tanstack/hotkeys"
 import Type from "typebox"
 import Value from "typebox/value"
-import { normalizePersistedSettings } from "./persisted-settings"
+import { isFontFamily, MAX_FONT_SIZE, MIN_FONT_SIZE, normalizePersistedSettings } from "./persisted-settings"
 
 const optionalObject = <T extends TProperties>(properties: T) => Type.Partial(Type.Object(properties), { additionalProperties: false })
 const nullableString = Type.Union([Type.String(), Type.Null()])
@@ -11,6 +11,8 @@ const patchSchema = optionalObject({
   appearance: optionalObject({
     localePreference: Type.Union([Type.Literal("system"), Type.Literal("en"), Type.Literal("zh-CN"), Type.Literal("zh-TW")]),
     themeMode: Type.Union([Type.Literal("system"), Type.Literal("light"), Type.Literal("dark")]),
+    fontFamily: Type.String({ maxLength: 200 }),
+    fontSize: Type.Integer({ minimum: MIN_FONT_SIZE, maximum: MAX_FONT_SIZE }),
   }),
   general: optionalObject({
     defaultBoardId: nullableString,
@@ -27,6 +29,7 @@ export type SettingsPatch = Static<typeof patchSchema>
 
 export function applySettingsPatch(current: PersistedSettings, patch: unknown): PersistedSettings {
   if (!Value.Check(patchSchema, patch)) throw new Error("Invalid settings patch")
+  if (patch.appearance?.fontFamily !== undefined && !isFontFamily(patch.appearance.fontFamily)) throw new Error("Invalid font family")
   for (const hotkey of Object.values(patch.shortcuts ?? {})) {
     if (hotkey !== null && !validateHotkey(hotkey).valid) throw new Error("Invalid shortcut")
   }

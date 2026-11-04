@@ -11,7 +11,9 @@ import { motionValue } from "motion"
 import { createSignal, For, onSettled, untrack, useContext } from "solid-js"
 import { DateTime } from "@/components/header/date-time"
 import { TitleIslandProgress } from "@/components/header/title-island/progress"
-import { PhCircleDashed, PhFileArrowUp, PhGear, PhMagnifyingGlass, PhPlusCircle, PhUser } from "@/components/icons/ph"
+import { PhCircleDashed, PhFileArrowUp, PhGear, PhMagnifyingGlass, PhPlusCircle } from "@/components/icons/ph"
+import { useI18n } from "@/hooks/use-i18n"
+import { SETTINGS_TABS } from "@/lib/settings/tabs"
 import { PreviewThemeContext } from "./context"
 import { initializeState, Section, State, StateGrid } from "./section"
 import { StateFrame } from "./state-frame"
@@ -41,21 +43,19 @@ function SearchPill(props: { state?: PreviewState, open?: boolean }) {
   )
 }
 
-function UserPill(props: { state?: Exclude<PreviewState, "disabled">, open?: boolean }) {
+function SettingsPill(props: { state?: Exclude<PreviewState, "disabled">, open?: boolean }) {
+  const i18n = useI18n()
   return (
     <DropdownMenu placement="bottom-end" open={props.open}>
       <DropdownMenuTrigger
-        class="island-pill flex size-10 items-center justify-center rounded-full bg-linear-to-br from-theme-400 to-theme-600 text-base font-semibold text-primary-foreground outline-none hover:from-theme-500 hover:to-theme-700 focus-visible:ring-2 focus-visible:ring-theme-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-        aria-label="User menu"
+        class="island-pill flex size-10 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-theme-400 to-theme-600 text-primary-foreground outline-none transition-[background-color,box-shadow] motion-reduce:transition-none hover:from-theme-500 hover:to-theme-700 focus-visible:ring-2 focus-visible:ring-theme-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        aria-label={i18n.t("settings")}
         data-preview-state={props.state}
       >
-        <PhUser class="size-5" />
+        <PhGear class="size-5 shrink-0" />
       </DropdownMenuTrigger>
       <DropdownMenuContent onOpenAutoFocus={event => props.open && event.preventDefault()}>
-        <DropdownMenuItem>
-          <PhGear class="size-4" />
-          Settings
-        </DropdownMenuItem>
+        <For each={SETTINGS_TABS}>{tab => <DropdownMenuItem>{i18n.t(tab.labelKey)}</DropdownMenuItem>}</For>
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -142,17 +142,17 @@ function HeaderPillSample(props: { expanded?: boolean }) {
         <div class="col-start-2 row-start-1"><TitleIslandSample header expanded={props.expanded} /></div>
         <div class="col-start-3 row-start-1 flex min-w-0 items-center justify-start gap-2">
           <DateTime class="max-md:hidden" />
-          <UserPill />
+          <SettingsPill />
         </div>
       </div>
     </header>
   )
 }
 
-export function IslandPillFrame(props: { state: "user" | "board" | "search" | "header" | "header-expanded" }) {
+export function IslandPillFrame(props: { state: "settings" | "board" | "search" | "header" | "header-expanded" }) {
   return (
     <div class={props.state.startsWith("header") ? "min-h-48" : "flex justify-center p-4"}>
-      {props.state === "user" ? <UserPill open /> : props.state === "board" ? <BoardPill open /> : props.state === "search" ? <SearchPill open /> : <HeaderPillSample expanded={props.state === "header-expanded" ? true : undefined} />}
+      {props.state === "settings" ? <SettingsPill open /> : props.state === "board" ? <BoardPill open /> : props.state === "search" ? <SearchPill open /> : <HeaderPillSample expanded={props.state === "header-expanded" ? true : undefined} />}
     </div>
   )
 }
@@ -197,11 +197,11 @@ export function IslandPills() {
           <StateFrame state="pill-board-menu" title="Create menu open" height={180} />
         </StateGrid>
       </Section>
-      <Section title="Search and user controls">
+      <Section title="Search and settings controls">
         <StateGrid>
           <For each={["default", "hover", "focus", "disabled"] as const}>{state => <State title={`Search · ${state}`}><SearchPill state={state} /></State>}</For>
-          <For each={["default", "hover", "focus"] as const}>{state => <State title={`User · ${state}`}><UserPill state={state} /></State>}</For>
-          <StateFrame state="pill-user-menu" title="User menu open" height={140} />
+          <For each={["default", "hover", "focus"] as const}>{state => <State title={`Settings · ${state}`}><SettingsPill state={state} /></State>}</For>
+          <StateFrame state="pill-settings-menu" title="Settings menu open" height={280} />
           <StateFrame state="pill-search" title="Search open" height={320} />
         </StateGrid>
       </Section>
