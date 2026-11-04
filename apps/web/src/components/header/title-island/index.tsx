@@ -15,12 +15,12 @@ export interface TitleIslandProps {
   width?: number
 }
 export function TitleIsland(props: TitleIslandProps) {
-  const surfaceRef = { current: null as HTMLDivElement | null }
+  const [surface, setSurface] = createSignal<HTMLDivElement | null>(null)
   const progress = useHeaderProgress()
   const themeColor = createMemo(() => storeCurrentBoard()?.color ?? "red")
   const themeFeature = useThemeFeature()
   const notificationFeature = useNotificationFeature(() => props.notification, props.onDismissNotification)
-  const trashFeature = useTrashFeature(surfaceRef)
+  const trashFeature = useTrashFeature(surface)
   const activeFeature = createMemo(() => resolveTitleIslandFeature([
     themeFeature.feature,
     notificationFeature(),
@@ -37,9 +37,7 @@ export function TitleIsland(props: TitleIslandProps) {
         expanded={activeFeature() !== null}
         blockOutsideInteraction={activeFeature()?.blockOutsideInteraction ?? false}
         wrapperClassName="absolute inset-x-0"
-        surfaceRef={(node) => {
-          surfaceRef.current = node
-        }}
+        surfaceRef={setSurface}
         class={activeFeature()?.surfaceClassName}
         smallClassName="flex items-center gap-2 px-4"
         smallHeight={40}

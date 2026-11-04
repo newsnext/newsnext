@@ -48,9 +48,7 @@ export function useNotificationFeature(notification: Accessor<HeaderNotification
   })
   return createMemo(() => notification() ? { content: <IslandNotification notification={lastNotification()!} />, height: HEADER_NOTIFICATION_HEIGHT, id: "notification", onDismiss, priority: TITLE_ISLAND_FEATURE_PRIORITY.notification, width: HEADER_NOTIFICATION_WIDTH } : null)
 }
-export function useTrashFeature(surfaceRef: {
-  current: HTMLDivElement | null
-}): Accessor<TitleIslandFeature | null> {
+export function useTrashFeature(surfaceRef: Accessor<HTMLDivElement | null>): Accessor<TitleIslandFeature | null> {
   const i18n = useI18n()
   const [isDragging, setIsDragging] = createSignal(false)
   const [isOverTrash, setIsOverTrash] = createSignal(false)
@@ -69,8 +67,7 @@ export function useTrashFeature(surfaceRef: {
       console.error("Failed to delete dropped card", error)
     }
   }
-  createEffect(() => [surfaceRef] as const, ([currentSurfaceRef]) => {
-    const surface = currentSurfaceRef.current
+  createEffect(surfaceRef, (surface) => {
     if (!surface)
       return
     return combine(monitorForElements({

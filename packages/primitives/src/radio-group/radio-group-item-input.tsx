@@ -13,7 +13,6 @@ import type { RadioGroupItemDataSet } from "./radio-group-item-context.tsx"
 import { combineStyle } from "@solid-primitives/props"
 import {
   createEffect,
-  createSignal,
   merge,
   omit,
 
@@ -122,14 +121,14 @@ export function RadioGroupItemInput<T extends ValidComponent = "input">(
     )
   }
 
-  const [isInternalChangeEvent, setIsInternalChangeEvent] = createSignal(false)
+  let isInternalChangeEvent = false
 
   const onChange: JSX.EventHandlerUnion<HTMLInputElement, Event> = (e) => {
     callHandler(e, mergedProps.onChange)
 
     e.stopPropagation()
 
-    if (!untrack(isInternalChangeEvent)) {
+    if (!isInternalChangeEvent) {
       radioGroupContext.setSelectedValue(radioContext.value())
 
       const target = e.target as HTMLInputElement
@@ -143,7 +142,6 @@ export function RadioGroupItemInput<T extends ValidComponent = "input">(
       // To prevent this, we need to force the input `checked` state to be in sync with our state.
       target.checked = untrack(() => radioContext.isSelected())
     }
-    setIsInternalChangeEvent(false)
   }
 
   const onFocus: JSX.EventHandlerUnion<HTMLInputElement, FocusEvent> = (e) => {
@@ -160,15 +158,19 @@ export function RadioGroupItemInput<T extends ValidComponent = "input">(
     () => [radioContext.isSelected(), radioContext.value()] as const,
     ([isSelected]) => {
       if (!isSelected) return
-      setIsInternalChangeEvent(true)
-
       const ref = untrack(() => radioContext.inputRef())
-      ref?.dispatchEvent(
-        new Event("input", { bubbles: true, cancelable: true }),
-      )
-      ref?.dispatchEvent(
-        new Event("change", { bubbles: true, cancelable: true }),
-      )
+      if (!ref) return
+      isInternalChangeEvent = true
+      try {
+        ref.dispatchEvent(
+          new Event("input", { bubbles: true, cancelable: true }),
+        )
+        ref.dispatchEvent(
+          new Event("change", { bubbles: true, cancelable: true }),
+        )
+      } finally {
+        isInternalChangeEvent = false
+      }
     },
     { defer: true },
   )

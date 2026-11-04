@@ -31,7 +31,7 @@ export function ThemeSelector(props: ThemeSelectorProps): JSX.Element {
         return
       lastTarget = JSON.stringify(target)
       animation?.stop()
-      if (!marker.dataset.ready || prefersReducedMotion()) {
+      if (!marker.hasAttribute("data-ready") || prefersReducedMotion()) {
         animation?.cancel()
         Object.assign(marker.style, target)
         marker.style.visibility = "visible"
