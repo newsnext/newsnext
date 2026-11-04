@@ -94,10 +94,11 @@ Tailwind utilities. Values here are normative; code comments point back here.
   Escape outside address editing or a click on the backdrop dismisses Peek;
   the Board stays mounted at its current scroll. Website content uses an
   independent WebView rather than an iframe.
-  The opaque frame masks the rectangular native page's corners through the
-  shared MyGo surface. All platforms use the same 150ms CSS `ease` whole-window
-  fade, keeping the webpage's layout size fixed. Interrupted motion resumes
-  from its current opacity.
+  MyGo clips the webpage to its 16px corners inside the opaque frame. Prepare
+  the first frame before fading the window and scaling the panel from
+  95% to 100% over 150ms with CSS `ease`; reverse this on exit. Keep the backdrop
+  unscaled and the webpage's layout size fixed. Interrupted motion resumes
+  from its current opacity and scale.
   Honor reduced motion and keep the WebView alive until the exit finishes.
   Reader toggles Off ↔ Always for this website on each click, with muted and
   softly filled button styles for the two states. Use the same 30px circle and

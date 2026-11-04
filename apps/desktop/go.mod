@@ -5,7 +5,7 @@ go 1.27.3
 require (
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/ebitengine/purego v0.11.1
-	github.com/egoist/mygo v0.7.3
+	github.com/egoist/mygo v0.7.5-0.20261104112557-7d8b4144ac85
 	github.com/gofrs/flock v0.13.1
 )
 

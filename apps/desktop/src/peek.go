@@ -33,10 +33,14 @@ const peekCornerRadius = 24
 const peekBorderWidth = 8
 const peekPageCornerRadius = peekCornerRadius - peekBorderWidth
 const peekFadeDuration = 150 * time.Millisecond
+const peekInitialScale = .95
 
 var peekEase = ui.CubicBezier(.25, .1, .25, 1) // CSS ease, matching DialogContent.
 
-func peekPresence(c *ui.Context, closing bool) (float64, bool) {
+func peekPresence(c *ui.Context, visible, closing bool) (float64, bool) {
+	if !visible {
+		return 0, false
+	}
 	root := c.Root()
 	ui.Local(root, "peek-presence", func() struct{} {
 		root.Jump("peek-opacity", 0)
@@ -87,8 +91,10 @@ func (a *desktopApp) openPeek(value string) error {
 		p := a.peek
 		p.closing = false
 		p.stopCloseTimer()
-		p.window.Show()
-		p.view.Focus()
+		if p.visible {
+			p.window.Show()
+			p.view.Focus()
+		}
 		return p.load(value)
 	}
 	p := &peekBrowser{app: a}
@@ -190,12 +196,19 @@ func (a *desktopApp) openPeek(value string) error {
 		p.window.Close()
 		return err
 	}
-	p.visible = true
-	// Keep frames eligible while the first frame starts the shared window fade.
+	p.window.OnReadyToShow(func() {
+		if a.quitting {
+			return
+		}
+		p.visible = true
+		p.window.Show()
+		p.window.Invalidate()
+		view.Focus()
+	})
+	// A flyout needs placement before it can prepare its first frame.
 	p.window.SetOpacity(.001)
-	p.window.Show()
+	p.window.ShowInactive()
 	p.window.Invalidate()
-	view.Focus()
 	return nil
 }
 
@@ -290,8 +303,8 @@ func (p *peekBrowser) content(c *ui.Context) {
 	c.SetTheme(&theme)
 	// The default native UI root would hide the main page behind an opaque fill.
 	c.Root().Background(ui.Transparent)
+	opacity, settled := peekPresence(c, p.visible, p.closing)
 	if p.visible {
-		opacity, settled := peekPresence(c, p.closing)
 		p.window.SetOpacity(max(.001, opacity))
 		if p.closing && settled {
 			timer := p.closeTimer
@@ -304,6 +317,7 @@ func (p *peekBrowser) content(c *ui.Context) {
 	}
 	width, height := c.Size()
 	bounds := peekLayout(int(width), int(height))
+	scale := float32(peekInitialScale + (1-peekInitialScale)*opacity)
 	ui.Box(c).Fill().Children(func() {
 		if ui.Box(c).Absolute().Fill().Background(ui.RGBA(0, 0, 0, .75)).Clicked() {
 			p.window.Update(p.window.Close)
@@ -313,6 +327,7 @@ func (p *peekBrowser) content(c *ui.Context) {
 		}
 		ui.Column(c).Absolute().Left(float32(bounds.X)).Top(float32(bounds.Y)).
 			Width(float32(bounds.Width)).Height(float32(bounds.Height)).Radius(peekCornerRadius).
+			Scale(scale, scale).
 			Border(peekBorderWidth, theme.Background).Background(theme.Background).
 			Shadow(0, 25, 50, -12, ui.RGBA(0, 0, 0, .25)).Children(func() {
 			p.toolbar(c)

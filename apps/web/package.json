@@ -32,7 +32,7 @@
     "es-toolkit": "catalog:",
     "i18next": "^26.4.5",
     "motion": "catalog:",
-    "mygo-runtime": "0.7.3",
+    "mygo-runtime": "0.7.4",
     "nanoid": "^6.0.2",
     "solid-js": "catalog:"
   },

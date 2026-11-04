@@ -13,7 +13,7 @@ func TestPeekFadeReversesAndResumesWithoutJumping(t *testing.T) {
 	var opacity float64
 	var settled bool
 	tester := ui.NewTester(func(c *ui.Context) {
-		opacity, settled = peekPresence(c, closing)
+		opacity, settled = peekPresence(c, true, closing)
 	}, 100, 100)
 	if opacity != 0 || settled {
 		t.Fatal("Peek did not start transparent")
@@ -55,11 +55,22 @@ func TestPeekFadeReversesAndResumesWithoutJumping(t *testing.T) {
 }
 
 func TestPeekFadeTiming(t *testing.T) {
+	visible := false
 	var opacity float64
 	var settled bool
 	tester := ui.NewTester(func(c *ui.Context) {
-		opacity, settled = peekPresence(c, false)
+		opacity, settled = peekPresence(c, visible, false)
 	}, 100, 100)
+	tester.Advance(time.Second)
+	tester.Frame()
+	if opacity != 0 || settled {
+		t.Fatal("hidden frames consumed the Peek entrance")
+	}
+	visible = true
+	tester.Frame()
+	if opacity != 0 || settled {
+		t.Fatal("Peek skipped the start of its entrance when shown")
+	}
 	tester.Advance(50 * time.Millisecond)
 	tester.Frame()
 	// CSS cubic-bezier(.25, .1, .25, 1) at 1/3 of the fade's duration.
@@ -78,7 +89,7 @@ func TestPeekFadeRespectsReducedMotion(t *testing.T) {
 	var opacity float64
 	var settled bool
 	tester := ui.NewTester(func(c *ui.Context) {
-		opacity, settled = peekPresence(c, closing)
+		opacity, settled = peekPresence(c, true, closing)
 	}, 100, 100)
 	tester.SetPreferences(ui.Preferences{ReduceMotion: true})
 	if opacity != 1 || !settled {

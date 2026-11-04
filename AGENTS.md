@@ -59,7 +59,7 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
   Do not prevent the updater's quit event: drain the owned Bun child in `OnQuit`
   before mygo relaunches. A requested relaunch opens the App in the foreground
   so the ordinary explicit-stop pause is cleared by that new launch.
-- Desktop packaging builds the daemon, Workers and Bun host as one split module graph, and separately compiles the native Go CLI into `Resources/bin/newsnext`, with runtime assets beside the shared chunks. Its `Resources/bin/newsnext-native-host` entry uses the same Go client (a relative symlink on Unix) and always selects the App's standard development or production identity. Browser manifests point directly into the App; registration must not generate launchers or connection files under the configuration directory, or support custom host names, databases or IPC endpoints. The bundle contains a script runtime built with official non-AOT `bun build --compile --trim`; JIT, dynamic JS/TS imports, computed eval, Workers and runtime APIs remain available while Bun development CLI commands are removed. Full compiler platform packages are pinned to `1.4.4-canary.20261029.1` and revision `da867c60bf0bcbf9d6d36994f8ca0efa42075115`; do not substitute a mutable canary or the global Bun. mygo Go and npm tooling/runtime are pinned to `0.7.3`; use Go 1.27.3+. The script runner preserves script arguments but imported scripts have `import.meta.main === false`, so shipped entrypoints execute unconditionally.
+- Desktop packaging builds the daemon, Workers and Bun host as one split module graph, and separately compiles the native Go CLI into `Resources/bin/newsnext`, with runtime assets beside the shared chunks. Its `Resources/bin/newsnext-native-host` entry uses the same Go client (a relative symlink on Unix) and always selects the App's standard development or production identity. Browser manifests point directly into the App; registration must not generate launchers or connection files under the configuration directory, or support custom host names, databases or IPC endpoints. The bundle contains a script runtime built with official non-AOT `bun build --compile --trim`; JIT, dynamic JS/TS imports, computed eval, Workers and runtime APIs remain available while Bun development CLI commands are removed. Full compiler platform packages are pinned to `1.4.4-canary.20261029.1` and revision `da867c60bf0bcbf9d6d36994f8ca0efa42075115`; do not substitute a mutable canary or the global Bun. mygo Go is pinned to `v0.7.5-0.20261104112557-7d8b4144ac85`; npm tooling/runtime are pinned to `0.7.4`; use Go 1.27.3+. The script runner preserves script arguments but imported scripts have `import.meta.main === false`, so shipped entrypoints execute unconditionally.
 - On Windows, launch the owned Bun backend with `CREATE_NO_WINDOW` while retaining
   its lifecycle pipes. Use an inset title bar with system window buttons and no
   permanent title/menu strip, matching the shared macOS page layout; native menu
@@ -96,9 +96,10 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
   Mirror the shared appearance preference to native chrome without persisting
   a second preference. Keep the native UI root transparent so the parent window
   stays visible behind the backdrop.
-  Keep the rectangular native WebView fully inside the opaque rounded frame;
-  the shared MyGo surface masks its corners. Use the same 150ms CSS ease
-  whole-window fade on every platform, keeping the webpage's layout size fixed.
+  MyGo clips the WebView to its 16px corners inside the opaque frame.
+  Prepare the first frame before starting the same 150ms CSS ease
+  whole-window fade and 95% to 100% panel scale on every platform. Keep the
+  backdrop unscaled and the webpage's layout size fixed.
   Intercept close until the exit completes, cancel pending destruction when
   reopening, and bound cleanup when an occluded window stops drawing. Reduced
   motion skips the transition.

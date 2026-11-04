@@ -82,7 +82,7 @@
       "devDependencies": {
         "@newsnext/cli": "workspace:*",
         "@types/bun": "^1.4.3",
-        "mygo-cli": "0.7.3",
+        "mygo-cli": "0.7.4",
         "sharp": "0.35.5",
       },
       "optionalDependencies": {
@@ -154,7 +154,7 @@
         "es-toolkit": "catalog:",
         "i18next": "^26.4.5",
         "motion": "catalog:",
-        "mygo-runtime": "0.7.3",
+        "mygo-runtime": "0.7.4",
         "nanoid": "^6.0.2",
         "solid-js": "catalog:",
       },
@@ -444,17 +444,17 @@
 
     "@e18e/eslint-plugin": ["@e18e/eslint-plugin@0.8.1", "", { "dependencies": { "empathic": "^2.0.1", "module-replacements": "^3.3.0", "verkit": "^0.4.0" }, "peerDependencies": { "eslint": "^9.0.0 || ^10.0.0", "oxlint": "^1.72.0" }, "optionalPeers": ["eslint", "oxlint"] }, "sha512-OV3T7l0r52/IglskdAuoO+BJyzsCs7AcIHpwpBMlIMO0+3RHskM2h5MuHdLuesIhSRhwCURGMKtp/XwnfXrfxg=="],
 
-    "@egoist/mygo-cli-darwin-arm64": ["@egoist/mygo-cli-darwin-arm64@0.7.3", "", { "os": "darwin", "cpu": "arm64" }, "sha512-EcET97HAc9SqZKGI4o5Gtv1K0ARXY1DD7hktu2CNqmtyRw4gi8pMeaRbV3WJpXzwJqJ5UdeX4hNxWqq1HrVHdw=="],
+    "@egoist/mygo-cli-darwin-arm64": ["@egoist/mygo-cli-darwin-arm64@0.7.4", "", { "os": "darwin", "cpu": "arm64" }, "sha512-FZyQSzeRAlT5w8D7MfUZTmaTcJXhuT3ukztjD3Oo2Kc3Ohnqp5hVlsJr1OX5LEbOdNOfgeOIIU7ceeG/6hLcBw=="],
 
-    "@egoist/mygo-cli-darwin-x64": ["@egoist/mygo-cli-darwin-x64@0.7.3", "", { "os": "darwin", "cpu": "x64" }, "sha512-X7nmhKKkKmWiM78shbovb6+GIVXJ9GcLlrEQSnN7Sj7+T4Io9n3RSVbYKZM1EmU9Mrt51TRtYThceQrosQxkEA=="],
+    "@egoist/mygo-cli-darwin-x64": ["@egoist/mygo-cli-darwin-x64@0.7.4", "", { "os": "darwin", "cpu": "x64" }, "sha512-ctVPT6pZX/fwEPglh96oAKP6jF8XHIdnhSj5TnEe98vPaFMBkrhasMaKF/JNQmk1QGNXuFR5KlUAJqwQ30j5Gg=="],
 
-    "@egoist/mygo-cli-linux-arm64": ["@egoist/mygo-cli-linux-arm64@0.7.3", "", { "os": "linux", "cpu": "arm64" }, "sha512-xkY6X9hvZh0PTsfix38ATrYPJLmmh+MmQSVCgGwwMAlFsjv8JeKZJV7SUazbi132nb5ffRe6+rIhHkRO97U0Fw=="],
+    "@egoist/mygo-cli-linux-arm64": ["@egoist/mygo-cli-linux-arm64@0.7.4", "", { "os": "linux", "cpu": "arm64" }, "sha512-bG/go4V79VycOo1j/Q0fldpcK8WUl9kWJ8ayYmTsBwEp6EheHq6duXeFIVXz/DnsR9YQI2KV5DMeJcQHVJpNtQ=="],
 
-    "@egoist/mygo-cli-linux-x64": ["@egoist/mygo-cli-linux-x64@0.7.3", "", { "os": "linux", "cpu": "x64" }, "sha512-YCnZSAVDYrSbV6BT1srS2EIMzzvkq/CnMRVthlN6Z/PTfhVIDFdHqWbzB+0DxK2tAqeSDaldsNYWM0Wwdspx0g=="],
+    "@egoist/mygo-cli-linux-x64": ["@egoist/mygo-cli-linux-x64@0.7.4", "", { "os": "linux", "cpu": "x64" }, "sha512-AKGpGbpj9IBg0j3ty9wLCX857JI/9f88dv6KQNmClW5wT6IL2HlEHkTMRnjJHNaBt6uJmjZGgcHnVtQCW+qEuQ=="],
 
-    "@egoist/mygo-cli-win32-arm64": ["@egoist/mygo-cli-win32-arm64@0.7.3", "", { "os": "win32", "cpu": "arm64" }, "sha512-nskByRprRdXy4yizSGO7u87vktpT+j2tMShR2E6xTyc92EZ/R/bP6dwK81rFD+ffes/HLCC/0pT+f7lApmG8gA=="],
+    "@egoist/mygo-cli-win32-arm64": ["@egoist/mygo-cli-win32-arm64@0.7.4", "", { "os": "win32", "cpu": "arm64" }, "sha512-3dhN1UVKgiPG7JKD45R7AmxdwOlSr98yepj/a6Uou/PBZ9aFyrg/+xCg+Sv/G+BhKTPa170EVRgUogwd6qWsrw=="],
 
-    "@egoist/mygo-cli-win32-x64": ["@egoist/mygo-cli-win32-x64@0.7.3", "", { "os": "win32", "cpu": "x64" }, "sha512-5d6DgxPA3wF2Ftr85FCU+FMBWjl4Op5nyebYVBNTrUUZjASwp4LrwCWZARcn2WKejatqbLuSaPSMx8yFjtAC9A=="],
+    "@egoist/mygo-cli-win32-x64": ["@egoist/mygo-cli-win32-x64@0.7.4", "", { "os": "win32", "cpu": "x64" }, "sha512-a0o00ibtfJypvNFc/CFxCLLhhTn6sBHlp1Hr7zmd6T7wZziEv2l4MyenoDcaAE314xPzkew5YriGA+BLnc8U4Q=="],
 
     "@emnapi/core": ["@emnapi/core@1.11.3", "", { "dependencies": { "@emnapi/wasi-threads": "1.2.3", "tslib": "^2.4.0" } }, "sha512-zLpS5asjEb7lq8jYLq37N6XKaE41DIexlY1rF/z4/tIl3wo13Sqm28fRyfIsKZD+NZ8mM5RoKkpW/rBcuoSZSg=="],
 
@@ -1656,9 +1656,9 @@
 
     "ms": ["ms@2.1.3", "", {}, "sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA=="],
 
-    "mygo-cli": ["mygo-cli@0.7.3", "", { "optionalDependencies": { "@egoist/mygo-cli-darwin-arm64": "0.7.3", "@egoist/mygo-cli-darwin-x64": "0.7.3", "@egoist/mygo-cli-linux-arm64": "0.7.3", "@egoist/mygo-cli-linux-x64": "0.7.3", "@egoist/mygo-cli-win32-arm64": "0.7.3", "@egoist/mygo-cli-win32-x64": "0.7.3" }, "bin": { "mygo": "bin/mygo.js" } }, "sha512-kdVET9KEHPaLV81APp+932UohsQUoEHdHpqY2brO7bF9ldFouDFEg31LSaWe6++UN7AnIRxTKEsZ4ilxidNwiA=="],
+    "mygo-cli": ["mygo-cli@0.7.4", "", { "optionalDependencies": { "@egoist/mygo-cli-darwin-arm64": "0.7.4", "@egoist/mygo-cli-darwin-x64": "0.7.4", "@egoist/mygo-cli-linux-arm64": "0.7.4", "@egoist/mygo-cli-linux-x64": "0.7.4", "@egoist/mygo-cli-win32-arm64": "0.7.4", "@egoist/mygo-cli-win32-x64": "0.7.4" }, "bin": { "mygo": "bin/mygo.js" } }, "sha512-OfX+JBxHQXTkF937vtM1uRuRPrbQ2FiuDH+ikHAYk5bMQy5TjTQymWHAI0AkEGa1l5VbUkw5Q1OJj6egkKszUA=="],
 
-    "mygo-runtime": ["mygo-runtime@0.7.3", "", {}, "sha512-ggttUf9WmBIDMjazN8hBB2/n/ezoqOKx9Uc0tjK3G6ekFg5mqrS+GLIEjwnStfXMGFS6+tmdd0uCGPrsYvgMdQ=="],
+    "mygo-runtime": ["mygo-runtime@0.7.4", "", {}, "sha512-11BHbfdLp3OdVb5691zkj4xKtU6Qk9ZCVxbi2xOxPvtGTVo1xwKs1cx61Ow/p95qmJvUp8p+DjeXRnVkeSnFww=="],
 
     "nanoid": ["nanoid@6.0.2", "", { "bin": { "nanoid": "bin/nanoid.js" } }, "sha512-hIvVOb9Qr1p/9CNNLOe0OlWvgx/ziTsVwKN/GDSsuArN2K0wDiafP3s0SWmsm7o2BdnyS8Z9Z64NFBUbn6ziBg=="],
 
