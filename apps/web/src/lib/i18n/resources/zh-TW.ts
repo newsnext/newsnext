@@ -83,7 +83,6 @@ export const zhTW = {
   nextRadarSuggestion: "下一則 Radar 建議",
   noLiveCardsFound: "找不到即時卡片",
   open: "開啟",
-  openNewsNext: "開啟 NewsNext",
   openOptions: "開啟設定",
   openOriginal: "開啟原文",
   permissions: "權限",

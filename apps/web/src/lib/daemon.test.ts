@@ -1,14 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest"
 import { connectDaemonEvents, daemonCall, daemonEvents, daemonFetch, daemonInsight, daemonSessionKey, normalizeBackend, setDaemonBackend, setDaemonToken } from "./daemon"
-import { isRadarWindow } from "./radar/window"
-
-vi.mock("./radar/window", () => ({ isRadarWindow: vi.fn(() => false) }))
 
 afterEach(() => {
   setDaemonBackend("")
   vi.unstubAllGlobals()
   vi.useRealTimers()
-  vi.mocked(isRadarWindow).mockReturnValue(false)
 })
 
 it("uses authenticated HTTP for application and SDK calls", async () => {
@@ -94,17 +90,16 @@ it("validates backend origins and keeps credentials scoped to the selected daemo
   expect(headers.get("Authorization")).toBeNull()
 })
 
-it.each(["desktop", "desktop-dev", "web", "hosted", "radar"])("reconnects %s clients after a Web port change", async (kind) => {
+it.each(["desktop", "desktop-dev", "web", "hosted"])("reconnects %s clients after a Web port change", async (kind) => {
   const reload = vi.fn()
   const replace = vi.fn()
   const page = new EventTarget()
   Object.assign(page, { __NEWSNEXT_DESKTOP_HOST__: kind.startsWith("desktop") })
-  vi.mocked(isRadarWindow).mockReturnValue(kind === "radar")
   vi.stubGlobal("window", page)
   vi.stubGlobal("location", {
     protocol: kind === "desktop" ? "mygo:" : "http:",
     hostname: kind === "desktop" ? "localhost" : kind === "hosted" ? "web.newsnext.app" : "127.0.0.1",
-    pathname: kind === "radar" ? "/radar.html" : "/board/example",
+    pathname: "/board/example",
     origin: kind === "hosted" ? "https://web.newsnext.app" : "http://127.0.0.1:7332",
     href: "http://127.0.0.1:7332/board/example",
     reload,
@@ -123,7 +118,7 @@ it.each(["desktop", "desktop-dev", "web", "hosted", "radar"])("reconnects %s cli
   setDaemonBackend("http://127.0.0.1:7332")
   connectDaemonEvents()
   await vi.advanceTimersByTimeAsync(0)
-  if (kind.startsWith("desktop") || kind === "hosted" || kind === "radar") expect(reload).toHaveBeenCalledOnce()
+  if (kind.startsWith("desktop") || kind === "hosted") expect(reload).toHaveBeenCalledOnce()
   if (kind === "web") expect(replace).toHaveBeenCalledWith("http://127.0.0.1:7444/board/example")
   if (kind === "hosted" || kind === "web") expect(setItem).toHaveBeenCalledWith("newsnext-backend", "http://127.0.0.1:7444")
   page.dispatchEvent(new Event("pagehide"))

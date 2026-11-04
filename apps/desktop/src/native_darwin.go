@@ -9,10 +9,9 @@ import (
 )
 
 var nativeWebView struct {
-	once         sync.Once
-	enable       func()
-	userAgent    func() string
-	prepareRadar func(uintptr)
+	once      sync.Once
+	enable    func()
+	userAgent func() string
 }
 
 // These helpers are called on mygo's main thread.
@@ -25,15 +24,8 @@ func loadNativeWebView(resources string) bool {
 		}
 		purego.RegisterLibFunc(&nativeWebView.enable, handle, "newsnextEnableHighRefreshRate")
 		purego.RegisterLibFunc(&nativeWebView.userAgent, handle, "newsnextPeekUserAgentSuffix")
-		purego.RegisterLibFunc(&nativeWebView.prepareRadar, handle, "newsnextPrepareRadarWindow")
 	})
 	return nativeWebView.enable != nil
-}
-
-func prepareRadarWindow(resources string, handle uintptr) {
-	if loadNativeWebView(resources) {
-		nativeWebView.prepareRadar(handle)
-	}
 }
 
 func peekUserAgentSuffix(resources string) string {

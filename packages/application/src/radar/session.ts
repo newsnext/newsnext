@@ -1,13 +1,13 @@
 import type { RssSubscription } from "./subscription"
 
-export type RadarWindowContext = {
+export type RadarSessionContext = {
   browserId: string
   tabId: number
   url: string
   title?: string
 } | { subscription: RssSubscription }
 
-export interface RadarWindowConnection {
+export interface RadarConnection {
   backend: string
   token: string
 }

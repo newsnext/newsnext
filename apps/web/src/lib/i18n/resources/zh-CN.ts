@@ -83,7 +83,6 @@ export const zhCN = {
   nextRadarSuggestion: "下一条 Radar 建议",
   noLiveCardsFound: "未找到实时卡片",
   open: "打开",
-  openNewsNext: "打开 NewsNext",
   openOptions: "打开设置",
   openOriginal: "打开原文",
   permissions: "权限",

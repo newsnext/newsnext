@@ -4,16 +4,27 @@ import "testing"
 
 func TestDeepLinkDestinationsAndEnvironmentIsolation(t *testing.T) {
 	for _, scheme := range []string{"newsnext", "newsnext-dev"} {
-		for _, route := range []string{"/", "/?layer=next", "/?settings=connections", "/board/main?layer=now", "/board/main?layer=next&settings=data", "/board/name%20with%20spaces?layer=next#card", "/future/page?value=one%26two", "/?feed=https%3A%2F%2Fexample.com%2Frss%3Fkey%3Done%26limit%3D20", "/?/?add_feed=https%3A%2F%2Frsshub.app%2Fdedao%2Fknowledge", "/?/i/?c=feed&a=add&url_rss=https%3A%2F%2Fexample.com%2Frss", "/?/public.php?op=bookmarklets--subscribe&feed_url=https%3A%2F%2Fexample.com%2Frss"} {
+		for _, route := range []string{"/", "/?layer=next", "/?settings=connections", "/board/main?layer=now", "/board/main?layer=next&settings=data", "/board/name%20with%20spaces?layer=next#card", "/future/page?value=one%26two", "/rss?add_feed=https%3A%2F%2Fexample.com%2Frss%3Fkey%3Done%26limit%3D20", "/?/?add_feed=https%3A%2F%2Frsshub.app%2Fdedao%2Fknowledge"} {
 			value := scheme + "://" + route
 			if href, err := deepLinkRoute(value, scheme); err != nil || href != route {
 				t.Errorf("%s: got %q, %v", value, href, err)
 			}
 		}
 	}
-	for _, value := range []string{"https://settings/connections", "newsnext-dev:///", "newsnext://board/main", "newsnext://user@open", "newsnext://open:123", "newsnext:open", "newsnext:///%zz", "newsnext:////example.com", "newsnext:///%2Fexample.com", "newsnext:///%5Cexample.com"} {
+	for _, value := range []string{"https://settings/connections", "newsnext-dev:///", "newsnext://board/main", "newsnext://user@open", "newsnext://open:123", "newsnext:open", "newsnext:///%zz", "newsnext:////example.com", "newsnext:///%2Fexample.com", "newsnext:///%5Cexample.com", "newsnext://rss:123?add_feed=https://example.com/rss", "newsnext://rss.evil?add_feed=https://example.com/rss", "newsnext://user@rss?add_feed=https://example.com/rss", "newsnext://rss/path?add_feed=https://example.com/rss"} {
 		if _, err := deepLinkRoute(value, "newsnext"); err == nil {
 			t.Errorf("invalid deep link accepted: %s", value)
+		}
+	}
+}
+
+func TestRssDeepLinkEntryPreservesTheEncodedFeedURL(t *testing.T) {
+	query := "?add_feed=https%3A%2F%2Fexample.com%2Frss%3Fkey%3Da%252Fb%26limit%3D20%23latest"
+	for _, scheme := range []string{"newsnext", "newsnext-dev"} {
+		for _, path := range []string{"", "/"} {
+			if route, err := deepLinkRoute(scheme+"://rss"+path+query, scheme); err != nil || route != "/rss"+query {
+				t.Fatalf("RSS entry changed its subscription: %q, %v", route, err)
+			}
 		}
 	}
 }

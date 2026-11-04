@@ -1,7 +1,6 @@
 import type { ClientEvent, ClientRequest } from "@newsnext/application/transport"
 import { isWebServerChange } from "@newsnext/application/web-settings"
 import { isDesktop } from "./desktop"
-import { isRadarWindow } from "./radar/window"
 
 export const daemonEvents = new EventTarget()
 let token = ""
@@ -71,7 +70,7 @@ async function daemonRequest<T>(input: ClientRequest, signal?: AbortSignal): Pro
 }
 function dispatchDaemonEvent(event: ClientEvent): void {
   if (isWebServerChange(event)) {
-    if (isDesktop() || isRadarWindow()) {
+    if (isDesktop()) {
       location.reload()
     } else {
       const next = new URL(getDaemonBackend())

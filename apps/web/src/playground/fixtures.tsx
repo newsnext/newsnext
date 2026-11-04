@@ -16,6 +16,7 @@ import { LiveCardDetailsFixture, LiveCardMediaFixture, LiveCardsFixture, LiveCar
 import { Avatars, Branding, Images, samplePicture, Surfaces } from "./media"
 import { Dialogs, HoverPreviews, Menus } from "./overlays"
 import { Commands, Confirmations, Flips, SettingsSections } from "./patterns"
+import { RadarFixture } from "./radar"
 import { Section, State, StateGrid } from "./section"
 
 function Buttons() {
@@ -265,6 +266,7 @@ export const fixtures: { id: string, group: "Basics" | "Patterns" | "LiveCards",
   { id: "patterns/settings", group: "Patterns", title: "Settings sections", description: "Shared field, group and surface-free settings composition.", component: SettingsSections },
   { id: "patterns/parameters", group: "Patterns", title: "Parameter editing", description: "Read-only, editing, validation, saving and failure states shown together.", component: ParametersFixture },
   { id: "live-cards/content", group: "LiveCards", title: "Card layouts", description: "Ranking, list and timeline layouts displayed side by side.", component: LiveCardsFixture },
+  { id: "live-cards/radar", group: "LiveCards", title: "Radar", description: "Adjustable card count, fan navigation, local edits and creation feedback.", component: RadarFixture },
   { id: "live-cards/states", group: "LiveCards", title: "Feed states", description: "Empty, loading, failure, stale content, refresh and login.", component: LiveCardStatesFixture },
   { id: "live-cards/details", group: "LiveCards", title: "Card details", description: "Real front/back flipping with local metadata and parameter edits.", component: LiveCardDetailsFixture },
   { id: "live-cards/media", group: "LiveCards", title: "Articles and media", description: "Authors, statistics, hover previews and the article picture gallery.", component: LiveCardMediaFixture },

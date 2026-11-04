@@ -13,6 +13,9 @@ describe("resolveSquircleRendering", () => {
   })
 })
 describe("resolveSquircleStyle", () => {
+  it.each(["corner-shape", "shape", "round"] as const)("leaves zero-radius surfaces unclipped with %s rendering", (rendering) => {
+    expect(resolveSquircleStyle(0, rendering)).toEqual({ "border-radius": "0px" })
+  })
   it("uses doubled radii with native continuous corners", () => {
     expect(resolveSquircleStyle(24, "corner-shape")).toEqual({
       "border-radius": "48px",

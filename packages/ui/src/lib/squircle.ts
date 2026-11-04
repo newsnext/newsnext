@@ -21,6 +21,8 @@ function getClippedSquircleRendering(): SquircleRendering {
   return "round"
 }
 function resolveSquircleStyle(radius: number, rendering: SquircleRendering): SquircleStyle {
+  if (radius === 0)
+    return { "border-radius": "0px" }
   if (rendering === "corner-shape") {
     return {
       "border-radius": `${radius * 2}px`,

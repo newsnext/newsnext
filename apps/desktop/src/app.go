@@ -25,10 +25,9 @@ type desktopApp struct {
 	backend             *backend
 	connection          protocol.Connection
 	window              *mygo.Window
-	radar               *radarWindow
-	radarRevision       uint64
-	pendingRadarRoute   string
-	radarOpening        bool
+	radar               DesktopRadarRequest
+	pendingRssRoute     string
+	rssOpening          bool
 	peek                *peekBrowser
 	peekMenuItems       []*mygo.MenuItem
 	readerSites         map[string]bool
@@ -65,7 +64,7 @@ func (a *desktopApp) report(err error) {
 		return
 	}
 	fmt.Fprintln(os.Stderr, err)
-	if a.requested || a.pendingRadarRoute != "" {
+	if a.requested {
 		go mygo.Dialog.Message(mygo.MessageOptions{Type: mygo.MessageError, Title: locales.CouldNotOpen(), Message: err.Error()})
 	}
 }
@@ -84,8 +83,8 @@ func (a *desktopApp) control(b *backend, message protocol.Message) {
 		} else {
 			var params json.RawMessage
 			appMain(func() {
-				if a.pendingRadarRoute != "" {
-					params, _ = json.Marshal(map[string]string{"route": a.pendingRadarRoute})
+				if a.pendingRssRoute != "" {
+					params, _ = json.Marshal(map[string]string{"route": a.pendingRssRoute})
 				} else if a.navigation.Href != "" {
 					params, _ = json.Marshal(map[string]string{"route": a.navigation.Href})
 				}

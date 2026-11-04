@@ -161,7 +161,7 @@ export function LiveCard(props: LiveCardProps): JSX.Element {
     margin: FEED_QUERY_PRELOAD_MARGIN,
     once: FEED_QUERY_OFFSCREEN_RETENTION_MS,
   })
-  // Cards render in Boards, Dialogs, and the Radar window with different parent typography.
+  // Cards render in Boards and Radar dialogs with different parent typography.
   return (
     <div ref={setRef} class={cn("h-125 w-100 select-none font-sans text-xs font-normal leading-4.5 tracking-normal text-foreground", props.class)}>
       {((props.eager ?? false) || isInView()) && (<LiveCardContent {...props} />)}

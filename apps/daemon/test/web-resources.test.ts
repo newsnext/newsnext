@@ -22,7 +22,7 @@ it("negotiates compression preferences, exclusions and identity fallback", () =>
 it("reserves immutable caching for generated assets and keeps documents fresh", () => {
   expect(resourceCacheControl("/assets/main-BpKE0b_J.js")).toBe("public, max-age=31536000, immutable")
   expect(resourceCacheControl("/index.html")).toBe("no-store")
-  expect(resourceCacheControl("/radar.html")).toBe("no-store")
+  expect(resourceCacheControl("/page.html")).toBe("no-store")
   expect(resourceCacheControl("/icon/128.png")).toBe("public, max-age=3600")
   expect(resourceCacheControl("/assets/file-abcdefghx")).toBe("public, max-age=3600")
 })

@@ -26,5 +26,4 @@ export default defineConfig({
     strictPort: true,
     proxy: developmentProxy(endpoint),
   },
-  build: { rolldownOptions: { input: { app: "index.html", radar: "radar.html" } } },
 })

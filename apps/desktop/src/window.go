@@ -3,7 +3,6 @@ package main
 import (
 	"errors"
 	"fmt"
-	"log"
 	"net/url"
 	"runtime"
 	"time"
@@ -57,13 +56,6 @@ func (a *desktopApp) showWindow() {
 	if a.quitting {
 		return
 	}
-	caller := "unknown"
-	if pc, _, _, ok := runtime.Caller(1); ok {
-		if function := runtime.FuncForPC(pc); function != nil {
-			caller = function.Name()
-		}
-	}
-	log.Printf("Main window requested: caller=%s backend=%s state=%s radar=%t subscription=%t", caller, a.backendState, a.state, a.radar != nil, a.pendingRadarRoute != "")
 	a.requested = true
 	if a.backendState == "failed" {
 		a.startBackend()
@@ -83,10 +75,6 @@ func (a *desktopApp) showWindow() {
 			trusted = append(trusted, u.Scheme+"://"+u.Host)
 		}
 		pageOptions := mygo.PageOptions{ZoomFactor: a.zoom, TrustedOrigins: trusted, PreloadScript: "window.__NEWSNEXT_DESKTOP_HOST__ = true;"}
-		if runtime.GOOS == "windows" {
-			// WebView2 fixes shared browser arguments when the first page is created.
-			pageOptions.BackgroundThrottling = mygo.ThrottlingOff
-		}
 		win := mygo.NewWindow(mygo.WindowOptions{Title: "NewsNext", Width: 1280, Height: 820, MinWidth: 720, MinHeight: 480, Hidden: true, TitleBarStyle: titlebar, StateKey: "main", Page: pageOptions})
 		a.window = win
 		win.Page().OnContextMenu(func(event *mygo.ContextMenuEvent) {
@@ -101,6 +89,7 @@ func (a *desktopApp) showWindow() {
 			a.window = nil
 			a.state = "closed"
 			a.document = ""
+			a.radar.Connection = nil
 			a.requested = false
 			a.settingsVisible = false
 			a.settingsRequested = false

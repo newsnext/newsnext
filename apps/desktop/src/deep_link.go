@@ -32,8 +32,14 @@ func deepLinkRoute(value, scheme string) (string, error) {
 	if scheme == "" || u.Scheme != scheme {
 		return "", fmt.Errorf("invalid NewsNext deep link scheme %q; expected %q", u.Scheme, scheme)
 	}
-	if u.User != nil || u.Opaque != "" || u.Host != "" {
-		return "", fmt.Errorf("invalid NewsNext deep link authority; use %s:///?", scheme)
+	if u.User != nil || u.Opaque != "" {
+		return "", errors.New("invalid NewsNext deep link authority")
+	}
+	if u.Host != "" {
+		if !strings.EqualFold(u.Host, "rss") || (u.Path != "" && u.Path != "/") {
+			return "", errors.New("invalid NewsNext deep link entry")
+		}
+		u.Host, u.Path, u.RawPath = "", "/rss", ""
 	}
 	u.Scheme = ""
 	route := u.String()

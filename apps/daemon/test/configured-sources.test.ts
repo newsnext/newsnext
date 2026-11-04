@@ -1,5 +1,5 @@
 import type { RadarPageQuery } from "@newsnext/application/radar/page-query"
-import type { RadarWindowConnection } from "@newsnext/application/radar/window"
+import type { RadarConnection } from "@newsnext/application/radar/session"
 import type { FeedDescriptor, LiveCard, ResolvedRadarSuggestion } from "@newsnext/sdk/models"
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
@@ -31,7 +31,7 @@ it("loads configuration Feeds and resolves Radar through its issuing browser", a
       throw new Error("Radar must use the browser that opened Radar")
     })
     try {
-      let connection: RadarWindowConnection | undefined
+      let connection: RadarConnection | undefined
       daemon.application.app.openRadar = async (context) => {
         connection = daemon.web.connectRadar(context)
       }
@@ -144,7 +144,7 @@ it("uses one selected browser for Radar and cards, preserving selection and hist
     try {
       const boards = await app.action("board.list", {}) as { id: string }[]
       const open = async (client: typeof one) => {
-        let connection: RadarWindowConnection | undefined
+        let connection: RadarConnection | undefined
         app.openRadar = async (context) => {
           connection = daemon.web.connectRadar(context)
         }

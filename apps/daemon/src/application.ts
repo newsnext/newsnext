@@ -117,7 +117,7 @@ export class Application {
         const client = this.browsers.require(context)
         const params = parse<{ tabId: number, url: string, title?: string }>(method, shape({ tabId: uint, url: str, title: str }, ["tabId", "url"]), input)
         if (method === "browser.badge") return this.app.radarCount(params)
-        if (!this.app.openRadar) throw new Error("Radar window is unavailable")
+        if (!this.app.openRadar) throw new Error("Radar is unavailable")
         await this.app.openRadar({ browserId: client.browser.id, tabId: params.tabId, url: params.url, title: params.title })
         return null
       }

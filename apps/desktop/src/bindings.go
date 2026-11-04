@@ -81,6 +81,7 @@ func (d *Desktop) Rendered(ctx context.Context, document, failure string) {
 		a.reveal()
 		a.emitSettingsRequest()
 		a.emitNavigationRequest()
+		a.emitRadarRequest()
 	})
 }
 

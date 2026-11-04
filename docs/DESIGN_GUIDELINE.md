@@ -703,44 +703,28 @@ Search, Settings, or single-column — all share the modal foundation.
   atomically transfers result from source board (quiet dashed board-wide
   indicator). No decorative illustration or helper copy.
 
-### Radar window
+### Radar dialog
 
-- Radar focuses on card review, with source color scoped to the card and primary
-  action. Match Peek's solid window background: `#f7f7f7` in light mode and
-  `#171717` in dark mode. Use the same background behind the card, with no
-  gradient, offset or diffuse shadow. Hide previous/next controls for a single
-  suggestion. Use an accessible, visually hidden window title.
-- Creating a LiveCard shows confetti in Radar and closes it after the celebration.
-- Radar uses a fixed 424×576 native window with resizing disabled. Its macOS
-  frame is fully borderless; the 36px outer corners account for the card's 24px
-  corners and 12px inset. Disable the macOS system shadow to remove its black
-  outer rim. Do not restore a previously resized window. Draw
-  one 12px macOS-style red close dot inside a 28px hit target, inset 18px from
-  the upper-left corner.
-  Show its dark cross on hover or keyboard focus, darken it while pressed and
-  use neutral gray while inactive. Keep a visible keyboard focus indicator.
-  Closing affects Radar only; Escape and Cmd/Ctrl-W remain available. Put
-  destination and creation controls in the same draggable 56px top row, with
-  8px top padding and a 24px right inset to clear the window arc. Keep their
-  centers aligned with the close dot; card navigation shares that row. Omit the Radar heading,
-  browser selection, home and settings controls. Use a plain background, 12px
-  side/bottom insets and compact 28px toolbar controls without
-  an enclosing capsule. Show a quiet dropdown indicator on destination selection.
-  Start focus on the window surface; keyboard navigation keeps visible focus.
-  The preview itself fills the remaining width and height.
-- Finish discovery before revealing Radar. When no subscriptions are found,
-  open the main App home and close the hidden tool window. Scan failures keep
-  the Radar error and retry controls; an empty retry result also opens home.
-  Its hidden WebView must keep executing during startup, including when no
-  main window has ever opened in the current App process.
-  Windows must configure the shared WebView2 environment from either initial
-  window, so opening the main window first does not change Radar readiness.
-- Extension Radar discovers configured Source Feed matches only. RSS feeds
-  arrive through explicit subscription deeplinks.
-- Desktop RSS subscription deep links reuse the same native Radar window on
-  startup or while the App is running, on the current display and active Space.
-  Open its shared card preview, destination and creation controls directly;
-  keep the main window out of the subscription-opening flow.
+- Radar is a main-App dialog focused on card review. The card stands alone;
+  use a transparent shell over the shared dark backdrop, with a visually hidden
+  title and description. Give each preview its own opaque background so the
+  Board cannot show through it. Place Board selection and creation in a neutral
+  floating capsule below it. Source color stays on the card and primary action.
+  Hide previous/next controls for a single suggestion.
+- Use a 400px-wide preview, up to 500px tall, fitting within the viewport. Show
+  the dialog after discovery completes; empty results open home, and failures
+  show retry controls. Extension matches and RSS subscription deeplinks use the
+  same dialog. Fan suggestions to both sides of the selected, upright card.
+  Side cards remain heavily overlapped, slightly smaller and tilted, showing
+  enough content to distinguish them. Click an exposed card to bring it forward;
+  only the front card's contents are interactive. Arrows and swipes cycle through
+  suggestions. Keep the fan unclipped with no backing surface or hover expansion.
+  Only card content scrolls, with no outer dialog scrollbars.
+- Creating a LiveCard immediately hides the dialog and backdrop. Its preview
+  flies into the actual saved card in the destination Board's Now layer over
+  750ms, with the target scrolled into view. Keep the clone above the dialog,
+  restore the target and remove the clone when finished or interrupted. Reduced
+  motion skips the flight. Creation errors keep the dialog open for retry.
 
 ## Copy
 
@@ -772,6 +756,10 @@ Search, Settings, or single-column — all share the modal foundation.
   clock, title states and full/narrow header compositions. Keep open menus in
   isolated frames and sample interactions local. Global theme controls also
   update title icons and framed examples.
+- The Radar preview reuses the application deck with local sample cards and
+  Boards. Support 1–12 cards, quick count presets, fan navigation, card editing
+  and local creation feedback. Changing the count or resetting the example
+  starts a fresh deck without connecting to the daemon or persisting changes.
 - Shared Button variants = `default`, `secondary`, `ghost`; sizes = `xs`, `sm`,
   `default`, `icon`. Contextual treatments compose (`CardHeaderActionButton`,
   `island-pill` on ghost Button). Link appearance, destructive confirmation and

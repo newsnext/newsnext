@@ -1,24 +1,16 @@
 import { isAppHref } from "../app-link"
 
 export const RSS_FEED_ID = "rss:feed"
-const RSS_SUBSCRIPTION_QUERY_KEYS = ["feed", "add_feed", "url_rss", "feed_url"] as const
 export type RssSubscription = { feedUrl: string } | { message: string }
 
 export function readRssSubscription(href: string): RssSubscription | undefined {
   if (!isAppHref(href)) return
-  const { search } = new URL(href, "https://newsnext.invalid")
-  const query = search.slice(1)
-  const params = new URLSearchParams(query.startsWith("/") ? query.slice(query.indexOf("?") + 1) : query)
-  let value: string | undefined
-  for (const key of RSS_SUBSCRIPTION_QUERY_KEYS) {
-    if (params.has(key)) value ??= ""
-    const candidate = params.get(key)?.trim()
-    if (candidate) {
-      value = candidate
-      break
-    }
-  }
-  if (value === undefined) return
+  const { pathname, search } = new URL(href, "https://newsnext.invalid")
+  const rssEntry = pathname === "/rss" || pathname === "/rss/"
+  if (!rssEntry && pathname !== "/") return
+  const params = new URLSearchParams(search.startsWith("?/?") ? search.slice(3) : search.slice(1))
+  if (!rssEntry && !params.has("add_feed")) return
+  const value = params.get("add_feed")?.trim()
   if (!value) return { message: "No RSS feed URL was provided." }
   try {
     const url = new URL(value)

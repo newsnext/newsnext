@@ -19,6 +19,12 @@ export interface DesktopNavigationRequest {
   href: string;
 }
 
+/** DesktopRadarRequest carries a scoped session to the owned main page. */
+export interface DesktopRadarRequest {
+  revision: number;
+  connection: Connection | null;
+}
+
 export interface DesktopSettings {
   revision: number;
   tab: string;
@@ -40,6 +46,9 @@ export const Desktop = {
   acknowledgeNavigation(revision: number): Promise<void> {
     return call("Desktop.AcknowledgeNavigation", revision);
   },
+  acknowledgeRadar(revision: number): Promise<void> {
+    return call("Desktop.AcknowledgeRadar", revision);
+  },
   checkUpdates(): Promise<void> {
     return call("Desktop.CheckUpdates");
   },
@@ -48,6 +57,9 @@ export const Desktop = {
   },
   getNavigation(): Promise<DesktopNavigationRequest> {
     return call("Desktop.GetNavigation");
+  },
+  getRadar(): Promise<DesktopRadarRequest> {
+    return call("Desktop.GetRadar");
   },
   getSettings(): Promise<DesktopSettings> {
     return call("Desktop.GetSettings");
@@ -92,27 +104,12 @@ export const Desktop = {
   },
 } as const;
 
-/** Radar exposes only the owned tool window's scoped session and native actions. */
-export const Radar = {
-  close(revision: string): Promise<void> {
-    return call("Radar.Close", revision);
-  },
-  connect(revision: string, document: string): Promise<Connection> {
-    return call("Radar.Connect", revision, document);
-  },
-  openApp(revision: string, href: string): Promise<void> {
-    return call("Radar.OpenApp", revision, href);
-  },
-  rendered(revision: string, document: string): Promise<void> {
-    return call("Radar.Rendered", revision, document);
-  },
-} as const;
-
 // ---- Events ----
 
 /** Events sent by the Go side. Subscribe with `events.name.on(listener)`. */
 export const events = {
   desktopNavigationRequested: event<DesktopNavigationRequest>("desktopNavigationRequested"),
+  desktopRadarRequested: event<DesktopRadarRequest>("desktopRadarRequested"),
   desktopSettingsChanged: event<DesktopSettings>("desktopSettingsChanged"),
   desktopSettingsRequested: event<string>("desktopSettingsRequested"),
   /** Native navigation and window.open share the Web UI's current link preference. */

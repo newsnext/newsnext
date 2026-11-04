@@ -1,7 +1,7 @@
 import type { ApplicationActionContext } from "@newsnext/application/actions/application-actions"
 import type { LiveCardSnapshotMetadata } from "@newsnext/application/feed/live-cards"
+import type { RadarSessionContext } from "@newsnext/application/radar/session"
 import type { RssSubscription } from "@newsnext/application/radar/subscription"
-import type { RadarWindowContext } from "@newsnext/application/radar/window"
 import type { WebAccessSettings, WebAccessUpdate, WebPortCheck } from "@newsnext/application/web-settings"
 import type { ActionListOptions } from "@newsnext/sdk"
 import type { ActionDescriptor, ActionInput, ActionName, ActionResult } from "@newsnext/sdk/actions"
@@ -42,7 +42,7 @@ function compatibleCardSnapshot<T extends LiveCardSnapshotMetadata>(snapshot: T 
 }
 
 export class AppService extends EventEmitter {
-  openRadar?: (context: RadarWindowContext) => Promise<void>
+  openRadar?: (context: RadarSessionContext) => Promise<void>
 
   webAccess?: { read: () => WebAccessSettings, update: (input: WebAccessUpdate) => Promise<WebAccessSettings>, checkPort: (port: unknown) => Promise<WebPortCheck> }
 

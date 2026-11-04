@@ -1,4 +1,5 @@
 import type { JSX } from "@solidjs/web"
+import type { Board } from "@/lib/board"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@newsnext/ui/components/dropdown-menu"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo, For } from "solid-js"
@@ -7,6 +8,7 @@ import { useI18n } from "@/hooks/use-i18n"
 import { boards as storeBoards } from "@/store/board"
 
 interface BoardSelectProps {
+  boards?: Pick<Board, "id" | "name">[]
   value: string | undefined
   onValueChange: (boardId: string) => void
   ariaLabel: string
@@ -17,7 +19,7 @@ interface BoardSelectProps {
 }
 export function BoardSelect(props: BoardSelectProps): JSX.Element {
   const i18n = useI18n()
-  const boards = storeBoards
+  const boards = () => props.boards ?? storeBoards()
   const selectedBoard = createMemo(() => boards().find(board => board.id === props.value))
   const label = createMemo(() => selectedBoard()?.name ?? i18n.t("noBoards"))
   return (

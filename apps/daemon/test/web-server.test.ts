@@ -70,7 +70,7 @@ it("serves Board deep links and refreshes without falling back for assets or API
       const head = await fetch(`${daemon.web.url}/board/example`, { method: "HEAD" })
       expect(head.status).toBe(200)
       expect(await head.text()).toBe("")
-      expect((await fetch(`${daemon.web.url}/radar.html`)).status).toBe(404)
+      expect((await fetch(`${daemon.web.url}/missing.html`)).status).toBe(404)
       expect((await fetch(`${daemon.web.url}/assets/missing.js`)).status).toBe(404)
       expect((await fetch(`${daemon.web.url}/api/state`)).status).toBe(405)
     })

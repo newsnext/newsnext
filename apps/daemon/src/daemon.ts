@@ -1,4 +1,4 @@
-import type { RadarWindowConnection } from "@newsnext/application/radar/window"
+import type { RadarConnection } from "@newsnext/application/radar/session"
 import { chmod, lstat, mkdir, realpath, rm } from "node:fs/promises"
 import { createServer } from "node:net"
 import { basename, dirname, join } from "node:path"
@@ -11,7 +11,7 @@ import { RpcPeer } from "./rpc.ts"
 import { sdkStream } from "./sdk.ts"
 import { WebServer } from "./web-server.ts"
 
-export interface DaemonOptions { database: string, endpoint: string, root?: string, production?: boolean, create?: boolean, readonly?: boolean, onStop?: () => void, desktopToken?: string, frontendOrigin?: string, onOpenRadar?: (connection: RadarWindowConnection) => Promise<void> }
+export interface DaemonOptions { database: string, endpoint: string, root?: string, production?: boolean, create?: boolean, readonly?: boolean, onStop?: () => void, desktopToken?: string, frontendOrigin?: string, onOpenRadar?: (connection: RadarConnection) => Promise<void> }
 export async function startDaemon(options: DaemonOptions) {
   const started = performance.now()
   await mkdir(dirname(options.database), { recursive: true })

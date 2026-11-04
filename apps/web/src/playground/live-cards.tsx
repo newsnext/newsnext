@@ -14,7 +14,7 @@ import { initializeState, State, StateGrid } from "./section"
 import { StateFrame } from "./state-frame"
 
 const now = Date.now()
-const sampleItems: NewsItem[] = [
+export const sampleItems: NewsItem[] = [
   "A calmer place for your daily sources",
   "Solid 2: fine-grained updates and familiar components",
   "把每天关注的信息放在一起，保留足够的上下文与清晰的阅读层次",

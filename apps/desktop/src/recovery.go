@@ -30,11 +30,11 @@ func (a *desktopApp) startBackend() {
 	if a.quitting || a.backendBusy() {
 		return
 	}
-	a.closeRadar()
+	a.radar.Connection = nil
 	previous := a.backend
 	var b *backend
 	b = newBackend(func(message protocol.Message) { a.control(b, message) })
-	b.background = !a.requested && a.pendingRadarRoute == ""
+	b.background = !a.requested
 	a.backend, a.backendState = b, "starting"
 	if previous != nil {
 		a.backendState = "restarting"
@@ -97,7 +97,7 @@ func (a *desktopApp) startBackend() {
 }
 
 func (a *desktopApp) backendFailed(err error) {
-	a.closeRadar()
+	a.radar.Connection = nil
 	a.backendState, a.backendError = "failed", err.Error()
 	a.connection.Backend, a.connection.Token, a.connection.PID = "", "", 0
 	a.stopRenderTimer()
@@ -146,7 +146,7 @@ func (a *desktopApp) nativeRequest(ctx context.Context, method string, params js
 				a.queueDeepLinkRoute(route)
 			} else {
 				a.requested = true
-				a.pendingRadarRoute = ""
+				a.pendingRssRoute = ""
 			}
 			a.openRequestedRoute()
 		case "radar":

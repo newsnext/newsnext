@@ -18,10 +18,13 @@ func rssSubscriptionRoute(href string) bool {
 	if err != nil || !appRoute(href) {
 		return false
 	}
-	query := u.RawQuery
-	if strings.HasPrefix(query, "/") {
-		_, query, _ = strings.Cut(query, "?")
+	if u.Path == "/rss" || u.Path == "/rss/" {
+		return true
 	}
+	if u.Path != "/" {
+		return false
+	}
+	query := strings.TrimPrefix(u.RawQuery, "/?")
 	// Only classify keys here; the daemon owns feed URL validation.
 	for field := range strings.SplitSeq(query, "&") {
 		rawKey, _, _ := strings.Cut(field, "=")
@@ -29,8 +32,7 @@ func rssSubscriptionRoute(href string) bool {
 		if err != nil {
 			continue
 		}
-		switch key {
-		case "feed", "add_feed", "url_rss", "feed_url":
+		if key == "add_feed" {
 			return true
 		}
 	}
@@ -38,18 +40,17 @@ func rssSubscriptionRoute(href string) bool {
 }
 
 func (a *desktopApp) queueDeepLinkRoute(href string) {
+	a.requested = true
 	if rssSubscriptionRoute(href) {
-		a.pendingRadarRoute = href
-		a.requested = false
+		a.pendingRssRoute = href
 	} else {
-		a.pendingRadarRoute = ""
-		a.requested = true
+		a.pendingRssRoute = ""
 		a.requestNavigation(href)
 	}
 }
 
 func (a *desktopApp) openRequestedRoute() {
-	if a.pendingRadarRoute == "" {
+	if a.pendingRssRoute == "" {
 		if a.requested {
 			a.showWindow()
 			a.emitNavigationRequest()
@@ -60,26 +61,26 @@ func (a *desktopApp) openRequestedRoute() {
 		a.startBackend()
 		return
 	}
-	if a.radarOpening || a.backendState != "ready" || a.quitting {
+	if a.rssOpening || a.backendState != "ready" || a.quitting {
 		return
 	}
-	href, backend, connection := a.pendingRadarRoute, a.backend, a.connection
-	a.radarOpening = true
+	href, backend, connection := a.pendingRssRoute, a.backend, a.connection
+	a.rssOpening = true
 	go func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 15*time.Second)
 		defer cancel()
 		err := requestRssRadar(ctx, connection.Backend, connection.Token, href)
 		appMain(func() {
-			a.radarOpening = false
+			a.rssOpening = false
 			if a.quitting {
 				return
 			}
-			if a.backend == backend && a.pendingRadarRoute == href {
+			if a.backend == backend && a.pendingRssRoute == href {
 				if err != nil {
 					a.report(err)
 				}
-				a.pendingRadarRoute = ""
-			} else if a.pendingRadarRoute != "" {
+				a.pendingRssRoute = ""
+			} else if a.pendingRssRoute != "" {
 				a.openRequestedRoute()
 			}
 		})

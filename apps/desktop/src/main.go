@@ -17,7 +17,6 @@ func main() {
 	close(a.started)
 	a.useUpdater()
 	mygo.Bind(&Desktop{a})
-	mygo.Bind(&Radar{a})
 	if os.Getenv("MYGO_GENERATE") == "" {
 		resources, root, scheme, err := configurePaths()
 		if err != nil {
@@ -44,9 +43,6 @@ func main() {
 	})
 	mygo.App.OnWindowAllClosed(a.syncDock)
 	mygo.App.OnActivate(func(visible bool) {
-		if a.pendingRadarRoute != "" || a.radar != nil {
-			return
-		}
 		if !visible || a.backendState == "failed" {
 			a.showWindow()
 		}

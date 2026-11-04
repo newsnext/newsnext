@@ -81,7 +81,6 @@ export const en = {
   nextRadarSuggestion: "Next Radar suggestion",
   noLiveCardsFound: "No LiveCards found",
   open: "Open",
-  openNewsNext: "Open NewsNext",
   openOptions: "Open options",
   openOriginal: "Open original",
   permissions: "Permissions",

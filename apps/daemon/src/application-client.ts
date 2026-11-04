@@ -1,4 +1,4 @@
-import type { RadarWindowContext } from "@newsnext/application/radar/window"
+import type { RadarSessionContext } from "@newsnext/application/radar/session"
 import type { ClientEvent, ClientRequest } from "@newsnext/application/transport"
 import type { Application } from "./application.ts"
 import { actionContracts } from "@newsnext/sdk/actions"
@@ -10,7 +10,7 @@ const QUERY_ACTIONS = new Set<string>(Object.values(actionContracts).filter(cont
 export interface ClientContext {
   origin: string
   signal: AbortSignal
-  radar?: RadarWindowContext
+  radar?: RadarSessionContext
 }
 
 /** The application surface shared by browser HTTP and native desktop RPC. */
@@ -27,7 +27,7 @@ export class ApplicationClient {
       if (context.radar && input.method === "app.updateWebAccess")
         throw new Error("Web access settings are unavailable in Radar")
       if (input.method === "app.radar") {
-        if (!context.radar) throw new Error("Radar requires a Radar window context")
+        if (!context.radar) throw new Error("Radar requires a discovery session")
         return "subscription" in context.radar
           ? this.application.app.rssRadar(context.radar.subscription)
           : this.application.app.radar(context.radar.browserId, context.radar)

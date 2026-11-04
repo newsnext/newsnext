@@ -1,4 +1,4 @@
-import type { RadarWindowConnection, RadarWindowContext } from "@newsnext/application/radar/window"
+import type { RadarConnection, RadarSessionContext } from "@newsnext/application/radar/session"
 import type { WebAccessSettings, WebAccessUpdate, WebPortCheck } from "@newsnext/application/web-settings"
 import type { ApplicationClient } from "./application-client.ts"
 import type { Application } from "./application.ts"
@@ -25,7 +25,7 @@ const encoder = new TextEncoder()
 interface Session {
   expiresAt: number
   localOnly?: boolean
-  context?: RadarWindowContext
+  context?: RadarSessionContext
 }
 const randomToken = (): string => randomBytes(32).toString("base64url")
 async function writePrivateFile(path: string, value: string): Promise<void> {
@@ -40,7 +40,7 @@ const equal = (left: string, right: string): boolean => {
 export class WebServer {
   readonly application: Application
   private readonly desktopToken?: string
-  private readonly onOpenRadar?: (connection: RadarWindowConnection) => Promise<void>
+  private readonly onOpenRadar?: (connection: RadarConnection) => Promise<void>
   private readonly client: ApplicationClient
   private frontendOrigin?: string
   private unsubscribe?: () => void
@@ -66,7 +66,7 @@ export class WebServer {
   port = 0
   url = ""
   requireToken = false
-  constructor(client: ApplicationClient, desktopToken?: string, frontendOrigin?: string, onOpenRadar?: (connection: RadarWindowConnection) => Promise<void>) {
+  constructor(client: ApplicationClient, desktopToken?: string, frontendOrigin?: string, onOpenRadar?: (connection: RadarConnection) => Promise<void>) {
     this.client = client
     this.application = client.application
     this.desktopToken = desktopToken
@@ -138,7 +138,7 @@ export class WebServer {
     this.unsubscribe = this.client.subscribe(this.broadcast)
   }
 
-  connectRadar(context: RadarWindowContext): RadarWindowConnection {
+  connectRadar(context: RadarSessionContext): RadarConnection {
     if (!this.desktopToken) throw new Error("Radar requires the NewsNext desktop app")
     if (this.radarToken) this.revokeSession(this.radarToken)
     const token = randomToken()
@@ -451,7 +451,7 @@ export class WebServer {
         if (!subscription)
           throw new Error("Invalid RSS subscription route")
         const openRadar = this.application.app.openRadar
-        if (!openRadar) throw new Error("Radar window is unavailable")
+        if (!openRadar) throw new Error("Radar is unavailable")
         await openRadar({ subscription })
         return this.json(headers, 200, { result: null })
       }

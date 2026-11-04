@@ -1,11 +1,12 @@
 import type { SettingsTabId } from "@newsnext/application/settings/persisted-settings"
 import { isDesktop, openDesktopSettings } from "../desktop"
-import { openApp } from "../open-app"
 
 export async function openSettings(tab: SettingsTabId = "general"): Promise<void> {
   if (isDesktop()) {
     await openDesktopSettings(tab)
     return
   }
-  await openApp(`/?settings=${tab}`)
+  const url = new URL("/", location.origin)
+  url.searchParams.set("settings", tab)
+  window.open(url.href, "_blank", "noopener")
 }
