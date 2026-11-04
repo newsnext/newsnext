@@ -1,5 +1,6 @@
 import type { MotionValue } from "motion"
 import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
+import { prefersReducedMotion } from "@newsnext/ui/lib/animate"
 import { useLocation, useRouter, useSearch } from "@tanstack/solid-router"
 import { motionValue, springValue } from "motion"
 import { createEffect, createMemo, createSignal, onSettled } from "solid-js"
@@ -64,7 +65,7 @@ export function useHeaderProgress(): HeaderProgressState {
   }
   const handleScrollToTop = (event: MouseEvent) => {
     event.stopPropagation()
-    scrollProgress.rootScrollContainerRef.current?.scrollTo({ top: 0, behavior: "instant" })
+    scrollProgress.rootScrollContainerRef.current?.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "instant" : "smooth" })
   }
   createEffect(() => [isNextLayer(), scrollProgress.rootScrollContainer, routeHref(), router, syncProgress] as const, ([_isNextLayer, currentRootScrollContainer, _routeHref, currentRouter, currentSyncProgress]) => {
     const container = currentRootScrollContainer
