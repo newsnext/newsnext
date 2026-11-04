@@ -12,7 +12,7 @@ import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx"
 import type { Orientation } from "../utils/index.ts"
 import { getFocusableTreeWalker } from "@solid-primitives/focus"
 import { createPresence } from "@solid-primitives/presence"
-import { createEffect, createSignal, omit, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, omit, Show } from "solid-js"
 import {
 
   Polymorphic,
@@ -29,6 +29,9 @@ export interface TabsContentOptions {
    * Useful when controlling animation with SolidJS animation libraries.
    */
   forceMount?: boolean
+
+  /** Use the presence lifecycle for mounting and unmounting. Defaults to false. */
+  presence?: boolean
 }
 
 export interface TabsContentCommonProps<T extends HTMLElement = HTMLElement> {
@@ -64,6 +67,7 @@ export function TabsContent<T extends ValidComponent = "div">(
     "id",
     "value",
     "forceMount",
+    "presence",
   )
 
   const [tabIndex, setTabIndex] = createSignal<number | undefined>(0)
@@ -72,10 +76,14 @@ export function TabsContent<T extends ValidComponent = "div">(
 
   const isSelected = () => context.listState().selectedKey() === props.value
 
-  const { isMounted: present } = createPresence(
-    () => props.forceMount || isSelected() || undefined,
-    { transitionDuration: 0 },
-  )
+  const presence = createMemo(() => props.presence
+    ? createPresence(
+        () => props.forceMount || isSelected() || undefined,
+        { transitionDuration: 0 },
+      )
+    : undefined)
+
+  const present = () => presence()?.isMounted() ?? (props.forceMount || isSelected())
 
   createEffect(
     () => [ref(), present()] as const,
