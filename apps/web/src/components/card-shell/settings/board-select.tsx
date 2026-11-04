@@ -14,6 +14,7 @@ export function CardBoardSelect(props: {
     <div class="flex flex-wrap items-center justify-between gap-3">
       <span class="text-sm font-semibold opacity-80">{i18n.t("boards")}</span>
       <BoardSelect
+        variant="compact"
         value={props.boardId}
         class="max-w-full"
         onValueChange={(id) => {

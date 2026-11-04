@@ -12,8 +12,8 @@ interface BoardSelectProps {
   value: string | undefined
   onValueChange: (boardId: string) => void
   ariaLabel: string
-  align?: "start" | "center" | "end"
   class?: string
+  variant?: "default" | "compact"
   isBoardDisabled?: (boardId: string) => boolean
 }
 export function BoardSelect(props: BoardSelectProps): JSX.Element {
@@ -22,10 +22,18 @@ export function BoardSelect(props: BoardSelectProps): JSX.Element {
   const selectedBoard = createMemo(() => boards().find(board => board.id === props.value))
   const label = createMemo(() => selectedBoard()?.name ?? i18n.t("noBoards"))
   return (
-    <DropdownMenu placement={props.align === "center" ? "bottom" : `bottom-${props.align ?? "end"}`}>
-      <DropdownMenuTrigger class={cn("flex h-8 min-w-0 max-w-48 items-center gap-1.5 rounded-lg px-2 text-sm outline-none transition-colors hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-theme-400 data-expanded:bg-foreground/5 motion-reduce:transition-none", props.class)} onClick={event => event.stopPropagation()} aria-label={props.ariaLabel}>
+    <DropdownMenu placement="bottom-end">
+      <DropdownMenuTrigger
+        class={cn(
+          "flex h-8 min-w-0 items-center text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-theme-400 motion-reduce:transition-none",
+          props.variant === "compact" ? "gap-1.5 rounded-lg px-2 hover:bg-foreground/5 data-expanded:bg-foreground/5" : "rounded-3xl px-3",
+          props.class,
+        )}
+        onClick={event => event.stopPropagation()}
+        aria-label={props.ariaLabel}
+      >
         <span class="truncate">{label()}</span>
-        <PhCaretDown aria-hidden="true" class="size-3 shrink-0 text-muted-foreground" />
+        {props.variant === "compact" && <PhCaretDown aria-hidden="true" class="size-3 shrink-0 text-muted-foreground" />}
       </DropdownMenuTrigger>
       <DropdownMenuContent onClick={event => event.stopPropagation()}>
         {boards().length === 0

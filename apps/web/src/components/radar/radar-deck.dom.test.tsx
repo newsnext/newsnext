@@ -5,6 +5,8 @@ import { beforeEach, expect, it, vi } from "vitest"
 import { createLiveCard } from "@/store/board"
 import { RadarDeck } from "./radar-deck"
 
+const navigate = vi.hoisted(() => vi.fn(async () => {}))
+vi.mock("@tanstack/solid-router", () => ({ useNavigate: () => navigate }))
 vi.mock("@/components/live-card", () => ({ LiveCard: () => <div>Preview</div> }))
 vi.mock("@/components/common/board-select", () => ({ BoardSelect: () => <span>Board</span> }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
@@ -41,6 +43,7 @@ it("passes the saved card and preview to the creation animation and prevents dup
   const dispose = render(() => <RadarDeck suggestions={[suggestion]} onCreated={onCreated} />, root)
   try {
     await settle()
+    expect(navigate).toHaveBeenCalledExactlyOnceWith({ to: "/board/$boardId", params: { boardId: "board" }, search: { layer: "now" } })
     const button = root.querySelector<HTMLButtonElement>("button[aria-label='createLiveCard']")!
     button.click()
     button.click()

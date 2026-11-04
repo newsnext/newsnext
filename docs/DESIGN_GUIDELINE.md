@@ -744,6 +744,12 @@ Search, Settings, or single-column — all share the modal foundation.
   title and description. Give each preview its own opaque background so the
   Board cannot show through it. Place Board selection and creation in a neutral
   floating capsule below it. Source color stays on the card and primary action.
+  Board selection keeps a rounded pill trigger with a faint neutral background,
+  strengthening on hover or while open, without a resting outline or caret.
+  Keep its visible keyboard focus ring. The compact trigger belongs to card-back
+  settings.
+  Opening Radar or changing its destination navigates the main Board to its Now
+  layer, updating Board Nav while keeping Radar open for creation.
   Hide previous/next controls for a single suggestion.
 - Use a 400px-wide preview, up to 500px tall, fitting within the viewport. Show
   the dialog after discovery completes; empty results open home, and failures

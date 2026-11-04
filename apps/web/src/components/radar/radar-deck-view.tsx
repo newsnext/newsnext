@@ -6,7 +6,7 @@ import type { LiveCardViewModel } from "@/typings/feed"
 import { Button } from "@newsnext/ui/components/button"
 import { cn } from "@newsnext/ui/lib/utils"
 import { dynamic } from "@solidjs/web"
-import { createMemo, createSignal, For, onCleanup } from "solid-js"
+import { createEffect, createMemo, createSignal, For, onCleanup } from "solid-js"
 import { BoardSelect } from "@/components/common/board-select"
 import { PhArrowCircleLeft, PhCircleDashed, PhPlusCircle } from "@/components/icons/ph"
 import { useAsyncAction } from "@/hooks/use-async-action"
@@ -83,6 +83,7 @@ export interface RadarDeckViewProps {
   suggestions: ResolvedRadarSuggestion[]
   boards: Pick<Board, "id" | "name">[]
   initialBoardId?: string
+  onBoardChange?: (boardId: string) => void
   onCreate: (input: ReturnType<typeof createRadarLiveCardInput> & { boardId: string }) => Promise<{ cardId: string }>
   Card: (props: RadarDeckCardProps) => JSX.Element
 }
@@ -93,6 +94,10 @@ export function RadarDeckView(props: RadarDeckViewProps) {
 function RadarDeckContent(props: RadarDeckViewProps) {
   const i18n = useI18n()
   const [targetBoardId, setTargetBoardId] = createSignal(() => props.initialBoardId)
+  createEffect(() => [props.suggestions.length > 0 ? targetBoardId() : undefined, props.onBoardChange] as const, ([boardId, onBoardChange]) => {
+    if (boardId)
+      onBoardChange?.(boardId)
+  })
   const [activeIndex, setActiveIndex] = createSignal(0)
   const [draftPatches, setDraftPatches] = createSignal<Record<string, LiveCardPatch>>({})
   const [dragOffset, setDragOffset] = createSignal(0)
@@ -209,8 +214,7 @@ function RadarDeckContent(props: RadarDeckViewProps) {
             value={targetBoardId()}
             onValueChange={setTargetBoardId}
             ariaLabel={i18n.t("destinationBoard")}
-            align="end"
-            class="max-w-36 min-w-0 border-0 bg-transparent text-xs shadow-none hover:bg-foreground/5"
+            class="max-w-36 bg-foreground/5 text-xs hover:bg-foreground/8 data-expanded:bg-foreground/8"
           />
           <Button size="sm" onClick={handleCreate} disabled={isCreated() || createAction.isPending || targetBoardId() === undefined} aria-label={i18n.t("createLiveCard")} title={i18n.t("createLiveCard")} class="flex h-8 shrink-0 items-center gap-1 rounded-3xl bg-(--radar-action-card-bg) px-3.5 py-0.5 text-xs font-semibold transition-colors enabled:hover:bg-(--radar-action-card-bg-hover) enabled:hover:text-foreground">
             {createAction.isPending
