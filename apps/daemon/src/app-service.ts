@@ -486,6 +486,7 @@ export class AppService extends EventEmitter {
         if (!this.webAccess) throw new Error("Web server is unavailable")
         return this.webAccess.update(input as unknown as WebAccessUpdate)
       case "app.connection": return this.application.browsers.status()
+      case "app.identifyBrowser": return this.application.browsers.identify(input, signal)
       case "app.selectBrowser": return this.application.browsers.select(input.browserId)
       case "app.ranking": return this.application.database.rankingPositions(this.card(String(input.cardId)), Number(input.feedVersion), input.params as Json, String(input.url), Date.now() - 86400000)
       case "app.invalidateFeedRequests":

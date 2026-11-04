@@ -626,7 +626,10 @@ Search, Settings, or single-column — all share the modal foundation.
 ### LiveCard Board ownership
 
 - Card back moves card between boards: single-choice radio, exactly one board.
-  Compact trigger shows board name; selecting another performs one atomic move.
+  Compact trigger shows the board name and a muted caret on a transparent surface,
+  with small rounded corners and a neutral wash on hover or while open. Keep its
+  theme focus ring for keyboard navigation, without a resting outline.
+  Selecting another performs one atomic move.
   Rows disabled while move action pending.
 
 ### Settings dialog
@@ -699,6 +702,12 @@ Search, Settings, or single-column — all share the modal foundation.
   explicitly use native fetch. Selection changes invalidate browser-dependent
   results; stable history scopes preserve retained data. Disconnect falls back to
   an available browser, and ordinary Actions remain available without a browser.
+  Browser options use compact single rows; show a muted short ID only to distinguish
+  same-named browsers. Omit connected labels and the repeated inner field heading;
+  retain disconnected status and space for the selection check.
+  Web clients identify their own extension with a temporary document challenge;
+  label that connection This browser in the option list, independently of the
+  application's selection. Closed selectors show only the selected name and ID.
 
 ### Search dialog
 

@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto"
 import { EventEmitter } from "node:events"
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { parseBrowserIdentityRequest } from "@newsnext/application/browser-identity"
 import { browserOperationSchema, browserRegisterSchema, parseHostMessage, parseNativeValue } from "@newsnext/internal-contracts/native-protocol"
 import { browserSchema } from "@newsnext/sdk/models"
 import { DAEMON_VERSION, PROTOCOL_VERSION } from "./config.ts"
@@ -93,6 +94,23 @@ export class BrowserConnections extends EventEmitter {
       if (id !== this.selection.browser?.id) await this.updateSelection(client.browser)
       return this.status()
     })
+  }
+
+  async identify(input: unknown, signal?: AbortSignal): Promise<string | null> {
+    let request
+    try {
+      request = parseBrowserIdentityRequest(input)
+    } catch (error) {
+      throw new AppError("INVALID_PARAMS", error instanceof Error ? error.message : "Invalid browser identity request")
+    }
+    signal?.throwIfAborted()
+    const results = await Promise.allSettled([...this.clients.keys()].map(async (id) => {
+      const matches = await this.execute({ name: "browser.identify", input: { ...request } }, id, { signal, timeoutMs: 3000 })
+      return matches === true && this.connected(this.clients.get(id)) ? id : null
+    }))
+    signal?.throwIfAborted()
+    const matches = results.flatMap(result => result.status === "fulfilled" && result.value ? [result.value] : [])
+    return matches.length === 1 ? matches[0]! : null
   }
 
   async register(peer: RpcPeer, input: unknown) {

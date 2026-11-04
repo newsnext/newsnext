@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it, vi } from "vitest"
 import { browser, eventually, fixture } from "./helpers.ts"
 
 it("automatically pins the first browser, permits manual switching and falls back on disconnect", async () => {
@@ -54,6 +54,45 @@ it("only requires a browser connection when a browser capability is used", async
     expect(await daemon.application.app.action("daemon.getStatus", {})).toMatchObject({ ready: true })
     await expect(connections.execute({ name: "browser.fetch", input: {} }, connections.capture())).rejects.toMatchObject({ code: "BROWSER_NOT_SELECTED" })
     await expect(connections.select("missing")).rejects.toMatchObject({ code: "BROWSER_DISCONNECTED" })
+  })
+})
+
+it("identifies the page's browser independently of the selected connection", async () => {
+  await fixture(async ({ endpoint, daemon }) => {
+    const request = { origin: "http://localhost:3012", challenge: crypto.randomUUID().replaceAll("-", "") }
+    const one = await browser(endpoint, "one", async () => {
+      throw new Error("Page unavailable")
+    })
+    const respond = vi.fn(async () => true)
+    const two = await browser(endpoint, "two", respond)
+    try {
+      const revision = daemon.application.browsers.status().revision
+      expect(await daemon.application.app.call("app.identifyBrowser", request)).toBe("two")
+      expect(respond).toHaveBeenCalledExactlyOnceWith("execute", { request: { name: "browser.identify", input: request } }, expect.anything())
+      expect(daemon.application.browsers.status()).toMatchObject({ selectedBrowserId: "one", revision })
+    } finally {
+      one.peer.destroy()
+      two.peer.destroy()
+    }
+  })
+})
+
+it("never guesses the current browser when no document or multiple connections match", async () => {
+  await fixture(async ({ endpoint, daemon }) => {
+    let matches = false
+    const one = await browser(endpoint, "one", async () => matches)
+    const two = await browser(endpoint, "two", async () => matches)
+    try {
+      const request = { origin: "http://localhost:3012", challenge: crypto.randomUUID().replaceAll("-", "") }
+      expect(await daemon.application.browsers.identify(request)).toBeNull()
+      matches = true
+      expect(await daemon.application.browsers.identify(request)).toBeNull()
+      await expect(daemon.application.browsers.identify({ ...request, origin: "https://example.com/path" })).rejects.toMatchObject({ code: "INVALID_PARAMS" })
+      await expect(daemon.application.browsers.identify(request, AbortSignal.abort())).rejects.toThrow()
+    } finally {
+      one.peer.destroy()
+      two.peer.destroy()
+    }
   })
 })
 

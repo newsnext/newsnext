@@ -18,7 +18,7 @@ const response = <T extends TProperties>(properties: T) => Type.Object(propertie
 
 /** The browser extension owns environment operations only. */
 export const browserOperationSchema = object({
-  name: Type.Union([Type.Literal("browser.fetch"), Type.Literal("browser.rules"), Type.Literal("browser.secrets"), Type.Literal("browser.radar")]),
+  name: Type.Union([Type.Literal("browser.fetch"), Type.Literal("browser.rules"), Type.Literal("browser.secrets"), Type.Literal("browser.radar"), Type.Literal("browser.identify")]),
   input: record,
 })
 const rpc = object({ type: Type.Literal("rpc"), message: Type.Unknown() })

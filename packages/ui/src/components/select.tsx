@@ -121,7 +121,7 @@ export function Select<Value extends string = string>(props: {
                   event.preventDefault()
               }}
             >
-              <Primitive.ItemLabel data-slot="select-item-text" class="flex flex-1 shrink-0 items-center gap-2 whitespace-nowrap">{item.item.rawValue.label}</Primitive.ItemLabel>
+              <Primitive.ItemLabel data-slot="select-item-text" class="flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap">{typeof item.item.rawValue.label === "string" ? <span class="truncate">{item.item.rawValue.label}</span> : item.item.rawValue.label}</Primitive.ItemLabel>
               {item.item.rawValue.showIndicator !== false && <Primitive.ItemIndicator class="pointer-events-none absolute right-2 flex size-4 items-center justify-center text-theme-600 dark:text-theme-300"><PhCheckIcon /></Primitive.ItemIndicator>}
             </Primitive.Item>
           )}

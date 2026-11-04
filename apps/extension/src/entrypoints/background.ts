@@ -5,6 +5,7 @@ import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import { PROTOCOL_VERSION } from "@newsnext/internal-contracts/protocol-version"
 import { browser } from "@wxt-dev/browser"
 import { defineBackground } from "wxt/utils/define-background"
+import { identifyBrowserPage } from "../browser-identity"
 import { NativeMessageChunkAssembler } from "../chunks"
 import { configureRequestRules, readSessionSecrets } from "../environment"
 import { readRadarPageParamValues, readRadarPageSelections } from "../radar"
@@ -147,6 +148,8 @@ async function receive(connection: Port, raw: unknown): Promise<void> {
   }
 }
 async function execute(name: string, input: Record<string, unknown>, signal: AbortSignal): Promise<unknown> {
+  if (name === "browser.identify")
+    return identifyBrowserPage(input, signal)
   if (name === "browser.rules") {
     await configureRequestRules(input.rules as FeedRequestRule[])
     return null
