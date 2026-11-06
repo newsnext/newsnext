@@ -1,5 +1,5 @@
 import { expect, it } from "vitest"
-import { isLocalWebRequest } from "../src/web-access.ts"
+import { isLocalWebRequest } from "../src/tooling/web-access.ts"
 
 it.each([
   ["127.0.0.1", "localhost:7332"],

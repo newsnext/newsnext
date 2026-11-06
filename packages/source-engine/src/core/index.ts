@@ -1,4 +1,3 @@
-export { createFeedFetch } from "../request/fetch"
 export {
   resolveFeedUrl,
 } from "./base-url"
@@ -43,6 +42,7 @@ export type {
   InterpolatedValue,
   TemplateOutput,
 } from "./template"
+export { createFetch } from "@newsnext/sdk/fetch"
 
 export {
   compileFeedRegex,

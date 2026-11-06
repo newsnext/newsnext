@@ -1,4 +1,4 @@
-import type { Status } from "../src/bun/control.gen.ts"
+import type { Status } from "../src/control.gen.ts"
 import assert from "node:assert/strict"
 import { Buffer } from "node:buffer"
 import { randomUUID } from "node:crypto"
@@ -73,14 +73,14 @@ export async function verifyBackground(app: string, production = false): Promise
     assert.equal(state.windowVisible, false, "The background App must keep its window hidden")
     assert.equal(state.trayVisible, true, "A running daemon must have a menu bar icon")
     const status = await rpcCall(endpoint, "status") as { pid: number, browsers: unknown[] }
-    assert.equal(status.pid, state.daemonPid, "The daemon must be the supervised Bun child")
+    assert.equal(status.pid, state.daemonPid, "The daemon must be the supervised Go server")
     assert.notEqual(status.pid, state.pid)
     assert.equal(status.browsers.length, 2, "Both browser connections must share the same daemon")
     const restarting = Bun.spawn([entrypoint, "restart"], { env: { ...process.env, NEWSNEXT_CONFIG_DIR: root }, stdout: "pipe", stderr: "pipe" })
     const [code, stdout, stderr] = await Promise.all([restarting.exited, new Response(restarting.stdout).text(), new Response(restarting.stderr).text()])
     assert.equal(code, 0, stderr)
     assert.match(stdout, /NewsNext Server is running/)
-    assert.notEqual((await rpcCall(endpoint, "status") as { pid: number }).pid, state.daemonPid, "CLI restart must replace the Bun child")
+    assert.notEqual((await rpcCall(endpoint, "status") as { pid: number }).pid, state.daemonPid, "CLI restart must replace the Go server")
     const again = await rpcCall(desktopEndpoint(endpoint), "background") as Status
     assert.equal(again.pid, state.pid)
     assert.equal(again.windowVisible, false)
@@ -150,7 +150,7 @@ export async function verifyBackground(app: string, production = false): Promise
     assert.equal(recovered.windowVisible, false)
     assert.equal(recovered.trayVisible, true)
     assert.equal((await rpcCall(endpoint, "status") as { pid: number }).pid, recovered.daemonPid)
-    console.log("Supervised Bun child, concurrent background hosts, menu bar, CLI restart, opening windows, explicit-stop suppression, CLI start/resume and crash recovery verified")
+    console.log("Supervised Go server, concurrent background hosts, menu bar, CLI restart, opening windows, explicit-stop suppression, CLI start/resume and crash recovery verified")
   } catch (error) {
     console.error(await readFile(join(root, "logs/desktop.log"), "utf8").catch(() => "No desktop log"))
     console.error(await readFile(join(root, "logs/startup.log"), "utf8").catch(() => "No daemon startup log"))

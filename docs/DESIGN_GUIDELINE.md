@@ -136,7 +136,7 @@ Tailwind utilities. Values here are normative; code comments point back here.
   Use concise localized Server and Restart Server labels within the tray;
   the header already identifies NewsNext. Restart Server is always present,
   disabled during startup/restart.
-  It drains and replaces the Bun process, retains the Go shell and window, and
+  It drains and replaces the Go server process, retains the Go shell and window, and
   reloads the page with its new session. Retain the last error in the icon's
   tooltip until recovery succeeds.
   Opening the app or choosing the menu header shows the window and Dock;

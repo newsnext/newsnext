@@ -1,0 +1,460 @@
+package server
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+type collectionPolicy struct {
+	Next      int64                  `json:"next_run_at"`
+	Interval  int64                  `json:"interval_ms"`
+	Retry     int64                  `json:"retry_interval_ms"`
+	Last      *collectionObservation `json:"last"`
+	Changes   Object                 `json:"last_changes"`
+	Attempt   *int64                 `json:"last_attempt_at"`
+	Fetched   *int64                 `json:"last_fetched_at"`
+	Changed   *int64                 `json:"last_changed_at"`
+	Outcome   *string                `json:"last_outcome"`
+	Error     *string                `json:"last_error"`
+	ErrorCode *string                `json:"last_error_code"`
+}
+type collectionItem struct {
+	URL      string `json:"url"`
+	Revision string `json:"revision"`
+}
+type collectionObservation struct {
+	Fetched     int64            `json:"fetched_at"`
+	Fingerprint string           `json:"fingerprint"`
+	Items       []collectionItem `json:"items"`
+}
+
+func newPolicy() *collectionPolicy {
+	return &collectionPolicy{Next: now(), Interval: 600000, Retry: 60000, Changes: Object{"added": 0, "removed": 0, "edited": 0, "moved": 0}}
+}
+func (p *collectionPolicy) restore() {
+	p.Interval = 600000
+	p.Retry = max(int64(60000), min(int64(600000), p.Retry))
+	p.Next = min(p.Next, now()+600000)
+	if p.Changes == nil {
+		p.Changes = newPolicy().Changes
+	}
+	if p.Last != nil && p.Last.Fetched > now() {
+		p.Last = nil
+		p.Next = now()
+	}
+}
+func pointer[T any](v T) *T { return &v }
+func (p *collectionPolicy) cached() {
+	p.Attempt = pointer(now())
+	p.Outcome = pointer("cached")
+	p.Error, p.ErrorCode = nil, nil
+	p.Retry = 60000
+	p.Next = now() + 60000
+}
+func (p *collectionPolicy) failed(err error) {
+	failure := errorValue(err)
+	systemic := strings.HasPrefix(failure.Code, "BROWSER_") || strings.HasPrefix(failure.Code, "DATABASE_") || failure.Code == "LIVE_CARD_FAILED" || failure.Code == "ACTION_NOT_AVAILABLE"
+	p.Attempt = pointer(now())
+	p.Outcome = pointer("error")
+	p.Error = pointer(failure.Message)
+	p.ErrorCode = pointer(failure.Code)
+	p.Last = nil
+	p.Next = now() + p.Retry
+	if systemic {
+		p.Next = now() + 600000
+		p.Retry = 60000
+	} else {
+		p.Retry = min(int64(600000), p.Retry*2)
+	}
+}
+func (p *collectionPolicy) observe(load Load) {
+	observation := &collectionObservation{Fetched: load.FetchedAt, Fingerprint: fingerprint("feed-content", []any{load.Params, load.Result.Feed["id"], load.Result.Feed["version"], load.Result.Items, load.Result.Metadata}), Items: []collectionItem{}}
+	for _, raw := range load.Result.Items {
+		item := object(raw)
+		observation.Items = append(observation.Items, collectionItem{text(item["url"]), fingerprint("item-content", item)})
+	}
+	if load.FetchProtected || load.FetchedAt > now() || (p.Last != nil && load.FetchedAt <= p.Last.Fetched) {
+		p.cached()
+		return
+	}
+	p.Attempt = pointer(now())
+	p.Outcome = pointer("fresh")
+	p.Error, p.ErrorCode = nil, nil
+	p.Retry = 60000
+	p.Fetched = pointer(load.FetchedAt)
+	if p.Last != nil {
+		before := map[string]int{}
+		for index, item := range p.Last.Items {
+			before[item.URL] = index
+		}
+		present := map[string]bool{}
+		changes := Object{"added": 0, "removed": 0, "edited": 0, "moved": 0}
+		increment := func(key string) { changes[key] = int(number(changes[key])) + 1 }
+		for index, item := range observation.Items {
+			present[item.URL] = true
+			if old, ok := before[item.URL]; ok {
+				if p.Last.Items[old].Revision != item.Revision {
+					increment("edited")
+				}
+				if old != index {
+					increment("moved")
+				}
+			} else {
+				increment("added")
+			}
+		}
+		for url := range before {
+			if !present[url] {
+				increment("removed")
+			}
+		}
+		p.Changes = changes
+		if observation.Fingerprint != p.Last.Fingerprint {
+			p.Changed = pointer(load.FetchedAt)
+		}
+	}
+	p.Last = observation
+	p.Next = now() + 600000
+	p.Interval = 600000
+}
+func (p *collectionPolicy) status() Object {
+	result := clone(p.Changes)
+	result["intervalMs"], result["nextRunAt"], result["lastFetchedAt"], result["lastAttemptAt"], result["lastChangedAt"], result["lastError"], result["lastOutcome"] = p.Interval, p.Next, p.Fetched, p.Attempt, p.Changed, p.Error, p.Outcome
+	return result
+}
+
+type collector struct {
+	app              *Server
+	mu               sync.Mutex
+	policies         map[string]*collectionPolicy
+	bindings         map[string]string
+	active           map[string]bool
+	probes           map[string]int64
+	wakeSignal       chan struct{}
+	done             chan struct{}
+	workers          sync.WaitGroup
+	persistenceError any
+	dirty            bool
+	nextSave         int64
+}
+
+func newCollector(app *Server) *collector {
+	return &collector{app: app, policies: map[string]*collectionPolicy{}, bindings: map[string]string{}, active: map[string]bool{}, probes: map[string]int64{}, wakeSignal: make(chan struct{}, 1), done: make(chan struct{})}
+}
+func (c *collector) start() (failure error) {
+	defer func() {
+		if failure != nil {
+			close(c.done)
+		}
+	}()
+	rows, err := c.app.database.history.Query("SELECT stream_key,state_json FROM collection_policies")
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var key, value string
+		if err := rows.Scan(&key, &value); err != nil {
+			rows.Close()
+			return err
+		}
+		p := newPolicy()
+		if json.Unmarshal([]byte(value), p) != nil {
+			p = newPolicy()
+			c.app.logs.write("warn", "newsnext::collection", "Resetting unreadable collection policy")
+		}
+		p.restore()
+		c.policies[key] = p
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return err
+	}
+	rows, err = c.app.database.history.Query("SELECT request_key,stream_key FROM collection_bindings")
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var request, key string
+		if err := rows.Scan(&request, &key); err != nil {
+			rows.Close()
+			return err
+		}
+		c.bindings[request] = key
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return err
+	}
+	events, cancel := c.app.Subscribe()
+	go func() {
+		defer close(c.done)
+		defer func() { cancel() }()
+		select {
+		case <-c.app.ready:
+		case <-c.app.ctx.Done():
+			return
+		}
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ticker.C:
+			case <-c.wakeSignal:
+			case event, ok := <-events:
+				if !ok {
+					if c.app.ctx.Err() != nil {
+						return
+					}
+					cancel()
+					events, cancel = c.app.Subscribe()
+					c.mu.Lock()
+					for _, p := range c.policies {
+						p.Next = now()
+					}
+					c.dirty = true
+					c.mu.Unlock()
+					c.tick()
+					continue
+				}
+				if event.Name == "browser.selectionChanged" || event.Name == "source.catalogChanged" || event.Name == "browser.changed" {
+					c.mu.Lock()
+					for _, p := range c.policies {
+						p.Next = now()
+					}
+					c.dirty = true
+					c.mu.Unlock()
+				} else {
+					continue
+				}
+			case <-c.app.ctx.Done():
+				return
+			}
+			c.tick()
+		}
+	}()
+	return nil
+}
+func (c *collector) wake() {
+	select {
+	case c.wakeSignal <- struct{}{}:
+	default:
+	}
+}
+func (c *collector) key(card Card) string {
+	request := requestKey(card.HistoryScopeID, card.FeedID, object(card.Patch["params"]))
+	if key := c.bindings[request]; key != "" {
+		return key
+	}
+	return request
+}
+func (c *collector) groups() map[string][]scopedCard {
+	cards, _ := scopedCards(c.app.workspace.Read().Data, nil, nil)
+	groups := map[string][]scopedCard{}
+	for _, card := range cards {
+		key := c.key(card.Card)
+		groups[key] = append(groups[key], card)
+	}
+	return groups
+}
+func (c *collector) tick() {
+	if c.app.Config.Readonly {
+		return
+	}
+	c.mu.Lock()
+	groups := c.groups()
+	keys := []string{}
+	for key := range groups {
+		keys = append(keys, key)
+	}
+	sort.Slice(keys, func(a, b int) bool {
+		at := func(key string) int64 {
+			if p := c.policies[key]; p != nil {
+				return p.Next
+			}
+			return 0
+		}
+		if at(keys[a]) != at(keys[b]) {
+			return at(keys[a]) < at(keys[b])
+		}
+		return keys[a] < keys[b]
+	})
+	for _, key := range keys {
+		if len(c.active) >= 8 {
+			break
+		}
+		if c.active[key] || (c.policies[key] != nil && c.policies[key].Next > now()) {
+			continue
+		}
+		cards := groups[key]
+		sort.Slice(cards, func(a, b int) bool { return c.probes[cards[a].ID] < c.probes[cards[b].ID] })
+		for _, card := range cards {
+			if c.app.catalog.Feeds()[card.Card.FeedID] == nil {
+				continue
+			}
+			c.probes[card.ID] = now()
+			c.active[key] = true
+			c.workers.Add(1)
+			go c.collect(card, key)
+			break
+		}
+	}
+	save := c.dirty && c.nextSave <= now()
+	c.mu.Unlock()
+	if save {
+		c.save()
+	}
+}
+func (c *collector) collect(card scopedCard, key string) {
+	defer c.workers.Done()
+	defer func() { c.mu.Lock(); delete(c.active, key); c.mu.Unlock(); c.wake() }()
+	result, err := c.app.loadCard(c.app.ctx, card.ID, true)
+	if c.app.ctx.Err() != nil {
+		return
+	}
+	current, ok := c.app.workspace.Read().Data.LiveCards[card.ID]
+	if !ok || canonical(current) != canonical(card.Card) {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err != nil && errorValue(err).Code == "BROWSER_CHANGED" {
+		if p := c.policies[key]; p != nil {
+			p.Next = now()
+		}
+		c.dirty = true
+		return
+	}
+	if err != nil {
+		p := c.policies[key]
+		if p == nil {
+			p = newPolicy()
+			c.policies[key] = p
+		}
+		p.failed(err)
+		c.app.logs.write("warn", "newsnext::collection", fmt.Sprintf("Automatic load failed: %v", err))
+	} else {
+		var load Load
+		if json.Unmarshal(raw(result["snapshot"]), &load) != nil || load.Result.Feed == nil {
+			return
+		}
+		resolved := fingerprint("stream", []any{card.Card.HistoryScopeID, load.Result.Feed["id"], load.Result.Feed["version"], load.Params})
+		c.bindings[requestKey(card.Card.HistoryScopeID, card.Card.FeedID, object(card.Card.Patch["params"]))] = resolved
+		p := c.policies[resolved]
+		if p == nil {
+			p = newPolicy()
+			c.policies[resolved] = p
+		}
+		p.observe(load)
+	}
+	c.dirty = true
+	c.app.events.publish(Event{Name: "collection.changed", Payload: Object{}})
+}
+func (c *collector) save() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.dirty {
+		return
+	}
+	err := c.app.database.transaction(func(tx *sql.Tx) error {
+		for key, p := range c.policies {
+			if _, err := tx.Exec("INSERT INTO collection_policies VALUES(?,?) ON CONFLICT(stream_key) DO UPDATE SET state_json=excluded.state_json", key, string(raw(p))); err != nil {
+				return err
+			}
+		}
+		for request, key := range c.bindings {
+			if _, err := tx.Exec("INSERT INTO collection_bindings VALUES(?,?) ON CONFLICT(request_key) DO UPDATE SET stream_key=excluded.stream_key", request, key); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		c.persistenceError = err.Error()
+		c.nextSave = now() + 60000
+	} else {
+		c.persistenceError = nil
+		c.dirty = false
+		c.nextSave = 0
+	}
+}
+func (c *collector) Status(ctx context.Context) (any, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	groups := c.groups()
+	keys := []string{}
+	for key := range groups {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	counts := map[string]int{}
+	rows, err := c.app.database.history.QueryContext(ctx, "SELECT worker_id,feed_id,feed_version,params_json,observation_count FROM history_datasets")
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var scope, feed, params string
+		var version, count int
+		if err := rows.Scan(&scope, &feed, &version, &params, &count); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		var value any
+		json.Unmarshal([]byte(params), &value)
+		counts[fingerprint("stream", []any{scope, feed, version, value})] = count
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return nil, err
+	}
+	streams := []any{}
+	for _, key := range keys {
+		cards := groups[key]
+		card := cards[0].Card
+		p := c.policies[key]
+		if p == nil {
+			p = newPolicy()
+		}
+		activity := "scheduled"
+		if c.active[key] {
+			activity = "loading"
+		} else if p.Outcome != nil && *p.Outcome == "error" && p.Next > now() {
+			activity = "backoff"
+		} else if p.Next <= now() {
+			activity = "due"
+		}
+		ids := []string{}
+		for _, card := range cards {
+			ids = append(ids, card.ID)
+		}
+		sort.Strings(ids)
+		resolved := c.bindings[requestKey(card.HistoryScopeID, card.FeedID, object(card.Patch["params"]))] != ""
+		var count any
+		if resolved {
+			count = counts[key]
+		}
+		streams = append(streams, Object{"streamId": key, "feedId": card.FeedID, "historyScopeId": card.HistoryScopeID, "cardIds": ids, "resolved": resolved, "observationCount": count, "activity": activity, "policy": p.status()})
+	}
+	pending := 0
+	if c.dirty {
+		pending = len(c.policies)
+	}
+	return Object{"initialized": true, "sampledAt": now(), "persistenceError": c.persistenceError, "pendingWrites": pending, "streams": streams}, nil
+}
+func (c *collector) close() {
+	if c.done != nil {
+		<-c.done
+	}
+	c.workers.Wait()
+	if !c.app.Config.Readonly {
+		c.save()
+	}
+}

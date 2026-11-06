@@ -4,6 +4,7 @@ export interface FetchResponse {
   status: number
   statusText: string
   headers: [string, string][]
+  /** Base64-encoded response bytes. */
   body: string
   url: string
 }
@@ -50,16 +51,16 @@ export interface RunDeveloperFeedOutput extends Omit<FeedLoaderResult, "items"> 
   fetches?: FeedFetchResult[]
 }
 
-export interface ConnectedFetchInput {
+export interface FetchRequest {
+  /** Base64-encoded request bytes. */
   body?: string
   headers: [string, string][]
   method: string
-  timeoutMs: number
   url: string
-  searchParams?: Record<string, string | number | boolean> | [string, string][]
-  json?: unknown
-  retry?: number
-  throwHttpErrors?: boolean
   redirect?: "follow" | "manual" | "error"
   credentials?: "include" | "omit" | "same-origin"
+}
+
+export interface ConnectedFetchInput extends FetchRequest {
+  timeoutMs: number
 }

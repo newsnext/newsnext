@@ -1,7 +1,7 @@
 import type { SourceConfig } from "@newsnext/sdk/source"
+import { createFetch } from "@newsnext/sdk/fetch"
 import { describe, expect, it } from "vitest"
 import { toFeedDescriptor } from "../request"
-import { createFeedFetch } from "../request/fetch"
 import { resolveSource } from "./source"
 
 const source: SourceConfig = {
@@ -90,7 +90,7 @@ describe("loader defaults and complete validation", () => {
     expect(feed.vars).toEqual({ nested: { keep: 1, clear: null }, list: [] })
     expect(feed.capabilities.network).toEqual(["example.com"])
     const result = await feed.loader({}, {
-      fetch: createFeedFetch().extend({ fetch: async () => new Response("<article><h2>Old</h2><h3>New</h3><a href=\"/item\">Link</a></article>") }),
+      fetch: createFetch().extend({ fetch: async () => new Response("<article><h2>Old</h2><h3>New</h3><a href=\"/item\">Link</a></article>") }),
       signal: new AbortController().signal,
     })
     expect(result.items[0]).toMatchObject({ title: ["New"], url: "https://example.com/item" })

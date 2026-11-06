@@ -3,6 +3,7 @@ import type { CallOptions } from "./types.js"
 import { NewsNextClient } from "./client.js"
 
 export type { SdkTransport } from "./client.js"
+export { createFetch } from "./fetch.js"
 export { NewsNextError, prepareRequest } from "./protocol.js"
 export type * from "./types.js"
 

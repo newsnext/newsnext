@@ -1,4 +1,5 @@
 import { join, resolve } from "node:path"
+import process from "node:process"
 import { generatedDirectory } from "./build-environment"
 
 const root = resolve(import.meta.dirname, "..")
@@ -7,7 +8,7 @@ const result = await Bun.build({
   target: "browser",
   format: "iife",
   minify: true,
-  outdir: join(root, generatedDirectory, "resources/app"),
+  outdir: process.argv[2] ?? join(root, generatedDirectory, "resources/app"),
   naming: "peek-reader.js",
 })
 if (!result.success)

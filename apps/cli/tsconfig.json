@@ -22,7 +22,6 @@
   },
   "include": [
     "src/**/*.ts",
-    "../daemon/src/assets.d.ts",
     "scripts/**/*.ts",
     "test/**/*.ts",
     "vitest.config.ts"

@@ -18,7 +18,7 @@ import (
 	"newsnext/desktop/src/internal/protocol"
 )
 
-// The native owner and its endpoint outlive a failed Bun child. The child's
+// The native owner and its endpoint outlive a failed Go server child. The child's
 // separate resource lock remains held until its databases have drained.
 type desktopInstance struct {
 	lock     *flock.Flock

@@ -20,7 +20,7 @@ import (
 
 const maxControlBytes = 1024 * 1024
 
-// backend owns exactly one Bun child. It never signals a PID discovered on disk.
+// backend owns exactly one Go server child. It never signals a PID discovered on disk.
 type backend struct {
 	cmd        *exec.Cmd
 	stdin      io.WriteCloser
@@ -45,11 +45,11 @@ func (b *backend) start(ctx context.Context, resources string) (protocol.Connect
 		close(b.done)
 		return protocol.Connection{}, err
 	}
-	binary := "bun"
+	binary := "newsnext-server"
 	if runtime.GOOS == "windows" {
 		binary += ".exe"
 	}
-	b.cmd = exec.Command(filepath.Join(resources, "bin", binary), filepath.Join(resources, "app", "daemon", "desktop-host.js"))
+	b.cmd = exec.Command(filepath.Join(resources, "bin", binary), "--desktop", "--resources", resources)
 	configureBackendProcess(b.cmd)
 	b.cmd.Dir = resources
 	background := "0"
@@ -79,7 +79,7 @@ func (b *backend) start(ctx context.Context, resources string) (protocol.Connect
 		b.read(stdout)
 		if err := b.cmd.Wait(); err != nil {
 			b.exitError = err
-			fmt.Fprintln(os.Stderr, "Bun backend:", err)
+			fmt.Fprintln(os.Stderr, "Server backend:", err)
 		}
 		close(b.done)
 	}()
@@ -94,16 +94,16 @@ func (b *backend) start(ctx context.Context, resources string) (protocol.Connect
 			return protocol.Connection{}, errForwarded
 		}
 		if message.Connection == nil {
-			return protocol.Connection{}, errors.New("Bun did not supply a desktop connection")
+			return protocol.Connection{}, errors.New("Server did not supply a desktop connection")
 		}
 		log.Printf("Backend ready in %s", time.Since(started))
 		return *message.Connection, nil
 	case <-b.done:
-		return protocol.Connection{}, errors.New("Bun exited before becoming ready")
+		return protocol.Connection{}, errors.New("Server exited before becoming ready")
 	case <-ctx.Done():
 		return protocol.Connection{}, ctx.Err()
 	case <-timer.C:
-		return protocol.Connection{}, errors.New("Bun startup timed out")
+		return protocol.Connection{}, errors.New("Server startup timed out")
 	}
 }
 
@@ -115,7 +115,7 @@ func (b *backend) read(stdout io.Reader) {
 	for scanner.Scan() {
 		var message protocol.Message
 		if err := json.Unmarshal(scanner.Bytes(), &message); err != nil {
-			fmt.Fprintln(os.Stderr, "Invalid Bun control frame:", err)
+			fmt.Fprintln(os.Stderr, "Invalid Server control frame:", err)
 			break
 		}
 		switch message.Kind {
@@ -138,7 +138,7 @@ func (b *backend) read(stdout io.Reader) {
 		}
 	}
 	if err := scanner.Err(); err != nil {
-		fmt.Fprintln(os.Stderr, "Bun control channel:", err)
+		fmt.Fprintln(os.Stderr, "Server control channel:", err)
 	}
 	// A malformed/oversized frame or closed output also closes the owning pipe.
 	b.stdin.Close()
@@ -155,7 +155,7 @@ func (b *backend) send(message protocol.Message) error {
 	b.writeMu.Lock()
 	defer b.writeMu.Unlock()
 	if b.stdin == nil {
-		return errors.New("Bun control channel is unavailable")
+		return errors.New("Server control channel is unavailable")
 	}
 	_, err = b.stdin.Write(append(data, '\n'))
 	return err
@@ -164,7 +164,7 @@ func (b *backend) send(message protocol.Message) error {
 func (b *backend) call(ctx context.Context, message protocol.Message) (protocol.Message, error) {
 	select {
 	case <-b.done:
-		return protocol.Message{}, errors.New("Bun backend disconnected")
+		return protocol.Message{}, errors.New("Server backend disconnected")
 	default:
 	}
 	b.mu.Lock()
@@ -189,7 +189,7 @@ func (b *backend) call(ctx context.Context, message protocol.Message) (protocol.
 		}
 		return response, nil
 	case <-b.done:
-		return protocol.Message{}, errors.New("Bun backend disconnected")
+		return protocol.Message{}, errors.New("Server backend disconnected")
 	case <-ctx.Done():
 		return protocol.Message{}, ctx.Err()
 	}

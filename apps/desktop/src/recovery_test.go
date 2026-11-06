@@ -77,7 +77,7 @@ func crashBackend(t *testing.T, a *desktopApp) *backend {
 	return b
 }
 
-func TestTrayRestartReplacesHealthyBunAndCoalescesClicks(t *testing.T) {
+func TestTrayRestartReplacesHealthyServerAndCoalescesClicks(t *testing.T) {
 	a := recoveryApp(t)
 	var previous *backend
 	var connection protocol.Connection
@@ -85,12 +85,12 @@ func TestTrayRestartReplacesHealthyBunAndCoalescesClicks(t *testing.T) {
 		previous, connection = a.backend, a.connection
 		_, restart := a.serverMenuItems()
 		if restart.Disabled {
-			t.Fatal("healthy Bun has no restart action")
+			t.Fatal("healthy server has no restart action")
 		}
 		restart.Click(nil, nil)
 		_, busy := a.serverMenuItems()
 		if a.backendState != "restarting" || !busy.Disabled {
-			t.Fatal("Bun restart did not disable its menu action")
+			t.Fatal("server restart did not disable its menu action")
 		}
 		// Even a second dispatched click must share the same replacement.
 		replacement := a.backend
@@ -103,17 +103,17 @@ func TestTrayRestartReplacesHealthyBunAndCoalescesClicks(t *testing.T) {
 	appMain(func() {
 		_, restart := a.serverMenuItems()
 		if restart.Disabled || a.connection.PID == connection.PID || a.connection.Token == connection.Token {
-			t.Error("tray restart did not replace the running Bun process and session")
+			t.Error("tray restart did not replace the running Go server process and session")
 		}
 		if a.status().PID != os.Getpid() {
 			t.Error("tray restart replaced the native owner")
 		}
 	})
 	if previous.cmd.ProcessState == nil || !previous.cmd.ProcessState.Exited() {
-		t.Fatal("new Bun started before the old process drained")
+		t.Fatal("new server started before the old process drained")
 	}
 	if _, err := os.Stat(desktopPausePath(a.root)); !os.IsNotExist(err) {
-		t.Fatal("Bun restart paused automatic App startup", err)
+		t.Fatal("server restart paused automatic App startup", err)
 	}
 }
 

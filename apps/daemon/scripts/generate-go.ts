@@ -1,0 +1,27 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises"
+import { resolve } from "node:path"
+import process from "node:process"
+import { createDefaultPersistedSettings } from "@newsnext/application/settings/persisted-settings"
+import { appEnvironment } from "@newsnext/internal-contracts/environment"
+import { browserOperationSchema, browserRegisterSchema, PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
+import { actionContracts } from "@newsnext/sdk/actions"
+import { portableJsonSchemas } from "../../../packages/sdk/src/schemas/definitions"
+import metadata from "../package.json"
+
+const directory = resolve(import.meta.dirname, "../internal/server")
+await mkdir(directory, { recursive: true })
+const contracts = {
+  version: metadata.version,
+  protocolVersion: PROTOCOL_VERSION,
+  environments: { development: appEnvironment(false), production: appEnvironment(true) },
+  defaults: createDefaultPersistedSettings(),
+  actions: Object.values(actionContracts).map(({ name, kind, description, params, result }) => ({ name, kind, description, inputSchema: params, outputSchema: result })),
+  schemas: { ...portableJsonSchemas, browserRegister: browserRegisterSchema, browserOperation: browserOperationSchema },
+}
+const path = resolve(directory, "contracts.gen.json")
+const contents = `${JSON.stringify(contracts, null, 2)}\n`
+if (process.argv.includes("--check")) {
+  if (await readFile(path, "utf8").catch(() => "") !== contents) throw new Error("Go contracts are stale; run bun apps/daemon/scripts/generate-go.ts")
+} else if (await readFile(path, "utf8").catch(() => "") !== contents) {
+  await writeFile(path, contents)
+}

@@ -3,6 +3,7 @@ import type { HtmlLoaderOptions } from "@newsnext/sdk/source"
 import type { LoaderContext } from "@newsnext/source-engine/types"
 import type * as cheerio from "cheerio/slim"
 import type { AnyNode } from "domhandler"
+import { scriptHost } from "@newsnext/shared/script-host"
 import { informationFieldEntries } from "@newsnext/shared/utils"
 import { load } from "cheerio/slim"
 import { applyFieldTransforms, validateFieldTransforms } from "../field-transforms"
@@ -252,8 +253,8 @@ export async function loadHtml(
 
   let html: string
   if (decoding && decoding.toLowerCase() !== "utf-8") {
-    const data = await response.arrayBuffer()
-    html = new TextDecoder(decoding as ConstructorParameters<typeof TextDecoder>[0]).decode(data)
+    const data = new Uint8Array(await response.arrayBuffer())
+    html = scriptHost().decodeText(data, decoding)
   } else {
     html = await response.text()
   }

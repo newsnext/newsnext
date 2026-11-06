@@ -1,15 +1,15 @@
 import type { FeedRadarRule, FeedRequestRule } from "@newsnext/sdk/models"
 import type { FeedConfig, FeedLoaderContext } from "@newsnext/sdk/source"
 
+import { createFetch } from "@newsnext/sdk/fetch"
 import { describe, expect, it } from "vitest"
 import { resolveFeedMetadata } from "../core/metadata"
-import { createFeedFetch } from "../request/fetch"
 import { resolveSource } from "./index"
 
 function createLoaderContext(): FeedLoaderContext {
   const signal = new AbortController().signal
   return {
-    fetch: createFeedFetch(signal),
+    fetch: createFetch({ signal }),
     signal,
   }
 }

@@ -8,7 +8,8 @@
     "./memory-cache": "./src/memory-cache.ts",
     "./utils": "./src/utils/index.ts",
     "./types": "./src/typings/index.ts",
-    "./source-regex": "./src/utils/source-regex.ts"
+    "./source-regex": "./src/utils/source-regex.ts",
+    "./script-host": "./src/script-host.ts"
   },
   "scripts": {
     "typecheck": "bun check"

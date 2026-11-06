@@ -7,7 +7,7 @@ portable data model and mutation definitions used by both the UI and daemon.
 browser storage contains device UI preferences only. There is no Workspace merge
 between extensions. Browser identity and connection state are separate from Workspace ownership.
 
-`WorkspaceStore` persists the canonical `ApplicationData` model directly and
+The Go Workspace store persists the canonical `ApplicationData` model directly and
 checks entity relationships before committing a mutation. Existing files must
 contain the complete current format; invalid files are rejected without rewriting.
 Internal collection,
@@ -29,38 +29,37 @@ their descriptors and handlers, with the same input, custom and result validatio
 `app.invalidateFeedRequests` changes the current Feed request-reuse generation.
 It does not delete persisted snapshots or retained history.
 
-SQLite work runs in database Workers rather than the daemon's event loop. One
-persistent writer owns the history/cache write connections and exclusive writer
-lock, serializing complete transactions. Up to two read-only Workers serve search,
-ranking, history, cache and status queries, retiring after ten seconds idle. Startup
-waits for database initialization; shutdown drains accepted requests before closing
-connections. Interrupted writes fail without automatic replay because their commit
-outcome may be unknown.
+The Go daemon uses `database/sql` pools with modernc SQLite for history and
+persistent caches. A configuration-scoped writer lease spans initialization,
+transactions and cleanup; writes serialize complete transactions. Read queries
+use the pools concurrently. Startup validates the current schema before accepting
+requests, and shutdown closes connections before releasing the lease. Interrupted
+writes fail without automatic replay because their commit outcome may be unknown.
 
 The mygo Go desktop shell owns native menus, tray, windows and App-only settings.
-It supervises a Bun child that loads the daemon module, with a bounded lifecycle
-channel between the two processes. The daemon remains independently runnable
+It supervises the native Go server over a bounded JSON-lines lifecycle channel.
+Parent pipe EOF cancels the server and drains its resources. The daemon remains independently runnable
 through repository development scripts. The Go Native Messaging host bridges
 each browser connection to the shared daemon.
 Closing windows preserves the service; explicit quit/stop records a pause that
 blocks automatic startup until the user opens the app or runs `newsnext start`.
 The Go shell owns the configuration-scoped native lock and desktop control
-endpoint. An unexpected Bun exit keeps the shell, tray and control endpoint
+endpoint. An unexpected server exit keeps the shell, tray and control endpoint
 alive. The tray shows the NewsNext Server's starting/running/restarting/stopped
 status and always offers Restart Server, disabled while busy. Tray, application-menu
 and CLI restarts share one Go-supervised path that drains and replaces even a
-healthy Bun process while preserving the native shell. Opening the App, Restart
+healthy Go server process while preserving the native shell. Opening the App, Restart
 Server, CLI start and CLI restart can replace a failed child; concurrent requests
 share one attempt. A successful replacement supplies a new private session and
 reloads the main page. Background browser/SDK requests report an unavailable
 backend instead of repeatedly spawning it. CLI stop also shuts down a failed
-shell. The Bun child retains a separate resource lease until its databases finish
+shell. The Go server child retains a separate resource lease until its databases finish
 draining, including after parent EOF; a replacement must wait for that lease.
 The CLI launch lock serializes launches, the Go lock identifies the native owner,
-and the Bun lease protects resource cleanup. They have different lifetimes.
+and the server lease protects resource cleanup. They have different lifetimes.
 Explicit CLI startup opens the window; SDK startup remains in the background.
-The App bundles a standalone Go CLI and a trimmed Bun script runtime. Its Install
-Command Line Tool menu links `~/.local/bin/newsnext` directly to the bundled Go
+The App bundles a standalone Go CLI and the Go server with embedded moejs. Its
+Install Command Line Tool menu links `~/.local/bin/newsnext` directly to the bundled Go
 executable on Unix. The browser host is another entry into the same Go program,
 registered directly from the App without configuration-directory launchers or
 connection files. Each App keeps its build's development or production identity.
@@ -71,12 +70,12 @@ The Go CLI strictly validates commands, required arguments, presets and flags.
 Public commands cover App control, diagnostics and simple Insight
 scaffolding/static validation. Structured business operations use `eval`
 and the SDK; internal SDK and Native Messaging entrypoints stay hidden. CLI
-restart delegates to an active desktop host and replaces its Bun child.
+restart delegates to an active desktop host and replaces its Go server child.
 
 The desktop integrates mygo's native updater UI. Production builds include the
 public GitHub Releases feed only when their update signing public key is supplied;
 development and isolated verification builds omit it. Updates replace the whole
-App, including its bundled Bun runtime, Workers, CLI and static UI, while data
+App, including its server, script libraries, CLI and static UI, while data
 remains in the configuration root. User-triggered quit pauses automatic startup.
 On update relaunch the new App opens in the foreground and clears that pause;
 the native quit event stays uncanceled and `OnQuit` waits for the owned backend
@@ -84,13 +83,13 @@ to release its databases and instance lock before mygo starts the replacement.
 
 Desktop and Web clients call authenticated `/api/rpc` operations and receive SSE
 updates through `/api/events`. Generated mygo bindings provide native actions,
-readiness and the desktop's private session; business requests bypass Go. API
-sessions never enter URLs. The local extension obtains one-use popup tickets over
+readiness and the desktop's private session; business requests use HTTP directly
+rather than native bindings. API sessions never enter URLs. The local extension obtains one-use popup tickets over
 Native Messaging; the iframe exchanges its ticket for
 an in-memory bearer session. No third-party cookie is required.
 
 Browser extensions provide fetch, session reads, request rules and portable Radar
-page queries. `BrowserConnections` owns their connections and a persisted selection
+page queries. The Go browser manager owns their connections and a persisted selection
 in `runtime/browser.json`. The first successful connection is selected for all
 Feeds. New connections do not replace a connected selection. Disconnect falls back
 to the earliest remaining connection; reconnecting the old browser does not take
@@ -98,14 +97,18 @@ over. Settings → Connections allows explicit switching when several are online
 The daemon owns Feed definitions, callbacks, Actions, Workspace and UI catalogs.
 Radar reads the issuing extension's page, while Feed previews use the selected
 browser. Cards have no browser ownership; history uses stable `historyScopeId`.
-Native Messaging protocol 43 carries browser identity and environment operations
+Native Messaging protocol 46 carries browser identity and environment operations
 only. Native Messaging is local-only; LAN devices use the Web application.
 
 Web Actions call the daemon HTTP API directly. Connection status and Insight
 catalog queries refresh on SSE changes and reconnection; a lost SSE connection
 marks the daemon unavailable. LiveCard collection always uses the daemon loader,
 with `ctx.fetch` bound to the selected browser. Local callbacks may explicitly
-replace it with native Bun fetch for individual requests.
+use the VM's native Go-backed `fetch` for individual requests. The SDK and Source
+context use one ky factory. Both transports enforce the Source's declared network
+capabilities and join the daemon's shared hostname queue: one active request and
+one request start per rolling 500 ms window by default. Different hostnames proceed
+independently, and retries rejoin the queue.
 
 Custom Insight resources are served directly at `/insights/<id>/...` and remain
 sandboxed with opaque origins. Their MessagePort SDK bridge forwards read-only
@@ -120,20 +123,23 @@ The SDK owns the public Source definitions, author helpers and configuration sch
 loaders and normalization. Feed definitions belong to the daemon
 configuration, independently of the app's code and build.
 
-`apps/daemon/src/catalog.ts` discovers standalone configuration Sources and plugin
-Sources. `apps/daemon/src/app-service.ts` resolves them through the Feed engine. Standalone
-Sources replace plugin Sources as a whole. Registry management and
+`apps/daemon/internal/server/catalog.go` discovers standalone configuration Sources
+and plugin Sources. The adjacent `feeds.go` resolves them through the portable Feed engine.
+Standalone Sources replace plugin Sources as a whole. Registry management and
 synchronized registry loading are temporarily disabled. Declarative and JavaScript
 Sources use the same resolver and output pipeline.
 
-The daemon executes every Feed pipeline. Local module callbacks stay in tracked
-JavaScript Workers; `local-source-runner.ts` binds those callbacks to the normal
-loader pipeline without serializing executable code into the browser extension.
-File dependencies and revisions remain authoritative for reloads. The executable
-catalog and local callback/response bridge live under `apps/daemon/src/source`;
-they are not public SDK entrypoints. Each application reads its own current
-Feed catalog and callback sessions; no process-global catalog, callback host or
-duplicate catalog cache is used.
+`apps/daemon/internal/script` runs Source, SDK, Action and Insight scripts in fresh
+moejs VMs. The Go host supplies filesystem, HTTP, XML, text decoding and crypto
+capabilities. Portable TypeScript libraries provide Source processing and presentation helpers.
+Their moejs entrypoints and SDK host bridges live in `apps/daemon/src/runtime`.
+Development and verification clients live separately in `apps/daemon/src/tooling`;
+`apps/daemon/scripts` contains build and generation commands.
+Each VM has a 256 MiB budget. The server permits four active executions and up to
+64 queued executions; nested calls fail with overload rather than waiting on all
+occupied slots. Go contexts cancel execution, timers and host calls. Imported-file
+hashes track dependencies and invalidate changed modules. Browser fetch retains
+the selected browser's session and cancellation lease.
 
 The daemon persists protected Feed results and LiveCard snapshots in its cache
 store. Request identity includes Feed ID, version, normalized parameters and browser

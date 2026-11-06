@@ -68,7 +68,7 @@ func testResources(t *testing.T, mode string) string {
 	t.Helper()
 	t.Setenv("NEWSNEXT_BACKEND_TEST_CHILD", mode)
 	resources := t.TempDir()
-	binary := "bun"
+	binary := "newsnext-server"
 	if runtime.GOOS == "windows" {
 		binary += ".exe"
 	}

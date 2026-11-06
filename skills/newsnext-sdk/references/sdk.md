@@ -31,11 +31,37 @@ const status = await client.status()
 return { paths: status.paths, selectedBrowserId: status.selectedBrowserId, browsers: status.browsers }
 ```
 
-Client requests accept a final `{ timeoutMs?, signal? }` argument. `timeoutMs`
+RPC methods accept a final `{ timeoutMs?, signal? }` argument. `timeoutMs`
 is 1–600000, default 60000, per request; time spent processing a yielded
 observation is excluded. Use an AbortSignal for a total export deadline.
 Clients need no close call. Abort or early iterator return cancels the request,
 but does not undo an Action already executed.
+
+`client.fetch` is a ky instance using the selected browser's fetch implementation:
+
+```js
+const items = await client.fetch.get("https://example.com/items", {
+  searchParams: { page: 1 },
+  signal,
+}).json()
+const result = await client.fetch.post("https://example.com/items", {
+  json: { title: "News" },
+}).json()
+```
+
+It shares HTTP defaults with `context.fetch`: 10 seconds per attempt, three
+retries for eligible GET failures, and HTTP errors reject. Use standard ky
+options (`timeout`, `retry`, `signal`, hooks and `.extend()`); each attempt sends
+one browser request. Responses are standard `Response` objects, including binary
+bodies. `@newsnext/sdk/fetch` exports `createFetch` for native/custom fetch
+implementations, plus ky's HTTP and timeout error helpers.
+
+NewsNext routes SDK, Source and native script requests through the same daemon
+hostname scheduler across clients and VMs. Defaults are one active request and
+one start per rolling 500 ms window per hostname; different hostnames proceed
+independently. Retries rejoin the queue, and abort cancels queued or active work.
+Read or cancel native response bodies to release concurrency. These limits are
+owned by the daemon, not independent SDK instances.
 
 ## Actions
 
@@ -135,7 +161,7 @@ concurrent callers can compute the same cold key.
 
 ```js
 return await client.actions.board.importOpml({
-  xml: await Bun.file("/absolute/path/subscriptions.opml").text(),
+  xml: await (await import("node:fs/promises")).readFile("/absolute/path/subscriptions.opml", "utf8"),
 })
 ```
 

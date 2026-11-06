@@ -26,6 +26,5 @@ export default defineConfig({
     minimumSystemVersion: "14.0",
     signingIdentity: process.env.NEWSNEXT_MACOS_SIGNING_IDENTITY,
     notarize: process.env.NEWSNEXT_MACOS_NOTARY_PROFILE ? { keychainProfile: process.env.NEWSNEXT_MACOS_NOTARY_PROFILE } : undefined,
-    helperEntitlements: { "bin/bun": "bun.entitlements.plist" },
   },
 })

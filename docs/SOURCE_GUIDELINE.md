@@ -214,7 +214,10 @@ Persistence uses the current contract directly.
   Empty results are errors. Item order is preserved unless `sortByTimestamp` is set.
 - Declare every possible network hostname. Feed requests use the browser selected
   in Settings; Radar page inspection stays in its issuing extension. Native fetch
-  is an explicit local callback choice.
+  is an explicit local callback choice. Both fetch implementations share the
+  Feed's network capabilities and the daemon's SDK/Source hostname queue: one
+  active request and one start per rolling 500 ms window by default. Different
+  hostnames proceed independently; `context.fetch` adds no separate queue.
 - Bump `version` when behavior or collected shape changes.
 - Validate from the app with `bun run sources:validate <source-directory>` and
   run representative Feeds through `bun run cli eval`. Verify full results,

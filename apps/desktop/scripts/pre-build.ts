@@ -1,39 +1,48 @@
-import { mkdir, rename, rm, writeFile } from "node:fs/promises"
-import { delimiter, dirname, join, resolve } from "node:path"
+import { copyFile, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises"
+import { join, resolve } from "node:path"
 import process from "node:process"
 import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import { developmentUrl, generatedDirectory, production } from "./build-environment.ts"
-import { buildBunRuntime, bunRevision, compiler } from "./bun-runtime.ts"
+import { publishResources } from "./resources.ts"
 
 const root = resolve(import.meta.dirname, "..")
 const generatedRoot = join(root, generatedDirectory)
 const resources = join(generatedRoot, "resources")
 async function run(args: string[]): Promise<void> {
-  const child = Bun.spawn([compiler, ...args], { cwd: root, env: { ...process.env, PATH: `${dirname(compiler)}${delimiter}${process.env.PATH ?? ""}` }, stdout: "inherit", stderr: "inherit" })
+  const child = Bun.spawn([process.execPath, ...args], { cwd: root, env: process.env, stdout: "inherit", stderr: "inherit" })
   if (await child.exited !== 0) throw new Error(`Desktop asset preparation failed: ${args.join(" ")}`)
 }
 const generated = Bun.spawn(["go", "generate", "./src/internal/protocol"], { cwd: root, stdout: "inherit", stderr: "inherit" })
 if (await generated.exited !== 0) throw new Error("Desktop control protocol generation failed")
-await mkdir(join(resources, "app"), { recursive: true })
-await run(["scripts/reader.ts"])
-if (!process.argv.includes("--runtime-only")) {
-  if (!developmentUrl) await run(["run", "--cwd", "../web", "build"])
-  await run(["scripts/icons.ts"])
-  await run(["scripts/native.ts"])
-  await buildBunRuntime(join(resources, "bin"))
-}
-await run(["../cli/scripts/build.ts", join(resources, "bin")])
-const environment = appEnvironment(production)
-const launcher = process.platform === "darwin" ? `../MacOS/${environment.desktopName}` : process.platform === "win32" ? `${environment.desktopName}.exe` : production ? "newsnext" : "newsnext-dev"
-await writeFile(join(resources, "build.json"), `${JSON.stringify({ framework: "mygo", production, developmentUrl: developmentUrl ?? null, configDirectory: environment.configDirectory, deepLinkScheme: environment.deepLinkScheme, bunRevision, launcher }, null, 2)}\n`)
-await run(["scripts/runtime.ts"])
-const destination = join(resources, "app/daemon")
-const backup = join(generatedRoot, "previous-runtime")
-await rm(backup, { recursive: true, force: true })
+await mkdir(generatedRoot, { recursive: true })
+const staging = await mkdtemp(join(generatedRoot, ".prepare-"))
+const prepared = join(staging, "resources")
 try {
-  await rename(destination, backup)
-} catch (error) {
-  if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
+  await mkdir(join(prepared, "app"), { recursive: true })
+  await run(["scripts/reader.ts", join(prepared, "app")])
+  const runtimeOnly = process.argv.includes("--runtime-only")
+  if (!runtimeOnly) {
+    if (!developmentUrl) await run(["run", "--cwd", "../web", "build"])
+    await run(["scripts/icons.ts", join(staging, "assets")])
+    await run(["scripts/native.ts", join(staging, "assets/native")])
+  }
+  await run(["../cli/scripts/build.ts", join(prepared, "bin")])
+  const environment = appEnvironment(production)
+  const launcher = process.platform === "darwin" ? `../MacOS/${environment.desktopName}` : process.platform === "win32" ? `${environment.desktopName}.exe` : production ? "newsnext" : "newsnext-dev"
+  await writeFile(join(prepared, "build.json"), `${JSON.stringify({ framework: "mygo", production, developmentUrl: developmentUrl ?? null, configDirectory: environment.configDirectory, deepLinkScheme: environment.deepLinkScheme, serverRuntime: "go", scriptRuntime: "moejs", launcher }, null, 2)}\n`)
+  const daemon = join(prepared, "app/daemon")
+  await run(["scripts/runtime.ts", daemon])
+  const server = process.platform === "win32" ? "newsnext-server.exe" : "newsnext-server"
+  await copyFile(join(daemon, server), join(prepared, "bin", server))
+  await rm(join(daemon, server))
+
+  if (!runtimeOnly) await publishResources(join(staging, "assets"), join(root, ".generated"))
+  if (!developmentUrl || process.argv.includes("--clean")) {
+    await rm(resources, { recursive: true, force: true })
+    await rename(prepared, resources)
+  } else {
+    await publishResources(prepared, resources)
+  }
+} finally {
+  await rm(staging, { recursive: true, force: true })
 }
-await rename(join(generatedRoot, "runtime"), destination)
-await rm(backup, { recursive: true, force: true })

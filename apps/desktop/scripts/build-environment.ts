@@ -1,5 +1,5 @@
 import process from "node:process"
-import { desktopDevelopmentUrl } from "../src/bun/navigation.ts"
+import { desktopDevelopmentUrl } from "./navigation.ts"
 
 export const production = process.env.NEWSNEXT_DESKTOP_PRODUCTION === "1"
 export const developmentUrl = desktopDevelopmentUrl(process.env.NEWSNEXT_DEV_WEB_URL, production)

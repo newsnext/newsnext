@@ -19,7 +19,7 @@ func (a *desktopApp) serverMenuItems() (*mygo.MenuItem, *mygo.MenuItem) {
 	case "restarting":
 		status = locales.Restarting()
 	}
-	// This replaces the owned Bun process, including while it is healthy.
+	// This replaces the owned Go server process, including while it is healthy.
 	restart := item(locales.RestartServer(), "", a.startBackend)
 	restart.Disabled = a.backendBusy()
 	return &mygo.MenuItem{Label: locales.ServerStatus(status), Disabled: true}, restart

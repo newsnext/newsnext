@@ -14,7 +14,7 @@ if (!publicKey || !privateKey) throw new Error("Set NEWSNEXT_UPDATE_PUBLIC_KEY a
 validateReleaseKeys(publicKey, privateKey)
 if (desktopPackage.version !== appPackage.version) throw new Error("Desktop and application versions must match before a release")
 releaseNotes(await readFile(new URL("../../../CHANGELOG.md", import.meta.url), "utf8"), desktopPackage.version)
-// Packaging includes the Go shell, Bun host/Workers, CLI and static Web resources.
+// Packaging includes the Go shell, Go server and moejs scripts, CLI and static Web resources.
 // Uploading or publishing is a separate, explicit release operation.
 const child = Bun.spawn(["bun", "scripts/build.ts"], {
   cwd: fileURLToPath(root),

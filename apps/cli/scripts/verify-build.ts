@@ -35,11 +35,11 @@ try {
   const opmlPath = join(root, "reading.opml")
   await writeFile(opmlPath, "<opml><head><title>Imported reading</title></head><body><outline text=\"Example\" xmlUrl=\"https://example.com/rss\"/></body></opml>")
   const config = configFor(database, endpoint, { root, create: true })
-  await ensureDaemon(config, resolve("../daemon/dist/daemon.js"), name)
+  await ensureDaemon(config)
   const sources = await rpcCall(endpoint, "app.action", { name: "feed.list", input: {} }) as { id: string }[]
   assert.deepEqual(sources.map(source => source.id), ["demo:feed", "rss:feed"])
   assert.equal((await cli(["eval", "return await client.history.datasetPage({limit: 1})"])).datasets.length, 0)
-  const imported = await cli(["eval", `return await client.actions.board.importOpml({xml:await Bun.file(${JSON.stringify(opmlPath)}).text()})`])
+  const imported = await cli(["eval", `return await client.actions.board.importOpml({xml:await (await import("node:fs/promises")).readFile(${JSON.stringify(opmlPath)}, "utf8")})`])
   assert.equal(imported.board.name, "Imported reading")
   assert.equal(imported.board.nowLayer.liveCards.length, 1)
   assert.deepEqual(imported.board.nowLayer.liveCards[0].patch.params, { url: "https://example.com/rss" })
@@ -90,7 +90,7 @@ try {
   connection = undefined
   await eventually(async () => ((await rpcCall(endpoint, "status")) as { browsers: { connected: boolean }[] }).browsers.every(browser => !browser.connected))
   await cli(["stop"], false)
-  await ensureDaemon(config, resolve("../daemon/dist/daemon.js"), name)
+  await ensureDaemon(config)
   assert.equal((await cli(["eval", "return 42"])), 42)
   console.log("Compiled CLI, OPML import Action, configuration Feed discovery, Action discovery, SDK eval, daemon Feed/browser bridge, four Insight presets and development daemon restart verified")
 } finally {

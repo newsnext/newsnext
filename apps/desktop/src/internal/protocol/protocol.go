@@ -1,17 +1,12 @@
 // Package protocol declares native control status and the bounded child lifecycle channel.
-// Business requests and events travel directly between the Web UI and Bun over HTTP/SSE.
+// Business requests and events travel directly between the Web UI and the Go server over HTTP/SSE.
 package protocol
+
+import "newsnext/server/lifecycle"
 
 //go:generate go run ../../tools/protocol
 
-type Connection struct {
-	Backend  string `json:"backend"`
-	Token    string `json:"token"`
-	Root     string `json:"root"`
-	Endpoint string `json:"endpoint"`
-	Frontend string `json:"frontend"`
-	PID      int    `json:"pid"`
-}
+type Connection = lifecycle.Connection
 
 type Status struct {
 	Resources       string `json:"resources"`
@@ -27,14 +22,4 @@ type Status struct {
 	BackendError    string `json:"backendError"`
 }
 
-// Message is a newline-delimited JSON frame, limited to 1 MiB in both directions.
-// Kind is request, response, ready, connection, forwarded, or stopped.
-type Message struct {
-	Kind       string      `json:"kind"`
-	ID         int         `json:"id,omitempty"`
-	Method     string      `json:"method,omitempty"`
-	Error      string      `json:"error,omitempty"`
-	Connection *Connection `json:"connection,omitempty"`
-	Explicit   bool        `json:"explicit,omitempty"`
-	Owned      bool        `json:"owned,omitempty"`
-}
+type Message = lifecycle.Message

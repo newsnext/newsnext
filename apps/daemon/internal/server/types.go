@@ -1,0 +1,314 @@
+package server
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type Object = map[string]any
+type Error struct {
+	Code     string `json:"code"`
+	Message  string `json:"message"`
+	LoginURL string `json:"loginUrl,omitempty"`
+	RPCCode  int    `json:"-"`
+}
+
+func (e *Error) Error() string        { return e.Message }
+func fail(code, message string) error { return &Error{Code: code, Message: message, RPCCode: -32000} }
+func invalid(message string) error {
+	return &Error{Code: "INVALID_PARAMS", Message: message, RPCCode: -32602}
+}
+func errorValue(err error) *Error {
+	if errors.Is(err, context.Canceled) {
+		return &Error{Code: "ABORTED", Message: "Request was cancelled", RPCCode: -32000}
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return &Error{Code: "TIMEOUT", Message: "Request timed out", RPCCode: -32000}
+	}
+	var e *Error
+	if errors.As(err, &e) {
+		return e
+	}
+	return &Error{Code: "ACTION_EXECUTION_FAILED", Message: err.Error(), RPCCode: -32000}
+}
+func text(value any) string { result, _ := value.(string); return result }
+func object(value any) Object {
+	if raw, ok := value.(json.RawMessage); ok {
+		var result Object
+		if json.Unmarshal(raw, &result) == nil && result != nil {
+			return result
+		}
+	}
+	result, _ := value.(map[string]any)
+	if result == nil {
+		return Object{}
+	}
+	return result
+}
+func array(value any) []any {
+	if raw, ok := value.(json.RawMessage); ok {
+		var result []any
+		if json.Unmarshal(raw, &result) == nil && result != nil {
+			return result
+		}
+	}
+	result, _ := value.([]any)
+	if result == nil {
+		return []any{}
+	}
+	return result
+}
+func stringArray(value any) []string {
+	if result, ok := value.([]string); ok {
+		return result
+	}
+	result := []string{}
+	for _, item := range array(value) {
+		result = append(result, text(item))
+	}
+	return result
+}
+func number(value any) float64 {
+	switch value := value.(type) {
+	case float64:
+		return value
+	case int:
+		return float64(value)
+	case int64:
+		return float64(value)
+	case json.Number:
+		n, _ := value.Float64()
+		return n
+	}
+	return 0
+}
+func boolean(value any) bool { result, _ := value.(bool); return result }
+func now() int64             { return time.Now().UnixMilli() }
+func jsonValue(value any) Object {
+	b, _ := json.Marshal(value)
+	result := Object{}
+	json.Unmarshal(b, &result)
+	return result
+}
+func raw(value any) json.RawMessage { b, _ := marshal(value); return b }
+func marshal(value any) ([]byte, error) {
+	var out bytes.Buffer
+	encoder := json.NewEncoder(&out)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(value); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(out.Bytes(), []byte("\n")), nil
+}
+func clone[T any](value T) T {
+	b, _ := marshal(value)
+	var result T
+	json.Unmarshal(b, &result)
+	return result
+}
+func id() string {
+	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+	b := make([]byte, 16)
+	for i := range b {
+		for {
+			var n [1]byte
+			if _, err := rand.Read(n[:]); err != nil {
+				panic(err)
+			}
+			if n[0] < 248 {
+				b[i] = alphabet[int(n[0])%len(alphabet)]
+				break
+			}
+		}
+	}
+	return string(b)
+}
+func canonical(value any) string {
+	switch value := value.(type) {
+	case nil:
+		return "null"
+	case string:
+		var out strings.Builder
+		out.WriteByte('"')
+		for _, r := range value {
+			switch r {
+			case '"':
+				out.WriteString(`\"`)
+			case '\\':
+				out.WriteString(`\\`)
+			case '\b':
+				out.WriteString(`\b`)
+			case '\f':
+				out.WriteString(`\f`)
+			case '\n':
+				out.WriteString(`\n`)
+			case '\r':
+				out.WriteString(`\r`)
+			case '\t':
+				out.WriteString(`\t`)
+			default:
+				if r < 32 {
+					fmt.Fprintf(&out, `\u%04x`, r)
+				} else {
+					out.WriteRune(r)
+				}
+			}
+		}
+		out.WriteByte('"')
+		return out.String()
+	case bool:
+		if value {
+			return "true"
+		}
+		return "false"
+	case json.RawMessage:
+		var parsed any
+		if json.Unmarshal(value, &parsed) != nil {
+			return "null"
+		}
+		return canonical(parsed)
+	case map[string]any:
+		keys := make([]string, 0, len(value))
+		for key := range value {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		parts := make([]string, 0, len(keys))
+		for _, key := range keys {
+			parts = append(parts, canonical(key)+":"+canonical(value[key]))
+		}
+		return "{" + strings.Join(parts, ",") + "}"
+	case []any:
+		parts := make([]string, len(value))
+		for i, item := range value {
+			parts[i] = canonical(item)
+		}
+		return "[" + strings.Join(parts, ",") + "]"
+	case float64:
+		if math.IsNaN(value) || math.IsInf(value, 0) {
+			panic("Non-finite JSON number")
+		}
+		if value == 0 {
+			return "0"
+		}
+		format := byte('f')
+		if math.Abs(value) < 1e-5 || math.Abs(value) >= 1e21 {
+			format = 'e'
+		}
+		s := strconv.FormatFloat(value, format, -1, 64)
+		for _, sign := range []string{"e-", "e+"} {
+			if prefix, exponent, ok := strings.Cut(s, sign); ok {
+				exponent = strings.TrimLeft(exponent, "0")
+				if exponent == "" {
+					exponent = "0"
+				}
+				s = prefix + sign + exponent
+			}
+		}
+		return s
+	default:
+		b, err := marshal(value)
+		if err != nil {
+			panic(err)
+		}
+		var parsed any
+		json.Unmarshal(b, &parsed)
+		return canonical(parsed)
+	}
+}
+func fingerprint(domain string, value any) string {
+	sum := sha256.Sum256([]byte(domain + "\x00" + canonical(value)))
+	return hex.EncodeToString(sum[:])
+}
+func requestKey(scope, feed string, params any) string {
+	return "request:" + fingerprint("feed-request", []any{scope, feed, params})
+}
+func checkInteger(value any, min, max int64) error {
+	switch value.(type) {
+	case float64, int, int64, json.Number:
+	default:
+		return invalid("Expected a number")
+	}
+	n := number(value)
+	if n != math.Trunc(n) || n < float64(min) || n > float64(max) {
+		return invalid(fmt.Sprintf("Expected integer between %d and %d", min, max))
+	}
+	return nil
+}
+
+type Board struct {
+	Color     string `json:"color"`
+	CreatedAt int64  `json:"createdAt"`
+	Layer     string `json:"layer"`
+	Name      string `json:"name"`
+	Now       struct {
+		LiveCards []string `json:"liveCards"`
+	} `json:"nowLayer"`
+	Next struct {
+		LiveWidgets []string `json:"liveWidgets"`
+	} `json:"nextLayer"`
+}
+type Card struct {
+	HistoryScopeID  string `json:"historyScopeId"`
+	FeedID          string `json:"feedId"`
+	Source          Object `json:"source"`
+	InitialMetadata Object `json:"initialMetadata,omitempty"`
+	Patch           Object `json:"patch"`
+	CreatedAt       int64  `json:"createdAt"`
+}
+type Widget struct {
+	Patch     Object `json:"patch,omitempty"`
+	DataScope Object `json:"dataScope"`
+	Layout    struct {
+		Height int `json:"height"`
+		Width  int `json:"width"`
+	} `json:"layout"`
+	InsightID string `json:"insightId"`
+}
+type ApplicationData struct {
+	Version     int               `json:"version"`
+	BoardOrder  []string          `json:"boardOrder"`
+	Boards      map[string]Board  `json:"boards"`
+	LiveCards   map[string]Card   `json:"liveCards"`
+	LiveWidgets map[string]Widget `json:"liveWidgets"`
+}
+type State struct {
+	Revision uint64          `json:"revision"`
+	Data     ApplicationData `json:"data"`
+	Settings Object          `json:"settings"`
+}
+type workspaceFile struct {
+	State
+	Secrets map[string]map[string]string `json:"secrets"`
+}
+type Event struct {
+	Name    string `json:"name"`
+	Payload any    `json:"payload"`
+}
+type RadarConnection struct {
+	Backend string `json:"backend"`
+	Token   string `json:"token"`
+}
+type FeedResult struct {
+	Feed     Object            `json:"feed"`
+	Items    []json.RawMessage `json:"items"`
+	Metadata Object            `json:"metadata,omitempty"`
+}
+type Load struct {
+	Params         Object     `json:"params"`
+	Result         FeedResult `json:"result"`
+	FetchedAt      int64      `json:"fetchedAt"`
+	LoadedAt       int64      `json:"loadedAt"`
+	FetchProtected bool       `json:"fetchProtected"`
+}

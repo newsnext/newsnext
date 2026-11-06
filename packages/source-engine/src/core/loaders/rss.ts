@@ -1,7 +1,6 @@
-/// <reference types="bun" />
-
 import type { FeedEntityInput, FeedLoaderOutput, FeedLoaderResult, FeedMetadataInput, NewsItemInput } from "@newsnext/sdk/models"
 import type { LoaderContext } from "@newsnext/source-engine/types"
+import { scriptHost } from "@newsnext/shared/script-host"
 import { load } from "cheerio/slim"
 import { decodeHTMLStrict } from "entities"
 import { resolveFeedLoaderResultUrls } from "../base-url"
@@ -48,7 +47,7 @@ export function parseRss(data: string | Uint8Array): FeedLoaderResult | undefine
 }
 
 function parseXmlFeed(data: string | Uint8Array): FeedLoaderOutput | undefined {
-  const result = Bun.XML.parse(data)
+  const result = scriptHost().parseXml(data)
   let channel: unknown = isRecord(result.rss) ? result.rss.channel : result.feed
   if (Array.isArray(channel)) channel = channel[0]
   if (!isRecord(channel)) return

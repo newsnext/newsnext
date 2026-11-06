@@ -1,13 +1,14 @@
 import type { ActionDescriptor, ActionListOptions } from "@newsnext/sdk"
 import type { BrowserConnection, FeedMetadata, FeedRequestRule, InsightCatalogEntry, LiveCardReadResult, NewsItem } from "@newsnext/sdk/models"
-import type { FeedConfig, SourceConfig } from "@newsnext/sdk/source"
+import type { FeedConfig, HashAlgorithm, SourceConfig } from "@newsnext/sdk/source"
 import { createClient, NewsNextError } from "@newsnext/sdk"
 import { actionContracts } from "@newsnext/sdk/actions"
 import { createActionsClient } from "@newsnext/sdk/actions/client"
 import { groupCount } from "@newsnext/sdk/analytics"
+import { createFetch, HTTPError } from "@newsnext/sdk/fetch"
 import { createClientWithTransport } from "@newsnext/sdk/runtime"
 import { firstJsonSchemaIssue, sourceSchema } from "@newsnext/sdk/schemas"
-import { md5, parseHtml } from "@newsnext/sdk/source"
+import { hash, parseHtml } from "@newsnext/sdk/source"
 import { createClient as createWidgetClient } from "@newsnext/sdk/widget"
 
 const params = { user: { type: "text", title: "User", default: "" } } as const
@@ -36,11 +37,17 @@ const loadCard: (input: { cardId: string }) => Promise<LiveCardReadResult> = cli
 const actionFilter: ActionListOptions = { prefix: "board.", timeoutMs: 1000 }
 const filteredActions: Promise<ActionDescriptor[]> = client.actions.list(actionFilter)
 const configDirectory: Promise<string> = client.status().then(status => status.paths.config)
-const digest: string = md5("newsnext")
+const fetchJson: Promise<{ title: string }> = client.fetch.get("https://example.com/items", { searchParams: { page: 1 } }).json<{ title: string }>()
+const nativeFetch = client.fetch.extend({ fetch: globalThis.fetch })
+const postJson: Promise<{ ok: boolean }> = nativeFetch.post("https://example.com/items", { json: { title: "News" } }).json<{ ok: boolean }>()
+const sharedFetch = createFetch({ timeout: 1000, retry: 0 })
+const digest: string = hash("newsnext", "MD5")
+const algorithm: HashAlgorithm = "SHA-256"
+const sha: string = hash("newsnext", algorithm)
 const cli = createClient({ command: ["bun", "newsnext"], cwd: "/tmp" })
 const error = new NewsNextError("FEED_LOGIN_REQUIRED", "Sign in", { loginUrl: "https://example.com/login" })
 const loginUrl: string | undefined = error.loginUrl
 // @ts-expect-error Custom transports must not accept subprocess configuration.
 createClientWithTransport(async function* () {}, { command: ["newsnext"] })
 const exportedModels = null as unknown as [BrowserConnection, InsightCatalogEntry, NewsItem, FeedMetadata, FeedRequestRule]
-void [inheritedSource, conflictingRequest, metadata, song, jsonFeed, source, client, cli, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceSchema, parseHtml, digest, importOpml, loadCard, filteredActions, configDirectory, groupCount]
+void [inheritedSource, conflictingRequest, metadata, song, jsonFeed, source, client, cli, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceSchema, parseHtml, digest, sha, importOpml, loadCard, filteredActions, configDirectory, groupCount, fetchJson, postJson, sharedFetch, HTTPError]

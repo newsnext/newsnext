@@ -1,4 +1,4 @@
-import { load } from "cheerio"
+import { load } from "cheerio/slim"
 import rehypeParse from "rehype-parse"
 import rehypeRemark from "rehype-remark"
 import remarkGfm from "remark-gfm"

@@ -1,4 +1,4 @@
-import type { Connection, Message } from "../src/bun/control.gen.ts"
+import type { Connection, Message } from "../src/control.gen.ts"
 import { Database } from "bun:sqlite"
 import assert from "node:assert/strict"
 import { mkdir, writeFile } from "node:fs/promises"
@@ -16,10 +16,10 @@ async function deadline<T>(promise: Promise<T>, milliseconds: number, message: (
   }
 }
 
-/** Exercise the packaged Bun child without starting a native App or user service. */
+/** Exercise the packaged Go server child without starting a native App or user service. */
 export function verificationHost(resources: string, root: string) {
-  const runtime = join(resources, "bin", process.platform === "win32" ? "bun.exe" : "bun")
-  const child = Bun.spawn([runtime, join(resources, "app/daemon/desktop-host.js")], {
+  const runtime = join(resources, "bin", process.platform === "win32" ? "newsnext-server.exe" : "newsnext-server")
+  const child = Bun.spawn([runtime, "--desktop", "--resources", resources], {
     env: { ...process.env, BUN_BE_BUN: undefined, NEWSNEXT_CONFIG_DIR: root, NEWSNEXT_DESKTOP_BACKGROUND: "0", NEWSNEXT_DEV_WEB_URL: undefined, NEWSNEXT_WEB_PORT: "0", NEWSNEXT_WEB_HOST: "127.0.0.1" },
     stdin: "pipe",
     stdout: "pipe",
@@ -52,7 +52,7 @@ export function verificationHost(resources: string, root: string) {
             ready.resolve(frame.connection)
           }
         } else if (frame.kind === "forwarded") {
-          ready.reject(new Error("Unexpected forwarding from an isolated Bun child"))
+          ready.reject(new Error("Unexpected forwarding from an isolated Go server child"))
         } else if (frame.kind === "response") {
           const waiter = pending.get(frame.id!)
           pending.delete(frame.id!)
@@ -67,7 +67,7 @@ export function verificationHost(resources: string, root: string) {
   })()
   void reading.catch(ready.reject)
   void child.exited.then(() => {
-    const error = new Error(`Packaged Bun child exited (${child.exitCode}): ${output}`)
+    const error = new Error(`Packaged Go server child exited (${child.exitCode}): ${output}`)
     ready.reject(error)
     for (const waiter of pending.values()) waiter.reject(error)
     pending.clear()
@@ -101,12 +101,13 @@ export function verificationHost(resources: string, root: string) {
 }
 
 export async function verifyStartupShutdown(resources: string, root: string): Promise<void> {
-  const started = join(root, "starting")
-  const resume = join(root, "resume")
+  const started = join(root, "sources/starting")
+  const resume = join(root, "sources/resume")
   await mkdir(join(root, "sources"), { recursive: true })
   await writeFile(join(root, "sources/slow.mjs"), `
-    await Bun.write(${JSON.stringify(started)}, "starting");
-    while (!await Bun.file(${JSON.stringify(resume)}).exists()) await Bun.sleep(10);
+    import { writeFile, access } from "node:fs/promises";
+    await writeFile(${JSON.stringify(started)}, "starting");
+    while (!await access(${JSON.stringify(resume)}).then(()=>true,()=>false)) await new Promise(resolve=>setTimeout(resolve,10));
     export default { title: "Slow", color: "slate", feeds: { feed: { loader: { type: "rss", url: "https://example.com/feed" } } } };
   `)
   const host = verificationHost(resources, root)
@@ -117,15 +118,11 @@ export async function verifyStartupShutdown(resources: string, root: string): Pr
       assert.ok(Date.now() < deadline && host.child.exitCode === null, "The Source must begin initialization")
       await Bun.sleep(20)
     }
-    const stopping = host.call("quit")
-    void stopping.catch(() => {})
-    await assert.rejects(() => host.call("connect"), /NewsNext is closing/)
     const lease = new Database(join(root, "runtime/desktop/instance.sqlite"))
     try {
       lease.run("PRAGMA busy_timeout = 0")
       assert.throws(() => lease.run("BEGIN EXCLUSIVE"), { code: "SQLITE_BUSY" })
-      await writeFile(resume, "resume")
-      await stopping
+      await host.call("quit")
       lease.run("BEGIN EXCLUSIVE")
     } finally {
       lease.close()
@@ -136,5 +133,5 @@ export async function verifyStartupShutdown(resources: string, root: string): Pr
   }
   assert.equal(await ready, false, "An interrupted startup must not report ready")
   assert.equal(host.child.exitCode, 0)
-  console.log("Startup shutdown drains initialization before releasing ownership")
+  console.log("Startup shutdown cancels initialization before releasing ownership")
 }

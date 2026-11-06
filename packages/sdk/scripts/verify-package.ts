@@ -39,6 +39,25 @@ try {
   }))
   await run(["install", "--ignore-scripts"], temporary)
   await run(["check"], temporary)
+  const node = Bun.which("node")
+  if (node) {
+    await writeFile(join(temporary, "node-consumer.mjs"), `
+      import assert from 'node:assert/strict';
+      import { createClient } from '@newsnext/sdk';
+      const reply = \`let input='';for await(const chunk of process.stdin)input+=chunk;console.log(JSON.stringify({version:1,type:'data',data:{method:JSON.parse(input).method,runtime:'node'}}));console.log(JSON.stringify({version:1,type:'end'}));\`;
+      const client=createClient({command:[process.execPath,'--input-type=module','-e',reply]});
+      assert.deepEqual(await client.status(),{method:'status',runtime:'node'});
+      const httpReply=\`let input='';for await(const chunk of process.stdin)input+=chunk;const {input:request}=JSON.parse(input);const data=JSON.parse(Buffer.from(request.body,'base64').toString());console.log(JSON.stringify({version:1,type:'data',data:{url:request.url,status:200,statusText:'OK',headers:[['content-type','application/json']],body:Buffer.from(JSON.stringify({title:data.title,method:request.method})).toString('base64')}}));console.log(JSON.stringify({version:1,type:'end'}));\`;
+      const httpClient=createClient({command:[process.execPath,'--input-type=module','-e',httpReply]});
+      assert.deepEqual(await httpClient.fetch.post('https://example.test/items',{json:{title:'新闻'}}).json(),{title:'新闻',method:'POST'});
+      const idle=\`console.log(JSON.stringify({version:1,type:'data',data:42}));setInterval(()=>{},1000);\`;
+      const frames=createClient({command:[process.execPath,'--input-type=module','-e',idle],timeoutMs:1}).history.export({datasetId:'test'});
+      assert.equal((await frames.next()).value,42);
+      await assert.rejects(()=>frames.next(),error=>error.code==='TIMEOUT');
+    `)
+    const child = Bun.spawn([node, "node-consumer.mjs"], { cwd: temporary, stdout: "inherit", stderr: "inherit" })
+    if (await child.exited !== 0) throw new Error("Packed Node SDK transport verification failed")
+  }
   console.log("Packed SDK public APIs and declarations verified outside the workspace")
 } finally {
   await rm(temporary, { recursive: true, force: true })

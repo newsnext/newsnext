@@ -1,14 +1,14 @@
-import type { ApplicationData } from "@newsnext/sdk/models"
-import type { DaemonOptions } from "../src/daemon.ts"
+import type { Config } from "../src/tooling/config.ts"
 import { randomUUID } from "node:crypto"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
-import { startDaemon } from "../src/daemon.ts"
-import { Database } from "../src/database/index.ts"
-import { endpointPath } from "../src/ipc.ts"
-import { RpcPeer } from "../src/rpc.ts"
+import { ensureDaemon } from "../scripts/dev-service.ts"
+import { configFor } from "../src/tooling/config.ts"
+import { endpointPath, rpcCall } from "../src/tooling/ipc.ts"
+import { RpcPeer } from "../src/tooling/rpc.ts"
+import { stopDaemon } from "../src/tooling/service.ts"
 
 export async function write(path: string, value: unknown) {
   await mkdir(dirname(path), { recursive: true })
@@ -22,9 +22,6 @@ export async function eventually(check: () => boolean | Promise<boolean>, timeou
   }
   throw new Error("Condition did not become true")
 }
-export function workspace(): ApplicationData {
-  return { version: 14, boardOrder: ["board"], boards: { board: { name: "Board", color: "slate", layer: "now", createdAt: 1, nowLayer: { liveCards: ["a", "z"] }, nextLayer: { liveWidgets: [] } } }, liveCards: { a: { historyScopeId: "one", feedId: "test:feed", createdAt: 1, patch: {}, source: { title: "Test", color: "slate" } }, z: { historyScopeId: "two", feedId: "test:second", createdAt: 1, patch: {}, source: { title: "Test", color: "slate" } } }, liveWidgets: {} }
-}
 export async function browser(endpoint: string, id: string, handler: (method: string, params: unknown) => Promise<unknown> = async () => []) {
   const peer = await RpcPeer.connect(endpoint)
   const notifications: { method: string, params: unknown }[] = []
@@ -36,24 +33,22 @@ export async function browser(endpoint: string, id: string, handler: (method: st
   await peer.send({ type: "register", protocolVersion: PROTOCOL_VERSION, browser: { id, browser: "Test", extensionVersion: "1" } })
   return { peer, ready: await ready, notifications }
 }
-export async function fixture(fn: (context: { root: string, path: string, endpoint: string, daemon: Awaited<ReturnType<typeof startDaemon>> }) => Promise<void>, options: { readonly?: boolean, frontendOrigin?: string, desktopToken?: string, onOpenRadar?: DaemonOptions["onOpenRadar"], setup?: (root: string, db: Database) => Promise<void> } = {}) {
-  const root = await mkdtemp(join(tmpdir(), "newsnext-full-"))
+export async function fixture(fn: (context: { root: string, path: string, endpoint: string }) => Promise<void>, options: { readonly?: boolean } = {}) {
+  const root = await mkdtemp(join(tmpdir(), "newsnext-native-"))
+  const path = join(root, "newsnext.history.db")
+  const name = `newsnext-native-${randomUUID()}`
+  const endpoint = endpointPath(name)
+  const config: Config = configFor(path, endpoint, { root, create: true })
   try {
-    const path = join(root, "newsnext.history.db")
-    const seed = await Database.open(path, { create: true })
-    try {
-      await options.setup?.(root, seed)
-    } finally {
-      await seed.close()
+    await ensureDaemon(config)
+    if (options.readonly) {
+      await stopDaemon(endpoint)
+      await ensureDaemon({ ...config, create: false, readonly: true })
     }
-    const endpoint = endpointPath(`newsnext-full-${randomUUID()}`)
-    const daemon = await startDaemon({ database: path, root, endpoint, readonly: options.readonly, frontendOrigin: options.frontendOrigin, desktopToken: options.desktopToken, onOpenRadar: options.onOpenRadar })
-    try {
-      await fn({ root, path, endpoint, daemon })
-    } finally {
-      await daemon.close()
-    }
+    await fn({ root, path, endpoint })
   } finally {
+    await stopDaemon(endpoint).catch(() => {})
     await rm(root, { recursive: true, force: true })
   }
 }
+export { rpcCall }

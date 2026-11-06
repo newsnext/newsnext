@@ -1,9 +1,9 @@
-// Bun-hosted Source author API; Feed execution and module bridges belong to the daemon.
+// Source author API; Feed execution and host capabilities belong to the Go daemon.
 export { fieldTransforms } from "./core/field-conversions"
 export { FeedLoginRequiredError } from "./core/source-error"
 export type * from "./definition"
 export type * from "./types"
-export * from "./utils/crypto"
+export * from "./utils/hash"
 export * from "./utils/jwt"
 export { parseRelativeDate } from "@newsnext/date-parser"
 

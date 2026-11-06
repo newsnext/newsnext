@@ -5,6 +5,7 @@ import { streamMessages } from "./message-transport.js"
 import { NewsNextError } from "./protocol.js"
 
 export type * from "./actions.js"
+export { createFetch } from "./fetch.js"
 export { NewsNextError } from "./protocol.js"
 export type * from "./types.js"
 

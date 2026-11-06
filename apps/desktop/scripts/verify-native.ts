@@ -1,4 +1,4 @@
-import type { Status } from "../src/bun/control.gen.ts"
+import type { Status } from "../src/control.gen.ts"
 import assert from "node:assert/strict"
 import { mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -60,13 +60,13 @@ export async function verifyNative(app: string, production = false): Promise<voi
       await Bun.sleep(100)
     }
     assert.ok(visible, `The rendered desktop window was not shown: ${output}`)
-    const result = await rpcCall(endpoint, "javascript.eval", { script: "return Bun.revision", timeoutMs: 5000 }) as { stdout: string }
-    assert.equal(JSON.parse(result.stdout), manifest.bunRevision)
+    const result = await rpcCall(endpoint, "javascript.eval", { script: "return (await client.status()).pid", timeoutMs: 5000 }) as { stdout: string }
+    assert.equal(JSON.parse(result.stdout), daemonPid)
     assert.ok(nativePid)
-    assert.notEqual(nativePid, daemonPid, "Go and Bun must be separate processes")
+    assert.notEqual(nativePid, daemonPid, "The shell and server must be separate processes")
     const command = Bun.spawnSync(["ps", "-o", "command=", "-p", String(daemonPid)]).stdout.toString().trim()
-    assert.ok(command.includes("/Resources/bin/bun"), `Unexpected daemon process: ${command}`)
-    assert.ok(command.includes("/app/daemon/desktop-host.js"), `Unexpected backend entrypoint: ${command}`)
+    assert.ok(command.includes("/Resources/bin/newsnext-server"), `Unexpected daemon process: ${command}`)
+    assert.ok(command.includes("--desktop"), `Unexpected backend entrypoint: ${command}`)
     terminate(nativePid)
     let stopped = false
     for (let attempt = 0; attempt < 100; attempt++) {
@@ -82,7 +82,7 @@ export async function verifyNative(app: string, production = false): Promise<voi
     assert.ok(stopped, `Native shutdown timed out: ${output}`)
     nativePid = undefined
     await assert.rejects(() => rpcCall(endpoint, "status"))
-    console.log("Native macOS desktop showed its window after the first screen rendered, supervised its Bun child and shut down cleanly")
+    console.log("Native macOS desktop showed its window after the first screen rendered, supervised its Go server and shut down cleanly")
   } catch (error) {
     console.error(output)
     throw error

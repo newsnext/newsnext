@@ -5,7 +5,7 @@ import { stream } from "./transport"
 const command = (source: string): [string, ...string[]] => [process.execPath, "-e", source]
 const frame = (value: object) => `${JSON.stringify({ version: 1, ...value })}\n`
 
-it("decodes split UTF-8 frames and sends the request through Bun stdin", async () => {
+it("decodes split UTF-8 frames and sends the request through CLI stdin", async () => {
   const source = `
     const input = await Bun.stdin.json();
     const bytes = new TextEncoder().encode(JSON.stringify({version:1,type:'data',data:{input,text:'新闻😀'}})+'\\n'+JSON.stringify({version:1,type:'end'})+'\\n');
@@ -62,4 +62,11 @@ it.each(["abort", "return"])("terminates and reaps a CLI on consumer %s", async 
 it.skipIf(process.platform === "win32")("times out an idle CLI and reaps descendants that inherited its pipes", async () => {
   const source = `Bun.spawn([process.execPath,'-e','setInterval(()=>{},1000)'], {stdout:'inherit',stderr:'inherit'}); process.exit(0)`
   await expect(Array.fromAsync(stream({ command: command(source), timeoutMs: 1 }, {}))).rejects.toMatchObject({ code: "TIMEOUT" })
+})
+
+it("keeps the idle timeout active after yielding a frame", async () => {
+  const source = `console.log(JSON.stringify({version:1,type:'data',data:42}));setInterval(()=>{},1000)`
+  const frames = stream({ command: command(source), timeoutMs: 1 }, {})
+  expect((await frames.next()).value).toBe(42)
+  await expect(frames.next()).rejects.toMatchObject({ code: "TIMEOUT" })
 })

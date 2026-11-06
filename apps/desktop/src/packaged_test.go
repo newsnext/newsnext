@@ -16,7 +16,7 @@ import (
 	"newsnext/desktop/src/internal/protocol"
 )
 
-// Run by verify:build against the shipped Go CLI and Bun runtime, without App.Run.
+// Run by verify:build against the shipped Go CLI and Go server, without App.Run.
 func TestPackagedBackendRecovery(t *testing.T) {
 	resources := os.Getenv("NEWSNEXT_DESKTOP_TEST_RESOURCES")
 	if resources == "" {
@@ -68,11 +68,11 @@ func TestPackagedBackendRecovery(t *testing.T) {
 	waitBackendState(t, a, "ready")
 	appMain(func() {
 		if a.connection.PID == initial.PID || a.connection.Token == initial.Token {
-			t.Error("tray action did not replace the packaged Bun process")
+			t.Error("tray action did not replace the packaged Go server process")
 		}
 	})
 	if previousProcess.cmd.ProcessState == nil || !previousProcess.cmd.ProcessState.Exited() {
-		t.Fatal("packaged Bun replacement did not drain the old process")
+		t.Fatal("packaged server replacement did not drain the old process")
 	}
 	var previous protocol.Connection
 	appMain(func() { previous, previousProcess = a.connection, a.backend })

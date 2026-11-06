@@ -3,6 +3,7 @@ import { NewsNextClient as BaseClient } from "./client.js"
 import { stream } from "./transport.js"
 
 export type * from "./actions.js"
+export { createFetch } from "./fetch.js"
 export { NewsNextError } from "./protocol.js"
 export { createClientWithTransport } from "./runtime.js"
 

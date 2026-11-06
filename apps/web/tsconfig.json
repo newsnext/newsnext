@@ -2,7 +2,7 @@
   "extends": "@newsnext/tsconfigs/web.json",
   "compilerOptions": {
     "lib": [
-      "ES2023",
+      "ES2024",
       "DOM",
       "DOM.Iterable"
     ],
@@ -12,7 +12,8 @@
       ]
     },
     "types": [
-      "vite/client"
+      "vite/client",
+      "bun"
     ],
     "allowImportingTsExtensions": true
   },

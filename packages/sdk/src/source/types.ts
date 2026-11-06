@@ -5,10 +5,11 @@ export type FeedFetch = KyInstance
 
 export interface FeedLoaderContext {
   /**
-   * Browser-backed ky client with the execution signal, request queue, and capability checks.
+   * Ky client using the selected browser's fetch implementation and execution signal.
+   * Browser and native fetch share declared network capabilities and the daemon's hostname queue.
    * Local JavaScript callbacks may use `fetch.extend({ fetch: globalThis.fetch })`
    * for host-side networking while retaining ky's execution signal, retries, and timeout.
-   * Native requests do not use browser cookies, request rules, or network permission checks.
+   * Native requests do not use browser cookies or extension request rules.
    * Direct global fetch is also supported locally; pass `signal` explicitly.
    */
   fetch: FeedFetch

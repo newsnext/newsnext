@@ -1,27 +1,18 @@
 import type { FeedMetadata, NewsItem } from "@newsnext/sdk/models"
 
-import type { LoaderFetchContext, LoaderRequestOptions } from "@newsnext/sdk/source"
+import type { LoaderRequestOptions } from "@newsnext/sdk/source"
 import type { LoaderContext } from "@newsnext/source-engine/types"
 
-import { createFeedFetch } from "../../request/fetch"
-
-function resolveLoaderFetchContext(
-  context: LoaderContext,
-): LoaderFetchContext {
-  return {
-    fetch: context.fetch ?? createFeedFetch(context.signal),
-    signal: context.signal,
-  }
-}
+import { createFetch } from "@newsnext/sdk/fetch"
 
 export function requestLoaderResponse(
   options: { url: string } & LoaderRequestOptions,
   context: LoaderContext,
 ): Promise<Response> {
-  const fetchContext = resolveLoaderFetchContext(context)
+  const fetch = context.fetch ?? createFetch({ signal: context.signal })
   return options.request
-    ? options.request({ ...fetchContext, url: options.url })
-    : fetchContext.fetch(options.url, options.fetchOptions)
+    ? options.request({ fetch, signal: context.signal, url: options.url })
+    : fetch(options.url, options.fetchOptions)
 }
 
 export function isCompleteLoaderFieldGroup(

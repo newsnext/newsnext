@@ -24,14 +24,6 @@
     "defuddle": "0.19.6",
     "dompurify": "3.4.17"
   },
-  "optionalDependencies": {
-    "@oven/bun-darwin-aarch64": "1.4.4-canary.20261029.1",
-    "@oven/bun-darwin-x64": "1.4.4-canary.20261029.1",
-    "@oven/bun-linux-aarch64": "1.4.4-canary.20261029.1",
-    "@oven/bun-linux-x64": "1.4.4-canary.20261029.1",
-    "@oven/bun-windows-aarch64": "1.4.4-canary.20261029.1",
-    "@oven/bun-windows-x64": "1.4.4-canary.20261029.1"
-  },
   "devDependencies": {
     "@newsnext/cli": "workspace:*",
     "@types/bun": "^1.4.3",

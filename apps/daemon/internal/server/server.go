@@ -1,0 +1,360 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"sync"
+	"syscall"
+	"time"
+
+	"golang.org/x/sync/singleflight"
+
+	"newsnext/server/internal/script"
+)
+
+type Server struct {
+	ready               chan struct{}
+	Config              Config
+	database            *Database
+	workspace           *Workspace
+	browsers            *browsers
+	catalog             *catalog
+	insights            *insights
+	collection          *collector
+	web                 *webServer
+	engine              *script.Engine
+	scriptClient        *http.Client
+	networkQueue        *requestQueue
+	logs                *logger
+	events              eventBus
+	ctx                 context.Context
+	cancel              context.CancelFunc
+	mu                  sync.Mutex
+	peers               map[*Peer]bool
+	listener            net.Listener
+	closing             bool
+	closed              chan struct{}
+	requests            sync.WaitGroup
+	startedAt           int64
+	loads               singleflight.Group
+	loadMu              sync.Mutex
+	loadControllers     map[string]*loadController
+	generation          uint64
+	dependenciesChanged chan struct{}
+}
+
+func Start(options Options) (*Server, error) { return StartContext(context.Background(), options) }
+
+func StartContext(parent context.Context, options Options) (*Server, error) {
+	config, err := ResolveConfig(options)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithCancel(parent)
+	s := &Server{ready: make(chan struct{}), Config: config, ctx: ctx, cancel: cancel, closed: make(chan struct{}), startedAt: now(), peers: map[*Peer]bool{}, loadControllers: map[string]*loadController{}, dependenciesChanged: make(chan struct{}, 1)}
+	if err := s.start(); err != nil {
+		s.Close(context.Background())
+		return nil, err
+	}
+	return s, nil
+}
+func (s *Server) start() error {
+	if err := s.ctx.Err(); err != nil {
+		return err
+	}
+	started := time.Now()
+	var err error
+	s.database, err = openDatabase(s.Config.Database, s.Config.Readonly, s.Config.Create)
+	if err != nil {
+		return err
+	}
+	s.logs, err = newLogger(s.Config.Logs)
+	if err != nil {
+		return err
+	}
+	s.logs.write("info", "newsnext::startup", fmt.Sprintf("database=%.2fms", float64(time.Since(started).Microseconds())/1000))
+	s.networkQueue = newRequestQueue(s.ctx, defaultRequestPolicy)
+	s.browsers, err = newBrowsers(s.Config, &s.events, s.logs, s.networkQueue)
+	if err != nil {
+		return err
+	}
+	s.engine = script.New(s.Config.Resources)
+	s.scriptClient = &http.Client{Timeout: 60 * time.Second, Transport: requestTransport{queue: s.networkQueue, base: http.DefaultTransport}}
+	s.catalog = &catalog{config: s.Config, engine: s.engine, logs: s.logs, sources: map[string]*Source{}, feeds: map[string]Object{}, events: &s.events}
+	if err := s.catalog.Refresh(s.ctx); err != nil {
+		return err
+	}
+	if err := s.ctx.Err(); err != nil {
+		return err
+	}
+	s.workspace, err = openWorkspace(s.Config.Root, s.Config.Readonly, func(state State) {
+		s.events.publish(Event{Name: "state", Payload: state})
+		if s.collection != nil {
+			s.collection.wake()
+		}
+	})
+	if err != nil {
+		return err
+	}
+	s.insights = newInsights(s)
+	if err := s.insights.Refresh(s.ctx); err != nil {
+		return err
+	}
+	if err := s.ctx.Err(); err != nil {
+		return err
+	}
+	s.collection = newCollector(s)
+	if err := s.collection.start(); err != nil {
+		return err
+	}
+	httpStarted := time.Now()
+	s.web, err = newWebServer(s)
+	if err != nil {
+		return err
+	}
+	if err := s.web.start(); err != nil {
+		return err
+	}
+	httpDuration := time.Since(httpStarted)
+	ipcStarted := time.Now()
+	if err := s.startIPC(); err != nil {
+		return err
+	}
+	s.logs.write("info", "newsnext::startup", fmt.Sprintf("http=%.2fms, ipc=%.2fms", float64(httpDuration.Microseconds())/1000, float64(time.Since(ipcStarted).Microseconds())/1000))
+	if err := s.watch(); err != nil {
+		return err
+	}
+	if err := s.ctx.Err(); err != nil {
+		return err
+	}
+	close(s.ready)
+	s.logs.write("info", "newsnext::startup", "NewsNext Server ready")
+	return nil
+}
+func (s *Server) URL() string {
+	if s.web == nil {
+		return ""
+	}
+	return s.web.URL()
+}
+func (s *Server) Closed() <-chan struct{} { return s.closed }
+func (s *Server) Subscribe() (<-chan Event, func()) {
+	channel, cancel := s.events.subscribe()
+	return channel, cancel
+}
+func (s *Server) Close(ctx context.Context) error {
+	s.mu.Lock()
+	if s.closing {
+		s.mu.Unlock()
+		select {
+		case <-s.closed:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	s.closing = true
+	s.cancel()
+	listener := s.listener
+	peers := []*Peer{}
+	for peer := range s.peers {
+		peers = append(peers, peer)
+	}
+	s.mu.Unlock()
+	defer close(s.closed)
+	if listener != nil {
+		listener.Close()
+	}
+	if s.browsers != nil {
+		s.browsers.close()
+	}
+	for _, peer := range peers {
+		peer.Close()
+	}
+	if s.web != nil {
+		s.web.close(ctx)
+	}
+	if s.collection != nil {
+		s.collection.close()
+	}
+	if s.engine != nil {
+		s.engine.Close()
+	}
+	s.requests.Wait()
+	s.events.close()
+	if s.database != nil {
+		s.database.Close()
+	}
+	if s.logs != nil {
+		s.logs.close()
+	}
+	return nil
+}
+func (s *Server) startIPC() error {
+	endpoint := s.Config.Endpoint
+	if info, err := os.Lstat(endpoint); err == nil {
+		if info.Mode()&os.ModeSocket == 0 {
+			return errors.New("IPC path exists and is not a socket")
+		}
+		ctx, cancel := context.WithTimeout(s.ctx, 500*time.Millisecond)
+		_, err := Call(ctx, endpoint, "status", Object{})
+		cancel()
+		if err == nil {
+			return errors.New("NewsNext Server is already running")
+		}
+		if !errors.Is(err, syscall.ECONNREFUSED) && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		if err := os.Remove(endpoint); err != nil {
+			return err
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	listener, err := listenEndpoint(endpoint)
+	if err != nil {
+		return err
+	}
+	s.listener = listener
+	if info, err := os.Stat(endpoint); err == nil && info.Mode()&os.ModeSocket != 0 {
+		if err := os.Chmod(endpoint, 0600); err != nil {
+			return err
+		}
+	}
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			peer := newPeer(conn)
+			peer.register = s.browsers.register
+			peer.handler = s.rpc
+			peer.afterResponse = func(method string) {
+				if method == "stop" {
+					s.requestStop()
+				}
+			}
+			peer.closedHook = func() { s.mu.Lock(); delete(s.peers, peer); s.mu.Unlock() }
+			s.mu.Lock()
+			if s.closing || len(s.peers) >= 128 {
+				s.mu.Unlock()
+				peer.Close()
+				continue
+			}
+			s.peers[peer] = true
+			s.mu.Unlock()
+			go peer.read()
+		}
+	}()
+	return nil
+}
+func (s *Server) requestStop() {
+	if s.Config.OnStop != nil {
+		s.Config.OnStop()
+	} else {
+		go s.Close(context.Background())
+	}
+}
+func (s *Server) rpc(ctx context.Context, method string, input json.RawMessage, peer *Peer) (any, error) {
+	if peer.BrowserID() != "" && method != "browser.badge" && method != "browser.openRadar" {
+		return nil, fail("FORBIDDEN", "Browser RPC method is not allowed")
+	}
+	params := Object{}
+	if len(input) > 0 {
+		if err := json.Unmarshal(input, &params); err != nil || params == nil {
+			return nil, invalid("Expected object parameters")
+		}
+	}
+	if method == "sdk.request" {
+		err := s.SDK(ctx, params, func(value any) error { return peer.Notify("sdk.data", value) })
+		return nil, err
+	}
+	if method == "logsFollow" {
+		limit := int(number(params["limit"]))
+		if limit < 0 || limit > 500 {
+			return nil, invalid("Invalid log limit")
+		}
+		if boolean(params["follow"]) {
+			events, cancel := s.logs.bus.subscribe()
+			go func() {
+				defer cancel()
+				for {
+					select {
+					case event, ok := <-events:
+						if !ok {
+							return
+						}
+						if peer.Notify(event.Name, event.Payload) != nil {
+							return
+						}
+					case <-peer.ctx.Done():
+						return
+					}
+				}
+			}()
+		}
+		return Object{"pid": os.Getpid(), "entries": s.logs.list(limit)}, nil
+	}
+	if method == "browser.badge" || method == "browser.openRadar" {
+		if err := checkFields(params, requestFields{"tabId url", "title"}); err != nil {
+			return nil, err
+		}
+		if err := checkInteger(params["tabId"], 0, 9007199254740991); err != nil {
+			return nil, err
+		}
+		if _, ok := params["url"].(string); !ok {
+			return nil, invalid("Expected browser URL")
+		}
+		if title, ok := params["title"]; ok {
+			if _, ok := title.(string); !ok {
+				return nil, invalid("Expected browser title")
+			}
+		}
+		if peer.BrowserID() == "" {
+			return nil, fail("BROWSER_DISCONNECTED", "Browser session is unavailable")
+		}
+		if method == "browser.badge" {
+			return s.radarCount(params)
+		}
+		return nil, s.openRadar(Object{"browserId": peer.BrowserID(), "tabId": params["tabId"], "url": params["url"], "title": params["title"]})
+	}
+	return s.Call(ctx, method, params)
+}
+func (s *Server) Call(ctx context.Context, method string, input Object) (any, error) {
+	select {
+	case <-s.ready:
+	case <-s.ctx.Done():
+		return nil, fail("DAEMON_STOPPING", "NewsNext Server is stopping")
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	s.mu.Lock()
+	if s.closing {
+		s.mu.Unlock()
+		return nil, fail("DAEMON_STOPPING", "NewsNext Server is stopping")
+	}
+	s.requests.Add(1)
+	s.mu.Unlock()
+	defer s.requests.Done()
+	merged, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stop := context.AfterFunc(s.ctx, cancel)
+	defer stop()
+	if err := merged.Err(); err != nil {
+		return nil, err
+	}
+	return s.dispatch(merged, method, input)
+}
+
+func (s *Server) noteDependencies() {
+	select {
+	case s.dependenciesChanged <- struct{}{}:
+	default:
+	}
+}

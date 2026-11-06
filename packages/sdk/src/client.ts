@@ -1,9 +1,10 @@
+import type { KyInstance } from "ky"
 import type { AllActionContract } from "./action/index.js"
-import type { ActionDescriptor, ActionInput, ActionName, ActionResult, FetchInput, FetchResult, RunInput, RunResult } from "./actions.js"
+import type { ActionDescriptor, ActionInput, ActionName, ActionResult, RunInput, RunResult } from "./actions.js"
 import type { LiveCardReadResult } from "./models/live-card.js"
 import type { ActionListOptions, CacheEntry, CacheGetQuery, CachePutQuery, CallOptions, CompareQuery, Comparison, Dataset, DatasetPage, DatasetQuery, ExportQuery, HistoryLatestQuery, HistorySearchPage, HistorySearchQuery, HistoryTime, JsonObject, JsonValue, LiveCardDataQuery, LiveWidgetDataQuery, LiveWidgetDataResult, LiveWidgetSnapshotResult, Observation, ObservationPage, ObservationQuery, ObservationResult, PluginActionDescriptor, PluginDescriptor, StandaloneActionDescriptor, Status } from "./types.js"
-import { FEED_REQUEST_TIMEOUT_MS } from "@newsnext/shared/constants"
 import { createActionsClient } from "./action/client.js"
+import { createFetch, createFetchAdapter } from "./fetch.js"
 import { DEFAULT_TIMEOUT_MS, historyTime, NewsNextError, timeRange } from "./protocol.js"
 
 export type SdkTransport = (request: object, options: CallOptions) => AsyncGenerator<unknown>
@@ -11,12 +12,20 @@ export type SdkTransport = (request: object, options: CallOptions) => AsyncGener
 export class NewsNextClient {
   private readonly options: CallOptions
   private readonly transport: SdkTransport
+  readonly fetch: KyInstance
   constructor(
     options: CallOptions,
     transport: SdkTransport,
   ) {
     this.options = { ...options }
     this.transport = transport
+    this.fetch = createFetch({
+      signal: options.signal,
+      fetch: createFetchAdapter((request, signal) => this.executeAction("developer.fetch", {
+        ...request,
+        timeoutMs: this.options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+      }, { signal })),
+    })
   }
 
   private async* stream<T>(request: object, options?: CallOptions): AsyncGenerator<T> {
@@ -83,23 +92,6 @@ export class NewsNextClient {
 
   run(input: RunInput, options: CallOptions = {}): Promise<RunResult> {
     return this.executeAction("developer.runFeed", { ...input, debug: input.debug ?? false }, options)
-  }
-
-  fetch(input: FetchInput, options: CallOptions = {}): Promise<FetchResult> {
-    // HTTP defaults mirror the Feed runtime (see source request config):
-    // 10s per-attempt timeout, shared retry policy, HTTP errors reject.
-    // The RPC timeout stays at the SDK default so retries/backoff can complete.
-    const timeoutOverride = options.timeoutMs ?? this.options.timeoutMs
-    const timeoutMs = timeoutOverride ?? FEED_REQUEST_TIMEOUT_MS
-    const rpcTimeoutMs = timeoutOverride ?? DEFAULT_TIMEOUT_MS
-    return this.executeAction("developer.fetch", {
-      ...input,
-      method: input.method ?? (input.body === undefined && input.json === undefined ? "GET" : "POST"),
-      headers: input.headers ?? [],
-      throwHttpErrors: input.throwHttpErrors ?? true,
-      credentials: input.credentials ?? "include",
-      timeoutMs,
-    }, { ...options, timeoutMs: rpcTimeoutMs })
   }
 
   readonly liveCards = {

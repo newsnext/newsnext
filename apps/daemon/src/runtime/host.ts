@@ -1,0 +1,44 @@
+import type { CallOptions } from "@newsnext/sdk/runtime"
+import { createClientWithTransport, NewsNextError, prepareRequest } from "../../../../packages/sdk/src/runtime"
+
+declare function __sdkCall(method: string, input: unknown, id: string, timeout: number): Promise<{ result?: unknown, error?: { code: string, message: string, loginUrl?: string } }>
+declare function __sdkCancel(id: string): void
+declare function __sdkStream(request: string): {
+  next: () => Promise<{ done: boolean, value?: unknown, error?: { code: string, message: string, loginUrl?: string } }>
+  close: () => void
+}
+let sequence = 0
+export async function call(method: string, params: unknown, options: CallOptions = {}): Promise<any> {
+  options.signal?.throwIfAborted()
+  const id = String(++sequence)
+  const abort = () => __sdkCancel(id)
+  const pending = __sdkCall(method, params, id, options.timeoutMs ?? 60000)
+  options.signal?.addEventListener("abort", abort, { once: true })
+  try {
+    const frame = await pending
+    options.signal?.throwIfAborted()
+    if (frame.error) throw new NewsNextError(frame.error.code, frame.error.message, frame.error)
+    return frame.result
+  } finally {
+    options.signal?.removeEventListener("abort", abort)
+  }
+}
+export const transport: Parameters<typeof createClientWithTransport>[0] = async function* (request, options) {
+  options.signal?.throwIfAborted()
+  const stream = __sdkStream(prepareRequest(request, options.timeoutMs).serialized)
+  const abort = () => stream.close()
+  options.signal?.addEventListener("abort", abort, { once: true })
+  try {
+    while (true) {
+      const frame = await stream.next()
+      options.signal?.throwIfAborted()
+      if (frame.error) throw new NewsNextError(frame.error.code, frame.error.message, frame.error)
+      if (frame.done) return
+      yield frame.value
+    }
+  } finally {
+    options.signal?.removeEventListener("abort", abort)
+    stream.close()
+  }
+}
+export const client = createClientWithTransport(transport)

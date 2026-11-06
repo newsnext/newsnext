@@ -1,19 +1,19 @@
 # Project instructions
 
-This private Bun and Go monorepo is independent of the sibling NewsNext checkouts.
+This private Go and TypeScript monorepo is independent of the sibling NewsNext checkouts.
 
-- `apps/desktop` owns the mygo Go shell, system WebView, menus, tray, windows and native lifecycle. Desktop settings use the main Web application's existing Solid settings dialog. App menus and the tray bring the main window forward and request that same dialog; do not create a separate settings window or HTML entrypoint. Shared settings continue using the existing HTTP/SSE client and daemon persistence; native bindings carry only local desktop preferences and OS actions. Native menus and desktop-specific text use generated mygo locale catalogs and follow the shared language preference. The Go host supervises one Bun backend child over a bounded JSON-lines lifecycle channel. Parent pipe EOF stops the child, and shutdown escalates only against that owned process. Native hosts bridge browser connections. Closing all windows keeps the background App and tray; explicit Quit stops the backend and pauses automatic startup until the App is opened manually.
+- `apps/desktop` owns the mygo Go shell, system WebView, menus, tray, windows and native lifecycle. Desktop settings use the main Web application's existing Solid settings dialog. App menus and the tray bring the main window forward and request that same dialog; do not create a separate settings window or HTML entrypoint. Shared settings continue using the existing HTTP/SSE client and daemon persistence; native bindings carry only local desktop preferences and OS actions. Native menus and desktop-specific text use generated mygo locale catalogs and follow the shared language preference. The Go host supervises one Go server child over a bounded JSON-lines lifecycle channel. Parent pipe EOF stops the child, and shutdown escalates only against that owned process. Native hosts bridge browser connections. Closing all windows keeps the background App and tray; explicit Quit stops the backend and pauses automatic startup until the App is opened manually.
 - Keep desktop application sources under `apps/desktop/src`: the Go main package
-  lives directly in `src`, the Bun host in `src/bun`, platform helpers in
+  lives directly in `src`, platform helpers in
   `src/native`, and lifecycle contracts and their generator in `src/internal/protocol`
   and `src/tools/protocol`. Locale catalogs and embedded assets live in
   `src/locales` and `src/assets`. Keep build/development scripts in `scripts`
   and configuration at the package root; mygo's `main` points to `./src`.
 - The Go shell owns a configuration-scoped OS lock and the desktop control
-  endpoint. Keep both alive when its Bun child fails. The system tray shows the
+  endpoint. Keep both alive when its Go server child fails. The system tray shows the
   NewsNext Server's starting/running/restarting/stopped status and always offers
   Restart Server; disable it during startup/restart. Tray, application-menu and
-  CLI restarts share one Go-supervised path that drains and replaces the Bun
+  CLI restarts share one Go-supervised path that drains and replaces the Go server
   process while preserving the Go shell and main window.
   The user-facing service is NewsNext Server. Within its own tray, shorten labels
   to Server and Restart Server (localized) rather than repeating the product name.
@@ -23,11 +23,29 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
   restart, coalesce concurrent retries, drain the retired child, rotate the
   desktop session and reload the main page. Background browser/SDK requests
   report the failure without retry loops. Native CLI stop must also close a
-  failed shell. Bun retains its separate resource lock through database cleanup
+  failed shell. The server retains its separate resource lock through database cleanup
   after parent EOF; a replacement waits for that lease before starting. Keep
   CLI launch serialization separate from native ownership and resource draining.
-- `apps/daemon` owns persistence, collection, Sources, Workers, IPC and LAN HTTP. It exports explicit host/client interfaces without depending on desktop or CLI. The desktop Bun child loads the daemon module; no daemon business logic belongs in Go.
-- `apps/cli` owns the standalone Go command-line client and browser Native Messaging host. It speaks framed IPC directly without Bun or JavaScript in the CLI process. JavaScript evaluation and SDK streaming belong to the Bun daemon; `__sdk` relays its typed data/error/end frames. Keep command parsing strict, identity/config-root semantics shared, and browser privileges restricted. The CLI must not own daemon business logic or assemble daemon runtime assets. Generate Go identities and the native hello shape from this checkout's TypeScript contracts with `bun run --cwd apps/cli generate`; never maintain a second set of identity constants.
+- `apps/daemon` is an independent Go module. It owns authoritative application
+  mutations, Workspace persistence, SQLite, collection, Sources, framed IPC and
+  LAN HTTP/SSE. Keep the service implementation, embedded SQL/contracts and Go
+  test fixtures in `internal/server`, with tests beside their implementation.
+  `cmd/newsnext-server` supports standalone development and desktop supervision;
+  `cmd/validate-sources` owns the configuration validator entrypoint. `lifecycle`
+  owns the typed child protocol shared with the shell.
+  Keep service orchestration in Go using contexts, bounded concurrency, explicit
+  transactions and graceful shutdown. `internal/script` embeds moejs for SDK,
+  Source, Action and Insight scripts. Portable Source processing and presentation
+  helpers are bundled from this checkout's TypeScript packages. Keep moejs
+  entrypoints and SDK host bridges in `src/runtime`, development/verification
+  clients in `src/tooling`, and build/generation commands in `scripts`.
+- `apps/cli` owns the standalone Go command-line client and browser Native
+  Messaging host. It speaks framed IPC directly. Script evaluation and SDK
+  streaming belong to the Go server. Keep command parsing strict, identities
+  shared, and browser privileges restricted. The CLI must not own daemon
+  business logic or assemble its runtime assets. Generate Go identities and
+  the native hello shape from this checkout's TypeScript contracts with
+  `bun run --cwd apps/cli generate`.
 - Tray menus use `mygo.Menu` and the platform's system menu items. Keep the shell cross-compilable; do not replace tray menus with self-drawn Go UI flyouts or add platform-specific menu libraries for decorative layout.
 - Settings use five shared categories: General, Appearance, Sources,
   Connections and Data. Shortcuts and desktop update controls belong in General;
@@ -56,15 +74,24 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
 - Desktop updates use mygo's WebView updater plugin. Keep update preferences in
   the native app's own storage, default to manual checks and follow the shared
   language.
-  Do not prevent the updater's quit event: drain the owned Bun child in `OnQuit`
+  Do not prevent the updater's quit event: drain the owned Go server in `OnQuit`
   before mygo relaunches. A requested relaunch opens the App in the foreground
   so the ordinary explicit-stop pause is cleared by that new launch.
-- Desktop packaging builds the daemon, Workers and Bun host as one split module graph, and separately compiles the native Go CLI into `Resources/bin/newsnext`, with runtime assets beside the shared chunks. Its `Resources/bin/newsnext-native-host` entry uses the same Go client (a relative symlink on Unix) and always selects the App's standard development or production identity. Browser manifests point directly into the App; registration must not generate launchers or connection files under the configuration directory, or support custom host names, databases or IPC endpoints. The bundle contains a script runtime built with official non-AOT `bun build --compile --trim`; JIT, dynamic JS/TS imports, computed eval, Workers and runtime APIs remain available while Bun development CLI commands are removed. Full compiler platform packages are pinned to `1.4.4-canary.20261029.1` and revision `da867c60bf0bcbf9d6d36994f8ca0efa42075115`; do not substitute a mutable canary or the global Bun. mygo Go is pinned to `v0.7.5-0.20261104112557-7d8b4144ac85`; npm tooling/runtime are pinned to `0.7.4`; use Go 1.27.3+. The script runner preserves script arguments but imported scripts have `import.meta.main === false`, so shipped entrypoints execute unconditionally.
-- On Windows, launch the owned Bun backend with `CREATE_NO_WINDOW` while retaining
+- Desktop packaging builds native `Resources/bin/newsnext-server` and
+  `Resources/bin/newsnext` executables, with moejs script libraries and Web
+  resources under `Resources/app/daemon`. The browser Native Messaging entry
+  uses the same Go CLI (a relative symlink on Unix). It always selects the
+  App's build identity. Do not generate launchers or connection files in the
+  configuration directory. Bun is a development/build tool only; the installed
+  App does not need it. Pin moejs in the daemon's own Go module. mygo Go stays
+  pinned to `v0.7.5-0.20261104112557-7d8b4144ac85`; npm tooling/runtime stays at
+  `0.7.4`. Use Go 1.27.3+.
+  Strip shipped Go binaries with `-ldflags="-s -w"` during compilation, before signing.
+- On Windows, launch the owned Go server with `CREATE_NO_WINDOW` while retaining
   its lifecycle pipes. Use an inset title bar with system window buttons and no
   permanent title/menu strip, matching the shared macOS page layout; native menu
   accelerators and Alt/F10 popup access remain available.
-- `apps/web` owns Solid 2 presentation. Desktop, browser and Radar business requests/events use the daemon's existing HTTP/SSE application client directly. The main desktop uses a private per-process session supplied through generated mygo bindings; exact desktop origins require an owned native session even when ordinary Web login is disabled. Go bindings carry native actions and readiness only. Generate Web/native clients with `bun run desktop:prepare`; Go lifecycle declarations in `apps/desktop/src/internal/protocol` generate the Bun control types. Never expose native bindings or the desktop token to custom Insight documents or iframes. Images and Insight resources use HTTP. Radar discovery uses a local session bound to its issuing browser or parsed RSS subscription. Deliver that session only to the owned main page through a revisioned native request; keep it out of route URLs and persistent storage. The main desktop session remains main-page-only.
+- `apps/web` owns Solid 2 presentation. Desktop, browser and Radar business requests/events use the daemon's existing HTTP/SSE application client directly. The main desktop uses a private per-process session supplied through generated mygo bindings; exact desktop origins require an owned native session even when ordinary Web login is disabled. Go bindings carry native actions and readiness only. Generate Web/native clients with `bun run desktop:prepare`; shared Go lifecycle declarations generate `apps/desktop/src/control.gen.ts` for verification tools. Never expose native bindings or the desktop token to custom Insight documents or iframes. Images and Insight resources use HTTP. Radar discovery uses a local session bound to its issuing browser or parsed RSS subscription. Deliver that session only to the owned main page through a revisioned native request; keep it out of route URLs and persistent storage. The main desktop session remains main-page-only.
 - Desktop website links follow General → Open links: In NewsNext (Peek,
   the initial default) or In default browser (the OS URL handler). Native navigation
   and window.open requests go back to the trusted main Web page to apply the same
@@ -132,11 +159,11 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
 - Creating a Radar LiveCard immediately hides the dialog and backdrop, then animates a temporary card into its target Board in the Now layer. Clone the preview before hiding it, use the created card's ID, and clean up the clone and target visibility on completion, cancellation or timeout. Reduced motion skips the flight; failed creation keeps the dialog open for retry.
 - Desktop deep links use `newsnext:///<path>` for the Web Router's `/<path>`, preserving query and fragment; development uses `newsnext-dev`. Examples: `newsnext:///`, `newsnext:///board/<id>?layer=next`, and `newsnext:///?settings=connections`. Use `router.buildLocation` for parameterized links and `@newsnext/application/app-link` for local-route validation and scheme serialization. The shared Router validates `layer` (now, next) and `settings` (general, appearance, sources, connections, data); settings requests are consumed from the current route. The native shell validates the scheme and local route, brings the window forward, and retains the latest revisioned route until the Web UI acknowledges navigation. Startup arguments seed the latest valid route before forwarding through the configuration-scoped owner; consume MyGo's initial replay once while allowing subsequent activations of the same URL. Navigation failures retain the pending target and report through the existing Header notification. Register schemes through mygo packaging.
 - Multiple browser extensions may connect. The first successful connection is selected automatically for all Feed fetch, request rules and automatic secrets; persist `selectedBrowserId` locally. New connections never replace a connected selection. If it disconnects, fall back to the earliest remaining connected browser; keep that fallback when the old browser reconnects. Settings permits explicit switching when multiple browsers are connected. Radar page inspection stays with its issuing extension. Cards retain only `historyScopeId`, not browser ownership. Ordinary Actions do not require a browser; local Feed callbacks may explicitly replace `context.fetch`. Capture the selected connection for each execution and reject stale browser results after a selection change.
-- `packages/application` owns portable application models, mutations and action definitions; `packages/sdk` owns public clients, contracts, author helpers and configuration schemas.
+- `packages/application` owns portable application models, UI helpers and action definitions; `packages/sdk` owns public clients, contracts, author helpers and configuration schemas.
   `packages/source-engine` owns portable Source validation, resolution and Feed processing. `packages/internal-contracts`
-  owns Native Messaging and internal events. Feed catalogs and module Worker bridges
+  owns Native Messaging and internal events. Feed catalogs and script host bridges
   belong to the daemon; the SDK must not depend on these private runtime packages.
-- Keep `ApplicationData` canonical in the daemon. `WorkspaceStore` serializes,
+- Keep `ApplicationData` canonical in the daemon. The Go Workspace serializes,
   validates and atomically persists mutations before publishing revisioned
   `{ revision, data, settings }` state; never maintain a second Native Workspace
   model. Existing Workspace files must use the current complete format; reject
@@ -149,11 +176,10 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
 - `app.invalidateFeedRequests` only invalidates Feed request reuse. Keep saved
   LiveCard/Insight snapshots and retained history independent of this operation;
   do not present it as deletion of persistent caches.
-- Use `LRUCache` from `@newsnext/shared/memory-cache` for reusable in-process caches.
-  Give each purpose its own typed instance and an explicit `max` or `maxSize`; set
-  `ttl` only when the data expires. Use `fetchMethod` for asynchronous loading and
-  request deduplication. These caches are local to each process or Worker;
-  TanStack Solid Query owns reactive UI queries and SQLite owns persistent snapshots.
+- Bound reusable caches explicitly. TypeScript uses `LRUCache` from
+  `@newsnext/shared/memory-cache`; Go uses purpose-specific bounded caches and
+  `singleflight` for concurrent loading. TanStack Solid Query owns reactive UI
+  queries, and SQLite owns persistent snapshots.
 - Sources and their Feeds live in the daemon configuration's `sources/` directory (local development: `app-config.dev/sources`), not in this app repository. Do not bundle Feed definitions or depend on a configuration checkout for builds or tests. Registry management and synchronized registry loading are temporarily disabled.
 - Do not import or generate files from sibling repositories. Do not run the global development `newsnext` wrapper for this checkout.
 - Use `bun run cli <args>` here; this delegates to `go -C apps/cli run .`. Development uses `~/.config/newsnext.dev`; production uses `~/.config/newsnext`. Keep IPC and native host identities isolated from the archived checkouts. Never reuse archived databases or native host registration without an explicit request.
@@ -213,7 +239,48 @@ This private Bun and Go monorepo is independent of the sibling NewsNext checkout
   After changing connection identities, rebuild/reload the extension and register
   its Native Messaging host again; restart the matching App manually.
 - The local development config path `~/.config/newsnext.dev` links to the wrapper's `app-config.dev` submodule. It is runtime configuration only; building this app must not depend on that checkout. Keep databases, logs, generated runtime files, workspace state, and credentials untracked there.
-- Use Go 1.27.3+ for the CLI and desktop shell. Target Bun 1.4.4+ exclusively for the daemon, desktop Bun child and subprocess SDK client. Use Bun.serve with Request/Response and bounded, cancellable Web Streams; use Bun.file for byte I/O. Prefer Bun Shell (`- Use Go 1.27.3+ for the CLI and desktop shell. Target Bun 1.4.4+ exclusively for the daemon, desktop Bun child and subprocess SDK client. Use Bun.serve with Request/Response and bounded, cancellable Web Streams; ) for straightforward tooling commands; use Bun.spawn when explicit process control or I/O is clearer. Use Bun.XML for XML parsing, including OPML imports through the board.importOpml Action. Use HTMLRewriter for linear HTML rewrites; keep DOM parsers where querying or traversal is required. The UI uploads OPML text; parsing and Board creation belong to the daemon. Disable HTTP idle timeouts per request only for SSE and accepted long-running operations. Retain node: APIs where their semantics are useful (atomic filesystem operations, OS integration, framed sockets and Worker startup message queues); these run on Bun and do not establish Node runtime support. Browser/extension code and portable SDK entries must remain browser-safe. Use bun:sqlite and Drizzle; preserve data semantics. Transactions must be synchronous and execute mutations explicitly. Do not add Node runtime compatibility paths.
+- Use Go 1.27.3+ for the server, CLI and desktop shell. Use standard `net/http`,
+  `database/sql` with modernc SQLite, fsnotify and Go XML/HTML/crypto primitives.
+  The server owns database schema 21 and Workspace format 14. Preserve their
+  existing semantics and reject unsupported formats without rewriting files.
+  Workspace mutations serialize, validate and atomically persist before SSE.
+  History writes remain transactional and the writer lease spans cleanup.
+- Each script execution has a fresh moejs VM, a 256 MiB memory budget and a
+  cancellable event loop. Permit four concurrent executions and at most 64
+  queued executions. Reentrant SDK calls must fail with overload rather than
+  deadlock when all VM slots are occupied. Track imported-file hashes per
+  execution and invalidate changed modules. Preserve structured SDK errors and
+  cancellation across Go/JS calls. Scripts are trusted local code with host
+  filesystem/network access; they are not an OS sandbox. Source HTTP requests
+  enforce the same declared network capabilities for native and browser fetch.
+  The extension is a fetch transport with browser session access; `context.fetch`
+  supplies ky helpers without its own per-host queue or additional restrictions.
+  Preserve selected-browser leases and request cancellation across that transport.
+  The SDK owns the shared ky factory in `@newsnext/sdk/fetch`. `client.fetch`
+  and `context.fetch` use it; the browser/Go boundary transfers one request and
+  base64 response bytes per attempt. Keep retries and HTTP timeouts in ky,
+  without wrapping the same request in another daemon-side ky execution.
+  The Go daemon owns one hostname scheduler shared across SDK clients, Sources
+  and moejs VMs, for browser fetch and native HTTP. A hostname has one active
+  request and at most one start in any rolling 500 ms window by default; other
+  hostnames proceed independently. Ignore scheme/port and normalize hostnames
+  before selecting the queue. Retries rejoin it. Preserve cancellation and
+  retain rate history for the complete window when evicting idle host queues.
+  Native requests hold concurrency until their response body ends or closes.
+  Use `node:fs/promises` for author file I/O. Go supplies XML, HTML loader character
+  decoding, `node:crypto` hashing/HMAC and random
+  bytes through the script host; daemon services stay in Go. Add unsupported
+  host capabilities at explicit Go boundaries instead of recreating a Bun
+  daemon compatibility layer. Browser and portable SDK entries stay browser-safe.
+- Generate native Action, Source and identity contracts from their owning
+  TypeScript definitions with `bun apps/daemon/scripts/generate-go.ts`; never
+  hand-edit `apps/daemon/internal/server/contracts.gen.json`. Keep generated-contract
+  freshness checks and generated application mutation parity fixtures in validation.
+  Regenerate parity fixtures with `bun apps/daemon/scripts/generate-parity.ts`. External SDK clients use standard Node child
+  process APIs; embedded SDK clients use the Go host without spawning a CLI.
+  Keep SDK request dispatch and history export in the Go server. Embedded clients
+  pull the same Go stream through the script host; do not duplicate its business
+  logic in TypeScript. Preserve backpressure, iterator cleanup and cancellation.
 - Keep the persistent database `.writer-lock` files; never remove them while a writer is running.
 - The product is unreleased. Accept current data and protocol formats; remove obsolete runtime branches, format migrations and aliases rather than preserving compatibility. Keep validation, cancellation and data-integrity protections.
 - Keep code, comments and documentation concise. Remove redundant logic, tests
@@ -261,16 +328,21 @@ Run commands from this checkout.
   Desktop packaging copies Insight scripts/styles for development; standalone
   packaging builds its Web UI once before assembling it with the runtime.
   mygo watches Go and prepared resources; the desktop development script watches
-  desktop Bun/native inputs and daemon/CLI/runtime package sources, and replaces
-  the prepared module graph after each successful build. Solid changes use Vite HMR. Keep frontend assets in the
-  Bun resource tree, served through mygo's protocol for desktop and the daemon
+  desktop native inputs and daemon/CLI/runtime package sources, and replaces
+  the prepared Go binary and script libraries after each successful build. Solid changes use Vite HMR. Keep frontend assets in the
+  prepared resource tree, served through mygo's protocol for desktop and the daemon
   for LAN access; do not embed a second copy into the Go executable. Build-time
-  binding generation must not launch Bun or touch user data: initialize runtime
+  binding generation must not launch the service or touch user data: initialize runtime
   resources in `App.WhenReady`. Restart `bun run dev` after dependency changes.
+  Prepare resources in a private staging directory. Development publishes changed
+  files with atomic renames and keeps retired paths until the next clean startup,
+  so MyGo can finish copying an earlier resource snapshot. Packaged builds use
+  a clean resource tree. Ignore generated artifacts and tests in the runtime
+  watcher, and never rewrite unchanged generated files.
   Restart `bun run dev:extension` after changing its compiler plugins or dependencies.
 - `bun run build` builds the SDK, Web UI, daemon, CLI, and extension.
   `bun run build:desktop` builds the native App and installer on its target
-  OS/CPU, including that platform's pinned Bun runtime. Go cross-compilation
+  OS/CPU. Go cross-compilation
   checks shell portability; it does not verify another platform's packaged runtime.
 - Run `bun run lint`, `bun run typecheck`, and `bun run test` for validation.
 - Development keeps Solid's runtime checks enabled. Its full performance tracks
@@ -424,8 +496,8 @@ Run commands from this checkout.
   artifacts and update signatures, and keep the tag, package versions and changelog
   aligned. Publishing or uploading requires an explicit user request. GitHub's
   normal latest-release feed excludes prereleases; alpha builds therefore do not
-  advertise a stable release until one exists. Update the whole App, including Go,
-  Bun, Workers, CLI and Web resources; keep configuration and data outside it.
+  advertise a stable release until one exists. Update the whole App, including Go shell/server,
+  moejs libraries, CLI and Web resources; keep configuration and data outside it.
 - Run desktop action and preference tests with `go -C apps/desktop test ./... -count=5`.
   Keep persistence tests isolated. Browser and actual window interaction require
   an explicit user request; builds and non-GUI runtime checks do not prove layout.

@@ -81,8 +81,10 @@ Read only the relevant generated schema; keep its directory intact for `$ref`:
 
 JavaScript Sources use ESM and explicit relative extensions. Ship helper files
 with the Source. `@newsnext/sdk/source` provides `parseHtml`,
-`parseRelativeDate`, `fieldTransforms`, `FeedLoginRequiredError`, and crypto helpers
-(`md5` returns a hex digest synchronously). Configuration must be JSON-serializable
+`parseRelativeDate`, `fieldTransforms`, `FeedLoginRequiredError`, and
+`hash(text, algorithm)`, which synchronously returns a hex digest from the Go host.
+Algorithms are `MD5`, `SHA-1`, `SHA-256`, `SHA-384`, and `SHA-512`.
+Configuration must be JSON-serializable
 except `loader.load` and `loader.request`, including defaults. Put non-JSON
 request options inside those callbacks. Radar uses portable `query`, `date-range`,
 or `selected` rules, not page-executed functions.
@@ -151,16 +153,17 @@ stats, mark, content, secrets, and request rules are rejected.
 ## Test requests
 
 ```js
-const response = await client.fetch({
-  url: "https://example.com/api/items",
+const response = await client.fetch.get("https://example.com/api/items", {
   headers: [["Accept", "application/json"]],
 })
-return { status: response.status, url: response.url, headers: response.headers, bodyPreview: response.body.slice(0, 1000) }
+return { status: response.status, url: response.url, headers: [...response.headers], bodyPreview: (await response.text()).slice(0, 1000) }
 ```
 
 Confirm content type, redirects, encoding, and item shape with the minimum
 request. `client.fetch` rejects HTTP errors and uses the selected browser's
-cookies, request rules, timeout, retries, and hostname queue.
+cookies and request rules. It is a ky instance, sharing HTTP timeout and retry
+defaults with `ctx.fetch`; use `.json()`, `.post({ json })`, `.extend()` and the
+standard ky options. The daemon sends one browser request per attempt.
 
 For a feed URL, test the standard parser first:
 
@@ -186,8 +189,11 @@ const data = await localFetch.get(url).json()
 // Alternatively: await globalThis.fetch(url, { signal: ctx.signal })
 ```
 
-Host requests use the daemon's network environment without browser cookies or
-extension request rules. Independently imported clients also run locally; bind
+Browser and host fetch share the Feed's declared network capabilities and the
+daemon's hostname queue with SDK requests: one active request and one start per
+rolling 500 ms window by default. The extension supplies the browser fetch
+implementation; host fetch uses the daemon's network environment without browser
+cookies or extension request rules. Independently imported clients also run locally; bind
 `ctx.signal`. Custom loaders return `{ items, metadata? }` and propagate
 cancellation. `window`, `document`, and extension APIs are unavailable.
 `ctx.updateSecrets` updates the selected browser's secret store.

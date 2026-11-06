@@ -4,6 +4,7 @@ export default defineConfig({
   entry: {
     "index": "src/index.ts",
     "runtime": "src/runtime.ts",
+    "fetch": "src/fetch.ts",
     "analytics": "src/analytics.ts",
     "widget": "src/widget.ts",
     "models/index": "src/models/index.ts",
@@ -16,5 +17,5 @@ export default defineConfig({
   target: "es2023",
   dts: { eager: true },
   outExtensions: () => ({ js: ".js", dts: ".d.ts" }),
-  deps: { alwaysBundle: [/^@newsnext\/(?:shared|date-parser)(?:\/|$)/] },
+  deps: { neverBundle: [/^node:/], alwaysBundle: [/^@newsnext\/(?:shared|date-parser)(?:\/|$)/] },
 })

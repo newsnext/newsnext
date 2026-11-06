@@ -74,7 +74,7 @@ query results, which may also contain arbitrary JSON such as statistics.
 Preserve original millisecond `publishedAt`; collection time is a separate fact.
 
 The injected `client` and `signal` inherit the current daemon environment.
-Scripts run in Bun with normal filesystem/network access; no SDK installation
+Scripts run in moejs with Go host filesystem/network access; no SDK installation
 is needed for client calls. Entry paths and symlinks stay inside the Insight
 directory. Use explicit relative imports and keep per-request state in the
 function. Data scripts have a 55-second execution budget, 16 MiB JSON output,

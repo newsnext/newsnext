@@ -21,7 +21,6 @@
     "entities": "^7.0.1",
     "jmespath": "^0.16.0",
     "ky": "catalog:",
-    "p-queue": "^9.3.5",
     "rehype-parse": "^9.0.1",
     "rehype-remark": "^10.0.1",
     "remark-gfm": "^4.0.1",

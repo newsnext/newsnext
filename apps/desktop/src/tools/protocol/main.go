@@ -1,4 +1,4 @@
-// Generates the Bun side of the lifecycle protocol from its Go declarations.
+// Generates the tooling side of the lifecycle protocol from its Go declarations.
 package main
 
 import (
@@ -41,7 +41,7 @@ func main() {
 		fmt.Fprintln(&out, "}")
 	}
 	// go generate runs in src/internal/protocol.
-	path := filepath.Join("..", "..", "bun", "control.gen.ts")
+	path := filepath.Join("..", "..", "control.gen.ts")
 	if old, _ := os.ReadFile(path); bytes.Equal(old, out.Bytes()) {
 		return
 	}

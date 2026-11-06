@@ -21,12 +21,11 @@ const builds = join(rootPath, "build/verification", platform)
 const argument = process.argv.slice(2).find(value => !value.startsWith("--"))
 const app = argument ? resolve(argument) : process.platform === "darwin" ? join(builds, `${appEnvironment(false).desktopName}.app`) : builds
 const resources = process.platform === "darwin" ? join(app, "Contents/Resources") : app
-const runtime = join(resources, "bin", process.platform === "win32" ? "bun.exe" : "bun")
+const runtime = join(resources, "bin", process.platform === "win32" ? "newsnext-server.exe" : "newsnext-server")
 const manifest = JSON.parse(await readFile(join(resources, "build.json"), "utf8"))
 assert.equal(manifest.framework, "mygo")
-const metadata = JSON.parse(await readFile(join(resources, "bin/runtime.json"), "utf8"))
-assert.equal(metadata.cli, false)
-assert.equal(metadata.revision, manifest.bunRevision)
+assert.equal(manifest.serverRuntime, "go")
+assert.equal(manifest.scriptRuntime, "moejs")
 const html = await readFile(join(resources, "app/daemon/web/index.html"), "utf8")
 assert.ok(html.includes("<html"))
 for (const match of html.matchAll(/(?:src|href)="(\/[^"?#]+)"/g)) await readFile(join(resources, "app/daemon/web", match[1]!))
@@ -35,9 +34,9 @@ const host = verificationHost(resources, root)
 try {
   await verifyFrontend(resources, join(root, "frontend"))
   await verifyStartupShutdown(resources, join(root, "startup"))
-  await verifyRuntime(runtime, root)
   const connection = await host.ready()
   assert.ok(connection)
+  await verifyRuntime(runtime, root)
   const endpoint = connection.endpoint
   const status = await rpcCall(endpoint, "status") as { pid: number }
   assert.equal(status.pid, host.child.pid)
@@ -110,8 +109,8 @@ try {
     assert.equal((await fetch(`${connection.backend}/api/rpc`, options)).status, 200)
     assert.equal((await fetch(`${connection.backend}/api/rpc`, { ...options, headers: { ...options.headers, Authorization: "Bearer incorrect" } })).status, 403)
   }
-  const worker = await rpcCall(endpoint, "javascript.eval", { script: "return { revision: Bun.revision, value: 42 }", timeoutMs: 5000 }) as { stdout: string }
-  assert.deepEqual(JSON.parse(worker.stdout), { revision: manifest.bunRevision, value: 42 })
+  const worker = await rpcCall(endpoint, "javascript.eval", { script: "return { value: 42 }", timeoutMs: 5000 }) as { stdout: string }
+  assert.deepEqual(JSON.parse(worker.stdout), { value: 42 })
   const reservation = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response() })
   const nextPort = reservation.port
   await reservation.stop(true)
@@ -146,7 +145,7 @@ try {
     stderr: "inherit",
   })
   assert.equal(await recovery.exited, 0, "Packaged native control and backend crash recovery failed")
-  console.log("Packaged CLI, native singleton ownership, authenticated HTTP, SDK Worker, server restart/recovery, retiring-owner takeover, parent EOF cleanup and explicit-stop suppression verified with isolated data")
+  console.log("Packaged CLI, native singleton ownership, authenticated HTTP, moejs SDK, server restart/recovery, retiring-owner takeover, parent EOF cleanup and explicit-stop suppression verified with isolated data")
   if (process.argv.includes("--native")) {
     await verifyNative(app, manifest.production)
     await verifyBackground(app, manifest.production)

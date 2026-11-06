@@ -48,10 +48,15 @@ export default async function greet({ name }, { client, signal }) {
 
 The second argument supplies the current SDK client and AbortSignal. Inputs
 and outputs are checked against the manifest's schemas. Local modules are
-trusted Bun code; author-owned `.js` files use ESM. Relative imports and
+trusted JavaScript/TypeScript code executed by moejs in the Go server; author-owned `.js` files use ESM. Relative imports and
 installed dependencies use normal module resolution.
 `@newsnext/sdk/analytics` is available from the bundled host without a separate
 SDK installation. Exercise the Action with representative input before delivery.
+
+The host provides `fetch`, Web request/response APIs, timers, `AbortController`,
+`node:fs`, `node:fs/promises`, `node:buffer`, and `node:crypto` hashing, HMAC,
+random bytes and UUIDs. Other Node built-ins and Bun APIs are unavailable.
+Use SDK helpers for Source parsing and transformations.
 
 ## Bundle capabilities
 

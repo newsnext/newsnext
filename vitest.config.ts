@@ -32,6 +32,7 @@ export default defineConfig({
     },
   ],
   test: {
+    setupFiles: ["./scripts/test-script-host.ts"],
     environment: "node",
     projects: [
       { extends: true, test: { name: "unit", environment: "node", include: ["apps/**/*.{test,spec}.{ts,tsx}", "packages/**/*.{test,spec}.{ts,tsx}"], exclude: ["**/*.dom.test.tsx", "apps/web/src/store/daemon-state.test.ts", "**/node_modules/**", "**/.*/**", "**/artifacts/**", "**/dist*/**", "apps/cli/**", "apps/daemon/**", "**/build/**"] } },
