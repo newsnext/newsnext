@@ -55,7 +55,7 @@ function assertFeedParamValue<TParam extends FeedParamSchema>(
     const allowedValues = new Set(param.values.map(option => option.value))
     const values = value as string[]
     const invalidValue = values.find(option => !allowedValues.has(option))
-    if (invalidValue) {
+    if (invalidValue !== undefined) {
       throw new FeedParamValueError(`Invalid value '${invalidValue}' for '${param.title}'`)
     }
   }

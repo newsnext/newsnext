@@ -42,6 +42,7 @@ type Server struct {
 	requests            sync.WaitGroup
 	startedAt           int64
 	loads               singleflight.Group
+	radarPlans          radarPlanCache
 	loadMu              sync.Mutex
 	loadControllers     map[string]*loadController
 	generation          uint64

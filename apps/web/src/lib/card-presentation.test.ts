@@ -45,6 +45,18 @@ describe("role-independent information allocation", () => {
     const plan = createCardPresentation({ card, item: { ...item, info: { price: { value: 0, text: "$0" }, available: false, count: 0, internal: { value: false, hidden: true } } } })
     expect(informationText(plan.annotation)).toBe("$0 · false · 0")
   })
+  it.each(["card", "detail"] as const)("omits unavailable entity names in %s views", (view) => {
+    const snapshot: NewsItem = JSON.parse(JSON.stringify({ ...item, info: {
+      author: { name: null, icon: "/missing" },
+      contributor: alice,
+      count: 0,
+      available: false,
+    } }))
+    const plan = createCardPresentation({ card, item: snapshot, view })
+    expect(plan.header.name).toBe(view === "detail" ? "Alice" : "Latest")
+    expect(plan.icon?.src).toBe(view === "detail" ? undefined : "/alice")
+    expect(informationText(plan.annotation)).toBe(view === "detail" ? "0 · false" : "Alice · 0 · false")
+  })
   it("allocates details independently and reserves its own first related entity", () => {
     const plan = createCardPresentation({ card: { ...card, title: [alice] }, item, view: "detail" })
     expect(plan.header.name).toBe("Alice")

@@ -7,21 +7,34 @@ import (
 	"strings"
 )
 
+type cardSummarySnapshot struct {
+	Params   Object     `json:"params"`
+	Result   FeedResult `json:"result"`
+	LoadedAt *int64     `json:"loadedAt"`
+}
+
 func (s *Server) cardSummaries(ctx context.Context, ids []string) (any, error) {
 	data := s.workspace.Read().Data
 	feeds := s.catalog.Feeds()
-	inputs := []any{}
+	result := []any{}
+	appendSummary := func(id string, snapshot *cardSummarySnapshot) error {
+		card, ok := data.LiveCards[id]
+		if !ok {
+			return nil
+		}
+		summary, err := summarizeCard(ctx, id, card, feeds[card.FeedID], snapshot, now())
+		if err == nil {
+			result = append(result, summary)
+		}
+		return err
+	}
 	if s.database.cache == nil {
 		for _, id := range ids {
-			if card, ok := data.LiveCards[id]; ok {
-				inputs = append(inputs, Object{"card": cardValue(id, card), "definition": feeds[card.FeedID], "snapshot": nil, "checkedAt": now()})
+			if err := appendSummary(id, nil); err != nil {
+				return nil, err
 			}
 		}
-		output, err := s.engine.Run(ctx, "summaries", inputs, s.Config.Root, s.scriptHost(), nil, parseXML)
-		if err != nil {
-			return nil, scriptError(err)
-		}
-		return output.Value, nil
+		return result, ctx.Err()
 	}
 	for offset := 0; offset < len(ids); offset += 100 {
 		end := offset + 100
@@ -40,7 +53,7 @@ func (s *Server) cardSummaries(ctx context.Context, ids []string) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		snapshots := map[string]any{}
+		snapshots := map[string]*cardSummarySnapshot{}
 		for rows.Next() {
 			var id, value string
 			if err := rows.Scan(&id, &value); err != nil {
@@ -49,7 +62,10 @@ func (s *Server) cardSummaries(ctx context.Context, ids []string) (any, error) {
 			}
 			var fields []json.RawMessage
 			if json.Unmarshal([]byte(value), &fields) == nil && len(fields) == 4 {
-				snapshots[id] = Object{"params": fields[0], "result": Object{"feed": fields[1], "metadata": fields[2]}, "loadedAt": fields[3]}
+				var snapshot cardSummarySnapshot
+				if json.Unmarshal(fields[0], &snapshot.Params) == nil && json.Unmarshal(fields[1], &snapshot.Result.Feed) == nil && json.Unmarshal(fields[2], &snapshot.Result.Metadata) == nil && json.Unmarshal(fields[3], &snapshot.LoadedAt) == nil {
+					snapshots[id] = &snapshot
+				}
 			}
 		}
 		err = rows.Err()
@@ -58,19 +74,76 @@ func (s *Server) cardSummaries(ctx context.Context, ids []string) (any, error) {
 			return nil, err
 		}
 		for _, id := range batch {
-			card, ok := data.LiveCards[id]
-			if !ok {
-				continue
+			if err := appendSummary(id, snapshots[id]); err != nil {
+				return nil, err
 			}
-			inputs = append(inputs, Object{"card": cardValue(id, card), "definition": feeds[card.FeedID], "snapshot": snapshots[id], "checkedAt": now()})
 		}
 	}
-	output, err := s.engine.Run(ctx, "summaries", inputs, s.Config.Root, s.scriptHost(), nil, parseXML)
-	if err != nil {
-		return nil, scriptError(err)
-	}
-	return output.Value, nil
+	return result, ctx.Err()
 }
+
+func mergeFeedMetadata(defaults Object, incoming ...Object) Object {
+	metadata := Object{}
+	for key, value := range defaults {
+		metadata[key] = value
+	}
+	for _, values := range incoming {
+		for _, key := range []string{"title", "id", "icon", "url", "description", "type", "info"} {
+			if value, present := values[key]; present {
+				metadata[key] = value
+			}
+		}
+	}
+	return metadata
+}
+
+func summarizeCard(ctx context.Context, id string, card Card, definition Object, snapshot *cardSummarySnapshot, checkedAt int64) (Object, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if snapshot != nil {
+		feed := definition
+		if feed == nil {
+			feed = snapshot.Result.Feed
+		}
+		params, err := normalizeFeedParams(ctx, feed, object(card.Patch["params"]))
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if err != nil || text(snapshot.Result.Feed["id"]) != card.FeedID || (definition != nil && canonical(definition["version"]) != canonical(snapshot.Result.Feed["version"])) || canonical(params) != canonical(snapshot.Params) {
+			snapshot = nil
+		}
+	}
+	feed := definition
+	if feed == nil && snapshot != nil {
+		feed = snapshot.Result.Feed
+	}
+	result := Object{"cardId": id, "definitionAvailable": definition != nil, "feed": feed, "checkedAt": checkedAt, "loadedAt": nil}
+	if snapshot != nil && snapshot.LoadedAt != nil {
+		result["loadedAt"] = *snapshot.LoadedAt
+	}
+	if feed == nil {
+		return result, nil
+	}
+	var defaults Object
+	if snapshot != nil {
+		defaults = object(snapshot.Result.Feed["metadata"])
+	}
+	if snapshot == nil || snapshot.Result.Feed["metadata"] == nil {
+		var err error
+		defaults, err = resolveFeedMetadata(ctx, feed, object(card.Patch["params"]))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var loaded Object
+	if snapshot != nil {
+		loaded = snapshot.Result.Metadata
+	}
+	result["metadata"] = mergeFeedMetadata(defaults, card.InitialMetadata, loaded)
+	return result, nil
+}
+
 func (s *Server) ranking(ctx context.Context, input Object) (any, error) {
 	card, ok := s.workspace.Read().Data.LiveCards[text(input["cardId"])]
 	if !ok {

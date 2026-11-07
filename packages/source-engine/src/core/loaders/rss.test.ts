@@ -1,7 +1,7 @@
 import { Buffer } from "node:buffer"
 import { feedText } from "@newsnext/sdk/models"
 import { describe, expect, it } from "vitest"
-import { parseRss } from "./rss"
+import { parseRss } from "../../../test/runtime"
 
 describe("parseRss", () => {
   it("preserves numeric text, attributes and alternate Atom links", () => {

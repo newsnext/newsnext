@@ -6,7 +6,7 @@ const root = resolve(import.meta.dirname, "..")
 export async function buildDaemon(outdir = join(root, "dist"), options: { librariesOnly?: boolean } = {}) {
   await rm(outdir, { recursive: true, force: true })
   await mkdir(outdir, { recursive: true })
-  for (const script of ["generate-go.ts", "generate-parity.ts"]) {
+  for (const script of ["generate-go.ts", "generate-parity.ts", "verify-feed-parity.ts"]) {
     const generated = Bun.spawn([process.execPath, join(root, "scripts", script)], { stdout: "inherit", stderr: "inherit" })
     if (await generated.exited !== 0) throw new Error("Go contract generation failed")
   }

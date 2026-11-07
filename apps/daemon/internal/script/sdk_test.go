@@ -56,7 +56,7 @@ func TestSDKStreamOwnership(t *testing.T) {
 	}
 }
 
-func TestSDKStreamAbortAndErrors(t *testing.T) {
+func TestSDKUnaryAbortAndErrors(t *testing.T) {
 	resources, err := filepath.Abs("../../dist")
 	if err != nil {
 		t.Fatal(err)
@@ -107,5 +107,92 @@ func TestSDKStreamAbortAndErrors(t *testing.T) {
 				t.Fatal("SDK request was not canceled")
 			}
 		})
+	}
+}
+
+func TestSDKUnaryBoundary(t *testing.T) {
+	resources, _ := filepath.Abs("../../dist")
+	engine := New(resources)
+	defer engine.Close()
+	for _, test := range []struct {
+		name    string
+		count   int
+		failure bool
+	}{
+		{"one", 1, false}, {"empty", 0, false}, {"multiple", 2, false}, {"late-error", 1, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			calls := 0
+			host := Host{SDK: func(ctx context.Context, request Object, yield func(any) error) error {
+				calls++
+				if request["method"] != "status" || request["version"] != float64(1) || request["timeoutMs"] != float64(60000) {
+					return fmt.Errorf("Invalid SDK envelope: %v", request)
+				}
+				for range test.count {
+					if err := yield(nil); err != nil {
+						return err
+					}
+				}
+				if test.failure {
+					return &Error{Code: "LATE_ERROR", Message: "Failed after yielding"}
+				}
+				return nil
+			}}
+			code := `let entries=0;const native=__sdkCall;globalThis.__sdkCall=(...args)=>{entries++;return native(...args)};globalThis.__sdkStream=()=>{throw Error('Unary request opened a stream')};let value,code;try{value=await client.status()}catch(error){code=error.code}return {entries,value,code}`
+			output, err := engine.Run(context.Background(), "execute", Object{"kind": "eval", "script": code}, t.TempDir(), host, nil, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var packet struct {
+				Result struct {
+					Entries int
+					Value   any
+					Code    string
+				}
+			}
+			if err := json.Unmarshal(output.Value, &packet); err != nil {
+				t.Fatal(err)
+			}
+			want := ""
+			if test.count != 1 {
+				want = "SDK_PROTOCOL_ERROR"
+			}
+			if test.failure {
+				want = "LATE_ERROR"
+			}
+			if calls != 1 || packet.Result.Entries != 1 || packet.Result.Code != want || packet.Result.Value != nil {
+				t.Fatalf("Unary contract: calls=%d, output=%s", calls, output.Value)
+			}
+		})
+	}
+}
+
+func TestSDKUnaryTimeout(t *testing.T) {
+	resources, _ := filepath.Abs("../../dist")
+	engine := New(resources)
+	defer engine.Close()
+	stopped := make(chan struct{})
+	host := Host{SDK: func(ctx context.Context, _ Object, _ func(any) error) error {
+		defer close(stopped)
+		<-ctx.Done()
+		return &Error{Code: "DEADLINE", Message: ctx.Err().Error()}
+	}}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	output, err := engine.Run(ctx, "execute", Object{"kind": "eval", "script": `try{await client.status({timeoutMs:20})}catch(error){return error.code}`}, t.TempDir(), host, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var packet struct{ Result string }
+	if err := json.Unmarshal(output.Value, &packet); err != nil {
+		t.Fatal(err)
+	}
+	if packet.Result != "DEADLINE" {
+		t.Fatalf("Timeout lost: %s", output.Value)
+	}
+	select {
+	case <-stopped:
+	case <-time.After(time.Second):
+		t.Fatal("Timed out request survived")
 	}
 }

@@ -14,4 +14,22 @@ describe("source info projection", () => {
     expect(parts[0]).toEqual({ entity: info.author, text: "Alice" })
     expect(info.internal.value).toBe(42)
   })
+  it("omits null entries and unavailable entities from decoded information", () => {
+    const info = JSON.parse(JSON.stringify({
+      missing: null,
+      author: { name: null, icon: "/missing" },
+      unnamed: { icon: "/unnamed" },
+      artists: [null, { name: null }, { name: "" }, { name: "  " }, { name: "Alice" }],
+      price: { value: 0, text: null },
+      available: false,
+      hidden: { value: 42, hidden: true },
+      blank: { value: 5, text: "" },
+      empty: { value: null },
+    }))
+    const before = JSON.stringify(info)
+    const parts = infoParts(info)
+    expect(informationText(parts)).toBe("Alice · 0 · false")
+    expect(parts.every(part => typeof part.text === "string")).toBe(true)
+    expect(JSON.stringify(info)).toBe(before)
+  })
 })

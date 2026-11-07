@@ -8,14 +8,14 @@ it("reads a missing Widget snapshot and then fresh data through the daemon SDK p
   const fetch = vi.fn(async (_path: unknown, init: RequestInit) => {
     const request = JSON.parse(String(init.body)) as Record<string, unknown>
     if (request.version !== 1) return Response.json({ error: { message: "Unsupported SDK protocol version" } }, { status: 400 })
-    return Response.json({ result: [request.method === "liveWidgets.readSnapshot" ? null : data] })
+    return Response.json({ result: [request.method === "insights.readSnapshot" ? null : data] })
   })
   vi.stubGlobal("fetch", fetch)
   const client = createDaemonClient()
   const input = { insightId: "clock", cardIds: [], params: {} }
   expect(await client.liveWidgets.readSnapshot(input)).toBeNull()
   expect(await client.liveWidgets.data(input, { timeoutMs: 1234 })).toEqual(data)
-  expect(fetch.mock.calls.map(([, init]) => JSON.parse(String(init.body)).method)).toEqual(["liveWidgets.readSnapshot", "liveWidgets.data"])
+  expect(fetch.mock.calls.map(([, init]) => JSON.parse(String(init.body)).method)).toEqual(["insights.readSnapshot", "insights.data"])
   const request = JSON.parse(String(fetch.mock.calls[1]![1].body))
   expect(request).toMatchObject({ version: 1, timeoutMs: 1234 })
 })

@@ -79,7 +79,7 @@ export class NewsNextClient {
   }
 
   private queryHistory<T>(query: object, options?: CallOptions): Promise<T> {
-    return this.call({ method: "history.query", query }, options)
+    return this.call({ ...query, method: "history.query" }, options)
   }
 
   private searchHistory(query: HistorySearchQuery, options?: CallOptions): Promise<HistorySearchPage> {
@@ -103,12 +103,12 @@ export class NewsNextClient {
   readonly liveWidgets = {
     /** Read the latest matching Insight snapshot without computing new data. */
     readSnapshot: (query: LiveWidgetDataQuery, options?: CallOptions): Promise<LiveWidgetSnapshotResult> => this.call({
-      method: "liveWidgets.readSnapshot",
+      method: "insights.readSnapshot",
       ...query,
     }, options),
     /** Compute Insight data with a daemon-owned one-minute request protection window. */
     data: (query: LiveWidgetDataQuery, options?: CallOptions): Promise<LiveWidgetDataResult> => this.call({
-      method: "liveWidgets.data",
+      method: "insights.data",
       ...query,
     }, options),
   }

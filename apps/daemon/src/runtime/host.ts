@@ -25,7 +25,12 @@ export async function call(method: string, params: unknown, options: CallOptions
 }
 export const transport: Parameters<typeof createClientWithTransport>[0] = async function* (request, options) {
   options.signal?.throwIfAborted()
-  const stream = __sdkStream(prepareRequest(request, options.timeoutMs).serialized)
+  const prepared = prepareRequest(request, options.timeoutMs)
+  if (Reflect.get(request, "method") !== "history.export") {
+    yield await call("sdk.request", prepared.serialized, options)
+    return
+  }
+  const stream = __sdkStream(prepared.serialized)
   const abort = () => stream.close()
   options.signal?.addEventListener("abort", abort, { once: true })
   try {

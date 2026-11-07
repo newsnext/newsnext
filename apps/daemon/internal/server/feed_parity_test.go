@@ -1,0 +1,114 @@
+package server
+
+import (
+	"context"
+	"encoding/binary"
+	"encoding/json"
+	"os"
+	"testing"
+	"unicode/utf16"
+)
+
+func TestFeedParity(t *testing.T) {
+	body, err := os.ReadFile("testdata/feed.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fixtures []struct {
+		Name      string          `json:"name"`
+		Operation string          `json:"operation"`
+		Input     Object          `json:"input"`
+		Expected  json.RawMessage `json:"expected"`
+		Error     string          `json:"error"`
+		TypeError bool            `json:"typeError"`
+	}
+	if err := json.Unmarshal(body, &fixtures); err != nil {
+		t.Fatal(err)
+	}
+	for _, fixture := range fixtures {
+		t.Run(fixture.Name, func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			input := fixture.Input
+			before := canonical(input)
+			defer func() {
+				if canonical(input) != before {
+					t.Fatal("Feed input was mutated")
+				}
+			}()
+			var result any
+			var err error
+			switch fixture.Operation {
+			case "defaults", "request":
+				t.Skip("VM-local configuration is checked by verify-feed-parity.ts")
+			case "params":
+				result, err = normalizeFeedParams(ctx, object(input["feed"]), object(input["params"]))
+			case "metadata":
+				result, err = resolveFeedMetadata(ctx, object(input["feed"]), object(input["params"]))
+			case "summary":
+				var card Card
+				if err := json.Unmarshal(raw(input["card"]), &card); err != nil {
+					t.Fatal(err)
+				}
+				var snapshot *cardSummarySnapshot
+				if err := json.Unmarshal(raw(input["snapshot"]), &snapshot); err != nil {
+					t.Fatal(err)
+				}
+				var definition Object
+				if input["definition"] != nil {
+					definition = object(input["definition"])
+				}
+				result, err = summarizeCard(ctx, text(object(input["card"])["cardId"]), card, definition, snapshot, int64(number(input["checkedAt"])))
+			case "result":
+				var collected FeedResult
+				if err := json.Unmarshal(raw(input["result"]), &collected); err != nil {
+					t.Fatal(err)
+				}
+				result, err = resolveFeedResult(ctx, object(input["feed"]), text(object(input["feed"])["id"]), object(input["params"]), collected)
+			case "output":
+				var baseURL *string
+				if base, present := input["baseUrl"].(string); present {
+					baseURL = &base
+				}
+				result, err = normalizeFeedOutput(ctx, input["value"], baseURL)
+			case "rss":
+				body := text(input["body"])
+				data := []byte(body)
+				switch input["encoding"] {
+				case "latin1":
+					data = nil
+					for _, character := range body {
+						data = append(data, byte(character))
+					}
+				case "utf16le":
+					units := utf16.Encode([]rune(body))
+					data = make([]byte, len(units)*2)
+					for index, unit := range units {
+						binary.LittleEndian.PutUint16(data[index*2:], unit)
+					}
+				}
+				result, err = parseRSS(ctx, data)
+			default:
+				t.Fatalf("Unknown operation %q", fixture.Operation)
+			}
+			if fixture.Error != "" {
+				if fixture.TypeError {
+					if err == nil || errorValue(err).Code != "ACTION_EXECUTION_FAILED" {
+						t.Fatalf("Invalid coercion was not rejected: %v", err)
+					}
+					return
+				}
+				if err == nil || err.Error() != fixture.Error {
+					t.Fatalf("Error differs from TypeScript: got %v, want %s", err, fixture.Error)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if canonical(raw(result)) != canonical(fixture.Expected) {
+				t.Fatalf("Result differs from TypeScript\ngot  %s\nwant %s", raw(result), fixture.Expected)
+			}
+		})
+	}
+}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
+import { validateFeedLoaderOutput } from "../../test/runtime"
 import { htmlToMarkdown } from "./content-markdown"
-import { validateFeedLoaderOutput, validateNewsItems } from "./loader-result"
+import { validateNewsItems } from "./loader-result"
 
 describe("collected body normalization", () => {
   it("preserves headings, links, images, lists and fenced code", () => {

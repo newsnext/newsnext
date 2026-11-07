@@ -12,18 +12,6 @@ import (
 	"time"
 )
 
-func (s *Server) normalizeParams(ctx context.Context, feed Object, params Object) (Object, error) {
-	output, err := s.engine.Run(ctx, "normalize", Object{"feed": feed, "params": params}, s.Config.Root, s.scriptHost(), nil, parseXML)
-	if err != nil {
-		return nil, scriptError(err)
-	}
-	var normalized Object
-	if err := json.Unmarshal(output.Value, &normalized); err != nil {
-		return nil, err
-	}
-	return normalized, nil
-}
-
 type loadController struct{ cancel context.CancelFunc }
 type sharedLoad struct {
 	Load Load
@@ -49,7 +37,7 @@ func (s *Server) loadFeed(ctx context.Context, feedID string, requested Object, 
 	if lease == nil {
 		lease = s.browsers.Capture()
 	}
-	params, err := s.normalizeParams(ctx, feed, requested)
+	params, err := normalizeFeedParams(ctx, feed, requested)
 	if err != nil {
 		return Load{}, err
 	}
@@ -259,7 +247,7 @@ func (s *Server) executeFeed(ctx context.Context, source *Source, key string, pa
 			return nil, err
 		}
 		switch method {
-		case "source.fetch":
+		case "source.fetch", "source.fetchRss":
 			if err := network.checkURL(text(params["url"])); err != nil {
 				return nil, err
 			}
@@ -274,7 +262,7 @@ func (s *Server) executeFeed(ctx context.Context, source *Source, key string, pa
 				body, _ := base64.StdEncoding.DecodeString(text(response["body"]))
 				*traces = append(*traces, Object{"durationMs": time.Since(started).Milliseconds(), "request": Object{"method": params["method"], "url": params["url"]}, "response": Object{"body": string(body), "status": response["status"], "statusText": response["statusText"], "url": response["url"], "headers": response["headers"]}})
 			}
-			return data, nil
+			return sourceFetchResponse(ctx, method, data)
 		case "source.secrets":
 			return nil, updateSecrets(params)
 		default:
@@ -309,8 +297,12 @@ func (s *Server) executeFeed(ctx context.Context, source *Source, key string, pa
 			return Load{}, err
 		}
 	}
-	var load Load
-	if err := json.Unmarshal(output.Value, &load); err != nil {
+	load, err := finalizeFeedCollection(ctx, output.Collected)
+	if err != nil {
+		return Load{}, err
+	}
+	load.Result, err = resolveFeedResult(ctx, feed, feedID, load.Params, load.Result)
+	if err != nil {
 		return Load{}, err
 	}
 	return load, nil
@@ -380,7 +372,7 @@ func (s *Server) readCard(ctx context.Context, cardID string) (Object, error) {
 	} else if number(feed["version"]) != number(snapshot.Result.Feed["version"]) {
 		return state, nil
 	}
-	params, err := s.normalizeParams(ctx, feed, object(card.Patch["params"]))
+	params, err := normalizeFeedParams(ctx, feed, object(card.Patch["params"]))
 	if err != nil {
 		return nil, err
 	}
@@ -487,12 +479,16 @@ func (s *Server) developerRun(ctx context.Context, input Object) (any, error) {
 	if source == nil {
 		return nil, fail("SOURCE_NOT_FOUND", "Source is unavailable")
 	}
+	params, err := normalizeFeedParams(ctx, source.Feeds[feedID], object(input["params"]))
+	if err != nil {
+		return nil, err
+	}
 	traces := []Object{}
 	var debug *[]Object
 	if boolean(input["debug"]) {
 		debug = &traces
 	}
-	load, err := s.executeFeed(ctx, source, key, object(input["params"]), s.browsers.Capture(), debug)
+	load, err := s.executeFeed(ctx, source, key, params, s.browsers.Capture(), debug)
 	if err != nil {
 		return nil, err
 	}

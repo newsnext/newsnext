@@ -1,25 +1,10 @@
 import type { RuntimeFeed } from "@newsnext/source-engine/types"
 import { describe, expect, it } from "vitest"
 import {
-  FeedRuntimeError,
   normalizeFeedParams,
-  parseFeedId,
 } from "./request"
 
 describe("source service", () => {
-  it("parses source-qualified source IDs", () => {
-    expect(parseFeedId("rss:latest")).toEqual({
-      source: "rss",
-      feed: "latest",
-    })
-  })
-
-  it("throws for invalid source IDs", () => {
-    for (const id of ["", "rss", "rss:latest:extra", "rss:bad id", "constructor:latest"]) {
-      expect(() => parseFeedId(id)).toThrow(FeedRuntimeError)
-    }
-  })
-
   it("normalizes parameter values using source parameter definitions", () => {
     const feedDefinition = {
       params: {

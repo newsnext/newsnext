@@ -550,7 +550,7 @@ func (s *Server) webCall(ctx context.Context, method string, input Object, origi
 	return result, nil
 }
 func (s *Server) widgetCall(ctx context.Context, input Object) (any, error) {
-	allowed := map[string]bool{"history.query": true, "history.search": true, "liveWidgets.data": true, "liveWidgets.readSnapshot": true, "actions.list": true, "actions.execute": true}
+	allowed := map[string]bool{"history.query": true, "history.search": true, "insights.data": true, "insights.readSnapshot": true, "actions.list": true, "actions.execute": true}
 	method := text(input["method"])
 	if !allowed[method] {
 		return nil, fail("FORBIDDEN", "Widget SDK method is not permitted")

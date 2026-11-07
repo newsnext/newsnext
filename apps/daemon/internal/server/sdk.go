@@ -79,15 +79,6 @@ func (s *Server) SDK(ctx context.Context, request Object, yield func(any) error)
 	delete(params, "method")
 	delete(params, "version")
 	delete(params, "timeoutMs")
-	if method == "history.query" {
-		params = object(params["query"])
-	}
-	if method == "liveWidgets.data" {
-		method = "insights.data"
-	}
-	if method == "liveWidgets.readSnapshot" {
-		method = "insights.readSnapshot"
-	}
 	if method == "plugins.execute" || method == "localActions.execute" || method == "actions.runDirectory" {
 		params["timeoutMs"] = timeout
 	}

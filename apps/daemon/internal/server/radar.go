@@ -87,17 +87,20 @@ func (s *Server) radarScript(ctx context.Context, input Object) (json.RawMessage
 	return result.Value, scriptError(err)
 }
 func (s *Server) radarCount(input Object) (any, error) {
+	if !s.catalog.HasFeeds() {
+		return Object{"count": 0}, nil
+	}
 	ctx, cancel := context.WithTimeout(s.ctx, 5*time.Second)
 	defer cancel()
-	result, err := s.radarScript(ctx, Object{"context": input})
+	result, err := s.radarPlan(ctx, Object{"url": input["url"], "title": input["title"]})
 	if err != nil {
 		return nil, err
 	}
-	var suggestions []any
-	if err := json.Unmarshal(result, &suggestions); err != nil {
+	var plan Object
+	if err := json.Unmarshal(result, &plan); err != nil {
 		return nil, err
 	}
-	return Object{"count": len(suggestions)}, nil
+	return Object{"count": plan["count"]}, nil
 }
 func (s *Server) radar(ctx context.Context, input Object) (any, error) {
 	if subscription := object(input["subscription"]); len(subscription) > 0 {
@@ -112,13 +115,19 @@ func (s *Server) radar(ctx context.Context, input Object) (any, error) {
 		normalized, _, _ := strings.Cut(address, "#")
 		return []any{Object{"id": "rss:" + normalized, "ruleId": "rss-subscription", "kind": "rss", "feedId": "rss:feed", "feed": feed, "patch": Object{"params": Object{"url": normalized}, "metadata": Object{"url": address}}}}, nil
 	}
+	if !s.catalog.HasFeeds() {
+		return []any{}, nil
+	}
 	context := Object{"url": input["url"], "title": input["title"]}
-	inspection, err := s.radarScript(ctx, Object{"context": context, "inspect": true})
+	inspection, err := s.radarPlan(ctx, context)
 	if err != nil {
 		return nil, err
 	}
 	params := Object{}
-	json.Unmarshal(inspection, &params)
+	if err := json.Unmarshal(inspection, &params); err != nil {
+		return nil, err
+	}
+	delete(params, "count")
 	params["tabId"], params["url"], params["title"] = input["tabId"], input["url"], input["title"]
 	page, err := s.browsers.Execute(ctx, Object{"name": "browser.radar", "input": params}, nil, text(input["browserId"]))
 	if err != nil {

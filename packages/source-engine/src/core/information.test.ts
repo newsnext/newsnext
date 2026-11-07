@@ -1,7 +1,7 @@
 import { createFetch } from "@newsnext/sdk/fetch"
 import { feedText } from "@newsnext/sdk/models"
 import { describe, expect, it } from "vitest"
-import { resolveSource } from "../source"
+import { resolveSource } from "../../test/runtime"
 
 function feed(type: "json" | "html") {
   const json = type === "json"

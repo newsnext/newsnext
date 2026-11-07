@@ -38,6 +38,7 @@ func (e *Error) Error() string { return e.Message }
 
 type Result struct {
 	Value          json.RawMessage
+	Collected      Object
 	Stdout, Stderr string
 	Dependencies   map[string]string
 }
@@ -281,13 +282,19 @@ func (e *Engine) Run(ctx context.Context, method string, input any, directory st
 		return Result{}, err
 	}
 	if err := rt.SetGlobal("__sdkCall", moejs.NativeFunc(func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
-		if host.Call == nil {
+		method := moejs.Arg(args, 0).String()
+		if method != "sdk.request" && host.Call == nil {
 			return moejs.Undefined(), errors.New("Host calls are unavailable in this script")
 		}
-		method := moejs.Arg(args, 0).String()
-		params, err := rt.AppendJSON(nil, moejs.Arg(args, 1))
-		if err != nil {
-			return moejs.Undefined(), err
+		var params json.RawMessage
+		if method == "sdk.request" {
+			params = []byte(moejs.Arg(args, 1).String())
+		} else {
+			var err error
+			params, err = rt.AppendJSON(nil, moejs.Arg(args, 1))
+			if err != nil {
+				return moejs.Undefined(), err
+			}
 		}
 		id := moejs.Arg(args, 2).String()
 		var timeout int64
@@ -303,7 +310,13 @@ func (e *Engine) Run(ctx context.Context, method string, input any, directory st
 		go func() {
 			defer stopCall()
 			defer func() { pendingMu.Lock(); delete(pending, id); pendingMu.Unlock() }()
-			value, err := host.Call(callCtx, method, params)
+			var value any
+			var err error
+			if method == "sdk.request" {
+				value, err = sdkRequest(callCtx, host.SDK, params)
+			} else {
+				value, err = host.Call(callCtx, method, params)
+			}
 			envelope := Object{"result": value}
 			if err != nil {
 				envelope = Object{"error": hostFailure(err)}
@@ -349,6 +362,11 @@ func (e *Engine) Run(ctx context.Context, method string, input any, directory st
 	var failure error
 	finished := false
 	resolve := rt.Function("resolve", 1, func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
+		if method == "load" {
+			output.Collected, failure = captureFeedResult(rt, moejs.Arg(args, 0))
+			finished = true
+			return moejs.Undefined(), nil
+		}
 		value, err := rt.AppendJSON(nil, moejs.Arg(args, 0))
 		if len(value) > 16*1024*1024 {
 			err = errors.New("JavaScript result exceeds 16 MiB")

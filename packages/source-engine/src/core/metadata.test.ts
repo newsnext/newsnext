@@ -1,7 +1,7 @@
 import { createFetch } from "@newsnext/sdk/fetch"
 import { feedText } from "@newsnext/sdk/models"
 import { describe, expect, it } from "vitest"
-import { resolveSource } from "../source/source"
+import { resolveSource } from "../../test/runtime"
 import { compileFeedMetadata, resolveFeedMetadata } from "./metadata"
 import { parseFeedParams } from "./params"
 

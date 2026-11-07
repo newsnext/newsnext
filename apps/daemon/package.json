@@ -19,7 +19,7 @@
     "build": "bun check && bun scripts/build.ts",
     "lint": "bun run --bun eslint . && go vet ./...",
     "test": "bun scripts/build.ts --libraries-only && go test ./... && bun run --bun vitest",
-    "typecheck": "bun scripts/generate-go.ts --check && bun scripts/generate-parity.ts --check && bun check && go vet ./...",
+    "typecheck": "bun scripts/generate-go.ts --check && bun scripts/generate-parity.ts --check && bun scripts/verify-feed-parity.ts && bun check && go vet ./...",
     "dev": "bun scripts/dev-daemon.ts"
   },
   "dependencies": {

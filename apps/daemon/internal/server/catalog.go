@@ -45,15 +45,16 @@ type localAction struct {
 	Directory    string `json:"-"`
 }
 type catalog struct {
-	mu        sync.RWMutex
-	refreshMu sync.Mutex
-	config    Config
-	engine    *script.Engine
-	logs      *logger
-	sources   map[string]*Source
-	feeds     map[string]Object
-	plugins   []Plugin
-	events    *eventBus
+	mu            sync.RWMutex
+	refreshMu     sync.Mutex
+	config        Config
+	engine        *script.Engine
+	logs          *logger
+	sources       map[string]*Source
+	feeds         map[string]Object
+	radarRevision uint64
+	plugins       []Plugin
+	events        *eventBus
 }
 
 func readJSON(path string) (Object, error) {
@@ -204,6 +205,9 @@ func (c *catalog) Refresh(ctx context.Context) error {
 		}
 	}
 	c.sources, c.feeds, c.plugins = sources, feeds, plugins
+	if len(changed) > 0 {
+		c.radarRevision++
+	}
 	c.mu.Unlock()
 	if len(changed) > 0 {
 		sort.Strings(changed)
@@ -293,6 +297,16 @@ func (c *catalog) scanSources(ctx context.Context, root string) []*Source {
 		result = append(result, source)
 	}
 	return result
+}
+func (c *catalog) HasFeeds() bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return len(c.feeds) > 0
+}
+func (c *catalog) RadarRevision() uint64 {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.radarRevision
 }
 func (c *catalog) Feeds() map[string]Object {
 	c.mu.RLock()

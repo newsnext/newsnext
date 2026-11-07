@@ -26,6 +26,36 @@ func hostFailure(err error) *Error {
 	return &Error{Code: "SCRIPT_HOST_FAILED", Message: err.Error()}
 }
 
+func sdkRequest(ctx context.Context, handler SDKHandler, input json.RawMessage) (any, error) {
+	if handler == nil {
+		return nil, fmt.Errorf("SDK transport is unavailable in this script")
+	}
+	var request Object
+	if err := json.Unmarshal(input, &request); err != nil {
+		return nil, err
+	}
+	if request["method"] == "history.export" {
+		return nil, &Error{Code: "SDK_PROTOCOL_ERROR", Message: "History export requires a stream"}
+	}
+	var result any
+	count := 0
+	err := handler(ctx, request, func(value any) error {
+		count++
+		if count != 1 {
+			return &Error{Code: "SDK_PROTOCOL_ERROR", Message: "Expected one SDK response"}
+		}
+		result = value
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if count != 1 {
+		return nil, &Error{Code: "SDK_PROTOCOL_ERROR", Message: fmt.Sprintf("Expected one response, received %d", count)}
+	}
+	return result, nil
+}
+
 func installSDK(ctx context.Context, loop *eventloop.Loop, handler SDKHandler) error {
 	rt := loop.Runtime()
 	return rt.SetGlobal("__sdkStream", moejs.NativeFunc(func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {

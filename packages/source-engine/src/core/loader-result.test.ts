@@ -1,6 +1,6 @@
 import type { FeedLoaderResult } from "@newsnext/sdk/models"
 import { describe, expect, it } from "vitest"
-import { validateFeedLoaderOutput } from "./loader-result"
+import { validateFeedLoaderOutput } from "../../test/runtime"
 
 describe("feed loader result", () => {
   it("rejects color in loader metadata", () => {

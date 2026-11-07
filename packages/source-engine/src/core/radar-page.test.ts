@@ -1,7 +1,7 @@
 import type { FeedRadarPageParam } from "@newsnext/sdk/models"
 import { describe, expect, it } from "vitest"
+import { resolveSource } from "../../test/runtime"
 import { toFeedDescriptor } from "../request"
-import { resolveSource } from "../source/source"
 import { resolveRadarPageParamValue } from "./radar-page"
 
 const selected: FeedRadarPageParam = {

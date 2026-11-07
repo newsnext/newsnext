@@ -1,8 +1,8 @@
 import type { SourceConfig } from "@newsnext/sdk/source"
 import { createFetch } from "@newsnext/sdk/fetch"
 import { describe, expect, it } from "vitest"
+import { resolveSource } from "../../test/runtime"
 import { toFeedDescriptor } from "../request"
-import { resolveSource } from "./source"
 
 const source: SourceConfig = {
   title: "Example",

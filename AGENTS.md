@@ -245,6 +245,14 @@ This private Go and TypeScript monorepo is independent of the sibling NewsNext c
   existing semantics and reject unsupported formats without rewriting files.
   Workspace mutations serialize, validate and atomically persist before SSE.
   History writes remain transactional and the writer lease spans cleanup.
+- Choose runtime placement by complete data flow. Go owns durable state,
+  transport, scheduling, caching and final validation; moejs owns authored JS
+  and continuous JS transformations. Web UI and extension code runs in the
+  browser, independently of moejs. Empty-input, cached and script-free paths
+  should bypass the VM. Measure VM entries, application host calls, transferred
+  bytes and JSON conversions separately. Keep per-record loops in one runtime
+  and preserve pull-based stream backpressure. Cache immutable compiled code
+  in Go while keeping mutable VMs isolated between executions.
 - Each script execution has a fresh moejs VM, a 256 MiB memory budget and a
   cancellable event loop. Permit four concurrent executions and at most 64
   queued executions. Reentrant SDK calls must fail with overload rather than
@@ -272,6 +280,29 @@ This private Go and TypeScript monorepo is independent of the sibling NewsNext c
   bytes through the script host; daemon services stay in Go. Add unsupported
   host capabilities at explicit Go boundaries instead of recreating a Bun
   daemon compatibility layer. Browser and portable SDK entries stay browser-safe.
+- Optimize Feed execution for few VM entries and host calls. One uncached load
+  enters moejs once and initializes only its selected Feed. Keep default merging,
+  request URL/query rendering, ky, JMESPath, field transforms and HTML-to-Markdown
+  together inside that execution. Go owns parameter normalization, metadata
+  interpolation/URL resolution, RSS parsing, output validation/normalization,
+  result assembly and LiveCard summaries. Capture the terminal collection once,
+  preserving non-finite values and undefined metadata, then validate in Go after
+  the VM returns; never round-trip the final normalized payload back into JS.
+  Successful RSS fetch responses are parsed in the same private host call;
+  raw Feed bytes stay in Go and parsed items enter JS once for HTML-to-Markdown.
+  HTTP error responses retain their bodies for ky. Keep parsed-template and
+  expression caches bounded. RSS input is bounded
+  to 16 MiB; XML allows at most 100,000 elements and 256 nested elements.
+  Snapshot reads and Feed cache hits must not acquire a script VM slot. Source
+  execution requires the native runtime; keep Web parameter/metadata helpers,
+  optimistic summaries and final-item validation portable. Preserve fixed
+  semantic cases in `internal/server/testdata/feed.json`; the Go Feed tests
+  cover native processors, and `bun apps/daemon/scripts/verify-feed-parity.ts`
+  checks VM-local configuration and shared Web helpers. Assert application bridge
+  call counts independently of Source feed count. TypeScript integration tests use an isolated Go
+  test binary through `packages/source-engine/test/runtime.ts`; their Vitest
+  setup builds the native host without starting an application service. Preserve
+  JavaScript coercion, regex and WHATWG URL semantics.
 - Generate native Action, Source and identity contracts from their owning
   TypeScript definitions with `bun apps/daemon/scripts/generate-go.ts`; never
   hand-edit `apps/daemon/internal/server/contracts.gen.json`. Keep generated-contract
@@ -279,8 +310,14 @@ This private Go and TypeScript monorepo is independent of the sibling NewsNext c
   Regenerate parity fixtures with `bun apps/daemon/scripts/generate-parity.ts`. External SDK clients use standard Node child
   process APIs; embedded SDK clients use the Go host without spawning a CLI.
   Keep SDK request dispatch and history export in the Go server. Embedded clients
-  pull the same Go stream through the script host; do not duplicate its business
-  logic in TypeScript. Preserve backpressure, iterator cleanup and cancellation.
+  use one cancellable host call for a single response and pull history export
+  through the Go stream. Preserve response-count validation, structured errors,
+  backpressure, iterator cleanup and cancellation.
+  SDK requests use canonical daemon method names and flat request fields.
+- Go caches Radar inspection plans and badge counts by catalog revision, URL
+  and title, bounded to 128 entries and 8 MiB. Reuse plans between extension
+  badges and discovery; read browser DOM data afresh for each discovery. Never
+  cache browser sessions or page selections in those plans.
 - Keep the persistent database `.writer-lock` files; never remove them while a writer is running.
 - The product is unreleased. Accept current data and protocol formats; remove obsolete runtime branches, format migrations and aliases rather than preserving compatibility. Keep validation, cancellation and data-integrity protections.
 - Keep code, comments and documentation concise. Remove redundant logic, tests

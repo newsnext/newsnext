@@ -9,7 +9,6 @@ export {
 export { parseEmbeddedJson } from "./embedded-json"
 export { applyFieldTransforms } from "./field-transforms"
 export {
-  validateFeedLoaderOutput,
   validateNewsItems,
 } from "./loader-result"
 export { compileFeedMetadata, resolveFeedMetadata } from "./metadata"
@@ -42,8 +41,6 @@ export type {
   InterpolatedValue,
   TemplateOutput,
 } from "./template"
-export { createFetch } from "@newsnext/sdk/fetch"
-
 export {
   compileFeedRegex,
   validateFeedRegexInput,

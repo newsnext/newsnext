@@ -1,6 +1,7 @@
 import type { FeedLoaderOutput, FeedMetadata, FeedTemplateVars, NewsItem } from "@newsnext/sdk/models"
 import type { JsonField, JsonFieldConfig, JsonLoaderOptions, LoaderFields } from "@newsnext/sdk/source"
 import type { LoaderContext } from "@newsnext/source-engine/types"
+import { LRUCache } from "@newsnext/shared/memory-cache"
 import { informationFieldEntries } from "@newsnext/shared/utils"
 import * as jmespath from "jmespath"
 import { parseEmbeddedJson } from "../embedded-json"
@@ -18,7 +19,7 @@ import {
 } from "./shared"
 
 const MAX_EXPRESSION_LENGTH = 2_000
-const validatedExpressions = new Set<string>()
+const validatedExpressions = new LRUCache<string, true>({ max: 256 })
 const blockedExpressionNames = new Set(["__proto__", "constructor", "prototype"])
 // WHY: every number (including 0) is truthy in JMESPath; authors must compare numeric flags explicitly (e.g. `[?is_ad != `1`]`).
 const fieldTemplates = new WeakMap<JsonFieldConfig, ReturnType<typeof compileFeedTemplate>>()
@@ -78,7 +79,7 @@ export function validateJsonExpression(expression: string): void {
 
   const compiled = jmespathCompiler.compile(expression)
   assertSafeExpression(compiled)
-  validatedExpressions.add(expression)
+  validatedExpressions.set(expression, true)
 }
 
 function assertSafeExpression(value: unknown): void {

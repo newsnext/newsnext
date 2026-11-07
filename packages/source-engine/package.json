@@ -4,15 +4,11 @@
   "private": true,
   "sideEffects": false,
   "exports": {
-    ".": "./src/core/index.ts",
     "./core": "./src/core/index.ts",
     "./core/*": "./src/core/*.ts",
     "./source": "./src/source/index.ts",
-    "./source/*": "./src/source/*.ts",
-    "./request/*": "./src/request/*.ts",
     "./types": "./src/types.ts",
-    "./request": "./src/request.ts",
-    "./definition": "./src/source/definition.ts"
+    "./request": "./src/request.ts"
   },
   "dependencies": {
     "@newsnext/sdk": "workspace:*",

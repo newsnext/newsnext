@@ -199,15 +199,15 @@ func TestRSSNativeXMLHost(t *testing.T) {
 	}{{"utf8", []byte(`<rss><channel><title>001</title><item><title>Café</title><link>https://example.test/post?x=1&amp;y=2</link></item></channel></rss>`)}, {"latin1", []byte("<?xml version=\"1.0\" encoding=\"iso-8859-1\"?><rss><channel><item><title>Caf\xe9</title><link>https://example.test/post</link></item></channel></rss>")}} {
 		t.Run(test.name, func(t *testing.T) {
 			source := Object{"title": "RSS", "color": "orange", "feeds": Object{"feed": Object{"capabilities": Object{"network": []string{"*"}}, "loader": Object{"type": "rss", "url": "https://example.test/feed"}}}}
-			result, err := engine.Run(context.Background(), "load", Object{"sourceId": "rss", "feedKey": "feed", "source": source, "params": Object{}}, t.TempDir(), script.Host{Call: func(context.Context, string, json.RawMessage) (any, error) {
-				return Object{"status": 200, "statusText": "OK", "url": "https://example.test/feed", "headers": []any{[]string{"content-type", "application/xml"}}, "body": base64.StdEncoding.EncodeToString(test.xml)}, nil
+			result, err := engine.Run(context.Background(), "load", Object{"sourceId": "rss", "feedKey": "feed", "source": source, "params": Object{}}, t.TempDir(), script.Host{Call: func(ctx context.Context, method string, _ json.RawMessage) (any, error) {
+				return sourceFetchResponse(ctx, method, raw(Object{"status": 200, "statusText": "OK", "url": "https://example.test/feed", "headers": []any{[]string{"content-type", "application/xml"}}, "body": base64.StdEncoding.EncodeToString(test.xml)}))
 			}}, nil, parseXML)
 			if err != nil {
 				t.Fatal(err)
 			}
-			var load Load
-			if json.Unmarshal(result.Value, &load) != nil || len(load.Result.Items) != 1 || feedText(object(load.Result.Items[0])["title"]) != "Café" {
-				t.Fatalf("RSS result: %s", result.Value)
+			load, err := finalizeFeedCollection(context.Background(), result.Collected)
+			if err != nil || len(load.Result.Items) != 1 || feedText(object(load.Result.Items[0])["title"]) != "Café" {
+				t.Fatalf("RSS result: %s, %v", raw(load), err)
 			}
 		})
 	}
@@ -295,6 +295,15 @@ func TestInsightSnapshotAndReload(t *testing.T) {
 	same, err := app.insights.Data(context.Background(), "example", nil, Object{}, false)
 	if err != nil || canonical(first) != canonical(same) {
 		t.Fatalf("Insight protection changed result: %v %s %s", err, raw(first), raw(same))
+	}
+	for _, method := range []string{"insights.readSnapshot", "insights.data"} {
+		value, err := app.widgetCall(context.Background(), Object{"version": 1, "method": method, "insightId": "example", "cardIds": []string{}, "params": Object{}})
+		if err != nil || len(array(value)) != 1 || !strings.Contains(string(raw(value)), "First") {
+			t.Fatalf("Widget SDK %s failed: %v %s", method, err, raw(value))
+		}
+	}
+	if _, err := app.widgetCall(context.Background(), Object{"version": 1, "method": "insights.create", "insightId": "blocked"}); err == nil || errorValue(err).Code != "FORBIDDEN" {
+		t.Fatalf("Widget SDK permitted an Insight mutation: %v", err)
 	}
 	writePrivate(filepath.Join(directory, "data.json"), Object{"items": []any{Object{"title": "Second"}}})
 	saved, err := app.insights.Data(context.Background(), "example", nil, Object{}, true)

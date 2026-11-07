@@ -3,8 +3,8 @@ import type { FeedConfig, FeedLoaderContext } from "@newsnext/sdk/source"
 
 import { createFetch } from "@newsnext/sdk/fetch"
 import { describe, expect, it } from "vitest"
+import { resolveSource } from "../../test/runtime"
 import { resolveFeedMetadata } from "../core/metadata"
-import { resolveSource } from "./index"
 
 function createLoaderContext(): FeedLoaderContext {
   const signal = new AbortController().signal

@@ -1,4 +1,4 @@
-package script
+package server
 
 import (
 	"context"
@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"newsnext/server/internal/script"
 )
 
 func TestHTMLLegacyEncoding(t *testing.T) {
@@ -16,7 +18,7 @@ func TestHTMLLegacyEncoding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	engine := New(resources)
+	engine := script.New(resources)
 	defer engine.Close()
 	body := []byte("<article><h2>\xd6\xd0\xce\xc4</h2><a href='/item'>Link</a></article>")
 	for _, encoding := range []string{"gb2312", "GBK", "gb18030", "unsupported-encoding"} {
@@ -34,7 +36,7 @@ func TestHTMLLegacyEncoding(t *testing.T) {
 					}}},
 				},
 			}
-			output, err := engine.Run(ctx, "load", input, t.TempDir(), Host{Call: func(_ context.Context, method string, _ json.RawMessage) (any, error) {
+			output, err := engine.Run(ctx, "load", input, t.TempDir(), script.Host{Call: func(_ context.Context, method string, _ json.RawMessage) (any, error) {
 				if method != "source.fetch" {
 					return nil, fmt.Errorf("Unexpected host call %s", method)
 				}
@@ -49,20 +51,14 @@ func TestHTMLLegacyEncoding(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var result struct {
-				Result struct {
-					Items []struct {
-						Title []string `json:"title"`
-						URL   string   `json:"url"`
-					} `json:"items"`
-				} `json:"result"`
-			}
-			if err := json.Unmarshal(output.Value, &result); err != nil {
+			load, err := finalizeFeedCollection(ctx, output.Collected)
+			if err != nil {
 				t.Fatal(err)
 			}
-			if len(result.Result.Items) != 1 || strings.Join(result.Result.Items[0].Title, "") != "中文" || result.Result.Items[0].URL != "https://example.test/item" {
-				t.Fatalf("Incorrect decoded Feed: %s", output.Value)
+			if len(load.Result.Items) != 1 || feedText(object(load.Result.Items[0])["title"]) != "中文" || object(load.Result.Items[0])["url"] != "https://example.test/item" {
+				t.Fatalf("Incorrect decoded Feed: %s", raw(load))
 			}
+
 		})
 	}
 }

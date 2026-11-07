@@ -1,8 +1,8 @@
 import type { ResolvedRadarSuggestion } from "@newsnext/application/radar/matcher"
 import type { FeedDescriptor } from "@newsnext/sdk/models"
-import { toFeedLoadResult } from "@newsnext/application/feed/load-result"
 import { createRadarMatcher } from "@newsnext/application/radar/matcher"
 import { feedText } from "@newsnext/sdk/models"
+import { resolveFeedMetadata } from "@newsnext/source-engine/core"
 import { describe, expect, it } from "vitest"
 import { applyFeedDescriptor, applyFeedMetadata } from "@/lib/feed/live-cards"
 import { createRadarLiveCard, createRadarLiveCardInput } from "./radar-live-card"
@@ -92,7 +92,14 @@ describe("shared collection metadata across Radar and loading", () => {
     const { suggestion } = fixture()
     const params = suggestion.patch.params!
     const result = { items: [{ title: ["Post"], url: "https://example.com/post" }], metadata: { title: [{ name: "Response owner" }, "Issues"] } }
-    const snapshot = toFeedLoadResult(suggestion.feed, "example:issues", result, params)
+    const snapshot = { ...result, feed: {
+      id: "example:issues",
+      version: suggestion.feed.version,
+      source: suggestion.feed.source,
+      capabilities: suggestion.feed.capabilities,
+      params: suggestion.feed.params,
+      metadata: resolveFeedMetadata(suggestion.feed, params),
+    } }
     expect(snapshot.feed.metadata).toMatchObject({ title: [{ name: "openai/codex", url: "https://example.com/openai/codex/issues" }, "Issues"], url: "https://example.com/openai/codex/issues" })
     expect(snapshot.metadata).toEqual({ title: [{ name: "Response owner" }, "Issues"] })
     const card = createRadarLiveCard(suggestion)

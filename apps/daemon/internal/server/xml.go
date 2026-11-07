@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/xml"
 	"fmt"
 	"io"
@@ -26,6 +27,13 @@ func xmlName(name xml.Name) string {
 	return name.Local
 }
 func parseXML(source string) (any, error) {
+	return parseXMLContext(context.Background(), source)
+}
+
+func parseXMLContext(ctx context.Context, source string) (any, error) {
+	if len(source) > 16<<20 {
+		return nil, fmt.Errorf("XML document exceeds 16 MiB")
+	}
 	data := []byte(source)
 	if bytes.HasPrefix(data, []byte{0xff, 0xfe}) || bytes.HasPrefix(data, []byte{0xfe, 0xff}) || bytes.HasPrefix(data, []byte{'<', 0}) || bytes.HasPrefix(data, []byte{0, '<'}) {
 		order := unicode.LittleEndian
@@ -43,7 +51,11 @@ func parseXML(source string) (any, error) {
 	root := Object{}
 	stack := []*xmlNode{}
 	roots := 0
+	elements := 0
 	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		token, err := decoder.RawToken()
 		if err == io.EOF {
 			break
@@ -53,6 +65,10 @@ func parseXML(source string) (any, error) {
 		}
 		switch token := token.(type) {
 		case xml.StartElement:
+			elements++
+			if elements > 100000 || len(stack) >= 256 {
+				return nil, fmt.Errorf("XML document exceeds its element or nesting limit")
+			}
 			if len(stack) == 0 {
 				roots++
 				if roots > 1 {

@@ -1,6 +1,6 @@
-import type { FeedLoaderResult } from "@newsnext/sdk/models"
 import { describe, expect, it } from "vitest"
-import { parseFeedBaseUrl, resolveFeedLoaderResultUrls, resolveFeedMetadataUrls, resolveFeedUrl } from "./base-url"
+import { validateFeedLoaderOutput } from "../../test/runtime"
+import { parseFeedBaseUrl, resolveFeedMetadataUrls, resolveFeedUrl } from "./base-url"
 
 describe("source base URL", () => {
   it("accepts absolute HTTP(S) URLs and rejects unsafe bases", () => {
@@ -42,25 +42,9 @@ describe("source base URL", () => {
         },
       },
     })
-    const output: FeedLoaderResult = {
-      items: [],
-      metadata: {
-        title: [{ name: "Feed", icon: "/account.png", url: "/account" }, "Account"],
-        icon: "/account.png",
-        url: "/account",
-      },
-    }
-    expect(resolveFeedLoaderResultUrls(output, "https://example.com/")).toEqual({
-      items: [],
-      metadata: {
-        title: [{ name: "Feed", icon: "https://example.com/account.png", url: "https://example.com/account" }, "Account"],
-        icon: "https://example.com/account.png",
-        url: "https://example.com/account",
-      },
-    })
   })
   it("resolves every URL-bearing news item field", () => {
-    const output = resolveFeedLoaderResultUrls({
+    const output = validateFeedLoaderOutput({
       items: [{
         title: ["Item"],
         url: "/item",

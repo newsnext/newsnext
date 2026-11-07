@@ -189,7 +189,7 @@ it("streams SDK frames through the CLI IPC transport", async () => {
       child.on("error", reject)
       child.on("close", resolve)
     })
-    child.stdin.end(JSON.stringify({ version: 1, method: "history.query", query: { type: "datasets" }, timeoutMs: 5000 }))
+    child.stdin.end(JSON.stringify({ version: 1, method: "history.query", type: "datasets", timeoutMs: 5000 }))
     expect(await completion, Buffer.concat(stderr).toString()).toBe(0)
     const frames = Buffer.concat(stdout).toString().trim().split("\n").map(line => JSON.parse(line))
     expect(frames).toStrictEqual([{ version: 1, type: "data", data: { datasets: [], hasMore: false } }, { version: 1, type: "end" }])

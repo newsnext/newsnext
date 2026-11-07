@@ -25,6 +25,14 @@ const params = {
 } as const satisfies FeedParamSchemaMap
 
 describe("source parameter validation", () => {
+  it("rejects empty multiselect entries before checking subsequent values", () => {
+    const tags = { type: "multiselect", title: "Tags", default: [], values: [{ value: "a", label: "A" }] } satisfies FeedParamSchemaMap[string]
+    expect(parseFeedParamValue(tags, [])).toEqual([])
+    expect(parseFeedParamValue(tags, " , a, ")).toEqual(["a"])
+    for (const input of [[""], ["", "unknown"]]) {
+      expect(() => parseFeedParamValue(tags, input)).toThrow("Invalid value '' for 'Tags'")
+    }
+  })
   it("normalizes and validates one value through the shared API", () => {
     expect(validateFeedParamValue(params.id, " 123 ")).toEqual({
       valid: true,

@@ -1,20 +1,6 @@
-import type { FeedLoaderResult, NewsItem } from "@newsnext/sdk/models"
-import { isFeedMetadataKey, isFeedPresentationType } from "@newsnext/sdk/models"
+import type { NewsItem } from "@newsnext/sdk/models"
 import { NEWS_ITEM_STAT_KEYS } from "@newsnext/shared/types"
-import { htmlToMarkdown } from "./content-markdown"
 import { normalizeInformation, withoutEmptyValues } from "./information"
-
-const FEED_LOADER_RESULT_MAX_ITEMS = 50
-export function validateFeedLoaderOutput(value: unknown, baseUrl?: string): FeedLoaderResult {
-  const normalized = normalizeFeedLoaderOutput(value, baseUrl)
-  assertFeedLoaderOutput(normalized)
-  if (normalized.items.length <= FEED_LOADER_RESULT_MAX_ITEMS) return normalized
-  // WHY: truncate instead of throwing; one oversized feed must not fail the whole load.
-  return {
-    ...normalized,
-    items: normalized.items.slice(0, FEED_LOADER_RESULT_MAX_ITEMS),
-  }
-}
 
 /** Validate shared item data without imposing Feed metadata limits. */
 export function validateNewsItems(value: unknown): NewsItem[] {
@@ -24,29 +10,6 @@ export function validateNewsItems(value: unknown): NewsItem[] {
     assertNewsItem(normalized, index)
     return normalized
   })
-}
-
-function normalizeFeedLoaderOutput(value: unknown, baseUrl?: string): unknown {
-  if (!isRecord(value) || !Array.isArray(value.items)) return value
-  return {
-    ...value,
-    items: value.items.map(item => normalizeCollectedNewsItem(item, baseUrl)),
-    ...(isRecord(value.metadata) ? { metadata: normalizeInformation(value.metadata) } : {}),
-  }
-}
-
-// Keep metadata conversion separate so final-item consumers do not bundle the HTML pipeline.
-function normalizeCollectedNewsItem(value: unknown, baseUrl?: string): unknown {
-  if (!isRecord(value) || !isRecord(value.content)) return normalizeNewsItem(value)
-  const content = withoutEmptyValues(value.content)
-  const bodies = ["markdown", "text", "html"].filter(key => content[key] !== undefined)
-  if (bodies.length > 1) throwInvalidLoaderResult("content must contain only one of markdown, text, or html")
-  assertOptionalString(content.html, "content.html")
-  if (typeof content.html === "string") {
-    content.markdown = htmlToMarkdown(content.html, baseUrl ?? (typeof value.url === "string" ? value.url : undefined))
-  }
-  delete content.html
-  return normalizeNewsItem({ ...value, content })
 }
 
 function normalizeNewsItem(value: unknown): unknown {
@@ -71,19 +34,6 @@ function normalizeNewsItem(value: unknown): unknown {
     else item[field] = normalized
   }
   return item
-}
-
-function assertFeedLoaderOutput(value: unknown): asserts value is FeedLoaderResult {
-  if (!isRecord(value) || !Array.isArray(value.items)) {
-    throwInvalidLoaderResult("expected an object containing an items array")
-  }
-  if (value.items.length === 0) {
-    // WHY: empty success would render a blank card; surface it as a load error so retry applies.
-    throwInvalidLoaderResult("No Feed items. Refresh to try again.")
-  }
-  assertOnlyKeys(value, ["items", "metadata"], "Feed loader output")
-  value.items.forEach((item, index) => assertNewsItem(item, index))
-  if (value.metadata !== undefined) assertFeedLoaderMetadata(value.metadata)
 }
 
 function assertNewsItem(value: unknown, index: number): asserts value is NewsItem {
@@ -179,31 +129,6 @@ function assertSemanticPicture(value: unknown, location: string): void {
   assertOnlyKeys(value, ["src", "label"], location)
   assertNonEmptyString(value.src, `${location}.src`)
   assertOptionalString(value.label, `${location}.label`)
-}
-
-function assertFeedLoaderMetadata(value: unknown): void {
-  if (!isRecord(value)) throwInvalidLoaderResult("metadata must be an object")
-  for (const [key, metadataValue] of Object.entries(value)) {
-    if (!isFeedMetadataKey(key)) {
-      throwInvalidLoaderResult(`metadata.${key} is not supported`)
-    }
-    if (metadataValue === undefined) continue
-    if (key === "title") {
-      assertTitle(metadataValue, "metadata.title")
-      continue
-    }
-    if (key === "info") {
-      assertInfo(metadataValue, "metadata.info")
-      continue
-    }
-    if (key === "type") {
-      if (!isFeedPresentationType(metadataValue)) {
-        throwInvalidLoaderResult("metadata.type must be \"list\" or \"ranking\"")
-      }
-      continue
-    }
-    assertNonEmptyString(metadataValue, `metadata.${key}`)
-  }
 }
 
 function assertOnlyKeys(value: Record<string, unknown>, keys: readonly string[], location: string): void {
