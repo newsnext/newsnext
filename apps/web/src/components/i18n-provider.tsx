@@ -3,7 +3,7 @@ import type { ParentProps } from "solid-js"
 import type { I18nRuntimeContextValue, Locale } from "@/lib/i18n"
 import { resolveLocale } from "@newsnext/application/i18n/locale"
 import { createEffect, createMemo, createSignal, onSettled } from "solid-js"
-import { isDesktop, setDesktopLocale } from "@/lib/desktop"
+import { isDesktop, setDesktopLocale } from "@/lib/desktop/index"
 import { i18next, I18nRuntimeContext } from "@/lib/i18n"
 import { localePreference as storeLocalePreference, setLocalePreference as storeSetLocalePreference } from "@/store/settings"
 

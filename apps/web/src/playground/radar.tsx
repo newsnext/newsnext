@@ -1,6 +1,6 @@
 import type { RadarDeckCardProps, RadarDeckViewProps } from "@/components/radar/radar-deck-view"
 import type { ResolvedRadarSuggestion } from "@/lib/radar"
-import { COLORS } from "@newsnext/shared/constants"
+import { COLORS } from "@newsnext/shared/theme"
 import { Button } from "@newsnext/ui/components/button"
 import { FlipAnimate } from "@newsnext/ui/components/flip-animate"
 import { Input } from "@newsnext/ui/components/input"

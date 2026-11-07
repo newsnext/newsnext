@@ -1,4 +1,4 @@
-import type { Color } from "@newsnext/shared/types"
+import type { Color } from "@newsnext/shared/theme"
 import type { Board, BoardCreateInput, BoardLayer } from "@/lib/board"
 import { Button } from "@newsnext/ui/components/button"
 import { ContentDialogContent, Dialog, DialogFooter, DialogHeader, DialogTitle } from "@newsnext/ui/components/dialog"

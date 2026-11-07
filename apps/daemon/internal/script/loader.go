@@ -26,6 +26,11 @@ type Loader struct {
 	modules   map[string]compiled
 }
 
+// Static and dynamic imports must resolve to the same compiled module.
+var compiledCryptoModule = sync.OnceValues(func() (*moejs.Module, error) {
+	return moejs.Compile("node:crypto", cryptoModule)
+})
+
 func NewLoader(directory string) *Loader {
 	return &Loader{Directory: directory, modules: map[string]compiled{}, mu: &sync.Mutex{}, used: map[string]string{}}
 }
@@ -36,12 +41,12 @@ func (l *Loader) Session() *Loader {
 
 func (l *Loader) Resolve(referrer moejs.Referrer, specifier string) (*moejs.Module, error) {
 	if specifier == "node:crypto" || specifier == "crypto" {
-		return moejs.Compile("node:crypto", cryptoModule)
+		return compiledCryptoModule()
 	}
 	if strings.HasPrefix(specifier, "node:") || strings.HasPrefix(specifier, "bun:") || specifier == "bun" {
 		return nil, fmt.Errorf("Script module %s is unavailable in moejs", specifier)
 	}
-	aliases := map[string]string{"@newsnext/sdk": "sdk.js", "@newsnext/sdk/runtime": "sdk.js", "@newsnext/sdk/analytics": "analytics.js", "@newsnext/sdk/source": "source.js", "@newsnext/sdk/fetch": "fetch.js"}
+	aliases := map[string]string{"@newsnext/sdk": "sdk-client.js", "@newsnext/sdk/runtime": "sdk-client.js", "@newsnext/sdk/analytics": "analytics-api.js", "@newsnext/sdk/source": "source-api.js", "@newsnext/sdk/source/transforms": "source-api.js", "@newsnext/sdk/fetch": "fetch-api.js"}
 	if file, ok := aliases[specifier]; ok {
 		return l.Module(filepath.Join(l.Directory, file))
 	}

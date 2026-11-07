@@ -1,7 +1,7 @@
 import type { FeedDescriptor, FeedParamSchemaMap } from "@newsnext/sdk/models"
 import type { RuntimeFeed } from "./types"
 import { FeedParamValueError } from "@newsnext/sdk/models"
-import { parseFeedParams } from "./core/params"
+import { parseFeedParams } from "./params/index"
 
 class FeedRuntimeError extends Error {
   readonly code = "INVALID_PARAMS"

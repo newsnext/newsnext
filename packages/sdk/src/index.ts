@@ -1,11 +1,11 @@
-import type { ClientOptions } from "./types.js"
-import { NewsNextClient as BaseClient } from "./client.js"
-import { stream } from "./transport.js"
+import type { ClientOptions } from "./client/types.js"
+import { NewsNextClient as BaseClient } from "./client/index.js"
+import { stream } from "./client/transports/process.js"
 
-export type * from "./actions.js"
+export type * from "./client/actions.js"
+export { NewsNextError } from "./client/protocol.js"
+export type * from "./client/types.js"
 export { createFetch } from "./fetch.js"
-export { NewsNextError } from "./protocol.js"
-export { createClientWithTransport } from "./runtime.js"
 
 export class NewsNextClient extends BaseClient {
   constructor(options: ClientOptions = {}) {
@@ -17,4 +17,4 @@ export function createClient(options: ClientOptions = {}): NewsNextClient {
   return new NewsNextClient(options)
 }
 
-export type * from "./types.js"
+export { createClientWithTransport } from "./runtime.js"

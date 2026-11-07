@@ -1,5 +1,5 @@
 import type { FeedParamSchemaMap, LiveCardMetadata } from "@newsnext/sdk/models"
-import type { LiveCardViewModel, NewsItem } from "@/typings/feed"
+import type { LiveCardViewModel, NewsItem } from "@/types/feed"
 import { Button } from "@newsnext/ui/components/button"
 import { FlipAnimate } from "@newsnext/ui/components/flip-animate"
 import { createMemo, createSignal, For, untrack } from "solid-js"

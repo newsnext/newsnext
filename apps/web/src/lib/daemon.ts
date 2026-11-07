@@ -1,6 +1,6 @@
 import type { ClientEvent, ClientRequest } from "@newsnext/application/transport"
 import { isWebServerChange } from "@newsnext/application/web-settings"
-import { isDesktop } from "./desktop"
+import { isDesktop } from "./desktop/index"
 
 export const daemonEvents = new EventTarget()
 let token = ""

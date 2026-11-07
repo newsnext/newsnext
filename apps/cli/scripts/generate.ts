@@ -3,9 +3,9 @@ import { readFile, writeFile } from "node:fs/promises"
 import { resolve } from "node:path"
 import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import { nativeHelloSchema, PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
-import daemon from "../../daemon/package.json"
+import cliPackage from "../package.json"
 
-const root = resolve(import.meta.dirname, "../internal/contracts")
+const root = resolve(import.meta.dirname, "../src/internal/contracts")
 async function generated(name: string, contents: string): Promise<void> {
   if (name.endsWith(".go")) {
     const format = Bun.spawn(["gofmt"], { stdin: new TextEncoder().encode(contents), stdout: "pipe", stderr: "inherit" })
@@ -16,7 +16,7 @@ async function generated(name: string, contents: string): Promise<void> {
   if (await readFile(path, "utf8").catch(() => "") !== contents) await writeFile(path, contents)
 }
 const ipcCases = [["/tmp/news & next/db", "/tmp/news & next"], ["/tmp/新闻🌍/db", "/tmp/新闻🌍"], ["/tmp/line\u2028break/db", "/tmp/line\u2028break"]].map(paths => ({ paths, suffix: createHash("sha256").update(JSON.stringify(paths)).digest("hex").slice(0, 12) }))
-await generated("metadata.gen.json", `${JSON.stringify({ version: daemon.version, protocolVersion: PROTOCOL_VERSION, environments: { development: appEnvironment(false), production: appEnvironment(true) }, ipcCases }, null, 2)}\n`)
+await generated("metadata.gen.json", `${JSON.stringify({ version: cliPackage.version, protocolVersion: PROTOCOL_VERSION, environments: { development: appEnvironment(false), production: appEnvironment(true) }, ipcCases }, null, 2)}\n`)
 
 // Generate the hello wire shape and its validation from the existing TypeBox schema.
 // Refuse unsupported changes instead of silently weakening validation.

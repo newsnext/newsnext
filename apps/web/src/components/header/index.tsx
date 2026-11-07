@@ -1,7 +1,7 @@
 import type { HeaderNotification } from "./notification"
 import { createSignal } from "solid-js"
 import { useDesktopNavigation } from "@/hooks/use-desktop-navigation"
-import { isDesktop } from "@/lib/desktop"
+import { isDesktop } from "@/lib/desktop/index"
 import { SearchDialog } from "../search"
 import { BoardNav } from "./board-nav"
 import { DateTime } from "./date-time"

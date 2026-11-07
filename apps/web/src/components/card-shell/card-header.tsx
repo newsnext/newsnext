@@ -6,7 +6,7 @@ import { cn } from "@newsnext/ui/lib/utils"
 import { createEffect, createMemo, omit } from "solid-js"
 import { FeedIcon } from "@/components/card-shell/feed-icon"
 import { useI18n } from "@/hooks/use-i18n"
-import { createCardPresentation } from "@/lib/card-presentation"
+import { createCardPresentation } from "@/lib/feed/card-presentation"
 
 export type CardDragHandleRef = (node: HTMLDivElement | null) => void
 interface CardHeaderProps {

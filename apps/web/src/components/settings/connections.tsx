@@ -10,7 +10,7 @@ import { useBrowserConnection } from "@/hooks/use-browser-connection"
 import { useCurrentBrowser } from "@/hooks/use-current-browser"
 import { useI18n } from "@/hooks/use-i18n"
 import { daemonCall, getDaemonBackend, selectDaemonBackend } from "@/lib/daemon"
-import { isDesktop } from "@/lib/desktop"
+import { isDesktop } from "@/lib/desktop/index"
 import { WebAccessSettingsSection } from "./web-access"
 
 export function ConnectionsSettings(props: {

@@ -3,7 +3,7 @@ import type { QueryClient } from "@tanstack/solid-query"
 import type { FeedQueryTarget } from "@/lib/feed/query-target"
 import { queryOptions } from "@tanstack/solid-query"
 import { FEED_QUERY_REFETCH_INTERVAL_MS, FEED_QUERY_STALE_TIME_MS, loadFeed } from "@/lib/feed"
-import { isLiveCardDefinitionMissing, loadLiveCardResult, shareLiveCardResult } from "@/lib/feed/card-results"
+import { isLiveCardDefinitionMissing, loadLiveCardResult, shareLiveCardResult } from "@/lib/feed/live-card-results"
 import { getFeedQueryKey } from "@/lib/feed/query-target"
 
 export type { FeedQueryTarget } from "@/lib/feed/query-target"

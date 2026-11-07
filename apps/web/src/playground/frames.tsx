@@ -1,6 +1,6 @@
-import type { Color } from "@newsnext/shared/types"
+import type { Color } from "@newsnext/shared/theme"
 import type { JSX } from "@solidjs/web"
-import { COLORS } from "@newsnext/shared/constants"
+import { COLORS } from "@newsnext/shared/theme"
 import { createSignal, onSettled, untrack } from "solid-js"
 import { I18nRuntimeContext } from "@/lib/i18n"
 import { PreviewThemeContext } from "./context"

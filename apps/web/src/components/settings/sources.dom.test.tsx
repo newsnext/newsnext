@@ -1,4 +1,4 @@
-import type { FeedDescriptor } from "@/typings/feed"
+import type { FeedDescriptor } from "@/types/feed"
 import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { flush, resolve } from "solid-js"

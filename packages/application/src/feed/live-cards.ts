@@ -1,6 +1,6 @@
 import type { FeedLoadResponse, FeedLoadResult, FeedMetadata, LiveCard, LiveCardMetadata, LiveCardPatch, LiveCardReadResult, LiveCardSummary } from "@newsnext/sdk/models"
 import { FEED_METADATA_KEYS } from "@newsnext/sdk/models"
-import { resolveFeedMetadata } from "@newsnext/source-engine/core"
+import { resolveFeedMetadata } from "@newsnext/source-engine/feed/metadata"
 import { mergeFeedParamValues } from "./params"
 
 export function mergeLiveCardPatch(current: LiveCardPatch | undefined, patch: LiveCardPatch): LiveCardPatch {

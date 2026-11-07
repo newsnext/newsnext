@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web"
 import type { LiveCardProps } from "./index"
 import type { LiveCard as LiveCardModel } from "@/lib/feed"
-import type { FeedDescriptor } from "@/typings/feed"
+import type { FeedDescriptor } from "@/types/feed"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo } from "solid-js"
 import { canDragCardHeader, generateCardDragPreview } from "@/components/card-shell/drag-preview"

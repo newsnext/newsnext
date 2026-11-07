@@ -3,12 +3,12 @@ import { createInitialApplicationData } from "@newsnext/application/application/
 import { createDefaultPersistedSettings } from "@newsnext/application/settings/persisted-settings"
 import { flush, snapshot } from "solid-js"
 import { expect, it, vi } from "vitest"
+import { handleThemeModeSwitch } from "@/lib/appearance/theme"
 import { daemonCall } from "@/lib/daemon"
-import { handleThemeModeSwitch } from "@/lib/utils/swith-theme"
 import { applicationState, daemonState, initializeDaemonState } from "./daemon-state"
 
 vi.mock("@/lib/daemon", () => ({ daemonCall: vi.fn(), daemonEvents: new EventTarget(), connectDaemonEvents: vi.fn() }))
-vi.mock("@/lib/utils/swith-theme", () => ({ handleThemeModeSwitch: vi.fn(), THEME_MODE_KEY: "theme" }))
+vi.mock("@/lib/appearance/theme", () => ({ handleThemeModeSwitch: vi.fn(), THEME_MODE_KEY: "theme" }))
 it("updates unmounted store reads through initialization, optimistic settings and rollback", async () => {
   const local = new Map<string, string>()
   vi.stubGlobal("localStorage", { getItem: (key: string) => local.get(key) ?? null, setItem: (key: string, value: string) => local.set(key, value) })

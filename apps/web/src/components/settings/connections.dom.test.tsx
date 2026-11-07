@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock("@/hooks/use-browser-connection", () => ({ useBrowserConnection: () => ({ data: mocks.status, isPending: false, isError: false }) }))
 vi.mock("@/hooks/use-current-browser", () => ({ useCurrentBrowser: () => ({ data: mocks.currentId }) }))
-vi.mock("@/lib/desktop", () => ({ isDesktop: () => false }))
+vi.mock("@/lib/desktop/index", () => ({ isDesktop: () => false }))
 vi.mock("@/lib/daemon", () => ({ daemonCall: mocks.call, getDaemonBackend: () => location.origin, selectDaemonBackend() {} }))
 vi.mock("./web-access", () => ({ WebAccessSettingsSection: () => null }))
 

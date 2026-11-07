@@ -1,6 +1,6 @@
 import type { ResolvedRadarSuggestion } from "@newsnext/application/radar/matcher"
 import type { LiveCard, LiveCardPatch } from "@/lib/feed/live-cards"
-import type { LiveCardViewModel } from "@/typings/feed"
+import type { LiveCardViewModel } from "@/types/feed"
 import { isEqual } from "es-toolkit"
 import { applyLiveCardPatch, mergeLiveCardPatch } from "@/lib/feed/live-cards"
 

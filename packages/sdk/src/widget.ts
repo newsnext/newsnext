@@ -1,13 +1,13 @@
-import type { CallOptions } from "./types.js"
-import { NewsNextClient as BaseClient } from "./client.js"
-import { streamMessages } from "./message-transport.js"
+import type { CallOptions } from "./client/types.js"
+import { NewsNextClient as BaseClient } from "./client/index.js"
+import { NewsNextError } from "./client/protocol.js"
 
-import { NewsNextError } from "./protocol.js"
+import { streamMessages } from "./client/transports/message.js"
 
-export type * from "./actions.js"
+export type * from "./client/actions.js"
+export { NewsNextError } from "./client/protocol.js"
+export type * from "./client/types.js"
 export { createFetch } from "./fetch.js"
-export { NewsNextError } from "./protocol.js"
-export type * from "./types.js"
 
 /** Uses the embedding Web host's read-only SDK bridge. */
 export class NewsNextClient extends BaseClient {

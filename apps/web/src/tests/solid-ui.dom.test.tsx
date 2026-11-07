@@ -162,7 +162,7 @@ describe("solid presentation contracts", () => {
     expect(document.querySelector("[role=dialog]")).toBe(dialog)
   })
   it("reveals ranking history when its asynchronous result arrives after the preview opens", async () => {
-    const [history, setHistory] = createSignal<import("@/lib/ranking-history").RankingHistoryData>()
+    const [history, setHistory] = createSignal<import("@/lib/feed/ranking-history").RankingHistoryData>()
     const root = mount(() => <RankingHistory history={history()} currentPosition={2} />)
     await settle()
     expect(root.querySelector("svg")).toBeNull()

@@ -2,7 +2,7 @@ import { useParams, useSearch } from "@tanstack/solid-router"
 import { createEffect, createMemo } from "solid-js"
 import { BoardView } from "@/components/board-view"
 import { useDesktopReady } from "@/hooks/use-desktop-ready"
-import { handleThemeSwitch } from "@/lib/utils/swith-theme"
+import { handleThemeSwitch } from "@/lib/appearance/theme"
 import { boards as storeBoards } from "@/store/board"
 import { setCurrentBoardId as storeSetCurrentBoardId } from "@/store/settings"
 

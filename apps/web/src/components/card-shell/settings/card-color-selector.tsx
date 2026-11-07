@@ -1,6 +1,6 @@
-import type { Color } from "@newsnext/shared/types"
+import type { Color } from "@newsnext/shared/theme"
 import type { JSX } from "@solidjs/web"
-import { COLORS } from "@newsnext/shared/constants"
+import { COLORS } from "@newsnext/shared/theme"
 import { Select, SelectContent, SelectTrigger } from "@newsnext/ui/components/select"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo } from "solid-js"

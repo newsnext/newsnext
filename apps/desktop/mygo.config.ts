@@ -2,8 +2,8 @@ import process from "node:process"
 import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import { defineConfig } from "mygo-cli"
 import packageJson from "./package.json" with { type: "json" }
-import { generatedDirectory, production } from "./scripts/build-environment.ts"
-import { desktopUpdates } from "./scripts/updates.ts"
+import { generatedDirectory, production } from "./scripts/build/build-context.ts"
+import { desktopUpdates } from "./scripts/build/updates.ts"
 
 const identity = appEnvironment(process.env.NEWSNEXT_DESKTOP_VERIFY !== "1")
 
@@ -18,7 +18,7 @@ export default defineConfig({
   icon: ".generated/icon.png",
   devUrl: "http://127.0.0.1:3012",
   bindings: "../web/src/lib/mygo.gen.ts",
-  buildCommand: "bun scripts/pre-build.ts",
+  buildCommand: "bun scripts/build/prepare-resources.ts",
   out: process.env.NEWSNEXT_DESKTOP_VERIFY === "1" ? "build/verification" : "build",
   resources: [`${generatedDirectory}/resources/app`, `${generatedDirectory}/resources/bin`, `${generatedDirectory}/resources/build.json`, ".generated/tray.png", ".generated/native"],
   i18n: { dir: "src/locales", source: "en" },

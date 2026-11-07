@@ -1,8 +1,8 @@
 import type { LiveCard } from "./live-cards"
-import type { FeedDescriptor } from "@/typings/feed"
+import type { FeedDescriptor } from "@/types/feed"
 import { feedText } from "@newsnext/sdk/models"
 import { describe, expect, it } from "vitest"
-import { createCardPresentation } from "../card-presentation"
+import { createCardPresentation } from "./card-presentation"
 import {
   applyFeedDescriptor,
   applyFeedMetadata,

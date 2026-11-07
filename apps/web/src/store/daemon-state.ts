@@ -1,8 +1,8 @@
 import type { ApplicationState } from "@newsnext/application/transport"
 import { createStore, reconcile } from "solid-js"
+import { handleThemeModeSwitch, THEME_MODE_KEY } from "@/lib/appearance/theme"
 import { ApplicationStateStore } from "@/lib/application-state"
 import { connectDaemonEvents, daemonCall, daemonEvents } from "@/lib/daemon"
-import { handleThemeModeSwitch, THEME_MODE_KEY } from "@/lib/utils/swith-theme"
 
 export const daemonState = new ApplicationStateStore({
   read: () => daemonCall<ApplicationState>("app.state"),

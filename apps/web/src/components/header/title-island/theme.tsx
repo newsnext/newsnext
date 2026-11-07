@@ -1,6 +1,6 @@
 import { ThemeSelector } from "@newsnext/ui/components/theme-selector"
 import { useI18n } from "@/hooks/use-i18n"
-import { handleThemeSwitch } from "@/lib/utils/swith-theme"
+import { handleThemeSwitch } from "@/lib/appearance/theme"
 import { currentBoard as storeCurrentBoard, updateBoard as storeUpdateBoard } from "@/store/board"
 
 export function ThemeFeature() {

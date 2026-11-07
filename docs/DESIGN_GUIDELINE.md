@@ -5,8 +5,9 @@ Tailwind utilities. Values here are normative; code comments point back here.
 
 ## Shared foundations
 
-- `@newsnext/shared` owns theme palette and base types, never depends on SDK
-  or CLI. SDK re-exports from shared; no generated copies.
+- `@newsnext/shared/theme` owns the theme palette and its color type. SDK models
+  re-export that foundation; public Feed and item models belong to the SDK.
+  Shared foundations never depend on SDK or application runtimes.
 - NewsNext feels like tactile LiveCards, not a dashboard. Dialogs and controls
   reuse the LiveCard language, never generic overlays.
 - Shared content images remain hidden until they load successfully. Try the

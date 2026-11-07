@@ -1,1 +1,1 @@
-export { resolveSource } from "./source"
+export { resolveSource } from "./resolve"

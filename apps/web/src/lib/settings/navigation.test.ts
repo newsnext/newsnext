@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const state = vi.hoisted(() => ({ desktop: false, openNative: vi.fn(), openWindow: vi.fn() }))
-vi.mock("../desktop", () => ({ isDesktop: () => state.desktop, openDesktopSettings: state.openNative }))
+vi.mock("../desktop/index", () => ({ isDesktop: () => state.desktop, openDesktopSettings: state.openNative }))
 
 const { openSettings } = await import("./navigation")
 

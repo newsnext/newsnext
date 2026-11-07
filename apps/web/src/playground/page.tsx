@@ -1,5 +1,5 @@
-import type { Color } from "@newsnext/shared/types"
-import { COLORS } from "@newsnext/shared/constants"
+import type { Color } from "@newsnext/shared/theme"
+import { COLORS } from "@newsnext/shared/theme"
 import { Button } from "@newsnext/ui/components/button"
 import { Input } from "@newsnext/ui/components/input"
 import { Select, SelectContent, SelectTrigger, SelectValue } from "@newsnext/ui/components/select"

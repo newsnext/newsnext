@@ -1,4 +1,4 @@
-import { COLORS } from "@newsnext/shared/constants"
+import { COLORS } from "@newsnext/shared/theme"
 
 export function canDragCardHeader(target: Element | null): boolean {
   return !target?.closest("[data-card-drag-excluded], button, a, input, select, textarea")

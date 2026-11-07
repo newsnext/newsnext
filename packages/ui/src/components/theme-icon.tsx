@@ -1,4 +1,4 @@
-import type { Color } from "@newsnext/shared/types"
+import type { Color } from "@newsnext/shared/theme"
 import type { ComponentProps, JSX } from "@solidjs/web"
 import { createMemo, createUniqueId, omit } from "solid-js"
 

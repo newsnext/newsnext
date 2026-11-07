@@ -2,7 +2,7 @@ import type { Accessor } from "solid-js"
 import { BROWSER_IDENTITY_META_NAME } from "@newsnext/application/browser-identity"
 import { useQuery } from "@tanstack/solid-query"
 import { daemonCall } from "@/lib/daemon"
-import { isDesktop } from "@/lib/desktop"
+import { isDesktop } from "@/lib/desktop/index"
 import { displayQuery } from "@/lib/display-query"
 
 export async function identifyCurrentBrowser(signal: AbortSignal): Promise<string | null> {

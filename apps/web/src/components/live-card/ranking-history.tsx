@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web"
-import type { RankingHistoryData, RankingPosition } from "@/lib/ranking-history"
+import type { RankingHistoryData, RankingPosition } from "@/lib/feed/ranking-history"
 import { bisector } from "d3-array"
 import { scaleLinear } from "d3-scale"
 import { pointer } from "d3-selection"

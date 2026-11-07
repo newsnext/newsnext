@@ -5,12 +5,13 @@
   "private": true,
   "description": "NewsNext embedded daemon, persistence, collection and LAN server",
   "exports": {
-    "./config": "./src/tooling/config.ts",
-    "./ipc": "./src/tooling/ipc.ts",
-    "./desktop": "./src/tooling/desktop.ts",
-    "./service": "./src/tooling/service.ts",
-    "./framing": "./src/tooling/framing.ts",
-    "./development": "./src/tooling/development.ts"
+    "./build": "./scripts/build.ts",
+    "./dev": "./dev/index.ts",
+    "./dev/server-config": "./dev/server-config.ts",
+    "./dev/ipc-client": "./dev/ipc-client.ts",
+    "./dev/ipc-framing": "./dev/ipc-framing.ts",
+    "./dev/server-process": "./dev/server-process.ts",
+    "./dev/test-fixtures": "./dev/test-fixtures.ts"
   },
   "engines": {
     "bun": ">=1.4.4"
@@ -19,14 +20,13 @@
     "build": "bun check && bun scripts/build.ts",
     "lint": "bun run --bun eslint . && go vet ./...",
     "test": "bun scripts/build.ts --libraries-only && go test ./... && bun run --bun vitest",
-    "typecheck": "bun scripts/generate-go.ts --check && bun scripts/generate-parity.ts --check && bun scripts/verify-feed-parity.ts && bun check && go vet ./...",
-    "dev": "bun scripts/dev-daemon.ts"
+    "typecheck": "bun scripts/generate-contracts.ts --check && bun scripts/generate-state-fixtures.ts --check && bun scripts/verify-feed-parity.ts && bun check && go vet ./...",
+    "dev": "bun scripts/run-server.ts"
   },
   "dependencies": {
     "@newsnext/application": "workspace:*",
     "@newsnext/internal-contracts": "workspace:*",
     "@newsnext/sdk": "workspace:*",
-    "@newsnext/shared": "workspace:*",
     "@newsnext/source-engine": "workspace:*"
   },
   "devDependencies": {

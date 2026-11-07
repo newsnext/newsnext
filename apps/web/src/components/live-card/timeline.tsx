@@ -1,10 +1,10 @@
 import type { Accessor } from "solid-js"
-import type { NewsItem } from "@/typings/feed"
+import type { NewsItem } from "@/types/feed"
 import { VirtualList } from "@newsnext/ui/components/virtual-list"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo, createUniqueId } from "solid-js"
-import { useRelativeTimes } from "@/hooks/useRelativeTime"
-import { NewsItemLink, NewsItemSummary } from "./news-item-common"
+import { useRelativeTimes } from "@/hooks/use-relative-time"
+import { NewsItemLink, NewsItemSummary } from "./news-item-row"
 import { TimelineRail } from "./timeline-rail"
 
 interface Props {

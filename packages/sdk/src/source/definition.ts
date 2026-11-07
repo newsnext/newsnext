@@ -1,6 +1,6 @@
-import type { FeedEntityFields, FeedInfoFields, NewsItemStats, SemanticPicture } from "@newsnext/shared/types"
 import type { Options } from "ky"
 import type { EmbeddedJsonOptions, FeedCapabilities, FeedLoaderOutput, FeedMetadata, FeedMetadataInput, FeedParamSchemaMap, FeedRadarRule, FeedRequestRule, FeedSecretDefinition, FeedTemplateVars, FieldTransforms, HtmlField, SourceIdentity } from "../models/index.js"
+import type { FeedEntityFields, FeedInfoFields, NewsItemStats, SemanticPicture } from "../models/items.js"
 import type { FeedFetch, FeedLoaderDefinition } from "./types"
 
 export interface TimestampSortableLoaderOptions {

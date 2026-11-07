@@ -133,7 +133,7 @@ Sources use the same resolver and output pipeline.
 moejs VMs. The Go host supplies filesystem, HTTP, XML, text decoding and crypto
 capabilities. Portable TypeScript libraries provide Source processing and presentation helpers.
 Their moejs entrypoints and SDK host bridges live in `apps/daemon/src/runtime`.
-Development and verification clients live separately in `apps/daemon/src/tooling`;
+Development and verification clients live separately in `apps/daemon/dev`;
 `apps/daemon/scripts` contains build and generation commands.
 Each VM has a 256 MiB budget. The server permits four active executions and up to
 64 queued executions; nested calls fail with overload rather than waiting on all

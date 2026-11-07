@@ -1,5 +1,5 @@
 import Type from "typebox"
-import { COLORS } from "../models/colors.js"
+import { COLORS } from "../models/color.js"
 import { CATEGORY_IDS } from "../models/source.js"
 import { nonBlank, schemaRef, strictObject } from "./common"
 import { paramsDefinition } from "./params"

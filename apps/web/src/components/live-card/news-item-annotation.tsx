@@ -1,10 +1,10 @@
 import type { JSX } from "@solidjs/web"
-import type { InformationPart } from "@/lib/feed-information"
-import type { NewsItem, SemanticPicture } from "@/typings/feed"
+import type { InformationPart } from "@/lib/feed/information"
+import type { NewsItem, SemanticPicture } from "@/types/feed"
 import { ProxiedImage } from "@newsnext/ui/components/proxied-image"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo, useContext } from "solid-js"
-import { informationText } from "@/lib/feed-information"
+import { informationText } from "@/lib/feed/information"
 import { FeedMarkScaleContext } from "./feed-mark-scale"
 import { NewsItemStats } from "./news-item-stats"
 

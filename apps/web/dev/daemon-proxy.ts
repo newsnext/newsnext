@@ -1,7 +1,8 @@
 import type { WebAccessSettings } from "@newsnext/application/web-settings"
 import type { ProxyOptions } from "vite"
 import { isIP } from "node:net"
-import { isLocalWebRequest, rpcCall } from "@newsnext/daemon/development"
+import { rpcCall } from "@newsnext/daemon/dev"
+import { isLocalWebRequest } from "./web-access"
 
 type Backend = Pick<WebAccessSettings, "localAddress" | "enabled" | "lanAccess">
 interface ProxyRequest { host?: string, origin?: string, remoteAddress?: string, path: string }

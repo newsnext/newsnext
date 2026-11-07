@@ -8,14 +8,14 @@
   },
   "scripts": {
     "prepare:desktop": "go generate ./src/internal/protocol && mygo generate",
-    "dev": "bun scripts/dev.ts",
-    "build": "NEWSNEXT_DESKTOP_PRODUCTION=1 bun scripts/build.ts",
-    "preview:dmg": "bun scripts/dmg-artwork.ts",
+    "dev": "bun scripts/dev/index.ts",
+    "build": "NEWSNEXT_DESKTOP_PRODUCTION=1 bun scripts/build/index.ts",
+    "preview:dmg": "bun scripts/build/dmg-artwork.ts",
     "typecheck": "bun run prepare:desktop && bun check && go vet ./...",
     "test": "go test ./...",
-    "verify:build": "bun scripts/verify.ts",
+    "verify:build": "bun scripts/verify/index.ts",
     "verify": "NEWSNEXT_DEV_WEB_URL= NEWSNEXT_DESKTOP_VERIFY=1 NEWSNEXT_DESKTOP_PRODUCTION=0 mygo build -skip-dmg && bun run verify:build",
-    "build:release": "bun scripts/build-release.ts"
+    "build:release": "bun scripts/build/release.ts"
   },
   "dependencies": {
     "@newsnext/application": "workspace:*",

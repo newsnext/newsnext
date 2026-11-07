@@ -10,7 +10,7 @@ import { useAsyncAction } from "@/hooks/use-async-action"
 import { useI18n } from "@/hooks/use-i18n"
 import { copyText } from "@/lib/clipboard"
 import { daemonCall, daemonFetch } from "@/lib/daemon"
-import { isDesktop } from "@/lib/desktop"
+import { isDesktop } from "@/lib/desktop/index"
 import { displayQuery } from "@/lib/display-query"
 
 const QUERY_KEY = ["web-access"]

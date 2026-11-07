@@ -224,7 +224,7 @@ Persistence uses the current contract directly.
   Radar creation, persistence and reset behavior, not only schema acceptance.
 
 Authoritative types: `packages/sdk/src/source/definition.ts`,
-`packages/sdk/src/models/source.ts`, `packages/sdk/src/models/feed.ts`, `packages/shared/src/typings/items.ts`.
+`packages/sdk/src/models/source.ts`, `packages/sdk/src/models/feed.ts`, `packages/sdk/src/models/items.ts`.
 Execution boundaries are documented in [Application architecture](APPLICATION_ARCHITECTURE.md#feed-execution).
 
 Schema definitions are organized under `packages/sdk/src/schemas/` by Source,

@@ -1,4 +1,4 @@
-import type { Color } from "@newsnext/shared/types"
+import type { Color } from "@newsnext/shared/theme"
 import { Button } from "@newsnext/ui/components/button"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@newsnext/ui/components/command"
 import { ContentDialogContent, Dialog, DialogDescription, DialogTitle } from "@newsnext/ui/components/dialog"

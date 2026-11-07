@@ -5,9 +5,9 @@ import { randomUUID } from "node:crypto"
 import process from "node:process"
 import { fileURLToPath } from "node:url"
 import { inject } from "vitest"
-import { prepareFeedLoaderHtml } from "../src/core/loader-content"
-import { requestLoaderResponse } from "../src/core/loaders/shared"
-import { resolveSource as resolveDefinition } from "../src/source/source"
+import { prepareFeedLoaderHtml } from "../src/loaders/content"
+import { requestLoaderResponse } from "../src/loaders/shared"
+import { resolveSource as resolveDefinition } from "../src/source/resolve"
 import "../../../scripts/test-feed-context"
 
 function callNative(method: "parseRss" | "normalizeOutput", ...args: unknown[]): any {
@@ -50,6 +50,7 @@ function callNative(method: "parseRss" | "normalizeOutput", ...args: unknown[]):
 }
 
 export const runtime: SourceRuntime = {
+  decodeText: (data, encoding) => new TextDecoder(encoding).decode(data),
   async fetchRss(url, context) {
     const response = await requestLoaderResponse({ url }, context)
     let result

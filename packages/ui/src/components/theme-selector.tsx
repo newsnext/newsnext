@@ -1,6 +1,6 @@
-import type { Color } from "@newsnext/shared/types"
+import type { Color } from "@newsnext/shared/theme"
 import type { JSX } from "@solidjs/web"
-import { COLORS } from "@newsnext/shared/constants"
+import { COLORS } from "@newsnext/shared/theme"
 import { RadioGroup, RadioGroupItem } from "@newsnext/ui/components/radio-group"
 import { ThemeIcon } from "@newsnext/ui/components/theme-icon"
 import { cn } from "@newsnext/ui/lib/utils"

@@ -1,6 +1,6 @@
 import type { FeedParamSchema } from "@newsnext/sdk/models"
 import type { FeedParamValues } from "@/lib/feed"
-import { validateFeedParamPatch } from "@newsnext/source-engine/core"
+import { validateFeedParamPatch } from "@newsnext/source-engine/params"
 import { createMemo, createStore, reconcile, snapshot, untrack } from "solid-js"
 import { useI18n } from "@/hooks/use-i18n"
 import { sanitizeFeedParamPatch } from "@/lib/feed"

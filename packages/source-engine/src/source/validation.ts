@@ -1,4 +1,4 @@
-import { FEED_LIMITS } from "../core/limits"
+import { FEED_LIMITS } from "../limits"
 
 const QUALIFIED_FEED_ID_PATTERN = /^[^:\s]+:[^:\s]+$/
 const PROHIBITED_KEYS = new Set(["__proto__", "constructor", "prototype"])

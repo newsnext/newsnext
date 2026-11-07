@@ -7,6 +7,7 @@
       "devDependencies": {
         "@antfu/eslint-config": "^9.5.1",
         "@eslint/js": "^10.0.1",
+        "@newsnext/daemon": "workspace:*",
         "@newsnext/sdk": "workspace:*",
         "@newsnext/source-engine": "workspace:*",
         "@newsnext/tsconfigs": "workspace:*",
@@ -51,7 +52,6 @@
         "@newsnext/application": "workspace:*",
         "@newsnext/internal-contracts": "workspace:*",
         "@newsnext/sdk": "workspace:*",
-        "@newsnext/shared": "workspace:*",
         "@newsnext/source-engine": "workspace:*",
       },
       "devDependencies": {
@@ -247,6 +247,7 @@
         "@wxt-dev/browser": "catalog:",
         "cheerio": "catalog:",
         "ky": "catalog:",
+        "lru-cache": "^11.5.3",
         "typebox": "^1.3.37",
       },
       "devDependencies": {

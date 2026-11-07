@@ -1,4 +1,4 @@
-import type { Color } from "@newsnext/shared/types"
+import type { Color } from "@newsnext/shared/theme"
 import type { HeaderProgressState } from "../use-header-progress"
 import { ThemeIcon } from "@newsnext/ui/components/theme-icon"
 import { GoToTopWordmark, NewsNowWordmarkLogo, WordmarkLogo } from "@newsnext/ui/components/wordmark-logo"

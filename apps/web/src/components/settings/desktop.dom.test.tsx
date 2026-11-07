@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { createSignal, flush, resolve } from "solid-js"
 import { afterEach, expect, it, vi } from "vitest"
 import { I18nRuntimeContext } from "@/lib/i18n"
-import { DesktopAppSettings } from "./desktop"
+import { DesktopAppSettings } from "./native-settings"
 
 const native = vi.hoisted(() => ({ read: vi.fn() }))
 vi.mock("@/lib/mygo.gen", () => ({ Desktop: { getSettings: native.read } }))

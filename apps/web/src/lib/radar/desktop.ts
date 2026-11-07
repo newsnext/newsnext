@@ -1,5 +1,5 @@
 import type { DesktopRadarRequest } from "@/lib/mygo.gen"
-import { isDesktop } from "@/lib/desktop"
+import { isDesktop } from "@/lib/desktop/index"
 import { Desktop, events } from "@/lib/mygo.gen"
 
 export function subscribeToRadarRequests(receive: (request: DesktopRadarRequest) => void): () => void {

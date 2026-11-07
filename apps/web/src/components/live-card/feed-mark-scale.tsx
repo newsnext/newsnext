@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web"
-import type { NewsItem } from "@/typings/feed"
+import type { NewsItem } from "@/types/feed"
 import { createContext, createEffect, createMemo, createSignal } from "solid-js"
 import { getSemanticImageScale } from "@/lib/feed/normalize-semantic-image"
 

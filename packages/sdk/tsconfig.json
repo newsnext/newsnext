@@ -15,6 +15,6 @@
     "scripts/generate-json-schemas.ts",
     "tsdown.config.ts",
     "scripts/verify-package.ts",
-    "test/package-consumer.ts"
+    "test"
   ]
 }

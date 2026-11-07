@@ -1,9 +1,9 @@
 import { readFile } from "node:fs/promises"
 import { createLiveCardSummary } from "@newsnext/application/feed/live-cards"
-import { resolveFeedMetadata } from "@newsnext/source-engine/core/metadata"
-import { compileFeedRequest } from "@newsnext/source-engine/core/request-templates"
-import { assignFeedDefaults } from "@newsnext/source-engine/core/resolver"
+import { resolveFeedMetadata } from "@newsnext/source-engine/feed/metadata"
+import { assignFeedDefaults } from "@newsnext/source-engine/feed/resolver"
 import { normalizeFeedParams } from "@newsnext/source-engine/request"
+import { compileFeedRequest } from "@newsnext/source-engine/templates/request"
 
 type Input = Record<string, any>
 const stable = (value: unknown): string => JSON.stringify(value, (_key, value) => value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value)

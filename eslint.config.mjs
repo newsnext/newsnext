@@ -14,7 +14,7 @@ export default antfu(
       "**/.wrangler/**",
       "**/.mygo/**",
       "apps/desktop/.generated/**",
-      "apps/desktop/src/bun/control.gen.ts",
+      "apps/desktop/src/control.gen.ts",
       "apps/web/src/lib/mygo.gen.ts",
       "apps/web/src/lib/locales.ts",
       "apps/desktop/build/**",
@@ -24,7 +24,6 @@ export default antfu(
       "apps/extension/.wxt/**",
       "apps/landing/src/routeTree.gen.ts",
       "public/**",
-      "packages/sdk/src/protocol/**",
     ],
     rules: {
       "antfu/curly": "error",
@@ -60,9 +59,21 @@ export default antfu(
     rules: {
       "no-restricted-imports": ["error", {
         patterns: [{
-          regex: "^@newsnext/(application/actions(/.*)?|source-engine/(source|definition|types)(/.*)?|sdk/source)$",
+          regex: "^@newsnext/(application/actions(/.*)?|source-engine/(source(/.*)?|types|feed/resolver|loaders/(html|json|shared))|sdk/source)$",
           allowTypeImports: true,
           message: "Feed execution and Action handlers belong to the daemon. Use daemon RPC and portable model/validation helpers in browser code.",
+        }],
+      }],
+    },
+  },
+  {
+    name: "newsnext/shared-foundation-boundaries",
+    files: ["packages/shared/src/**/*.ts"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{
+          regex: "^@newsnext/|^node:|(?:^|/)apps/",
+          message: "Shared foundations must stay browser-safe and independent of NewsNext domain models and runtimes.",
         }],
       }],
     },
@@ -76,6 +87,17 @@ export default antfu(
           regex: "^@newsnext/(source-engine|internal-contracts|application|daemon|cli|desktop|web|extension)(/|$)|(?:^|/)apps/",
           message: "The public SDK must remain independent of private application runtimes and protocols.",
         }],
+      }],
+    },
+  },
+  {
+    name: "newsnext/portable-sdk-boundaries",
+    files: ["packages/sdk/src/models/**/*.ts", "packages/sdk/src/schemas/**/*.ts", "packages/sdk/src/source/transforms.ts"],
+    ignores: ["**/*.test.ts"],
+    rules: {
+      "no-restricted-syntax": ["error", {
+        selector: "ImportDeclaration[source.value=/^node:/]",
+        message: "Portable SDK models, schemas and transforms must not import Node host capabilities.",
       }],
     },
   },

@@ -10,9 +10,9 @@ import { ConfigSection } from "@/components/common/config-section"
 import { ConfirmDestructiveButton } from "@/components/common/confirm-destructive-button"
 import { useAsyncAction } from "@/hooks/use-async-action"
 import { useI18n } from "@/hooks/use-i18n"
+import { handleThemeModeSwitch, handleThemeSwitch } from "@/lib/appearance/theme"
 import { DEFAULT_BOARD_COLOR } from "@/lib/board"
 import { hasPersistedUserDataSlice, invalidateFeedRequests, parsePersistedDataExport, PERSISTED_PORTABLE_SLICE_IDS, selectPersistedUserData, serializePersistedDataExport } from "@/lib/settings"
-import { handleThemeModeSwitch, handleThemeSwitch } from "@/lib/utils/swith-theme"
 import { clearPersistedUserData as storeClearPersistedUserData, importPersistedUserData as storeImportPersistedUserData, persistedUserData as storePersistedUserData } from "@/store/persisted-data"
 
 const DATA_SLICE_OPTIONS: Array<{

@@ -4,8 +4,12 @@
   "private": true,
   "sideEffects": false,
   "exports": {
-    "./core": "./src/core/index.ts",
-    "./core/*": "./src/core/*.ts",
+    "./feed/*": "./src/feed/*.ts",
+    "./loaders/*": "./src/loaders/*.ts",
+    "./params": "./src/params/index.ts",
+    "./radar/*": "./src/radar/*.ts",
+    "./templates": "./src/templates/index.ts",
+    "./templates/*": "./src/templates/*.ts",
     "./source": "./src/source/index.ts",
     "./types": "./src/types.ts",
     "./request": "./src/request.ts"

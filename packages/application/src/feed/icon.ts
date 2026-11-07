@@ -1,7 +1,7 @@
 import {
   DEFAULT_FAVICON_URL_TEMPLATE,
   getFavicon,
-} from "@newsnext/shared/utils"
+} from "@newsnext/shared/favicon"
 
 export const FEED_ICON_PRESETS = {
   faviconIm: {

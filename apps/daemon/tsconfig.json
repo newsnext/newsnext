@@ -22,6 +22,7 @@
   },
   "include": [
     "src/**/*.ts",
+    "dev/**/*.ts",
     "scripts/**/*.ts",
     "test/**/*.ts",
     "vitest.config.ts"

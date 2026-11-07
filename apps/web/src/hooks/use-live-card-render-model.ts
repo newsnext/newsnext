@@ -1,4 +1,4 @@
-import type { LiveCardViewModel, NewsItem } from "@/typings/feed"
+import type { LiveCardViewModel, NewsItem } from "@/types/feed"
 import { createMemo } from "solid-js"
 import { applyFeedDescriptor, applyFeedMetadata } from "@/lib/feed"
 import { useFeedQuery } from "./use-feed-query"

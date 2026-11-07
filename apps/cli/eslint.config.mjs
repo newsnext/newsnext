@@ -4,7 +4,7 @@ import semanticNames from "../../scripts/eslint-semantic-names.mjs"
 export default antfu({
   lessOpinionated: true,
   markdown: false,
-  ignores: ["internal/contracts/*.gen.json"],
+  ignores: ["src/internal/contracts/*.gen.json"],
   stylistic: {
     quotes: "double",
   },

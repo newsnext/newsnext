@@ -2,10 +2,10 @@ import { Buffer } from "node:buffer"
 import { randomUUID } from "node:crypto"
 import { basename } from "node:path"
 import process from "node:process"
-import { encodeFrame, FrameDecoder } from "@newsnext/daemon/framing"
+import { encodeFrame, FrameDecoder } from "@newsnext/daemon/dev/ipc-framing"
+import { fixture, rpcCall } from "@newsnext/daemon/dev/test-fixtures"
 import { PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
 import { expect, it } from "vitest"
-import { fixture, rpcCall } from "../../daemon/test/helpers.ts"
 
 const executable = new URL(`../dist/newsnext${process.platform === "win32" ? ".exe" : ""}`, import.meta.url).pathname
 it("native Go host relays browser RPC and preserves browser isolation", async () => {

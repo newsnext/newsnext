@@ -1,5 +1,5 @@
 import type { BoardDeleteInput, FeedMetadata, LiveCardPatch, LiveWidgetInstallSize, SourceIdentity, StoredLiveCard, StoredLiveWidget, WidgetMetadata } from "@newsnext/sdk/models"
-import type { Color } from "@newsnext/shared/types"
+import type { Color } from "@newsnext/shared/theme"
 import type { BoardLayer, LiveWidgetDataScope, LiveWidgetLayout } from "../board/board"
 import type { ApplicationData } from "./data"
 import { MIN_WIDGET_WIDTH } from "@newsnext/sdk/models"

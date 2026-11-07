@@ -2,7 +2,7 @@ import type { ResolvedRadarSuggestion } from "@newsnext/application/radar/matche
 import type { FeedDescriptor } from "@newsnext/sdk/models"
 import { createRadarMatcher } from "@newsnext/application/radar/matcher"
 import { feedText } from "@newsnext/sdk/models"
-import { resolveFeedMetadata } from "@newsnext/source-engine/core"
+import { resolveFeedMetadata } from "@newsnext/source-engine/feed/metadata"
 import { describe, expect, it } from "vitest"
 import { applyFeedDescriptor, applyFeedMetadata } from "@/lib/feed/live-cards"
 import { createRadarLiveCard, createRadarLiveCardInput } from "./radar-live-card"

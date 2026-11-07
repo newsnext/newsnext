@@ -1,6 +1,6 @@
 import type { Accessor } from "solid-js"
 import { createEffect } from "solid-js"
-import { isDesktopStarting, notifyDesktopRendered } from "@/lib/desktop"
+import { isDesktopStarting, notifyDesktopRendered } from "@/lib/desktop/index"
 /** Report the committed first screen without relying on hidden-window frames. */
 export function useDesktopReady(ready: Accessor<boolean>): void {
   createEffect(() => [ready()] as const, ([currentReady]) => {

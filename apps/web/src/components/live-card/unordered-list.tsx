@@ -1,9 +1,9 @@
-import type { NewsItem } from "@/typings/feed"
+import type { NewsItem } from "@/types/feed"
 import { VirtualList } from "@newsnext/ui/components/virtual-list"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo } from "solid-js"
-import { RelativeTime } from "@/hooks/useRelativeTime"
-import { NewsItemLink, NewsItemSummary } from "./news-item-common"
+import { RelativeTime } from "@/hooks/use-relative-time"
+import { NewsItemLink, NewsItemSummary } from "./news-item-row"
 
 interface Props {
   items: NewsItem[]

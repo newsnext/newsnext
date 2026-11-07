@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest"
 import { subscribeToRadarRequests } from "./desktop"
 
 const native = vi.hoisted(() => ({ desktop: vi.fn(() => true), read: vi.fn(), subscribe: vi.fn(), off: vi.fn() }))
-vi.mock("@/lib/desktop", () => ({ isDesktop: native.desktop }))
+vi.mock("@/lib/desktop/index", () => ({ isDesktop: native.desktop }))
 vi.mock("@/lib/mygo.gen", () => ({ Desktop: { getRadar: native.read }, events: { desktopRadarRequested: { on: native.subscribe } } }))
 
 const request = (revision: number): DesktopRadarRequest => ({ revision, connection: { backend: "http://127.0.0.1:7332", token: `session-${revision}` } })

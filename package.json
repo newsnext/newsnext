@@ -42,10 +42,10 @@
   },
   "scripts": {
     "dev": "bun run --bun concurrently --kill-others --names web,desktop --prefix-colors cyan,magenta \"bun run dev:web\" \"bun run dev:desktop\"",
-    "dev:daemon": "NEWSNEXT_DEV_WEB_URL=http://127.0.0.1:3012 bun apps/daemon/scripts/dev-daemon.ts --create",
+    "dev:daemon": "NEWSNEXT_DEV_WEB_URL=http://127.0.0.1:3012 bun apps/daemon/scripts/run-server.ts --create",
     "dev:web": "bun run --cwd apps/web dev",
     "dev:extension": "bun run --cwd apps/extension dev",
-    "cli": "go -C apps/cli run .",
+    "cli": "go -C apps/cli run ./src",
     "build": "bun run build:app && bun run build:landing",
     "build:sdk": "bun --bun --filter=@newsnext/sdk run build",
     "build:web": "bun run --cwd apps/web build",
@@ -71,6 +71,7 @@
   "devDependencies": {
     "@antfu/eslint-config": "^9.5.1",
     "@eslint/js": "^10.0.1",
+    "@newsnext/daemon": "workspace:*",
     "@newsnext/sdk": "workspace:*",
     "@newsnext/source-engine": "workspace:*",
     "@newsnext/tsconfigs": "workspace:*",

@@ -1,1 +1,1 @@
-export type { MaybeArray } from "@newsnext/shared/types"
+export type MaybeArray<T> = T | T[]

@@ -1,5 +1,5 @@
 import type { Accessor } from "solid-js"
-import type { FeedDescriptor } from "@/typings/feed"
+import type { FeedDescriptor } from "@/types/feed"
 import { createMemo } from "solid-js"
 import { resolveFeedIcon } from "@/lib/feed"
 import { feedIconSettings as storeFeedIconSettings } from "@/store/settings"

@@ -1,4 +1,4 @@
-import type { Color } from "@newsnext/shared/types"
+import type { Color } from "@newsnext/shared/theme"
 import type { JSX } from "@solidjs/web"
 import { Avatar, AvatarBadge, AvatarFallback } from "@newsnext/ui/components/avatar"
 import { ProxiedImage } from "@newsnext/ui/components/proxied-image"

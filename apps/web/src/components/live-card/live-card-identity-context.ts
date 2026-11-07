@@ -1,5 +1,5 @@
 import type { Color } from "@newsnext/sdk/models"
-import type { CardIdentity } from "@/lib/card-presentation"
+import type { CardIdentity } from "@/lib/feed/card-presentation"
 import { createContext, useContext } from "solid-js"
 
 interface LiveCardIdentity extends CardIdentity {

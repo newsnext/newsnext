@@ -1,4 +1,4 @@
-import { FEED_LIMITS } from "../core/limits"
+import { FEED_LIMITS } from "../limits"
 
 export type FeedFunctionKind = "load" | "request"
 export type SourceValue = null | boolean | number | string | SourceValue[] | { [key: string]: SourceValue }

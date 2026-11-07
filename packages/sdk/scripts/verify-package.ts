@@ -39,11 +39,33 @@ try {
   }))
   await run(["install", "--ignore-scripts"], temporary)
   await run(["check"], temporary)
+  await writeFile(join(temporary, "browser-consumer.ts"), `
+    export { feedText, isThemeColor } from '@newsnext/sdk/models';
+    export { sourceSchema, compileFeedRegex } from '@newsnext/sdk/schemas';
+    export { fieldTransforms } from '@newsnext/sdk/source/transforms';
+  `)
+  const browserBuild = await Bun.build({
+    entrypoints: [join(temporary, "browser-consumer.ts")],
+    target: "browser",
+    plugins: [{
+      name: "portable-sdk-boundaries",
+      setup(build) {
+        build.onResolve({ filter: /^(?:node:|@newsnext\/(?!sdk(?:\/|$)))/ }, ({ path }) => {
+          throw new Error(`Portable SDK entry depends on ${path}`)
+        })
+      },
+    }],
+  })
+  if (!browserBuild.success) throw new AggregateError(browserBuild.logs, "Packed browser SDK verification failed")
   const node = Bun.which("node")
   if (node) {
     await writeFile(join(temporary, "node-consumer.mjs"), `
       import assert from 'node:assert/strict';
       import { createClient } from '@newsnext/sdk';
+      import { hash } from '@newsnext/sdk/source';
+      import { fieldTransforms } from '@newsnext/sdk/source/transforms';
+      assert.equal(hash('新闻🌍','MD5'),'f8ce68c204d8580a74b3faf811cd35cb');
+      assert.equal(fieldTransforms.lowercase('NEWS'),'news');
       const reply = \`let input='';for await(const chunk of process.stdin)input+=chunk;console.log(JSON.stringify({version:1,type:'data',data:{method:JSON.parse(input).method,runtime:'node'}}));console.log(JSON.stringify({version:1,type:'end'}));\`;
       const client=createClient({command:[process.execPath,'--input-type=module','-e',reply]});
       assert.deepEqual(await client.status(),{method:'status',runtime:'node'});
@@ -58,7 +80,7 @@ try {
     const child = Bun.spawn([node, "node-consumer.mjs"], { cwd: temporary, stdout: "inherit", stderr: "inherit" })
     if (await child.exited !== 0) throw new Error("Packed Node SDK transport verification failed")
   }
-  console.log("Packed SDK public APIs and declarations verified outside the workspace")
+  console.log("Packed SDK declarations, browser entries and Node APIs verified outside the workspace")
 } finally {
   await rm(temporary, { recursive: true, force: true })
 }

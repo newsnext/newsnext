@@ -1,7 +1,7 @@
 import type { Accessor } from "solid-js"
 import type { Board } from "@/lib/board"
 import type { LiveCard } from "@/lib/feed"
-import type { FeedDescriptor } from "@/typings/feed"
+import type { FeedDescriptor } from "@/types/feed"
 import { toBoard, toLiveCard } from "@newsnext/application/application/index"
 import { createMemo } from "solid-js"
 import { createFeedPlaceholder } from "@/lib/feed"

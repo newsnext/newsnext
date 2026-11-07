@@ -1,11 +1,11 @@
 import type { Accessor } from "solid-js"
-import type { RankingHistoryFeed } from "@/lib/ranking-history"
-import type { NewsItem } from "@/typings/feed"
+import type { RankingHistoryFeed } from "@/lib/feed/ranking-history"
+import type { NewsItem } from "@/types/feed"
 import { VirtualList } from "@newsnext/ui/components/virtual-list"
 import { motionDuration } from "@newsnext/ui/lib/animate"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createEffect, createSignal } from "solid-js"
-import { NewsItemLink, NewsItemSummary } from "./news-item-common"
+import { NewsItemLink, NewsItemSummary } from "./news-item-row"
 
 interface Props {
   items: NewsItem[]

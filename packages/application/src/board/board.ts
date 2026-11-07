@@ -1,5 +1,5 @@
 import type { Board, BoardLayer } from "@newsnext/sdk/models"
-import type { Color } from "@newsnext/shared/types"
+import type { Color } from "@newsnext/shared/theme"
 
 export const INITIAL_BOARD_NAME = "My Board"
 export const DEFAULT_BOARD_COLOR: Color = "red"

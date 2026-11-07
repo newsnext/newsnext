@@ -20,5 +20,6 @@ export interface LoaderContext extends Partial<LoaderFetchContext> {
 }
 
 export interface SourceRuntime {
+  decodeText: (data: Uint8Array, encoding: string) => string
   fetchRss: (url: string, context: LoaderContext) => Promise<{ result: FeedLoaderOutput | undefined, baseUrl: string }>
 }

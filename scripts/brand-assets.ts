@@ -2,7 +2,7 @@ import { Buffer } from "node:buffer"
 import { mkdir } from "node:fs/promises"
 import { parseArgs } from "node:util"
 import sharp from "sharp"
-import { COLORS } from "../packages/shared/src/constants/colors.ts"
+import { COLORS } from "../packages/shared/src/theme.ts"
 
 const { values: { check } } = parseArgs({ options: { check: { type: "boolean", default: false } } })
 const source = new URL("../packages/ui/src/assets/brand/icon.svg", import.meta.url)

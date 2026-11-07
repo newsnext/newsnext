@@ -4,12 +4,9 @@
   "private": true,
   "sideEffects": false,
   "exports": {
-    "./constants": "./src/constants/index.ts",
-    "./memory-cache": "./src/memory-cache.ts",
-    "./utils": "./src/utils/index.ts",
-    "./types": "./src/typings/index.ts",
-    "./source-regex": "./src/utils/source-regex.ts",
-    "./script-host": "./src/script-host.ts"
+    "./theme": "./src/theme.ts",
+    "./favicon": "./src/favicon.ts",
+    "./memory-cache": "./src/memory-cache.ts"
   },
   "scripts": {
     "typecheck": "bun check"

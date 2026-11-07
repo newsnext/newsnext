@@ -1,21 +1,23 @@
 import type { KyInstance, Options } from "ky"
 import type { FetchRequest, FetchResponse } from "./models/developer.js"
-import { FEED_REQUEST_RETRY_COUNT, FEED_REQUEST_TIMEOUT_MS } from "@newsnext/shared/constants"
 import ky from "ky"
 
 export { HTTPError, isHTTPError, isTimeoutError, TimeoutError } from "ky"
 export type { Options as FetchOptions, KyInstance } from "ky"
 
+const DEFAULT_TIMEOUT_MS = 10_000
+const DEFAULT_RETRY_COUNT = 3
+
 const baseFetch = ky.create({
   credentials: "include",
   fetch: (input, init) => globalThis.fetch(input, init),
-  timeout: FEED_REQUEST_TIMEOUT_MS,
+  timeout: DEFAULT_TIMEOUT_MS,
   retry: {
     afterStatusCodes: [429, 503],
-    backoffLimit: FEED_REQUEST_TIMEOUT_MS,
+    backoffLimit: DEFAULT_TIMEOUT_MS,
     jitter: true,
-    limit: FEED_REQUEST_RETRY_COUNT,
-    maxRetryAfter: FEED_REQUEST_TIMEOUT_MS,
+    limit: DEFAULT_RETRY_COUNT,
+    maxRetryAfter: DEFAULT_TIMEOUT_MS,
     methods: ["get"],
     statusCodes: [429, 500, 502, 503, 504],
   },

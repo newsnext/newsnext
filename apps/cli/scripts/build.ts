@@ -8,7 +8,7 @@ if (await generate.exited !== 0) throw new Error("CLI contract generation failed
 const output = resolve(process.argv[2] ?? join(root, "dist"))
 await mkdir(output, { recursive: true })
 const name = process.platform === "win32" ? "newsnext.exe" : "newsnext"
-const build = Bun.spawn(["go", "build", "-trimpath", "-ldflags=-s -w", "-o", join(output, name), "."], { cwd: root, env: { ...process.env, CGO_ENABLED: "0" }, stdout: "inherit", stderr: "inherit" })
+const build = Bun.spawn(["go", "build", "-trimpath", "-ldflags=-s -w", "-o", join(output, name), "./src"], { cwd: root, env: { ...process.env, CGO_ENABLED: "0" }, stdout: "inherit", stderr: "inherit" })
 if (await build.exited !== 0) throw new Error("Go CLI build failed")
 
 // Native Messaging cannot select a CLI subcommand; a bundled alias selects the mode.

@@ -1,5 +1,5 @@
 import process from "node:process"
-import { COLORS } from "@newsnext/shared/constants"
+import { COLORS } from "@newsnext/shared/theme"
 
 const SHADES = [100, 200, 300, 400, 500, 600, 700, 800, 900] as const
 

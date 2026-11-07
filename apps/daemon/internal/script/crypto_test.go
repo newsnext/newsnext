@@ -16,6 +16,8 @@ func TestSDKHashesUseGoHost(t *testing.T) {
 	defer engine.Close()
 	output, err := engine.Run(context.Background(), "execute", Object{"kind": "eval", "script": `
 const {hash} = await import('@newsnext/sdk/source');
+const {fieldTransforms} = await import('@newsnext/sdk/source/transforms');
+if (fieldTransforms.lowercase('NEWS') !== 'news') throw new Error('Portable Source transforms unavailable');
 crypto.subtle.digest = () => { throw new Error('Unexpected WebCrypto call'); };
 const result = {};
 for (const algorithm of ['MD5', 'SHA-1', 'SHA-256', 'SHA-384', 'SHA-512']) {

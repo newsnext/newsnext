@@ -1,5 +1,5 @@
 import type { SettingsTabId } from "@newsnext/application/settings/persisted-settings"
-import { isDesktop, openDesktopSettings } from "../desktop"
+import { isDesktop, openDesktopSettings } from "../desktop/index"
 
 export async function openSettings(tab: SettingsTabId = "general"): Promise<void> {
   if (isDesktop()) {

@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web"
-import type { NewsItem } from "@/typings/feed"
+import type { NewsItem } from "@/types/feed"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo } from "solid-js"
 import { PhArrowFatUp, PhChatCircle, PhEye, PhHeart, PhRepeat, PhStar } from "../icons/ph"

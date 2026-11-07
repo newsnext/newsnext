@@ -15,11 +15,12 @@
     "./fetch": "./src/fetch.ts",
     "./models": "./src/models/index.ts",
     "./schemas": "./src/schemas/index.ts",
-    "./actions": "./src/action/index.ts",
-    "./actions/client": "./src/action/client.ts",
+    "./actions": "./src/actions/index.ts",
+    "./actions/client": "./src/actions/client.ts",
     "./widget": "./src/widget.ts",
     "./analytics": "./src/analytics.ts",
-    "./source": "./src/source/index.ts"
+    "./source": "./src/source/index.ts",
+    "./source/transforms": "./src/source/transforms.ts"
   },
   "files": [
     "src"
@@ -40,6 +41,7 @@
     "@wxt-dev/browser": "catalog:",
     "cheerio": "catalog:",
     "ky": "catalog:",
+    "lru-cache": "^11.5.3",
     "typebox": "^1.3.37"
   },
   "devDependencies": {

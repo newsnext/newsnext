@@ -1,7 +1,7 @@
 import { join, resolve } from "node:path"
 import process from "node:process"
-import { buildDaemon } from "../apps/daemon/scripts/build.ts"
-import { defaultConfigRoot } from "../apps/daemon/src/tooling/config.ts"
+import { buildDaemon } from "@newsnext/daemon/build"
+import { defaultConfigRoot } from "@newsnext/daemon/dev/server-config"
 
 const root = resolve(import.meta.dirname, "../apps/daemon")
 const directory = resolve(process.argv[2] ?? process.env.NEWSNEXT_SOURCES_PATH ?? join(process.env.NEWSNEXT_CONFIG_DIR ?? defaultConfigRoot(), "sources"))

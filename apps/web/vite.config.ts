@@ -1,6 +1,6 @@
 import process from "node:process"
 import { fileURLToPath, URL } from "node:url"
-import { developmentEndpoint } from "@newsnext/daemon/development"
+import { developmentEndpoint } from "@newsnext/daemon/dev"
 import solid from "@solidjs/vite-plugin"
 import tailwindcss from "@tailwindcss/vite"
 import { defineConfig } from "vite"

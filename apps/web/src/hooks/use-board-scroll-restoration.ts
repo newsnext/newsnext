@@ -1,7 +1,7 @@
 import type { BoardLayer } from "@/lib/board"
 import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
 import { createEffect, createMemo, createSignal } from "solid-js"
-import { isDesktopStarting } from "@/lib/desktop"
+import { isDesktopStarting } from "@/lib/desktop/index"
 
 interface BoardScrollRestorationOptions {
   boardId: string

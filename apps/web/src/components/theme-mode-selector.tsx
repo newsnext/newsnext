@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web"
-import type { ThemeMode } from "@/lib/utils/swith-theme"
+import type { ThemeMode } from "@/lib/appearance/theme"
 import { RadioGroup, RadioGroupItem } from "@newsnext/ui/components/radio-group"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo } from "solid-js"

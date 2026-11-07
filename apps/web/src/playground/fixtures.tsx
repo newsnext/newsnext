@@ -1,6 +1,6 @@
-import type { Color } from "@newsnext/shared/types"
+import type { Color } from "@newsnext/shared/theme"
 import type { JSX } from "@solidjs/web"
-import { COLORS } from "@newsnext/shared/constants"
+import { COLORS } from "@newsnext/shared/theme"
 import { Button } from "@newsnext/ui/components/button"
 import { PhCheckIcon } from "@newsnext/ui/components/icons"
 import { Input } from "@newsnext/ui/components/input"

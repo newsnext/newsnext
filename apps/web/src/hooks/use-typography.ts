@@ -1,6 +1,6 @@
 import { DEFAULT_FONT_SIZE } from "@newsnext/application/settings/persisted-settings"
 import { createEffect } from "solid-js"
-import { fontFamilyStyle } from "@/lib/typography"
+import { fontFamilyStyle } from "@/lib/appearance/typography"
 import { fontFamily, fontSize } from "@/store/settings"
 
 export function useTypography() {

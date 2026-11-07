@@ -6,9 +6,10 @@ import { actionContracts } from "@newsnext/sdk/actions"
 import { createActionsClient } from "@newsnext/sdk/actions/client"
 import { groupCount } from "@newsnext/sdk/analytics"
 import { createFetch, HTTPError } from "@newsnext/sdk/fetch"
-import { createClientWithTransport } from "@newsnext/sdk/runtime"
+import { createClientWithTransport, NewsNextClient as RuntimeClient } from "@newsnext/sdk/runtime"
 import { firstJsonSchemaIssue, sourceSchema } from "@newsnext/sdk/schemas"
 import { hash, parseHtml } from "@newsnext/sdk/source"
+import { fieldTransforms } from "@newsnext/sdk/source/transforms"
 import { createClient as createWidgetClient } from "@newsnext/sdk/widget"
 
 const params = { user: { type: "text", title: "User", default: "" } } as const
@@ -32,6 +33,9 @@ const conflictingRequest: FeedConfig = { loader: { type: "json", url: "https://e
 const client = createClientWithTransport(async function* () {
   yield []
 }, { timeoutMs: 1000 })
+const hostClient = new RuntimeClient({}, async function* () {
+  yield []
+})
 const importOpml: (input: { xml: string }) => Promise<{ boardId: string }> = client.actions.board.importOpml
 const loadCard: (input: { cardId: string }) => Promise<LiveCardReadResult> = client.liveCards.data
 const actionFilter: ActionListOptions = { prefix: "board.", timeoutMs: 1000 }
@@ -44,10 +48,11 @@ const sharedFetch = createFetch({ timeout: 1000, retry: 0 })
 const digest: string = hash("newsnext", "MD5")
 const algorithm: HashAlgorithm = "SHA-256"
 const sha: string = hash("newsnext", algorithm)
+const lowercase: string = fieldTransforms.lowercase("News")
 const cli = createClient({ command: ["bun", "newsnext"], cwd: "/tmp" })
 const error = new NewsNextError("FEED_LOGIN_REQUIRED", "Sign in", { loginUrl: "https://example.com/login" })
 const loginUrl: string | undefined = error.loginUrl
 // @ts-expect-error Custom transports must not accept subprocess configuration.
 createClientWithTransport(async function* () {}, { command: ["newsnext"] })
 const exportedModels = null as unknown as [BrowserConnection, InsightCatalogEntry, NewsItem, FeedMetadata, FeedRequestRule]
-void [inheritedSource, conflictingRequest, metadata, song, jsonFeed, source, client, cli, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceSchema, parseHtml, digest, sha, importOpml, loadCard, filteredActions, configDirectory, groupCount, fetchJson, postJson, sharedFetch, HTTPError]
+void [inheritedSource, conflictingRequest, metadata, song, jsonFeed, source, client, hostClient, cli, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceSchema, parseHtml, digest, sha, lowercase, importOpml, loadCard, filteredActions, configDirectory, groupCount, fetchJson, postJson, sharedFetch, HTTPError]

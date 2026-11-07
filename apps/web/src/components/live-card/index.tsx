@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web"
 import type { CardDragHandleRef } from "@/components/card-shell/card-header"
 import type { LiveCardMetadata, LiveCardPatch } from "@/lib/feed"
-import type { LiveCardViewModel } from "@/typings/feed"
+import type { LiveCardViewModel } from "@/types/feed"
 import { Button } from "@newsnext/ui/components/button"
 import { FlipAnimate } from "@newsnext/ui/components/flip-animate"
 import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"

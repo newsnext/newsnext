@@ -7,13 +7,13 @@ only that cross-cutting contract. Field semantics live as TSDoc on the
 types; visual rules live in the Design Guideline.
 
 - Manifest/view/data types:
-  `apps/web/src/components/nextlayer/catalog/insight-manifest.ts`,
+  `apps/web/src/components/next-layer/catalog/insight-manifest.ts`,
   `packages/sdk/src/models/insight-view.ts`,
   `packages/sdk/src/models/board.ts` (`LiveWidget*`, `WidgetPatch`),
-  `packages/sdk/src/types.ts` (`LiveWidgetDataQuery/Result`).
+  `packages/sdk/src/client/types.ts` (`LiveWidgetDataQuery/Result`).
 - Host/content protocol:
-  `apps/web/src/lib/widget-host.ts`,
-  `apps/web/src/components/nextlayer/live-widget-grid.tsx` (`postData`).
+  `apps/web/src/lib/insight/widget-host.ts`,
+  `apps/web/src/components/next-layer/live-widget-grid.tsx` (`postData`).
 
 ## Definition vs instance
 

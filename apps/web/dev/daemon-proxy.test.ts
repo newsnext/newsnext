@@ -1,9 +1,9 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
-import { rpcCall } from "@newsnext/daemon/development"
+import { rpcCall } from "@newsnext/daemon/dev"
 import { beforeEach, expect, it, vi } from "vitest"
 import { developmentProxy, developmentProxyHeaders } from "./daemon-proxy.ts"
 
-vi.mock(import("@newsnext/daemon/development"), async importOriginal => ({ ...await importOriginal(), rpcCall: vi.fn() }))
+vi.mock(import("@newsnext/daemon/dev"), async importOriginal => ({ ...await importOriginal(), rpcCall: vi.fn() }))
 const backend = { localAddress: "http://127.0.0.1:7332", enabled: true, lanAccess: true }
 beforeEach(() => vi.mocked(rpcCall).mockReset())
 

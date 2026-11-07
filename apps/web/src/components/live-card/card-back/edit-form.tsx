@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web"
 import type { ParameterSettingsProps } from "@/components/card-shell/settings/parameter-settings"
 import type { LiveCardMetadata } from "@/lib/feed"
-import type { LiveCardViewModel } from "@/typings/feed"
+import type { LiveCardViewModel } from "@/types/feed"
 import { feedText } from "@newsnext/sdk/models"
 import { createMemo } from "solid-js"
 import { CardMetadataSettings } from "@/components/card-shell/settings/metadata-settings"

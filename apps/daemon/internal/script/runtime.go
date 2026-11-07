@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -231,13 +230,6 @@ func (e *Engine) Run(ctx context.Context, method string, input any, directory st
 			}
 			return moejs.Bool(subtle.ConstantTimeCompare(left, right) == 1), nil
 		}),
-		"hash": moejs.NativeFunc(func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
-			result, err := digest(moejs.Arg(args, 0).String(), []byte(moejs.Arg(args, 1).String()), nil)
-			if err != nil {
-				return moejs.Undefined(), err
-			}
-			return moejs.String(hex.EncodeToString(result)), nil
-		}),
 		"parseXml": moejs.NativeFunc(func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
 			arg := moejs.Arg(args, 0)
 			data := arg.String()
@@ -336,9 +328,9 @@ func (e *Engine) Run(ctx context.Context, method string, input any, directory st
 	if err := installSDK(ctx, loop, host.SDK); err != nil {
 		return Result{}, err
 	}
-	entry := "script.js"
+	entry := "script-executor.js"
 	if method != "execute" {
-		entry = "feed.js"
+		entry = "source-executor.js"
 	}
 	module, err := loader.Module(filepath.Join(e.loader.Directory, entry))
 	if err != nil {

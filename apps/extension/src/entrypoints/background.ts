@@ -5,10 +5,11 @@ import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import { PROTOCOL_VERSION } from "@newsnext/internal-contracts/protocol-version"
 import { browser } from "@wxt-dev/browser"
 import { defineBackground } from "wxt/utils/define-background"
-import { identifyBrowserPage } from "../browser-identity"
-import { NativeMessageChunkAssembler } from "../chunks"
-import { configureRequestRules, readSessionSecrets } from "../environment"
-import { readRadarPageParamValues, readRadarPageSelections } from "../radar"
+import { identifyBrowserPage } from "../browser/page-identity"
+import { configureRequestRules } from "../browser/request-rules"
+import { readSessionSecrets } from "../browser/session-secrets"
+import { NativeMessageChunkAssembler } from "../native-messaging/chunk-assembler"
+import { readRadarPageParamValues, readRadarPageSelections } from "../radar/page-inspection"
 
 type Port = ReturnType<typeof browser.runtime.connectNative>
 let port: Port | undefined

@@ -5,12 +5,12 @@ import { tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
 import process from "node:process"
 import { fileURLToPath } from "node:url"
-import { configFor } from "@newsnext/daemon/config"
-import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/daemon/ipc"
+import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/daemon/dev/ipc-client"
+import { configFor } from "@newsnext/daemon/dev/server-config"
+import { ensureDaemon } from "@newsnext/daemon/dev/server-process"
+import { eventually, fixture, write } from "@newsnext/daemon/dev/test-fixtures"
 import { createClient, NewsNextError } from "@newsnext/sdk"
 import { expect, it } from "vitest"
-import { ensureDaemon } from "../../daemon/scripts/dev-service.ts"
-import { eventually, fixture, write } from "../../daemon/test/helpers.ts"
 
 const entrypoint = fileURLToPath(new URL(`../dist/newsnext${process.platform === "win32" ? ".exe" : ""}`, import.meta.url))
 

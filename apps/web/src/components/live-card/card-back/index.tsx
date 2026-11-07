@@ -1,7 +1,7 @@
 import type { CardDragHandleRef } from "@/components/card-shell/card-header"
 import type { FeedParamValidationState } from "@/components/card-shell/settings/parameter-settings"
 import type { LiveCardMetadata } from "@/lib/feed"
-import type { LiveCardViewModel } from "@/typings/feed"
+import type { LiveCardViewModel } from "@/types/feed"
 import { feedText } from "@newsnext/sdk/models"
 import { createMemo, createSignal } from "solid-js"
 import { CardBackContent, CardShell } from "@/components/card-shell"

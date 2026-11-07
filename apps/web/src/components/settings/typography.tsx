@@ -5,9 +5,9 @@ import { useQuery } from "@tanstack/solid-query"
 import { createMemo } from "solid-js"
 import { ConfigSection } from "@/components/common/config-section"
 import { useI18n } from "@/hooks/use-i18n"
+import { fontFamilyStyle } from "@/lib/appearance/typography"
 import { displayQuery } from "@/lib/display-query"
 import { Desktop } from "@/lib/mygo.gen"
-import { fontFamilyStyle } from "@/lib/typography"
 import { fontFamily, fontSize, setFontFamily, setFontSize } from "@/store/settings"
 
 const FONT_SIZES = Array.from({ length: MAX_FONT_SIZE - MIN_FONT_SIZE + 1 }, (_, index) => MIN_FONT_SIZE + index)

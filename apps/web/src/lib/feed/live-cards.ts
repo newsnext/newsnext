@@ -1,8 +1,8 @@
 import type { FeedMetadata, LiveCard, LiveCardPatch } from "@newsnext/sdk/models"
-import type { FeedDescriptor, LiveCardViewModel } from "@/typings/feed"
+import type { FeedDescriptor, LiveCardViewModel } from "@/types/feed"
 import { resolveLiveCardMetadata } from "@newsnext/application/feed/live-cards"
 import { LIVE_CARD_METADATA_KEYS } from "@newsnext/sdk/models"
-import { resolveFeedMetadata } from "@newsnext/source-engine/core"
+import { resolveFeedMetadata } from "@newsnext/source-engine/feed/metadata"
 import { pick } from "es-toolkit"
 
 export { mergeLiveCardPatch } from "@newsnext/application/feed/live-cards"

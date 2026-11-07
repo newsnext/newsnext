@@ -24,13 +24,13 @@ vi.mock("@/hooks/use-board-scroll-restoration", () => ({
     return ready
   },
 }))
-vi.mock("@/components/nowlayer", () => ({
+vi.mock("@/components/now-layer/index", () => ({
   NowLayer: (props: { boardId: string, viewReady: boolean }) => {
     probe.mounts.push(`now:${untrack(() => props.boardId)}`)
     return <input data-board={props.boardId} data-view-ready={String(props.viewReady)} />
   },
 }))
-vi.mock("@/components/nextlayer", () => ({
+vi.mock("@/components/next-layer/index", () => ({
   NextLayer: (props: { boardId: string, onReady: () => void }) => {
     probe.mounts.push(`next:${untrack(() => props.boardId)}`)
     onSettled(() => props.onReady())

@@ -1,8 +1,8 @@
-import type { FeedTitle } from "@newsnext/shared/types"
 import type { CardMetadata } from "./card.js"
 import type { FeedDescriptor, FeedMetadata, FeedPresentationType } from "./feed.js"
 import type { FeedLoadResponse } from "./load-result.js"
 import type { SourceIdentity } from "./source.js"
+import type { FeedTitle } from "./text.js"
 
 export interface LiveCard {
   cardId: string

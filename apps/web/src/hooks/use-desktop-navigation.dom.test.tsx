@@ -13,10 +13,10 @@ const mocks = vi.hoisted(() => ({
   offRouteErrors: vi.fn(),
   preference: "peek" as "peek" | "system",
 }))
-vi.mock("@/lib/desktop", () => ({ isDesktop: () => true, openDesktopPeek: mocks.peek, openDesktopExternal: mocks.external }))
+vi.mock("@/lib/desktop/index", () => ({ isDesktop: () => true, openDesktopPeek: mocks.peek, openDesktopExternal: mocks.external }))
 vi.mock("@/store/settings", () => ({ linkOpening: () => mocks.preference }))
 vi.mock("@/lib/mygo.gen", () => ({ events: { desktopLinkRequested: { on: mocks.subscribe } } }))
-vi.mock("@/lib/desktop-router", () => ({ subscribeToDesktopRouteErrors: mocks.routeErrors }))
+vi.mock("@/lib/desktop/route-requests", () => ({ subscribeToDesktopRouteErrors: mocks.routeErrors }))
 const disposers: Array<() => void> = []
 beforeEach(() => {
   mocks.peek.mockResolvedValue(undefined)

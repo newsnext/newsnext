@@ -4,6 +4,8 @@ import { portableJsonSchemas } from "./definitions"
 import { sourceDefinition } from "./source"
 import { resolvedFeedLoaderDefinition } from "./source-loaders"
 
+export { portableJsonSchemas } from "./definitions"
+
 export const {
   action: actionManifestSchema,
   params: paramsSchema,
@@ -28,3 +30,4 @@ export function firstJsonSchemaIssue(
 
 export { fieldTransformsDefinition } from "./source-fields"
 export { radarPageParamDefinition } from "./source-radar"
+export { compileFeedRegex, validateFeedRegexInput } from "./source-regex"
