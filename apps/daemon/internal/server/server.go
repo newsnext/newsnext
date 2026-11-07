@@ -86,10 +86,12 @@ func (s *Server) start() error {
 	}
 	s.engine = script.New(s.Config.Resources)
 	s.scriptClient = &http.Client{Timeout: 60 * time.Second, Transport: requestTransport{queue: s.networkQueue, base: http.DefaultTransport}}
-	s.catalog = &catalog{config: s.Config, engine: s.engine, logs: s.logs, sources: map[string]*Source{}, feeds: map[string]Object{}, events: &s.events}
+	s.catalog = &catalog{config: s.Config, engine: s.engine, logs: s.logs, sources: map[string]*Source{}, feeds: map[string]Object{}, events: &s.events, dependenciesChanged: s.dependenciesChanged}
+	catalogStarted := time.Now()
 	if err := s.catalog.Refresh(s.ctx); err != nil {
 		return err
 	}
+	s.logs.write("info", "newsnext::startup", fmt.Sprintf("catalog=%.2fms, sources=%d", float64(time.Since(catalogStarted).Microseconds())/1000, s.catalog.SourceCount()))
 	if err := s.ctx.Err(); err != nil {
 		return err
 	}

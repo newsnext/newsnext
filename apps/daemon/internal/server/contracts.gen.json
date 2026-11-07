@@ -568,7 +568,8 @@
                                 }
                               ]
                             }
-                          }
+                          },
+                          "additionalProperties": false
                         },
                         "patch": {
                           "type": "object",
@@ -623,7 +624,8 @@
                                     "ranking"
                                   ]
                                 }
-                              }
+                              },
+                              "additionalProperties": false
                             },
                             "params": {
                               "type": "object",
@@ -631,7 +633,8 @@
                                 "^.*$": {}
                               }
                             }
-                          }
+                          },
+                          "additionalProperties": false
                         },
                         "source": {
                           "type": "object",
@@ -674,7 +677,8 @@
                             "title": {
                               "type": "string"
                             }
-                          }
+                          },
+                          "additionalProperties": false
                         },
                         "feedId": {
                           "type": "string",
@@ -684,10 +688,12 @@
                           "type": "string",
                           "minLength": 1
                         }
-                      }
+                      },
+                      "additionalProperties": false
                     }
                   }
-                }
+                },
+                "additionalProperties": false
               },
               "nextLayer": {
                 "type": "object",
@@ -762,7 +768,8 @@
                               "minimum": 2,
                               "maximum": 12
                             }
-                          }
+                          },
+                          "additionalProperties": false
                         },
                         "liveWidgetId": {
                           "type": "string",
@@ -803,7 +810,8 @@
                                 "title": {
                                   "type": "string"
                                 }
-                              }
+                              },
+                              "additionalProperties": false
                             },
                             "params": {
                               "type": "object",
@@ -811,24 +819,29 @@
                                 "^.*$": {}
                               }
                             }
-                          }
+                          },
+                          "additionalProperties": false
                         },
                         "insightId": {
                           "type": "string",
                           "minLength": 1
                         }
-                      }
+                      },
+                      "additionalProperties": false
                     }
                   }
-                }
+                },
+                "additionalProperties": false
               }
-            }
+            },
+            "additionalProperties": false
           },
           "boardId": {
             "type": "string",
             "minLength": 1
           }
-        }
+        },
+        "additionalProperties": false
       }
     },
     {
@@ -1081,7 +1094,8 @@
                                 }
                               ]
                             }
-                          }
+                          },
+                          "additionalProperties": false
                         },
                         "patch": {
                           "type": "object",
@@ -1136,7 +1150,8 @@
                                     "ranking"
                                   ]
                                 }
-                              }
+                              },
+                              "additionalProperties": false
                             },
                             "params": {
                               "type": "object",
@@ -1144,7 +1159,8 @@
                                 "^.*$": {}
                               }
                             }
-                          }
+                          },
+                          "additionalProperties": false
                         },
                         "source": {
                           "type": "object",
@@ -1187,7 +1203,8 @@
                             "title": {
                               "type": "string"
                             }
-                          }
+                          },
+                          "additionalProperties": false
                         },
                         "feedId": {
                           "type": "string",
@@ -1197,10 +1214,12 @@
                           "type": "string",
                           "minLength": 1
                         }
-                      }
+                      },
+                      "additionalProperties": false
                     }
                   }
-                }
+                },
+                "additionalProperties": false
               },
               "nextLayer": {
                 "type": "object",
@@ -1275,7 +1294,8 @@
                               "minimum": 2,
                               "maximum": 12
                             }
-                          }
+                          },
+                          "additionalProperties": false
                         },
                         "liveWidgetId": {
                           "type": "string",
@@ -1316,7 +1336,8 @@
                                 "title": {
                                   "type": "string"
                                 }
-                              }
+                              },
+                              "additionalProperties": false
                             },
                             "params": {
                               "type": "object",
@@ -1324,24 +1345,29 @@
                                 "^.*$": {}
                               }
                             }
-                          }
+                          },
+                          "additionalProperties": false
                         },
                         "insightId": {
                           "type": "string",
                           "minLength": 1
                         }
-                      }
+                      },
+                      "additionalProperties": false
                     }
                   }
-                }
+                },
+                "additionalProperties": false
               }
-            }
+            },
+            "additionalProperties": false
           },
           "boardId": {
             "type": "string",
             "minLength": 1
           }
-        }
+        },
+        "additionalProperties": false
       }
     },
     {
@@ -1616,7 +1642,8 @@
                             }
                           ]
                         }
-                      }
+                      },
+                      "additionalProperties": false
                     },
                     "patch": {
                       "type": "object",
@@ -1671,7 +1698,8 @@
                                 "ranking"
                               ]
                             }
-                          }
+                          },
+                          "additionalProperties": false
                         },
                         "params": {
                           "type": "object",
@@ -1679,7 +1707,8 @@
                             "^.*$": {}
                           }
                         }
-                      }
+                      },
+                      "additionalProperties": false
                     },
                     "source": {
                       "type": "object",
@@ -1722,7 +1751,8 @@
                         "title": {
                           "type": "string"
                         }
-                      }
+                      },
+                      "additionalProperties": false
                     },
                     "feedId": {
                       "type": "string",
@@ -1732,10 +1762,12 @@
                       "type": "string",
                       "minLength": 1
                     }
-                  }
+                  },
+                  "additionalProperties": false
                 }
               }
-            }
+            },
+            "additionalProperties": false
           },
           "nextLayer": {
             "type": "object",
@@ -1810,7 +1842,8 @@
                           "minimum": 2,
                           "maximum": 12
                         }
-                      }
+                      },
+                      "additionalProperties": false
                     },
                     "liveWidgetId": {
                       "type": "string",
@@ -1851,7 +1884,8 @@
                             "title": {
                               "type": "string"
                             }
-                          }
+                          },
+                          "additionalProperties": false
                         },
                         "params": {
                           "type": "object",
@@ -1859,18 +1893,22 @@
                             "^.*$": {}
                           }
                         }
-                      }
+                      },
+                      "additionalProperties": false
                     },
                     "insightId": {
                       "type": "string",
                       "minLength": 1
                     }
-                  }
+                  },
+                  "additionalProperties": false
                 }
               }
-            }
+            },
+            "additionalProperties": false
           }
-        }
+        },
+        "additionalProperties": false
       }
     },
     {
@@ -1977,7 +2015,8 @@
               "type": "string",
               "minLength": 1
             }
-          }
+          },
+          "additionalProperties": false
         }
       }
     },
@@ -2076,7 +2115,8 @@
                   "minimum": 2,
                   "maximum": 12
                 }
-              }
+              },
+              "additionalProperties": false
             },
             "liveWidgetId": {
               "type": "string",
@@ -2117,7 +2157,8 @@
                     "title": {
                       "type": "string"
                     }
-                  }
+                  },
+                  "additionalProperties": false
                 },
                 "params": {
                   "type": "object",
@@ -2125,7 +2166,8 @@
                     "^.*$": {}
                   }
                 }
-              }
+              },
+              "additionalProperties": false
             },
             "insightId": {
               "type": "string",
@@ -2135,7 +2177,8 @@
               "type": "string",
               "minLength": 1
             }
-          }
+          },
+          "additionalProperties": false
         }
       }
     },
@@ -2293,7 +2336,8 @@
                     "minimum": 2,
                     "maximum": 12
                   }
-                }
+                },
+                "additionalProperties": false
               },
               "liveWidgetId": {
                 "type": "string",
@@ -2334,7 +2378,8 @@
                       "title": {
                         "type": "string"
                       }
-                    }
+                    },
+                    "additionalProperties": false
                   },
                   "params": {
                     "type": "object",
@@ -2342,7 +2387,8 @@
                       "^.*$": {}
                     }
                   }
-                }
+                },
+                "additionalProperties": false
               },
               "insightId": {
                 "type": "string",
@@ -2352,13 +2398,15 @@
                 "type": "string",
                 "minLength": 1
               }
-            }
+            },
+            "additionalProperties": false
           },
           "liveWidgetId": {
             "type": "string",
             "minLength": 1
           }
-        }
+        },
+        "additionalProperties": false
       }
     },
     {
@@ -2446,7 +2494,8 @@
                   "minimum": 2,
                   "maximum": 12
                 }
-              }
+              },
+              "additionalProperties": false
             },
             "liveWidgetId": {
               "type": "string",
@@ -2487,7 +2536,8 @@
                     "title": {
                       "type": "string"
                     }
-                  }
+                  },
+                  "additionalProperties": false
                 },
                 "params": {
                   "type": "object",
@@ -2495,13 +2545,15 @@
                     "^.*$": {}
                   }
                 }
-              }
+              },
+              "additionalProperties": false
             },
             "insightId": {
               "type": "string",
               "minLength": 1
             }
-          }
+          },
+          "additionalProperties": false
         }
       }
     },
@@ -2619,7 +2671,8 @@
                 "minimum": 2,
                 "maximum": 12
               }
-            }
+            },
+            "additionalProperties": false
           },
           "liveWidgetId": {
             "type": "string",
@@ -2660,7 +2713,8 @@
                   "title": {
                     "type": "string"
                   }
-                }
+                },
+                "additionalProperties": false
               },
               "params": {
                 "type": "object",
@@ -2668,7 +2722,8 @@
                   "^.*$": {}
                 }
               }
-            }
+            },
+            "additionalProperties": false
           },
           "insightId": {
             "type": "string",
@@ -2678,7 +2733,8 @@
             "type": "string",
             "minLength": 1
           }
-        }
+        },
+        "additionalProperties": false
       }
     },
     {
@@ -2798,7 +2854,8 @@
                   "minimum": 2,
                   "maximum": 12
                 }
-              }
+              },
+              "additionalProperties": false
             },
             "liveWidgetId": {
               "type": "string",
@@ -2839,7 +2896,8 @@
                     "title": {
                       "type": "string"
                     }
-                  }
+                  },
+                  "additionalProperties": false
                 },
                 "params": {
                   "type": "object",
@@ -2847,7 +2905,8 @@
                     "^.*$": {}
                   }
                 }
-              }
+              },
+              "additionalProperties": false
             },
             "insightId": {
               "type": "string",
@@ -2857,7 +2916,8 @@
               "type": "string",
               "minLength": 1
             }
-          }
+          },
+          "additionalProperties": false
         }
       }
     },
@@ -3053,7 +3113,8 @@
                 "minimum": 2,
                 "maximum": 12
               }
-            }
+            },
+            "additionalProperties": false
           },
           "liveWidgetId": {
             "type": "string",
@@ -3094,7 +3155,8 @@
                   "title": {
                     "type": "string"
                   }
-                }
+                },
+                "additionalProperties": false
               },
               "params": {
                 "type": "object",
@@ -3102,7 +3164,8 @@
                   "^.*$": {}
                 }
               }
-            }
+            },
+            "additionalProperties": false
           },
           "insightId": {
             "type": "string",
@@ -3112,7 +3175,8 @@
             "type": "string",
             "minLength": 1
           }
-        }
+        },
+        "additionalProperties": false
       }
     },
     {
@@ -3199,7 +3263,8 @@
                 "minimum": 2,
                 "maximum": 12
               }
-            }
+            },
+            "additionalProperties": false
           },
           "liveWidgetId": {
             "type": "string",
@@ -3240,7 +3305,8 @@
                   "title": {
                     "type": "string"
                   }
-                }
+                },
+                "additionalProperties": false
               },
               "params": {
                 "type": "object",
@@ -3248,7 +3314,8 @@
                   "^.*$": {}
                 }
               }
-            }
+            },
+            "additionalProperties": false
           },
           "insightId": {
             "type": "string",
@@ -3258,7 +3325,8 @@
             "type": "string",
             "minLength": 1
           }
-        }
+        },
+        "additionalProperties": false
       }
     },
     {
@@ -3345,7 +3413,8 @@
                 "minimum": 2,
                 "maximum": 12
               }
-            }
+            },
+            "additionalProperties": false
           },
           "liveWidgetId": {
             "type": "string",
@@ -3386,7 +3455,8 @@
                   "title": {
                     "type": "string"
                   }
-                }
+                },
+                "additionalProperties": false
               },
               "params": {
                 "type": "object",
@@ -3394,7 +3464,8 @@
                   "^.*$": {}
                 }
               }
-            }
+            },
+            "additionalProperties": false
           },
           "insightId": {
             "type": "string",
@@ -3404,7 +3475,8 @@
             "type": "string",
             "minLength": 1
           }
-        }
+        },
+        "additionalProperties": false
       }
     },
     {
@@ -3491,7 +3563,8 @@
                 "minimum": 2,
                 "maximum": 12
               }
-            }
+            },
+            "additionalProperties": false
           },
           "liveWidgetId": {
             "type": "string",
@@ -3532,7 +3605,8 @@
                   "title": {
                     "type": "string"
                   }
-                }
+                },
+                "additionalProperties": false
               },
               "params": {
                 "type": "object",
@@ -3540,7 +3614,8 @@
                   "^.*$": {}
                 }
               }
-            }
+            },
+            "additionalProperties": false
           },
           "insightId": {
             "type": "string",
@@ -3550,7 +3625,8 @@
             "type": "string",
             "minLength": 1
           }
-        }
+        },
+        "additionalProperties": false
       }
     },
     {
@@ -3748,7 +3824,8 @@
                   }
                 ]
               }
-            }
+            },
+            "additionalProperties": false
           },
           "patch": {
             "type": "object",
@@ -3803,7 +3880,8 @@
                       "ranking"
                     ]
                   }
-                }
+                },
+                "additionalProperties": false
               },
               "params": {
                 "type": "object",
@@ -3811,7 +3889,8 @@
                   "^.*$": {}
                 }
               }
-            }
+            },
+            "additionalProperties": false
           },
           "source": {
             "type": "object",
@@ -3854,7 +3933,8 @@
               "title": {
                 "type": "string"
               }
-            }
+            },
+            "additionalProperties": false
           },
           "feedId": {
             "type": "string",
@@ -3864,7 +3944,8 @@
             "type": "string",
             "minLength": 1
           }
-        }
+        },
+        "additionalProperties": false
       }
     },
     {
@@ -4295,7 +4376,8 @@
                       }
                     ]
                   }
-                }
+                },
+                "additionalProperties": false
               },
               "patch": {
                 "type": "object",
@@ -4350,7 +4432,8 @@
                           "ranking"
                         ]
                       }
-                    }
+                    },
+                    "additionalProperties": false
                   },
                   "params": {
                     "type": "object",
@@ -4358,7 +4441,8 @@
                       "^.*$": {}
                     }
                   }
-                }
+                },
+                "additionalProperties": false
               },
               "source": {
                 "type": "object",
@@ -4401,7 +4485,8 @@
                   "title": {
                     "type": "string"
                   }
-                }
+                },
+                "additionalProperties": false
               },
               "feedId": {
                 "type": "string",
@@ -4411,9 +4496,11 @@
                 "type": "string",
                 "minLength": 1
               }
-            }
+            },
+            "additionalProperties": false
           }
-        }
+        },
+        "additionalProperties": false
       }
     },
     {
@@ -4671,7 +4758,8 @@
                   }
                 ]
               }
-            }
+            },
+            "additionalProperties": false
           },
           "patch": {
             "type": "object",
@@ -4726,7 +4814,8 @@
                       "ranking"
                     ]
                   }
-                }
+                },
+                "additionalProperties": false
               },
               "params": {
                 "type": "object",
@@ -4734,7 +4823,8 @@
                   "^.*$": {}
                 }
               }
-            }
+            },
+            "additionalProperties": false
           },
           "source": {
             "type": "object",
@@ -4777,7 +4867,8 @@
               "title": {
                 "type": "string"
               }
-            }
+            },
+            "additionalProperties": false
           },
           "feedId": {
             "type": "string",
@@ -4787,7 +4878,8 @@
             "type": "string",
             "minLength": 1
           }
-        }
+        },
+        "additionalProperties": false
       }
     },
     {
@@ -4979,7 +5071,8 @@
                   }
                 ]
               }
-            }
+            },
+            "additionalProperties": false
           },
           "patch": {
             "type": "object",
@@ -5034,7 +5127,8 @@
                       "ranking"
                     ]
                   }
-                }
+                },
+                "additionalProperties": false
               },
               "params": {
                 "type": "object",
@@ -5042,7 +5136,8 @@
                   "^.*$": {}
                 }
               }
-            }
+            },
+            "additionalProperties": false
           },
           "source": {
             "type": "object",
@@ -5085,7 +5180,8 @@
               "title": {
                 "type": "string"
               }
-            }
+            },
+            "additionalProperties": false
           },
           "feedId": {
             "type": "string",
@@ -5095,7 +5191,8 @@
             "type": "string",
             "minLength": 1
           }
-        }
+        },
+        "additionalProperties": false
       }
     },
     {
@@ -5287,7 +5384,8 @@
                   }
                 ]
               }
-            }
+            },
+            "additionalProperties": false
           },
           "patch": {
             "type": "object",
@@ -5342,7 +5440,8 @@
                       "ranking"
                     ]
                   }
-                }
+                },
+                "additionalProperties": false
               },
               "params": {
                 "type": "object",
@@ -5350,7 +5449,8 @@
                   "^.*$": {}
                 }
               }
-            }
+            },
+            "additionalProperties": false
           },
           "source": {
             "type": "object",
@@ -5393,7 +5493,8 @@
               "title": {
                 "type": "string"
               }
-            }
+            },
+            "additionalProperties": false
           },
           "feedId": {
             "type": "string",
@@ -5403,7 +5504,8 @@
             "type": "string",
             "minLength": 1
           }
-        }
+        },
+        "additionalProperties": false
       }
     },
     {
@@ -5741,7 +5843,8 @@
                               }
                             ]
                           }
-                        }
+                        },
+                        "additionalProperties": false
                       },
                       "patch": {
                         "type": "object",
@@ -5796,7 +5899,8 @@
                                   "ranking"
                                 ]
                               }
-                            }
+                            },
+                            "additionalProperties": false
                           },
                           "params": {
                             "type": "object",
@@ -5804,7 +5908,8 @@
                               "^.*$": {}
                             }
                           }
-                        }
+                        },
+                        "additionalProperties": false
                       },
                       "source": {
                         "type": "object",
@@ -5847,7 +5952,8 @@
                           "title": {
                             "type": "string"
                           }
-                        }
+                        },
+                        "additionalProperties": false
                       },
                       "feedId": {
                         "type": "string",
@@ -5857,10 +5963,12 @@
                         "type": "string",
                         "minLength": 1
                       }
-                    }
+                    },
+                    "additionalProperties": false
                   }
                 }
-              }
+              },
+              "additionalProperties": false
             },
             "nextLayer": {
               "type": "object",
@@ -5935,7 +6043,8 @@
                             "minimum": 2,
                             "maximum": 12
                           }
-                        }
+                        },
+                        "additionalProperties": false
                       },
                       "liveWidgetId": {
                         "type": "string",
@@ -5976,7 +6085,8 @@
                               "title": {
                                 "type": "string"
                               }
-                            }
+                            },
+                            "additionalProperties": false
                           },
                           "params": {
                             "type": "object",
@@ -5984,18 +6094,22 @@
                               "^.*$": {}
                             }
                           }
-                        }
+                        },
+                        "additionalProperties": false
                       },
                       "insightId": {
                         "type": "string",
                         "minLength": 1
                       }
-                    }
+                    },
+                    "additionalProperties": false
                   }
                 }
-              }
+              },
+              "additionalProperties": false
             }
-          }
+          },
+          "additionalProperties": false
         }
       }
     },
@@ -6243,7 +6357,8 @@
                             }
                           ]
                         }
-                      }
+                      },
+                      "additionalProperties": false
                     },
                     "patch": {
                       "type": "object",
@@ -6298,7 +6413,8 @@
                                 "ranking"
                               ]
                             }
-                          }
+                          },
+                          "additionalProperties": false
                         },
                         "params": {
                           "type": "object",
@@ -6306,7 +6422,8 @@
                             "^.*$": {}
                           }
                         }
-                      }
+                      },
+                      "additionalProperties": false
                     },
                     "source": {
                       "type": "object",
@@ -6349,7 +6466,8 @@
                         "title": {
                           "type": "string"
                         }
-                      }
+                      },
+                      "additionalProperties": false
                     },
                     "feedId": {
                       "type": "string",
@@ -6359,10 +6477,12 @@
                       "type": "string",
                       "minLength": 1
                     }
-                  }
+                  },
+                  "additionalProperties": false
                 }
               }
-            }
+            },
+            "additionalProperties": false
           },
           "nextLayer": {
             "type": "object",
@@ -6437,7 +6557,8 @@
                           "minimum": 2,
                           "maximum": 12
                         }
-                      }
+                      },
+                      "additionalProperties": false
                     },
                     "liveWidgetId": {
                       "type": "string",
@@ -6478,7 +6599,8 @@
                             "title": {
                               "type": "string"
                             }
-                          }
+                          },
+                          "additionalProperties": false
                         },
                         "params": {
                           "type": "object",
@@ -6486,18 +6608,22 @@
                             "^.*$": {}
                           }
                         }
-                      }
+                      },
+                      "additionalProperties": false
                     },
                     "insightId": {
                       "type": "string",
                       "minLength": 1
                     }
-                  }
+                  },
+                  "additionalProperties": false
                 }
               }
-            }
+            },
+            "additionalProperties": false
           }
-        }
+        },
+        "additionalProperties": false
       }
     },
     {
@@ -6691,7 +6817,8 @@
                     }
                   ]
                 }
-              }
+              },
+              "additionalProperties": false
             },
             "patch": {
               "type": "object",
@@ -6746,7 +6873,8 @@
                         "ranking"
                       ]
                     }
-                  }
+                  },
+                  "additionalProperties": false
                 },
                 "params": {
                   "type": "object",
@@ -6754,7 +6882,8 @@
                     "^.*$": {}
                   }
                 }
-              }
+              },
+              "additionalProperties": false
             },
             "source": {
               "type": "object",
@@ -6797,7 +6926,8 @@
                 "title": {
                   "type": "string"
                 }
-              }
+              },
+              "additionalProperties": false
             },
             "feedId": {
               "type": "string",
@@ -6807,7 +6937,8 @@
               "type": "string",
               "minLength": 1
             }
-          }
+          },
+          "additionalProperties": false
         }
       }
     },
@@ -6993,7 +7124,8 @@
                     }
                   ]
                 }
-              }
+              },
+              "additionalProperties": false
             },
             "patch": {
               "type": "object",
@@ -7048,7 +7180,8 @@
                         "ranking"
                       ]
                     }
-                  }
+                  },
+                  "additionalProperties": false
                 },
                 "params": {
                   "type": "object",
@@ -7056,7 +7189,8 @@
                     "^.*$": {}
                   }
                 }
-              }
+              },
+              "additionalProperties": false
             },
             "source": {
               "type": "object",
@@ -7099,7 +7233,8 @@
                 "title": {
                   "type": "string"
                 }
-              }
+              },
+              "additionalProperties": false
             },
             "feedId": {
               "type": "string",
@@ -7109,7 +7244,8 @@
               "type": "string",
               "minLength": 1
             }
-          }
+          },
+          "additionalProperties": false
         }
       }
     },
@@ -7302,7 +7438,8 @@
                   }
                 ]
               }
-            }
+            },
+            "additionalProperties": false
           },
           "patch": {
             "type": "object",
@@ -7357,7 +7494,8 @@
                       "ranking"
                     ]
                   }
-                }
+                },
+                "additionalProperties": false
               },
               "params": {
                 "type": "object",
@@ -7365,7 +7503,8 @@
                   "^.*$": {}
                 }
               }
-            }
+            },
+            "additionalProperties": false
           },
           "source": {
             "type": "object",
@@ -7408,7 +7547,8 @@
               "title": {
                 "type": "string"
               }
-            }
+            },
+            "additionalProperties": false
           },
           "feedId": {
             "type": "string",
@@ -7418,7 +7558,8 @@
             "type": "string",
             "minLength": 1
           }
-        }
+        },
+        "additionalProperties": false
       }
     },
     {
@@ -7498,7 +7639,8 @@
                   "minimum": 2,
                   "maximum": 12
                 }
-              }
+              },
+              "additionalProperties": false
             },
             "liveWidgetId": {
               "type": "string",
@@ -7539,7 +7681,8 @@
                     "title": {
                       "type": "string"
                     }
-                  }
+                  },
+                  "additionalProperties": false
                 },
                 "params": {
                   "type": "object",
@@ -7547,7 +7690,8 @@
                     "^.*$": {}
                   }
                 }
-              }
+              },
+              "additionalProperties": false
             },
             "insightId": {
               "type": "string",
@@ -7557,7 +7701,8 @@
               "type": "string",
               "minLength": 1
             }
-          }
+          },
+          "additionalProperties": false
         }
       }
     },
@@ -7601,7 +7746,8 @@
               "type": "string",
               "minLength": 1
             }
-          }
+          },
+          "additionalProperties": false
         }
       }
     },
@@ -8245,7 +8391,6 @@
       "outputSchema": {
         "type": "object",
         "required": [
-          "definition",
           "snapshot",
           "checkedAt"
         ],
@@ -8312,7 +8457,7 @@
     {
       "name": "liveCard.readSnapshot",
       "kind": "query",
-      "description": "Read a LiveCard's current definition and compatible last successful snapshot, including when its Source is unavailable.",
+      "description": "Read cached LiveCard presentation without executing its Source. Definition is omitted while unresolved and null when unavailable.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -8329,7 +8474,6 @@
       "outputSchema": {
         "type": "object",
         "required": [
-          "definition",
           "snapshot",
           "checkedAt"
         ],

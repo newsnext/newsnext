@@ -111,7 +111,10 @@ func TestRadarReadsFreshPage(t *testing.T) {
 	engine := script.New(resources)
 	defer engine.Close()
 	feed := Object{"id": "example:feed", "metadata": Object{"url": "https://example.test/"}, "radar": []any{Object{"id": "page", "match": Object{"hosts": []string{"example.test"}}, "patch": Object{"metadata": Object{"title": Object{"select": "h1"}}}}}}
-	app := &Server{Config: Config{Options: Options{Root: t.TempDir()}}, ctx: context.Background(), engine: engine, catalog: &catalog{feeds: map[string]Object{"example:feed": feed}}}
+	app := &Server{Config: Config{Options: Options{Root: t.TempDir()}}, ctx: context.Background(), engine: engine, catalog: &catalog{
+		feeds:   map[string]Object{"example:feed": feed},
+		sources: map[string]*Source{"example": {ID: "example", Feeds: map[string]Object{"example:feed": feed}}},
+	}}
 	local, remote := net.Pipe()
 	serverPeer, client := newPeer(local), newPeer(remote)
 	defer serverPeer.Close()

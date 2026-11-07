@@ -23,6 +23,7 @@ export default antfu(
       "apps/daemon/**",
       "apps/extension/.wxt/**",
       "apps/landing/src/routeTree.gen.ts",
+      "packages/sdk/src/schemas/compiled/*.gen.ts",
       "public/**",
     ],
     rules: {

@@ -87,7 +87,7 @@ func (s *Server) radarScript(ctx context.Context, input Object) (json.RawMessage
 	return result.Value, scriptError(err)
 }
 func (s *Server) radarCount(input Object) (any, error) {
-	if !s.catalog.HasFeeds() {
+	if s.catalog.SourceCount() == 0 {
 		return Object{"count": 0}, nil
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, 5*time.Second)
@@ -107,7 +107,10 @@ func (s *Server) radar(ctx context.Context, input Object) (any, error) {
 		if message := text(subscription["message"]); message != "" {
 			return nil, invalid(message)
 		}
-		feed := s.catalog.Feeds()["rss:feed"]
+		feed, err := s.catalog.ResolveFeed(ctx, "rss:feed")
+		if err != nil {
+			return nil, err
+		}
 		if feed == nil {
 			return nil, fail("FEED_NOT_FOUND", "RSS Feed is unavailable")
 		}
@@ -115,7 +118,7 @@ func (s *Server) radar(ctx context.Context, input Object) (any, error) {
 		normalized, _, _ := strings.Cut(address, "#")
 		return []any{Object{"id": "rss:" + normalized, "ruleId": "rss-subscription", "kind": "rss", "feedId": "rss:feed", "feed": feed, "patch": Object{"params": Object{"url": normalized}, "metadata": Object{"url": address}}}}, nil
 	}
-	if !s.catalog.HasFeeds() {
+	if s.catalog.SourceCount() == 0 {
 		return []any{}, nil
 	}
 	context := Object{"url": input["url"], "title": input["title"]}
@@ -146,7 +149,11 @@ func (s *Server) importOPML(ctx context.Context, body string) (any, error) {
 	if len(body) > 16<<20 {
 		return nil, invalid("OPML exceeds size limit")
 	}
-	if s.catalog.Feeds()["rss:feed"] == nil {
+	feed, err := s.catalog.ResolveFeed(ctx, "rss:feed")
+	if err != nil {
+		return nil, err
+	}
+	if feed == nil {
 		return nil, fail("FEED_NOT_FOUND", "RSS Feed is unavailable")
 	}
 	decoder := xml.NewDecoder(strings.NewReader(body))

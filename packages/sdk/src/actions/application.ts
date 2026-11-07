@@ -1,6 +1,7 @@
 import type { ApplicationData, ApplicationNextLayerLiveWidget, ApplicationNowLayerLiveCard, Board, BoardDeleteInput, FeedDescriptor, FeedMetadata, LiveCard, LiveCardPatch, LiveWidget, LiveWidgetDataScope, LiveWidgetInstallSize, SourceDescriptor } from "../models/index.js"
 import Type from "typebox"
 import { CATEGORY_IDS, COLORS, MIN_WIDGET_WIDTH } from "../models/index.js"
+import { strictObject } from "../schemas/common.js"
 import { feedMetadataDefinition, feedTitleDefinition } from "../schemas/source-metadata.js"
 import { defineActionContract } from "./definition.js"
 import { BoardIdParam, CardIdParam, EmptyObject, FeedIdParam, Identifier, InsightIdParam, LiveWidgetIdParam, RecordValue, SourceIdParam, stringEnum, TargetBoardIdParam } from "./schema.js"
@@ -12,8 +13,8 @@ const BoardConfigurationParams = Type.Object({
   layer: Type.Optional(stringEnum(["now", "next"] as const)),
 }, { additionalProperties: false })
 
-const FeedMetadataResult = Type.Object(feedMetadataDefinition.properties)
-const LiveCardMetadataResult = Type.Object({
+const FeedMetadataSchema = Type.Unsafe<FeedMetadata>(strictObject(feedMetadataDefinition.properties))
+const LiveCardMetadataSchema = strictObject({
   title: Type.Optional(feedTitleDefinition),
   badge: Type.Optional(Type.String()),
   desc: Type.Optional(Type.String()),
@@ -21,19 +22,14 @@ const LiveCardMetadataResult = Type.Object({
   type: Type.Optional(stringEnum(["list", "ranking"] as const)),
 })
 
-const LiveCardPatchParams = Type.Unsafe<LiveCardPatch>(Type.Object({
-  metadata: Type.Optional(Type.Object(LiveCardMetadataResult.properties, { additionalProperties: false })),
+const LiveCardPatchSchema = Type.Unsafe<LiveCardPatch>(strictObject({
+  metadata: Type.Optional(LiveCardMetadataSchema),
   params: Type.Optional(RecordValue),
-}, { additionalProperties: false }))
-
-const FeedMetadataParams = Type.Unsafe<FeedMetadata>(Type.Object(
-  FeedMetadataResult.properties,
-  { additionalProperties: false },
-))
+}))
 
 const LiveCardCreationParams = Type.Object({
-  initialMetadata: Type.Optional(FeedMetadataParams),
-  patch: LiveCardPatchParams,
+  initialMetadata: Type.Optional(FeedMetadataSchema),
+  patch: LiveCardPatchSchema,
   feedId: FeedIdParam,
 }, { additionalProperties: false })
 
@@ -50,31 +46,24 @@ const WidgetInstallSizeParams = Type.Unsafe<LiveWidgetInstallSize>(Type.Object({
   width: Type.Optional(Type.Integer({ minimum: MIN_WIDGET_WIDTH, maximum: 12 })),
 }, { additionalProperties: false }))
 
-// Result schemas stay open so additive response fields remain forward-compatible.
-// Input schemas stay closed so typos fail fast for agent callers.
-const LiveCardPatchResult = Type.Object({
-  metadata: Type.Optional(LiveCardMetadataResult),
-  params: Type.Optional(RecordValue),
-})
-
-const SourceIdentityResult = Type.Object({
+const SourceIdentityResult = strictObject({
   category: Type.Optional(stringEnum(CATEGORY_IDS)),
   color: stringEnum(COLORS),
   icon: Type.Optional(Type.String()),
   title: Type.String(),
 })
 
-const LiveCardResult = Type.Unsafe<LiveCard>(Type.Object({
+const LiveCardResult = Type.Unsafe<LiveCard>(strictObject({
   cardId: Identifier,
   createdAt: Type.Number(),
-  initialMetadata: Type.Optional(FeedMetadataResult),
-  patch: LiveCardPatchResult,
+  initialMetadata: Type.Optional(FeedMetadataSchema),
+  patch: LiveCardPatchSchema,
   source: SourceIdentityResult,
   feedId: Identifier,
   historyScopeId: Identifier,
 }))
 
-const LiveWidgetMetadataResult = Type.Object({
+const LiveWidgetMetadataResult = strictObject({
   badge: Type.Optional(Type.String()),
   color: Type.Optional(stringEnum(COLORS)),
   desc: Type.Optional(Type.String()),
@@ -82,12 +71,12 @@ const LiveWidgetMetadataResult = Type.Object({
   title: Type.Optional(Type.String()),
 })
 
-const LiveWidgetPatchResult = Type.Object({
+const LiveWidgetPatchResult = strictObject({
   metadata: Type.Optional(LiveWidgetMetadataResult),
   params: Type.Optional(RecordValue),
 })
 
-const LiveWidgetLayoutResult = Type.Object({
+const LiveWidgetLayoutResult = strictObject({
   height: Type.Integer({ minimum: 1, maximum: 100 }),
   width: Type.Integer({ minimum: MIN_WIDGET_WIDTH, maximum: 12 }),
 })
@@ -100,49 +89,44 @@ const LiveWidgetFields = {
   insightId: Identifier,
 }
 
-const LiveWidgetResult = Type.Unsafe<LiveWidget>(Type.Object({ ...LiveWidgetFields }))
+const LiveWidgetResult = Type.Unsafe<LiveWidget>(strictObject(LiveWidgetFields))
 
-const BoardLiveWidgetResult = Type.Unsafe<ApplicationNextLayerLiveWidget>(Type.Object({
+const BoardLiveWidgetResult = Type.Unsafe<ApplicationNextLayerLiveWidget>(strictObject({
   ...LiveWidgetFields,
   boardId: Identifier,
 }))
 
-const BoardResult = Type.Unsafe<Board>(Type.Object({
+const BoardResult = Type.Unsafe<Board>(strictObject({
   color: stringEnum(COLORS),
   createdAt: Type.Number(),
   layer: stringEnum(["now", "next"] as const),
   id: Identifier,
   name: Identifier,
-  nowLayer: Type.Object({
+  nowLayer: strictObject({
     liveCards: Type.Array(LiveCardResult),
   }),
-  nextLayer: Type.Object({
+  nextLayer: strictObject({
     liveWidgets: Type.Array(LiveWidgetResult),
   }),
 }))
 
-const NowLayerLiveCardResult = Type.Unsafe<ApplicationNowLayerLiveCard>(Type.Object({
+const NowLayerLiveCardResult = Type.Unsafe<ApplicationNowLayerLiveCard>(strictObject({
   boardId: Identifier,
   cardId: Identifier,
   feedId: Identifier,
 }))
 
-const NextLayerLiveWidgetResult = Type.Unsafe<ApplicationNextLayerLiveWidget>(Type.Object({
-  ...LiveWidgetFields,
-  boardId: Identifier,
-}))
-
-const BoardCreatedResult = Type.Object({
+const BoardCreatedResult = strictObject({
   board: BoardResult,
   boardId: Identifier,
 })
 
-const LiveCardCreatedResult = Type.Object({
+const LiveCardCreatedResult = strictObject({
   cardId: Identifier,
   liveCard: LiveCardResult,
 })
 
-const LiveWidgetCreatedResult = Type.Object({
+const LiveWidgetCreatedResult = strictObject({
   liveWidget: BoardLiveWidgetResult,
   liveWidgetId: Identifier,
 })
@@ -224,7 +208,7 @@ const nextLayerSetManualOrderAction = defineActionContract({
     boardId: BoardIdParam,
     liveWidgetIds: IdentifierArray,
   }, { additionalProperties: false }),
-  result: Type.Array(NextLayerLiveWidgetResult),
+  result: Type.Array(BoardLiveWidgetResult),
 })
 
 const liveWidgetCreateAction = defineActionContract({
@@ -351,8 +335,8 @@ const liveCardCreateAction = defineActionContract({
   description: "Create a configured LiveCard in one Board. initialMetadata holds generated defaults; patch.metadata holds explicit user overrides. Returns the created LiveCard.",
   params: Type.Object({
     boardId: BoardIdParam,
-    initialMetadata: Type.Optional(FeedMetadataParams),
-    patch: LiveCardPatchParams,
+    initialMetadata: Type.Optional(FeedMetadataSchema),
+    patch: LiveCardPatchSchema,
     feedId: FeedIdParam,
   }, { additionalProperties: false }),
   result: LiveCardCreatedResult,
@@ -364,7 +348,7 @@ const liveCardConfigureAction = defineActionContract({
   description: "Merge configuration and presentation overrides into a LiveCard. Returns the updated LiveCard so callers can verify without a follow-up query.",
   params: Type.Object({
     cardId: CardIdParam,
-    patch: LiveCardPatchParams,
+    patch: LiveCardPatchSchema,
   }, { additionalProperties: false }),
   result: LiveCardResult,
 })

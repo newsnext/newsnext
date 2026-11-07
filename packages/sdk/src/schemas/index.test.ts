@@ -1,4 +1,6 @@
+import type { TSchema } from "typebox"
 import { readFile } from "node:fs/promises"
+import Value from "typebox/value"
 import { describe, expect, it } from "vitest"
 import {
 
@@ -7,10 +9,36 @@ import {
   insightManifestSchema,
   paramsSchema,
   pluginManifestSchema,
+  resolvedFeedLoaderSchema,
   sourceManifestSchema,
+  sourceSchema,
 } from "./index"
 
 describe("portable manifest schemas", () => {
+  it("keeps compiled validation consistent with schema diagnostics for callbacks and invalid values", () => {
+    const loader = { type: "custom", load: async () => ({ items: [] }) }
+    const source = { title: "Example", color: "slate", feeds: { feed: { loader } } }
+    const cases: [object, unknown][] = [
+      [sourceSchema, source],
+      [sourceSchema, { ...source, color: "unknown" }],
+      [sourceSchema, { ...source, feeds: { feed: { loader: { ...loader, load: "invalid" } } } }],
+      [sourceManifestSchema, source],
+      [resolvedFeedLoaderSchema, loader],
+      [resolvedFeedLoaderSchema, { ...loader, load: "invalid" }],
+      [resolvedFeedLoaderSchema, { type: "rss", url: "https://example.test", fields: {} }],
+      [paramsSchema, { limit: { type: "number", title: "Limit", default: Number.NaN } }],
+      [pluginManifestSchema, { name: "   " }],
+      [{ type: "string", minLength: 2 }, "ok"],
+      [{ type: "string", minLength: 2 }, ""],
+    ]
+    for (const [schema, value] of cases) {
+      const error = Value.Errors(schema as TSchema, value)[0]
+      expect(firstJsonSchemaIssue(schema, value)).toEqual(error === undefined
+        ? undefined
+        : { instancePath: error.instancePath, message: error.message })
+    }
+  })
+
   it("validates all four manifest kinds and parameter definitions", () => {
     expect(firstJsonSchemaIssue(pluginManifestSchema, { name: "Example" })).toBeUndefined()
     expect(firstJsonSchemaIssue(pluginManifestSchema, { name: " " })).toBeDefined()

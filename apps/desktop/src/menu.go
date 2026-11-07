@@ -18,7 +18,7 @@ func (a *desktopApp) openBrowser() {
 	}
 	if a.connection.Backend != "" {
 		address := a.connection.Backend
-		if a.connection.Frontend != "mygo://localhost/index.html" {
+		if browserURL(a.connection.Frontend) {
 			address = a.connection.Frontend
 		}
 		go mygo.Shell.OpenExternal(address)

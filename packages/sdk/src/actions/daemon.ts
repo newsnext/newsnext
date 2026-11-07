@@ -13,7 +13,7 @@ const FeedLoadResponseResult = Type.Unsafe<FeedLoadResponse>(Type.Object({
 }, { additionalProperties: false }))
 
 const LiveCardReadResultSchema = Type.Unsafe<LiveCardReadResult>(Type.Object({
-  definition: Type.Union([Type.Object({}, { additionalProperties: true }), Type.Null()]),
+  definition: Type.Optional(Type.Union([Type.Object({}, { additionalProperties: true }), Type.Null()])),
   snapshot: Type.Union([FeedLoadResponseResult, Type.Null()]),
   checkedAt: Type.Number(),
 }, { additionalProperties: false }))
@@ -153,7 +153,7 @@ const liveCardLoadAction = defineActionContract({
 const liveCardReadSnapshotAction = defineActionContract({
   name: "liveCard.readSnapshot",
   kind: "query",
-  description: "Read a LiveCard's current definition and compatible last successful snapshot, including when its Source is unavailable.",
+  description: "Read cached LiveCard presentation without executing its Source. Definition is omitted while unresolved and null when unavailable.",
   params: Type.Object({ cardId: Identifier }, { additionalProperties: false }),
   result: LiveCardReadResultSchema,
 })

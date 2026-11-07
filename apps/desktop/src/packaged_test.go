@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo"
 	"newsnext/desktop/src/internal/protocol"
 )
 
@@ -62,6 +64,13 @@ func TestPackagedBackendRecovery(t *testing.T) {
 	var previousProcess *backend
 	appMain(func() {
 		initial, previousProcess = a.connection, a.backend
+	})
+	page := httptest.NewRecorder()
+	mygo.FileServer(os.DirFS(filepath.Join(resources, "app", "daemon", "web"))).ServeHTTP(page, httptest.NewRequest(http.MethodGet, initial.Frontend, nil))
+	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), `id="root"`) {
+		t.Fatalf("packaged frontend %s must directly serve the application page, got HTTP %d with Location %q", initial.Frontend, page.Code, page.Header().Get("Location"))
+	}
+	appMain(func() {
 		_, restart := a.serverMenuItems()
 		restart.Click(nil, nil)
 	})

@@ -12,7 +12,7 @@
   },
   "include": [
     "src",
-    "scripts/generate-json-schemas.ts",
+    "scripts/generate-schemas.ts",
     "tsdown.config.ts",
     "scripts/verify-package.ts",
     "test"

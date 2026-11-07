@@ -61,7 +61,7 @@ func (a *desktopApp) showWindow() {
 		a.startBackend()
 		return
 	}
-	if a.connection.Backend == "" {
+	if a.connection.Frontend == "" {
 		return
 	}
 	mygo.App.Dock.Show()
@@ -130,7 +130,7 @@ func allowedNavigation(value, frontend string) bool {
 	if u.Scheme != base.Scheme || u.Host != base.Host {
 		return false
 	}
-	return u.Path == "" || u.Path == "/" || u.Path == "/index.html"
+	return u.Path == "" || u.Path == "/"
 }
 
 func (a *desktopApp) reveal() {

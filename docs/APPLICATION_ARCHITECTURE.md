@@ -37,6 +37,10 @@ requests, and shutdown closes connections before releasing the lease. Interrupte
 writes fail without automatic replay because their commit outcome may be unknown.
 
 The mygo Go desktop shell owns native menus, tray, windows and App-only settings.
+Foreground startup loads the hidden main page while the owned server initializes.
+Only the trusted main page may wait for that server's connection; the window is
+shown after the server is ready and its first screen has rendered. Background
+startup creates no main window.
 It supervises the native Go server over a bounded JSON-lines lifecycle channel.
 Parent pipe EOF cancels the server and drains its resources. The daemon remains independently runnable
 through repository development scripts. The Go Native Messaging host bridges
@@ -128,6 +132,16 @@ and plugin Sources. The adjacent `feeds.go` resolves them through the portable F
 Standalone Sources replace plugin Sources as a whole. Registry management and
 synchronized registry loading are temporarily disabled. Declarative and JavaScript
 Sources use the same resolver and output pipeline.
+
+Startup discovers Source entries without reading or executing their definitions.
+Feed reads and collection resolve only the requested Source, coalescing concurrent
+initialization per Source while allowing unrelated Sources to proceed independently.
+Full Feed/Source listings and global Radar matching resolve the complete catalog on
+demand. Loaded definitions retain dependency-based invalidation and precedence.
+Snapshot and summary reads remain script-free; a snapshot response omits `definition`
+while its Source is unresolved, uses `null` for an unavailable definition, and
+continues to return compatible retained content. Live loading resolves the Source
+before execution, validation and retention.
 
 `apps/daemon/internal/script` runs Source, SDK, Action and Insight scripts in fresh
 moejs VMs. The Go host supplies filesystem, HTTP, XML, text decoding and crypto

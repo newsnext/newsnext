@@ -55,6 +55,28 @@ afterEach(() => {
 })
 
 describe("liveCard result lifecycle", () => {
+  it("shows a retained snapshot and loads an unresolved Source instead of treating it as missing", async () => {
+    const cache = client()
+    const refresh = deferred<LiveCardReadResult>()
+    const unresolved: LiveCardReadResult = { snapshot: response(100), checkedAt: 100 }
+    mocks.readSnapshot.mockResolvedValue(unresolved)
+    mocks.load.mockReturnValue(refresh.promise)
+    const pending = cache.fetchQuery(getFeedQueryOptions({ cardId: "card" }, cache))
+    await vi.waitFor(() => expect(mocks.load).toHaveBeenCalledOnce())
+    expect(cache.getQueryData(["card", "card"])).toEqual(unresolved)
+    expect(isLiveCardDefinitionMissing(unresolved)).toBe(false)
+    refresh.resolve(readResult(200))
+    expect(await pending).toEqual(readResult(200))
+  })
+
+  it("starts the first load for an unresolved Source without a saved snapshot", async () => {
+    const cache = client()
+    mocks.readSnapshot.mockResolvedValue({ snapshot: null, checkedAt: 100 })
+    mocks.load.mockResolvedValue(readResult(200))
+    expect(await cache.fetchQuery(getFeedQueryOptions({ cardId: "card" }, cache))).toEqual(readResult(200))
+    expect(mocks.load).toHaveBeenCalledOnce()
+  })
+
   it("displays the snapshot while refreshing and retains it after a refresh failure", async () => {
     const cache = client()
     const refresh = deferred<LiveCardReadResult>()

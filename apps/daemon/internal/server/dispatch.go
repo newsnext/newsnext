@@ -407,14 +407,27 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 		}
 		return widgetValue(boardID, widgetID, data.LiveWidgets[widgetID]), nil
 	case "feed.list":
+		if err := s.catalog.ResolveAll(ctx); err != nil {
+			return nil, err
+		}
 		return sortedFeeds(s.catalog.Feeds()), nil
 	case "feed.get":
-		feed := s.catalog.Feeds()[text(input["feedId"])]
+		feed, err := s.catalog.ResolveFeed(ctx, text(input["feedId"]))
+		if err != nil {
+			return nil, err
+		}
 		if feed == nil {
 			return nil, fail("FEED_NOT_FOUND", "Feed is unavailable")
 		}
 		return feed, nil
 	case "source.list", "source.get":
+		if name == "source.get" {
+			if _, err := s.catalog.Resolve(ctx, text(input["sourceId"])); err != nil {
+				return nil, err
+			}
+		} else if err := s.catalog.ResolveAll(ctx); err != nil {
+			return nil, err
+		}
 		sources := map[string]Object{}
 		order := []string{}
 		for _, feed := range sortedFeeds(s.catalog.Feeds()) {
@@ -466,6 +479,17 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 	}
 	if descriptor.Kind != "mutation" {
 		return nil, fail("ACTION_NOT_AVAILABLE", "Action is unavailable")
+	}
+	if name == "liveCard.create" {
+		if _, err := s.catalog.ResolveFeed(ctx, text(input["feedId"])); err != nil {
+			return nil, err
+		}
+	} else if name == "board.create" {
+		for _, value := range array(input["liveCards"]) {
+			if _, err := s.catalog.ResolveFeed(ctx, text(object(value)["feedId"])); err != nil {
+				return nil, err
+			}
+		}
 	}
 	return s.workspace.Mutate(func(state *workspaceFile) (any, error) {
 		result, err := mutateData(&state.Data, name, input, s.catalog.Feeds())

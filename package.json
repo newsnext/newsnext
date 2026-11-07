@@ -63,7 +63,9 @@
     "dev:landing": "bun run --cwd apps/landing dev",
     "build:landing": "bun run --cwd apps/landing build",
     "build:app": "bun run build:sdk && bun run build:web && bun run build:daemon && bun run build:cli && bun run build:extension",
-    "verify": "bun run assets:check && bun run lint && bun run typecheck && bun run test",
+    "verify": "bun run assets:check && bun run schemas:check && bun run lint && bun run typecheck && bun run test",
+    "schemas:generate": "bun run --cwd packages/sdk schemas:generate",
+    "schemas:check": "bun run --cwd packages/sdk schemas:check",
     "assets:generate": "bun scripts/brand-assets.ts",
     "assets:check": "bun scripts/brand-assets.ts --check",
     "build:desktop:release": "bun run --cwd apps/desktop build:release"

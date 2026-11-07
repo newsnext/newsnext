@@ -152,17 +152,17 @@ func TestRejectsOversizedControlFrame(t *testing.T) {
 }
 
 func TestNavigationBoundary(t *testing.T) {
-	for _, value := range []string{"mygo://localhost/", "mygo://localhost/index.html#/board/main"} {
-		if !allowedNavigation(value, "mygo://localhost/index.html") {
+	for _, value := range []string{"mygo://localhost/", "mygo://localhost/#/board/main"} {
+		if !allowedNavigation(value, "mygo://localhost/") {
 			t.Errorf("app page blocked: %s", value)
 		}
 	}
-	for _, value := range []string{"https://example.com", "mygo://other/index.html", "mygo://localhost/insights/user/index.html", "file:///tmp/index.html", "mygo://user@localhost/index.html"} {
-		if allowedNavigation(value, "mygo://localhost/index.html") {
+	for _, value := range []string{"https://example.com", "mygo://localhost/index.html", "mygo://other/", "mygo://localhost/insights/user/index.html", "file:///tmp/index.html", "mygo://user@localhost/"} {
+		if allowedNavigation(value, "mygo://localhost/") {
 			t.Errorf("untrusted page allowed: %s", value)
 		}
 	}
-	if !allowedNavigation("http://127.0.0.1:3012/index.html#/board/main", "http://127.0.0.1:3012/") {
+	if !allowedNavigation("http://127.0.0.1:3012/#/board/main", "http://127.0.0.1:3012/") {
 		t.Fatal("Vite app route blocked")
 	}
 	if allowedNavigation("http://127.0.0.1:3013/", "http://127.0.0.1:3012/") {

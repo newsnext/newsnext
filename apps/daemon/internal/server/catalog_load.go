@@ -1,0 +1,166 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"newsnext/server/internal/script"
+)
+
+// Resolve executes only the requested Source. Unrelated entries never hold its lock.
+func (c *catalog) Resolve(ctx context.Context, id string) (*Source, error) {
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		source := c.Source(id)
+		if source == nil {
+			return nil, nil
+		}
+		if source.Feeds != nil && unchanged(source.Dependencies) {
+			if len(source.Feeds) == 0 {
+				return nil, nil
+			}
+			return source, nil
+		}
+		resolved, err := c.resolve(ctx, source)
+		if err != nil {
+			return nil, err
+		}
+		if resolved == nil {
+			continue // Discovery or another request replaced this entry.
+		}
+		if len(resolved.Feeds) == 0 {
+			return nil, nil
+		}
+		return resolved, nil
+	}
+}
+
+func (c *catalog) resolve(ctx context.Context, source *Source) (*Source, error) {
+	select {
+	case source.loading <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	defer func() { <-source.loading }()
+	if c.Source(source.ID) != source {
+		return nil, nil
+	}
+	next, err := c.loadSource(ctx, source)
+	if err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	if c.sources[source.ID] != source || ctx.Err() != nil {
+		c.mu.Unlock()
+		return nil, ctx.Err()
+	}
+	changed := map[string]bool{}
+	for id := range source.Feeds {
+		delete(c.feeds, id)
+		changed[id] = true
+	}
+	for id, feed := range next.Feeds {
+		c.feeds[id] = feed
+		changed[id] = true
+	}
+	c.sources[source.ID] = next
+	c.radarRevision++
+	c.mu.Unlock()
+	// First-use resolution is not a configuration change. Readers already receive
+	// the resolved descriptors, and collection must not restart on every cache fill.
+	if source.Feeds != nil {
+		ids := []string{}
+		for id := range changed {
+			ids = append(ids, id)
+		}
+		sort.Strings(ids)
+		c.events.publish(Event{Name: "source.catalogChanged", Payload: Object{"feedIds": ids}})
+	}
+	select {
+	case c.dependenciesChanged <- struct{}{}:
+	default:
+	}
+	return next, nil
+}
+
+func (c *catalog) ResolveFeed(ctx context.Context, id string) (Object, error) {
+	sourceID, _, _ := strings.Cut(id, ":")
+	source, err := c.Resolve(ctx, sourceID)
+	if err != nil || source == nil {
+		return nil, err
+	}
+	return clone(source.Feeds[id]), nil
+}
+
+func (c *catalog) ResolveAll(ctx context.Context) error {
+	c.mu.RLock()
+	ids := []string{}
+	for id := range c.sources {
+		ids = append(ids, id)
+	}
+	c.mu.RUnlock()
+	sort.Strings(ids)
+	for _, id := range ids {
+		if _, err := c.Resolve(ctx, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c *catalog) loadSource(ctx context.Context, previous *Source) (*Source, error) {
+	source := &Source{ID: previous.ID, Paths: previous.Paths, loading: previous.loading, Feeds: map[string]Object{}, Dependencies: map[string]string{}}
+	for path := range previous.Dependencies {
+		source.Dependencies[path] = fileHash(path)
+	}
+	for _, path := range source.Paths {
+		source.Dependencies[path] = fileHash(path)
+	}
+	for _, path := range source.Paths {
+		input := Object{"sourceId": source.ID, "entry": path}
+		var definition json.RawMessage
+		var err error
+		if filepath.Ext(path) == ".json" {
+			definition, err = readBounded(path, 16*1024*1024)
+			delete(input, "entry")
+			input["source"] = definition
+		}
+		var output script.Result
+		if err == nil {
+			execution, cancel := context.WithTimeout(ctx, 15*time.Second)
+			output, err = c.engine.Run(execution, "catalog", input, filepath.Dir(path), script.Host{}, nil, parseXML)
+			cancel()
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		var descriptors []Object
+		if err == nil {
+			err = json.Unmarshal(output.Value, &descriptors)
+		}
+		if err != nil {
+			c.logs.write("warn", "newsnext::sources", fmt.Sprintf("Skipping Source %s (%s): %v", source.ID, path, err))
+			continue
+		}
+		source.Entry, source.Definition = path, definition
+		if definition != nil {
+			source.Entry = ""
+		}
+		for _, feed := range descriptors {
+			source.Feeds[text(feed["id"])] = feed
+		}
+		for path, hash := range output.Dependencies {
+			source.Dependencies[path] = hash
+		}
+		break
+	}
+	source.Revision = fingerprint("source-module", source.Dependencies)
+	return source, nil
+}

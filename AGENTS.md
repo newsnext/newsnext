@@ -102,9 +102,17 @@ Read the relevant guide before changing its area:
 - Sources/Feeds live in runtime configuration's `sources/`, not app packages.
   Registry management/loading is disabled. Preserve Source/Feed IDs and
   `historyScopeId`; cards do not own browser connections.
+- Discover Sources at startup and resolve definitions on demand, with one shared
+  initialization per Source. Snapshot/summary reads must never enter a VM; omitted
+  snapshot `definition` means unresolved, while `null` means unavailable. Full
+  catalog listing and global Radar matching may resolve every Source explicitly.
 - Generate contracts with `bun run --cwd apps/cli generate`,
   `bun apps/daemon/scripts/generate-contracts.ts`, and
   `bun apps/daemon/scripts/generate-state-fixtures.ts`; do not hand-edit outputs.
+- SDK schema definitions and the validator registry live in `packages/sdk/src/schemas/definitions.ts`
+  and its domain modules. After changing them, run `bun run schemas:generate` to update
+  authoring JSON schemas, compiled validators and their lookup together. Keep generated
+  files checked in; SDK builds and `verify` check their freshness.
 - Brand originals live in `packages/ui/src/assets/brand`. After changing originals
   or the shared palette, regenerate and include Web/extension/native icon outputs.
 

@@ -31,7 +31,8 @@ export interface LiveCardPatch {
 
 /** Current execution availability and the last compatible successful result are independent. */
 export interface LiveCardReadResult {
-  definition: FeedDescriptor | null
+  /** Omitted until its Source resolves; null means the definition is unavailable. */
+  definition?: FeedDescriptor | null
   snapshot: FeedLoadResponse | null
   checkedAt: number
 }

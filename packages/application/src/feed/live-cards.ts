@@ -40,7 +40,7 @@ export function createLiveCardSummary(
   { definition, snapshot, checkedAt }: Omit<LiveCardReadResult, "snapshot"> & { snapshot: LiveCardSnapshotMetadata | null },
 ): LiveCardSummary {
   const feed = definition ?? snapshot?.result.feed ?? null
-  const summary = { cardId: card.cardId, definitionAvailable: definition !== null, feed, checkedAt, loadedAt: snapshot?.loadedAt ?? null }
+  const summary = { cardId: card.cardId, definitionAvailable: definition != null, feed, checkedAt, loadedAt: snapshot?.loadedAt ?? null }
   if (!feed) return summary
   const { feedMetadata } = resolveLiveCardMetadata({
     defaults: snapshot?.result.feed.metadata ?? resolveFeedMetadata(feed, card.patch.params),

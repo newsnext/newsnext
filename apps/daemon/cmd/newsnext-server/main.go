@@ -136,7 +136,8 @@ func desktopHost(ctx context.Context, cancel context.CancelFunc, options server.
 		return err
 	}
 	options.DesktopToken = base64.RawURLEncoding.EncodeToString(credential)
-	frontend := "mygo://localhost/index.html"
+	// FileServer redirects /index.html; custom-scheme WebViews need the directory URL.
+	frontend := "mygo://localhost/"
 	if options.FrontendOrigin != "" {
 		frontend = options.FrontendOrigin
 	}

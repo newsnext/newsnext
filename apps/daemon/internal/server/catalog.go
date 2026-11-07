@@ -10,10 +10,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
-	"time"
 
 	"newsnext/server/internal/script"
 )
@@ -21,10 +21,12 @@ import (
 var identifier = regexp.MustCompile(`^[\w-]+$`)
 
 type Source struct {
-	ID, Entry, Path, Revision, SecretID string
-	Definition                          json.RawMessage
-	Feeds                               map[string]Object
-	Dependencies                        map[string]string
+	ID, Entry, Revision, SecretID string
+	Definition                    json.RawMessage
+	Feeds                         map[string]Object
+	Dependencies                  map[string]string
+	Paths                         []string
+	loading                       chan struct{}
 }
 type Plugin struct {
 	ID        string   `json:"id"`
@@ -45,16 +47,17 @@ type localAction struct {
 	Directory    string `json:"-"`
 }
 type catalog struct {
-	mu            sync.RWMutex
-	refreshMu     sync.Mutex
-	config        Config
-	engine        *script.Engine
-	logs          *logger
-	sources       map[string]*Source
-	feeds         map[string]Object
-	radarRevision uint64
-	plugins       []Plugin
-	events        *eventBus
+	mu                  sync.RWMutex
+	refreshMu           sync.Mutex
+	config              Config
+	engine              *script.Engine
+	logs                *logger
+	sources             map[string]*Source
+	feeds               map[string]Object
+	radarRevision       uint64
+	plugins             []Plugin
+	events              *eventBus
+	dependenciesChanged chan<- struct{}
 }
 
 func readJSON(path string) (Object, error) {
@@ -149,7 +152,7 @@ func (c *catalog) Refresh(ctx context.Context) error {
 	c.refreshMu.Lock()
 	defer c.refreshMu.Unlock()
 	plugins := []Plugin{}
-	sources := map[string]*Source{}
+	paths := map[string][]string{}
 	for _, id := range directories(c.config.Plugins) {
 		directory := filepath.Join(c.config.Plugins, id)
 		manifest, err := readJSON(filepath.Join(directory, "plugin.json"))
@@ -163,24 +166,42 @@ func (c *catalog) Refresh(ctx context.Context) error {
 		plugin := Plugin{ID: id, Name: text(manifest["name"]), Directory: directory, Actions: directories(filepath.Join(directory, "actions")), Insights: directories(filepath.Join(directory, "insights")), Sources: []string{}}
 		for _, source := range c.scanSources(ctx, filepath.Join(directory, "sources")) {
 			plugin.Sources = append(plugin.Sources, source.ID)
-			if sources[source.ID] == nil {
-				sources[source.ID] = source
-			}
+			paths[source.ID] = append(paths[source.ID], source.Path)
 		}
 		plugins = append(plugins, plugin)
 	}
 	for _, source := range c.scanSources(ctx, c.config.Sources) {
-		sources[source.ID] = source
+		paths[source.ID] = append([]string{source.Path}, paths[source.ID]...)
 	}
-	feeds := map[string]Object{}
-	for _, source := range sources {
-		for id, feed := range source.Feeds {
-			feeds[id] = feed
+	sources := map[string]*Source{}
+	for id, entries := range paths {
+		previous := c.Source(id)
+		if previous != nil && slices.Equal(previous.Paths, entries) {
+			if previous.Feeds == nil || unchanged(previous.Dependencies) {
+				sources[id] = previous
+				continue
+			}
+			loaded, err := c.loadSource(ctx, previous)
+			if err != nil {
+				return err
+			}
+			sources[id] = loaded
+		} else {
+			sources[id] = &Source{ID: id, Paths: entries, loading: make(chan struct{}, 1)}
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	c.mu.Lock()
 	for id, next := range sources {
-		if current := c.sources[id]; current != nil && current.Revision == next.Revision {
+		current := c.sources[id]
+		// A request may have resolved an entry while discovery was in progress.
+		if current != nil && next.Feeds == nil && slices.Equal(current.Paths, next.Paths) {
+			sources[id] = current
+			continue
+		}
+		if current != nil && current != next && current.Revision == next.Revision && next.Feeds != nil {
 			copy := *next
 			copy.Dependencies = clone(next.Dependencies)
 			for path, hash := range current.Dependencies {
@@ -189,6 +210,18 @@ func (c *catalog) Refresh(ctx context.Context) error {
 				}
 			}
 			sources[id] = &copy
+		}
+	}
+	feeds := map[string]Object{}
+	for _, source := range sources {
+		for id, feed := range source.Feeds {
+			feeds[id] = feed
+		}
+	}
+	indexed := len(c.sources) != len(sources)
+	for id, source := range sources {
+		if previous := c.sources[id]; previous == nil || !slices.Equal(previous.Paths, source.Paths) {
+			indexed = true
 		}
 	}
 	changed := []string{}
@@ -205,20 +238,26 @@ func (c *catalog) Refresh(ctx context.Context) error {
 		}
 	}
 	c.sources, c.feeds, c.plugins = sources, feeds, plugins
-	if len(changed) > 0 {
+	if indexed || len(changed) > 0 {
 		c.radarRevision++
 	}
 	c.mu.Unlock()
-	if len(changed) > 0 {
+	if indexed || len(changed) > 0 {
 		sort.Strings(changed)
 		c.events.publish(Event{Name: "source.catalogChanged", Payload: Object{"feedIds": changed}})
 	}
 	return nil
 }
-func (c *catalog) scanSources(ctx context.Context, root string) []*Source {
+
+type sourceEntry struct{ ID, Path string }
+
+func (c *catalog) scanSources(ctx context.Context, root string) []sourceEntry {
 	entries, _ := os.ReadDir(root)
-	result := []*Source{}
+	result := []sourceEntry{}
 	for _, entry := range entries {
+		if ctx.Err() != nil {
+			break
+		}
 		path := filepath.Join(root, entry.Name())
 		name := strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name()))
 		if entry.IsDir() {
@@ -239,69 +278,9 @@ func (c *catalog) scanSources(ctx context.Context, root string) []*Source {
 		if extension != ".json" && extension != ".js" && extension != ".mjs" && extension != ".ts" {
 			continue
 		}
-		c.mu.RLock()
-		previous := c.sources[name]
-		c.mu.RUnlock()
-		valid := previous != nil && previous.Path == path
-		for file, hash := range func() map[string]string {
-			if previous == nil {
-				return nil
-			}
-			return previous.Dependencies
-		}() {
-			if fileHash(file) != hash {
-				valid = false
-				break
-			}
-		}
-		if valid {
-			result = append(result, previous)
-			continue
-		}
-		source := &Source{ID: name, Entry: path, Path: path, Feeds: map[string]Object{}, Dependencies: map[string]string{path: fileHash(path)}}
-		if previous != nil && previous.Path == path {
-			for file := range previous.Dependencies {
-				source.Dependencies[file] = fileHash(file)
-			}
-		}
-		input := Object{"sourceId": name}
-		if extension == ".json" {
-			b, err := readBounded(path, 16*1024*1024)
-			if err != nil {
-				continue
-			}
-			source.Definition = b
-			input["source"] = json.RawMessage(b)
-			source.Entry = ""
-		} else {
-			input["entry"] = path
-		}
-		execution, cancel := context.WithTimeout(ctx, 15*time.Second)
-		output, err := c.engine.Run(execution, "catalog", input, filepath.Dir(path), script.Host{}, nil, parseXML)
-		cancel()
-		if err != nil {
-			c.logs.write("warn", "newsnext::sources", fmt.Sprintf("Skipping Source %s: %v", name, err))
-			continue
-		}
-		var descriptors []Object
-		if json.Unmarshal(output.Value, &descriptors) != nil {
-			continue
-		}
-		for _, feed := range descriptors {
-			source.Feeds[text(feed["id"])] = feed
-		}
-		for path, hash := range output.Dependencies {
-			source.Dependencies[path] = hash
-		}
-		source.Revision = fingerprint("source-module", source.Dependencies)
-		result = append(result, source)
+		result = append(result, sourceEntry{ID: name, Path: path})
 	}
 	return result
-}
-func (c *catalog) HasFeeds() bool {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	return len(c.feeds) > 0
 }
 func (c *catalog) RadarRevision() uint64 {
 	c.mu.RLock()
@@ -373,8 +352,12 @@ func (c *catalog) RecordDependencies(id, revision string, dependencies map[strin
 	return changed
 }
 
-func (c *catalog) Feed(id string) Object {
+// ReadFeed distinguishes an unresolved Source from a conclusively missing Feed.
+func (c *catalog) ReadFeed(id string) (definition Object, pending bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	return clone(c.feeds[id])
+	definition = clone(c.feeds[id])
+	sourceID, _, _ := strings.Cut(id, ":")
+	source := c.sources[sourceID]
+	return definition, definition == nil && source != nil && source.Feeds == nil
 }

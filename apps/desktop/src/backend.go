@@ -162,6 +162,9 @@ func (b *backend) send(message protocol.Message) error {
 }
 
 func (b *backend) call(ctx context.Context, message protocol.Message) (protocol.Message, error) {
+	if err := ctx.Err(); err != nil {
+		return protocol.Message{}, err
+	}
 	select {
 	case <-b.done:
 		return protocol.Message{}, errors.New("Server backend disconnected")

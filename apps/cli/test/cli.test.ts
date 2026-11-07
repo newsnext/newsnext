@@ -295,6 +295,7 @@ it("streams JSON Lines only when log follow is requested and detaches on cancell
       await new Promise(resolve => setTimeout(resolve, 200))
       await write(join(root, "sources/invalid.json"), { title: "Invalid" })
       await rpcCall(endpoint, "catalog.reload")
+      await expect(rpcCall(endpoint, "actions.execute", { name: "source.get", input: { sourceId: "invalid" } })).rejects.toThrow("Source is unavailable")
       await eventually(() => stdout.endsWith("\n"))
       const lines = stdout.trim().split("\n")
       expect(lines.length).toBeGreaterThan(0)

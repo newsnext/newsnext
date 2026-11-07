@@ -296,7 +296,9 @@ func (c *collector) tick() {
 		cards := groups[key]
 		sort.Slice(cards, func(a, b int) bool { return c.probes[cards[a].ID] < c.probes[cards[b].ID] })
 		for _, card := range cards {
-			if c.app.catalog.Feeds()[card.Card.FeedID] == nil {
+			sourceID, _, _ := strings.Cut(card.Card.FeedID, ":")
+			source := c.app.catalog.Source(sourceID)
+			if source == nil || (source.Feeds != nil && source.Feeds[card.Card.FeedID] == nil) {
 				continue
 			}
 			c.probes[card.ID] = now()

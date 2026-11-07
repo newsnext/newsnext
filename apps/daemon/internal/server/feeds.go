@@ -23,14 +23,14 @@ func (s *Server) loadFeed(ctx context.Context, feedID string, requested Object, 
 	if !ok {
 		return Load{}, invalid("Invalid Feed ID")
 	}
-	source := s.catalog.Source(sourceID)
-	if source != nil && !unchanged(source.Dependencies) {
-		if err := s.catalog.Refresh(ctx); err != nil {
-			return Load{}, err
-		}
-		source = s.catalog.Source(sourceID)
+	source, err := s.catalog.Resolve(ctx, sourceID)
+	if err != nil {
+		return Load{}, err
 	}
-	feed := s.catalog.Feed(feedID)
+	var feed Object
+	if source != nil {
+		feed = source.Feeds[feedID]
+	}
 	if source == nil || feed == nil {
 		return Load{}, fail("FEED_NOT_FOUND", "Feed is unavailable")
 	}
@@ -116,6 +116,9 @@ func (s *Server) loadFeed(ctx context.Context, feedID string, requested Object, 
 	}
 }
 func (s *Server) executeFeed(ctx context.Context, source *Source, key string, params Object, lease *BrowserLease, traces *[]Object) (Load, error) {
+	if source == nil {
+		return Load{}, fail("FEED_NOT_FOUND", "Feed is unavailable")
+	}
 	feedID := source.ID + ":" + key
 	feed := source.Feeds[feedID]
 	if feed == nil {
@@ -346,10 +349,10 @@ func (s *Server) readCard(ctx context.Context, cardID string) (Object, error) {
 	if !ok {
 		return nil, fail("LIVE_CARD_FAILED", "LiveCard is unavailable")
 	}
-	definition := s.catalog.Feed(card.FeedID)
-	state := Object{"definition": definition, "snapshot": nil, "checkedAt": now()}
-	if definition == nil {
-		state["definition"] = nil
+	definition, pending := s.catalog.ReadFeed(card.FeedID)
+	state := Object{"snapshot": nil, "checkedAt": now()}
+	if !pending {
+		state["definition"] = definition
 	}
 	entries, err := s.database.GetCache(ctx, "app-card", []string{cardID}, false)
 	if err != nil {
@@ -386,18 +389,22 @@ func (s *Server) loadCard(ctx context.Context, cardID string, retain bool) (Obje
 	if !ok {
 		return nil, fail("LIVE_CARD_FAILED", "LiveCard is unavailable")
 	}
-	if s.catalog.Feed(card.FeedID) == nil {
+	sourceID, _, _ := strings.Cut(card.FeedID, ":")
+	source, err := s.catalog.Resolve(ctx, sourceID)
+	if err != nil {
+		return nil, err
+	}
+	if source == nil || source.Feeds[card.FeedID] == nil {
 		return s.readCard(ctx, cardID)
 	}
-	sourceID, _, _ := strings.Cut(card.FeedID, ":")
-	revision := s.catalog.Source(sourceID).Revision
+	revision := source.Revision
 	lease := s.browsers.Capture()
 	load, err := s.loadFeed(ctx, card.FeedID, object(card.Patch["params"]), "", lease)
 	if err != nil {
 		return nil, err
 	}
 	current, ok := s.workspace.Read().Data.LiveCards[cardID]
-	source := s.catalog.Source(sourceID)
+	source = s.catalog.Source(sourceID)
 	if !ok || current.HistoryScopeID != card.HistoryScopeID || current.FeedID != card.FeedID || current.CreatedAt != card.CreatedAt || canonical(object(current.Patch["params"])) != canonical(object(card.Patch["params"])) || source == nil || source.Revision != revision {
 		return nil, fail("ABORTED", "The LiveCard or Feed changed while loading")
 	}
@@ -421,7 +428,7 @@ func (s *Server) loadCard(ctx context.Context, cardID string, retain bool) (Obje
 			}
 		}
 	}
-	state := Object{"definition": s.catalog.Feed(card.FeedID), "snapshot": load, "checkedAt": now()}
+	state := Object{"definition": clone(source.Feeds[card.FeedID]), "snapshot": load, "checkedAt": now()}
 	if err := s.browsers.PublishCurrent(lease, Event{Name: "liveCard.changed", Payload: Object{"cardId": cardID, "state": state}}); err != nil {
 		return nil, err
 	}
@@ -474,7 +481,11 @@ func (s *Server) developerRun(ctx context.Context, input Object) (any, error) {
 		if !ok {
 			return nil, invalid("Invalid Feed ID")
 		}
-		source = s.catalog.Source(sourceID)
+		var err error
+		source, err = s.catalog.Resolve(ctx, sourceID)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if source == nil {
 		return nil, fail("SOURCE_NOT_FOUND", "Source is unavailable")

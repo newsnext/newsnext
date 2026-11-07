@@ -4,6 +4,7 @@ import assert from "node:assert/strict"
 import { mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import process from "node:process"
+import { rpcCall } from "@newsnext/daemon/dev/ipc-client"
 
 async function deadline<T>(promise: Promise<T>, milliseconds: number, message: () => string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -100,7 +101,7 @@ export function verificationHost(resources: string, root: string) {
   }
 }
 
-export async function verifyStartupShutdown(resources: string, root: string): Promise<void> {
+export async function verifySourceShutdown(resources: string, root: string): Promise<void> {
   const started = join(root, "sources/starting")
   const resume = join(root, "sources/resume")
   await mkdir(join(root, "sources"), { recursive: true })
@@ -111,8 +112,9 @@ export async function verifyStartupShutdown(resources: string, root: string): Pr
     export default { title: "Slow", color: "slate", feeds: { feed: { loader: { type: "rss", url: "https://example.com/feed" } } } };
   `)
   const host = verificationHost(resources, root)
-  const ready = host.ready().then(() => true, () => false)
   try {
+    const connection = await host.ready()
+    const requested = rpcCall(connection.endpoint, "actions.execute", { name: "feed.get", input: { feedId: "slow:feed" } }, 20000).then(() => true, () => false)
     const deadline = Date.now() + 15000
     while (!await Bun.file(started).exists()) {
       assert.ok(Date.now() < deadline && host.child.exitCode === null, "The Source must begin initialization")
@@ -123,6 +125,7 @@ export async function verifyStartupShutdown(resources: string, root: string): Pr
       lease.run("PRAGMA busy_timeout = 0")
       assert.throws(() => lease.run("BEGIN EXCLUSIVE"), { code: "SQLITE_BUSY" })
       await host.call("quit")
+      assert.equal(await requested, false, "Interrupted Source initialization must not return a descriptor")
       lease.run("BEGIN EXCLUSIVE")
     } finally {
       lease.close()
@@ -131,7 +134,6 @@ export async function verifyStartupShutdown(resources: string, root: string): Pr
     await writeFile(resume, "resume")
     await host.close(true)
   }
-  assert.equal(await ready, false, "An interrupted startup must not report ready")
   assert.equal(host.child.exitCode, 0)
-  console.log("Startup shutdown cancels initialization before releasing ownership")
+  console.log("Shutdown cancels on-demand Source initialization before releasing ownership")
 }

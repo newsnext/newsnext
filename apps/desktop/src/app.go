@@ -95,7 +95,19 @@ func (a *desktopApp) control(b *backend, message protocol.Message) {
 				response.Error = err.Error()
 			}
 		}
-		_ = b.send(response)
+		if b.send(response) != nil {
+			return
+		}
+		if response.Owned && response.Error == "" {
+			appMain(func() {
+				if a.backend != b || a.quitting || !a.requested || a.pendingRssRoute != "" || a.window != nil {
+					return
+				}
+				// The owned child can initialize while the hidden WebView loads.
+				a.connection = *message.Connection
+				a.showWindow()
+			})
+		}
 		return
 	}
 	appMain(func() {

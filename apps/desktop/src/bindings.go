@@ -22,11 +22,15 @@ type Connection struct {
 func (d *Desktop) Connect(ctx context.Context, document string) (Connection, error) {
 	trusted := false
 	var b *backend
+	var ready <-chan struct{}
 	mygo.RunOnMain(func() {
 		page := mygo.CallerPage(ctx)
 		trusted = page != nil && d.app.window != nil && page == d.app.window.Page()
-		if d.app.backendState == "ready" {
+		if d.app.backendState == "ready" || d.app.backendBusy() {
 			b = d.app.backend
+		}
+		if d.app.backendBusy() {
+			ready = d.app.ready
 		}
 	})
 	if !trusted {
@@ -34,6 +38,15 @@ func (d *Desktop) Connect(ctx context.Context, document string) (Connection, err
 	}
 	if b == nil {
 		return Connection{}, errors.New("desktop backend is unavailable")
+	}
+	if ready != nil {
+		select {
+		case <-ready:
+		case <-ctx.Done():
+			return Connection{}, ctx.Err()
+		case <-d.app.ctx.Done():
+			return Connection{}, errDesktopClosing
+		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
@@ -49,14 +62,20 @@ func (d *Desktop) Connect(ctx context.Context, document string) (Connection, err
 			err = errors.New("desktop backend changed during connection")
 			return
 		}
-		if mygo.CallerWindow(ctx) == d.app.window && ctx.Err() == nil {
-			if d.app.document != document && d.app.settingsVisible {
-				d.app.settingsRequested = true
-				d.app.settingsVisible = false
-			}
-			d.app.document = document
-			d.app.waitForRender()
+		if d.app.window == nil || mygo.CallerPage(ctx) != d.app.window.Page() {
+			err = errors.New("desktop page changed during connection")
+			return
 		}
+		if ctx.Err() != nil {
+			err = ctx.Err()
+			return
+		}
+		if d.app.document != document && d.app.settingsVisible {
+			d.app.settingsRequested = true
+			d.app.settingsVisible = false
+		}
+		d.app.document = document
+		d.app.waitForRender()
 	})
 	if err != nil {
 		return Connection{}, err

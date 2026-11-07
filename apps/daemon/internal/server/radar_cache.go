@@ -70,6 +70,9 @@ func (c *radarPlanCache) put(key radarPlanKey, body json.RawMessage) {
 
 func (s *Server) radarPlan(ctx context.Context, input Object) (json.RawMessage, error) {
 	for {
+		if err := s.catalog.ResolveAll(ctx); err != nil {
+			return nil, err
+		}
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}

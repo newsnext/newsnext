@@ -232,3 +232,7 @@ loaders, fields, metadata, Radar and request rules. Generated authoring schemas
 start at `skills/newsnext-sdk/references/schemas/source.json` and reference modules
 in its `source/` directory, plus the shared `params.json`. Keep those files together.
 SDK schema exports remain self-contained for synchronous validation.
+`definitions.ts` also registers the schemas used for runtime checks. Run
+`bun run schemas:generate` after changing a definition or that registry; the same
+command updates the authoring JSON schemas, compiled checks and their lookup.
+SDK builds and `bun run verify` reject outdated generated files.

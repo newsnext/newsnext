@@ -69,7 +69,7 @@ func TestCardReadsWithOccupiedScriptSlots(t *testing.T) {
 	if err := database.PutCache(ctx, "app-card", map[string]json.RawMessage{"card": raw(snapshot)}, 0); err != nil {
 		t.Fatal(err)
 	}
-	source := &Source{ID: "example", Revision: "fixed"}
+	source := &Source{ID: "example", Revision: "fixed", Feeds: map[string]Object{card.FeedID: feed}}
 	service := &Server{
 		engine: engine, database: database,
 		workspace: &Workspace{state: workspaceFile{State: State{Data: ApplicationData{LiveCards: map[string]Card{"card": card}}}}},
@@ -86,6 +86,16 @@ func TestCardReadsWithOccupiedScriptSlots(t *testing.T) {
 	if len(array(summaries)) != 2 || canonical(object(array(summaries)[0])["metadata"]) != canonical(Object{"title": []any{"Loaded"}, "description": "Initial"}) {
 		t.Fatalf("Unexpected card summaries: %s", raw(summaries))
 	}
+	service.catalog.sources["example"] = &Source{ID: "example", Paths: []string{"unresolved"}, loading: make(chan struct{}, 1)}
+	delete(service.catalog.feeds, card.FeedID)
+	read, err = service.readCard(ctx, "card")
+	if _, resolved := read["definition"]; err != nil || resolved || read["snapshot"] == nil {
+		t.Fatalf("An unresolved Source must retain its snapshot without occupying a VM: %v, %s", err, raw(read))
+	}
+	if _, err := service.cardSummaries(ctx, []string{"card"}); err != nil {
+		t.Fatalf("An unresolved Source blocked cached summaries: %v", err)
+	}
+	service.catalog.sources["example"], service.catalog.feeds[card.FeedID] = source, feed
 	cacheKey := fingerprint("feed-result", []any{card.FeedID, feed["version"], source.Revision, snapshot.Params, "", "", uint64(0)})
 	if err := database.PutCache(ctx, "app-feed", map[string]json.RawMessage{cacheKey: raw(Object{"response": snapshot, "browserUsed": false})}, 0); err != nil {
 		t.Fatal(err)

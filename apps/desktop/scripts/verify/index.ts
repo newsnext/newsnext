@@ -13,7 +13,7 @@ import { verifyBackground } from "./background-lifecycle.ts"
 import { verifyFrontend } from "./frontend-loading.ts"
 import { verifyNative } from "./native-launch.ts"
 import { verifyRuntime } from "./script-runtime.ts"
-import { verificationHost, verifyStartupShutdown } from "./server-harness.ts"
+import { verificationHost, verifySourceShutdown } from "./server-harness.ts"
 
 const rootPath = resolve(import.meta.dirname, "../..")
 const platform = `${process.platform === "win32" ? "windows" : process.platform}-${process.arch === "x64" ? "amd64" : process.arch}`
@@ -33,7 +33,7 @@ const root = await mkdtemp(join(tmpdir(), "newsnext-mygo-"))
 const host = verificationHost(resources, root)
 try {
   await verifyFrontend(resources, join(root, "frontend"))
-  await verifyStartupShutdown(resources, join(root, "startup"))
+  await verifySourceShutdown(resources, join(root, "source-shutdown"))
   const connection = await host.ready()
   assert.ok(connection)
   await verifyRuntime(runtime, root)

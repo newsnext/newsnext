@@ -75,7 +75,7 @@ func (a *desktopApp) startBackend() {
 				a.connection = connection
 				a.backendState, a.backendError = "ready", ""
 				a.refreshTray()
-				if a.window != nil {
+				if a.window != nil && previous != nil {
 					a.reloadWindow()
 				}
 				a.openRequestedRoute()
