@@ -6,10 +6,9 @@
 | What was collected during a period, including undated items | `history.datasets` + `history.export` | Observation `observedAt` |
 | One recorded list or changes between two lists | `history.get` / `history.compare` | Exact observation times |
 
-Use the requested date and timezone. Construct Date endpoints from RFC 3339
-strings with explicit offsets; the start and end offsets can differ across DST.
-The examples default to today in the Server's local timezone. Collection during
-a day does not imply first collection or publication on that day.
+Use the requested date/timezone and RFC 3339 endpoints with explicit offsets,
+accounting for DST at each bound. Examples use today in the Server's timezone.
+Collection time, first appearance and publication time are separate facts.
 
 ## Search retained items
 
@@ -80,16 +79,16 @@ const items = [...byUrl.values()]
 return { timeZone, from: from.toISOString(), to: to.toISOString(), datasetCount: datasets.length, uniqueUrls: items.length, sample: items.slice(0, 50) }
 ```
 
-For another day or timezone, replace `from` and `to` with the requested endpoints;
-return the selected timezone with the result. Do not silently use the Server's
-day for a different user timezone.
+Replace the example endpoints for another date/timezone and return that timezone
+with the result.
 
 Narrow discovery to the requested Feed, parameters, or history scope when the
 user names one. Preserve separate datasets across Feed versions. Export yields
 complete observations in ascending order; items have
 `{ identity: { sourceId, url }, position, value }`. Titles are ordered
 `(string | FeedEntity)[]` segments, not strings. Positions represent list order,
-not numeric heat scores.
+not numeric heat scores. Ranking durations describe observed sample spans;
+disclose collection gaps and interval boundaries when reporting occupancy.
 
 Repeated appearances are not distinct topics. Counts above are distinct URLs;
 normalize tracking parameters or fragments, or group related stories, only when

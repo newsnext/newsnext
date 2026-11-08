@@ -1,235 +1,149 @@
 # Design Guideline
 
-Canonical design spec. Keep aligned with implemented Solid components and
-Tailwind utilities. Values here are normative; code comments point back here.
+Canonical visual and interaction rules for the shared Solid UI and desktop shell.
+Use [AGENTS.md](../AGENTS.md) for development and validation,
+[Performance Guideline](PERFORMANCE_GUIDELINE.md) for rendering and lifecycle,
+and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
 
 ## Shared foundations
 
-- `@newsnext/shared/theme` owns the theme palette and its color type. SDK models
-  re-export that foundation; public Feed and item models belong to the SDK.
-  Shared foundations never depend on SDK or application runtimes.
-- NewsNext feels like tactile LiveCards, not a dashboard. Dialogs and controls
-  reuse the LiveCard language, never generic overlays.
-- Shared content images remain hidden until they load successfully. Try the
-  original URL first, then the daemon proxy for failed remote images; keep
-  native lazy loading and reserved layout space. Neither loading nor failed
-  images show the browser's broken-image icon or fallback alt text.
-- Page chrome and blank areas are non-selectable and use the default arrow
-  cursor. Reading content and editable fields retain text selection.
-- Navigation pills, color choices and form labels use the default arrow cursor;
-  keep specialized cursors for resizing, dragging and image zoom. Suppress context
-  menus outside editable fields in the desktop main window. Keep context menus
-  available in editable fields, desktop Peek and LAN Web. News links explicitly
-  use `tabIndex={0}` so Tab/Shift+Tab reach them in macOS WebView, and show an
-  inset theme focus ring during keyboard navigation.
-- The configured layer shortcut has priority over news previews, controls and
-  open dialogs/menus, regardless of its configured key combination. Space on a
-  focused news link opens its preview only when Space is not assigned to layer
-  navigation; Enter opens the original. Preserve text entry, IME composition and
-  shortcut recording.
-- General → Open links offers In NewsNext and In default browser for desktop
-  website links. Peek is the initial default; failures use the existing header
-  notification. Show a hint below the title, above the options: Shift-click
-  temporarily switches between them without changing the saved preference.
-  Cmd/Ctrl/Alt-modified clicks, middle clicks and mail links retain OS handling
-  even with Shift. LAN Web retains
-  normal browser navigation.
-- Interactive island panels accept Escape and restore keyboard focus;
-  notifications never take focus. Editable metadata/parameters expose field
-  names and selection state to assistive technology.
-- Follow system appearance changes immediately when theme mode is System;
-  explicit Light/Dark choices stay fixed. Direct WAAPI and CSS motion must honor
-  reduced motion as well as shared motion helpers.
-- Feed images share `ProxiedImage`, including icons, badges, image fields,
-  previews, and Markdown. CSS status patterns share its `useProxiedImage`
-  loader without hidden DOM images. Consumer fallbacks run only after both
-  the original remote image and its proxy fail.
-- News item summaries fill the remaining row width and may shrink below their
-  intrinsic content width. Reserve fixed square slots for inline icons and marks
-  before requests start; contain each image within its slot without changing its
-  aspect ratio. Loading, success and failure keep the same inline geometry.
-  Short titles and marks must not wrap while row space is available. Apply the
-  title typography to the summary container and cap it at three of its own line
-  heights as well as line clamping, so virtual rows stay bounded during card motion.
-  Keep the legacy line clamp in an inner box. WebKit uses its inline form to keep
-  short-summary baselines stable; other engines retain the block form to avoid
-  adding a baseline gap below short summaries.
-- Mark size calibration reads image pixels through the daemon image proxy so
-  transparent padding can be measured under the app's CSP and across origins. Keep
-  marks hidden in their reserved slots until calibration settles, then reveal them
-  at their final scale; a failed analysis uses the original size. One provider per
-  Feed owns calibration and shares it with list items and previews.
-- Virtual row gaps depend on the item index, never on which row is currently the
-  last mounted child.
-- Daemon image requests do not require extension request rules. Compatible
-  domain-scoped image header overrides remain optional for protected images.
-- Prefer CSS transitions/keyframes or WAAPI for independently timed UI motion.
-  Use Motion Mini when an imperative DOM animation helper is needed; prefer
-  complete `transform` strings with declarative Motion. Keep JS where gesture
-  tracking, derived values, or layout coordination require it. Preserve
-  interruption behavior; keep display animation parameters consistent without
-  component-level reduced-motion branches. Keep the shared reduced-motion helpers and
-  CSS `motion-reduce` rules. Verify native playback in the target browser;
-  layout and paint costs still apply.
+- Reuse the LiveCard surface language and shared components for dialogs and controls.
+  Theme color identifies context or ownership; use shared semantic tokens and
+  the palette from `@newsnext/shared/theme`.
+- Chrome, blank areas, navigation pills, color choices and labels use the default
+  cursor and are non-selectable. Reading content and fields allow selection;
+  resize, drag and zoom controls use their corresponding cursors.
+- Suppress context menus outside fields in the desktop main window. Peek and LAN
+  Web retain native menus. News links use `tabIndex={0}` and an inset theme focus
+  ring so keyboard navigation works in macOS WebView.
+- The layer shortcut takes priority over previews, controls and open surfaces,
+  while preserving text entry, IME composition and shortcut recording. Space on
+  a focused news link opens its preview unless assigned to layer navigation;
+  Enter opens the original.
+- Interactive panels support Escape and focus restoration. Notifications never
+  take focus. Metadata and parameter editors expose names and selection state
+  to assistive technology.
+- System appearance follows OS changes immediately; explicit Light/Dark stays
+  fixed. All motion honors reduced motion through shared helpers and CSS rules.
+- Prefer CSS or WAAPI for independent motion, Motion Mini for imperative DOM
+  animation, and JS for gestures or layout coordination. Preserve interruption
+  behavior; declarative Motion uses complete `transform` strings.
+
+### Images and inline content
+
+- Icons, badges, fields, previews and Markdown share `ProxiedImage`: try the
+  original URL, then the daemon proxy. Hide loading/failed images and broken-image
+  alt text; reveal loaded/cached images immediately without an opacity fade.
+  Consumer fallbacks run only after both attempts fail. CSS status patterns use
+  `useProxiedImage` without hidden DOM images. Image header rules are optional,
+  not proxy authorization.
+- Reserve fixed square slots for inline icons and marks, preserving aspect ratio
+  and geometry through loading and failure. Mounted row/header images load eagerly;
+  unbounded image lists retain native lazy loading.
+- Summaries fill the remaining row width and may shrink. Short titles and marks
+  stay inline when space permits. Cap summaries at three lines using their own
+  title typography; keep line clamping in an inner box, inline in WebKit and
+  block elsewhere. Virtual row gaps follow item index, not mounted-child order.
+- One provider per Feed calibrates mark padding through the daemon image proxy
+  and shares the result with rows and previews. Hide marks in their reserved slots
+  until the final scale is ready; analysis failure uses the original size.
 
 ### Desktop shell
 
-- With In NewsNext selected, website links open in a centered native Peek matching
-  the Web item preview:
-  a 75% black backdrop without blur, 24px corners and vertical margins, and a
-  maximum width of 1152px. At desktop widths, use the same viewport width minus
-  176px; narrower windows keep 24px side margins. Follow the shared appearance
-  and dialog background colors. An 8px opaque frame surrounds the inset webpage,
-  with 24px outer and 16px inner corners. A compact toolbar sits inside the frame
-  above the page: back, forward, reload, an editable address bar, Reader, open in
-  browser and close. Use 30px circular icon buttons. The address bar fills the
-  remaining width and normally shows a 16px website icon, semibold hostname and
-  muted page title on one line. Truncate the title at the right edge and show
-  the full URL in its tooltip. Clicking switches to a complete URL editor with
-  its text selected; Enter navigates, while blur or Escape cancels the edit.
-  Native title updates preserve an active address edit. Missing icons use a
-  globe in the same reserved slot. Omitted URL schemes default to HTTPS. While
-  loading, reload shows a spinner; hover or keyboard focus reveals
-  its reload icon. The close icon stays available. Reload retries the requested
-  URL after a load failure; Open in browser uses that same navigation URL.
-  Escape outside address editing or a click on the backdrop dismisses Peek;
-  the Board stays mounted at its current scroll. Website content uses an
-  independent WebView rather than an iframe.
-  MyGo clips the webpage to its 16px corners inside the opaque frame. Prepare
-  the first frame before fading the window and scaling the panel from
-  95% to 100% over 150ms with CSS `ease`; reverse this on exit. Keep the backdrop
-  unscaled and the webpage's layout size fixed. Interrupted motion resumes
-  from its current opacity and scale.
-  Honor reduced motion and keep the WebView alive until the exit finishes.
-  Reader toggles Off ↔ Always for this website on each click, with muted and
-  softly filled button styles for the two states. Use the same 30px circle and
-  18px icon in both states. Remember enabled website hostnames across restarts;
-  other hosts keep their own defaults. Preserve the live page beneath a reading
-  surface that follows the app's theme, uses the system font,
-  and centers its article column. Inspired by iOS
-  Safari Reader, fade the surface and gently raise its text over 260ms; exit over
-  180ms. Keep the Peek shell and controls still, support interrupted transitions,
-  and skip motion when reduced motion is enabled.
-
-- macOS uses a transparent inset title bar with system traffic lights,
-  spelling, text editing, application, File, Edit, View and Window menus.
-  Mark the header's existing top padding as a mygo drag region without adding
-  height. Restrict the top-level window to the trusted bundled UI or development
-  origin; custom Insight documents remain sandboxed without native bindings.
-- Windows also uses an inset title bar with native minimize, maximize and close
-  buttons over the shared page. Keep title text and the menu bar out of the page;
-  native menu shortcuts remain active, and Alt/F10 opens the menus as a popup.
-  Linux keeps its default system title bar and window controls.
-  Settings use the shared Solid dialog in the main window, opened from the native
-  application menu and the standard platform modifier + comma shortcut. Internal
-  shortcut navigation stays in the same window. Cmd/Ctrl/Alt-modified or middle
-  clicks, mail links and Feed login actions open in the default browser through
-  the desktop bridge; preserve cancelled actions and downloads.
-- Keep a native menu bar icon visible while the desktop-managed daemon runs.
-  Its mygo system menu groups the app icon/header, server status and restart
-  action together, then browser access, Settings and update checks, then Quit.
-  Keep the app version in About and the icon's tooltip, not a separate menu row.
-  Use standard system menu items for fonts, spacing, highlighting, keyboard
-  navigation, accessibility and dismissal. Choosing the header opens the main
-  window. Do not recreate the tray menu as a self-drawn Go UI flyout.
-  A failed backend keeps the native icon and control endpoint alive. The menu
-  shows a separate server status row: Starting, Running, Restarting or Stopped.
-  Use concise localized Server and Restart Server labels within the tray;
-  the header already identifies NewsNext. Restart Server is always present,
-  disabled during startup/restart.
-  It drains and replaces the Go server process, retains the Go shell and window, and
-  reloads the page with its new session. Retain the last error in the icon's
-  tooltip until recovery succeeds.
-  Opening the app or choosing the menu header shows the window and Dock;
-  closing the window returns to the menu bar. Command-Q stops the daemon and app.
-- Restore normal window geometry and page zoom. Clamp restored geometry to a
-  connected display's work area so disconnected displays cannot strand windows.
-  Full-screen and maximized frames must not replace the normal saved frame.
-- Desktop settings use the existing Web settings dialog in the main window,
-  with the same sidebar, `ConfigSection`, `Button`, `Switch` and shared panels.
-  App menus and the tray open this dialog. Do not create a separate settings
-  window or HTML document. Keep five categories: General, Appearance, Sources,
-  Connections and Data. Fold shortcuts and updates into General, CLI installation
-  into Connections and folder shortcuts into Data. Put theme mode, app icon and
-  Feed icon preferences in Appearance. Show the URL template only for a custom
-  icon provider. Keep window zoom in the View menu and omit static permission or
-  background-lifecycle explanations from settings.
-  Use the same semantic CSS colors, board accent, language and appearance.
-  Reset panel scroll when changing tabs and show installation
-  feedback inline. Appearance shows a six-column grid of the canonical
-  brand icon in the twelve-color palette, accessible radio labels and a matching
-  selection dot. Keep the local icon independent of board colors; show operation
-  errors inline and restore the previous icon when applying or saving it fails.
-  Tray menus and window chrome remain system-owned. The macOS tray is a template
-  icon, while Windows/Linux tray icons are colored. Updates use mygo's WebView
-  updater, follow the shared language and default to manual checking.
-- Native chrome belongs to the desktop shell; the Web UI remains shared with
-  browser and LAN clients. Main-window buttons stay native; Radar has the
-  explicit frameless close-dot treatment described below. Expose only explicit
-  desktop actions through native bindings; shared business requests stay on the existing HTTP/SSE API.
+- General → Open links offers In NewsNext (default Peek) and In default browser.
+  A hint below the title explains temporary Shift-click switching. Modified or
+  middle clicks, mail links and Feed login retain OS handling; LAN Web uses normal
+  browser navigation. Failures use the header notification.
+- Peek uses an independent WebView over a 75% black backdrop without blur.
+  Width is viewport minus 176px, capped at 1152px; narrow windows keep 24px side
+  margins. Use 24px vertical margins and outer corners, an 8px opaque frame and
+  16px webpage corners. Escape outside address editing or backdrop click closes
+  Peek while preserving the Board and its scroll.
+- Peek toolbar: back, forward, reload, address, Reader, open in browser, close;
+  icon buttons are 30px circles. The address shows a 16px icon (globe fallback),
+  semibold hostname and truncated muted title, with full URL tooltip. Clicking
+  selects the complete URL for editing; Enter navigates, blur/Escape cancels.
+  Title updates preserve edits; omitted schemes use HTTPS. Loading shows a spinner
+  with reload available on hover/focus. Reload and Open in browser use the requested
+  URL after failure; Close stays available.
+- Prepare Peek's first frame before a 150ms `ease` fade and panel scale from
+  95% to 100%; reverse on exit. Keep backdrop unscaled, webpage layout fixed and
+  WebView alive through exit. Interrupted motion resumes from current styles.
+- Reader toggles Off/Always per hostname, persisted across restarts. Use muted/
+  softly filled states on the same 30px button with an 18px icon. Preserve the
+  live page beneath a themed reading surface with system font and centered article.
+  Fade the surface and raise its text over 260ms; exit over 180ms, shell stationary.
+- macOS uses an inset title bar with system traffic lights, menus, spelling and
+  text editing. Reuse existing header padding as the mygo drag region. Windows
+  uses native inset controls without page title/menu text; Alt/F10 opens native
+  menus. Linux retains its system title bar. Restore normal geometry and zoom,
+  clamped to a connected display; maximized/full-screen frames never replace it.
+- Use a native mygo tray menu: app header, Server status and Restart Server;
+  browser access, Settings and update checks; Quit. Keep version in About/tooltip.
+  Status is Starting, Running, Restarting or Stopped; Restart Server stays visible
+  but disabled during startup/restart. Backend failure preserves the tray and
+  last error tooltip until recovery. Opening the app/header shows window and Dock;
+  closing the window keeps the app running, Command-Q quits.
+- Menus and the platform modifier + comma open the shared
+  [Settings dialog](#settings-dialog) in the main window. Updates use mygo's updater,
+  follow the app language and default to manual checks. macOS tray uses a template
+  icon; Windows/Linux use colored icons.
+- Native window controls and OS actions belong to the desktop shell; browser and
+  LAN clients share the Web UI. Only the trusted main page receives native bindings;
+  Insight documents remain sandboxed. Business calls use HTTP/SSE.
 
 ### Landing page
 
 - Layout in component Tailwind utilities; global stylesheet holds only theme
   tokens, background imports, base rules. Mobile-first, default breakpoints,
-  standard scales (no legacy arbitrary pixels).
-- One centered intro, no illustrations/animation/feature sections/repeated
-  CTAs. Icon `w-24 sm:w-32` + wordmark `w-32`, `gap-5`, intro after `mt-8`,
+  standard scales.
+- One centered static intro. Icon `w-24 sm:w-32` + wordmark `w-32`, `gap-5`, intro after `mt-8`,
   intro `max-w-lg`, main `max-w-3xl`.
 - Heading "Your personal dashboard", medium neutral `text-2xl sm:text-3xl`
   `tracking-tight`. Three columns (`mt-5`, `gap-2 sm:gap-5`) for "Live
   updates" / "Track changes" / "Spot trends": muted medium `text-xs sm:text-sm`,
   small static accent symbols (decorative, `aria-hidden`), above phrases by
   default, beside from `sm` up, always one row.
-- GitHub action after `mt-7`, `min-h-12 px-6 py-3`, solid neutral pill, no
-  glass. Icon shadow uses `drop-shadow-brand` (`0 8px 12px rgb(0 0 0 / 8%)`,
+- GitHub action after `mt-7`, then the themed waitlist action after `mt-5`;
+  both use `w-56 min-h-12 px-6 py-3` pills. GitHub stays solid neutral.
+  Waitlist success replaces its action with status, clears the redirect query
+  and plays a brief celebration unless reduced motion is enabled.
+  Icon shadow uses `drop-shadow-brand` (`0 8px 12px rgb(0 0 0 / 8%)`,
   `dark:drop-shadow-black/20`) — intentional exception to the shadow scale.
 - Optical centering (more space below intro); short viewports scroll. Footer:
   two compact rows, `gap-1`, `max-w-sm` balanced attribution (softer,
   underlined repo link) + Privacy/Support separated by middle dot, links
   `min-h-8 px-2`, no brand header, no footer divider.
-- Dark mode + reduced motion throughout. Background: extension gradient SVG
-  icon, shared light/dark tokens, `zenith-theme-400/60` wash from above,
-  `page-background.css` masked grid below, fixed to viewport on long pages.
+- Background uses shared light/dark tokens, an sRGB theme wash from above and
+  the `page-background.css` masked grid, fixed to the viewport on long pages.
 - Supporting pages: `max-w-2xl` column, plain headings, home link, own
   title/description/canonical URL. Shared landing footer holds Privacy +
   Support. 404 shares layout and action treatment.
-- Icon: reuse `apps/extension/public/icon/icon.svg`; interface layers use
+- Icon: reuse `@newsnext/ui/assets/brand/icon.svg`; interface layers use
   `currentColor`, rasters stay in `public/icon/`. sRGB fallback + basic
   opacity for standalone renderers; no CSS vars / `oklch()` / `color-mix()`
   in the asset; no dark or themed variants.
 
 ### Feed information allocation
 
-- Source identity describes the platform; collection `id/icon/url` describes
-  the stream being followed. Item relationships use the same entity structure.
-  Keep entities, entity arrays, plain values and formatted values complete in data.
-  Annotation is a display slot, never another collected array.
-- LiveCard and item titles are ordered arrays of text and entity segments. Titles
-  directly declare their text and entities; no name/label composition or public
-  text-part model. Entities participate in information deduplication; array order sets reading order
-  only. Collection identity comes directly from automatic Feed metadata, including
-  when the user renames a card. Plain-text labels are derived at their consumers.
-- Keep collection identity, home URL and icon once in metadata. Collection title
-  segments use plain text; a title entity is needed only for distinct entity facts.
-  Never copy metadata id/url/icon into its own title segments.
-- Reserve the current header, then allocate remaining relationships in Feed order
-  to the inline image and annotation. No relationship key such as author/artist/album
-  receives special rendering behavior. Detail headers may use the first related
-  entity, independently of the enclosing card; keep the item title in the article.
-- Match entities by explicit namespaced ID, or URL when ID is absent. Names and
-  pictures never establish identity. Without reliable identity retain the fact.
-- Entity annotation labels stay visible alongside their images. Image loading,
-  success and failure never add or remove text or change row wrapping. Deduplicate
-  identical picture URLs without hiding names of different entities sharing a
-  cover or placeholder. Scalar values are independent of entity images. Never
-  duplicate an entity image in body pictures for placement.
-- Explicit personal title/image overrides do not claim entity identity or modify
-  automatic collection facts. Resetting overrides restores automatic values.
+- Source identifies the platform; collection metadata identifies the followed
+  stream. Keep collection ID, home and icon in metadata, not copied into its title.
+  Titles preserve authored text/entity order; annotation is a derived display slot.
+  See [Source guide](SOURCE_GUIDELINE.md) for data contracts.
+- Reserve the current header, then allocate remaining facts in Feed order to the
+  inline image and annotation. Relationship names such as author/artist/album have
+  no special behavior. Details may use the first related entity as their header,
+  independently of the card, while retaining the item title in the article.
+- Deduplicate entities by namespaced ID, then URL; never by name or picture.
+  Retain facts without reliable identity. Deduplicate picture URLs without hiding
+  different entities' names; scalar values remain independent of images.
+- Entity labels stay visible beside images through loading and failure, without
+  rewrapping rows. Do not repeat entity images in body pictures for placement.
+  Personal title/image overrides do not alter identity or automatic facts;
+  resetting them restores automatic values.
 
 ### Shared tokens and surfaces
 
-- Theme color signals context/ownership, never decoration.
 - Light `background` `#F7F7F7` (zenith gradient separate). Light `border`:
   `neutral-700` at 20% (`border-border/60`, `divide-border/50`); dark: white 10%.
 - Light foreground `neutral-700`, muted `neutral-600`; emphasis via weight and
@@ -242,13 +156,10 @@ Tailwind utilities. Values here are normative; code comments point back here.
   blur + `shadow-theme-400/30` both modes, 200ms ease, disabled on reduced
   motion. Buttons: `background-clip` + `background-origin` = `border-box`.
 - Search and settings flank the Header Dynamic Island, with search on the left
-  and settings on the right before the clock. Both use the same ghost Button
-  with `island-pill`, a 40px control and a 20px icon. The settings gear directly
-  lists General, Appearance, Sources, Connections and Data; each opens its
-  matching settings tab.
-- Depth via layered translucency, never opaque panels/heavy borders. No
-  hairline rings on LiveCards/modals/nested modal surfaces. No close buttons
-  (Escape + backdrop; explicit Cancel only for consequential confirms).
+  and settings on the right before the clock. Both use a ghost Button with
+  `island-pill`, a 40px control and a 20px icon. The gear opens the settings tab menu.
+- Depth comes from layered translucency. LiveCards,
+  modals and nested modal surfaces have no hairline rings.
 - Squircles for major/nested containers. Quiet decoration. Phosphor Bold
   everywhere; LiveCard header actions keep Duotone.
 - Page breathing room 24px top/bottom. `xs` = 30rem; 24px card/board gutter
@@ -281,13 +192,10 @@ Tailwind utilities. Values here are normative; code comments point back here.
   of `bg-background/70` so the gradient includes the base exactly once.
 - Blocking head script resolves light/dark/system + theme color before entry;
   mode + color classes on `<html>`, `html`/`body` on `var(--background)`.
-- App entry syncs themed SVG favicon (`theme-500`) before Solid mount, reusing
-  geometry with `currentColor` (shared with theme selector). Independent of
-  head bootstrap and source composition.
+- Start SVG favicon synchronization before Solid mounts and update it on theme
+  changes, using `theme-500` and the theme selector's shared `currentColor` geometry.
 
 ## LiveCard Surface Language
-
-LiveCards are the primary surface.
 
 - Outer `3xl` squircle `bg-theme-400/45`; content panel nested `2xl`
   `bg-background/70` + matching `zenith-theme-400`. Scope source color class
@@ -305,61 +213,39 @@ LiveCards are the primary surface.
 - Shell/content gap `p-2.5` (10px) where shell must show. Desktop card height
   `h-125` (500px); Radar-type surfaces may define their own.
 - Outer shell: identity + actions. Inner panel: editable fields + content.
-- `FeedIcon`, always circular (no local radius overrides), size varies by
-  context. Source icon + source badge = one identity, pass both when
-  available. Missing/failed icons: Boring `bauhaus` avatar via `FeedIcon`
-  (geometric, no faces), inline SVG inheriting `--color-theme-*` (follows card
-  palette incl. Color previews). Seed fixes geometry/palette; theme changes
-  update shades. LiveWidget avatars seed on stable Insight ID (rename/palette/
-  refresh/move/flip keep identity). Circular + Badge overlay retained.
+- `FeedIcon` is circular, sized for context, and receives both icon and badge.
+  Missing/failed icons use the shared geometric `bauhaus` SVG avatar, inheriting
+  the card palette. Stable seeds preserve geometry across edits; LiveWidgets use
+  Insight ID. Theme changes update shades without changing identity.
 - Headers: single title line beside icon + actions, 8px gap to inner panel
   both faces. No refresh times/subtitles; refresh shown via action animation.
 - Actions: content-sized, background-free, shared `CardHeaderActionButton`;
   hover raises icon opacity only — no filled surface, no spacing growth.
-- Refresh feedback: fade + pulse on explicit refresh or auto-fetch without
-  current/placeholder data; keep renderable old data stable on background
-  refreshes. Minimum 500ms visibility (incl. one-minute-guard instant reuse).
+- Show loading feedback while content is unavailable. Keep renderable data stable
+  during background refreshes.
 - Feed refresh failures remain visible even when previous data is available.
   Keep previous items readable with an inline error and retry/login action;
   reserve space for the message instead of covering items. Retain the failure
   through retries and clear it when a load succeeds.
-- A missing selected browser shows a connection/settings action. Settings lists
-  the automatically selected browser; only show a selector with multiple connected
-  browsers. New connections do not replace the current browser. Disconnect uses
-  the earliest remaining connected browser. Changes apply to every card; cards
-  have no takeover or browser ownership.
-- Default buttons use the app theme as their background with white text; inside
-  source cards use `tone="theme"` to follow the source color. Secondary buttons
-  stay neutral. Both share a top highlight, without resting outlines or
-  color-context variant names.
+- A missing selected browser shows a Connections settings action. Browser
+  selection is application-wide; cards have no browser ownership.
 - Header island expands to 270×110 board-color panel; only control is the
   six-column theme palette, 232×72 grid centered (19px clearance/side).
-  Collapsed: active board SVG icon via `currentColor` (no legacy logo).
+  Collapsed: active board SVG icon via `currentColor`.
   `ThemeSelector` stays six columns through animation; mode lives in
   Appearance settings. Edits the same persisted board preference as its editor.
 - Widgets: separate inline `CardColorSelector` (swatch at rest, compact
   six-column menu when editing, shared Select surface, circular hover/rings;
   never the board icon palette). LiveCards: no color editing (palette always
   from source).
-- Drag: island expands into Board navigation and a separate trash target,
-  sharing the normal navigation's Board pills in a vertical menu. Each destination
-  fills a 56px row across the 256px panel, with matching typography and centered
-  labels. Anchor the trash icon separately so its label shares the Board labels'
-  centerline. Height follows the destination count without extra instruction
-  space. Keep the original Board navigation visible
-  during dragging. Omit the source Board from drop destinations and highlight
-  only a valid destination.
-  Long menus scroll vertically near their edges; the trash stays visible in its
-  own full-width row and turns red on drag-enter.
-  Release on a Board moves the LiveCard or LiveWidget to that Board's matching
-  layer, retaining the current view for continued sorting. Report success or
-  failure through the island notification. Only the trash target deletes.
-  Leaving the list for the island cancels its order preview. Escape/outside
-  drops do not move, delete or save order. Drag end restores the title state.
-- Expanded Title Island states are composable `TitleIslandFeature`s (content,
-  size, dismissal, blocking, priority); shell owns collapsed
-  progress, shape transitions, resolution. Priority: direct manipulation >
-  notifications > user panels. New states via contract, never shell branches.
+- During drag, the island shows Board destinations and a separate trash target.
+  Reuse Board pills in a 256px-wide vertical menu with centered 56px rows; align
+  the trash label to the same centerline. Height follows destination count, with
+  edge scrolling and a pinned trash row that turns red on drag-enter. Keep normal
+  Board Nav visible; omit the source Board and highlight only valid destinations.
+  A Board drop moves the item to its matching layer without changing the current
+  view; report success/failure through the island. Only trash deletes. Entering
+  the island cancels list ordering preview; drag end restores the title.
 - Reference: `CardSurface` in
   `apps/web/src/components/card-shell/card-surface.tsx`.
 - Markers: shared column width stable across presentations. Timelines: shared
@@ -369,54 +255,38 @@ LiveCards are the primary surface.
 
 ### News item preview
 
-- Anchored popover after 300ms hover, incl. items without extended content.
-  Keep it inside the viewport with a 16px margin, including the fixed Radar
-  window. Allow overlap with the trigger when neither side has enough room;
-  constrain content width/height to the available space and scroll long content.
-  Moving onto another item closes the previous preview. Safe pointer areas cover
-  the gap to the preview, never neighboring items.
-  Pending previews cancel when the trigger becomes disabled or the page loses
-  pointer/window visibility.
-  Trigger limited to item's left half (pointer path to left-positioned
-  preview). Whole item is the link target; press never opens preview.
-  Shared composition renders text/Markdown/pictures. Multiple
-  pictures = one stable carousel (wrapping prev/next, active picture kept
-  into full-size viewer). Picture + text both enter viewer; title used when no
-  actionable content.
-- Expanded: media + text side-by-side wide, stacked narrow. Bound every grid
-  column and flex reading region with a zero minimum width, including text-only
-  previews. Titles and long URLs wrap within the reading column; code and tables
-  keep their own horizontal scrollers. Below 640px, use 16px dialog margins and
-  content insets with a compact header/footer; wider layouts retain 24px
-  document insets. Footer navigation and the original link stay within view.
-  Media region
-  neutral: light `bg-neutral-200/50`, dark `bg-neutral-800/25` over dialog
-  `neutral-900` (≈`#1B1B1B`), covering letterbox gutters. Text region
-  `bg-background`; text-only items take full surface (no empty media column).
-  Footer actions anchored right so layout shifts never move them. Detail
-  column + title stay visible for media previews without body. Expanded media
-  flush with region; symmetric inset only for overlay-control clearance.
+- Hover the item's left half for 300ms to open a left-anchored preview, including
+  items without extended content. The full row remains a link; press never opens
+  the popover. Pointer-safe gaps must not cover neighboring items. Changing items,
+  disabling the trigger or losing pointer/window visibility cancels pending opens.
+- Keep a 16px viewport margin, including inside Radar. Constrain and scroll content;
+  allow trigger overlap when neither side fits. Text, Markdown and pictures share
+  one composition. Pictures use a stable carousel whose active index carries into
+  the viewer; picture/text opens the viewer, with title fallback for empty content.
+- Expanded previews place media/detail side-by-side when wide and stack when narrow.
+  Reading regions have zero minimum width; titles/URLs wrap while code/tables scroll
+  horizontally. Below 640px use 16px margins/insets and compact header/footer;
+  wider document insets are 24px. Footer controls stay visible and anchored right.
+- Media gutters use light `bg-neutral-200/50` or dark `bg-neutral-800/25` over
+  `neutral-900` (≈`#1B1B1B`); text uses `bg-background`. Keep title/detail visible
+  without body text, and omit empty media columns. Media sits flush except for
+  symmetric overlay-control clearance.
 - Text-only: centered reading column, footer anchored to edge. Justified
   multi-line titles/body, natural last lines; titles 18px/500, body 16px/400.
   Footer left inline text gets small optical inset; right controls unmoved.
-- Detail column: fixed identity header, independently scrolling title/body,
-  fixed footer (inline presentation + original link). Identity: `author` icon
-  + name, shared `beam` avatar (seeded by author name) on missing/failed icon,
-  else shared Feed icon/badge + card name. Wide ≈60/40 media/detail. Card
-  color carried through identity context (generated avatars keep palette in
-  portal).
+- Detail column: fixed identity header and footer, independently scrolling body.
+  Use [Feed information allocation](#feed-information-allocation) and `FeedIcon`
+  for identity; preserve card color through portals. Wide media/detail ratio ≈60/40.
 - Inline metadata vertically centered in items + preview footers: 14px box for
   compact 12px, 20px box for expanded 14px; stat icons sized to text box,
   never baseline/edge aligned.
 - Multi-item lists: prev/next controls immediately before original-link
   control; disabled at boundaries; carousel resets to first picture on item
   navigation.
-- No second inner radius on inset media: 16px popover padding already consumes
-  `rounded-2xl`; expanded media likewise un-radiused — fullscreen surface is
-  the only clip.
+- Media has no inner radius: the popover's 16px inset or expanded surface owns clipping.
 - Compact rows `select-none` (predictable drag/click); both previews allow
   selection; post-selection-drag clicks never open expanded surface.
-- Same wrapping controls + Left/Right navigation in both surfaces.
+- Both carousels share wrapping controls and Left/Right navigation.
 - Expanded images support wheel/trackpad and two-finger pinch zoom (1×
   minimum, no upper limit), anchored at the pointer or pinch center. Drag to
   pan with mouse or touch; constrain panning to image edges. Double-click
@@ -425,20 +295,20 @@ LiveCards are the primary surface.
 
 ### Shared Card behavior
 
-- Card/Widget share one interaction model; Widget varies only in dimensions,
-  renderers, data adapters. Headers, metadata, params, board switching, removal
-  confirm, flip/focus, refresh feedback reuse the same components.
+- Cards and Widgets share `components/card-shell` for headers, metadata, params,
+  board moves, removal confirmation, flip/focus and refresh feedback. Content
+  and data adapters stay outside the shell. Drag preview never persists state;
+  only valid drops commit, and Escape/outside drops cancel.
   `CardMetadataSettings`: Title/Description/Home/Badge both, + Color for
   Widgets only. Display overrides never change source identity; permissions
   and data diagnostics belong to adapter content.
 
 ### Next Layer surfaces
 
-- Shared Pragmatic Drag and Drop + one pure ordered packing fn (layout, drag
-  previews, resize previews, reflow). Persist order + dimensions, never x/y
-  (stored `x`/`y` ignored, order wins). Widget vs LiveCard drag data isolated
-  (widgets can't move cards). Header trash dispatches by kind, requires
-  originating Board + LiveWidget IDs.
+- Use shared Pragmatic Drag and Drop and one ordered packing function for layout,
+  drag/resize previews and reflow. Persist order and dimensions, not coordinates.
+  Keep Widget and LiveCard drag identities distinct; trash requires the originating
+  Board and entity IDs.
 - Footprints in half-card units (`2×2` = 400×500 LiveCard; see
   `INSIGHT_GUIDELINE.md`). Widths 2–4 units → visible 400/612/824px at
   24px gutter, every viewport. Center complete columns up to 4 cards;
@@ -459,67 +329,50 @@ LiveCards are the primary surface.
   immediately. Transitions off only for navigation/pointer-resize/reduced
   motion. Dimensions change, order doesn't. Escape/cancel restores sizes.
   Honor the shared two-unit minimum width and manifest minimums.
-- Iframes stay mounted in stable keyed Solid scopes across geometry changes; disable
-  iframe pointer events during drag/resize, restore after. Scatter animations
-  on inner `data-widget-transition` wrapper follow the Board transition rules
-  below. Slot transitions stay off while scatter is pending, entering, or
-  exiting; initial measurement settles motion-free.
-  Overflow visible during navigation; horizontal scroll after only if needed.
-- Insight definitions/views/documents/shell: `INSIGHT_GUIDELINE.md`. Here: grid +
-  shared layer behavior only.
+- Preserve iframe identity across geometry changes; disable pointer events during
+  drag/resize. Scatter runs on the inner `data-widget-transition` wrapper, with
+  slot transitions off through pending/entrance/exit and initial measurement.
+  Navigation allows overflow; settled layouts scroll horizontally only as needed.
 - Now Layer keeps intrinsic centered card layout inside Next Layer's max width
   (≤ four-column row). Shared board container owns responsive insets; both
   layers fill below responsive header. Shared root viewport; no own vertical
   scroll or page padding (Next may scroll horizontally for fixed widgets).
   Header progress + scroll restoration stay consistent across layer switches.
-- Scroll recorded per Board+Layer; restored only after target board+layer
-  replaced outgoing transition content (route completion is too early — outgoing
-  stays mounted during scatter). Board/Layer/combined changes share the
-  post-mount path. Board+Layer navigation transitions directly between complete
-  views; departing board never briefly shows destination layer.
-- Outgoing and incoming rows both proceed top-to-bottom, with 15ms stagger/card
-  left-to-right within each row. Entrance follows departure by 180ms on the
-  shared timeline, while departure is still moving. At most one outgoing view
-  (rapid switch replaces older only when current ready).
-  Prepare and pin outgoing before restoring incoming scroll; start both from
-  one document-timeline timestamp once restoration settles. Empty layers fade
-  their placeholder over the same duration instead of completing immediately.
-  Pre-settle skips keep existing exit running, never blank screen. Outgoing
-  pinned at viewport position, inert until unmount; incoming inert until scroll
-  settles. Cards and widgets on the left exit left and reenter from the left;
-  right cards exit right and reenter from the right, no vertical displacement.
-  Long distance reaches 80px beyond viewport; short distance is 30% of that
-  offset. Across visible row positions, departure scales from short at the top
-  to long at the bottom; entrance scales from long at the top to short at the
-  bottom. A single visible row exits short and enters long. Exit and entrance
-  both 480ms `cubic-bezier(0.4, 0, 0.2, 1)`.
-  Never scale/blur full page.
+- Route stores Board ID; each Board persists its active layer. Opening a Board,
+  including Back/Forward, uses that preference. Layer controls/settings update
+  it without adding history entries. Scroll positions are session-local per
+  Board+Layer, restored after the incoming view mounts, not on route completion.
+- Board/Layer navigation transitions directly between complete views. Snapshot
+  departing Board+Layer, with a distinct Widget grid and visit key; rapid returns
+  never share live content between views. Keep at most one outgoing view, pinned
+  at its viewport position and inert until disposal. Incoming stays inert until
+  scroll restoration settles; interrupted setup must not blank the screen.
+- Restore root scroll the frame after mount. Next Layer is ready after manifests
+  and grid mount, including empty/error states. Apply starting styles before reveal
+  and resume sortable measurements after motion. Pin outgoing before restoring
+  incoming, then start both from one document-timeline timestamp.
+- Both phases run top-to-bottom, left-to-right within rows, with 15ms stagger per
+  card; entrance starts 180ms after departure. Both last 480ms with
+  `cubic-bezier(0.4, 0, 0.2, 1)`. Left cards move left, right cards move right,
+  without vertical displacement. Long travel reaches 80px beyond the viewport;
+  short travel is 30% of that offset. Departure increases from short to long down
+  visible rows; entrance reverses it. One visible row exits short and enters long.
+  Empty placeholders fade for the same duration; never scale or blur the page.
 - Detail flips: front/back rotate independently, 600ms
   `cubic-bezier(0.4, 0, 0.2, 1)`, inactive face non-interactive + backface
   hidden. No shared 3D wrapper around scrollable content. Stationary container
   gets centered 1200px perspective; each face translates away by half its
   extent × |sin(angle)| so nearest edge stays at/behind plane (container-
   relative, resize-safe). Reduced motion: instant.
-- Entrance on page load and every Board/Layer mount (including revisits)
-  uses the same scatter timing and row order. Initial page entrance starts
-  immediately; navigation follows the entrance phase offset. Empty placeholders
-  fade without that offset.
-  Interrupted entrances exit from current position, no added stagger.
-- Board View restores root scroll the frame after incoming mounts (no idle
-  wait). Next Layer signals readiness after manifest list loads + grid mounts
-  (empty/error also ready). Starting positions applied pre-reveal; sortable
-  measurements resume post-animation. Interrupted entrances exit from current
-  animated styles. Animation perf constraints:
-  `PERFORMANCE_GUIDELINE.md#keep-animation-work-above-livecard-content`.
-- Snapshot board + layer per departing view; never swap in target content
-  during exit. Distinct widget grid + unique visit key per view (incl. rapid
-  returns); never share cards/layouts between boards.
+- Page load and revisits use the same scatter timing. Initial entrance and empty
+  placeholders omit the navigation offset. Interrupted entrances exit from their
+  current animated styles without added stagger.
 - Blank space never switches layers on click. Layers switch only via shared
   control/shortcut; Escape never leaves Next Layer.
 
 ### Keyboard shortcut settings
 
-- Dedicated Settings tab; rows show purpose + platform-aware binding + reset.
+- General settings rows show purpose, platform-aware binding and reset.
   Recording starts from binding, preserves current, theme-ring capture state.
   Cancellation/clearing instructions stay in section description. Portable
   storage renders native modifier labels per platform. Cleared = disabled, kept
@@ -533,30 +386,20 @@ LiveCards are the primary surface.
 - Hints read from saved bindings, never duplicated defaults; cleared bindings
   hide their hints. Prev/next board wrap the ordered list; default arrows work
   from page + focused tabs, directional keys preserved inside other controls.
-- Board ID in route; active layer from board's persisted `layer`. Now/Next
-  share root scroller, separate session positions per Board+Layer. Restore
-  post-mount without animation; Dynamic Island progress follows container.
-- Board layer = persisted active layer. Layer shortcut + board settings write
-  the same preference, no history entries. Opening a board (incl. Back/Forward)
-  uses latest persisted layer, never history snapshots.
 
 ### LiveCard reordering
 
-- All boards share ordering modes + full-header manual drag. No drag buttons.
-  Nested header controls stay clickable; draggable header gets accessible name
-  identifying the card. Both layers share exclusion rules + `card-drag-placeholder`.
-- Live order preview; neighbors animate via native 180ms ease translations on
-  outer items; navigation animation stays on the nested wrapper.
-  Commit on valid drop only. List itself is the drop target (valid release
-  dismisses native preview instead of animating back). Snapshot slots at drag
-  start; resolve pointer to nearest row + slot midpoint; always derive from
-  original order/geometry so animated cards can't shift destinations.
+- All Boards use full-header drag with clickable nested controls, an accessible
+  card name and shared `card-drag-placeholder`; no separate drag buttons.
+- Snapshot order/geometry at drag start. Resolve nearest row and slot midpoint
+  from that snapshot, not animated positions. Neighbor translations use native
+  180ms ease on outer items; navigation owns the inner wrapper. The list is the
+  drop target, so valid releases dismiss the native preview without returning it.
 - Auto-scroll root Now Layer container vertically near viewport edges (fast PDD
   profile, perceptible beside full-height cards); horizontal off.
-- Leaving list / entering trash restores original immediately, unsaved; clears
-  preview destination so re-entry resolves fresh from snapshot. Cancellation
-  preserves original. Commit requires active list target + in-bounds pointer —
-  Escape is never a drop. In-board gaps may keep most recent valid placement.
+- Leaving the list or entering trash clears preview and restores original order;
+  re-entry resolves from the snapshot. Commit requires an active list target and
+  in-bounds pointer; internal gaps may retain the last valid placement.
 - Dragged card stays in layout at reduced opacity (original position readable).
 - Drag preview stays in source theme scope: native previews mount outside
   card tree, so clone a compact header with pre-composed translucent surfaces
@@ -565,33 +408,24 @@ LiveCards are the primary surface.
 
 ## Dialog Patterns
 
-Search, Settings, or single-column — all share the modal foundation.
-
 ### Shared modal foundation
 
 - Create/Edit Board + Settings: `min(70vh, 640px)`; Search: 516px. Max widths:
   board dialogs 520px, Settings `2xl`, Search 816px. 16px horizontal viewport
   margins below `sm`. Inner content scrolls; shell + header fixed.
   Confirmations fit content.
-- All modal UI reuses shared components — no local backdrop/motion values.
-  `ModalOverlay`: `bg-black/75`, no blur, 150ms opacity fade. `ModalPopup`:
-  centered motion. `ModalTitle`/`ModalDescription`: shared treatments. Centered
-  surfaces: `3xl` outer squircle, opaque `bg-background` (same as item preview
-  dialog), 10px shell inset. Content containers + scrollers transparent both
-  modes (one dialog background; section Cards directly on it).
-  `zenith-theme-400/60` wash directly on shell only — never another layer,
-  never on scroller/sections. Stronger accents stay on controls/selection/focus.
-- Primitives compose `ModalOverlay/Popup/Title/Description` from
-  `@newsnext/ui/components/modal`; styling encapsulated there, no parallel
-  utilities.
+- Compose `ModalOverlay/Popup/Title/Description` from `@newsnext/ui/components/modal`.
+  Overlay: `bg-black/75`, no blur, 150ms fade. Centered shell: `3xl` squircle,
+  opaque `bg-background`, 10px inset and one `zenith-theme-400/60` wash. Content
+  containers/scrollers stay transparent; stronger accents belong to controls.
+  Escape/backdrop dismisses the modal; consequential tasks may provide Cancel.
+  Anchored popovers have no modal overlay.
 - Task modals with visible title: compact header in exposed top shell (title
   never in nested content); descriptions/fields/content below. Board create/edit:
   submit upper-right, title centered; destructive edit actions in content.
   `DialogContent` = shell; callers compose `DialogHeader` + transparent
   `SquircleBox` scroller; sections use shared subtle Card. Command dialogs
   (Search) may skip visible header (hidden accessible title/description kept).
-- Overlay opacity, shell color, primary radii, motion consistent; layouts vary
-  by task. Popovers/anchored transients: no modal overlay.
 - Closing floating surfaces release pointer interception immediately, including
   backdrops. Exits retain animation DOM only, with bounded cleanup if playback
   completion stalls. Reopening cancels stale exit and focus-restoration work.
@@ -600,12 +434,10 @@ Search, Settings, or single-column — all share the modal foundation.
 - Dropdowns/selects: compact translucent + blur, faint neutral outline,
   restrained shadow. 6px trigger gap, 32px rows, regular labels, uncontained
   theme checkmark for selection, subtle neutral wash for focus. Size to content.
-- Destructive = shared inline two-step confirm, never another modal. Idle:
-  never `destructive` variant/text/background — red is the default theme, so
-  resting red competes with accents. Neutral first; armed = destructive text
-  + restrained fill + concise label + confirmation icon (never color/text alone).
-  Second activation executes; focus-away cancels. Constrained header variant:
-  icon-only idle → compact labeled button armed, 150ms reveal, 3s reset.
+- Destructive actions use shared inline two-step confirmation: neutral idle;
+  armed destructive text, restrained fill, concise label and confirmation icon.
+  Second activation executes; focus-away cancels. Header variant expands from
+  icon to label over 150ms and resets after 3s.
 
 ### Single-column dialogs
 
@@ -626,89 +458,63 @@ Search, Settings, or single-column — all share the modal foundation.
 
 ### LiveCard Board ownership
 
-- Card back moves card between boards: single-choice radio, exactly one board.
-  Compact trigger shows the board name and a muted caret on a transparent surface,
-  with small rounded corners and a neutral wash on hover or while open. Keep its
-  theme focus ring for keyboard navigation, without a resting outline.
-  Selecting another performs one atomic move.
-  Rows disabled while move action pending.
+- Card back uses a single-choice Board picker. Its compact transparent trigger
+  shows name and muted caret, small corners, neutral hover/open wash and theme
+  focus ring. Selection performs one atomic move; disable rows while pending.
 
 ### Settings dialog
 
-- Two columns, no visible title: vertical tab list in exposed left shell,
-  active panel right. One continuous `bg-background` + `zenith-theme-400/60`
-  wash, no nested panel bg. Subtle neutral section backgrounds; headings +
-  spacing separate sections, quiet dividers for repeated rows. Hidden
-  accessible title. Tabs: vertical semantics, Up/Down + Enter/Space; forward
-  `orientation` to the local Tabs root, match `data-orientation` (no
-  `data-vertical`/`data-horizontal`). Sidebar `w-24` below `sm`, `w-32` above,
-  8px gap to flexible panel. `1px border-border/60` left divider on scroller,
-  full dialog height. No shell vertical padding for Settings: 10px inset moves
-  into column padding so divider reaches edges. Sidebar kept narrow, long tabs
-  truncated. Columns scroll independently when constrained. Shared `sidebar`
-  tab variant on transparent list. 40px rows, 4px gaps, `rounded-xl`, left
-  labels. Active: `bg-foreground/10` neutral, full contrast, semibold both
-  modes; inactive muted + subtle `bg-muted` hover; selected fill persists on
-  hover. Never theme fill/underline/shadow/sliding pill. Tab text `text-xs`
-  below `sm`. No active-tab subtitle above panel.
+- One shared Web/desktop dialog with an accessible hidden title: vertical tabs
+  left, active panel right, one continuous shell background. Categories are
+  General, Appearance, Sources, Connections and Data. General includes shortcuts
+  and updates, Connections includes CLI installation, Data includes folder links;
+  window zoom stays in View. Omit static permission/lifecycle explanations.
+- Tabs use shared `PillGroup` styling with vertical semantics and Up/Down +
+  Enter/Space navigation. Sidebar is `w-24` below `sm`, `w-32` above, with truncated
+  labels and 4px row gaps. Columns scroll independently. The panel's full-height
+  `border-l border-border/60` divider reaches shell edges; no active-tab subtitle.
 - Content scroller `pl-4 pr-6.5 py-6.5 sm:pl-6 sm:pr-8.5 sm:py-8.5`, shell no
   right padding; sidebar `py-4.5`. Fills belong to sections/selected
   nav/controls/records, never stacked wrappers.
-- Opens on General, with Language first. Appearance contains theme mode,
-  font and font size, desktop app icon, and LiveCard icons. Desktop fonts come
-  from the installed system families, with System default first and keyboard
-  typeahead in the picker. Base font size is 16px, adjustable from 12–24px;
-  scale typography while preserving card and layout dimensions. Font choices
-  and sizes are shared settings. Configure them in the desktop App; LAN Web
-  follows immediately through the existing state synchronization, without
-  separate controls or font permissions. A client lacking the selected font
-  uses its system fallback.
-- Controls compact + consistent: 6px slider track (visible themed range), 14px
-  thumb (light theme shade), legible on neutral surface. 32px ordinary buttons,
-  adjacent same height/size; text-only tertiary = `ghost` (never card-action
-  composition). Removals grouped with their buttons, neutral until armed (only
-  armed uses destructive fill/text); never detached text. Theme-colored buttons
-  use white text on a theme-colored background. Related controls in columns when
-  width permits; labels/values/recovery adjacent to control. No helper text when
-  label + control suffice.
-- `ConfigSection` for panel headings + vertical fields (shared 8px rhythm);
-  semantic variants share weight/inset/placement/spacing, differ in HTML only.
-  Default subtle `2xl` Card + inset; `surface={false}` for nested/specialized
-  lists (never stacked section bgs). Light subtle Card `bg-white/60` (no dark
-  gray washes); dark `bg-foreground/3`. Tab change resets scroller to top
-  without remounting or discarding unsaved state.
-- Connections settings show the current service and server switch only in Web
-  clients. Both Web and desktop show connected browser extensions, refreshed on
-  connection changes. Loading, failure, and no connected browsers are distinct
-  states.
-- Web access has a master switch and LAN/password controls. Disabling Web access
-  hides those controls while retaining their values; explain that browser access
-  closes and the desktop app can re-enable it. Localhost access is password-free
-  while Web access is enabled. Show the local address below the master switch and
-  LAN addresses below the LAN switch. Clicking an address copies it, with brief
-  success/failure feedback and support for LAN HTTP contexts.
+- General is the default tab, Language first. Appearance contains theme mode,
+  typography, desktop app icon and Feed icons. Desktop font selection lists installed
+  families, System default first, with typeahead. Font size defaults to 16px,
+  adjustable 12–24px without resizing cards/layout. Configure typography in the
+  App; LAN Web follows shared settings and uses system fallback for missing fonts.
+- App icon choices use a six-column grid of the canonical brand icon in the
+  twelve-color palette, with radio labels and a selection dot. Keep app icon color
+  independent of Boards; restore the prior icon and show inline errors on failure.
+  Feed icon URL templates appear only for the custom provider.
+- Controls: 6px themed slider track, 14px light-theme thumb, 32px ordinary buttons
+  and equal adjacent heights. Tertiary actions use `ghost`; related controls use
+  columns when space permits. Keep labels, values, feedback and removal actions
+  beside their controls.
+- `ConfigSection` owns heading/field spacing (8px rhythm), with subtle `2xl` Card
+  and inset: light `bg-white/60`, dark `bg-foreground/3`. Use `surface={false}` for
+  nested lists; semantic variants change HTML, not styling. Tab changes reset
+  scroll without discarding unsaved state.
+- Connections shows the current service and server switch only in Web clients.
+  Both clients update browser connections live, distinguishing loading, failure
+  and empty states. Installation feedback appears inline.
+- Web access uses a master switch plus LAN/password controls. Disabling hides
+  subordinate controls while retaining values; explain browser disconnection and
+  App re-enabling. Localhost is password-free. Show local/LAN addresses below their
+  switches; clicking copies with brief success/failure feedback, including LAN HTTP.
 - Access switches apply immediately. Initial password protection starts after
   submitting Set password; subsequent password changes use Change password. No
   shared Save action or echoed passwords. Explain Web sign-out and remote
   disconnection consequences.
-- A port field uses a separate Apply port action (also on Enter), accepts 1–65535,
-  and reflects environment ownership. Debounce availability checks while editing,
-  show checking/available/occupied feedback, and enable Apply only after the
-  current candidate passes. Binding at application time remains authoritative.
-  Occupied ports keep the original service; successful changes update copyable
-  addresses.
-- Settings → Connections selects the browser used by Feed fetch, request rules
-  and automatic credentials. Radar page inspection uses its issuing extension;
-  previews and saved cards use the application selection. Local callbacks may
-  explicitly use native fetch. Selection changes invalidate browser-dependent
-  results; stable history scopes preserve retained data. Disconnect falls back to
-  an available browser, and ordinary Actions remain available without a browser.
-  Browser options use compact single rows; show a muted short ID only to distinguish
-  same-named browsers. Omit connected labels and the repeated inner field heading;
-  retain disconnected status and space for the selection check.
-  Web clients identify their own extension with a temporary document challenge;
-  label that connection This browser in the option list, independently of the
-  application's selection. Closed selectors show only the selected name and ID.
+- Port accepts 1–65535 and reflects environment ownership. Debounce availability
+  checks with checking/available/occupied feedback; Apply port (also Enter) enables
+  only for the validated candidate. Binding remains authoritative: failure keeps
+  the service, success updates addresses.
+- Show the selected browser, with a selector only when multiple browsers are
+  connected. New connections do not take over; disconnect falls back to the
+  earliest remaining connection. Options are compact single rows: muted short IDs
+  distinguish duplicate names, disconnected status remains visible, and the
+  selection check has reserved space. Omit repeated headings and connected labels.
+  Web clients label their own extension This browser independently of application
+  selection; the closed trigger shows only the selected name and distinguishing ID.
 
 ### Search dialog
 
@@ -724,34 +530,24 @@ Search, Settings, or single-column — all share the modal foundation.
 - Search input = top row of nested panel, not a pill: no independent radius/
   fill, quiet bottom divider strengthening on focus, no outer ring. Autofocused,
   visible search icon.
-- Shell inherits board theme, stable across selection. Active rows: shared
-  neutral muted bg, never board/source theme, no source `zenith-*` classes.
-  Quiet dividers/selection. Selection color updates instantly, no transition
-  (keyboard never feels behind). Keyboard selection updates right card
-  immediately. Hover never selects/previews (neutral muted hover bg only);
-  click commits. Preview renders the real card (presentation, cached data,
-  loading, interactions) — no search-only approximation. Clicking selects for
-  preview only: never closes dialog, changes boards, or scrolls card into view.
-  Preview draggable from same header surface, shared drag preview; while
-  dragging, clear modal + backdrop visual/pointer obstruction so board + trash
-  are available. Trash drop deletes (board behavior); current-board drop
-  atomically transfers result from source board (quiet dashed board-wide
-  indicator). No decorative illustration or helper copy.
+- Shell retains Board theme; result selection uses neutral muted fill without
+  transitions or source colors. Keyboard selection updates the real card preview
+  immediately. Hover only highlights; click selects for preview without closing,
+  navigating or scrolling the Board.
+- Preview header drag uses the shared drag image. Hide modal/backdrop and release
+  pointer obstruction during drag so Board/trash remain available. Trash deletes;
+  current-Board drop atomically transfers the result, with a quiet dashed target
+  indicator. Omit decorative illustrations and helper copy.
 
 ### Radar dialog
 
-- Radar is a main-App dialog focused on card review. The card stands alone;
-  use a transparent shell over the shared dark backdrop, with a visually hidden
-  title and description. Give each preview its own opaque background so the
-  Board cannot show through it. Place Board selection and creation in a neutral
-  floating capsule below it. Source color stays on the card and primary action.
-  Board selection keeps a rounded pill trigger with a faint neutral background,
-  strengthening on hover or while open, without a resting outline or caret.
-  Keep its visible keyboard focus ring. The compact trigger belongs to card-back
-  settings.
-  Opening Radar or changing its destination navigates the main Board to its Now
-  layer, updating Board Nav while keeping Radar open for creation.
-  Hide previous/next controls for a single suggestion.
+- Radar reviews cards in the main App: transparent shell, shared dark backdrop,
+  hidden accessible title/description and opaque card backgrounds. Board selection
+  and creation sit in a neutral floating capsule; source color stays on the card
+  and primary action. Board picker uses a rounded faint pill, hover/open wash and
+  focus ring, without resting outline or caret.
+  Opening/changing destination navigates the main Board to Now while Radar stays
+  open. Hide previous/next controls for one suggestion.
 - Use a 400px-wide preview, up to 500px tall, fitting within the viewport. Show
   the dialog after discovery completes; empty results open home, and failures
   show retry controls. Extension matches and RSS subscription deeplinks use the
@@ -769,7 +565,7 @@ Search, Settings, or single-column — all share the modal foundation.
 
 ## Copy
 
-- English sentence case in typed catalog → en + zh-Hans + zh-Hant aligned.
+- Use sentence case and aligned English, Simplified Chinese and Traditional Chinese catalogs.
   Brand/source content/user data/technical IDs untranslated.
 - Language follows system by default; explicit choice is synced settings,
   applies immediately, updates document language for AT.
@@ -782,25 +578,16 @@ Search, Settings, or single-column — all share the modal foundation.
 
 ## Shared controls
 
-- The development Playground page groups previews into Basics, Patterns and
-  LiveCards. Use real shared controls and local sample data, with one registration
-  per preview. Global appearance controls affect the whole page, including portals;
-  Reset preview remounts only the active example. The sidebar searches preview
-  names and descriptions. Cover shared control variants and composed reading,
-  settings and card-editing flows, including disabled, empty and recovery states.
-  State labels use the same 12px muted heading above a shared preview surface
-  (16px radius/inset, faint neutral border). Group headings stay separate. Preview
-  frames share that surface and stay transparent, without page gradients or grids;
-  the showcased component keeps its own backdrop and surface treatments.
-- The Island pills preview isolates `island-pill` resting, hover and focus
-  treatments, alongside board selections, search and settings controls, the live
-  clock, title states and full/narrow header compositions. Keep open menus in
-  isolated frames and sample interactions local. Global theme controls also
-  update title icons and framed examples.
-- The Radar preview reuses the application deck with local sample cards and
-  Boards. Support 1–12 cards, quick count presets, fan navigation, card editing
-  and local creation feedback. Changing the count or resetting the example
-  starts a fresh deck without connecting to the daemon or persisting changes.
+- Playground groups real shared controls into Basics, Patterns and LiveCards,
+  one registration per preview. Use local sample state, including disabled,
+  empty and recovery cases. Global appearance affects portals; Reset remounts
+  only the active example. Sidebar search covers names and descriptions.
+  State headings are 12px muted; frames use 16px radius/inset, faint neutral
+  borders and no page background. Components retain their own surface treatments.
+- Island examples cover rest/hover/focus, Board selection, search/settings,
+  clock, title states and full/narrow headers. Isolate open menus and interactions.
+  Radar reuses the application deck with 1–12 local sample cards, count presets,
+  navigation, editing and creation feedback; count/reset starts a fresh deck.
 - Shared Button variants = `default`, `secondary`, `ghost`; sizes = `xs`, `sm`,
   `default`, `icon`. Contextual treatments compose (`CardHeaderActionButton`,
   `island-pill` on ghost Button). Link appearance, destructive confirmation and
@@ -813,8 +600,8 @@ Search, Settings, or single-column — all share the modal foundation.
   stronger top light (65% white in light appearance, 38% in dark), a short inner
   glow and a 22% top wash fading to transparent. Secondary preserves its quiet
   neutral surface: 10%-3% white wash and a single top light (45% white in light
-  appearance, 14% in dark). Strengthening default must not alter secondary.
-  Do not replace the default background with a faint tint or add a surrounding rim.
+  appearance, 14% in dark). Inside source cards, `tone="theme"` follows source
+  color; secondary stays neutral.
   Fields keep a neutral 5% foreground wash without inner shadows or gloss.
   Select triggers and input groups share that field treatment; inline editors
   remain transparent. Buttons use 2px focus/validation rings; fields retain 3px.
@@ -824,8 +611,7 @@ Search, Settings, or single-column — all share the modal foundation.
   island surface, muted inactive labels (contrast on hover only, no scale/bg),
   theme active pill, theme focus ring. The active pill reuses the default Button's
   `primary-surface` top highlight and inner glow, without an outer shadow.
-  Active pill moves
-  via shared-layout spring of Board Nav; isolated layout identity per group.
+  Active pill uses Board Nav's shared-layout spring, isolated per group.
   `PillGroup`/`pillGroupItemClassName`/`PillGroupIndicator` own
   container/item/background; semantics stay in owners. Theme selector is a
   separate palette control (color grid, logo choices, hover scale, moving
@@ -833,38 +619,31 @@ Search, Settings, or single-column — all share the modal foundation.
 
 ## Dynamic Islands
 
-- Compact centered controls expanding in place for one focused interaction.
-  Shared component owns the same translucent glass in both forms: 82% semantic
-  background + 4% theme wash in light appearance, 78% + 5% in dark, with a short
-  vertical highlight and one inset top light (65% white light / 24% dark).
-  Use 32px backdrop blur in both forms. Collapsed has a neutral contact shadow;
-  expanded adds a wider ambient shadow. Hover strengthens only neutral contact
-  shading. Shadow in CSS (200ms ease-out hover/state; Motion owns size/radius);
-  reduced motion off. Real light/dark surfaces, never forced dark colors.
-  Keep the top light directional, without a surrounding rim, uniform borders,
-  noise, directional refraction or animated specular. Expanded keeps the same
-  material and faint theme identity, without caller washes. Collapsed = round
-  pill; expanded = progressive squircle (`corner-shape` → `clip-path: shape()`
-  → `border-radius`). Animated island shadow on unclipped Motion shell,
-  squircle on inner surface (fallback clipping never cuts elevation). Static
-  surfaces use `SquircleBox` (same capability layer). Callers provide layout +
-  theme-aware content only — never `island-pill`, extra bg, competing radius,
-  or independent width/height transitions.
-- Fallback chain runs fully through `clip-path` first; `fallback="border-radius"`
-  only when fallback browsers must skip clipping (outset shadows, filters,
-  complex compositing). Native `corner-shape` first when available.
+- Expanded Title Island states use `TitleIslandFeature` for content, size,
+  dismissal, blocking and priority. The shell owns progress and shape transitions.
+  Priority is direct manipulation, then notifications, then user panels.
+- Compact centered controls expand in place with one shared glass material:
+  light 82% semantic background + 4% theme wash, dark 78% + 5%; 32px backdrop blur,
+  short vertical highlight and inset top light (65% white light / 24% dark).
+  Avoid surrounding rims, uniform borders, noise, refraction and animated specular.
+- Collapsed contact shadow gains a wider ambient shadow when expanded; hover
+  strengthens only contact shading. CSS owns shadow (200ms ease-out), Motion owns
+  size/radius. Keep shadow on the unclipped shell and surface clipping inside.
+- Collapsed shape is a pill; expanded is a progressive squircle:
+  `corner-shape` → `clip-path: shape()` → `border-radius`. Static surfaces share
+  `SquircleBox`. Callers provide layout/content, not extra washes, `island-pill`,
+  competing radii or independent size transitions.
+- Use `fallback="border-radius"` only when fallback browsers must skip clipping
+  for outset shadows, filters or compositing.
 - Search dialog shell uses `nativeCorners={false}` to retain the `clip-path`
   squircle without native corner clipping dropping preview content during mount.
 - Native integration states (attempts / unavailable / startup failure) stay
   distinct. Concrete connection errors inline with alert semantics, wrapping
   for long paths. Latest error retained through retries; cleared on success or
   disable.
-- Header island doubles as non-blocking notification surface (e.g. OPML import
-  failure): takes priority, expands automatically — never dialogs or toasts.
-  Page stays interactive, no focus moves, alert-semantics announcements. No
-  dedicated dismiss (outside-click/scroll + 8s auto-dismiss); restores prior
-  board panel if one was open, else collapses.
-- Collapsed: short, full pill, denser than surrounding header controls.
+- Header notifications expand automatically without blocking or taking focus,
+  using alert semantics. Outside click/scroll or 8s timeout dismisses them,
+  restoring the prior Board panel or collapsing; no separate toast/dismiss button.
 - Scroll progress: completed outline tinted active theme + restrained matching
   outer glow on unclipped shell (beyond edge), tied to path visibility — never
   whole-island illumination at rest.
@@ -873,47 +652,4 @@ Search, Settings, or single-column — all share the modal foundation.
 - Keep shell opacity out of expand/collapse animations: even a constant `1 → 1`
   animation creates a backdrop root and interrupts the inner surface blur.
   Shell fading is reserved for the optional initial entrance.
-- Expanded content = one task; outside click/scroll closes.
-- Visible keyboard focus.
-
-## Implementation Checklist
-
-1. Existing LiveCard/dialog/control/surface already provides it? Reuse.
-2. Theme vars + shared utilities intact; no literal color copies.
-3. Verify hierarchy, squircle clipping, padding, dismissal, focus, light + dark.
-4. Browser check per `AGENTS.md` (ego-lite only on request).
-5. Update this spec when the change creates, removes, or revises a rule.
-
-## Stream diagnostics
-
-- Vocabulary: **Streams** (continuous data), **Collection interval** + **Next
-  collection** (scheduling), **Observations** (retained snapshots),
-  **Automatic collection** (in card details).
-- Overview leads with accumulation + collection problems. Stream rows open
-  details directly, emphasize observation count. Latest collection/activity/
-  interval on one line. Errors always visible; never infer failure from quiet
-  content or present estimates as measured freshness. Incomplete totals are
-  lower bounds with missing counts disclosed.
-- Disambiguate cards/streams via Feed identity, card names, explicit
-  `key=value` param overrides. Show every sharing card's overrides, history
-  scope, short Stream ID. Param summaries wrap, stay visible in details;
-  missing info ≠ default params.
-- Default stable identity order; toolbar **Stream order** explicitly opts into
-  **Attention first**. No persistent header/footer explanations for sorting,
-  interval bounds, snapshot times. Restoration/storage problems only when
-  applicable.
-- Details prioritize retained observations, results, content changes, waiting
-  reasons, next/retry. Model diagnostics, full IDs, sharing metadata, raw
-  config behind native disclosures.
-- Card + LiveWidget share `components/card-shell` frame/header/refresh/drag
-  preview. Product content + settings stay in adapters; shell never branches on
-  entity type or fetches data.
-
-### Workspace connection decisions
-
-- Joining browser differing from shared Workspace gets inline choice: local +
-  shared board/card/widget counts, explicit directions (Overwrite shared data /
-  Merge both / Discard local data), separate Apply + sync button. Default Merge
-  both, unsubmitted. Shared-ID conflict precedence + cross-browser overwrite
-  effects explained pre-confirm. Sync paused while pending; toggling
-  integration off stays available.
+- Expanded content serves one task; outside click/scroll closes it.

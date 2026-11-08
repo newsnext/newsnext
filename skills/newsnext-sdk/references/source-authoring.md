@@ -1,16 +1,7 @@
 # Feed discovery and authoring
 
 A Source defines one or more Feeds. Use `paths.sources` from `client.status()`;
-Source paths below are relative to that directory. Registry management is
-disabled; the app does not bundle Feed definitions.
-
-- [Discover the stream](#discover-the-stream)
-- [Choose a transport](#choose-a-transport)
-- [Source files](#source-files)
-- [Fields and metadata](#fields-and-metadata)
-- [Templates and defaults](#templates-and-defaults)
-- [Test requests](#test-requests)
-- [Validate](#validate)
+Source paths below are relative to that configuration directory.
 
 ## Discover the stream
 
@@ -19,8 +10,7 @@ a playlist, or followed content. Preserve explicit user choices; personalized
 recommendations are a separate stream.
 
 For a website URL, use the available browser-control skill to inspect the page
-and signed-in state when relevant. Discover endpoints from the page rather than
-asking the user to find them. Inspect:
+and signed-in state when relevant. Discover endpoints from the page. Inspect:
 
 1. Stream variants, filters, pagination, canonical URLs, item fields, and login requirements.
 2. RSS/Atom/JSON Feed links, including `link[rel~="alternate"]` metadata.
@@ -53,9 +43,8 @@ Discover existing Feeds with `client.actions.feed.list()` and inspect the Source
 directory for the closest transport and parameter shape. Reuse field
 semantics, not site-specific selectors or workarounds.
 
-Prefer declarative `<source-id>.json`. Use `.js`, `.mjs`, or
-`<source-id>/index.js` / `index.mjs` for custom loaders, request hooks, signing,
-token refresh, imported helpers, or normalization beyond declarative fields.
+Prefer declarative `<source-id>.json`. For callbacks and helpers, use `.js`, `.mjs`
+or `.ts`, either as `<source-id>.<extension>` or `<source-id>/index.<extension>`.
 Changes reload automatically. Local Source IDs replace whole plugin Sources,
 so use a distinct ID unless replacement is intended.
 
@@ -104,8 +93,8 @@ or `selected` rules, not page-executed functions.
   segment; entities use `{ id?, name, icon?, url? }`. A single string input
   normalizes to one segment. Keep base titles and variant labels separate;
   empty segments are omitted. Keep collection `id`, `url`, and `icon` in metadata
-  once, using title entities for additional identities. There is no `metadata.name`
-  or `metadata.label`. Use `feedText(title)` for plain-text consumers.
+  once, using title entities for additional identities. Use `feedText(title)`
+  for plain-text consumers.
 - JSON/HTML `fields.title` may combine extraction leaves and entity groups, such
   as `[{ name: "package.name", url: "package.url" }, "headline"]`. Loader/Radar
   metadata uses the same extraction syntax. Missing collection titles fall back
@@ -159,11 +148,9 @@ const response = await client.fetch.get("https://example.com/api/items", {
 return { status: response.status, url: response.url, headers: [...response.headers], bodyPreview: (await response.text()).slice(0, 1000) }
 ```
 
-Confirm content type, redirects, encoding, and item shape with the minimum
-request. `client.fetch` rejects HTTP errors and uses the selected browser's
-cookies and request rules. It is a ky instance, sharing HTTP timeout and retry
-defaults with `ctx.fetch`; use `.json()`, `.post({ json })`, `.extend()` and the
-standard ky options. The daemon sends one browser request per attempt.
+Confirm content type, redirects, encoding and item shape with a minimal request.
+`client.fetch` uses the selected browser's session. See
+[SDK execution](sdk.md#execution) for ky options, HTTP defaults and scheduling.
 
 For a feed URL, test the standard parser first:
 
@@ -184,19 +171,18 @@ connections cancels stale work. Local JavaScript callbacks may opt into host
 networking while retaining cancellation:
 
 ```js
-const localFetch = ctx.fetch.extend({ fetch: globalThis.fetch })
+const localFetch = ctx.fetch.extend({ fetch: globalThis.fetch, signal: ctx.signal })
 const data = await localFetch.get(url).json()
 // Alternatively: await globalThis.fetch(url, { signal: ctx.signal })
 ```
 
-Browser and host fetch share the Feed's declared network capabilities and the
-daemon's hostname queue with SDK requests: one active request and one start per
-rolling 500 ms window by default. The extension supplies the browser fetch
-implementation; host fetch uses the daemon's network environment without browser
-cookies or extension request rules. Independently imported clients also run locally; bind
-`ctx.signal`. Custom loaders return `{ items, metadata? }` and propagate
-cancellation. `window`, `document`, and extension APIs are unavailable.
-`ctx.updateSecrets` updates the selected browser's secret store.
+Both transports enforce the Feed's network capabilities and share the daemon's
+hostname queue. Host fetch uses the daemon's network environment; browser fetch
+uses the extension session and request rules. Custom loaders return
+`{ items, metadata? }` and propagate cancellation. Script APIs are described in
+[local runtime capabilities](plugins.md#author-an-action).
+`ctx.updateSecrets` persists declared, cacheable secrets in the daemon, scoped
+to the Source and selected browser.
 
 ## Validate
 
@@ -210,10 +196,9 @@ return { execution: result.execution, itemCount: result.data.length, sample: res
 Check the complete result for meaningful titles/URLs, publication times, order,
 ranking/list semantics, collection metadata, authors, stats, and media. Exercise
 relative URLs, redirects, non-ASCII text, missing optional fields, and login
-failures. Results must be non-empty and bounded to 50 items. `debug: true`
-exposes bounded `fetches` with browser ID, stage, queue/header/total durations, status
-and byte counts; failed runs expose `error.diagnostics`. Bodies, credentials and
-query values are excluded. Keep diagnostics out of delivered Source files.
+failures. Results must be non-empty and bounded to 50 items. Use
+[`debug: true`](sdk.md#browser-page-access-and-diagnostics) for bounded request
+diagnostics; keep diagnostic probes out of delivered Source files.
 
 If Radar is present, verify matching pages and state variants in the browser.
 Report transport choice, runtime coverage, and any remaining browser/authentication

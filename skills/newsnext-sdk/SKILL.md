@@ -11,13 +11,9 @@ Run JavaScript with `newsnext eval`; `client` is already available:
 newsnext eval 'return await client.actions.board.list()'
 ```
 
-Get command options with `newsnext <command> --help`; diagnose connections with
-`newsnext status` or `newsnext doctor`.
-
-`newsnext log --limit 20` reads a bounded log snapshot;
-use `--follow` only when continuous output is needed.
-
-For local files, read `paths` from `newsnext status --json` or `client.status()`.
+Use `newsnext <command> --help` for options and `newsnext status` / `newsnext doctor`
+for connections. Read local `paths` from `newsnext status --json` or `client.status()`.
+Logs use `newsnext log --limit 20`; add `--follow` for continuous output.
 
 ## Read by task
 

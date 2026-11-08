@@ -1,10 +1,9 @@
 # Insight Guideline
 
-Insights define data processing; LiveWidgets carry their configured views.
-Together they span two sides: the trusted Web host shell and untrusted
-content (`data.mjs` producers, custom `index.html` views). This file keeps
-only that cross-cutting contract. Field semantics live as TSDoc on the
-types; visual rules live in the Design Guideline.
+Insights define data processing; LiveWidgets place their views on Boards.
+The daemon runs trusted `data.mjs` scripts, while the Web host renders custom
+`index.html` views in sandboxed frames. This guide owns the host/view contract;
+field semantics live in SDK types and visual rules in the Design Guideline.
 
 - Manifest/view/data types:
   `apps/web/src/components/next-layer/catalog/insight-manifest.ts`,
@@ -13,12 +12,9 @@ types; visual rules live in the Design Guideline.
   `packages/sdk/src/client/types.ts` (`LiveWidgetDataQuery/Result`).
 - Host/content protocol:
   `apps/web/src/lib/insight/widget-host.ts`,
-  `apps/web/src/components/next-layer/live-widget-grid.tsx` (`postData`).
+  `apps/web/src/components/next-layer/live-widget-grid.tsx`.
 
 ## Definition vs instance
-
-Feeds acquire data and are carried by LiveCards. Insights query, transform,
-and analyze data and are carried by LiveWidgets.
 
 `insightId` names the definition (its directory); `liveWidgetId` names one
 installed placement. All edits, moves, and removal target `liveWidgetId`.
@@ -48,9 +44,8 @@ in a single bottom layer; renderers stay free of loading and status text.
 - `apps/web/public/insights/newsnext.js` and `newsnext.css` own the shared
   custom-view runtime and styles. The Web build packages them at their stable
   `/insights/newsnext.*` URLs. The daemon's main HTTP listener serves both these
-  assets and custom `/insights/<id>/...` files directly;
-  there is no separate Insight HTTP server. Local and plugin view documents
-  remain in their definition directories, and `data.mjs` runs in the daemon.
+  assets and custom `/insights/<id>/...` files directly. Local and plugin view
+  documents remain in their definition directories.
 - Custom views answer `newsnext.widget.ready` once their listener is
   installed. The host sends `newsnext.widget.data`
   (`status`, `stale`, `queries`, `params`, `layout`, `insightId`,
@@ -66,17 +61,20 @@ in a single bottom layer; renderers stay free of loading and status text.
 
 ## Data pipeline
 
-`data.mjs` default-exports an async loader returning named query results;
-or declare `data.queries` in the manifest; or omit both for data-free
-(no refresh button). JS receives materialized snapshots and its return
-replaces them. Runs are bounded (60s, 16 MiB JSON); entry paths stay inside
-the Insight directory; stdout carries JSON, diagnostics go to stderr.
-Initial visibility, becoming visible again, window focus and manual refresh
-execute the pipeline. There is no timer or background schedule; all requests
-share the daemon's 60-second request protection window. Placement metadata/params
-overrides apply via `liveWidget.configure`; `{}` restores definition defaults.
+The daemon materializes manifest `data.queries`, then passes them to an optional
+`data.mjs` loader. Its returned object replaces the named query results. Scripts
+run in a cancellable moejs VM with a 55-second budget and 16 MiB JSON result limit;
+entry paths stay inside the Insight directory.
 
-## Linked rules (not copied here)
+Active visible Widgets request data on mount/re-entry, focus, manual refresh and
+every five minutes; hidden documents pause polling. Identical
+definition/scope/parameter inputs share in-flight work and 60-second result reuse;
+definition or dependency changes invalidate reuse. A data-free Insight hides
+refresh controls. Placement overrides use `liveWidget.configure`; `{}` restores
+the section's definition defaults. See the
+[data workflow](../skills/newsnext-sdk/references/insight-authoring.md#data) for authoring.
+
+## Related guides
 
 - Next Layer grid, shell, header, back, palette, motion, and preset
   presentation rules: [Design Guideline](DESIGN_GUIDELINE.md). Insight sizes
@@ -84,8 +82,8 @@ overrides apply via `liveWidget.configure`; `{}` restores definition defaults.
 - Feed-style `params` schema, loaders, templates, and query semantics:
   [Feed Authoring Guide](SOURCE_GUIDELINE.md) and
   `@newsnext/sdk/source` / `packages/sdk` TSDoc.
-- Host lifecycle and layering:
-  [Application Architecture](APPLICATION_ARCHITECTURE.md).
+- Runtime and session ownership:
+  [AGENTS.md](../AGENTS.md#runtime-and-data-boundaries).
 
 ## Scaffold and verify
 

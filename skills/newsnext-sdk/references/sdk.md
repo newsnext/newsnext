@@ -1,11 +1,5 @@
 # SDK
 
-- [Execution](#execution)
-- [Actions](#actions)
-- [LiveCard and LiveWidget data](#livecard-and-livewidget-data)
-- [Cache](#cache)
-- [OPML import](#opml-import)
-
 History has its own [reference](history.md); Feed requests belong to the
 [Feed workflow](source-authoring.md#test-requests).
 
@@ -42,7 +36,7 @@ but does not undo an Action already executed.
 ```js
 const items = await client.fetch.get("https://example.com/items", {
   searchParams: { page: 1 },
-  signal,
+  signal: AbortSignal.timeout(30_000),
 }).json()
 const result = await client.fetch.post("https://example.com/items", {
   json: { title: "News" },
@@ -105,10 +99,9 @@ return { id: updated.id, name: updated.name, color: updated.color }
 Deletes and removals return `{}`. `insightId` identifies an Insight definition;
 `liveWidgetId` identifies one installed instance.
 
-Inspect `NewsNextError.code` before retrying. `FEED_LOGIN_REQUIRED` also carries
-`loginUrl`; Feed lookup errors include `FEED_NOT_FOUND`, `PROVIDER_NOT_FOUND`,
-and `INVALID_FORMAT`. Transport failures can also be native process or stream
-errors.
+Inspect `NewsNextError.code` before retrying. `FEED_LOGIN_REQUIRED` carries
+`loginUrl`; `FEED_NOT_FOUND` indicates an unavailable Feed. Transport failures
+can also be process or stream errors.
 
 ## LiveCard and LiveWidget data
 
@@ -123,15 +116,15 @@ Choose a read that matches the task:
 
 LiveCard data returns `{ definition, snapshot, checkedAt }`. A snapshot contains
 `result`, `params`, `fetchedAt`, `loadedAt`, and `fetchProtected`, or is `null`
-before the first successful load. An unavailable Source gives `definition: null`
-while retaining a compatible snapshot. Refreshing uses the application-selected
-browser when the Feed needs browser capabilities.
+before the first successful load. Snapshot reads omit `definition` until the Source
+resolves; `definition: null` means unavailable. A retained snapshot can still be
+displayed. Refreshing uses the selected browser for browser capabilities.
 
 `initialMetadata` holds automatic creation defaults, such as Radar discoveries
 or OPML titles. Explicit user settings belong in `patch.metadata`. Display
 fields resolve from overrides, loader metadata, initial metadata, then Feed
 defaults. Resetting metadata preserves parameters; changing or resetting
-parameters clears initial metadata tied to the old query.
+parameters clears initial metadata tied to the previous parameter values.
 
 LiveWidget data returns `{ queries, refreshedAt, errors }`; named queries may
 hold arbitrary JSON. `cardIds` explicitly selects input LiveCards. No Board
@@ -170,7 +163,7 @@ with RSS LiveCards. The result includes `boardId` and `board`; the configuration
 must provide `rss:feed`. Invalid input, a missing Feed, or a read-only workspace
 leaves existing Boards unchanged.
 
-### Browser page access and diagnostics
+## Browser page access and diagnostics
 
 `client.browser.openLogin(url)` opens a login tab in the selected browser profile.
 `client.browser.readPage({ url, selectors: [{ select: "article h2", all: true }] })`

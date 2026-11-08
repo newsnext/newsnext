@@ -11,8 +11,7 @@ Run development commands from this checkout.
   an explicit request. Builds and tests must not depend on a configuration checkout.
 - Development uses `~/.config/newsnext.dev` (linked to `app-config.dev`); production
   uses `~/.config/newsnext`. Keep databases, logs, runtime state and credentials
-  local and ignored. Reusing archived data/native host registrations requires
-  an explicit request.
+  local and ignored. Keep data, IPC and native-host identities scoped to this app.
 - Work on the current branch. Use English in source/comments and Conventional
   Commits. Do not create branches/PRs, commit, push, add remotes or publish unless
   requested. Dispatch GitHub Actions only for explicitly requested npm publishing.
@@ -20,8 +19,8 @@ Run development commands from this checkout.
   desktop App or watchers without an explicit request. Reuse existing services;
   report unavailable services with their startup command. Browser automation and
   native GUI launches also require an explicit request.
-- The product is unreleased: support current formats and remove obsolete branches,
-  migrations and aliases while preserving validation, cancellation and data safety.
+- Keep one canonical implementation and contract per feature, with validation,
+  cancellation and data-integrity protections.
 - Use descriptive names: kebab-case for TypeScript files/directories, snake_case
   and platform suffixes for Go. Keep framework-generated names and use `index`
   for directory entrypoints. Numbered placeholder bindings are forbidden by ESLint.
@@ -34,8 +33,8 @@ Read the relevant guide before changing its area:
 
 | Area | Guide |
 | --- | --- |
-| Architecture, lifecycle, browser selection, authentication and Web access | [Application architecture](docs/APPLICATION_ARCHITECTURE.md) |
-| Product behavior and acceptance criteria | [Product requirements](docs/PRD.md) |
+| Runtime, state and transport | [Runtime and data boundaries](#runtime-and-data-boundaries) |
+| Lifecycle, browser selection, authentication and CLI | [Desktop, browser and CLI contracts](#desktop-browser-and-cli-contracts) |
 | UI, Peek, settings, motion and accessibility | [Design guideline](docs/DESIGN_GUIDELINE.md) |
 | Solid rendering, queries and performance verification | [Performance guideline](docs/PERFORMANCE_GUIDELINE.md) |
 | Sources, Feed metadata, extraction and validation | [Source guide](docs/SOURCE_GUIDELINE.md) |
@@ -99,9 +98,8 @@ Read the relevant guide before changing its area:
 - Cross-application imports use public package exports, including
   `@newsnext/daemon/build` and `@newsnext/daemon/dev/*`; never reach into another
   application's source/scripts/tests. The public SDK must not depend on private runtimes.
-- Sources/Feeds live in runtime configuration's `sources/`, not app packages.
-  Registry management/loading is disabled. Preserve Source/Feed IDs and
-  `historyScopeId`; cards do not own browser connections.
+- Load Sources/Feeds from runtime configuration's `sources/` and local plugins.
+  Preserve Source/Feed IDs and `historyScopeId`; browser selection is application-wide.
 - Discover Sources at startup and resolve definitions on demand, with one shared
   initialization per Source. Snapshot/summary reads must never enter a VM; omitted
   snapshot `definition` means unresolved, while `null` means unavailable. Full
@@ -145,8 +143,8 @@ Read the relevant guide before changing its area:
   span native/browser transports. Do not duplicate queues or ky execution.
   Native and browser requests hold their slot until the response body ends or closes.
   Native Messaging only authenticates a one-use HTTP ticket. Commands use authenticated
-  loopback HTTP/SSE; HTTP bodies use bounded raw binary chunks with consumption acknowledgements,
-  never base64 or JSON payloads. Keep browser and Web/desktop credentials separate.
+  loopback HTTP/SSE; HTTP bodies use bounded raw binary chunks with consumption
+  acknowledgements. Keep browser and Web/desktop credentials separate.
 - Native capabilities enter through daemon adapters/`SourceRuntime`; author I/O
   uses `node:fs/promises`, hashing uses `node:crypto`. Preserve structured errors,
   cancellation, response counts, iterator cleanup and pull-based history export.
@@ -220,8 +218,8 @@ Read the relevant guide before changing its area:
 - Create `dynamic()` factories once per component. Keep the IME `keyCode === 229`
   and LAN `execCommand("copy")` exceptions. Honor reduced motion and inspect the
   requested native/browser target after scrolling or Board-transition changes.
-- Resolve diagnostics at their source using installed Solid `CHEATSHEET.md` and
-  `skills/reactivity-diagnostics/SKILL.md`; do not suppress warnings. Full performance
+- Resolve diagnostics using installed `solid-js/CHEATSHEET.md` and
+  `solid-js/skills/reactivity-diagnostics/SKILL.md`; do not suppress warnings. Full performance
   tracks are opt-in: `NEWSNEXT_UI_PERFORMANCE_TRACKS=1 bun run dev:web`.
 
 ## Packaging and release
@@ -231,7 +229,8 @@ Read the relevant guide before changing its area:
   Installed Apps need no Bun. Ship Go server/CLI in `Resources/bin` and Web/script
   resources in `Resources/app/daemon`; strip Go binaries before signing.
 - Prepare resources privately. Development atomically publishes changed files and
-  retains retired paths until clean startup; packaged builds use a clean tree.
+  retains paths needed by the running process until clean startup; packaged builds
+  use a clean tree.
   Separate development, production and verification outputs. Ignore generated/tests
   in watchers, preserve unchanged timestamps, and never rewrite signed App bundles.
 - Binding generation must not start services or touch user data; initialize native

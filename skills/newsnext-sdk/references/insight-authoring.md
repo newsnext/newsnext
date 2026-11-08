@@ -4,13 +4,6 @@ An Insight defines data processing and an optional view. A LiveWidget is one
 configured instance on a Board. Read the [manifest](schemas/insight.json) and
 [parameter](schemas/params.json) schemas for the fields you need.
 
-- [Scaffold](#scaffold)
-- [Data](#data)
-- [Parameters and metadata](#parameters-and-metadata)
-- [Word cloud](#word-cloud)
-- [Validate and install](#validate-and-install)
-- [Custom HTML views](#custom-html-views)
-
 ## Scaffold
 
 ```sh
@@ -24,9 +17,8 @@ newsnext insight create keyword-watch --preset data-only
 | `word-cloud` | Manifest and sample `data.mjs` |
 | `custom` | Manifest, sample `data.mjs`, and `index.html` |
 
-The command prints the directory; its name is the `insightId`. Existing files
-require `--force` to replace. The runtime discovers `data.mjs` and `index.html`
-by convention; `id`, `entry`, and `data.entry` are not manifest fields.
+The command prints the directory, whose name is the `insightId`. Replacing files
+requires `--force`. The runtime discovers `data.mjs` and `index.html` by convention.
 A renderable Insight requires `title`. Without `view`, `index.html` selects a
 custom view; without either, the Insight is data-only.
 
@@ -52,10 +44,10 @@ supports `searchIn: "fullText"` and explicit `boardIds` / `cardIds`; omitted sco
 inherits the placement. Explicit scopes form a deduplicated union. These queries
 read retained history without executing Feeds. See [history semantics](history.md).
 
-Use `window` (`Nh` or `Nd`) for a relative publication window, or millisecond
-`from` / `to`; `window` cannot be combined with `from`. `direction`,
-`deduplicateBy`, and `limit` control ordering and result size. Queries are literal;
-parameters are not interpolated into them. `file` queries read local
+Use `window` (`Nh` or `Nd`) for a relative publication window. For `search`,
+use either `window` or explicit millisecond `from` / `to` bounds. `direction`,
+`deduplicateBy` and `limit` control ordering and result size. Queries are literal;
+choose parameter-dependent query arguments in `data.mjs`. `file` queries read local
 `{ items: [...] }` JSON, up to 16 MiB / 500 items.
 
 For custom processing, default-export a function from `data.mjs`:
@@ -77,8 +69,8 @@ The injected `client` and `signal` inherit the current daemon environment.
 Scripts run in moejs with Go host filesystem/network access; no SDK installation
 is needed for client calls. Entry paths and symlinks stay inside the Insight
 directory. Use explicit relative imports and keep per-request state in the
-function. Data scripts have a 55-second execution budget, 16 MiB JSON output,
-and 64 KiB diagnostics; use console logging for diagnostics.
+function. Data scripts have a 55-second execution budget and a 16 MiB JSON result
+limit. Return results from the function and keep console diagnostics bounded.
 
 A data-only manifest can be `{}` when `data.mjs` supplies the queries. Without a
 script, built-in views must name a declared query. With neither queries nor a
@@ -97,10 +89,10 @@ return await client.liveWidgets.data({
 The result is `{ queries, refreshedAt, errors }`. Pass `cardIds` explicitly for
 standalone history scope. The daemon reuses successful results for 60 seconds
 per definition, resolved scope, and parameters; concurrent calls share work.
-Changed definitions or script dependencies invalidate reuse. There is no `force`
-option. Initial/re-entry visibility, focus, and manual refresh request data;
-Insights have no timer or background schedule. For reusable intermediate values,
-use the [SDK cache](sdk.md#cache).
+Changed definitions or script dependencies invalidate reuse. Active visible
+Widgets request data on mount/re-entry, focus, manual refresh and every five
+minutes, pausing polling in hidden documents. These requests share the reuse window.
+Use the [SDK cache](sdk.md#cache) for intermediate values.
 
 ### Analytics
 
@@ -167,7 +159,7 @@ Rows require a string or finite numeric `label` and a non-negative finite
 numeric `value`. View `label` / `value` options are literal field names.
 Sorting precedes the row limit; input may contain up to 10,000 rows. See the
 manifest schema for view options and bounds.
-No HTML or chart library is needed. The [working example](examples/word-cloud-insight/insight.json)
+The [working example](examples/word-cloud-insight/insight.json)
 uses scoped history and a matching [data script](examples/word-cloud-insight/data.mjs).
 
 ## Validate and install
@@ -201,7 +193,7 @@ return liveWidget
 cards must belong to the Board. New instances prepend to its Next Layer.
 Sizes use half-LiveCard units; placement bounds come from the `liveWidget.create`
 input schema. Omitted dimensions default to 2; definition defaults are available
-from `daemon.getInsights()`.
+from `client.actions.daemon.getInsights()`.
 
 Use `liveWidgetId` for instance configuration, movement, removal, and layout;
 use `insightId` for standalone data. Multiple instances can share one definition

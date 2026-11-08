@@ -1,14 +1,13 @@
 # Source and Feed authoring guide
 
-A Feed collects one explicitly chosen stream. The contract describes the
-platform, the collection being followed, and its items. The Solid presentation layer decides where
-those facts appear; authors do not configure title/icon/annotation associations.
+A Feed collects one chosen stream, describing its platform, collection and items.
+Authors supply facts; the UI allocates titles, images and annotation.
 
 ## Source and Feed
 
 Sources live in the daemon configuration's `sources/` directory, never in an
-app workspace package. Use JSON for declarative loaders, JavaScript for custom
-requests/loaders or shared helpers. One Source uses one format. A Feed ID
+app workspace package. Use JSON for declarative loaders, JavaScript or TypeScript
+for callbacks and shared helpers. One Source uses one format. A Feed ID
 is `<source>:<feed>`.
 
 ```js
@@ -43,14 +42,11 @@ describes the actual account, playlist, repository, topic or feed. It owns
 `{ id?, name, icon?, url? }`. A variant such as "Issues" or "Latest" is another
 text segment. A text-only segment is a string, such as `"Hottest"`; use an entity
 object when it carries identity, a link or an image. A single text title may be
-written as `title: "Hottest"`; Source resolution and collection normalize it to
-`["Hottest"]`. Descriptors and collected data always contain title arrays. There are no separate metadata
-name or label fields. Keep the collection URL, ID and icon in metadata once;
-do not repeat them in a title entity that represents that same collection.
-Keep a base title and filter labels as separate segments, for example
-`["排行榜", label === "全部" ? "" : label]`. Empty segments are omitted by
-normalization; do not join a label into the base title or wrap a single label
-in an array just to call `filter().join()`.
+written as `title: "Hottest"` and normalizes to `["Hottest"]`. Descriptors and
+collected data contain title arrays. Keep collection URL, ID and icon in metadata;
+title entities represent additional identities. Keep base titles and filter labels
+as separate segments, such as `["排行榜", label === "全部" ? "" : label]`;
+normalization omits empty segments.
 
 Feed `metadata` is the shared collection default. String leaves may interpolate
 `scope.params` and `source.vars`; fixed values must hold for every parameter value.
@@ -59,10 +55,10 @@ Radar supplies page facts and the loader supplies response facts as information
 becomes available. Neither needs to repeat the shared defaults.
 Missing fields retain earlier defaults. A supplied title replaces the complete
 array, so include its variant segments when a loader or Radar replaces a name.
-A failed request retains the last
-successful result. Never infer collection ownership from the first item or a
-repost author. Use an upstream collection response, explicitly matched account
-information, or known parameters. Do not make an extra request just for a name.
+A failed request retains the last successful result. Never infer collection
+ownership from the first item or a repost author. Use an upstream collection
+response, explicitly matched account information or known parameters. Do not make
+an extra request just for a name.
 
 For example, repository identity and the feed variant can be shared:
 
@@ -133,8 +129,8 @@ album image again as a body picture merely to make it visible in a compact row.
 
 ## Declarative extraction
 
-JSON strings remain JMESPath expressions; HTML strings remain CSS selectors.
-Objects use the existing `select`, `attr`, traversal, `transform` and `template`
+JSON strings are JMESPath expressions; HTML strings are CSS selectors.
+Objects use `select`, `attr`, traversal, `transform` and `template`
 syntax. Collection fields and entity properties use those same extraction leaves.
 Use a template only for composition or a literal, not to read a selected field.
 
@@ -165,7 +161,6 @@ For HTML the same `items` selects entity elements relative to the item; its
 that element itself. Entity projection is bounded to 200 entries per group.
 For JSON, a normal JMESPath leaf can also return a complete entity or entity array.
 
-Request, params, secrets, capabilities and Radar matching syntax are unchanged.
 Templates support path/literal interpolation, `??`/`||` fallback and a trailing
 `url_path`/`url_query` encoder. Tags are rejected. Use `loader.query` for query
 parameters, `transform` for conversions, and JavaScript for conditional logic.
@@ -174,26 +169,15 @@ Opaque numeric identifiers should be text parameters with string defaults.
 
 ## Presentation and persistence
 
-The view reserves its header, then allocates remaining entities and values to
-images and annotation. Card headers describe the collection; detail headers
-may use the first related entity in Feed order. Detail allocation is independent
-of the enclosing card. Repeated entities use explicit ID, or URL when no ID is
-available. Names and image URLs never establish entity equality. Without a
-reliable identity, keep the information rather than guessing.
+Presentation preserves collected facts and readable entity names through image
+loading/failure. It deduplicates entities by ID or URL and pictures by URL.
+See [Feed information allocation](DESIGN_GUIDELINE.md#feed-information-allocation)
+for placement and rendering rules.
 
-An entity image replaces only its own annotation label after successful loading.
-Failed/loading images retain readable text. Identical pictures occupy one slot,
-but a shared picture never suppresses another entity's name. Scalar values are
-not consumed by entity images. The collected information is never edited by the
-presentation resolver.
-
-User `patch.metadata` contains opaque title/image/description/link/type overrides.
-It does not change collection identity. `initialMetadata` stores the initial
-collection discovered by Radar; loaders update automatic collection information.
-Resetting personal overrides restores automatic values. These persisted LiveCard
-field names are separate from the Feed authoring contract.
-
-Persistence uses the current contract directly.
+LiveCard `patch.metadata` stores personal `title`, `badge`, `desc`, `home` and
+`type` overrides. `initialMetadata` stores creation facts from Radar or OPML;
+loaders supply subsequent automatic metadata. Overrides leave collection identity
+intact; resetting them restores automatic values.
 
 ## Execution and verification
 
@@ -212,22 +196,18 @@ Persistence uses the current contract directly.
   entity and content URLs; HTML links resolve during Markdown conversion.
 - Custom loaders return `{ metadata?, items }`; results retain at most 50 items.
   Empty results are errors. Item order is preserved unless `sortByTimestamp` is set.
-- Declare every possible network hostname. Feed requests use the browser selected
-  in Settings; Radar page inspection stays in its issuing extension. Native fetch
-  is an explicit local callback choice. Both fetch implementations share the
-  Feed's network capabilities and the daemon's SDK/Source hostname queue: one
-  active request and one start per rolling 500 ms window by default. Different
-  hostnames proceed independently; `context.fetch` adds no separate queue.
+- Declare every possible network hostname. Feed requests use the selected browser;
+  Radar inspects its issuing extension. Callbacks may choose native fetch explicitly.
+  Both transports enforce network capabilities and share the daemon's
+  [HTTP defaults and scheduler](../skills/newsnext-sdk/references/sdk.md#execution).
 - `client.browser.readPage({ url, selectors })` reads rendered DOM from exactly one
   already open tab in the selected browser. Each selector accepts `select`, optional
   `attr`, `content: "text" | "html"`, and `all`; the result has `values`, `url`, `title`
   and `truncated`. It never opens or navigates pages. Feed calls check the declared
   hostname and share the execution's selected-browser lease. Use this only when HTTP
   extraction is insufficient; do not make ordinary collection open login tabs.
-- `client.run({ feedId, debug: true })` returns bounded request diagnostics in `fetches`.
-  Entries include browser identity, stage, queue/header/total durations, status and
-  consumed bytes. Failed runs expose the same entries as `error.diagnostics`.
-  Query values, credentials and bodies are excluded; response headers use an allowlist.
+- `client.run({ feedId, debug: true })` returns bounded
+  [request diagnostics](../skills/newsnext-sdk/references/sdk.md#browser-page-access-and-diagnostics).
 - Bump `version` when behavior or collected shape changes.
 - Validate from the app with `bun run sources:validate <source-directory>` and
   run representative Feeds through `bun run cli eval`. Verify full results,
@@ -235,7 +215,7 @@ Persistence uses the current contract directly.
 
 Authoritative types: `packages/sdk/src/source/definition.ts`,
 `packages/sdk/src/models/source.ts`, `packages/sdk/src/models/feed.ts`, `packages/sdk/src/models/items.ts`.
-Execution boundaries are documented in [Application architecture](APPLICATION_ARCHITECTURE.md#feed-execution).
+Runtime ownership is defined in [AGENTS.md](../AGENTS.md#runtime-and-data-boundaries).
 
 Schema definitions are organized under `packages/sdk/src/schemas/` by Source,
 loaders, fields, metadata, Radar and request rules. Generated authoring schemas
@@ -245,4 +225,4 @@ SDK schema exports remain self-contained for synchronous validation.
 `definitions.ts` also registers the schemas used for runtime checks. Run
 `bun run schemas:generate` after changing a definition or that registry; the same
 command updates the authoring JSON schemas, compiled checks and their lookup.
-SDK builds and `bun run verify` reject outdated generated files.
+SDK builds and `bun run verify` check generated-file freshness.
