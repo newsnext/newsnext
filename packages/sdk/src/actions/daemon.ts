@@ -1,4 +1,4 @@
-import type { ConnectedFetchInput, DaemonStatus, FeedLoadResponse, FetchResponse, LiveCardReadResult, LiveCardSummary, RunDeveloperFeedInput, RunDeveloperFeedOutput } from "../models/index.js"
+import type { DaemonStatus, FeedLoadResponse, LiveCardReadResult, LiveCardSummary, RunDeveloperFeedInput, RunDeveloperFeedOutput } from "../models/index.js"
 import Type from "typebox"
 import { insightCatalogEntrySchema, logEntrySchema, logsSetLevelParamsSchema } from "../models/service"
 import { defineActionContract } from "./definition.js"
@@ -26,31 +26,42 @@ const DaemonStatusResult = Type.Unsafe<DaemonStatus>(Type.Object({
   insightServerOrigin: Type.Optional(Type.String()),
 }, { additionalProperties: false }))
 
-const FetchParams = Type.Unsafe<ConnectedFetchInput>(Type.Object({
-  body: Type.Optional(Type.String({ description: "Base64-encoded request bytes." })),
-  headers: Type.Array(Type.Tuple([Type.String(), Type.String()])),
-  method: Identifier,
-  timeoutMs: Type.Number({ exclusiveMinimum: 0 }),
-  url: Identifier,
-  redirect: Type.Optional(stringEnum(["follow", "manual", "error"] as const)),
-  credentials: Type.Optional(stringEnum(["include", "omit", "same-origin"] as const)),
-}, { additionalProperties: false }))
-
-const developerFetchAction = defineActionContract({
-  name: "developer.fetch",
+const developerConnectFetchAction = defineActionContract({
+  name: "developer.connectFetch",
   kind: "command",
-  description: "Send one HTTP(S) request through a connected browser session; bodies are base64 encoded.",
-  params: FetchParams,
-  result: Type.Unsafe<FetchResponse>(Type.Object({
-    body: Type.String(),
-    headers: Type.Array(Type.Tuple([Type.String(), Type.String()])),
-    status: Type.Number(),
-    statusText: Type.String(),
-    url: Type.String(),
-  }, { additionalProperties: false })),
-  validate(input) {
-    validateFetch(input)
-  },
+  description: "Create a short-lived, single-request binary HTTP transport through the selected browser.",
+  params: Type.Object({
+    url: Identifier,
+    method: Identifier,
+    headers: Type.Array(Type.Tuple([Type.String(), Type.String()]), { maxItems: 128 }),
+    credentials: Type.Optional(stringEnum(["include", "omit", "same-origin"] as const)),
+    redirect: Type.Optional(stringEnum(["follow", "manual", "error"] as const)),
+  }, { additionalProperties: false }),
+  result: Type.Object({ url: Type.String(), token: Type.String() }, { additionalProperties: false }),
+})
+
+const browserOpenLoginAction = defineActionContract({
+  name: "browser.openLogin",
+  kind: "command",
+  description: "Open a website login tab in the selected browser profile.",
+  params: Type.Object({ url: Identifier }, { additionalProperties: false }),
+  result: Type.Object({}, { additionalProperties: false }),
+})
+
+const browserReadPageAction = defineActionContract({
+  name: "browser.readPage",
+  kind: "command",
+  description: "Read bounded DOM selections from an already open page in the selected browser. Does not navigate or execute supplied code.",
+  params: Type.Object({
+    url: Identifier,
+    selectors: Type.Array(Type.Object({
+      select: Type.String({ minLength: 1, maxLength: 1024 }),
+      attr: Type.Optional(Type.String({ minLength: 1, maxLength: 128 })),
+      content: Type.Optional(stringEnum(["text", "html"] as const)),
+      all: Type.Optional(Type.Boolean()),
+    }, { additionalProperties: false }), { minItems: 1, maxItems: 32 }),
+  }, { additionalProperties: false }),
+  result: Type.Object({ url: Type.String(), title: Type.String(), values: Type.Array(Type.Array(Type.String())), truncated: Type.Boolean() }, { additionalProperties: false }),
 })
 
 const DeveloperRunFeedParams = Type.Unsafe<RunDeveloperFeedInput>(Type.Union([
@@ -173,44 +184,10 @@ const liveCardReadSummariesAction = defineActionContract({
   }, { additionalProperties: false }))),
 })
 
-function validateFetch(input: ConnectedFetchInput): void {
-  if (!isFeedFetchUrl(input.url)) {
-    throw new Error("Fetch URL must be HTTP(S) without embedded credentials")
-  }
-  const method = input.method.toUpperCase()
-  if (!isFeedFetchMethod(method)) throw new Error("Fetch method is invalid or unsupported")
-  for (const [name, value] of input.headers) {
-    if (!isHttpToken(name) || /[\r\n]/.test(value)) {
-      throw new Error("'headers' contains an invalid HTTP header")
-    }
-    if (name.toLowerCase() === "cookie") {
-      throw new Error("The Cookie header is browser-managed and cannot be overridden")
-    }
-  }
-  if (input.body !== undefined && ["GET", "HEAD"].includes(method)) {
-    throw new Error(`${method} requests cannot have a body`)
-  }
-}
-
-function isFeedFetchUrl(value: string): boolean {
-  try {
-    const url = new URL(value)
-    return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password
-  } catch {
-    return false
-  }
-}
-
-function isFeedFetchMethod(value: string): boolean {
-  return isHttpToken(value) && !["CONNECT", "TRACE", "TRACK"].includes(value)
-}
-
-function isHttpToken(value: string): boolean {
-  return /^[!#$%&'*+.^\w`|~-]+$/.test(value)
-}
-
 export const daemonActionContracts = [
-  developerFetchAction,
+  developerConnectFetchAction,
+  browserOpenLoginAction,
+  browserReadPageAction,
   developerRunFeedAction,
   feedLoadAction,
   feedCancelAction,

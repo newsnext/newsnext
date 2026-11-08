@@ -1,24 +1,16 @@
 import type { FeedLoaderOutput } from "@newsnext/sdk/models"
 import type { SourceRuntime } from "@newsnext/source-engine/types"
-import { createFetch, createFetchAdapter } from "@newsnext/sdk/fetch"
+import { createFetch } from "@newsnext/sdk/fetch"
 import { toFeedDescriptor } from "@newsnext/source-engine/request"
 import { resolveSource } from "@newsnext/source-engine/source"
-import { call, decodeText } from "./host-bridge"
+import { browserFetch, call, decodeText, rssFetch } from "./host-bridge"
 
-const browserFetch = createFetchAdapter((request, signal) => call("source.fetch", request, { signal }))
 const runtime: SourceRuntime = {
   decodeText,
   async fetchRss(url, context) {
-    let result: FeedLoaderOutput | undefined
-    const fetch = createFetch({
-      signal: context.signal,
-      fetch: createFetchAdapter(async (request, signal) => {
-        const response = await call("source.fetchRss", request, { signal })
-        result = response.feed ?? undefined
-        return response
-      }),
-    })
+    const fetch = createFetch({ signal: context.signal, fetch: rssFetch })
     const response = await fetch(url)
+    const result = await response.json().catch(() => undefined) as FeedLoaderOutput | undefined
     return { result, baseUrl: response.url || url }
   },
 }

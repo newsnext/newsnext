@@ -147,6 +147,9 @@ func (p *Peer) read() {
 			}
 			continue
 		}
+		if p.BrowserID() != "" {
+			return
+		} // Native Messaging authenticates only.
 		var envelope rpcEnvelope
 		if json.Unmarshal(b, &envelope) != nil || envelope.Message.JSONRPC != "2.0" {
 			return

@@ -1,5 +1,4 @@
 import { Buffer } from "node:buffer"
-import { randomUUID } from "node:crypto"
 import { basename } from "node:path"
 import process from "node:process"
 import { encodeFrame, FrameDecoder } from "@newsnext/daemon/dev/ipc-framing"
@@ -8,53 +7,51 @@ import { PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
 import { expect, it } from "vitest"
 
 const executable = new URL(`../dist/newsnext${process.platform === "win32" ? ".exe" : ""}`, import.meta.url).pathname
-it("native Go host relays browser RPC and preserves browser isolation", async () => {
+it("native host authenticates HTTP and rejects Native business traffic", async () => {
   await fixture(async ({ root, path, endpoint }) => {
     const child = Bun.spawn([executable, "native-host", "--config-dir", root, "--db", path, "--ipc-name", basename(endpoint)], { stdin: "pipe", stdout: "pipe", stderr: "pipe" })
     const errors = new Response(child.stderr).text()
     const decoder = new FrameDecoder(1024 * 1024)
-    const pending = new Map<string, { resolve: (value: unknown) => void, reject: (error: Error) => void }>()
-    let ready = false
-    const send = (value: unknown) => {
-      child.stdin.write(encodeFrame(value))
-      child.stdin.flush()
-    }
+    const ready = Promise.withResolvers<{ url: string, ticket: string }>()
+    const frames: { type: string, message?: string }[] = []
     const reading = (async () => {
       for await (const chunk of child.stdout) {
         for (const raw of decoder.push(Buffer.from(chunk))) {
-          const frame = raw as { type: string, message?: { id: string, method?: string, params?: { request: { input: unknown } }, result?: unknown, error?: { message: string } } }
-          if (frame.type === "ready") ready = true
-          if (frame.type !== "rpc") continue
-          const message = frame.message!
-          if (message.method === "execute") {
-            send({ type: "rpc", message: { jsonrpc: "2.0", id: message.id, result: message.params!.request.input } })
-          } else {
-            const waiter = pending.get(message.id)
-            pending.delete(message.id)
-            if (message.error) waiter?.reject(new Error(message.error.message))
-            else waiter?.resolve(message.result)
-          }
+          const frame = raw as { type: string, url: string, ticket: string }
+          frames.push(frame)
+          if (frame.type === "ready") ready.resolve(frame)
+          if (frame.type === "error") ready.reject(new Error(String(Reflect.get(frame, "message"))))
         }
       }
       decoder.end()
     })()
-    send({ type: "hello", protocolVersion: PROTOCOL_VERSION, browser: { id: "one", browser: "Test", extensionVersion: "1" } })
-    const call = (method: string, params: unknown) => new Promise<unknown>((resolve, reject) => {
-      const id = randomUUID()
-      pending.set(id, { resolve, reject })
-      send({ type: "rpc", message: { jsonrpc: "2.0", id, method, params } })
-    })
+    child.stdin.write(encodeFrame({ type: "hello", protocolVersion: PROTOCOL_VERSION, browser: { id: "one", browser: "Test", extensionVersion: "1" } }))
+    child.stdin.flush()
+    let stream: Response | undefined
     try {
-      await expect.poll(() => ready, { timeout: 5000 }).toBe(true)
-      expect(await call("browser.badge", { tabId: 1, url: "https://example.com" })).toEqual({ count: 0 })
-      await expect(call("browser.openRadar", { tabId: 1, url: "https://example.com" })).rejects.toThrow(/Open NewsNext/)
-      await expect(call("app.state", {})).rejects.toThrow(/not allowed/)
-      await expect(call("sdk.request", { version: 1, method: "app.state" })).rejects.toThrow(/not allowed/)
+      const bootstrap = await ready.promise
+      const authenticate = () => fetch(`${bootstrap.url}/api/browser/session`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ticket: bootstrap.ticket }) })
+      const session = await (await authenticate()).json() as { token: string }
+      expect((await authenticate()).status).toBe(401)
+      const headers = { "authorization": `Bearer ${session.token}`, "content-type": "application/json" }
+      stream = await fetch(`${bootstrap.url}/api/browser/events`, { headers })
+      expect(stream.status).toBe(200)
+      const badge = await fetch(`${bootstrap.url}/api/browser/rpc`, { method: "POST", headers, body: JSON.stringify({ method: "browser.badge", params: { tabId: 1, url: "https://example.com" } }) })
+      expect(await badge.json()).toEqual({ result: { count: 0 } })
+      const denied = await fetch(`${bootstrap.url}/api/browser/rpc`, { method: "POST", headers, body: JSON.stringify({ method: "app.state", params: {} }) })
+      expect(denied.status).toBe(403)
+      child.stdin.write(encodeFrame({ type: "rpc", message: { jsonrpc: "2.0", id: "forbidden", method: "browser.badge", params: {} } }))
+      child.stdin.flush()
+      await reading
+      expect(frames.some(frame => frame.type === "error" && /authentication-only/.test(frame.message ?? ""))).toBe(true)
+      expect(await child.exited, await errors).toBe(0)
+      await expect.poll(async () => (await fetch(`${bootstrap.url}/api/browser/events`, { headers })).status).toBe(401)
+      await expect.poll(async () => ((await rpcCall(endpoint, "status")) as { browsers: { id: string, connected: boolean }[] }).browsers.some(browser => browser.id === "one" && browser.connected)).toBe(false)
     } finally {
+      await stream?.body?.cancel().catch(() => {})
       child.stdin.end()
       await reading
-      expect(await child.exited, await errors).toBe(0)
-      await expect.poll(async () => ((await rpcCall(endpoint, "status")) as { browsers: { id: string, connected: boolean }[] }).browsers.some(browser => browser.id === "one" && browser.connected), { timeout: 5000 }).toBe(false)
+      await child.exited
     }
   }, { readonly: true })
 })

@@ -1,3 +1,4 @@
+import type { FeedFetchResult } from "../models/developer.js"
 import type { HistoryTime } from "./types.js"
 
 export const DEFAULT_TIMEOUT_MS = 60_000
@@ -21,15 +22,17 @@ export function prepareRequest(request: object, timeoutMs = DEFAULT_TIMEOUT_MS):
 export class NewsNextError extends Error {
   readonly code: string
   readonly loginUrl?: string
-  constructor(code: string, message: string, details: { loginUrl?: string } = {}) {
+  readonly diagnostics?: FeedFetchResult[]
+  constructor(code: string, message: string, details: { loginUrl?: string, diagnostics?: FeedFetchResult[] } = {}) {
     super(message)
     this.name = "NewsNextError"
     this.code = code
     this.loginUrl = details.loginUrl
+    this.diagnostics = details.diagnostics
   }
 }
 
-export type Frame = { type: "data", data: unknown } | { type: "end" } | { type: "error", error: { code: string, message: string, loginUrl?: string } }
+export type Frame = { type: "data", data: unknown } | { type: "end" } | { type: "error", error: { code: string, message: string, loginUrl?: string, diagnostics?: FeedFetchResult[] } }
 
 export function parseFrame(line: string): Frame {
   let value: unknown
@@ -51,7 +54,7 @@ export function parseFrameValue(value: unknown): Frame {
     && "code" in value.error && typeof value.error.code === "string"
     && "message" in value.error && typeof value.error.message === "string"
     && (!("loginUrl" in value.error) || typeof value.error.loginUrl === "string")) {
-    return { type: "error", error: { code: value.error.code, message: value.error.message, ...("loginUrl" in value.error ? { loginUrl: value.error.loginUrl as string } : {}) } }
+    return { type: "error", error: { code: value.error.code, message: value.error.message, ...("loginUrl" in value.error ? { loginUrl: value.error.loginUrl as string } : {}), ...("diagnostics" in value.error && Array.isArray(value.error.diagnostics) ? { diagnostics: value.error.diagnostics as FeedFetchResult[] } : {}) } }
   }
   throw new NewsNextError("SDK_PROTOCOL_ERROR", "Invalid CLI protocol frame")
 }

@@ -1,5 +1,6 @@
 import type { ClientOptions } from "./client/types.js"
 import { NewsNextClient as BaseClient } from "./client/index.js"
+import { createHttpFetch } from "./client/transports/http-fetch.js"
 import { stream } from "./client/transports/process.js"
 
 export type * from "./client/actions.js"
@@ -9,7 +10,8 @@ export { createFetch } from "./fetch.js"
 
 export class NewsNextClient extends BaseClient {
   constructor(options: ClientOptions = {}) {
-    super(options, (request, callOptions) => stream(options, request, callOptions))
+    const transport = (request: object, callOptions: import("./client/types.js").CallOptions) => stream(options, request, callOptions)
+    super(options, transport, createHttpFetch(transport))
   }
 }
 

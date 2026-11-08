@@ -24,13 +24,16 @@ import (
 type Object = map[string]any
 type HostCall func(context.Context, string, json.RawMessage) (any, error)
 type Host struct {
-	Call HostCall
-	SDK  SDKHandler
+	Call  HostCall
+	SDK   SDKHandler
+	Fetch func(*http.Request) (*http.Response, error)
+	RSS   func(context.Context, []byte) (any, error)
 }
 type Error struct {
-	Code     string `json:"code"`
-	Message  string `json:"message"`
-	LoginURL string `json:"loginUrl,omitempty"`
+	Code        string   `json:"code"`
+	Message     string   `json:"message"`
+	LoginURL    string   `json:"loginUrl,omitempty"`
+	Diagnostics []Object `json:"diagnostics,omitempty"`
 }
 
 func (e *Error) Error() string { return e.Message }
@@ -100,7 +103,7 @@ func (e *Engine) Run(ctx context.Context, method string, input any, directory st
 	if err := context.Cause(ctx); err != nil {
 		return Result{}, err
 	}
-	loader := e.loader.Session()
+	loader := e.loader.Session(ctx)
 	if directory == "" {
 		directory = e.loader.Directory
 	}
@@ -111,6 +114,21 @@ func (e *Engine) Run(ctx context.Context, method string, input any, directory st
 		return Result{}, err
 	}
 	defer loop.Terminate()
+	if host.Fetch != nil {
+		var native http.RoundTripper
+		if client != nil {
+			native = client.Transport
+			if native == nil {
+				native = http.DefaultTransport
+			}
+		}
+		configured := http.Client{}
+		if client != nil {
+			configured = *client
+		}
+		configured.Transport = scriptFetchTransport{native: native, host: host}
+		client = &configured
+	}
 	web, err := webapi.Install(loop, webapi.Options{Client: client})
 	if err != nil {
 		return Result{}, err
@@ -380,7 +398,7 @@ func (e *Engine) Run(ctx context.Context, method string, input any, directory st
 		finished = true
 		return moejs.Undefined(), nil
 	})
-	helper, err := moejs.CompileFunction("script-call", "fn,arg,ok,bad", `try{Promise.resolve(fn(arg)).then(value=>ok(value===undefined?null:value),e=>bad({code:e?.code??"JAVASCRIPT_FAILED",message:e?.message??String(e),loginUrl:e?.loginUrl}));}catch(e){bad({code:e?.code??"JAVASCRIPT_FAILED",message:e?.message??String(e),loginUrl:e?.loginUrl});}`, moejs.FunctionOptions{})
+	helper, err := moejs.CompileFunction("script-call", "fn,arg,ok,bad", `try{Promise.resolve(fn(arg)).then(value=>ok(value===undefined?null:value),e=>bad({code:e?.code??"JAVASCRIPT_FAILED",message:e?.message??String(e),loginUrl:e?.loginUrl,diagnostics:e?.diagnostics}));}catch(e){bad({code:e?.code??"JAVASCRIPT_FAILED",message:e?.message??String(e),loginUrl:e?.loginUrl,diagnostics:e?.diagnostics});}`, moejs.FunctionOptions{})
 	if err != nil {
 		return Result{}, err
 	}

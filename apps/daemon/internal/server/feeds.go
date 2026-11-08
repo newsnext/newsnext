@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -115,7 +114,7 @@ func (s *Server) loadFeed(ctx context.Context, feedID string, requested Object, 
 		return Load{}, ctx.Err()
 	}
 }
-func (s *Server) executeFeed(ctx context.Context, source *Source, key string, params Object, lease *BrowserLease, traces *[]Object) (Load, error) {
+func (s *Server) executeFeed(ctx context.Context, source *Source, key string, params Object, lease *BrowserLease, traces *fetchDiagnostics) (Load, error) {
 	if source == nil {
 		return Load{}, fail("FEED_NOT_FOUND", "Feed is unavailable")
 	}
@@ -249,28 +248,25 @@ func (s *Server) executeFeed(ctx context.Context, source *Source, key string, pa
 		if err := json.Unmarshal(input, &params); err != nil {
 			return nil, err
 		}
-		switch method {
-		case "source.fetch", "source.fetchRss":
-			if err := network.checkURL(text(params["url"])); err != nil {
-				return nil, err
-			}
-			started := time.Now()
-			data, err := s.browsers.Execute(ctx, Object{"name": "browser.fetch", "input": params}, lease, "")
-			if err != nil {
-				return nil, err
-			}
-			if traces != nil {
-				response := Object{}
-				json.Unmarshal(data, &response)
-				body, _ := base64.StdEncoding.DecodeString(text(response["body"]))
-				*traces = append(*traces, Object{"durationMs": time.Since(started).Milliseconds(), "request": Object{"method": params["method"], "url": params["url"]}, "response": Object{"body": string(body), "status": response["status"], "statusText": response["statusText"], "url": response["url"], "headers": response["headers"]}})
-			}
-			return sourceFetchResponse(ctx, method, data)
-		case "source.secrets":
+		if method == "source.secrets" {
 			return nil, updateSecrets(params)
-		default:
-			return s.scriptCall(ctx, method, input)
 		}
+		return s.scriptCall(ctx, method, input)
+	}
+	host.SDK = func(ctx context.Context, request Object, yield func(any) error) error {
+		if text(request["method"]) == "actions.execute" && (request["name"] == "browser.readPage" || request["name"] == "browser.openLogin") {
+			if err := network.checkURL(text(object(request["input"])["url"])); err != nil {
+				return scriptHostError(err)
+			}
+		}
+		return scriptHostError(s.SDK(context.WithValue(ctx, browserLeaseKey{}, lease), request, yield))
+	}
+	host.Fetch = func(request *http.Request) (*http.Response, error) {
+		if err := network.checkURL(request.URL.String()); err != nil {
+			return nil, err
+		}
+		response, err := s.tracedBrowserFetch(request, lease, traces)
+		return response, scriptHostError(err)
 	}
 	input := Object{"sourceId": source.ID, "feedKey": key, "params": params, "secrets": secrets}
 	directory := s.Config.Root
@@ -282,6 +278,11 @@ func (s *Server) executeFeed(ctx context.Context, source *Source, key string, pa
 	}
 	output, err := s.engine.Run(ctx, "load", input, directory, host, &http.Client{Timeout: 60 * time.Second, Transport: network}, parseXML)
 	if err != nil {
+		if lease.Used.Load() {
+			if changed := s.browsers.Assert(lease); changed != nil {
+				return Load{}, changed
+			}
+		}
 		return Load{}, scriptError(err)
 	}
 	if !unchanged(output.Dependencies) {
@@ -434,22 +435,6 @@ func (s *Server) loadCard(ctx context.Context, cardID string, retain bool) (Obje
 	}
 	return state, nil
 }
-func (s *Server) developerFetch(ctx context.Context, input Object) (any, error) {
-	ctx, cancel := context.WithTimeout(ctx, time.Duration(number(input["timeoutMs"]))*time.Millisecond)
-	defer cancel()
-	lease := s.browsers.Capture()
-	request := clone(input)
-	delete(request, "timeoutMs")
-	data, err := s.browsers.Execute(ctx, Object{"name": "browser.fetch", "input": request}, lease, "")
-	if err != nil {
-		return nil, err
-	}
-	var result Object
-	if err := json.Unmarshal(data, &result); err != nil {
-		return nil, err
-	}
-	return result, nil
-}
 func (s *Server) developerRun(ctx context.Context, input Object) (any, error) {
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
@@ -494,21 +479,24 @@ func (s *Server) developerRun(ctx context.Context, input Object) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	traces := []Object{}
-	var debug *[]Object
+	var traces *fetchDiagnostics
 	if boolean(input["debug"]) {
-		debug = &traces
+		traces = &fetchDiagnostics{}
 	}
-	load, err := s.executeFeed(ctx, source, key, params, s.browsers.Capture(), debug)
+	load, err := s.executeFeed(ctx, source, key, params, s.browsers.Capture(), traces)
 	if err != nil {
-		return nil, err
+		failure := *errorValue(err)
+		if traces != nil {
+			failure.Diagnostics = traces.snapshot()
+		}
+		return nil, &failure
 	}
 	result := Object{"data": load.Result.Items, "execution": Object{"durationMs": time.Since(started).Milliseconds(), "loadedAt": load.LoadedAt, "params": load.Params, "sourceId": sourceID, "feedId": feedID, "feedVersion": load.Result.Feed["version"]}}
 	if load.Result.Metadata != nil {
 		result["metadata"] = load.Result.Metadata
 	}
-	if debug != nil {
-		result["fetches"] = traces
+	if traces != nil {
+		result["fetches"] = traces.snapshot()
 	}
 	return result, nil
 }

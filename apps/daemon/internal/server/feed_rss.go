@@ -3,7 +3,6 @@ package server
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"html"
@@ -359,30 +358,6 @@ func parseJSONRSS(ctx context.Context, source []byte) (Object, error) {
 		icon = rssString(feed["favicon"])
 	}
 	return rssParsedFeed(parsed, Object{"title": rssString(feed["title"]), "url": home, "icon": icon, "description": rssString(feed["description"])}), nil
-}
-
-func sourceFetchResponse(ctx context.Context, method string, response json.RawMessage) (json.RawMessage, error) {
-	if method != "source.fetchRss" {
-		return response, nil
-	}
-	var envelope Object
-	if err := json.Unmarshal(response, &envelope); err != nil {
-		return nil, err
-	}
-	if status := number(envelope["status"]); status < 200 || status >= 300 {
-		return response, nil
-	}
-	body, err := base64.StdEncoding.DecodeString(text(envelope["body"]))
-	if err != nil {
-		return nil, err
-	}
-	result, _ := parseRSS(ctx, body)
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	envelope["body"] = ""
-	envelope["feed"] = result
-	return json.Marshal(envelope)
 }
 
 func parseRSS(ctx context.Context, source []byte) (any, error) {

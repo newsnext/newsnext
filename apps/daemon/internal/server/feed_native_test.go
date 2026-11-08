@@ -2,10 +2,10 @@ package server
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -247,9 +247,9 @@ func TestNativeRSSProcessing(t *testing.T) {
 			fetches := 0
 			output, err := engine.Run(context.Background(), "load", Object{"sourceId": "rss", "feedKey": "feed", "source": Object{
 				"title": "RSS", "color": "blue", "feeds": Object{"feed": Object{"baseUrl": "https://configured.example/root/", "loader": Object{"type": "rss", "url": "https://example.test/feed"}}},
-			}}, t.TempDir(), script.Host{Call: func(ctx context.Context, method string, _ json.RawMessage) (any, error) {
+			}}, t.TempDir(), script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
 				fetches++
-				return sourceFetchResponse(ctx, method, raw(Object{"url": "https://redirect.example/news/feed", "status": 200, "statusText": "OK", "headers": [][]string{{"content-type", "application/xml"}}, "body": base64.StdEncoding.EncodeToString([]byte(test.body))}))
+				return testHTTPResponse("https://redirect.example/news/feed", 200, []byte(test.body)), nil
 			}}, nil, func(string) (any, error) {
 				t.Fatal("RSS used the generic XML bridge")
 				return nil, nil
@@ -287,22 +287,16 @@ func TestRSSFetchRetries(t *testing.T) {
 	for _, status := range []int{503, 204} {
 		t.Run(fmt.Sprint(status), func(t *testing.T) {
 			attempts := 0
-			host := script.Host{Call: func(ctx context.Context, method string, _ json.RawMessage) (any, error) {
+			host := script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
 				attempts++
-				if method != "source.fetchRss" {
-					return nil, fmt.Errorf("Unexpected bridge %s", method)
-				}
-				response := Object{"url": "https://example.test/feed", "status": 200, "statusText": "OK", "headers": [][]string{{"retry-after", "0"}}, "body": base64.StdEncoding.EncodeToString([]byte(`<feed><entry><title>Post</title><link href='/post'/></entry></feed>`))}
+				response := testHTTPResponse("https://example.test/feed", 200, []byte(`<feed><entry><title>Post</title><link href='/post'/></entry></feed>`))
+				response.Header.Set("Retry-After", "0")
 				if attempts == 1 {
-					response["status"] = status
-					response["body"] = base64.StdEncoding.EncodeToString([]byte("Unparsed HTTP error"))
+					response.StatusCode = status
+					response.Status = http.StatusText(status)
+					response.Body = io.NopCloser(strings.NewReader("Unparsed HTTP error"))
 				}
-				original := raw(response)
-				prepared, err := sourceFetchResponse(ctx, method, original)
-				if status == 503 && attempts == 1 && string(prepared) != string(original) {
-					return nil, fmt.Errorf("HTTP error response was rewritten")
-				}
-				return prepared, err
+				return response, nil
 			}}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
@@ -329,11 +323,11 @@ func TestRSSFetchCancellation(t *testing.T) {
 	engine := script.New(resources)
 	defer engine.Close()
 	started, stopped := make(chan struct{}), make(chan struct{})
-	host := script.Host{Call: func(ctx context.Context, method string, _ json.RawMessage) (any, error) {
+	host := script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
 		defer close(stopped)
 		close(started)
-		<-ctx.Done()
-		return nil, ctx.Err()
+		<-request.Context().Done()
+		return nil, request.Context().Err()
 	}}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

@@ -129,44 +129,22 @@ func TestNativeHelloValidation(t *testing.T) {
 		t.Fatal(value, err)
 	}
 }
-func TestNativeUnicodeChunks(t *testing.T) {
-	message := map[string]any{"type": "rpc", "message": map[string]any{"jsonrpc": "2.0", "id": "large", "result": strings.Repeat("新闻🌍<tag>", 220000)}}
+func TestNativeHandshakeFrameBounds(t *testing.T) {
 	var output bytes.Buffer
+	message := map[string]any{"type": "error", "message": "新闻🌍"}
 	if err := nativeWrite(&output, message); err != nil {
 		t.Fatal(err)
 	}
-	var reconstructed strings.Builder
-	count := 0
-	total := 0
-	for output.Len() > 0 {
-		data, err := readFrame(&output, 1024*1024)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var chunk struct {
-			Type         string
-			Index, Total int
-			Data         string
-		}
-		if err := json.Unmarshal(data, &chunk); err != nil {
-			t.Fatal(err)
-		}
-		if chunk.Type != "chunk" || chunk.Index != count {
-			t.Fatal("invalid chunk sequence")
-		}
-		total = chunk.Total
-		count++
-		reconstructed.WriteString(chunk.Data)
-	}
-	if count < 2 || count != total {
-		t.Fatal("invalid chunk count")
-	}
-	expected, err := encode(message)
+	data, err := readFrame(&output, 1024*1024)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reconstructed.String() != string(expected) {
-		t.Fatal("Unicode payload changed during chunking")
+	var decoded map[string]any
+	if json.Unmarshal(data, &decoded) != nil || decoded["message"] != "新闻🌍" {
+		t.Fatal("Unicode changed")
+	}
+	if err := nativeWrite(&output, map[string]any{"message": strings.Repeat("x", 1024*1024)}); err == nil {
+		t.Fatal("Large Native frame accepted")
 	}
 }
 func TestFrameBoundsAndTruncation(t *testing.T) {
@@ -228,8 +206,8 @@ func TestNativeHostNeverLaunchesApp(t *testing.T) {
 				}
 				messages = append(messages, value)
 			}
-			if len(messages) != 2 || messages[0]["type"] != "initializing" || messages[1]["type"] != "error" || messages[1]["code"] != "TIMEOUT" {
-				t.Fatalf("expected initialization followed by a timeout: %+v", messages)
+			if len(messages) != 1 || messages[0]["type"] != "error" || messages[0]["code"] != "TIMEOUT" {
+				t.Fatalf("expected an authentication timeout: %+v", messages)
 			}
 			for _, name := range []string{"runtime", "logs"} {
 				if _, err := os.Stat(filepath.Join(root, name)); !os.IsNotExist(err) {

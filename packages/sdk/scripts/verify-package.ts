@@ -61,6 +61,7 @@ try {
   if (node) {
     await writeFile(join(temporary, "node-consumer.mjs"), `
       import assert from 'node:assert/strict';
+      import { createServer } from 'node:http';
       import { createClient } from '@newsnext/sdk';
       import { hash } from '@newsnext/sdk/source';
       import { fieldTransforms } from '@newsnext/sdk/source/transforms';
@@ -69,9 +70,22 @@ try {
       const reply = \`let input='';for await(const chunk of process.stdin)input+=chunk;console.log(JSON.stringify({version:1,type:'data',data:{method:JSON.parse(input).method,runtime:'node'}}));console.log(JSON.stringify({version:1,type:'end'}));\`;
       const client=createClient({command:[process.execPath,'--input-type=module','-e',reply]});
       assert.deepEqual(await client.status(),{method:'status',runtime:'node'});
-      const httpReply=\`let input='';for await(const chunk of process.stdin)input+=chunk;const {input:request}=JSON.parse(input);const data=JSON.parse(Buffer.from(request.body,'base64').toString());console.log(JSON.stringify({version:1,type:'data',data:{url:request.url,status:200,statusText:'OK',headers:[['content-type','application/json']],body:Buffer.from(JSON.stringify({title:data.title,method:request.method})).toString('base64')}}));console.log(JSON.stringify({version:1,type:'end'}));\`;
-      const httpClient=createClient({command:[process.execPath,'--input-type=module','-e',httpReply]});
-      assert.deepEqual(await httpClient.fetch.post('https://example.test/items',{json:{title:'新闻'}}).json(),{title:'新闻',method:'POST'});
+      const server=createServer(async(request,response)=>{
+        assert.equal(request.headers.authorization,'Bearer scoped');
+        let body='';for await(const chunk of request)body+=chunk;
+        const data=JSON.parse(body);
+        response.setHeader('x-newsnext-response','1');
+        response.setHeader('x-newsnext-url',encodeURIComponent('https://example.test/items'));
+        response.setHeader('content-type','application/json');
+        response.end(JSON.stringify({title:data.title,method:'POST'}));
+      });
+      await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+      try {
+        const connection={url:'http://127.0.0.1:'+server.address().port+'/api/fetch',token:'scoped'};
+        const httpReply=\`let input='';for await(const chunk of process.stdin)input+=chunk;const request=JSON.parse(input);if(request.name!=='developer.connectFetch'||'body' in request.input)throw Error('Invalid binary bootstrap');console.log(JSON.stringify({version:1,type:'data',data:CONNECTION}));console.log(JSON.stringify({version:1,type:'end'}));\`.replace('CONNECTION',JSON.stringify(connection));
+        const httpClient=createClient({command:[process.execPath,'--input-type=module','-e',httpReply]});
+        assert.deepEqual(await httpClient.fetch.post('https://example.test/items',{json:{title:'新闻'}}).json(),{title:'新闻',method:'POST'});
+      } finally {await new Promise(resolve=>server.close(resolve));}
       const idle=\`console.log(JSON.stringify({version:1,type:'data',data:42}));setInterval(()=>{},1000);\`;
       const frames=createClient({command:[process.execPath,'--input-type=module','-e',idle],timeoutMs:1}).history.export({datasetId:'test'});
       assert.equal((await frames.next()).value,42);

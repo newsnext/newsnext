@@ -1,14 +1,18 @@
 import type { RadarPageParam } from "@newsnext/application/radar/matcher"
 import type { RadarPageQuery } from "@newsnext/application/radar/page-query"
 import type { FeedRequestRule, FeedSecretDefinition } from "@newsnext/sdk/models"
+import type { BrowserCommand } from "../browser/http-connection"
+import type { PageSelector } from "../browser/page-reader"
 import { appEnvironment } from "@newsnext/internal-contracts/environment"
+import { parseHostMessage } from "@newsnext/internal-contracts/native-protocol"
 import { PROTOCOL_VERSION } from "@newsnext/internal-contracts/protocol-version"
 import { browser } from "@wxt-dev/browser"
 import { defineBackground } from "wxt/utils/define-background"
+import { BrowserHttpConnection } from "../browser/http-connection"
 import { identifyBrowserPage } from "../browser/page-identity"
+import { openLogin, readPage } from "../browser/page-reader"
 import { configureRequestRules } from "../browser/request-rules"
 import { readSessionSecrets } from "../browser/session-secrets"
-import { NativeMessageChunkAssembler } from "../native-messaging/chunk-assembler"
 import { readRadarPageParamValues, readRadarPageSelections } from "../radar/page-inspection"
 
 type Port = ReturnType<typeof browser.runtime.connectNative>
@@ -16,25 +20,15 @@ let port: Port | undefined
 let ready: ReturnType<typeof Promise.withResolvers<void>> | undefined
 let reconnectTimer: ReturnType<typeof setTimeout> | undefined
 let reconnectDelay = 0
-let counter = 0
+let http: BrowserHttpConnection | undefined
 let badgeRevision = 0
-const pending = new Map<string, {
-  resolve: (value: unknown) => void
-  reject: (error: Error) => void
-  timer: ReturnType<typeof setTimeout>
-}>()
 const active = new Map<string, AbortController>()
-const chunks = new NativeMessageChunkAssembler(30000)
 function reset(error = new Error("Browser disconnected")): void {
   port = undefined
   ready?.reject(error)
   ready = undefined
-  chunks.clear()
-  for (const request of pending.values()) {
-    clearTimeout(request.timer)
-    request.reject(error)
-  }
-  pending.clear()
+  http?.close()
+  http = undefined
   for (const controller of active.values())
     controller.abort()
   active.clear()
@@ -88,67 +82,57 @@ async function initializeConnection(): Promise<void> {
   connection.postMessage({ type: "hello", protocolVersion: PROTOCOL_VERSION, browser: { id: browserId, browser: import.meta.env.BROWSER, extensionVersion: browser.runtime.getManifest().version } })
 }
 async function receive(connection: Port, raw: unknown): Promise<void> {
-  if (port !== connection)
-    return
-  const assembly = chunks.accept(raw)
-  if (!assembly.complete)
-    return
-  const value = assembly.value as {
-    type?: string
-    message?: Record<string, unknown> | string
-  }
-  if (value.type === "ready") {
-    reconnectDelay = 0
-    void browser.alarms.clear("reconnect")
-    ready?.resolve()
-    void refreshBadge()
-    return
-  }
-  if (value.type === "error")
-    throw new Error(typeof value.message === "string" ? value.message : "Native host initialization failed")
-  if (value.type !== "rpc" || !value.message || typeof value.message !== "object")
-    return
-  const message = value.message
-  if (message.method === "$/cancelRequest") {
-    active.get(String((message.params as {
-      id?: unknown
-    })?.id))?.abort()
+  if (port !== connection) return
+  const value = parseHostMessage(raw)
+  if (value.type === "error") throw new Error(value.message)
+  if (value.protocolVersion !== PROTOCOL_VERSION) throw new Error("Reload the NewsNext extension and App")
+  const transport = new BrowserHttpConnection(value.url)
+  http = transport
+  await transport.start(value.ticket, (message) => {
+    void receiveCommand(transport, message)
+  }, (error) => {
+    if (http !== transport) return
+    reset(error instanceof Error ? error : new Error(String(error)))
+    connection.disconnect()
+  })
+  if (port !== connection) {
+    transport.close()
     return
   }
-  const request = pending.get(String(message.id))
-  if (!message.method && request) {
-    clearTimeout(request.timer)
-    pending.delete(String(message.id))
-    if (message.error) {
-      request.reject(new Error(String((message.error as {
-        message?: unknown
-      }).message)))
-    } else {
-      request.resolve(message.result)
-    }
-    return
-  }
-  if (message.method !== "execute" || typeof message.id !== "string")
-    return
+  reconnectDelay = 0
+  void browser.alarms.clear("reconnect")
+  ready?.resolve()
+  void refreshBadge()
+}
+async function receiveCommand(transport: BrowserHttpConnection, message: BrowserCommand): Promise<void> {
+  if (http !== transport || !message.id) return
   const id = message.id
+  if (message.type === "cancel") {
+    active.get(id)?.abort()
+    return
+  }
+  if (message.type !== "execute" || !message.request) return
+  if (active.has(id)) return
   const controller = new AbortController()
   active.set(id, controller)
+  const deadline = setTimeout(() => controller.abort(), Math.max(1, Math.min(600000, (message.deadline ?? Date.now() + 60000) - Date.now())))
   try {
-    const command = (message.params as {
-      request: {
-        name: string
-        input: Record<string, unknown>
-      }
-    }).request
-    const result = await execute(command.name, command.input, controller.signal)
-    connection.postMessage({ type: "rpc", message: { jsonrpc: "2.0", id, result } })
+    if (message.request.name === "browser.fetch") {
+      await transport.fetch(id, message.request.input, controller.signal)
+    } else {
+      const result = await execute(message.request.name, message.request.input, controller.signal)
+      await transport.reply(id, result)
+    }
   } catch (error) {
-    connection.postMessage({ type: "rpc", message: { jsonrpc: "2.0", id, error: { code: -32000, message: String(error), data: { code: "BROWSER_REQUEST_FAILED", message: String(error) } } } })
+    if (!controller.signal.aborted) await transport.reply(id, null, error).catch(() => {})
   } finally {
+    clearTimeout(deadline)
     active.delete(id)
   }
 }
 async function execute(name: string, input: Record<string, unknown>, signal: AbortSignal): Promise<unknown> {
+  if (name === "browser.openLogin") return openLogin(String(input.url), signal)
+  if (name === "browser.readPage") return readPage(String(input.url), input.selectors as PageSelector[], signal)
   if (name === "browser.identify")
     return identifyBrowserPage(input, signal)
   if (name === "browser.rules") {
@@ -164,39 +148,17 @@ async function execute(name: string, input: Record<string, unknown>, signal: Abo
     ])
     return { pageSelections, pageParamValues }
   }
-  if (name !== "browser.fetch")
-    throw new Error("Unsupported browser operation")
-  const url = new URL(String(input.url))
-  if (!["http:", "https:"].includes(url.protocol))
-    throw new Error("Only HTTP requests are allowed")
-  const body = typeof input.body === "string" ? Uint8Array.from(atob(input.body), c => c.charCodeAt(0)) : undefined
-  const response = await fetch(url, { method: String(input.method), headers: input.headers as [
-    string,
-    string,
-  ][], body, credentials: input.credentials as RequestCredentials, redirect: input.redirect as RequestRedirect, signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]) })
-  const bytes = new Uint8Array(await response.arrayBuffer())
-  if (bytes.length > 16 * 1024 * 1024)
-    throw new Error("Browser response exceeds 16 MiB")
-  let binary = ""
-  for (let i = 0; i < bytes.length; i += 8192)
-    binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
-  return { body: btoa(binary), status: response.status, statusText: response.statusText, headers: [...response.headers], url: response.url }
+  throw new Error("Unsupported browser operation")
 }
+
 async function hostCall(method: string, input: {
   tabId: number
   url: string
   title?: string
 }): Promise<unknown> {
   await Promise.race([connect(), new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Open NewsNext to connect")), 10000))])
-  const id = `browser-${++counter}`
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      pending.delete(id)
-      reject(new Error("Radar request timed out"))
-    }, 15000)
-    pending.set(id, { resolve, reject, timer })
-    port!.postMessage({ type: "rpc", message: { jsonrpc: "2.0", id, method, params: input } })
-  })
+  if (!http) throw new Error("Browser transport is disconnected")
+  return http.rpc(method, input, AbortSignal.timeout(15000))
 }
 async function refreshBadge(): Promise<void> {
   const revision = ++badgeRevision

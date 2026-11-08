@@ -2,9 +2,7 @@ package server
 
 import (
 	"context"
-	"encoding/base64"
-	"encoding/json"
-	"fmt"
+	"net/http"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -36,11 +34,8 @@ func TestHTMLLegacyEncoding(t *testing.T) {
 					}}},
 				},
 			}
-			output, err := engine.Run(ctx, "load", input, t.TempDir(), script.Host{Call: func(_ context.Context, method string, _ json.RawMessage) (any, error) {
-				if method != "source.fetch" {
-					return nil, fmt.Errorf("Unexpected host call %s", method)
-				}
-				return Object{"url": "https://example.test/articles", "status": 200, "statusText": "OK", "headers": [][]string{{"content-type", "text/html"}}, "body": base64.StdEncoding.EncodeToString(body)}, nil
+			output, err := engine.Run(ctx, "load", input, t.TempDir(), script.Host{Fetch: func(request *http.Request) (*http.Response, error) {
+				return testHTTPResponse("https://example.test/articles", 200, body), nil
 			}}, nil, nil)
 			if encoding == "unsupported-encoding" {
 				if err == nil || !strings.Contains(err.Error(), encoding) {

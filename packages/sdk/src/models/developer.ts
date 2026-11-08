@@ -1,22 +1,17 @@
 import type { FeedLoaderResult } from "./feed.js"
 
-export interface FetchResponse {
-  status: number
-  statusText: string
-  headers: [string, string][]
-  /** Base64-encoded response bytes. */
-  body: string
-  url: string
-}
 export interface FeedFetchResult {
+  transport: "browser"
+  browserId: string
+  stage: "connection" | "queue" | "request" | "body" | "complete" | "closed" | "error"
+  queueMs?: number
   durationMs: number
-  request: {
-    method: string
-    url: string
-  }
-  response: FetchResponse & {
-    url: string
-  }
+  headersMs?: number
+  bytes: number
+  complete: boolean
+  error?: { code: string, message: string }
+  request: { method: string, url: string }
+  response?: { status: number, url: string, headers: [string, string][] }
 }
 
 interface RunDeveloperFeedOptions {
@@ -49,18 +44,4 @@ export interface RunDeveloperFeedOutput extends Omit<FeedLoaderResult, "items"> 
     feedVersion: number
   }
   fetches?: FeedFetchResult[]
-}
-
-export interface FetchRequest {
-  /** Base64-encoded request bytes. */
-  body?: string
-  headers: [string, string][]
-  method: string
-  url: string
-  redirect?: "follow" | "manual" | "error"
-  credentials?: "include" | "omit" | "same-origin"
-}
-
-export interface ConnectedFetchInput extends FetchRequest {
-  timeoutMs: number
 }

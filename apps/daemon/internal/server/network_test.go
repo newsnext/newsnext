@@ -2,10 +2,9 @@ package server
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"net"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -90,46 +89,19 @@ export default {title:"Network",color:"blue",feeds};`, web.URL)
 		t.Fatal(err)
 	}
 	defer app.Close(context.Background())
-	host, remote := net.Pipe()
-	serverPeer, browser := newPeer(host), newPeer(remote)
-	defer serverPeer.Close()
-	defer browser.Close()
-	ready := make(chan struct{}, 1)
-	serverPeer.register = app.browsers.register
-	browser.register = func(_ *Peer, input Object) error {
-		if input["type"] == "ready" {
-			ready <- struct{}{}
-		}
-		return nil
-	}
-	browser.handler = func(ctx context.Context, _ string, input json.RawMessage, _ *Peer) (any, error) {
-		var frame struct{ Request Object }
-		if err := json.Unmarshal(input, &frame); err != nil {
-			return nil, err
-		}
-		request := frame.Request
-		if request["name"] != "browser.fetch" {
-			return nil, fmt.Errorf("Unexpected browser operation %v", request["name"])
+	connectTestBrowser(t, app, "network-test", func(ctx context.Context, name string, input Object) (any, error) {
+		if name != "browser.fetch" {
+			return nil, fmt.Errorf("Unexpected operation %s", name)
 		}
 		browserRequests.Add(1)
-		address := text(object(request["input"])["url"])
+		address := text(input["url"])
 		if address == web.URL+"/abort" {
 			<-ctx.Done()
 			browserCanceled <- struct{}{}
 			return nil, ctx.Err()
 		}
-		return Object{"url": address, "status": 200, "statusText": "OK", "headers": []any{}, "body": base64.StdEncoding.EncodeToString([]byte(`{"title":"browser"}`))}, nil
-	}
-	go serverPeer.read()
-	go browser.read()
-	if err := browser.Send(Object{"type": "register", "protocolVersion": contracts.ProtocolVersion, "browser": Object{"id": "network-test", "browser": "Test", "extensionVersion": "1"}}); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case <-ready:
-	case <-time.After(time.Second):
-		t.Fatal("Browser registration timed out")
-	}
+		return testHTTPResponse(address, 200, []byte(`{"title":"browser"}`)), nil
+	})
 	for _, transport := range []string{"browser", "native"} {
 		for _, operation := range []string{"allowed", "blocked", "abort"} {
 			t.Run(transport+"/"+operation, func(t *testing.T) {
@@ -246,7 +218,13 @@ export default {title:"Network",color:"blue",feeds};`, web.URL)
 				return err
 			},
 			func() error {
-				return app.SDK(ctx, Object{"version": 1, "method": "actions.execute", "name": "developer.fetch", "input": Object{"url": web.URL + "/items", "method": "GET", "headers": []any{}, "timeoutMs": 10000}}, func(any) error { return nil })
+				request, _ := http.NewRequestWithContext(ctx, "GET", web.URL+"/items", nil)
+				response, err := app.browsers.Fetch(request, nil)
+				if err == nil {
+					_, err = io.Copy(io.Discard, response.Body)
+					response.Body.Close()
+				}
+				return err
 			},
 		}
 		finished := make(chan error, len(calls))
@@ -280,4 +258,12 @@ export default {title:"Network",color:"blue",feeds};`, web.URL)
 			t.Fatal("Queued requests were lost or repeated")
 		}
 	})
+}
+
+func TestScriptBrowserFetchStructuredError(t *testing.T) {
+	app := browserTestApp(t)
+	value, err := app.Call(context.Background(), "javascript.eval", Object{"script": `try{await client.fetch.get('https://example.test/',{retry:0})}catch(error){return error.code}`})
+	if err != nil || text(object(value)["stdout"]) != "\"BROWSER_DISCONNECTED\"\n" {
+		t.Fatalf("Lost browser error code: %s %v", raw(value), err)
+	}
 }

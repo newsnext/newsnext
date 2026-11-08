@@ -2,9 +2,10 @@ package server
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
@@ -43,20 +44,16 @@ func TestNativeDeclarativeRequests(t *testing.T) {
 				input["source"] = definition
 			}
 			fetches := 0
-			bridge := script.Host{Call: func(_ context.Context, method string, value json.RawMessage) (any, error) {
+			bridge := script.Host{Fetch: func(request *http.Request) (*http.Response, error) {
 				fetches++
-				var request Object
-				if err := json.Unmarshal(value, &request); err != nil {
-					return nil, err
+				if request.URL.String() != expectedURL || request.Method != "POST" {
+					return nil, fmt.Errorf("Unexpected request: %s %s", request.Method, request.URL)
 				}
-				if method != "source.fetch" || request["url"] != expectedURL || request["method"] != "POST" {
-					return nil, fmt.Errorf("Unexpected request: %s %s", method, value)
-				}
-				data, err := base64.StdEncoding.DecodeString(text(request["body"]))
+				data, err := io.ReadAll(request.Body)
 				if err != nil || canonical(json.RawMessage(data)) != canonical(Object{"enabled": false, "count": 0}) {
 					return nil, fmt.Errorf("JSON body types changed: %s", data)
 				}
-				return Object{"url": expectedURL, "status": 200, "statusText": "OK", "headers": [][]string{{"content-type", "application/json"}}, "body": base64.StdEncoding.EncodeToString([]byte(body))}, nil
+				return testHTTPResponse(expectedURL, 200, []byte(body)), nil
 			}}
 			if _, err := engine.Run(context.Background(), "catalog", input, directory, bridge, nil, nil); err != nil {
 				t.Fatal(err)

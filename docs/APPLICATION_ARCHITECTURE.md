@@ -88,9 +88,9 @@ to release its databases and instance lock before mygo starts the replacement.
 Desktop and Web clients call authenticated `/api/rpc` operations and receive SSE
 updates through `/api/events`. Generated mygo bindings provide native actions,
 readiness and the desktop's private session; business requests use HTTP directly
-rather than native bindings. API sessions never enter URLs. The local extension obtains one-use popup tickets over
-Native Messaging; the iframe exchanges its ticket for
-an in-memory bearer session. No third-party cookie is required.
+rather than native bindings. API sessions never enter URLs. The local extension authenticates through Native Messaging and exchanges its one-use ticket
+for an in-memory HTTP bearer session. Radar opens in the desktop main window with its own
+short-lived session. No third-party cookie is required.
 
 Browser extensions provide fetch, session reads, request rules and portable Radar
 page queries. The Go browser manager owns their connections and a persisted selection
@@ -101,8 +101,28 @@ over. Settings → Connections allows explicit switching when several are online
 The daemon owns Feed definitions, callbacks, Actions, Workspace and UI catalogs.
 Radar reads the issuing extension's page, while Feed previews use the selected
 browser. Cards have no browser ownership; history uses stable `historyScopeId`.
-Native Messaging protocol 46 carries browser identity and environment operations
-only. Native Messaging is local-only; LAN devices use the Web application.
+Native Messaging protocol 47 carries browser identity and one-use HTTP bootstrap tickets
+only. Its host replies with a ready ticket or an authentication error; it carries no startup
+progress, business RPC or HTTP bodies. The daemon owns a private loopback HTTP
+listener independent of LAN Web settings. Ticket exchange expires after 30 seconds, and the
+Native connection and SSE stream jointly own the authenticated browser session: losing either
+revokes its credential and cancels pending work. HTTP bearer tokens are distinct from Web,
+desktop and Radar sessions and never enter URLs or persistent storage.
+
+Commands and cancellation use authenticated SSE; replies, badge and Radar requests use HTTP.
+Browser responses upload raw binary chunks of at most 256 KiB, sequentially acknowledged only
+after Go consumes each chunk. Total request and response bodies are limited to 16 MiB.
+Go exposes the response as a streamed moejs `Response`, and holds the shared hostname slot
+until EOF or cancellation. No response base64 decoding or JSON body envelope remains.
+Request uploads are bounded and buffered because browser streaming uploads cannot use the
+local HTTP/1.1 transport. Node SDK fetch exchanges small metadata through its normal SDK
+transport, then uses a separate one-request HTTP credential for binary upload and streamed
+response download.
+
+The extension also provides targeted login opening in the selected browser profile and
+read-only extraction from one already open, exact-URL matching tab. Selectors and returned
+text are bounded; missing, ambiguous or navigated tabs fail. It exposes no supplied JavaScript,
+clicking, typing, CDP or general automation API. LAN devices use the Web application.
 
 Web Actions call the daemon HTTP API directly. Connection status and Insight
 catalog queries refresh on SSE changes and reconnection; a lost SSE connection
@@ -117,8 +137,8 @@ independently, and retries rejoin the queue.
 Custom Insight resources are served directly at `/insights/<id>/...` and remain
 sandboxed with opaque origins. Their MessagePort SDK bridge forwards read-only
 history and Insight data requests to `/api/insight`, without exposing the parent's
-session. The embedded Radar page uses the normal Web UI and renders LiveCards
-there; the extension popup contains only an iframe and site-authorization controls.
+session. Radar uses the normal Web UI in the desktop main window, bound to the issuing
+extension and its scoped session; the extension action requests that window.
 
 ## Feed execution
 

@@ -211,7 +211,9 @@ Check the complete result for meaningful titles/URLs, publication times, order,
 ranking/list semantics, collection metadata, authors, stats, and media. Exercise
 relative URLs, redirects, non-ASCII text, missing optional fields, and login
 failures. Results must be non-empty and bounded to 50 items. `debug: true`
-exposes `fetches` for request diagnosis; omit sensitive headers/bodies from reports.
+exposes bounded `fetches` with browser ID, stage, queue/header/total durations, status
+and byte counts; failed runs expose `error.diagnostics`. Bodies, credentials and
+query values are excluded. Keep diagnostics out of delivered Source files.
 
 If Radar is present, verify matching pages and state variants in the browser.
 Report transport choice, runtime coverage, and any remaining browser/authentication

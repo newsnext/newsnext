@@ -10,12 +10,17 @@ import (
 	"sort"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 type browserClient struct {
-	info Object
-	peer *Peer
+	info    Object
+	peer    *Peer
+	session *browserSession
+	ready   bool
 }
+type browserLeaseKey struct{}
+
 type BrowserLease struct {
 	ID, Revision string
 	client       *browserClient
@@ -27,6 +32,9 @@ type browserSelection struct {
 	Revision string `json:"revision"`
 }
 type browsers struct {
+	app       *Server
+	tickets   map[string]*browserClient
+	tokens    map[string]*browserClient
 	mu        sync.Mutex
 	clients   map[string]*browserClient
 	order     []string
@@ -42,7 +50,7 @@ type browsers struct {
 
 func newBrowsers(config Config, events *eventBus, logs *logger, requests *requestQueue) (*browsers, error) {
 	ctx, cancel := context.WithCancel(context.Background())
-	b := &browsers{clients: map[string]*browserClient{}, selection: browserSelection{Revision: id()}, ctx: ctx, cancel: cancel, config: config, events: events, logs: logs, requests: requests}
+	b := &browsers{tickets: map[string]*browserClient{}, tokens: map[string]*browserClient{}, clients: map[string]*browserClient{}, selection: browserSelection{Revision: id()}, ctx: ctx, cancel: cancel, config: config, events: events, logs: logs, requests: requests}
 	data, err := os.ReadFile(filepath.Join(config.Root, "runtime/browser.json"))
 	if err == nil {
 		if err := json.Unmarshal(data, &b.selection); err != nil {
@@ -61,7 +69,7 @@ func (b *browsers) statusLocked() Object {
 	items := []any{}
 	for _, client := range b.clients {
 		value := clone(client.info)
-		value["connected"] = true
+		value["connected"] = client.ready
 		items = append(items, value)
 	}
 	selected := text(b.selection.Browser["id"])
@@ -98,7 +106,7 @@ func (b *browsers) Select(id string) (Object, error) {
 		return nil, fail("READ_ONLY", "Browser selection is read-only")
 	}
 	client := b.clients[id]
-	if client == nil {
+	if client == nil || !client.ready {
 		return nil, fail("BROWSER_DISCONNECTED", "Connect this browser before selecting it")
 	}
 	if text(b.selection.Browser["id"]) != id {
@@ -112,68 +120,88 @@ func (b *browsers) register(peer *Peer, input Object) error {
 	if err := validate("browserRegister", input); err != nil {
 		return err
 	}
-	reject := func(code, message string) error {
-		peer.Send(Object{"type": "error", "requestId": nil, "code": code, "message": message})
-		return errors.New(message)
-	}
 	if int(number(input["protocolVersion"])) != contracts.ProtocolVersion {
-		return reject("PROTOCOL_INCOMPATIBLE", "Unsupported Native Messaging protocol version")
+		_ = peer.Send(Object{"type": "error", "code": "PROTOCOL_INCOMPATIBLE", "message": "Reload the NewsNext browser extension and App"})
+		return errors.New("Unsupported Native Messaging protocol version")
+	}
+	ticket, err := token()
+	if err != nil {
+		return err
+	}
+	credential, err := token()
+	if err != nil {
+		return err
 	}
 	info := object(input["browser"])
-	id := text(info["id"])
+	browserID := text(info["id"])
+	sessionCtx, cancel := context.WithCancel(peer.ctx)
+	client := &browserClient{info: clone(info), peer: peer, session: &browserSession{ctx: sessionCtx, cancel: cancel, token: credential, ticket: ticket, expiresAt: now() + 30000, commands: make(chan Object, 64), pending: map[string]*browserRequest{}}}
 	b.mu.Lock()
-	if b.closed || b.clients[id] != nil {
+	if b.closed || b.clients[browserID] != nil {
 		b.mu.Unlock()
-		return reject("BROWSER_ALREADY_CONNECTED", "Browser is already connected")
+		cancel()
+		return fail("BROWSER_ALREADY_CONNECTED", "Browser is already connected")
 	}
-	client := &browserClient{info: clone(info), peer: peer}
-	b.clients[id] = client
-	b.order = append(b.order, id)
+	b.clients[browserID] = client
+	b.order = append(b.order, browserID)
+	b.tickets[ticket] = client
 	peer.mu.Lock()
 	if peer.ctx.Err() != nil {
 		peer.mu.Unlock()
-		delete(b.clients, id)
-		b.order = slices.DeleteFunc(b.order, func(value string) bool { return value == id })
 		b.mu.Unlock()
-		return fail("BROWSER_DISCONNECTED", "The browser disconnected")
+		b.disconnect(client)
+		return fail("BROWSER_DISCONNECTED", "Browser disconnected")
 	}
-	peer.browserID = id
-	peer.onClose = func() {
-		b.mu.Lock()
-		defer b.mu.Unlock()
-		if b.clients[id] != client {
-			return
-		}
-		delete(b.clients, id)
-		b.order = slices.DeleteFunc(b.order, func(value string) bool { return value == id })
-		if b.closed {
-			return
-		}
-		if b.clients[text(b.selection.Browser["id"])] == nil {
-			for _, id := range b.order {
-				if remaining := b.clients[id]; remaining != nil {
-					if err := b.selectLocked(remaining.info); err != nil {
-						b.logs.write("error", "newsnext::connection", err.Error())
-					}
-					break
-				}
-			}
-		}
-		b.events.publish(Event{Name: "browser.changed", Payload: Object{}})
-	}
+	peer.browserID = browserID
+	peer.onClose = func() { b.disconnect(client) }
 	peer.mu.Unlock()
-	if b.clients[text(b.selection.Browser["id"])] == nil {
-		if err := b.selectLocked(info); err != nil {
-			b.mu.Unlock()
-			return err
-		}
-	}
 	b.mu.Unlock()
-	if err := peer.Send(Object{"type": "ready", "protocolVersion": contracts.ProtocolVersion, "daemonVersion": contracts.Version}); err != nil {
+	if b.app == nil {
+		peer.Close()
+		return errors.New("Browser HTTP service is unavailable")
+	}
+	if err := peer.Send(Object{"type": "ready", "protocolVersion": contracts.ProtocolVersion, "daemonVersion": contracts.Version, "url": b.app.web.browserURL, "ticket": ticket}); err != nil {
+		peer.Close()
 		return err
 	}
-	b.events.publish(Event{Name: "browser.changed", Payload: Object{}})
+	// A handshake that never establishes its HTTP session must not reserve an identity.
+	time.AfterFunc(30*time.Second, func() {
+		b.mu.Lock()
+		expired := !client.ready
+		b.mu.Unlock()
+		if expired {
+			peer.Close()
+		}
+	})
 	return nil
+}
+func (b *browsers) disconnect(client *browserClient) {
+	client.session.close()
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	browserID := text(client.info["id"])
+	if b.clients[browserID] != client {
+		return
+	}
+	delete(b.clients, browserID)
+	delete(b.tickets, client.session.ticket)
+	delete(b.tokens, client.session.token)
+	b.order = slices.DeleteFunc(b.order, func(value string) bool { return value == browserID })
+	if b.closed {
+		return
+	}
+	if selected := b.clients[text(b.selection.Browser["id"])]; selected == nil || !selected.ready {
+		b.cancel()
+		for _, id := range b.order {
+			if remaining := b.clients[id]; remaining != nil && remaining.ready {
+				if err := b.selectLocked(remaining.info); err != nil {
+					b.logs.write("error", "newsnext::connection", err.Error())
+				}
+				break
+			}
+		}
+	}
+	b.events.publish(Event{Name: "browser.changed", Payload: Object{}})
 }
 func (b *browsers) Capture() *BrowserLease {
 	b.mu.Lock()
@@ -190,12 +218,15 @@ func (b *browsers) assertLocked(lease *BrowserLease) error {
 	if b.selection.Revision != lease.Revision {
 		return fail("BROWSER_CHANGED", "The selected browser changed; retry this request")
 	}
-	if lease.client == nil || b.clients[lease.ID] != lease.client {
+	if lease.client == nil || b.clients[lease.ID] != lease.client || !lease.client.ready {
 		return fail("BROWSER_DISCONNECTED", "The browser is not connected")
 	}
 	return nil
 }
 func (b *browsers) Execute(ctx context.Context, request Object, lease *BrowserLease, target string) (json.RawMessage, error) {
+	if request["name"] == "browser.fetch" {
+		return nil, invalid("Fetch requires the streamed HTTP transport")
+	}
 	if err := validate("browserOperation", request); err != nil {
 		return nil, err
 	}
@@ -215,7 +246,7 @@ func (b *browsers) Execute(ctx context.Context, request Object, lease *BrowserLe
 	} else {
 		client = b.clients[target]
 	}
-	if client == nil || b.clients[text(client.info["id"])] != client {
+	if client == nil || !client.ready || b.clients[text(client.info["id"])] != client {
 		b.mu.Unlock()
 		return nil, fail("BROWSER_DISCONNECTED", "The browser is not connected")
 	}
@@ -227,17 +258,7 @@ func (b *browsers) Execute(ctx context.Context, request Object, lease *BrowserLe
 		defer stop()
 		ctx = merged
 	}
-	call := func() (json.RawMessage, error) {
-		if request["name"] == "browser.fetch" {
-			release, err := b.requests.acquire(ctx, text(object(request["input"])["url"]))
-			if err != nil {
-				return nil, err
-			}
-			defer release()
-		}
-		return client.peer.Call(ctx, "execute", Object{"request": request})
-	}
-	result, err := call()
+	result, err := client.session.call(ctx, request)
 	if lease != nil {
 		if changed := b.Assert(lease); changed != nil {
 			return nil, changed

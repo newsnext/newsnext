@@ -4,8 +4,8 @@ import type { LiveCardReadResult } from "../models/live-card.js"
 import type { ActionDescriptor, ActionInput, ActionName, ActionResult, RunInput, RunResult } from "./actions.js"
 import type { ActionListOptions, CacheEntry, CacheGetQuery, CachePutQuery, CallOptions, CompareQuery, Comparison, Dataset, DatasetPage, DatasetQuery, ExportQuery, HistoryLatestQuery, HistorySearchPage, HistorySearchQuery, HistoryTime, JsonObject, JsonValue, LiveCardDataQuery, LiveWidgetDataQuery, LiveWidgetDataResult, LiveWidgetSnapshotResult, Observation, ObservationPage, ObservationQuery, ObservationResult, PluginActionDescriptor, PluginDescriptor, StandaloneActionDescriptor, Status } from "./types.js"
 import { createActionsClient } from "../actions/client.js"
-import { createFetch, createFetchAdapter } from "../fetch.js"
-import { DEFAULT_TIMEOUT_MS, historyTime, NewsNextError, timeRange } from "./protocol.js"
+import { createFetch } from "../fetch.js"
+import { historyTime, NewsNextError, timeRange } from "./protocol.js"
 
 export type SdkTransport = (request: object, options: CallOptions) => AsyncGenerator<unknown>
 
@@ -16,15 +16,13 @@ export class NewsNextClient {
   constructor(
     options: CallOptions,
     transport: SdkTransport,
+    fetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
   ) {
     this.options = { ...options }
     this.transport = transport
     this.fetch = createFetch({
       signal: options.signal,
-      fetch: createFetchAdapter((request, signal) => this.executeAction("developer.fetch", {
-        ...request,
-        timeoutMs: this.options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-      }, { signal })),
+      fetch: fetch ?? (() => Promise.reject(new NewsNextError("FETCH_UNAVAILABLE", "This SDK transport does not provide browser fetch"))),
     })
   }
 
@@ -92,6 +90,13 @@ export class NewsNextClient {
 
   run(input: RunInput, options: CallOptions = {}): Promise<RunResult> {
     return this.executeAction("developer.runFeed", { ...input, debug: input.debug ?? false }, options)
+  }
+
+  readonly browser = {
+    openLogin: (url: string, options: CallOptions = {}): Promise<ActionResult<"browser.openLogin">> =>
+      this.executeAction("browser.openLogin", { url }, options),
+    readPage: (input: ActionInput<"browser.readPage">, options: CallOptions = {}): Promise<ActionResult<"browser.readPage">> =>
+      this.executeAction("browser.readPage", input, options),
   }
 
   readonly liveCards = {

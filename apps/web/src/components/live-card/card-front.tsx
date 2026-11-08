@@ -9,7 +9,7 @@ import { CardHeader, CardHeaderActionButton } from "@/components/card-shell/card
 import { CardContentBackground } from "@/components/card-shell/card-refresh"
 import { useFeedIcon } from "@/hooks/use-feed-icon"
 import { useI18n } from "@/hooks/use-i18n"
-import { openLoginUrl } from "@/lib/desktop/index"
+import { openLoginUrl } from "@/lib/browser"
 import { PhInfoDuotone } from "../icons/ph"
 import { FeedErrorState, FeedLoginState, FeedStatusMessage, FeedStatusPattern } from "./card-feed-state"
 import { LiveCardItems } from "./card-items"

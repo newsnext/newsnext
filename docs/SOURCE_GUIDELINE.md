@@ -218,6 +218,16 @@ Persistence uses the current contract directly.
   Feed's network capabilities and the daemon's SDK/Source hostname queue: one
   active request and one start per rolling 500 ms window by default. Different
   hostnames proceed independently; `context.fetch` adds no separate queue.
+- `client.browser.readPage({ url, selectors })` reads rendered DOM from exactly one
+  already open tab in the selected browser. Each selector accepts `select`, optional
+  `attr`, `content: "text" | "html"`, and `all`; the result has `values`, `url`, `title`
+  and `truncated`. It never opens or navigates pages. Feed calls check the declared
+  hostname and share the execution's selected-browser lease. Use this only when HTTP
+  extraction is insufficient; do not make ordinary collection open login tabs.
+- `client.run({ feedId, debug: true })` returns bounded request diagnostics in `fetches`.
+  Entries include browser identity, stage, queue/header/total durations, status and
+  consumed bytes. Failed runs expose the same entries as `error.diagnostics`.
+  Query values, credentials and bodies are excluded; response headers use an allowlist.
 - Bump `version` when behavior or collected shape changes.
 - Validate from the app with `bun run sources:validate <source-directory>` and
   run representative Feeds through `bun run cli eval`. Verify full results,

@@ -22,7 +22,7 @@ func main() {
 	if filepath.Base(os.Args[0]) == nativeHostExecutable() {
 		config, err := nativeApplication("")
 		if err != nil {
-			_ = nativeWrite(os.Stdout, map[string]any{"type": "error", "requestId": nil, "code": "SDK_REQUEST_FAILED", "message": err.Error()})
+			_ = nativeWrite(os.Stdout, map[string]any{"type": "error", "code": "SDK_REQUEST_FAILED", "message": err.Error()})
 			return
 		}
 		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

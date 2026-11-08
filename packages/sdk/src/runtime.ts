@@ -9,6 +9,6 @@ export type * from "./client/types.js"
 export { createFetch } from "./fetch.js"
 
 /** Creates a client using the host's transport without starting a CLI process. */
-export function createClientWithTransport(transport: SdkTransport, options: CallOptions = {}): NewsNextClient {
-  return new NewsNextClient(options, transport)
+export function createClientWithTransport(transport: SdkTransport, options: CallOptions = {}, fetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>): NewsNextClient {
+  return new NewsNextClient(options, transport, fetch)
 }

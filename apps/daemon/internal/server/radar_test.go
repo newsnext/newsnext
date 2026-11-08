@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -115,26 +114,20 @@ func TestRadarReadsFreshPage(t *testing.T) {
 		feeds:   map[string]Object{"example:feed": feed},
 		sources: map[string]*Source{"example": {ID: "example", Feeds: map[string]Object{"example:feed": feed}}},
 	}}
-	local, remote := net.Pipe()
-	serverPeer, client := newPeer(local), newPeer(remote)
-	defer serverPeer.Close()
-	defer client.Close()
+	app.browsers, _ = newBrowsers(app.Config, &app.events, nil, newRequestQueue(context.Background(), defaultRequestPolicy))
+	app.browsers.app = app
+	app.web, _ = newWebServer(app)
+	if err := app.web.startBrowserHTTP(); err != nil {
+		t.Fatal(err)
+	}
+	defer app.web.close(context.Background())
 	var calls atomic.Int32
-	client.handler = func(_ context.Context, method string, body json.RawMessage, _ *Peer) (any, error) {
-		var packet Object
-		if err := json.Unmarshal(body, &packet); err != nil {
-			return nil, err
-		}
-		request := object(packet["request"])
-		input := object(request["input"])
-		if method != "execute" || request["name"] != "browser.radar" || len(array(input["pageQueries"])) != 1 || input["count"] != nil {
-			return nil, fmt.Errorf("Invalid browser inspection: %s", body)
+	connectTestBrowser(t, app, "test", func(_ context.Context, name string, input Object) (any, error) {
+		if name != "browser.radar" || len(array(input["pageQueries"])) != 1 || input["count"] != nil {
+			return nil, fmt.Errorf("Invalid browser inspection: %s", raw(input))
 		}
 		return Object{"pageSelections": Object{`["h1","","","","","",false,""]`: fmt.Sprintf("Page %d", calls.Add(1))}}, nil
-	}
-	go serverPeer.read()
-	go client.read()
-	app.browsers = &browsers{clients: map[string]*browserClient{"test": {info: Object{"id": "test"}, peer: serverPeer}}}
+	})
 	input := Object{"url": "https://example.test/", "title": "Example", "tabId": 1, "browserId": "test"}
 	if _, err := app.radarCount(input); err != nil {
 		t.Fatal(err)

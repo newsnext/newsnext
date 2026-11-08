@@ -31,13 +31,6 @@ export function openDesktopExternal(url: string): Promise<void> {
 export function openDesktopPeek(url: string): Promise<void> {
   return Desktop.openPeek(url)
 }
-/** Authentication stays in the browser that supplies the Feed's session. */
-export function openLoginUrl(url: string): void {
-  if (isDesktop())
-    void openDesktopExternal(url).catch(console.error)
-  else
-    window.open(url, "_blank", "noopener")
-}
 export function isDesktopStarting(): boolean {
   return isDesktop() && !notification
 }

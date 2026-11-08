@@ -18,10 +18,11 @@ import (
 
 type Object = map[string]any
 type Error struct {
-	Code     string `json:"code"`
-	Message  string `json:"message"`
-	LoginURL string `json:"loginUrl,omitempty"`
-	RPCCode  int    `json:"-"`
+	Code        string   `json:"code"`
+	Message     string   `json:"message"`
+	LoginURL    string   `json:"loginUrl,omitempty"`
+	Diagnostics []Object `json:"diagnostics,omitempty"`
+	RPCCode     int      `json:"-"`
 }
 
 func (e *Error) Error() string        { return e.Message }

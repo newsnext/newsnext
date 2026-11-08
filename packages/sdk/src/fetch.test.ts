@@ -1,5 +1,4 @@
 import type { Input } from "ky"
-import type { FetchRequest, FetchResponse } from "./models/developer"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { createFetch, HTTPError, TimeoutError } from "./fetch"
 import { createClientWithTransport } from "./runtime"
@@ -55,29 +54,23 @@ describe("createFetch", () => {
   })
 })
 
-function browserClient(send: (request: FetchRequest, signal: AbortSignal) => Promise<FetchResponse>) {
-  return createClientWithTransport(async function* (request, options) {
-    const command = request as { method: string, name: string, input: FetchRequest }
-    expect(command.method).toBe("actions.execute")
-    expect(command.name).toBe("developer.fetch")
-    yield await send(command.input, options.signal!)
+function browserClient(send: (request: Request, signal: AbortSignal) => Promise<Response>) {
+  return createClientWithTransport(async function* () {
+    throw new Error("Fetch crossed JSON transport")
+    yield null
+  }, {}, async (input, init) => {
+    const request = new Request(input, init)
+    return send(request, request.signal)
   })
 }
-
-function reply(body: string, options: Partial<FetchResponse> = {}): FetchResponse {
-  return {
-    body: btoa(body),
-    url: "https://example.test/items",
-    headers: [["content-type", "application/json"]],
-    status: 200,
-    statusText: "OK",
-    ...options,
-  }
+function reply(body: string, options: ResponseInit = {}): Response {
+  const bytes = Uint8Array.from(body, character => character.charCodeAt(0))
+  return new Response(options.status === 204 ? null : bytes, { headers: { "content-type": "application/json" }, ...options })
 }
 
 describe("client.fetch", () => {
   it("normalizes ky options before sending one browser request", async () => {
-    const send = vi.fn(async (_request: FetchRequest) => reply("{\"title\":\"News\"}"))
+    const send = vi.fn(async (_request: Request) => reply("{\"title\":\"News\"}"))
     const client = browserClient(send)
 
     await expect(client.fetch.get("https://example.test/items", {
@@ -87,19 +80,19 @@ describe("client.fetch", () => {
     expect(send).toHaveBeenCalledOnce()
     const request = send.mock.calls[0]![0]
     expect(request).toMatchObject({ url: "https://example.test/items?page=2", method: "GET", credentials: "include" })
-    expect(request.headers).toContainEqual(["x-newsnext-test", "yes"])
+    expect(request.headers.get("x-newsnext-test")).toBe("yes")
     expect(request).not.toHaveProperty("searchParams")
     expect(request).not.toHaveProperty("retry")
   })
 
   it("preserves JSON request bytes and binary response bytes", async () => {
-    const send = vi.fn(async (_request: FetchRequest) => reply("\x00\xFF\x80", { headers: [] }))
+    const send = vi.fn(async (_request: Request) => reply("\x00\xFF\x80", { headers: [] }))
     const client = browserClient(send)
     const response = await client.fetch.post("https://example.test/items", { json: { title: "新闻" } })
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array([0, 255, 128]))
     const request = send.mock.calls[0]?.[0]
-    expect(new TextDecoder().decode(Uint8Array.from(atob(request!.body!), character => character.charCodeAt(0)))).toBe("{\"title\":\"新闻\"}")
-    expect(request?.headers).toContainEqual(["content-type", "application/json"])
+    expect(await request!.text()).toBe("{\"title\":\"新闻\"}")
+    expect(request?.headers.get("content-type")).toBe("application/json")
     expect(request?.method).toBe("POST")
   })
 

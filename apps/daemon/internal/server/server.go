@@ -84,6 +84,7 @@ func (s *Server) start() error {
 	if err != nil {
 		return err
 	}
+	s.browsers.app = s
 	s.engine = script.New(s.Config.Resources)
 	s.scriptClient = &http.Client{Timeout: 60 * time.Second, Transport: requestTransport{queue: s.networkQueue, base: http.DefaultTransport}}
 	s.catalog = &catalog{config: s.Config, engine: s.engine, logs: s.logs, sources: map[string]*Source{}, feeds: map[string]Object{}, events: &s.events, dependenciesChanged: s.dependenciesChanged}

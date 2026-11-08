@@ -1,6 +1,6 @@
 {
   "version": "1.0.0-alpha.2",
-  "protocolVersion": 46,
+  "protocolVersion": 47,
   "environments": {
     "development": {
       "desktopName": "NewsNext Dev",
@@ -7839,21 +7839,24 @@
       }
     },
     {
-      "name": "developer.fetch",
+      "name": "developer.connectFetch",
       "kind": "command",
-      "description": "Send one HTTP(S) request through a connected browser session; bodies are base64 encoded.",
+      "description": "Create a short-lived, single-request binary HTTP transport through the selected browser.",
       "inputSchema": {
         "type": "object",
         "required": [
-          "headers",
+          "url",
           "method",
-          "timeoutMs",
-          "url"
+          "headers"
         ],
         "properties": {
-          "body": {
+          "url": {
             "type": "string",
-            "description": "Base64-encoded request bytes."
+            "minLength": 1
+          },
+          "method": {
+            "type": "string",
+            "minLength": 1
           },
           "headers": {
             "type": "array",
@@ -7869,27 +7872,8 @@
                 }
               ],
               "minItems": 2
-            }
-          },
-          "method": {
-            "type": "string",
-            "minLength": 1
-          },
-          "timeoutMs": {
-            "type": "number",
-            "exclusiveMinimum": 0
-          },
-          "url": {
-            "type": "string",
-            "minLength": 1
-          },
-          "redirect": {
-            "type": "string",
-            "enum": [
-              "follow",
-              "manual",
-              "error"
-            ]
+            },
+            "maxItems": 128
           },
           "credentials": {
             "type": "string",
@@ -7898,6 +7882,14 @@
               "omit",
               "same-origin"
             ]
+          },
+          "redirect": {
+            "type": "string",
+            "enum": [
+              "follow",
+              "manual",
+              "error"
+            ]
           }
         },
         "additionalProperties": false
@@ -7905,40 +7897,121 @@
       "outputSchema": {
         "type": "object",
         "required": [
-          "body",
-          "headers",
-          "status",
-          "statusText",
+          "url",
+          "token"
+        ],
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "browser.openLogin",
+      "kind": "command",
+      "description": "Open a website login tab in the selected browser profile.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
           "url"
         ],
         "properties": {
-          "body": {
+          "url": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "browser.readPage",
+      "kind": "command",
+      "description": "Read bounded DOM selections from an already open page in the selected browser. Does not navigate or execute supplied code.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "url",
+          "selectors"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1
+          },
+          "selectors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "select"
+              ],
+              "properties": {
+                "select": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024
+                },
+                "attr": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "content": {
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "html"
+                  ]
+                },
+                "all": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 32
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "url",
+          "title",
+          "values",
+          "truncated"
+        ],
+        "properties": {
+          "url": {
             "type": "string"
           },
-          "headers": {
+          "title": {
+            "type": "string"
+          },
+          "values": {
             "type": "array",
             "items": {
               "type": "array",
-              "additionalItems": false,
-              "items": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "string"
-                }
-              ],
-              "minItems": 2
+              "items": {
+                "type": "string"
+              }
             }
           },
-          "status": {
-            "type": "number"
-          },
-          "statusText": {
-            "type": "string"
-          },
-          "url": {
-            "type": "string"
+          "truncated": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -13568,6 +13641,14 @@
             {
               "type": "string",
               "const": "browser.identify"
+            },
+            {
+              "type": "string",
+              "const": "browser.openLogin"
+            },
+            {
+              "type": "string",
+              "const": "browser.readPage"
             }
           ]
         },

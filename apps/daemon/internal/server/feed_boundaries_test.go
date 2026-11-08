@@ -2,9 +2,8 @@ package server
 
 import (
 	"context"
-	"encoding/base64"
-	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -39,26 +38,9 @@ func TestFeedExecutionBoundaries(t *testing.T) {
 					t.Fatal(err)
 				}
 				fetches := 0
-				host := script.Host{Call: func(ctx context.Context, method string, _ json.RawMessage) (any, error) {
-					expected := "source.fetch"
-					if test.kind == "rss" {
-						expected = "source.fetchRss"
-					}
-					if method != expected {
-						return nil, fmt.Errorf("Unexpected application bridge: %s", method)
-					}
+				host := script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
 					fetches++
-					response, err := sourceFetchResponse(ctx, method, raw(Object{"url": "https://example.test/feed", "status": 200, "statusText": "OK", "headers": [][]string{{"content-type", "application/octet-stream"}}, "body": base64.StdEncoding.EncodeToString([]byte(test.body))}))
-					if test.kind == "rss" && err == nil {
-						var handoff Object
-						if err := json.Unmarshal(response, &handoff); err != nil {
-							return nil, err
-						}
-						if handoff["body"] != "" || handoff["feed"] == nil {
-							return nil, fmt.Errorf("RSS crossed the VM boundary as raw bytes")
-						}
-					}
-					return response, err
+					return testHTTPResponse("https://example.test/feed", 200, []byte(test.body)), nil
 				}}
 				output, err := engine.Run(context.Background(), "load", Object{"sourceId": "example", "entry": entry, "feedKey": "feed"}, directory, host, nil, nil)
 				if err != nil {

@@ -87,7 +87,7 @@ Read the relevant guide before changing its area:
 | `apps/desktop` | mygo shell, windows, menus, tray and owned server child. Go main in `src`; platform helpers, protocol, locales, assets and Reader under that directory. Tooling in `scripts/build`, `scripts/dev`, `scripts/verify`; mygo `main` is `./src`. |
 | `apps/cli` | Go CLI and Native Messaging host. Main/unit tests in `src`, generated contracts in `src/internal/contracts`, command scripts in `scripts`, integration tests in `test`. No daemon business logic or runtime assembly. |
 | `apps/web` | Solid UI. Desktop integration in `src/lib/desktop`, Feed helpers in `src/lib/feed`, appearance in `src/lib/appearance`, internal types in `src/types`; Vite-only support in `dev`. Layer directories use `now-layer` and `next-layer`. |
-| `apps/extension` | Browser transport/session capabilities in `src/browser`, Native Messaging in `src/native-messaging`, Radar inspection in `src/radar`, WXT entries in `src/entrypoints`. |
+| `apps/extension` | Browser transport/session capabilities in `src/browser`, Radar inspection in `src/radar`, Native authentication and WXT entries in `src/entrypoints`. |
 | `apps/landing` | Independent marketing/privacy/support website with framework-owned routes/components. |
 | `packages/sdk` | Public clients, models, Action contracts, schemas and author helpers. Keep browser-safe transforms in `@newsnext/sdk/source/transforms`; the Source author entry includes Node capabilities. |
 | `packages/application` | Portable application models, mutation/UI helpers and Action definitions. |
@@ -128,11 +128,13 @@ Read the relevant guide before changing its area:
   authoritative Workspace or replay writes with unknown commit outcomes.
 - Preserve database transactions and writer leases through cleanup. Never remove
   `.writer-lock` files while a writer is running or rewrite unsupported data.
-  Current versions: Workspace/application data 14, export 10, SQLite 21, Native Messaging 46.
+  Current versions: Workspace/application data 14, export 10, SQLite 21, Native Messaging 47.
 - Each script execution gets a fresh cancellable moejs VM with 256 MiB, four
   concurrent slots and at most 64 queued executions. Reentrant calls fail with
   overload rather than deadlock. Share immutable compiled code, invalidate changed
-  imports, and isolate mutable VM state. Trusted local scripts are not an OS sandbox.
+  imports, and isolate mutable VM state. Coalesce module loads per path, keep file
+  I/O and compilation outside the shared cache lock, and pin imports per execution.
+  Trusted local scripts are not an OS sandbox.
 - One uncached Feed load enters the VM once for its selected Feed. Go owns params,
   metadata resolution, RSS parsing, output validation and summaries; JS owns request
   rendering, ky, JMESPath, transforms and HTML-to-Markdown. Preserve undefined and
@@ -141,7 +143,10 @@ Read the relevant guide before changing its area:
   one shared hostname scheduler: one active request and one start per rolling
   500 ms by default. Retries rejoin it; cancellation and selected-browser leases
   span native/browser transports. Do not duplicate queues or ky execution.
-  Native requests hold their slot until the response body ends or closes.
+  Native and browser requests hold their slot until the response body ends or closes.
+  Native Messaging only authenticates a one-use HTTP ticket. Commands use authenticated
+  loopback HTTP/SSE; HTTP bodies use bounded raw binary chunks with consumption acknowledgements,
+  never base64 or JSON payloads. Keep browser and Web/desktop credentials separate.
 - Native capabilities enter through daemon adapters/`SourceRuntime`; author I/O
   uses `node:fs/promises`, hashing uses `node:crypto`. Preserve structured errors,
   cancellation, response counts, iterator cleanup and pull-based history export.

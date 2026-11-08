@@ -60,7 +60,7 @@ NewsNext routes SDK, Source and native script requests through the same daemon
 hostname scheduler across clients and VMs. Defaults are one active request and
 one start per rolling 500 ms window per hostname; different hostnames proceed
 independently. Retries rejoin the queue, and abort cancels queued or active work.
-Read or cancel native response bodies to release concurrency. These limits are
+Read or cancel response bodies to release concurrency. These limits are
 owned by the daemon, not independent SDK instances.
 
 ## Actions
@@ -169,3 +169,17 @@ The daemon validates OPML, deduplicates feed URLs, and atomically creates a Boar
 with RSS LiveCards. The result includes `boardId` and `board`; the configuration
 must provide `rss:feed`. Invalid input, a missing Feed, or a read-only workspace
 leaves existing Boards unchanged.
+
+### Browser page access and diagnostics
+
+`client.browser.openLogin(url)` opens a login tab in the selected browser profile.
+`client.browser.readPage({ url, selectors: [{ select: "article h2", all: true }] })`
+reads bounded text/attributes/HTML from one already open exact-URL tab, returning
+`{ url, title, values, truncated }`. Missing, duplicate or navigated tabs fail;
+this API does not navigate or accept executable code.
+
+`client.run({ feedId: "example:feed", debug: true })` returns `fetches` with stage,
+browser ID, queue/header/total durations, status and consumed bytes. Failed runs
+expose `error.diagnostics`. Bodies, credentials and query values are omitted.
+The local browser HTTP transport carries binary bodies directly; Native Messaging
+only authenticates its session.

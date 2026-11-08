@@ -2,11 +2,10 @@ package server
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"math"
-	"net"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -199,8 +198,8 @@ func TestRSSNativeXMLHost(t *testing.T) {
 	}{{"utf8", []byte(`<rss><channel><title>001</title><item><title>Café</title><link>https://example.test/post?x=1&amp;y=2</link></item></channel></rss>`)}, {"latin1", []byte("<?xml version=\"1.0\" encoding=\"iso-8859-1\"?><rss><channel><item><title>Caf\xe9</title><link>https://example.test/post</link></item></channel></rss>")}} {
 		t.Run(test.name, func(t *testing.T) {
 			source := Object{"title": "RSS", "color": "orange", "feeds": Object{"feed": Object{"capabilities": Object{"network": []string{"*"}}, "loader": Object{"type": "rss", "url": "https://example.test/feed"}}}}
-			result, err := engine.Run(context.Background(), "load", Object{"sourceId": "rss", "feedKey": "feed", "source": source, "params": Object{}}, t.TempDir(), script.Host{Call: func(ctx context.Context, method string, _ json.RawMessage) (any, error) {
-				return sourceFetchResponse(ctx, method, raw(Object{"status": 200, "statusText": "OK", "url": "https://example.test/feed", "headers": []any{[]string{"content-type", "application/xml"}}, "body": base64.StdEncoding.EncodeToString(test.xml)}))
+			result, err := engine.Run(context.Background(), "load", Object{"sourceId": "rss", "feedKey": "feed", "source": source, "params": Object{}}, t.TempDir(), script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
+				return testHTTPResponse("https://example.test/feed", 200, test.xml), nil
 			}}, nil, parseXML)
 			if err != nil {
 				t.Fatal(err)
@@ -317,58 +316,24 @@ func TestInsightSnapshotAndReload(t *testing.T) {
 }
 
 func TestBrowserSelectionCancelsCapturedExecution(t *testing.T) {
-	if err := initializeContracts(); err != nil {
-		t.Fatal(err)
-	}
-	root := t.TempDir()
-	logs, err := newLogger(filepath.Join(root, "logs"))
+	t.Setenv("NEWSNEXT_WEB_PORT", "0")
+	resources, _ := filepath.Abs("../../dist")
+	app, err := Start(Options{Root: t.TempDir(), Resources: resources, Create: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer logs.close()
-	bus := eventBus{}
-	manager, err := newBrowsers(Config{Options: Options{Root: root}}, &bus, logs, newRequestQueue(context.Background(), defaultRequestPolicy))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer manager.close()
-	connect := func(id string) (*Peer, *Peer) {
-		host, remote := net.Pipe()
-		serverPeer, client := newPeer(host), newPeer(remote)
-		ready := make(chan struct{}, 1)
-		client.register = func(_ *Peer, input Object) error {
-			if input["type"] == "ready" {
-				ready <- struct{}{}
-			}
-			return nil
-		}
-		client.handler = func(ctx context.Context, _ string, _ json.RawMessage, _ *Peer) (any, error) {
-			<-ctx.Done()
-			return nil, ctx.Err()
-		}
-		serverPeer.register = manager.register
-		go serverPeer.read()
-		go client.read()
-		if err := client.Send(Object{"type": "register", "protocolVersion": contracts.ProtocolVersion, "browser": Object{"id": id, "browser": "Test", "extensionVersion": "1"}}); err != nil {
-			t.Fatal(err)
-		}
-		select {
-		case <-ready:
-		case <-time.After(time.Second):
-			t.Fatal("Browser registration timed out")
-		}
-		t.Cleanup(func() { client.Close(); serverPeer.Close() })
-		return serverPeer, client
-	}
-	_, one := connect("one")
-	connect("two")
+	defer app.Close(context.Background())
+	handler := func(ctx context.Context, _ string, _ Object) (any, error) { <-ctx.Done(); return nil, ctx.Err() }
+	one := connectTestBrowser(t, app, "one", handler)
+	connectTestBrowser(t, app, "two", handler)
+	manager := app.browsers
 	if manager.status()["selectedBrowserId"] != "one" {
 		t.Fatal("New browser replaced selection")
 	}
 	lease := manager.Capture()
 	finished := make(chan error, 1)
 	go func() {
-		_, err := manager.Execute(context.Background(), Object{"name": "browser.fetch", "input": Object{"url": "https://example.test"}}, lease, "")
+		_, err := manager.Execute(context.Background(), Object{"name": "browser.rules", "input": Object{"rules": []any{}}}, lease, "")
 		finished <- err
 	}()
 	for !lease.Used.Load() {
@@ -385,7 +350,7 @@ func TestBrowserSelectionCancelsCapturedExecution(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("Selection did not cancel execution")
 	}
-	one.Close()
+	one.peer.Close()
 	if manager.status()["selectedBrowserId"] != "two" {
 		t.Fatal("Unselected disconnect changed selection")
 	}

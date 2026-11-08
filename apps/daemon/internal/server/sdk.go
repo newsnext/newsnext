@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"maps"
 	"time"
 )
 
@@ -75,7 +76,7 @@ func (s *Server) SDK(ctx context.Context, request Object, yield func(any) error)
 			cursor = next
 		}
 	}
-	params := clone(request)
+	params := maps.Clone(request)
 	delete(params, "method")
 	delete(params, "version")
 	delete(params, "timeoutMs")

@@ -30,6 +30,9 @@ type loginAttempt struct {
 	Reset int64
 }
 type webServer struct {
+	browserServer                                      *http.Server
+	browserURL                                         string
+	fetchTickets                                       map[string]sdkFetchTicket
 	authSlots                                          chan struct{}
 	documents                                          htmlCache
 	app                                                *Server
@@ -147,7 +150,7 @@ func (w *webServer) start() error {
 			return err
 		}
 	}
-	return nil
+	return w.startBrowserHTTP()
 }
 func validBindHost(host string) bool { return net.ParseIP(host) != nil || host == "localhost" }
 func (w *webServer) bind(host string, port int) (*http.Server, net.Listener, error) {
@@ -165,6 +168,9 @@ func (w *webServer) URL() string {
 	return "http://127.0.0.1:" + strconv.Itoa(w.port)
 }
 func (w *webServer) close(ctx context.Context) {
+	if w.browserServer != nil {
+		w.browserServer.Close()
+	}
 	w.configureMu.Lock()
 	defer w.configureMu.Unlock()
 	w.mu.Lock()

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -200,20 +201,30 @@ func (s *Server) scriptCall(ctx context.Context, method string, params json.RawM
 	return value, scriptHostError(err)
 }
 func (s *Server) scriptHost() script.Host {
-	return script.Host{Call: s.scriptCall, SDK: func(ctx context.Context, request Object, yield func(any) error) error {
-		return scriptHostError(s.SDK(ctx, request, yield))
+	var lease *BrowserLease
+	if s.browsers != nil {
+		lease = s.browsers.Capture()
+	}
+	return script.Host{Call: s.scriptCall, Fetch: func(request *http.Request) (*http.Response, error) {
+		if s.browsers == nil {
+			return nil, fail("BROWSER_DISCONNECTED", "Browser is unavailable")
+		}
+		response, err := s.browsers.Fetch(request, lease)
+		return response, scriptHostError(err)
+	}, RSS: parseRSS, SDK: func(ctx context.Context, request Object, yield func(any) error) error {
+		return scriptHostError(s.SDK(context.WithValue(ctx, browserLeaseKey{}, lease), request, yield))
 	}}
 }
 func scriptHostError(err error) error {
 	if err != nil {
 		failure := errorValue(err)
-		return &script.Error{Code: failure.Code, Message: failure.Message, LoginURL: failure.LoginURL}
+		return &script.Error{Code: failure.Code, Message: failure.Message, LoginURL: failure.LoginURL, Diagnostics: failure.Diagnostics}
 	}
 	return nil
 }
 func scriptError(err error) error {
 	if failure, ok := err.(*script.Error); ok {
-		return &Error{Code: failure.Code, Message: failure.Message, LoginURL: failure.LoginURL}
+		return &Error{Code: failure.Code, Message: failure.Message, LoginURL: failure.LoginURL, Diagnostics: failure.Diagnostics}
 	}
 	return err
 }
@@ -322,6 +333,10 @@ func (s *Server) Action(ctx context.Context, name string, input Object) (any, er
 	}
 	if err := validate(name+".input", input); err != nil {
 		return nil, err
+	}
+	if descriptor.Kind == "mutation" {
+		// Mutation handlers may retain nested input in the Workspace.
+		input = clone(input)
 	}
 	result, err := s.action(ctx, *descriptor, input)
 	if err != nil {
@@ -470,8 +485,25 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 		return s.readCard(ctx, cardID)
 	case "liveCard.readSummaries":
 		return s.cardSummaries(ctx, stringArray(input["cardIds"]))
-	case "developer.fetch":
-		return s.developerFetch(ctx, input)
+	case "developer.connectFetch":
+		return s.web.connectFetch(input)
+	case "browser.openLogin", "browser.readPage":
+		if err := (sourceTransport{hosts: []string{"*"}}).checkURL(text(input["url"])); err != nil {
+			return nil, err
+		}
+		lease, _ := ctx.Value(browserLeaseKey{}).(*BrowserLease)
+		if lease == nil {
+			lease = s.browsers.Capture()
+		}
+		operation, cancel := context.WithTimeout(ctx, 15*time.Second)
+		defer cancel()
+		data, err := s.browsers.Execute(operation, Object{"name": name, "input": input}, lease, "")
+		if err != nil {
+			return nil, err
+		}
+		var result any
+		err = json.Unmarshal(data, &result)
+		return result, err
 	case "developer.runFeed":
 		return s.developerRun(ctx, input)
 	case "board.importOpml":
