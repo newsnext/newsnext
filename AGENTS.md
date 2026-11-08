@@ -247,6 +247,11 @@ Read the relevant guide before changing its area:
   use a clean tree.
   Separate development, production and verification outputs. Ignore generated/tests
   in watchers, preserve unchanged timestamps, and never rewrite signed App bundles.
+  Treat filesystem events as hints: compare input content before rebuilding,
+  watch single files through their parent for atomic saves, and serialize debounced
+  rebuilds without losing changes on failure. Watch copied runtime resources too;
+  native source changes require native asset preparation. Icons and native libraries
+  follow the same output isolation as daemon/Web resources.
 - Binding generation must not start services or touch user data; initialize native
   resources in `App.WhenReady`. On Windows, spawn the owned server with `CREATE_NO_WINDOW`.
 - Updates replace the whole App and preserve external data. Default to manual checks;

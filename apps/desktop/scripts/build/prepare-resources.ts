@@ -36,7 +36,7 @@ try {
   await copyFile(join(daemon, server), join(prepared, "bin", server))
   await rm(join(daemon, server))
 
-  if (!runtimeOnly) await publishResources(join(staging, "assets"), join(root, ".generated"))
+  if (!runtimeOnly) await publishResources(join(staging, "assets"), generatedRoot)
   if (!developmentUrl || process.argv.includes("--clean")) {
     await rm(resources, { recursive: true, force: true })
     await rename(prepared, resources)

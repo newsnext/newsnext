@@ -196,6 +196,43 @@ func TestCatalogDiscoversManySourcesWithoutExecutingThem(t *testing.T) {
 	}
 }
 
+func TestCatalogUnchangedSavePreservesResolutionAndEvents(t *testing.T) {
+	cat := testCatalog(t)
+	count := filepath.Join(cat.config.Root, "executions")
+	body := fmt.Sprintf(`import {appendFile} from "node:fs/promises"; await appendFile(%q,"execution\n"); export default {title:"Stable",color:"slate",feeds:{feed:{loader:{type:"rss",url:"https://example.test/feed"}}}};`, count)
+	path := filepath.Join(cat.config.Sources, "stable.mjs")
+	if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := cat.Refresh(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	previous, err := cat.Resolve(context.Background(), "stable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	revision := cat.RadarRevision()
+	events, unsubscribe := cat.events.subscribe()
+	defer unsubscribe()
+	if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := cat.Refresh(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if cat.Source("stable") != previous || cat.RadarRevision() != revision {
+		t.Fatal("unchanged save replaced the resolved Source or changed its revision")
+	}
+	if body, err := os.ReadFile(count); err != nil || string(body) != "execution\n" {
+		t.Fatalf("unchanged save executed the Source again: %q, %v", body, err)
+	}
+	select {
+	case event := <-events:
+		t.Fatalf("unchanged save published an event: %#v", event)
+	default:
+	}
+}
+
 func TestCatalogResolvesSourcesIndependentlyAndSharesConcurrentRequests(t *testing.T) {
 	cat := testCatalog(t)
 	started := filepath.Join(cat.config.Root, "started")

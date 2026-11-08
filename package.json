@@ -41,7 +41,7 @@
     "bun": ">=1.4.4"
   },
   "scripts": {
-    "dev": "bun run --bun concurrently --kill-others --names web,desktop --prefix-colors cyan,magenta \"bun run dev:web\" \"bun run dev:desktop\"",
+    "dev": "bun run --bun concurrently --kill-others --names web,desktop --prefix \"[{time}] [{name}]\" --timestamp-format HH:mm:ss --prefix-colors cyan,magenta \"bun run dev:web\" \"bun run dev:desktop\"",
     "dev:daemon": "NEWSNEXT_DEV_WEB_URL=http://127.0.0.1:3012 bun apps/daemon/scripts/run-server.ts --create",
     "dev:web": "bun run --cwd apps/web dev",
     "dev:extension": "bun run --cwd apps/extension dev",

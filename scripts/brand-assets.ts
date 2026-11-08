@@ -17,10 +17,10 @@ async function writeAssets(path: string, files: Map<string, Uint8Array>): Promis
   if (!check) await mkdir(directory, { recursive: true })
   for (const [name, bytes] of files) {
     const target = new URL(name, directory)
+    const file = Bun.file(target)
+    if (await file.exists() && Buffer.from(await file.bytes()).equals(bytes)) continue
     if (check) {
-      const file = Bun.file(target)
-      if (!await file.exists() || !Buffer.from(await file.bytes()).equals(bytes))
-        stale.push(`${path}/${name}`)
+      stale.push(`${path}/${name}`)
     } else {
       await Bun.write(target, bytes)
     }
