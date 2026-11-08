@@ -42,7 +42,7 @@ type requestQueue struct {
 }
 
 func newRequestQueue(ctx context.Context, policy requestPolicy) *requestQueue {
-	if policy.concurrency < 1 || policy.limit < 1 || policy.window <= 0 {
+	if policy.concurrency < 1 || policy.limit < 0 || policy.window < 0 || (policy.limit == 0) != (policy.window == 0) {
 		panic("Invalid HTTP request policy")
 	}
 	return &requestQueue{ctx: ctx, policy: policy, hosts: map[string]*hostRequestQueue{}}
@@ -95,7 +95,7 @@ func (q *requestQueue) acquire(ctx context.Context, address string) (func(), err
 		q.hosts[hostname] = host
 	}
 	q.prune(host, now)
-	if len(host.waiters) == 0 && host.active < q.policy.concurrency && len(host.starts) < q.policy.limit {
+	if len(host.waiters) == 0 && host.active < q.policy.concurrency && (q.policy.limit == 0 || len(host.starts) < q.policy.limit) {
 		return q.start(ctx, host, now), nil
 	}
 	if q.waiting >= maxQueuedRequests {
@@ -124,7 +124,7 @@ func (q *requestQueue) acquire(ctx context.Context, address string) (func(), err
 		q.prune(host, now)
 		var delay time.Duration
 		if host.waiters[0] == ticket && host.active < q.policy.concurrency {
-			if len(host.starts) < q.policy.limit {
+			if q.policy.limit == 0 || len(host.starts) < q.policy.limit {
 				host.waiters = host.waiters[1:]
 				q.waiting--
 				return q.start(ctx, host, now), nil
@@ -165,7 +165,9 @@ func (q *requestQueue) notify(host *hostRequestQueue) {
 
 func (q *requestQueue) start(ctx context.Context, host *hostRequestQueue, now time.Time) func() {
 	host.active++
-	host.starts = append(host.starts, now)
+	if q.policy.limit > 0 {
+		host.starts = append(host.starts, now)
+	}
 	q.notify(host)
 	var once sync.Once
 	finish := func() {

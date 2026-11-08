@@ -123,26 +123,6 @@ func (s *Server) executeFeed(ctx context.Context, source *Source, key string, pa
 	if feed == nil {
 		return Load{}, fail("FEED_NOT_FOUND", "Feed is unavailable")
 	}
-	if rules := array(feed["requestRules"]); len(rules) > 0 {
-		all := []any{}
-		for _, feed := range sortedFeeds(s.catalog.Feeds()) {
-			all = append(all, array(feed["requestRules"])...)
-		}
-		all = append(all, rules...)
-		unique := []any{}
-		seen := map[string]bool{}
-		for _, rule := range all {
-			key := canonical(rule)
-			if !seen[key] {
-				seen[key] = true
-				unique = append(unique, rule)
-			}
-		}
-		all = unique
-		if _, err := s.browsers.Execute(ctx, Object{"name": "browser.rules", "input": Object{"rules": all}}, lease, ""); err != nil {
-			return Load{}, err
-		}
-	}
 	definitions := array(feed["secrets"])
 	secretID := source.SecretID
 	if secretID == "" {

@@ -7,17 +7,17 @@ const MAX_IMAGE_BYTES = 2000000
 const MAX_IMAGE_SCALE = 2
 const TARGET_CONTENT_RATIO = 14 / 16
 const FEED_CACHE_LIMIT = 64
-const feedScaleCache = new LRUCache<string, number, string>({
+const feedScaleCache = new LRUCache<string, number, { src: string, feedId?: string }>({
   max: FEED_CACHE_LIMIT,
   // Eviction drops reuse, but callers already analyzing an image can still finish.
   ignoreFetchAbort: true,
-  fetchMethod: (_key, _previous, options) => analyzeFeedImage(options.context),
+  fetchMethod: (_key, _previous, options) => analyzeFeedImage(options.context.src, options.context.feedId),
 })
-export function getSemanticImageScale(src: string, feedKey: string): Promise<number> {
-  return feedScaleCache.forceFetch(feedKey, { context: src })
+export function getSemanticImageScale(src: string, feedKey: string, feedId?: string, revision?: number): Promise<number> {
+  return feedScaleCache.forceFetch(JSON.stringify([feedKey, feedId, revision]), { context: { src, feedId } })
 }
-async function analyzeFeedImage(src: string): Promise<number> {
-  const bitmap = await loadBitmap(src)
+async function analyzeFeedImage(src: string, feedId?: string): Promise<number> {
+  const bitmap = await loadBitmap(src, feedId)
   try {
     const canvas = document.createElement("canvas")
     canvas.width = Math.min(bitmap.width, MAX_ANALYSIS_DIMENSION)
@@ -36,8 +36,8 @@ export function calculateSymmetricImageScale(inset: number, height: number): num
   const contentRatio = (height - inset * 2) / height
   return Math.min(MAX_IMAGE_SCALE, Math.max(1, TARGET_CONTENT_RATIO / contentRatio))
 }
-async function loadBitmap(src: string): Promise<ImageBitmap> {
-  const blob = await loadProxyImage(src, AbortSignal.timeout(15000))
+async function loadBitmap(src: string, feedId?: string): Promise<ImageBitmap> {
+  const { blob } = await loadProxyImage(src, AbortSignal.timeout(15000), feedId)
   if (!blob.type.startsWith("image/") || blob.size > MAX_IMAGE_BYTES) {
     throw new Error("Image cannot be analyzed")
   }

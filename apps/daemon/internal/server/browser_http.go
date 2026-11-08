@@ -391,6 +391,10 @@ func (b *browserResponseBody) Read(p []byte) (int, error) {
 func (b *browserResponseBody) Close() error { defer b.once.Do(b.finish); return b.ReadCloser.Close() }
 
 func (b *browsers) Fetch(request *http.Request, lease *BrowserLease) (*http.Response, error) {
+	return b.fetch(request, lease, b.requests, nil)
+}
+
+func (b *browsers) fetch(request *http.Request, lease *BrowserLease, queue *requestQueue, plan *browserRulePlan) (*http.Response, error) {
 	credentials, redirect := request.Header.Get("X-NewsNext-Credentials"), request.Header.Get("X-NewsNext-Redirect")
 	if credentials == "" {
 		credentials = "include"
@@ -428,7 +432,7 @@ func (b *browsers) Fetch(request *http.Request, lease *BrowserLease) (*http.Resp
 	if timing != nil {
 		timing("queue")
 	}
-	release, err := b.requests.acquire(ctx, request.URL.String())
+	release, err := queue.acquire(ctx, request.URL.String())
 	if err != nil {
 		stop()
 		cancel()
@@ -442,6 +446,16 @@ func (b *browsers) Fetch(request *http.Request, lease *BrowserLease) (*http.Resp
 		finish()
 		return nil, changed
 	}
+	if plan == nil {
+		current := b.app.catalog.RequestRules()
+		plan = &current
+	}
+	releaseRules, err := b.acquireRules(ctx, lease, *plan)
+	if err != nil {
+		finish()
+		return nil, err
+	}
+	defer releaseRules()
 	if timing != nil {
 		timing("request")
 	}

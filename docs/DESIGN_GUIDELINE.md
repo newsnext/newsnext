@@ -32,11 +32,15 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
 ### Images and inline content
 
 - Icons, badges, fields, previews and Markdown share `ProxiedImage`: try the
-  original URL, then the daemon proxy. Hide loading/failed images and broken-image
-  alt text; reveal loaded/cached images immediately without an opacity fade.
-  Consumer fallbacks run only after both attempts fail. CSS status patterns use
-  `useProxiedImage` without hidden DOM images. Image header rules are optional,
-  not proxy authorization.
+  original URL, then the daemon's native image proxy, then the selected extension
+  if native loading fails. Feed-owned images pass their Feed ID only to prepare
+  optional browser rules. Native proxy loading works without an extension and
+  keeps loaded images visible across browser changes; browser-backed images are
+  invalidated when their browser or rules change. Hide loading/failed images and
+  broken-image alt text; reveal loaded/cached images without an opacity fade.
+  Consumer fallbacks run after proxy loading fails. CSS status patterns use
+  `useProxiedImage` without hidden DOM images. Header rules are optional, not image
+  authorization; Source collection limits do not apply to image loading.
 - Reserve fixed square slots for inline icons and marks, preserving aspect ratio
   and geometry through loading and failure. Mounted row/header images load eagerly;
   unbounded image lists retain native lazy loading.

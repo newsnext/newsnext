@@ -2,8 +2,9 @@ import type { Color } from "@newsnext/shared/theme"
 import type { JSX } from "@solidjs/web"
 import { Avatar, AvatarBadge, AvatarFallback } from "@newsnext/ui/components/avatar"
 import { ProxiedImage } from "@newsnext/ui/components/proxied-image"
+import { ImageRequestContext } from "@newsnext/ui/hooks/use-proxied-image"
 import { cn } from "@newsnext/ui/lib/utils"
-import { createMemo, createSignal } from "solid-js"
+import { createMemo, createSignal, useContext } from "solid-js"
 import { CardAvatar } from "@/components/card-shell/card-avatar"
 import { useI18n } from "@/hooks/use-i18n"
 
@@ -23,7 +24,8 @@ function FeedIconImage(props: {
   fallback: JSX.Element
   loading?: FeedIconProps["loading"]
 }): JSX.Element {
-  const source = createMemo(() => props.icon)
+  const imageScope = useContext(ImageRequestContext)
+  const source = createMemo(() => [props.icon, imageScope.feedId, imageScope.revision])
   const [failed, setFailed] = createSignal(() => {
     source()
     return false

@@ -2,9 +2,6 @@ package server
 
 import (
 	"bytes"
-	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"io"
 	"mime"
@@ -16,7 +13,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	"golang.org/x/net/html"
 )
@@ -268,52 +264,4 @@ func (w *webServer) serveResource(response http.ResponseWriter, request *http.Re
 		response.Header().Set("ETag", fmt.Sprintf(`W/"%d-%d-%s"`, info.Size(), info.ModTime().UnixNano(), encoding))
 	}
 	http.ServeContent(response, request, filepath.Base(path), info.ModTime(), file)
-}
-func (s *Server) image(response http.ResponseWriter, request *http.Request, address string) error {
-	parsed, err := url.Parse(address)
-	if err != nil || parsed.User != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || len(address) > 8192 {
-		return invalid("Invalid image URL")
-	}
-	ctx, cancel := context.WithTimeout(request.Context(), 30*time.Second)
-	defer cancel()
-	client := &http.Client{Timeout: 30 * time.Second}
-	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-		if len(via) >= 10 || req.URL.User != nil || (req.URL.Scheme != "http" && req.URL.Scheme != "https") {
-			return invalid("Invalid image redirect")
-		}
-		s.applyImageHeaders(req)
-		return nil
-	}
-	req, err := http.NewRequestWithContext(ctx, "GET", address, nil)
-	if err != nil {
-		return err
-	}
-	s.applyImageHeaders(req)
-	result, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer result.Body.Close()
-	if result.StatusCode < 200 || result.StatusCode >= 300 {
-		return fmt.Errorf("Image request returned %d", result.StatusCode)
-	}
-	kind, _, _ := mime.ParseMediaType(result.Header.Get("Content-Type"))
-	if !strings.HasPrefix(kind, "image/") {
-		return invalid("Resource is not an image")
-	}
-	body, err := io.ReadAll(io.LimitReader(result.Body, (16<<20)+1))
-	if err != nil {
-		return err
-	}
-	if len(body) > 16<<20 {
-		return invalid("Image exceeds size limit")
-	}
-	response.Header().Set("Content-Type", kind)
-	response.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
-	response.Header().Set("Cache-Control", "private, max-age=3600")
-	sum := sha256.Sum256(body)
-	response.Header().Set("ETag", `"`+hex.EncodeToString(sum[:])+`"`)
-	response.Header().Set("Content-Length", strconv.Itoa(len(body)))
-	response.Write(body)
-	return nil
 }

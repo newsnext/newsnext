@@ -23,7 +23,7 @@ const redirect = strictObject({
   })),
 })
 const action = Type.Union([
-  strictObject({ type: literals(["allow", "allowAllRequests", "block", "upgradeScheme"]) }),
+  strictObject({ type: literals(["allow", "block", "upgradeScheme"]) }),
   strictObject({ type: Type.Literal("redirect"), redirect }),
   strictObject({
     type: Type.Literal("modifyHeaders"),
@@ -31,7 +31,6 @@ const action = Type.Union([
     responseHeaders: Type.Optional(Type.Array(modifyHeader, { minItems: 1, maxItems: 5 })),
   }),
 ])
-const resourceType = literals(["main_frame", "sub_frame", "stylesheet", "script", "image", "font", "object", "xmlhttprequest", "ping", "csp_report", "media", "websocket", "webtransport", "webbundle", "other"])
 const requestMethod = literals(["connect", "delete", "get", "head", "options", "patch", "post", "put", "other"])
 
 /** Browser DNR rule structure; host authorization and aggregate limits are checked by the engine. */
@@ -40,15 +39,13 @@ export const feedRequestRuleDefinition = strictObject({
   action,
   condition: strictObject({
     requestDomains: Type.Array(Type.String({ pattern: "^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?$" }), { minItems: 1, maxItems: 20 }),
-    ...Object.fromEntries(["domains", "excludedDomains", "initiatorDomains", "excludedInitiatorDomains", "excludedRequestDomains", "topDomains", "excludedTopDomains"].map(key => [key, Type.Optional(strings())])),
+    ...Object.fromEntries(["excludedRequestDomains", "topDomains", "excludedTopDomains"].map(key => [key, Type.Optional(strings())])),
     domainType: Type.Optional(literals(["firstParty", "thirdParty"])),
     urlFilter: Type.Optional(Type.String({ minLength: 1 })),
     regexFilter: Type.Optional(Type.String({ minLength: 1 })),
     isUrlFilterCaseSensitive: Type.Optional(Type.Boolean()),
     requestMethods: Type.Optional(Type.Array(requestMethod, { minItems: 1 })),
     excludedRequestMethods: Type.Optional(Type.Array(requestMethod)),
-    resourceTypes: Type.Optional(Type.Array(resourceType, { minItems: 1 })),
-    excludedResourceTypes: Type.Optional(Type.Array(resourceType)),
     tabIds: Type.Optional(Type.Array(Type.Integer(), { minItems: 1 })),
     excludedTabIds: Type.Optional(Type.Array(Type.Integer())),
     responseHeaders: Type.Optional(Type.Array(headerCondition)),

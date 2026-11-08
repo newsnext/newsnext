@@ -10,6 +10,7 @@ import { cn } from "@newsnext/ui/lib/utils"
 import { formatForDisplay } from "@tanstack/hotkeys"
 import { createMemo, createSignal, For } from "solid-js"
 import { FeedIcon } from "@/components/card-shell/feed-icon"
+import { FeedImageProvider } from "@/components/feed-image-provider"
 import { DndContext } from "@/hooks/use-dnd-context"
 import { useFeedIcon } from "@/hooks/use-feed-icon"
 import { useHotkey } from "@/hooks/use-hotkeys"
@@ -51,7 +52,7 @@ function SearchLiveCardIcon(props: {
 }): JSX.Element {
   const icon = useFeedIcon(() => props.liveCard)
   const presentation = createMemo(() => createCardPresentation({ card: { title: props.liveCard.metadata.title?.length ? props.liveCard.metadata.title : [props.liveCard.source.title], collection: props.liveCard.feedMetadata, icon: icon(), badge: props.liveCard.metadata.badge } }))
-  return (<FeedIcon badge={presentation().header.badge} class="shrink-0" color={props.liveCard.source.color} icon={presentation().header.icon} size="sm" title={presentation().header.name} />)
+  return (<FeedImageProvider feedId={props.liveCard.feedId}><FeedIcon badge={presentation().header.badge} class="shrink-0" color={props.liveCard.source.color} icon={presentation().header.icon} size="sm" title={presentation().header.name} /></FeedImageProvider>)
 }
 export function SearchDialog(): JSX.Element {
   const i18n = useI18n()

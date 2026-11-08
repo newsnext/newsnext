@@ -29,10 +29,6 @@
                     },
                     {
                       "type": "string",
-                      "const": "allowAllRequests"
-                    },
-                    {
-                      "type": "string",
                       "const": "block"
                     },
                     {
@@ -285,30 +281,6 @@
               "minItems": 1,
               "maxItems": 20
             },
-            "domains": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "excludedDomains": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "initiatorDomains": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "excludedInitiatorDomains": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
             "excludedRequestDomains": {
               "type": "array",
               "items": {
@@ -429,141 +401,6 @@
                   {
                     "type": "string",
                     "const": "put"
-                  },
-                  {
-                    "type": "string",
-                    "const": "other"
-                  }
-                ]
-              }
-            },
-            "resourceTypes": {
-              "type": "array",
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "const": "main_frame"
-                  },
-                  {
-                    "type": "string",
-                    "const": "sub_frame"
-                  },
-                  {
-                    "type": "string",
-                    "const": "stylesheet"
-                  },
-                  {
-                    "type": "string",
-                    "const": "script"
-                  },
-                  {
-                    "type": "string",
-                    "const": "image"
-                  },
-                  {
-                    "type": "string",
-                    "const": "font"
-                  },
-                  {
-                    "type": "string",
-                    "const": "object"
-                  },
-                  {
-                    "type": "string",
-                    "const": "xmlhttprequest"
-                  },
-                  {
-                    "type": "string",
-                    "const": "ping"
-                  },
-                  {
-                    "type": "string",
-                    "const": "csp_report"
-                  },
-                  {
-                    "type": "string",
-                    "const": "media"
-                  },
-                  {
-                    "type": "string",
-                    "const": "websocket"
-                  },
-                  {
-                    "type": "string",
-                    "const": "webtransport"
-                  },
-                  {
-                    "type": "string",
-                    "const": "webbundle"
-                  },
-                  {
-                    "type": "string",
-                    "const": "other"
-                  }
-                ]
-              },
-              "minItems": 1
-            },
-            "excludedResourceTypes": {
-              "type": "array",
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "const": "main_frame"
-                  },
-                  {
-                    "type": "string",
-                    "const": "sub_frame"
-                  },
-                  {
-                    "type": "string",
-                    "const": "stylesheet"
-                  },
-                  {
-                    "type": "string",
-                    "const": "script"
-                  },
-                  {
-                    "type": "string",
-                    "const": "image"
-                  },
-                  {
-                    "type": "string",
-                    "const": "font"
-                  },
-                  {
-                    "type": "string",
-                    "const": "object"
-                  },
-                  {
-                    "type": "string",
-                    "const": "xmlhttprequest"
-                  },
-                  {
-                    "type": "string",
-                    "const": "ping"
-                  },
-                  {
-                    "type": "string",
-                    "const": "csp_report"
-                  },
-                  {
-                    "type": "string",
-                    "const": "media"
-                  },
-                  {
-                    "type": "string",
-                    "const": "websocket"
-                  },
-                  {
-                    "type": "string",
-                    "const": "webtransport"
-                  },
-                  {
-                    "type": "string",
-                    "const": "webbundle"
                   },
                   {
                     "type": "string",

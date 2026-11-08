@@ -140,13 +140,15 @@ describe("portable manifest schemas", () => {
       feeds: { feed: { loader: { type: "rss", url: "https://example.com" }, ...extra } },
     })
     const secret = { type: "cookie", key: "session", origin: "https://example.com", itemKey: "session" }
-    const rule = { action: { type: "modifyHeaders", requestHeaders: [{ header: "Referer", operation: "set", value: "https://example.com" }] }, condition: { requestDomains: ["example.com"], resourceTypes: ["xmlhttprequest"] } }
+    const rule = { action: { type: "modifyHeaders", requestHeaders: [{ header: "Referer", operation: "set", value: "https://example.com" }] }, condition: { requestDomains: ["example.com"] } }
     expect(firstJsonSchemaIssue(sourceManifestSchema, source({ secrets: [secret], requestRules: [rule] }))).toBeUndefined()
     for (const extra of [
       { secrets: [{ ...secret, typo: true }] },
       { secrets: [{ ...secret, type: "unknown" }] },
       { secrets: [{ ...secret, origin: "https://example.com/path" }] },
       { requestRules: [{ ...rule, typo: true }] },
+      ...["resourceTypes", "excludedResourceTypes", "domains", "excludedDomains", "initiatorDomains", "excludedInitiatorDomains"].map(key => ({ requestRules: [{ ...rule, condition: { ...rule.condition, [key]: [key.toLowerCase().endsWith("resourcetypes") ? "image" : "example.com"] } }] })),
+      { requestRules: [{ ...rule, action: { type: "allowAllRequests" } }] },
       { requestRules: [{ ...rule, condition: { ...rule.condition, resouceTypes: ["image"] } }] },
       { requestRules: [{ ...rule, action: { type: "modifyHeaders", requestHeaders: [{ header: "Referer", operation: "set" }] } }] },
       { requestRules: [{ ...rule, action: { type: "block", requestHeaders: rule.action.requestHeaders } }] },

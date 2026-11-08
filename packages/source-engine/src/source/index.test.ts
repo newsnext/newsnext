@@ -323,7 +323,6 @@ describe("source template vars", () => {
       },
       condition: {
         requestDomains: ["example.com"],
-        resourceTypes: ["xmlhttprequest"],
       },
     } satisfies FeedRequestRule
     const source = resolveSource("test", {
@@ -345,6 +344,20 @@ describe("source template vars", () => {
 
     const feed = requireFeed(source.feeds.test, "test")
     expect(feed.requestRules).toEqual([requestRule])
+  })
+
+  it("checks request rule capabilities and total header modifications after schema validation", () => {
+    const resolveRules = (requestRules: FeedRequestRule[]) => resolveSource("test", {
+      title: "Source",
+      color: "blue",
+      defaults: { requestRules },
+      feeds: { test: { loader: { type: "rss", url: "https://example.com/feed.xml" } } },
+    })
+    expect(() => resolveRules([{ action: { type: "block" }, condition: { requestDomains: ["other.test"] } }])).toThrow(/undeclared domain/)
+    expect(() => resolveRules([{ action: { type: "modifyHeaders" }, condition: { requestDomains: ["example.com"] } }])).toThrow(/invalid header modifications/)
+    const headers = Array.from({ length: 3 }, (_, index) => ({ header: `X-Field-${index}`, operation: "remove" as const }))
+    expect(() => resolveRules([{ action: { type: "modifyHeaders", requestHeaders: headers, responseHeaders: headers }, condition: { requestDomains: ["example.com"] } }])).toThrow(/invalid header modifications/)
+    expect(() => resolveRules([{ action: { type: "modifyHeaders", requestHeaders: headers, responseHeaders: headers.slice(0, 2) }, condition: { requestDomains: ["example.com"] } }])).not.toThrow()
   })
 
   it("inherits source vars and allows source overrides", () => {

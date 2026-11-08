@@ -9,15 +9,17 @@ import { ProxiedImage } from "@newsnext/ui/components/proxied-image"
 import { RadioGroup, RadioGroupItem } from "@newsnext/ui/components/radio-group"
 import { Switch } from "@newsnext/ui/components/switch"
 import { VirtualList } from "@newsnext/ui/components/virtual-list"
-import { ImageProxyContext } from "@newsnext/ui/hooks/use-proxied-image"
+import { ImageProxyContext, ImageRequestContext } from "@newsnext/ui/hooks/use-proxied-image"
 import { render } from "@solidjs/web"
 import { getHotkeyManager } from "@tanstack/hotkeys"
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/solid-query"
 import { createMemo, createSignal, createStore, Errored, flush, For, onSettled, resolve } from "solid-js"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { CardHeader } from "@/components/card-shell/card-header"
+import { FeedIcon } from "@/components/card-shell/feed-icon"
 import { ParamField } from "@/components/card-shell/settings/param-field"
 import { ParameterSettings } from "@/components/card-shell/settings/parameter-settings"
+import { FeedImageProvider } from "@/components/feed-image-provider"
 import { FeedErrorState } from "@/components/live-card/card-feed-state"
 import { LiveCardItems } from "@/components/live-card/card-items"
 import { FeedMarkScaleProvider } from "@/components/live-card/feed-mark-scale"
@@ -40,6 +42,9 @@ afterEach(() => {
   disposers.splice(0).forEach(dispose => dispose())
   document.body.replaceChildren()
 })
+function proxyImage(browserDependent = true) {
+  return { blob: new Blob(["image"], { type: "image/png" }), browserDependent }
+}
 async function settle() {
   flush()
   await resolve(() => undefined)
@@ -297,7 +302,7 @@ describe("solid presentation contracts", () => {
   it("retains loaded item images when fresh Feed records reuse their URLs", async () => {
     const record = (id: string, likes: number) => ({ url: `https://example.com/${id}`, title: [id], info: { author: { name: id, icon: `https://example.com/${id}.png` } }, mark: { src: "https://example.com/mark.png" }, stats: { likes } })
     const [items, setItems] = createSignal([record("alice", 1), record("bob", 2)])
-    const proxy = vi.fn(async () => new Blob(["image"], { type: "image/png" }))
+    const proxy = vi.fn(async () => proxyImage())
     const scroller = document.createElement("div")
     document.body.append(scroller)
     Object.defineProperties(scroller, { clientWidth: { value: 400 }, clientHeight: { value: 180 } })
@@ -698,7 +703,7 @@ describe("solid presentation contracts", () => {
   })
   it("resets image visibility with its source and falls back to the daemon proxy", async () => {
     const [state, setState] = createStore({ src: "https://example.com/one.png" })
-    const proxy = vi.fn(async () => new Blob(["image"], { type: "image/png" }))
+    const proxy = vi.fn(async () => proxyImage())
     const root = mount(() => <ImageProxyContext value={proxy}><ProxiedImage src={state.src} alt="Picture" /></ImageProxyContext>)
     await settle()
     const image = root.querySelector("img")!
@@ -720,6 +725,119 @@ describe("solid presentation contracts", () => {
     image.dispatchEvent(new Event("load"))
     await settle()
     expect(image.style.visibility).toBe("")
+  })
+  it("retries a failed Feed icon after the browser becomes available", async () => {
+    const [revision, setRevision] = createSignal(1)
+    const proxy = vi.fn(async () => {
+      throw new Error("Browser disconnected")
+    })
+    const root = mount(() => (
+      <Context>
+        <ImageProxyContext value={proxy}>
+          <ImageRequestContext value={{ get revision() {
+            return revision()
+          } }}
+          >
+            <FeedImageProvider feedId="images:cached">
+              <FeedIcon icon="https://example.com/avatar.png" title="Images" />
+            </FeedImageProvider>
+          </ImageRequestContext>
+        </ImageProxyContext>
+      </Context>
+    ))
+    await settle()
+    root.querySelector("img")!.dispatchEvent(new Event("error"))
+    await settle()
+    expect(proxy).toHaveBeenCalledWith("https://example.com/avatar.png", expect.any(AbortSignal), "images:cached")
+    await vi.waitFor(() => expect(root.querySelector("img")).toBeNull())
+    setRevision(2)
+    await settle()
+    expect(root.querySelector("img")?.src).toBe("https://example.com/avatar.png")
+  })
+  it("keeps daemon image requests and loaded blobs across browser changes", async () => {
+    const [revision, setRevision] = createSignal(1)
+    let signal: AbortSignal | undefined
+    let finish!: (result: ReturnType<typeof proxyImage>) => void
+    const proxy = vi.fn((_src: string, currentSignal: AbortSignal) => {
+      signal = currentSignal
+      return new Promise<ReturnType<typeof proxyImage>>((resolve) => {
+        finish = resolve
+      })
+    })
+    const root = mount(() => (
+      <ImageProxyContext value={proxy}>
+        <ImageRequestContext value={{ get revision() {
+          return revision()
+        } }}
+        >
+          <ProxiedImage src="https://example.com/avatar.png" />
+        </ImageRequestContext>
+      </ImageProxyContext>
+    ))
+    await settle()
+    const image = root.querySelector("img")!
+    image.dispatchEvent(new Event("error"))
+    await settle()
+    setRevision(2)
+    await settle()
+    expect(signal!.aborted).toBe(false)
+    finish(proxyImage(false))
+    await settle()
+    image.dispatchEvent(new Event("load"))
+    await settle()
+    const loadedSrc = image.src
+    expect(loadedSrc.startsWith("blob:")).toBe(true)
+    setRevision(3)
+    await settle()
+    expect(image.src).toBe(loadedSrc)
+    expect(image.style.visibility).toBe("")
+    expect(proxy).toHaveBeenCalledOnce()
+  })
+  it("scopes fallback images to their Feed and cancels stale browser requests", async () => {
+    const [revision, setRevision] = createSignal(1)
+    const signals: AbortSignal[] = []
+    const finish: ((result: ReturnType<typeof proxyImage>) => void)[] = []
+    const proxy = vi.fn((_src: string, signal: AbortSignal, _feedId?: string) => {
+      signals.push(signal)
+      return new Promise<ReturnType<typeof proxyImage>>((resolve) => {
+        finish.push(resolve)
+      })
+    })
+    const root = mount(() => (
+      <ImageProxyContext value={proxy}>
+        <ImageRequestContext value={{ feedId: "images:cached", get revision() {
+          return revision()
+        } }}
+        >
+          <ProxiedImage src="https://example.com/avatar.png" />
+          <ProxiedImage src="https://example.com/public.png" />
+        </ImageRequestContext>
+      </ImageProxyContext>
+    ))
+    await settle()
+    const [avatar, publicImage] = [...root.querySelectorAll("img")]
+    publicImage!.dispatchEvent(new Event("load"))
+    avatar!.dispatchEvent(new Event("error"))
+    await settle()
+    expect(proxy).toHaveBeenCalledWith("https://example.com/avatar.png", expect.any(AbortSignal), "images:cached")
+    setRevision(2)
+    await settle()
+    expect(signals[0]!.aborted).toBe(false)
+    expect(publicImage!.style.visibility).toBe("")
+    finish[0]!(proxyImage())
+    await settle()
+    expect(avatar!.src).toBe("https://example.com/avatar.png")
+    expect(signals[0]!.aborted).toBe(true)
+    expect(proxy).toHaveBeenCalledTimes(2)
+    finish[1]!(proxyImage())
+    await settle()
+    expect(avatar!.src.startsWith("blob:")).toBe(true)
+    avatar!.dispatchEvent(new Event("load"))
+    await settle()
+    setRevision(3)
+    await settle()
+    expect(avatar!.src).toBe("https://example.com/avatar.png")
+    expect(publicImage!.style.visibility).toBe("")
   })
   it("reuses semantic mark calibration for fresh accessor arrays and recalibrates changed images", async () => {
     vi.mocked(getSemanticImageScale).mockClear()

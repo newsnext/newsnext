@@ -4,8 +4,6 @@ export const FEED_LIMITS = {
   maxBytes: 2 * 1024 * 1024,
   maxFeeds: 1000,
   maxFeedIdLength: 200,
-  maxRequestRulesPerFeed: 10,
-  maxRequestDomainsPerRule: 20,
   maxRequestHeadersPerRule: 5,
   maxRadarFieldSelectorLength: 500,
   maxRadarFieldAttributeLength: 100,

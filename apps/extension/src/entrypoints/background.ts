@@ -57,6 +57,7 @@ async function connect(): Promise<void> {
   return connecting.promise
 }
 async function initializeConnection(): Promise<void> {
+  await configureRequestRules([])
   const connection = browser.runtime.connectNative(appEnvironment(!import.meta.env.DEV).nativeHost)
   port = connection
   connection.onDisconnect.addListener(() => {

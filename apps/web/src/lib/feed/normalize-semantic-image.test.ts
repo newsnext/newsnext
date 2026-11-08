@@ -49,7 +49,7 @@ describe("semantic image analysis cache", () => {
     pixels = new Uint8ClampedArray(4 * 16 * 4)
     pixels[(4 * 4 + 1) * 4 + 3] = 255
     pixels[(11 * 4 + 1) * 4 + 3] = 255
-    loadProxyImage.mockResolvedValue(new Blob(["image"], { type: "image/png" }))
+    loadProxyImage.mockResolvedValue({ blob: new Blob(["image"], { type: "image/png" }), browserDependent: false })
     vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue({ width: 4, height: 16, close }))
     vi.stubGlobal("document", { createElement: () => ({
       getContext: () => ({ drawImage: vi.fn(), getImageData: () => ({ data: pixels }) }),
@@ -77,6 +77,15 @@ describe("semantic image analysis cache", () => {
     expect(loadProxyImage).toHaveBeenCalledOnce()
   })
 
+  it("passes the Feed ID and partitions calibration by browser revision", async () => {
+    await getSemanticImageScale("https://example.com/image.png", "card", "images:cached", 1)
+    expect(loadProxyImage).toHaveBeenCalledWith("https://example.com/image.png", expect.any(AbortSignal), "images:cached")
+    await getSemanticImageScale("https://example.com/image.png", "card", "images:cached", 1)
+    expect(loadProxyImage).toHaveBeenCalledOnce()
+    await getSemanticImageScale("https://example.com/image.png", "card", "images:cached", 2)
+    expect(loadProxyImage).toHaveBeenCalledTimes(2)
+  })
+
   it("retries after an analysis failure", async () => {
     loadProxyImage.mockRejectedValueOnce(new Error("Image unavailable"))
     await expect(getSemanticImageScale("https://example.com/image.png", "feed")).rejects.toThrow("Image unavailable")
@@ -87,7 +96,7 @@ describe("semantic image analysis cache", () => {
   it("lets an evicted analysis finish without restoring it to the cache", async () => {
     let release!: (blob: Blob) => void
     loadProxyImage.mockReturnValueOnce(new Promise((resolve) => {
-      release = resolve
+      release = blob => resolve({ blob, browserDependent: false })
     }))
     const pending = getSemanticImageScale("https://example.com/first.png", "first")
     for (let index = 0; index < 64; index++) {

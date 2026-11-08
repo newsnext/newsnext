@@ -359,7 +359,12 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 	}
 	switch path {
 	case "/api/image":
-		return w.app.image(response, request, text(input["url"]))
+		address, validURL := input["url"].(string)
+		feedID, validFeed := input["feedId"].(string)
+		if !validURL || (input["feedId"] != nil && !validFeed) {
+			return invalid("Invalid image request")
+		}
+		return w.app.image(response, request, address, feedID)
 	case "/api/rpc":
 		result, err := w.app.webCall(request.Context(), text(input["method"]), object(input["params"]), origin, session.Radar)
 		if err != nil {

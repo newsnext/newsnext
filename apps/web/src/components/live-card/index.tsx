@@ -7,6 +7,7 @@ import { FlipAnimate } from "@newsnext/ui/components/flip-animate"
 import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo, createSignal } from "solid-js"
+import { FeedImageProvider } from "@/components/feed-image-provider"
 import { useFeedParams } from "@/hooks"
 import { useI18n } from "@/hooks/use-i18n"
 import { useInView } from "@/hooks/use-in-view"
@@ -95,58 +96,60 @@ function LiveCardContent(props: LiveCardProps) {
     await setLiveCardPatch({ cardId: props.target.cardId, patch: { metadata } })
   }
   return (
-    <FlipAnimate
-      rotate="y"
-      flipped={isFlipped()}
-      class={renderModel.feed.source.color}
-      front={(
-        <LiveCardFront
-          feed={renderModel.feed}
-          items={renderModel.items}
-          rankingHistory={cardId() && renderModel.historyParams && renderModel.historyVersion !== undefined
-            ? {
-                cardId: cardId()!,
-                feedVersion: renderModel.historyVersion,
-                params: renderModel.historyParams,
+    <FeedImageProvider feedId={props.feed.feedId}>
+      <FlipAnimate
+        rotate="y"
+        flipped={isFlipped()}
+        class={renderModel.feed.source.color}
+        front={(
+          <LiveCardFront
+            feed={renderModel.feed}
+            items={renderModel.items}
+            rankingHistory={cardId() && renderModel.historyParams && renderModel.historyVersion !== undefined
+              ? {
+                  cardId: cardId()!,
+                  feedVersion: renderModel.historyVersion,
+                  params: renderModel.historyParams,
+                }
+              : undefined}
+            isContentFetching={renderModel.isContentFetching}
+            canRefresh={!renderModel.isDefinitionMissing}
+            feedErrorMessage={renderModel.feedErrorMessage}
+            feedLoginUrl={renderModel.feedLoginUrl}
+            feedRecovery={renderModel.isBrowserUnavailable
+              ? <Button variant="secondary" size="sm" onClick={() => void openSettings("connections")}>{i18n.t("openOptions")}</Button>
+              : undefined}
+            onRefresh={() => void renderModel.refetch()}
+            onFlip={handleFlip}
+            dragHandleRef={isFlipped() ? undefined : props.dragHandleRef}
+          />
+        )}
+        back={hasOpenedDetails() && (
+          <LiveCardBack
+            feed={renderModel.feed}
+            target={props.target}
+            draftFeedParams={parameters.draftParams}
+            hasFeedParams={parameters.hasParams}
+            hasFeedParamChanges={parameters.isDirty}
+            feedParamValidation={parameters.validation}
+            onFeedParamChange={parameters.updateDraftParam}
+            onSaveFeedParams={handleSaveFeedParams}
+            onResetFeedParams={handleResetFeedParams}
+            onDiscardFeedParams={parameters.discardDraftParams}
+            onSaveFeedMeta={handleSaveFeedMeta}
+            onResetFeedMeta={props.target.kind === "card"
+              ? async () => {
+                const id = cardId()
+                if (id)
+                  await actions.liveCard.resetMetadata({ cardId: id })
               }
-            : undefined}
-          isContentFetching={renderModel.isContentFetching}
-          canRefresh={!renderModel.isDefinitionMissing}
-          feedErrorMessage={renderModel.feedErrorMessage}
-          feedLoginUrl={renderModel.feedLoginUrl}
-          feedRecovery={renderModel.isBrowserUnavailable
-            ? <Button variant="secondary" size="sm" onClick={() => void openSettings("connections")}>{i18n.t("openOptions")}</Button>
-            : undefined}
-          onRefresh={() => void renderModel.refetch()}
-          onFlip={handleFlip}
-          dragHandleRef={isFlipped() ? undefined : props.dragHandleRef}
-        />
-      )}
-      back={hasOpenedDetails() && (
-        <LiveCardBack
-          feed={renderModel.feed}
-          target={props.target}
-          draftFeedParams={parameters.draftParams}
-          hasFeedParams={parameters.hasParams}
-          hasFeedParamChanges={parameters.isDirty}
-          feedParamValidation={parameters.validation}
-          onFeedParamChange={parameters.updateDraftParam}
-          onSaveFeedParams={handleSaveFeedParams}
-          onResetFeedParams={handleResetFeedParams}
-          onDiscardFeedParams={parameters.discardDraftParams}
-          onSaveFeedMeta={handleSaveFeedMeta}
-          onResetFeedMeta={props.target.kind === "card"
-            ? async () => {
-              const id = cardId()
-              if (id)
-                await actions.liveCard.resetMetadata({ cardId: id })
-            }
-            : undefined}
-          onFlip={handleFlip}
-          dragHandleRef={isFlipped() ? props.dragHandleRef : undefined}
-        />
-      )}
-    />
+              : undefined}
+            onFlip={handleFlip}
+            dragHandleRef={isFlipped() ? props.dragHandleRef : undefined}
+          />
+        )}
+      />
+    </FeedImageProvider>
   )
 }
 export function LiveCard(props: LiveCardProps): JSX.Element {

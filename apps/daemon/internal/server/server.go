@@ -30,6 +30,8 @@ type Server struct {
 	engine              *script.Engine
 	scriptClient        *http.Client
 	networkQueue        *requestQueue
+	imageClient         *http.Client
+	imageQueue          *requestQueue
 	logs                *logger
 	events              eventBus
 	ctx                 context.Context
@@ -42,6 +44,7 @@ type Server struct {
 	requests            sync.WaitGroup
 	startedAt           int64
 	loads               singleflight.Group
+	images              imageCache
 	radarPlans          radarPlanCache
 	loadMu              sync.Mutex
 	loadControllers     map[string]*loadController
@@ -80,6 +83,8 @@ func (s *Server) start() error {
 	}
 	s.logs.write("info", "newsnext::startup", fmt.Sprintf("database=%.2fms", float64(time.Since(started).Microseconds())/1000))
 	s.networkQueue = newRequestQueue(s.ctx, defaultRequestPolicy)
+	s.imageQueue = newRequestQueue(s.ctx, imageRequestPolicy)
+	s.imageClient = &http.Client{Transport: requestTransport{queue: s.imageQueue, base: http.DefaultTransport}, CheckRedirect: checkImageRedirect}
 	s.browsers, err = newBrowsers(s.Config, &s.events, s.logs, s.networkQueue)
 	if err != nil {
 		return err

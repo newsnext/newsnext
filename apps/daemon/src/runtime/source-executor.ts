@@ -1,6 +1,7 @@
-import type { FeedLoaderOutput } from "@newsnext/sdk/models"
+import type { FeedLoaderOutput, FeedRequestRule } from "@newsnext/sdk/models"
 import type { SourceRuntime } from "@newsnext/source-engine/types"
 import { createFetch } from "@newsnext/sdk/fetch"
+import { normalizeRequestRules } from "@newsnext/source-engine/feed/request-rules"
 import { toFeedDescriptor } from "@newsnext/source-engine/request"
 import { resolveSource } from "@newsnext/source-engine/source"
 import { browserFetch, call, decodeText, rssFetch } from "./host-bridge"
@@ -13,6 +14,11 @@ const runtime: SourceRuntime = {
     const result = await response.json().catch(() => undefined) as FeedLoaderOutput | undefined
     return { result, baseUrl: response.url || url }
   },
+}
+
+export function rules(input: { rules: FeedRequestRule[] }) {
+  normalizeRequestRules(input.rules)
+  return null
 }
 
 async function definition(input: { sourceId: string, entry?: string, source?: unknown }, feedKey?: string) {

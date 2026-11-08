@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/solid-query"
 import { createMemo, createSignal, For, Match, Switch } from "solid-js"
 import { FeedIcon } from "@/components/card-shell/feed-icon"
 import { ConfigSection } from "@/components/common/config-section"
+import { FeedImageProvider } from "@/components/feed-image-provider"
 import { useFeedIcon } from "@/hooks/use-feed-icon"
 import { useI18n } from "@/hooks/use-i18n"
 import { actions } from "@/lib/actions"
@@ -91,7 +92,9 @@ function FeedRow(props: {
   const title = createMemo(() => feedText(props.feed.metadata.title) || props.feed.source.title)
   return (
     <li class="flex min-w-0 gap-3 px-2.5 py-3">
-      <FeedIcon icon={icon()} title={props.feed.source.title} color={props.feed.source.color} size="sm" />
+      <FeedImageProvider feedId={props.feed.id}>
+        <FeedIcon icon={icon()} title={props.feed.source.title} color={props.feed.source.color} size="sm" />
+      </FeedImageProvider>
       <div class="min-w-0 flex-1 space-y-1">
         <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
           <span class="wrap-anywhere font-medium">{title()}</span>

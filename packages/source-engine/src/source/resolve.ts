@@ -2,6 +2,7 @@ import type { SourceIdentity } from "@newsnext/sdk/models"
 import type { FeedConfig, SourceConfig } from "@newsnext/sdk/source"
 import type { SourceDefinition, SourceRuntime } from "@newsnext/source-engine/types"
 import { firstJsonSchemaIssue, resolvedFeedLoaderSchema, sourceSchema } from "@newsnext/sdk/schemas"
+import { normalizeRequestRules } from "../feed/request-rules"
 import { assignFeedDefaults, resolveRuntimeFeed } from "../feed/resolver"
 import { validateSourceDefinition } from "./definition"
 import { isValidIdSegment, parseQualifiedFeedId } from "./validation"
@@ -31,5 +32,6 @@ export function resolveSource(sourceId: string, value: unknown, runtime: SourceR
     }
     return [key, resolveRuntimeFeed(id, config as FeedConfig, sourceIdentity, runtime)]
   }))
+  normalizeRequestRules(Object.values(feeds).flatMap(feed => feed.requestRules ?? []))
   return { feeds }
 }

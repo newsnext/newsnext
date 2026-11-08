@@ -14,6 +14,7 @@ import (
 )
 
 type browserClient struct {
+	rules   browserRuleState
 	info    Object
 	peer    *Peer
 	session *browserSession
@@ -136,6 +137,8 @@ func (b *browsers) register(peer *Peer, input Object) error {
 	browserID := text(info["id"])
 	sessionCtx, cancel := context.WithCancel(peer.ctx)
 	client := &browserClient{info: clone(info), peer: peer, session: &browserSession{ctx: sessionCtx, cancel: cancel, token: credential, ticket: ticket, expiresAt: now() + 30000, commands: make(chan Object, 64), pending: map[string]*browserRequest{}}}
+	// The extension clears session rules before registering this connection.
+	client.rules.revision = fingerprint("browser-rules", []any{})
 	b.mu.Lock()
 	if b.closed || b.clients[browserID] != nil {
 		b.mu.Unlock()

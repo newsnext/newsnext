@@ -140,11 +140,25 @@ Read the relevant guide before changing its area:
 - SDK/Source fetch uses `@newsnext/sdk/fetch`. ky owns retries/timeouts; Go owns
   one shared hostname scheduler: one active request and one start per rolling
   500 ms by default. Retries rejoin it; cancellation and selected-browser leases
-  span native/browser transports. Do not duplicate queues or ky execution.
+  span native/browser transports. Keep images in their own queue below; reuse
+  the scheduler implementation and do not duplicate ky execution.
   Native and browser requests hold their slot until the response body ends or closes.
   Native Messaging only authenticates a one-use HTTP ticket. Commands use authenticated
   loopback HTTP/SSE; HTTP bodies use bounded raw binary chunks with consumption
   acknowledgements. Keep browser and Web/desktop credentials separate.
+- Images try their original URL, then daemon-native `/api/image`, then the selected
+  extension as fallback. Images have their own scheduler (six active requests per
+  hostname, no start interval) and never use Source network capabilities, Feed
+  timeouts or collection throttling. Resolve the supplied Feed's Source only to
+  prepare optional DNR rules for browser fallback; missing definitions do not
+  block images. Native requests do not require a browser and survive selection
+  changes. Browser fallback uses selection-bound leases and revisioned DNR rules.
+  Cache native images by URL and browser images by connection/selection/rules,
+  bounded to 128 entries/32 MiB for at most five minutes, with up to 64 coalesced
+  pending keys. Reuse native failures for ten seconds before probing again.
+  Cancel upstream when all waiters leave. Limit images to 16 MiB and 30 seconds
+  overall, with five seconds for the native attempt. Rule updates wait until
+  active browser requests receive their final response headers.
 - Native capabilities enter through daemon adapters/`SourceRuntime`; author I/O
   uses `node:fs/promises`, hashing uses `node:crypto`. Preserve structured errors,
   cancellation, response counts, iterator cleanup and pull-based history export.

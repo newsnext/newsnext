@@ -179,7 +179,11 @@ export type FeedTemplateVarValue
 
 export type FeedTemplateVars = Readonly<Record<string, FeedTemplateVarValue>>
 
-export type FeedRequestRule = Omit<Browser.declarativeNetRequest.Rule, "id">
+/** Rules apply to extension fetches; the host supplies initiator and resource type. */
+export type FeedRequestRule = Omit<Browser.declarativeNetRequest.Rule, "id" | "condition" | "action"> & {
+  action: Browser.declarativeNetRequest.Rule["action"] & { type: Exclude<Browser.declarativeNetRequest.Rule["action"]["type"], "allowAllRequests"> }
+  condition: Omit<Browser.declarativeNetRequest.RuleCondition, "resourceTypes" | "excludedResourceTypes" | "domains" | "excludedDomains" | "initiatorDomains" | "excludedInitiatorDomains"> & { requestDomains: string[] }
+}
 
 export interface FeedDescriptor<TParams extends FeedParamSchemaMap = FeedParamSchemaMap> {
   source: SourceIdentity

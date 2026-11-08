@@ -1,9 +1,9 @@
 import type { LiveCardReadResult } from "@newsnext/sdk/models"
 import type { QueryClient } from "@tanstack/solid-query"
 import type { ParentProps } from "solid-js"
-import { ImageProxyContext } from "@newsnext/ui/hooks/use-proxied-image"
+import { ImageProxyContext, ImageRequestContext } from "@newsnext/ui/hooks/use-proxied-image"
 import { QueryClientProvider } from "@tanstack/solid-query"
-import { createEffect, onSettled } from "solid-js"
+import { createEffect, createSignal, onSettled } from "solid-js"
 import { I18nProvider } from "@/components/i18n-provider"
 import { getFeedErrorCode } from "@/hooks/feed-login-error"
 import { useDaemonEvent } from "@/hooks/use-daemon-event"
@@ -21,6 +21,8 @@ interface AppProviderProps {
 }
 export function AppProvider(props: ParentProps<AppProviderProps>) {
   useTypography()
+  const [imageRevision, setImageRevision] = createSignal(0)
+  const invalidateImages = () => setImageRevision(value => value + 1)
   onSettled(() => {
     const preference = window.matchMedia("(prefers-color-scheme: dark)")
     const syncSystemTheme = (): void => {
@@ -32,6 +34,7 @@ export function AppProvider(props: ParentProps<AppProviderProps>) {
     return () => preference.removeEventListener("change", syncSystemTheme)
   })
   useDaemonEvent("browser.changed", () => {
+    invalidateImages()
     void props.queryClient.invalidateQueries({ queryKey: ["app-connection"], exact: true })
     void props.queryClient.invalidateQueries({ predicate: query => ["card", "feed"].includes(String(query.queryKey[0])) && ["BROWSER_DISCONNECTED", "BROWSER_NOT_SELECTED"].includes(getFeedErrorCode(query.state.error) ?? "") })
   })
@@ -44,6 +47,7 @@ export function AppProvider(props: ParentProps<AppProviderProps>) {
     void refresh()
   })
   useDaemonEvent("source.catalogChanged", (change) => {
+    invalidateImages()
     const data = storeApplicationData()
     const cards = Object.entries(data.liveCards).map(([cardId, card]) => ({ ...card, cardId }))
     const filter = feedCatalogQueryFilter(change.feedIds, cards)
@@ -65,6 +69,7 @@ export function AppProvider(props: ParentProps<AppProviderProps>) {
       updateLiveCardSummary(currentQueryClient, { ...card, cardId: cardUpdate.cardId }, current)
     }
     const reconnected = (): void => {
+      invalidateImages()
       void currentQueryClient.invalidateQueries()
     }
     daemonEvents.addEventListener("liveCard.changed", updated)
@@ -78,7 +83,12 @@ export function AppProvider(props: ParentProps<AppProviderProps>) {
     <I18nProvider>
       <QueryClientProvider client={props.queryClient}>
         <ImageProxyContext value={loadProxyImage}>
-          {props.children}
+          <ImageRequestContext value={{ get revision() {
+            return imageRevision()
+          } }}
+          >
+            {props.children}
+          </ImageRequestContext>
         </ImageProxyContext>
       </QueryClientProvider>
     </I18nProvider>

@@ -200,6 +200,19 @@ intact; resetting them restores automatic values.
   Radar inspects its issuing extension. Callbacks may choose native fetch explicitly.
   Both transports enforce network capabilities and share the daemon's
   [HTTP defaults and scheduler](../skills/newsnext-sdk/references/sdk.md#execution).
+- `requestRules` use browser DNR conditions/actions with required `requestDomains`
+  covered by the Feed's network capabilities. The host supplies the extension
+  initiator and `xmlhttprequest` resource type; authors configure request domains
+  and filters, not initiator/resource scoping or frame-level actions. Prepare rules
+  before browser requests, including fallback images from cached Feeds. `/api/image`
+  tries native HTTP first, independently of Source capabilities and collection
+  throttling; only browser fallback requires a connected extension and DNR rules.
+  Missing Source definitions do not block image loading. Identical rules are
+  deduplicated. Overlapping domains/methods with different operations or values
+  for one header at equal priority are rejected; share the rule or assign distinct
+  priorities. URL/regex filters do not exempt a potential header conflict. See
+  [DNR evaluation](https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest#rule-evaluation)
+  for browser precedence and header restrictions.
 - `client.browser.readPage({ url, selectors })` reads rendered DOM from exactly one
   already open tab in the selected browser. Each selector accepts `select`, optional
   `attr`, `content: "text" | "html"`, and `all`; the result has `values`, `url`, `title`

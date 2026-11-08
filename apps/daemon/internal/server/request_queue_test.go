@@ -98,6 +98,23 @@ func TestRequestQueueRollingWindow(t *testing.T) {
 	})
 }
 
+func TestRequestQueueImagePolicyHasNoStartInterval(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		queue := newRequestQueue(t.Context(), imageRequestPolicy)
+		started := time.Now()
+		for range 12 {
+			release, err := queue.acquire(t.Context(), "https://image.test/avatar.png")
+			if err != nil {
+				t.Fatal(err)
+			}
+			release()
+		}
+		if elapsed := time.Since(started); elapsed != 0 {
+			t.Fatalf("Images inherited a request start interval: %s", elapsed)
+		}
+	})
+}
+
 func TestRequestQueueCancellationAndShutdown(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		server, stop := context.WithCancel(t.Context())
