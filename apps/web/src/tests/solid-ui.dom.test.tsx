@@ -19,6 +19,7 @@ import { CardHeader } from "@/components/card-shell/card-header"
 import { ParamField } from "@/components/card-shell/settings/param-field"
 import { ParameterSettings } from "@/components/card-shell/settings/parameter-settings"
 import { FeedErrorState } from "@/components/live-card/card-feed-state"
+import { LiveCardItems } from "@/components/live-card/card-items"
 import { FeedMarkScaleProvider } from "@/components/live-card/feed-mark-scale"
 import { LiveCardIdentityContext } from "@/components/live-card/live-card-identity-context"
 import { NewsItemAnnotation } from "@/components/live-card/news-item-annotation"
@@ -264,6 +265,76 @@ describe("solid presentation contracts", () => {
     expect(image.style.visibility).toBe("")
     expect(image.alt).toBe("Updated")
     expect(image.loading).toBe("eager")
+  })
+  it("reveals a cached image without waiting for another load event", async () => {
+    const complete = vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true)
+    const naturalWidth = vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(64)
+    try {
+      const [src, setSrc] = createSignal("https://example.com/cached.png")
+      const onLoad = vi.fn()
+      const ref = vi.fn()
+      const root = mount(() => <ProxiedImage ref={ref} src={src()} alt="Picture" onLoad={onLoad} />)
+      await settle()
+      const image = root.querySelector("img")!
+      expect(ref).toHaveBeenCalledWith(image)
+      expect(image.style.visibility).toBe("")
+      expect(image.alt).toBe("Picture")
+      expect(onLoad).not.toHaveBeenCalled()
+      complete.mockReturnValue(false)
+      naturalWidth.mockReturnValue(0)
+      setSrc("https://example.com/pending.png")
+      await settle()
+      expect(image.style.visibility).toBe("hidden")
+      complete.mockReturnValue(true)
+      image.dispatchEvent(new Event("error"))
+      await settle()
+      expect(image.style.visibility).toBe("hidden")
+    } finally {
+      complete.mockRestore()
+      naturalWidth.mockRestore()
+    }
+  })
+  it("retains loaded item images when fresh Feed records reuse their URLs", async () => {
+    const record = (id: string, likes: number) => ({ url: `https://example.com/${id}`, title: [id], info: { author: { name: id, icon: `https://example.com/${id}.png` } }, mark: { src: "https://example.com/mark.png" }, stats: { likes } })
+    const [items, setItems] = createSignal([record("alice", 1), record("bob", 2)])
+    const proxy = vi.fn(async () => new Blob(["image"], { type: "image/png" }))
+    const scroller = document.createElement("div")
+    document.body.append(scroller)
+    Object.defineProperties(scroller, { clientWidth: { value: 400 }, clientHeight: { value: 180 } })
+    const root = mount(() => (
+      <Context>
+        <ImageProxyContext value={proxy}>
+          <LiveCardIdentityContext value={{ title: ["Feed"], color: "blue" }}>
+            <FeedMarkScaleProvider items={items()} feedKey="feed">
+              <LiveCardItems items={items()} scrollElement={scroller} presentationType="list" />
+            </FeedMarkScaleProvider>
+          </LiveCardIdentityContext>
+        </ImageProxyContext>
+      </Context>
+    ))
+    await settle()
+    const rows = [...root.querySelectorAll<HTMLAnchorElement>("[data-news-item]")]
+    expect(rows).toHaveLength(2)
+    const imagesByRow = new Map(rows.map(row => [row.href, [...row.querySelectorAll("img")]]))
+    const avatar = imagesByRow.get(rows[0]!.href)![0]!
+    avatar.dispatchEvent(new Event("error"))
+    await settle()
+    await vi.waitFor(() => expect(avatar.src.startsWith("blob:")).toBe(true))
+    root.querySelectorAll("img").forEach(image => image.dispatchEvent(new Event("load")))
+    await settle()
+    const proxySrc = avatar.src
+    setItems([record("bob", 3), record("alice", 4)])
+    await settle()
+    root.querySelectorAll<HTMLAnchorElement>("[data-news-item]").forEach((row) => {
+      const images = [...row.querySelectorAll("img")]
+      expect(images).toHaveLength(2)
+      images.forEach((image, index) => {
+        expect(image).toBe(imagesByRow.get(row.href)![index])
+        expect(image.style.visibility).toBe("")
+      })
+    })
+    expect(avatar.src).toBe(proxySrc)
+    expect(proxy).toHaveBeenCalledOnce()
   })
   it("dismisses primitive dialogs with Escape and restores trigger focus", async () => {
     function Example() {
