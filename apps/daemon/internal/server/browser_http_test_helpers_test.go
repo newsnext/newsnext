@@ -23,6 +23,7 @@ type testBrowser struct {
 	cancel     context.CancelFunc
 	mu         sync.Mutex
 	active     map[string]context.CancelFunc
+	messages   chan Object
 }
 
 func (b *testBrowser) send(path string, value any) (*http.Response, error) {
@@ -43,7 +44,7 @@ func connectTestBrowser(t *testing.T, app *Server, browserID string, handler fun
 	host, remote := net.Pipe()
 	serverPeer, peer := newPeer(host), newPeer(remote)
 	ctx, cancel := context.WithCancel(context.Background())
-	b := &testBrowser{peer: peer, ctx: ctx, cancel: cancel, active: map[string]context.CancelFunc{}}
+	b := &testBrowser{peer: peer, ctx: ctx, cancel: cancel, active: map[string]context.CancelFunc{}, messages: make(chan Object, 16)}
 	t.Cleanup(func() { cancel(); peer.Close(); serverPeer.Close() })
 	peer.closedHook = cancel
 	ready := make(chan Object, 1)
@@ -86,6 +87,11 @@ func connectTestBrowser(t *testing.T, app *Server, browserID string, handler fun
 	if !scanner.Scan() || !strings.Contains(scanner.Text(), `"ready"`) {
 		t.Fatal("No browser HTTP ready event")
 	}
+	var initial Object
+	if err := json.Unmarshal([]byte(strings.TrimPrefix(scanner.Text(), "data: ")), &initial); err != nil {
+		t.Fatal(err)
+	}
+	b.messages <- initial
 	go func() {
 		defer stream.Body.Close()
 		defer cancel()
@@ -98,6 +104,13 @@ func connectTestBrowser(t *testing.T, app *Server, browserID string, handler fun
 			var message Object
 			if json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &message) != nil {
 				return
+			}
+			if message["type"] == "icon" {
+				select {
+				case b.messages <- message:
+				default:
+				}
+				continue
 			}
 			id := text(message["id"])
 			if id == "" {

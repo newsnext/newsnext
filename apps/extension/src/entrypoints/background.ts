@@ -13,6 +13,7 @@ import { identifyBrowserPage } from "../browser/page-identity"
 import { openLogin, readPage } from "../browser/page-reader"
 import { configureRequestRules } from "../browser/request-rules"
 import { readSessionSecrets } from "../browser/session-secrets"
+import { ToolbarAppearance } from "../browser/toolbar-appearance"
 import { readRadarPageParamValues, readRadarPageSelections } from "../radar/page-inspection"
 
 type Port = ReturnType<typeof browser.runtime.connectNative>
@@ -22,6 +23,7 @@ let reconnectTimer: ReturnType<typeof setTimeout> | undefined
 let reconnectDelay = 0
 let http: BrowserHttpConnection | undefined
 let badgeRevision = 0
+const toolbarAppearance = new ToolbarAppearance()
 const active = new Map<string, AbortController>()
 function reset(error = new Error("Browser disconnected")): void {
   port = undefined
@@ -106,13 +108,19 @@ async function receive(connection: Port, raw: unknown): Promise<void> {
   void refreshBadge()
 }
 async function receiveCommand(transport: BrowserHttpConnection, message: BrowserCommand): Promise<void> {
-  if (http !== transport || !message.id) return
+  if (http !== transport) return
+  if (message.type === "ready" || message.type === "icon") {
+    await toolbarAppearance.update(message.appIconColor).catch(console.error)
+    return
+  }
+  if (message.type !== "execute" && message.type !== "cancel") return
+  if (!message.id) return
   const id = message.id
   if (message.type === "cancel") {
     active.get(id)?.abort()
     return
   }
-  if (message.type !== "execute" || !message.request) return
+  if (!message.request || (message.deadline !== undefined && !Number.isFinite(message.deadline))) return
   if (active.has(id)) return
   const controller = new AbortController()
   active.set(id, controller)
@@ -176,8 +184,6 @@ async function refreshBadge(): Promise<void> {
   }
   if (revision !== badgeRevision) return
   await browser.action.setBadgeText({ tabId: tab.id, text: count ? String(count) : "" })
-  if (count)
-    await browser.action.setBadgeBackgroundColor({ tabId: tab.id, color: "#ef4444" })
 }
 export default defineBackground(() => {
   browser.runtime.onStartup.addListener(() => {
@@ -202,7 +208,6 @@ export default defineBackground(() => {
         console.error(error)
         await browser.action.setTitle({ tabId: tab.id, title: `${String(error)}. Open NewsNext and try again.` })
         await browser.action.setBadgeText({ tabId: tab.id, text: "!" })
-        await browser.action.setBadgeBackgroundColor({ tabId: tab.id, color: "#ef4444" })
       })
   })
   void connect().catch(console.error)

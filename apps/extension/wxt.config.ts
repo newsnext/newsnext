@@ -21,7 +21,7 @@ export default defineConfig({
       permissions: ["declarativeNetRequestWithHostAccess", "nativeMessaging", "storage", "cookies", "activeTab", "scripting", "alarms"],
       host_permissions: ["*://*/*"],
       content_security_policy: { extension_pages: "script-src 'self'; object-src 'none'; frame-src 'none'" },
-      action: { default_title: environment.extensionName },
+      action: { default_title: environment.extensionName, default_icon: "icon/32.png" },
       browser_specific_settings: browser === "firefox"
         ? { gecko: { id: environment.firefoxExtensionId } }
         : undefined,

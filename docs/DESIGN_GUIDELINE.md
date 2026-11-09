@@ -201,6 +201,11 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
   snapshots before Solid mounts and through SSE. Keep one static red 96×96 PNG
   favicon for Google Search; dynamic updates target only the SVG link. Board themes
   never change either icon.
+- Extension toolbar icons follow the same shared App icon color over the existing
+  browser HTTP event stream, including initial connection and reconnect. Bundle one
+  32px PNG per color and let the browser scale it. Installation and
+  extension-management icons stay red. Badge backgrounds use the same App icon
+  color with white text; badge counts never override these global colors.
 
 ## LiveCard Surface Language
 

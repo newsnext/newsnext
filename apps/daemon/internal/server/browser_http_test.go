@@ -24,6 +24,46 @@ func browserTestApp(t *testing.T) *Server {
 	t.Cleanup(func() { app.Close(context.Background()) })
 	return app
 }
+
+func TestBrowserIconsUseSharedSettingsOnConnectChangeAndReconnect(t *testing.T) {
+	app := browserTestApp(t)
+	if _, err := app.patchSettings(Object{"appearance": Object{"appIconColor": "purple"}}); err != nil {
+		t.Fatal(err)
+	}
+	handler := func(context.Context, string, Object) (any, error) { return nil, nil }
+	one := connectTestBrowser(t, app, "one", handler)
+	two := connectTestBrowser(t, app, "two", handler)
+	expect := func(browser *testBrowser, kind, color string) {
+		t.Helper()
+		select {
+		case message := <-browser.messages:
+			if len(message) != 2 || message["type"] != kind || message["appIconColor"] != color {
+				t.Fatalf("unexpected browser icon metadata: %s", raw(message))
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("browser icon update was not delivered")
+		}
+	}
+	expect(one, "ready", "purple")
+	expect(two, "ready", "purple")
+	stale := app.workspace.Read()
+	object(stale.Settings["appearance"])["appIconColor"] = "red"
+	if _, err := app.patchSettings(Object{"appearance": Object{"fontSize": 18}}); err != nil {
+		t.Fatal(err)
+	}
+	app.events.publish(Event{Name: "state", Payload: stale})
+	for _, color := range []string{"blue", "teal"} {
+		if _, err := app.patchSettings(Object{"appearance": Object{"appIconColor": color}}); err != nil {
+			t.Fatal(err)
+		}
+		expect(one, "icon", color)
+		expect(two, "icon", color)
+	}
+	one.peer.Close()
+	one = connectTestBrowser(t, app, "one", handler)
+	expect(one, "ready", "teal")
+}
+
 func TestBrowserBinaryStreamingAndQueue(t *testing.T) {
 	app := browserTestApp(t)
 	reader, writer := io.Pipe()

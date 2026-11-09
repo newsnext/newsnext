@@ -114,6 +114,11 @@ func TestRadarReadsFreshPage(t *testing.T) {
 		feeds:   map[string]Object{"example:feed": feed},
 		sources: map[string]*Source{"example": {ID: "example", Feeds: map[string]Object{"example:feed": feed}}},
 	}}
+	workspace, err := openWorkspace(app.Config.Root, false, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.workspace = workspace
 	app.browsers, _ = newBrowsers(app.Config, &app.events, nil, newRequestQueue(context.Background(), defaultRequestPolicy))
 	app.browsers.app = app
 	app.web, _ = newWebServer(app)

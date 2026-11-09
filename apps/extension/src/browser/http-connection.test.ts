@@ -12,7 +12,7 @@ it("uploads raw bounded chunks sequentially and cancels upstream readers", async
     if (url.endsWith("/session")) return Response.json({ token: "credential", chunkBytes: 3 })
     if (url.endsWith("/events")) {
       return new Response(new ReadableStream({ start(controller) {
-        controller.enqueue(new TextEncoder().encode("data: {\"type\":\"ready\"}\n\n"))
+        controller.enqueue(new TextEncoder().encode("data: {\"type\":\"ready\",\"appIconColor\":\"red\"}\n\n"))
         init?.signal?.addEventListener("abort", () => controller.error(init.signal?.reason), { once: true })
       }, cancel }), { headers: { "content-type": "text/event-stream" } })
     }

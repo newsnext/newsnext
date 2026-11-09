@@ -217,7 +217,12 @@ func (w *webServer) browserAPI(response http.ResponseWriter, request *http.Reque
 			_, err := fmt.Fprintf(response, "data: %s\n\n", raw(message))
 			return err == nil && controller.Flush() == nil
 		}
-		if !write(Object{"type": "ready"}) {
+		updates, unsubscribe := w.app.events.subscribe()
+		defer unsubscribe()
+		state := w.app.workspace.Read()
+		iconRevision := state.Revision
+		iconColor := text(object(state.Settings["appearance"])["appIconColor"])
+		if !write(Object{"type": "ready", "appIconColor": iconColor}) {
 			return
 		}
 		b.events.publish(Event{Name: "browser.changed", Payload: Object{}})
@@ -225,6 +230,25 @@ func (w *webServer) browserAPI(response http.ResponseWriter, request *http.Reque
 		defer ticker.Stop()
 		for {
 			select {
+			case event, ok := <-updates:
+				if !ok {
+					return
+				}
+				if event.Name != "state" {
+					continue
+				}
+				state, ok := event.Payload.(State)
+				if !ok || state.Revision <= iconRevision {
+					continue
+				}
+				iconRevision = state.Revision
+				color := text(object(state.Settings["appearance"])["appIconColor"])
+				if color != iconColor {
+					if !write(Object{"type": "icon", "appIconColor": color}) {
+						return
+					}
+					iconColor = color
+				}
 			case message := <-s.commands:
 				if !write(message) {
 					return

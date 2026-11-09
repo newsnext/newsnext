@@ -1,9 +1,8 @@
-export interface BrowserCommand {
-  type: "execute" | "cancel" | "ready" | "heartbeat"
-  id?: string
-  deadline?: number
-  request?: { name: string, input: Record<string, unknown> }
-}
+export type BrowserCommand
+  = | { type: "ready" | "icon", appIconColor: unknown }
+    | { type: "heartbeat" }
+    | { type: "cancel", id: string }
+    | { type: "execute", id: string, deadline?: number, request: { name: string, input: Record<string, unknown> } }
 
 const MAX_BODY_BYTES = 16 * 1024 * 1024
 
