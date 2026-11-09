@@ -47,6 +47,7 @@ type desktopApp struct {
 	settingsRequested   bool
 	settingsTab         string
 	iconColor           string
+	iconRevision        uint64
 	appIconMenuItem     *mygo.MenuItem
 	updatesAvailable    bool
 	updatesAutomatic    bool

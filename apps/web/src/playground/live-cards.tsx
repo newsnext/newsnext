@@ -145,9 +145,9 @@ export function LiveCardDetailsFixture() {
 
 const mediaItems: NewsItem[] = sampleItems.slice(0, 4).map((item, index) => ({
   ...item,
-  info: { author: { name: index % 2 ? "Reading notes" : "NewsNext", icon: "/icon/icon.svg", url: `https://example.com/authors/${index}` }, duration: { value: 8, text: "8 min read" } },
+  info: { author: { name: index % 2 ? "Reading notes" : "NewsNext", icon: "/icon/red.svg", url: `https://example.com/authors/${index}` }, duration: { value: 8, text: "8 min read" } },
   stats: { likes: 1234 + index * 13, comments: 24, views: 50200, reposts: 18 },
-  content: { ...item.content, thumbnail: samplePicture, pictures: [samplePicture, "/icon/icon.svg"], markdown: "## A week of reading\n\nA sample article with **formatted content**, author information, statistics and multiple pictures.\n\n> Click this preview to open the reading dialog.\n\n| Source | Updates |\n| --- | --- |\n| Design | 12 |\n| Science | 8 |" },
+  content: { ...item.content, thumbnail: samplePicture, pictures: [samplePicture, "/icon/red.svg"], markdown: "## A week of reading\n\nA sample article with **formatted content**, author information, statistics and multiple pictures.\n\n> Click this preview to open the reading dialog.\n\n| Source | Updates |\n| --- | --- |\n| Design | 12 |\n| Science | 8 |" },
 }))
 
 function ArticleSample(props: { kind: "gallery" | "text" | "title", initialIndex?: number }) {

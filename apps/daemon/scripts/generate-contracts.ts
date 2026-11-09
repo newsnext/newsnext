@@ -6,6 +6,7 @@ import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import { browserOperationSchema, browserRegisterSchema, PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
 import { actionContracts } from "@newsnext/sdk/actions"
 import { portableJsonSchemas } from "@newsnext/sdk/schemas"
+import { COLORS } from "@newsnext/shared/theme"
 import metadata from "../package.json"
 
 const directory = resolve(import.meta.dirname, "../internal/server")
@@ -15,6 +16,7 @@ const contracts = {
   protocolVersion: PROTOCOL_VERSION,
   environments: { development: appEnvironment(false), production: appEnvironment(true) },
   defaults: createDefaultPersistedSettings(),
+  colors: COLORS,
   actions: Object.values(actionContracts).map(({ name, kind, description, params, result }) => ({ name, kind, description, inputSchema: params, outputSchema: result })),
   schemas: { ...portableJsonSchemas, browserRegister: browserRegisterSchema, browserOperation: browserOperationSchema },
 }

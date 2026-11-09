@@ -1,3 +1,4 @@
+import type { Color } from "@newsnext/shared/theme"
 import type { FeedIconSettings } from "../feed/icon"
 import type { LocalePreference } from "../i18n/locale"
 import type { ShortcutSettings } from "./shortcuts"
@@ -22,6 +23,7 @@ export interface PersistedSettings {
     themeMode: ThemeMode
     fontFamily: string
     fontSize: number
+    appIconColor: Color
   }
   general: {
     defaultBoardId: string | null
@@ -44,6 +46,7 @@ export function createDefaultPersistedSettings(): PersistedSettings {
       themeMode: "system",
       fontFamily: "",
       fontSize: DEFAULT_FONT_SIZE,
+      appIconColor: "red",
     },
     general: {
       defaultBoardId: null,

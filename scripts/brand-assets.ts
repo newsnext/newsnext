@@ -26,7 +26,8 @@ async function writeAssets(path: string, files: Map<string, Uint8Array>): Promis
     }
   }
 }
-for (const app of ["web", "extension"]) await writeAssets(`apps/${app}/public/icon`, assets)
+await writeAssets("apps/extension/public/icon", assets)
+const web = new Map<string, Uint8Array>()
 
 // Resolve the UI package's own Tailwind dependency for the shared theme palette.
 const { default: palette } = await import(Bun.resolveSync("tailwindcss/colors", new URL("../packages/ui/", import.meta.url).pathname)) as {
@@ -42,8 +43,11 @@ const sourceSVG = new TextDecoder().decode(svg)
 if (!/<svg\b[^>]+\bcolor="[^"]*"/.test(sourceSVG)) throw new Error("Brand SVG is missing its root color")
 for (const { id, hex } of iconColors) {
   const variant = sourceSVG.replace(/(<svg\b[^>]+\bcolor=")[^"]*(")/, `$1${hex}$2`)
+  web.set(`${id}.svg`, Buffer.from(variant))
+  if (id === "red") web.set("red.png", await sharp(Buffer.from(variant), { density: 384 }).resize(96, 96).png().toBuffer())
   native.set(`${id}.png`, await sharp(Buffer.from(variant), { density: 384 }).resize(512, 512).png().toBuffer())
 }
 await writeAssets("apps/desktop/src/assets/icons", native)
+await writeAssets("apps/web/public/icon", web)
 if (stale.length) throw new Error(`Brand assets are stale: ${stale.join(", ")}. Run bun run assets:generate and commit the results.`)
 console.log(check ? "Brand assets are up to date." : "Brand assets generated.")

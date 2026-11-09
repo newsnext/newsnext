@@ -20,6 +20,7 @@ var settingsIconBitmaps = func() map[string]*ui.Bitmap {
 
 func (s *nativeSettings) appearanceView(c *ui.Context) {
 	appearance := s.snapshot.Settings.Appearance
+	iconColor := appearance.IconColor
 	settingsGroup(c, func() {
 		settingsRow(c, "themeMode", "themeModeDescription", func() {
 			settingsSegments(c, "theme", []string{"system", "dark", "light"}, []string{settingsText("system"), settingsText("dark"), settingsText("light")}, appearance.Mode, func(v string) { s.patch("appearance", "themeMode", v) })
@@ -61,7 +62,7 @@ func (s *nativeSettings) appearanceView(c *ui.Context) {
 				ui.Row(c).FillWidth().Children(func() {
 					for _, icon := range appIcons[row*6 : row*6+6] {
 						ui.Column(c.Key(icon.ID)).Grow(1).Center().Gap(4).Children(func() {
-							b := ui.ButtonBase(c).Size(38, 38).Padding(2).Radius(10).Background(ui.Transparent).Role(ui.RoleRadio).Checked(s.app.selectedIconColor() == icon.ID).Label(settingsText(icon.ID))
+							b := ui.ButtonBase(c).Size(38, 38).Padding(2).Radius(10).Background(ui.Transparent).Role(ui.RoleRadio).Checked(iconColor == icon.ID).Label(settingsText(icon.ID))
 							if b.Hovered() {
 								b.Background(settingsInk(c, .065))
 							}
@@ -70,14 +71,12 @@ func (s *nativeSettings) appearanceView(c *ui.Context) {
 							}
 							b.Children(func() { ui.Image(c, settingsIconBitmaps[icon.ID]).Size(34, 34) })
 							dot := ui.Transparent
-							if s.app.selectedIconColor() == icon.ID {
+							if iconColor == icon.ID {
 								dot = ui.Hex(icon.Hex)
 							}
 							ui.Box(c).Size(3, 3).Radius(2).Background(dot)
 							if b.Clicked() {
-								if err := s.app.setIconColor(icon.ID); err != nil {
-									s.error = err.Error()
-								}
+								s.patch("appearance", "appIconColor", icon.ID)
 							}
 						})
 					}

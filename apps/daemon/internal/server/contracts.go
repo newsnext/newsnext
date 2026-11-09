@@ -24,6 +24,7 @@ type contractSet struct {
 	Version         string             `json:"version"`
 	ProtocolVersion int                `json:"protocolVersion"`
 	Defaults        Object             `json:"defaults"`
+	Colors          []string           `json:"colors"`
 	Environments    map[string]Object  `json:"environments"`
 	Actions         []ActionDescriptor `json:"actions"`
 	Schemas         map[string]Object  `json:"schemas"`

@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -103,6 +104,9 @@ func applySettings(data ApplicationData, current, patch Object) (Object, error) 
 				valid = value == "system" || value == "en" || value == "zh-CN" || value == "zh-TW"
 			case "appearance.themeMode":
 				valid = value == "system" || value == "light" || value == "dark"
+			case "appearance.appIconColor":
+				color, ok := value.(string)
+				valid = ok && slices.Contains(contracts.Colors, color)
 			case "appearance.fontFamily":
 				v, ok := value.(string)
 				valid = ok && len([]rune(v)) <= 200

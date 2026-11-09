@@ -1,5 +1,6 @@
 import type { ApplicationState } from "@newsnext/application/transport"
 import { createStore, reconcile } from "solid-js"
+import { syncAppIcon } from "@/lib/appearance/app-icon"
 import { handleThemeModeSwitch, THEME_MODE_KEY } from "@/lib/appearance/theme"
 import { ApplicationStateStore } from "@/lib/application-state"
 import { connectDaemonEvents, daemonCall, daemonEvents } from "@/lib/daemon"
@@ -18,6 +19,7 @@ daemonState.subscribe(() => {
   if (localStorage.getItem(THEME_MODE_KEY) !== themeMode)
     localStorage.setItem(THEME_MODE_KEY, themeMode)
   handleThemeModeSwitch(themeMode)
+  syncAppIcon(state.settings.appearance.appIconColor, state.revision)
 })
 let initialized = false
 let initialization: Promise<void> | undefined

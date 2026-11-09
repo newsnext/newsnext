@@ -29,10 +29,11 @@ type settingsSnapshot struct {
 	} `json:"data"`
 	Settings struct {
 		Appearance struct {
-			Locale   string `json:"localePreference"`
-			Mode     string `json:"themeMode"`
-			Font     string `json:"fontFamily"`
-			FontSize int    `json:"fontSize"`
+			Locale    string `json:"localePreference"`
+			Mode      string `json:"themeMode"`
+			Font      string `json:"fontFamily"`
+			FontSize  int    `json:"fontSize"`
+			IconColor string `json:"appIconColor"`
 		} `json:"appearance"`
 		General struct {
 			DefaultBoard *string `json:"defaultBoardId"`
@@ -233,6 +234,9 @@ func (s *nativeSettings) receive(state settingsSnapshot) {
 	}
 	mygo.App.SetLocale(locale)
 	mygo.Theme.SetSource(mygo.ThemeSource(state.Settings.Appearance.Mode))
+	if err := s.app.syncIconColor(state.Settings.Appearance.IconColor, state.Revision); err != nil {
+		s.error = err.Error()
+	}
 	s.app.invalidateSettings()
 }
 func (s *nativeSettings) events(ctx context.Context, rpc settingsRPC, b *backend) {

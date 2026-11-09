@@ -23,7 +23,7 @@ export function Avatars() {
           <For each={["xs", "sm", "default", "lg"] as const}>
             {size => (
               <Avatar size={size}>
-                <AvatarImage src="/icon/icon.svg" alt="NewsNext" />
+                <AvatarImage src="/icon/red.svg" alt="NewsNext" />
                 <AvatarFallback>N</AvatarFallback>
                 <AvatarBadge><PhCheckIcon /></AvatarBadge>
               </Avatar>
@@ -105,7 +105,7 @@ export function Images() {
       </Section>
       <Section title="Contain and cover">
         <div class="flex flex-wrap gap-6">
-          <State title="Contain"><ProxiedImage src="/icon/icon.svg" alt="Contained icon" loading="eager" class="size-32 rounded-xl bg-muted object-contain p-4" /></State>
+          <State title="Contain"><ProxiedImage src="/icon/red.svg" alt="Contained icon" loading="eager" class="size-32 rounded-xl bg-muted object-contain p-4" /></State>
           <State title="Cover"><ProxiedImage src={samplePicture} alt="Cropped cover" loading="eager" class="size-32 rounded-xl bg-muted object-cover" /></State>
         </div>
       </Section>

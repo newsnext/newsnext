@@ -55,6 +55,10 @@ export const Desktop = {
   setAppearance(mode: string): Promise<void> {
     return call("Desktop.SetAppearance", mode);
   },
+  /** SetIconColor mirrors confirmed shared settings on native surfaces. */
+  setIconColor(color: string, revision: number): Promise<void> {
+    return call("Desktop.SetIconColor", color, revision);
+  },
   /** SetLocale mirrors the shared language preference; the native window adds no second setting. */
   setLocale(locale: string): Promise<void> {
     return call("Desktop.SetLocale", locale);

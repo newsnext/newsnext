@@ -183,6 +183,8 @@ Read the relevant guide before changing its area:
   Web settings entries launch the native App through its runtime-scoped deep link;
   Web has no settings editor. Native settings use the daemon HTTP/SSE
   API for shared state; native bindings handle only OS actions and presentation.
+  App icon color belongs to shared Workspace appearance; native surfaces and Web
+  favicons follow the same confirmed value independently of Board themes.
   Keep lifecycle IPC free of business calls. Never add a settings WebView or HTML entry.
 - Desktop sessions/bindings belong only to the owned main page, including when
   ordinary Web login is disabled. Keep desktop/Radar sessions out of URLs and

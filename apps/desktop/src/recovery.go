@@ -74,6 +74,7 @@ func (a *desktopApp) startBackend() {
 			} else {
 				a.connection = connection
 				a.backendState, a.backendError = "ready", ""
+				a.loadSharedIcon(b)
 				a.refreshTray()
 				if a.window != nil && previous != nil {
 					a.reloadWindow()
@@ -98,6 +99,25 @@ func (a *desktopApp) startBackend() {
 				}
 			})
 		}
+	}()
+}
+
+func (a *desktopApp) loadSharedIcon(b *backend) {
+	rpc := settingsRPC{a.connection.Backend, a.connection.Token}
+	go func() {
+		var state settingsSnapshot
+		err := rpc.call(a.ctx, "app.state", settingsObject{}, &state)
+		appMain(func() {
+			if a.backend != b || a.quitting || a.backendState != "ready" {
+				return
+			}
+			if err == nil {
+				err = a.syncIconColor(state.Settings.Appearance.IconColor, state.Revision)
+			}
+			if err != nil {
+				a.report(err)
+			}
+		})
 	}()
 }
 

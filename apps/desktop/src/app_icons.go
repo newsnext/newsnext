@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -21,6 +22,19 @@ type appIconVariant struct {
 }
 
 var appIcons = loadAppIcons()
+
+// SetIconColor mirrors confirmed shared settings on native surfaces.
+func (d *Desktop) SetIconColor(ctx context.Context, color string, revision uint64) error {
+	var err error
+	appMain(func() {
+		if ctx.Err() != nil || d.app.quitting || !d.app.isApplicationPage(mygo.CallerPage(ctx)) {
+			err = errors.New("app icon requires the application page")
+			return
+		}
+		err = d.app.syncIconColor(color, revision)
+	})
+	return err
+}
 
 func loadAppIcons() []appIconVariant {
 	data, err := appIconAssets.ReadFile("assets/icons/colors.json")
@@ -50,7 +64,7 @@ func appIcon(color string) *appIconVariant {
 }
 
 func (a *desktopApp) selectedIconColor() string {
-	if appIcon(a.iconColor) != nil {
+	if a.iconColor != "" {
 		return a.iconColor
 	}
 	return "red"
@@ -80,20 +94,29 @@ var applyAppIcon = func(a *desktopApp, png []byte) error {
 	return nil
 }
 
-func (a *desktopApp) setIconColor(color string) error {
+func (a *desktopApp) syncIconColor(color string, revision uint64) error {
 	icon := appIcon(color)
 	if icon == nil || a.quitting {
 		return errors.New("invalid app icon color")
+	}
+	if revision < a.iconRevision {
+		return nil
+	}
+	a.iconRevision = revision
+	if a.iconColor == color {
+		return nil
 	}
 	previous := a.selectedIconColor()
 	err := applyAppIcon(a, icon.PNG)
 	if err == nil {
 		a.iconColor = color
-		err = a.savePreferences()
-	}
-	if err != nil {
+	} else {
 		a.iconColor = previous
-		err = errors.Join(err, applyAppIcon(a, appIcon(previous).PNG))
+		restoreErr := applyAppIcon(a, appIcon(previous).PNG)
+		if restoreErr != nil {
+			a.iconColor = ""
+		}
+		err = errors.Join(err, restoreErr)
 	}
 	a.invalidateSettings()
 	return err

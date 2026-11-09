@@ -196,8 +196,11 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
   of `bg-background/70` so the gradient includes the base exactly once.
 - Blocking head script resolves light/dark/system + theme color before entry;
   mode + color classes on `<html>`, `html`/`body` on `var(--background)`.
-- Start SVG favicon synchronization before Solid mounts and update it on theme
-  changes, using `theme-500` and the theme selector's shared `currentColor` geometry.
+- App icon color is a shared Workspace appearance preference. Browser and desktop
+  favicons use the same canonical brand SVG variant, updated from confirmed daemon
+  snapshots before Solid mounts and through SSE. Keep one static red 96×96 PNG
+  favicon for Google Search; dynamic updates target only the SVG link. Board themes
+  never change either icon.
 
 ## LiveCard Surface Language
 
@@ -510,8 +513,8 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
 - Shared settings remain daemon-owned. Apply only confirmed revisioned snapshots,
   reject older events, cancel work when the window closes, refresh after SSE
   reconnect, and obtain a fresh desktop session after listener/backend recovery.
-  Show failures beside the affected operation and retain retry paths. Local icon,
-  update and CLI preferences stay with the native shell.
+  Show failures beside the affected operation and retain retry paths. App icon
+  color is shared; update and CLI preferences stay with the native shell.
 
 ### Search dialog
 

@@ -38,7 +38,8 @@
       "localePreference": "system",
       "themeMode": "system",
       "fontFamily": "",
-      "fontSize": 16
+      "fontSize": 16,
+      "appIconColor": "red"
     },
     "general": {
       "defaultBoardId": null,
@@ -54,6 +55,20 @@
     },
     "version": 1
   },
+  "colors": [
+    "red",
+    "pink",
+    "fuchsia",
+    "purple",
+    "indigo",
+    "blue",
+    "cyan",
+    "teal",
+    "green",
+    "amber",
+    "orange",
+    "slate"
+  ],
   "actions": [
     {
       "name": "board.create",

@@ -11,7 +11,6 @@ import (
 
 type preferences struct {
 	Zoom        float64         `json:"zoom"`
-	IconColor   string          `json:"iconColor"`
 	ReaderSites map[string]bool `json:"readerSites,omitempty"`
 }
 
@@ -22,9 +21,6 @@ func (a *desktopApp) loadPreferences() {
 		a.readerSites = p.ReaderSites
 		if p.Zoom >= .5 && p.Zoom <= 2 {
 			a.zoom = p.Zoom
-		}
-		if appIcon(p.IconColor) != nil {
-			a.iconColor = p.IconColor
 		}
 	}
 }
@@ -70,7 +66,7 @@ func (a *desktopApp) setReaderSite(site string, enabled bool) error {
 }
 
 func (a *desktopApp) savePreferences() error {
-	p := preferences{Zoom: a.zoom, IconColor: a.selectedIconColor(), ReaderSites: a.readerSites}
+	p := preferences{Zoom: a.zoom, ReaderSites: a.readerSites}
 	path := filepath.Join(a.connection.Root, "runtime", "desktop", "window.json")
 	// Preference writes are serialized on the native event thread.
 	data, err := json.Marshal(p)

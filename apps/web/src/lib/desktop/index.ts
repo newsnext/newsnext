@@ -22,6 +22,9 @@ export function setDesktopLocale(locale: string): Promise<void> {
 export function setDesktopAppearance(mode: "light" | "dark" | "system"): Promise<void> {
   return Desktop.setAppearance(mode)
 }
+export function setDesktopIconColor(color: string, revision: number): Promise<void> {
+  return Desktop.setIconColor(color, revision)
+}
 export function openDesktopSettings(tab = "general"): Promise<void> {
   return Desktop.openSettings(tab)
 }
