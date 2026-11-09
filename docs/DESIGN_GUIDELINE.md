@@ -519,8 +519,8 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
   have a 52px minimum and 10px/12px insets. Titles are
   14px/500; descriptions, buttons and section headings are 12px. Fields, picker
   options and shortcut labels are 13px. Segmented options are
-  24px high; language options are 26px high and at least 54px wide, expanding to
-  fit their text. Switches have a 32×18px track and
+  24px high. Language uses the shared dropdown picker with a 180×26px trigger.
+  Switches have a 32×18px track and
   14px thumb. Shortcuts use 38px rows, 26px key buttons and 24px quiet resets.
 - Controls follow Player's glass treatment: filled capsule buttons and selected
   segments have a faint curved upper reflection that fades at the sides; quiet
@@ -533,8 +533,9 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
   Sliders use a 4.48px neutral track and a 16px glass thumb, with 8px horizontal
   padding so the thumb stays inside the hit area. Export checkboxes use compact
   16px accent checks and clickable labels.
-- Categories are General, Appearance, Sources, Connections, Data and About. General
-  includes language, link opening, startup Board and shortcuts.
+- Categories are General, Appearance, Shortcuts, Sources, Connections, Data and
+  About. General includes language, link opening and startup Board. Shortcuts has
+  its own tab for recording, clearing and resetting key bindings.
   Appearance includes system/dark/light mode, installed font family, 12–24px
   content font size using a slider with 1px steps and a current-value label
   (16px marked as default), the canonical twelve app icons and Feed icon provider.

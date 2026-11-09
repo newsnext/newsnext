@@ -109,6 +109,9 @@ func TestSettingsOnlyDeepLinkOpensNativeDestinationWithoutMainPage(t *testing.T)
 		if err := a.openDeepLink(scheme + ":///settings/about"); err != nil || a.settingsTab != "about" || a.requested || a.window != nil {
 			t.Fatal("About did not open its native destination", err)
 		}
+		if err := a.openDeepLink(scheme + ":///settings/shortcuts"); err != nil || a.settingsTab != "shortcuts" || a.requested || a.window != nil {
+			t.Fatal("Shortcuts did not open its native destination", err)
+		}
 		a.queueDeepLinkRoute("/board/main?layer=next")
 		if !a.requested || a.settingsRequested || a.navigation.Href != "/board/main?layer=next" {
 			t.Fatal("Board navigation retained a pending settings request")

@@ -476,9 +476,9 @@ export interface Messages {
    */
   boardLastOpened(): string;
   /**
-   * `Keyboard shortcuts`
+   * `Shortcuts`
    */
-  keyboardShortcuts(): string;
+  shortcuts(): string;
   /**
    * `Select a shortcut to record a new key combination. Press Escape to cancel, or Backspace or Delete to clear it.`
    */
@@ -800,7 +800,7 @@ const catalog = createCatalog<Messages>({
     "linkOpeningSystem": [],
     "boardDefault": [],
     "boardLastOpened": [],
-    "keyboardShortcuts": [],
+    "shortcuts": [],
     "keyboardShortcutsDescription": [],
     "notSet": [],
     "recordingShortcut": [],
@@ -970,7 +970,7 @@ const catalog = createCatalog<Messages>({
       "linkOpeningSystem": "In default browser",
       "boardDefault": "Default board",
       "boardLastOpened": "Last opened",
-      "keyboardShortcuts": "Keyboard shortcuts",
+      "shortcuts": "Shortcuts",
       "keyboardShortcutsDescription": "Select a shortcut to record a new key combination. Press Escape to cancel, or Backspace or Delete to clear it.",
       "notSet": "Not set",
       "recordingShortcut": "Recording shortcut",
@@ -1139,7 +1139,7 @@ const catalog = createCatalog<Messages>({
       "linkOpeningSystem": "在默认浏览器打开",
       "boardDefault": "默认看板",
       "boardLastOpened": "上次打开",
-      "keyboardShortcuts": "键盘快捷键",
+      "shortcuts": "快捷键",
       "keyboardShortcutsDescription": "选择快捷键以录制新的按键组合。按 Escape 取消，按 Backspace 或 Delete 清除。",
       "notSet": "未设置",
       "recordingShortcut": "正在录制快捷键",
@@ -1308,7 +1308,7 @@ const catalog = createCatalog<Messages>({
       "linkOpeningSystem": "在預設瀏覽器開啟",
       "boardDefault": "預設看板",
       "boardLastOpened": "上次開啟",
-      "keyboardShortcuts": "鍵盤快速鍵",
+      "shortcuts": "快速鍵",
       "keyboardShortcutsDescription": "選擇快速鍵以錄製新的按鍵組合。按 Escape 取消，按 Backspace 或 Delete 清除。",
       "notSet": "未設定",
       "recordingShortcut": "正在錄製快速鍵",

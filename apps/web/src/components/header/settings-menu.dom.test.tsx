@@ -27,7 +27,7 @@ it("opens native App settings directly from the Web entry", () => {
   expect(host.open).not.toHaveBeenCalled()
   expect(document.querySelector("[role=dialog]")).toBeNull()
 })
-it("keeps the desktop category menu without mounting a settings editor", async () => {
+it.each(["shortcuts", "about"])("opens %s from the desktop category menu without mounting a settings editor", async (destination) => {
   host.desktop = true
   const root = document.createElement("div")
   document.body.append(root)
@@ -40,11 +40,11 @@ it("keeps the desktop category menu without mounting a settings editor", async (
   root.querySelector<HTMLButtonElement>("button[aria-label=settings]")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse", button: 0 }))
   await resolve(() => undefined)
   flush()
-  const about = Array.from(document.querySelectorAll<HTMLElement>("[role=menuitem]")).find(item => item.textContent === "about")
-  expect(about).toBeDefined()
-  about!.click()
+  const item = Array.from(document.querySelectorAll<HTMLElement>("[role=menuitem]")).find(item => item.textContent === destination)
+  expect(item).toBeDefined()
+  item!.click()
   await resolve(() => undefined)
   flush()
-  expect(host.open).toHaveBeenCalledExactlyOnceWith("about")
+  expect(host.open).toHaveBeenCalledExactlyOnceWith(destination)
   expect(document.querySelector("[role=dialog]")).toBeNull()
 })

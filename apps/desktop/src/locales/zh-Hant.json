@@ -117,7 +117,7 @@
   "linkOpeningSystem": "在預設瀏覽器開啟",
   "boardDefault": "預設看板",
   "boardLastOpened": "上次開啟",
-  "keyboardShortcuts": "鍵盤快速鍵",
+  "shortcuts": "快速鍵",
   "keyboardShortcutsDescription": "選擇快速鍵以錄製新的按鍵組合。按 Escape 取消，按 Backspace 或 Delete 清除。",
   "notSet": "未設定",
   "recordingShortcut": "正在錄製快速鍵",

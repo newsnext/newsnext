@@ -117,7 +117,7 @@
   "linkOpeningSystem": "在默认浏览器打开",
   "boardDefault": "默认看板",
   "boardLastOpened": "上次打开",
-  "keyboardShortcuts": "键盘快捷键",
+  "shortcuts": "快捷键",
   "keyboardShortcutsDescription": "选择快捷键以录制新的按键组合。按 Escape 取消，按 Backspace 或 Delete 清除。",
   "notSet": "未设置",
   "recordingShortcut": "正在录制快捷键",

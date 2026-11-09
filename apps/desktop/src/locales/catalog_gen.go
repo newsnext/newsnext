@@ -1220,14 +1220,14 @@ func (msgs Messages) BoardLastOpened() string {
 	return Catalog.Format(msgs.locale, "boardLastOpened", nil)
 }
 
-// KeyboardShortcuts says "Keyboard shortcuts"
+// Shortcuts says "Shortcuts"
 // in the language the app shows.
-func KeyboardShortcuts() string { return In(i18n.Locale()).KeyboardShortcuts() }
+func Shortcuts() string { return In(i18n.Locale()).Shortcuts() }
 
-// KeyboardShortcuts says "Keyboard shortcuts"
+// Shortcuts says "Shortcuts"
 // in the language of msgs.
-func (msgs Messages) KeyboardShortcuts() string {
-	return Catalog.Format(msgs.locale, "keyboardShortcuts", nil)
+func (msgs Messages) Shortcuts() string {
+	return Catalog.Format(msgs.locale, "shortcuts", nil)
 }
 
 // KeyboardShortcutsDescription says "Select a shortcut to record a new key combination. Press Escape to cancel, or Backspace or Delete to clear it."

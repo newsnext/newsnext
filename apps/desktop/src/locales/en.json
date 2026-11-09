@@ -117,7 +117,7 @@
   "linkOpeningSystem": "In default browser",
   "boardDefault": "Default board",
   "boardLastOpened": "Last opened",
-  "keyboardShortcuts": "Keyboard shortcuts",
+  "shortcuts": "Shortcuts",
   "keyboardShortcutsDescription": "Select a shortcut to record a new key combination. Press Escape to cancel, or Backspace or Delete to clear it.",
   "notSet": "Not set",
   "recordingShortcut": "Recording shortcut",

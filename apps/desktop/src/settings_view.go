@@ -30,6 +30,7 @@ func settingsIcon(path string) *ui.SVG {
 var settingsTabs = [...]settingsTab{
 	{id: "general", icon: settingsIcon(`<path d="m9 3-.8 2.4-2.5.5-2 3.4 1.7 1.9-.1 2.8L3.7 16l2 3.4 2.5.5L9 22h4l.8-2.1 2.5-.5 2-3.4-1.6-2 .1-2.8 1.7-1.9-2-3.4-2.5-.5L13 3Z" transform="translate(1 -1)"/><circle cx="12" cy="11.5" r="3"/>`)},
 	{id: "appearance", icon: settingsIcon(`<circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18Z" fill="currentColor"/>`)},
+	{id: "shortcuts", icon: settingsIcon(`<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9h.01M12 9h.01M17 9h.01M7 12h.01M12 12h.01M17 12h.01M8 15h8"/>`)},
 	{id: "sources", icon: settingsIcon(`<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>`)},
 	{id: "connections", icon: settingsIcon(`<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/>`)},
 	{id: "data", icon: settingsIcon(`<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 4 18 4 18 0V5M3 12c0 4 18 4 18 0"/>`)},
@@ -109,6 +110,8 @@ func (s *nativeSettings) view(c *ui.Context) {
 						s.generalView(c)
 					case "appearance":
 						s.appearanceView(c)
+					case "shortcuts":
+						s.shortcutsView(c)
 					case "sources":
 						s.sourcesView(c)
 					case "connections":
@@ -124,7 +127,7 @@ func (s *nativeSettings) view(c *ui.Context) {
 		s.app.settingsTab = settingsTabs[tab].id
 		s.recording = ""
 	}
-	if settingsTabs[tab].id != "general" {
+	if settingsTabs[tab].id != "shortcuts" {
 		s.recording = ""
 	}
 	if c.Shortcut(0, ui.KeyEscape) {
@@ -166,9 +169,6 @@ func settingsSegments(c *ui.Context, key string, values, labels []string, select
 	ui.Row(c.Key(key)).Padding(3).Radius(15).Background(settingsInk(c, .035)).Role(ui.RoleRadioGroup).Children(func() {
 		for i, value := range values {
 			b := ui.Button(c.Key(value), labels[i]).Height(24).MinWidth(26).Padding(0, 8).FontSize(settingsTextSize(c, 12)).Radius(12).Border(0, ui.Transparent).Background(ui.Transparent).FocusRing(false).Role(ui.RoleRadio).Checked(value == selected).Label(labels[i])
-			if key == "language" {
-				b.Height(26).MinWidth(54).Padding(0, 2)
-			}
 			fill, ink := settingsInk(c, 0), settingsInk(c, .46)
 			if value == selected {
 				fill, ink = c.Theme().Accent.Alpha(.14), c.Theme().Accent
@@ -281,7 +281,12 @@ func (s *nativeSettings) generalView(c *ui.Context) {
 	p := s.snapshot.Settings
 	settingsGroup(c, func() {
 		settingsRow(c, "language", "languageDescription", func() {
-			settingsSegments(c, "language", []string{"system", "zh-CN", "zh-TW", "en"}, []string{settingsText("system"), "简体中文", "繁體中文", "English"}, p.Appearance.Locale, func(v string) { s.patch("appearance", "localePreference", v) })
+			settingsPicker(c, "language", p.Appearance.Locale, []settingsChoice{
+				{"system", settingsText("system"), false},
+				{"zh-CN", "简体中文", false},
+				{"zh-TW", "繁體中文", false},
+				{"en", "English", false},
+			}, func(v string) { s.patch("appearance", "localePreference", v) })
 		})
 	})
 	settingsHeading(c, "applicationBehavior")
@@ -307,10 +312,8 @@ func (s *nativeSettings) generalView(c *ui.Context) {
 			})
 		})
 	})
-	s.shortcutsView(c)
 }
 func (s *nativeSettings) shortcutsView(c *ui.Context) {
-	settingsHeading(c, "keyboardShortcuts")
 	ui.Text(c, settingsText("keyboardShortcutsDescription")).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .42)).FillWidth().Wrap().Padding(0, 12, 10)
 	settingsGroup(c, func() {
 		for i, id := range []string{"search", "toggleNextLayer"} {

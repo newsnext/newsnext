@@ -179,7 +179,7 @@ export function NewsItemSummary(props: NewsItemSummaryProps) {
     <span data-news-item-content class="min-w-0 flex-1 overflow-hidden text-base max-h-[3lh]">
       {/* WebKit needs the inline form for stable baselines; Chromium keeps the block form. */}
       <span class="w-full line-clamp-3 max-h-[3lh] supports-[font:-apple-system-body]:[display:-webkit-inline-box]">
-        {presentation().icon && (<SemanticImage picture={presentation().icon!} class="mr-1 rounded" />)}
+        {presentation().icon && (<SemanticImage picture={presentation().icon!} class="mr-1 rounded align-[-0.125em]" />)}
         <span data-news-item-title class="mr-1">
           {presentation().title}
         </span>
