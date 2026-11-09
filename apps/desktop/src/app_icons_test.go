@@ -4,11 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"net/http"
-	"net/http/httptest"
-	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -106,35 +102,19 @@ func TestAppIconFailedRestoreDoesNotSuppressRetry(t *testing.T) {
 func TestNativeIconUsesConfirmedSettingsWithoutMainPage(t *testing.T) {
 	oldApply := applyAppIcon
 	defer func() { applyAppIcon = oldApply }()
-	applied := make(chan []byte, 2)
-	applyAppIcon = func(_ *desktopApp, png []byte) error { applied <- png; return nil }
-	var reads atomic.Int64
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if reads.Add(1) == 1 {
-			w.Write([]byte(`{"result":{"revision":4,"settings":{"appearance":{"appIconColor":"purple"}}}}`))
-		} else {
-			w.Write([]byte(`{"result":{"revision":5,"settings":{"appearance":{"appIconColor":"red"}}}}`))
-		}
-	}))
-	defer server.Close()
+	var applied []byte
+	applyAppIcon = func(_ *desktopApp, png []byte) error { applied = png; return nil }
 	a := settingsTest(t)
-	a.ctx = context.Background()
-	a.connection.Backend, a.connection.Token = server.URL, "desktop"
-	a.backend, a.backendState = &backend{}, "ready"
-	for _, color := range []string{"purple", "red"} {
-		a.loadSharedIcon(a.backend)
-		select {
-		case png := <-applied:
-			if !bytes.Equal(png, appIcon(color).PNG) {
-				t.Fatalf("shared icon was not applied: %s", color)
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatal("native icon initialization did not finish")
+	for index, color := range []string{"purple", "red"} {
+		var state settingsSnapshot
+		state.Revision = uint64(index + 4)
+		state.Settings.Appearance.IconColor = color
+		state.Settings.Desktop.Zoom = 1.4
+		if err := a.receiveSharedSettings(state); err != nil {
+			t.Fatal(err)
 		}
-		appMain(func() {
-			if a.window != nil || a.selectedIconColor() != color {
-				t.Fatal("native icon required a main page or ignored confirmed state")
-			}
-		})
+		if a.window != nil || a.zoom != 1.4 || a.selectedIconColor() != color || !bytes.Equal(applied, appIcon(color).PNG) {
+			t.Fatal("native settings required a main page or ignored confirmed state")
+		}
 	}
 }

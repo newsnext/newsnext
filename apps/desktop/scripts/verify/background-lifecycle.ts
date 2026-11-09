@@ -14,7 +14,7 @@ import { desktopEndpoint, desktopPausePath } from "./desktop-paths.ts"
 
 export async function verifyBackground(app: string, production = false): Promise<void> {
   const root = await mkdtemp(join(tmpdir(), "newsnext-background-"))
-  const database = join(root, "newsnext.history.db")
+  const database = join(root, "data", "newsnext.history.db")
   const name = scopedIpcName(database, root, production)
   const endpoint = endpointPath(name)
   const entrypoint = join(app, "Contents/Resources/bin/newsnext")

@@ -1,6 +1,6 @@
 {
   "version": "1.0.0-alpha.2",
-  "protocolVersion": 47,
+  "protocolVersion": 48,
   "environments": {
     "development": {
       "desktopName": "NewsNext Dev",
@@ -52,6 +52,10 @@
     "shortcuts": {
       "search": "Mod+K",
       "toggleNextLayer": "Space"
+    },
+    "desktop": {
+      "zoom": 1,
+      "readerSites": {}
     },
     "version": 1
   },

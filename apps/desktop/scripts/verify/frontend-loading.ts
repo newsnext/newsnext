@@ -14,7 +14,7 @@ export async function verifyFrontend(resources: string, directory: string): Prom
   await rm(join(staged, "app/daemon/web"), { recursive: true })
   const manifestPath = join(staged, "build.json")
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"))
-  const endpoint = endpointPath(scopedIpcName(join(config, "newsnext.history.db"), config))
+  const endpoint = endpointPath(scopedIpcName(join(config, "data", "newsnext.history.db"), config))
   const frontend = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,

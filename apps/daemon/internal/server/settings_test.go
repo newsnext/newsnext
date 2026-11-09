@@ -12,14 +12,14 @@ func TestIncompleteIconSettingsAreRejectedWithoutChangingData(t *testing.T) {
 	root := filepath.Dir(s.workspace.path)
 	state := clone(s.workspace.state)
 	delete(object(state.Settings["appearance"]), "appIconColor")
-	if err := writePrivate(s.workspace.path, state); err != nil {
+	if err := writePrivate(s.workspace.configPath(), persistedConfig{Revision: state.Revision, Settings: state.Settings, Web: state.Web, Browser: state.Browser}); err != nil {
 		t.Fatal(err)
 	}
-	saved, _ := os.ReadFile(s.workspace.path)
+	saved, _ := os.ReadFile(s.workspace.configPath())
 	if _, err := openWorkspace(root, false, nil); err == nil {
 		t.Fatal("incomplete settings were accepted at startup")
 	}
-	after, _ := os.ReadFile(s.workspace.path)
+	after, _ := os.ReadFile(s.workspace.configPath())
 	if string(saved) != string(after) {
 		t.Fatal("rejected workspace was rewritten")
 	}

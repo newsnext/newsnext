@@ -35,7 +35,6 @@ func TestDeepLinkKeepsLatestRouteUntilAcknowledged(t *testing.T) {
 	if err := a.openDeepLink("newsnext-dev:///board/main?layer=now"); err != nil {
 		t.Fatal(err)
 	}
-	a.loadPreferences()
 	d := &Desktop{a}
 	first := d.GetNavigation()
 	if !a.requested || first.Href != "/board/main?layer=now" || first.Revision != 1 || a.window != nil {

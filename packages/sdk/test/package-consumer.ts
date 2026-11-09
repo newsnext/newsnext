@@ -16,6 +16,13 @@ const params = { user: { type: "text", title: "User", default: "" } } as const
 const feed: FeedConfig<typeof params> = { params, metadata: { title: "{{ scope.params.user }}" }, loader: { type: "custom", load: async (params, context) => {
   const user: string = params.user.toLowerCase()
   const signal: AbortSignal = context.signal
+  const token: string | undefined = context.secrets.accessToken
+  context.secrets.accessToken = token ?? "refreshed-token"
+  Object.assign(context.secrets, { refreshToken: "refresh-token" })
+  delete context.secrets.refreshToken
+  context.secrets.accessToken = undefined
+  // @ts-expect-error Credentials are updated through the mutable record.
+  context.updateSecrets({ accessToken: "retired-callback" })
   return { metadata: { title: user }, items: [{ title: user + signal.aborted, url: "https://example.com/item" }] }
 } } }
 const metadata: FeedMetadata = { title: ["Playlist"], id: "test:playlist:1", icon: "/cover" }

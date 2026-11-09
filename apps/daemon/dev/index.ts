@@ -5,7 +5,7 @@ import { defaultConfigRoot } from "./server-config.ts"
 
 export function developmentEndpoint(): string {
   const root = resolve(process.env.NEWSNEXT_CONFIG_DIR ?? defaultConfigRoot(false))
-  const database = resolve(process.env.NEWSNEXT_DESKTOP_DATABASE ?? join(root, "newsnext.history.db"))
+  const database = resolve(process.env.NEWSNEXT_DESKTOP_DATABASE ?? join(root, "data", "newsnext.history.db"))
   return process.env.NEWSNEXT_DESKTOP_ENDPOINT ?? endpointPath(scopedIpcName(database, root, false))
 }
 

@@ -1,4 +1,3 @@
-import { Database } from "bun:sqlite"
 import assert from "node:assert/strict"
 import { Buffer } from "node:buffer"
 import { mkdir, mkdtemp, readFile, readlink, realpath, rm, symlink } from "node:fs/promises"
@@ -119,23 +118,19 @@ try {
   await host.close(true)
   await assert.rejects(() => rpcCall(endpoint, "status"))
   await assert.rejects(() => readFile(join(root, "runtime/desktop/paused")), { code: "ENOENT" })
-  const retiringLock = new Database(join(root, "runtime/desktop/instance.sqlite"))
-  retiringLock.run("BEGIN EXCLUSIVE")
-  let lockReleased = false
-  const releaseLock = () => {
-    if (lockReleased) return
-    lockReleased = true
-    retiringLock.close()
-  }
-  const releaseRetiringLock = setTimeout(releaseLock, 500)
-  const restarted = verificationHost(resources, root)
+  const retiring = verificationHost(resources, root)
+  let restarted: ReturnType<typeof verificationHost> | undefined
   try {
-    assert.ok(await restarted.ready(), "A new child must acquire ownership after the old child releases its lock")
+    await retiring.ready()
+    restarted = verificationHost(resources, root)
+    const ready = restarted.ready()
+    assert.equal(await Promise.race([ready.then(() => true), Bun.sleep(150).then(() => false)]), false, "A new child must wait for the retiring daemon")
+    await retiring.close(true)
+    assert.ok(await ready, "A new child must acquire ownership after the old daemon drains")
     await restarted.call("quit", { explicit: true })
   } finally {
-    clearTimeout(releaseRetiringLock)
-    releaseLock()
-    await restarted.close(true)
+    await retiring.close(true)
+    await restarted?.close(true)
   }
   assert.ok((await readFile(join(root, "runtime/desktop/paused"), "utf8")).includes("explicitly stopped"))
   const recovery = Bun.spawn(["go", "test", "./src", "-run", "^TestPackagedBackendRecovery$", "-count=1"], {

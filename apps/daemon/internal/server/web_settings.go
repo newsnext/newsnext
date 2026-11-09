@@ -9,8 +9,6 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -162,7 +160,7 @@ func (w *webServer) configure(input Object) (any, error) {
 		return nil, invalid("The listening address is managed by NEWSNEXT_WEB_HOST")
 	}
 	w.mu.RLock()
-	hash, oldHash, configured, oldHost, oldPort, oldServer := w.passwordHash, w.passwordHash, w.configuredHost, w.host, w.port, w.server
+	hash, configured, oldHost, oldPort, oldServer := w.passwordHash, w.configuredHost, w.host, w.port, w.server
 	w.mu.RUnlock()
 	if password != "" {
 		var err error
@@ -208,24 +206,11 @@ func (w *webServer) configure(input Object) (any, error) {
 			return nil, err
 		}
 	}
-	passwordPath := filepath.Join(w.app.Config.Root, "runtime/web/password-hash")
-	persist := func() error {
-		if password != "" {
-			if err := writePrivateBytes(passwordPath, []byte(hash)); err != nil {
-				return err
-			}
-		}
-		previous, err := readJSON(filepath.Join(w.app.Config.Root, "web-server.json"))
-		if err != nil && !os.IsNotExist(err) {
-			return err
-		}
-		if previous == nil {
-			previous = Object{}
-		}
-		previous["enabled"], previous["host"], previous["port"], previous["requireToken"] = enabled, configured, port, required
-		return writePrivate(filepath.Join(w.app.Config.Root, "web-server.json"), previous)
-	}
-	if err := persist(); err != nil {
+	_, err := w.app.workspace.Mutate(func(state *workspaceFile) (any, error) {
+		state.Web = webConfig{Enabled: enabled, Host: configured, Port: port, RequirePassword: required, PasswordHash: hash}
+		return nil, validateWebConfig(state.Web)
+	})
+	if err != nil {
 		if changed {
 			server.Close()
 			if port == oldPort {
@@ -235,13 +220,6 @@ func (w *webServer) configure(input Object) (any, error) {
 					w.server, w.listener = restored, l
 					w.mu.Unlock()
 				}
-			}
-		}
-		if password != "" {
-			if oldHash != "" {
-				writePrivateBytes(passwordPath, []byte(oldHash))
-			} else {
-				os.Remove(passwordPath)
 			}
 		}
 		return nil, err
@@ -270,31 +248,6 @@ func (w *webServer) configure(input Object) (any, error) {
 	}
 	w.app.events.publish(Event{Name: "daemon.statusChanged", Payload: Object{}})
 	return w.settings(), nil
-}
-func writePrivateBytes(path string, body []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
-		return err
-	}
-	file, err := os.CreateTemp(filepath.Dir(path), ".newsnext-*")
-	if err != nil {
-		return err
-	}
-	name := file.Name()
-	defer os.Remove(name)
-	if err = file.Chmod(0600); err == nil {
-		_, err = file.Write(body)
-	}
-	if err == nil {
-		err = file.Sync()
-	}
-	closeErr := file.Close()
-	if err != nil {
-		return err
-	}
-	if closeErr != nil {
-		return closeErr
-	}
-	return os.Rename(name, path)
 }
 
 func (w *webServer) retire(server *http.Server) {

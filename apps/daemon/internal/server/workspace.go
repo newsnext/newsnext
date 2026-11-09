@@ -1,8 +1,6 @@
 package server
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -18,31 +16,16 @@ type Workspace struct {
 	path     string
 	readonly bool
 	changed  func(State)
+	pending  bool
 }
 
 func openWorkspace(root string, readonly bool, changed func(State)) (*Workspace, error) {
 	w := &Workspace{path: filepath.Join(root, "workspace.json"), readonly: readonly, changed: changed}
-	b, err := os.ReadFile(w.path)
-	if err == nil {
-		var fields Object
-		if json.Unmarshal(b, &fields) != nil || len(fields) != 4 || fields["revision"] == nil || fields["settings"] == nil || fields["data"] == nil || fields["secrets"] == nil {
-			return nil, fail("WORKSPACE_INVALID_DATA", "Invalid Workspace file")
-		}
-		decoder := json.NewDecoder(bytes.NewReader(b))
-		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&w.state); err != nil {
-			return nil, err
-		}
-	} else if errors.Is(err, os.ErrNotExist) {
-		boardID := id()
-		board := Board{Color: "red", CreatedAt: now(), Layer: "now", Name: "My Board"}
-		board.Now.LiveCards = []string{}
-		board.Next.LiveWidgets = []string{}
-		w.state = workspaceFile{State: State{Revision: 0, Data: ApplicationData{Version: 14, BoardOrder: []string{boardID}, Boards: map[string]Board{boardID: board}, LiveCards: map[string]Card{}, LiveWidgets: map[string]Widget{}}, Settings: clone(contracts.Defaults)}, Secrets: map[string]map[string]string{}}
-	} else {
+	created, err := w.load()
+	if err != nil {
 		return nil, err
 	}
-	if w.state.Revision < 0 || w.state.Revision > 9007199254740991 {
+	if w.state.Revision > 9007199254740991 {
 		return nil, fail("WORKSPACE_INVALID_DATA", "Invalid Workspace revision")
 	}
 	settings, err := validatedSettings(w.state.Data, w.state.Settings)
@@ -53,11 +36,19 @@ func openWorkspace(root string, readonly bool, changed func(State)) (*Workspace,
 	if err := validateData(w.state.Data); err != nil {
 		return nil, err
 	}
-	if w.state.Secrets == nil {
-		return nil, fail("WORKSPACE_INVALID_DATA", "Missing secrets")
+	if err := validateWebConfig(w.state.Web); err != nil {
+		return nil, err
+	}
+	if w.state.Browser.Revision == "" {
+		return nil, fail("WORKSPACE_INVALID_DATA", "Missing browser selection revision")
 	}
 	if !readonly {
-		if err := writePrivate(w.path, w.state); err != nil {
+		if created {
+			err = w.persist(w.state)
+		} else if w.pending {
+			err = w.checkpoint(w.state)
+		}
+		if err != nil {
 			return nil, err
 		}
 	}
@@ -68,6 +59,9 @@ func writePrivate(path string, value any) error {
 	if err != nil {
 		return err
 	}
+	return writePrivateBytes(path, append(b, '\n'))
+}
+func writePrivateBytes(path string, b []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return err
 	}
@@ -81,7 +75,7 @@ func writePrivate(path string, value any) error {
 		file.Close()
 		return err
 	}
-	if _, err := file.Write(append(b, '\n')); err != nil {
+	if _, err := file.Write(b); err != nil {
 		file.Close()
 		return err
 	}
@@ -111,7 +105,7 @@ func (w *Workspace) Mutate(operation func(*workspaceFile) (any, error)) (any, er
 		if next.Revision > 9007199254740991 {
 			err = errors.New("Workspace revision exhausted")
 		} else {
-			err = writePrivate(w.path, next)
+			err = w.persist(next)
 		}
 	}
 	if err != nil {
@@ -125,11 +119,6 @@ func (w *Workspace) Mutate(operation func(*workspaceFile) (any, error)) (any, er
 		w.changed(snapshot)
 	}
 	return clone(result), nil
-}
-func (w *Workspace) Secrets(key string) map[string]string {
-	w.mu.RLock()
-	defer w.mu.RUnlock()
-	return clone(w.state.Secrets[key])
 }
 func validateData(data ApplicationData) error {
 	if data.Version != 14 || len(data.BoardOrder) == 0 || data.Boards == nil || data.LiveCards == nil || data.LiveWidgets == nil {

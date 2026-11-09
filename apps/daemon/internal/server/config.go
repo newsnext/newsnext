@@ -63,7 +63,7 @@ func ResolveConfig(options Options) (Config, error) {
 		options.Database = os.Getenv("NEWSNEXT_DESKTOP_DATABASE")
 	}
 	if options.Database == "" {
-		options.Database = filepath.Join(options.Root, "newsnext.history.db")
+		options.Database = filepath.Join(options.Root, "data", "newsnext.history.db")
 	}
 	options.Database, err = canonicalPath(options.Database)
 	if err != nil {
@@ -80,7 +80,7 @@ func ResolveConfig(options Options) (Config, error) {
 		}
 		name := text(environment["ipcPrefix"]) + "." + userID
 		standardRoot, _ := canonicalPath(standard)
-		standardDatabase, _ := canonicalPath(filepath.Join(standard, "newsnext.history.db"))
+		standardDatabase, _ := canonicalPath(filepath.Join(standard, "data", "newsnext.history.db"))
 		root, _ := canonicalPath(options.Root)
 		if standardRoot != root || standardDatabase != options.Database {
 			sum := sha256.Sum256([]byte(canonical([]string{options.Database, root})))

@@ -235,14 +235,6 @@ func desktopHost(ctx context.Context, cancel context.CancelFunc, options server.
 			}
 		}
 	}()
-	release, err := server.AcquireDesktopLease(ctx, config.Root)
-	if err != nil {
-		if ctx.Err() != nil {
-			return nil
-		}
-		return err
-	}
-	defer release()
 	paused := filepath.Join(config.Root, "runtime/desktop/paused")
 	if os.Getenv("NEWSNEXT_DESKTOP_BACKGROUND") == "1" {
 		if _, err := os.Stat(paused); err == nil {

@@ -11,8 +11,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"time"
-
-	"github.com/gofrs/flock"
 )
 
 func paused(c configuration) error {
@@ -73,34 +71,6 @@ func ensureDesktop(ctx context.Context, c configuration, mode string) error {
 	if mode == "background" {
 		if err := paused(c); err != nil {
 			return err
-		}
-	}
-	directory := filepath.Join(c.Root, "runtime", "desktop")
-	if err := os.MkdirAll(directory, 0o700); err != nil {
-		return err
-	}
-	lock := flock.New(filepath.Join(directory, "launch.lock"))
-	defer lock.Close()
-	for {
-		if mode == "background" {
-			if err := paused(c); err != nil {
-				return err
-			}
-		}
-		locked, err := lock.TryLock()
-		if err != nil {
-			return err
-		}
-		if locked {
-			break
-		}
-		if ok, err := check(); ok || err != nil {
-			return err
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(50 * time.Millisecond):
 		}
 	}
 	if ok, err := check(); ok || err != nil {

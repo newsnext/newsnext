@@ -2,20 +2,17 @@ package main
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"testing"
 )
 
 func TestPeekReaderPreferenceAndNavigation(t *testing.T) {
-	a := settingsTest(t)
+	a, flush, fail := preferenceTest(t)
 	if err := a.setReaderSite("example.com", true); err != nil {
 		t.Fatal(err)
 	}
-	reopened := &desktopApp{connection: a.connection}
-	reopened.loadPreferences()
-	if !reopened.readerSites["example.com"] || reopened.readerSites["other.test"] {
-		t.Fatal("website reader preference was not retained independently")
+	flush()
+	if !a.confirmedPreferences.ReaderSites["example.com"] || a.confirmedPreferences.ReaderSites["other.test"] {
+		t.Fatal("website reader preference was not retained")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	p := &peekBrowser{app: a, address: "https://example.com/article", reader: peekReader{ready: true, busy: true, cancel: cancel}}
@@ -39,24 +36,27 @@ func TestPeekReaderPreferenceAndNavigation(t *testing.T) {
 	if err := a.setReaderSite("example.com", false); err != nil {
 		t.Fatal(err)
 	}
+	flush()
+	flush()
 	p.address = "https://example.com/article"
 	p.resetReader()
 	if a.readerSites[p.reader.site] {
 		t.Fatal("disabled website still enabled the reader")
 	}
-	path := filepath.Join(a.connection.Root, "runtime", "desktop", "window.json.tmp")
-	if err := os.Mkdir(path, 0o700); err != nil {
+	fail(true)
+	if err := a.setReaderSite("example.com", true); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.setReaderSite("example.com", true); err == nil || a.readerSites["example.com"] || !a.readerSites["other.test"] {
-		t.Fatal("failed preference write did not preserve the website defaults")
+	flush()
+	if a.readerSites["example.com"] || !a.readerSites["other.test"] {
+		t.Fatal("failed preference write changed confirmed defaults")
 	}
-	if err := a.setReaderSite("other.test", false); err == nil || !a.readerSites["other.test"] {
-		t.Fatal("failed preference removal erased the saved website default")
+	if err := a.setReaderSite("other.test", false); err != nil {
+		t.Fatal(err)
 	}
-	reopened.loadPreferences()
-	if reopened.readerSites["example.com"] || !reopened.readerSites["other.test"] {
-		t.Fatal("disabling one website changed another website's persisted preference")
+	flush()
+	if !a.readerSites["other.test"] {
+		t.Fatal("failed removal erased the website preference")
 	}
 }
 

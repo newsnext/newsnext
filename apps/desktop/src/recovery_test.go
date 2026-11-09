@@ -51,7 +51,8 @@ func recoveryApp(t *testing.T) *desktopApp {
 
 func waitBackendState(t *testing.T, a *desktopApp, expected string) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	// Graceful HTTP shutdown may wait five seconds for newly opened connections.
+	deadline := time.Now().Add(20 * time.Second)
 	for time.Now().Before(deadline) {
 		var state, message string
 		appMain(func() { state, message = a.backendState, a.backendError })

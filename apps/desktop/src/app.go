@@ -16,49 +16,54 @@ var appMain = mygo.RunOnMain
 var quitApp = mygo.App.Quit
 
 type desktopApp struct {
-	ctx                 context.Context
-	root                string
-	instance            *desktopInstance
-	backendState        string
-	backendError        string
-	ready               chan struct{}
-	backend             *backend
-	connection          protocol.Connection
-	window              *mygo.Window
-	settingsWindow      *mygo.Window
-	settings            *nativeSettings
-	radar               DesktopRadarRequest
-	pendingRssRoute     string
-	rssOpening          bool
-	peek                *peekBrowser
-	peekMenuItems       []*mygo.MenuItem
-	readerSites         map[string]bool
-	tray                *mygo.Tray
-	connections         *nativeConnectionsSession
-	requested           bool
-	quitting            bool
-	state               string
-	document            string
-	readyTimer          *time.Timer
-	renderStartedAt     time.Time
-	zoom                float64
-	settingsMessage     string
-	settingsInstalling  bool
-	settingsInstallPath string
-	settingsRequested   bool
-	settingsTab         string
-	iconColor           string
-	iconRevision        uint64
-	appIconMenuItem     *mygo.MenuItem
-	updatesAvailable    bool
-	updatesAutomatic    bool
-	shutdownDone        chan struct{}
-	resources           string
-	deepLinkScheme      string
-	startupDeepLinks    []string
-	navigation          DesktopNavigationRequest
-	cancel              context.CancelFunc
-	started             chan struct{}
+	ctx                  context.Context
+	root                 string
+	instance             *desktopInstance
+	backendState         string
+	backendError         string
+	ready                chan struct{}
+	backend              *backend
+	connection           protocol.Connection
+	window               *mygo.Window
+	settingsWindow       *mygo.Window
+	settings             *nativeSettings
+	radar                DesktopRadarRequest
+	pendingRssRoute      string
+	rssOpening           bool
+	peek                 *peekBrowser
+	peekMenuItems        []*mygo.MenuItem
+	readerSites          map[string]bool
+	preferencesRevision  uint64
+	preferencesLoaded    bool
+	preferencesBusy      bool
+	pendingPreferences   settingsObject
+	confirmedPreferences preferences
+	tray                 *mygo.Tray
+	connections          *nativeConnectionsSession
+	requested            bool
+	quitting             bool
+	state                string
+	document             string
+	readyTimer           *time.Timer
+	renderStartedAt      time.Time
+	zoom                 float64
+	settingsMessage      string
+	settingsInstalling   bool
+	settingsInstallPath  string
+	settingsRequested    bool
+	settingsTab          string
+	iconColor            string
+	iconRevision         uint64
+	appIconMenuItem      *mygo.MenuItem
+	updatesAvailable     bool
+	updatesAutomatic     bool
+	shutdownDone         chan struct{}
+	resources            string
+	deepLinkScheme       string
+	startupDeepLinks     []string
+	navigation           DesktopNavigationRequest
+	cancel               context.CancelFunc
+	started              chan struct{}
 }
 
 func (a *desktopApp) report(err error) {

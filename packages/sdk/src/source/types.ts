@@ -13,9 +13,13 @@ export interface FeedLoaderContext {
    * Direct global fetch is also supported locally; pass `signal` explicitly.
    */
   fetch: FeedFetch
-  secrets?: FeedSecrets
+  /**
+   * Mutable credentials for this execution. Assign properties to refresh values;
+   * delete a property or assign undefined to clear its browser-session override.
+   * Declared, cacheable changes return to the same browser when the loader settles.
+   */
+  readonly secrets: FeedSecrets
   signal: AbortSignal
-  updateSecrets?: (secrets: FeedSecrets) => Promise<void>
 }
 
 export type FeedLoaderDefinition<TParams extends FeedParamSchemaMap = FeedParamSchemaMap> = (

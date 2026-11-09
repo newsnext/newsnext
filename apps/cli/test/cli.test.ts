@@ -58,7 +58,7 @@ it("installs its complete skill for agent loading after relocation", async ({ on
   const replaced = await run("install-skill", skills, "--force")
   expect(replaced.code, replaced.stderr).toBe(0)
   expect(replaced.stdout).toBe(installed.stdout)
-  await expect(readFile(join(temporary, "unused-config/newsnext.history.db"))).rejects.toThrow()
+  await expect(readFile(join(temporary, "unused-config/data/newsnext.history.db"))).rejects.toThrow()
   await rename(join(dirname(binary), "skills"), join(temporary, "removed-skills"))
   const missing = await run("install-skill", skills)
   expect(missing.code).not.toBe(0)
@@ -88,7 +88,7 @@ async function cli<T = unknown>(root: string, args: string[], options: { cwd?: s
   return stderr as T
 }
 async function developmentDaemon(root: string) {
-  const database = join(root, "newsnext.history.db")
+  const database = join(root, "data", "newsnext.history.db")
   const name = scopedIpcName(database, root)
   return ensureDaemon(configFor(database, endpointPath(name), { root, create: true }))
 }
@@ -148,7 +148,7 @@ it("ignores synchronized registries while preserving local plugins, Actions and 
     await developmentDaemon(root)
     let sources = await cli<{ id: string, title: string }[]>(root, ["eval", "return await client.actions.source.list()"])
     expect(sources.find(source => source.id === "shared")).toBeUndefined()
-    const endpoint = endpointPath(scopedIpcName(join(root, "newsnext.history.db"), root))
+    const endpoint = endpointPath(scopedIpcName(join(root, "data", "newsnext.history.db"), root))
     await write(join(root, "plugins/demo/sources/shared.json"), { title: "Plugin override", color: "slate", feeds: { feed: { loader: { type: "rss", url: "https://example.com/override" } } } })
     await rpcCall(endpoint, "catalog.reload")
     sources = await cli(root, ["eval", "return await client.actions.source.list()"])
@@ -172,7 +172,7 @@ it("rejects unknown commands and unsupported flags before creating configuration
   try {
     for (const args of [["unknown"], ["insight", "unknown"], ["start", "--create"], ["start", "--port", "7332"]])
       expect(await cli<string>(root, args, { success: false })).toMatch(/unknown (?:command|option|flag)/i)
-    await expect(readFile(join(root, "newsnext.history.db"))).rejects.toThrow()
+    await expect(readFile(join(root, "data", "newsnext.history.db"))).rejects.toThrow()
   } finally {
     await rm(root, { recursive: true, force: true })
   }

@@ -124,9 +124,20 @@ Read the relevant guide before changing its area:
   revisioned `{ revision, data, settings }`. Clients adopt cloned snapshots and
   reject older revisions; settings writes stay in the native UI. Do not create a second
   authoritative Workspace or replay writes with unknown commit outcomes.
+- The daemon owns `config.json` (shared settings, desktop preferences, Web access
+  and browser selection) and `workspace.json` (revisioned application data).
+  Commit their changes through the recoverable `data/.state-transaction.json`
+  journal. SQLite history/cache live in `data/`; `runtime/` holds process, session
+  and WebView files. Accept only the current storage layout; reject incomplete or
+  unsupported files instead of upgrading or overwriting them.
+- Source credentials are persisted only in browser session storage. `ctx.secrets`
+  is a mutable execution-local record; property writes/deletes return declared,
+  cacheable changes to that same captured browser when the loader settles. Never
+  cache credentials in Workspace, daemon files or SQLite; keep browser caches
+  bounded and invalidate refreshed overrides when their website value changes.
 - Preserve database transactions and writer leases through cleanup. Never remove
   `.writer-lock` files while a writer is running or rewrite unsupported data.
-  Current versions: Workspace/application data 14, export 10, SQLite 21, Native Messaging 47.
+  Current versions: Workspace/application data 14, export 10, SQLite 21, Native Messaging 48.
 - Each script execution gets a fresh cancellable moejs VM with 256 MiB, four
   concurrent slots and at most 64 queued executions. Reentrant calls fail with
   overload rather than deadlock. Share immutable compiled code, invalidate changed
@@ -178,6 +189,11 @@ Read the relevant guide before changing its area:
   recovery path. Background browser/SDK requests report child failure without
   retry loops; browser connections never launch/foreground the App. Closing windows
   keeps it running; explicit Quit/stop pauses automatic startup.
+- Runtime ownership uses two OS file locks directly under `runtime/`: `shell.lock`
+  for the native App and `daemon.lock` for every server using the configuration
+  root, including standalone development servers. The server retains its lock
+  through request and database shutdown. Concurrent launchers rely on the native
+  singleton; do not add a separate launcher lock or use SQLite as a runtime lock.
 - Use native `mygo.Menu` menus/tray and generated locale catalogs. Settings use
   one independent MyGo native UI window, following the Foursmith settings design.
   Web settings entries launch the native App through its runtime-scoped deep link;

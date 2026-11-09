@@ -18,7 +18,7 @@ function terminate(pid: number): void {
 
 export async function verifyNative(app: string, production = false): Promise<void> {
   const root = await mkdtemp(join(tmpdir(), "newsnext-native-"))
-  const endpoint = endpointPath(scopedIpcName(join(root, "newsnext.history.db"), root, production))
+  const endpoint = endpointPath(scopedIpcName(join(root, "data", "newsnext.history.db"), root, production))
   const directory = await realpath(join(app, "Contents", "MacOS"))
   const manifest = await Bun.file(join(app, "Contents/Resources/build.json")).json()
   const release = join(root, "release-source")

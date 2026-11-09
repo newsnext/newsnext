@@ -26,7 +26,7 @@ func TestPackagedBackendRecovery(t *testing.T) {
 	}
 	root := t.TempDir()
 	t.Setenv("NEWSNEXT_CONFIG_DIR", root)
-	t.Setenv("NEWSNEXT_DESKTOP_DATABASE", filepath.Join(root, "newsnext.history.db"))
+	t.Setenv("NEWSNEXT_DESKTOP_DATABASE", filepath.Join(root, "data", "newsnext.history.db"))
 	t.Setenv("NEWSNEXT_DESKTOP_ENDPOINT", "")
 	if err := os.Unsetenv("NEWSNEXT_DESKTOP_ENDPOINT"); err != nil {
 		t.Fatal(err)

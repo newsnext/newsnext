@@ -41,6 +41,7 @@ type Server struct {
 	listener            net.Listener
 	closing             bool
 	closed              chan struct{}
+	releaseLock         func()
 	requests            sync.WaitGroup
 	startedAt           int64
 	loads               singleflight.Group
@@ -73,6 +74,10 @@ func (s *Server) start() error {
 	}
 	started := time.Now()
 	var err error
+	s.releaseLock, err = acquireDaemonLock(s.ctx, s.Config.Root)
+	if err != nil {
+		return err
+	}
 	s.database, err = openDatabase(s.Config.Database, s.Config.Readonly, s.Config.Create)
 	if err != nil {
 		return err
@@ -82,13 +87,19 @@ func (s *Server) start() error {
 		return err
 	}
 	s.logs.write("info", "newsnext::startup", fmt.Sprintf("database=%.2fms", float64(time.Since(started).Microseconds())/1000))
-	s.networkQueue = newRequestQueue(s.ctx, defaultRequestPolicy)
-	s.imageQueue = newRequestQueue(s.ctx, imageRequestPolicy)
-	s.imageClient = &http.Client{Transport: requestTransport{queue: s.imageQueue, base: http.DefaultTransport}, CheckRedirect: checkImageRedirect}
-	s.browsers, err = newBrowsers(s.Config, &s.events, s.logs, s.networkQueue)
+	s.workspace, err = openWorkspace(s.Config.Root, s.Config.Readonly, func(state State) {
+		s.events.publish(Event{Name: "state", Payload: state})
+		if s.collection != nil {
+			s.collection.wake()
+		}
+	})
 	if err != nil {
 		return err
 	}
+	s.networkQueue = newRequestQueue(s.ctx, defaultRequestPolicy)
+	s.imageQueue = newRequestQueue(s.ctx, imageRequestPolicy)
+	s.imageClient = &http.Client{Transport: requestTransport{queue: s.imageQueue, base: http.DefaultTransport}, CheckRedirect: checkImageRedirect}
+	s.browsers = newBrowsers(s.Config, &s.events, s.logs, s.networkQueue, s.workspace)
 	s.browsers.app = s
 	s.engine = script.New(s.Config.Resources)
 	s.scriptClient = &http.Client{Timeout: 60 * time.Second, Transport: requestTransport{queue: s.networkQueue, base: http.DefaultTransport}}
@@ -99,15 +110,6 @@ func (s *Server) start() error {
 	}
 	s.logs.write("info", "newsnext::startup", fmt.Sprintf("catalog=%.2fms, sources=%d", float64(time.Since(catalogStarted).Microseconds())/1000, s.catalog.SourceCount()))
 	if err := s.ctx.Err(); err != nil {
-		return err
-	}
-	s.workspace, err = openWorkspace(s.Config.Root, s.Config.Readonly, func(state State) {
-		s.events.publish(Event{Name: "state", Payload: state})
-		if s.collection != nil {
-			s.collection.wake()
-		}
-	})
-	if err != nil {
 		return err
 	}
 	s.insights = newInsights(s)
@@ -201,6 +203,10 @@ func (s *Server) Close(ctx context.Context) error {
 	}
 	if s.logs != nil {
 		s.logs.close()
+	}
+	if s.releaseLock != nil {
+		s.releaseLock()
+		s.releaseLock = nil
 	}
 	return nil
 }

@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
-	"path/filepath"
 	"slices"
 	"sort"
 	"sync"
@@ -47,23 +45,12 @@ type browsers struct {
 	logs      *logger
 	requests  *requestQueue
 	closed    bool
+	workspace *Workspace
 }
 
-func newBrowsers(config Config, events *eventBus, logs *logger, requests *requestQueue) (*browsers, error) {
+func newBrowsers(config Config, events *eventBus, logs *logger, requests *requestQueue, workspace *Workspace) *browsers {
 	ctx, cancel := context.WithCancel(context.Background())
-	b := &browsers{tickets: map[string]*browserClient{}, tokens: map[string]*browserClient{}, clients: map[string]*browserClient{}, selection: browserSelection{Revision: id()}, ctx: ctx, cancel: cancel, config: config, events: events, logs: logs, requests: requests}
-	data, err := os.ReadFile(filepath.Join(config.Root, "runtime/browser.json"))
-	if err == nil {
-		if err := json.Unmarshal(data, &b.selection); err != nil {
-			return nil, err
-		}
-		if b.selection.Revision == "" {
-			return nil, errors.New("Invalid browser selection")
-		}
-	} else if !os.IsNotExist(err) {
-		return nil, err
-	}
-	return b, nil
+	return &browsers{tickets: map[string]*browserClient{}, tokens: map[string]*browserClient{}, clients: map[string]*browserClient{}, selection: workspace.browserSelection(), ctx: ctx, cancel: cancel, config: config, events: events, logs: logs, requests: requests, workspace: workspace}
 }
 func (b *browsers) status() Object { b.mu.Lock(); defer b.mu.Unlock(); return b.statusLocked() }
 func (b *browsers) statusLocked() Object {
@@ -89,7 +76,7 @@ func (b *browsers) statusLocked() Object {
 func (b *browsers) selectLocked(info Object) error {
 	selection := browserSelection{Browser: clone(info), Revision: id()}
 	if !b.config.Readonly {
-		if err := writePrivate(filepath.Join(b.config.Root, "runtime/browser.json"), selection); err != nil {
+		if _, err := b.workspace.Mutate(func(state *workspaceFile) (any, error) { state.Browser = selection; return nil, nil }); err != nil {
 			return err
 		}
 	}

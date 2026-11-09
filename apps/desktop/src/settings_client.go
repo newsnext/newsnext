@@ -39,8 +39,15 @@ type settingsSnapshot struct {
 			} `json:"feedIcon"`
 		} `json:"general"`
 		Shortcuts map[string]*string `json:"shortcuts"`
+		Desktop   preferences        `json:"desktop"`
 	} `json:"settings"`
 }
+
+func (a *desktopApp) receiveSharedSettings(state settingsSnapshot) error {
+	a.receivePreferences(state)
+	return a.syncIconColor(state.Settings.Appearance.IconColor, state.Revision)
+}
+
 type settingsFeed struct {
 	ID     string `json:"id"`
 	Source struct {
@@ -131,7 +138,7 @@ func (s *nativeSettings) receive(state settingsSnapshot) {
 	}
 	mygo.App.SetLocale(locale)
 	mygo.Theme.SetSource(mygo.ThemeSource(state.Settings.Appearance.Mode))
-	if err := s.app.syncIconColor(state.Settings.Appearance.IconColor, state.Revision); err != nil {
+	if err := s.app.receiveSharedSettings(state); err != nil {
 		s.error = err.Error()
 	}
 	s.app.invalidateSettings()

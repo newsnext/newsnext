@@ -181,8 +181,16 @@ hostname queue. Host fetch uses the daemon's network environment; browser fetch
 uses the extension session and request rules. Custom loaders return
 `{ items, metadata? }` and propagate cancellation. Script APIs are described in
 [local runtime capabilities](plugins.md#author-an-action).
-`ctx.updateSecrets` persists declared, cacheable secrets in the daemon, scoped
-to the Source and selected browser.
+`ctx.secrets` is always a mutable record of temporary values from the selected
+browser. Write `ctx.secrets.accessToken = refreshedToken` or use
+`Object.assign(ctx.secrets, updates)`; subsequent reads immediately see the change.
+Delete a property or assign `undefined` to clear its browser-session override.
+The runtime sends declared, cacheable changes back to that same browser when the
+loader settles, including after a loader error, and awaits acknowledgement before
+finishing. A browser write failure fails the execution. The daemon does not persist credentials.
+Browser-session caches expire when the browser exits; changes to the website's
+stored value invalidate refreshed overrides. `cache: false` values are read on
+each execution and never cached.
 
 ## Validate
 

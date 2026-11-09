@@ -17,7 +17,7 @@ process.env.NEWSNEXT_WEB_DIST = resolve("../web/dist")
 const root = await mkdtemp(join(tmpdir(), "newsnext-built-"))
 const name = `newsnext-built-${randomUUID()}`
 const endpoint = endpointPath(name)
-const database = join(root, "newsnext.history.db")
+const database = join(root, "data", "newsnext.history.db")
 const args = ["--db", database, "--config-dir", root, "--ipc-name", name]
 const entrypoint = resolve(`dist/newsnext${process.platform === "win32" ? ".exe" : ""}`)
 async function cli(command: string[], parseJSON = true) {

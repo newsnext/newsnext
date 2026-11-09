@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 )
@@ -110,15 +111,40 @@ func (a *desktopApp) connectionEvents(s *nativeConnectionsSession, b *backend) {
 		})
 		return err
 	}
+	receiveSettings := func(snapshot settingsSnapshot) {
+		appMain(func() {
+			if ctx.Err() != nil || a.connections != s {
+				return
+			}
+			if err := a.receiveSharedSettings(snapshot); err != nil {
+				a.report(err)
+			}
+		})
+	}
+	refreshSettings := func(rpc nativeRPC) error {
+		var snapshot settingsSnapshot
+		if err := rpc.call(ctx, "app.state", settingsObject{}, &snapshot); err != nil {
+			return err
+		}
+		receiveSettings(snapshot)
+		return nil
+	}
 	s.rpc.watch(ctx, b, func(rpc nativeRPC) error {
 		appMain(func() {
 			if ctx.Err() == nil && a.connections == s {
 				s.rpc = rpc
 			}
 		})
-		return errors.Join(refresh(rpc), refreshWeb(rpc))
+		return errors.Join(refresh(rpc), refreshWeb(rpc), refreshSettings(rpc))
 	}, func(rpc nativeRPC, event nativeEvent) error {
 		switch event.Name {
+		case "state":
+			var snapshot settingsSnapshot
+			if err := json.Unmarshal(event.Payload, &snapshot); err != nil {
+				return err
+			}
+			receiveSettings(snapshot)
+			return nil
 		case "browser.changed", "browser.selectionChanged":
 			return refresh(rpc)
 		case "daemon.statusChanged":

@@ -120,7 +120,7 @@ func application(a arguments, resources string) (configuration, error) {
 	}
 	db := a.Values["db"]
 	if db == "" {
-		db = filepath.Join(c.Root, "newsnext.history.db")
+		db = filepath.Join(c.Root, "data", "newsnext.history.db")
 	}
 	if c.Database, err = filepath.Abs(db); err != nil {
 		return c, err
@@ -157,7 +157,7 @@ func application(a arguments, resources string) (configuration, error) {
 		if err != nil {
 			return c, err
 		}
-		defaultDB, err := canonicalPath(filepath.Join(standardRoot, "newsnext.history.db"))
+		defaultDB, err := canonicalPath(filepath.Join(standardRoot, "data", "newsnext.history.db"))
 		if err != nil {
 			return c, err
 		}

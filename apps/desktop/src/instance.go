@@ -31,7 +31,7 @@ type desktopInstance struct {
 }
 
 func claimDesktop(root string) (*desktopInstance, error) {
-	directory := filepath.Join(root, "runtime", "desktop")
+	directory := filepath.Join(root, "runtime")
 	if err := os.MkdirAll(directory, 0o700); err != nil {
 		return nil, err
 	}

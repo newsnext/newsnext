@@ -75,7 +75,7 @@ it("normalizes author title shorthand before exposing descriptors or collected m
   } } }).feeds.feed!
   expect(feed.metadata.title).toEqual(["{{ scope.params.owner }}"])
   expect(resolveFeedMetadata(feed).title).toEqual(["Alice"])
-  const result = await feed.loader({}, { fetch: createFetch(), signal: new AbortController().signal })
+  const result = await feed.loader({}, { fetch: createFetch(), secrets: {}, signal: new AbortController().signal })
   expect(result.metadata?.title).toEqual(["Loaded title"])
   expect(result.items[0]?.title).toEqual(["Post"])
 })

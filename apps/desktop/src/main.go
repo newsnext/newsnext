@@ -68,7 +68,6 @@ func main() {
 		if !a.requested || !a.instance.owns() {
 			mygo.App.Dock.Hide()
 		}
-		a.loadPreferences()
 		if a.instance.owns() {
 			if err := applyAppIcon(a, appIcon(a.selectedIconColor()).PNG); err != nil {
 				a.report(err)

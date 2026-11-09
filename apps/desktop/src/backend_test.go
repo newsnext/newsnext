@@ -61,6 +61,7 @@ func TestMain(m *testing.M) {
 	var mainThread sync.Mutex
 	appMain = func(fn func()) { mainThread.Lock(); defer mainThread.Unlock(); fn() }
 	quitApp = func() {}
+	applyAppIcon = func(_ *desktopApp, _ []byte) error { return nil }
 	os.Exit(m.Run())
 }
 

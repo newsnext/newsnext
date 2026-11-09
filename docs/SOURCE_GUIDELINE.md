@@ -196,6 +196,12 @@ intact; resetting them restores automatic values.
   entity and content URLs; HTML links resolve during Markdown conversion.
 - Custom loaders return `{ metadata?, items }`; results retain at most 50 items.
   Empty results are errors. Item order is preserved unless `sortByTimestamp` is set.
+- `ctx.secrets` is a mutable record of temporary values from the selected browser.
+  Assign properties directly, such as `ctx.secrets.token = refreshedToken`.
+  Delete a property or assign `undefined` to clear its browser-session override.
+  When the loader settles, declared, cacheable changes are acknowledged by that
+  same browser's session storage; daemon configuration, Workspace and SQLite never
+  store credentials. A browser write failure fails the execution.
 - Declare every possible network hostname. Feed requests use the selected browser;
   Radar inspects its issuing extension. Callbacks may choose native fetch explicitly.
   Both transports enforce network capabilities and share the daemon's

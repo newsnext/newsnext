@@ -1,4 +1,4 @@
-import type { FeedLoaderOutput, FeedRequestRule } from "@newsnext/sdk/models"
+import type { FeedLoaderOutput, FeedRequestRule, FeedSecrets } from "@newsnext/sdk/models"
 import type { SourceRuntime } from "@newsnext/source-engine/types"
 import { createFetch } from "@newsnext/sdk/fetch"
 import { normalizeRequestRules } from "@newsnext/source-engine/feed/request-rules"
@@ -35,7 +35,43 @@ export async function load(input: Parameters<typeof definition>[0] & { feedKey: 
   const params = input.params ?? {}
   const signal = new AbortController().signal
   const fetch = createFetch({ signal, fetch: browserFetch })
-  const collected = await feed.loader(params, { fetch, signal, secrets: input.secrets ?? {}, updateSecrets: updates => call("source.secrets", updates) })
+  const updates: Record<string, string> = Object.create(null)
+  const values = new Set<string>()
+  const secrets = new Proxy(Object.assign(Object.create(null) as FeedSecrets, input.secrets), {
+    // Ordinary assignment and Object.assign both enter defineProperty. Keep every
+    // written value for error redaction, including values overwritten later.
+    defineProperty(target, key, descriptor) {
+      if (typeof key !== "string" || "get" in descriptor || "set" in descriptor
+        || ("value" in descriptor && descriptor.value !== undefined && typeof descriptor.value !== "string")) {
+        throw new TypeError("Secret values must be strings or undefined")
+      }
+      if (!Reflect.defineProperty(target, key, descriptor)) return false
+      if ("value" in descriptor) {
+        updates[key] = descriptor.value ?? ""
+        if (typeof descriptor.value === "string") values.add(descriptor.value)
+      }
+      return true
+    },
+    deleteProperty(target, key) {
+      if (!Reflect.deleteProperty(target, key)) return false
+      if (typeof key === "string") updates[key] = ""
+      return true
+    },
+  })
+  let collected: Awaited<ReturnType<typeof feed.loader>>
+  try {
+    collected = await feed.loader(params, {
+      fetch,
+      signal,
+      get secrets() {
+        return secrets
+      },
+    })
+  } finally {
+    // A refreshed login remains useful even if a later request fails. Await the
+    // browser acknowledgement before the execution result or error can escape.
+    if (Object.keys(updates).length) await call("source.secrets", { updates, values: [...values] })
+  }
   const fetchedAt = Date.now()
   return { params, ...collected, fetchedAt, loadedAt: fetchedAt, fetchProtected: false }
 }

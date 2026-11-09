@@ -112,7 +112,7 @@ func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t 
 	releaseWeb := make(chan struct{}, 4)
 	var reject atomic.Bool
 	var rejectWeb atomic.Bool
-	var writes, streams atomic.Int32
+	var writes, streams, stateReads atomic.Int32
 	var webWrites atomic.Int32
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer desktop" || r.Header.Get("X-NewsNext-Client") != "web" {
@@ -149,6 +149,12 @@ func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t 
 			return
 		}
 		switch input.Method {
+		case "app.state":
+			stateReads.Add(1)
+			var state settingsSnapshot
+			state.Settings.Desktop = preferences{Zoom: 1, ReaderSites: map[string]bool{}}
+			state.Settings.Appearance.IconColor = "purple"
+			json.NewEncoder(w).Encode(settingsObject{"result": state})
 		case "app.connection":
 			mu.Lock()
 			json.NewEncoder(w).Encode(settingsObject{"result": status})
@@ -215,7 +221,12 @@ func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t 
 			t.Error("browser subscription survived cancellation")
 		}
 	}()
-	waitBrowser(t, a, func(s *nativeConnectionsSession) bool { return s.browserLoaded && s.browsers.Selected == "one" })
+	waitBrowser(t, a, func(s *nativeConnectionsSession) bool {
+		return s.browserLoaded && s.browsers.Selected == "one" && a.preferencesLoaded && a.iconColor == "purple"
+	})
+	if stateReads.Load() != 1 {
+		t.Fatal("native startup duplicated the shared settings read")
+	}
 	appMain(func() {
 		menu := a.browserMenuItem()
 		menu.Submenu[1].Click(nil, nil)

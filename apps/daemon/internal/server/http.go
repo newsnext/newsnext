@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -69,30 +68,8 @@ func newWebServer(app *Server) (*webServer, error) {
 	return w, nil
 }
 func (w *webServer) start() error {
-	config, err := readJSON(filepath.Join(w.app.Config.Root, "web-server.json"))
-	if err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	if config == nil {
-		config = Object{}
-	}
-	if value, ok := config["enabled"]; ok {
-		enabled, ok := value.(bool)
-		if !ok {
-			return invalid("Invalid Web access setting")
-		}
-		w.enabled = enabled
-	}
-	if value, ok := config["requireToken"]; ok {
-		required, ok := value.(bool)
-		if !ok {
-			return invalid("Invalid Web password setting")
-		}
-		w.requirePassword = required
-	}
-	if host := text(config["host"]); host != "" {
-		w.configuredHost = host
-	}
+	config := w.app.workspace.webConfig()
+	w.enabled, w.requirePassword, w.configuredHost, w.passwordHash = config.Enabled, config.RequirePassword, config.Host, config.PasswordHash
 	if host := os.Getenv("NEWSNEXT_WEB_HOST"); host != "" {
 		w.configuredHost = host
 		w.hostManaged = true
@@ -106,11 +83,8 @@ func (w *webServer) start() error {
 		environment = contracts.Environments["production"]
 	}
 	w.port = int(number(environment["webPort"]))
-	if config["port"] != nil {
-		if err := checkInteger(config["port"], 0, 65535); err != nil {
-			return err
-		}
-		w.port = int(number(config["port"]))
+	if config.Port != 0 {
+		w.port = config.Port
 	}
 	if value := os.Getenv("NEWSNEXT_WEB_PORT"); value != "" {
 		port, err := strconv.Atoi(value)
@@ -123,11 +97,6 @@ func (w *webServer) start() error {
 	if w.port < 0 || w.port > 65535 || (!validBindHost(w.host)) {
 		return invalid("Invalid Web bind address")
 	}
-	password, err := os.ReadFile(filepath.Join(w.app.Config.Root, "runtime/web/password-hash"))
-	if err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	w.passwordHash = strings.TrimSpace(string(password))
 	if w.requirePassword && w.passwordHash == "" {
 		return fmt.Errorf("Web access password is not configured")
 	}
@@ -138,18 +107,12 @@ func (w *webServer) start() error {
 		}
 		w.app.Config.FrontendOrigin = parsed.Scheme + "://" + parsed.Host
 	}
-	requestedPort := w.port
 	server, listener, err := w.bind(w.host, w.port)
 	if err != nil {
 		return err
 	}
 	w.server, w.listener = server, listener
 	w.port = listener.Addr().(*net.TCPAddr).Port
-	if !w.app.Config.Readonly && requestedPort != 0 {
-		if err := writePrivate(filepath.Join(w.app.Config.Root, "web-server.json"), Object{"enabled": w.enabled, "host": w.configuredHost, "port": w.port, "requireToken": w.requirePassword}); err != nil {
-			return err
-		}
-	}
 	return w.startBrowserHTTP()
 }
 func validBindHost(host string) bool { return net.ParseIP(host) != nil || host == "localhost" }

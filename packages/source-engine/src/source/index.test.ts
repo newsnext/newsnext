@@ -10,6 +10,7 @@ function createLoaderContext(): FeedLoaderContext {
   const signal = new AbortController().signal
   return {
     fetch: createFetch({ signal }),
+    secrets: {},
     signal,
   }
 }

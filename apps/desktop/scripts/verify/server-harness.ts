@@ -1,5 +1,4 @@
 import type { Connection, Message } from "../../src/control.gen.ts"
-import { Database } from "bun:sqlite"
 import assert from "node:assert/strict"
 import { mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
@@ -112,6 +111,7 @@ export async function verifySourceShutdown(resources: string, root: string): Pro
     export default { title: "Slow", color: "slate", feeds: { feed: { loader: { type: "rss", url: "https://example.com/feed" } } } };
   `)
   const host = verificationHost(resources, root)
+  let replacement: ReturnType<typeof verificationHost> | undefined
   try {
     const connection = await host.ready()
     const requested = rpcCall(connection.endpoint, "actions.execute", { name: "feed.get", input: { feedId: "slow:feed" } }, 20000).then(() => true, () => false)
@@ -120,18 +120,15 @@ export async function verifySourceShutdown(resources: string, root: string): Pro
       assert.ok(Date.now() < deadline && host.child.exitCode === null, "The Source must begin initialization")
       await Bun.sleep(20)
     }
-    const lease = new Database(join(root, "runtime/desktop/instance.sqlite"))
-    try {
-      lease.run("PRAGMA busy_timeout = 0")
-      assert.throws(() => lease.run("BEGIN EXCLUSIVE"), { code: "SQLITE_BUSY" })
-      await host.call("quit")
-      assert.equal(await requested, false, "Interrupted Source initialization must not return a descriptor")
-      lease.run("BEGIN EXCLUSIVE")
-    } finally {
-      lease.close()
-    }
+    replacement = verificationHost(resources, root)
+    const ready = replacement.ready()
+    assert.equal(await Promise.race([ready.then(() => true), Bun.sleep(150).then(() => false)]), false, "Source initialization must retain daemon ownership")
+    await host.call("quit")
+    assert.equal(await requested, false, "Interrupted Source initialization must not return a descriptor")
+    assert.ok(await ready, "Ownership must become available after Source shutdown drains")
   } finally {
     await writeFile(resume, "resume")
+    await replacement?.close(true)
     await host.close(true)
   }
   assert.equal(host.child.exitCode, 0)

@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -114,7 +115,7 @@ func (s *Server) loadFeed(ctx context.Context, feedID string, requested Object, 
 		return Load{}, ctx.Err()
 	}
 }
-func (s *Server) executeFeed(ctx context.Context, source *Source, key string, params Object, lease *BrowserLease, traces *fetchDiagnostics) (Load, error) {
+func (s *Server) executeFeed(ctx context.Context, source *Source, key string, params Object, lease *BrowserLease, traces *fetchDiagnostics) (result Load, resultErr error) {
 	if source == nil {
 		return Load{}, fail("FEED_NOT_FOUND", "Feed is unavailable")
 	}
@@ -128,45 +129,24 @@ func (s *Server) executeFeed(ctx context.Context, source *Source, key string, pa
 	if secretID == "" {
 		secretID = source.ID
 	}
-	secretKey := canonical([]string{secretID, func() string {
-		if lease.ID != "" {
-			return lease.ID
-		}
-		return "daemon"
-	}()})
-	saved := s.workspace.Secrets(secretKey)
 	secrets := map[string]string{}
-	for _, value := range definitions {
-		definition := object(value)
-		name := text(definition["key"])
-		if definition["cache"] != false {
-			if value, ok := saved[name]; ok {
-				secrets[name] = value
-			}
-		}
-	}
-	unresolved := []any{}
-	for _, value := range definitions {
-		definition := object(value)
-		name := text(definition["key"])
-		if definition["cache"] == false {
-			delete(secrets, name)
-		}
-		if secrets[name] == "" {
-			unresolved = append(unresolved, definition)
-		}
-	}
-	if len(unresolved) > 0 {
-		data, err := s.browsers.Execute(ctx, Object{"name": "browser.secrets", "input": Object{"definitions": unresolved}}, lease, "")
+	var credentialMu sync.Mutex
+	var sensitive []string
+	defer func() {
+		credentialMu.Lock()
+		defer credentialMu.Unlock()
+		resultErr = redactCredentialError(resultErr, sensitive)
+	}()
+	if len(definitions) > 0 {
+		data, err := s.browsers.Execute(ctx, Object{"name": "browser.secrets", "input": Object{"scope": secretID, "definitions": definitions}}, lease, "")
 		if err != nil {
 			return Load{}, err
 		}
-		var resolved map[string]string
-		if err := json.Unmarshal(data, &resolved); err != nil {
+		if err := json.Unmarshal(data, &secrets); err != nil {
 			return Load{}, err
 		}
-		for key, value := range resolved {
-			secrets[key] = value
+		for _, value := range secrets {
+			sensitive = append(sensitive, value)
 		}
 	}
 	for _, value := range definitions {
@@ -175,64 +155,44 @@ func (s *Server) executeFeed(ctx context.Context, source *Source, key string, pa
 			return Load{}, &Error{Code: "FEED_LOGIN_REQUIRED", Message: "Sign in to the source website", LoginURL: text(definition["origin"])}
 		}
 	}
-	updateSecrets := func(updates Object) error {
-		accepted := map[string]string{}
-		for _, value := range definitions {
-			definition := object(value)
-			name := text(definition["key"])
-			if definition["cache"] != false {
-				if value, ok := updates[name].(string); ok {
-					accepted[name] = value
-				}
-			}
-		}
-		if len(accepted) == 0 || s.Config.Readonly {
-			return nil
-		}
-		if lease.Used.Load() {
-			if err := s.browsers.Assert(lease); err != nil {
-				return err
-			}
-		}
-		_, err := s.workspace.Mutate(func(state *workspaceFile) (any, error) {
-			if lease.Used.Load() {
-				if err := s.browsers.Assert(lease); err != nil {
-					return nil, err
-				}
-			}
-			saved := state.Secrets[secretKey]
-			if saved == nil {
-				saved = map[string]string{}
-			}
-			for key, value := range accepted {
-				saved[key] = value
-			}
-			state.Secrets[secretKey] = saved
-			return nil, nil
-		})
-		return err
-	}
-	if len(definitions) > 0 {
-		initial := Object{}
-		for key, value := range secrets {
-			initial[key] = value
-		}
-		if err := updateSecrets(initial); err != nil {
-			return Load{}, err
-		}
-	}
 	network := sourceTransport{hosts: stringArray(object(feed["capabilities"])["network"]), base: s.scriptClient.Transport}
 	host := s.scriptHost()
 	host.Call = func(ctx context.Context, method string, input json.RawMessage) (any, error) {
-		params := Object{}
-		if err := json.Unmarshal(input, &params); err != nil {
+		if method != "source.secrets" {
+			return s.scriptCall(ctx, method, input)
+		}
+		var changes struct {
+			Updates Object   `json:"updates"`
+			Values  []string `json:"values"`
+		}
+		if err := json.Unmarshal(input, &changes); err != nil {
 			return nil, err
 		}
-		if method == "source.secrets" {
-			return nil, updateSecrets(params)
+		credentialMu.Lock()
+		sensitive = append(sensitive, changes.Values...)
+		for _, value := range changes.Updates {
+			if value, ok := value.(string); ok {
+				sensitive = append(sensitive, value)
+			}
 		}
-		return s.scriptCall(ctx, method, input)
+		credentialMu.Unlock()
+		accepted := Object{}
+		for _, value := range definitions {
+			definition := object(value)
+			key := text(definition["key"])
+			if definition["cache"] != false {
+				if value, ok := changes.Updates[key].(string); ok {
+					accepted[key] = value
+				}
+			}
+		}
+		if len(accepted) == 0 {
+			return nil, nil
+		}
+		_, err := s.browsers.Execute(ctx, Object{"name": "browser.secrets", "input": Object{"scope": secretID, "definitions": definitions, "updates": accepted}}, lease, "")
+		return nil, scriptHostError(err)
 	}
+
 	host.SDK = func(ctx context.Context, request Object, yield func(any) error) error {
 		if text(request["method"]) == "actions.execute" && (request["name"] == "browser.readPage" || request["name"] == "browser.openLogin") {
 			if err := network.checkURL(text(object(request["input"])["url"])); err != nil {

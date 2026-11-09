@@ -31,6 +31,10 @@ export interface PersistedSettings {
     feedIcon: FeedIconSettings
   }
   shortcuts: ShortcutSettings
+  desktop: {
+    zoom: number
+    readerSites: Record<string, boolean>
+  }
   version: typeof PERSISTED_SETTINGS_VERSION
 }
 
@@ -54,6 +58,7 @@ export function createDefaultPersistedSettings(): PersistedSettings {
       feedIcon: { ...DEFAULT_FEED_ICON_SETTINGS },
     },
     shortcuts: { ...DEFAULT_SHORTCUT_SETTINGS },
+    desktop: { zoom: 1, readerSites: {} },
     version: PERSISTED_SETTINGS_VERSION,
   }
 }

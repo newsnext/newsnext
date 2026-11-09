@@ -291,7 +291,8 @@ type State struct {
 }
 type workspaceFile struct {
 	State
-	Secrets map[string]map[string]string `json:"secrets"`
+	Web     webConfig        `json:"web"`
+	Browser browserSelection `json:"browser"`
 }
 type Event struct {
 	Name    string `json:"name"`

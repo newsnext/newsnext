@@ -14,6 +14,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/gofrs/flock"
 )
 
 // The fake App is a separate process speaking the real framing protocol; no GUI runs.
@@ -21,6 +23,18 @@ func TestMain(m *testing.M) {
 	if os.Getenv("NEWSNEXT_TEST_APP") == "1" {
 		root := os.Getenv("NEWSNEXT_CONFIG_DIR")
 		endpoint := os.Getenv("NEWSNEXT_DESKTOP_ENDPOINT")
+		directory := filepath.Join(root, "runtime")
+		if err := os.MkdirAll(directory, 0700); err != nil {
+			os.Exit(2)
+		}
+		lock := flock.New(filepath.Join(directory, "shell.lock"))
+		locked, err := lock.TryLock()
+		if err != nil {
+			os.Exit(2)
+		}
+		if !locked {
+			os.Exit(0)
+		}
 		marker, err := os.OpenFile(filepath.Join(root, "launched"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if err != nil {
 			os.Exit(2)
@@ -155,6 +169,10 @@ func TestConcurrentDesktopLaunch(t *testing.T) {
 	marker, err := os.ReadFile(filepath.Join(root, "launched"))
 	if err != nil || string(marker) != fmt.Sprint(status.PID) {
 		t.Fatal("launch ownership did not match", err)
+	}
+	files, err := os.ReadDir(filepath.Join(root, "runtime"))
+	if err != nil || len(files) != 1 || files[0].Name() != "shell.lock" {
+		t.Fatal("startup created auxiliary runtime files", err)
 	}
 	for _, command := range []string{"start", "restart", "install-native-host", "stop", "stop"} {
 		argv := []string{command}

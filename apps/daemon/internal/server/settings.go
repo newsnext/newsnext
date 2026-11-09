@@ -89,7 +89,7 @@ func validShortcut(value string) bool {
 func applySettings(data ApplicationData, current, patch Object) (Object, error) {
 	settings := clone(current)
 	for category, values := range patch {
-		if category != "appearance" && category != "general" && category != "shortcuts" {
+		if category != "appearance" && category != "general" && category != "shortcuts" && category != "desktop" {
 			return nil, invalid("Unknown settings category")
 		}
 		changes, ok := values.(map[string]any)
@@ -153,6 +153,18 @@ func applySettings(data ApplicationData, current, patch Object) (Object, error) 
 					valid = true
 				} else if chord, ok := value.(string); ok {
 					valid = validShortcut(chord)
+				}
+			case "desktop.zoom":
+				v, ok := value.(float64)
+				valid = ok && v >= .5 && v <= 2
+			case "desktop.readerSites":
+				sites, ok := value.(map[string]any)
+				valid = ok && len(sites) <= 10000
+				for site, enabled := range sites {
+					_, ok := enabled.(bool)
+					if !ok || site == "" || len(site) > 253 || strings.ContainsAny(site, "/?#@ \t\r\n") {
+						valid = false
+					}
 				}
 			}
 			if !valid {

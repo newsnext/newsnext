@@ -104,7 +104,7 @@ func TestBundledNativeDefaults(t *testing.T) {
 		}
 		config, err := nativeApplication(resources)
 		expected := filepath.Join(home, ".config", contracts.Identity(production).ConfigDirectory)
-		if err != nil || config.Root != expected || config.Database != filepath.Join(expected, "newsnext.history.db") || config.Production != production {
+		if err != nil || config.Root != expected || config.Database != filepath.Join(expected, "data", "newsnext.history.db") || config.Production != production {
 			t.Fatalf("native entry did not use its App identity: %+v %v", config, err)
 		}
 		args, err := parseArguments([]string{"install-native-host", "chrome", "--production=" + fmt.Sprint(production)})

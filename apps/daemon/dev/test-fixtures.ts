@@ -72,7 +72,7 @@ export async function browser(endpoint: string, id: string, handler: (method: st
 }
 export async function fixture(fn: (context: { root: string, path: string, endpoint: string }) => Promise<void>, options: { readonly?: boolean } = {}) {
   const root = await mkdtemp(join(tmpdir(), "newsnext-native-"))
-  const path = join(root, "newsnext.history.db")
+  const path = join(root, "data", "newsnext.history.db")
   const name = `newsnext-native-${randomUUID()}`
   const endpoint = endpointPath(name)
   const config: Config = configFor(path, endpoint, { root, create: true })

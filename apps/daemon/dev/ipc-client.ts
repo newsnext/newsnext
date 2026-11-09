@@ -39,6 +39,6 @@ export function scopedIpcName(database: string, root: string, production = false
   const name = defaultIpcName(production)
   const standardRoot = defaultConfigRoot(production)
   const identity = [canonicalPath(database), canonicalPath(root)]
-  if (identity[0] === canonicalPath(join(standardRoot, "newsnext.history.db")) && identity[1] === canonicalPath(standardRoot)) return name
+  if (identity[0] === canonicalPath(join(standardRoot, "data", "newsnext.history.db")) && identity[1] === canonicalPath(standardRoot)) return name
   return `${name}.${createHash("sha256").update(JSON.stringify(identity)).digest("hex").slice(0, 12)}`
 }
