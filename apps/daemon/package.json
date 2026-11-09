@@ -27,6 +27,7 @@
     "@newsnext/application": "workspace:*",
     "@newsnext/internal-contracts": "workspace:*",
     "@newsnext/sdk": "workspace:*",
+    "@newsnext/shared": "workspace:*",
     "@newsnext/source-engine": "workspace:*"
   },
   "devDependencies": {
