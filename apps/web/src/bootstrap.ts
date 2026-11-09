@@ -1,5 +1,9 @@
+import { syncBrowserTheme } from "./lib/appearance/browser-theme"
 import { BACKEND_STORAGE_KEY, daemonFetch, daemonSessionKey, setDaemonBackend, setDaemonDeepLinkScheme, setDaemonToken } from "./lib/daemon"
 import { connectDesktop, isDesktop, notifyDesktopRendered } from "./lib/desktop/index"
+import "./styles/index.css"
+
+syncBrowserTheme()
 
 async function authenticate(input: object): Promise<void> {
   const response = await daemonFetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal: AbortSignal.timeout(10000) })

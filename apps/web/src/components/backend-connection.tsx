@@ -7,7 +7,6 @@ import { BACKEND_STORAGE_KEY, normalizeBackend } from "@/lib/daemon"
 import { en } from "@/lib/i18n/resources/en"
 import { zhCN } from "@/lib/i18n/resources/zh-CN"
 import { zhTW } from "@/lib/i18n/resources/zh-TW"
-import "@/styles/index.css"
 
 type Connect = (address: string, token: string) => Promise<void>
 export function BackendConnection(props: {

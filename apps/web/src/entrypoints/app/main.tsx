@@ -7,7 +7,6 @@ import { subscribeToDesktopRoutes } from "@/lib/desktop/route-requests"
 import { renderPersistentSolidRoot } from "@/lib/solid-root"
 import { initializeDaemonState } from "@/store/daemon-state"
 import { routeTree } from "./routes"
-import "@/styles/index.css"
 
 const queryClient = new QueryClient()
 const browserHistory = isDesktop() ? createHashHistory() : createBrowserHistory()

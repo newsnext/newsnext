@@ -1,5 +1,6 @@
 import { isThemeColor } from "@newsnext/sdk/models"
 import { isDesktop, setDesktopAppearance } from "../desktop/index"
+import { syncBrowserTheme } from "./browser-theme"
 
 export const THEME_COLOR_KEY = "newsnext-theme-color"
 export const THEME_MODE_KEY = "newsnext-theme-mode"
@@ -18,6 +19,7 @@ export function handleThemeSwitch(color: string): void {
   if (localStorage.getItem(THEME_COLOR_KEY) !== color) {
     localStorage.setItem(THEME_COLOR_KEY, color)
   }
+  syncBrowserTheme()
 }
 const prefersDark = (): boolean => {
   return window.matchMedia?.("(prefers-color-scheme: dark)")?.matches ?? false
@@ -29,6 +31,7 @@ export function handleThemeModeSwitch(mode: ThemeMode): void {
   const isDark = mode === "dark" || (mode === "system" && prefersDark())
   root.classList.toggle("dark", isDark)
   root.style.colorScheme = isDark ? "dark" : "light"
+  syncBrowserTheme()
   if (isDesktop() && desktopAppearance !== mode) {
     desktopAppearance = mode
     void setDesktopAppearance(mode).catch((error) => {

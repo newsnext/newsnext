@@ -196,6 +196,11 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
   of `bg-background/70` so the gradient includes the base exactly once.
 - Blocking head script resolves light/dark/system + theme color before entry;
   mode + color classes on `<html>`, `html`/`body` on `var(--background)`.
+- Bootstrap loads global styles before connecting to the daemon and synchronizes
+  browser `theme-color` from `--browser-theme-color`, a 14.4% sRGB theme wash over
+  `--background`. Normalize it through an sRGB canvas to opaque `#RRGGBB` for
+  browser chrome parsers. Board theme, appearance preference and system appearance
+  changes update the same metadata.
 - App icon color is a shared Workspace appearance preference. Browser and desktop
   favicons use the same canonical brand SVG variant, updated from confirmed daemon
   snapshots before Solid mounts and through SSE. Keep one static red 96×96 PNG
