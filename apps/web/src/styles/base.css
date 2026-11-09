@@ -1,9 +1,5 @@
 @import "@newsnext/ui/styles/app.css";
 
-:root {
-  --browser-theme-color: color-mix(in srgb, var(--color-theme-400) 14.4%, var(--background));
-}
-
 @theme {
   --text-xs: calc(0.75rem * var(--app-font-scale, 1));
   --text-sm: calc(0.875rem * var(--app-font-scale, 1));

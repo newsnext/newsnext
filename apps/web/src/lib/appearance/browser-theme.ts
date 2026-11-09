@@ -4,7 +4,7 @@ export function syncBrowserTheme(): void {
   const meta = document.querySelector<HTMLMetaElement>("meta[name='theme-color']")
   if (!meta)
     return
-  const themeColor = getComputedStyle(document.documentElement).getPropertyValue("--browser-theme-color").trim()
+  const themeColor = getComputedStyle(document.body).getPropertyValue("--zenith-top-color").trim()
   if (!themeColor)
     return
   if (context === undefined) {

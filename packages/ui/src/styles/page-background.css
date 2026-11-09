@@ -2,10 +2,21 @@
 @utility zenith-* {
   --zenith-base: var(--background);
   --zenith-opacity: --modifier(integer, --default(100));
+  --zenith-center-y: -25;
+  --zenith-radius-y: 95;
+  --zenith-shoulder-position: 38;
+  --zenith-start: color-mix(in srgb, --value(--color-*) calc(var(--zenith-opacity) * 0.24%), var(--zenith-base));
+  --zenith-shoulder: color-mix(in srgb, --value(--color-*) calc(var(--zenith-opacity) * 0.14%), var(--zenith-base));
+  /* The visible top center is below the offscreen gradient origin. */
+  --zenith-top-color: color-mix(
+    in srgb,
+    var(--zenith-start) calc((1 + var(--zenith-center-y) / var(--zenith-radius-y) * 100 / var(--zenith-shoulder-position)) * 100%),
+    var(--zenith-shoulder)
+  );
   background-image: radial-gradient(
-    ellipse 120% 95% at 50% -25% in srgb,
-    color-mix(in srgb, --value(--color-*) calc(var(--zenith-opacity) * 0.24%), var(--zenith-base)) 0%,
-    color-mix(in srgb, --value(--color-*) calc(var(--zenith-opacity) * 0.14%), var(--zenith-base)) 38%,
+    ellipse 120% calc(var(--zenith-radius-y) * 1%) at 50% calc(var(--zenith-center-y) * 1%) in srgb,
+    var(--zenith-start) 0%,
+    var(--zenith-shoulder) calc(var(--zenith-shoulder-position) * 1%),
     color-mix(in srgb, --value(--color-*) calc(var(--zenith-opacity) * 0.05%), var(--zenith-base)) 64%,
     var(--zenith-base) 88%
   );
