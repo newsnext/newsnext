@@ -93,7 +93,7 @@ export function ZoomablePicture(props: {
       }}
       onLostPointerCapture={event => pointersRef.current.delete(event.pointerId)}
     >
-      <ProxiedImage src={props.src} alt={props.title} loading="eager" draggable={false} class="max-h-full max-w-full shrink-0 object-contain" style={{ transform: `translate(${transform().x}px, ${transform().y}px) scale(${transform().scale})` }} onLoad={() => update(constrainPicture(transformRef.current, geometry()))} />
+      <ProxiedImage src={props.src} alt={props.title} loading="eager" draggable="false" class="max-h-full max-w-full shrink-0 object-contain" style={{ transform: `translate(${transform().x}px, ${transform().y}px) scale(${transform().scale})` }} onLoad={() => update(constrainPicture(transformRef.current, geometry()))} />
     </div>
   )
 }
