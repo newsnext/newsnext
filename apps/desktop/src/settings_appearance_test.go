@@ -68,7 +68,7 @@ func TestSettingsTypographyFollowsApp(t *testing.T) {
 	s.snapshot.Settings.Appearance.FontSize = 16
 	for _, dark := range []bool{false, true} {
 		theme := a.settingsTheme(dark)
-		if theme.Font != "Arial" || theme.FontSize != 12 {
+		if theme.Font != "Arial" || theme.FontSize != 14 {
 			t.Fatalf("settings did not use shared typography: %q, %v", theme.Font, theme.FontSize)
 		}
 	}
@@ -83,7 +83,7 @@ func TestSettingsTypographyFollowsApp(t *testing.T) {
 	if !ok || after.H <= before.H {
 		t.Fatal("settings text did not grow after the shared font size changed")
 	}
-	if theme := a.settingsTheme(false); theme.FontSize != 18 || theme.Spacing != 4 {
+	if theme := a.settingsTheme(false); theme.FontSize != 21 || theme.Spacing != 4 {
 		t.Fatal("shared font size must scale text without scaling control spacing")
 	}
 	s.snapshot.Settings.Appearance.Font = "Georgia"
@@ -93,7 +93,7 @@ func TestSettingsTypographyFollowsApp(t *testing.T) {
 	}
 	s.snapshot.Settings.Appearance.Font = ""
 	s.snapshot.Settings.Appearance.FontSize = 12
-	if theme := a.settingsTheme(false); theme.Font != "" || theme.FontSize != 9 {
+	if theme := a.settingsTheme(false); theme.Font != "" || theme.FontSize != 10.5 {
 		t.Fatal("settings did not return to the system font and shared size")
 	}
 }

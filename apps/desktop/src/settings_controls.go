@@ -10,6 +10,10 @@ var settingsControlTransition = ui.Animation{Duration: 150 * time.Millisecond, E
 
 // The reflection follows the upper curve and fades before reaching the sides.
 func settingsGlassRim(p *ui.Painter, r ui.Rect, radius, alpha float32) {
+	if !p.Theme().Dark {
+		alpha = min(1, alpha*8)
+	}
+	reflection := ui.RGBA(255, 255, 255, alpha)
 	radius = max(0, min(radius, r.W/2, r.H/2)-.5)
 	left, right, top := r.X+.5, r.X+r.W-.5, r.Y+.5
 	var edge ui.Path
@@ -19,9 +23,17 @@ func settingsGlassRim(p *ui.Painter, r ui.Rect, radius, alpha float32) {
 		CubeTo(right-radius*.45, top, right, top+radius*.45, right, top+radius)
 	p.StrokePathGradient(&edge, .75, ui.LinearGradient{Angle: 90, Stops: []ui.GradientStop{
 		{Color: ui.Transparent, At: 0},
-		{Color: settingsInkForTheme(p.Theme(), alpha), At: .5},
+		{Color: reflection, At: .5},
 		{Color: ui.Transparent, At: 1},
 	}})
+}
+
+func settingsGlassSurface(p *ui.Painter, r ui.Rect, radius, alpha float32) {
+	if !p.Theme().Dark {
+		p.Shadow(r, radius, 0, r.H*.025, r.H*.1, 0, settingsInkForTheme(p.Theme(), .055))
+		p.Fill(r, ui.RGBA(255, 255, 255, .55), radius)
+	}
+	settingsGlassRim(p, r, radius, alpha)
 }
 
 func settingsControlFocus(p *ui.Painter, r ui.Rect, radius float32) {
@@ -41,10 +53,11 @@ func settingsButtonSurface(c *ui.Context, button ui.Element, filled bool) ui.Ele
 	}
 	background = button.AnimateColor("background", background, settingsControlTransition)
 	foreground = button.AnimateColor("foreground", foreground, settingsControlTransition)
-	return button.Background(background).TextColor(foreground).DrawOver(func(p *ui.Painter, r ui.Rect) {
+	return button.Background(background).TextColor(foreground).Draw(func(p *ui.Painter, r ui.Rect) {
 		if filled {
-			settingsGlassRim(p, r, r.H/2, .09)
+			settingsGlassSurface(p, r, r.H/2, .09)
 		}
+	}).DrawOver(func(p *ui.Painter, r ui.Rect) {
 		if button.FocusVisible() {
 			settingsControlFocus(p, r, r.H/2)
 		}
@@ -62,12 +75,14 @@ func settingsSliderSurface(slider ui.Element, fraction float32) {
 		thumb := ui.Rect{X: track.X + progress.W - 8, Y: r.Y + r.H/2 - 8, W: 16, H: 16}
 		base := p.Theme().Background
 		p.Fill(thumb, base, 8)
-		p.FillGradient(thumb, ui.LinearGradient{Angle: 145, Stops: []ui.GradientStop{
-			{Color: settingsInkForTheme(p.Theme(), .3), At: 0},
-			{Color: settingsInkForTheme(p.Theme(), .17), At: 1},
-		}}, 8)
-		p.Stroke(thumb, settingsInkForTheme(p.Theme(), .34), 8, 1)
-		settingsGlassRim(p, thumb, 8, .075)
+		if p.Theme().Dark {
+			p.FillGradient(thumb, ui.LinearGradient{Angle: 145, Stops: []ui.GradientStop{
+				{Color: settingsInkForTheme(p.Theme(), .3), At: 0},
+				{Color: settingsInkForTheme(p.Theme(), .17), At: 1},
+			}}, 8)
+			p.Stroke(thumb, settingsInkForTheme(p.Theme(), .34), 8, 1)
+		}
+		settingsGlassSurface(p, thumb, 8, .075)
 		if slider.FocusVisible() {
 			settingsControlFocus(p, r, r.H/2)
 		}
@@ -86,16 +101,18 @@ func settingsCheckbox(c *ui.Context, key string, value *bool) {
 		}
 		fill = check.AnimateColor("fill", fill, settingsControlTransition)
 		box.Background(fill).Draw(func(p *ui.Painter, r ui.Rect) {
-			settingsGlassRim(p, r, 5, .09)
 			if *value {
+				settingsGlassRim(p, r, 5, .09)
 				var mark ui.Path
 				mark.MoveTo(r.X+4, r.Y+8).LineTo(r.X+7, r.Y+11).LineTo(r.X+12, r.Y+5)
 				p.StrokePath(&mark, 1.5, p.Theme().AccentText)
+			} else {
+				settingsGlassSurface(p, r, 5, .09)
 			}
 			if check.FocusVisible() {
 				settingsControlFocus(p, r, 5)
 			}
 		})
-		ui.Text(c, settingsText(key)).FontSize(settingsTextSize(c, 11)).TextColor(settingsInk(c, .88))
+		ui.Text(c, settingsText(key)).FontSize(settingsTextSize(c, 13)).TextColor(settingsInk(c, .88))
 	})
 }

@@ -508,23 +508,28 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
   dimensions below describe the default scale. Main WebView zoom does not affect
   native settings or its window geometry.
 - Sidebar is 200px plus a 1px divider. Its titlebar is at least 48px. Navigation
-  uses 34px rows, 14px icons, 11px text, 10px corners and 3px gaps. Selected rows
+  uses 34px rows, 14px icons, 13px text, 10px corners and 3px gaps. Selected rows
   use a 10% accent wash. Keep vertical tab keyboard navigation and accessible
-  labels. The detail header is 64px with an 18px/600 text-only title aligned to
+  labels. The detail header is 64px with a 20px/600 text-only title aligned to
   the content's left edge. Content insets are 8px top and 20px sides/bottom.
 - Use Foursmith's neutral backgrounds (#f5f7f8 light, #14171b dark),
   faint ink surfaces and capsule controls. The accent follows the selected App
   icon color immediately, including navigation, switches and focus highlights.
   Groups use a 2.5% ink fill and 14px corners, with no top rule or highlight. Rows
   have a 52px minimum and 10px/12px insets. Titles are
-  12px/500; descriptions and section headings are 10px. Segmented options are
+  14px/500; descriptions, buttons and section headings are 12px. Fields, picker
+  options and shortcut labels are 13px. Segmented options are
   24px high; language options are 26px high and at least 54px wide, expanding to
   fit their text. Switches have a 32×18px track and
   14px thumb. Shortcuts use 38px rows, 26px key buttons and 24px quiet resets.
 - Controls follow Player's glass treatment: filled capsule buttons and selected
   segments have a faint curved upper reflection that fades at the sides; quiet
-  resets have no reflection. Hover, press and selection colors transition over
-  150ms. Keep focus strokes inside the control. Fields use neutral capsule fills.
+  resets have no reflection. Light controls use a uniform translucent white
+  surface, a diffuse low-opacity shadow and a thin white upper reflection,
+  following the Header capsule's light glass. Preserve the accent beneath the
+  white surface and paint it before labels. Hover, press and selection colors
+  transition over 150ms. Keep focus strokes inside the control. Fields use neutral
+  capsule fills.
   Sliders use a 4.48px neutral track and a 16px glass thumb, with 8px horizontal
   padding so the thumb stays inside the hit area. Export checkboxes use compact
   16px accent checks and clickable labels.

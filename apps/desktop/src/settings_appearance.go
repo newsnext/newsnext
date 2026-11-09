@@ -43,7 +43,7 @@ func settingsFontSizeSlider(c *ui.Context, current int, change func(int)) {
 			label = settingsText("defaultFontSize")
 		}
 		slider.Value(label)
-		ui.Text(c, label).MinWidth(74).Shrink(0).FontSize(settingsTextSize(c, 10)).SingleLine().TextAlign(ui.End).TextColor(settingsInk(c, .7))
+		ui.Text(c, label).MinWidth(74).Shrink(0).FontSize(settingsTextSize(c, 12)).SingleLine().TextAlign(ui.End).TextColor(settingsInk(c, .7))
 	})
 }
 
@@ -63,7 +63,7 @@ func (s *nativeSettings) appearanceView(c *ui.Context) {
 				current = settingsText("systemFont")
 			}
 			fonts := append([]string{settingsText("systemFont")}, s.fonts...)
-			input := ui.Combobox(c, &current, fonts).Width(180).Height(26).Padding(0, 10).Radius(13).FontSize(settingsTextSize(c, 10)).Background(settingsInk(c, .045)).Border(0, ui.Transparent).Label(settingsText("font"))
+			input := ui.Combobox(c, &current, fonts).Width(180).Height(26).Padding(0, 10).Radius(13).FontSize(settingsTextSize(c, 12)).Background(settingsInk(c, .045)).Border(0, ui.Transparent).Label(settingsText("font"))
 			input.FocusRing(false).DrawOver(func(p *ui.Painter, r ui.Rect) {
 				if input.FocusWithin() {
 					settingsControlFocus(p, r, 13)
@@ -123,8 +123,8 @@ func (s *nativeSettings) appearanceView(c *ui.Context) {
 		})
 		if s.snapshot.Settings.General.FeedIcon.Source == "custom" {
 			ui.Column(c).FillWidth().Padding(0, 12, 12).Gap(6).Children(func() {
-				ui.Text(c, settingsText("urlTemplate")).FontSize(settingsTextSize(c, 11))
-				ui.Text(c, locales.NativeIconTemplateHint("{hostname}", "{origin}", "{url}")).FontSize(settingsTextSize(c, 10)).TextColor(settingsInk(c, .4)).Wrap().FillWidth()
+				ui.Text(c, settingsText("urlTemplate")).FontSize(settingsTextSize(c, 13))
+				ui.Text(c, locales.NativeIconTemplateHint("{hostname}", "{origin}", "{url}")).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .4)).Wrap().FillWidth()
 				field := settingsField(c, "urlTemplate", &s.template).FillWidth()
 				if field.Submitted() {
 					s.patch("general", "feedIcon", settingsObject{"template": strings.TrimSpace(s.template)})
@@ -141,10 +141,10 @@ func (s *nativeSettings) sourcesView(c *ui.Context) {
 	s.loadFeeds()
 	settingsField(c, "searchFeeds", &s.search).FillWidth().Placeholder(settingsText("searchFeeds"))
 	if s.feedsLoading {
-		ui.Text(c, settingsText("loadingFeeds")).FontSize(settingsTextSize(c, 11)).Padding(12)
+		ui.Text(c, settingsText("loadingFeeds")).FontSize(settingsTextSize(c, 13)).Padding(12)
 	}
 	if s.feedsError != "" {
-		ui.Text(c, s.feedsError).FontSize(settingsTextSize(c, 11)).TextColor(c.Theme().Danger).Wrap().FillWidth()
+		ui.Text(c, s.feedsError).FontSize(settingsTextSize(c, 13)).TextColor(c.Theme().Danger).Wrap().FillWidth()
 		if settingsAction(c, settingsText("retry")).Clicked() {
 			s.feedsError = ""
 			s.loadFeeds()
@@ -157,9 +157,9 @@ func (s *nativeSettings) sourcesView(c *ui.Context) {
 			matches = append(matches, feed)
 		}
 	}
-	ui.Text(c, fmt.Sprintf("%d / %d", len(matches), len(s.feeds))).FontSize(settingsTextSize(c, 10)).TextColor(settingsInk(c, .4)).Padding(10, 12, 6)
+	ui.Text(c, fmt.Sprintf("%d / %d", len(matches), len(s.feeds))).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .4)).Padding(10, 12, 6)
 	if len(matches) == 0 && s.feedsLoaded {
-		ui.Text(c, settingsText("noFeedsFound")).FontSize(settingsTextSize(c, 11)).Padding(12)
+		ui.Text(c, settingsText("noFeedsFound")).FontSize(settingsTextSize(c, 13)).Padding(12)
 	}
 	settingsGroup(c, func() {
 		for _, feed := range matches {
@@ -168,14 +168,14 @@ func (s *nativeSettings) sourcesView(c *ui.Context) {
 				if title == "" {
 					title = feed.Source.Title
 				}
-				ui.Text(c, title).FontSize(settingsTextSize(c, 12)).FontWeight(500).TextColor(settingsInk(c, .88)).FillWidth().Wrap()
+				ui.Text(c, title).FontSize(settingsTextSize(c, 14)).FontWeight(500).TextColor(settingsInk(c, .88)).FillWidth().Wrap()
 				if title != feed.Source.Title {
-					ui.Text(c, feed.Source.Title).FontSize(settingsTextSize(c, 10)).TextColor(settingsInk(c, .4))
+					ui.Text(c, feed.Source.Title).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .4))
 				}
 				if feed.Metadata.Description != "" {
-					ui.Text(c, feed.Metadata.Description).FontSize(settingsTextSize(c, 10)).TextColor(settingsInk(c, .4)).FillWidth().Wrap()
+					ui.Text(c, feed.Metadata.Description).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .4)).FillWidth().Wrap()
 				}
-				ui.Text(c, feed.ID).Font("monospace").FontSize(settingsTextSize(c, 10)).TextColor(settingsInk(c, .4)).FillWidth().Wrap()
+				ui.Text(c, feed.ID).Font("monospace").FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .4)).FillWidth().Wrap()
 			})
 		}
 	})
