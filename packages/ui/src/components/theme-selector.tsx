@@ -24,9 +24,8 @@ export function ThemeSelector(props: ThemeSelectorProps): JSX.Element {
       const item = container.querySelector<HTMLInputElement>(`input[value="${color}"]`)?.closest<HTMLElement>("[data-slot=radio-group-item]")
       if (!item || !marker || !container.isConnected)
         return
-      const box = container.getBoundingClientRect()
-      const itemBox = item.getBoundingClientRect()
-      const target = { left: `${itemBox.left - box.left + itemBox.width / 2 - 2}px`, top: `${itemBox.bottom - box.top}px`, backgroundColor: getComputedStyle(item).getPropertyValue("--color-theme-500") }
+      // Layout offsets stay stable through panel and hover scale animations.
+      const target = { left: `${item.offsetLeft + (item.offsetWidth - marker.offsetWidth) / 2}px`, top: `${item.offsetTop + item.offsetHeight}px`, backgroundColor: getComputedStyle(item).getPropertyValue("--color-theme-500") }
       if (JSON.stringify(target) === lastTarget)
         return
       lastTarget = JSON.stringify(target)
