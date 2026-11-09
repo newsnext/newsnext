@@ -15,10 +15,11 @@ import (
 
 func settingsText(key string) string { return locales.Catalog.Format(i18n.Locale(), key, nil) }
 func settingsInk(c *ui.Context, alpha float32) ui.Color {
-	if c.Theme().Dark {
-		return ui.RGBA(255, 255, 255, alpha)
-	}
-	return c.Theme().Text.Alpha(alpha)
+	return settingsInkForTheme(c.Theme(), alpha)
+}
+
+func settingsTextSize(c *ui.Context, size float32) float32 {
+	return c.Theme().Rem(size / 12)
 }
 
 var settingsIcons = func() []*ui.SVG {
@@ -46,7 +47,7 @@ func (s *nativeSettings) view(c *ui.Context) {
 			navigation := ui.TabsBase(c, &tab, len(settingsTabIDs))
 			navigation.List.FillWidth().Grow(1).MinHeight(0).FocusGroup(ui.Vertical).Label(settingsText("settingsTitle")).Children(func() {
 				ui.Column(c).Fill().Padding(2, 10, 16).Gap(3).Children(func() {
-					ui.Text(c, settingsText("settingsTitle")).FontSize(10).FontWeight(500).TextColor(settingsInk(c, .4)).Padding(10, 8, 8)
+					ui.Text(c, settingsText("settingsTitle")).FontSize(settingsTextSize(c, 10)).FontWeight(500).TextColor(settingsInk(c, .4)).Padding(10, 8, 8)
 					for i, id := range settingsTabIDs {
 						b := navigation.Tab(i).FillWidth().Height(34).Padding(0, 10).Radius(10).Border(0, ui.Transparent).Background(ui.Transparent).FocusRing(false).Label(settingsText(id))
 						fill, ink := settingsInk(c, 0), settingsInk(c, .58)
@@ -62,7 +63,7 @@ func (s *nativeSettings) view(c *ui.Context) {
 						b.Background(fill).TextColor(ink).Children(func() {
 							ui.Row(c).Fill().Gap(9).Children(func() {
 								ui.Icon(c, settingsIcons[i]).Size(14, 14).Shrink(0)
-								ui.Text(c, settingsText(id)).FontSize(11).FontWeight(500).SingleLine().Grow(1).MinWidth(0)
+								ui.Text(c, settingsText(id)).FontSize(settingsTextSize(c, 11)).FontWeight(500).SingleLine().Grow(1).MinWidth(0)
 							})
 						})
 					}
@@ -73,11 +74,11 @@ func (s *nativeSettings) view(c *ui.Context) {
 		ui.Column(c.Key("settings-detail")).Grow(1).MinWidth(0).FillHeight().Children(func() {
 			ui.Row(c).FillWidth().Height(max(64, c.TitleBar().Height)).Padding(0, max(20, c.TitleBar().Right+8), 0, 20).Gap(12).DragWindow().Children(func() {
 				ui.Box(c).Size(32, 32).Radius(10).Background(settingsInk(c, .045)).Center().Children(func() { ui.Icon(c, settingsIcons[tab]).Size(17, 17).TextColor(theme.Accent.Alpha(.8)) })
-				ui.Text(c, settingsText(settingsTabIDs[tab])).FontSize(18).FontWeight(600).TextColor(settingsInk(c, .9)).Grow(1).SingleLine()
+				ui.Text(c, settingsText(settingsTabIDs[tab])).FontSize(settingsTextSize(c, 18)).FontWeight(600).TextColor(settingsInk(c, .9)).Grow(1).SingleLine()
 			})
 			ui.Scroll(c.Key(settingsTabIDs[tab])).FillWidth().Grow(1).MinHeight(0).Padding(8, 20, 20).TrackScroll(&s.scroll[tab]).Children(func() {
 				if s.error != "" {
-					ui.Text(c, s.error).FillWidth().Wrap().FontSize(11).TextColor(theme.Danger).Padding(0, 0, 10).Role(ui.RoleStatus)
+					ui.Text(c, s.error).FillWidth().Wrap().FontSize(settingsTextSize(c, 11)).TextColor(theme.Danger).Padding(0, 0, 10).Role(ui.RoleStatus)
 					if settingsAction(c, settingsText("retry")).Disabled(s.busy).Clicked() {
 						if s.app.backendState == "failed" {
 							s.app.startBackend()
@@ -87,7 +88,7 @@ func (s *nativeSettings) view(c *ui.Context) {
 					}
 				}
 				if !s.loaded {
-					ui.Text(c, settingsText("loadingSettings")).FontSize(11).TextColor(settingsInk(c, .4))
+					ui.Text(c, settingsText("loadingSettings")).FontSize(settingsTextSize(c, 11)).TextColor(settingsInk(c, .4))
 					return
 				}
 				ui.Column(c).FillWidth().Disabled(s.busy || s.rpc.backend == "").Children(func() {
@@ -105,7 +106,7 @@ func (s *nativeSettings) view(c *ui.Context) {
 					}
 				})
 				if s.notice != "" {
-					ui.Text(c, s.notice).FillWidth().Wrap().FontSize(10).TextColor(settingsInk(c, .5)).Padding(10, 12, 0).Role(ui.RoleStatus)
+					ui.Text(c, s.notice).FillWidth().Wrap().FontSize(settingsTextSize(c, 10)).TextColor(settingsInk(c, .5)).Padding(10, 12, 0).Role(ui.RoleStatus)
 				}
 			})
 		})
@@ -132,7 +133,7 @@ func settingsInkForTheme(t *ui.Theme, alpha float32) ui.Color {
 	return t.Text.Alpha(alpha)
 }
 func settingsHeading(c *ui.Context, key string) {
-	ui.Text(c, settingsText(key)).FontSize(10).FontWeight(500).TextColor(settingsInk(c, .4)).Padding(14, 10, 6)
+	ui.Text(c, settingsText(key)).FontSize(settingsTextSize(c, 10)).FontWeight(500).TextColor(settingsInk(c, .4)).Padding(14, 10, 6)
 }
 func settingsGroup(c *ui.Context, body func()) {
 	ui.Column(c).FillWidth().Radius(14).Background(settingsInk(c, .025)).Children(body)
@@ -140,16 +141,16 @@ func settingsGroup(c *ui.Context, body func()) {
 func settingsRow(c *ui.Context, key, description string, control func()) {
 	ui.Row(c.Key(key)).FillWidth().MinHeight(52).Padding(10, 12).Gap(10).Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, settingsText(key)).FontSize(12).FontWeight(500).TextColor(settingsInk(c, .88))
+			ui.Text(c, settingsText(key)).FontSize(settingsTextSize(c, 12)).FontWeight(500).TextColor(settingsInk(c, .88))
 			if description != "" {
-				ui.Text(c, settingsText(description)).FontSize(10).TextColor(settingsInk(c, .4)).FillWidth().Wrap()
+				ui.Text(c, settingsText(description)).FontSize(settingsTextSize(c, 10)).TextColor(settingsInk(c, .4)).FillWidth().Wrap()
 			}
 		})
 		control()
 	})
 }
 func settingsAction(c *ui.Context, label string) ui.Element {
-	b := ui.Button(c, label).Height(26).Padding(0, 10).FontSize(10).FontWeight(500).Radius(13).Border(0, ui.Transparent).FocusRing(false)
+	b := ui.Button(c, label).Height(26).Padding(0, 10).FontSize(settingsTextSize(c, 10)).FontWeight(500).Radius(13).Border(0, ui.Transparent).FocusRing(false)
 	fill := settingsInk(c, .045)
 	if b.Hovered() || b.FocusVisible() {
 		fill = settingsInk(c, .085)
@@ -166,9 +167,9 @@ func settingsAction(c *ui.Context, label string) ui.Element {
 func settingsSegments(c *ui.Context, key string, values, labels []string, selected string, change func(string)) {
 	ui.Row(c.Key(key)).Padding(3).Radius(15).Background(settingsInk(c, .035)).Children(func() {
 		for i, value := range values {
-			b := ui.Button(c.Key(value), labels[i]).Height(24).MinWidth(26).Padding(0, 8).FontSize(10).Radius(12).Border(0, ui.Transparent).Background(ui.Transparent).FocusRing(false).Role(ui.RoleRadio).Checked(value == selected).Label(labels[i])
+			b := ui.Button(c.Key(value), labels[i]).Height(24).MinWidth(26).Padding(0, 8).FontSize(settingsTextSize(c, 10)).Radius(12).Border(0, ui.Transparent).Background(ui.Transparent).FocusRing(false).Role(ui.RoleRadio).Checked(value == selected).Label(labels[i])
 			if key == "language" {
-				b.Height(26).Width(54).Padding(0, 2)
+				b.Height(26).MinWidth(54).Padding(0, 2)
 			}
 			if value == selected {
 				b.Background(c.Theme().Accent.Alpha(.14)).TextColor(c.Theme().Accent)
@@ -194,6 +195,7 @@ type settingsChoice struct {
 }
 
 func settingsPicker(c *ui.Context, key, current string, options []settingsChoice, change func(string)) {
+	theme := c.Theme()
 	selected := current
 	pick := ui.SelectBase(c.Key(key), &selected)
 	label := current
@@ -202,7 +204,14 @@ func settingsPicker(c *ui.Context, key, current string, options []settingsChoice
 			label = option.label
 		}
 	}
-	pick.Trigger.Width(180).Height(26).Padding(0, 10).Radius(13).Background(settingsInk(c, .045)).Border(0, ui.Transparent).Label(settingsText(key)).Children(func() { ui.Text(c, label+"  ⌄").FontSize(10).SingleLine().Grow(1).MinWidth(0) })
+	pick.Trigger.Width(180).Height(26).Padding(0, 10).Gap(6).Radius(13).Background(settingsInk(c, .045)).Border(0, ui.Transparent).Label(settingsText(key)).Children(func() {
+		ui.Text(c, label).FontSize(settingsTextSize(c, 10)).SingleLine().Grow(1).MinWidth(0)
+		ui.Box(c).Size(theme.Space(2.5), theme.Space(2.5)).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) {
+			var path ui.Path
+			path.MoveTo(r.X+r.W*.1, r.Y+r.H*.3).LineTo(r.X+r.W*.5, r.Y+r.H*.7).LineTo(r.X+r.W*.9, r.Y+r.H*.3)
+			p.StrokePath(&path, 1.5, theme.TextMuted)
+		})
+	})
 	pick.Popup(func(panel ui.Element) {
 		panel.MaxHeight(260).Padding(4).Radius(12).Background(c.Theme().Background).Border(1, settingsInk(c, .08))
 		for _, option := range options {
@@ -211,9 +220,9 @@ func settingsPicker(c *ui.Context, key, current string, options []settingsChoice
 				item.Background(settingsInk(c, .065))
 			}
 			item.Children(func() {
-				ui.Text(c, option.label).FontSize(11).SingleLine().Grow(1).MinWidth(0)
+				ui.Text(c, option.label).FontSize(settingsTextSize(c, 11)).SingleLine().Grow(1).MinWidth(0)
 				if option.value == current {
-					ui.Text(c, "✓").FontSize(10).TextColor(c.Theme().Accent)
+					ui.Text(c, "✓").FontSize(settingsTextSize(c, 10)).TextColor(c.Theme().Accent)
 				}
 			})
 		}
@@ -247,7 +256,7 @@ func settingsToggle(c *ui.Context, key, description string, value bool, disabled
 	})
 }
 func settingsField(c *ui.Context, key string, value *string) ui.Element {
-	return ui.TextInput(c.Key(key), value).Height(28).Padding(4, 10).Radius(10).Background(settingsInk(c, .045)).Border(0, ui.Transparent).FontSize(11).Label(settingsText(key))
+	return ui.TextInput(c.Key(key), value).Height(28).Padding(4, 10).Radius(10).Background(settingsInk(c, .045)).Border(0, ui.Transparent).FontSize(settingsTextSize(c, 11)).Label(settingsText(key))
 }
 func (s *nativeSettings) generalView(c *ui.Context) {
 	p := s.snapshot.Settings
@@ -282,7 +291,9 @@ func (s *nativeSettings) generalView(c *ui.Context) {
 	s.shortcutsView(c)
 	settingsHeading(c, "updates")
 	settingsGroup(c, func() {
-		settingsRow(c, "appVersion", "", func() { ui.Text(c, "NewsNext "+mygo.App.Version()).FontSize(11).TextColor(settingsInk(c, .5)) })
+		settingsRow(c, "appVersion", "", func() {
+			ui.Text(c, "NewsNext "+mygo.App.Version()).FontSize(settingsTextSize(c, 11)).TextColor(settingsInk(c, .5))
+		})
 		if s.app.updatesAvailable {
 			settingsRow(c, "checkForUpdates", "", func() {
 				if settingsAction(c, settingsText("checkForUpdates")).Clicked() {
@@ -295,11 +306,11 @@ func (s *nativeSettings) generalView(c *ui.Context) {
 }
 func (s *nativeSettings) shortcutsView(c *ui.Context) {
 	settingsHeading(c, "keyboardShortcuts")
-	ui.Text(c, settingsText("keyboardShortcutsDescription")).FontSize(10).TextColor(settingsInk(c, .42)).FillWidth().Wrap().Padding(0, 12, 10)
+	ui.Text(c, settingsText("keyboardShortcutsDescription")).FontSize(settingsTextSize(c, 10)).TextColor(settingsInk(c, .42)).FillWidth().Wrap().Padding(0, 12, 10)
 	settingsGroup(c, func() {
 		for i, id := range []string{"search", "toggleNextLayer"} {
 			ui.Row(c.Key(id)).Height(38).FillWidth().Padding(0, 12).Gap(8).Children(func() {
-				ui.Text(c, settingsText(id)).FontSize(11).TextColor(settingsInk(c, .78)).Grow(1).MinWidth(0)
+				ui.Text(c, settingsText(id)).FontSize(settingsTextSize(c, 11)).TextColor(settingsInk(c, .78)).Grow(1).MinWidth(0)
 				value := s.snapshot.Settings.Shortcuts[id]
 				label := settingsText("notSet")
 				if value != nil {
@@ -437,7 +448,13 @@ func (a *desktopApp) settingsTheme(dark bool) *ui.Theme {
 	theme.Accent = ui.Hex(appIcon(a.selectedIconColor()).Hex)
 	theme.AccentText = ui.RGBA(255, 255, 255, 1)
 	theme.FontSize = 12
-	theme.Font = "Inter, system-ui"
+	if a.settings != nil {
+		appearance := a.settings.snapshot.Settings.Appearance
+		theme.Font = appearance.Font
+		if appearance.FontSize > 0 {
+			theme.FontSize *= float32(appearance.FontSize) / 16
+		}
+	}
 	theme.Radius = 12
 	theme.Spacing = 4
 	theme.Surface = settingsInkForTheme(theme, .05)

@@ -99,12 +99,12 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
   Keep browser status current while all windows are closed. Identify duplicate
   browser installations by a short ID; disconnected entries and read-only
   selection cannot be chosen. Confirm selection through daemon events.
-- Menus and the platform modifier + comma open the independent WebView
+- Menus and the platform modifier + comma open the independent native
   [Settings window](#settings) without revealing the main window. Updates use mygo's updater,
   follow the app language and default to manual checks. macOS tray uses a template
   icon; Windows/Linux use colored icons.
 - Native window controls and OS actions belong to the desktop shell; browser and
-  LAN clients share the Web UI. Only trusted main and settings pages receive native bindings;
+  LAN clients share the Web UI. Only the trusted main page receives native bindings;
   Insight documents remain sandboxed. Business calls use HTTP/SSE.
 
 ### Landing page
@@ -500,8 +500,11 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
   appearance/language settings configured in the App.
 - Follow Foursmith Player's native settings design throughout: a reusable 760×560
   content window, 720×420 minimum, saved geometry, hidden-inset native titlebar,
-  system window controls and independent per-tab scroll. Main WebView zoom and
-  content typography preferences do not resize native settings.
+  system window controls and independent per-tab scroll. Settings follow the App's
+  confirmed shared font family, with system-font fallback, and scale all text by
+  the shared font size relative to 16px. Keep the existing text hierarchy; the
+  dimensions below describe the default scale. Main WebView zoom does not affect
+  native settings or its window geometry.
 - Sidebar is 200px plus a 1px divider. Its titlebar is at least 48px. Navigation
   uses 34px rows, 14px icons, 11px text, 10px corners and 3px gaps. Selected rows
   use a 10% accent wash. Keep vertical tab keyboard navigation and accessible
@@ -513,12 +516,16 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
   Groups use a 2.5% ink fill and 14px corners, with no top rule or highlight. Rows
   have a 52px minimum and 10px/12px insets. Titles are
   12px/500; descriptions and section headings are 10px. Segmented options are
-  24px high, with 26px/54px language options. Switches have a 32×18px track and
+  24px high; language options are 26px high and at least 54px wide, expanding to
+  fit their text. Switches have a 32×18px track and
   14px thumb. Shortcuts use 38px rows, 26px key buttons and 24px quiet resets.
 - Categories remain General, Appearance, Sources, Connections and Data. General
   includes language, link opening, startup Board, shortcuts and updates.
   Appearance includes system/dark/light mode, installed font family, 12–24px
-  content font size, the canonical twelve app icons and Feed icon provider.
+  content font size using a slider with 1px steps and a current-value label
+  (16px marked as default), the canonical twelve app icons and Feed icon provider.
+  Keep the font-size draft local while dragging and save on release; keyboard
+  adjustments save immediately through the same confirmed settings flow.
   Sources lists searchable Feed metadata without executing collection.
 - Connections contains Web access, LAN access, password protection, validated port
   changes, live browser selection and CLI installation. Respect read-only and

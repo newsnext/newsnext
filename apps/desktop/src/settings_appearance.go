@@ -18,6 +18,34 @@ var settingsIconBitmaps = func() map[string]*ui.Bitmap {
 	return images
 }()
 
+type settingsFontSizeDraft struct {
+	value   float64
+	pressed bool
+}
+
+func settingsFontSizeSlider(c *ui.Context, current int, change func(int)) {
+	row := ui.Row(c.Key("font-size-slider")).Width(180).Height(26).Shrink(0).Gap(10).AlignItems(ui.Center)
+	draft := ui.Local(row, "draft", func() settingsFontSizeDraft { return settingsFontSizeDraft{} })
+	if !draft.pressed {
+		draft.value = float64(current)
+	}
+	row.Children(func() {
+		slider := ui.Slider(c, &draft.value, 12, 24).Step(1).Grow(1).MinWidth(0).Label(settingsText("fontSize"))
+		changed := slider.Changed()
+		pressed := slider.Pressed()
+		if (changed || draft.pressed) && !pressed && int(draft.value) != current {
+			change(int(draft.value))
+		}
+		draft.pressed = pressed
+		label := fmt.Sprintf("%dpx", int(draft.value))
+		if draft.value == 16 {
+			label = settingsText("defaultFontSize")
+		}
+		slider.Value(label)
+		ui.Text(c, label).MinWidth(74).Shrink(0).FontSize(settingsTextSize(c, 10)).SingleLine().TextAlign(ui.End).TextColor(settingsInk(c, .7))
+	})
+}
+
 func (s *nativeSettings) appearanceView(c *ui.Context) {
 	appearance := s.snapshot.Settings.Appearance
 	iconColor := appearance.IconColor
@@ -29,13 +57,12 @@ func (s *nativeSettings) appearanceView(c *ui.Context) {
 	settingsHeading(c, "typography")
 	settingsGroup(c, func() {
 		settingsRow(c, "font", "", func() {
-			font := appearance.Font
-			current := font
+			current := appearance.Font
 			if current == "" {
 				current = settingsText("systemFont")
 			}
 			fonts := append([]string{settingsText("systemFont")}, s.fonts...)
-			input := ui.Combobox(c, &current, fonts).Width(180).Height(26).Padding(0, 10).Radius(13).FontSize(10).Background(settingsInk(c, .045)).Border(0, ui.Transparent).Label(settingsText("font"))
+			input := ui.Combobox(c, &current, fonts).Width(180).Height(26).Padding(0, 10).Radius(13).FontSize(settingsTextSize(c, 10)).Background(settingsInk(c, .045)).Border(0, ui.Transparent).Label(settingsText("font"))
 			if input.Changed() {
 				if current == settingsText("systemFont") {
 					current = ""
@@ -44,15 +71,7 @@ func (s *nativeSettings) appearanceView(c *ui.Context) {
 			}
 		})
 		settingsRow(c, "fontSize", "", func() {
-			options := []settingsChoice{}
-			for i := 12; i <= 24; i++ {
-				label := fmt.Sprintf("%dpx", i)
-				if i == 16 {
-					label = settingsText("defaultFontSize")
-				}
-				options = append(options, settingsChoice{fmt.Sprint(i), label, false})
-			}
-			settingsPicker(c, "fontSize", fmt.Sprint(appearance.FontSize), options, func(v string) { var size int; fmt.Sscan(v, &size); s.patch("appearance", "fontSize", size) })
+			settingsFontSizeSlider(c, appearance.FontSize, func(size int) { s.patch("appearance", "fontSize", size) })
 		})
 	})
 	settingsHeading(c, "appIcon")
@@ -98,8 +117,8 @@ func (s *nativeSettings) appearanceView(c *ui.Context) {
 		})
 		if s.snapshot.Settings.General.FeedIcon.Source == "custom" {
 			ui.Column(c).FillWidth().Padding(0, 12, 12).Gap(6).Children(func() {
-				ui.Text(c, settingsText("urlTemplate")).FontSize(11)
-				ui.Text(c, locales.NativeIconTemplateHint("{hostname}", "{origin}", "{url}")).FontSize(10).TextColor(settingsInk(c, .4)).Wrap().FillWidth()
+				ui.Text(c, settingsText("urlTemplate")).FontSize(settingsTextSize(c, 11))
+				ui.Text(c, locales.NativeIconTemplateHint("{hostname}", "{origin}", "{url}")).FontSize(settingsTextSize(c, 10)).TextColor(settingsInk(c, .4)).Wrap().FillWidth()
 				field := settingsField(c, "urlTemplate", &s.template).FillWidth()
 				if field.Submitted() {
 					s.patch("general", "feedIcon", settingsObject{"template": strings.TrimSpace(s.template)})
@@ -116,10 +135,10 @@ func (s *nativeSettings) sourcesView(c *ui.Context) {
 	s.loadFeeds()
 	settingsField(c, "searchFeeds", &s.search).FillWidth().Placeholder(settingsText("searchFeeds"))
 	if s.feedsLoading {
-		ui.Text(c, settingsText("loadingFeeds")).FontSize(11).Padding(12)
+		ui.Text(c, settingsText("loadingFeeds")).FontSize(settingsTextSize(c, 11)).Padding(12)
 	}
 	if s.feedsError != "" {
-		ui.Text(c, s.feedsError).FontSize(11).TextColor(c.Theme().Danger).Wrap().FillWidth()
+		ui.Text(c, s.feedsError).FontSize(settingsTextSize(c, 11)).TextColor(c.Theme().Danger).Wrap().FillWidth()
 		if settingsAction(c, settingsText("retry")).Clicked() {
 			s.feedsError = ""
 			s.loadFeeds()
@@ -132,9 +151,9 @@ func (s *nativeSettings) sourcesView(c *ui.Context) {
 			matches = append(matches, feed)
 		}
 	}
-	ui.Text(c, fmt.Sprintf("%d / %d", len(matches), len(s.feeds))).FontSize(10).TextColor(settingsInk(c, .4)).Padding(10, 12, 6)
+	ui.Text(c, fmt.Sprintf("%d / %d", len(matches), len(s.feeds))).FontSize(settingsTextSize(c, 10)).TextColor(settingsInk(c, .4)).Padding(10, 12, 6)
 	if len(matches) == 0 && s.feedsLoaded {
-		ui.Text(c, settingsText("noFeedsFound")).FontSize(11).Padding(12)
+		ui.Text(c, settingsText("noFeedsFound")).FontSize(settingsTextSize(c, 11)).Padding(12)
 	}
 	settingsGroup(c, func() {
 		for _, feed := range matches {
@@ -143,14 +162,14 @@ func (s *nativeSettings) sourcesView(c *ui.Context) {
 				if title == "" {
 					title = feed.Source.Title
 				}
-				ui.Text(c, title).FontSize(12).FontWeight(500).TextColor(settingsInk(c, .88)).FillWidth().Wrap()
+				ui.Text(c, title).FontSize(settingsTextSize(c, 12)).FontWeight(500).TextColor(settingsInk(c, .88)).FillWidth().Wrap()
 				if title != feed.Source.Title {
-					ui.Text(c, feed.Source.Title).FontSize(10).TextColor(settingsInk(c, .4))
+					ui.Text(c, feed.Source.Title).FontSize(settingsTextSize(c, 10)).TextColor(settingsInk(c, .4))
 				}
 				if feed.Metadata.Description != "" {
-					ui.Text(c, feed.Metadata.Description).FontSize(10).TextColor(settingsInk(c, .4)).FillWidth().Wrap()
+					ui.Text(c, feed.Metadata.Description).FontSize(settingsTextSize(c, 10)).TextColor(settingsInk(c, .4)).FillWidth().Wrap()
 				}
-				ui.Text(c, feed.ID).Font("monospace").FontSize(10).TextColor(settingsInk(c, .4)).FillWidth().Wrap()
+				ui.Text(c, feed.ID).Font("monospace").FontSize(settingsTextSize(c, 10)).TextColor(settingsInk(c, .4)).FillWidth().Wrap()
 			})
 		}
 	})

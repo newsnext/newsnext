@@ -16,11 +16,11 @@ func (s *nativeSettings) dataView(c *ui.Context) {
 	settingsHeading(c, "importExport")
 	settingsGroup(c, func() {
 		ui.Column(c).FillWidth().Padding(12).Gap(10).Children(func() {
-			ui.Text(c, settingsText("importExportDescription")).FontSize(10).TextColor(settingsInk(c, .4)).Wrap().FillWidth()
-			ui.Checkbox(c, &s.exportSettings, settingsText("settings")).FontSize(11)
-			ui.Text(c, settingsText("settingsDataDescription")).FontSize(10).TextColor(settingsInk(c, .4)).Wrap().FillWidth()
-			ui.Checkbox(c, &s.exportBoards, settingsText("boards")).FontSize(11)
-			ui.Text(c, settingsText("boardsDataDescription")).FontSize(10).TextColor(settingsInk(c, .4)).Wrap().FillWidth()
+			ui.Text(c, settingsText("importExportDescription")).FontSize(settingsTextSize(c, 10)).TextColor(settingsInk(c, .4)).Wrap().FillWidth()
+			ui.Checkbox(c, &s.exportSettings, settingsText("settings")).FontSize(settingsTextSize(c, 11))
+			ui.Text(c, settingsText("settingsDataDescription")).FontSize(settingsTextSize(c, 10)).TextColor(settingsInk(c, .4)).Wrap().FillWidth()
+			ui.Checkbox(c, &s.exportBoards, settingsText("boards")).FontSize(settingsTextSize(c, 11))
+			ui.Text(c, settingsText("boardsDataDescription")).FontSize(settingsTextSize(c, 10)).TextColor(settingsInk(c, .4)).Wrap().FillWidth()
 			ui.Row(c).Gap(8).Children(func() {
 				if settingsAction(c, settingsText("exportSelected")).Disabled(!s.exportSettings && !s.exportBoards).Clicked() {
 					s.transfer(false)

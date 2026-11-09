@@ -49,9 +49,9 @@ func (s *nativeSettings) connectionsView(c *ui.Context) {
 						if web.HasPassword {
 							key = "webNewPassword"
 						}
-						ui.Text(c, settingsText(key)).FontSize(11)
+						ui.Text(c, settingsText(key)).FontSize(settingsTextSize(c, 11))
 						field := settingsField(c, "webPassword", &s.password).Password().FillWidth().Disabled(web.Readonly)
-						ui.Text(c, settingsText("webPasswordEnableDescription")).FontSize(10).TextColor(settingsInk(c, .4)).Wrap().FillWidth()
+						ui.Text(c, settingsText("webPasswordEnableDescription")).FontSize(settingsTextSize(c, 10)).TextColor(settingsInk(c, .4)).Wrap().FillWidth()
 						key = "webSetPassword"
 						if web.HasPassword {
 							key = "webChangePassword"
@@ -80,20 +80,20 @@ func (s *nativeSettings) connectionsView(c *ui.Context) {
 				}
 			})
 			if s.portStatus != "" {
-				ui.Text(c, settingsText(s.portStatus)).FontSize(10).TextColor(settingsInk(c, .5)).Padding(0, 12, 10)
+				ui.Text(c, settingsText(s.portStatus)).FontSize(settingsTextSize(c, 10)).TextColor(settingsInk(c, .5)).Padding(0, 12, 10)
 			}
 		})
 	})
 	if session != nil && session.webError != "" {
-		ui.Text(c, session.webError).FontSize(10).TextColor(c.Theme().Danger).Wrap().FillWidth().Padding(0, 12, 12)
+		ui.Text(c, session.webError).FontSize(settingsTextSize(c, 10)).TextColor(c.Theme().Danger).Wrap().FillWidth().Padding(0, 12, 12)
 	}
 	settingsHeading(c, "browsers")
 	settingsGroup(c, func() {
 		session := s.app.connections
 		if session == nil || !session.browserLoaded {
-			ui.Text(c, s.app.browserStatus()).FontSize(11).TextColor(settingsInk(c, .4)).FillWidth().Padding(12)
+			ui.Text(c, s.app.browserStatus()).FontSize(settingsTextSize(c, 11)).TextColor(settingsInk(c, .4)).FillWidth().Padding(12)
 		} else if len(session.browsers.Browsers) == 0 {
-			ui.Text(c, settingsText("noConnectedBrowsers")).FontSize(11).TextColor(settingsInk(c, .4)).FillWidth().Padding(12)
+			ui.Text(c, settingsText("noConnectedBrowsers")).FontSize(settingsTextSize(c, 11)).TextColor(settingsInk(c, .4)).FillWidth().Padding(12)
 		} else {
 			settingsRow(c, "usingBrowser", "", func() {
 				options := []settingsChoice{}
@@ -110,7 +110,7 @@ func (s *nativeSettings) connectionsView(c *ui.Context) {
 			})
 		}
 		if session != nil && session.browserError != "" {
-			ui.Text(c, session.browserError).FontSize(10).TextColor(c.Theme().Danger).Wrap().FillWidth().Padding(0, 12, 12)
+			ui.Text(c, session.browserError).FontSize(settingsTextSize(c, 10)).TextColor(c.Theme().Danger).Wrap().FillWidth().Padding(0, 12, 12)
 		}
 	})
 	ui.Box(c).FillWidth().Height(14)
@@ -125,17 +125,17 @@ func (s *nativeSettings) connectionsView(c *ui.Context) {
 			}
 		})
 		if s.app.settingsInstallPath != "" {
-			ui.Text(c, locales.Installed(s.app.settingsInstallPath)).FontSize(10).TextColor(settingsInk(c, .5)).Wrap().FillWidth().Padding(0, 12, 12)
+			ui.Text(c, locales.Installed(s.app.settingsInstallPath)).FontSize(settingsTextSize(c, 10)).TextColor(settingsInk(c, .5)).Wrap().FillWidth().Padding(0, 12, 12)
 		}
 		if s.app.settingsMessage != "" {
-			ui.Text(c, s.app.settingsMessage).FontSize(10).TextColor(c.Theme().Danger).Wrap().FillWidth().Padding(0, 12, 12)
+			ui.Text(c, s.app.settingsMessage).FontSize(settingsTextSize(c, 10)).TextColor(c.Theme().Danger).Wrap().FillWidth().Padding(0, 12, 12)
 		}
 	})
 }
 func (s *nativeSettings) address(c *ui.Context, address string) {
 	ui.Row(c.Key(address)).FillWidth().Padding(0, 12, 6).Children(func() {
 		b := ui.ButtonBase(c).Height(24).Padding(0).Background(ui.Transparent).TextColor(c.Theme().Accent).Label(settingsText("copyWebAddress") + ": " + address)
-		b.Children(func() { ui.Text(c, address).FontSize(10).SingleLine() })
+		b.Children(func() { ui.Text(c, address).FontSize(settingsTextSize(c, 10)).SingleLine() })
 		if b.Clicked() {
 			c.Services().WriteClipboard(address)
 			s.notice = settingsText("webAddressCopied")
