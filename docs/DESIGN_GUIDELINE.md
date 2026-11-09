@@ -91,7 +91,7 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
   in the browser. Keep
   the local link available when LAN access is off, and disable LAN controls while
   Web access is off. Keep password and port editing in native settings.
-  Settings and update checks; Quit. Keep version in About/tooltip.
+  Settings and About; Quit. Keep version and update controls in About.
   Status is Starting, Running, Restarting or Stopped; Restart Server stays visible
   but disabled during startup/restart. Backend failure preserves the tray and
   last error tooltip until recovery. Opening the app/header shows window and Dock;
@@ -510,8 +510,8 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
 - Sidebar is 200px plus a 1px divider. Its titlebar is at least 48px. Navigation
   uses 34px rows, 14px icons, 11px text, 10px corners and 3px gaps. Selected rows
   use a 10% accent wash. Keep vertical tab keyboard navigation and accessible
-  labels. The detail header is 64px with a 32px icon tile, 17px icon and 18px/600
-  title. Content insets are 8px top and 20px sides/bottom.
+  labels. The detail header is 64px with an 18px/600 text-only title aligned to
+  the content's left edge. Content insets are 8px top and 20px sides/bottom.
 - Use Foursmith's neutral backgrounds (#f5f7f8 light, #14171b dark),
   faint ink surfaces and capsule controls. The accent follows the selected App
   icon color immediately, including navigation, switches and focus highlights.
@@ -521,19 +521,33 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
   24px high; language options are 26px high and at least 54px wide, expanding to
   fit their text. Switches have a 32×18px track and
   14px thumb. Shortcuts use 38px rows, 26px key buttons and 24px quiet resets.
-- Categories remain General, Appearance, Sources, Connections and Data. General
-  includes language, link opening, startup Board, shortcuts and updates.
+- Controls follow Player's glass treatment: filled capsule buttons and selected
+  segments have a faint curved upper reflection that fades at the sides; quiet
+  resets have no reflection. Hover, press and selection colors transition over
+  150ms. Keep focus strokes inside the control. Fields use neutral capsule fills.
+  Sliders use a 4.48px neutral track and a 16px glass thumb, with 8px horizontal
+  padding so the thumb stays inside the hit area. Export checkboxes use compact
+  16px accent checks and clickable labels.
+- Categories are General, Appearance, Sources, Connections, Data and About. General
+  includes language, link opening, startup Board and shortcuts.
   Appearance includes system/dark/light mode, installed font family, 12–24px
   content font size using a slider with 1px steps and a current-value label
   (16px marked as default), the canonical twelve app icons and Feed icon provider.
   Keep the font-size draft local while dragging and save on release; keyboard
   adjustments save immediately through the same confirmed settings flow.
   Sources lists searchable Feed metadata without executing collection.
+- About follows Player's compact identity card: the current app icon, product
+  name, tagline, runtime version badge, author and license information, followed
+  by website/support links and available update controls. The App menu's About
+  entry, tray About entry and `/settings/about` open this same native tab. Version
+  information and update controls appear only here. About remains readable
+  while shared settings load or a daemon request is pending.
 - Connections contains Web access, LAN access, password protection, validated port
   changes, live browser selection and CLI installation. Respect read-only and
   environment-owned host/port settings. Enable password protection only after a
   valid password is submitted. Never echo saved passwords. Copy addresses directly
-  with inline feedback. Debounce port checks; only an available current candidate
+  with inline feedback beside that address for two seconds; copying again resets
+  the duration. Debounce port checks; only an available current candidate
   can be applied, while the daemon bind remains authoritative.
 - Data uses native open/save dialogs and portable export version 10. Settings and
   Boards are independently selectable. Validate imports completely in the daemon;

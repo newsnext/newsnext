@@ -1,5 +1,5 @@
+import type { SettingsTabId } from "@newsnext/application/settings/persisted-settings"
 import type { StaticMessageKey } from "@/lib/i18n"
-import type { SettingsTabId } from "@/lib/settings"
 
 export const SETTINGS_TABS = [
   { id: "general", labelKey: "general" },
@@ -7,4 +7,5 @@ export const SETTINGS_TABS = [
   { id: "sources", labelKey: "sources" },
   { id: "connections", labelKey: "integration" },
   { id: "data", labelKey: "data" },
+  { id: "about", labelKey: "about" },
 ] as const satisfies ReadonlyArray<{ id: SettingsTabId, labelKey: StaticMessageKey }>

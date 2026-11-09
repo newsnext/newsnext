@@ -1,5 +1,0 @@
-export { openSettings } from "./navigation"
-export type { PersistedSettings, SettingsTabId } from "@newsnext/application/settings/persisted-settings"
-export { normalizePersistedDeviceState } from "@newsnext/application/settings/persisted-settings"
-export { DEFAULT_SHORTCUT_SETTINGS, SHORTCUT_DEFINITIONS } from "@newsnext/application/settings/shortcuts"
-export { isThemeColor } from "@newsnext/sdk/models"

@@ -3,7 +3,6 @@ package main
 import (
 	"net/url"
 	"runtime"
-	"slices"
 	"strings"
 
 	"github.com/egoist/mygo"
@@ -11,9 +10,24 @@ import (
 	"newsnext/desktop/src/locales"
 )
 
-var settingsTabIDs = []string{"general", "appearance", "sources", "connections", "data"}
+type settingsTab struct {
+	id   string
+	icon *ui.SVG
+}
 
-func validSettingsTab(id string) bool { return slices.Contains(settingsTabIDs, id) }
+func validSettingsTab(id string) bool {
+	for _, tab := range settingsTabs {
+		if tab.id == id {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *desktopApp) showAbout() {
+	a.settingsTab = "about"
+	a.showSettings()
+}
 
 // A settings-only link opens the native window without involving the main page.
 func settingsRoute(href string) (string, bool) {

@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 	"newsnext/desktop/src/locales"
@@ -22,34 +21,32 @@ func settingsTextSize(c *ui.Context, size float32) float32 {
 	return c.Theme().Rem(size / 12)
 }
 
-var settingsIcons = func() []*ui.SVG {
-	paths := []string{
-		`<path d="m9 3-.8 2.4-2.5.5-2 3.4 1.7 1.9-.1 2.8L3.7 16l2 3.4 2.5.5L9 22h4l.8-2.1 2.5-.5 2-3.4-1.6-2 .1-2.8 1.7-1.9-2-3.4-2.5-.5L13 3Z" transform="translate(1 -1)"/><circle cx="12" cy="11.5" r="3"/>`,
-		`<circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18Z" fill="currentColor"/>`,
-		`<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>`,
-		`<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/>`,
-		`<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 4 18 4 18 0V5M3 12c0 4 18 4 18 0"/>`,
-	}
-	result := make([]*ui.SVG, len(paths))
-	for i, path := range paths {
-		result[i] = ui.MustParseSVG([]byte(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">` + path + `</svg>`))
-	}
-	return result
-}()
+func settingsIcon(path string) *ui.SVG {
+	return ui.MustParseSVG([]byte(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">` + path + `</svg>`))
+}
+
+var settingsTabs = [...]settingsTab{
+	{id: "general", icon: settingsIcon(`<path d="m9 3-.8 2.4-2.5.5-2 3.4 1.7 1.9-.1 2.8L3.7 16l2 3.4 2.5.5L9 22h4l.8-2.1 2.5-.5 2-3.4-1.6-2 .1-2.8 1.7-1.9-2-3.4-2.5-.5L13 3Z" transform="translate(1 -1)"/><circle cx="12" cy="11.5" r="3"/>`)},
+	{id: "appearance", icon: settingsIcon(`<circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18Z" fill="currentColor"/>`)},
+	{id: "sources", icon: settingsIcon(`<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>`)},
+	{id: "connections", icon: settingsIcon(`<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/>`)},
+	{id: "data", icon: settingsIcon(`<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 4 18 4 18 0V5M3 12c0 4 18 4 18 0"/>`)},
+	{id: "about", icon: settingsIcon(`<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>`)},
+}
 
 func (s *nativeSettings) view(c *ui.Context) {
 	theme := s.app.settingsTheme(c.Theme().Dark)
 	c.SetTheme(theme)
-	tab := max(0, slices.Index(settingsTabIDs, s.app.settingsTab))
+	tab := max(0, slices.IndexFunc(settingsTabs[:], func(tab settingsTab) bool { return tab.id == s.app.settingsTab }))
 	ui.Row(c.Key("settings")).Fill().Background(theme.Background).Children(func() {
 		ui.Column(c.Key("settings-sidebar")).Width(200).Shrink(0).FillHeight().Background(settingsInk(c, .018)).Children(func() {
 			ui.Box(c).FillWidth().Height(max(48, c.TitleBar().Height)).DragWindow()
-			navigation := ui.TabsBase(c, &tab, len(settingsTabIDs))
+			navigation := ui.TabsBase(c, &tab, len(settingsTabs))
 			navigation.List.FillWidth().Grow(1).MinHeight(0).FocusGroup(ui.Vertical).Label(settingsText("settingsTitle")).Children(func() {
 				ui.Column(c).Fill().Padding(2, 10, 16).Gap(3).Children(func() {
 					ui.Text(c, settingsText("settingsTitle")).FontSize(settingsTextSize(c, 10)).FontWeight(500).TextColor(settingsInk(c, .4)).Padding(10, 8, 8)
-					for i, id := range settingsTabIDs {
-						b := navigation.Tab(i).FillWidth().Height(34).Padding(0, 10).Radius(10).Border(0, ui.Transparent).Background(ui.Transparent).FocusRing(false).Label(settingsText(id))
+					for i, entry := range settingsTabs {
+						b := navigation.Tab(i).FillWidth().Height(34).Padding(0, 10).Radius(10).Border(0, ui.Transparent).Background(ui.Transparent).FocusRing(false).Label(settingsText(entry.id))
 						fill, ink := settingsInk(c, 0), settingsInk(c, .58)
 						if i == tab {
 							fill, ink = theme.Accent.Alpha(.1), theme.Accent
@@ -60,10 +57,19 @@ func (s *nativeSettings) view(c *ui.Context) {
 								fill = theme.Accent.Alpha(.15)
 							}
 						}
-						b.Background(fill).TextColor(ink).Children(func() {
+						fill = b.AnimateColor("background", fill, settingsControlTransition)
+						ink = b.AnimateColor("foreground", ink, settingsControlTransition)
+						b.Background(fill).TextColor(ink).DrawOver(func(p *ui.Painter, r ui.Rect) {
+							if i == tab {
+								settingsGlassRim(p, r, 10, .075)
+							}
+							if b.FocusVisible() {
+								settingsControlFocus(p, r, 10)
+							}
+						}).Children(func() {
 							ui.Row(c).Fill().Gap(9).Children(func() {
-								ui.Icon(c, settingsIcons[i]).Size(14, 14).Shrink(0)
-								ui.Text(c, settingsText(id)).FontSize(settingsTextSize(c, 11)).FontWeight(500).SingleLine().Grow(1).MinWidth(0)
+								ui.Icon(c, entry.icon).Size(14, 14).Shrink(0)
+								ui.Text(c, settingsText(entry.id)).FontSize(settingsTextSize(c, 11)).FontWeight(500).SingleLine().Grow(1).MinWidth(0)
 							})
 						})
 					}
@@ -72,11 +78,14 @@ func (s *nativeSettings) view(c *ui.Context) {
 		})
 		ui.Box(c).Width(1).FillHeight().Background(settingsInk(c, .055))
 		ui.Column(c.Key("settings-detail")).Grow(1).MinWidth(0).FillHeight().Children(func() {
-			ui.Row(c).FillWidth().Height(max(64, c.TitleBar().Height)).Padding(0, max(20, c.TitleBar().Right+8), 0, 20).Gap(12).DragWindow().Children(func() {
-				ui.Box(c).Size(32, 32).Radius(10).Background(settingsInk(c, .045)).Center().Children(func() { ui.Icon(c, settingsIcons[tab]).Size(17, 17).TextColor(theme.Accent.Alpha(.8)) })
-				ui.Text(c, settingsText(settingsTabIDs[tab])).FontSize(settingsTextSize(c, 18)).FontWeight(600).TextColor(settingsInk(c, .9)).Grow(1).SingleLine()
+			ui.Row(c).FillWidth().Height(max(64, c.TitleBar().Height)).Padding(0, max(20, c.TitleBar().Right+8), 0, 20).DragWindow().Children(func() {
+				ui.Text(c, settingsText(settingsTabs[tab].id)).FontSize(settingsTextSize(c, 18)).FontWeight(600).TextColor(settingsInk(c, .9)).Grow(1).SingleLine()
 			})
-			ui.Scroll(c.Key(settingsTabIDs[tab])).FillWidth().Grow(1).MinHeight(0).Padding(8, 20, 20).TrackScroll(&s.scroll[tab]).Children(func() {
+			ui.Scroll(c.Key(settingsTabs[tab].id)).FillWidth().Grow(1).MinHeight(0).Padding(8, 20, 20).TrackScroll(&s.scroll[tab]).Children(func() {
+				if settingsTabs[tab].id == "about" {
+					s.aboutView(c)
+					return
+				}
 				if s.error != "" {
 					ui.Text(c, s.error).FillWidth().Wrap().FontSize(settingsTextSize(c, 11)).TextColor(theme.Danger).Padding(0, 0, 10).Role(ui.RoleStatus)
 					if settingsAction(c, settingsText("retry")).Disabled(s.busy).Clicked() {
@@ -92,30 +101,27 @@ func (s *nativeSettings) view(c *ui.Context) {
 					return
 				}
 				ui.Column(c).FillWidth().Disabled(s.busy || s.rpc.backend == "").Children(func() {
-					switch tab {
-					case 0:
+					switch settingsTabs[tab].id {
+					case "general":
 						s.generalView(c)
-					case 1:
+					case "appearance":
 						s.appearanceView(c)
-					case 2:
+					case "sources":
 						s.sourcesView(c)
-					case 3:
+					case "connections":
 						s.connectionsView(c)
-					case 4:
+					case "data":
 						s.dataView(c)
 					}
 				})
-				if s.notice != "" {
-					ui.Text(c, s.notice).FillWidth().Wrap().FontSize(settingsTextSize(c, 10)).TextColor(settingsInk(c, .5)).Padding(10, 12, 0).Role(ui.RoleStatus)
-				}
 			})
 		})
 	})
-	if s.app.settingsTab != settingsTabIDs[tab] {
-		s.app.settingsTab = settingsTabIDs[tab]
+	if s.app.settingsTab != settingsTabs[tab].id {
+		s.app.settingsTab = settingsTabs[tab].id
 		s.recording = ""
 	}
-	if tab != 0 {
+	if settingsTabs[tab].id != "general" {
 		s.recording = ""
 	}
 	if c.Shortcut(0, ui.KeyEscape) {
@@ -151,37 +157,35 @@ func settingsRow(c *ui.Context, key, description string, control func()) {
 }
 func settingsAction(c *ui.Context, label string) ui.Element {
 	b := ui.Button(c, label).Height(26).Padding(0, 10).FontSize(settingsTextSize(c, 10)).FontWeight(500).Radius(13).Border(0, ui.Transparent).FocusRing(false)
-	fill := settingsInk(c, .045)
-	if b.Hovered() || b.FocusVisible() {
-		fill = settingsInk(c, .085)
-	}
-	if b.Pressed() {
-		fill = settingsInk(c, .12)
-	}
-	b.Background(fill).TextColor(settingsInk(c, .8))
-	if b.FocusVisible() {
-		b.Border(1, c.Theme().Accent.Alpha(.6))
-	}
-	return b
+	return settingsButtonSurface(c, b, true)
 }
 func settingsSegments(c *ui.Context, key string, values, labels []string, selected string, change func(string)) {
-	ui.Row(c.Key(key)).Padding(3).Radius(15).Background(settingsInk(c, .035)).Children(func() {
+	ui.Row(c.Key(key)).Padding(3).Radius(15).Background(settingsInk(c, .035)).Role(ui.RoleRadioGroup).Children(func() {
 		for i, value := range values {
 			b := ui.Button(c.Key(value), labels[i]).Height(24).MinWidth(26).Padding(0, 8).FontSize(settingsTextSize(c, 10)).Radius(12).Border(0, ui.Transparent).Background(ui.Transparent).FocusRing(false).Role(ui.RoleRadio).Checked(value == selected).Label(labels[i])
 			if key == "language" {
 				b.Height(26).MinWidth(54).Padding(0, 2)
 			}
+			fill, ink := settingsInk(c, 0), settingsInk(c, .46)
 			if value == selected {
-				b.Background(c.Theme().Accent.Alpha(.14)).TextColor(c.Theme().Accent)
-			} else {
-				b.TextColor(settingsInk(c, .46))
-				if b.Hovered() {
-					b.Background(settingsInk(c, .06)).TextColor(settingsInk(c, .95))
+				fill, ink = c.Theme().Accent.Alpha(.14), c.Theme().Accent
+			}
+			if b.Hovered() || b.FocusVisible() {
+				if value != selected {
+					fill = settingsInk(c, .06)
 				}
+				ink = settingsInk(c, .95)
 			}
-			if b.FocusVisible() {
-				b.Border(1, c.Theme().Accent.Alpha(.6))
-			}
+			fill = b.AnimateColor("background", fill, settingsControlTransition)
+			ink = b.AnimateColor("foreground", ink, settingsControlTransition)
+			b.Background(fill).TextColor(ink).DrawOver(func(p *ui.Painter, r ui.Rect) {
+				if value == selected {
+					settingsGlassRim(p, r, r.H/2, .09)
+				}
+				if b.FocusVisible() {
+					settingsControlFocus(p, r, r.H/2)
+				}
+			})
 			if b.Clicked() && value != selected {
 				change(value)
 			}
@@ -204,12 +208,13 @@ func settingsPicker(c *ui.Context, key, current string, options []settingsChoice
 			label = option.label
 		}
 	}
-	pick.Trigger.Width(180).Height(26).Padding(0, 10).Gap(6).Radius(13).Background(settingsInk(c, .045)).Border(0, ui.Transparent).Label(settingsText(key)).Children(func() {
+	pick.Trigger.Width(180).Height(26).Padding(0, 10).Gap(6).Radius(13).Border(0, ui.Transparent).FocusRing(false).Label(settingsText(key))
+	settingsButtonSurface(c, pick.Trigger, true).Children(func() {
 		ui.Text(c, label).FontSize(settingsTextSize(c, 10)).SingleLine().Grow(1).MinWidth(0)
 		ui.Box(c).Size(theme.Space(2.5), theme.Space(2.5)).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) {
 			var path ui.Path
 			path.MoveTo(r.X+r.W*.1, r.Y+r.H*.3).LineTo(r.X+r.W*.5, r.Y+r.H*.7).LineTo(r.X+r.W*.9, r.Y+r.H*.3)
-			p.StrokePath(&path, 1.5, theme.TextMuted)
+			p.StrokePath(&path, 1.5, settingsInk(c, .46))
 		})
 	})
 	pick.Popup(func(panel ui.Element) {
@@ -240,6 +245,7 @@ func settingsToggle(c *ui.Context, key, description string, value bool, disabled
 			target = 1
 			fill = c.Theme().Accent.Alpha(.85)
 		}
+		fill = b.AnimateColor("fill", fill, settingsControlTransition)
 		x := b.Spring("checked", target, ui.SpringOptions{Duration: 280 * time.Millisecond, Bounce: .15})
 		b.Draw(func(p *ui.Painter, r ui.Rect) {
 			track := ui.Rect{X: r.X + (r.W-32)/2, Y: r.Y + (r.H-18)/2, W: 32, H: 18}
@@ -247,7 +253,7 @@ func settingsToggle(c *ui.Context, key, description string, value bool, disabled
 			p.Stroke(track, settingsInk(c, .1), 9, .75)
 			p.Fill(ui.Rect{X: track.X + 2 + 14*x, Y: track.Y + 2, W: 14, H: 14}, ui.RGBA(255, 255, 255, .96), 7)
 			if b.FocusVisible() {
-				p.Stroke(r, c.Theme().Accent.Alpha(.6), 14, 1)
+				settingsControlFocus(p, r, 14)
 			}
 		})
 		if b.Clicked() {
@@ -256,7 +262,12 @@ func settingsToggle(c *ui.Context, key, description string, value bool, disabled
 	})
 }
 func settingsField(c *ui.Context, key string, value *string) ui.Element {
-	return ui.TextInput(c.Key(key), value).Height(28).Padding(4, 10).Radius(10).Background(settingsInk(c, .045)).Border(0, ui.Transparent).FontSize(settingsTextSize(c, 11)).Label(settingsText(key))
+	field := ui.TextInputBase(c.Key(key), value).Height(28).Padding(4, 10).Radius(14).Background(settingsInk(c, .045)).Border(0, ui.Transparent).FontSize(settingsTextSize(c, 11)).TextColor(settingsInk(c, .8)).FocusRing(false).Label(settingsText(key))
+	return field.DrawOver(func(p *ui.Painter, r ui.Rect) {
+		if field.Focused() {
+			settingsControlFocus(p, r, 14)
+		}
+	})
 }
 func (s *nativeSettings) generalView(c *ui.Context) {
 	p := s.snapshot.Settings
@@ -289,20 +300,6 @@ func (s *nativeSettings) generalView(c *ui.Context) {
 		})
 	})
 	s.shortcutsView(c)
-	settingsHeading(c, "updates")
-	settingsGroup(c, func() {
-		settingsRow(c, "appVersion", "", func() {
-			ui.Text(c, "NewsNext "+mygo.App.Version()).FontSize(settingsTextSize(c, 11)).TextColor(settingsInk(c, .5))
-		})
-		if s.app.updatesAvailable {
-			settingsRow(c, "checkForUpdates", "", func() {
-				if settingsAction(c, settingsText("checkForUpdates")).Clicked() {
-					s.app.checkUpdates()
-				}
-			})
-			settingsToggle(c, "automaticChecks", "", s.app.updatesAutomatic, false, s.app.setAutomaticUpdateChecks)
-		}
-	})
 }
 func (s *nativeSettings) shortcutsView(c *ui.Context) {
 	settingsHeading(c, "keyboardShortcuts")
@@ -332,7 +329,8 @@ func (s *nativeSettings) shortcutsView(c *ui.Context) {
 					b.Focus()
 				}
 				defaults := []string{"Mod+K", "Space"}
-				if settingsAction(c, "↶").Size(24, 24).Background(ui.Transparent).Label(settingsText("resetShortcutLabel")).Disabled(value != nil && *value == defaults[i]).Clicked() {
+				reset := ui.Button(c, "↶").Size(24, 24).Padding(0).FontSize(settingsTextSize(c, 12)).Radius(12).Border(0, ui.Transparent).FocusRing(false).Label(settingsText("resetShortcutLabel"))
+				if settingsButtonSurface(c, reset, false).Disabled(value != nil && *value == defaults[i]).Clicked() {
 					s.patch("shortcuts", id, defaults[i])
 				}
 			})

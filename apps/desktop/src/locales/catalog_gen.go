@@ -126,6 +126,86 @@ func (msgs Messages) SettingsTitle() string {
 	return Catalog.Format(msgs.locale, "settingsTitle", nil)
 }
 
+// About says "About"
+// in the language the app shows.
+func About() string { return In(i18n.Locale()).About() }
+
+// About says "About"
+// in the language of msgs.
+func (msgs Messages) About() string {
+	return Catalog.Format(msgs.locale, "about", nil)
+}
+
+// AboutMenu says "About NewsNext"
+// in the language the app shows.
+func AboutMenu() string { return In(i18n.Locale()).AboutMenu() }
+
+// AboutMenu says "About NewsNext"
+// in the language of msgs.
+func (msgs Messages) AboutMenu() string {
+	return Catalog.Format(msgs.locale, "aboutMenu", nil)
+}
+
+// AppTagline says "Your personal dashboard"
+// in the language the app shows.
+func AppTagline() string { return In(i18n.Locale()).AppTagline() }
+
+// AppTagline says "Your personal dashboard"
+// in the language of msgs.
+func (msgs Messages) AppTagline() string {
+	return Catalog.Format(msgs.locale, "appTagline", nil)
+}
+
+// DevelopedBy says "By"
+// in the language the app shows.
+func DevelopedBy() string { return In(i18n.Locale()).DevelopedBy() }
+
+// DevelopedBy says "By"
+// in the language of msgs.
+func (msgs Messages) DevelopedBy() string {
+	return Catalog.Format(msgs.locale, "developedBy", nil)
+}
+
+// DevelopmentBuild says "Development build"
+// in the language the app shows.
+func DevelopmentBuild() string { return In(i18n.Locale()).DevelopmentBuild() }
+
+// DevelopmentBuild says "Development build"
+// in the language of msgs.
+func (msgs Messages) DevelopmentBuild() string {
+	return Catalog.Format(msgs.locale, "developmentBuild", nil)
+}
+
+// Website says "Website"
+// in the language the app shows.
+func Website() string { return In(i18n.Locale()).Website() }
+
+// Website says "Website"
+// in the language of msgs.
+func (msgs Messages) Website() string {
+	return Catalog.Format(msgs.locale, "website", nil)
+}
+
+// Support says "Support"
+// in the language the app shows.
+func Support() string { return In(i18n.Locale()).Support() }
+
+// Support says "Support"
+// in the language of msgs.
+func (msgs Messages) Support() string {
+	return Catalog.Format(msgs.locale, "support", nil)
+}
+
+// LicenseNotice says "Licensed under the Mozilla Public License 2.0."
+// in the language the app shows.
+func LicenseNotice() string { return In(i18n.Locale()).LicenseNotice() }
+
+// LicenseNotice says "Licensed under the Mozilla Public License 2.0."
+// in the language of msgs.
+func (msgs Messages) LicenseNotice() string {
+	return Catalog.Format(msgs.locale, "licenseNotice", nil)
+}
+
 // InstallCLIMenu says "Install Command Line Tool…"
 // in the language the app shows.
 func InstallCLIMenu() string { return In(i18n.Locale()).InstallCLIMenu() }
@@ -1180,16 +1260,6 @@ func (msgs Messages) RecordingShortcut() string {
 	return Catalog.Format(msgs.locale, "recordingShortcut", nil)
 }
 
-// ResetShortcut says "Reset {label} shortcut"
-// in the language the app shows.
-func ResetShortcut(label string) string { return In(i18n.Locale()).ResetShortcut(label) }
-
-// ResetShortcut says "Reset {label} shortcut"
-// in the language of msgs.
-func (msgs Messages) ResetShortcut(label string) string {
-	return Catalog.Format(msgs.locale, "resetShortcut", map[string]any{"label": label})
-}
-
 // ImportExport says "Import and export"
 // in the language the app shows.
 func ImportExport() string { return In(i18n.Locale()).ImportExport() }
@@ -1620,86 +1690,6 @@ func LanAccessDescription() string { return In(i18n.Locale()).LanAccessDescripti
 // in the language of msgs.
 func (msgs Messages) LanAccessDescription() string {
 	return Catalog.Format(msgs.locale, "lanAccessDescription", nil)
-}
-
-// Name says "Name"
-// in the language the app shows.
-func Name() string { return In(i18n.Locale()).Name() }
-
-// Name says "Name"
-// in the language of msgs.
-func (msgs Messages) Name() string {
-	return Catalog.Format(msgs.locale, "name", nil)
-}
-
-// Shortcuts says "Shortcuts"
-// in the language the app shows.
-func Shortcuts() string { return In(i18n.Locale()).Shortcuts() }
-
-// Shortcuts says "Shortcuts"
-// in the language of msgs.
-func (msgs Messages) Shortcuts() string {
-	return Catalog.Format(msgs.locale, "shortcuts", nil)
-}
-
-// Connected says "Connected"
-// in the language the app shows.
-func Connected() string { return In(i18n.Locale()).Connected() }
-
-// Connected says "Connected"
-// in the language of msgs.
-func (msgs Messages) Connected() string {
-	return Catalog.Format(msgs.locale, "connected", nil)
-}
-
-// Title says "Title"
-// in the language the app shows.
-func Title() string { return In(i18n.Locale()).Title() }
-
-// Title says "Title"
-// in the language of msgs.
-func (msgs Messages) Title() string {
-	return Catalog.Format(msgs.locale, "title", nil)
-}
-
-// Description says "Description"
-// in the language the app shows.
-func Description() string { return In(i18n.Locale()).Description() }
-
-// Description says "Description"
-// in the language of msgs.
-func (msgs Messages) Description() string {
-	return Catalog.Format(msgs.locale, "description", nil)
-}
-
-// Metadata says "Metadata"
-// in the language the app shows.
-func Metadata() string { return In(i18n.Locale()).Metadata() }
-
-// Metadata says "Metadata"
-// in the language of msgs.
-func (msgs Messages) Metadata() string {
-	return Catalog.Format(msgs.locale, "metadata", nil)
-}
-
-// Error says "Error"
-// in the language the app shows.
-func Error() string { return In(i18n.Locale()).Error() }
-
-// Error says "Error"
-// in the language of msgs.
-func (msgs Messages) Error() string {
-	return Catalog.Format(msgs.locale, "error", nil)
-}
-
-// None says "None"
-// in the language the app shows.
-func None() string { return In(i18n.Locale()).None() }
-
-// None says "None"
-// in the language of msgs.
-func (msgs Messages) None() string {
-	return Catalog.Format(msgs.locale, "none", nil)
 }
 
 // LanguageDescription says "Choose the app's display language."

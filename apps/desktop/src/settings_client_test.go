@@ -68,7 +68,7 @@ func TestNativeSettingsNavigationWithoutWebPage(t *testing.T) {
 	if !tester.HasText(settingsText("language")) {
 		t.Fatal("native general settings did not render")
 	}
-	for _, tab := range []struct{ id, content string }{{"appearance", "appIcon"}, {"sources", "searchFeeds"}, {"connections", "webAccessEnabled"}, {"data", "importExport"}, {"general", "language"}} {
+	for _, tab := range []struct{ id, content string }{{"appearance", "appIcon"}, {"sources", "searchFeeds"}, {"connections", "webAccessEnabled"}, {"data", "importExport"}, {"about", "appTagline"}, {"general", "language"}} {
 		if err := tester.Click(settingsText(tab.id)); err != nil {
 			t.Fatal(err)
 		}

@@ -168,7 +168,7 @@ func (a *desktopApp) makeTray() {
 }
 
 func (a *desktopApp) trayMenu() (*mygo.Menu, string) {
-	name, version := mygo.App.Name(), mygo.App.Version()
+	name := mygo.App.Name()
 	header := item(name, "", a.showWindow)
 	icon, err := mygo.NewMenuIcon(appIcon(a.selectedIconColor()).PNG, false)
 	header.Icon = icon
@@ -184,11 +184,11 @@ func (a *desktopApp) trayMenu() (*mygo.Menu, string) {
 		a.webAccessMenuItem(),
 		mygo.Separator(),
 		item(locales.SettingsMenu(), "CmdOrCtrl+,", a.showSettings),
-		item(locales.CheckForUpdates(), "", a.checkUpdates),
+		item(locales.AboutMenu(), "", a.showAbout),
 		mygo.Separator(),
 		item(locales.QuitMenu(), "CmdOrCtrl+Q", func() { a.quit(true) }),
 	}
-	tooltip := name + " " + version + "\n" + status.Label + "\n" + a.browserStatus()
+	tooltip := name + "\n" + status.Label + "\n" + a.browserStatus()
 	if a.backendError != "" {
 		tooltip += "\n" + a.backendError
 	}

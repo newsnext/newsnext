@@ -1,5 +1,5 @@
+import { normalizePersistedDeviceState } from "@newsnext/application/settings/persisted-settings"
 import { createStore, reconcile, snapshot } from "solid-js"
-import { normalizePersistedDeviceState } from "@/lib/settings"
 import { applicationState } from "./daemon-state"
 import { createLocalStorage } from "./local-storage"
 

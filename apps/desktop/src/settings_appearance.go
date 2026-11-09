@@ -30,13 +30,14 @@ func settingsFontSizeSlider(c *ui.Context, current int, change func(int)) {
 		draft.value = float64(current)
 	}
 	row.Children(func() {
-		slider := ui.Slider(c, &draft.value, 12, 24).Step(1).Grow(1).MinWidth(0).Label(settingsText("fontSize"))
+		slider := ui.SliderBase(c, &draft.value, 12, 24).Step(1).Grow(1).MinWidth(0).Height(24).Padding(0, 8).Label(settingsText("fontSize"))
 		changed := slider.Changed()
 		pressed := slider.Pressed()
 		if (changed || draft.pressed) && !pressed && int(draft.value) != current {
 			change(int(draft.value))
 		}
 		draft.pressed = pressed
+		settingsSliderSurface(slider, float32((draft.value-12)/12))
 		label := fmt.Sprintf("%dpx", int(draft.value))
 		if draft.value == 16 {
 			label = settingsText("defaultFontSize")
@@ -63,6 +64,11 @@ func (s *nativeSettings) appearanceView(c *ui.Context) {
 			}
 			fonts := append([]string{settingsText("systemFont")}, s.fonts...)
 			input := ui.Combobox(c, &current, fonts).Width(180).Height(26).Padding(0, 10).Radius(13).FontSize(settingsTextSize(c, 10)).Background(settingsInk(c, .045)).Border(0, ui.Transparent).Label(settingsText("font"))
+			input.FocusRing(false).DrawOver(func(p *ui.Painter, r ui.Rect) {
+				if input.FocusWithin() {
+					settingsControlFocus(p, r, 13)
+				}
+			})
 			if input.Changed() {
 				if current == settingsText("systemFont") {
 					current = ""

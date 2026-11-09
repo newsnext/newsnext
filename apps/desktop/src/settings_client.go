@@ -58,8 +58,8 @@ type nativeSettings struct {
 	rpc                                         nativeRPC
 	snapshot                                    settingsSnapshot
 	loaded, busy                                bool
-	error, notice                               string
-	scroll                                      [5]ui.ScrollState
+	error                                       string
+	scroll                                      [len(settingsTabs)]ui.ScrollState
 	fonts                                       []string
 	search, template, password, port, recording string
 	pendingPassword                             bool
@@ -195,7 +195,6 @@ func (s *nativeSettings) run(operation func(context.Context, nativeRPC) error, d
 	}
 	s.busy = true
 	s.error = ""
-	s.notice = ""
 	ctx, rpc := s.ctx, s.rpc
 	go func() {
 		err := operation(ctx, rpc)

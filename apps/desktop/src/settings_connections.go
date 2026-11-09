@@ -133,12 +133,17 @@ func (s *nativeSettings) connectionsView(c *ui.Context) {
 	})
 }
 func (s *nativeSettings) address(c *ui.Context, address string) {
-	ui.Row(c.Key(address)).FillWidth().Padding(0, 12, 6).Children(func() {
-		b := ui.ButtonBase(c).Height(24).Padding(0).Background(ui.Transparent).TextColor(c.Theme().Accent).Label(settingsText("copyWebAddress") + ": " + address)
+	ui.Row(c.Key(address)).FillWidth().Padding(0, 12, 6).Gap(8).Children(func() {
+		b := ui.ButtonBase(c).Height(24).MinWidth(0).Padding(0).Background(ui.Transparent).TextColor(c.Theme().Accent).Label(settingsText("copyWebAddress") + ": " + address)
+		copiedUntil := ui.Local(b, "copied-until", func() time.Time { return time.Time{} })
 		b.Children(func() { ui.Text(c, address).FontSize(settingsTextSize(c, 10)).SingleLine() })
 		if b.Clicked() {
 			c.Services().WriteClipboard(address)
-			s.notice = settingsText("webAddressCopied")
+			*copiedUntil = c.Now().Add(2 * time.Second)
+		}
+		if remaining := copiedUntil.Sub(c.Now()); remaining > 0 {
+			ui.Text(c, settingsText("webAddressCopied")).FontSize(settingsTextSize(c, 10)).TextColor(settingsInk(c, .5)).Shrink(0).Role(ui.RoleStatus)
+			c.After(remaining)
 		}
 	})
 }

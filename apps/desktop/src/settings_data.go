@@ -17,9 +17,9 @@ func (s *nativeSettings) dataView(c *ui.Context) {
 	settingsGroup(c, func() {
 		ui.Column(c).FillWidth().Padding(12).Gap(10).Children(func() {
 			ui.Text(c, settingsText("importExportDescription")).FontSize(settingsTextSize(c, 10)).TextColor(settingsInk(c, .4)).Wrap().FillWidth()
-			ui.Checkbox(c, &s.exportSettings, settingsText("settings")).FontSize(settingsTextSize(c, 11))
+			settingsCheckbox(c, "settings", &s.exportSettings)
 			ui.Text(c, settingsText("settingsDataDescription")).FontSize(settingsTextSize(c, 10)).TextColor(settingsInk(c, .4)).Wrap().FillWidth()
-			ui.Checkbox(c, &s.exportBoards, settingsText("boards")).FontSize(settingsTextSize(c, 11))
+			settingsCheckbox(c, "boards", &s.exportBoards)
 			ui.Text(c, settingsText("boardsDataDescription")).FontSize(settingsTextSize(c, 10)).TextColor(settingsInk(c, .4)).Wrap().FillWidth()
 			ui.Row(c).Gap(8).Children(func() {
 				if settingsAction(c, settingsText("exportSelected")).Disabled(!s.exportSettings && !s.exportBoards).Clicked() {

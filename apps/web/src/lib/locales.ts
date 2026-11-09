@@ -40,6 +40,38 @@ export interface Messages {
    */
   settingsTitle(): string;
   /**
+   * `About`
+   */
+  about(): string;
+  /**
+   * `About NewsNext`
+   */
+  aboutMenu(): string;
+  /**
+   * `Your personal dashboard`
+   */
+  appTagline(): string;
+  /**
+   * `By`
+   */
+  developedBy(): string;
+  /**
+   * `Development build`
+   */
+  developmentBuild(): string;
+  /**
+   * `Website`
+   */
+  website(): string;
+  /**
+   * `Support`
+   */
+  support(): string;
+  /**
+   * `Licensed under the Mozilla Public License 2.0.`
+   */
+  licenseNotice(): string;
+  /**
    * `Install Command Line Tool…`
    */
   installCLIMenu(): string;
@@ -460,10 +492,6 @@ export interface Messages {
    */
   recordingShortcut(): string;
   /**
-   * `Reset {label} shortcut`
-   */
-  resetShortcut(label: string): string;
-  /**
    * `Import and export`
    */
   importExport(): string;
@@ -636,38 +664,6 @@ export interface Messages {
    */
   lanAccessDescription(): string;
   /**
-   * `Name`
-   */
-  name(): string;
-  /**
-   * `Shortcuts`
-   */
-  shortcuts(): string;
-  /**
-   * `Connected`
-   */
-  connected(): string;
-  /**
-   * `Title`
-   */
-  title(): string;
-  /**
-   * `Description`
-   */
-  description(): string;
-  /**
-   * `Metadata`
-   */
-  metadata(): string;
-  /**
-   * `Error`
-   */
-  error(): string;
-  /**
-   * `None`
-   */
-  none(): string;
-  /**
    * `Choose the app's display language.`
    */
   languageDescription(): string;
@@ -695,6 +691,14 @@ const catalog = createCatalog<Messages>({
     "installed": ["path"],
     "settingsMenu": [],
     "settingsTitle": [],
+    "about": [],
+    "aboutMenu": [],
+    "appTagline": [],
+    "developedBy": [],
+    "developmentBuild": [],
+    "website": [],
+    "support": [],
+    "licenseNotice": [],
     "installCLIMenu": [],
     "quitMenu": [],
     "openBrowser": [],
@@ -800,7 +804,6 @@ const catalog = createCatalog<Messages>({
     "keyboardShortcutsDescription": [],
     "notSet": [],
     "recordingShortcut": [],
-    "resetShortcut": ["label"],
     "importExport": [],
     "importExportDescription": [],
     "settings": [],
@@ -844,14 +847,6 @@ const catalog = createCatalog<Messages>({
     "themeModeDescription": [],
     "webAccessEnabledDescription": [],
     "lanAccessDescription": [],
-    "name": [],
-    "shortcuts": [],
-    "connected": [],
-    "title": [],
-    "description": [],
-    "metadata": [],
-    "error": [],
-    "none": [],
     "languageDescription": [],
     "linkOpeningShiftHint": [],
   },
@@ -866,6 +861,14 @@ const catalog = createCatalog<Messages>({
       "installed": "Installed at {path}. Add its directory to PATH if needed.",
       "settingsMenu": "Settings…",
       "settingsTitle": "Settings",
+      "about": "About",
+      "aboutMenu": "About NewsNext",
+      "appTagline": "Your personal dashboard",
+      "developedBy": "By",
+      "developmentBuild": "Development build",
+      "website": "Website",
+      "support": "Support",
+      "licenseNotice": "Licensed under the Mozilla Public License 2.0.",
       "installCLIMenu": "Install Command Line Tool…",
       "quitMenu": "Quit NewsNext",
       "openBrowser": "Open in Browser",
@@ -971,7 +974,6 @@ const catalog = createCatalog<Messages>({
       "keyboardShortcutsDescription": "Select a shortcut to record a new key combination. Press Escape to cancel, or Backspace or Delete to clear it.",
       "notSet": "Not set",
       "recordingShortcut": "Recording shortcut",
-      "resetShortcut": "Reset {label} shortcut",
       "importExport": "Import and export",
       "importExportDescription": "Choose which data to include. Importing replaces only selected data found in the file. Browser permissions and device-only state are excluded.",
       "settings": "Settings",
@@ -1015,14 +1017,6 @@ const catalog = createCatalog<Messages>({
       "themeModeDescription": "Choose the app's appearance.",
       "webAccessEnabledDescription": "Turning this off blocks browser access on this computer and the local network. Re-enable it in the desktop app.",
       "lanAccessDescription": "Allow other devices on the same network to open NewsNext.",
-      "name": "Name",
-      "shortcuts": "Shortcuts",
-      "connected": "Connected",
-      "title": "Title",
-      "description": "Description",
-      "metadata": "Metadata",
-      "error": "Error",
-      "none": "None",
       "languageDescription": "Choose the app's display language.",
       "linkOpeningShiftHint": "Hold Shift while clicking a link to use the other option.",
     },
@@ -1036,6 +1030,14 @@ const catalog = createCatalog<Messages>({
       "installed": "已安装到 {path}。如有需要，请将所在目录加入 PATH。",
       "settingsMenu": "设置…",
       "settingsTitle": "设置",
+      "about": "关于",
+      "aboutMenu": "关于 NewsNext",
+      "appTagline": "你的个人信息看板",
+      "developedBy": "作者",
+      "developmentBuild": "开发版本",
+      "website": "官网",
+      "support": "支持",
+      "licenseNotice": "采用 Mozilla 公共许可证 2.0。",
       "installCLIMenu": "安装命令行工具…",
       "quitMenu": "退出 NewsNext",
       "openBrowser": "在浏览器中打开",
@@ -1141,7 +1143,6 @@ const catalog = createCatalog<Messages>({
       "keyboardShortcutsDescription": "选择快捷键以录制新的按键组合。按 Escape 取消，按 Backspace 或 Delete 清除。",
       "notSet": "未设置",
       "recordingShortcut": "正在录制快捷键",
-      "resetShortcut": "重置 {label} 快捷键",
       "importExport": "导入与导出",
       "importExportDescription": "选择要包含的数据。导入只会替换文件中选定的数据；浏览器权限和设备专属状态不会包含在内。",
       "settings": "设置",
@@ -1185,14 +1186,6 @@ const catalog = createCatalog<Messages>({
       "themeModeDescription": "选择应用的外观。",
       "webAccessEnabledDescription": "关闭后，本机和局域网浏览器均无法访问，可在桌面 App 中重新开启。",
       "lanAccessDescription": "允许同一网络的其他设备访问 NewsNext。",
-      "name": "名称",
-      "shortcuts": "快捷键",
-      "connected": "已连接",
-      "title": "标题",
-      "description": "描述",
-      "metadata": "元数据",
-      "error": "错误",
-      "none": "无",
       "languageDescription": "选择应用界面的显示语言。",
       "linkOpeningShiftHint": "按住 Shift 点击链接，可临时切换打开方式。",
     },
@@ -1206,6 +1199,14 @@ const catalog = createCatalog<Messages>({
       "installed": "已安裝至 {path}。如有需要，請將所在目錄加入 PATH。",
       "settingsMenu": "設定…",
       "settingsTitle": "設定",
+      "about": "關於",
+      "aboutMenu": "關於 NewsNext",
+      "appTagline": "你的個人資訊看板",
+      "developedBy": "作者",
+      "developmentBuild": "開發版本",
+      "website": "官網",
+      "support": "支援",
+      "licenseNotice": "採用 Mozilla 公共授權條款 2.0。",
       "installCLIMenu": "安裝命令列工具…",
       "quitMenu": "結束 NewsNext",
       "openBrowser": "在瀏覽器中開啟",
@@ -1311,7 +1312,6 @@ const catalog = createCatalog<Messages>({
       "keyboardShortcutsDescription": "選擇快速鍵以錄製新的按鍵組合。按 Escape 取消，按 Backspace 或 Delete 清除。",
       "notSet": "未設定",
       "recordingShortcut": "正在錄製快速鍵",
-      "resetShortcut": "重設 {label} 快速鍵",
       "importExport": "匯入與匯出",
       "importExportDescription": "選擇要包含的資料。匯入只會取代檔案中選定的資料；瀏覽器權限和裝置專屬狀態不會包含在內。",
       "settings": "設定",
@@ -1355,14 +1355,6 @@ const catalog = createCatalog<Messages>({
       "themeModeDescription": "選擇應用程式的外觀。",
       "webAccessEnabledDescription": "關閉後，本機及區域網路瀏覽器均無法存取，可在桌面 App 中重新開啟。",
       "lanAccessDescription": "允許同一網路的其他裝置存取 NewsNext。",
-      "name": "名稱",
-      "shortcuts": "快速鍵",
-      "connected": "已連線",
-      "title": "標題",
-      "description": "描述",
-      "metadata": "中繼資料",
-      "error": "錯誤",
-      "none": "無",
       "languageDescription": "選擇應用程式介面的顯示語言。",
       "linkOpeningShiftHint": "按住 Shift 點擊連結，可暫時切換開啟方式。",
     },
