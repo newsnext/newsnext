@@ -90,7 +90,7 @@ func (s *nativeSettings) view(c *ui.Context) {
 					ui.Text(c, settingsText("loadingSettings")).FontSize(11).TextColor(settingsInk(c, .4))
 					return
 				}
-				ui.Column(c).FillWidth().Disabled(s.busy).Children(func() {
+				ui.Column(c).FillWidth().Disabled(s.busy || s.rpc.backend == "").Children(func() {
 					switch tab {
 					case 0:
 						s.generalView(c)

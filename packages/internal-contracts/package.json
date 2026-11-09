@@ -15,6 +15,7 @@
   },
   "devDependencies": {
     "@newsnext/tsconfigs": "workspace:*",
+    "@types/node": "catalog:",
     "vitest": "catalog:"
   }
 }

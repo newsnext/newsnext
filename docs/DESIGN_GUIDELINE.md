@@ -83,11 +83,22 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
   menus. Linux retains its system title bar. Restore normal geometry and zoom,
   clamped to a connected display; maximized/full-screen frames never replace it.
 - Use a native mygo tray menu: app header, Server status and Restart Server;
-  browser access, Settings and update checks; Quit. Keep version in About/tooltip.
+  browser-extension connection status with a checked browser-selection submenu;
+  a Web access submenu whose title includes the current port, ordered as Allow
+  Web Access, local address, Allow Local Network Access, LAN address, then a
+  separator and Settings. Both addresses are
+  clickable. Show host and port without the URL scheme; open the full URL directly
+  in the browser. Keep
+  the local link available when LAN access is off, and disable LAN controls while
+  Web access is off. Keep password and port editing in native settings.
+  Settings and update checks; Quit. Keep version in About/tooltip.
   Status is Starting, Running, Restarting or Stopped; Restart Server stays visible
   but disabled during startup/restart. Backend failure preserves the tray and
   last error tooltip until recovery. Opening the app/header shows window and Dock;
   closing the window keeps the app running, Command-Q quits.
+  Keep browser status current while all windows are closed. Identify duplicate
+  browser installations by a short ID; disconnected entries and read-only
+  selection cannot be chosen. Confirm selection through daemon events.
 - Menus and the platform modifier + comma open the independent WebView
   [Settings window](#settings) without revealing the main window. Updates use mygo's updater,
   follow the app language and default to manual checks. macOS tray uses a template

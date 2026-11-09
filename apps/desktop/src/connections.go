@@ -1,0 +1,175 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"strings"
+)
+
+type browserConnection struct {
+	ID        string `json:"id"`
+	Browser   string `json:"browser"`
+	Connected bool   `json:"connected"`
+}
+
+type browserConnections struct {
+	Selected string              `json:"selectedBrowserId"`
+	Readonly bool                `json:"readonly"`
+	Browsers []browserConnection `json:"browsers"`
+}
+
+func (s browserConnections) label(browser browserConnection) string {
+	label := browser.Browser
+	if label == "" {
+		label = "Browser"
+	} else {
+		label = strings.ToUpper(label[:1]) + label[1:]
+	}
+	duplicates := 0
+	for _, other := range s.Browsers {
+		if other.Browser == browser.Browser {
+			duplicates++
+		}
+	}
+	if duplicates > 1 {
+		label += " · " + browser.ID[:min(8, len(browser.ID))]
+	}
+	return label
+}
+
+// One shell-owned subscription keeps the tray and settings current without a window.
+type nativeConnectionsSession struct {
+	ctx                        context.Context
+	cancel                     context.CancelFunc
+	rpc                        nativeRPC
+	browsers                   browserConnections
+	browserLoaded, browserBusy bool
+	browserError               string
+	web                        webAccessSettings
+	webLoaded                  bool
+	webBusy                    bool
+	webError                   string
+}
+
+func (a *desktopApp) startConnectionsSession() {
+	a.stopConnectionsSession()
+	ctx, cancel := context.WithCancel(a.ctx)
+	s := &nativeConnectionsSession{ctx: ctx, cancel: cancel, rpc: nativeRPC{a.connection.Backend, a.connection.Token}}
+	a.connections = s
+	go a.connectionEvents(s, a.backend)
+}
+
+func (a *desktopApp) stopConnectionsSession() {
+	if a.connections != nil {
+		a.connections.cancel()
+		a.connections = nil
+		a.invalidateSettings()
+	}
+}
+
+func (a *desktopApp) connectionsChanged() {
+	a.refreshTrayMenu()
+	a.invalidateSettings()
+}
+
+func (a *desktopApp) connectionEvents(s *nativeConnectionsSession, b *backend) {
+	ctx := s.ctx
+	refresh := func(rpc nativeRPC) error {
+		var next browserConnections
+		err := rpc.call(ctx, "app.connection", settingsObject{}, &next)
+		appMain(func() {
+			if ctx.Err() != nil || a.connections != s {
+				return
+			}
+			if err == nil {
+				s.browsers, s.browserLoaded, s.browserError = next, true, ""
+			} else {
+				s.browserLoaded, s.browserError = false, err.Error()
+			}
+			a.connectionsChanged()
+		})
+		return err
+	}
+	refreshWeb := func(rpc nativeRPC) error {
+		var next webAccessSettings
+		err := rpc.call(ctx, "app.webAccess", settingsObject{}, &next)
+		appMain(func() {
+			if ctx.Err() != nil || a.connections != s {
+				return
+			}
+			if err == nil {
+				previous := s.web
+				s.web, s.webLoaded, s.webError = next, true, ""
+				if a.settings != nil {
+					a.settings.receiveWeb(previous, next)
+				}
+			} else {
+				s.webLoaded, s.webError = false, err.Error()
+			}
+			a.connectionsChanged()
+		})
+		return err
+	}
+	s.rpc.watch(ctx, b, func(rpc nativeRPC) error {
+		appMain(func() {
+			if ctx.Err() == nil && a.connections == s {
+				s.rpc = rpc
+			}
+		})
+		return errors.Join(refresh(rpc), refreshWeb(rpc))
+	}, func(rpc nativeRPC, event nativeEvent) error {
+		switch event.Name {
+		case "browser.changed", "browser.selectionChanged":
+			return refresh(rpc)
+		case "daemon.statusChanged":
+			return refreshWeb(rpc)
+		}
+		return nil
+	}, func(err error) {
+		appMain(func() {
+			if ctx.Err() != nil || a.connections != s {
+				return
+			}
+			s.browserLoaded, s.webLoaded = false, false
+			if err != nil {
+				s.browserError, s.webError = err.Error(), err.Error()
+			}
+			a.connectionsChanged()
+		})
+	})
+}
+
+func (a *desktopApp) selectBrowser(id string) {
+	s := a.connections
+	if a.quitting || a.backendState != "ready" || s == nil || !s.browserLoaded || s.browserBusy || s.browsers.Readonly || s.browsers.Selected == id {
+		return
+	}
+	connected := false
+	for _, browser := range s.browsers.Browsers {
+		if browser.ID == id && browser.Connected {
+			connected = true
+			break
+		}
+	}
+	if !connected {
+		return
+	}
+	s.browserBusy, s.browserError = true, ""
+	a.connectionsChanged()
+	rpc := s.rpc
+	go func() {
+		// The event subscription supplies the confirmed result, avoiding a late
+		// mutation response overwriting a newer connection/selection event.
+		err := rpc.call(s.ctx, "app.selectBrowser", settingsObject{"browserId": id}, nil)
+		appMain(func() {
+			if s.ctx.Err() != nil || a.connections != s {
+				return
+			}
+			s.browserBusy = false
+			if err != nil {
+				s.browserError = err.Error()
+			}
+			a.connectionsChanged()
+		})
+	}()
+}

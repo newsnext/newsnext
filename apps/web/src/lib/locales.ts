@@ -300,6 +300,38 @@ export interface Messages {
    */
   webAccess(): string;
   /**
+   * `Web access: {port}`
+   */
+  webAccessPort(port: string): string;
+  /**
+   * `Allow Web Access`
+   */
+  allowWebAccess(): string;
+  /**
+   * `Local address`
+   */
+  webLocalAddress(): string;
+  /**
+   * `LAN address`
+   */
+  webLANAddress(): string;
+  /**
+   * `Checking Web access…`
+   */
+  webAccessLoading(): string;
+  /**
+   * `Web access unavailable`
+   */
+  webAccessUnavailable(): string;
+  /**
+   * `Updating Web access…`
+   */
+  webAccessUpdating(): string;
+  /**
+   * `Web access error: {message}`
+   */
+  webAccessError(message: string): string;
+  /**
    * `Enable Web access`
    */
   webAccessEnabled(): string;
@@ -343,6 +375,38 @@ export interface Messages {
    * `Disconnected`
    */
   browserDisconnected(): string;
+  /**
+   * `Connected`
+   */
+  browserConnected(): string;
+  /**
+   * `Browser extension: {status}`
+   */
+  browserExtensionStatus(status: string): string;
+  /**
+   * `Checking…`
+   */
+  browserChecking(): string;
+  /**
+   * `Status unavailable`
+   */
+  browserStatusUnavailable(): string;
+  /**
+   * `Server unavailable`
+   */
+  browserServerUnavailable(): string;
+  /**
+   * `Switching browser…`
+   */
+  browserSwitching(): string;
+  /**
+   * `Connection error: {message}`
+   */
+  browserConnectionError(message: string): string;
+  /**
+   * `Browser Settings…`
+   */
+  browserSettings(): string;
   /**
    * `Copy address`
    */
@@ -696,6 +760,14 @@ const catalog = createCatalog<Messages>({
     "retry": [],
     "noFeedsFound": [],
     "webAccess": [],
+    "webAccessPort": ["port"],
+    "allowWebAccess": [],
+    "webLocalAddress": [],
+    "webLANAddress": [],
+    "webAccessLoading": [],
+    "webAccessUnavailable": [],
+    "webAccessUpdating": [],
+    "webAccessError": ["message"],
     "webAccessEnabled": [],
     "lanAccess": [],
     "webRequirePassword": [],
@@ -707,6 +779,14 @@ const catalog = createCatalog<Messages>({
     "noConnectedBrowsers": [],
     "usingBrowser": [],
     "browserDisconnected": [],
+    "browserConnected": [],
+    "browserExtensionStatus": ["status"],
+    "browserChecking": [],
+    "browserStatusUnavailable": [],
+    "browserServerUnavailable": [],
+    "browserSwitching": [],
+    "browserConnectionError": ["message"],
+    "browserSettings": [],
     "copyWebAddress": [],
     "webAddressCopied": [],
     "language": [],
@@ -851,6 +931,14 @@ const catalog = createCatalog<Messages>({
       "retry": "Retry",
       "noFeedsFound": "No Feeds found.",
       "webAccess": "Web access",
+      "webAccessPort": "Web access: {port}",
+      "allowWebAccess": "Allow Web Access",
+      "webLocalAddress": "Local address",
+      "webLANAddress": "LAN address",
+      "webAccessLoading": "Checking Web access…",
+      "webAccessUnavailable": "Web access unavailable",
+      "webAccessUpdating": "Updating Web access…",
+      "webAccessError": "Web access error: {message}",
       "webAccessEnabled": "Enable Web access",
       "lanAccess": "Allow local network access",
       "webRequirePassword": "Require a password for LAN access",
@@ -862,6 +950,14 @@ const catalog = createCatalog<Messages>({
       "noConnectedBrowsers": "No browser extensions connected.",
       "usingBrowser": "Browser to use",
       "browserDisconnected": "Disconnected",
+      "browserConnected": "Connected",
+      "browserExtensionStatus": "Browser extension: {status}",
+      "browserChecking": "Checking…",
+      "browserStatusUnavailable": "Status unavailable",
+      "browserServerUnavailable": "Server unavailable",
+      "browserSwitching": "Switching browser…",
+      "browserConnectionError": "Connection error: {message}",
+      "browserSettings": "Browser Settings…",
       "copyWebAddress": "Copy address",
       "webAddressCopied": "Copied",
       "language": "Language",
@@ -1005,6 +1101,14 @@ const catalog = createCatalog<Messages>({
       "retry": "重试",
       "noFeedsFound": "未找到 Feed。",
       "webAccess": "Web 访问",
+      "webAccessPort": "Web 访问：{port}",
+      "allowWebAccess": "允许 Web 访问",
+      "webLocalAddress": "本机地址",
+      "webLANAddress": "局域网地址",
+      "webAccessLoading": "正在检查 Web 访问…",
+      "webAccessUnavailable": "Web 访问暂不可用",
+      "webAccessUpdating": "正在更新 Web 访问…",
+      "webAccessError": "Web 访问错误：{message}",
       "webAccessEnabled": "启用 Web 访问",
       "lanAccess": "允许局域网访问",
       "webRequirePassword": "局域网访问需要密码",
@@ -1016,6 +1120,14 @@ const catalog = createCatalog<Messages>({
       "noConnectedBrowsers": "暂无已连接的浏览器扩展。",
       "usingBrowser": "使用的浏览器",
       "browserDisconnected": "未连接",
+      "browserConnected": "已连接",
+      "browserExtensionStatus": "浏览器扩展：{status}",
+      "browserChecking": "正在检查…",
+      "browserStatusUnavailable": "状态暂不可用",
+      "browserServerUnavailable": "服务不可用",
+      "browserSwitching": "正在切换浏览器…",
+      "browserConnectionError": "连接错误：{message}",
+      "browserSettings": "浏览器设置…",
       "copyWebAddress": "复制地址",
       "webAddressCopied": "已复制",
       "language": "语言",
@@ -1159,6 +1271,14 @@ const catalog = createCatalog<Messages>({
       "retry": "重試",
       "noFeedsFound": "找不到資料來源。",
       "webAccess": "Web 存取",
+      "webAccessPort": "Web 存取：{port}",
+      "allowWebAccess": "允許 Web 存取",
+      "webLocalAddress": "本機位址",
+      "webLANAddress": "區域網路位址",
+      "webAccessLoading": "正在檢查 Web 存取…",
+      "webAccessUnavailable": "Web 存取暫時無法使用",
+      "webAccessUpdating": "正在更新 Web 存取…",
+      "webAccessError": "Web 存取錯誤：{message}",
       "webAccessEnabled": "啟用 Web 存取",
       "lanAccess": "允許區域網路存取",
       "webRequirePassword": "區域網路存取需要密碼",
@@ -1170,6 +1290,14 @@ const catalog = createCatalog<Messages>({
       "noConnectedBrowsers": "暫無已連線的瀏覽器擴充功能。",
       "usingBrowser": "使用的瀏覽器",
       "browserDisconnected": "未連線",
+      "browserConnected": "已連線",
+      "browserExtensionStatus": "瀏覽器擴充功能：{status}",
+      "browserChecking": "正在檢查…",
+      "browserStatusUnavailable": "狀態暫時無法使用",
+      "browserServerUnavailable": "服務無法使用",
+      "browserSwitching": "正在切換瀏覽器…",
+      "browserConnectionError": "連線錯誤：{message}",
+      "browserSettings": "瀏覽器設定…",
       "copyWebAddress": "複製位址",
       "webAddressCopied": "已複製",
       "language": "語言",

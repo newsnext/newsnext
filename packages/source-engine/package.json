@@ -30,6 +30,7 @@
   "devDependencies": {
     "@newsnext/tsconfigs": "workspace:*",
     "@types/jmespath": "^0.15.2",
+    "@types/node": "catalog:",
     "domhandler": "^5.0.3",
     "vitest": "catalog:"
   }

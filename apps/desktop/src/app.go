@@ -34,6 +34,7 @@ type desktopApp struct {
 	peekMenuItems       []*mygo.MenuItem
 	readerSites         map[string]bool
 	tray                *mygo.Tray
+	connections         *nativeConnectionsSession
 	requested           bool
 	quitting            bool
 	state               string
@@ -139,6 +140,7 @@ func (a *desktopApp) shutdown(explicit bool) {
 	a.quitting = true
 	a.stopRenderTimer()
 	a.stopSettingsSession()
+	a.stopConnectionsSession()
 	a.cancel()
 	if explicit && a.instance != nil && a.instance.owns() {
 		if err := pauseDesktop(a.root); err != nil {

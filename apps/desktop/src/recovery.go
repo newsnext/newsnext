@@ -31,6 +31,7 @@ func (a *desktopApp) startBackend() {
 		return
 	}
 	a.radar.Connection = nil
+	a.stopConnectionsSession()
 	previous := a.backend
 	var b *backend
 	b = newBackend(func(message protocol.Message) { a.control(b, message) })
@@ -75,6 +76,7 @@ func (a *desktopApp) startBackend() {
 				a.connection = connection
 				a.backendState, a.backendError = "ready", ""
 				a.loadSharedIcon(b)
+				a.startConnectionsSession()
 				a.refreshTray()
 				if a.window != nil && previous != nil {
 					a.reloadWindow()
@@ -103,7 +105,7 @@ func (a *desktopApp) startBackend() {
 }
 
 func (a *desktopApp) loadSharedIcon(b *backend) {
-	rpc := settingsRPC{a.connection.Backend, a.connection.Token}
+	rpc := nativeRPC{a.connection.Backend, a.connection.Token}
 	go func() {
 		var state settingsSnapshot
 		err := rpc.call(a.ctx, "app.state", settingsObject{}, &state)
@@ -123,6 +125,7 @@ func (a *desktopApp) loadSharedIcon(b *backend) {
 
 func (a *desktopApp) backendFailed(err error) {
 	a.radar.Connection = nil
+	a.stopConnectionsSession()
 	a.backendState, a.backendError = "failed", err.Error()
 	a.connection.Backend, a.connection.Token, a.connection.PID = "", "", 0
 	a.stopRenderTimer()

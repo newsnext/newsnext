@@ -75,7 +75,7 @@ func (s *nativeSettings) transfer(importing bool) {
 	parent := s.app.settingsWindow
 	var state settingsSnapshot
 	applied := false
-	s.run(func(ctx context.Context, rpc settingsRPC) error {
+	s.run(func(ctx context.Context, rpc nativeRPC) error {
 		if importing {
 			files, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: parent, Title: settingsText("importSelected"), Filters: []mygo.FileFilter{{Name: "JSON", Extensions: []string{"json"}}}})
 			if err != nil {
@@ -133,7 +133,7 @@ func (s *nativeSettings) clearData() {
 	parent := s.app.settingsWindow
 	var state settingsSnapshot
 	applied := false
-	s.run(func(ctx context.Context, rpc settingsRPC) error {
+	s.run(func(ctx context.Context, rpc nativeRPC) error {
 		index, err := mygo.Dialog.Message(mygo.MessageOptions{Parent: parent, Type: mygo.MessageWarning, Title: settingsText("clearAllData"), Message: settingsText("clearDataDescription"), Buttons: []string{settingsText("cancel"), settingsText("confirmClear")}, DefaultButton: 0, CancelButton: 0, DestructiveButtons: []int{1}})
 		if err != nil || index.Button != 1 {
 			return err

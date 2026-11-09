@@ -16,13 +16,8 @@ func (a *desktopApp) openBrowser() {
 		a.peek.openExternal()
 		return
 	}
-	if a.connection.Backend != "" {
-		address := a.connection.Backend
-		if browserURL(a.connection.Frontend) {
-			address = a.connection.Frontend
-		}
-		go mygo.Shell.OpenExternal(address)
-	}
+	local, _ := a.webAccessAddresses()
+	a.openWebAddress(local)
 }
 
 func (a *desktopApp) syncPeekMenu() {

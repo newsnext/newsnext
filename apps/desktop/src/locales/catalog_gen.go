@@ -776,6 +776,86 @@ func (msgs Messages) WebAccess() string {
 	return Catalog.Format(msgs.locale, "webAccess", nil)
 }
 
+// WebAccessPort says "Web access: {port}"
+// in the language the app shows.
+func WebAccessPort(port string) string { return In(i18n.Locale()).WebAccessPort(port) }
+
+// WebAccessPort says "Web access: {port}"
+// in the language of msgs.
+func (msgs Messages) WebAccessPort(port string) string {
+	return Catalog.Format(msgs.locale, "webAccessPort", map[string]any{"port": port})
+}
+
+// AllowWebAccess says "Allow Web Access"
+// in the language the app shows.
+func AllowWebAccess() string { return In(i18n.Locale()).AllowWebAccess() }
+
+// AllowWebAccess says "Allow Web Access"
+// in the language of msgs.
+func (msgs Messages) AllowWebAccess() string {
+	return Catalog.Format(msgs.locale, "allowWebAccess", nil)
+}
+
+// WebLocalAddress says "Local address"
+// in the language the app shows.
+func WebLocalAddress() string { return In(i18n.Locale()).WebLocalAddress() }
+
+// WebLocalAddress says "Local address"
+// in the language of msgs.
+func (msgs Messages) WebLocalAddress() string {
+	return Catalog.Format(msgs.locale, "webLocalAddress", nil)
+}
+
+// WebLANAddress says "LAN address"
+// in the language the app shows.
+func WebLANAddress() string { return In(i18n.Locale()).WebLANAddress() }
+
+// WebLANAddress says "LAN address"
+// in the language of msgs.
+func (msgs Messages) WebLANAddress() string {
+	return Catalog.Format(msgs.locale, "webLANAddress", nil)
+}
+
+// WebAccessLoading says "Checking Web access…"
+// in the language the app shows.
+func WebAccessLoading() string { return In(i18n.Locale()).WebAccessLoading() }
+
+// WebAccessLoading says "Checking Web access…"
+// in the language of msgs.
+func (msgs Messages) WebAccessLoading() string {
+	return Catalog.Format(msgs.locale, "webAccessLoading", nil)
+}
+
+// WebAccessUnavailable says "Web access unavailable"
+// in the language the app shows.
+func WebAccessUnavailable() string { return In(i18n.Locale()).WebAccessUnavailable() }
+
+// WebAccessUnavailable says "Web access unavailable"
+// in the language of msgs.
+func (msgs Messages) WebAccessUnavailable() string {
+	return Catalog.Format(msgs.locale, "webAccessUnavailable", nil)
+}
+
+// WebAccessUpdating says "Updating Web access…"
+// in the language the app shows.
+func WebAccessUpdating() string { return In(i18n.Locale()).WebAccessUpdating() }
+
+// WebAccessUpdating says "Updating Web access…"
+// in the language of msgs.
+func (msgs Messages) WebAccessUpdating() string {
+	return Catalog.Format(msgs.locale, "webAccessUpdating", nil)
+}
+
+// WebAccessError says "Web access error: {message}"
+// in the language the app shows.
+func WebAccessError(message string) string { return In(i18n.Locale()).WebAccessError(message) }
+
+// WebAccessError says "Web access error: {message}"
+// in the language of msgs.
+func (msgs Messages) WebAccessError(message string) string {
+	return Catalog.Format(msgs.locale, "webAccessError", map[string]any{"message": message})
+}
+
 // WebAccessEnabled says "Enable Web access"
 // in the language the app shows.
 func WebAccessEnabled() string { return In(i18n.Locale()).WebAccessEnabled() }
@@ -884,6 +964,90 @@ func BrowserDisconnected() string { return In(i18n.Locale()).BrowserDisconnected
 // in the language of msgs.
 func (msgs Messages) BrowserDisconnected() string {
 	return Catalog.Format(msgs.locale, "browserDisconnected", nil)
+}
+
+// BrowserConnected says "Connected"
+// in the language the app shows.
+func BrowserConnected() string { return In(i18n.Locale()).BrowserConnected() }
+
+// BrowserConnected says "Connected"
+// in the language of msgs.
+func (msgs Messages) BrowserConnected() string {
+	return Catalog.Format(msgs.locale, "browserConnected", nil)
+}
+
+// BrowserExtensionStatus says "Browser extension: {status}"
+// in the language the app shows.
+func BrowserExtensionStatus(status string) string {
+	return In(i18n.Locale()).BrowserExtensionStatus(status)
+}
+
+// BrowserExtensionStatus says "Browser extension: {status}"
+// in the language of msgs.
+func (msgs Messages) BrowserExtensionStatus(status string) string {
+	return Catalog.Format(msgs.locale, "browserExtensionStatus", map[string]any{"status": status})
+}
+
+// BrowserChecking says "Checking…"
+// in the language the app shows.
+func BrowserChecking() string { return In(i18n.Locale()).BrowserChecking() }
+
+// BrowserChecking says "Checking…"
+// in the language of msgs.
+func (msgs Messages) BrowserChecking() string {
+	return Catalog.Format(msgs.locale, "browserChecking", nil)
+}
+
+// BrowserStatusUnavailable says "Status unavailable"
+// in the language the app shows.
+func BrowserStatusUnavailable() string { return In(i18n.Locale()).BrowserStatusUnavailable() }
+
+// BrowserStatusUnavailable says "Status unavailable"
+// in the language of msgs.
+func (msgs Messages) BrowserStatusUnavailable() string {
+	return Catalog.Format(msgs.locale, "browserStatusUnavailable", nil)
+}
+
+// BrowserServerUnavailable says "Server unavailable"
+// in the language the app shows.
+func BrowserServerUnavailable() string { return In(i18n.Locale()).BrowserServerUnavailable() }
+
+// BrowserServerUnavailable says "Server unavailable"
+// in the language of msgs.
+func (msgs Messages) BrowserServerUnavailable() string {
+	return Catalog.Format(msgs.locale, "browserServerUnavailable", nil)
+}
+
+// BrowserSwitching says "Switching browser…"
+// in the language the app shows.
+func BrowserSwitching() string { return In(i18n.Locale()).BrowserSwitching() }
+
+// BrowserSwitching says "Switching browser…"
+// in the language of msgs.
+func (msgs Messages) BrowserSwitching() string {
+	return Catalog.Format(msgs.locale, "browserSwitching", nil)
+}
+
+// BrowserConnectionError says "Connection error: {message}"
+// in the language the app shows.
+func BrowserConnectionError(message string) string {
+	return In(i18n.Locale()).BrowserConnectionError(message)
+}
+
+// BrowserConnectionError says "Connection error: {message}"
+// in the language of msgs.
+func (msgs Messages) BrowserConnectionError(message string) string {
+	return Catalog.Format(msgs.locale, "browserConnectionError", map[string]any{"message": message})
+}
+
+// BrowserSettings says "Browser Settings…"
+// in the language the app shows.
+func BrowserSettings() string { return In(i18n.Locale()).BrowserSettings() }
+
+// BrowserSettings says "Browser Settings…"
+// in the language of msgs.
+func (msgs Messages) BrowserSettings() string {
+	return Catalog.Format(msgs.locale, "browserSettings", nil)
 }
 
 // CopyWebAddress says "Copy address"

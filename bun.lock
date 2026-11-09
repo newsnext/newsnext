@@ -95,6 +95,7 @@
       },
       "devDependencies": {
         "@newsnext/tsconfigs": "workspace:*",
+        "vite": "catalog:",
         "wxt": "^0.21.4",
       },
     },
@@ -211,6 +212,7 @@
       },
       "devDependencies": {
         "@newsnext/tsconfigs": "workspace:*",
+        "@types/node": "catalog:",
         "vitest": "catalog:",
       },
     },
@@ -286,6 +288,7 @@
       "devDependencies": {
         "@newsnext/tsconfigs": "workspace:*",
         "@types/jmespath": "^0.15.2",
+        "@types/node": "catalog:",
         "domhandler": "^5.0.3",
         "vitest": "catalog:",
       },

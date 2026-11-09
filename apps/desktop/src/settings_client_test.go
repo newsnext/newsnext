@@ -3,10 +3,8 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"sync/atomic"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -31,7 +29,7 @@ func TestNativeSettingsHTTPContract(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	rpc := settingsRPC{server.URL, "desktop"}
+	rpc := nativeRPC{server.URL, "desktop"}
 	var state settingsSnapshot
 	if err := rpc.call(context.Background(), "app.state", settingsObject{}, &state); err != nil || state.Revision != 7 {
 		t.Fatal(state, err)
@@ -81,45 +79,5 @@ func TestNativeSettingsNavigationWithoutWebPage(t *testing.T) {
 	}
 	if a.window != nil || a.settingsWindow != nil {
 		t.Fatal("headless settings unexpectedly required a WebView")
-	}
-}
-
-func TestNativeSettingsRefreshAdoptsConnectionsTogetherWithState(t *testing.T) {
-	var generation atomic.Int64
-	generation.Store(1)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var input struct {
-			Method string `json:"method"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
-			t.Error(err)
-			return
-		}
-		var result any
-		switch input.Method {
-		case "app.state":
-			result = settingsObject{"revision": generation.Load()}
-		case "app.webAccess":
-			result = settingsObject{"port": 7000 + generation.Load()}
-		case "app.connection":
-			result = settingsObject{"selectedBrowserId": fmt.Sprint(generation.Load())}
-		default:
-			t.Errorf("unexpected settings read: %s", input.Method)
-		}
-		json.NewEncoder(w).Encode(settingsObject{"result": result})
-	}))
-	defer server.Close()
-	rpc := settingsRPC{server.URL, "desktop"}
-	first, err := rpc.read(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	generation.Store(2)
-	next, err := rpc.read(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if first.web.Port != 7001 || first.browsers.Selected != "1" || next.state.Revision != 2 || next.web.Port != 7002 || next.browsers.Selected != "2" {
-		t.Fatal("reconnect left stale Web or browser settings")
 	}
 }
