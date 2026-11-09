@@ -263,6 +263,14 @@ func (s *Server) applicationCall(ctx context.Context, method string, input Objec
 		return s.workspace.Read(), nil
 	case "app.action":
 		return s.Action(ctx, text(input["name"]), object(input["input"]))
+	case "app.feedCatalog":
+		return s.settingsCatalog(ctx)
+	case "app.exportData":
+		return s.exportData(input)
+	case "app.importData":
+		return s.importData(input)
+	case "app.resetData":
+		return s.resetData(input)
 	case "app.patchSettings":
 		return s.patchSettings(object(input["patch"]))
 	case "app.connection":

@@ -6,7 +6,6 @@ import { connectDaemonEvents, daemonCall, daemonEvents } from "@/lib/daemon"
 
 export const daemonState = new ApplicationStateStore({
   read: () => daemonCall<ApplicationState>("app.state"),
-  patch: patch => daemonCall<ApplicationState>("app.patchSettings", { patch }),
 })
 const [state, setState] = createStore({ application: structuredClone(daemonState.snapshot) })
 export const applicationState = () => state.application

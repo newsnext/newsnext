@@ -9,7 +9,7 @@ export function useI18n() {
     return context.locale
   }, get preference() {
     return context.preference
-  }, setPreference: context.setPreference, get t() {
+  }, get t() {
     return i18next.getFixedT(context.locale)
   } }
 }

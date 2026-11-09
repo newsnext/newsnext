@@ -5,6 +5,6 @@ export { FEED_QUERY_OFFSCREEN_RETENTION_MS, FEED_QUERY_PRELOAD_MARGIN, FEED_QUER
 export type { FeedLoadResponse, FeedLoadResult } from "./request"
 export { loadFeed } from "./request"
 export type { FeedIconService, FeedIconSettings } from "@newsnext/application/feed/icon"
-export { DEFAULT_FEED_ICON_SETTINGS, FEED_ICON_PRESETS, resolveFeedIcon } from "@newsnext/application/feed/icon"
+export { DEFAULT_FEED_ICON_SETTINGS, resolveFeedIcon } from "@newsnext/application/feed/icon"
 export type { FeedParamValues } from "@newsnext/application/feed/params"
 export { mergeFeedParamValues, sanitizeFeedParamPatch } from "@newsnext/application/feed/params"

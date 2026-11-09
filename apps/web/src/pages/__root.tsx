@@ -37,10 +37,21 @@ function RootComponent() {
   }
   createEffect(() => {
     const selectedId = currentBoardId()
-    return [boards().some(board => board.id === selectedId), selectedId, navigate, routeParams().boardId] as const
-  }, ([targetExists, currentCurrentBoardId, currentNavigate, currentBoardId]) => {
+    const available = boards()
+    const routeId = routeParams().boardId
+    return [available.some(board => board.id === selectedId), selectedId, navigate, routeId, available.some(board => board.id === routeId), available[0]?.id] as const
+  }, ([targetExists, currentCurrentBoardId, currentNavigate, currentBoardId, routeExists, firstBoardId]) => {
     const previousBoardId = previousBoardIdRef.current
     previousBoardIdRef.current = currentCurrentBoardId
+    // Imports and resets from another window can remove the Board in this route.
+    if (currentBoardId && !routeExists && firstBoardId) {
+      void currentNavigate({
+        to: "/board/$boardId",
+        params: { boardId: targetExists ? currentCurrentBoardId : firstBoardId },
+        replace: true,
+      })
+      return
+    }
     if (previousBoardId === currentCurrentBoardId
       || currentBoardId === currentCurrentBoardId
       || !targetExists) {

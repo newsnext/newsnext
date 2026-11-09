@@ -121,8 +121,8 @@ Read the relevant guide before changing its area:
   and extension code run independently. Keep per-record loops in one runtime,
   bypass VMs for cached/script-free paths, and preserve streaming backpressure.
 - Workspace mutations serialize, validate and atomically persist before publishing
-  revisioned `{ revision, data, settings }`. Clients adopt cloned snapshots, reject
-  older revisions and roll back failed optimistic patches. Do not create a second
+  revisioned `{ revision, data, settings }`. Clients adopt cloned snapshots and
+  reject older revisions; settings writes stay in the native UI. Do not create a second
   authoritative Workspace or replay writes with unknown commit outcomes.
 - Preserve database transactions and writer leases through cleanup. Never remove
   `.writer-lock` files while a writer is running or rewrite unsupported data.
@@ -179,8 +179,11 @@ Read the relevant guide before changing its area:
   retry loops; browser connections never launch/foreground the App. Closing windows
   keeps it running; explicit Quit/stop pauses automatic startup.
 - Use native `mygo.Menu` menus/tray and generated locale catalogs. Settings use
-  the existing Solid dialog and HTTP/SSE persistence; native bindings handle only
-  local preferences, readiness and OS actions. Keep lifecycle IPC free of business calls.
+  one independent MyGo native UI window, following the Foursmith settings design.
+  Web settings entries launch the native App through its runtime-scoped deep link;
+  Web has no settings editor. Native settings use the daemon HTTP/SSE
+  API for shared state; native bindings handle only OS actions and presentation.
+  Keep lifecycle IPC free of business calls. Never add a settings WebView or HTML entry.
 - Desktop sessions/bindings belong only to the owned main page, including when
   ordinary Web login is disabled. Keep desktop/Radar sessions out of URLs and
   persistent storage, and native credentials/bindings out of Insight frames.

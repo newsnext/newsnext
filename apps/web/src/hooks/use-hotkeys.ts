@@ -1,7 +1,7 @@
-import type { HotkeyCallback, HotkeyChord, HotkeyChordOptions, HotkeyChordRecorderOptions } from "@tanstack/hotkeys"
+import type { HotkeyCallback, HotkeyChord, HotkeyChordOptions } from "@tanstack/hotkeys"
 import type { Accessor } from "solid-js"
-import { getHotkeyManager, HotkeyRecorder } from "@tanstack/hotkeys"
-import { createEffect, createStore, onSettled } from "solid-js"
+import { getHotkeyManager } from "@tanstack/hotkeys"
+import { createEffect } from "solid-js"
 
 export function useHotkey(hotkey: Accessor<HotkeyChord | null>, callback: HotkeyCallback, options: HotkeyChordOptions = {}) {
   createEffect(() => ({ hotkey: hotkey(), ...options }), ({ hotkey, ...settings }) => {
@@ -22,20 +22,4 @@ export function useHotkeys(hotkeys: Accessor<Array<{
     const handles = items.filter(item => item.options.target !== null).map(item => getHotkeyManager().register(item.hotkey, item.callback, item.options))
     return () => handles.forEach(handle => handle.unregister())
   })
-}
-export function useHotkeyRecorder(options: HotkeyChordRecorderOptions) {
-  const recorder = new HotkeyRecorder(() => options)
-  const [state, setState] = createStore({ isRecording: recorder.store.state.isRecording })
-  onSettled(() => {
-    const stop = recorder.store.subscribe(value => setState((d) => {
-      d.isRecording = value.isRecording
-    }))
-    return () => {
-      stop.unsubscribe()
-      recorder.destroy()
-    }
-  })
-  return { get isRecording() {
-    return state.isRecording
-  }, startRecording: () => recorder.start(), cancelRecording: () => recorder.cancel() }
 }

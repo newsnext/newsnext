@@ -33,9 +33,6 @@ func openWorkspace(root string, readonly bool, changed func(State)) (*Workspace,
 		if err := decoder.Decode(&w.state); err != nil {
 			return nil, err
 		}
-		if number(w.state.Settings["version"]) != 1 {
-			return nil, fail("WORKSPACE_INVALID_DATA", "Unsupported settings version")
-		}
 	} else if errors.Is(err, os.ErrNotExist) {
 		boardID := id()
 		board := Board{Color: "red", CreatedAt: now(), Layer: "now", Name: "My Board"}
@@ -48,32 +45,11 @@ func openWorkspace(root string, readonly bool, changed func(State)) (*Workspace,
 	if w.state.Revision < 0 || w.state.Revision > 9007199254740991 {
 		return nil, fail("WORKSPACE_INVALID_DATA", "Invalid Workspace revision")
 	}
-	if len(w.state.Settings) != len(contracts.Defaults) {
-		return nil, fail("WORKSPACE_INVALID_DATA", "Incomplete Workspace settings")
-	}
-	for category, defaults := range contracts.Defaults {
-		if category == "version" {
-			continue
-		}
-		current, expected := object(w.state.Settings[category]), object(defaults)
-		if len(current) != len(expected) {
-			return nil, fail("WORKSPACE_INVALID_DATA", "Incomplete Workspace settings")
-		}
-		for key := range expected {
-			if _, ok := current[key]; !ok {
-				return nil, fail("WORKSPACE_INVALID_DATA", "Incomplete Workspace settings")
-			}
-		}
-	}
-	icon := object(object(w.state.Settings["general"])["feedIcon"])
-	if len(icon) != 2 || icon["source"] == nil || icon["template"] == nil {
-		return nil, fail("WORKSPACE_INVALID_DATA", "Incomplete Feed icon settings")
-	}
-	settingsPatch := clone(w.state.Settings)
-	delete(settingsPatch, "version")
-	if _, err := applySettings(w.state.Data, contracts.Defaults, settingsPatch); err != nil {
+	settings, err := validatedSettings(w.state.Data, w.state.Settings)
+	if err != nil {
 		return nil, err
 	}
+	w.state.Settings = settings
 	if err := validateData(w.state.Data); err != nil {
 		return nil, err
 	}

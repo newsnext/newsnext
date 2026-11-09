@@ -27,8 +27,6 @@ import { LiveCardIdentityContext } from "@/components/live-card/live-card-identi
 import { NewsItemAnnotation } from "@/components/live-card/news-item-annotation"
 import { NewsItemPreviewDialog } from "@/components/live-card/news-item-preview"
 import { RankingHistory } from "@/components/live-card/ranking-history"
-import { SettingsModal } from "@/components/settings"
-import { SettingsModalShell } from "@/components/settings/modal-shell"
 import { useFeedParams } from "@/hooks/use-feed-params"
 import { useHotkeys } from "@/hooks/use-hotkeys"
 import { useI18n } from "@/hooks/use-i18n"
@@ -61,9 +59,7 @@ function Context(props: {
   children?: import("@solidjs/web").JSX.Element
 }) {
   return (
-    <I18nRuntimeContext value={{ locale: "en", preference: "en", setPreference: () => {
-    } }}
-    >
+    <I18nRuntimeContext value={{ locale: "en", preference: "en" }}>
       {props.children}
     </I18nRuntimeContext>
   )
@@ -86,25 +82,6 @@ describe("solid presentation contracts", () => {
     setTitle("Second collection")
     await settle()
     expect(root.querySelector("svg[aria-label]")?.getAttribute("aria-label")).toContain("Second collection")
-  })
-  it("retains the focused settings tab while its translated label changes", async () => {
-    const [locale, setLocale] = createSignal<Locale>("en")
-    mount(() => (
-      <I18nRuntimeContext value={{ get locale() {
-        return locale()
-      }, preference: "en", setPreference() {} }}
-      >
-        <SettingsModalShell open activeTab="general" onOpenChange={() => {}} onTabChange={() => {}} />
-      </I18nRuntimeContext>
-    ))
-    await settle()
-    const tab = document.querySelector<HTMLElement>("[role=tab][data-selected]")!
-    tab.focus()
-    setLocale("zh-CN")
-    await settle()
-    expect(document.querySelector("[role=tab][data-selected]")).toBe(tab)
-    expect(document.activeElement).toBe(tab)
-    expect(tab.textContent).toBe("通用")
   })
   it("uses the current preview navigation callback after the previous button becomes enabled", async () => {
     const [index, setIndex] = createSignal(0)
@@ -150,22 +127,6 @@ describe("solid presentation contracts", () => {
     expect(register).toHaveBeenCalledOnce()
     expect(register.mock.calls[0]![2]?.target).toBe(root.firstElementChild)
     register.mockRestore()
-  })
-  it("retains the settings dialog owner while its close animation is running", async () => {
-    const [open, setOpen] = createSignal(true)
-    mount(() => <Context><SettingsModal open={open()} initialTab="general" onOpenChange={setOpen} /></Context>)
-    await settle()
-    const dialog = document.querySelector<HTMLElement>("[role=dialog]")!
-    expect(dialog).not.toBeNull()
-    dialog.style.animationName = "exit"
-    dialog.style.animationDuration = "0.08s"
-    setOpen(false)
-    await settle()
-    expect(document.querySelector("[role=dialog]")).toBe(dialog)
-    expect(dialog.hasAttribute("data-closed")).toBe(true)
-    setOpen(true)
-    await settle()
-    expect(document.querySelector("[role=dialog]")).toBe(dialog)
   })
   it("reveals ranking history when its asynchronous result arrives after the preview opens", async () => {
     const [history, setHistory] = createSignal<import("@/lib/feed/ranking-history").RankingHistoryData>()
@@ -519,8 +480,7 @@ describe("solid presentation contracts", () => {
     }
     const context = { get locale() {
       return state.locale
-    }, preference: "en" as const, setPreference: () => {
-    } }
+    }, preference: "en" as const }
     const root = mount(() => <I18nRuntimeContext value={context}><Label /></I18nRuntimeContext>)
     await settle()
     expect(root.textContent).toBe(i18next.getFixedT("en")("settings"))

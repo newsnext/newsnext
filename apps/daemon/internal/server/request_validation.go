@@ -5,7 +5,7 @@ import "strings"
 type requestFields struct{ required, optional string }
 
 var rpcInputs = map[string]requestFields{
-	"status": {}, "stop": {}, "catalog.reload": {}, "app.state": {}, "app.connection": {}, "app.webAccess": {}, "app.invalidateFeedRequests": {}, "insights.list": {}, "plugins.list": {}, "plugins.actions": {}, "localActions.list": {},
+	"status": {}, "stop": {}, "catalog.reload": {}, "app.state": {}, "app.feedCatalog": {}, "app.exportData": {"slices", ""}, "app.importData": {"slices file", ""}, "app.resetData": {"boardName", ""}, "app.connection": {}, "app.webAccess": {}, "app.invalidateFeedRequests": {}, "insights.list": {}, "plugins.list": {}, "plugins.actions": {}, "localActions.list": {},
 	"actions.list": {"", "name prefix"}, "actions.execute": {"name input", ""}, "app.action": {"name input", ""}, "app.patchSettings": {"patch", ""}, "app.selectBrowser": {"browserId", ""}, "app.identifyBrowser": {"origin challenge", ""}, "app.checkWebPort": {"port", ""}, "app.updateWebAccess": {"lanAccess requirePassword", "enabled password port"}, "app.ranking": {"cardId url feedVersion params", ""},
 	"javascript.eval": {"script", "timeoutMs pretty"}, "plugins.execute": {"name input", "timeoutMs"}, "localActions.execute": {"name input", "timeoutMs"}, "actions.runDirectory": {"directory input", "timeoutMs"}, "insights.data": {"insightId", "cardIds params"}, "insights.readSnapshot": {"insightId", "cardIds params"}, "insights.validate": {"", "insightId"}, "insights.create": {"insightId", "preset force"}, "history.search": {"", "boardIds cardIds keyword searchIn direction deduplicateBy limit cursor"}, "cache.getMany": {"namespace keys", ""}, "cache.putMany": {"namespace entries", "ttlMs"}, "collection.status": {},
 }

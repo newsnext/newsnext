@@ -36,6 +36,10 @@ export interface Messages {
    */
   settingsMenu(): string;
   /**
+   * `Settings`
+   */
+  settingsTitle(): string;
+  /**
    * `Install Command Line Tool…`
    */
   installCLIMenu(): string;
@@ -223,6 +227,390 @@ export interface Messages {
    * `No readable article found on this page.`
    */
   peekReaderUnavailable(): string;
+  /**
+   * `Theme mode`
+   */
+  themeMode(): string;
+  /**
+   * `System`
+   */
+  system(): string;
+  /**
+   * `Dark`
+   */
+  dark(): string;
+  /**
+   * `Light`
+   */
+  light(): string;
+  /**
+   * `Text`
+   */
+  typography(): string;
+  /**
+   * `Font`
+   */
+  font(): string;
+  /**
+   * `System default`
+   */
+  systemFont(): string;
+  /**
+   * `Font size`
+   */
+  fontSize(): string;
+  /**
+   * `16px (default)`
+   */
+  defaultFontSize(): string;
+  /**
+   * `LiveCard icons`
+   */
+  liveCardIcons(): string;
+  /**
+   * `Icon source`
+   */
+  iconFeed(): string;
+  /**
+   * `Custom`
+   */
+  custom(): string;
+  /**
+   * `URL template`
+   */
+  urlTemplate(): string;
+  /**
+   * `Search by Source, Feed, or ID`
+   */
+  searchFeeds(): string;
+  /**
+   * `Loading Feeds…`
+   */
+  loadingFeeds(): string;
+  /**
+   * `Retry`
+   */
+  retry(): string;
+  /**
+   * `No Feeds found.`
+   */
+  noFeedsFound(): string;
+  /**
+   * `Web access`
+   */
+  webAccess(): string;
+  /**
+   * `Enable Web access`
+   */
+  webAccessEnabled(): string;
+  /**
+   * `Allow local network access`
+   */
+  lanAccess(): string;
+  /**
+   * `Require a password for LAN access`
+   */
+  webRequirePassword(): string;
+  /**
+   * `Password`
+   */
+  webPassword(): string;
+  /**
+   * `Set a password to protect LAN access. Use 8–256 characters. Localhost access needs no password.`
+   */
+  webPasswordEnableDescription(): string;
+  /**
+   * `Port`
+   */
+  webPort(): string;
+  /**
+   * `Apply port`
+   */
+  webApplyPort(): string;
+  /**
+   * `Browsers`
+   */
+  browsers(): string;
+  /**
+   * `No browser extensions connected.`
+   */
+  noConnectedBrowsers(): string;
+  /**
+   * `Browser to use`
+   */
+  usingBrowser(): string;
+  /**
+   * `Disconnected`
+   */
+  browserDisconnected(): string;
+  /**
+   * `Copy address`
+   */
+  copyWebAddress(): string;
+  /**
+   * `Copied`
+   */
+  webAddressCopied(): string;
+  /**
+   * `Language`
+   */
+  language(): string;
+  /**
+   * `App behavior`
+   */
+  applicationBehavior(): string;
+  /**
+   * `Open links`
+   */
+  linkOpening(): string;
+  /**
+   * `In NewsNext`
+   */
+  linkOpeningPeek(): string;
+  /**
+   * `In default browser`
+   */
+  linkOpeningSystem(): string;
+  /**
+   * `Default board`
+   */
+  boardDefault(): string;
+  /**
+   * `Last opened`
+   */
+  boardLastOpened(): string;
+  /**
+   * `Keyboard shortcuts`
+   */
+  keyboardShortcuts(): string;
+  /**
+   * `Select a shortcut to record a new key combination. Press Escape to cancel, or Backspace or Delete to clear it.`
+   */
+  keyboardShortcutsDescription(): string;
+  /**
+   * `Not set`
+   */
+  notSet(): string;
+  /**
+   * `Recording shortcut`
+   */
+  recordingShortcut(): string;
+  /**
+   * `Reset {label} shortcut`
+   */
+  resetShortcut(label: string): string;
+  /**
+   * `Import and export`
+   */
+  importExport(): string;
+  /**
+   * `Choose which data to include. Importing replaces only selected data found in the file. Browser permissions and device-only state are excluded.`
+   */
+  importExportDescription(): string;
+  /**
+   * `Settings`
+   */
+  settings(): string;
+  /**
+   * `Appearance, default board, and source icon preferences.`
+   */
+  settingsDataDescription(): string;
+  /**
+   * `Boards`
+   */
+  boards(): string;
+  /**
+   * `Boards, preferences, and their configured LiveCards and Widgets.`
+   */
+  boardsDataDescription(): string;
+  /**
+   * `Export selected`
+   */
+  exportSelected(): string;
+  /**
+   * `Import selected`
+   */
+  importSelected(): string;
+  /**
+   * `Open`
+   */
+  open(): string;
+  /**
+   * `Reset data`
+   */
+  clearData(): string;
+  /**
+   * `Reset boards and settings`
+   */
+  clearAllData(): string;
+  /**
+   * `This is not a valid NewsNext data file.`
+   */
+  invalidDataFile(): string;
+  /**
+   * `Delete all boards, LiveCards, Widgets, and shared settings. This cannot be undone.`
+   */
+  clearDataDescription(): string;
+  /**
+   * `Cancel`
+   */
+  cancel(): string;
+  /**
+   * `Confirm reset`
+   */
+  confirmClear(): string;
+  /**
+   * `My Board`
+   */
+  myBoard(): string;
+  /**
+   * `General`
+   */
+  general(): string;
+  /**
+   * `Appearance`
+   */
+  appearance(): string;
+  /**
+   * `Sources`
+   */
+  sources(): string;
+  /**
+   * `Data`
+   */
+  data(): string;
+  /**
+   * `New password`
+   */
+  webNewPassword(): string;
+  /**
+   * `Set password`
+   */
+  webSetPassword(): string;
+  /**
+   * `Change password`
+   */
+  webChangePassword(): string;
+  /**
+   * `The listening address is managed by an environment variable.`
+   */
+  lanAccessManaged(): string;
+  /**
+   * `The port is managed by an environment variable.`
+   */
+  webPortManaged(): string;
+  /**
+   * `Use 1–65535. Web pages will reconnect at the new address.`
+   */
+  webPortDescription(): string;
+  /**
+   * `Checking port…`
+   */
+  webPortChecking(): string;
+  /**
+   * `Could not check the port. Edit it to retry.`
+   */
+  webPortCheckFailed(): string;
+  /**
+   * `Port available`
+   */
+  webPortAvailable(): string;
+  /**
+   * `Port already in use`
+   */
+  webPortInUse(): string;
+  /**
+   * `No permission to use this port`
+   */
+  webPortDenied(): string;
+  /**
+   * `Port unavailable`
+   */
+  webPortUnavailable(): string;
+  /**
+   * `Search`
+   */
+  search(): string;
+  /**
+   * `Toggle Next Layer`
+   */
+  toggleNextLayer(): string;
+  /**
+   * `Version`
+   */
+  appVersion(): string;
+  /**
+   * `This shortcut is already in use.`
+   */
+  shortcutInUse(): string;
+  /**
+   * `Use {hostname}, {origin} or {url} in the URL template.`
+   */
+  nativeIconTemplateHint(hostname: string, origin: string, url: string): string;
+  /**
+   * `Apply`
+   */
+  apply(): string;
+  /**
+   * `Restore default`
+   */
+  resetShortcutLabel(): string;
+  /**
+   * `Connections`
+   */
+  connections(): string;
+  /**
+   * `Choose the app's appearance.`
+   */
+  themeModeDescription(): string;
+  /**
+   * `Turning this off blocks browser access on this computer and the local network. Re-enable it in the desktop app.`
+   */
+  webAccessEnabledDescription(): string;
+  /**
+   * `Allow other devices on the same network to open NewsNext.`
+   */
+  lanAccessDescription(): string;
+  /**
+   * `Name`
+   */
+  name(): string;
+  /**
+   * `Shortcuts`
+   */
+  shortcuts(): string;
+  /**
+   * `Connected`
+   */
+  connected(): string;
+  /**
+   * `Title`
+   */
+  title(): string;
+  /**
+   * `Description`
+   */
+  description(): string;
+  /**
+   * `Metadata`
+   */
+  metadata(): string;
+  /**
+   * `Error`
+   */
+  error(): string;
+  /**
+   * `None`
+   */
+  none(): string;
+  /**
+   * `Choose the app's display language.`
+   */
+  languageDescription(): string;
+  /**
+   * `Hold Shift while clicking a link to use the other option.`
+   */
+  linkOpeningShiftHint(): string;
 }
 
 const catalog = createCatalog<Messages>({
@@ -242,6 +630,7 @@ const catalog = createCatalog<Messages>({
     "installing": [],
     "installed": ["path"],
     "settingsMenu": [],
+    "settingsTitle": [],
     "installCLIMenu": [],
     "quitMenu": [],
     "openBrowser": [],
@@ -289,6 +678,102 @@ const catalog = createCatalog<Messages>({
     "peekReaderOff": [],
     "peekReaderAlways": [],
     "peekReaderUnavailable": [],
+    "themeMode": [],
+    "system": [],
+    "dark": [],
+    "light": [],
+    "typography": [],
+    "font": [],
+    "systemFont": [],
+    "fontSize": [],
+    "defaultFontSize": [],
+    "liveCardIcons": [],
+    "iconFeed": [],
+    "custom": [],
+    "urlTemplate": [],
+    "searchFeeds": [],
+    "loadingFeeds": [],
+    "retry": [],
+    "noFeedsFound": [],
+    "webAccess": [],
+    "webAccessEnabled": [],
+    "lanAccess": [],
+    "webRequirePassword": [],
+    "webPassword": [],
+    "webPasswordEnableDescription": [],
+    "webPort": [],
+    "webApplyPort": [],
+    "browsers": [],
+    "noConnectedBrowsers": [],
+    "usingBrowser": [],
+    "browserDisconnected": [],
+    "copyWebAddress": [],
+    "webAddressCopied": [],
+    "language": [],
+    "applicationBehavior": [],
+    "linkOpening": [],
+    "linkOpeningPeek": [],
+    "linkOpeningSystem": [],
+    "boardDefault": [],
+    "boardLastOpened": [],
+    "keyboardShortcuts": [],
+    "keyboardShortcutsDescription": [],
+    "notSet": [],
+    "recordingShortcut": [],
+    "resetShortcut": ["label"],
+    "importExport": [],
+    "importExportDescription": [],
+    "settings": [],
+    "settingsDataDescription": [],
+    "boards": [],
+    "boardsDataDescription": [],
+    "exportSelected": [],
+    "importSelected": [],
+    "open": [],
+    "clearData": [],
+    "clearAllData": [],
+    "invalidDataFile": [],
+    "clearDataDescription": [],
+    "cancel": [],
+    "confirmClear": [],
+    "myBoard": [],
+    "general": [],
+    "appearance": [],
+    "sources": [],
+    "data": [],
+    "webNewPassword": [],
+    "webSetPassword": [],
+    "webChangePassword": [],
+    "lanAccessManaged": [],
+    "webPortManaged": [],
+    "webPortDescription": [],
+    "webPortChecking": [],
+    "webPortCheckFailed": [],
+    "webPortAvailable": [],
+    "webPortInUse": [],
+    "webPortDenied": [],
+    "webPortUnavailable": [],
+    "search": [],
+    "toggleNextLayer": [],
+    "appVersion": [],
+    "shortcutInUse": [],
+    "nativeIconTemplateHint": ["hostname", "origin", "url"],
+    "apply": [],
+    "resetShortcutLabel": [],
+    "connections": [],
+    "themeModeDescription": [],
+    "webAccessEnabledDescription": [],
+    "lanAccessDescription": [],
+    "name": [],
+    "shortcuts": [],
+    "connected": [],
+    "title": [],
+    "description": [],
+    "metadata": [],
+    "error": [],
+    "none": [],
+    "languageDescription": [],
+    "linkOpeningShiftHint": [],
   },
   messages: {
     "en": {
@@ -300,6 +785,7 @@ const catalog = createCatalog<Messages>({
       "installing": "Installing…",
       "installed": "Installed at {path}. Add its directory to PATH if needed.",
       "settingsMenu": "Settings…",
+      "settingsTitle": "Settings",
       "installCLIMenu": "Install Command Line Tool…",
       "quitMenu": "Quit NewsNext",
       "openBrowser": "Open in Browser",
@@ -347,6 +833,102 @@ const catalog = createCatalog<Messages>({
       "peekReaderOff": "Off",
       "peekReaderAlways": "Always for This Website",
       "peekReaderUnavailable": "No readable article found on this page.",
+      "themeMode": "Theme mode",
+      "system": "System",
+      "dark": "Dark",
+      "light": "Light",
+      "typography": "Text",
+      "font": "Font",
+      "systemFont": "System default",
+      "fontSize": "Font size",
+      "defaultFontSize": "16px (default)",
+      "liveCardIcons": "LiveCard icons",
+      "iconFeed": "Icon source",
+      "custom": "Custom",
+      "urlTemplate": "URL template",
+      "searchFeeds": "Search by Source, Feed, or ID",
+      "loadingFeeds": "Loading Feeds…",
+      "retry": "Retry",
+      "noFeedsFound": "No Feeds found.",
+      "webAccess": "Web access",
+      "webAccessEnabled": "Enable Web access",
+      "lanAccess": "Allow local network access",
+      "webRequirePassword": "Require a password for LAN access",
+      "webPassword": "Password",
+      "webPasswordEnableDescription": "Set a password to protect LAN access. Use 8–256 characters. Localhost access needs no password.",
+      "webPort": "Port",
+      "webApplyPort": "Apply port",
+      "browsers": "Browsers",
+      "noConnectedBrowsers": "No browser extensions connected.",
+      "usingBrowser": "Browser to use",
+      "browserDisconnected": "Disconnected",
+      "copyWebAddress": "Copy address",
+      "webAddressCopied": "Copied",
+      "language": "Language",
+      "applicationBehavior": "App behavior",
+      "linkOpening": "Open links",
+      "linkOpeningPeek": "In NewsNext",
+      "linkOpeningSystem": "In default browser",
+      "boardDefault": "Default board",
+      "boardLastOpened": "Last opened",
+      "keyboardShortcuts": "Keyboard shortcuts",
+      "keyboardShortcutsDescription": "Select a shortcut to record a new key combination. Press Escape to cancel, or Backspace or Delete to clear it.",
+      "notSet": "Not set",
+      "recordingShortcut": "Recording shortcut",
+      "resetShortcut": "Reset {label} shortcut",
+      "importExport": "Import and export",
+      "importExportDescription": "Choose which data to include. Importing replaces only selected data found in the file. Browser permissions and device-only state are excluded.",
+      "settings": "Settings",
+      "settingsDataDescription": "Appearance, default board, and source icon preferences.",
+      "boards": "Boards",
+      "boardsDataDescription": "Boards, preferences, and their configured LiveCards and Widgets.",
+      "exportSelected": "Export selected",
+      "importSelected": "Import selected",
+      "open": "Open",
+      "clearData": "Reset data",
+      "clearAllData": "Reset boards and settings",
+      "invalidDataFile": "This is not a valid NewsNext data file.",
+      "clearDataDescription": "Delete all boards, LiveCards, Widgets, and shared settings. This cannot be undone.",
+      "cancel": "Cancel",
+      "confirmClear": "Confirm reset",
+      "myBoard": "My Board",
+      "general": "General",
+      "appearance": "Appearance",
+      "sources": "Sources",
+      "data": "Data",
+      "webNewPassword": "New password",
+      "webSetPassword": "Set password",
+      "webChangePassword": "Change password",
+      "lanAccessManaged": "The listening address is managed by an environment variable.",
+      "webPortManaged": "The port is managed by an environment variable.",
+      "webPortDescription": "Use 1–65535. Web pages will reconnect at the new address.",
+      "webPortChecking": "Checking port…",
+      "webPortCheckFailed": "Could not check the port. Edit it to retry.",
+      "webPortAvailable": "Port available",
+      "webPortInUse": "Port already in use",
+      "webPortDenied": "No permission to use this port",
+      "webPortUnavailable": "Port unavailable",
+      "search": "Search",
+      "toggleNextLayer": "Toggle Next Layer",
+      "appVersion": "Version",
+      "shortcutInUse": "This shortcut is already in use.",
+      "nativeIconTemplateHint": "Use {hostname}, {origin} or {url} in the URL template.",
+      "apply": "Apply",
+      "resetShortcutLabel": "Restore default",
+      "connections": "Connections",
+      "themeModeDescription": "Choose the app's appearance.",
+      "webAccessEnabledDescription": "Turning this off blocks browser access on this computer and the local network. Re-enable it in the desktop app.",
+      "lanAccessDescription": "Allow other devices on the same network to open NewsNext.",
+      "name": "Name",
+      "shortcuts": "Shortcuts",
+      "connected": "Connected",
+      "title": "Title",
+      "description": "Description",
+      "metadata": "Metadata",
+      "error": "Error",
+      "none": "None",
+      "languageDescription": "Choose the app's display language.",
+      "linkOpeningShiftHint": "Hold Shift while clicking a link to use the other option.",
     },
     "zh-Hans": {
       "commandLineTool": "命令行工具",
@@ -357,6 +939,7 @@ const catalog = createCatalog<Messages>({
       "installing": "正在安装…",
       "installed": "已安装到 {path}。如有需要，请将所在目录加入 PATH。",
       "settingsMenu": "设置…",
+      "settingsTitle": "设置",
       "installCLIMenu": "安装命令行工具…",
       "quitMenu": "退出 NewsNext",
       "openBrowser": "在浏览器中打开",
@@ -404,6 +987,102 @@ const catalog = createCatalog<Messages>({
       "peekReaderOff": "关闭",
       "peekReaderAlways": "当前网站始终开启",
       "peekReaderUnavailable": "此页面未找到可阅读的正文。",
+      "themeMode": "主题模式",
+      "system": "跟随系统",
+      "dark": "深色",
+      "light": "浅色",
+      "typography": "文字",
+      "font": "字体",
+      "systemFont": "系统默认",
+      "fontSize": "字体大小",
+      "defaultFontSize": "16px（默认）",
+      "liveCardIcons": "实时卡片图标",
+      "iconFeed": "图标来源",
+      "custom": "自定义",
+      "urlTemplate": "URL 模板",
+      "searchFeeds": "按数据源、Feed 或 ID 搜索",
+      "loadingFeeds": "正在加载 Feed…",
+      "retry": "重试",
+      "noFeedsFound": "未找到 Feed。",
+      "webAccess": "Web 访问",
+      "webAccessEnabled": "启用 Web 访问",
+      "lanAccess": "允许局域网访问",
+      "webRequirePassword": "局域网访问需要密码",
+      "webPassword": "访问密码",
+      "webPasswordEnableDescription": "设置密码后保护局域网访问，使用 8–256 个字符；本机访问免密码。",
+      "webPort": "端口",
+      "webApplyPort": "应用端口",
+      "browsers": "浏览器",
+      "noConnectedBrowsers": "暂无已连接的浏览器扩展。",
+      "usingBrowser": "使用的浏览器",
+      "browserDisconnected": "未连接",
+      "copyWebAddress": "复制地址",
+      "webAddressCopied": "已复制",
+      "language": "语言",
+      "applicationBehavior": "应用行为",
+      "linkOpening": "打开链接",
+      "linkOpeningPeek": "在应用内打开",
+      "linkOpeningSystem": "在默认浏览器打开",
+      "boardDefault": "默认看板",
+      "boardLastOpened": "上次打开",
+      "keyboardShortcuts": "键盘快捷键",
+      "keyboardShortcutsDescription": "选择快捷键以录制新的按键组合。按 Escape 取消，按 Backspace 或 Delete 清除。",
+      "notSet": "未设置",
+      "recordingShortcut": "正在录制快捷键",
+      "resetShortcut": "重置 {label} 快捷键",
+      "importExport": "导入与导出",
+      "importExportDescription": "选择要包含的数据。导入只会替换文件中选定的数据；浏览器权限和设备专属状态不会包含在内。",
+      "settings": "设置",
+      "settingsDataDescription": "外观、默认看板和数据源图标偏好。",
+      "boards": "看板",
+      "boardsDataDescription": "看板、偏好及其中已配置的实时卡片和实时小组件。",
+      "exportSelected": "导出所选数据",
+      "importSelected": "导入所选数据",
+      "open": "打开",
+      "clearData": "重置数据",
+      "clearAllData": "重置看板和设置",
+      "invalidDataFile": "这不是有效的 NewsNext 数据文件。",
+      "clearDataDescription": "删除所有看板、LiveCard、Widget 和共享设置。此操作无法撤销。",
+      "cancel": "取消",
+      "confirmClear": "确认重置",
+      "myBoard": "我的看板",
+      "general": "通用",
+      "appearance": "外观",
+      "sources": "数据源",
+      "data": "数据",
+      "webNewPassword": "新密码",
+      "webSetPassword": "设置密码",
+      "webChangePassword": "修改密码",
+      "lanAccessManaged": "监听地址由环境变量管理。",
+      "webPortManaged": "端口由环境变量管理。",
+      "webPortDescription": "范围 1–65535，修改后 Web 页面会切换到新地址。",
+      "webPortChecking": "正在检查端口…",
+      "webPortCheckFailed": "检查端口失败，修改端口可重试。",
+      "webPortAvailable": "端口可用",
+      "webPortInUse": "端口已被占用",
+      "webPortDenied": "没有权限使用此端口",
+      "webPortUnavailable": "端口不可用",
+      "search": "搜索",
+      "toggleNextLayer": "切换 Next Layer",
+      "appVersion": "版本",
+      "shortcutInUse": "此快捷键已被使用。",
+      "nativeIconTemplateHint": "可在 URL 模板中使用 {hostname}、{origin} 或 {url}。",
+      "apply": "应用",
+      "resetShortcutLabel": "恢复默认",
+      "connections": "连接",
+      "themeModeDescription": "选择应用的外观。",
+      "webAccessEnabledDescription": "关闭后，本机和局域网浏览器均无法访问，可在桌面 App 中重新开启。",
+      "lanAccessDescription": "允许同一网络的其他设备访问 NewsNext。",
+      "name": "名称",
+      "shortcuts": "快捷键",
+      "connected": "已连接",
+      "title": "标题",
+      "description": "描述",
+      "metadata": "元数据",
+      "error": "错误",
+      "none": "无",
+      "languageDescription": "选择应用界面的显示语言。",
+      "linkOpeningShiftHint": "按住 Shift 点击链接，可临时切换打开方式。",
     },
     "zh-Hant": {
       "commandLineTool": "命令列工具",
@@ -414,6 +1093,7 @@ const catalog = createCatalog<Messages>({
       "installing": "正在安裝…",
       "installed": "已安裝至 {path}。如有需要，請將所在目錄加入 PATH。",
       "settingsMenu": "設定…",
+      "settingsTitle": "設定",
       "installCLIMenu": "安裝命令列工具…",
       "quitMenu": "結束 NewsNext",
       "openBrowser": "在瀏覽器中開啟",
@@ -461,6 +1141,102 @@ const catalog = createCatalog<Messages>({
       "peekReaderOff": "關閉",
       "peekReaderAlways": "此網站一律開啟",
       "peekReaderUnavailable": "此頁面未找到可閱讀的正文。",
+      "themeMode": "主題模式",
+      "system": "跟隨系統",
+      "dark": "深色",
+      "light": "淺色",
+      "typography": "文字",
+      "font": "字體",
+      "systemFont": "系統預設",
+      "fontSize": "字體大小",
+      "defaultFontSize": "16px（預設）",
+      "liveCardIcons": "即時卡片圖示",
+      "iconFeed": "圖示來源",
+      "custom": "自訂",
+      "urlTemplate": "URL 範本",
+      "searchFeeds": "依資料來源、Feed 或 ID 搜尋",
+      "loadingFeeds": "正在載入資料來源…",
+      "retry": "重試",
+      "noFeedsFound": "找不到資料來源。",
+      "webAccess": "Web 存取",
+      "webAccessEnabled": "啟用 Web 存取",
+      "lanAccess": "允許區域網路存取",
+      "webRequirePassword": "區域網路存取需要密碼",
+      "webPassword": "存取密碼",
+      "webPasswordEnableDescription": "設定密碼後保護區域網路存取，使用 8–256 個字元；本機存取免密碼。",
+      "webPort": "連接埠",
+      "webApplyPort": "套用連接埠",
+      "browsers": "瀏覽器",
+      "noConnectedBrowsers": "暫無已連線的瀏覽器擴充功能。",
+      "usingBrowser": "使用的瀏覽器",
+      "browserDisconnected": "未連線",
+      "copyWebAddress": "複製位址",
+      "webAddressCopied": "已複製",
+      "language": "語言",
+      "applicationBehavior": "應用程式行為",
+      "linkOpening": "開啟連結",
+      "linkOpeningPeek": "在應用程式內開啟",
+      "linkOpeningSystem": "在預設瀏覽器開啟",
+      "boardDefault": "預設看板",
+      "boardLastOpened": "上次開啟",
+      "keyboardShortcuts": "鍵盤快速鍵",
+      "keyboardShortcutsDescription": "選擇快速鍵以錄製新的按鍵組合。按 Escape 取消，按 Backspace 或 Delete 清除。",
+      "notSet": "未設定",
+      "recordingShortcut": "正在錄製快速鍵",
+      "resetShortcut": "重設 {label} 快速鍵",
+      "importExport": "匯入與匯出",
+      "importExportDescription": "選擇要包含的資料。匯入只會取代檔案中選定的資料；瀏覽器權限和裝置專屬狀態不會包含在內。",
+      "settings": "設定",
+      "settingsDataDescription": "外觀、預設看板和資料源圖示偏好。",
+      "boards": "看板",
+      "boardsDataDescription": "看板、偏好及其中已設定的即時卡片和即時小工具。",
+      "exportSelected": "匯出所選資料",
+      "importSelected": "匯入所選資料",
+      "open": "開啟",
+      "clearData": "重設資料",
+      "clearAllData": "重設看板和設定",
+      "invalidDataFile": "這不是有效的 NewsNext 資料檔案。",
+      "clearDataDescription": "刪除所有看板、LiveCard、Widget 和共用設定。此操作無法復原。",
+      "cancel": "取消",
+      "confirmClear": "確認重設",
+      "myBoard": "我的看板",
+      "general": "一般",
+      "appearance": "外觀",
+      "sources": "資料來源",
+      "data": "資料",
+      "webNewPassword": "新密碼",
+      "webSetPassword": "設定密碼",
+      "webChangePassword": "修改密碼",
+      "lanAccessManaged": "監聽位址由環境變數管理。",
+      "webPortManaged": "連接埠由環境變數管理。",
+      "webPortDescription": "範圍 1–65535，修改後 Web 頁面會切換到新位址。",
+      "webPortChecking": "正在檢查連接埠…",
+      "webPortCheckFailed": "檢查連接埠失敗，修改連接埠可重試。",
+      "webPortAvailable": "連接埠可用",
+      "webPortInUse": "連接埠已被佔用",
+      "webPortDenied": "沒有權限使用此連接埠",
+      "webPortUnavailable": "連接埠無法使用",
+      "search": "搜尋",
+      "toggleNextLayer": "切換 Next Layer",
+      "appVersion": "版本",
+      "shortcutInUse": "此快捷鍵已被使用。",
+      "nativeIconTemplateHint": "可在 URL 範本中使用 {hostname}、{origin} 或 {url}。",
+      "apply": "套用",
+      "resetShortcutLabel": "回復預設",
+      "connections": "連線",
+      "themeModeDescription": "選擇應用程式的外觀。",
+      "webAccessEnabledDescription": "關閉後，本機及區域網路瀏覽器均無法存取，可在桌面 App 中重新開啟。",
+      "lanAccessDescription": "允許同一網路的其他裝置存取 NewsNext。",
+      "name": "名稱",
+      "shortcuts": "快速鍵",
+      "connected": "已連線",
+      "title": "標題",
+      "description": "描述",
+      "metadata": "中繼資料",
+      "error": "錯誤",
+      "none": "無",
+      "languageDescription": "選擇應用程式介面的顯示語言。",
+      "linkOpeningShiftHint": "按住 Shift 點擊連結，可暫時切換開啟方式。",
     },
   },
 });

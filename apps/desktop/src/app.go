@@ -25,6 +25,8 @@ type desktopApp struct {
 	backend             *backend
 	connection          protocol.Connection
 	window              *mygo.Window
+	settingsWindow      *mygo.Window
+	settings            *nativeSettings
 	radar               DesktopRadarRequest
 	pendingRssRoute     string
 	rssOpening          bool
@@ -43,9 +45,7 @@ type desktopApp struct {
 	settingsInstalling  bool
 	settingsInstallPath string
 	settingsRequested   bool
-	settingsVisible     bool
 	settingsTab         string
-	settingsRevision    uint64
 	iconColor           string
 	appIconMenuItem     *mygo.MenuItem
 	updatesAvailable    bool
@@ -64,13 +64,13 @@ func (a *desktopApp) report(err error) {
 		return
 	}
 	fmt.Fprintln(os.Stderr, err)
-	if a.requested {
+	if a.requested || a.settingsRequested || a.settingsWindow != nil {
 		go mygo.Dialog.Message(mygo.MessageOptions{Type: mygo.MessageError, Title: locales.CouldNotOpen(), Message: err.Error()})
 	}
 }
 
 func (a *desktopApp) status() *protocol.Status {
-	return &protocol.Status{Resources: a.resources, PID: os.Getpid(), DaemonPID: a.connection.PID, WindowVisible: a.window != nil && a.window.IsVisible(), WindowState: a.state, SettingsVisible: a.settingsVisible && a.window != nil && a.window.IsVisible(), TrayVisible: a.tray != nil, Backend: a.connection.Backend, Frontend: a.connection.Frontend, BackendState: a.backendState, BackendError: a.backendError}
+	return &protocol.Status{Resources: a.resources, PID: os.Getpid(), DaemonPID: a.connection.PID, WindowVisible: a.window != nil && a.window.IsVisible(), WindowState: a.state, SettingsVisible: a.settingsWindow != nil && a.settingsWindow.IsVisible(), TrayVisible: a.tray != nil, Backend: a.connection.Backend, Frontend: a.connection.Frontend, BackendState: a.backendState, BackendError: a.backendError}
 }
 
 func (a *desktopApp) control(b *backend, message protocol.Message) {
@@ -85,6 +85,8 @@ func (a *desktopApp) control(b *backend, message protocol.Message) {
 			appMain(func() {
 				if a.pendingRssRoute != "" {
 					params, _ = json.Marshal(map[string]string{"route": a.pendingRssRoute})
+				} else if a.settingsRequested {
+					params, _ = json.Marshal(map[string]string{"route": "/settings/" + a.settingsTab})
 				} else if a.navigation.Href != "" {
 					params, _ = json.Marshal(map[string]string{"route": a.navigation.Href})
 				}
@@ -135,6 +137,7 @@ func (a *desktopApp) shutdown(explicit bool) {
 	}
 	a.quitting = true
 	a.stopRenderTimer()
+	a.stopSettingsSession()
 	a.cancel()
 	if explicit && a.instance != nil && a.instance.owns() {
 		if err := pauseDesktop(a.root); err != nil {

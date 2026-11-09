@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -17,6 +18,36 @@ func (s *Server) patchSettings(patch Object) (any, error) {
 		return State{Revision: state.Revision + 1, Data: state.Data, Settings: settings}, nil
 	})
 }
+func validatedSettings(data ApplicationData, settings Object) (Object, error) {
+	if number(settings["version"]) != number(contracts.Defaults["version"]) {
+		return nil, fail("WORKSPACE_INVALID_DATA", "Unsupported settings version")
+	}
+	if len(settings) != len(contracts.Defaults) {
+		return nil, fail("WORKSPACE_INVALID_DATA", "Incomplete Workspace settings")
+	}
+	for category, defaults := range contracts.Defaults {
+		if category == "version" {
+			continue
+		}
+		current, expected := object(settings[category]), object(defaults)
+		if len(current) != len(expected) {
+			return nil, fail("WORKSPACE_INVALID_DATA", "Incomplete Workspace settings")
+		}
+		for key := range expected {
+			if _, ok := current[key]; !ok {
+				return nil, fail("WORKSPACE_INVALID_DATA", "Incomplete Workspace settings")
+			}
+		}
+	}
+	icon := object(object(settings["general"])["feedIcon"])
+	if len(icon) != 2 || icon["source"] == nil || icon["template"] == nil {
+		return nil, fail("WORKSPACE_INVALID_DATA", "Incomplete Feed icon settings")
+	}
+	patch := clone(settings)
+	delete(patch, "version")
+	return applySettings(data, contracts.Defaults, patch)
+}
+
 func validShortcut(value string) bool {
 	if value == "" || len(value) > 200 {
 		return false
@@ -28,18 +59,30 @@ func validShortcut(value string) bool {
 			return false
 		}
 		if index < len(parts)-1 {
-			switch strings.ToLower(part) {
-			case "mod", "meta", "cmd", "command", "control", "ctrl", "alt", "option", "shift":
+			switch part {
+			case "Mod", "Meta", "Control", "Alt", "Shift":
 			default:
 				return false
 			}
-			if seen[strings.ToLower(part)] {
+			if seen[part] {
 				return false
 			}
-			seen[strings.ToLower(part)] = true
+			seen[part] = true
 		}
 	}
-	return true
+	key := parts[len(parts)-1]
+	if len(key) == 1 {
+		return key[0] >= 'A' && key[0] <= 'Z' || key[0] >= '0' && key[0] <= '9' || strings.ContainsRune("-=,./;'[]\\`?!@#$%^&*()_{}|:\"<>~", rune(key[0]))
+	}
+	switch key {
+	case "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown", "Enter", "Escape", "Space", "Tab", "Backspace", "Delete", "Insert":
+		return true
+	}
+	if strings.HasPrefix(key, "F") {
+		number, err := strconv.Atoi(key[1:])
+		return err == nil && number >= 1 && number <= 24 && key == fmt.Sprintf("F%d", number)
+	}
+	return false
 }
 
 func applySettings(data ApplicationData, current, patch Object) (Object, error) {

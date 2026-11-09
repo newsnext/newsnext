@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"testing"
@@ -21,12 +22,20 @@ func TestAppIconSelection(t *testing.T) {
 	if a.selectedIconColor() != "blue" || !bytes.Equal(applied, appIcon("blue").PNG) {
 		t.Fatal("selecting blue did not apply its app icon")
 	}
+	for _, dark := range []bool{false, true} {
+		if a.settingsTheme(dark).Accent != ui.Hex(appIcon("blue").Hex) {
+			t.Fatal("settings accent did not follow the app icon")
+		}
+	}
 	// Another selection replaces the current icon and preserves local preferences.
 	if err := a.setIconColor("cyan"); err != nil {
 		t.Fatal(err)
 	}
 	if a.selectedIconColor() != "cyan" || !bytes.Equal(applied, appIcon("cyan").PNG) {
 		t.Fatal("selecting cyan did not change the icon")
+	}
+	if a.settingsTheme(true).Accent != ui.Hex(appIcon("cyan").Hex) {
+		t.Fatal("settings accent did not update after changing the icon")
 	}
 	if err := a.setZoom(1.1); err != nil {
 		t.Fatal(err)

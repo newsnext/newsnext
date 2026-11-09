@@ -15,7 +15,7 @@ it("changes card counts, resets selection and keeps sample creation offline", as
   vi.stubGlobal("fetch", fetch)
   const root = document.createElement("div")
   document.body.append(root)
-  const dispose = render(() => <I18nRuntimeContext value={{ locale: "en", preference: "en", setPreference() {} }}><RadarFixture /></I18nRuntimeContext>, root)
+  const dispose = render(() => <I18nRuntimeContext value={{ locale: "en", preference: "en" }}><RadarFixture /></I18nRuntimeContext>, root)
   const cards = () => root.querySelectorAll("[data-radar-card]")
   const selected = () => root.querySelector<HTMLElement>("[data-radar-active]")?.dataset.radarCard
   const countInput = () => root.querySelector<HTMLInputElement>("input[aria-label='Card count']")!

@@ -1,4 +1,6 @@
 import type { SettingsTabId } from "@newsnext/application/settings/persisted-settings"
+import { toAppDeepLink } from "@newsnext/application/app-link"
+import { getDaemonDeepLinkScheme } from "../daemon"
 import { isDesktop, openDesktopSettings } from "../desktop/index"
 
 export async function openSettings(tab: SettingsTabId = "general"): Promise<void> {
@@ -6,7 +8,5 @@ export async function openSettings(tab: SettingsTabId = "general"): Promise<void
     await openDesktopSettings(tab)
     return
   }
-  const url = new URL("/", location.origin)
-  url.searchParams.set("settings", tab)
-  window.open(url.href, "_blank", "noopener")
+  location.assign(toAppDeepLink(`/settings/${tab}`, getDaemonDeepLinkScheme()))
 }

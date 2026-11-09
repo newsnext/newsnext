@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest"
-import { connectDaemonEvents, daemonCall, daemonEvents, daemonFetch, daemonInsight, daemonSessionKey, normalizeBackend, setDaemonBackend, setDaemonToken } from "./daemon"
+import { connectDaemonEvents, daemonCall, daemonEvents, daemonFetch, daemonInsight, daemonSessionKey, getDaemonDeepLinkScheme, normalizeBackend, setDaemonBackend, setDaemonDeepLinkScheme, setDaemonToken } from "./daemon"
 
 afterEach(() => {
   setDaemonBackend("")
@@ -122,4 +122,15 @@ it.each(["desktop", "desktop-dev", "web", "hosted"])("reconnects %s clients afte
   if (kind === "web") expect(replace).toHaveBeenCalledWith("http://127.0.0.1:7444/board/example")
   if (kind === "hosted" || kind === "web") expect(setItem).toHaveBeenCalledWith("newsnext-backend", "http://127.0.0.1:7444")
   page.dispatchEvent(new Event("pagehide"))
+})
+
+it("keeps the App deep-link identity scoped to the selected daemon", () => {
+  for (const scheme of ["newsnext", "newsnext-dev"] as const) {
+    setDaemonDeepLinkScheme(scheme)
+    expect(getDaemonDeepLinkScheme()).toBe(scheme)
+  }
+  for (const invalid of [undefined, "javascript", "https", "newsnext://other"])
+    expect(() => setDaemonDeepLinkScheme(invalid)).toThrow("Invalid NewsNext app scheme")
+  setDaemonBackend("http://192.168.1.2:7332")
+  expect(() => getDaemonDeepLinkScheme()).toThrow("NewsNext app identity is unavailable")
 })

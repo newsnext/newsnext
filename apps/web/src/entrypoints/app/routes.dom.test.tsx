@@ -18,11 +18,11 @@ function createTestRouter(href: string) {
 
 it("uses the same Router for Board IDs, layers, query parameters and fragments", async () => {
   const router = createTestRouter("/")
-  const location = router.buildLocation({ to: "/board/$boardId", params: { boardId: "board id" }, search: { layer: "next", settings: "data" }, hash: "card" })
-  expect(toAppDeepLink(location.href, "newsnext")).toBe("newsnext:///board/board%20id?layer=next&settings=data#card")
+  const location = router.buildLocation({ to: "/board/$boardId", params: { boardId: "board id" }, search: { layer: "next" }, hash: "card" })
+  expect(toAppDeepLink(location.href, "newsnext")).toBe("newsnext:///board/board%20id?layer=next#card")
   await router.navigate({ href: location.href })
   expect(router.state.location.pathname).toBe("/board/board id")
-  expect(router.state.matches.at(-1)).toMatchObject({ params: { boardId: "board id" }, search: { layer: "next", settings: "data" } })
+  expect(router.state.matches.at(-1)).toMatchObject({ params: { boardId: "board id" }, search: { layer: "next" } })
   expect(router.state.location.hash).toBe("card")
   await router.navigate({ href: "/board/other?layer=now" })
   expect(router.state.matches.at(-1)).toMatchObject({ params: { boardId: "other" }, search: { layer: "now" } })
@@ -30,9 +30,7 @@ it("uses the same Router for Board IDs, layers, query parameters and fragments",
 
 it.each([
   ["/?layer=next", { layer: "next" }],
-  ["/?settings=general", { settings: "general" }],
-  ["/?settings=connections", { settings: "connections" }],
-  ["/board/main?settings=data&layer=next", { settings: "data", layer: "next" }],
+  ["/board/main?layer=now", { layer: "now" }],
 ])("validates %s through the shared Router search", async (href, search) => {
   const router = createTestRouter(href as string)
   await router.load()
@@ -40,9 +38,9 @@ it.each([
 })
 
 it("keeps invalid destinations and search values in the Router's existing handling", async () => {
-  const router = createTestRouter("/board/main?layer=invalid&settings=invalid")
+  const router = createTestRouter("/board/main?layer=invalid")
   await router.load()
-  expect(router.state.matches.at(-1)?.search).toEqual({ layer: undefined, settings: undefined })
+  expect(router.state.matches.at(-1)?.search).toEqual({ layer: undefined })
   await router.navigate({ href: "/unknown" })
   expect(router.state.matches.some(match => match.status === "notFound" || match._notFound)).toBe(true)
 })

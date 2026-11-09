@@ -116,6 +116,16 @@ func (msgs Messages) SettingsMenu() string {
 	return Catalog.Format(msgs.locale, "settingsMenu", nil)
 }
 
+// SettingsTitle says "Settings"
+// in the language the app shows.
+func SettingsTitle() string { return In(i18n.Locale()).SettingsTitle() }
+
+// SettingsTitle says "Settings"
+// in the language of msgs.
+func (msgs Messages) SettingsTitle() string {
+	return Catalog.Format(msgs.locale, "settingsTitle", nil)
+}
+
 // InstallCLIMenu says "Install Command Line Tool…"
 // in the language the app shows.
 func InstallCLIMenu() string { return In(i18n.Locale()).InstallCLIMenu() }
@@ -584,4 +594,966 @@ func PeekReaderUnavailable() string { return In(i18n.Locale()).PeekReaderUnavail
 // in the language of msgs.
 func (msgs Messages) PeekReaderUnavailable() string {
 	return Catalog.Format(msgs.locale, "peekReaderUnavailable", nil)
+}
+
+// ThemeMode says "Theme mode"
+// in the language the app shows.
+func ThemeMode() string { return In(i18n.Locale()).ThemeMode() }
+
+// ThemeMode says "Theme mode"
+// in the language of msgs.
+func (msgs Messages) ThemeMode() string {
+	return Catalog.Format(msgs.locale, "themeMode", nil)
+}
+
+// System says "System"
+// in the language the app shows.
+func System() string { return In(i18n.Locale()).System() }
+
+// System says "System"
+// in the language of msgs.
+func (msgs Messages) System() string {
+	return Catalog.Format(msgs.locale, "system", nil)
+}
+
+// Dark says "Dark"
+// in the language the app shows.
+func Dark() string { return In(i18n.Locale()).Dark() }
+
+// Dark says "Dark"
+// in the language of msgs.
+func (msgs Messages) Dark() string {
+	return Catalog.Format(msgs.locale, "dark", nil)
+}
+
+// Light says "Light"
+// in the language the app shows.
+func Light() string { return In(i18n.Locale()).Light() }
+
+// Light says "Light"
+// in the language of msgs.
+func (msgs Messages) Light() string {
+	return Catalog.Format(msgs.locale, "light", nil)
+}
+
+// Typography says "Text"
+// in the language the app shows.
+func Typography() string { return In(i18n.Locale()).Typography() }
+
+// Typography says "Text"
+// in the language of msgs.
+func (msgs Messages) Typography() string {
+	return Catalog.Format(msgs.locale, "typography", nil)
+}
+
+// Font says "Font"
+// in the language the app shows.
+func Font() string { return In(i18n.Locale()).Font() }
+
+// Font says "Font"
+// in the language of msgs.
+func (msgs Messages) Font() string {
+	return Catalog.Format(msgs.locale, "font", nil)
+}
+
+// SystemFont says "System default"
+// in the language the app shows.
+func SystemFont() string { return In(i18n.Locale()).SystemFont() }
+
+// SystemFont says "System default"
+// in the language of msgs.
+func (msgs Messages) SystemFont() string {
+	return Catalog.Format(msgs.locale, "systemFont", nil)
+}
+
+// FontSize says "Font size"
+// in the language the app shows.
+func FontSize() string { return In(i18n.Locale()).FontSize() }
+
+// FontSize says "Font size"
+// in the language of msgs.
+func (msgs Messages) FontSize() string {
+	return Catalog.Format(msgs.locale, "fontSize", nil)
+}
+
+// DefaultFontSize says "16px (default)"
+// in the language the app shows.
+func DefaultFontSize() string { return In(i18n.Locale()).DefaultFontSize() }
+
+// DefaultFontSize says "16px (default)"
+// in the language of msgs.
+func (msgs Messages) DefaultFontSize() string {
+	return Catalog.Format(msgs.locale, "defaultFontSize", nil)
+}
+
+// LiveCardIcons says "LiveCard icons"
+// in the language the app shows.
+func LiveCardIcons() string { return In(i18n.Locale()).LiveCardIcons() }
+
+// LiveCardIcons says "LiveCard icons"
+// in the language of msgs.
+func (msgs Messages) LiveCardIcons() string {
+	return Catalog.Format(msgs.locale, "liveCardIcons", nil)
+}
+
+// IconFeed says "Icon source"
+// in the language the app shows.
+func IconFeed() string { return In(i18n.Locale()).IconFeed() }
+
+// IconFeed says "Icon source"
+// in the language of msgs.
+func (msgs Messages) IconFeed() string {
+	return Catalog.Format(msgs.locale, "iconFeed", nil)
+}
+
+// Custom says "Custom"
+// in the language the app shows.
+func Custom() string { return In(i18n.Locale()).Custom() }
+
+// Custom says "Custom"
+// in the language of msgs.
+func (msgs Messages) Custom() string {
+	return Catalog.Format(msgs.locale, "custom", nil)
+}
+
+// UrlTemplate says "URL template"
+// in the language the app shows.
+func UrlTemplate() string { return In(i18n.Locale()).UrlTemplate() }
+
+// UrlTemplate says "URL template"
+// in the language of msgs.
+func (msgs Messages) UrlTemplate() string {
+	return Catalog.Format(msgs.locale, "urlTemplate", nil)
+}
+
+// SearchFeeds says "Search by Source, Feed, or ID"
+// in the language the app shows.
+func SearchFeeds() string { return In(i18n.Locale()).SearchFeeds() }
+
+// SearchFeeds says "Search by Source, Feed, or ID"
+// in the language of msgs.
+func (msgs Messages) SearchFeeds() string {
+	return Catalog.Format(msgs.locale, "searchFeeds", nil)
+}
+
+// LoadingFeeds says "Loading Feeds…"
+// in the language the app shows.
+func LoadingFeeds() string { return In(i18n.Locale()).LoadingFeeds() }
+
+// LoadingFeeds says "Loading Feeds…"
+// in the language of msgs.
+func (msgs Messages) LoadingFeeds() string {
+	return Catalog.Format(msgs.locale, "loadingFeeds", nil)
+}
+
+// Retry says "Retry"
+// in the language the app shows.
+func Retry() string { return In(i18n.Locale()).Retry() }
+
+// Retry says "Retry"
+// in the language of msgs.
+func (msgs Messages) Retry() string {
+	return Catalog.Format(msgs.locale, "retry", nil)
+}
+
+// NoFeedsFound says "No Feeds found."
+// in the language the app shows.
+func NoFeedsFound() string { return In(i18n.Locale()).NoFeedsFound() }
+
+// NoFeedsFound says "No Feeds found."
+// in the language of msgs.
+func (msgs Messages) NoFeedsFound() string {
+	return Catalog.Format(msgs.locale, "noFeedsFound", nil)
+}
+
+// WebAccess says "Web access"
+// in the language the app shows.
+func WebAccess() string { return In(i18n.Locale()).WebAccess() }
+
+// WebAccess says "Web access"
+// in the language of msgs.
+func (msgs Messages) WebAccess() string {
+	return Catalog.Format(msgs.locale, "webAccess", nil)
+}
+
+// WebAccessEnabled says "Enable Web access"
+// in the language the app shows.
+func WebAccessEnabled() string { return In(i18n.Locale()).WebAccessEnabled() }
+
+// WebAccessEnabled says "Enable Web access"
+// in the language of msgs.
+func (msgs Messages) WebAccessEnabled() string {
+	return Catalog.Format(msgs.locale, "webAccessEnabled", nil)
+}
+
+// LanAccess says "Allow local network access"
+// in the language the app shows.
+func LanAccess() string { return In(i18n.Locale()).LanAccess() }
+
+// LanAccess says "Allow local network access"
+// in the language of msgs.
+func (msgs Messages) LanAccess() string {
+	return Catalog.Format(msgs.locale, "lanAccess", nil)
+}
+
+// WebRequirePassword says "Require a password for LAN access"
+// in the language the app shows.
+func WebRequirePassword() string { return In(i18n.Locale()).WebRequirePassword() }
+
+// WebRequirePassword says "Require a password for LAN access"
+// in the language of msgs.
+func (msgs Messages) WebRequirePassword() string {
+	return Catalog.Format(msgs.locale, "webRequirePassword", nil)
+}
+
+// WebPassword says "Password"
+// in the language the app shows.
+func WebPassword() string { return In(i18n.Locale()).WebPassword() }
+
+// WebPassword says "Password"
+// in the language of msgs.
+func (msgs Messages) WebPassword() string {
+	return Catalog.Format(msgs.locale, "webPassword", nil)
+}
+
+// WebPasswordEnableDescription says "Set a password to protect LAN access. Use 8–256 characters. Localhost access needs no password."
+// in the language the app shows.
+func WebPasswordEnableDescription() string { return In(i18n.Locale()).WebPasswordEnableDescription() }
+
+// WebPasswordEnableDescription says "Set a password to protect LAN access. Use 8–256 characters. Localhost access needs no password."
+// in the language of msgs.
+func (msgs Messages) WebPasswordEnableDescription() string {
+	return Catalog.Format(msgs.locale, "webPasswordEnableDescription", nil)
+}
+
+// WebPort says "Port"
+// in the language the app shows.
+func WebPort() string { return In(i18n.Locale()).WebPort() }
+
+// WebPort says "Port"
+// in the language of msgs.
+func (msgs Messages) WebPort() string {
+	return Catalog.Format(msgs.locale, "webPort", nil)
+}
+
+// WebApplyPort says "Apply port"
+// in the language the app shows.
+func WebApplyPort() string { return In(i18n.Locale()).WebApplyPort() }
+
+// WebApplyPort says "Apply port"
+// in the language of msgs.
+func (msgs Messages) WebApplyPort() string {
+	return Catalog.Format(msgs.locale, "webApplyPort", nil)
+}
+
+// Browsers says "Browsers"
+// in the language the app shows.
+func Browsers() string { return In(i18n.Locale()).Browsers() }
+
+// Browsers says "Browsers"
+// in the language of msgs.
+func (msgs Messages) Browsers() string {
+	return Catalog.Format(msgs.locale, "browsers", nil)
+}
+
+// NoConnectedBrowsers says "No browser extensions connected."
+// in the language the app shows.
+func NoConnectedBrowsers() string { return In(i18n.Locale()).NoConnectedBrowsers() }
+
+// NoConnectedBrowsers says "No browser extensions connected."
+// in the language of msgs.
+func (msgs Messages) NoConnectedBrowsers() string {
+	return Catalog.Format(msgs.locale, "noConnectedBrowsers", nil)
+}
+
+// UsingBrowser says "Browser to use"
+// in the language the app shows.
+func UsingBrowser() string { return In(i18n.Locale()).UsingBrowser() }
+
+// UsingBrowser says "Browser to use"
+// in the language of msgs.
+func (msgs Messages) UsingBrowser() string {
+	return Catalog.Format(msgs.locale, "usingBrowser", nil)
+}
+
+// BrowserDisconnected says "Disconnected"
+// in the language the app shows.
+func BrowserDisconnected() string { return In(i18n.Locale()).BrowserDisconnected() }
+
+// BrowserDisconnected says "Disconnected"
+// in the language of msgs.
+func (msgs Messages) BrowserDisconnected() string {
+	return Catalog.Format(msgs.locale, "browserDisconnected", nil)
+}
+
+// CopyWebAddress says "Copy address"
+// in the language the app shows.
+func CopyWebAddress() string { return In(i18n.Locale()).CopyWebAddress() }
+
+// CopyWebAddress says "Copy address"
+// in the language of msgs.
+func (msgs Messages) CopyWebAddress() string {
+	return Catalog.Format(msgs.locale, "copyWebAddress", nil)
+}
+
+// WebAddressCopied says "Copied"
+// in the language the app shows.
+func WebAddressCopied() string { return In(i18n.Locale()).WebAddressCopied() }
+
+// WebAddressCopied says "Copied"
+// in the language of msgs.
+func (msgs Messages) WebAddressCopied() string {
+	return Catalog.Format(msgs.locale, "webAddressCopied", nil)
+}
+
+// Language says "Language"
+// in the language the app shows.
+func Language() string { return In(i18n.Locale()).Language() }
+
+// Language says "Language"
+// in the language of msgs.
+func (msgs Messages) Language() string {
+	return Catalog.Format(msgs.locale, "language", nil)
+}
+
+// ApplicationBehavior says "App behavior"
+// in the language the app shows.
+func ApplicationBehavior() string { return In(i18n.Locale()).ApplicationBehavior() }
+
+// ApplicationBehavior says "App behavior"
+// in the language of msgs.
+func (msgs Messages) ApplicationBehavior() string {
+	return Catalog.Format(msgs.locale, "applicationBehavior", nil)
+}
+
+// LinkOpening says "Open links"
+// in the language the app shows.
+func LinkOpening() string { return In(i18n.Locale()).LinkOpening() }
+
+// LinkOpening says "Open links"
+// in the language of msgs.
+func (msgs Messages) LinkOpening() string {
+	return Catalog.Format(msgs.locale, "linkOpening", nil)
+}
+
+// LinkOpeningPeek says "In NewsNext"
+// in the language the app shows.
+func LinkOpeningPeek() string { return In(i18n.Locale()).LinkOpeningPeek() }
+
+// LinkOpeningPeek says "In NewsNext"
+// in the language of msgs.
+func (msgs Messages) LinkOpeningPeek() string {
+	return Catalog.Format(msgs.locale, "linkOpeningPeek", nil)
+}
+
+// LinkOpeningSystem says "In default browser"
+// in the language the app shows.
+func LinkOpeningSystem() string { return In(i18n.Locale()).LinkOpeningSystem() }
+
+// LinkOpeningSystem says "In default browser"
+// in the language of msgs.
+func (msgs Messages) LinkOpeningSystem() string {
+	return Catalog.Format(msgs.locale, "linkOpeningSystem", nil)
+}
+
+// BoardDefault says "Default board"
+// in the language the app shows.
+func BoardDefault() string { return In(i18n.Locale()).BoardDefault() }
+
+// BoardDefault says "Default board"
+// in the language of msgs.
+func (msgs Messages) BoardDefault() string {
+	return Catalog.Format(msgs.locale, "boardDefault", nil)
+}
+
+// BoardLastOpened says "Last opened"
+// in the language the app shows.
+func BoardLastOpened() string { return In(i18n.Locale()).BoardLastOpened() }
+
+// BoardLastOpened says "Last opened"
+// in the language of msgs.
+func (msgs Messages) BoardLastOpened() string {
+	return Catalog.Format(msgs.locale, "boardLastOpened", nil)
+}
+
+// KeyboardShortcuts says "Keyboard shortcuts"
+// in the language the app shows.
+func KeyboardShortcuts() string { return In(i18n.Locale()).KeyboardShortcuts() }
+
+// KeyboardShortcuts says "Keyboard shortcuts"
+// in the language of msgs.
+func (msgs Messages) KeyboardShortcuts() string {
+	return Catalog.Format(msgs.locale, "keyboardShortcuts", nil)
+}
+
+// KeyboardShortcutsDescription says "Select a shortcut to record a new key combination. Press Escape to cancel, or Backspace or Delete to clear it."
+// in the language the app shows.
+func KeyboardShortcutsDescription() string { return In(i18n.Locale()).KeyboardShortcutsDescription() }
+
+// KeyboardShortcutsDescription says "Select a shortcut to record a new key combination. Press Escape to cancel, or Backspace or Delete to clear it."
+// in the language of msgs.
+func (msgs Messages) KeyboardShortcutsDescription() string {
+	return Catalog.Format(msgs.locale, "keyboardShortcutsDescription", nil)
+}
+
+// NotSet says "Not set"
+// in the language the app shows.
+func NotSet() string { return In(i18n.Locale()).NotSet() }
+
+// NotSet says "Not set"
+// in the language of msgs.
+func (msgs Messages) NotSet() string {
+	return Catalog.Format(msgs.locale, "notSet", nil)
+}
+
+// RecordingShortcut says "Recording shortcut"
+// in the language the app shows.
+func RecordingShortcut() string { return In(i18n.Locale()).RecordingShortcut() }
+
+// RecordingShortcut says "Recording shortcut"
+// in the language of msgs.
+func (msgs Messages) RecordingShortcut() string {
+	return Catalog.Format(msgs.locale, "recordingShortcut", nil)
+}
+
+// ResetShortcut says "Reset {label} shortcut"
+// in the language the app shows.
+func ResetShortcut(label string) string { return In(i18n.Locale()).ResetShortcut(label) }
+
+// ResetShortcut says "Reset {label} shortcut"
+// in the language of msgs.
+func (msgs Messages) ResetShortcut(label string) string {
+	return Catalog.Format(msgs.locale, "resetShortcut", map[string]any{"label": label})
+}
+
+// ImportExport says "Import and export"
+// in the language the app shows.
+func ImportExport() string { return In(i18n.Locale()).ImportExport() }
+
+// ImportExport says "Import and export"
+// in the language of msgs.
+func (msgs Messages) ImportExport() string {
+	return Catalog.Format(msgs.locale, "importExport", nil)
+}
+
+// ImportExportDescription says "Choose which data to include. Importing replaces only selected data found in the file. Browser permissions and device…"
+// in the language the app shows.
+func ImportExportDescription() string { return In(i18n.Locale()).ImportExportDescription() }
+
+// ImportExportDescription says "Choose which data to include. Importing replaces only selected data found in the file. Browser permissions and device…"
+// in the language of msgs.
+func (msgs Messages) ImportExportDescription() string {
+	return Catalog.Format(msgs.locale, "importExportDescription", nil)
+}
+
+// Settings says "Settings"
+// in the language the app shows.
+func Settings() string { return In(i18n.Locale()).Settings() }
+
+// Settings says "Settings"
+// in the language of msgs.
+func (msgs Messages) Settings() string {
+	return Catalog.Format(msgs.locale, "settings", nil)
+}
+
+// SettingsDataDescription says "Appearance, default board, and source icon preferences."
+// in the language the app shows.
+func SettingsDataDescription() string { return In(i18n.Locale()).SettingsDataDescription() }
+
+// SettingsDataDescription says "Appearance, default board, and source icon preferences."
+// in the language of msgs.
+func (msgs Messages) SettingsDataDescription() string {
+	return Catalog.Format(msgs.locale, "settingsDataDescription", nil)
+}
+
+// Boards says "Boards"
+// in the language the app shows.
+func Boards() string { return In(i18n.Locale()).Boards() }
+
+// Boards says "Boards"
+// in the language of msgs.
+func (msgs Messages) Boards() string {
+	return Catalog.Format(msgs.locale, "boards", nil)
+}
+
+// BoardsDataDescription says "Boards, preferences, and their configured LiveCards and Widgets."
+// in the language the app shows.
+func BoardsDataDescription() string { return In(i18n.Locale()).BoardsDataDescription() }
+
+// BoardsDataDescription says "Boards, preferences, and their configured LiveCards and Widgets."
+// in the language of msgs.
+func (msgs Messages) BoardsDataDescription() string {
+	return Catalog.Format(msgs.locale, "boardsDataDescription", nil)
+}
+
+// ExportSelected says "Export selected"
+// in the language the app shows.
+func ExportSelected() string { return In(i18n.Locale()).ExportSelected() }
+
+// ExportSelected says "Export selected"
+// in the language of msgs.
+func (msgs Messages) ExportSelected() string {
+	return Catalog.Format(msgs.locale, "exportSelected", nil)
+}
+
+// ImportSelected says "Import selected"
+// in the language the app shows.
+func ImportSelected() string { return In(i18n.Locale()).ImportSelected() }
+
+// ImportSelected says "Import selected"
+// in the language of msgs.
+func (msgs Messages) ImportSelected() string {
+	return Catalog.Format(msgs.locale, "importSelected", nil)
+}
+
+// Open says "Open"
+// in the language the app shows.
+func Open() string { return In(i18n.Locale()).Open() }
+
+// Open says "Open"
+// in the language of msgs.
+func (msgs Messages) Open() string {
+	return Catalog.Format(msgs.locale, "open", nil)
+}
+
+// ClearData says "Reset data"
+// in the language the app shows.
+func ClearData() string { return In(i18n.Locale()).ClearData() }
+
+// ClearData says "Reset data"
+// in the language of msgs.
+func (msgs Messages) ClearData() string {
+	return Catalog.Format(msgs.locale, "clearData", nil)
+}
+
+// ClearAllData says "Reset boards and settings"
+// in the language the app shows.
+func ClearAllData() string { return In(i18n.Locale()).ClearAllData() }
+
+// ClearAllData says "Reset boards and settings"
+// in the language of msgs.
+func (msgs Messages) ClearAllData() string {
+	return Catalog.Format(msgs.locale, "clearAllData", nil)
+}
+
+// InvalidDataFile says "This is not a valid NewsNext data file."
+// in the language the app shows.
+func InvalidDataFile() string { return In(i18n.Locale()).InvalidDataFile() }
+
+// InvalidDataFile says "This is not a valid NewsNext data file."
+// in the language of msgs.
+func (msgs Messages) InvalidDataFile() string {
+	return Catalog.Format(msgs.locale, "invalidDataFile", nil)
+}
+
+// ClearDataDescription says "Delete all boards, LiveCards, Widgets, and shared settings. This cannot be undone."
+// in the language the app shows.
+func ClearDataDescription() string { return In(i18n.Locale()).ClearDataDescription() }
+
+// ClearDataDescription says "Delete all boards, LiveCards, Widgets, and shared settings. This cannot be undone."
+// in the language of msgs.
+func (msgs Messages) ClearDataDescription() string {
+	return Catalog.Format(msgs.locale, "clearDataDescription", nil)
+}
+
+// Cancel says "Cancel"
+// in the language the app shows.
+func Cancel() string { return In(i18n.Locale()).Cancel() }
+
+// Cancel says "Cancel"
+// in the language of msgs.
+func (msgs Messages) Cancel() string {
+	return Catalog.Format(msgs.locale, "cancel", nil)
+}
+
+// ConfirmClear says "Confirm reset"
+// in the language the app shows.
+func ConfirmClear() string { return In(i18n.Locale()).ConfirmClear() }
+
+// ConfirmClear says "Confirm reset"
+// in the language of msgs.
+func (msgs Messages) ConfirmClear() string {
+	return Catalog.Format(msgs.locale, "confirmClear", nil)
+}
+
+// MyBoard says "My Board"
+// in the language the app shows.
+func MyBoard() string { return In(i18n.Locale()).MyBoard() }
+
+// MyBoard says "My Board"
+// in the language of msgs.
+func (msgs Messages) MyBoard() string {
+	return Catalog.Format(msgs.locale, "myBoard", nil)
+}
+
+// General says "General"
+// in the language the app shows.
+func General() string { return In(i18n.Locale()).General() }
+
+// General says "General"
+// in the language of msgs.
+func (msgs Messages) General() string {
+	return Catalog.Format(msgs.locale, "general", nil)
+}
+
+// Appearance says "Appearance"
+// in the language the app shows.
+func Appearance() string { return In(i18n.Locale()).Appearance() }
+
+// Appearance says "Appearance"
+// in the language of msgs.
+func (msgs Messages) Appearance() string {
+	return Catalog.Format(msgs.locale, "appearance", nil)
+}
+
+// Sources says "Sources"
+// in the language the app shows.
+func Sources() string { return In(i18n.Locale()).Sources() }
+
+// Sources says "Sources"
+// in the language of msgs.
+func (msgs Messages) Sources() string {
+	return Catalog.Format(msgs.locale, "sources", nil)
+}
+
+// Data says "Data"
+// in the language the app shows.
+func Data() string { return In(i18n.Locale()).Data() }
+
+// Data says "Data"
+// in the language of msgs.
+func (msgs Messages) Data() string {
+	return Catalog.Format(msgs.locale, "data", nil)
+}
+
+// WebNewPassword says "New password"
+// in the language the app shows.
+func WebNewPassword() string { return In(i18n.Locale()).WebNewPassword() }
+
+// WebNewPassword says "New password"
+// in the language of msgs.
+func (msgs Messages) WebNewPassword() string {
+	return Catalog.Format(msgs.locale, "webNewPassword", nil)
+}
+
+// WebSetPassword says "Set password"
+// in the language the app shows.
+func WebSetPassword() string { return In(i18n.Locale()).WebSetPassword() }
+
+// WebSetPassword says "Set password"
+// in the language of msgs.
+func (msgs Messages) WebSetPassword() string {
+	return Catalog.Format(msgs.locale, "webSetPassword", nil)
+}
+
+// WebChangePassword says "Change password"
+// in the language the app shows.
+func WebChangePassword() string { return In(i18n.Locale()).WebChangePassword() }
+
+// WebChangePassword says "Change password"
+// in the language of msgs.
+func (msgs Messages) WebChangePassword() string {
+	return Catalog.Format(msgs.locale, "webChangePassword", nil)
+}
+
+// LanAccessManaged says "The listening address is managed by an environment variable."
+// in the language the app shows.
+func LanAccessManaged() string { return In(i18n.Locale()).LanAccessManaged() }
+
+// LanAccessManaged says "The listening address is managed by an environment variable."
+// in the language of msgs.
+func (msgs Messages) LanAccessManaged() string {
+	return Catalog.Format(msgs.locale, "lanAccessManaged", nil)
+}
+
+// WebPortManaged says "The port is managed by an environment variable."
+// in the language the app shows.
+func WebPortManaged() string { return In(i18n.Locale()).WebPortManaged() }
+
+// WebPortManaged says "The port is managed by an environment variable."
+// in the language of msgs.
+func (msgs Messages) WebPortManaged() string {
+	return Catalog.Format(msgs.locale, "webPortManaged", nil)
+}
+
+// WebPortDescription says "Use 1–65535. Web pages will reconnect at the new address."
+// in the language the app shows.
+func WebPortDescription() string { return In(i18n.Locale()).WebPortDescription() }
+
+// WebPortDescription says "Use 1–65535. Web pages will reconnect at the new address."
+// in the language of msgs.
+func (msgs Messages) WebPortDescription() string {
+	return Catalog.Format(msgs.locale, "webPortDescription", nil)
+}
+
+// WebPortChecking says "Checking port…"
+// in the language the app shows.
+func WebPortChecking() string { return In(i18n.Locale()).WebPortChecking() }
+
+// WebPortChecking says "Checking port…"
+// in the language of msgs.
+func (msgs Messages) WebPortChecking() string {
+	return Catalog.Format(msgs.locale, "webPortChecking", nil)
+}
+
+// WebPortCheckFailed says "Could not check the port. Edit it to retry."
+// in the language the app shows.
+func WebPortCheckFailed() string { return In(i18n.Locale()).WebPortCheckFailed() }
+
+// WebPortCheckFailed says "Could not check the port. Edit it to retry."
+// in the language of msgs.
+func (msgs Messages) WebPortCheckFailed() string {
+	return Catalog.Format(msgs.locale, "webPortCheckFailed", nil)
+}
+
+// WebPortAvailable says "Port available"
+// in the language the app shows.
+func WebPortAvailable() string { return In(i18n.Locale()).WebPortAvailable() }
+
+// WebPortAvailable says "Port available"
+// in the language of msgs.
+func (msgs Messages) WebPortAvailable() string {
+	return Catalog.Format(msgs.locale, "webPortAvailable", nil)
+}
+
+// WebPortInUse says "Port already in use"
+// in the language the app shows.
+func WebPortInUse() string { return In(i18n.Locale()).WebPortInUse() }
+
+// WebPortInUse says "Port already in use"
+// in the language of msgs.
+func (msgs Messages) WebPortInUse() string {
+	return Catalog.Format(msgs.locale, "webPortInUse", nil)
+}
+
+// WebPortDenied says "No permission to use this port"
+// in the language the app shows.
+func WebPortDenied() string { return In(i18n.Locale()).WebPortDenied() }
+
+// WebPortDenied says "No permission to use this port"
+// in the language of msgs.
+func (msgs Messages) WebPortDenied() string {
+	return Catalog.Format(msgs.locale, "webPortDenied", nil)
+}
+
+// WebPortUnavailable says "Port unavailable"
+// in the language the app shows.
+func WebPortUnavailable() string { return In(i18n.Locale()).WebPortUnavailable() }
+
+// WebPortUnavailable says "Port unavailable"
+// in the language of msgs.
+func (msgs Messages) WebPortUnavailable() string {
+	return Catalog.Format(msgs.locale, "webPortUnavailable", nil)
+}
+
+// Search says "Search"
+// in the language the app shows.
+func Search() string { return In(i18n.Locale()).Search() }
+
+// Search says "Search"
+// in the language of msgs.
+func (msgs Messages) Search() string {
+	return Catalog.Format(msgs.locale, "search", nil)
+}
+
+// ToggleNextLayer says "Toggle Next Layer"
+// in the language the app shows.
+func ToggleNextLayer() string { return In(i18n.Locale()).ToggleNextLayer() }
+
+// ToggleNextLayer says "Toggle Next Layer"
+// in the language of msgs.
+func (msgs Messages) ToggleNextLayer() string {
+	return Catalog.Format(msgs.locale, "toggleNextLayer", nil)
+}
+
+// AppVersion says "Version"
+// in the language the app shows.
+func AppVersion() string { return In(i18n.Locale()).AppVersion() }
+
+// AppVersion says "Version"
+// in the language of msgs.
+func (msgs Messages) AppVersion() string {
+	return Catalog.Format(msgs.locale, "appVersion", nil)
+}
+
+// ShortcutInUse says "This shortcut is already in use."
+// in the language the app shows.
+func ShortcutInUse() string { return In(i18n.Locale()).ShortcutInUse() }
+
+// ShortcutInUse says "This shortcut is already in use."
+// in the language of msgs.
+func (msgs Messages) ShortcutInUse() string {
+	return Catalog.Format(msgs.locale, "shortcutInUse", nil)
+}
+
+// NativeIconTemplateHint says "Use {hostname}, {origin} or {url} in the URL template."
+// in the language the app shows.
+func NativeIconTemplateHint(hostname string, origin string, url string) string {
+	return In(i18n.Locale()).NativeIconTemplateHint(hostname, origin, url)
+}
+
+// NativeIconTemplateHint says "Use {hostname}, {origin} or {url} in the URL template."
+// in the language of msgs.
+func (msgs Messages) NativeIconTemplateHint(hostname string, origin string, url string) string {
+	return Catalog.Format(msgs.locale, "nativeIconTemplateHint", map[string]any{"hostname": hostname, "origin": origin, "url": url})
+}
+
+// Apply says "Apply"
+// in the language the app shows.
+func Apply() string { return In(i18n.Locale()).Apply() }
+
+// Apply says "Apply"
+// in the language of msgs.
+func (msgs Messages) Apply() string {
+	return Catalog.Format(msgs.locale, "apply", nil)
+}
+
+// ResetShortcutLabel says "Restore default"
+// in the language the app shows.
+func ResetShortcutLabel() string { return In(i18n.Locale()).ResetShortcutLabel() }
+
+// ResetShortcutLabel says "Restore default"
+// in the language of msgs.
+func (msgs Messages) ResetShortcutLabel() string {
+	return Catalog.Format(msgs.locale, "resetShortcutLabel", nil)
+}
+
+// Connections says "Connections"
+// in the language the app shows.
+func Connections() string { return In(i18n.Locale()).Connections() }
+
+// Connections says "Connections"
+// in the language of msgs.
+func (msgs Messages) Connections() string {
+	return Catalog.Format(msgs.locale, "connections", nil)
+}
+
+// ThemeModeDescription says "Choose the app's appearance."
+// in the language the app shows.
+func ThemeModeDescription() string { return In(i18n.Locale()).ThemeModeDescription() }
+
+// ThemeModeDescription says "Choose the app's appearance."
+// in the language of msgs.
+func (msgs Messages) ThemeModeDescription() string {
+	return Catalog.Format(msgs.locale, "themeModeDescription", nil)
+}
+
+// WebAccessEnabledDescription says "Turning this off blocks browser access on this computer and the local network. Re-enable it in the desktop app."
+// in the language the app shows.
+func WebAccessEnabledDescription() string { return In(i18n.Locale()).WebAccessEnabledDescription() }
+
+// WebAccessEnabledDescription says "Turning this off blocks browser access on this computer and the local network. Re-enable it in the desktop app."
+// in the language of msgs.
+func (msgs Messages) WebAccessEnabledDescription() string {
+	return Catalog.Format(msgs.locale, "webAccessEnabledDescription", nil)
+}
+
+// LanAccessDescription says "Allow other devices on the same network to open NewsNext."
+// in the language the app shows.
+func LanAccessDescription() string { return In(i18n.Locale()).LanAccessDescription() }
+
+// LanAccessDescription says "Allow other devices on the same network to open NewsNext."
+// in the language of msgs.
+func (msgs Messages) LanAccessDescription() string {
+	return Catalog.Format(msgs.locale, "lanAccessDescription", nil)
+}
+
+// Name says "Name"
+// in the language the app shows.
+func Name() string { return In(i18n.Locale()).Name() }
+
+// Name says "Name"
+// in the language of msgs.
+func (msgs Messages) Name() string {
+	return Catalog.Format(msgs.locale, "name", nil)
+}
+
+// Shortcuts says "Shortcuts"
+// in the language the app shows.
+func Shortcuts() string { return In(i18n.Locale()).Shortcuts() }
+
+// Shortcuts says "Shortcuts"
+// in the language of msgs.
+func (msgs Messages) Shortcuts() string {
+	return Catalog.Format(msgs.locale, "shortcuts", nil)
+}
+
+// Connected says "Connected"
+// in the language the app shows.
+func Connected() string { return In(i18n.Locale()).Connected() }
+
+// Connected says "Connected"
+// in the language of msgs.
+func (msgs Messages) Connected() string {
+	return Catalog.Format(msgs.locale, "connected", nil)
+}
+
+// Title says "Title"
+// in the language the app shows.
+func Title() string { return In(i18n.Locale()).Title() }
+
+// Title says "Title"
+// in the language of msgs.
+func (msgs Messages) Title() string {
+	return Catalog.Format(msgs.locale, "title", nil)
+}
+
+// Description says "Description"
+// in the language the app shows.
+func Description() string { return In(i18n.Locale()).Description() }
+
+// Description says "Description"
+// in the language of msgs.
+func (msgs Messages) Description() string {
+	return Catalog.Format(msgs.locale, "description", nil)
+}
+
+// Metadata says "Metadata"
+// in the language the app shows.
+func Metadata() string { return In(i18n.Locale()).Metadata() }
+
+// Metadata says "Metadata"
+// in the language of msgs.
+func (msgs Messages) Metadata() string {
+	return Catalog.Format(msgs.locale, "metadata", nil)
+}
+
+// Error says "Error"
+// in the language the app shows.
+func Error() string { return In(i18n.Locale()).Error() }
+
+// Error says "Error"
+// in the language of msgs.
+func (msgs Messages) Error() string {
+	return Catalog.Format(msgs.locale, "error", nil)
+}
+
+// None says "None"
+// in the language the app shows.
+func None() string { return In(i18n.Locale()).None() }
+
+// None says "None"
+// in the language of msgs.
+func (msgs Messages) None() string {
+	return Catalog.Format(msgs.locale, "none", nil)
+}
+
+// LanguageDescription says "Choose the app's display language."
+// in the language the app shows.
+func LanguageDescription() string { return In(i18n.Locale()).LanguageDescription() }
+
+// LanguageDescription says "Choose the app's display language."
+// in the language of msgs.
+func (msgs Messages) LanguageDescription() string {
+	return Catalog.Format(msgs.locale, "languageDescription", nil)
+}
+
+// LinkOpeningShiftHint says "Hold Shift while clicking a link to use the other option."
+// in the language the app shows.
+func LinkOpeningShiftHint() string { return In(i18n.Locale()).LinkOpeningShiftHint() }
+
+// LinkOpeningShiftHint says "Hold Shift while clicking a link to use the other option."
+// in the language of msgs.
+func (msgs Messages) LinkOpeningShiftHint() string {
+	return Catalog.Format(msgs.locale, "linkOpeningShiftHint", nil)
 }

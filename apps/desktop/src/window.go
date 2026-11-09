@@ -70,13 +70,10 @@ func (a *desktopApp) showWindow() {
 		if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
 			titlebar = mygo.TitleBarHiddenInset
 		}
-		trusted := []string{}
-		if u, err := url.Parse(a.connection.Frontend); err == nil && u.Scheme == "http" {
-			trusted = append(trusted, u.Scheme+"://"+u.Host)
-		}
-		pageOptions := mygo.PageOptions{ZoomFactor: a.zoom, TrustedOrigins: trusted, PreloadScript: "window.__NEWSNEXT_DESKTOP_HOST__ = true;"}
+		pageOptions := a.applicationPageOptions()
 		win := mygo.NewWindow(mygo.WindowOptions{Title: "NewsNext", Width: 1280, Height: 820, MinWidth: 720, MinHeight: 480, Hidden: true, TitleBarStyle: titlebar, StateKey: "main", Page: pageOptions})
 		a.window = win
+		win.OnFocus(a.syncPeekMenu)
 		win.Page().OnContextMenu(func(event *mygo.ContextMenuEvent) {
 			if !event.Editable {
 				event.PreventDefault()
@@ -91,8 +88,6 @@ func (a *desktopApp) showWindow() {
 			a.document = ""
 			a.radar.Connection = nil
 			a.requested = false
-			a.settingsVisible = false
-			a.settingsRequested = false
 			a.syncDock()
 		})
 		win.Page().OnWillNavigate(func(e *mygo.NavigateEvent) {
@@ -146,9 +141,20 @@ func (a *desktopApp) reveal() {
 }
 
 func (a *desktopApp) syncDock() {
-	if a.window == nil {
+	if a.window == nil && a.settingsWindow == nil {
 		mygo.App.Dock.Hide()
 	} else {
 		mygo.App.Dock.Show()
 	}
+}
+
+func (a *desktopApp) applicationPageOptions() mygo.PageOptions {
+	trusted := []string{}
+	if u, err := url.Parse(a.connection.Frontend); err == nil && u.Scheme == "http" {
+		trusted = append(trusted, u.Scheme+"://"+u.Host)
+	}
+	return mygo.PageOptions{ZoomFactor: a.zoom, TrustedOrigins: trusted, PreloadScript: "window.__NEWSNEXT_DESKTOP_HOST__ = true;"}
+}
+func (a *desktopApp) isApplicationPage(page *mygo.Page) bool {
+	return page != nil && a.window != nil && page == a.window.Page()
 }

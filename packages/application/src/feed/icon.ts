@@ -3,26 +3,7 @@ import {
   getFavicon,
 } from "@newsnext/shared/favicon"
 
-export const FEED_ICON_PRESETS = {
-  faviconIm: {
-    label: "Favicon.im",
-    template: DEFAULT_FAVICON_URL_TEMPLATE,
-  },
-  google: {
-    label: "Google",
-    template: "https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url={origin}&size=128",
-  },
-  duckDuckGo: {
-    label: "DuckDuckGo",
-    template: "https://icons.duckduckgo.com/ip3/{hostname}.ico",
-  },
-  vemetric: {
-    label: "Vemetric",
-    template: "https://favicon.vemetric.com/{hostname}?size=128&format=webp",
-  },
-} as const
-
-export type FeedIconService = keyof typeof FEED_ICON_PRESETS | "custom"
+export type FeedIconService = "faviconIm" | "google" | "vemetric" | "duckDuckGo" | "custom"
 
 export interface FeedIconSettings {
   source: FeedIconService
@@ -31,7 +12,7 @@ export interface FeedIconSettings {
 
 export const DEFAULT_FEED_ICON_SETTINGS: FeedIconSettings = {
   source: "faviconIm",
-  template: FEED_ICON_PRESETS.faviconIm.template,
+  template: DEFAULT_FAVICON_URL_TEMPLATE,
 }
 
 export function resolveFeedIcon(

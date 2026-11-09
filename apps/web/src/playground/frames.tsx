@@ -49,7 +49,7 @@ export function FramePage(props: { state: string }) {
     return () => observer.disconnect()
   })
   return (
-    <I18nRuntimeContext value={{ locale: "en", preference: "en", setPreference() {} }}>
+    <I18nRuntimeContext value={{ locale: "en", preference: "en" }}>
       <PreviewThemeContext value={{ get color() {
         return color()
       } }}

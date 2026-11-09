@@ -12,7 +12,7 @@ func item(label, accelerator string, action func()) *mygo.MenuItem {
 }
 
 func (a *desktopApp) openBrowser() {
-	if a.peek != nil {
+	if a.peek != nil && (a.settingsWindow == nil || !a.settingsWindow.IsFocused()) {
 		a.peek.openExternal()
 		return
 	}
@@ -26,8 +26,9 @@ func (a *desktopApp) openBrowser() {
 }
 
 func (a *desktopApp) syncPeekMenu() {
+	enabled := a.peek != nil && (a.settingsWindow == nil || !a.settingsWindow.IsFocused())
 	for _, entry := range a.peekMenuItems {
-		entry.SetEnabled(a.peek != nil)
+		entry.SetEnabled(enabled)
 	}
 }
 
@@ -72,6 +73,14 @@ func (a *desktopApp) makeMenu() {
 		{Label: locales.ViewMenu(), Submenu: []*mygo.MenuItem{
 			back, forward, mygo.Separator(),
 			item(locales.Reload(), "CmdOrCtrl+R", func() {
+				if a.settingsWindow != nil && a.settingsWindow.IsFocused() {
+					if a.backendState == "failed" {
+						a.startBackend()
+					} else {
+						a.startSettingsSession()
+					}
+					return
+				}
 				if a.peek != nil {
 					a.peek.reload()
 					return

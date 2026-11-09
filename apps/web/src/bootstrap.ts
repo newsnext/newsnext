@@ -1,4 +1,4 @@
-import { BACKEND_STORAGE_KEY, daemonFetch, daemonSessionKey, setDaemonBackend, setDaemonToken } from "./lib/daemon"
+import { BACKEND_STORAGE_KEY, daemonFetch, daemonSessionKey, setDaemonBackend, setDaemonDeepLinkScheme, setDaemonToken } from "./lib/daemon"
 import { connectDesktop, isDesktop, notifyDesktopRendered } from "./lib/desktop/index"
 
 async function authenticate(input: object): Promise<void> {
@@ -42,6 +42,7 @@ async function readAuthenticationSettings(): Promise<{
   const response = await daemonFetch("/api/auth", { signal: AbortSignal.timeout(10000) })
   const value = await response.json() as {
     requireToken?: unknown
+    deepLinkScheme?: unknown
     error?: {
       message?: string
     }
@@ -50,6 +51,7 @@ async function readAuthenticationSettings(): Promise<{
     throw new Error(value.error?.message ?? "Could not read daemon authentication settings")
   if (typeof value.requireToken !== "boolean")
     throw new Error("Invalid NewsNext server")
+  setDaemonDeepLinkScheme(value.deepLinkScheme)
   return {
     requireToken: value.requireToken,
   }

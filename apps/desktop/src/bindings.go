@@ -25,7 +25,7 @@ func (d *Desktop) Connect(ctx context.Context, document string) (Connection, err
 	var ready <-chan struct{}
 	mygo.RunOnMain(func() {
 		page := mygo.CallerPage(ctx)
-		trusted = page != nil && d.app.window != nil && page == d.app.window.Page()
+		trusted = d.app.isApplicationPage(page)
 		if d.app.backendState == "ready" || d.app.backendBusy() {
 			b = d.app.backend
 		}
@@ -62,17 +62,14 @@ func (d *Desktop) Connect(ctx context.Context, document string) (Connection, err
 			err = errors.New("desktop backend changed during connection")
 			return
 		}
-		if d.app.window == nil || mygo.CallerPage(ctx) != d.app.window.Page() {
+		page := mygo.CallerPage(ctx)
+		if !d.app.isApplicationPage(page) {
 			err = errors.New("desktop page changed during connection")
 			return
 		}
 		if ctx.Err() != nil {
 			err = ctx.Err()
 			return
-		}
-		if d.app.document != document && d.app.settingsVisible {
-			d.app.settingsRequested = true
-			d.app.settingsVisible = false
 		}
 		d.app.document = document
 		d.app.waitForRender()
@@ -86,6 +83,7 @@ func (d *Desktop) Connect(ctx context.Context, document string) (Connection, err
 func (d *Desktop) Rendered(ctx context.Context, document, failure string) {
 	mygo.RunOnMain(func() {
 		a := d.app
+
 		if ctx.Err() != nil || mygo.CallerWindow(ctx) != a.window || document != a.document || a.state != "loading" {
 			return
 		}
@@ -98,7 +96,6 @@ func (d *Desktop) Rendered(ctx context.Context, document, failure string) {
 		a.state = "ready"
 		log.Printf("Desktop page ready in %s", time.Since(a.renderStartedAt))
 		a.reveal()
-		a.emitSettingsRequest()
 		a.emitNavigationRequest()
 		a.emitRadarRequest()
 	})
@@ -124,7 +121,7 @@ func (d *Desktop) SetAppearance(ctx context.Context, mode string) error {
 	}
 	var err error
 	mygo.RunOnMain(func() {
-		if ctx.Err() != nil || d.app.window == nil || mygo.CallerPage(ctx) != d.app.window.Page() {
+		if ctx.Err() != nil || !d.app.isApplicationPage(mygo.CallerPage(ctx)) {
 			err = errors.New("appearance requires the application page")
 			return
 		}

@@ -9,11 +9,6 @@ export interface Connection {
   token: string;
 }
 
-export interface DesktopIcon {
-  id: string;
-  hex: string;
-}
-
 export interface DesktopNavigationRequest {
   revision: number;
   href: string;
@@ -23,20 +18,6 @@ export interface DesktopNavigationRequest {
 export interface DesktopRadarRequest {
   revision: number;
   connection: Connection | null;
-}
-
-export interface DesktopSettings {
-  revision: number;
-  tab: string;
-  openRequested: boolean;
-  iconColor: string;
-  icons: DesktopIcon[];
-  installing: boolean;
-  installPath: string;
-  installError: string;
-  updatesAvailable: boolean;
-  automaticUpdates: boolean;
-  version: string;
 }
 
 // ---- Services ----
@@ -49,14 +30,8 @@ export const Desktop = {
   acknowledgeRadar(revision: number): Promise<void> {
     return call("Desktop.AcknowledgeRadar", revision);
   },
-  checkUpdates(): Promise<void> {
-    return call("Desktop.CheckUpdates");
-  },
   connect(document: string): Promise<Connection> {
     return call("Desktop.Connect", document);
-  },
-  getFontFamilies(): Promise<string[]> {
-    return call("Desktop.GetFontFamilies");
   },
   getNavigation(): Promise<DesktopNavigationRequest> {
     return call("Desktop.GetNavigation");
@@ -64,17 +39,8 @@ export const Desktop = {
   getRadar(): Promise<DesktopRadarRequest> {
     return call("Desktop.GetRadar");
   },
-  getSettings(): Promise<DesktopSettings> {
-    return call("Desktop.GetSettings");
-  },
-  installCLI(): Promise<void> {
-    return call("Desktop.InstallCLI");
-  },
   openExternal(value: string): Promise<void> {
     return call("Desktop.OpenExternal", value);
-  },
-  openFolder(folder: string): Promise<void> {
-    return call("Desktop.OpenFolder", folder);
   },
   openPeek(value: string): Promise<void> {
     return call("Desktop.OpenPeek", value);
@@ -85,25 +51,13 @@ export const Desktop = {
   rendered(document: string, failure: string): Promise<void> {
     return call("Desktop.Rendered", document, failure);
   },
-  selectSettingsTab(tab: string): Promise<void> {
-    return call("Desktop.SelectSettingsTab", tab);
-  },
   /** SetAppearance mirrors the shared theme preference for native surfaces. */
   setAppearance(mode: string): Promise<void> {
     return call("Desktop.SetAppearance", mode);
   },
-  setAutomaticUpdates(enabled: boolean): Promise<void> {
-    return call("Desktop.SetAutomaticUpdates", enabled);
-  },
-  setIconColor(color: string): Promise<void> {
-    return call("Desktop.SetIconColor", color);
-  },
   /** SetLocale mirrors the shared language preference; the native window adds no second setting. */
   setLocale(locale: string): Promise<void> {
     return call("Desktop.SetLocale", locale);
-  },
-  setSettingsVisible(visible: boolean): Promise<void> {
-    return call("Desktop.SetSettingsVisible", visible);
   },
 } as const;
 
@@ -113,8 +67,6 @@ export const Desktop = {
 export const events = {
   desktopNavigationRequested: event<DesktopNavigationRequest>("desktopNavigationRequested"),
   desktopRadarRequested: event<DesktopRadarRequest>("desktopRadarRequested"),
-  desktopSettingsChanged: event<DesktopSettings>("desktopSettingsChanged"),
-  desktopSettingsRequested: event<string>("desktopSettingsRequested"),
   /** Native navigation and window.open share the Web UI's current link preference. */
   desktopLinkRequested: event<string>("desktopLinkRequested"),
 } as const;

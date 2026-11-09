@@ -18,7 +18,7 @@ func (a *desktopApp) useUpdater() {
 		automatic := updater.AutomaticChecks()
 		if automatic != a.updatesAutomatic {
 			a.updatesAutomatic = automatic
-			a.publishDesktopSettings()
+			a.invalidateSettings()
 		}
 	}
 	updater.OnChange(sync)
@@ -44,5 +44,5 @@ func (a *desktopApp) setAutomaticUpdateChecks(enabled bool) {
 	}
 	setUpdateChecks(enabled)
 	a.updatesAutomatic = enabled
-	a.publishDesktopSettings()
+	a.invalidateSettings()
 }

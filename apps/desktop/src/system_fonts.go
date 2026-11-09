@@ -6,7 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func (d *Desktop) GetFontFamilies() []string {
+func systemFontFamilies() []string {
 	families := []string{}
 	for _, family := range ui.FontFamilies() {
 		if !family.Registered && family.Name != "" && !strings.HasPrefix(family.Name, ".") {

@@ -45,6 +45,5 @@ export { i18next }
 export interface I18nRuntimeContextValue {
   locale: Locale
   preference: LocalePreference
-  setPreference: (preference: LocalePreference) => void
 }
 export const I18nRuntimeContext = createContext<I18nRuntimeContextValue | null>(null)

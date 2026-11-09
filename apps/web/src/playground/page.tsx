@@ -57,7 +57,7 @@ export function Playground() {
   })
 
   return (
-    <I18nRuntimeContext value={{ locale: "en", preference: "en", setPreference() {} }}>
+    <I18nRuntimeContext value={{ locale: "en", preference: "en" }}>
       <div class="min-h-full md:grid md:grid-cols-[15rem_minmax(0,1fr)]">
         <aside class="border-b border-border/50 p-5 md:sticky md:top-0 md:h-dvh md:overflow-y-auto md:border-r md:border-b-0">
           <a href="#basics/buttons" class="text-lg font-semibold tracking-tight">NewsNext Playground</a>

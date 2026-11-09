@@ -1,6 +1,5 @@
 import type { ApplicationData } from "./data"
 import { describe, expect, it } from "vitest"
-import { normalizeApplicationData } from "../settings/persisted-data"
 import { getApplicationBoards } from "./data"
 import { configureLiveCardMutation, configureLiveWidgetMutation, createBoardMutation, createLiveCardMutation, createLiveWidgetMutation, deleteBoardMutation, deleteLiveCardMutation, moveLiveCardMutation, moveLiveWidgetMutation, resetLiveCardMetadataMutation, resetLiveCardParamsMutation, setLiveWidgetLayoutsMutation, setNextLayerManualOrderMutation, setNowLayerManualOrderMutation } from "./mutations"
 
@@ -40,7 +39,7 @@ describe("application mutations", () => {
       initialMetadata,
       patch: { params: { username: "alice" }, metadata: { title: ["My title"] } },
     }, dependencies).data
-    const restored = normalizeApplicationData(JSON.parse(JSON.stringify(created)))
+    const restored = JSON.parse(JSON.stringify(created)) as ApplicationData
     expect(restored.liveCards.new?.initialMetadata).toEqual(initialMetadata)
     expect(restored.liveCards.new?.patch.metadata).toEqual({ title: ["My title"] })
     const reset = resetLiveCardMetadataMutation(restored, { cardId: "new" }).data

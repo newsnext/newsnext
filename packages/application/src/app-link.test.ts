@@ -2,7 +2,7 @@ import { expect, it } from "vitest"
 import { isAppHref, toAppDeepLink } from "./app-link"
 
 it("preserves encoded Router paths, queries and fragments in both App identities", () => {
-  const href = "/board/name%20with%20spaces?layer=next&settings=data#card%20title"
+  const href = "/board/name%20with%20spaces?layer=next#card%20title"
   expect(isAppHref(href)).toBe(true)
   expect(toAppDeepLink(href, "newsnext")).toBe(`newsnext://${href}`)
   expect(toAppDeepLink(href, "newsnext-dev")).toBe(`newsnext-dev://${href}`)

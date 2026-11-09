@@ -106,6 +106,7 @@ func (a *desktopApp) openPeek(value string) error {
 	})
 	a.peek = p
 	a.syncPeekMenu()
+	p.window.OnFocus(a.syncPeekMenu)
 	p.window.OnClose(p.close)
 	offResize := a.window.OnResize(func() {
 		width, height := a.window.ContentSize()

@@ -61,10 +61,10 @@ Chromium; browser results do not establish native playback behavior.
 
 ## Data and requests
 
-The daemon publishes revisioned application state. Clients apply optimistic
-patches with rollback and reconcile cloned snapshots into the Solid store.
-Snapshot adoption must preserve rollback data and reject earlier revisions,
-including during SSE reconnection.
+The daemon publishes revisioned application state. Web clients reconcile cloned,
+confirmed snapshots into the Solid store; the native settings window submits
+settings mutations. Reject earlier revisions, including during SSE reconnection,
+and refresh after a read that began before the event stream connected.
 
 TanStack Solid Query owns remote data. Cache one full result at `["card", cardId]`,
 read the saved snapshot before fresh content, retain it on refresh failure, and

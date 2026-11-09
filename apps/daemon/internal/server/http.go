@@ -215,7 +215,11 @@ func (w *webServer) body(response http.ResponseWriter, request *http.Request) (O
 	if !strings.HasPrefix(request.Header.Get("Content-Type"), "application/json") {
 		return nil, invalid("Expected JSON")
 	}
-	request.Body = http.MaxBytesReader(response, request.Body, 2*1024*1024)
+	limit := int64(2 * 1024 * 1024)
+	if request.URL.Path == "/api/data/import" {
+		limit = 64 * 1024 * 1024
+	}
+	request.Body = http.MaxBytesReader(response, request.Body, limit)
 	decoder := json.NewDecoder(request.Body)
 	value := Object{}
 	if err := decoder.Decode(&value); err != nil || value == nil {
@@ -335,7 +339,11 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 			response.WriteHeader(405)
 			return nil
 		}
-		w.json(response, 200, Object{"requireToken": required && !localRequest(request.RemoteAddr, request.Host)})
+		environment := "development"
+		if w.app.Config.Production {
+			environment = "production"
+		}
+		w.json(response, 200, Object{"requireToken": required && !localRequest(request.RemoteAddr, request.Host), "deepLinkScheme": contracts.Environments[environment]["deepLinkScheme"]})
 		return nil
 	}
 	if path == "/api/login" {
@@ -365,7 +373,10 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 			return invalid("Invalid image request")
 		}
 		return w.app.image(response, request, address, feedID)
-	case "/api/rpc":
+	case "/api/rpc", "/api/data/import":
+		if path == "/api/data/import" && text(input["method"]) != "app.importData" {
+			return invalid("Expected data import")
+		}
 		result, err := w.app.webCall(request.Context(), text(input["method"]), object(input["params"]), origin, session.Radar)
 		if err != nil {
 			return err

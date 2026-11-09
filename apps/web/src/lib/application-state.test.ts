@@ -1,8 +1,6 @@
-import type { SettingsPatch } from "@newsnext/application/settings/settings-patch"
 import type { ApplicationState } from "@newsnext/application/transport"
 import { createInitialApplicationData } from "@newsnext/application/application/index"
 import { createDefaultPersistedSettings } from "@newsnext/application/settings/persisted-settings"
-import { applySettingsPatch } from "@newsnext/application/settings/settings-patch"
 import { expect, it, vi } from "vitest"
 import { ApplicationStateStore } from "./application-state"
 
@@ -13,10 +11,12 @@ function state(revision = 0): ApplicationState {
 it("shares initial and reconnect reads and rejects a response older than an SSE update", async () => {
   const response = Promise.withResolvers<ApplicationState>()
   const read = vi.fn(() => response.promise)
-  const store = new ApplicationStateStore({ read, patch: async () => state() })
+  const store = new ApplicationStateStore({ read })
   const first = store.refresh()
   const second = store.refresh()
-  store.receive({ ...state(2), settings: applySettingsPatch(state().settings, { appearance: { themeMode: "dark" } }) })
+  const next = state(2)
+  next.settings.appearance.themeMode = "dark"
+  store.receive(next)
   response.resolve(state(1))
   await Promise.all([first, second])
   expect(read).toHaveBeenCalledOnce()
@@ -27,7 +27,7 @@ it("shares initial and reconnect reads and rejects a response older than an SSE 
 it("reads again after reconnect if the pending read began before the SSE connection", async () => {
   const beforeConnection = Promise.withResolvers<ApplicationState>()
   const read = vi.fn().mockReturnValueOnce(beforeConnection.promise).mockResolvedValue(state(2))
-  const store = new ApplicationStateStore({ read, patch: async () => state() })
+  const store = new ApplicationStateStore({ read })
   const initial = store.refresh()
   const reconnected = store.refreshAfterReconnect()
   beforeConnection.resolve(state(1))
@@ -36,41 +36,16 @@ it("reads again after reconnect if the pending read began before the SSE connect
   expect(store.snapshot.revision).toBe(2)
 })
 
-it("rolls back a rejected edit while preserving later edits and authoritative updates", async () => {
-  const failure = Promise.withResolvers<ApplicationState>()
-  let authoritative = state()
-  const patch = vi.fn(async (value: SettingsPatch) => {
-    if (value.appearance?.themeMode) return failure.promise
-    authoritative = { ...authoritative, revision: authoritative.revision + 1, settings: applySettingsPatch(authoritative.settings, value) }
-    return authoritative
-  })
-  const store = new ApplicationStateStore({ read: async () => authoritative, patch })
-  await store.refresh()
-  const theme = store.patchSettings({ appearance: { themeMode: "dark", fontFamily: "Arial", fontSize: 18 } })
-  const rejected = expect(theme).rejects.toThrow("Save failed")
-  const shortcut = store.patchSettings({ shortcuts: { search: null } })
-  expect(store.snapshot.settings.appearance.themeMode).toBe("dark")
-  expect(store.snapshot.settings.shortcuts.search).toBeNull()
-  authoritative = { ...state(3), settings: applySettingsPatch(state().settings, { appearance: { localePreference: "zh-CN", fontFamily: "PingFang SC", fontSize: 20 } }) }
-  store.receive(authoritative)
-  failure.reject(new Error("Save failed"))
-  await rejected
-  await shortcut
-  expect(store.snapshot.settings.appearance).toEqual({ themeMode: "system", localePreference: "zh-CN", fontFamily: "PingFang SC", fontSize: 20 })
-  expect(store.snapshot.settings.shortcuts.search).toBeNull()
-  expect(patch).toHaveBeenCalledTimes(2)
-})
-
-it("keeps a newer SSE state when an earlier settings save finishes", async () => {
-  const response = Promise.withResolvers<ApplicationState>()
-  const store = new ApplicationStateStore({ read: async () => state(), patch: () => response.promise })
-  await store.refresh()
-  const saved = store.patchSettings({ appearance: { themeMode: "dark", fontFamily: "Arial", fontSize: 18 } })
-  store.receive({ ...state(2), settings: applySettingsPatch(state().settings, { appearance: { themeMode: "light", fontFamily: "PingFang SC", fontSize: 20 } }) })
-  response.resolve({ ...state(1), settings: applySettingsPatch(state().settings, { appearance: { themeMode: "dark", fontFamily: "Arial", fontSize: 18 } }) })
-  await saved
-  expect(store.snapshot.revision).toBe(2)
-  expect(store.snapshot.settings.appearance.themeMode).toBe("light")
-  expect(store.snapshot.settings.appearance.fontFamily).toBe("PingFang SC")
-  expect(store.snapshot.settings.appearance.fontSize).toBe(20)
+it("keeps equal snapshots stable and notifies subscribers only for changed state", () => {
+  const store = new ApplicationStateStore({ read: async () => state() })
+  const changed = vi.fn()
+  const off = store.subscribe(changed)
+  store.receive(state(1))
+  const current = store.snapshot
+  store.receive(structuredClone(current))
+  expect(store.snapshot).toBe(current)
+  expect(changed).toHaveBeenCalledOnce()
+  off()
+  store.receive(state(2))
+  expect(changed).toHaveBeenCalledOnce()
 })

@@ -88,12 +88,12 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
   but disabled during startup/restart. Backend failure preserves the tray and
   last error tooltip until recovery. Opening the app/header shows window and Dock;
   closing the window keeps the app running, Command-Q quits.
-- Menus and the platform modifier + comma open the shared
-  [Settings dialog](#settings-dialog) in the main window. Updates use mygo's updater,
+- Menus and the platform modifier + comma open the independent WebView
+  [Settings window](#settings) without revealing the main window. Updates use mygo's updater,
   follow the app language and default to manual checks. macOS tray uses a template
   icon; Windows/Linux use colored icons.
 - Native window controls and OS actions belong to the desktop shell; browser and
-  LAN clients share the Web UI. Only the trusted main page receives native bindings;
+  LAN clients share the Web UI. Only trusted main and settings pages receive native bindings;
   Insight documents remain sandboxed. Business calls use HTTP/SSE.
 
 ### Landing page
@@ -466,59 +466,52 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
   shows name and muted caret, small corners, neutral hover/open wash and theme
   focus ring. Selection performs one atomic move; disable rows while pending.
 
-### Settings dialog
+### Settings
 
-- One shared Web/desktop dialog with an accessible hidden title: vertical tabs
-  left, active panel right, one continuous shell background. Categories are
-  General, Appearance, Sources, Connections and Data. General includes shortcuts
-  and updates, Connections includes CLI installation, Data includes folder links;
-  window zoom stays in View. Omit static permission/lifecycle explanations.
-- Tabs use shared `PillGroup` styling with vertical semantics and Up/Down +
-  Enter/Space navigation. Sidebar is `w-24` below `sm`, `w-32` above, with truncated
-  labels and 4px row gaps. Columns scroll independently. The panel's full-height
-  `border-l border-border/60` divider reaches shell edges; no active-tab subtitle.
-- Content scroller `pl-4 pr-6.5 py-6.5 sm:pl-6 sm:pr-8.5 sm:py-8.5`, shell no
-  right padding; sidebar `py-4.5`. Fills belong to sections/selected
-  nav/controls/records, never stacked wrappers.
-- General is the default tab, Language first. Appearance contains theme mode,
-  typography, desktop app icon and Feed icons. Desktop font selection lists installed
-  families, System default first, with typeahead. Font size defaults to 16px,
-  adjustable 12–24px without resizing cards/layout. Configure typography in the
-  App; LAN Web follows shared settings and uses system fallback for missing fonts.
-- App icon choices use a six-column grid of the canonical brand icon in the
-  twelve-color palette, with radio labels and a selection dot. Keep app icon color
-  independent of Boards; restore the prior icon and show inline errors on failure.
-  Feed icon URL templates appear only for the custom provider.
-- Controls: 6px themed slider track, 14px light-theme thumb, 32px ordinary buttons
-  and equal adjacent heights. Tertiary actions use `ghost`; related controls use
-  columns when space permits. Keep labels, values, feedback and removal actions
-  beside their controls.
-- `ConfigSection` owns heading/field spacing (8px rhythm), with subtle `2xl` Card
-  and inset: light `bg-white/60`, dark `bg-foreground/3`. Use `surface={false}` for
-  nested lists; semantic variants change HTML, not styling. Tab changes reset
-  scroll without discarding unsaved state.
-- Connections shows the current service and server switch only in Web clients.
-  Both clients update browser connections live, distinguishing loading, failure
-  and empty states. Installation feedback appears inline.
-- Web access uses a master switch plus LAN/password controls. Disabling hides
-  subordinate controls while retaining values; explain browser disconnection and
-  App re-enabling. Localhost is password-free. Show local/LAN addresses below their
-  switches; clicking copies with brief success/failure feedback, including LAN HTTP.
-- Access switches apply immediately. Initial password protection starts after
-  submitting Set password; subsequent password changes use Change password. No
-  shared Save action or echoed passwords. Explain Web sign-out and remote
-  disconnection consequences.
-- Port accepts 1–65535 and reflects environment ownership. Debounce availability
-  checks with checking/available/occupied feedback; Apply port (also Enter) enables
-  only for the validated candidate. Binding remains authoritative: failure keeps
-  the service, success updates addresses.
-- Show the selected browser, with a selector only when multiple browsers are
-  connected. New connections do not take over; disconnect falls back to the
-  earliest remaining connection. Options are compact single rows: muted short IDs
-  distinguish duplicate names, disconnected status remains visible, and the
-  selection check has reserved space. Omit repeated headings and connected labels.
-  Web clients label their own extension This browser independently of application
-  selection; the closed trigger shows only the selected name and distinguishing ID.
+- Settings render through MyGo native UI. Web's settings entry launches the App;
+  category-specific `/settings/<tab>` links retain their destination. Web has no settings editor,
+  dialog or separate HTML document. The daemon supplies the development/production
+  URL scheme. Settings-only deep links open the native window directly, including
+  cold starts, without loading the main page. LAN Web follows shared
+  appearance/language settings configured in the App.
+- Follow Foursmith Player's native settings design throughout: a reusable 760×560
+  content window, 720×420 minimum, saved geometry, hidden-inset native titlebar,
+  system window controls and independent per-tab scroll. Main WebView zoom and
+  content typography preferences do not resize native settings.
+- Sidebar is 200px plus a 1px divider. Its titlebar is at least 48px. Navigation
+  uses 34px rows, 14px icons, 11px text, 10px corners and 3px gaps. Selected rows
+  use a 10% accent wash. Keep vertical tab keyboard navigation and accessible
+  labels. The detail header is 64px with a 32px icon tile, 17px icon and 18px/600
+  title. Content insets are 8px top and 20px sides/bottom.
+- Use Foursmith's neutral backgrounds (#f5f7f8 light, #14171b dark),
+  faint ink surfaces and capsule controls. The accent follows the selected App
+  icon color immediately, including navigation, switches and focus highlights.
+  Groups use a 2.5% ink fill and 14px corners, with no top rule or highlight. Rows
+  have a 52px minimum and 10px/12px insets. Titles are
+  12px/500; descriptions and section headings are 10px. Segmented options are
+  24px high, with 26px/54px language options. Switches have a 32×18px track and
+  14px thumb. Shortcuts use 38px rows, 26px key buttons and 24px quiet resets.
+- Categories remain General, Appearance, Sources, Connections and Data. General
+  includes language, link opening, startup Board, shortcuts and updates.
+  Appearance includes system/dark/light mode, installed font family, 12–24px
+  content font size, the canonical twelve app icons and Feed icon provider.
+  Sources lists searchable Feed metadata without executing collection.
+- Connections contains Web access, LAN access, password protection, validated port
+  changes, live browser selection and CLI installation. Respect read-only and
+  environment-owned host/port settings. Enable password protection only after a
+  valid password is submitted. Never echo saved passwords. Copy addresses directly
+  with inline feedback. Debounce port checks; only an available current candidate
+  can be applied, while the daemon bind remains authoritative.
+- Data uses native open/save dialogs and portable export version 10. Settings and
+  Boards are independently selectable. Validate imports completely in the daemon;
+  replace selected data and settings in one persisted revision. Reject unsupported
+  or invalid files without changing existing data. Clear data requires a native
+  destructive confirmation, then atomically creates one Board and default settings.
+- Shared settings remain daemon-owned. Apply only confirmed revisioned snapshots,
+  reject older events, cancel work when the window closes, refresh after SSE
+  reconnect, and obtain a fresh desktop session after listener/backend recovery.
+  Show failures beside the affected operation and retain retry paths. Local icon,
+  update and CLI preferences stay with the native shell.
 
 ### Search dialog
 

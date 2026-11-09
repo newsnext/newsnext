@@ -84,22 +84,15 @@ func TestDesktopSettingsRequest(t *testing.T) {
 	if err := d.OpenSettings("connections"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.requested || !a.settingsRequested || a.settingsTab != "connections" || !d.GetSettings().OpenRequested {
-		t.Fatal("menu did not request the main Web settings dialog")
-	}
-	d.SetSettingsVisible(true)
-	if a.settingsRequested || !a.settingsVisible {
-		t.Fatal("opening the dialog did not acknowledge its pending request")
-	}
-	d.SetSettingsVisible(false)
-	if a.settingsVisible {
-		t.Fatal("closing the dialog did not clear its visibility")
+	if a.requested || !a.settingsRequested || a.settingsTab != "connections" {
+		t.Fatal("settings must stay pending without requesting the main window")
 	}
 	if err := d.OpenSettings("unknown"); err == nil {
 		t.Fatal("unknown settings category accepted")
 	}
 	a.quitting = true
 	a.requested = false
+	a.settingsRequested = false
 	a.showSettings()
 	if a.requested || a.settingsRequested {
 		t.Fatal("shutdown reopened settings")
@@ -122,7 +115,7 @@ func TestDesktopUpdateActions(t *testing.T) {
 	a.quitting = true
 	a.checkUpdates()
 	a.setAutomaticUpdateChecks(false)
-	if checks != 1 || fronts != 1 || len(automatic) != 1 || !automatic[0] || a.settingsRevision != 1 {
+	if checks != 1 || fronts != 1 || len(automatic) != 1 || !automatic[0] {
 		t.Fatal("update actions ignored lifecycle guards")
 	}
 }

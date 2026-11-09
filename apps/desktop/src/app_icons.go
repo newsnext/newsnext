@@ -95,6 +95,6 @@ func (a *desktopApp) setIconColor(color string) error {
 		a.iconColor = previous
 		err = errors.Join(err, applyAppIcon(a, appIcon(previous).PNG))
 	}
-	a.publishDesktopSettings()
+	a.invalidateSettings()
 	return err
 }

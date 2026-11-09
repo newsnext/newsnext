@@ -4,12 +4,12 @@ import { createDefaultPersistedSettings } from "@newsnext/application/settings/p
 import { flush, snapshot } from "solid-js"
 import { expect, it, vi } from "vitest"
 import { handleThemeModeSwitch } from "@/lib/appearance/theme"
-import { daemonCall } from "@/lib/daemon"
+import { daemonCall, daemonEvents } from "@/lib/daemon"
 import { applicationState, daemonState, initializeDaemonState } from "./daemon-state"
 
 vi.mock("@/lib/daemon", () => ({ daemonCall: vi.fn(), daemonEvents: new EventTarget(), connectDaemonEvents: vi.fn() }))
 vi.mock("@/lib/appearance/theme", () => ({ handleThemeModeSwitch: vi.fn(), THEME_MODE_KEY: "theme" }))
-it("updates unmounted store reads through initialization, optimistic settings and rollback", async () => {
+it("adopts native settings changes from revisioned events without a mounted owner", async () => {
   const local = new Map<string, string>()
   vi.stubGlobal("localStorage", { getItem: (key: string) => local.get(key) ?? null, setItem: (key: string, value: string) => local.set(key, value) })
   try {
@@ -20,18 +20,20 @@ it("updates unmounted store reads through initialization, optimistic settings an
     expect(daemonCall).toHaveBeenCalledOnce()
     flush()
     expect(snapshot(applicationState())).toEqual(daemonState.snapshot)
-    const failure = Promise.withResolvers<ApplicationState>()
-    vi.mocked(daemonCall).mockReturnValueOnce(failure.promise)
-    const patch = daemonState.patchSettings({ appearance: { themeMode: "dark" } })
+    const next = structuredClone(state)
+    next.revision = 2
+    next.settings.appearance.themeMode = "dark"
+    daemonEvents.dispatchEvent(new CustomEvent("state", { detail: next }))
     flush()
     expect(applicationState().settings.appearance.themeMode).toBe("dark")
     expect(state.settings.appearance.themeMode).toBe("system")
     expect(local.get("theme")).toBe("dark")
-    failure.reject(new Error("Save failed"))
-    await expect(patch).rejects.toThrow("Save failed")
+    next.settings.appearance.themeMode = "light"
+    expect(applicationState().settings.appearance.themeMode).toBe("dark")
+    daemonEvents.dispatchEvent(new CustomEvent("state", { detail: state }))
     flush()
-    expect(applicationState().settings.appearance.themeMode).toBe("system")
-    expect(handleThemeModeSwitch).toHaveBeenLastCalledWith("system")
+    expect(applicationState().revision).toBe(2)
+    expect(handleThemeModeSwitch).toHaveBeenLastCalledWith("dark")
   } finally {
     vi.unstubAllGlobals()
   }

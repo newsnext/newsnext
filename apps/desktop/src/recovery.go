@@ -34,7 +34,7 @@ func (a *desktopApp) startBackend() {
 	previous := a.backend
 	var b *backend
 	b = newBackend(func(message protocol.Message) { a.control(b, message) })
-	b.background = !a.requested
+	b.background = !a.requested && !a.settingsRequested
 	a.backend, a.backendState = b, "starting"
 	if previous != nil {
 		a.backendState = "restarting"
@@ -78,6 +78,11 @@ func (a *desktopApp) startBackend() {
 				if a.window != nil && previous != nil {
 					a.reloadWindow()
 				}
+				if a.settingsWindow != nil {
+					a.startSettingsSession()
+				} else if a.settingsRequested {
+					a.showSettings()
+				}
 				a.openRequestedRoute()
 			}
 		})
@@ -101,6 +106,12 @@ func (a *desktopApp) backendFailed(err error) {
 	a.backendState, a.backendError = "failed", err.Error()
 	a.connection.Backend, a.connection.Token, a.connection.PID = "", "", 0
 	a.stopRenderTimer()
+	a.stopSettingsSession()
+	if a.settingsWindow != nil {
+		a.settings.error = err.Error()
+		a.settings.busy = false
+		a.invalidateSettings()
+	}
 	if a.window != nil {
 		a.state = "failed"
 	}
@@ -111,9 +122,6 @@ func (a *desktopApp) backendFailed(err error) {
 func (a *desktopApp) reloadWindow() {
 	if a.window == nil {
 		return
-	}
-	if a.settingsVisible {
-		a.settingsRequested, a.settingsVisible = true, false
 	}
 	a.document = ""
 	a.waitForRender()

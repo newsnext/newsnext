@@ -39,7 +39,7 @@ async function mount() {
     return <a href="https://example.com/article">Article</a>
   }
   const dispose = render(() => (
-    <I18nRuntimeContext value={{ locale: "en", preference: "en", setPreference() {} }}>
+    <I18nRuntimeContext value={{ locale: "en", preference: "en" }}>
       <Content />
     </I18nRuntimeContext>
   ), root)

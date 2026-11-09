@@ -44,7 +44,11 @@ func main() {
 	mygo.App.OnWindowAllClosed(a.syncDock)
 	mygo.App.OnActivate(func(visible bool) {
 		if !visible || a.backendState == "failed" {
-			a.showWindow()
+			if a.settingsRequested {
+				a.showSettings()
+			} else {
+				a.showWindow()
+			}
 		}
 	})
 	mygo.App.OnBeforeQuit(a.beforeQuit)

@@ -5,6 +5,17 @@ import { isDesktop } from "./desktop/index"
 export const daemonEvents = new EventTarget()
 let token = ""
 let backend = ""
+let deepLinkScheme: "newsnext" | "newsnext-dev" | undefined
+export function setDaemonDeepLinkScheme(value: unknown): void {
+  if (value !== "newsnext" && value !== "newsnext-dev")
+    throw new Error("Invalid NewsNext app scheme")
+  deepLinkScheme = value
+}
+export function getDaemonDeepLinkScheme(): "newsnext" | "newsnext-dev" {
+  if (!deepLinkScheme)
+    throw new Error("NewsNext app identity is unavailable")
+  return deepLinkScheme
+}
 export const BACKEND_STORAGE_KEY = "newsnext-backend"
 export function normalizeBackend(value: string): string {
   const url = new URL(value.trim())
@@ -15,6 +26,7 @@ export function normalizeBackend(value: string): string {
 export function setDaemonBackend(value: string): void {
   backend = value ? normalizeBackend(value) : ""
   token = ""
+  deepLinkScheme = undefined
 }
 export function getDaemonBackend(): string {
   return backend || location.origin
