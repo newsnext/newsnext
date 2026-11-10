@@ -14,14 +14,18 @@ const feedScaleCache = new LRUCache<string, number, { src: string, feedId?: stri
   fetchMethod: (_key, _previous, options) => analyzeFeedImage(options.context.src, options.context.feedId),
 })
 export function getSemanticImageScale(src: string, feedKey: string, feedId?: string, revision?: number): Promise<number> {
-  return feedScaleCache.forceFetch(JSON.stringify([feedKey, feedId, revision]), { context: { src, feedId } })
+  return feedScaleCache.forceFetch(JSON.stringify([feedKey, src, feedId, revision]), { context: { src, feedId } })
 }
 async function analyzeFeedImage(src: string, feedId?: string): Promise<number> {
-  const bitmap = await loadBitmap(src, feedId)
+  const { blob } = await loadProxyImage(src, AbortSignal.timeout(15000), feedId)
+  if (!blob.type.startsWith("image/") || blob.size > MAX_IMAGE_BYTES)
+    throw new Error("Image cannot be analyzed")
+  const bitmap = await createImageBitmap(blob)
   try {
     const canvas = document.createElement("canvas")
-    canvas.width = Math.min(bitmap.width, MAX_ANALYSIS_DIMENSION)
-    canvas.height = Math.min(bitmap.height, MAX_ANALYSIS_DIMENSION)
+    const ratio = Math.min(1, MAX_ANALYSIS_DIMENSION / Math.max(bitmap.width, bitmap.height))
+    canvas.width = Math.max(1, Math.round(bitmap.width * ratio))
+    canvas.height = Math.max(1, Math.round(bitmap.height * ratio))
     const context = canvas.getContext("2d", { willReadFrequently: true })
     if (!context)
       throw new Error("Canvas 2D context is unavailable")
@@ -33,15 +37,9 @@ async function analyzeFeedImage(src: string, feedId?: string): Promise<number> {
   }
 }
 export function calculateSymmetricImageScale(inset: number, height: number): number {
+  // Marks fit their height and preserve their intrinsic width separately.
   const contentRatio = (height - inset * 2) / height
-  return Math.min(MAX_IMAGE_SCALE, Math.max(1, TARGET_CONTENT_RATIO / contentRatio))
-}
-async function loadBitmap(src: string, feedId?: string): Promise<ImageBitmap> {
-  const { blob } = await loadProxyImage(src, AbortSignal.timeout(15000), feedId)
-  if (!blob.type.startsWith("image/") || blob.size > MAX_IMAGE_BYTES) {
-    throw new Error("Image cannot be analyzed")
-  }
-  return createImageBitmap(blob)
+  return Math.min(MAX_IMAGE_SCALE, TARGET_CONTENT_RATIO / contentRatio)
 }
 export function findSymmetricVerticalInset(pixels: Uint8ClampedArray, width: number, height: number): number | undefined {
   let top: number | undefined

@@ -31,6 +31,59 @@ func TestImageRejectsInvalidURLs(t *testing.T) {
 	}
 }
 
+func TestImageExposesTransportToCrossOriginClients(t *testing.T) {
+	t.Setenv("NEWSNEXT_WEB_PORT", "0")
+	resources, _ := filepath.Abs("../../dist")
+	for _, transport := range []string{"daemon", "browser"} {
+		t.Run(transport, func(t *testing.T) {
+			app, err := Start(Options{Root: t.TempDir(), Resources: resources, Create: true, DesktopToken: "image-test-session", FrontendOrigin: "http://127.0.0.1:3012"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { app.Close(context.Background()) })
+			imageResponse := func(address string) *http.Response {
+				response := testHTTPResponse(address, http.StatusOK, []byte("image"))
+				response.Header.Set("Content-Type", "image/png")
+				return response
+			}
+			if transport == "daemon" {
+				app.imageClient.Transport = requestRoundTripper(func(request *http.Request) (*http.Response, error) {
+					return imageResponse(request.URL.String()), nil
+				})
+			} else {
+				rejectNativeImages(app)
+				connectTestBrowser(t, app, "images", func(_ context.Context, _ string, input Object) (any, error) {
+					return imageResponse(text(input["url"])), nil
+				})
+			}
+			for _, origin := range []string{"mygo://localhost", "http://127.0.0.1:3012", "https://web.newsnext.app"} {
+				t.Run(origin, func(t *testing.T) {
+					request := httptest.NewRequest(http.MethodPost, app.URL()+"/api/image", strings.NewReader(`{"url":"https://example.test/mark.png"}`))
+					request.RemoteAddr = "127.0.0.1:1234"
+					request.Header.Set("Origin", origin)
+					request.Header.Set("Authorization", "Bearer image-test-session")
+					request.Header.Set("Content-Type", "application/json")
+					request.Header.Set("X-NewsNext-Client", "web")
+					response := httptest.NewRecorder()
+					app.web.ServeHTTP(response, request)
+					if response.Code != http.StatusOK || response.Body.String() != "image" {
+						t.Fatalf("Image request failed: %d %s", response.Code, response.Body.String())
+					}
+					if response.Header().Get("Access-Control-Allow-Origin") != origin {
+						t.Fatal("Image response did not allow the client origin")
+					}
+					if response.Header().Get("X-NewsNext-Image-Transport") != transport {
+						t.Fatal("Image response has an incorrect transport")
+					}
+					if response.Header().Get("Access-Control-Expose-Headers") != "X-NewsNext-Image-Transport" {
+						t.Fatal("Cross-origin clients cannot read the image transport header")
+					}
+				})
+			}
+		})
+	}
+}
+
 func imageTestSource(t *testing.T, app *Server, referer string) {
 	t.Helper()
 	if err := os.MkdirAll(app.Config.Sources, 0700); err != nil {

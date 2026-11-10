@@ -76,6 +76,7 @@ func (s *Server) image(response http.ResponseWriter, request *http.Request, addr
 	response.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
 	response.Header().Set("Cache-Control", "no-store")
 	response.Header().Set("X-NewsNext-Image-Transport", transport)
+	response.Header().Set("Access-Control-Expose-Headers", "X-NewsNext-Image-Transport")
 	response.Header().Set("Content-Length", strconv.Itoa(len(result.body)))
 	_, err = response.Write(result.body)
 	return err

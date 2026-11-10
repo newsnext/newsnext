@@ -799,6 +799,52 @@ describe("solid presentation contracts", () => {
     expect(avatar!.src).toBe("https://example.com/avatar.png")
     expect(publicImage!.style.visibility).toBe("")
   })
+  it("preserves wide mark proportions in rows and previews through proxy fallback", async () => {
+    const [src, setSrc] = createSignal("https://example.com/wide-mark.png")
+    const proxy = vi.fn(async () => proxyImage(false))
+    const root = mount(() => (
+      <ImageProxyContext value={proxy}>
+        <NewsItemAnnotation mark={{ src: src() }} />
+        <NewsItemAnnotation mark={{ src: src() }} size="large" />
+        <NewsItemAnnotation icon={{ src: src() }} />
+      </ImageProxyContext>
+    ))
+    await settle()
+    const [row, preview, entity] = [...root.querySelectorAll("img")] as [HTMLImageElement, HTMLImageElement, HTMLImageElement]
+    const load = (image: HTMLImageElement, width: number, height: number) => {
+      Object.defineProperties(image, {
+        naturalWidth: { configurable: true, value: width },
+        naturalHeight: { configurable: true, value: height },
+      })
+      image.dispatchEvent(new Event("load"))
+    }
+    expect(row.parentElement!.style.width).toBe("1rem")
+    expect(preview.parentElement!.style.width).toBe("1.25rem")
+    for (const image of [row, preview, entity])
+      load(image, 72, 42)
+    await settle()
+    expect(Number.parseFloat(row.parentElement!.style.width)).toBeCloseTo(72 / 42)
+    expect(Number.parseFloat(preview.parentElement!.style.width)).toBeCloseTo(1.25 * 72 / 42)
+    expect(entity.parentElement!.style.width).toBe("")
+    row.dispatchEvent(new Event("error"))
+    await settle()
+    await vi.waitFor(() => expect(row.src.startsWith("blob:")).toBe(true))
+    expect(Number.parseFloat(row.parentElement!.style.width)).toBeCloseTo(72 / 42)
+    load(row, 72, 42)
+    await settle()
+    expect(Number.parseFloat(row.parentElement!.style.width)).toBeCloseTo(72 / 42)
+    setSrc("https://example.com/square-mark.png")
+    await settle()
+    expect(row.parentElement!.style.width).toBe("1rem")
+    load(row, 42, 42)
+    load(preview, 42, 42)
+    await settle()
+    expect(row.parentElement!.style.width).toBe("1rem")
+    expect(preview.parentElement!.style.width).toBe("1.25rem")
+    load(row, 420, 42)
+    await settle()
+    expect(row.parentElement!.style.width).toBe("3rem")
+  })
   it("reuses semantic mark calibration for fresh accessor arrays and recalibrates changed images", async () => {
     vi.mocked(getSemanticImageScale).mockClear()
     let finishCalibration: (scale: number) => void = () => {}

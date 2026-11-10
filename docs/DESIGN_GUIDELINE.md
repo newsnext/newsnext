@@ -41,16 +41,24 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
   Consumer fallbacks run after proxy loading fails. CSS status patterns use
   `useProxiedImage` without hidden DOM images. Header rules are optional, not image
   authorization; Source collection limits do not apply to image loading.
-- Reserve fixed square slots for inline icons and marks, preserving aspect ratio
-  and geometry through loading and failure. Mounted row/header images load eagerly;
-  unbounded image lists retain native lazy loading.
+- Only item marks may derive their slot width from image dimensions. All other
+  inline and identity icons reserve fixed width and height through loading,
+  success, failure and proxy retries. Marks keep a fixed height and use their
+  intrinsic aspect ratio for width, bounded between one and three square slots.
+  Start with a square placeholder until dimensions are known, then retain the
+  resolved width through proxy retries and failures. Mounted row/header images
+  load eagerly; unbounded image lists retain native lazy loading.
 - Summaries fill the remaining row width and may shrink. Short titles and marks
   stay inline when space permits. Cap summaries at three lines using their own
   title typography; keep line clamping in an inner box, inline in WebKit and
   block elsewhere. Virtual row gaps follow item index, not mounted-child order.
 - One provider per Feed calibrates mark padding through the daemon image proxy
-  and shares the result with rows and previews. Hide marks in their reserved slots
-  until the final scale is ready; analysis failure uses the original size.
+  and shares the result with rows and previews. Normalize visible height to 14px
+  within the default 16px-high slot, shrinking full-bleed images as well as
+  enlarging padded ones; calibrate vertical padding independently of image width
+  and bound enlargement to 2×. Cache calibration by image URL and Feed scope.
+  Hide marks in their reserved slots until the final scale is ready; analysis
+  failure uses the original size.
 
 ### Desktop shell
 

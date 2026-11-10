@@ -26,8 +26,15 @@ describe("semantic image normalization", () => {
     expect(calculateSymmetricImageScale(15, 72)).toBe(1.5)
   })
 
-  it("does not shrink images that already fill the target height", () => {
-    expect(calculateSymmetricImageScale(0, 72)).toBe(1)
+  it("gives full-bleed and padded marks the same visible height", () => {
+    const fullBleedScale = calculateSymmetricImageScale(0, 42)
+    const paddedScale = calculateSymmetricImageScale(15, 72)
+    expect(16 * fullBleedScale).toBe(14)
+    expect(16 * (42 / 72) * paddedScale).toBe(14)
+  })
+
+  it("bounds enlargement for images with excessive padding", () => {
+    expect(calculateSymmetricImageScale(35, 72)).toBe(2)
   })
 
   it("ignores fully transparent and near-transparent pixels", () => {
@@ -61,13 +68,20 @@ describe("semantic image analysis cache", () => {
     vi.resetAllMocks()
   })
 
-  it("shares concurrent analysis and reuses the result for the same Feed", async () => {
+  it("shares concurrent analysis and reuses the result for the same image", async () => {
     const first = getSemanticImageScale("https://example.com/first.png", "feed")
-    const second = getSemanticImageScale("https://example.com/second.png", "feed")
+    const second = getSemanticImageScale("https://example.com/first.png", "feed")
     expect(await Promise.all([first, second])).toEqual([1.75, 1.75])
-    expect(await getSemanticImageScale("https://example.com/third.png", "feed")).toBe(1.75)
+    expect(await getSemanticImageScale("https://example.com/first.png", "feed")).toBe(1.75)
     expect(loadProxyImage).toHaveBeenCalledOnce()
     expect(close).toHaveBeenCalledOnce()
+  })
+
+  it("recalibrates when the image URL changes within the same Feed", async () => {
+    expect(await getSemanticImageScale("https://example.com/first.png", "feed")).toBe(1.75)
+    pixels.fill(255)
+    expect(await getSemanticImageScale("https://example.com/second.png", "feed")).toBe(0.875)
+    expect(loadProxyImage).toHaveBeenCalledTimes(2)
   })
 
   it("caches successful analysis that needs no scaling", async () => {

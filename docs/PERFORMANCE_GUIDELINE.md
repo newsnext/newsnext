@@ -54,7 +54,9 @@ Chromium; browser results do not establish native playback behavior.
 - Mounted card headers and virtualized rows load small inline images eagerly;
   their owners already defer mounting. Unbounded icon lists retain lazy loading.
   Follow [image geometry and visibility rules](DESIGN_GUIDELINE.md#images-and-inline-content);
-  network completion must not rewrap titles or resize rows.
+  inline and identity icons retain their reserved geometry. Marks resolve intrinsic
+  width once, then retain it through proxy retries and failures; keep row heights
+  bounded by the shared title clamp.
 - Custom Widget iframe identity changes on a view revision, while geometry/data
   changes retain the frame. Host messages capture a complete reactive payload;
   custom content remains sandboxed and never receives native session credentials.
