@@ -1,15 +1,18 @@
 import { join, resolve } from "node:path"
 import process from "node:process"
-import { generatedDirectory } from "./build-context"
+import { buildDirectory } from "@newsnext/build-tools/directory"
+import { artifactDirectory } from "./artifacts"
 
 const root = resolve(import.meta.dirname, "../..")
-const result = await Bun.build({
-  entrypoints: [join(root, "src/reader/index.ts")],
-  target: "browser",
-  format: "iife",
-  minify: true,
-  outdir: process.argv[2] ?? join(root, generatedDirectory, "resources/app"),
-  naming: "peek-reader.js",
+await buildDirectory(process.argv[2] ?? join(artifactDirectory, "reader"), async (output) => {
+  const result = await Bun.build({
+    entrypoints: [join(root, "src/reader/index.ts")],
+    target: "browser",
+    format: "iife",
+    minify: true,
+    outdir: output,
+    naming: "peek-reader.js",
+  })
+  if (!result.success)
+    throw new AggregateError(result.logs, "Could not build Peek reader")
 })
-if (!result.success)
-  throw new AggregateError(result.logs, "Could not build Peek reader")

@@ -235,12 +235,16 @@ func printSummary(output io.Writer, command string, value any, config configurat
 		if err := json.Unmarshal(data, &registration); err != nil {
 			return err
 		}
-		fmt.Fprint(rows, "Registered browser bridge.\n\n")
-		fmt.Fprintf(rows, "Executable\t%s\n", registration.Launcher)
-		for _, path := range registration.Manifests {
-			fmt.Fprintf(rows, "Manifest\t%s\n", path)
+		if len(registration.Manifests) == 0 {
+			fmt.Fprintln(rows, "No registered browser bridges to refresh.")
+		} else {
+			fmt.Fprint(rows, "Registered browser bridge.\n\n")
+			fmt.Fprintf(rows, "Executable\t%s\n", registration.Launcher)
+			for _, path := range registration.Manifests {
+				fmt.Fprintf(rows, "Manifest\t%s\n", path)
+			}
+			fmt.Fprintln(rows, "\nEnable the NewsNext extension in the browser, then run 'newsnext status'.")
 		}
-		fmt.Fprintln(rows, "\nEnable the NewsNext extension in the browser, then run 'newsnext status'.")
 	default:
 		return fmt.Errorf("no summary defined for %s", command)
 	}

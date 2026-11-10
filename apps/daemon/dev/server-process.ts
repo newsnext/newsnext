@@ -3,21 +3,20 @@ import { mkdir, open } from "node:fs/promises"
 import { createConnection } from "node:net"
 import { join, resolve } from "node:path"
 import process from "node:process"
-import { buildDaemon } from "../scripts/build.ts"
+import { daemonBuildDirectory } from "../scripts/build.ts"
 import { rpcCall } from "./ipc-client.ts"
 
 export const DAEMON_BUSY_EXIT_CODE = 75
-let building: Promise<unknown> | undefined
 export async function ensureDaemon(config: Config, readyTimeoutMs = 15000) {
   try {
     return await rpcCall(config.endpoint, "status", {}, 1000)
   } catch (error) {
     if (!["ENOENT", "ECONNREFUSED"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error
   }
-  await (building ??= buildDaemon())
+  const executable = resolve(daemonBuildDirectory, process.platform === "win32" ? "newsnext-server.exe" : "newsnext-server")
+  if (!await Bun.file(executable).exists()) throw new Error("Daemon build unavailable; run bun run build --filter=@newsnext/daemon")
   await mkdir(config.logs, { recursive: true })
   const log = await open(join(config.logs, "startup.log"), "a")
-  const executable = resolve(import.meta.dirname, "../dist", process.platform === "win32" ? "newsnext-server.exe" : "newsnext-server")
   const args = ["--db", config.database, "--config-dir", config.root, "--endpoint", config.endpoint, ...(config.production ? ["--production"] : []), ...(config.create ? ["--create"] : []), ...(config.readonly ? ["--readonly"] : [])]
   const launch = () => {
     const child = Bun.spawn([executable, ...args], { detached: true, env: process.env, stdin: "ignore", stdout: log.fd, stderr: log.fd, windowsHide: true })

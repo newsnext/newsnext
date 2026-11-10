@@ -7,18 +7,23 @@
     "bun": ">=1.4.4"
   },
   "scripts": {
-    "prepare:desktop": "go generate ./src/internal/protocol && mygo generate",
     "dev": "bun scripts/dev/index.ts",
-    "build": "NEWSNEXT_DESKTOP_PRODUCTION=1 bun scripts/build/index.ts",
+    "package": "NEWSNEXT_DESKTOP_MODE=production bun scripts/build/index.ts",
+    "generate": "go generate ./src/internal/protocol && mygo generate",
     "preview:dmg": "bun scripts/build/dmg-artwork.ts",
     "widgetkit:test": "swift test --package-path widgetkit --scratch-path build/widgetkit/swift-test",
     "widgetkit:verify": "bun scripts/widgetkit/verify.ts",
-    "typecheck": "bun run prepare:desktop && bun check && go vet ./...",
+    "typecheck": "bun scripts/build/bindings.ts && bun check && go vet ./...",
     "test": "go test ./...",
-    "verify:build": "bun scripts/verify/index.ts",
-    "verify": "NEWSNEXT_DEV_WEB_URL= NEWSNEXT_DESKTOP_VERIFY=1 NEWSNEXT_DESKTOP_PRODUCTION=0 bun scripts/build/index.ts --skip-dmg && bun run verify:build",
-    "build:release": "bun scripts/build/release.ts",
-    "build:dev": "NEWSNEXT_DESKTOP_PACKAGED=1 NEWSNEXT_DESKTOP_PRODUCTION=0 NEWSNEXT_DEV_WEB_URL= bun scripts/build/index.ts"
+    "verify": "bun scripts/verify/index.ts",
+    "package:verification": "NEWSNEXT_DESKTOP_MODE=verification bun scripts/build/index.ts --skip-dmg",
+    "release": "bun scripts/build/release.ts",
+    "package:development": "NEWSNEXT_DESKTOP_MODE=development bun scripts/build/index.ts",
+    "bindings:check": "bun scripts/build/bindings.ts",
+    "build:assets": "bun scripts/build/app-icons.ts",
+    "build:reader": "bun scripts/build/reader-bundle.ts",
+    "build:native": "bun scripts/build/native-library.ts",
+    "build:widgets": "bun scripts/build/widget-library.ts"
   },
   "dependencies": {
     "@newsnext/application": "workspace:*",
@@ -28,6 +33,7 @@
     "dompurify": "3.4.17"
   },
   "devDependencies": {
+    "@newsnext/build-tools": "workspace:*",
     "@newsnext/cli": "workspace:*",
     "@types/bun": "^1.4.3",
     "mygo-cli": "0.7.4",

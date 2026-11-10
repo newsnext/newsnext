@@ -72,6 +72,11 @@ func main() {
 			if err := applyAppIcon(a, appIcon(a.selectedIconColor()).PNG); err != nil {
 				a.report(err)
 			}
+			go func() {
+				if err := refreshDevelopmentBrowserHosts(a.ctx, a.resources); err != nil && a.ctx.Err() == nil {
+					log.Print(err)
+				}
+			}()
 		}
 		a.startBackend()
 	})

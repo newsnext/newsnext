@@ -17,11 +17,12 @@
     "bun": ">=1.4.4"
   },
   "scripts": {
-    "build": "bun check && bun scripts/build.ts",
-    "lint": "bun run --bun eslint . && go vet ./...",
-    "test": "bun scripts/build.ts --libraries-only && go test ./... && bun run --bun vitest",
+    "build": "bun scripts/build.ts",
+    "lint": "bun run --bun eslint .",
+    "test": "go test ./... && bun run --bun vitest run",
+    "generate": "bun scripts/generate-contracts.ts && bun scripts/generate-state-fixtures.ts",
     "typecheck": "bun scripts/generate-contracts.ts --check && bun scripts/generate-state-fixtures.ts --check && bun scripts/verify-feed-parity.ts && bun check && go vet ./...",
-    "dev": "bun scripts/run-server.ts"
+    "dev": "NEWSNEXT_DEV_WEB_URL=http://127.0.0.1:3012 bun scripts/run-server.ts --create"
   },
   "dependencies": {
     "@newsnext/application": "workspace:*",
@@ -32,6 +33,7 @@
   },
   "devDependencies": {
     "@antfu/eslint-config": "^9.5.1",
+    "@newsnext/build-tools": "workspace:*",
     "@types/bun": "^1.4.3",
     "ajv": "8.17.1",
     "eslint": "^10.10.0",

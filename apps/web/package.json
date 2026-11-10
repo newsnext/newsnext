@@ -6,6 +6,7 @@
   "description": "NewsNext Web UI",
   "scripts": {
     "dev": "bun run --bun vite",
+    "dev:ready": "bun scripts/wait-for-dev.ts",
     "build": "bun run --bun vite build",
     "typecheck": "bun check",
     "build:hosted": "bun run --bun vite build --mode hosted --outDir dist-hosted",
@@ -38,6 +39,7 @@
   },
   "devDependencies": {
     "@newsnext/daemon": "workspace:*",
+    "@newsnext/tsconfigs": "workspace:*",
     "@solidjs/vite-plugin": "catalog:",
     "@tailwindcss/vite": "catalog:",
     "@types/d3-array": "^3.2.2",

@@ -58,6 +58,7 @@ func commandTree(development bool) *cobra.Command {
 	validate := add(insight, "validate [id]", "Validate Insight manifests", "Omit the ID to check all Insights. Does not run data scripts.\nExits with code 1 if any manifest is invalid.", "newsnext insight validate\nnewsnext insight validate digest", cobra.MaximumNArgs(1))
 	install := add(root, "install-native-host [browser ...]", "Set up browser connections", "Open NewsNext first. Choose browsers or use --current-dir.\nBrowsers: "+strings.Join(browsers, ", ")+".", "newsnext install-native-host chrome firefox\nnewsnext install-native-host ego-lite", cobra.ArbitraryArgs)
 	install.Flags().String("current-dir", "", "Write a host manifest here for `family`: chromium-based or firefox-based")
+	install.Flags().Bool("registered", false, "Refresh existing NewsNext browser registrations")
 	sdk := add(root, "__sdk", "", "", "", cobra.NoArgs)
 	native := add(root, "native-host [origin ...]", "", "", "", cobra.ArbitraryArgs)
 	sdk.Hidden, native.Hidden = true, true

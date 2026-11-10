@@ -110,5 +110,8 @@ func parseCommandArguments(root *cobra.Command, argv []string) (arguments, error
 			return a, fmt.Errorf("--current-dir conflicts with browser selection")
 		}
 	}
+	if a.Flags["registered"] && (len(a.Positionals) > 0 || a.Values["current-dir"] != "") {
+		return a, fmt.Errorf("--registered conflicts with browser selection and --current-dir")
+	}
 	return a, nil
 }

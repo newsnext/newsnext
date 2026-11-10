@@ -4,6 +4,7 @@ import semanticNames from "../../scripts/eslint-semantic-names.mjs"
 export default antfu({
   lessOpinionated: true,
   markdown: false,
+  ignores: ["**/.build-*/**"],
   stylistic: {
     quotes: "double",
   },

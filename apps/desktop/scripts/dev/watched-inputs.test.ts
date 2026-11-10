@@ -2,7 +2,7 @@ import { cp, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { expect, it, vi } from "vitest"
-import { desktopInputChange, desktopInputRoots, macOSDesktopInputRoots, watchDesktopInput } from "./watched-inputs"
+import { desktopInputRoots, isDesktopInput, watchDesktopInput } from "./watched-inputs"
 
 it.each([
   "internal/server/contracts.gen.json",
@@ -12,6 +12,7 @@ it.each([
   "tsconfig.tsbuildinfo",
   "dist/newsnext-server",
   ".build/debug/WidgetData",
+  ".build-dist-probe/prepared/script-executor.js",
   ".swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata",
   "Tests/WidgetDataTests.swift",
   "node_modules/package/index.js",
@@ -28,7 +29,7 @@ it.each([
   "internal/server/feeds.go.tmp",
   "debug.log",
 ])("ignores generated and test changes: %s", (path) => {
-  expect(desktopInputChange("../daemon", path)).toBeUndefined()
+  expect(isDesktopInput("../daemon", path)).toBe(false)
 })
 
 it.each([
@@ -37,45 +38,40 @@ it.each([
   ["../daemon", "go.mod"],
   ["../cli", "src/main.go"],
   ["../../packages/source-engine/src", "loaders/html.ts"],
-])("prepares the runtime for %s/%s", (root, path) => {
-  expect(desktopInputChange(root, path)).toBe("runtime")
+])("includes runtime inputs at %s/%s", (root, path) => {
+  expect(isDesktopInput(root, path)).toBe(true)
 })
 
 it.each([
-  ["src", "main.go"],
-  ["src", "locales/zh-Hans.json"],
-  ["go.mod", ""],
-  ["go.sum", ""],
-  ["mygo.config.ts", ""],
+  ["../../turbo.json", ""],
+  ["../../scripts/check-runtime.ts", ""],
   ["scripts", "build/prepare.ts"],
   ["src/native", "macos/webview.mm"],
-  ["widgetkit", "WidgetBridge.swift"],
   ["src/native", "macos/webview.h"],
   ["src/native", "macos"],
   ["../../packages/ui/src/assets/brand", "icon.svg"],
   ["src/assets/tray.svg", ""],
-])("prepares native assets for %s/%s", (root, path) => {
-  expect(desktopInputChange(root, path)).toBe("full")
+])("includes build inputs at %s/%s", (root, path) => {
+  expect(isDesktopInput(root, path)).toBe(true)
 })
 
-it("watches the signed macOS shell and its build inputs without duplicate source roots", () => {
-  expect(macOSDesktopInputRoots).toEqual(expect.arrayContaining(["src", "go.mod", "go.sum", "mygo.config.ts", "package.json", "widgetkit", "../daemon"]))
-  expect(macOSDesktopInputRoots.some(root => root.startsWith("src/"))).toBe(false)
-  expect(new Set(macOSDesktopInputRoots).size).toBe(macOSDesktopInputRoots.length)
-  expect(desktopInputChange("../../packages/internal-contracts/src", "environment.ts")).toBe("full")
-  expect(desktopInputChange("../../packages/shared/src", "theme.ts")).toBe("full")
-  expect(desktopInputChange("src", "widgets_darwin.go")).toBe("full")
-  expect(desktopInputChange("widgetkit", "Tests/WidgetDataTests.swift")).toBeUndefined()
+it("leaves Go watching to MyGo and excludes the WidgetKit packaging project", () => {
+  expect(desktopInputRoots).toEqual(expect.arrayContaining(["src/native", "src/reader", "../daemon", "../cli", "../../turbo.json"]))
+  expect(desktopInputRoots).not.toContain("src")
+  expect(desktopInputRoots).not.toContain("widgetkit")
+  expect(new Set(desktopInputRoots).size).toBe(desktopInputRoots.length)
 })
 
 it.each([
   ["scripts", "verify/script-runtime.ts"],
+  ["scripts", "widgetkit/build.ts"],
+  ["scripts", "build/widget-library.ts"],
   ["scripts", "verify"],
   ["../daemon", "dev/ipc-client.ts"],
   ["../daemon", "dev"],
   ["../cli", "dev"],
 ])("ignores tooling outside the packaged runtime: %s/%s", (root, path) => {
-  expect(desktopInputChange(root, path)).toBeUndefined()
+  expect(isDesktopInput(root, path)).toBe(false)
 })
 
 it.each([
@@ -83,7 +79,7 @@ it.each([
   ["../../skills/newsnext-sdk", "references/sdk.md"],
 ])("watches copied runtime resources in %s", (root, path) => {
   expect(desktopInputRoots).toContain(root)
-  expect(desktopInputChange(root, path)).toBe("runtime")
+  expect(isDesktopInput(root, path)).toBe(true)
 })
 
 it("ignores asset-copy directory notifications and still rebuilds for file changes", async () => {
@@ -118,7 +114,7 @@ it("ignores asset-copy directory notifications and still rebuilds for file chang
     ]) {
       changed.mockClear()
       await change()
-      await vi.waitFor(() => expect(changed).toHaveBeenCalledWith("runtime"))
+      await vi.waitFor(() => expect(changed).toHaveBeenCalled())
     }
 
     await new Promise(resolve => setTimeout(resolve, 500))
@@ -141,7 +137,7 @@ it("keeps watching a single native asset through atomic saves and recreation", a
   try {
     await new Promise(resolve => setTimeout(resolve, 100))
     await writeFile(join(directory, "src/assets/tray.svg"), "updated")
-    await vi.waitFor(() => expect(changed).toHaveBeenCalledWith("full"))
+    await vi.waitFor(() => expect(changed).toHaveBeenCalled())
 
     await new Promise(resolve => setTimeout(resolve, 100))
     changed.mockClear()
@@ -158,7 +154,7 @@ it("keeps watching a single native asset through atomic saves and recreation", a
       await new Promise(resolve => setTimeout(resolve, 100))
       changed.mockClear()
       await change()
-      await vi.waitFor(() => expect(changed).toHaveBeenCalledWith("full"))
+      await vi.waitFor(() => expect(changed).toHaveBeenCalled())
     }
   } finally {
     watcher.close()

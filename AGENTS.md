@@ -46,27 +46,82 @@ Read the relevant guide before changing its area:
 | Command | Purpose |
 | --- | --- |
 | `bun install --frozen-lockfile` | Install this checkout's dependencies |
+| `bun run runtime:check` | Check the pinned development Bun version |
+| `bun task <tasks> [options]` | Run Turbo tasks with the pinned local CLI under Bun |
 | `bun run cli <args>` | Checkout CLI (`go -C apps/cli run ./src`); never use the global wrapper |
-| `bun run dev` | Vite and desktop development |
-| `bun run dev:web`, `dev:desktop`, `dev:daemon`, `dev:extension`, `dev:landing` | Focused development |
+| `bun run dev` | Desktop development with Vite and a readiness dependency |
+| `bun run dev:web`, `dev:daemon`, `dev:extension`, `dev:landing` | Focused development |
 | `bun run verify` | Asset freshness, lint, type checks and tests |
-| `bun run build` | SDK, Web, daemon, CLI, extension and landing builds |
-| `bun run build:desktop` | Native App/installer for the current OS/CPU |
+| `bun run build [--filter=@newsnext/web]` | Build all components or a selected package and its dependencies |
+| `bun run package:desktop` | Production native App/installer for the current OS/CPU |
+| `bun run package:desktop:dev` | Signed development App/installer with static Web resources |
 | `bun run verify:desktop` | Packaged runtime/lifecycle checks with isolated data, without GUI |
 | `bun run --cwd packages/sdk verify:package` | Packed SDK declarations, Node APIs and browser entries outside the workspace |
 | `bun run desktop:prepare` | Generate native/Web bindings |
-| `bun run --cwd apps/desktop build:dev` | Package the signed development App with its macOS WidgetKit extension |
+| `bun run generate` | Explicitly regenerate contracts, schemas and native/Web bindings |
 | `bun run --cwd apps/desktop widgetkit:test` | Test native WidgetKit projection and snapshot storage |
 | `bun run --cwd apps/desktop widgetkit:verify` | Verify signing and read the shared catalog under the extension sandbox |
 | `bun run sources:validate [directory]` | Validate development Sources or an explicit directory |
 | `bun run assets:generate` | Regenerate brand assets from shared originals |
-| `bun run build:desktop:release` | Prepare signed local release artifacts; no upload/publication |
+| `bun run release:desktop` | Prepare signed local release artifacts; no upload/publication |
+
+- `turbo.json` owns task ordering, source-only package dependencies, outputs and
+  cache policy. Package-specific build definitions replace the generic build
+  definition; keep their dependencies, cache inputs and outputs complete.
+  Root commands invoke the pinned local Turbo CLI through the `task` script
+  (`bun run --bun turbo run`). Use `bun task <tasks> [options]` for one-off
+  commands. Keep the alias named differently from `turbo` to avoid script recursion.
+  The Bun runtime override applies to JavaScript child tasks too. Portable cached
+  builds and development tasks depend on the uncached `runtime:check` root task,
+  which checks Bun against the exact development version in root
+  `package.json` before a build executes or restores its cache. Remote caching
+  is disabled in `turbo.json`. Go flags must not invalidate portable Web/SDK bundles.
+  Use `bun run build --filter=@newsnext/PACKAGE` for focused builds. Package scripts
+  are leaf tasks; run root commands when upstream artifacts are required.
+  The private `@newsnext/tooling` workspace owns root scripts and their internal
+  dependencies. Do not add internal packages to root dependencies: Turbo includes
+  them in every task's global hash, bypassing task-specific input exclusions.
+- Cache portable JavaScript bundles and assets. Go CLI/daemon and native-library
+  tasks always execute; Go retains its compiler build cache. Signed
+  packaging, generation, checks, tests and running services are not cached by
+  Turbo. Keep each output directory owned by one producer. Desktop
+  packaging copies completed Web/CLI/daemon artifacts instead of compiling them.
+  Extension build caches contain distribution files only; exclude `*-dev` outputs
+  and WXT metadata used by running development sessions.
+  Desktop `build:assets`, `build:reader`, `build:native` and `build:widgets` own the unsigned,
+  mode-independent `.generated/artifacts` subdirectories. App assembly copies them
+  into mode-specific resources; MyGo/Xcode own shell compilation and signed assembly.
+  Producers stage outputs privately and retain the last complete output on failure.
+  Turbo dependency edges order artifact consumers after their producers; direct
+  package scripts must not race another producer/consumer of the same directory.
+  Standalone daemon development and Source validation use private temporary builds.
+  The CLI disables implicit Go VCS stamping; its version comes from generated
+  metadata rather than the checkout's Git HEAD/dirty state.
+  The landing site's Cloudflare build is not cached by Turbo; validate its worker
+  toolchain when changing the Bun version.
+- `dev` starts Vite with `with` while Turbo prepares desktop artifacts in parallel.
+  The desktop task depends on both `artifacts` and `dev:ready`; its initial resource
+  preparation consumes those completed artifacts without invoking Turbo again.
+  Resource changes during development rerun the artifact graph before publication.
+  All platforms use `mygo dev` for Go watching, private bundle
+  builds and native restart. Resource preparation uses content-aware watchers and
+  serialized rebuilds. Readiness probes do not start services and must never be cached.
+  Daily development runs from `.mygo/dev/<os>-<arch>` with `.generated/dev`
+  resources; it does not install into Applications or build the WidgetKit extension.
+- Checks validate checked-in generated contracts; they do not repair stale files.
+  Run `generate` after changing schemas or native bindings. Web builds first check
+  native bindings and Go/TS locale accessors against a private source snapshot.
+  The check cannot repair tracked files. Packaging generates to
+  its private staging directory and checks the same contract before publication;
+  it never rewrites the frontend source after bundling. Integration test tasks
+  depend on completed daemon/CLI builds and consume those artifacts without
+  rebuilding them. Keep fixture data isolated so the suites can run concurrently.
 
 - For code changes, run lint, type checks, relevant existing tests and builds.
   SDK exports, public types or dependencies also require `verify:package`.
   Desktop action/preference changes require `go -C apps/desktop test ./... -count=5`.
 - Development desktop/daemon hosts require Vite at `http://127.0.0.1:3012`; they do
-  not fall back to static UI. Run `dev:web` alongside focused native development.
+  not fall back to static UI. `dev` starts Vite; standalone `dev:daemon` needs `dev:web`.
   Restart development commands after dependency/compiler-plugin changes.
 - Vite owns frontend serving/HMR. The daemon serves APIs and Insight resources.
   Preserve LAN Host/peer checks in the development proxy; forwarded headers must
@@ -79,7 +134,7 @@ Read the relevant guide before changing its area:
   real controls, and exclude previews from production inputs and daemon persistence.
 - Static checks, happy-dom and cross-compilation do not prove browser layout or
   another platform's packaged behavior. Native checks use isolated data;
-  `verify:build <app> --native` requires explicit authorization.
+  `bun run --cwd apps/desktop verify <app> --native` requires explicit authorization.
 
 ## Ownership and layout
 
@@ -97,6 +152,8 @@ Read the relevant guide before changing its area:
 | `packages/internal-contracts` | Runtime identities, Native Messaging and internal events. |
 | `packages/shared` | Browser-safe theme palette/types, favicon URLs and bounded memory caches. No domain models, host contracts or dependencies on other NewsNext packages. |
 | `packages/primitives`, `ui`, `cmdk` | Accessible primitives, styled controls/presence, and command UI respectively. |
+| `packages/build-tools` | Private, domain-independent artifact publication utilities. No runtime imports or task orchestration. |
+| `scripts` (`@newsnext/tooling`) | Runtime version checks, asset tooling, Source validation and shared test fixtures. |
 
 - Cross-application imports use public package exports, including
   `@newsnext/daemon/build` and `@newsnext/daemon/dev/*`; never reach into another
@@ -288,27 +345,26 @@ Read the relevant guide before changing its area:
   successful export, reject older writes, and skip unchanged writes/reloads.
   Bound the catalog to 2 MiB, 256 cards, 12 items per card and four concurrent
   full reads. Layout fits as many rows as the system's large size permits.
-- `build:desktop` packages production; desktop `build:dev` packages the existing
+- `package:desktop` packages production; `package:desktop:dev` packages the existing
   development configuration without Vite or service startup. Production and
   development use distinct bundle IDs, App Groups, widget kinds and deep links.
   Verification builds have a separate bundle ID, App Group and widget kind too.
   On macOS these commands require Xcode and a valid Apple signing identity.
   One available identity is selected automatically; select explicitly with
   `NEWSNEXT_MACOS_SIGNING_IDENTITY` when several exist. Xcode manages provisioning.
-- On macOS, `bun run dev` uses the same signing/extension pipeline and installs
-  the complete development App at `~/Applications/NewsNext Dev.app`. Web changes
-  use Vite HMR; native/WidgetKit/runtime changes build first, drain the owned App,
-  atomically replace the signed bundle, register it and relaunch. Failed builds
-  retain the running App. Live outputs use `.mygo/live` and `.generated/live`,
-  independently of packaged development builds. Persist content fingerprints for
-  native/runtime inputs and completed signed bundles. Restarting unchanged dev
-  sessions reuses the built and installed App without rebuilding or reinstalling.
-  Runtime-only changes update a private copy's resources and re-sign it, reusing
-  the compiled shell and WidgetKit extension without MyGo/Xcode compilation.
-  Dependency, toolchain, signing-selection and native changes invalidate reuse.
-  SwiftUI widget changes require
-  this native rebuild; Vite cannot reload a WidgetKit extension. WidgetKit still
-  controls when desktop widgets render a requested timeline reload.
+- Daily `bun run dev` uses MyGo's ordinary development loop and Vite HMR, including
+  on macOS. It performs no Xcode/WidgetKit packaging or installation in Applications;
+  MyGo applies its normal ad hoc development signature on macOS. WidgetKit publishing
+  is disabled when `mygo.IsDev()` is true. Use that public API for runtime mode;
+  MyGo consumes and clears its internal `MYGO_DEV` launch marker during initialization.
+  Packaged development/production/verification builds
+  retain the complete WidgetKit, provisioning and signing pipeline.
+  Use `package:desktop:dev` and the WidgetKit diagnostics for widget regression work.
+- The owning development shell refreshes existing browser registrations using its
+  completed bundle's CLI (`install-native-host --registered`) on startup, so browser
+  hosts follow the current development path after cache cleanup or path changes.
+  Unregistered browsers and other runtime identities remain untouched. Registration
+  errors are logged without preventing startup; binding generation never runs it.
 - MyGo compiles into a private intermediate; Xcode assembles the final App,
   embeds the extension and signs inside out. Create DMG/update artifacts only
   from that final bundle. Unregister Xcode's private intermediate bundle before
@@ -335,7 +391,8 @@ Read the relevant guide before changing its area:
 
 ### Desktop distribution
 
-- Use Bun 1.4.4+, Go 1.27.3+, pinned daemon moejs, mygo Go
+- Development uses the exact Bun version in root `package.json`,
+  Go 1.27.3+, pinned daemon moejs, mygo Go
   `v0.7.5-0.20261104112557-7d8b4144ac85`, and mygo npm tooling/runtime `0.7.4`.
   Installed Apps need no Bun. Ship Go server/CLI in `Resources/bin` and Web/script
   resources in `Resources/app/daemon`; strip Go binaries before signing.

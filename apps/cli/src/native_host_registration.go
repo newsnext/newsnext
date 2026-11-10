@@ -19,6 +19,53 @@ var macBrowsers = map[string]string{"chrome": "Google/Chrome", "chromium": "Chro
 var linuxBrowsers = map[string]string{"chrome": ".config/google-chrome", "chromium": ".config/chromium", "edge": ".config/microsoft-edge", "firefox": ".mozilla"}
 var registryBrowsers = map[string]string{"chrome": `Google\Chrome`, "chromium": "Chromium", "edge": `Microsoft\Edge`, "firefox": "Mozilla"}
 
+type nativeHostManifest struct {
+	Name       string   `json:"name"`
+	Path       string   `json:"path"`
+	Type       string   `json:"type"`
+	Origins    []string `json:"allowed_origins"`
+	Extensions []string `json:"allowed_extensions"`
+}
+
+func (m nativeHostManifest) authorized(browser string, production bool) bool {
+	identity := contracts.Identity(production)
+	allowed := m.Origins
+	expected := "chrome-extension://" + identity.Extension.ID + "/"
+	if browser == "firefox" {
+		allowed = m.Extensions
+		expected = identity.FirefoxExtensionID
+	}
+	for _, origin := range allowed {
+		if origin == expected {
+			return true
+		}
+	}
+	return false
+}
+
+func registeredBrowsers(production bool, platform, home string) ([]string, error) {
+	selected := []string{}
+	for _, browser := range browsers {
+		path, err := manifestPath(browser, production, platform, home)
+		if err != nil {
+			continue // This browser is not supported on the current platform.
+		}
+		data, err := os.ReadFile(path)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		var value nativeHostManifest
+		// Missing executables are repairable. Unrecognized manifests stay intact.
+		if json.Unmarshal(data, &value) == nil && value.Name == contracts.Identity(production).NativeHost && value.Type == "stdio" && value.authorized(browser, production) {
+			selected = append(selected, browser)
+		}
+	}
+	return selected, nil
+}
+
 func manifestPath(browser string, production bool, platform, home string) (string, error) {
 	hostName := contracts.Identity(production).NativeHost
 	switch platform {
@@ -94,12 +141,18 @@ func installNative(c configuration, a arguments) (map[string]any, error) {
 		}
 	}
 	family := a.Values["current-dir"]
-	if len(selected) == 0 && family == "" {
+	if len(selected) == 0 && family == "" && !a.Flags["registered"] {
 		return nil, errors.New("Choose a browser or use --current-dir")
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return nil, err
+	}
+	if a.Flags["registered"] {
+		selected, err = registeredBrowsers(c.Production, runtime.GOOS, home)
+		if err != nil {
+			return nil, err
+		}
 	}
 	paths := []string{}
 	if family != "" {
@@ -175,32 +228,14 @@ func registration(browser string, production bool) (map[string]any, error) {
 		return result, nil
 	}
 	result["present"] = true
-	var value struct {
-		Name       string   `json:"name"`
-		Path       string   `json:"path"`
-		Type       string   `json:"type"`
-		Origins    []string `json:"allowed_origins"`
-		Extensions []string `json:"allowed_extensions"`
-	}
+	var value nativeHostManifest
 	if err := json.Unmarshal(data, &value); err != nil {
 		result["error"] = err.Error()
 		return result, nil
 	}
 	stat, err := os.Stat(value.Path)
 	exists := err == nil && !stat.IsDir() && (runtime.GOOS == "windows" || stat.Mode()&0o111 != 0)
-	identity := contracts.Identity(production)
-	allowed := value.Origins
-	expected := "chrome-extension://" + identity.Extension.ID + "/"
-	if browser == "firefox" {
-		allowed = value.Extensions
-		expected = identity.FirefoxExtensionID
-	}
-	authorized := false
-	for _, origin := range allowed {
-		if origin == expected {
-			authorized = true
-		}
-	}
+	authorized := value.authorized(browser, production)
 	result["name"] = value.Name
 	result["executable"] = value.Path
 	result["executableExists"] = exists

@@ -5,6 +5,7 @@
   "exports": {
     "./*": "./src/*.ts"
   },
+  "scripts": { "typecheck": "bun check" },
   "dependencies": {
     "@newsnext/sdk": "workspace:*",
     "@newsnext/shared": "workspace:*",

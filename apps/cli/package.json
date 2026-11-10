@@ -4,6 +4,9 @@
   "version": "1.0.0-alpha.2",
   "private": true,
   "description": "NewsNext command-line client and browser Native Messaging host",
+  "exports": {
+    "./build": "./scripts/build.ts"
+  },
   "engines": {
     "bun": ">=1.4.4"
   },
@@ -12,12 +15,13 @@
     "build": "bun scripts/build.ts",
     "generate": "bun scripts/generate.ts",
     "lint": "bun run --bun eslint .",
-    "test": "bun run build && go test ./... && bun run --bun vitest",
+    "test": "go test ./... && bun run --bun vitest run",
     "verify:build": "bun scripts/verify-build.ts",
-    "typecheck": "bun scripts/generate.ts && go vet ./... && bun check"
+    "typecheck": "bun scripts/generate.ts --check && go vet ./... && bun check"
   },
   "devDependencies": {
     "@antfu/eslint-config": "^9.5.1",
+    "@newsnext/build-tools": "workspace:*",
     "@newsnext/daemon": "workspace:*",
     "@newsnext/internal-contracts": "workspace:*",
     "@newsnext/sdk": "workspace:*",

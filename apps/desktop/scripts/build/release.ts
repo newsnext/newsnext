@@ -18,7 +18,7 @@ releaseNotes(await readFile(new URL("../../../../CHANGELOG.md", import.meta.url)
 // Uploading or publishing is a separate, explicit release operation.
 const child = Bun.spawn(["bun", "scripts/build/index.ts"], {
   cwd: fileURLToPath(root),
-  env: { ...process.env, NEWSNEXT_DESKTOP_PRODUCTION: "1", NEWSNEXT_DESKTOP_VERIFY: "0", NEWSNEXT_DEV_WEB_URL: "" },
+  env: { ...process.env, NEWSNEXT_DESKTOP_MODE: "production" },
   stdin: "inherit",
   stdout: "inherit",
   stderr: "inherit",

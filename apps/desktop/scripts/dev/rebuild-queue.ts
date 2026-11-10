@@ -1,25 +1,22 @@
-type InputChange = "full" | "runtime"
-
-export function createRebuildQueue(build: (change: InputChange) => Promise<void>, reportError: (error: unknown) => void, delay = 200) {
+export function createRebuildQueue(build: () => Promise<void>, reportError: (error: unknown) => void, delay = 200) {
   let timer: ReturnType<typeof setTimeout> | undefined
-  let pending: InputChange | undefined
+  let pending = false
   let running: Promise<void> | undefined
   let closed = false
 
   function rebuild(): void {
     if (closed || running || !pending) return
-    const change = pending
-    pending = undefined
-    running = Promise.resolve().then(() => build(change)).catch(reportError).finally(() => {
+    pending = false
+    running = Promise.resolve().then(() => build()).catch(reportError).finally(() => {
       running = undefined
       if (!timer) rebuild()
     })
   }
 
   return {
-    schedule(change: InputChange): void {
+    schedule(): void {
       if (closed) return
-      pending = pending === "full" || change === "full" ? "full" : "runtime"
+      pending = true
       clearTimeout(timer)
       timer = setTimeout(() => {
         timer = undefined
@@ -30,7 +27,7 @@ export function createRebuildQueue(build: (change: InputChange) => Promise<void>
       closed = true
       clearTimeout(timer)
       timer = undefined
-      pending = undefined
+      pending = false
       await running
     },
   }

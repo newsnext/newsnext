@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/ebitengine/purego"
+	"github.com/egoist/mygo"
 )
 
 var nativeWidgets struct {
@@ -17,6 +18,9 @@ var nativeWidgets struct {
 
 // Called on MyGo's main thread with the existing shell-owned session.
 func connectWidgets(resources string, rpc nativeRPC) {
+	if mygo.IsDev() {
+		return
+	}
 	nativeWidgets.once.Do(func() {
 		path := filepath.Join(resources, "native", "widgetkit.dylib")
 		handle, err := purego.Dlopen(path, purego.RTLD_NOW|purego.RTLD_LOCAL)

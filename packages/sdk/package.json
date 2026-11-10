@@ -29,6 +29,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "generate": "bun run schemas:generate",
     "build": "bun run schemas:check && bun run --bun tsdown && bun scripts/prepare-package.ts",
     "schemas:generate": "bun scripts/generate-schemas.ts",
     "schemas:check": "bun scripts/generate-schemas.ts --check",

@@ -1,0 +1,348 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "globalDependencies": [
+    "scripts/check-runtime.ts",
+    "tsconfig.json",
+    "eslint.config.mjs",
+    "LICENSE"
+  ],
+  "globalPassThroughEnv": [
+    "NEWSNEXT_*",
+    "MYGO_*",
+    "DEVELOPER_DIR",
+    "SDKROOT",
+    "MACOSX_DEPLOYMENT_TARGET",
+    "REX_*",
+    "GO*",
+    "CGO_*",
+    "CC",
+    "CXX"
+  ],
+  "tasks": {
+    "source-inputs": {
+      "dependsOn": [
+        "^source-inputs"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.test.*",
+        "!**/*.spec.*",
+        "!**/*_test.go",
+        "!test/**",
+        "!testdata/**",
+        "!**/*.md",
+        "!**/*.tsbuildinfo"
+      ]
+    },
+    "build": {
+      "dependsOn": [
+        "//#runtime:check",
+        "source-inputs"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.test.*",
+        "!**/*.spec.*",
+        "!**/*_test.go",
+        "!test/**",
+        "!testdata/**",
+        "!**/*.tsbuildinfo"
+      ],
+      "outputs": [
+        "dist/**"
+      ],
+      "env": [
+        "NODE_ENV",
+        "VITE_*"
+      ]
+    },
+    "@newsnext/daemon#build": {
+      "cache": false,
+      "outputs": [
+        "dist/**"
+      ],
+      "dependsOn": [
+        "source-inputs"
+      ]
+    },
+    "@newsnext/cli#build": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/skills/newsnext-sdk/**",
+        "!**/*_test.go",
+        "!test/**",
+        "!**/*.tsbuildinfo"
+      ],
+      "outputs": [
+        "dist/**"
+      ],
+      "dependsOn": [
+        "source-inputs"
+      ],
+      "cache": false
+    },
+    "@newsnext/extension#build": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/extension-identity.json"
+      ],
+      "outputs": [
+        "dist/**",
+        "!dist/*-dev/**"
+      ],
+      "env": [
+        "NODE_ENV",
+        "VITE_*"
+      ],
+      "dependsOn": [
+        "//#runtime:check",
+        "source-inputs"
+      ]
+    },
+    "@newsnext/landing#build": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!src/routeTree.gen.ts"
+      ],
+      "outputs": [
+        "dist/**",
+        ".wrangler/deploy/**",
+        "src/routeTree.gen.ts"
+      ],
+      "env": [
+        "NODE_ENV",
+        "VITE_*"
+      ],
+      "dependsOn": [
+        "//#runtime:check",
+        "source-inputs"
+      ],
+      "cache": false
+    },
+    "package": {
+      "dependsOn": [
+        "artifacts",
+        "@newsnext/desktop#build:widgets",
+        "@newsnext/web#build"
+      ],
+      "cache": false
+    },
+    "package:development": {
+      "dependsOn": [
+        "artifacts",
+        "@newsnext/desktop#build:widgets",
+        "@newsnext/web#build"
+      ],
+      "cache": false
+    },
+    "package:verification": {
+      "dependsOn": [
+        "artifacts",
+        "@newsnext/desktop#build:widgets",
+        "@newsnext/web#build"
+      ],
+      "cache": false
+    },
+    "release": {
+      "dependsOn": [
+        "artifacts",
+        "@newsnext/desktop#build:widgets",
+        "@newsnext/web#build"
+      ],
+      "cache": false
+    },
+    "verify": {
+      "dependsOn": [
+        "package:verification"
+      ],
+      "cache": false
+    },
+    "dev": {
+      "persistent": true,
+      "cache": false,
+      "dependsOn": [
+        "//#runtime:check"
+      ]
+    },
+    "@newsnext/desktop#dev": {
+      "dependsOn": [
+        "//#runtime:check",
+        "artifacts",
+        "@newsnext/web#dev:ready"
+      ],
+      "with": [
+        "@newsnext/web#dev"
+      ],
+      "persistent": true,
+      "cache": false
+    },
+    "dev:ready": {
+      "cache": false
+    },
+    "generate": {
+      "dependsOn": [
+        "^generate"
+      ],
+      "cache": false
+    },
+    "lint": {
+      "cache": false
+    },
+    "typecheck": {
+      "cache": false
+    },
+    "test": {
+      "cache": false
+    },
+    "schemas:check": {
+      "cache": false
+    },
+    "//#lint:workspace": {
+      "cache": false
+    },
+    "//#assets:check": {
+      "cache": false
+    },
+    "//#test:workspace": {
+      "dependsOn": [
+        "@newsnext/daemon#build"
+      ],
+      "cache": false
+    },
+    "@newsnext/cli#test": {
+      "dependsOn": [
+        "build",
+        "@newsnext/daemon#build"
+      ],
+      "cache": false
+    },
+    "@newsnext/daemon#test": {
+      "dependsOn": [
+        "build"
+      ],
+      "cache": false
+    },
+    "@newsnext/desktop#test": {
+      "cache": false
+    },
+    "@newsnext/web#build": {
+      "dependsOn": [
+        "//#runtime:check",
+        "source-inputs",
+        "@newsnext/desktop#bindings:check"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.test.*",
+        "!**/*.spec.*",
+        "!**/*_test.go",
+        "!test/**",
+        "!testdata/**",
+        "!**/*.tsbuildinfo"
+      ],
+      "outputs": [
+        "dist/**"
+      ],
+      "env": [
+        "NODE_ENV",
+        "VITE_*"
+      ]
+    },
+    "@newsnext/desktop#bindings:check": {
+      "cache": false,
+      "inputs": [
+        "src/**/*.go",
+        "go.mod",
+        "go.sum",
+        "scripts/build/bindings.ts",
+        "$TURBO_ROOT$/apps/daemon/lifecycle/**",
+        "$TURBO_ROOT$/apps/web/src/lib/mygo.gen.ts",
+        "src/locales/**",
+        "mygo.config.ts",
+        "scripts/build/build-context.ts",
+        "scripts/build/frontend-origin.ts",
+        "scripts/build/updates.ts",
+        "$TURBO_ROOT$/apps/web/src/lib/locales.ts"
+      ]
+    },
+    "@newsnext/desktop#build:assets": {
+      "dependsOn": [
+        "//#runtime:check",
+        "@newsnext/build-tools#source-inputs"
+      ],
+      "inputs": [
+        "scripts/build/app-icons.ts",
+        "scripts/build/artifacts.ts",
+        "src/assets/tray.svg",
+        "$TURBO_ROOT$/packages/ui/src/assets/brand/icon.svg"
+      ],
+      "outputs": [
+        ".generated/artifacts/assets/**"
+      ]
+    },
+    "@newsnext/desktop#build:reader": {
+      "dependsOn": [
+        "//#runtime:check",
+        "@newsnext/build-tools#source-inputs"
+      ],
+      "inputs": [
+        "scripts/build/reader-bundle.ts",
+        "scripts/build/artifacts.ts",
+        "src/reader/**"
+      ],
+      "env": [
+        "NODE_ENV"
+      ],
+      "outputs": [
+        ".generated/artifacts/reader/**"
+      ]
+    },
+    "@newsnext/desktop#build:native": {
+      "dependsOn": [
+        "@newsnext/build-tools#source-inputs"
+      ],
+      "inputs": [
+        "scripts/build/native-library.ts",
+        "scripts/build/artifacts.ts",
+        "src/native/**"
+      ],
+      "outputs": [
+        ".generated/artifacts/native/**"
+      ],
+      "cache": false
+    },
+    "@newsnext/desktop#artifacts": {
+      "dependsOn": [
+        "build:assets",
+        "build:reader",
+        "build:native",
+        "@newsnext/daemon#build",
+        "@newsnext/cli#build"
+      ]
+    },
+    "@newsnext/desktop#build:widgets": {
+      "dependsOn": [
+        "@newsnext/build-tools#source-inputs"
+      ],
+      "inputs": [
+        "scripts/build/widget-library.ts",
+        "scripts/build/artifacts.ts",
+        "widgetkit/*.swift"
+      ],
+      "outputs": [
+        ".generated/artifacts/widgets/**"
+      ],
+      "cache": false
+    },
+    "//#runtime:check": {
+      "inputs": [
+        "scripts/check-runtime.ts",
+        "package.json"
+      ],
+      "cache": false
+    }
+  },
+  "remoteCache": {
+    "enabled": false
+  }
+}

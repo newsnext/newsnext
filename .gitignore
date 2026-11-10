@@ -8,6 +8,7 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
+.turbo/
 *.tsbuildinfo
 stats.html
 stats-*.json
@@ -46,3 +47,6 @@ dist-hosted/
 apps/desktop/build/
 apps/desktop/artifacts/
 apps/desktop/.generated/
+
+# Private staging directories for finite artifact producers.
+.build-*/

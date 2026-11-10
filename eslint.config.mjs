@@ -11,6 +11,7 @@ export default antfu(
       quotes: "double",
     },
     ignores: [
+      "**/.build-*/**",
       "**/.wrangler/**",
       "**/.mygo/**",
       "apps/desktop/.generated/**",

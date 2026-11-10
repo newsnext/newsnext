@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "bun run --bun vite dev",
-    "build": "vite build && bun check",
+    "build": "vite build",
     "preview": "vite preview",
     "deploy": "bun run build && wrangler deploy",
     "cf-typegen": "wrangler types",
@@ -21,6 +21,7 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "catalog:",
+    "@newsnext/tsconfigs": "workspace:*",
     "@solidjs/vite-plugin": "catalog:",
     "@tailwindcss/vite": "catalog:",
     "@types/canvas-confetti": "^1.9.0",
