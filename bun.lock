@@ -152,6 +152,7 @@
         "@newsnext/tsconfigs": "workspace:*",
         "@solidjs/vite-plugin": "catalog:",
         "@tailwindcss/vite": "catalog:",
+        "@tanstack/query-devtools": "catalog:",
         "@types/d3-array": "^3.2.2",
         "@types/d3-cloud": "^1.2.9",
         "@types/d3-scale": "^4.0.9",
@@ -350,6 +351,7 @@
     "@solidjs/web": "2.0.0-rc.20",
     "@tailwindcss/vite": "^4.3.3",
     "@tanstack/hotkeys": "0.21.0",
+    "@tanstack/query-devtools": "5.101.4",
     "@tanstack/solid-query": "6.0.0-rc.5",
     "@tanstack/solid-router": "2.0.0-rc.9",
     "@tanstack/solid-start": "2.0.0-rc.9",
@@ -848,6 +850,8 @@
     "@tanstack/hotkeys": ["@tanstack/hotkeys@0.21.0", "", {}, "sha512-RaUpa8bTrI2JggHBqn6RsflrEg6TXmiHhNyWtEEGqhU95llVBtTGnXYWw9WBT//S4W+SUl/FPWsNqL5vRrDM6A=="],
 
     "@tanstack/query-core": ["@tanstack/query-core@5.101.4", "", {}, "sha512-gNwcvOJcRbLWPOLG/2OBm+zM+Yv+MKsXKEOWC57USuZDEsI71hEErQsiEGx5wX9rzWWkfwM0fVSPoiIFSsxfiw=="],
+
+    "@tanstack/query-devtools": ["@tanstack/query-devtools@5.101.4", "", {}, "sha512-z5IPHnDX3aUWeTWlRKLyooBQekaCAw4xRpZqPQ390RiWTDBcTynjpPT221BArw0u2+pnQMdGvPQI9YNNubBcmA=="],
 
     "@tanstack/router-core": ["@tanstack/router-core@1.171.22", "", { "dependencies": { "@tanstack/history": "1.162.1", "cookie-es": "^3.0.0", "seroval": "^1.6.2", "seroval-plugins": "^1.6.2" } }, "sha512-sitsuRkz4qpTjIAV97S5zFCoeGv0OFd6+VWg3ZcIlQbi5R4NIXfz6ogg51n5w6rvTwSODz/lKWb5dl5tvh2bQw=="],
 

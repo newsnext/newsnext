@@ -51,7 +51,7 @@ export function LiveCardContainer(props: LiveCardContainerProps) {
         }}
         class={cn("relative flex flex-wrap justify-center gap-2 xs:gap-6", props.class)}
       >
-        <For each={visibleLiveCards()} keyed={value => value.id}>{liveCard => (<DraggableLiveCard boardId={liveCard().boardId} descriptor={liveCard().descriptor} dragging={draggingCardId() === liveCard().id} liveCard={liveCard().liveCard} sortable={props.sortable ?? true} />)}</For>
+        <For each={visibleLiveCards()} keyed={value => value.id}>{liveCard => (<DraggableLiveCard boardId={liveCard().boardId} descriptor={liveCard().descriptor} resolvedMetadata={liveCard().resolvedMetadata} dragging={draggingCardId() === liveCard().id} liveCard={liveCard().liveCard} sortable={props.sortable ?? true} />)}</For>
       </ol>
     </DndContext>
   )

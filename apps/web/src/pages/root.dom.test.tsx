@@ -1,5 +1,5 @@
 import { render } from "@solidjs/web"
-import { QueryClient } from "@tanstack/solid-query"
+import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/solid-router"
 import { flush, resolve } from "solid-js"
 import { afterEach, expect, it, vi } from "vitest"
@@ -23,14 +23,21 @@ afterEach(() => {
   dispose?.()
   document.body.replaceChildren()
   state.setBoards?.(["main"])
+  vi.restoreAllMocks()
 })
 
 it("moves the main window to a valid Board after another window replaces application data", async () => {
-  const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: ["/board/main"] }), context: { queryClient: new QueryClient() }, isServer: false })
+  const warnings = vi.spyOn(console, "warn")
+  const client = new QueryClient()
+  const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: ["/board/main"] }), context: { queryClient: client }, isServer: false })
   await router.load()
   const root = document.createElement("div")
   document.body.append(root)
-  dispose = render(() => <RouterProvider router={router} />, root)
+  const unmount = render(() => <QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>, root)
+  dispose = () => {
+    unmount()
+    client.clear()
+  }
   flush()
   await resolve(() => undefined)
   expect(router.state.location.pathname).toBe("/board/main")
@@ -39,4 +46,5 @@ it("moves the main window to a valid Board after another window replaces applica
     flush()
     expect(router.state.location.pathname).toBe("/board/imported-board")
   })
+  expect(warnings).not.toHaveBeenCalled()
 })

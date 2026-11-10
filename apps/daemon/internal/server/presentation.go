@@ -49,7 +49,7 @@ func (s *Server) cardSummaries(ctx context.Context, ids []string) (any, error) {
 		for _, id := range batch {
 			args = append(args, id)
 		}
-		rows, err := s.database.cache.QueryContext(ctx, "SELECT key,json_extract(value_json,'$.params','$.result.feed','$.result.metadata','$.loadedAt') FROM cache_entries WHERE namespace=? AND key IN ("+strings.TrimSuffix(strings.Repeat("?,", len(batch)), ",")+") AND (expires_at IS NULL OR expires_at>?)", append(args, now())...)
+		rows, err := s.database.cache.QueryContext(ctx, "SELECT key,json_extract(value_json,'$.params','$.result.feed','$.result.metadata','$.loadedAt') FROM cache_entries WHERE namespace=? AND key IN ("+strings.TrimSuffix(strings.Repeat("?,", len(batch)), ",")+")", args...)
 		if err != nil {
 			return nil, err
 		}

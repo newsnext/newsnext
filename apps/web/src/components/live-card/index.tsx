@@ -9,6 +9,7 @@ import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo, createSignal } from "solid-js"
 import { FeedImageProvider } from "@/components/feed-image-provider"
 import { useFeedParams } from "@/hooks"
+import { useDocumentVisible } from "@/hooks/use-document-visible"
 import { useI18n } from "@/hooks/use-i18n"
 import { useInView } from "@/hooks/use-in-view"
 import { useLiveCardRenderModel } from "@/hooks/use-live-card-render-model"
@@ -42,7 +43,7 @@ export interface LiveCardProps {
   nodeRef?: (node: HTMLElement | null) => void
   dragHandleRef?: CardDragHandleRef
 }
-function LiveCardContent(props: LiveCardProps) {
+function LiveCardContent(props: LiveCardProps & { active: boolean }) {
   const i18n = useI18n()
   const setLiveCardPatch = storeSetLiveCardPatch
   const resetLocalParams = storeResetLiveCardParams
@@ -50,6 +51,9 @@ function LiveCardContent(props: LiveCardProps) {
   const [hasOpenedDetails, setHasOpenedDetails] = createSignal(false)
   const cardId = createMemo(() => props.target.kind === "card" ? props.target.cardId : undefined)
   const renderModel = useLiveCardRenderModel({
+    get active() {
+      return props.active
+    },
     get cardId() {
       return cardId()
     },
@@ -96,7 +100,7 @@ function LiveCardContent(props: LiveCardProps) {
     await setLiveCardPatch({ cardId: props.target.cardId, patch: { metadata } })
   }
   return (
-    <FeedImageProvider feedId={props.feed.feedId}>
+    <FeedImageProvider feedId={props.feed.feedId} active={props.active}>
       <FlipAnimate
         rotate="y"
         flipped={isFlipped()}
@@ -159,15 +163,16 @@ export function LiveCard(props: LiveCardProps): JSX.Element {
     ref.current = node
     props.nodeRef?.(node)
   }
-  const isInView = useInView(props.visibilityRef ?? ref, {
+  const visibility = useInView(props.visibilityRef ?? ref, {
     root: scrollProgress.rootScrollContainerRef,
     margin: FEED_QUERY_PRELOAD_MARGIN,
-    once: FEED_QUERY_OFFSCREEN_RETENTION_MS,
+    retainForMs: FEED_QUERY_OFFSCREEN_RETENTION_MS,
   })
+  const documentVisible = useDocumentVisible()
   // Cards render in Boards and Radar dialogs with different parent typography.
   return (
     <div ref={setRef} class={cn("h-125 w-100 select-none font-sans text-xs font-normal leading-4.5 tracking-normal text-foreground", props.class)}>
-      {((props.eager ?? false) || isInView()) && (<LiveCardContent {...props} />)}
+      {((props.eager ?? false) || visibility.retained) && (<LiveCardContent {...props} active={documentVisible() && ((props.eager ?? false) || visibility.visible)} />)}
     </div>
   )
 }

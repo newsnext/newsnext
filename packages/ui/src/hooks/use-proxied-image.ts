@@ -6,7 +6,7 @@ export interface ImageProxyResult {
   browserDependent: boolean
 }
 export const ImageProxyContext = createContext<((src: string, signal: AbortSignal, feedId?: string) => Promise<ImageProxyResult>) | null>(null)
-export const ImageRequestContext = createContext<{ feedId?: string, revision?: number }>({})
+export const ImageRequestContext = createContext<{ feedId?: string, revision?: number, active?: boolean }>({})
 interface ImageRequest {
   feedId?: string
   revision?: number
@@ -43,14 +43,18 @@ export function useProxiedImage(src: Accessor<string | undefined>, options: Prox
     setState(current => ({ ...current, loaded: false, failed: true, pending: !terminal }))
     return terminal
   }
-  const attempt = createMemo(() => ({ request: state().request, failed: state().failed }), {
-    equals: (a, b) => a.request === b.request && a.failed === b.failed,
+  const attempt = createMemo(() => ({ request: state().request, failed: state().failed, resolved: Boolean(state().proxySrc), active: scope.active !== false }), {
+    equals: (a, b) => a.request === b.request && a.failed === b.failed && a.resolved === b.resolved && a.active === b.active,
   })
-  createEffect(attempt, ({ request: { source, feedId, revision }, failed }) => {
-    if (!failed || !proxy || !/^https?:\/\//i.test(source))
+  // A completed blob belongs to the image, independently of request activity.
+  createEffect(() => state().proxySrc, url => () => {
+    if (url)
+      URL.revokeObjectURL(url)
+  })
+  createEffect(attempt, ({ request: { source, feedId, revision }, failed, resolved, active }) => {
+    if (!active || resolved || !failed || !proxy || !/^https?:\/\//i.test(source))
       return
     const controller = new AbortController()
-    let url: string | undefined
     const retryForCurrentBrowser = (): boolean => {
       if (revision === scope.revision)
         return false
@@ -62,7 +66,7 @@ export function useProxiedImage(src: Accessor<string | undefined>, options: Prox
         return
       if (browserDependent && retryForCurrentBrowser())
         return
-      url = URL.createObjectURL(blob)
+      const url = URL.createObjectURL(blob)
       setState(current => ({ ...current, proxySrc: url, browserDependent, pending: false }))
     }).catch(() => {
       if (controller.signal.aborted || retryForCurrentBrowser())
@@ -70,14 +74,10 @@ export function useProxiedImage(src: Accessor<string | undefined>, options: Prox
       setState(current => ({ ...current, pending: false }))
       options.onProxyError?.()
     })
-    return () => {
-      controller.abort()
-      if (url)
-        URL.revokeObjectURL(url)
-    }
+    return () => controller.abort()
   })
-  createEffect(() => ({ preload: options.preload, src: imageSrc() }), ({ preload, src }) => {
-    if (!preload || !src)
+  createEffect(() => ({ preload: options.preload, src: imageSrc(), active: scope.active !== false }), ({ preload, src, active }) => {
+    if (!active || !preload || !src)
       return
     const image = new Image()
     image.referrerPolicy = "no-referrer"

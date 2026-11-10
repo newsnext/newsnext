@@ -2,7 +2,6 @@ import type { FeedLoadResponse, LiveCardReadResult, StoredLiveCard } from "@news
 import type { QueryClient } from "@tanstack/solid-query"
 import { hashKey, replaceEqualDeep } from "@tanstack/solid-query"
 import { actions } from "@/lib/actions"
-import { runCardRead } from "./live-card-read-queue"
 import { getFeedQueryKey } from "./query-target"
 /** A late snapshot or request must not replace a newer background result. */
 export function shareLiveCardResult(previous: unknown, incoming: unknown): LiveCardReadResult {
@@ -46,7 +45,7 @@ export async function loadLiveCardResult(client: QueryClient, cardId: string, si
   let current = client.getQueryData<LiveCardReadResult>(key)
   if (!current || current.definition === null || client.getQueryState(key)?.isInvalidated) {
     try {
-      const result = await runCardRead(signal, () => actions.liveCard.readSnapshot({ cardId }))
+      const result = await actions.liveCard.readSnapshot({ cardId }, { signal })
       signal.throwIfAborted()
       const previous = client.getQueryData<LiveCardReadResult>(key)
       // A parameter edit can invalidate the persisted snapshot. Keep the visible
@@ -65,7 +64,7 @@ export async function loadLiveCardResult(client: QueryClient, cardId: string, si
   signal.throwIfAborted()
   if (current?.definition === null)
     return current
-  const result = await runCardRead(signal, () => actions.liveCard.load({ cardId }))
+  const result = await actions.liveCard.load({ cardId }, { signal })
   signal.throwIfAborted()
   return shareLiveCardResult(client.getQueryData(key), result)
 }

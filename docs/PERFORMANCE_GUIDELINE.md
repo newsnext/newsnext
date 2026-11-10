@@ -17,6 +17,16 @@ Inspect scripting, layout, paint, long tasks and dropped frames; remove temporar
 probes after the audit. Installed `solid-js/skills/reactivity-diagnostics/SKILL.md`
 maps diagnostic codes to repairs.
 
+The development main page exposes Query Devtools at the bottom-right. Inspect the
+existing QueryClient's card, Widget and summary keys, fetching/disabled states and
+retained data without enabling inactive queries. The tools are lazy-loaded only
+in development and excluded from production. Close the panel before recording
+interaction timings.
+After changing Devtools dependencies, also run
+`bun run --bun apps/web/node_modules/vite/bin/vite.js optimize apps/web --force`.
+This checks dependency pre-bundling without starting a service; production builds
+exclude the tools and cannot expose their runtime-resolution failures.
+
 Exercise affected paths: initial load, board navigation, Now/Next transitions,
 scrolling, search, settings, front/back flips, metadata and parameter editing,
 single/global refresh, minute changes, Actions, reorder/drop and Widget resizing.
@@ -48,7 +58,13 @@ Chromium; browser results do not establish native playback behavior.
 - Board cards observe resting list slots for viewport deferral. Animated entrance
   positions must not delay content mounting. Hidden details and preview dialogs
   mount on first use and retain their scope for the content's lifetime.
-- LiveCard snapshots appear at full opacity as soon as they arrive. Board
+- Keep viewport presence separate from offscreen DOM retention. Retained cards
+  keep their content but disable new query work immediately on exit; hidden
+  documents disable card refreshes too. Cancel pending image proxy/mark analysis
+  transport on exit; keep completed blobs and calibration. Re-entry resumes
+  unfinished requests and the normal freshness policy. Cards and Widgets share
+  the native IntersectionObserver hook; `retainForMs` controls DOM retention only.
+- LiveCard and LiveWidget snapshots remain at full opacity during refresh. Board
   entrance already animates the card; do not add a second content fade that
   delays readable news while WebKit is compositing the entrance.
 - Mounted card headers and virtualized rows load small inline images eagerly;
@@ -60,6 +76,9 @@ Chromium; browser results do not establish native playback behavior.
 - Custom Widget iframe identity changes on a view revision, while geometry/data
   changes retain the frame. Host messages capture a complete reactive payload;
   custom content remains sandboxed and never receives native session credentials.
+  Defer custom document mounting until the Widget first becomes active and visible;
+  retain its frame on later exits. Insights without a data pipeline send an empty
+  ready payload and do not request snapshots or evaluations.
 
 ## Data and requests
 
@@ -73,14 +92,36 @@ TanStack Solid Query owns remote data. Cache one full result at `["card", cardId
 read the saved snapshot before fresh content, retain it on refresh failure, and
 merge late responses without replacing newer state. Keep descriptor, metadata
 and items consistent. Missing definitions retain compatible saved content and
-pause refresh. Bound full card reads to six concurrent requests and cancel queued
-work when its query is aborted. Search uses batched summaries. Keep rendering
+pause refresh. Snapshot reads and summaries may display expired saved content;
+Feed identity, version and normalized parameters must still match. Feed request
+reuse retains its freshness checks. The existing viewport lifecycle gates full
+card reads; do not add a shared frontend queue that makes snapshots wait behind
+refreshes. Board titles and search use batched read-only summaries without loading
+full items or executing Sources. Query owns request deduplication and cancellation;
+pass its AbortSignal through Actions to HTTP. The daemon owns database, script and
+network scheduling. Shared Feed/Insight execution survives individual caller
+cancellation and stops when its final caller leaves. Keep rendering
 identity within keyed owners, not global identity caches.
 
-Panels use `displayQuery` for explicit loading, retained content and error UI.
-Async `.data` reads on disabled queries have no value to resolve; keep
-them outside grid readiness so visible Widgets can mount before their data
-queries activate. Read reactive inputs before parse-only exception handling.
+Panels use `displayQuery` with accessor options for explicit loading, retained
+content and error UI. It subscribes to TanStack's synchronous QueryObserver
+results in the existing QueryClient, preserving field-level updates and request
+deduplication, polling, focus and cancellation policy. Do not route panel rendering
+through a suspending async `.data` read. A changed query key must not reuse the
+previous request's completion or error state before observer options apply.
+Disabling, switching or removing the final enabled observer aborts pending HTTP,
+even while disabled observers retain their cached content. An active preview still
+sharing the query prevents cancellation. Test with actual constrained HTTP
+connections: independent mocked Actions cannot expose abandoned refreshes or image
+requests blocking a newly visible card's snapshot.
+
+Widgets retain displayed results through parameter/scope/revision changes and
+failed refreshes, but never carry data to another Insight definition. Prefer the
+newer result when memory and persisted snapshots describe the current inputs.
+Transient catalog/connection failures retain mounted content and report their
+error locally; successful catalog updates still remove deleted definitions.
+Keep widget data outside grid readiness so visible Widgets can mount before their
+data queries activate. Read reactive inputs before parse-only exception handling.
 Capture scalar effect dependencies directly, and snapshot mutable records only
 where the imperative consumer needs them.
 

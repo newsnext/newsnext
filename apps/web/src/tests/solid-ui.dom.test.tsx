@@ -12,7 +12,7 @@ import { VirtualList } from "@newsnext/ui/components/virtual-list"
 import { ImageProxyContext, ImageRequestContext } from "@newsnext/ui/hooks/use-proxied-image"
 import { render } from "@solidjs/web"
 import { getHotkeyManager } from "@tanstack/hotkeys"
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/solid-query"
+import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { createMemo, createSignal, createStore, Errored, flush, For, onSettled, resolve } from "solid-js"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { CardHeader } from "@/components/card-shell/card-header"
@@ -343,11 +343,11 @@ describe("solid presentation contracts", () => {
     const catalogGate = Promise.withResolvers<Array<{ id: string }>>()
     function Panel(props: { id: string }) {
       const params = createMemo(() => ({ id: props.id }))
-      const query = displayQuery(useQuery(() => ({ queryKey: ["catalog-panel", params()], queryFn: async () => props.id })))
+      const query = displayQuery(() => ({ queryKey: ["catalog-panel", params()], queryFn: async () => props.id }))
       return <output>{query.data ?? "Loading panel"}</output>
     }
     function Catalog() {
-      const catalog = displayQuery(useQuery(() => ({ queryKey: ["catalog"], queryFn: () => catalogGate.promise })))
+      const catalog = displayQuery(() => ({ queryKey: ["catalog"], queryFn: () => catalogGate.promise }))
       return <For each={catalog.data ?? []} keyed={item => item.id}>{item => <Panel id={item().id} />}</For>
     }
     const root = mount(() => <QueryClientProvider client={client}><Catalog /></QueryClientProvider>)
@@ -361,7 +361,7 @@ describe("solid presentation contracts", () => {
     const gate = Promise.withResolvers<{ text: string }>()
     const fetch = vi.fn(() => gate.promise)
     function Panel() {
-      const query = displayQuery(useQuery(() => ({ queryKey: ["retained-panel"], queryFn: fetch, staleTime: Infinity })))
+      const query = displayQuery(() => ({ queryKey: ["retained-panel"], queryFn: fetch, staleTime: Infinity }))
       return (
         <output>
           {query.data?.text}
@@ -388,8 +388,8 @@ describe("solid presentation contracts", () => {
     }>()
     let ready = false
     function Panel() {
-      const snapshotQuery = displayQuery(useQuery(() => ({ queryKey: ["display-snapshot"], enabled: state.enabled, queryFn: () => gate.promise })))
-      const query = displayQuery(useQuery(() => ({ queryKey: ["display"], enabled: state.enabled && snapshotQuery.isFetched, queryFn: async () => ({ text: "Fresh" }) })))
+      const snapshotQuery = displayQuery(() => ({ queryKey: ["display-snapshot"], enabled: state.enabled, queryFn: () => gate.promise }))
+      const query = displayQuery(() => ({ queryKey: ["display"], enabled: state.enabled && snapshotQuery.isFetched, queryFn: async () => ({ text: "Fresh" }) }))
       onSettled(() => {
         ready = true
       })
@@ -408,9 +408,9 @@ describe("solid presentation contracts", () => {
     await vi.waitFor(() => expect(root.textContent).toBe("Fresh"))
     const errorClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     function Failure() {
-      const query = displayQuery(useQuery(() => ({ queryKey: ["error"], queryFn: async () => {
+      const query = displayQuery(() => ({ queryKey: ["error"], queryFn: async () => {
         throw new Error("Offline")
-      } })))
+      } }))
       return <output>{query.isError ? "Offline" : query.data ?? "Loading"}</output>
     }
     const failed = mount(() => <QueryClientProvider client={errorClient}><Failure /></QueryClientProvider>)
@@ -762,6 +762,52 @@ describe("solid presentation contracts", () => {
     expect(image.style.visibility).toBe("")
     expect(proxy).toHaveBeenCalledOnce()
   })
+  it("cancels offscreen image transport, retries on re-entry and retains completed blobs", async () => {
+    const [active, setActive] = createSignal(true)
+    const signals: AbortSignal[] = []
+    const completions: ((value: ReturnType<typeof proxyImage>) => void)[] = []
+    const proxy = vi.fn((_src: string, signal: AbortSignal) => {
+      signals.push(signal)
+      return new Promise<ReturnType<typeof proxyImage>>((resolve) => {
+        completions.push(resolve)
+      })
+    })
+    const root = mount(() => (
+      <ImageProxyContext value={proxy}>
+        <FeedImageProvider active={active()} feedId="images:cached">
+          <ProxiedImage src="https://example.com/avatar.png" />
+        </FeedImageProvider>
+      </ImageProxyContext>
+    ))
+    await settle()
+    const image = root.querySelector("img")!
+    image.dispatchEvent(new Event("error"))
+    await settle()
+    expect(signals).toHaveLength(1)
+    setActive(false)
+    await settle()
+    expect(signals[0]!.aborted).toBe(true)
+    completions[0]!(proxyImage(false))
+    await settle()
+    expect(image.src).toBe("https://example.com/avatar.png")
+    setActive(true)
+    await settle()
+    expect(signals).toHaveLength(2)
+    completions[1]!(proxyImage(false))
+    await settle()
+    image.dispatchEvent(new Event("load"))
+    await settle()
+    const loadedSrc = image.src
+    expect(loadedSrc.startsWith("blob:")).toBe(true)
+    setActive(false)
+    await settle()
+    expect(image.src).toBe(loadedSrc)
+    expect(image.style.visibility).toBe("")
+    setActive(true)
+    await settle()
+    expect(image.src).toBe(loadedSrc)
+    expect(proxy).toHaveBeenCalledTimes(2)
+  })
   it("scopes fallback images to their Feed and cancels stale browser requests", async () => {
     const [revision, setRevision] = createSignal(1)
     const signals: AbortSignal[] = []
@@ -897,6 +943,34 @@ describe("solid presentation contracts", () => {
     await settle()
     expect(image.style.visibility).toBe("")
     expect(image.style.transform).toBe("")
+  })
+  it("cancels semantic image analysis on exit and retains calibration on re-entry", async () => {
+    const [active, setActive] = createSignal(true)
+    vi.mocked(getSemanticImageScale).mockClear()
+    vi.mocked(getSemanticImageScale).mockImplementationOnce(() => new Promise(() => {}))
+    const root = mount(() => (
+      <FeedImageProvider active={active()}>
+        <FeedMarkScaleProvider items={[{ title: ["Item"], url: "https://example.com/item", mark: { src: "https://example.com/mark.png" } }]} feedKey="feed">
+          <NewsItemAnnotation mark={{ src: "https://example.com/mark.png" }} />
+        </FeedMarkScaleProvider>
+      </FeedImageProvider>
+    ))
+    await settle()
+    const signal = vi.mocked(getSemanticImageScale).mock.calls[0]![4]!
+    setActive(false)
+    await settle()
+    expect(signal.aborted).toBe(true)
+    expect(getSemanticImageScale).toHaveBeenCalledOnce()
+    setActive(true)
+    await settle()
+    const image = root.querySelector("img")!
+    image.dispatchEvent(new Event("load"))
+    await settle()
+    expect(image.style.transform).toBe("scale(1.25)")
+    setActive(false)
+    await settle()
+    expect(image.style.transform).toBe("scale(1.25)")
+    expect(image.style.visibility).toBe("")
   })
   it("renders Markdown headings, lists and aligned tables without executable HTML or URL schemes", async () => {
     const root = mount(() => <Markdown markdown={"# Heading\n\nA &amp; B **bold** `&amp;`\n\n[Good](https://example.com) [Bad](javascript&#58;alert%281%29)\n\n<img src=x onerror=alert(1)>\n\n3. Ordered item\n\n- Unordered item\n\n|Name|Value|\n|:---|---:|\n|Row|1|"} />)

@@ -66,54 +66,51 @@ func (s *Server) loadFeed(ctx context.Context, feedID string, requested Object, 
 			return cached.Response, nil
 		}
 	}
-	result := s.loads.DoChan(cacheKey, func() (any, error) {
+	if requestID != "" {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithCancel(ctx)
+		defer cancel()
+		controller := &loadController{cancel: cancel}
+		s.loadMu.Lock()
+		s.loadControllers[requestID] = controller
+		s.loadMu.Unlock()
+		defer func() {
+			s.loadMu.Lock()
+			if s.loadControllers[requestID] == controller {
+				delete(s.loadControllers, requestID)
+			}
+			s.loadMu.Unlock()
+		}()
+	}
+	shared, err := s.loads.do(ctx, s.ctx, cacheKey, func(ctx context.Context) (sharedLoad, error) {
 		ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 		defer cancel()
-		if requestID != "" {
-			s.loadMu.Lock()
-			controller := &loadController{cancel: cancel}
-			s.loadControllers[requestID] = controller
-			s.loadMu.Unlock()
-			defer func() {
-				s.loadMu.Lock()
-				if s.loadControllers[requestID] == controller {
-					delete(s.loadControllers, requestID)
-				}
-				s.loadMu.Unlock()
-			}()
-		}
 		load, err := s.executeFeed(ctx, source, key, params, lease, nil)
 		if err != nil {
-			return nil, err
+			return sharedLoad{}, err
 		}
 		if lease.Used.Load() {
 			if err := s.browsers.Assert(lease); err != nil {
-				return nil, err
+				return sharedLoad{}, err
 			}
 		}
 		if !s.Config.Readonly {
 			if err := s.database.PutCache(ctx, "app-feed", map[string]json.RawMessage{cacheKey: raw(Object{"response": load, "browserUsed": lease.Used.Load()})}, 30*86400000); err != nil {
-				return nil, err
+				return sharedLoad{}, err
 			}
 		}
 		return sharedLoad{load, lease.Used.Load()}, nil
 	})
-	select {
-	case result := <-result:
-		if result.Err != nil {
-			return Load{}, result.Err
-		}
-		shared := result.Val.(sharedLoad)
-		lease.Used.Store(shared.Used)
-		if shared.Used {
-			if err := s.browsers.Assert(lease); err != nil {
-				return Load{}, err
-			}
-		}
-		return shared.Load, nil
-	case <-ctx.Done():
-		return Load{}, ctx.Err()
+	if err != nil {
+		return Load{}, err
 	}
+	lease.Used.Store(shared.Used)
+	if shared.Used {
+		if err := s.browsers.Assert(lease); err != nil {
+			return Load{}, err
+		}
+	}
+	return shared.Load, nil
 }
 func (s *Server) executeFeed(ctx context.Context, source *Source, key string, params Object, lease *BrowserLease, traces *fetchDiagnostics) (result Load, resultErr error) {
 	if source == nil {
@@ -292,7 +289,8 @@ func (s *Server) readCard(ctx context.Context, cardID string) (Object, error) {
 	}
 	definition, pending := s.catalog.ReadFeed(card.FeedID)
 	checkedAt := now()
-	entries, err := s.database.GetCache(ctx, "app-card", []string{cardID}, false)
+	// A compatible saved snapshot remains displayable after its cache TTL.
+	entries, err := s.database.GetCache(ctx, "app-card", []string{cardID}, true)
 	if err != nil {
 		return nil, err
 	}

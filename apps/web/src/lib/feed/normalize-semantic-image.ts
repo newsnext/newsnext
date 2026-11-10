@@ -7,21 +7,78 @@ const MAX_IMAGE_BYTES = 2000000
 const MAX_IMAGE_SCALE = 2
 const TARGET_CONTENT_RATIO = 14 / 16
 const FEED_CACHE_LIMIT = 64
-const feedScaleCache = new LRUCache<string, number, { src: string, feedId?: string }>({
-  max: FEED_CACHE_LIMIT,
-  // Eviction drops reuse, but callers already analyzing an image can still finish.
-  ignoreFetchAbort: true,
-  fetchMethod: (_key, _previous, options) => analyzeFeedImage(options.context.src, options.context.feedId),
-})
-export function getSemanticImageScale(src: string, feedKey: string, feedId?: string, revision?: number): Promise<number> {
-  return feedScaleCache.forceFetch(JSON.stringify([feedKey, src, feedId, revision]), { context: { src, feedId } })
+interface ImageAnalysis {
+  controller: AbortController
+  result: Promise<number>
+  waiters: number
+  finished: boolean
 }
-async function analyzeFeedImage(src: string, feedId?: string): Promise<number> {
-  const { blob } = await loadProxyImage(src, AbortSignal.timeout(15000), feedId)
+const feedScaleCache = new LRUCache<string, number | ImageAnalysis>({ max: FEED_CACHE_LIMIT })
+export function getSemanticImageScale(src: string, feedKey: string, feedId?: string, revision?: number, signal?: AbortSignal): Promise<number> {
+  if (signal?.aborted)
+    return Promise.reject(signal.reason)
+  const key = JSON.stringify([feedKey, src, feedId, revision])
+  const cached = feedScaleCache.get(key)
+  if (typeof cached === "number")
+    return Promise.resolve(cached)
+  let pending = cached
+  if (!pending) {
+    const controller = new AbortController()
+    const result = Promise.withResolvers<number>()
+    const analysis: ImageAnalysis = { controller, waiters: 0, finished: false, result: result.promise }
+    void analyzeFeedImage(src, AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]), feedId).then((scale) => {
+      analysis.finished = true
+      if (feedScaleCache.get(key) === analysis && !controller.signal.aborted)
+        feedScaleCache.set(key, scale)
+      result.resolve(scale)
+    }, (error) => {
+      analysis.finished = true
+      if (feedScaleCache.get(key) === analysis)
+        feedScaleCache.delete(key)
+      result.reject(error)
+    })
+    feedScaleCache.set(key, analysis)
+    pending = analysis
+  }
+  const analysis = pending
+  analysis.waiters++
+  return new Promise<number>((resolve, reject) => {
+    let waiting = true
+    const release = (): boolean => {
+      if (!waiting)
+        return false
+      waiting = false
+      signal?.removeEventListener("abort", abort)
+      analysis.waiters--
+      if (!analysis.waiters && !analysis.finished) {
+        if (feedScaleCache.get(key) === analysis)
+          feedScaleCache.delete(key)
+        analysis.controller.abort()
+      }
+      return true
+    }
+    function abort() {
+      if (release())
+        reject(signal!.reason)
+    }
+    signal?.addEventListener("abort", abort, { once: true })
+    analysis.result.then((value) => {
+      if (release())
+        resolve(value)
+    }, (error) => {
+      if (release())
+        reject(error)
+    })
+  })
+}
+async function analyzeFeedImage(src: string, signal: AbortSignal, feedId?: string): Promise<number> {
+  const { blob } = await loadProxyImage(src, signal, feedId)
+  signal.throwIfAborted()
   if (!blob.type.startsWith("image/") || blob.size > MAX_IMAGE_BYTES)
     throw new Error("Image cannot be analyzed")
   const bitmap = await createImageBitmap(blob)
   try {
+    signal.throwIfAborted()
     const canvas = document.createElement("canvas")
     const ratio = Math.min(1, MAX_ANALYSIS_DIMENSION / Math.max(bitmap.width, bitmap.height))
     canvas.width = Math.max(1, Math.round(bitmap.width * ratio))

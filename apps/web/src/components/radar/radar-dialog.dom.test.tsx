@@ -27,6 +27,7 @@ async function settle() {
 }
 beforeEach(async () => {
   vi.clearAllMocks()
+  vi.spyOn(console, "warn")
   vi.stubGlobal("fetch", mocks.fetch)
   mocks.subscribe.mockImplementation((listener) => {
     receive = listener
@@ -44,6 +45,9 @@ afterEach(() => {
   client.clear()
   vi.unstubAllGlobals()
   document.body.replaceChildren()
+  const warnings = vi.mocked(console.warn).mock.calls
+  vi.restoreAllMocks()
+  expect(warnings).toEqual([])
 })
 
 it("waits for scoped discovery before showing the dialog, then creates into the Now board", async () => {

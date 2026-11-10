@@ -69,10 +69,21 @@ entry paths stay inside the Insight directory.
 Active visible Widgets request data on mount/re-entry, focus, manual refresh and
 every five minutes; hidden documents pause polling. Identical
 definition/scope/parameter inputs share in-flight work and 60-second result reuse;
-definition or dependency changes invalidate reuse. A data-free Insight hides
-refresh controls. Placement overrides use `liveWidget.configure`; `{}` restores
+definition or dependency changes invalidate reuse. Inactive views release pending
+HTTP and image work while retaining displayed data; shared execution continues
+for other active callers and stops when its last caller leaves. A data-free Insight skips
+snapshot/evaluation requests and receives an empty ready payload. Custom documents
+mount on first active visibility and retain their frame across later exits.
+Placement overrides use `liveWidget.configure`; `{}` restores
 the section's definition defaults. See the
 [data workflow](../skills/newsnext-sdk/references/insight-authoring.md#data) for authoring.
+
+Show saved data before refreshing, and keep the mounted view readable during
+input changes and failed refreshes. Use the newer snapshot for the current inputs;
+never carry retained data across Insight definitions. Catalog refresh errors and
+daemon disconnections report their status without unmounting saved views. A
+successful catalog update still replaces removed definitions with their missing
+definition placeholder.
 
 ## Related guides
 

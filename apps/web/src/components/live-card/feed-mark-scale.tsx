@@ -15,18 +15,16 @@ export function FeedMarkScaleProvider(props: { items: readonly NewsItem[], feedK
     src: props.items.find(item => item.mark)?.mark?.src,
   }), { equals: (previous, next) => previous.feedKey === next.feedKey && previous.src === next.src && previous.feedId === next.feedId && previous.revision === next.revision })
   const [result, setResult] = createSignal<{ target: ReturnType<typeof target>, scale: number }>()
-  createEffect(target, (current) => {
-    if (!current.src)
+  createEffect(() => ({ target: target(), active: imageScope.active !== false }), ({ target: current, active }) => {
+    if (!active || !current.src)
       return
-    let active = true
+    const controller = new AbortController()
     const settle = (scale: number): void => {
-      if (active)
+      if (!controller.signal.aborted)
         setResult({ target: current, scale })
     }
-    void getSemanticImageScale(current.src, current.feedKey, current.feedId, current.revision).then(settle, () => settle(1))
-    return () => {
-      active = false
-    }
+    void getSemanticImageScale(current.src, current.feedKey, current.feedId, current.revision, controller.signal).then(settle, () => settle(1))
+    return () => controller.abort()
   })
   const calibration = {
     get scale() {

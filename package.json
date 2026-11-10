@@ -20,6 +20,7 @@
       "@solidjs/web": "2.0.0-rc.20",
       "@tailwindcss/vite": "^4.3.3",
       "@tanstack/hotkeys": "0.21.0",
+      "@tanstack/query-devtools": "5.101.4",
       "@tanstack/solid-query": "6.0.0-rc.5",
       "@tanstack/solid-router": "2.0.0-rc.9",
       "@tanstack/solid-start": "2.0.0-rc.9",

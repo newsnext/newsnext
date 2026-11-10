@@ -12,8 +12,6 @@ import (
 	"syscall"
 	"time"
 
-	"golang.org/x/sync/singleflight"
-
 	"newsnext/server/internal/script"
 )
 
@@ -44,7 +42,7 @@ type Server struct {
 	releaseLock         func()
 	requests            sync.WaitGroup
 	startedAt           int64
-	loads               singleflight.Group
+	loads               sharedWork[sharedLoad]
 	images              imageCache
 	radarPlans          radarPlanCache
 	loadMu              sync.Mutex
@@ -194,6 +192,10 @@ func (s *Server) Close(ctx context.Context) error {
 		s.engine.Close()
 	}
 	s.requests.Wait()
+	s.loads.wait()
+	if s.insights != nil {
+		s.insights.running.wait()
+	}
 	s.events.close()
 	if s.database != nil {
 		s.database.Close()

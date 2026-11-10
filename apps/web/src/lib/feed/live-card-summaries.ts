@@ -67,7 +67,7 @@ export function getLiveCardSummariesQueryOptions(cards: readonly LiveCard[], cli
     queryFn: async (queryContext) => {
       if (!inputs.length)
         return []
-      const summaries = await actions.liveCard.readSummaries({ cardIds: inputs.map(card => card.cardId) })
+      const summaries = await actions.liveCard.readSummaries({ cardIds: inputs.map(card => card.cardId) }, { signal: queryContext.signal })
       queryContext.signal.throwIfAborted()
       return mergeSummaryResponse(client, cards, summaries)
     },

@@ -9,11 +9,15 @@ const EMPTY_ITEMS: NewsItem[] = []
 interface UseLiveCardRenderModelOptions {
   cardId?: string
   feed: LiveCardViewModel
+  active: boolean
 }
 /** Owns the runtime state and actions needed to render a LiveCard front. */
 export function useLiveCardRenderModel(options: UseLiveCardRenderModelOptions) {
   const i18n = useI18n()
   const query = useFeedQuery({
+    get active() {
+      return options.active
+    },
     get feed() {
       return options.feed
     },

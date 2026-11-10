@@ -10,16 +10,19 @@ import { MIN_WIDGET_WIDTH } from "@newsnext/sdk/models"
 import { FlipAnimate } from "@newsnext/ui/components/flip-animate"
 import { createEffect, createMemo, createSignal, deep, For, onSettled, snapshot, untrack } from "solid-js"
 import { CardHeader, CardHeaderActionButton } from "@/components/card-shell/card-header"
-import { CardContentBackground, CardContentTransition } from "@/components/card-shell/card-refresh"
+import { CardContentBackground } from "@/components/card-shell/card-refresh"
 import { canDragCardHeader, generateCardDragPreview } from "@/components/card-shell/drag-preview"
 import { CardBackContent, CardShell } from "@/components/card-shell/index"
 import { CardMetadataSettings } from "@/components/card-shell/settings/metadata-settings"
 import { ParameterSettings } from "@/components/card-shell/settings/parameter-settings"
+import { FeedImageProvider } from "@/components/feed-image-provider"
 import { PhArrowCircleLeftDuotone, PhInfoDuotone } from "@/components/icons/ph"
 import { FeedStatusMessage } from "@/components/live-card/card-feed-state"
 import { useDaemonStatus, useInsightCatalog } from "@/hooks/use-daemon-status"
+import { useDocumentVisible } from "@/hooks/use-document-visible"
 import { useFeedParams } from "@/hooks/use-feed-params"
 import { useI18n } from "@/hooks/use-i18n"
+import { useInView } from "@/hooks/use-in-view"
 import { RelativeTime } from "@/hooks/use-relative-time"
 import { useSortable } from "@/hooks/use-sortable"
 import { actions } from "@/lib/actions"
@@ -52,6 +55,8 @@ interface LiveWidgetCardProps {
   dataRevision: string
   viewRevision: string
   dataFiles: string[]
+  hasData: boolean
+  connectionError?: string
   insightId: string
   liveWidgetId: string
   /** Grid span in half-LiveCard units, forwarded to custom views. */
@@ -94,15 +99,11 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
     sortable.setNodeRef(element)
   }
   const iframeRef = { current: null as HTMLIFrameElement | null }
-  createEffect(() => [frame.url, frame.viewRevision] as const, ([_url, _viewRevision]) => {
-    const iframe = iframeRef.current
-    if (iframe)
-      return bindWidgetSdk(iframe)
-  })
   const loadedRef = { current: false }
-  const visible = useElementVisible(articleRef)
+  const visibility = useInView(articleRef)
   const documentVisible = useDocumentVisible()
-  const active = createMemo(() => frame.active && visible() && documentVisible())
+  const active = createMemo(() => frame.active && visibility.visible && documentVisible())
+  const mountView = createMemo<boolean>(previous => Boolean(previous || active()))
   const parameterState = useFeedParams({
     get params() {
       return frame.params
@@ -120,9 +121,10 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
     cardIds: frame.cardIds,
     dataRevision: frame.dataRevision,
     params: resolvedParams(),
-  }), () => active())
+  }), () => active() && frame.hasData)
   const wordCloudView = createMemo(() => frame.ui?.preset === "word-cloud" ? frame.ui : undefined)
-  const isContentLoading = createMemo(() => !dataQuery.error && !dataQuery.data)
+  const errorMessage = createMemo(() => frame.connectionError ?? (frame.hasData ? dataQuery.error?.message : undefined))
+  const isContentLoading = createMemo(() => frame.hasData && !errorMessage() && !dataQuery.data)
   const [viewStatus, setViewStatus] = createSignal<string>()
   const [viewHeight, setViewHeight] = createSignal<number>()
   const wordCloudData = createMemo(() => {
@@ -156,20 +158,17 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
     return undefined
   })
   const customStatus = createMemo(() => frame.ui === undefined ? viewStatus() : undefined)
-  const statusMessage = createMemo(() => isContentLoading() ? undefined : dataQuery.error?.message ?? contentStatus() ?? customStatus())
+  const statusMessage = createMemo(() => isContentLoading() ? undefined : errorMessage() ?? contentStatus() ?? customStatus())
   async function saveParams(params: Record<string, unknown>): Promise<void> {
     await actions.liveWidget.configure({ liveWidgetId: frame.liveWidgetId, patch: { params } })
     parameterState.commitParams(params)
   }
-  const dataPayload = createMemo(() => dataQuery.error
-    ? {
-        error: dataQuery.error.message,
-        ...dataQuery.data,
-        queries: dataQuery.data?.queries ?? {},
-        stale: true,
-        status: "error",
-      }
-    : dataQuery.data ? { ...dataQuery.data, stale: false, status: "ready" } : { queries: {}, stale: true, status: "loading" })
+  const dataPayload = createMemo(() => {
+    const data = frame.hasData ? dataQuery.data : undefined
+    const error = errorMessage()
+    const status = error ? "error" : frame.hasData && !data ? "loading" : "ready"
+    return { ...data, queries: data?.queries ?? {}, ...(error ? { error } : undefined), stale: status !== "ready", status }
+  })
   /** Host→content: send payload after `ready`, re-send on load/refresh. Status is loading|ready|error. */
   const message = createMemo(() => ({
     ...dataPayload(),
@@ -225,30 +224,48 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
             {wordCloudView()
               ? (<WidgetWordCloudContent rows={wordCloudData()?.rows ?? []} layout={frame.layout} />)
               : frame.ui?.preset === "live-card"
-                ? (<WidgetItemListContent color={color()} ui={frame.ui} title={title()} loading={isContentLoading()} onRefresh={dataQuery.refetch} queries={dataQuery.data?.queries ?? {}} />)
+                ? (<FeedImageProvider active={active()}><WidgetItemListContent color={color()} ui={frame.ui} title={title()} loading={isContentLoading()} onRefresh={dataQuery.refetch} queries={dataQuery.data?.queries ?? {}} /></FeedImageProvider>)
                 : (
                     <div class="size-full overflow-y-auto">
-                      <For each={[`${frame.url}:${frame.viewRevision}`]}>
-                        {() => (
-                          <iframe
-                            ref={(element) => {
-                              iframeRef.current = element
-                            }}
-                            class="relative w-full border-0 bg-transparent"
-                            style={{ height: viewHeight() ? `${viewHeight()}px` : "100%" }}
-                            referrerpolicy="no-referrer"
-                            sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
-                            src={frame.url}
-                            title={title()}
-                            onLoad={() => {
-                              loadedRef.current = true
-                              // A reloaded view re-derives its own status and size from the payload we resend.
-                              setViewStatus(undefined)
-                              setViewHeight(undefined)
-                              postData()
-                            }}
-                          />
-                        )}
+                      <For each={mountView() ? [`${frame.url}:${frame.viewRevision}`] : []}>
+                        {() => {
+                          const elementRef = { current: null as HTMLIFrameElement | null }
+                          onSettled(() => {
+                            const element = elementRef.current
+                            if (!element)
+                              return
+                            loadedRef.current = false
+                            const unbind = bindWidgetSdk(element)
+                            return () => {
+                              unbind()
+                              if (iframeRef.current === element) {
+                                iframeRef.current = null
+                                loadedRef.current = false
+                              }
+                            }
+                          })
+                          return (
+                            <iframe
+                              ref={(element) => {
+                                elementRef.current = element
+                                iframeRef.current = element
+                              }}
+                              class="relative w-full border-0 bg-transparent"
+                              style={{ height: viewHeight() ? `${viewHeight()}px` : "100%" }}
+                              referrerpolicy="no-referrer"
+                              sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
+                              src={frame.url}
+                              title={title()}
+                              onLoad={() => {
+                                loadedRef.current = true
+                                // A reloaded view re-derives its own status and size from the payload we resend.
+                                setViewStatus(undefined)
+                                setViewHeight(undefined)
+                                postData()
+                              }}
+                            />
+                          )
+                        }}
                       </For>
                     </div>
                   )}
@@ -286,9 +303,9 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
               <div>
                 <dt class="text-muted-foreground">{i18n.t("widgetDataStatus")}</dt>
                 <dd class="mt-1" role="status">
-                  {dataQuery.error
-                    ? dataQuery.error.message
-                    : i18n.t(!dataQuery.data
+                  {errorMessage()
+                    ? errorMessage()
+                    : i18n.t(frame.hasData && !dataQuery.data
                         ? "widgetDataLoading"
                         : "widgetDataReady")}
                 </dd>
@@ -300,7 +317,7 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
                   {(frame.cardIds.length > 0 || frame.dataFiles.length === 0) && i18n.t("liveCardCount", { count: frame.cardIds.length })}
                 </dd>
               </div>
-              {dataQuery.data?.refreshedAt !== undefined && (
+              {frame.hasData && dataQuery.data?.refreshedAt !== undefined && (
                 <div>
                   <dt class="text-muted-foreground">{i18n.t("widgetUpdatedAt")}</dt>
                   <dd class="mt-1"><RelativeTime date={dataQuery.data.refreshedAt} /></dd>
@@ -332,9 +349,9 @@ function WidgetFace(props: WidgetFaceProps): JSX.Element {
         : (
             <div class="relative min-h-0 flex-1 overflow-hidden rounded-2xl">
               <CardContentBackground isFetching={props.isFetching ?? false} />
-              <CardContentTransition class="relative size-full" isFetching={props.isFetching ?? false}>
+              <div class="relative size-full min-h-full" aria-busy={props.isFetching ? "true" : "false"}>
                 {props.children}
-              </CardContentTransition>
+              </div>
               {props.statusMessage && <FeedStatusMessage message={props.statusMessage} />}
             </div>
           )}
@@ -346,29 +363,6 @@ function isWidgetReady(value: unknown): boolean {
 }
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
-}
-function useDocumentVisible() {
-  const [visible, setVisible] = createSignal((() => document.visibilityState === "visible")())
-  onSettled(() => {
-    const update = () => setVisible(document.visibilityState === "visible")
-    document.addEventListener("visibilitychange", update)
-    return () => document.removeEventListener("visibilitychange", update)
-  })
-  return visible
-}
-function useElementVisible(ref: {
-  current: Element | null
-}) {
-  const [visible, setVisible] = createSignal(false)
-  createEffect(() => [ref] as const, ([currentRef]) => {
-    const element = currentRef.current
-    if (!element)
-      return
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry?.isIntersecting ?? false))
-    observer.observe(element)
-    return () => observer.disconnect()
-  })
-  return visible
 }
 function useNativeWidgetConnection() {
   const statusQuery = useDaemonStatus()
@@ -399,26 +393,25 @@ interface LiveWidgetGridProps {
 export function LiveWidgetGrid(props: LiveWidgetGridProps) {
   const i18n = useI18n()
   const connection = useNativeWidgetConnection()
-  const catalog = createMemo<InsightCatalog>(() => {
-    if (connection.catalogError) {
-      return {
-        error: connection.catalogError.message,
-        insights: [],
-      }
-    }
+  const catalog = createMemo<InsightCatalog>((previous) => {
+    const error = connection.catalogError?.message
     const entries = connection.entries
     const origin = connection.serverOrigin
     try {
       return {
+        error,
         insights: parseInsightCatalog(entries, origin),
       }
     } catch (error) {
       return {
         error: error instanceof Error ? error.message : "Invalid Insight catalog",
-        insights: [],
+        insights: previous?.insights ?? [],
       }
     }
   })
+  const connectionError = createMemo(() => catalog().error
+    ? i18n.t("loadWidgetsFailed", { error: catalog().error! })
+    : connection.state !== "connected" ? i18n.t("connectCliForWidgets") : undefined)
   const boards = storeBoards
   const board = createMemo(() => boards().find(candidate => candidate.id === props.boardId))
   // Read synchronously every render: tiny payload, and always current with
@@ -512,7 +505,7 @@ export function LiveWidgetGrid(props: LiveWidgetGridProps) {
       const current = item()
       return current.kind === "missing" ? current : undefined
     })
-    return <>{widget() ? <LiveWidgetCard boardId={props.boardId} insightId={widget()!.placement.insightId} liveWidgetId={widget()!.placement.liveWidgetId} active={props.viewReady} color={widget()!.manifest.color} cardIds={cardIds()} title={widget()!.manifest.title} url={widget()!.manifest.url} ui={widget()!.manifest.view} params={widget()!.manifest.params} paramsValue={widget()!.placement.patch?.params} metadata={widget()!.placement.patch?.metadata} dataRevision={widget()!.manifest.dataRevision} viewRevision={widget()!.manifest.viewRevision} dataFiles={widget()!.manifest.dataFiles} layout={widget()!.layout} /> : <MissingWidgetCard boardId={props.boardId} liveWidgetId={missing()!.liveWidgetId} insightId={missing()!.insightId} snapshot={appearanceSnapshots()[missing()!.insightId]} />}</>
+    return <>{widget() ? <LiveWidgetCard boardId={props.boardId} insightId={widget()!.placement.insightId} liveWidgetId={widget()!.placement.liveWidgetId} active={props.viewReady && connection.state === "connected"} connectionError={connectionError()} color={widget()!.manifest.color} cardIds={cardIds()} title={widget()!.manifest.title} url={widget()!.manifest.url} ui={widget()!.manifest.view} params={widget()!.manifest.params} paramsValue={widget()!.placement.patch?.params} metadata={widget()!.placement.patch?.metadata} dataRevision={widget()!.manifest.dataRevision} viewRevision={widget()!.manifest.viewRevision} dataFiles={widget()!.manifest.dataFiles} hasData={widget()!.manifest.hasData} layout={widget()!.layout} /> : <MissingWidgetCard boardId={props.boardId} liveWidgetId={missing()!.liveWidgetId} insightId={missing()!.insightId} snapshot={appearanceSnapshots()[missing()!.insightId]} />}</>
   }
   createEffect(() => [catalog().error, connection.isLoading, connection.serverOrigin, connection.state, props.onReady, items().length] as const, ([currentError, currentIsLoading, currentServerOrigin, currentState, currentOnReady, currentLength]) => {
     // Readiness comes from the manifest and grid mount only; widget data queries start after restoration and must not gate it.
@@ -523,15 +516,15 @@ export function LiveWidgetGrid(props: LiveWidgetGridProps) {
     <>
       {connection.isLoading
         ? null
-        : connection.state !== "connected" || !connection.serverOrigin
-          ? <NextLayerMessage>{i18n.t("connectCliForWidgets")}</NextLayerMessage>
-          : catalog().error
-            ? <NextLayerMessage>{i18n.t("loadWidgetsFailed", { error: catalog().error! })}</NextLayerMessage>
-            : board()?.nextLayer.liveWidgets.length === 0
-              ? <NextLayerMessage>{i18n.t("noLocalWidgets")}</NextLayerMessage>
-              : items().length === 0
-                ? <NextLayerMessage>{i18n.t("widgetFilesUnavailable")}</NextLayerMessage>
-                : <SortableWidgetGrid onReady={props.onReady} nodes={nodes()} enabled={props.viewReady} label={i18n.t("nextLayerWidgets")} onLayoutChange={saveLayout} renderItem={renderItem} />}
+        : !connection.serverOrigin || (connection.state !== "connected" && catalog().insights.length === 0)
+            ? <NextLayerMessage>{i18n.t("connectCliForWidgets")}</NextLayerMessage>
+            : catalog().error && catalog().insights.length === 0
+              ? <NextLayerMessage>{i18n.t("loadWidgetsFailed", { error: catalog().error! })}</NextLayerMessage>
+              : board()?.nextLayer.liveWidgets.length === 0
+                ? <NextLayerMessage>{i18n.t("noLocalWidgets")}</NextLayerMessage>
+                : items().length === 0
+                  ? <NextLayerMessage>{i18n.t("widgetFilesUnavailable")}</NextLayerMessage>
+                  : <SortableWidgetGrid onReady={props.onReady} nodes={nodes()} enabled={props.viewReady} label={i18n.t("nextLayerWidgets")} onLayoutChange={saveLayout} renderItem={renderItem} />}
     </>
   )
 }

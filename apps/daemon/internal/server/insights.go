@@ -13,8 +13,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"golang.org/x/sync/singleflight"
 )
 
 type insights struct {
@@ -24,7 +22,7 @@ type insights struct {
 	entries      []Object
 	locations    map[string]string
 	dependencies map[string]map[string]string
-	running      singleflight.Group
+	running      sharedWork[any]
 }
 
 func newInsights(app *Server) *insights {
@@ -434,7 +432,7 @@ func (i *insights) Data(ctx context.Context, id string, cardIDs []string, overri
 	if hasCache && (cached.ExpiresAt == nil || *cached.ExpiresAt > now()) && len(cache[key+":inputs"].Value) > 0 && canonical(inputs) == canonical(previous) {
 		return Object{"queries": cached.Value, "errors": []any{}, "refreshedAt": cached.CreatedAt}, nil
 	}
-	result := i.running.DoChan(key+":"+fingerprint("insight-inputs", inputs), func() (any, error) {
+	return i.running.do(ctx, i.app.ctx, key+":"+fingerprint("insight-inputs", inputs), func(ctx context.Context) (any, error) {
 		queries := Object{}
 		for name, value := range object(object(manifest["data"])["queries"]) {
 			q := object(value)
@@ -521,12 +519,6 @@ func (i *insights) Data(ctx context.Context, id string, cardIDs []string, overri
 		}
 		return Object{"queries": output, "errors": []any{}, "refreshedAt": refreshedAt}, nil
 	})
-	select {
-	case result := <-result:
-		return result.Val, result.Err
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
 }
 func validateInsightOutput(manifest, output Object) error {
 	view := object(manifest["view"])

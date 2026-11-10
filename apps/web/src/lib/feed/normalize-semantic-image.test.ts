@@ -107,6 +107,41 @@ describe("semantic image analysis cache", () => {
     expect(loadProxyImage).toHaveBeenCalledTimes(2)
   })
 
+  it("keeps shared analysis alive while another visible caller still needs it", async () => {
+    let signal!: AbortSignal
+    let finish!: () => void
+    loadProxyImage.mockImplementationOnce((_src, currentSignal) => {
+      signal = currentSignal
+      return new Promise((resolve) => {
+        finish = () => resolve({ blob: new Blob(["image"], { type: "image/png" }), browserDependent: false })
+      })
+    })
+    const caller = new AbortController()
+    const first = getSemanticImageScale("https://example.com/shared.png", "feed", undefined, undefined, caller.signal)
+    const second = getSemanticImageScale("https://example.com/shared.png", "feed")
+    caller.abort()
+    await expect(first).rejects.toMatchObject({ name: "AbortError" })
+    expect(signal.aborted).toBe(false)
+    finish()
+    expect(await second).toBe(1.75)
+    expect(loadProxyImage).toHaveBeenCalledOnce()
+  })
+
+  it("aborts abandoned image transport and retries on the next visible request", async () => {
+    let signal!: AbortSignal
+    loadProxyImage.mockImplementationOnce((_src, currentSignal) => {
+      signal = currentSignal
+      return new Promise((_resolve, reject) => currentSignal.addEventListener("abort", () => reject(currentSignal.reason), { once: true }))
+    })
+    const caller = new AbortController()
+    const pending = getSemanticImageScale("https://example.com/abandoned.png", "feed", undefined, undefined, caller.signal)
+    caller.abort()
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" })
+    expect(signal.aborted).toBe(true)
+    expect(await getSemanticImageScale("https://example.com/abandoned.png", "feed")).toBe(1.75)
+    expect(loadProxyImage).toHaveBeenCalledTimes(2)
+  })
+
   it("lets an evicted analysis finish without restoring it to the cache", async () => {
     let release!: (blob: Blob) => void
     loadProxyImage.mockReturnValueOnce(new Promise((resolve) => {

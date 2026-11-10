@@ -93,7 +93,7 @@ describe("liveCard summaries", () => {
     cache.setQueryData(key, [summary(a, 100), initialB])
     readSummaries.mockResolvedValue([summary(a, 100, "Loaded", false, 300)])
     await refreshLiveCardSummaries(cache, [a])
-    expect(readSummaries).toHaveBeenCalledExactlyOnceWith({ cardIds: [a.cardId] })
+    expect(readSummaries).toHaveBeenCalledExactlyOnceWith({ cardIds: [a.cardId] }, { signal: expect.any(AbortSignal) })
     expect(cache.getQueryData(key)![0]!.definitionAvailable).toBe(false)
     expect(cache.getQueryData(key)![1]).toBe(initialB)
     expect((await cache.fetchQuery(getLiveCardSummariesQueryOptions([a, b], cache)))[0]!.definitionAvailable).toBe(false)

@@ -252,6 +252,8 @@ Read the relevant guide before changing its area:
 - Bound caches explicitly (`@newsnext/shared/memory-cache` in TS). Keep Feed request
   reuse separate from persistent snapshots/history. `app.invalidateFeedRequests`
   invalidates reuse only. Preserve Feed parity fixtures and host-call-count checks.
+  Shared Feed/Insight executions retain remaining callers when one request leaves;
+  cancel upstream when the final caller leaves and drain workers before database close.
 - Preserve resource path/size/sandbox checks and cache invalidation. RSS is limited
   to 16 MiB; XML to 100,000 elements and 256 levels. Radar inspection caches must
   remain bounded and must not retain browser sessions or page selections.
@@ -321,8 +323,16 @@ Read the relevant guide before changing its area:
   owner. Refs only assign nodes; create scrollbar directives under the element owner.
   Keep floating owners alive through exit/reopen and cancel stale positioning.
 - TanStack Solid Query owns remote state; use accessor options and `displayQuery`.
-  Preserve snapshots on refresh failure, reject older results and bound full-card
-  reads to six. Keep reactive reads outside parse-only exception handling.
+  Panels own explicit loading/error UI through synchronous QueryObserver results.
+  Preserve snapshots on failed refreshes and reject older results. Keep viewport
+  activity separate from DOM retention; release inactive HTTP/image work without
+  canceling other active consumers. The daemon owns resource scheduling; do not
+  add a frontend concurrency queue. Keep card/Widget data outside Board readiness
+  and reactive reads outside parse-only exception handling. Follow the
+  [data lifecycle contracts](docs/PERFORMANCE_GUIDELINE.md#data-and-requests).
+- The main development page lazy-loads Query Devtools at bottom-right against
+  the existing QueryClient, with mounting/cleanup in `onSettled`. Production
+  excludes the tools; opening them must never enable inactive card queries.
 - Maintain local Kobalte-derived primitives directly per
   [their provenance](packages/primitives/UPSTREAM.md), without upstream synchronization.
   Use their public subpaths and preserve focus, Escape, pointer and hover regressions.

@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/solid-query"
 import { createRootRouteWithContext, Outlet, useNavigate, useParams } from "@tanstack/solid-router"
-import { createEffect, createSignal, untrack } from "solid-js"
+import { createEffect, createSignal, lazy, Loading, untrack } from "solid-js"
 import { ScrollProgressProvider } from "@/components/common/scroll-progress-provider"
 import { Header } from "@/components/header"
 import { RadarDialog } from "@/components/radar/radar-dialog"
@@ -9,6 +9,8 @@ import { useI18n } from "@/hooks/use-i18n"
 import { validateAppRouteSearch } from "@/lib/app-route-search"
 import { boards as storeBoards } from "@/store/board"
 import { currentBoardId as storeCurrentBoardId } from "@/store/settings"
+
+const QueryDevtools = import.meta.env.DEV ? lazy(() => import("@/components/query-devtools")) : () => null
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient
@@ -45,11 +47,11 @@ function RootComponent() {
     previousBoardIdRef.current = currentCurrentBoardId
     // Imports and resets from another window can remove the Board in this route.
     if (currentBoardId && !routeExists && firstBoardId) {
-      void currentNavigate({
+      void untrack(() => currentNavigate({
         to: "/board/$boardId",
         params: { boardId: targetExists ? currentCurrentBoardId : firstBoardId },
         replace: true,
-      })
+      }))
       return
     }
     if (previousBoardId === currentCurrentBoardId
@@ -57,10 +59,10 @@ function RootComponent() {
       || !targetExists) {
       return
     }
-    void currentNavigate({
+    void untrack(() => currentNavigate({
       to: "/board/$boardId",
       params: { boardId: currentCurrentBoardId },
-    })
+    }))
   })
   return (
     <ScrollProgressProvider rootScrollContainer={scrollContainer()} rootScrollContainerRef={scrollContainerRef}>
@@ -73,6 +75,7 @@ function RootComponent() {
         </div>
       </div>
       <RadarDialog />
+      {import.meta.env.DEV && <Loading fallback={null}><QueryDevtools /></Loading>}
     </ScrollProgressProvider>
   )
 }

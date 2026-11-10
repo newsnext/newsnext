@@ -35,10 +35,10 @@ function RadarDialogContent(props: { request: DesktopRadarRequest, onClose: () =
     viewportRef.current = element
     setViewport(element)
   }
-  createEffect(() => [query.suggestions, query.error, props.request.revision, props.onClose] as const, ([suggestions, error, revision, close]) => {
-    if (suggestions === null && !error) return
+  createEffect(() => [query.suggestions?.length ?? null, query.error, props.request.revision, props.onClose] as const, ([suggestionCount, error, revision, close]) => {
+    if (suggestionCount === null && !error) return
     void Desktop.acknowledgeRadar(revision).catch(console.error)
-    if (!error && suggestions?.length === 0) {
+    if (!error && suggestionCount === 0) {
       close()
       void navigate({ to: "/" }).catch(console.error)
     }

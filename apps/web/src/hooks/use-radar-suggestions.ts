@@ -1,11 +1,10 @@
 import type { Accessor } from "solid-js"
 import type { DesktopRadarRequest } from "@/lib/mygo.gen"
 import type { ResolvedRadarSuggestion } from "@/lib/radar"
-import { useQuery } from "@tanstack/solid-query"
 import { displayQuery } from "@/lib/display-query"
 
 export function useRadarSuggestions(request: Accessor<DesktopRadarRequest>) {
-  const suggestionsQuery = displayQuery(useQuery(() => {
+  const suggestionsQuery = displayQuery(() => {
     const current = request()
     const connection = current.connection!
     return {
@@ -26,7 +25,7 @@ export function useRadarSuggestions(request: Accessor<DesktopRadarRequest>) {
       refetchOnWindowFocus: false,
       gcTime: 0,
     }
-  }))
+  })
   return {
     get suggestions() {
       return suggestionsQuery.data ?? (suggestionsQuery.isPending ? null : [])

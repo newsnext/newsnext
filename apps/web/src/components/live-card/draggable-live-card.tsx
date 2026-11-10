@@ -1,3 +1,4 @@
+import type { FeedMetadata } from "@newsnext/sdk/models"
 import type { JSX } from "@solidjs/web"
 import type { LiveCardProps } from "./index"
 import type { LiveCard as LiveCardModel } from "@/lib/feed"
@@ -12,6 +13,7 @@ import { LiveCard } from "./index"
 interface DraggableLiveCardProps {
   boardId: string | null
   descriptor: FeedDescriptor
+  resolvedMetadata?: FeedMetadata
   dragging: boolean
   liveCard: () => LiveCardModel
   sortable?: boolean
@@ -41,7 +43,7 @@ export function SortableLiveCard(props: SortableLiveCardProps): JSX.Element {
 function DraggableLiveCardComponent(props: DraggableLiveCardProps) {
   const visibilityRef = { current: null as HTMLLIElement | null }
   const card = () => props.liveCard()
-  const feed = createMemo(() => createLiveCard(props.descriptor, card(), props.boardId))
+  const feed = createMemo(() => createLiveCard(props.descriptor, card(), props.boardId, props.resolvedMetadata))
   return (
     <li
       ref={(element) => {
