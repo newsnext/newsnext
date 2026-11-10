@@ -14,7 +14,7 @@ export async function customizeDmg(target: string, appName: string, macos: MacOS
     const image = join(work, basename(target))
     const source = join(dirname(target), appName)
     const kilobytes = Number.parseInt(await $`du -Ask ${source}`.text(), 10)
-    if (!Number.isSafeInteger(kilobytes)) throw new Error("Could not measure the App bundle")
+    if (!Number.isSafeInteger(kilobytes)) throw new TypeError("Could not measure the App bundle")
     await $`hdiutil convert ${join(import.meta.dirname, "../../src/assets/dmg/layout.dmg")} -format UDRW -o ${writable}`
     const size = Math.ceil((Bun.file(writable).size + kilobytes * 1024) / 1024 / 1024) + 8
     await $`hdiutil resize -size ${size}m ${writable}`

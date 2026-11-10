@@ -13,7 +13,7 @@ vi.mock("@/hooks/use-desktop-ready", () => ({
     createEffect(ready, currentReady => probe.desktopReady(currentReady))
   },
 }))
-vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", () => ({ dropTargetForElements: () => () => {} }))
+vi.mock("@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter", () => ({ dropTargetForElements: () => () => {} }))
 vi.mock("@/hooks/use-board-scroll-restoration", () => ({
   useBoardScrollRestoration: (props: { contentReady: boolean, viewKey: string, onReady?: (key: string) => void }) => {
     const ready = createMemo(() => props.contentReady && probe.ready())

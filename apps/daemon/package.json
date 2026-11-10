@@ -32,14 +32,14 @@
     "@newsnext/source-engine": "workspace:*"
   },
   "devDependencies": {
-    "@antfu/eslint-config": "^9.5.1",
+    "@antfu/eslint-config": "^10.0.0",
     "@newsnext/build-tools": "workspace:*",
-    "@types/bun": "^1.4.3",
+    "@types/bun": "^1.4.4",
     "ajv": "8.17.1",
-    "eslint": "^10.10.0",
-    "lint-staged": "^17.5.0",
+    "eslint": "^10.14.0",
+    "lint-staged": "^17.6.0",
     "simple-git-hooks": "^2.14.0",
     "typescript": "6.0.3",
-    "vitest": "^5.0.0"
+    "vitest": "^5.1.0"
   }
 }

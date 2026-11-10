@@ -106,7 +106,7 @@ export class RpcPeer extends EventEmitter {
     const message = envelope.message
     if (!message || message.jsonrpc !== "2.0") throw new Error("Invalid RPC message")
     if (typeof message.method !== "string") {
-      if (typeof message.id !== "string") throw new Error("Invalid RPC response ID")
+      if (typeof message.id !== "string") throw new TypeError("Invalid RPC response ID")
       const pending = this.pending.get(message.id)
       if (!pending) return
       if (Object.hasOwn(message, "result") === Object.hasOwn(message, "error")) throw new Error("Invalid RPC response")

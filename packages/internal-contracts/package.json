@@ -9,10 +9,12 @@
     "./environment": "./src/environment.ts",
     "./protocol-version": "./src/protocol-version.ts"
   },
-  "scripts": { "typecheck": "bun check" },
+  "scripts": {
+    "typecheck": "bun check"
+  },
   "dependencies": {
     "@newsnext/sdk": "workspace:*",
-    "typebox": "^1.3.37"
+    "typebox": "^1.4.6"
   },
   "devDependencies": {
     "@newsnext/tsconfigs": "workspace:*",

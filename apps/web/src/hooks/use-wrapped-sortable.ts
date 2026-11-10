@@ -1,4 +1,4 @@
-import type { ElementEventBasePayload } from "@atlaskit/pragmatic-drag-and-drop/element/adapter"
+import type { ElementEventBasePayload } from "@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter"
 import type { LiveCardLayoutItem } from "@/lib/board/live-card-reorder"
 import { createSignal } from "solid-js"
 import { isSortableData } from "@/lib/board"

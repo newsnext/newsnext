@@ -1,7 +1,7 @@
 import type { ParentProps } from "solid-js"
 import type { BoardTransitionTimeline } from "./scatter-card-layer"
 import type { Board, BoardLayer } from "@/lib/board"
-import { dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter"
+import { dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter"
 import { SquircleBox } from "@newsnext/ui/components/squircle"
 import { useNavigate } from "@tanstack/solid-router"
 import { createEffect, createMemo, createSignal, For, untrack } from "solid-js"

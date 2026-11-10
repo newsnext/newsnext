@@ -1,4 +1,4 @@
-import type { ElementEventBasePayload } from "@atlaskit/pragmatic-drag-and-drop/element/adapter"
+import type { ElementEventBasePayload } from "@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter"
 import type { JSX } from "@solidjs/web"
 import type { Accessor } from "solid-js"
 import type { ResizeAxis, WidgetDropTarget, WidgetSlotFrame } from "./widget-layout"

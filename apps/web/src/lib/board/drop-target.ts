@@ -1,4 +1,4 @@
-import type { ElementEventBasePayload } from "@atlaskit/pragmatic-drag-and-drop/element/adapter"
+import type { ElementEventBasePayload } from "@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter"
 
 export function isDropWithin(event: Pick<ElementEventBasePayload, "location">, element: Element | null): boolean {
   if (!element || !event.location.current.dropTargets.some(target => target.element === element))

@@ -1,19 +1,12 @@
 import type { JSX } from "@solidjs/web"
+import type { PlacedSprite } from "d3-cloud"
 import type { WordCloudRow } from "./word-cloud-data"
 import type { WidgetLayoutSpan } from "@/lib/insight/widget-host"
-import cloud from "d3-cloud"
+import CloudLayout from "d3-cloud"
 import { createEffect, createSignal, deep, For, snapshot } from "solid-js"
 import { useI18n } from "@/hooks/use-i18n"
 
-interface PlacedWord {
-  text: string
-  value: number
-  colorIndex: number
-  x?: number
-  y?: number
-  size?: number
-  rotate?: number
-}
+type PlacedWord = PlacedSprite<{ colorIndex: number }>
 interface LayoutResult {
   words: PlacedWord[]
   transform: string
@@ -48,6 +41,10 @@ export default function WidgetWordCloud(props: {
     const height = Math.floor(element?.clientHeight ?? 0)
     if (!element || width <= 0 || height <= 0)
       return
+    if (!currentRows.length) {
+      setLayout(undefined)
+      return
+    }
     let cancelled = false
     const values = currentRows.map(row => row.value)
     const minValue = Math.min(...values)
@@ -55,32 +52,58 @@ export default function WidgetWordCloud(props: {
     const compact = height < 220
     const largest = Math.max(16, Math.min(96, width / (compact ? 7 : 5.5), height / (compact ? 3.5 : 2.6)))
     const smallest = Math.max(compact ? 8 : 10, largest * (compact ? 0.22 : 0.26))
-    const words: PlacedWord[] = currentRows.map((row, colorIndex) => ({ text: row.label, value: row.value, colorIndex }))
-    const engine = cloud<PlacedWord>()
+    const words = currentRows.map((row, colorIndex) => ({
+      text: row.label,
+      colorIndex,
+      size: minValue === maxValue ? (smallest + largest) / 2 : smallest + (Math.sqrt(row.value) - Math.sqrt(minValue)) / (Math.sqrt(maxValue) - Math.sqrt(minValue)) * (largest - smallest),
+    })).sort((left, right) => right.size - left.size)
+    const font = getComputedStyle(element).fontFamily
+    const engine = new CloudLayout()
       .size([width, height])
-      .words(words)
-      .font(getComputedStyle(element).fontFamily)
-      .fontWeight(600)
-      .fontSize(word => minValue === maxValue ? (smallest + largest) / 2 : smallest + (Math.sqrt(word.value) - Math.sqrt(minValue)) / (Math.sqrt(maxValue) - Math.sqrt(minValue)) * (largest - smallest))
-      .padding(compact ? 1 : 2)
-      .rotate(0)
-      .spiral("rectangular")
+      .overflow(false)
+      .strategy("rectangular")
       .random(seededRandom(hashRows(currentRows, width, height)))
-      .timeInterval(8)
-      .on("end", (placed, bounds) => {
-        if (cancelled || !bounds)
-          return
-        const boundsWidth = bounds[1]!.x - bounds[0]!.x
-        const boundsHeight = bounds[1]!.y - bounds[0]!.y
-        const scale = Math.min((width - 12) / boundsWidth, (height - 12) / boundsHeight, 1.35)
-        const centerX = (bounds[0]!.x + bounds[1]!.x - width) / 2
-        const centerY = (bounds[0]!.y + bounds[1]!.y - height) / 2
-        setLayout({ words: placed, width, height, transform: `translate(${width / 2} ${height / 2}) scale(${scale}) translate(${-centerX} ${-centerY})` })
-      })
-    engine.start()
+    const placed: PlacedWord[] = []
+    let index = 0
+    let frame: number
+    function placeWords() {
+      if (cancelled)
+        return
+      const started = performance.now()
+      do {
+        const word = words[index++]!
+        const sprite = engine.getSprite(word.text, {
+          datum: word,
+          font,
+          weight: 600,
+          size: word.size,
+          padding: compact ? 1 : 2,
+          rotate: 0,
+        })
+        const result = sprite && engine.place(sprite)
+        if (result)
+          placed.push(result)
+      } while (index < words.length && performance.now() - started < 8)
+      if (index < words.length) {
+        frame = requestAnimationFrame(placeWords)
+        return
+      }
+      const bounds = engine.bounds()
+      if (!bounds) {
+        setLayout(undefined)
+        return
+      }
+      const boundsWidth = Math.max(1, bounds[1].x - bounds[0].x)
+      const boundsHeight = Math.max(1, bounds[1].y - bounds[0].y)
+      const scale = Math.min(Math.max(1, width - 12) / boundsWidth, Math.max(1, height - 12) / boundsHeight, 1.35)
+      const centerX = (bounds[0].x + bounds[1].x) / 2
+      const centerY = (bounds[0].y + bounds[1].y) / 2
+      setLayout({ words: placed, width, height, transform: `translate(${width / 2} ${height / 2}) scale(${scale}) translate(${-centerX} ${-centerY})` })
+    }
+    frame = requestAnimationFrame(placeWords)
     return () => {
       cancelled = true
-      engine.stop()
+      cancelAnimationFrame(frame)
     }
   })
   return (
@@ -94,7 +117,7 @@ export default function WidgetWordCloud(props: {
       {layout() && (
         <svg class="size-full overflow-hidden" viewBox={`0 0 ${layout()!.width} ${layout()!.height}`} role="img" aria-hidden="true">
           <g transform={layout()!.transform} font-family="inherit" font-weight={600} text-anchor="middle">
-            <For each={layout()!.words} keyed={false}>{word => (<text x={word().x} y={word().y} font-size={String(word().size ?? 12)} fill={`var(--color-theme-${COLOR_STEPS[word().colorIndex % COLOR_STEPS.length]})`}>{word().text}</text>)}</For>
+            <For each={layout()!.words} keyed={false}>{word => (<text x={word().x} y={word().y} font-size={String(word().size)} fill={`var(--color-theme-${COLOR_STEPS[word().datum.colorIndex % COLOR_STEPS.length]})`}>{word().text}</text>)}</For>
           </g>
         </svg>
       )}

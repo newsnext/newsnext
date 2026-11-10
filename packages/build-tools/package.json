@@ -2,11 +2,15 @@
   "name": "@newsnext/build-tools",
   "type": "module",
   "private": true,
-  "exports": { "./directory": "./src/directory.ts" },
-  "scripts": { "typecheck": "bun check" },
+  "exports": {
+    "./directory": "./src/directory.ts"
+  },
+  "scripts": {
+    "typecheck": "bun check"
+  },
   "devDependencies": {
     "@newsnext/tsconfigs": "workspace:*",
-    "@types/bun": "^1.4.3",
+    "@types/bun": "^1.4.4",
     "vitest": "catalog:"
   }
 }

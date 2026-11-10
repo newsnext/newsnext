@@ -123,8 +123,8 @@ class ExpressionParser {
     if (number) {
       this.position += number[0].length
       const value = Number(number[0])
-      if (!Number.isFinite(value)) throw new Error("Template numbers must be finite")
-      if (Number.isInteger(value) && !Number.isSafeInteger(value)) throw new Error("Unsafe template integer; quote opaque IDs as strings")
+      if (!Number.isFinite(value)) throw new TypeError("Template numbers must be finite")
+      if (Number.isInteger(value) && !Number.isSafeInteger(value)) throw new TypeError("Unsafe template integer; quote opaque IDs as strings")
       return { kind: "literal", value }
     }
     const root = this.identifier()
@@ -150,7 +150,7 @@ class ExpressionParser {
     const prefix = [path.root]
     for (const key of path.keys) {
       if (key.kind !== "literal") break
-      if (typeof key.value !== "string" && typeof key.value !== "number") throw new Error("Template property keys must be strings or numbers")
+      if (typeof key.value !== "string" && typeof key.value !== "number") throw new TypeError("Template property keys must be strings or numbers")
       if (forbiddenKeys.has(String(key.value))) throw new Error(`Template property "${key.value}" is not allowed`)
       prefix.push(String(key.value))
     }
@@ -208,7 +208,7 @@ function lookup(value: Value, context: object): unknown {
   for (const key of [{ kind: "literal", value: value.root } as const, ...value.keys]) {
     const property = lookup(key, context)
     if (property == null) return undefined
-    if (typeof property !== "string" && typeof property !== "number") throw new Error("Template property keys must be strings or numbers")
+    if (typeof property !== "string" && typeof property !== "number") throw new TypeError("Template property keys must be strings or numbers")
     if (forbiddenKeys.has(String(property))) throw new Error(`Template property "${property}" is not allowed`)
     if (current == null || typeof current !== "object" || !Object.hasOwn(current, property)) {
       return undefined

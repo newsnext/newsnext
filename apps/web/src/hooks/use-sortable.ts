@@ -1,7 +1,7 @@
 import type { SortableKind } from "@/lib/board/sortable-data"
-import { draggable } from "@atlaskit/pragmatic-drag-and-drop/element/adapter"
-import { preserveOffsetOnSource } from "@atlaskit/pragmatic-drag-and-drop/element/preserve-offset-on-source"
-import { setCustomNativeDragPreview } from "@atlaskit/pragmatic-drag-and-drop/element/set-custom-native-drag-preview"
+import { draggable } from "@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter"
+import { preserveOffsetOnSource } from "@atlaskit/pragmatic-drag-and-drop/utils/preserve-offset-on-source"
+import { setCustomNativeDragPreview } from "@atlaskit/pragmatic-drag-and-drop/utils/set-custom-native-drag-preview"
 import { createContext, createEffect, createSignal, useContext } from "solid-js"
 import { getSortableData } from "@/lib/board"
 

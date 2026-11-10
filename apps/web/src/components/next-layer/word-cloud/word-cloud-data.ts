@@ -17,9 +17,9 @@ export function parseWordCloudRows(input: unknown, view: InsightWordCloudView): 
     const label = record[view.label ?? "label"]
     const value = record[view.value ?? "value"]
     if (typeof label !== "string" && !(typeof label === "number" && Number.isFinite(label)))
-      throw new Error(`Row ${index + 1} needs a label.`)
+      throw new TypeError(`Row ${index + 1} needs a label.`)
     if (typeof value !== "number" || !Number.isFinite(value))
-      throw new Error(`Row ${index + 1} needs a finite numeric value.`)
+      throw new TypeError(`Row ${index + 1} needs a finite numeric value.`)
     if (value < 0)
       throw new Error("Word cloud requires non-negative values.")
     return {

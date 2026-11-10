@@ -3,7 +3,7 @@ export interface Observation { label: string, value: number }
 export interface PeriodChange { current: number, previous: number, delta: number, percent: number | null }
 
 function finite(value: number): number {
-  if (!Number.isFinite(value)) throw new Error("Expected a finite number")
+  if (!Number.isFinite(value)) throw new TypeError("Expected a finite number")
   return value
 }
 
@@ -22,7 +22,7 @@ export function timeBuckets<T>(items: readonly T[], timestamp: (item: T) => stri
     const input = timestamp(item)
     if (typeof input === "string" && !/^\d{4}-\d{2}-\d{2}(?:$|T.*(?:Z|[+-]\d{2}:\d{2})$)/.test(input)) throw new Error("Timestamp must use an explicit timezone or YYYY-MM-DD")
     const date = new Date(input)
-    if (!Number.isFinite(date.getTime())) throw new Error("Invalid timestamp")
+    if (!Number.isFinite(date.getTime())) throw new TypeError("Invalid timestamp")
     date.setUTCMinutes(0, 0, 0)
     if (unit !== "hour") date.setUTCHours(0)
     if (unit === "week") date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7)

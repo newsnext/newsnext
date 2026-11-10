@@ -43,7 +43,7 @@ export function parseInsightCatalog(value: unknown, serverOrigin: string | undef
   if (!serverOrigin)
     return []
   if (!Array.isArray(value))
-    throw new Error("The daemon returned an invalid Insight catalog")
+    throw new TypeError("The daemon returned an invalid Insight catalog")
   const expectedOrigin = new URL(serverOrigin).origin
   const ids = new Set<string>()
   return value.map((candidate) => {
@@ -66,7 +66,7 @@ export function parseInsightCatalog(value: unknown, serverOrigin: string | undef
     let url: URL | undefined
     if (ui === undefined) {
       if (typeof candidate.url !== "string")
-        throw new Error("Custom Insight UI requires an entry URL")
+        throw new TypeError("Custom Insight UI requires an entry URL")
       url = new URL(candidate.url)
       if (url.origin !== expectedOrigin || url.pathname !== `/insights/${candidate.id}/index.html`) {
         throw new Error(`Insight '${candidate.id}' has an invalid entry URL`)
@@ -76,16 +76,16 @@ export function parseInsightCatalog(value: unknown, serverOrigin: string | undef
     }
     const dataRevision = candidate.dataRevision
     if (typeof dataRevision !== "string")
-      throw new Error("Invalid Insight data revision")
+      throw new TypeError("Invalid Insight data revision")
     const viewRevision = candidate.viewRevision
     if (typeof viewRevision !== "string")
-      throw new Error("Invalid Insight view revision")
+      throw new TypeError("Invalid Insight view revision")
     const dataFiles = candidate.dataFiles
     if (!Array.isArray(dataFiles) || !dataFiles.every(isNonEmptyString))
       throw new Error("Invalid Insight data files")
     const hasData = candidate.hasData
     if (typeof hasData !== "boolean")
-      throw new Error("Invalid Insight data flag")
+      throw new TypeError("Invalid Insight data flag")
     return {
       ...(params ? { params } : {}),
       dataFiles,

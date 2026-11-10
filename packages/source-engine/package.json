@@ -14,7 +14,9 @@
     "./types": "./src/types.ts",
     "./request": "./src/request.ts"
   },
-  "scripts": { "typecheck": "bun check" },
+  "scripts": {
+    "typecheck": "bun check"
+  },
   "dependencies": {
     "@newsnext/sdk": "workspace:*",
     "@newsnext/shared": "workspace:*",

@@ -1,4 +1,4 @@
-import type { ElementEventBasePayload } from "@atlaskit/pragmatic-drag-and-drop/element/adapter"
+import type { ElementEventBasePayload } from "@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter"
 import { isDropWithin } from "./drop-target"
 
 const cardDropTargetKey = Symbol("card-drop-target")

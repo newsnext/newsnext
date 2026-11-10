@@ -1,4 +1,4 @@
-import type { ElementEventBasePayload } from "@atlaskit/pragmatic-drag-and-drop/element/adapter"
+import type { ElementEventBasePayload } from "@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter"
 import type { CardDropDestination } from "./card-drop-target"
 import { describe, expect, it } from "vitest"
 import { getCardDropDestination, getCardDropTargetData } from "./card-drop-target"
