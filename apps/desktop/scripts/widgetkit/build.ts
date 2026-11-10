@@ -1,9 +1,10 @@
-import { lstat, mkdir, readFile, writeFile } from "node:fs/promises"
+import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import process from "node:process"
 import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import { production, verification } from "../build/build-context"
 import { webPaletteToken } from "./palette"
+import { signWidgetResources, widgetSigningIdentity } from "./signing"
 
 const root = resolve(import.meta.dirname, "../..")
 export async function packageWidgets(sourceApp: string, output: string): Promise<string> {
@@ -15,28 +16,11 @@ export async function packageWidgets(sourceApp: string, output: string): Promise
   const applicationId = environment.desktopIdentifier + (verification ? ".verification" : "")
   const catalogEnvironment = verification ? "verification" : production ? "production" : "development"
   const kind = verification ? "NewsNextVerificationLiveCard" : production ? "NewsNextLiveCard" : "NewsNextDevLiveCard"
-  const identities = Bun.spawnSync(["security", "find-identity", "-v", "-p", "codesigning"]).stdout.toString()
-  const candidates = [...identities.matchAll(/([A-F0-9]{40}) "((?:Apple Development|Developer ID Application):[^"]+)"/g)]
-  const requestedIdentity = process.env.NEWSNEXT_MACOS_SIGNING_IDENTITY
-  const signing = requestedIdentity ? candidates.find(match => match[1] === requestedIdentity || match[2] === requestedIdentity) : candidates.length === 1 ? candidates[0] : undefined
-  if (requestedIdentity && !signing) throw new Error("The requested Apple signing identity is not available")
-  if (candidates.length > 1 && !requestedIdentity) throw new Error("Set NEWSNEXT_MACOS_SIGNING_IDENTITY to select the WidgetKit development identity")
-  if (!signing) throw new Error("WidgetKit requires an available Apple signing identity; configure NEWSNEXT_MACOS_SIGNING_IDENTITY")
-  const certificate = Bun.spawnSync(["security", "find-certificate", "-c", signing[2]!, "-p"]).stdout
-  const subject = Bun.spawnSync(["openssl", "x509", "-noout", "-subject", "-nameopt", "RFC2253"], { stdin: certificate }).stdout.toString()
-  const team = subject.match(/(?:^|,)OU=([A-Z0-9]{10})(?:,|$)/)?.[1]
-  if (!team) throw new Error("The signing identity has no Apple development team")
-  const developmentSigning = signing[2]!.startsWith("Apple Development:")
+  const signing = widgetSigningIdentity()
+  const { team, developmentSigning } = signing
   const appGroup = `${team}.app.newsnext.widgets${verification ? ".verification" : production ? "" : ".dev"}`
   // Xcode signs the containing bundles; match the resource code's team first.
-  for await (const relative of new Bun.Glob("**/*").scan({ cwd: join(sourceApp, "Contents/Resources"), onlyFiles: true })) {
-    const path = join(sourceApp, "Contents/Resources", relative)
-    if (!(await lstat(path)).isFile()) continue
-    const magic = new Uint8Array(await Bun.file(path).slice(0, 4).arrayBuffer())
-    if (magic.length !== 4 || !["207,250,237,254", "206,250,237,254", "202,254,186,190", "190,186,254,202"].includes(String(magic))) continue
-    const signed = Bun.spawnSync(["codesign", "--force", "--sign", signing[1]!, "--options", "runtime", developmentSigning ? "--timestamp=none" : "--timestamp", path])
-    if (signed.exitCode !== 0) throw new Error(`Native resource signing failed: ${relative}\n${signed.stderr.toString()}`)
-  }
+  await signWidgetResources(sourceApp, signing)
 
   await mkdir(resources, { recursive: true })
   await mkdir(project, { recursive: true })
@@ -130,7 +114,7 @@ export async function packageWidgets(sourceApp: string, output: string): Promise
   object(proxy, `isa = PBXContainerItemProxy; containerPortal = ${projectId}; proxyType = 1; remoteGlobalIDString = ${widgetTarget}; remoteInfo = NewsNextLiveCard;`)
   const dependency = id()
   object(dependency, `isa = PBXTargetDependency; target = ${widgetTarget}; targetProxy = ${proxy};`)
-  const common = { SDKROOT: "macosx", MACOSX_DEPLOYMENT_TARGET: "14.0", SWIFT_VERSION: "6.0", CODE_SIGN_STYLE: developmentSigning ? "Automatic" : "Manual", CODE_SIGN_IDENTITY: developmentSigning ? "Apple Development" : signing[1]!, DEVELOPMENT_TEAM: team, ENABLE_HARDENED_RUNTIME: "YES", SWIFT_OPTIMIZATION_LEVEL: "-O", COPY_PHASE_STRIP: "NO", GENERATE_INFOPLIST_FILE: "NO", ENABLE_USER_SCRIPT_SANDBOXING: "NO", LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks" }
+  const common = { SDKROOT: "macosx", MACOSX_DEPLOYMENT_TARGET: "14.0", SWIFT_VERSION: "6.0", CODE_SIGN_STYLE: developmentSigning ? "Automatic" : "Manual", CODE_SIGN_IDENTITY: developmentSigning ? "Apple Development" : signing.hash, DEVELOPMENT_TEAM: team, ENABLE_HARDENED_RUNTIME: "YES", SWIFT_OPTIMIZATION_LEVEL: "-O", COPY_PHASE_STRIP: "NO", GENERATE_INFOPLIST_FILE: "NO", ENABLE_USER_SCRIPT_SANDBOXING: "NO", LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks" }
   const appConfigurations = configurations({ ...common, PRODUCT_NAME: environment.desktopName, PRODUCT_BUNDLE_IDENTIFIER: applicationId, INFOPLIST_FILE: join(output, "Host-Info.plist"), CODE_SIGN_ENTITLEMENTS: join(output, "Host.entitlements"), ENABLE_APP_SANDBOX: "NO" })
   const widgetConfigurations = configurations({ ...common, PRODUCT_NAME: "NewsNextLiveCard", PRODUCT_BUNDLE_IDENTIFIER: `${applicationId}.livecard`, INFOPLIST_FILE: join(output, "NewsNextLiveCard-Info.plist"), CODE_SIGN_ENTITLEMENTS: join(output, "Widget.entitlements"), ENABLE_APP_SANDBOX: "YES", APPLICATION_EXTENSION_API_ONLY: "YES", SKIP_INSTALL: "YES", SWIFT_EMIT_LOC_STRINGS: "YES" })
   object(appTarget, `isa = PBXNativeTarget; buildConfigurationList = ${appConfigurations}; buildPhases = (${copyHost},${embed}); buildRules = (); dependencies = (${dependency}); name = NewsNextHost; productName = ${quoted(environment.desktopName)}; productReference = ${appProduct}; productType = "com.apple.product-type.application";`)

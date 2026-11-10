@@ -2,7 +2,6 @@ package main
 
 import (
 	"log"
-	"os"
 	"path/filepath"
 	"sync"
 
@@ -20,10 +19,6 @@ var nativeWidgets struct {
 func connectWidgets(resources string, rpc nativeRPC) {
 	nativeWidgets.once.Do(func() {
 		path := filepath.Join(resources, "native", "widgetkit.dylib")
-		// Unpackaged development shells do not carry widgets.
-		if _, err := os.Stat(filepath.Join(resources, "..", "PlugIns", "NewsNextLiveCard.appex")); err != nil {
-			return
-		}
 		handle, err := purego.Dlopen(path, purego.RTLD_NOW|purego.RTLD_LOCAL)
 		if err != nil {
 			log.Printf("NewsNext widgets: %v", err)

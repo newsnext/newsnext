@@ -29,7 +29,7 @@ enum WidgetProjection {
     static func card(_ reference: WidgetCardReference, summary: WidgetJSON, read: WidgetJSON) -> LiveCardSnapshot {
         let snapshot = read["snapshot"]
         let result = snapshot?["result"]
-        let source = result?["feed"]?["source"] ?? reference.card["source"] ?? .null
+        let source = summary["feed"]?["source"] ?? reference.card["source"] ?? .null
         // The daemon resolves automatic metadata; personal overrides stay on
         // the LiveCard, matching the main application's presentation boundary.
         let metadata = summary["metadata"] ?? .null
@@ -57,6 +57,34 @@ enum WidgetProjection {
             color: colors.contains(color) ? color : "blue", presentation: presentation, items: items,
             sourceAvailable: summary["definitionAvailable"] != .bool(false)
         )
+    }
+
+    static func headerImages(_ reference: WidgetCardReference, summary: WidgetJSON, faviconTemplate: String) -> (icon: String?, badge: String?) {
+        let source = summary["feed"]?["source"] ?? reference.card["source"]
+        let metadata = summary["metadata"]
+        let overrides = reference.card["patch"]?["metadata"]
+        let home = (overrides?["home"] ?? metadata?["url"])?.string
+        // Match resolveFeedIcon and resolveLiveCardMetadata: collection artwork
+        // belongs in the badge; the Source uses its icon or the shared favicon service.
+        let icon = source?["icon"]?.string.flatMap { $0.isEmpty ? nil : $0 } ?? favicon(home, template: faviconTemplate)
+        let badge = (overrides?["badge"] ?? metadata?["icon"])?.string
+        return (icon: icon, badge: badge == icon ? nil : badge)
+    }
+
+    private static func favicon(_ home: String?, template: String) -> String? {
+        guard let home, let url = httpURL(home), let host = url.host,
+              !template.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        components.path = ""
+        components.query = nil
+        components.fragment = nil
+        let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()")
+        guard let origin = components.url?.absoluteString.addingPercentEncoding(withAllowedCharacters: allowed),
+              let fullURL = url.absoluteString.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
+        let address = template.replacingOccurrences(of: "{hostname}", with: host)
+            .replacingOccurrences(of: "{origin}", with: origin)
+            .replacingOccurrences(of: "{url}", with: fullURL)
+        return httpURL(address)?.absoluteString
     }
 
     static func httpURL(_ value: String?) -> URL? {

@@ -18,6 +18,18 @@ export const desktopInputRoots = [
   ...["application", "date-parser", "internal-contracts", "sdk", "shared", "source-engine"].map(name => `../../packages/${name}/src`),
 ]
 
+const macOSBuildInputRoots = ["../../bun.lock", "../../package.json", "../../packages/ui/src/styles/app.css", "../../packages/ui/LICENSE.boring-avatars", "../../packages/internal-contracts/src", "../../packages/shared/src"]
+
+export const macOSDesktopInputRoots = [...new Set([
+  "src",
+  "go.mod",
+  "go.sum",
+  "mygo.config.ts",
+  "package.json",
+  ...macOSBuildInputRoots,
+  ...desktopInputRoots.filter(path => !path.startsWith("src/")),
+])]
+
 export function watchDesktopInput(directory: string, root: string, onChange: (change: "full" | "runtime") => void) {
   const watchedPath = resolve(directory, root)
   const watchesDirectory = statSync(watchedPath).isDirectory()
@@ -93,12 +105,12 @@ export function desktopInputChange(root: string, filename: string): "full" | "ru
     || ((root === "../daemon" || root === "../cli") && /^(?:dev|build)(?:\/|$)/.test(path))) {
     return
   }
-  if (/(?:^|\/)(?:Tests|\.build|dist|artifacts|coverage|node_modules|\.git|\.cache|\.generated|\.mygo|\.DS_Store|test|testdata)(?:\/|$)/.test(path)
+  if (/(?:^|\/)(?:Tests|\.build|\.swiftpm|dist|artifacts|coverage|node_modules|\.git|\.cache|\.generated|\.mygo|\.DS_Store|test|testdata)(?:\/|$)/.test(path)
     || /\.gen\.|\.tsbuildinfo$|_test\.go$|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:~|\.(?:sw[opx]|tmp|log|bak))$/.test(path)) {
     return
   }
 
-  return root === "scripts" || root === "src/native" || root === "widgetkit" || root === "src/assets/tray.svg" || root.includes("assets/brand")
+  return ["src", "go.mod", "go.sum", "mygo.config.ts", "package.json", "scripts", "src/native", "widgetkit", "src/assets/tray.svg", ...macOSBuildInputRoots].includes(root) || root.includes("assets/brand")
     ? "full"
     : "runtime"
 }

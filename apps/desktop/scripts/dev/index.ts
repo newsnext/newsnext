@@ -3,6 +3,11 @@ import process from "node:process"
 import { createRebuildQueue } from "./rebuild-queue.ts"
 import { desktopInputRoots, watchDesktopInput } from "./watched-inputs.ts"
 
+if (process.platform === "darwin") {
+  await import("./macos.ts")
+  process.exit()
+}
+
 const root = resolve(import.meta.dirname, "../..")
 const env = { ...process.env, NEWSNEXT_DESKTOP_PRODUCTION: "0", NEWSNEXT_DEV_WEB_URL: "http://127.0.0.1:3012" }
 async function prepare(options: { runtimeOnly?: boolean, clean?: boolean } = {}): Promise<void> {

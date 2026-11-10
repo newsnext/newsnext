@@ -19,6 +19,7 @@ struct LiveCardSnapshot: Codable, Sendable, Identifiable, Equatable {
     let items: [LiveCardItem]
     let sourceAvailable: Bool
     var iconPNG: Data?
+    var badgePNG: Data?
 
     static func sample(at date: Date = .now, presentation: LiveCardPresentation = .ranking) -> LiveCardSnapshot {
         LiveCardSnapshot(id: "sample", boardID: "preview", boardTitle: "Preview", title: "Morning reading",

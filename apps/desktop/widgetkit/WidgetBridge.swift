@@ -1,4 +1,5 @@
 import Foundation
+import WidgetKit
 
 // These entry points enqueue in call order on AppKit's main queue. No extra
 // process or event subscription is created, and Quit cancels in-flight work.
@@ -35,6 +36,9 @@ public func newsnextWidgetsStop() {
             publisher = WidgetPublisher(client: try DaemonClient(backend: backend, token: token), store: try WidgetStore.shared())
             self.backend = backend
             self.token = token
+            // A new signed development build can change SwiftUI without
+            // changing the saved catalog. Request its first timeline as well.
+            WidgetCenter.shared.reloadTimelines(ofKind: WidgetRuntime.kind)
             refresh()
             timer = Task { [weak self] in
                 while !Task.isCancelled {

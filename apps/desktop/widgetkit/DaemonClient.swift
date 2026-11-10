@@ -18,8 +18,12 @@ struct DaemonClient: Sendable {
     }
 
     func action(_ name: String, input: [String: WidgetJSON] = [:]) async throws -> WidgetJSON {
+        try await rpc("app.action", params: ["name": .string(name), "input": .object(input)])
+    }
+
+    func rpc(_ method: String, params: [String: WidgetJSON] = [:]) async throws -> WidgetJSON {
         let data = try await data(path: "api/rpc", body: .object([
-            "method": .string("app.action"), "params": .object(["name": .string(name), "input": .object(input)]),
+            "method": .string(method), "params": .object(params),
         ]))
         let response = try JSONDecoder().decode(WidgetJSON.self, from: data)
         if let error = response["error"], error != .null {

@@ -281,6 +281,8 @@ Read the relevant guide before changing its area:
   launch a service, spawn a CLI, execute Feeds, or persist session credentials.
 - Read Board definitions, cached snapshots and daemon-resolved summaries only.
   Export bounded titles, original URLs, publication times and decoded small PNGs.
+  Match the main card header: a 32-point circular Source icon with the Feed's
+  16-point badge at the lower right, respecting personal badge overrides.
   Keep credentials, Source parameters and databases out of the App Group.
   Preserve the last complete export on error, remove deleted cards after a
   successful export, reject older writes, and skip unchanged writes/reloads.
@@ -293,6 +295,20 @@ Read the relevant guide before changing its area:
   On macOS these commands require Xcode and a valid Apple signing identity.
   One available identity is selected automatically; select explicitly with
   `NEWSNEXT_MACOS_SIGNING_IDENTITY` when several exist. Xcode manages provisioning.
+- On macOS, `bun run dev` uses the same signing/extension pipeline and installs
+  the complete development App at `~/Applications/NewsNext Dev.app`. Web changes
+  use Vite HMR; native/WidgetKit/runtime changes build first, drain the owned App,
+  atomically replace the signed bundle, register it and relaunch. Failed builds
+  retain the running App. Live outputs use `.mygo/live` and `.generated/live`,
+  independently of packaged development builds. Persist content fingerprints for
+  native/runtime inputs and completed signed bundles. Restarting unchanged dev
+  sessions reuses the built and installed App without rebuilding or reinstalling.
+  Runtime-only changes update a private copy's resources and re-sign it, reusing
+  the compiled shell and WidgetKit extension without MyGo/Xcode compilation.
+  Dependency, toolchain, signing-selection and native changes invalidate reuse.
+  SwiftUI widget changes require
+  this native rebuild; Vite cannot reload a WidgetKit extension. WidgetKit still
+  controls when desktop widgets render a requested timeline reload.
 - MyGo compiles into a private intermediate; Xcode assembles the final App,
   embeds the extension and signs inside out. Create DMG/update artifacts only
   from that final bundle. Unregister Xcode's private intermediate bundle before

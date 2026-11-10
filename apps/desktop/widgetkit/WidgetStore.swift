@@ -52,6 +52,7 @@ struct WidgetStore: Sendable {
               catalog.cards.allSatisfy({ card in
                   !card.id.isEmpty && !card.boardID.isEmpty && card.title.count <= 300 && card.items.count <= 12
                       && (card.iconPNG?.count ?? 0) <= 64 * 1024
+                      && (card.badgePNG?.count ?? 0) <= 64 * 1024
                       && card.items.allSatisfy { WidgetProjection.httpURL($0.url.absoluteString) != nil && $0.title.count <= 2000 }
               }) else { throw WidgetDataError.invalid("Unsupported WidgetKit snapshot") }
     }

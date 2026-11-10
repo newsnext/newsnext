@@ -22,20 +22,28 @@ struct LiveCardView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
             sourceAvatar
-                .frame(width: 28, height: 28)
+                .frame(width: 32, height: 32)
                 .clipShape(Circle())
+                .overlay(alignment: .bottomTrailing) {
+                    if let data = snapshot.badgePNG, let image = NSImage(data: data) {
+                        Image(nsImage: image).resizable().interpolation(.high).scaledToFill()
+                            .frame(width: 16, height: 16)
+                            .clipShape(Circle())
+                            .shadow(color: .black.opacity(0.6), radius: 0.5, y: 0.5)
+                            .offset(x: 1, y: 1)
+                    }
+                }
                 .accessibilityHidden(true)
             Text(snapshot.title)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: 16, weight: .bold))
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         // Center the avatar over the content panel's continuous-corner tangent.
         .padding(.leading, 10)
         .padding(.trailing, 2)
-        .frame(height: 28)
     }
 
     private var panel: some View {
@@ -65,7 +73,7 @@ struct LiveCardView: View {
 
     @ViewBuilder private var sourceAvatar: some View {
         if let data = snapshot.iconPNG, let image = NSImage(data: data) {
-            Image(nsImage: image).resizable().interpolation(.high)
+            Image(nsImage: image).resizable().interpolation(.high).scaledToFill()
         } else {
             LiveCardAvatar(seed: snapshot.sourceTitle, color: snapshot.color)
         }

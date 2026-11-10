@@ -2,7 +2,7 @@ import { cp, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { expect, it, vi } from "vitest"
-import { desktopInputChange, desktopInputRoots, watchDesktopInput } from "./watched-inputs"
+import { desktopInputChange, desktopInputRoots, macOSDesktopInputRoots, watchDesktopInput } from "./watched-inputs"
 
 it.each([
   "internal/server/contracts.gen.json",
@@ -12,6 +12,7 @@ it.each([
   "tsconfig.tsbuildinfo",
   "dist/newsnext-server",
   ".build/debug/WidgetData",
+  ".swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata",
   "Tests/WidgetDataTests.swift",
   "node_modules/package/index.js",
   "internal\\contracts\\hello.gen.go",
@@ -41,6 +42,11 @@ it.each([
 })
 
 it.each([
+  ["src", "main.go"],
+  ["src", "locales/zh-Hans.json"],
+  ["go.mod", ""],
+  ["go.sum", ""],
+  ["mygo.config.ts", ""],
   ["scripts", "build/prepare.ts"],
   ["src/native", "macos/webview.mm"],
   ["widgetkit", "WidgetBridge.swift"],
@@ -50,6 +56,16 @@ it.each([
   ["src/assets/tray.svg", ""],
 ])("prepares native assets for %s/%s", (root, path) => {
   expect(desktopInputChange(root, path)).toBe("full")
+})
+
+it("watches the signed macOS shell and its build inputs without duplicate source roots", () => {
+  expect(macOSDesktopInputRoots).toEqual(expect.arrayContaining(["src", "go.mod", "go.sum", "mygo.config.ts", "package.json", "widgetkit", "../daemon"]))
+  expect(macOSDesktopInputRoots.some(root => root.startsWith("src/"))).toBe(false)
+  expect(new Set(macOSDesktopInputRoots).size).toBe(macOSDesktopInputRoots.length)
+  expect(desktopInputChange("../../packages/internal-contracts/src", "environment.ts")).toBe("full")
+  expect(desktopInputChange("../../packages/shared/src", "theme.ts")).toBe("full")
+  expect(desktopInputChange("src", "widgets_darwin.go")).toBe("full")
+  expect(desktopInputChange("widgetkit", "Tests/WidgetDataTests.swift")).toBeUndefined()
 })
 
 it.each([

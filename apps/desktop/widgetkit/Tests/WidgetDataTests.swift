@@ -38,6 +38,49 @@ final class WidgetDataTests: XCTestCase {
         XCTAssertEqual(snapshot.presentation, .list)
     }
 
+    func testResolvedSummarySourceOverridesCapturedSourceAndSnapshot() throws {
+        let summary = try json(#"{"feed":{"source":{"title":"Current Source","color":"blue","icon":"https://example.com/current.png"}},"metadata":{}}"#)
+        let read = try json(#"{"snapshot":{"result":{"feed":{"source":{"title":"Old Source","color":"green","icon":"https://example.com/old.png"}},"items":[]}}}"#)
+        let reference = try reference()
+        let card = WidgetProjection.card(reference, summary: summary, read: read)
+        XCTAssertEqual(card.sourceTitle, "Current Source")
+        XCTAssertEqual(card.title, "Current Source")
+        XCTAssertEqual(card.color, "blue")
+        XCTAssertEqual(WidgetProjection.headerImages(reference, summary: summary, faviconTemplate: "").icon, "https://example.com/current.png")
+    }
+
+    func testHeaderKeepsSourceIconAndResolvesPersonalFeedBadge() throws {
+        let summary = try json(#"{"feed":{"source":{"icon":"https://example.com/source.png"}},"metadata":{"icon":"https://example.com/feed.png"}}"#)
+        let automatic = try WidgetProjection.headerImages(reference(), summary: summary, faviconTemplate: "")
+        XCTAssertEqual(automatic.icon, "https://example.com/source.png")
+        XCTAssertEqual(automatic.badge, "https://example.com/feed.png")
+
+        for badge in ["https://example.com/personal.png", ""] {
+            let card = try json("{\"cardId\":\"card\",\"patch\":{\"metadata\":{\"badge\":\"\(badge)\"}}}")
+            let reference = WidgetCardReference(card: card, boardID: "board", boardTitle: "Board")
+            let header = WidgetProjection.headerImages(reference, summary: summary, faviconTemplate: "")
+            XCTAssertEqual(header.icon, automatic.icon)
+            XCTAssertEqual(header.badge, badge)
+        }
+        XCTAssertNil(try WidgetProjection.headerImages(reference(), summary: .null, faviconTemplate: "").badge)
+        let duplicate = try json(#"{"feed":{"source":{"icon":"https://example.com/source.png"}},"metadata":{"icon":"https://example.com/source.png"}}"#)
+        XCTAssertNil(try WidgetProjection.headerImages(reference(), summary: duplicate, faviconTemplate: "").badge)
+    }
+
+    func testMissingSourceIconUsesSharedFaviconSettingsAndCollectionArtworkStaysInBadge() throws {
+        let summary = try json(#"{"metadata":{"icon":"https://example.com/ai.png","url":"https://app.folo.is/timeline/list"}}"#)
+        let reference = try reference()
+        let header = WidgetProjection.headerImages(reference, summary: summary, faviconTemplate: "https://favicon.example/{hostname}?larger=true")
+        XCTAssertEqual(header.icon, "https://favicon.example/app.folo.is?larger=true")
+        XCTAssertEqual(header.badge, "https://example.com/ai.png")
+        let custom = WidgetProjection.headerImages(reference, summary: summary, faviconTemplate: "https://favicon.example/?origin={origin}&url={url}")
+        XCTAssertEqual(custom.icon, "https://favicon.example/?origin=https%3A%2F%2Fapp.folo.is&url=https%3A%2F%2Fapp.folo.is%2Ftimeline%2Flist")
+        XCTAssertNil(WidgetProjection.headerImages(reference, summary: summary, faviconTemplate: "").icon)
+        let card = try json(#"{"cardId":"card","patch":{"metadata":{"home":"https://personal.example/feed"}}}"#)
+        let personal = WidgetCardReference(card: card, boardID: "board", boardTitle: "Board")
+        XCTAssertEqual(WidgetProjection.headerImages(personal, summary: summary, faviconTemplate: "https://favicon.example/{hostname}").icon, "https://favicon.example/personal.example")
+    }
+
     func testTimelineInferenceRequiresEveryItemInDescendingOrder() throws {
         let summary = try json(#"{"metadata":{"title":["Timeline"]}}"#)
         func project(_ timestamps: String) throws -> LiveCardSnapshot {
@@ -101,6 +144,22 @@ final class WidgetDataTests: XCTestCase {
             try JSONEncoder().encode(catalog).write(to: store.catalogURL)
             XCTAssertThrowsError(try store.read())
         }
+    }
+
+    func testBadgeIsPersistedBoundedAndRemovable() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = WidgetStore(directory: directory, environment: "development")
+        var card = LiveCardSnapshot.sample()
+        card.badgePNG = Data([1, 2, 3])
+        XCTAssertTrue(try store.write(WidgetCatalog(version: 1, environment: "development", generatedAt: 1, cards: [card])))
+        XCTAssertEqual(try store.read().cards.first?.badgePNG, card.badgePNG)
+        card.badgePNG = Data(repeating: 0, count: 64 * 1024 + 1)
+        XCTAssertThrowsError(try store.write(WidgetCatalog(version: 1, environment: "development", generatedAt: 2, cards: [card])))
+        XCTAssertEqual(try store.read().cards.first?.badgePNG, Data([1, 2, 3]))
+        card.badgePNG = nil
+        XCTAssertTrue(try store.write(WidgetCatalog(version: 1, environment: "development", generatedAt: 3, cards: [card])))
+        XCTAssertNil(try store.read().cards.first?.badgePNG)
     }
 
     func testProductionStoreIsIsolatedAndOwnedConnectionRejectsRemoteOrigins() throws {
