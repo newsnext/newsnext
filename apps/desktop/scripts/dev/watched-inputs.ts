@@ -5,6 +5,7 @@ import { basename, dirname, join, resolve } from "node:path"
 
 export const desktopInputRoots = [
   "src/native",
+  "widgetkit",
   "src/reader",
   "scripts",
   "src/internal/protocol",
@@ -92,12 +93,12 @@ export function desktopInputChange(root: string, filename: string): "full" | "ru
     || ((root === "../daemon" || root === "../cli") && /^(?:dev|build)(?:\/|$)/.test(path))) {
     return
   }
-  if (/(?:^|\/)(?:dist|artifacts|coverage|node_modules|\.git|\.cache|\.generated|\.mygo|\.DS_Store|test|testdata)(?:\/|$)/.test(path)
+  if (/(?:^|\/)(?:Tests|\.build|dist|artifacts|coverage|node_modules|\.git|\.cache|\.generated|\.mygo|\.DS_Store|test|testdata)(?:\/|$)/.test(path)
     || /\.gen\.|\.tsbuildinfo$|_test\.go$|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:~|\.(?:sw[opx]|tmp|log|bak))$/.test(path)) {
     return
   }
 
-  return root === "scripts" || root === "src/native" || root === "src/assets/tray.svg" || root.includes("assets/brand")
+  return root === "scripts" || root === "src/native" || root === "widgetkit" || root === "src/assets/tray.svg" || root.includes("assets/brand")
     ? "full"
     : "runtime"
 }

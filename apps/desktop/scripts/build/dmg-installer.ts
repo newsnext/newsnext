@@ -1,6 +1,5 @@
 import type { MacOSConfig } from "mygo-cli"
 import { $ } from "bun"
-import { createHash } from "node:crypto"
 import { copyFile, mkdir, mkdtemp, open, rename, rm } from "node:fs/promises"
 import { basename, dirname, join } from "node:path"
 import { renderDmgArtwork } from "./dmg-artwork.ts"
@@ -54,15 +53,4 @@ export async function customizeDmg(target: string, appName: string, macos: MacOS
     if (attached) await $`hdiutil detach -force ${mount}`
     await rm(work, { recursive: true, force: true })
   }
-}
-
-export async function refreshDmgChecksum(target: string, checksums: string): Promise<void> {
-  const file = Bun.file(checksums)
-  if (!await file.exists()) return
-  const name = basename(target)
-  const lines = (await file.text()).trim().split("\n").filter(line => line && line.slice(66) !== name)
-  const hash = createHash("sha256")
-  for await (const chunk of Bun.file(target).stream()) hash.update(chunk)
-  lines.push(`${hash.digest("hex")}  ${name}`)
-  await Bun.write(checksums, `${lines.sort((left, right) => left.slice(66).localeCompare(right.slice(66))).join("\n")}\n`)
 }

@@ -11,11 +11,14 @@
     "dev": "bun scripts/dev/index.ts",
     "build": "NEWSNEXT_DESKTOP_PRODUCTION=1 bun scripts/build/index.ts",
     "preview:dmg": "bun scripts/build/dmg-artwork.ts",
+    "widgetkit:test": "swift test --package-path widgetkit --scratch-path build/widgetkit/swift-test",
+    "widgetkit:verify": "bun scripts/widgetkit/verify.ts",
     "typecheck": "bun run prepare:desktop && bun check && go vet ./...",
     "test": "go test ./...",
     "verify:build": "bun scripts/verify/index.ts",
-    "verify": "NEWSNEXT_DEV_WEB_URL= NEWSNEXT_DESKTOP_VERIFY=1 NEWSNEXT_DESKTOP_PRODUCTION=0 mygo build -skip-dmg && bun run verify:build",
-    "build:release": "bun scripts/build/release.ts"
+    "verify": "NEWSNEXT_DEV_WEB_URL= NEWSNEXT_DESKTOP_VERIFY=1 NEWSNEXT_DESKTOP_PRODUCTION=0 bun scripts/build/index.ts --skip-dmg && bun run verify:build",
+    "build:release": "bun scripts/build/release.ts",
+    "build:dev": "NEWSNEXT_DESKTOP_PACKAGED=1 NEWSNEXT_DESKTOP_PRODUCTION=0 NEWSNEXT_DEV_WEB_URL= bun scripts/build/index.ts"
   },
   "dependencies": {
     "@newsnext/application": "workspace:*",

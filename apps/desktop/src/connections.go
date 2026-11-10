@@ -61,6 +61,7 @@ func (a *desktopApp) startConnectionsSession() {
 }
 
 func (a *desktopApp) stopConnectionsSession() {
+	stopWidgets()
 	if a.connections != nil {
 		a.connections.cancel()
 		a.connections = nil
@@ -133,6 +134,7 @@ func (a *desktopApp) connectionEvents(s *nativeConnectionsSession, b *backend) {
 		appMain(func() {
 			if ctx.Err() == nil && a.connections == s {
 				s.rpc = rpc
+				connectWidgets(a.resources, rpc)
 			}
 		})
 		return errors.Join(refresh(rpc), refreshWeb(rpc), refreshSettings(rpc))
@@ -144,6 +146,13 @@ func (a *desktopApp) connectionEvents(s *nativeConnectionsSession, b *backend) {
 				return err
 			}
 			receiveSettings(snapshot)
+			fallthrough
+		case "liveCard.changed", "collection.changed", "source.catalogChanged":
+			appMain(func() {
+				if ctx.Err() == nil && a.connections == s {
+					refreshWidgets()
+				}
+			})
 			return nil
 		case "browser.changed", "browser.selectionChanged":
 			return refresh(rpc)
@@ -156,6 +165,7 @@ func (a *desktopApp) connectionEvents(s *nativeConnectionsSession, b *backend) {
 			if ctx.Err() != nil || a.connections != s {
 				return
 			}
+			stopWidgets()
 			s.browserLoaded, s.webLoaded = false, false
 			if err != nil {
 				s.browserError, s.webError = err.Error(), err.Error()

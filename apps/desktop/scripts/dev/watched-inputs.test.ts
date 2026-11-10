@@ -11,6 +11,8 @@ it.each([
   "src/runtime/source-executor.test.ts",
   "tsconfig.tsbuildinfo",
   "dist/newsnext-server",
+  ".build/debug/WidgetData",
+  "Tests/WidgetDataTests.swift",
   "node_modules/package/index.js",
   "internal\\contracts\\hello.gen.go",
   "coverage/report.json",
@@ -41,6 +43,7 @@ it.each([
 it.each([
   ["scripts", "build/prepare.ts"],
   ["src/native", "macos/webview.mm"],
+  ["widgetkit", "WidgetBridge.swift"],
   ["src/native", "macos/webview.h"],
   ["src/native", "macos"],
   ["../../packages/ui/src/assets/brand", "icon.svg"],

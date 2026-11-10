@@ -1,0 +1,128 @@
+import Foundation
+import XCTest
+@testable import WidgetData
+
+final class WidgetDataTests: XCTestCase {
+    private func json(_ text: String) throws -> WidgetJSON {
+        try JSONDecoder().decode(WidgetJSON.self, from: Data(text.utf8))
+    }
+
+    private func reference() throws -> WidgetCardReference {
+        let card = try json(#"{"cardId":"card","feedId":"source:feed","source":{"title":"Source","color":"red"},"patch":{"params":{"token":"never-export-this-parameter"}}}"#)
+        return WidgetCardReference(card: card, boardID: "board", boardTitle: "Board")
+    }
+
+    func testOrderedTitleEntitiesAndEmptySegments() throws {
+        let title = try json(#"[" One ",{"name":"Two","url":"https://example.com"}," ",{"name":"Three"}]"#)
+        XCTAssertEqual(title.feedText, "One · Two · Three")
+    }
+
+    func testUsesResolvedMetadataAndAbsolutePublicationTime() throws {
+        let summary = try json(#"{"definitionAvailable":true,"metadata":{"title":["User title"],"type":"ranking"}}"#)
+        let read = try json(#"{"snapshot":{"result":{"metadata":{"title":["Loader title"]},"items":[{"title":["First",{"name":"Entity"}],"url":"https://example.com/1","publishedAt":1200}]}}}"#)
+        let card = try WidgetProjection.card(reference(), summary: summary, read: read)
+        XCTAssertEqual(card.title, "User title")
+        XCTAssertEqual(card.presentation, .ranking)
+        XCTAssertEqual(card.color, "red")
+        XCTAssertEqual(card.items.first?.title, "First · Entity")
+        XCTAssertEqual(card.items.first?.publishedAt, 1200)
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(card), as: UTF8.self).contains("never-export-this-parameter"))
+    }
+
+    func testPersonalTitleAndPresentationOverrideAutomaticMetadata() throws {
+        let card = try json(#"{"cardId":"card","feedId":"source:feed","patch":{"metadata":{"title":["Personal title"],"type":"list"}}}"#)
+        let reference = WidgetCardReference(card: card, boardID: "board", boardTitle: "Board")
+        let summary = try json(#"{"metadata":{"title":["Automatic title"],"type":"ranking"}}"#)
+        let snapshot = WidgetProjection.card(reference, summary: summary, read: .null)
+        XCTAssertEqual(snapshot.title, "Personal title")
+        XCTAssertEqual(snapshot.presentation, .list)
+    }
+
+    func testTimelineInferenceRequiresEveryItemInDescendingOrder() throws {
+        let summary = try json(#"{"metadata":{"title":["Timeline"]}}"#)
+        func project(_ timestamps: String) throws -> LiveCardSnapshot {
+            let read = try json("{\"snapshot\":{\"result\":{\"items\":[\(timestamps)]}}}")
+            return try WidgetProjection.card(reference(), summary: summary, read: read)
+        }
+        let recent = #"{"title":["A"],"url":"https://example.com/1","publishedAt":2000}"#
+        let earlier = #"{"title":["B"],"url":"https://example.com/2","publishedAt":1000}"#
+        let missing = #"{"title":["B"],"url":"https://example.com/2"}"#
+        XCTAssertEqual(try project("\(recent),\(earlier)").presentation, .timeline)
+        XCTAssertEqual(try project("\(earlier),\(recent)").presentation, .list)
+        XCTAssertEqual(try project("\(recent),\(missing)").presentation, .list)
+        XCTAssertEqual(try project("\(recent),\(recent)").presentation, .timeline)
+    }
+
+    func testUnavailableSourceRetainsItsSavedContentAndRejectsUnsafeLinks() throws {
+        let summary = try json(#"{"definitionAvailable":false,"metadata":{}}"#)
+        let read = try json(#"{"snapshot":{"result":{"items":[{"title":["Unsafe"],"url":"javascript:alert(1)"},{"title":["Retained"],"url":"https://example.com/saved"}]}}}"#)
+        let card = try WidgetProjection.card(reference(), summary: summary, read: read)
+        XCTAssertFalse(card.sourceAvailable)
+        XCTAssertEqual(card.items.map(\.title), ["Retained"])
+        XCTAssertEqual(card.items.first?.url.absoluteString, "https://example.com/saved")
+    }
+
+    func testRelativeTimeDoesNotInventDatesAndRoundsLikeWeb() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let missing = LiveCardItem(title: "Untimed", url: URL(string: "https://example.com")!, publishedAt: nil)
+        let dated = LiveCardItem(title: "Dated", url: missing.url, publishedAt: (now.timeIntervalSince1970 - 90 * 60) * 1000)
+        XCTAssertNil(missing.relativeTime(at: now, locale: "en"))
+        XCTAssertEqual(dated.relativeTime(at: now, locale: "en"), "2h ago")
+        XCTAssertEqual(dated.relativeTime(at: now, locale: "zh-CN"), "2 小时前")
+        let invalid = LiveCardItem(title: "Invalid", url: missing.url, publishedAt: 1e100)
+        XCTAssertNil(invalid.relativeTime(at: now, locale: "en"))
+    }
+
+    func testAtomicStorePreservesContentOnFailedWriteAndSkipsUnchangedData() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = WidgetStore(directory: directory, environment: "development")
+        let sample = LiveCardSnapshot.sample(at: Date(timeIntervalSince1970: 1000))
+        let catalog = WidgetCatalog(version: 1, environment: "development", generatedAt: 1, cards: [sample])
+        XCTAssertTrue(try store.write(catalog))
+        let original = try Data(contentsOf: store.catalogURL)
+        XCTAssertFalse(try store.write(WidgetCatalog(version: 1, environment: "development", generatedAt: 2, cards: [sample])))
+        XCTAssertEqual(try Data(contentsOf: store.catalogURL), original)
+        let oversized = LiveCardSnapshot(id: "huge", boardID: "board", boardTitle: "Board", title: String(repeating: "x", count: WidgetStore.maximumBytes + 1), sourceTitle: "Source", color: "red", presentation: .list, items: [], sourceAvailable: true)
+        XCTAssertThrowsError(try store.write(WidgetCatalog(version: 1, environment: "development", generatedAt: 3, cards: [oversized])))
+        XCTAssertEqual(try Data(contentsOf: store.catalogURL), original)
+    }
+
+    func testStoreRejectsForeignEnvironmentAndDuplicateCards() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let store = WidgetStore(directory: directory, environment: "development")
+        let sample = LiveCardSnapshot.sample()
+        for catalog in [
+            WidgetCatalog(version: 1, environment: "production", generatedAt: 1, cards: [sample]),
+            WidgetCatalog(version: 1, environment: "development", generatedAt: 1, cards: [sample, sample]),
+        ] {
+            try JSONEncoder().encode(catalog).write(to: store.catalogURL)
+            XCTAssertThrowsError(try store.read())
+        }
+    }
+
+    func testProductionStoreIsIsolatedAndOwnedConnectionRejectsRemoteOrigins() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = WidgetStore(directory: directory, environment: "production")
+        XCTAssertTrue(try store.write(WidgetCatalog(version: 1, environment: "production", generatedAt: 1, cards: [])))
+        XCTAssertThrowsError(try WidgetStore(directory: directory, environment: "development").read())
+        for backend in ["https://example.com", "http://192.168.1.2:2333", "http://user:secret@localhost", "http://localhost/api", "http://localhost?token=secret"] {
+            XCTAssertThrowsError(try DaemonClient(backend: backend, token: "session"))
+        }
+        XCTAssertNoThrow(try DaemonClient(backend: "http://127.0.0.1:2333", token: "session"))
+        XCTAssertThrowsError(try DaemonClient(backend: "http://127.0.0.1:2333", token: ""))
+    }
+
+    func testLatePublisherCannotReplaceANewerCatalog() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = WidgetStore(directory: directory, environment: "development")
+        let sample = LiveCardSnapshot.sample()
+        XCTAssertTrue(try store.write(WidgetCatalog(version: 1, environment: "development", generatedAt: 20, cards: [sample])))
+        XCTAssertFalse(try store.write(WidgetCatalog(version: 1, environment: "development", generatedAt: 10, cards: [])))
+        XCTAssertEqual(try store.read().cards.map(\.id), ["sample"])
+    }
+}

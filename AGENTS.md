@@ -55,6 +55,9 @@ Read the relevant guide before changing its area:
 | `bun run verify:desktop` | Packaged runtime/lifecycle checks with isolated data, without GUI |
 | `bun run --cwd packages/sdk verify:package` | Packed SDK declarations, Node APIs and browser entries outside the workspace |
 | `bun run desktop:prepare` | Generate native/Web bindings |
+| `bun run --cwd apps/desktop build:dev` | Package the signed development App with its macOS WidgetKit extension |
+| `bun run --cwd apps/desktop widgetkit:test` | Test native WidgetKit projection and snapshot storage |
+| `bun run --cwd apps/desktop widgetkit:verify` | Verify signing and read the shared catalog under the extension sandbox |
 | `bun run sources:validate [directory]` | Validate development Sources or an explicit directory |
 | `bun run assets:generate` | Regenerate brand assets from shared originals |
 | `bun run build:desktop:release` | Prepare signed local release artifacts; no upload/publication |
@@ -265,6 +268,56 @@ Read the relevant guide before changing its area:
   tracks are opt-in: `NEWSNEXT_UI_PERFORMANCE_TRACKS=1 bun run dev:web`.
 
 ## Packaging and release
+
+### macOS LiveCard widgets
+
+- `apps/desktop/widgetkit` owns the large-only SwiftUI WidgetKit extension and
+  the host's native synchronization library. The normal NewsNext App embeds the
+  extension in `Contents/PlugIns`.
+- The shell supplies its existing owned HTTP session in memory. Synchronize on
+  connection, state/collection/LiveCard/Source changes (coalesced), and every 60
+  seconds while the shell runs. Closing windows keeps synchronization alive;
+  daemon failure, connection renewal and Quit cancel the old publisher. Never
+  launch a service, spawn a CLI, execute Feeds, or persist session credentials.
+- Read Board definitions, cached snapshots and daemon-resolved summaries only.
+  Export bounded titles, original URLs, publication times and decoded small PNGs.
+  Keep credentials, Source parameters and databases out of the App Group.
+  Preserve the last complete export on error, remove deleted cards after a
+  successful export, reject older writes, and skip unchanged writes/reloads.
+  Bound the catalog to 2 MiB, 256 cards, 12 items per card and four concurrent
+  full reads. Layout fits as many rows as the system's large size permits.
+- `build:desktop` packages production; desktop `build:dev` packages the existing
+  development configuration without Vite or service startup. Production and
+  development use distinct bundle IDs, App Groups, widget kinds and deep links.
+  Verification builds have a separate bundle ID, App Group and widget kind too.
+  On macOS these commands require Xcode and a valid Apple signing identity.
+  One available identity is selected automatically; select explicitly with
+  `NEWSNEXT_MACOS_SIGNING_IDENTITY` when several exist. Xcode manages provisioning.
+- MyGo compiles into a private intermediate; Xcode assembles the final App,
+  embeds the extension and signs inside out. Create DMG/update artifacts only
+  from that final bundle. Unregister Xcode's private intermediate bundle before
+  removing its directory. Install the delivered App into `/Applications` or
+  `~/Applications` for system-widget verification. macOS updates use signed
+  full archives in MyGo's updater format.
+  Build outputs are separate from the resources watched by a running dev shell.
+- `widgetkit:verify [APP] --sync` renders native previews headlessly, reads real
+  data from the already-running dev daemon on port 2333, then verifies shared
+  catalog access using the extension sandbox. Omit `--sync` for saved-catalog
+  readback. These diagnostics create no windows or services and do not prove
+  OS widget registration, layout or interaction. `widgetkit:test` tests native
+  projection, storage and environment boundaries. Repeat `--card=ID` to render
+  specific saved cards in `build/widgetkit/cards/ID` for visual comparisons.
+- Use macOS Edit Widgets to search LiveCards by title, Source or Board, grouped
+  by Board through `EntityStringQuery` and `IntentItemCollection`. Select by
+  stable card ID. Respect its original
+  ranking/list/timeline presentation. Deleted cards never silently switch.
+  WidgetKit owns actual reload timing; keep the last saved content after Quit.
+  Only `systemLarge` is supported. Scrolling, hover previews and details belong
+  in the main application. Item buttons run an App Intent in the extension and
+  open the original HTTP(S) URL with the default browser. Never route article clicks
+  through the containing App or use a Board deep link as the widget URL.
+
+### Desktop distribution
 
 - Use Bun 1.4.4+, Go 1.27.3+, pinned daemon moejs, mygo Go
   `v0.7.5-0.20261104112557-7d8b4144ac85`, and mygo npm tooling/runtime `0.7.4`.
