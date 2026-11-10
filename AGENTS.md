@@ -124,6 +124,13 @@ Read the relevant guide before changing its area:
   revisioned `{ revision, data, settings }`. Clients adopt cloned snapshots and
   reject older revisions; settings writes stay in the native UI. Do not create a second
   authoritative Workspace or replay writes with unknown commit outcomes.
+- Item read status belongs to the app, keyed by exact item URL across cards and
+  clients, never browser `:visited`. Opening an original or expanded preview
+  (including preview navigation) marks it read; hovering does not. Persist it in
+  the separate, lazily opened `data/newsnext.read.db`. Query mounted URLs in
+  batches and sync only read-status deltas; keep it out of Workspace, exports,
+  Feed responses and collection. Its UI subscriptions follow mounted rows and
+  never block content rendering or invalidate Feed queries.
 - The daemon owns `config.json` (shared settings, desktop preferences, Web access
   and browser selection) and `workspace.json` (revisioned application data).
   Commit their changes through the recoverable `data/.state-transaction.json`

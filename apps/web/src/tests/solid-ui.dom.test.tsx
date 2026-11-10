@@ -33,6 +33,8 @@ import { useI18n } from "@/hooks/use-i18n"
 import { displayQuery } from "@/lib/display-query"
 import { getSemanticImageScale } from "@/lib/feed/normalize-semantic-image"
 import { i18next, I18nRuntimeContext } from "@/lib/i18n"
+import { ItemReadState } from "@/lib/read-items"
+import { ItemReadStateContext } from "@/store/read-items"
 
 vi.mock("@/lib/feed/normalize-semantic-image", () => ({ getSemanticImageScale: vi.fn(async () => 1.25) }))
 const disposers: Array<() => void> = []
@@ -58,10 +60,17 @@ function mount(view: () => ReturnType<typeof Context>) {
 function Context(props: {
   children?: import("@solidjs/web").JSX.Element
 }) {
+  const readItems = new ItemReadState({
+    read: async () => [],
+    mark: async () => {},
+    reportError: console.error,
+  })
   return (
-    <I18nRuntimeContext value={{ locale: "en", preference: "en" }}>
-      {props.children}
-    </I18nRuntimeContext>
+    <ItemReadStateContext value={readItems}>
+      <I18nRuntimeContext value={{ locale: "en", preference: "en" }}>
+        {props.children}
+      </I18nRuntimeContext>
+    </ItemReadStateContext>
   )
 }
 describe("solid presentation contracts", () => {

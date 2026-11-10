@@ -21,6 +21,8 @@ var historySchema string
 
 type Database struct {
 	history, cache, lease *sql.DB
+	readItems             *sql.DB
+	readMu                sync.Mutex
 	leaseConn             *sql.Conn
 	writeMu               sync.Mutex
 	readonly              bool
@@ -154,6 +156,11 @@ func openDatabase(path string, readonly, create bool) (result *Database, err err
 	return d, nil
 }
 func (d *Database) Close() error {
+	d.readMu.Lock()
+	if d.readItems != nil {
+		d.readItems.Close()
+	}
+	d.readMu.Unlock()
 	if d.history != nil {
 		d.history.Close()
 	}

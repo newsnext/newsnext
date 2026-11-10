@@ -9,6 +9,7 @@ import { useI18n } from "@/hooks/use-i18n"
 import { RelativeTime } from "@/hooks/use-relative-time"
 import { createCardPresentation } from "@/lib/feed/card-presentation"
 import { fetchRankingHistory } from "@/lib/feed/ranking-history"
+import { useItemRead } from "@/store/read-items"
 import { shortcutSettings as storeShortcutSettings } from "@/store/settings"
 import { useLiveCardIdentity } from "./live-card-identity-context"
 import { animateNewsItemReturn } from "./news-item-animation"
@@ -27,6 +28,7 @@ interface NewsItemLinkProps {
 }
 export function NewsItemLink(props: NewsItemLinkProps): JSX.Element {
   const i18n = useI18n()
+  const itemRead = useItemRead(() => props.item.url)
   const spacePreviewAvailable = createMemo(() => storeShortcutSettings().toggleNextLayer !== "Space")
   const [pictureIndex, setPictureIndex] = createSignal(0)
   const itemLinkRef = { current: null as HTMLAnchorElement | null }
@@ -79,11 +81,13 @@ export function NewsItemLink(props: NewsItemLinkProps): JSX.Element {
     setHasOpenedPreviewDialog(true)
     itemLinkRef.current?.focus({ preventScroll: true })
     setPreviewDialogOpen(true)
+    itemRead.mark((props.previewItems?.[props.previewIndex ?? 0] ?? props.item).url)
   }
   const navigateToItem = (index: number): void => {
     // Carousel position belongs to the previous item; carryover would show the wrong picture.
     setActivePreviewIndex(index)
     setPictureIndex(0)
+    itemRead.mark((props.previewItems?.[index] ?? props.item).url)
   }
   return (
     <>
@@ -110,6 +114,15 @@ export function NewsItemLink(props: NewsItemLinkProps): JSX.Element {
           tabindex={0}
           target="_blank"
           rel="noreferrer"
+          data-read={itemRead.read() ? "true" : undefined}
+          onClick={(event) => {
+            if (!event.defaultPrevented && event.button === 0)
+              itemRead.mark(props.item.url)
+          }}
+          onAuxClick={(event) => {
+            if (!event.defaultPrevented && event.button === 1)
+              itemRead.mark(props.item.url)
+          }}
           aria-keyshortcuts={spacePreviewAvailable() ? "Space" : undefined}
           title={spacePreviewAvailable() ? `${i18n.t("newsItemPreviewTitle")} (Space)` : undefined}
           onKeyDown={(event) => {
@@ -123,7 +136,7 @@ export function NewsItemLink(props: NewsItemLinkProps): JSX.Element {
               openPreviewDialog()
           }}
           // Rows stay non-selectable so drag/click gestures win; previews re-enable selection.
-          class={cn("relative select-none visited:text-neutral-500 dark:visited:text-neutral-400 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-400", props.class)}
+          class={cn("relative select-none data-[read=true]:text-neutral-500 dark:data-[read=true]:text-neutral-400 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-400", props.class)}
         >
           {props.children}
           {/* Left-half hover trigger (300ms intent) so the pointer can reach the left-anchored preview without crossing a competing trigger. */}

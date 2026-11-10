@@ -1,0 +1,93 @@
+import { expect, it, vi } from "vitest"
+import { ItemReadState } from "./read-items"
+
+it("batches mounted URLs, shares duplicate rows and updates only matching listeners", async () => {
+  const read = vi.fn(async (_urls: string[], _signal: AbortSignal) => ["https://example.com/one"])
+  const state = new ItemReadState({ read, mark: vi.fn(), reportError: vi.fn() })
+  const one = vi.fn()
+  const duplicate = vi.fn()
+  const two = vi.fn()
+  const off = [state.observe("https://example.com/one", one), state.observe("https://example.com/one", duplicate), state.observe("https://example.com/two", two)]
+  await vi.waitFor(() => expect(one).toHaveBeenLastCalledWith(true))
+  expect(read).toHaveBeenCalledOnce()
+  expect(read.mock.calls[0]![0]).toEqual(["https://example.com/one", "https://example.com/two"])
+  expect(duplicate).toHaveBeenLastCalledWith(true)
+  expect(two).toHaveBeenCalledExactlyOnceWith(false)
+  state.receive(["https://example.com/two"])
+  expect(two).toHaveBeenLastCalledWith(true)
+  expect(one).toHaveBeenCalledTimes(2)
+  off.forEach(dispose => dispose())
+  state.refresh()
+  await Promise.resolve()
+  expect(read).toHaveBeenCalledOnce()
+  const remounted = vi.fn()
+  const dispose = state.observe("https://example.com/one", remounted)
+  expect(remounted).toHaveBeenCalledExactlyOnceWith(true)
+  await Promise.resolve()
+  expect(read).toHaveBeenCalledOnce()
+  dispose()
+})
+
+it("keeps confirmed marks through late lookups and reconnects and skips repeated marks", async () => {
+  let finishRead!: (urls: string[]) => void
+  const read = vi.fn((_urls: string[], _signal: AbortSignal) => new Promise<string[]>((resolve) => {
+    finishRead = resolve
+  }))
+  const mark = vi.fn().mockResolvedValue(undefined)
+  const state = new ItemReadState({ read, mark, reportError: vi.fn() })
+  const listener = vi.fn()
+  const off = state.observe("https://example.com/one", listener)
+  await Promise.resolve()
+  const pending = state.mark("https://example.com/one")
+  expect(state.mark("https://example.com/one")).toBe(pending)
+  expect(listener).toHaveBeenCalledExactlyOnceWith(false)
+  await pending
+  expect(listener).toHaveBeenLastCalledWith(true)
+  const remote = state.observe("https://example.com/remote", vi.fn())
+  state.refresh()
+  finishRead([])
+  await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2))
+  finishRead([])
+  await Promise.resolve()
+  expect(listener).toHaveBeenCalledTimes(2)
+  await state.mark("https://example.com/one")
+  expect(mark).toHaveBeenCalledOnce()
+  off()
+  remote()
+})
+
+it("retains unread state after a failed mark and permits an explicit retry", async () => {
+  const url = "https://example.com/failed"
+  const listener = vi.fn()
+  const mark = vi.fn().mockRejectedValueOnce(new Error("Write failed")).mockResolvedValue(undefined)
+  const state = new ItemReadState({ read: async () => [], mark, reportError: vi.fn() })
+  const off = state.observe(url, listener)
+  await expect(state.mark(url)).rejects.toThrow("Write failed")
+  expect(listener).toHaveBeenCalledExactlyOnceWith(false)
+  await state.mark(url)
+  expect(listener).toHaveBeenLastCalledWith(true)
+  expect(mark).toHaveBeenCalledTimes(2)
+  off()
+})
+
+it("bounds batches and cancels lookup work when all rows unmount", async () => {
+  const read = vi.fn(async (_urls: string[], _signal: AbortSignal): Promise<string[]> => [])
+  const errors = vi.fn()
+  const state = new ItemReadState({ read, mark: vi.fn(), reportError: errors })
+  const off = Array.from({ length: 450 }, (_, index) => state.observe(`https://example.com/${index}`, vi.fn()))
+  await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(3))
+  expect(read.mock.calls.map(([urls]) => urls.length)).toEqual([200, 200, 50])
+  off.forEach(dispose => dispose())
+
+  let signal!: AbortSignal
+  read.mockImplementationOnce((_urls, nextSignal) => {
+    signal = nextSignal
+    return new Promise((_resolve, reject) => nextSignal.addEventListener("abort", () => reject(nextSignal.reason)))
+  })
+  const cancel = state.observe("https://example.com/pending", vi.fn())
+  await Promise.resolve()
+  cancel()
+  expect(signal.aborted).toBe(true)
+  await Promise.resolve()
+  expect(errors).not.toHaveBeenCalled()
+})
