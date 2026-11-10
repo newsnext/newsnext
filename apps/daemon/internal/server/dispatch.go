@@ -259,6 +259,12 @@ func (s *Server) runAction(ctx context.Context, action localAction, input Object
 }
 func (s *Server) applicationCall(ctx context.Context, method string, input Object) (any, error) {
 	switch method {
+	case "app.info":
+		environment := "development"
+		if s.Config.Production {
+			environment = "production"
+		}
+		return Object{"deepLinkScheme": contracts.Environments[environment]["deepLinkScheme"]}, nil
 	case "app.state":
 		return s.workspace.Read(), nil
 	case "app.markItemRead":
@@ -540,7 +546,7 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 			}
 		}
 	}
-	return s.workspace.Mutate(func(state *workspaceFile) (any, error) {
+	return s.workspace.Mutate(func(state *State) (any, error) {
 		result, err := mutateData(&state.Data, name, input, s.catalog.Feeds())
 		if err != nil {
 			return nil, err

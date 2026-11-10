@@ -6,7 +6,6 @@ import (
 	"newsnext/desktop/src/locales"
 	"strconv"
 	"time"
-	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -33,35 +32,6 @@ func (s *nativeSettings) connectionsView(c *ui.Context) {
 					for _, address := range web.Addresses {
 						s.address(c, address)
 					}
-				}
-				settingsToggle(c, "webRequirePassword", "", web.RequirePassword || s.pendingPassword, web.Readonly, func(v bool) {
-					if v && !web.HasPassword {
-						s.pendingPassword = true
-					} else if s.pendingPassword && !web.RequirePassword {
-						s.pendingPassword = false
-					} else {
-						s.updateWeb(settingsObject{"requirePassword": v})
-					}
-				})
-				if web.RequirePassword || s.pendingPassword {
-					ui.Column(c).FillWidth().Padding(0, 12, 12).Gap(6).Children(func() {
-						key := "webPassword"
-						if web.HasPassword {
-							key = "webNewPassword"
-						}
-						ui.Text(c, settingsText(key)).FontSize(settingsTextSize(c, 13))
-						field := settingsField(c, "webPassword", &s.password).Password().FillWidth().Disabled(web.Readonly)
-						ui.Text(c, settingsText("webPasswordEnableDescription")).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .4)).Wrap().FillWidth()
-						key = "webSetPassword"
-						if web.HasPassword {
-							key = "webChangePassword"
-						}
-						length := utf8.RuneCountInString(s.password)
-						valid := length >= 8 && length <= 256 && !web.Readonly
-						if settingsAction(c, settingsText(key)).Disabled(!valid).Clicked() || field.Submitted() && valid {
-							s.updateWeb(settingsObject{"requirePassword": true, "password": s.password})
-						}
-					})
 				}
 			}
 			description := "webPortDescription"
@@ -158,8 +128,6 @@ func (s *nativeSettings) updateWeb(patch settingsObject) {
 			return
 		}
 		portChanged := port != result.Port
-		s.password = ""
-		s.pendingPassword = false
 		s.port = fmt.Sprint(result.Port)
 		s.portStatus = ""
 		if portChanged {

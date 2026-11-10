@@ -17,7 +17,7 @@ import { useFeedIcon } from "@/hooks/use-feed-icon"
 import { useHotkey } from "@/hooks/use-hotkeys"
 import { useI18n } from "@/hooks/use-i18n"
 import { useLiveCardSummaries } from "@/hooks/use-live-card-summaries"
-import { applyFeedMetadata, buildLiveCards } from "@/lib/feed"
+import { buildLiveCards } from "@/lib/feed"
 import { createCardPresentation } from "@/lib/feed/card-presentation"
 import { boards as storeBoards, liveCards as storeLiveCards } from "@/store/board"
 import { shortcutSettings as storeShortcutSettings } from "@/store/settings"
@@ -84,14 +84,11 @@ function SearchDialogContent(): JSX.Element {
   const boards = storeBoards
   const savedCards = storeLiveCards
   const summaries = useLiveCardSummaries(() => savedCards())
-  const resolvedLiveCards = createMemo<LiveCardViewModel[]>(() => {
-    const byCardId = new Map(summaries.data?.map(summary => [summary.cardId, summary]))
-    return buildLiveCards({
-      feeds: summaries.data?.flatMap(summary => summary.feed ? [summary.feed] : []) ?? [],
-      liveCards: savedCards(),
-      boardId: null,
-    }).map(liveCard => applyFeedMetadata(liveCard, byCardId.get(liveCard.id)?.metadata))
-  })
+  const resolvedLiveCards = createMemo<LiveCardViewModel[]>(() => buildLiveCards({
+    summaries: summaries.data,
+    liveCards: savedCards(),
+    boardId: null,
+  }))
   const searchGroups = createMemo(() => groupSearchItems(resolvedLiveCards(), boards()))
   return <>{summaries.isPending ? null : (<SearchModalContent groups={searchGroups()} />)}</>
 }

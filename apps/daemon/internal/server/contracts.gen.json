@@ -8484,7 +8484,8 @@
         "type": "object",
         "required": [
           "snapshot",
-          "checkedAt"
+          "checkedAt",
+          "request"
         ],
         "properties": {
           "definition": {
@@ -8541,6 +8542,38 @@
           },
           "checkedAt": {
             "type": "number"
+          },
+          "request": {
+            "type": "object",
+            "required": [
+              "feedId",
+              "params"
+            ],
+            "properties": {
+              "feedId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "params": {
+                "type": "object",
+                "patternProperties": {
+                  "^.*$": {}
+                }
+              },
+              "initialMetadata": {
+                "type": "object",
+                "patternProperties": {
+                  "^.*$": {}
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "metadata": {
+            "type": "object",
+            "patternProperties": {
+              "^.*$": {}
+            }
           }
         },
         "additionalProperties": false
@@ -8567,7 +8600,8 @@
         "type": "object",
         "required": [
           "snapshot",
-          "checkedAt"
+          "checkedAt",
+          "request"
         ],
         "properties": {
           "definition": {
@@ -8624,6 +8658,38 @@
           },
           "checkedAt": {
             "type": "number"
+          },
+          "request": {
+            "type": "object",
+            "required": [
+              "feedId",
+              "params"
+            ],
+            "properties": {
+              "feedId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "params": {
+                "type": "object",
+                "patternProperties": {
+                  "^.*$": {}
+                }
+              },
+              "initialMetadata": {
+                "type": "object",
+                "patternProperties": {
+                  "^.*$": {}
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "metadata": {
+            "type": "object",
+            "patternProperties": {
+              "^.*$": {}
+            }
           }
         },
         "additionalProperties": false

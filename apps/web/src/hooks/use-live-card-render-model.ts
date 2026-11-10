@@ -1,4 +1,5 @@
 import type { LiveCardViewModel, NewsItem } from "@/types/feed"
+import { resolveLiveCardMetadata } from "@newsnext/application/feed/live-cards"
 import { createMemo } from "solid-js"
 import { applyFeedDescriptor, applyFeedMetadata } from "@/lib/feed"
 import { useFeedQuery } from "./use-feed-query"
@@ -16,21 +17,22 @@ export function useLiveCardRenderModel(options: UseLiveCardRenderModelOptions) {
     get feed() {
       return options.feed
     },
-    get feedId() {
-      return options.feed.feedId
-    },
     get cardId() {
       return options.cardId
     },
-    get params() {
-      return options.feed.paramsValue
-    },
   })
-  const feedDescriptor = createMemo(() => query.definition ?? query.result?.feed)
-  const resolvedFeed = createMemo(() => feedDescriptor() ? applyFeedDescriptor(options.feed, feedDescriptor()!, query.result?.feed.metadata) : options.feed)
-  // Search already has a resolved summary; retain it until full content arrives.
-  const retainedMetadata = createMemo(() => !query.result && options.feed.version > 0 && feedDescriptor()?.version === options.feed.version ? options.feed.feedMetadata : undefined)
-  const displayFeed = createMemo(() => applyFeedMetadata(resolvedFeed(), query.result?.metadata ?? retainedMetadata()))
+  const displayFeed = createMemo(() => {
+    const feed = options.feed
+    const result = query.result
+    const descriptor = query.definition ?? result?.feed
+    if (!descriptor)
+      return feed
+    if (options.cardId || !result)
+      return applyFeedDescriptor(feed, descriptor, query.metadata)
+    // Draft Feed loads carry their automatic metadata in the Feed result.
+    const { feedMetadata } = resolveLiveCardMetadata({ defaults: result.feed.metadata, initialMetadata: feed.initialMetadata })
+    return applyFeedMetadata(applyFeedDescriptor(feed, descriptor, feedMetadata), result.metadata)
+  })
   const isDefinitionMissing = createMemo(() => query.isDefinitionMissing)
   const hasPreviousData = createMemo(() => query.result !== undefined)
   const isBrowserUnavailable = createMemo(() => !isDefinitionMissing() && ["BROWSER_DISCONNECTED", "BROWSER_NOT_SELECTED", "BROWSER_CHANGED"].includes(query.errorCode ?? ""))

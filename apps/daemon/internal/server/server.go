@@ -87,9 +87,9 @@ func (s *Server) start() error {
 		return err
 	}
 	s.logs.write("info", "newsnext::startup", fmt.Sprintf("database=%.2fms", float64(time.Since(started).Microseconds())/1000))
-	s.workspace, err = openWorkspace(s.Config.Root, s.Config.Readonly, func(state State) {
-		s.events.publish(Event{Name: "state", Payload: state})
-		if s.collection != nil {
+	s.workspace, err = openWorkspace(s.Config.Root, s.Config.Readonly, func(event Event) {
+		s.events.publish(event)
+		if event.Name == "state" && s.collection != nil {
 			s.collection.wake()
 		}
 	})
@@ -124,10 +124,7 @@ func (s *Server) start() error {
 		return err
 	}
 	httpStarted := time.Now()
-	s.web, err = newWebServer(s)
-	if err != nil {
-		return err
-	}
+	s.web = newWebServer(s)
 	if err := s.web.start(); err != nil {
 		return err
 	}

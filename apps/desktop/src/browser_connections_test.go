@@ -105,7 +105,7 @@ func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t 
 		{ID: "one", Browser: "chrome", Connected: true},
 		{ID: "two", Browser: "edge", Connected: true},
 	}}
-	web := webAccessSettings{Enabled: true, Port: 7332, LAN: true, RequirePassword: true, LocalAddress: "http://127.0.0.1:7332"}
+	web := webAccessSettings{Enabled: true, Port: 7332, LAN: true, LocalAddress: "http://127.0.0.1:7332"}
 	events := make(chan string, 16)
 	selected := make(chan string, 4)
 	release := make(chan struct{}, 4)
@@ -138,10 +138,9 @@ func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t 
 		var input struct {
 			Method string `json:"method"`
 			Params struct {
-				ID              string `json:"browserId"`
-				Enabled         bool   `json:"enabled"`
-				LAN             bool   `json:"lanAccess"`
-				RequirePassword bool   `json:"requirePassword"`
+				ID      string `json:"browserId"`
+				Enabled bool   `json:"enabled"`
+				LAN     bool   `json:"lanAccess"`
 			} `json:"params"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
@@ -165,9 +164,6 @@ func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t 
 			mu.Unlock()
 		case "app.updateWebAccess":
 			webWrites.Add(1)
-			if !input.Params.RequirePassword {
-				t.Error("Web access mutation changed password protection")
-			}
 			select {
 			case <-releaseWeb:
 			case <-r.Context().Done():
@@ -329,11 +325,11 @@ func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t 
 	appMain(func() { a.webAccessMenuItem().Submenu[0].Click(nil, nil) })
 	releaseWeb <- struct{}{}
 	waitBrowser(t, a, func(s *nativeConnectionsSession) bool {
-		return s.webLoaded && !s.webBusy && s.web.Enabled && s.web.LAN && s.web.RequirePassword
+		return s.webLoaded && !s.webBusy && s.web.Enabled && s.web.LAN
 	})
 	appMain(func() { a.webAccessMenuItem().Submenu[2].Click(nil, nil) })
 	releaseWeb <- struct{}{}
 	waitBrowser(t, a, func(s *nativeConnectionsSession) bool {
-		return s.webLoaded && !s.webBusy && s.web.Enabled && !s.web.LAN && s.web.RequirePassword && !a.webAccessMenuItem().Submenu[1].Disabled
+		return s.webLoaded && !s.webBusy && s.web.Enabled && !s.web.LAN && !a.webAccessMenuItem().Submenu[1].Disabled
 	})
 }

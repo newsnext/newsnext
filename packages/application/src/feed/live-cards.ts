@@ -1,6 +1,5 @@
-import type { FeedLoadResponse, FeedLoadResult, FeedMetadata, LiveCard, LiveCardMetadata, LiveCardPatch, LiveCardReadResult, LiveCardSummary } from "@newsnext/sdk/models"
+import type { FeedMetadata, LiveCardMetadata, LiveCardPatch } from "@newsnext/sdk/models"
 import { FEED_METADATA_KEYS } from "@newsnext/sdk/models"
-import { resolveFeedMetadata } from "@newsnext/source-engine/feed/metadata"
 import { mergeFeedParamValues } from "./params"
 
 export function mergeLiveCardPatch(current: LiveCardPatch | undefined, patch: LiveCardPatch): LiveCardPatch {
@@ -30,22 +29,4 @@ export function resolveLiveCardMetadata({ defaults, initialMetadata, loaderMetad
       type: overrides?.type ?? feedMetadata.type,
     },
   }
-}
-
-/** Metadata-only snapshot shape used across the database Worker boundary. */
-export type LiveCardSnapshotMetadata = Pick<FeedLoadResponse, "params" | "loadedAt"> & { result: Pick<FeedLoadResult, "feed" | "metadata"> }
-
-export function createLiveCardSummary(
-  card: Pick<LiveCard, "cardId" | "initialMetadata" | "patch">,
-  { definition, snapshot, checkedAt }: Omit<LiveCardReadResult, "snapshot"> & { snapshot: LiveCardSnapshotMetadata | null },
-): LiveCardSummary {
-  const feed = definition ?? snapshot?.result.feed ?? null
-  const summary = { cardId: card.cardId, definitionAvailable: definition != null, feed, checkedAt, loadedAt: snapshot?.loadedAt ?? null }
-  if (!feed) return summary
-  const { feedMetadata } = resolveLiveCardMetadata({
-    defaults: snapshot?.result.feed.metadata ?? resolveFeedMetadata(feed, card.patch.params),
-    initialMetadata: card.initialMetadata,
-    loaderMetadata: snapshot?.result.metadata,
-  })
-  return { ...summary, metadata: feedMetadata }
 }

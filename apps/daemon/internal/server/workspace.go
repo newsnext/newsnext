@@ -5,27 +5,30 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
 )
+
+const maxStateRevision = 9007199254740991
 
 type Workspace struct {
 	mu       sync.RWMutex
 	state    workspaceFile
 	path     string
 	readonly bool
-	changed  func(State)
+	changed  func(Event)
 	pending  bool
 }
 
-func openWorkspace(root string, readonly bool, changed func(State)) (*Workspace, error) {
+func openWorkspace(root string, readonly bool, changed func(Event)) (*Workspace, error) {
 	w := &Workspace{path: filepath.Join(root, "workspace.json"), readonly: readonly, changed: changed}
 	created, err := w.load()
 	if err != nil {
 		return nil, err
 	}
-	if w.state.Revision > 9007199254740991 {
+	if w.state.Revision > maxStateRevision {
 		return nil, fail("WORKSPACE_INVALID_DATA", "Invalid Workspace revision")
 	}
 	settings, err := validatedSettings(w.state.Data, w.state.Settings)
@@ -44,9 +47,9 @@ func openWorkspace(root string, readonly bool, changed func(State)) (*Workspace,
 	}
 	if !readonly {
 		if created {
-			err = w.persist(w.state)
-		} else if w.pending {
-			err = w.checkpoint(w.state)
+			err = w.persistPair(w.state)
+		} else {
+			err = w.flushPending()
 		}
 		if err != nil {
 			return nil, err
@@ -89,39 +92,100 @@ func writePrivateBytes(path string, b []byte) error {
 	return os.Rename(temporary, path)
 }
 func (w *Workspace) Read() State { w.mu.RLock(); defer w.mu.RUnlock(); return clone(w.state.State) }
-func (w *Workspace) Mutate(operation func(*workspaceFile) (any, error)) (any, error) {
+func (w *Workspace) readSettings() settingsState {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	return clone(w.state.settingsState())
+}
+
+func (w *Workspace) Mutate(operation func(*State) (any, error)) (any, error) {
 	w.mu.Lock()
+	defer w.mu.Unlock()
 	if w.readonly {
-		w.mu.Unlock()
 		return nil, fail("READ_ONLY", "Workspace is read-only")
 	}
-	next := clone(w.state)
-	result, err := operation(&next)
-	if err == nil {
-		err = validateData(next.Data)
+	if w.state.Revision == maxStateRevision {
+		return nil, errors.New("Workspace revision exhausted")
 	}
-	if err == nil {
-		next.Revision++
-		if next.Revision > 9007199254740991 {
-			err = errors.New("Workspace revision exhausted")
-		} else {
-			err = w.persist(next)
+	next := w.state
+	next.State = clone(w.state.State)
+	result, err := operation(&next.State)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateData(next.Data); err != nil {
+		return nil, err
+	}
+	next.Revision++
+	if reflect.DeepEqual(w.state.Settings, next.Settings) {
+		if err := w.flushPending(); err != nil {
+			return nil, err
 		}
+		err = writePrivate(w.path, next.workspaceRecord())
+	} else {
+		err = w.persistPair(next)
 	}
 	if err != nil {
-		w.mu.Unlock()
 		return nil, err
 	}
 	w.state = next
-	snapshot := clone(next.State)
-	w.mu.Unlock()
 	if w.changed != nil {
-		w.changed(snapshot)
+		w.changed(Event{Name: "state", Payload: clone(next.State)})
 	}
 	return clone(result), nil
 }
+
+// The callback may edit the configuration copy and use Data to validate Board references.
+func (w *Workspace) updateConfig(operation func(*persistedConfig, ApplicationData) error) (settingsState, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.readonly {
+		return settingsState{}, fail("READ_ONLY", "Workspace is read-only")
+	}
+	current := w.state.configFile()
+	next := clone(current)
+	if err := operation(&next, w.state.Data); err != nil {
+		return settingsState{}, err
+	}
+	if reflect.DeepEqual(current, next) {
+		return clone(w.state.settingsState()), nil
+	}
+	if err := validateWebConfig(next.Web); err != nil {
+		return settingsState{}, err
+	}
+	settingsChanged := !reflect.DeepEqual(current.Settings, next.Settings)
+	if settingsChanged {
+		if current.Revision == maxStateRevision {
+			return settingsState{}, errors.New("Workspace revision exhausted")
+		}
+		next.Revision++
+	}
+	if err := w.flushPending(); err != nil {
+		return settingsState{}, err
+	}
+	if err := writePrivate(w.configPath(), next); err != nil {
+		return settingsState{}, err
+	}
+	w.state.Revision, w.state.Settings = next.Revision, next.Settings
+	w.state.Web, w.state.Browser = next.Web, next.Browser
+	snapshot := clone(w.state.settingsState())
+	if settingsChanged && w.changed != nil {
+		w.changed(Event{Name: "settings.changed", Payload: snapshot})
+	}
+	return snapshot, nil
+}
+func newApplicationData(name string) ApplicationData {
+	boardID := id()
+	board := Board{Name: name, Color: "red", CreatedAt: now(), Layer: "now"}
+	board.Now.LiveCards, board.Next.LiveWidgets = []string{}, []string{}
+	return ApplicationData{
+		Version: applicationDataVersion, BoardOrder: []string{boardID},
+		Boards: map[string]Board{boardID: board}, LiveCards: map[string]Card{}, LiveWidgets: map[string]Widget{},
+	}
+}
+
 func validateData(data ApplicationData) error {
-	if data.Version != 14 || len(data.BoardOrder) == 0 || data.Boards == nil || data.LiveCards == nil || data.LiveWidgets == nil {
+	if data.Version != applicationDataVersion || len(data.BoardOrder) == 0 || data.Boards == nil || data.LiveCards == nil || data.LiveWidgets == nil {
 		return fail("WORKSPACE_INVALID_DATA", "Invalid Application data format")
 	}
 	boards, cards, widgets := map[string]bool{}, map[string]bool{}, map[string]bool{}

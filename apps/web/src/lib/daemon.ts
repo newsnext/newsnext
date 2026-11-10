@@ -1,9 +1,12 @@
-import type { ClientEvent, ClientRequest } from "@newsnext/application/transport"
-import { isWebServerChange } from "@newsnext/application/web-settings"
 import { isDesktop } from "./desktop/index"
 
+interface DaemonEvent {
+  name: string
+  payload: unknown
+}
+
 export const daemonEvents = new EventTarget()
-let token = ""
+let desktopSessionToken = ""
 let backend = ""
 let deepLinkScheme: "newsnext" | "newsnext-dev" | undefined
 export function setDaemonDeepLinkScheme(value: unknown): void {
@@ -25,14 +28,11 @@ export function normalizeBackend(value: string): string {
 }
 export function setDaemonBackend(value: string): void {
   backend = value ? normalizeBackend(value) : ""
-  token = ""
+  desktopSessionToken = ""
   deepLinkScheme = undefined
 }
 export function getDaemonBackend(): string {
   return backend || location.origin
-}
-export function daemonSessionKey(): string {
-  return `newsnext-session:${getDaemonBackend()}`
 }
 export function selectDaemonBackend(): void {
   const url = new URL("/", location.origin)
@@ -40,34 +40,27 @@ export function selectDaemonBackend(): void {
   location.assign(url.href)
 }
 let eventsConnected = false
-export function setDaemonToken(value: string): void {
-  token = value
+export function setDesktopSessionToken(value: string): void {
+  desktopSessionToken = value
 }
 export async function daemonFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers)
-  if (token)
-    headers.set("Authorization", `Bearer ${token}`)
+  if (desktopSessionToken)
+    headers.set("Authorization", `Bearer ${desktopSessionToken}`)
   else
     headers.delete("Authorization")
   headers.set("X-NewsNext-Client", "web")
   return fetch(backend ? new URL(path, backend).href : path, { ...init, headers, credentials: "omit" })
 }
 export async function daemonCall<T = unknown>(method: string, params: unknown = {}, signal?: AbortSignal): Promise<T> {
-  return daemonRequest<T>({ type: "call", method, params }, signal)
+  return daemonRequest<T>("/api/rpc", { method, params }, signal)
 }
 export async function daemonInsight(input: Record<string, unknown>, signal?: AbortSignal): Promise<unknown[]> {
-  return daemonRequest<unknown[]>({ type: "insight", input }, signal)
+  return daemonRequest<unknown[]>("/api/insight", input, signal)
 }
-async function daemonRequest<T>(input: ClientRequest, signal?: AbortSignal): Promise<T> {
+async function daemonRequest<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
   signal?.throwIfAborted()
-  const path = input.type === "call" ? "/api/rpc" : "/api/insight"
-  const body = input.type === "call" ? { method: input.method, params: input.params } : input.input
   const response = await daemonFetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal })
-  if (response.status === 401) {
-    sessionStorage.removeItem(daemonSessionKey())
-    window.location.reload()
-    throw new Error("Sign in to NewsNext")
-  }
   const frame = await response.json() as {
     result: T
     error?: {
@@ -80,19 +73,22 @@ async function daemonRequest<T>(input: ClientRequest, signal?: AbortSignal): Pro
     throw Object.assign(new Error(frame.error?.message ?? `HTTP ${response.status}`), { code: frame.error?.code, loginUrl: frame.error?.loginUrl })
   return frame.result
 }
-function dispatchDaemonEvent(event: ClientEvent): void {
-  if (isWebServerChange(event)) {
-    if (isDesktop()) {
+function dispatchDaemonEvent(event: DaemonEvent): void {
+  if (event.name === "daemon.webServerChanged") {
+    const port = (event.payload as { port?: unknown } | null)?.port
+    if (typeof port !== "number" || !Number.isInteger(port) || port < 1 || port > 65535)
+      return
+    if (isDesktop() || (import.meta.env.DEV && !backend)) {
       location.reload()
     } else {
       const next = new URL(getDaemonBackend())
       const servedByBackend = next.origin === location.origin
-      next.port = String(event.payload.port)
+      next.port = String(port)
       if (!servedByBackend || localStorage.getItem(BACKEND_STORAGE_KEY))
         localStorage.setItem(BACKEND_STORAGE_KEY, next.origin)
       if (servedByBackend) {
         const page = new URL(location.href)
-        page.port = String(event.payload.port)
+        page.port = String(port)
         location.replace(page.href)
       } else {
         location.reload()
@@ -129,11 +125,7 @@ export function connectDaemonEvents(): void {
             buffer = buffer.slice(boundary + 2)
             if (!message.startsWith("data: "))
               continue
-            const event = JSON.parse(message.slice(6)) as {
-              name: string
-              payload: unknown
-            }
-            dispatchDaemonEvent(event)
+            dispatchDaemonEvent(JSON.parse(message.slice(6)) as DaemonEvent)
           }
         }
       } catch (error) {

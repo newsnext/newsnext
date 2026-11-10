@@ -63,7 +63,7 @@ export function AppProvider(props: ParentProps<AppProviderProps>) {
         state: LiveCardReadResult
       }>).detail
       const card = storeApplicationData().liveCards[cardUpdate.cardId]
-      if (!card || (cardUpdate.state.snapshot && !matchesLiveCardResult(card, cardUpdate.state.snapshot)))
+      if (!card || !matchesLiveCardResult(card, cardUpdate.state))
         return
       const current = setLiveCardResult(currentQueryClient, cardUpdate.cardId, cardUpdate.state)
       updateLiveCardSummary(currentQueryClient, { ...card, cardId: cardUpdate.cardId }, current)

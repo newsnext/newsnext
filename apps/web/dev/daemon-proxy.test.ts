@@ -27,7 +27,7 @@ it.each([
   [backend, "localhost:3012", "192.168.1.20"],
   [backend, "192.168.1.10:3012", undefined],
 ])("rejects disabled LAN access and remote requests with loopback Hosts", (settings, host, remoteAddress) => {
-  expect(() => developmentProxyHeaders(settings, { host, remoteAddress, path: "/api/auth" })).toThrow()
+  expect(() => developmentProxyHeaders(settings, { host, remoteAddress, path: "/api/rpc" })).toThrow()
 })
 
 it("rejects foreign API origins while allowing sandboxed Insight resources", () => {
@@ -42,7 +42,7 @@ function harness() {
   const request = {
     headers: { host: "192.168.1.10:3012", origin: "http://192.168.1.10:3012" },
     socket: { remoteAddress: "192.168.1.20" },
-    url: "/api/auth",
+    url: "/api/rpc",
   }
   const response = { writeHead: vi.fn(), end: vi.fn() }
   return { options, request, response }

@@ -372,18 +372,6 @@ export interface Messages {
    */
   lanAccess(): string;
   /**
-   * `Require a password for LAN access`
-   */
-  webRequirePassword(): string;
-  /**
-   * `Password`
-   */
-  webPassword(): string;
-  /**
-   * `Set a password to protect LAN access. Use 8–256 characters. Localhost access needs no password.`
-   */
-  webPasswordEnableDescription(): string;
-  /**
    * `Port`
    */
   webPort(): string;
@@ -571,18 +559,6 @@ export interface Messages {
    * `Data`
    */
   data(): string;
-  /**
-   * `New password`
-   */
-  webNewPassword(): string;
-  /**
-   * `Set password`
-   */
-  webSetPassword(): string;
-  /**
-   * `Change password`
-   */
-  webChangePassword(): string;
   /**
    * `The listening address is managed by an environment variable.`
    */
@@ -774,9 +750,6 @@ const catalog = createCatalog<Messages>({
     "webAccessError": ["message"],
     "webAccessEnabled": [],
     "lanAccess": [],
-    "webRequirePassword": [],
-    "webPassword": [],
-    "webPasswordEnableDescription": [],
     "webPort": [],
     "webApplyPort": [],
     "browsers": [],
@@ -824,9 +797,6 @@ const catalog = createCatalog<Messages>({
     "appearance": [],
     "sources": [],
     "data": [],
-    "webNewPassword": [],
-    "webSetPassword": [],
-    "webChangePassword": [],
     "lanAccessManaged": [],
     "webPortManaged": [],
     "webPortDescription": [],
@@ -944,9 +914,6 @@ const catalog = createCatalog<Messages>({
       "webAccessError": "Web access error: {message}",
       "webAccessEnabled": "Enable Web access",
       "lanAccess": "Allow local network access",
-      "webRequirePassword": "Require a password for LAN access",
-      "webPassword": "Password",
-      "webPasswordEnableDescription": "Set a password to protect LAN access. Use 8–256 characters. Localhost access needs no password.",
       "webPort": "Port",
       "webApplyPort": "Apply port",
       "browsers": "Browsers",
@@ -994,9 +961,6 @@ const catalog = createCatalog<Messages>({
       "appearance": "Appearance",
       "sources": "Sources",
       "data": "Data",
-      "webNewPassword": "New password",
-      "webSetPassword": "Set password",
-      "webChangePassword": "Change password",
       "lanAccessManaged": "The listening address is managed by an environment variable.",
       "webPortManaged": "The port is managed by an environment variable.",
       "webPortDescription": "Use 1–65535. Web pages will reconnect at the new address.",
@@ -1113,9 +1077,6 @@ const catalog = createCatalog<Messages>({
       "webAccessError": "Web 访问错误：{message}",
       "webAccessEnabled": "启用 Web 访问",
       "lanAccess": "允许局域网访问",
-      "webRequirePassword": "局域网访问需要密码",
-      "webPassword": "访问密码",
-      "webPasswordEnableDescription": "设置密码后保护局域网访问，使用 8–256 个字符；本机访问免密码。",
       "webPort": "端口",
       "webApplyPort": "应用端口",
       "browsers": "浏览器",
@@ -1163,9 +1124,6 @@ const catalog = createCatalog<Messages>({
       "appearance": "外观",
       "sources": "数据源",
       "data": "数据",
-      "webNewPassword": "新密码",
-      "webSetPassword": "设置密码",
-      "webChangePassword": "修改密码",
       "lanAccessManaged": "监听地址由环境变量管理。",
       "webPortManaged": "端口由环境变量管理。",
       "webPortDescription": "范围 1–65535，修改后 Web 页面会切换到新地址。",
@@ -1282,9 +1240,6 @@ const catalog = createCatalog<Messages>({
       "webAccessError": "Web 存取錯誤：{message}",
       "webAccessEnabled": "啟用 Web 存取",
       "lanAccess": "允許區域網路存取",
-      "webRequirePassword": "區域網路存取需要密碼",
-      "webPassword": "存取密碼",
-      "webPasswordEnableDescription": "設定密碼後保護區域網路存取，使用 8–256 個字元；本機存取免密碼。",
       "webPort": "連接埠",
       "webApplyPort": "套用連接埠",
       "browsers": "瀏覽器",
@@ -1332,9 +1287,6 @@ const catalog = createCatalog<Messages>({
       "appearance": "外觀",
       "sources": "資料來源",
       "data": "資料",
-      "webNewPassword": "新密碼",
-      "webSetPassword": "設定密碼",
-      "webChangePassword": "修改密碼",
       "lanAccessManaged": "監聽位址由環境變數管理。",
       "webPortManaged": "連接埠由環境變數管理。",
       "webPortDescription": "範圍 1–65535，修改後 Web 頁面會切換到新位址。",

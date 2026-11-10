@@ -28,7 +28,7 @@ func transferInput(slices ...string) Object {
 }
 func TestPortableDataRoundTripAndAtomicFailure(t *testing.T) {
 	source := transferServer(t)
-	if _, err := source.workspace.Mutate(func(state *workspaceFile) (any, error) {
+	if _, err := source.workspace.Mutate(func(state *State) (any, error) {
 		boardID := state.Data.BoardOrder[0]
 		board := state.Data.Boards[boardID]
 		board.Now.LiveCards = []string{"card"}

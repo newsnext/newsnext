@@ -26,14 +26,13 @@ function readFeedSnapshotQuery(value: unknown, feedId: string): FeedSnapshotQuer
 }
 export function findFeedSnapshot(queryClient: QueryClient, feedId: string, params: Record<string, unknown> | undefined): FeedSnapshotQuery | undefined {
   const queries = queryClient.getQueryCache()
-    .findAll({ queryKey: FEED_QUERY_KEY })
+    .findAll({ queryKey: [...FEED_QUERY_KEY, feedId] })
     .filter(query => query.state.data !== undefined)
   for (const query of queries) {
     const snapshot = readFeedSnapshotQuery(query.state.data, feedId)
     if (!snapshot)
       continue
     const target = createFeedQueryTarget(feedId, snapshot.data.feed, params)
-    // Compare hashes, not keys: normalized targets with equal semantics can serialize to different key arrays.
     if (query.queryHash === getFeedQueryHash(target)) {
       return snapshot
     }

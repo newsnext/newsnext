@@ -1,25 +1,28 @@
-import type { FeedMetadata, LiveCard, LiveCardPatch } from "@newsnext/sdk/models"
+import type { FeedMetadata, LiveCard, LiveCardPatch, LiveCardSummary } from "@newsnext/sdk/models"
 import type { FeedDescriptor, LiveCardViewModel } from "@/types/feed"
 import { resolveLiveCardMetadata } from "@newsnext/application/feed/live-cards"
 import { LIVE_CARD_METADATA_KEYS } from "@newsnext/sdk/models"
-import { resolveFeedMetadata } from "@newsnext/source-engine/feed/metadata"
 import { pick } from "es-toolkit"
 
 export { mergeLiveCardPatch } from "@newsnext/application/feed/live-cards"
 export type { LiveCard, LiveCardMetadata, LiveCardPatch } from "@newsnext/sdk/models"
 export function applyLiveCardPatch(liveCard: Omit<LiveCardViewModel, "metadata" | "feedMetadata"> & {
   metadata: FeedMetadata
-}, patch: LiveCardPatch): LiveCardViewModel {
+}, patch: LiveCardPatch, resolvedMetadata?: FeedMetadata): LiveCardViewModel {
   const metadata = pick(patch.metadata ?? {}, LIVE_CARD_METADATA_KEYS)
   return {
     ...liveCard,
-    ...resolveLiveCardMetadata({ defaults: resolveFeedMetadata(liveCard, patch.params), initialMetadata: liveCard.initialMetadata, overrides: metadata }),
+    ...resolveLiveCardMetadata({
+      defaults: resolvedMetadata ?? liveCard.metadata,
+      initialMetadata: resolvedMetadata === undefined ? liveCard.initialMetadata : undefined,
+      overrides: metadata,
+    }),
     metadataValue: metadata,
     paramsValue: patch.params,
   }
 }
-/** Rebase onto a definition or its already resolved snapshot, preserving user overrides. */
-export function applyFeedDescriptor(liveCard: LiveCardViewModel, descriptor: FeedDescriptor, resolvedMetadata = resolveFeedMetadata(descriptor, liveCard.paramsValue)): LiveCardViewModel {
+/** Rebase the descriptor while keeping the resolved presentation and user overrides. */
+export function applyFeedDescriptor(liveCard: LiveCardViewModel, descriptor: FeedDescriptor, resolvedMetadata = liveCard.feedMetadata): LiveCardViewModel {
   return {
     ...descriptor,
     id: liveCard.id,
@@ -29,10 +32,10 @@ export function applyFeedDescriptor(liveCard: LiveCardViewModel, descriptor: Fee
     initialMetadata: liveCard.initialMetadata,
     metadataValue: liveCard.metadataValue,
     paramsValue: liveCard.paramsValue,
-    ...resolveLiveCardMetadata({ defaults: resolvedMetadata, initialMetadata: liveCard.initialMetadata, overrides: liveCard.metadataValue }),
+    ...resolveLiveCardMetadata({ defaults: resolvedMetadata, overrides: liveCard.metadataValue }),
   }
 }
-export function createLiveCard(feed: FeedDescriptor, card: LiveCard, boardId: string | null = null): LiveCardViewModel {
+export function createLiveCard(feed: FeedDescriptor, card: LiveCard, boardId: string | null = null, resolvedMetadata?: FeedMetadata): LiveCardViewModel {
   return applyLiveCardPatch({
     ...feed,
     id: card.cardId,
@@ -40,7 +43,7 @@ export function createLiveCard(feed: FeedDescriptor, card: LiveCard, boardId: st
     boardId,
     createdAt: card.createdAt,
     initialMetadata: card.initialMetadata,
-  }, card.patch)
+  }, card.patch, resolvedMetadata)
 }
 export function createFeedPlaceholder(feedId: string, source: FeedDescriptor["source"]): FeedDescriptor {
   return {
@@ -52,7 +55,7 @@ export function createFeedPlaceholder(feedId: string, source: FeedDescriptor["so
   }
 }
 export function buildLiveCards(options: {
-  feeds: FeedDescriptor[]
+  summaries?: readonly LiveCardSummary[]
   liveCards: LiveCard[]
   boardId: string | null
   boardCardIds?: readonly string[]
@@ -67,16 +70,18 @@ export function buildLiveCards(options: {
     currentLiveCards.push(card)
     liveCardGroups.set(card.feedId, currentLiveCards)
   })
-  const descriptorsById = new Map(options.feeds.map(feed => [feed.id, feed]))
+  const summariesByCardId = new Map(options.summaries?.map(summary => [summary.cardId, summary]))
   const ordered = [...liveCardGroups.entries()].sort(([a], [b]) => a.localeCompare(b))
   return ordered.flatMap(([feedId, cards]) => {
     // Missing definition: keep the card with a generic placeholder so it
     // explains itself instead of disappearing. Appearance snapshots upgrade
     // this placeholder once the load result arrives.
-    const feed = descriptorsById.get(feedId)
     return cards
       .sort((a, b) => a.createdAt - b.createdAt)
-      .map(card => createLiveCard(feed ?? createFeedPlaceholder(feedId, card.source), card, options.boardId))
+      .map((card) => {
+        const summary = summariesByCardId.get(card.cardId)
+        return createLiveCard(summary?.feed ?? createFeedPlaceholder(feedId, card.source), card, options.boardId, summary?.metadata)
+      })
   })
 }
 export function applyFeedMetadata(liveCard: LiveCardViewModel, metadata: FeedMetadata | undefined): LiveCardViewModel {

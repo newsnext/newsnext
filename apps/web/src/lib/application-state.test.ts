@@ -49,3 +49,19 @@ it("keeps equal snapshots stable and notifies subscribers only for changed state
   store.receive(state(2))
   expect(changed).toHaveBeenCalledOnce()
 })
+
+it("applies contiguous settings updates without replacing Board data", () => {
+  const store = new ApplicationStateStore({ read: async () => state() })
+  const settings = state().settings
+  settings.appearance.themeMode = "dark"
+  expect(store.receiveSettings({ revision: 0, settings })).toBe(false)
+  store.receive(state(2))
+  const data = store.snapshot.data
+  expect(store.receiveSettings({ revision: 3, settings })).toBe(true)
+  expect(store.snapshot.data).toBe(data)
+  expect(store.snapshot.settings.appearance.themeMode).toBe("dark")
+  expect(store.receiveSettings({ revision: 2, settings: state().settings })).toBe(true)
+  expect(store.receiveSettings({ revision: 5, settings: state().settings })).toBe(false)
+  expect(store.snapshot.revision).toBe(3)
+  expect(store.snapshot.settings.appearance.themeMode).toBe("dark")
+})

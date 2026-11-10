@@ -51,12 +51,9 @@ try {
   await run([executable, "--render", join(output, "samples")])
   if (process.argv.includes("--sync")) {
     assert.equal(info.NewsNextWidgetEnvironment, "development", "Real-data diagnostics require the development App")
-    // Authenticate only to the already-running dev daemon. Never launch one.
+    // Read snapshots from the already-running development daemon.
     const backend = "http://127.0.0.1:2333"
-    const response = await fetch(`${backend}/api/login`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web" }, body: "{}" })
-    assert.equal(response.status, 200, "The existing development daemon must be available")
-    const { token } = await response.json() as { token: string }
-    const result = JSON.parse(await run([executable, "--sync", join(output, "previews")], Buffer.from(JSON.stringify({ backend, token }))))
+    const result = JSON.parse(await run([executable, "--sync", join(output, "previews")], Buffer.from(JSON.stringify({ backend }))))
     console.log(`Published ${result.cards.length} LiveCards from the running development daemon`)
   }
   for (const option of process.argv.slice(2).filter(value => value.startsWith("--card="))) {

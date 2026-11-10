@@ -291,39 +291,25 @@ func (s *Server) readCard(ctx context.Context, cardID string) (Object, error) {
 		return nil, fail("LIVE_CARD_FAILED", "LiveCard is unavailable")
 	}
 	definition, pending := s.catalog.ReadFeed(card.FeedID)
-	state := Object{"snapshot": nil, "checkedAt": now()}
-	if !pending {
-		state["definition"] = definition
-	}
+	checkedAt := now()
 	entries, err := s.database.GetCache(ctx, "app-card", []string{cardID}, false)
 	if err != nil {
 		return nil, err
 	}
-	entry, ok := entries[cardID]
-	if !ok {
-		return state, nil
+	var snapshot *Load
+	if entry, ok := entries[cardID]; ok {
+		var cached Load
+		if json.Unmarshal(entry.Value, &cached) == nil {
+			matches, err := matchesCardSnapshot(ctx, card, definition, cached.Result.Feed, cached.Params)
+			if err != nil {
+				return nil, err
+			}
+			if matches {
+				snapshot = &cached
+			}
+		}
 	}
-	var snapshot Load
-	if json.Unmarshal(entry.Value, &snapshot) != nil {
-		return state, nil
-	}
-	if text(snapshot.Result.Feed["id"]) != card.FeedID {
-		return state, nil
-	}
-	feed := definition
-	if feed == nil {
-		feed = snapshot.Result.Feed
-	} else if number(feed["version"]) != number(snapshot.Result.Feed["version"]) {
-		return state, nil
-	}
-	params, err := normalizeFeedParams(ctx, feed, object(card.Patch["params"]))
-	if err != nil {
-		return nil, err
-	}
-	if canonical(params) == canonical(snapshot.Params) {
-		state["snapshot"] = snapshot
-	}
-	return state, nil
+	return cardReadState(ctx, card, definition, pending, snapshot, checkedAt)
 }
 func (s *Server) loadCard(ctx context.Context, cardID string, retain bool) (Object, error) {
 	card, ok := s.workspace.Read().Data.LiveCards[cardID]
@@ -369,7 +355,10 @@ func (s *Server) loadCard(ctx context.Context, cardID string, retain bool) (Obje
 			}
 		}
 	}
-	state := Object{"definition": clone(source.Feeds[card.FeedID]), "snapshot": load, "checkedAt": now()}
+	state, err := cardReadState(ctx, current, clone(source.Feeds[card.FeedID]), false, &load, now())
+	if err != nil {
+		return nil, err
+	}
 	if err := s.browsers.PublishCurrent(lease, Event{Name: "liveCard.changed", Payload: Object{"cardId": cardID, "state": state}}); err != nil {
 		return nil, err
 	}

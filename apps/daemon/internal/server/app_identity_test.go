@@ -1,8 +1,10 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -14,20 +16,19 @@ func TestWebBootstrapReportsOwningAppIdentity(t *testing.T) {
 		production bool
 		scheme     string
 	}{{false, "newsnext-dev"}, {true, "newsnext"}} {
-		app := &Server{Config: Config{Options: Options{Production: test.production}}}
-		web, err := newWebServer(app)
-		if err != nil {
-			t.Fatal(err)
-		}
+		ready := make(chan struct{})
+		close(ready)
+		app := &Server{Config: Config{Options: Options{Production: test.production}}, ctx: context.Background(), ready: ready}
+		web := newWebServer(app)
+		web.port = 80
+		request := httptest.NewRequest("POST", "http://127.0.0.1/api/rpc", strings.NewReader(`{"method":"app.info"}`))
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("X-NewsNext-Client", "web")
 		response := httptest.NewRecorder()
-		if err = web.api(response, httptest.NewRequest("GET", "http://127.0.0.1/api/auth", nil), "http://127.0.0.1"); err != nil {
-			t.Fatal(err)
-		}
-		var body struct {
-			Scheme string `json:"deepLinkScheme"`
-		}
-		if json.Unmarshal(response.Body.Bytes(), &body) != nil || body.Scheme != test.scheme {
-			t.Fatalf("Web bootstrap selected the wrong App: %s", response.Body.String())
+		web.ServeHTTP(response, request)
+		var body struct{ Result Object }
+		if response.Code != 200 || json.Unmarshal(response.Body.Bytes(), &body) != nil || len(body.Result) != 1 || body.Result["deepLinkScheme"] != test.scheme {
+			t.Fatalf("Unexpected Web bootstrap response: %s", response.Body.String())
 		}
 	}
 }

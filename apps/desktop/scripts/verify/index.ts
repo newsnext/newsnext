@@ -113,7 +113,7 @@ try {
   const reservation = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response() })
   const nextPort = reservation.port
   await reservation.stop(true)
-  await rpcCall(endpoint, "app.updateWebAccess", { port: nextPort, lanAccess: false, requirePassword: false })
+  await rpcCall(endpoint, "app.updateWebAccess", { port: nextPort, lanAccess: false })
   assert.equal((await host.call("connect")).connection?.backend, `http://127.0.0.1:${nextPort}`, "Desktop reconnect must use the changed backend address")
   await host.close(true)
   await assert.rejects(() => rpcCall(endpoint, "status"))

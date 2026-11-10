@@ -9,22 +9,36 @@ import (
 	"path/filepath"
 )
 
+const storageVersion = 1
+
 type webConfig struct {
-	Enabled         bool   `json:"enabled"`
-	Host            string `json:"host"`
-	Port            int    `json:"port"`
-	RequirePassword bool   `json:"requirePassword"`
-	PasswordHash    string `json:"passwordHash,omitempty"`
+	Enabled bool   `json:"enabled"`
+	Host    string `json:"host"`
+	Port    int    `json:"port"`
 }
+
 type persistedConfig struct {
+	Version  int              `json:"version"`
 	Revision uint64           `json:"revision"`
 	Settings Object           `json:"settings"`
 	Web      webConfig        `json:"web"`
 	Browser  browserSelection `json:"browser"`
 }
 type persistedWorkspace struct {
+	Version  int             `json:"version"`
 	Revision uint64          `json:"revision"`
 	Data     ApplicationData `json:"data"`
+}
+type stateTransaction struct {
+	Version int `json:"version"`
+	workspaceFile
+}
+
+func (s workspaceFile) configFile() persistedConfig {
+	return persistedConfig{Version: storageVersion, Revision: s.Revision, Settings: s.Settings, Web: s.Web, Browser: s.Browser}
+}
+func (s workspaceFile) workspaceRecord() persistedWorkspace {
+	return persistedWorkspace{Version: storageVersion, Revision: s.Revision, Data: s.Data}
 }
 
 func readStrict(path string, value any) error {
@@ -32,6 +46,9 @@ func readStrict(path string, value any) error {
 	if err != nil {
 		return err
 	}
+	return decodeStrict(b, value)
+}
+func decodeStrict(b []byte, value any) error {
 	decoder := json.NewDecoder(bytes.NewReader(b))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(value); err != nil {
@@ -48,7 +65,12 @@ func (w *Workspace) journalPath() string {
 }
 
 func (w *Workspace) load() (created bool, err error) {
-	if err := readStrict(w.journalPath(), &w.state); err == nil {
+	var journal stateTransaction
+	if err := readStrict(w.journalPath(), &journal); err == nil {
+		if journal.Version != storageVersion {
+			return false, fail("WORKSPACE_INVALID_DATA", "Unsupported state transaction version")
+		}
+		w.state = journal.workspaceFile
 		w.pending = true
 		return false, nil
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -59,11 +81,8 @@ func (w *Workspace) load() (created bool, err error) {
 	configErr := readStrict(w.configPath(), &config)
 	dataErr := readStrict(w.path, &data)
 	if errors.Is(configErr, os.ErrNotExist) && errors.Is(dataErr, os.ErrNotExist) {
-		boardID := id()
-		board := Board{Color: "red", CreatedAt: now(), Layer: "now", Name: "My Board"}
-		board.Now.LiveCards, board.Next.LiveWidgets = []string{}, []string{}
 		w.state = workspaceFile{
-			State:   State{Data: ApplicationData{Version: 14, BoardOrder: []string{boardID}, Boards: map[string]Board{boardID: board}, LiveCards: map[string]Card{}, LiveWidgets: map[string]Widget{}}, Settings: clone(contracts.Defaults)},
+			State:   State{Data: newApplicationData("My Board"), Settings: clone(contracts.Defaults)},
 			Web:     webConfig{Enabled: true, Host: "127.0.0.1"},
 			Browser: browserSelection{Revision: id()},
 		}
@@ -75,15 +94,15 @@ func (w *Workspace) load() (created bool, err error) {
 	if dataErr != nil {
 		return false, dataErr
 	}
-	if data.Revision != config.Revision {
-		return false, fail("WORKSPACE_INVALID_DATA", "Workspace and configuration revisions differ")
+	if data.Version != storageVersion || config.Version != storageVersion {
+		return false, fail("WORKSPACE_INVALID_DATA", "Unsupported storage version")
 	}
-	w.state = workspaceFile{State: State{Revision: data.Revision, Data: data.Data, Settings: config.Settings}, Web: config.Web, Browser: config.Browser}
+	w.state = workspaceFile{State: State{Revision: max(data.Revision, config.Revision), Data: data.Data, Settings: config.Settings}, Web: config.Web, Browser: config.Browser}
 	return false, nil
 }
 
 func validateWebConfig(config webConfig) error {
-	if config.Port < 0 || config.Port > 65535 || !validBindHost(config.Host) || config.RequirePassword && config.PasswordHash == "" {
+	if config.Port < 0 || config.Port > 65535 || !validBindHost(config.Host) {
 		return fail("WORKSPACE_INVALID_DATA", "Invalid Web configuration")
 	}
 	return nil
@@ -91,24 +110,28 @@ func validateWebConfig(config webConfig) error {
 
 // The synced journal is the commit point. A failed checkpoint is retried before
 // accepting another mutation; readers can always recover the committed snapshot.
-func (w *Workspace) persist(next workspaceFile) error {
-	if w.pending {
-		if err := w.checkpoint(w.state); err != nil {
-			return err
-		}
+func (w *Workspace) persistPair(next workspaceFile) error {
+	if err := w.flushPending(); err != nil {
+		return err
 	}
-	if err := writePrivate(w.journalPath(), next); err != nil {
+	if err := writePrivate(w.journalPath(), stateTransaction{Version: storageVersion, workspaceFile: next}); err != nil {
 		return err
 	}
 	w.pending = true
 	_ = w.checkpoint(next)
 	return nil
 }
+func (w *Workspace) flushPending() error {
+	if w.pending {
+		return w.checkpoint(w.state)
+	}
+	return nil
+}
 func (w *Workspace) checkpoint(state workspaceFile) error {
-	if err := writePrivate(w.path, persistedWorkspace{Revision: state.Revision, Data: state.Data}); err != nil {
+	if err := writePrivate(w.path, state.workspaceRecord()); err != nil {
 		return err
 	}
-	if err := writePrivate(w.configPath(), persistedConfig{Revision: state.Revision, Settings: state.Settings, Web: state.Web, Browser: state.Browser}); err != nil {
+	if err := writePrivate(w.configPath(), state.configFile()); err != nil {
 		return err
 	}
 	if err := os.Remove(w.journalPath()); err != nil {

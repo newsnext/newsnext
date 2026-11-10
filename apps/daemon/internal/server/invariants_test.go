@@ -75,7 +75,7 @@ func TestWorkspaceAtomicMutations(t *testing.T) {
 	var workers sync.WaitGroup
 	for range 20 {
 		workers.Go(func() {
-			_, err := workspace.Mutate(func(state *workspaceFile) (any, error) {
+			_, err := workspace.Mutate(func(state *State) (any, error) {
 				return mutateData(&state.Data, "board.create", Object{"name": "Concurrent"}, nil)
 			})
 			if err != nil {
@@ -88,7 +88,7 @@ func TestWorkspaceAtomicMutations(t *testing.T) {
 		t.Fatal("Concurrent mutation was lost")
 	}
 	before, _ := os.ReadFile(filepath.Join(root, "workspace.json"))
-	_, err = workspace.Mutate(func(state *workspaceFile) (any, error) { state.Data.BoardOrder = []string{boardID}; return nil, nil })
+	_, err = workspace.Mutate(func(state *State) (any, error) { state.Data.BoardOrder = []string{boardID}; return nil, nil })
 	if err == nil {
 		t.Fatal("Invalid Workspace accepted")
 	}
@@ -213,38 +213,70 @@ func TestRSSNativeXMLHost(t *testing.T) {
 }
 func TestWebHostAndOriginBoundary(t *testing.T) {
 	t.Setenv("NEWSNEXT_WEB_PORT", "0")
+	t.Setenv("NEWSNEXT_WEB_HOST", "127.0.0.1")
 	resources, _ := filepath.Abs("../../dist")
-	app, err := Start(Options{Root: t.TempDir(), Resources: resources, Create: true, DesktopToken: "private"})
+	var radar RadarConnection
+	app, err := Start(Options{
+		Root: t.TempDir(), Resources: resources, Create: true, DesktopToken: "private",
+		OnOpenRadar: func(connection RadarConnection) error { radar = connection; return nil },
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer app.Close(context.Background())
-	for _, test := range []struct {
-		host, origin, token string
-		status              int
-	}{{"evil.test", "", "", 403}, {"", "https://evil.test", "", 403}, {"", "mygo://localhost", "", 403}, {"", "mygo://localhost", "private", 200}, {"", "", "", 200}} {
-		request := httptest.NewRequest("POST", app.URL()+"/api/rpc", strings.NewReader(`{"method":"app.state"}`))
-		request.RemoteAddr = "127.0.0.1:1234"
-		if test.host != "" {
-			request.Host = test.host
+	if err := app.openRadar(Object{"subscription": Object{"feedUrl": "https://example.test/rss"}}); err != nil {
+		t.Fatal(err)
+	}
+	local := app.URL()
+	lan := strings.Replace(local, "127.0.0.1", "192.168.1.3", 1)
+	const localPeer, lanPeer = "127.0.0.1:1234", "192.168.1.2:1234"
+	cases := []struct {
+		name, url, origin, peer, token string
+		enabled, disabled              int
+	}{
+		{"invalid host", "http://evil.test", "", localPeer, "", 403, 403},
+		{"invalid origin", local, "https://evil.test", localPeer, "", 403, 403},
+		{"localhost", local, "", localPeer, "", 200, 403},
+		{"LAN", lan, lan, lanPeer, "", 200, 403},
+		{"hosted Web", lan, "https://web.newsnext.app", lanPeer, "", 200, 403},
+		{"desktop without token", local, "mygo://localhost", localPeer, "", 403, 403},
+		{"desktop WebView", local, "mygo://localhost", localPeer, "private", 200, 200},
+		{"native settings", local, "", localPeer, "private", 200, 200},
+		{"Radar", local, "mygo://localhost", localPeer, radar.Token, 200, 200},
+		{"Radar without desktop origin", local, "", localPeer, radar.Token, 403, 403},
+		{"Radar from LAN", local, "mygo://localhost", lanPeer, radar.Token, 403, 403},
+	}
+	for _, enabled := range []bool{true, false} {
+		if !enabled {
+			if _, err := app.Call(context.Background(), "app.updateWebAccess", Object{"enabled": false, "lanAccess": false}); err != nil {
+				t.Fatal(err)
+			}
 		}
-		request.Header.Set("Origin", test.origin)
-		request.Header.Set("Content-Type", "application/json")
-		request.Header.Set("X-NewsNext-Client", "web")
-		if test.token != "" {
-			request.Header.Set("Authorization", "Bearer "+test.token)
-		}
-		response := httptest.NewRecorder()
-		app.web.ServeHTTP(response, request)
-		if response.Code != test.status {
-			t.Fatalf("Boundary %+v: %d", test, response.Code)
+		for _, test := range cases {
+			request := httptest.NewRequest("POST", test.url+"/api/rpc", strings.NewReader(`{"method":"app.state"}`))
+			request.RemoteAddr = test.peer
+			request.Header.Set("Origin", test.origin)
+			request.Header.Set("Content-Type", "application/json")
+			request.Header.Set("X-NewsNext-Client", "web")
+			if test.token != "" {
+				request.Header.Set("Authorization", "Bearer "+test.token)
+			}
+			response := httptest.NewRecorder()
+			app.web.ServeHTTP(response, request)
+			want := test.enabled
+			if !enabled {
+				want = test.disabled
+			}
+			if response.Code != want {
+				t.Errorf("%s with Web enabled=%t: got %d, want %d", test.name, enabled, response.Code, want)
+			}
 		}
 	}
 	if localRequest("192.168.1.2:1234", "localhost:80") || localRequest("127.0.0.1:1234", "192.168.1.2:80") {
 		t.Fatal("LAN request treated as local")
 	}
 }
-func TestCollectionPolicyAndPasswords(t *testing.T) {
+func TestCollectionPolicy(t *testing.T) {
 	p := newPolicy()
 	p.failed(fail("NETWORK_ERROR", "offline"))
 	if p.Retry != 120000 || p.Outcome == nil || *p.Outcome != "error" {
@@ -257,10 +289,6 @@ func TestCollectionPolicyAndPasswords(t *testing.T) {
 	p.cached()
 	if p.Next < now()+59000 {
 		t.Fatal("Cached protection policy")
-	}
-	hash, err := hashPassword("password123")
-	if err != nil || !verifyPassword("password123", hash) || verifyPassword("wrong", hash) || verifyPassword("password123", "$argon2id$v=19$m=999999999,t=2,p=1$x$x") {
-		t.Fatal("Password verification")
 	}
 }
 func TestEventBackpressure(t *testing.T) {

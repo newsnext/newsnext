@@ -1,6 +1,7 @@
 import type { ResolvedRadarSuggestion } from "@newsnext/application/radar/matcher"
 import type { LiveCard, LiveCardPatch } from "@/lib/feed/live-cards"
 import type { LiveCardViewModel } from "@/types/feed"
+import { resolveFeedMetadata } from "@newsnext/source-engine/feed/metadata"
 import { isEqual } from "es-toolkit"
 import { applyLiveCardPatch, mergeLiveCardPatch } from "@/lib/feed/live-cards"
 
@@ -16,6 +17,7 @@ export function createRadarLiveCard(suggestion: ResolvedRadarSuggestion, draftPa
   const input = createRadarLiveCardInput(suggestion, draftPatch)
   return applyLiveCardPatch({
     ...suggestion.feed,
+    metadata: resolveFeedMetadata(suggestion.feed, input.patch.params),
     id: `tmp:radar:${suggestion.id}`,
     feedId: suggestion.feedId,
     boardId: null,

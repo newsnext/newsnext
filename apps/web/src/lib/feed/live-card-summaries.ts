@@ -1,6 +1,5 @@
 import type { LiveCard, LiveCardReadResult, LiveCardSummary } from "@newsnext/sdk/models"
 import type { QueryClient, QueryKey } from "@tanstack/solid-query"
-import { createLiveCardSummary } from "@newsnext/application/feed/live-cards"
 import { CancelledError, hashKey, queryOptions, replaceEqualDeep } from "@tanstack/solid-query"
 import { isEqual } from "es-toolkit"
 import { actions } from "@/lib/actions"
@@ -30,6 +29,16 @@ function matchingRequests(key: QueryKey, expected: Map<string, string>): Set<str
 function expectedRequests(cards: readonly LiveCard[]) {
   return new Map(cards.map(card => [card.cardId, hashKey([request(card)])]))
 }
+function summaryFromRead(cardId: string, state: LiveCardReadResult): LiveCardSummary {
+  return {
+    cardId,
+    definitionAvailable: state.definition != null,
+    feed: state.definition ?? state.snapshot?.result.feed ?? null,
+    checkedAt: state.checkedAt,
+    loadedAt: state.snapshot?.loadedAt ?? null,
+    metadata: state.metadata,
+  }
+}
 function mergeSummaryResponse(client: QueryClient, cards: readonly LiveCard[], incoming: LiveCardSummary[]): LiveCardSummary[] {
   const expected = expectedRequests(cards)
   const merged = new Map(incoming.map(summary => [summary.cardId, summary]))
@@ -45,9 +54,9 @@ function mergeSummaryResponse(client: QueryClient, cards: readonly LiveCard[], i
     const current = merged.get(card.cardId)
     const query = client.getQueryState<LiveCardReadResult>(["card", card.cardId])
     const state = query?.data
-    if (!current || !state || query.isInvalidated || (state.snapshot && !matchesLiveCardResult(card, state.snapshot)))
+    if (!current || !state || query.isInvalidated || !matchesLiveCardResult(card, state))
       continue
-    merged.set(card.cardId, mergeLiveCardSummary(current, createLiveCardSummary(card, state)))
+    merged.set(card.cardId, mergeLiveCardSummary(current, summaryFromRead(card.cardId, state)))
   }
   return incoming.map(summary => merged.get(summary.cardId)!)
 }
@@ -86,7 +95,8 @@ function updateCachedSummaries(client: QueryClient, cards: readonly LiveCard[], 
   }
 }
 export function updateLiveCardSummary(client: QueryClient, card: LiveCard, state: LiveCardReadResult): void {
-  updateCachedSummaries(client, [card], [createLiveCardSummary(card, state)])
+  if (matchesLiveCardResult(card, state))
+    updateCachedSummaries(client, [card], [summaryFromRead(card.cardId, state)])
 }
 export async function refreshLiveCardSummaries(client: QueryClient, cards: readonly LiveCard[]): Promise<void> {
   const expected = expectedRequests(cards)

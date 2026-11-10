@@ -14,7 +14,6 @@ export const zhCN = {
   backendConnect: "连接",
   backendConnecting: "正在连接…",
   backendSwitch: "切换后端",
-  backendToken: "访问密码（启用时填写）",
   backendDescription: "直接连接电脑或局域网中运行的 NewsNext。",
   backendHelp: "保持后端运行，并在浏览器提示时允许访问本地网络。",
   backendFailed: "连接失败，请检查服务地址、后端运行状态和浏览器的本地网络权限。",

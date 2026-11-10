@@ -97,20 +97,76 @@ func mergeFeedMetadata(defaults Object, incoming ...Object) Object {
 	return metadata
 }
 
+func matchesCardSnapshot(ctx context.Context, card Card, definition, snapshotFeed, snapshotParams Object) (bool, error) {
+	if text(snapshotFeed["id"]) != card.FeedID || definition != nil && number(definition["version"]) != number(snapshotFeed["version"]) {
+		return false, nil
+	}
+	feed := definition
+	if feed == nil {
+		feed = snapshotFeed
+	}
+	params, err := normalizeFeedParams(ctx, feed, object(card.Patch["params"]))
+	return err == nil && canonical(params) == canonical(snapshotParams), err
+}
+
+func resolveCardMetadata(ctx context.Context, card Card, definition Object, snapshot *FeedResult) (Object, error) {
+	var defaults, loaded Object
+	if snapshot != nil {
+		loaded = snapshot.Metadata
+		if snapshot.Feed["metadata"] != nil {
+			defaults = object(snapshot.Feed["metadata"])
+		}
+		if definition == nil {
+			definition = snapshot.Feed
+		}
+	}
+	if definition == nil {
+		return nil, nil
+	}
+	if defaults == nil {
+		var err error
+		defaults, err = resolveFeedMetadata(ctx, definition, object(card.Patch["params"]))
+		if err != nil {
+			return nil, err
+		}
+	}
+	return mergeFeedMetadata(defaults, card.InitialMetadata, loaded), nil
+}
+
+func cardReadState(ctx context.Context, card Card, definition Object, pending bool, snapshot *Load, checkedAt int64) (Object, error) {
+	request := Object{"feedId": card.FeedID, "params": object(card.Patch["params"])}
+	if card.InitialMetadata != nil {
+		request["initialMetadata"] = card.InitialMetadata
+	}
+	state := Object{"request": request, "snapshot": nil, "checkedAt": checkedAt}
+	if !pending {
+		state["definition"] = definition
+	}
+	var result *FeedResult
+	if snapshot != nil {
+		state["snapshot"] = *snapshot
+		result = &snapshot.Result
+	}
+	metadata, err := resolveCardMetadata(ctx, card, definition, result)
+	if err != nil {
+		return nil, err
+	}
+	if metadata != nil {
+		state["metadata"] = metadata
+	}
+	return state, nil
+}
+
 func summarizeCard(ctx context.Context, id string, card Card, definition Object, snapshot *cardSummarySnapshot, checkedAt int64) (Object, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	if snapshot != nil {
-		feed := definition
-		if feed == nil {
-			feed = snapshot.Result.Feed
-		}
-		params, err := normalizeFeedParams(ctx, feed, object(card.Patch["params"]))
+		matches, _ := matchesCardSnapshot(ctx, card, definition, snapshot.Result.Feed, snapshot.Params)
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		if err != nil || text(snapshot.Result.Feed["id"]) != card.FeedID || (definition != nil && canonical(definition["version"]) != canonical(snapshot.Result.Feed["version"])) || canonical(params) != canonical(snapshot.Params) {
+		if !matches {
 			snapshot = nil
 		}
 	}
@@ -122,25 +178,17 @@ func summarizeCard(ctx context.Context, id string, card Card, definition Object,
 	if snapshot != nil && snapshot.LoadedAt != nil {
 		result["loadedAt"] = *snapshot.LoadedAt
 	}
-	if feed == nil {
-		return result, nil
-	}
-	var defaults Object
+	var snapshotResult *FeedResult
 	if snapshot != nil {
-		defaults = object(snapshot.Result.Feed["metadata"])
+		snapshotResult = &snapshot.Result
 	}
-	if snapshot == nil || snapshot.Result.Feed["metadata"] == nil {
-		var err error
-		defaults, err = resolveFeedMetadata(ctx, feed, object(card.Patch["params"]))
-		if err != nil {
-			return nil, err
-		}
+	metadata, err := resolveCardMetadata(ctx, card, definition, snapshotResult)
+	if err != nil {
+		return nil, err
 	}
-	var loaded Object
-	if snapshot != nil {
-		loaded = snapshot.Result.Metadata
+	if metadata != nil {
+		result["metadata"] = metadata
 	}
-	result["metadata"] = mergeFeedMetadata(defaults, card.InitialMetadata, loaded)
 	return result, nil
 }
 

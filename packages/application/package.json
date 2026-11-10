@@ -13,8 +13,7 @@
     "@tanstack/hotkeys": "catalog:",
     "es-toolkit": "catalog:",
     "nanoid": "^6.0.2",
-    "path-to-regexp": "^8.4.2",
-    "typebox": "^1.3.37"
+    "path-to-regexp": "^8.4.2"
   },
   "devDependencies": {
     "@newsnext/tsconfigs": "workspace:*",

@@ -22,11 +22,11 @@ it("adopts native settings changes from revisioned events without a mounted owne
     expect(daemonCall).toHaveBeenCalledOnce()
     flush()
     expect(snapshot(applicationState())).toEqual(daemonState.snapshot)
-    const next = structuredClone(state)
-    next.revision = 2
+    const data = daemonState.snapshot.data
+    const next = { revision: 1, settings: structuredClone(state.settings) }
     next.settings.appearance.themeMode = "dark"
     next.settings.appearance.appIconColor = "purple"
-    daemonEvents.dispatchEvent(new CustomEvent("state", { detail: next }))
+    daemonEvents.dispatchEvent(new CustomEvent("settings.changed", { detail: next }))
     flush()
     expect(applicationState().settings.appearance.themeMode).toBe("dark")
     expect(state.settings.appearance.themeMode).toBe("system")
@@ -35,9 +35,19 @@ it("adopts native settings changes from revisioned events without a mounted owne
     expect(applicationState().settings.appearance.themeMode).toBe("dark")
     daemonEvents.dispatchEvent(new CustomEvent("state", { detail: state }))
     flush()
-    expect(applicationState().revision).toBe(2)
+    expect(applicationState().revision).toBe(1)
+    expect(daemonState.snapshot.data).toBe(data)
     expect(handleThemeModeSwitch).toHaveBeenLastCalledWith("dark")
-    expect(syncAppIcon).toHaveBeenLastCalledWith("purple", 2)
+    expect(syncAppIcon).toHaveBeenLastCalledWith("purple", 1)
+
+    const missed = { revision: 3, data: createInitialApplicationData({ boardId: "other" }), settings: next.settings }
+    vi.mocked(daemonCall).mockResolvedValueOnce(missed)
+    daemonEvents.dispatchEvent(new CustomEvent("settings.changed", { detail: { revision: 3, settings: missed.settings } }))
+    expect(daemonState.snapshot.revision).toBe(1)
+    await daemonState.refresh()
+    flush()
+    expect(snapshot(applicationState())).toEqual(missed)
+    expect(daemonCall).toHaveBeenCalledTimes(2)
   } finally {
     vi.unstubAllGlobals()
   }

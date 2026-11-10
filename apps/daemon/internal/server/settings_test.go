@@ -1,10 +1,18 @@
 package server
 
 import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestIncompleteIconSettingsAreRejectedWithoutChangingData(t *testing.T) {
@@ -12,7 +20,7 @@ func TestIncompleteIconSettingsAreRejectedWithoutChangingData(t *testing.T) {
 	root := filepath.Dir(s.workspace.path)
 	state := clone(s.workspace.state)
 	delete(object(state.Settings["appearance"]), "appIconColor")
-	if err := writePrivate(s.workspace.configPath(), persistedConfig{Revision: state.Revision, Settings: state.Settings, Web: state.Web, Browser: state.Browser}); err != nil {
+	if err := writePrivate(s.workspace.configPath(), state.configFile()); err != nil {
 		t.Fatal(err)
 	}
 	saved, _ := os.ReadFile(s.workspace.configPath())
@@ -36,12 +44,13 @@ func TestIncompleteIconSettingsAreRejectedWithoutChangingData(t *testing.T) {
 
 func TestSharedAppIconPersistsAndRejectsInvalidChanges(t *testing.T) {
 	s := transferServer(t)
-	var published State
-	s.workspace.changed = func(state State) { published = state }
+	var event Event
+	s.workspace.changed = func(next Event) { event = next }
 	if _, err := s.patchSettings(Object{"appearance": Object{"appIconColor": "purple"}}); err != nil {
 		t.Fatal(err)
 	}
-	if text(object(published.Settings["appearance"])["appIconColor"]) != "purple" {
+	published, ok := event.Payload.(settingsState)
+	if event.Name != "settings.changed" || !ok || text(object(published.Settings["appearance"])["appIconColor"]) != "purple" {
 		t.Fatal("shared state did not publish the App icon change")
 	}
 	reopened, err := openWorkspace(filepath.Dir(s.workspace.path), false, nil)
@@ -62,5 +71,63 @@ func TestSharedAppIconPersistsAndRejectsInvalidChanges(t *testing.T) {
 	s.workspace.readonly = true
 	if _, err := s.patchSettings(Object{"appearance": Object{"appIconColor": "blue"}}); err == nil {
 		t.Fatal("read-only App icon change succeeded")
+	}
+}
+
+func TestApplicationStreamSendsSettingsAndWebPortChanges(t *testing.T) {
+	t.Setenv("NEWSNEXT_WEB_HOST", "127.0.0.1")
+	s := browserTestApp(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, s.URL()+"/api/events", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	stream := bufio.NewScanner(response.Body)
+	if response.StatusCode != http.StatusOK || !stream.Scan() || stream.Text() != ": connected" {
+		t.Fatal("event stream did not connect", response.Status)
+	}
+	readEvent := func(names ...string) Event {
+		t.Helper()
+		for stream.Scan() {
+			message, ok := strings.CutPrefix(stream.Text(), "data: ")
+			if !ok {
+				continue
+			}
+			var event Event
+			if err := json.Unmarshal([]byte(message), &event); err != nil {
+				t.Fatal(err)
+			}
+			if slices.Contains(names, event.Name) {
+				return event
+			}
+		}
+		t.Fatal("expected event missing", names, stream.Err())
+		return Event{}
+	}
+	result, err := s.Call(ctx, "app.patchSettings", Object{"patch": Object{"appearance": Object{"appIconColor": "purple"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	event := readEvent("state", "settings.changed")
+	if event.Name != "settings.changed" || canonical(event.Payload) != canonical(result) {
+		t.Fatal("event stream did not send the committed settings alone", event.Name)
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := listener.Addr().(*net.TCPAddr).Port
+	listener.Close()
+	if _, err := s.Call(ctx, "app.updateWebAccess", Object{"port": port, "lanAccess": false}); err != nil {
+		t.Fatal(err)
+	}
+	if portEvent := readEvent(webServerChanged); number(object(portEvent.Payload)["port"]) != float64(port) {
+		t.Fatal("retired event stream did not report the new port", portEvent.Payload)
 	}
 }

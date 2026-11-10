@@ -6,7 +6,6 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -19,35 +18,28 @@ import (
 	"time"
 )
 
-type webSession struct {
-	ExpiresAt int64
-	LocalOnly bool
-	Radar     Object
-}
-type loginAttempt struct {
-	Count int
-	Reset int64
+type radarSession struct {
+	token     string
+	expiresAt int64
+	input     Object
 }
 type webServer struct {
-	browserServer                                      *http.Server
-	browserURL                                         string
-	fetchTickets                                       map[string]sdkFetchTicket
-	authSlots                                          chan struct{}
-	documents                                          htmlCache
-	app                                                *Server
-	mu                                                 sync.RWMutex
-	configureMu                                        sync.Mutex
-	server                                             *http.Server
-	listener                                           net.Listener
-	port                                               int
-	host, configuredHost, passwordHash                 string
-	enabled, requirePassword, portManaged, hostManaged bool
-	sessions                                           map[string]*webSession
-	attempts                                           map[string]loginAttempt
-	authChanged                                        chan struct{}
-	radarToken                                         string
-	radarMu                                            sync.Mutex
-	streams                                            atomic.Int64
+	browserServer                     *http.Server
+	browserURL                        string
+	fetchTickets                      map[string]sdkFetchTicket
+	documents                         htmlCache
+	app                               *Server
+	mu                                sync.RWMutex
+	configureMu                       sync.Mutex
+	server                            *http.Server
+	listener                          net.Listener
+	port                              int
+	host, configuredHost              string
+	enabled, portManaged, hostManaged bool
+	accessChanged                     chan struct{}
+	radar                             *radarSession
+	radarMu                           sync.Mutex
+	streams                           atomic.Int64
 }
 
 func token() (string, error) {
@@ -60,16 +52,15 @@ func token() (string, error) {
 func equal(a, b string) bool {
 	return len(a) == len(b) && subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
 }
-func newWebServer(app *Server) (*webServer, error) {
-	w := &webServer{app: app, authSlots: make(chan struct{}, 2), host: "127.0.0.1", configuredHost: "127.0.0.1", enabled: true, sessions: map[string]*webSession{}, attempts: map[string]loginAttempt{}, authChanged: make(chan struct{})}
-	if app.Config.DesktopToken != "" {
-		w.sessions[app.Config.DesktopToken] = &webSession{ExpiresAt: 9007199254740991}
+func newWebServer(app *Server) *webServer {
+	return &webServer{
+		app: app, host: "127.0.0.1", configuredHost: "127.0.0.1", enabled: true,
+		accessChanged: make(chan struct{}),
 	}
-	return w, nil
 }
 func (w *webServer) start() error {
 	config := w.app.workspace.webConfig()
-	w.enabled, w.requirePassword, w.configuredHost, w.passwordHash = config.Enabled, config.RequirePassword, config.Host, config.PasswordHash
+	w.enabled, w.configuredHost = config.Enabled, config.Host
 	if host := os.Getenv("NEWSNEXT_WEB_HOST"); host != "" {
 		w.configuredHost = host
 		w.hostManaged = true
@@ -96,9 +87,6 @@ func (w *webServer) start() error {
 	}
 	if w.port < 0 || w.port > 65535 || (!validBindHost(w.host)) {
 		return invalid("Invalid Web bind address")
-	}
-	if w.requirePassword && w.passwordHash == "" {
-		return fmt.Errorf("Web access password is not configured")
 	}
 	if origin := w.app.Config.FrontendOrigin; origin != "" {
 		parsed, err := url.Parse(origin)
@@ -139,9 +127,9 @@ func (w *webServer) close(ctx context.Context) {
 	w.mu.Lock()
 	server := w.server
 	select {
-	case <-w.authChanged:
+	case <-w.accessChanged:
 	default:
-		close(w.authChanged)
+		close(w.accessChanged)
 	}
 	w.mu.Unlock()
 	if server != nil {
@@ -202,7 +190,7 @@ func (w *webServer) ServeHTTP(response http.ResponseWriter, request *http.Reques
 	response.Header().Set("Referrer-Policy", "no-referrer")
 	parsed, err := url.Parse("http://" + request.Host)
 	w.mu.RLock()
-	port := w.port
+	port, accessChanged := w.port, w.accessChanged
 	w.mu.RUnlock()
 	requestPort := 80
 	if parsed != nil && parsed.Port() != "" {
@@ -214,14 +202,14 @@ func (w *webServer) ServeHTTP(response http.ResponseWriter, request *http.Reques
 	}
 	origin := parsed.Scheme + "://" + parsed.Host
 	if strings.HasPrefix(request.URL.Path, "/api/") {
-		if err := w.api(response, request, origin); err != nil {
+		if err := w.api(response, request, origin, port, accessChanged); err != nil {
 			w.json(response, 400, Object{"error": errorValue(err)})
 		}
 		return
 	}
 	w.resource(response, request, origin)
 }
-func (w *webServer) api(response http.ResponseWriter, request *http.Request, origin string) error {
+func (w *webServer) api(response http.ResponseWriter, request *http.Request, origin string, port int, accessChanged <-chan struct{}) error {
 	requestOrigin := request.Header.Get("Origin")
 	desktopOrigin := w.app.Config.DesktopToken != "" && (requestOrigin == "null" || requestOrigin == "mygo://localhost" || requestOrigin == "http://mygo.localhost" || (w.app.Config.FrontendOrigin != "" && requestOrigin == w.app.Config.FrontendOrigin))
 	hostedOrigin := requestOrigin == "https://web.newsnext.app"
@@ -253,12 +241,18 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 		}
 	}
 	authorization := request.Header.Get("Authorization")
-	session := w.session(request)
-	if desktopOrigin && (session == nil || session.Radar == nil) && !equal(authorization, "Bearer "+w.app.Config.DesktopToken) {
+	desktop := w.app.Config.DesktopToken != "" && equal(authorization, "Bearer "+w.app.Config.DesktopToken)
+	w.mu.RLock()
+	enabled, radar := w.enabled, w.radar
+	w.mu.RUnlock()
+	if radar != nil && (!equal(authorization, "Bearer "+radar.token) || radar.expiresAt <= now() || !localRequest(request.RemoteAddr, request.Host)) {
+		radar = nil
+	}
+	if desktopOrigin && !desktop && radar == nil {
 		w.json(response, 403, Object{"error": Object{"message": "Desktop session required"}})
 		return nil
 	}
-	if session != nil && session.Radar != nil && !desktopOrigin {
+	if radar != nil && !desktopOrigin {
 		w.json(response, 403, Object{"error": Object{"message": "Radar requires a desktop origin"}})
 		return nil
 	}
@@ -267,11 +261,8 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 		return nil
 	}
 	path := request.URL.Path
-	w.mu.RLock()
-	enabled, required := w.enabled, w.requirePassword
-	w.mu.RUnlock()
 	if path == "/api/radar" {
-		if !desktopOrigin || !equal(authorization, "Bearer "+w.app.Config.DesktopToken) {
+		if !desktopOrigin || !desktop {
 			w.json(response, 403, Object{"error": Object{"message": "Desktop session required"}})
 			return nil
 		}
@@ -293,31 +284,12 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 		w.json(response, 200, Object{"result": nil})
 		return nil
 	}
-	if !enabled && (path == "/api/auth" || path == "/api/login") {
+	if !enabled && !desktop && radar == nil {
 		w.json(response, 403, Object{"error": Object{"message": "Web access is disabled. Enable it in the NewsNext desktop app"}})
 		return nil
 	}
-	if path == "/api/auth" {
-		if request.Method != "GET" {
-			response.WriteHeader(405)
-			return nil
-		}
-		environment := "development"
-		if w.app.Config.Production {
-			environment = "production"
-		}
-		w.json(response, 200, Object{"requireToken": required && !localRequest(request.RemoteAddr, request.Host), "deepLinkScheme": contracts.Environments[environment]["deepLinkScheme"]})
-		return nil
-	}
-	if path == "/api/login" {
-		return w.login(response, request, session)
-	}
-	if session == nil {
-		w.json(response, 401, Object{"error": Object{"message": "Sign in to NewsNext"}})
-		return nil
-	}
 	if path == "/api/events" && request.Method == "GET" {
-		w.eventStream(response, request, session)
+		w.eventStream(response, request, port, accessChanged, radar)
 		return nil
 	}
 	if request.Method != "POST" {
@@ -340,7 +312,11 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 		if path == "/api/data/import" && text(input["method"]) != "app.importData" {
 			return invalid("Expected data import")
 		}
-		result, err := w.app.webCall(request.Context(), text(input["method"]), object(input["params"]), origin, session.Radar)
+		var radarInput Object
+		if radar != nil {
+			radarInput = radar.input
+		}
+		result, err := w.app.webCall(request.Context(), text(input["method"]), object(input["params"]), origin, radarInput)
 		if err != nil {
 			return err
 		}
@@ -356,102 +332,7 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 	}
 	return nil
 }
-func (w *webServer) session(request *http.Request) *webSession {
-	now := now()
-	token := strings.TrimPrefix(request.Header.Get("Authorization"), "Bearer ")
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	for key, session := range w.sessions {
-		if session.ExpiresAt <= now {
-			delete(w.sessions, key)
-		}
-	}
-	session := w.sessions[token]
-	if session != nil && session.LocalOnly && !localRequest(request.RemoteAddr, request.Host) {
-		session = nil
-	}
-	if !w.enabled {
-		if token == w.app.Config.DesktopToken || (session != nil && session.Radar != nil) {
-			return session
-		}
-		return nil
-	}
-	if session != nil {
-		return session
-	}
-	if !w.requirePassword || localRequest(request.RemoteAddr, request.Host) {
-		return &webSession{ExpiresAt: 9007199254740991}
-	}
-	return nil
-}
-func (w *webServer) login(response http.ResponseWriter, request *http.Request, session *webSession) error {
-	if request.Method != "POST" {
-		response.WriteHeader(405)
-		return nil
-	}
-	if session != nil && session.Radar != nil {
-		w.json(response, 403, Object{"error": Object{"message": "Web login is unavailable in Radar"}})
-		return nil
-	}
-	input, err := w.body(response, request)
-	if err != nil {
-		return err
-	}
-	w.mu.Lock()
-	required, hash := w.requirePassword, w.passwordHash
-	remote, _, _ := net.SplitHostPort(request.RemoteAddr)
-	if required && !localRequest(request.RemoteAddr, request.Host) {
-		for key, attempt := range w.attempts {
-			if attempt.Reset < now() {
-				delete(w.attempts, key)
-			}
-		}
-		if len(w.attempts) >= 4096 && w.attempts[remote].Reset == 0 {
-			w.mu.Unlock()
-			w.json(response, 429, Object{"error": Object{"message": "Try again shortly"}})
-			return nil
-		}
-		attempt := w.attempts[remote]
-		if attempt.Reset < now() {
-			attempt = loginAttempt{Reset: now() + 60000}
-		}
-		attempt.Count++
-		w.attempts[remote] = attempt
-		if attempt.Count > 10 {
-			w.mu.Unlock()
-			w.json(response, 429, Object{"error": Object{"message": "Try again in one minute"}})
-			return nil
-		}
-		w.mu.Unlock()
-		select {
-		case w.authSlots <- struct{}{}:
-			defer func() { <-w.authSlots }()
-		default:
-			w.json(response, 429, Object{"error": Object{"message": "Try again shortly"}})
-			return nil
-		}
-		password := text(input["token"])
-		if len(password) > 256 || !verifyPassword(password, hash) {
-			w.json(response, 401, Object{"error": Object{"message": "Incorrect password"}})
-			return nil
-		}
-	} else {
-		w.mu.Unlock()
-	}
-	token, err := token()
-	if err != nil {
-		return err
-	}
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if len(w.sessions) >= 1024 {
-		return fmt.Errorf("Too many sessions")
-	}
-	w.sessions[token] = &webSession{ExpiresAt: now() + 12*3600000, LocalOnly: localRequest(request.RemoteAddr, request.Host)}
-	w.json(response, 200, Object{"token": token})
-	return nil
-}
-func (w *webServer) eventStream(response http.ResponseWriter, request *http.Request, session *webSession) {
+func (w *webServer) eventStream(response http.ResponseWriter, request *http.Request, port int, accessChanged <-chan struct{}, radar *radarSession) {
 	if w.streams.Add(1) > 128 {
 		w.streams.Add(-1)
 		w.json(response, 429, Object{"error": Object{"message": "Too many event streams"}})
@@ -460,9 +341,6 @@ func (w *webServer) eventStream(response http.ResponseWriter, request *http.Requ
 	defer w.streams.Add(-1)
 	events, cancel := w.app.Subscribe()
 	defer cancel()
-	w.mu.RLock()
-	changed := w.authChanged
-	w.mu.RUnlock()
 	response.Header().Set("Content-Type", "text/event-stream")
 	response.Header().Set("Cache-Control", "no-store")
 	controller := http.NewResponseController(response)
@@ -472,6 +350,9 @@ func (w *webServer) eventStream(response http.ResponseWriter, request *http.Requ
 			return false
 		}
 		return controller.Flush() == nil
+	}
+	writeEvent := func(event Event) bool {
+		return write("data: " + string(raw(event)) + "\n\n")
 	}
 	if !write(": connected\n\n") {
 		return
@@ -484,17 +365,30 @@ func (w *webServer) eventStream(response http.ResponseWriter, request *http.Requ
 			if !ok {
 				return
 			}
-			if !write("data: " + string(raw(event)) + "\n\n") {
+			if event.Name != webServerChanged && !writeEvent(event) {
 				return
 			}
 		case <-ticker.C:
-			w.mu.RLock()
-			expired := session.ExpiresAt < now()
-			w.mu.RUnlock()
-			if expired || !write(": heartbeat\n\n") {
+			if radar != nil {
+				w.mu.RLock()
+				current := w.radar == radar
+				w.mu.RUnlock()
+				if !current || radar.expiresAt <= now() {
+					return
+				}
+			}
+			if !write(": heartbeat\n\n") {
 				return
 			}
-		case <-changed:
+		case <-accessChanged:
+			// Send the new port to streams on the retired listener even if
+			// the internal notification races with the access change.
+			w.mu.RLock()
+			currentPort := w.port
+			w.mu.RUnlock()
+			if currentPort != port {
+				writeEvent(webServerPortEvent(currentPort))
+			}
 			return
 		case <-request.Context().Done():
 			return

@@ -59,23 +59,13 @@ func (s *Server) openRadar(input Object) error {
 		return err
 	}
 	w.mu.Lock()
-	if w.radarToken != "" {
-		if session := w.sessions[w.radarToken]; session != nil {
-			session.ExpiresAt = 0
-		}
-		delete(w.sessions, w.radarToken)
-	}
-	w.radarToken = value
-	w.sessions[value] = &webSession{ExpiresAt: now() + 5*60000, LocalOnly: true, Radar: clone(input)}
+	w.radar = &radarSession{token: value, expiresAt: now() + 5*60000, input: clone(input)}
 	port := w.port
 	w.mu.Unlock()
 	connection := RadarConnection{Backend: fmt.Sprintf("http://127.0.0.1:%d", port), Token: value}
 	if err := s.Config.OnOpenRadar(connection); err != nil {
 		w.mu.Lock()
-		delete(w.sessions, value)
-		if w.radarToken == value {
-			w.radarToken = ""
-		}
+		w.radar = nil
 		w.mu.Unlock()
 		return err
 	}
@@ -217,7 +207,7 @@ func (s *Server) importOPML(ctx context.Context, body string) (any, error) {
 	if root != "opml" || len(feeds) == 0 {
 		return nil, invalid("OPML contains no RSS subscriptions")
 	}
-	return s.workspace.Mutate(func(state *workspaceFile) (any, error) {
+	return s.workspace.Mutate(func(state *State) (any, error) {
 		created, err := mutateData(&state.Data, "board.create", Object{"name": title, "color": "orange"}, s.catalog.Feeds())
 		if err != nil {
 			return nil, err

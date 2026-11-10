@@ -277,6 +277,9 @@ type Widget struct {
 	} `json:"layout"`
 	InsightID string `json:"insightId"`
 }
+
+const applicationDataVersion = 14
+
 type ApplicationData struct {
 	Version     int               `json:"version"`
 	BoardOrder  []string          `json:"boardOrder"`
@@ -289,6 +292,15 @@ type State struct {
 	Data     ApplicationData `json:"data"`
 	Settings Object          `json:"settings"`
 }
+type settingsState struct {
+	Revision uint64 `json:"revision"`
+	Settings Object `json:"settings"`
+}
+
+func (s State) settingsState() settingsState {
+	return settingsState{Revision: s.Revision, Settings: s.Settings}
+}
+
 type workspaceFile struct {
 	State
 	Web     webConfig        `json:"web"`

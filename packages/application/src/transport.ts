@@ -7,11 +7,4 @@ export interface ApplicationState {
   settings: PersistedSettings
 }
 
-export type ClientRequest
-  = | { type: "call", method: string, params?: unknown }
-    | { type: "insight", input: Record<string, unknown> }
-
-export interface ClientEvent {
-  name: string
-  payload: unknown
-}
+export type ApplicationSettingsUpdate = Pick<ApplicationState, "revision" | "settings">

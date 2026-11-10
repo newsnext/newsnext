@@ -20,8 +20,8 @@
     "build": "bun scripts/build.ts",
     "lint": "bun run --bun eslint .",
     "test": "go test ./... && bun run --bun vitest run",
-    "generate": "bun scripts/generate-contracts.ts && bun scripts/generate-state-fixtures.ts",
-    "typecheck": "bun scripts/generate-contracts.ts --check && bun scripts/generate-state-fixtures.ts --check && bun scripts/verify-feed-parity.ts && bun check && go vet ./...",
+    "generate": "bun scripts/generate-contracts.ts",
+    "typecheck": "bun scripts/generate-contracts.ts --check && bun scripts/verify-feed-parity.ts && bun check && go vet ./...",
     "dev": "NEWSNEXT_DEV_WEB_URL=http://127.0.0.1:3012 bun scripts/run-server.ts --create"
   },
   "dependencies": {

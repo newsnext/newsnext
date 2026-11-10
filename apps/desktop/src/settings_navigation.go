@@ -116,7 +116,6 @@ func (a *desktopApp) stopSettingsSession() {
 		if a.settings.portTimer != nil {
 			a.settings.portTimer.Stop()
 		}
-		a.settings.password = ""
 		a.settings.recording = ""
 		a.settings.cancel = nil
 	}

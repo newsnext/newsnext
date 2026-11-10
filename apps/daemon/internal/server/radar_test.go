@@ -121,7 +121,7 @@ func TestRadarReadsFreshPage(t *testing.T) {
 	app.workspace = workspace
 	app.browsers = newBrowsers(app.Config, &app.events, nil, newRequestQueue(context.Background(), defaultRequestPolicy), app.workspace)
 	app.browsers.app = app
-	app.web, _ = newWebServer(app)
+	app.web = newWebServer(app)
 	if err := app.web.startBrowserHTTP(); err != nil {
 		t.Fatal(err)
 	}

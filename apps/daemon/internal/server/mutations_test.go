@@ -7,11 +7,11 @@ import (
 	"testing"
 )
 
-func TestApplicationParity(t *testing.T) {
+func TestApplicationMutations(t *testing.T) {
 	if err := initializeContracts(); err != nil {
 		t.Fatal(err)
 	}
-	body, err := os.ReadFile("testdata/application.gen.json")
+	body, err := os.ReadFile("testdata/application-mutations.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestApplicationParity(t *testing.T) {
 				t.Fatal(err)
 			}
 			if canonical(data) != canonical(fixture.Expected) {
-				t.Fatalf("Mutation differs from application contract\ngot %s\nwant %s", raw(data), raw(fixture.Expected))
+				t.Fatalf("Unexpected application data after mutation\ngot %s\nwant %s", raw(data), raw(fixture.Expected))
 			}
 		})
 	}

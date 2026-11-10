@@ -6,7 +6,7 @@ import { desktopInputRoots, isDesktopInput, watchDesktopInput } from "./watched-
 
 it.each([
   "internal/server/contracts.gen.json",
-  "internal/server/testdata/application.gen.json",
+  "internal/server/testdata/application-mutations.json",
   "internal/server/server_test.go",
   "src/runtime/source-executor.test.ts",
   "tsconfig.tsbuildinfo",

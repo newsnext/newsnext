@@ -31,7 +31,7 @@ import SwiftUI
 
     private static func connection() throws -> DaemonClient {
         let input = try JSONDecoder().decode(WidgetJSON.self, from: FileHandle.standardInput.readDataToEndOfFile())
-        return try DaemonClient(backend: input["backend"]?.string ?? "", token: input["token"]?.string ?? "")
+        return try DaemonClient(backend: input["backend"]?.string ?? "")
     }
 
     private static func renderPreviews(to directory: URL, cards: [LiveCardSnapshot]? = nil) throws {

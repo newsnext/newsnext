@@ -124,7 +124,9 @@ func (s *nativeSettings) transfer(importing bool) {
 		}
 		return os.WriteFile(path, append(encoded, '\n'), 0600)
 	}, func() {
-		if applied {
+		if applied && state.Data.BoardOrder == nil {
+			s.receiveSettings(state)
+		} else if applied {
 			s.receive(state)
 		}
 	})

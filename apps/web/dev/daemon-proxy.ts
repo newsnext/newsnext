@@ -1,17 +1,20 @@
-import type { WebAccessSettings } from "@newsnext/application/web-settings"
 import type { ProxyOptions } from "vite"
 import { isIP } from "node:net"
 import { rpcCall } from "@newsnext/daemon/dev"
 import { isLocalWebRequest } from "./web-access.ts"
 
-type Backend = Pick<WebAccessSettings, "localAddress" | "enabled" | "lanAccess">
+interface Backend {
+  localAddress: string
+  enabled: boolean
+  lanAccess: boolean
+}
 interface ProxyRequest { host?: string, origin?: string, remoteAddress?: string, path: string }
 
 function forbidden(message: string): never {
   throw Object.assign(new Error(message), { statusCode: 403 })
 }
 
-/** Preserve the requested host so LAN traffic still requires the daemon's password. */
+/** Preserve the requested host to keep loopback and LAN requests distinct. */
 export function developmentProxyHeaders(backend: Backend, request: ProxyRequest): { target: string, host: string, origin: string } {
   if (!request.remoteAddress) forbidden("Missing development connection peer")
   const incoming = new URL(`http://${request.host ?? ""}`)

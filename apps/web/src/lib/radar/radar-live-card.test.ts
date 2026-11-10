@@ -77,7 +77,10 @@ describe("shared collection metadata across Radar and loading", () => {
     const card = createRadarLiveCard(suggestion)
     expect(card.feedMetadata).toMatchObject({ title: [{ name: "openai/codex" }, "Issues"] })
     expect(card.initialMetadata).toEqual({ url: "https://example.com/openai/codex/issues" })
-    const updated = applyFeedDescriptor(card, { ...suggestion.feed, metadata: { ...suggestion.feed.metadata, title: [...suggestion.feed.metadata.title!.slice(0, 1), "Recent"] } })
+    const updated = createRadarLiveCard({
+      ...suggestion,
+      feed: { ...suggestion.feed, metadata: { ...suggestion.feed.metadata, title: [...suggestion.feed.metadata.title!.slice(0, 1), "Recent"] } },
+    })
     expect(updated.feedMetadata.title?.[1]).toBe("Recent")
   })
 

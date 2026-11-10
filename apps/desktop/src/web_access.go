@@ -5,16 +5,14 @@ import "github.com/egoist/mygo"
 var openWebExternal = mygo.Shell.OpenExternal
 
 type webAccessSettings struct {
-	Port            int      `json:"port"`
-	PortManaged     bool     `json:"portManaged"`
-	Enabled         bool     `json:"enabled"`
-	LAN             bool     `json:"lanAccess"`
-	RequirePassword bool     `json:"requirePassword"`
-	HasPassword     bool     `json:"hasPassword"`
-	LocalAddress    string   `json:"localAddress"`
-	Addresses       []string `json:"addresses"`
-	Readonly        bool     `json:"readonly"`
-	HostManaged     bool     `json:"hostManaged"`
+	Port         int      `json:"port"`
+	PortManaged  bool     `json:"portManaged"`
+	Enabled      bool     `json:"enabled"`
+	LAN          bool     `json:"lanAccess"`
+	LocalAddress string   `json:"localAddress"`
+	Addresses    []string `json:"addresses"`
+	Readonly     bool     `json:"readonly"`
+	HostManaged  bool     `json:"hostManaged"`
 }
 
 func (a *desktopApp) webAccessAddresses() (local, lan string) {
@@ -60,7 +58,7 @@ func (a *desktopApp) updateWebAccess(patch settingsObject, done func(webAccessSe
 	if a.quitting || a.backendState != "ready" || s == nil || !s.webLoaded || s.webBusy || s.web.Readonly {
 		return
 	}
-	input := settingsObject{"enabled": s.web.Enabled, "lanAccess": s.web.LAN, "requirePassword": s.web.RequirePassword}
+	input := settingsObject{"enabled": s.web.Enabled, "lanAccess": s.web.LAN}
 	for key, value := range patch {
 		input[key] = value
 	}

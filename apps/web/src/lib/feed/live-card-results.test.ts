@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({ load: vi.fn(), readSnapshot: vi.fn(), loadFeed
 vi.mock("@/lib/actions", () => ({ actions: { liveCard: mocks } }))
 vi.mock("./request", () => ({ loadFeed: mocks.loadFeed }))
 
+const request = { feedId: "test:feed", params: {} }
+
 function response(loadedAt: number): FeedLoadResponse {
   return {
     fetchProtected: false,
@@ -30,7 +32,7 @@ function response(loadedAt: number): FeedLoadResponse {
 }
 
 function readResult(loadedAt: number | null, available = true, checkedAt = loadedAt ?? 100): LiveCardReadResult {
-  return { definition: available ? response(100).result.feed : null, snapshot: loadedAt === null ? null : response(loadedAt), checkedAt }
+  return { definition: available ? response(100).result.feed : null, snapshot: loadedAt === null ? null : response(loadedAt), checkedAt, request }
 }
 
 function deferred<T>() {
@@ -58,7 +60,7 @@ describe("liveCard result lifecycle", () => {
   it("shows a retained snapshot and loads an unresolved Source instead of treating it as missing", async () => {
     const cache = client()
     const refresh = deferred<LiveCardReadResult>()
-    const unresolved: LiveCardReadResult = { snapshot: response(100), checkedAt: 100 }
+    const unresolved: LiveCardReadResult = { snapshot: response(100), checkedAt: 100, request }
     mocks.readSnapshot.mockResolvedValue(unresolved)
     mocks.load.mockReturnValue(refresh.promise)
     const pending = cache.fetchQuery(getFeedQueryOptions({ cardId: "card" }, cache))
@@ -71,7 +73,7 @@ describe("liveCard result lifecycle", () => {
 
   it("starts the first load for an unresolved Source without a saved snapshot", async () => {
     const cache = client()
-    mocks.readSnapshot.mockResolvedValue({ snapshot: null, checkedAt: 100 })
+    mocks.readSnapshot.mockResolvedValue({ snapshot: null, checkedAt: 100, request })
     mocks.load.mockResolvedValue(readResult(200))
     expect(await cache.fetchQuery(getFeedQueryOptions({ cardId: "card" }, cache))).toEqual(readResult(200))
     expect(mocks.load).toHaveBeenCalledOnce()
@@ -232,9 +234,12 @@ describe("liveCard result lifecycle", () => {
   })
 })
 
-it("accepts normalized defaults and rejects background results for a different card request", () => {
+it("matches the saved request independently of the daemon's normalized Feed params", () => {
   const card: StoredLiveCard = { historyScopeId: "daemon", feedId: "test:feed", source: { title: "Test", color: "blue" }, patch: {}, createdAt: 1 }
-  expect(matchesLiveCardResult(card, response(100))).toBe(true)
-  expect(matchesLiveCardResult({ ...card, patch: { params: { user: "bob" } } }, response(100))).toBe(false)
-  expect(matchesLiveCardResult({ ...card, feedId: "other:feed" }, response(100))).toBe(false)
+  const state = { ...readResult(100), request: { feedId: card.feedId, params: {} } }
+  expect(state.snapshot?.params).toEqual({ user: "alice" })
+  expect(matchesLiveCardResult(card, state)).toBe(true)
+  expect(matchesLiveCardResult({ ...card, patch: { params: { user: "alice" } } }, state)).toBe(false)
+  expect(matchesLiveCardResult({ ...card, feedId: "other:feed" }, state)).toBe(false)
+  expect(matchesLiveCardResult({ ...card, initialMetadata: { title: ["New"] } }, state)).toBe(false)
 })

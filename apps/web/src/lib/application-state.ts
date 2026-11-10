@@ -1,4 +1,4 @@
-import type { ApplicationState } from "@newsnext/application/transport"
+import type { ApplicationSettingsUpdate, ApplicationState } from "@newsnext/application/transport"
 import { createEmptyApplicationData } from "@newsnext/application/application/index"
 import { createDefaultPersistedSettings } from "@newsnext/application/settings/persisted-settings"
 import { replaceEqualDeep } from "@tanstack/solid-query"
@@ -27,6 +27,16 @@ export class ApplicationStateStore {
     this.snapshot = next
     for (const listener of this.listeners)
       listener()
+  }
+
+  receiveSettings(update: ApplicationSettingsUpdate): boolean {
+    const current = this.snapshot
+    if (update.revision <= current.revision)
+      return true
+    if (current.revision < 0 || update.revision !== current.revision + 1)
+      return false
+    this.receive({ ...current, ...update })
+    return true
   }
 
   refresh(): Promise<void> {

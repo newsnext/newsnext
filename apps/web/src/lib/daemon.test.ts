@@ -1,17 +1,18 @@
 import { afterEach, expect, it, vi } from "vitest"
-import { connectDaemonEvents, daemonCall, daemonEvents, daemonFetch, daemonInsight, daemonSessionKey, getDaemonDeepLinkScheme, normalizeBackend, setDaemonBackend, setDaemonDeepLinkScheme, setDaemonToken } from "./daemon"
+import { connectDaemonEvents, daemonCall, daemonEvents, daemonInsight, getDaemonDeepLinkScheme, normalizeBackend, setDaemonBackend, setDaemonDeepLinkScheme, setDesktopSessionToken } from "./daemon"
 
 afterEach(() => {
   setDaemonBackend("")
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
   vi.useRealTimers()
 })
 
-it("uses authenticated HTTP for application and SDK calls", async () => {
+it("uses the desktop session for application and SDK calls", async () => {
   const fetch = vi.fn(async () => Response.json({ result: { value: 42 } }))
   vi.stubGlobal("fetch", fetch)
   setDaemonBackend("http://127.0.0.1:7332")
-  setDaemonToken("desktop-session")
+  setDesktopSessionToken("desktop-session")
   expect(await daemonCall("app.state")).toEqual({ value: 42 })
   await daemonInsight({ method: "actions.list" })
   expect(fetch.mock.calls).toMatchObject([
@@ -79,28 +80,27 @@ it("validates backend origins and keeps credentials scoped to the selected daemo
   const fetch = vi.fn(async () => new Response("{}"))
   vi.stubGlobal("fetch", fetch)
   setDaemonBackend("http://127.0.0.1:7332")
-  setDaemonToken("first-session")
-  expect(daemonSessionKey()).toBe("newsnext-session:http://127.0.0.1:7332")
-  await daemonFetch("/api/auth")
-  expect(fetch.mock.calls[0]).toMatchObject(["http://127.0.0.1:7332/api/auth", { credentials: "omit" }])
+  setDesktopSessionToken("first-session")
+  await daemonCall("app.info")
+  expect(fetch.mock.calls[0]).toMatchObject(["http://127.0.0.1:7332/api/rpc", { credentials: "omit" }])
   setDaemonBackend("http://192.168.1.10:7332")
-  expect(daemonSessionKey()).toBe("newsnext-session:http://192.168.1.10:7332")
-  await daemonFetch("/api/auth")
+  await daemonCall("app.info")
   const headers = (fetch.mock.calls[1] as unknown as [string, RequestInit])[1].headers as Headers
   expect(headers.get("Authorization")).toBeNull()
 })
 
-it.each(["desktop", "desktop-dev", "web", "hosted"])("reconnects %s clients after a Web port change", async (kind) => {
+it.each(["desktop", "desktop-dev", "web", "web-dev", "hosted"])("reconnects %s clients after a Web port change", async (kind) => {
   const reload = vi.fn()
   const replace = vi.fn()
   const page = new EventTarget()
   Object.assign(page, { __NEWSNEXT_DESKTOP_HOST__: kind.startsWith("desktop") })
   vi.stubGlobal("window", page)
+  vi.stubEnv("DEV", kind.endsWith("-dev"))
   vi.stubGlobal("location", {
     protocol: kind === "desktop" ? "mygo:" : "http:",
     hostname: kind === "desktop" ? "localhost" : kind === "hosted" ? "web.newsnext.app" : "127.0.0.1",
     pathname: "/board/example",
-    origin: kind === "hosted" ? "https://web.newsnext.app" : "http://127.0.0.1:7332",
+    origin: kind === "hosted" ? "https://web.newsnext.app" : kind === "web-dev" ? "http://127.0.0.1:3012" : "http://127.0.0.1:7332",
     href: "http://127.0.0.1:7332/board/example",
     reload,
     replace,
@@ -111,14 +111,14 @@ it.each(["desktop", "desktop-dev", "web", "hosted"])("reconnects %s clients afte
   const fetch = vi.fn(async (_path: unknown, init: RequestInit) => new Response(new ReadableStream<Uint8Array>({
     start(controller) {
       init.signal?.addEventListener("abort", () => controller.error(new DOMException("Aborted", "AbortError")), { once: true })
-      controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ name: "app.webServerChanged", payload: { port: 7444 } })}\n\n`))
+      controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ name: "daemon.webServerChanged", payload: { port: 7444 } })}\n\n`))
     },
   })))
   vi.stubGlobal("fetch", fetch)
-  setDaemonBackend("http://127.0.0.1:7332")
+  setDaemonBackend(kind === "web-dev" ? "" : "http://127.0.0.1:7332")
   connectDaemonEvents()
   await vi.advanceTimersByTimeAsync(0)
-  if (kind.startsWith("desktop") || kind === "hosted") expect(reload).toHaveBeenCalledOnce()
+  if (kind !== "web") expect(reload).toHaveBeenCalledOnce()
   if (kind === "web") expect(replace).toHaveBeenCalledWith("http://127.0.0.1:7444/board/example")
   if (kind === "hosted" || kind === "web") expect(setItem).toHaveBeenCalledWith("newsnext-backend", "http://127.0.0.1:7444")
   page.dispatchEvent(new Event("pagehide"))

@@ -76,7 +76,10 @@ func (b *browsers) statusLocked() Object {
 func (b *browsers) selectLocked(info Object) error {
 	selection := browserSelection{Browser: clone(info), Revision: id()}
 	if !b.config.Readonly {
-		if _, err := b.workspace.Mutate(func(state *workspaceFile) (any, error) { state.Browser = selection; return nil, nil }); err != nil {
+		if _, err := b.workspace.updateConfig(func(config *persistedConfig, _ ApplicationData) error {
+			config.Browser = selection
+			return nil
+		}); err != nil {
 			return err
 		}
 	}

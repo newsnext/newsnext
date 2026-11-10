@@ -59,28 +59,27 @@ type settingsFeed struct {
 	} `json:"metadata"`
 }
 type nativeSettings struct {
-	app                                         *desktopApp
-	cancel                                      context.CancelFunc
-	ctx                                         context.Context
-	rpc                                         nativeRPC
-	snapshot                                    settingsSnapshot
-	loaded, busy                                bool
-	error                                       string
-	scroll                                      [len(settingsTabs)]ui.ScrollState
-	fonts                                       []string
-	search, template, password, port, recording string
-	pendingPassword                             bool
-	portTimer                                   *time.Timer
-	portCancel                                  context.CancelFunc
-	portSequence                                uint64
-	checkedPort                                 int
-	portAvailable                               bool
-	portStatus                                  string
-	feeds                                       []settingsFeed
-	feedsLoaded, feedsLoading                   bool
-	feedsError                                  string
-	feedsSequence                               uint64
-	exportSettings, exportBoards                bool
+	app                               *desktopApp
+	cancel                            context.CancelFunc
+	ctx                               context.Context
+	rpc                               nativeRPC
+	snapshot                          settingsSnapshot
+	loaded, busy                      bool
+	error                             string
+	scroll                            [len(settingsTabs)]ui.ScrollState
+	fonts                             []string
+	search, template, port, recording string
+	portTimer                         *time.Timer
+	portCancel                        context.CancelFunc
+	portSequence                      uint64
+	checkedPort                       int
+	portAvailable                     bool
+	portStatus                        string
+	feeds                             []settingsFeed
+	feedsLoaded, feedsLoading         bool
+	feedsError                        string
+	feedsSequence                     uint64
+	exportSettings, exportBoards      bool
 }
 
 func (a *desktopApp) startSettingsSession() {
@@ -143,6 +142,17 @@ func (s *nativeSettings) receive(state settingsSnapshot) {
 	}
 	s.app.invalidateSettings()
 }
+
+func (s *nativeSettings) receiveSettings(state settingsSnapshot) {
+	// The stream is ordered after the initial snapshot. A mutation response can
+	// arrive ahead of a Board event, so adopt it only against the matching base.
+	if !s.loaded || state.Revision != s.snapshot.Revision+1 {
+		return
+	}
+	state.Data = s.snapshot.Data
+	s.receive(state)
+}
+
 func (s *nativeSettings) events(ctx context.Context, rpc nativeRPC, b *backend) {
 	rpc.watch(ctx, b, func(current nativeRPC) error {
 		var snapshot settingsSnapshot
@@ -161,13 +171,18 @@ func (s *nativeSettings) events(ctx context.Context, rpc nativeRPC, b *backend) 
 		return nil
 	}, func(_ nativeRPC, event nativeEvent) error {
 		switch event.Name {
-		case "state":
+		case "state", "settings.changed":
 			var next settingsSnapshot
 			if err := json.Unmarshal(event.Payload, &next); err != nil {
 				return err
 			}
 			settingsMain(func() {
-				if ctx.Err() == nil {
+				if ctx.Err() != nil {
+					return
+				}
+				if event.Name == "settings.changed" {
+					s.receiveSettings(next)
+				} else {
 					s.receive(next)
 				}
 			})
@@ -223,7 +238,7 @@ func (s *nativeSettings) patch(category, key string, value any) {
 	var state settingsSnapshot
 	s.run(func(ctx context.Context, rpc nativeRPC) error {
 		return rpc.call(ctx, "app.patchSettings", settingsObject{"patch": settingsObject{category: settingsObject{key: value}}}, &state)
-	}, func() { s.receive(state) })
+	}, func() { s.receiveSettings(state) })
 }
 func (s *nativeSettings) loadFeeds() {
 	if s.feedsLoading || s.feedsLoaded || s.feedsError != "" || s.ctx == nil || s.rpc.backend == "" {

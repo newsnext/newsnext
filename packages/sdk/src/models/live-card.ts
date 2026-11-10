@@ -35,6 +35,10 @@ export interface LiveCardReadResult {
   definition?: FeedDescriptor | null
   snapshot: FeedLoadResponse | null
   checkedAt: number
+  /** Stored inputs this result describes, before Feed parameter normalization. */
+  request: Pick<LiveCard, "feedId" | "initialMetadata"> & { params: Record<string, unknown> }
+  /** Automatic presentation resolved by the daemon, before personal overrides. */
+  metadata?: FeedMetadata
 }
 
 /** Read-only presentation projected from the definition or its retained snapshot. */

@@ -9,14 +9,10 @@ import (
 )
 
 func (s *Server) patchSettings(patch Object) (any, error) {
-	return s.workspace.Mutate(func(state *workspaceFile) (any, error) {
-		settings, err := applySettings(state.Data, state.Settings, patch)
-		if err != nil {
-			return nil, err
-		}
-
-		state.Settings = settings
-		return State{Revision: state.Revision + 1, Data: state.Data, Settings: settings}, nil
+	return s.workspace.updateConfig(func(config *persistedConfig, data ApplicationData) error {
+		var err error
+		config.Settings, err = applySettings(data, config.Settings, patch)
+		return err
 	})
 }
 func validatedSettings(data ApplicationData, settings Object) (Object, error) {
@@ -118,6 +114,7 @@ func applySettings(data ApplicationData, current, patch Object) (Object, error) 
 				value = strings.TrimSpace(v)
 			case "appearance.fontSize":
 				valid = checkInteger(value, 12, 24) == nil
+				value = number(value)
 			case "general.defaultBoardId":
 				if value == nil {
 					valid = true

@@ -1,4 +1,4 @@
-import type { LoadedFeedDescriptor } from "@newsnext/sdk/models"
+import type { LiveCardViewModel } from "@/types/feed"
 import { hashKey, useQuery, useQueryClient } from "@tanstack/solid-query"
 import { createEffect, createMemo, deep, snapshot } from "solid-js"
 import { displayQuery } from "@/lib/display-query"
@@ -8,22 +8,20 @@ import { createFeedQueryTarget, createLiveCardQueryTarget, getFeedQueryKey, getF
 import { findFeedSnapshot } from "./use-feed-snapshot"
 
 export interface UseFeedQueryOptions {
-  feed: LoadedFeedDescriptor
-  feedId: string
+  feed: LiveCardViewModel
   cardId?: string
-  params?: Record<string, unknown>
 }
 export function useFeedQuery(options: UseFeedQueryOptions) {
   const queryClient = useQueryClient()
   const feedSnapshot = createMemo(() => options.cardId
     ? undefined
-    : findFeedSnapshot(queryClient, options.feedId, options.params))
+    : findFeedSnapshot(queryClient, options.feed.feedId, options.feed.paramsValue))
   const snapshotResult = createMemo(() => feedSnapshot()?.data)
   const target = createMemo(() => options.cardId
     ? createLiveCardQueryTarget(options.cardId)
-    : createFeedQueryTarget(options.feedId, options.feed, options.params))
+    : createFeedQueryTarget(options.feed.feedId, options.feed, options.feed.paramsValue))
   const liveCardRequestHash = createMemo(() => options.cardId
-    ? hashKey([options.feedId, options.params ?? {}])
+    ? hashKey([options.feed.feedId, options.feed.paramsValue ?? {}, options.feed.initialMetadata])
     : undefined)
   const previousLiveCardRequestRef = { current: undefined as ({
     hash: string
@@ -56,6 +54,9 @@ export function useFeedQuery(options: UseFeedQueryOptions) {
     },
     get definition() {
       return cardState()?.definition
+    },
+    get metadata() {
+      return cardState()?.metadata
     },
     get isDefinitionMissing() {
       return cardState()?.definition === null

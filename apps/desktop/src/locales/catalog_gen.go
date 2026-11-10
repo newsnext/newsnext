@@ -956,36 +956,6 @@ func (msgs Messages) LanAccess() string {
 	return Catalog.Format(msgs.locale, "lanAccess", nil)
 }
 
-// WebRequirePassword says "Require a password for LAN access"
-// in the language the app shows.
-func WebRequirePassword() string { return In(i18n.Locale()).WebRequirePassword() }
-
-// WebRequirePassword says "Require a password for LAN access"
-// in the language of msgs.
-func (msgs Messages) WebRequirePassword() string {
-	return Catalog.Format(msgs.locale, "webRequirePassword", nil)
-}
-
-// WebPassword says "Password"
-// in the language the app shows.
-func WebPassword() string { return In(i18n.Locale()).WebPassword() }
-
-// WebPassword says "Password"
-// in the language of msgs.
-func (msgs Messages) WebPassword() string {
-	return Catalog.Format(msgs.locale, "webPassword", nil)
-}
-
-// WebPasswordEnableDescription says "Set a password to protect LAN access. Use 8–256 characters. Localhost access needs no password."
-// in the language the app shows.
-func WebPasswordEnableDescription() string { return In(i18n.Locale()).WebPasswordEnableDescription() }
-
-// WebPasswordEnableDescription says "Set a password to protect LAN access. Use 8–256 characters. Localhost access needs no password."
-// in the language of msgs.
-func (msgs Messages) WebPasswordEnableDescription() string {
-	return Catalog.Format(msgs.locale, "webPasswordEnableDescription", nil)
-}
-
 // WebPort says "Port"
 // in the language the app shows.
 func WebPort() string { return In(i18n.Locale()).WebPort() }
@@ -1458,36 +1428,6 @@ func Data() string { return In(i18n.Locale()).Data() }
 // in the language of msgs.
 func (msgs Messages) Data() string {
 	return Catalog.Format(msgs.locale, "data", nil)
-}
-
-// WebNewPassword says "New password"
-// in the language the app shows.
-func WebNewPassword() string { return In(i18n.Locale()).WebNewPassword() }
-
-// WebNewPassword says "New password"
-// in the language of msgs.
-func (msgs Messages) WebNewPassword() string {
-	return Catalog.Format(msgs.locale, "webNewPassword", nil)
-}
-
-// WebSetPassword says "Set password"
-// in the language the app shows.
-func WebSetPassword() string { return In(i18n.Locale()).WebSetPassword() }
-
-// WebSetPassword says "Set password"
-// in the language of msgs.
-func (msgs Messages) WebSetPassword() string {
-	return Catalog.Format(msgs.locale, "webSetPassword", nil)
-}
-
-// WebChangePassword says "Change password"
-// in the language the app shows.
-func WebChangePassword() string { return In(i18n.Locale()).WebChangePassword() }
-
-// WebChangePassword says "Change password"
-// in the language of msgs.
-func (msgs Messages) WebChangePassword() string {
-	return Catalog.Format(msgs.locale, "webChangePassword", nil)
 }
 
 // LanAccessManaged says "The listening address is managed by an environment variable."

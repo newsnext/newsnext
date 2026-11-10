@@ -7,7 +7,7 @@ const root = resolve(import.meta.dirname, "..")
 export const daemonBuildDirectory = join(root, "dist")
 export async function buildDaemon(outdir = daemonBuildDirectory, options: { librariesOnly?: boolean } = {}) {
   return buildDirectory(outdir, async (directory) => {
-    for (const script of ["generate-contracts.ts", "generate-state-fixtures.ts", "verify-feed-parity.ts"]) {
+    for (const script of ["generate-contracts.ts", "verify-feed-parity.ts"]) {
       const generated = Bun.spawn([process.execPath, join(root, "scripts", script), "--check"], { stdout: "inherit", stderr: "inherit" })
       if (await generated.exited !== 0) throw new Error("Go contracts are stale; run bun run generate")
     }

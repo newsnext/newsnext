@@ -1,10 +1,8 @@
 import type { RuntimeFeed } from "@newsnext/source-engine/types"
 import { describe, expect, it } from "vitest"
-import {
-  normalizeFeedParams,
-} from "./request"
+import { parseFeedParams } from "./index"
 
-describe("source service", () => {
+describe("feed parameter coercion", () => {
   it("normalizes parameter values using source parameter definitions", () => {
     const feedDefinition = {
       params: {
@@ -14,7 +12,7 @@ describe("source service", () => {
       },
     } satisfies Pick<RuntimeFeed, "params">
 
-    expect(normalizeFeedParams(feedDefinition, {
+    expect(parseFeedParams(feedDefinition.params, {
       page: "2",
       latest: "1",
       q: " top ",
@@ -40,13 +38,13 @@ describe("source service", () => {
       },
     } satisfies Pick<RuntimeFeed, "params">
 
-    expect(normalizeFeedParams(feedDefinition, {
+    expect(parseFeedParams(feedDefinition.params, {
       tags: "tech,world",
     })).toEqual({
       tags: ["tech", "world"],
     })
 
-    expect(normalizeFeedParams(feedDefinition, {
+    expect(parseFeedParams(feedDefinition.params, {
       tags: [" tech ", "world "],
     })).toEqual({
       tags: ["tech", "world"],

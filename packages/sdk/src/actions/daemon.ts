@@ -16,6 +16,12 @@ const LiveCardReadResultSchema = Type.Unsafe<LiveCardReadResult>(Type.Object({
   definition: Type.Optional(Type.Union([Type.Object({}, { additionalProperties: true }), Type.Null()])),
   snapshot: Type.Union([FeedLoadResponseResult, Type.Null()]),
   checkedAt: Type.Number(),
+  request: Type.Object({
+    feedId: Identifier,
+    params: RecordValue,
+    initialMetadata: Type.Optional(RecordValue),
+  }, { additionalProperties: false }),
+  metadata: Type.Optional(RecordValue),
 }, { additionalProperties: false }))
 
 const DaemonStatusResult = Type.Unsafe<DaemonStatus>(Type.Object({

@@ -14,7 +14,6 @@ export const zhTW = {
   backendConnect: "連線",
   backendConnecting: "正在連線…",
   backendSwitch: "切換後端",
-  backendToken: "存取密碼（啟用時填寫）",
   backendDescription: "直接連線至電腦或區域網路中執行的 NewsNext。",
   backendHelp: "保持後端執行，並在瀏覽器提示時允許存取本機網路。",
   backendFailed: "連線失敗，請檢查服務位址、後端執行狀態和瀏覽器的本機網路權限。",

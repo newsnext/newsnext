@@ -1,3 +1,4 @@
+import type { LiveCardSummary } from "@newsnext/sdk/models"
 import type { LiveCard } from "./live-cards"
 import type { FeedDescriptor } from "@/types/feed"
 import { feedText } from "@newsnext/sdk/models"
@@ -58,10 +59,30 @@ function createCustomLiveCard(patch: Partial<LiveCard> = {}): LiveCard {
   }
 }
 
+const testSummaries: LiveCardSummary[] = [
+  { cardId: "test:feed::AbCdEfGh1234", feed: testFeeds[0]!, checkedAt: 1, loadedAt: null, definitionAvailable: true },
+  { cardId: "test:latest::ZyXwVuTs9876", feed: testFeeds[1]!, checkedAt: 1, loadedAt: null, definitionAvailable: true },
+]
+
 describe("buildLiveCards", () => {
+  it("uses each card's resolved metadata when cards share a Feed", () => {
+    const first = createCustomLiveCard({ initialMetadata: { title: ["Old Radar title"] } })
+    const second = createCustomLiveCard({ cardId: "second", createdAt: 2 })
+    const [firstCard, secondCard] = buildLiveCards({
+      summaries: [
+        { ...testSummaries[0]!, metadata: { title: ["Literal {{ scope.params.name }}"] } },
+        { ...testSummaries[0]!, cardId: second.cardId, metadata: { title: ["Second collection"] } },
+      ],
+      boardId: null,
+      liveCards: [first, second],
+    })
+
+    expect(firstCard?.metadata.title).toEqual(["Literal {{ scope.params.name }}"])
+    expect(secondCard?.metadata.title).toEqual(["Second collection"])
+  })
+
   it("renders the saved source before the Feed registry is available", () => {
     const [liveCard] = buildLiveCards({
-      feeds: [],
       boardId: null,
       liveCards: [createCustomLiveCard({
         source: {
@@ -81,7 +102,7 @@ describe("buildLiveCards", () => {
 
   it("projects saved LiveCards as LiveCards", () => {
     const liveCards = buildLiveCards({
-      feeds: testFeeds,
+      summaries: testSummaries,
       boardId: null,
       liveCards: [
         createCustomLiveCard({ patch: { params: { topic: "custom" } } }),
@@ -97,7 +118,7 @@ describe("buildLiveCards", () => {
 
   it("applies LiveCard title overrides", () => {
     const liveCards = buildLiveCards({
-      feeds: testFeeds,
+      summaries: testSummaries,
       boardId: null,
       liveCards: [
         createCustomLiveCard({
@@ -115,7 +136,7 @@ describe("buildLiveCards", () => {
 
   it("applies source-owned card metadata overrides", () => {
     const liveCards = buildLiveCards({
-      feeds: testFeeds,
+      summaries: testSummaries,
       boardId: null,
       liveCards: [
         createCustomLiveCard({
@@ -147,7 +168,7 @@ describe("buildLiveCards", () => {
 
   it("does not allow persisted card metadata to override source metadata", () => {
     const liveCards = buildLiveCards({
-      feeds: testFeeds,
+      summaries: testSummaries,
       boardId: null,
       liveCards: [
         createCustomLiveCard({
@@ -182,7 +203,7 @@ describe("buildLiveCards", () => {
 
   it("hides base source templates from boards", () => {
     const liveCards = buildLiveCards({
-      feeds: testFeeds,
+      summaries: testSummaries,
       boardId: null,
       liveCards: [],
     })
@@ -192,7 +213,7 @@ describe("buildLiveCards", () => {
 
   it("shows every LiveCard in All", () => {
     const liveCards = buildLiveCards({
-      feeds: testFeeds,
+      summaries: testSummaries,
       boardId: null,
       liveCards: [
         createCustomLiveCard(),
@@ -211,7 +232,7 @@ describe("buildLiveCards", () => {
 
   it("filters LiveCards in a custom board", () => {
     const liveCards = buildLiveCards({
-      feeds: testFeeds,
+      summaries: testSummaries,
       boardId: "reading",
       boardCardIds: ["test:latest::ZyXwVuTs9876"],
       liveCards: [
@@ -230,7 +251,7 @@ describe("buildLiveCards", () => {
 describe("metadata updates and explicit overrides", () => {
   it("keeps Radar defaults until the loader supplies a field", () => {
     const initialMetadata = { title: [{ id: "test:user:1", name: "Radar owner", url: "https://radar.example.com" }], id: "test:user:1", description: "Radar description", url: "https://radar.example.com" }
-    const [base] = buildLiveCards({ feeds: testFeeds, boardId: null, liveCards: [createCustomLiveCard({ initialMetadata })] })
+    const [base] = buildLiveCards({ summaries: testSummaries, boardId: null, liveCards: [createCustomLiveCard({ initialMetadata })] })
     const loaded = applyFeedMetadata(base!, { title: [{ name: "Loaded owner", icon: "/owner" }], icon: "/owner" })
     expect(loaded.feedMetadata).toEqual({ ...initialMetadata, title: [{ name: "Loaded owner", icon: "/owner" }], icon: "/owner" })
     expect(loaded.metadata).toMatchObject({ title: [{ name: "Loaded owner" }], desc: "Radar description", home: initialMetadata.url, badge: "/owner" })
@@ -238,7 +259,7 @@ describe("metadata updates and explicit overrides", () => {
     expect(applyFeedMetadata(loaded, undefined)).toBe(loaded)
   })
   it("rebases descriptor fields without feeding display labels back into metadata data", () => {
-    const [base] = buildLiveCards({ feeds: testFeeds, boardId: null, liveCards: [createCustomLiveCard()] })
+    const [base] = buildLiveCards({ summaries: testSummaries, boardId: null, liveCards: [createCustomLiveCard()] })
     const loaded = applyFeedMetadata(base!, { title: [{ id: "test:playlist:1", name: "Playlist", icon: "/cover" }, "Latest"], id: "test:playlist:1", icon: "/cover" })
     const refreshed = applyFeedMetadata(loaded, { description: "Updated" })
     expect(feedText(refreshed.metadata.title)).toBe("Playlist · Latest")
@@ -247,7 +268,7 @@ describe("metadata updates and explicit overrides", () => {
     expect(applyFeedDescriptor(loaded, testFeeds[0]!).id).toBe(base!.id)
   })
   it("preserves personal titles/images and restores automatic values on reset", () => {
-    const [base] = buildLiveCards({ feeds: testFeeds, boardId: null, liveCards: [createCustomLiveCard({ patch: { metadata: { title: ["Mine"], badge: "/mine" } } })] })
+    const [base] = buildLiveCards({ summaries: testSummaries, boardId: null, liveCards: [createCustomLiveCard({ patch: { metadata: { title: ["Mine"], badge: "/mine" } } })] })
     const loaded = applyFeedMetadata(base!, { title: [{ id: "test:playlist:1", name: "Playlist", icon: "/cover" }], id: "test:playlist:1", icon: "/cover" })
     expect(loaded.metadata).toMatchObject({ title: ["Mine"], badge: "/mine" })
     expect(loaded.metadata.title).toEqual(["Mine"])
@@ -271,7 +292,7 @@ describe("mergeLiveCardPatch", () => {
 })
 
 it("uses an explicit automatic title without replacing collection identity", () => {
-  const [card] = buildLiveCards({ feeds: testFeeds, boardId: null, liveCards: [createCustomLiveCard()] })
+  const [card] = buildLiveCards({ summaries: testSummaries, boardId: null, liveCards: [createCustomLiveCard()] })
   const title = [{ id: "topic:ai", name: "AI" }, "Latest"]
   const loaded = applyFeedMetadata(card!, { title, id: "collection:1" })
   expect(loaded.metadata.title).toEqual(title)

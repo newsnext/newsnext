@@ -4,14 +4,14 @@ import Foundation
 // the extension reads only the bounded presentation catalog.
 struct DaemonClient: Sendable {
     let origin: URL
-    let token: String
+    let token: String?
 
-    init(backend: String, token: String) throws {
+    init(backend: String, token: String? = nil) throws {
         guard let url = URL(string: backend), url.scheme == "http",
               ["127.0.0.1", "localhost", "::1", "[::1]"].contains(url.host ?? ""),
               url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
-              url.path.isEmpty || url.path == "/", !token.isEmpty else {
-            throw WidgetDataError.invalid("Invalid owned NewsNext connection")
+              url.path.isEmpty || url.path == "/", token?.isEmpty != true else {
+            throw WidgetDataError.invalid("Invalid NewsNext connection")
         }
         origin = url
         self.token = token
@@ -39,7 +39,7 @@ struct DaemonClient: Sendable {
         request.httpBody = try JSONEncoder().encode(body)
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("web", forHTTPHeaderField: "X-NewsNext-Client")
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         request.timeoutInterval = 15
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil

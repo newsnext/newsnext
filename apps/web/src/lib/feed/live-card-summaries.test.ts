@@ -1,5 +1,4 @@
-import type { LiveCard, LiveCardReadResult } from "@newsnext/sdk/models"
-import { createLiveCardSummary } from "@newsnext/application/feed/live-cards"
+import type { LiveCard, LiveCardReadResult, LiveCardSummary } from "@newsnext/sdk/models"
 import { QueryClient, QueryObserver } from "@tanstack/solid-query"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { feedCatalogQueryFilter } from "./catalog-queries"
@@ -14,17 +13,24 @@ const b: LiveCard = { ...a, cardId: "b", feedId: "other:feed" }
 
 function state(card: LiveCard, loadedAt: number, title = "Loaded", available = true, checkedAt = loadedAt): LiveCardReadResult {
   const feed = { id: card.feedId, version: 1, source: card.source, capabilities: { network: [], cookies: [] }, metadata: { title: ["Default"] } }
-  return { checkedAt, definition: available ? feed : null, snapshot: {
-    params: card.patch.params ?? {},
-    loadedAt,
-    fetchedAt: loadedAt,
-    fetchProtected: false,
-    result: { feed, metadata: { title: [title] }, items: [{ title: [`Item ${loadedAt}`], url: "https://example.com/item" }] },
-  } }
+  return {
+    checkedAt,
+    request: { feedId: card.feedId, params: card.patch.params ?? {} },
+    metadata: { title: [title] },
+    definition: available ? feed : null,
+    snapshot: {
+      params: card.patch.params ?? {},
+      loadedAt,
+      fetchedAt: loadedAt,
+      fetchProtected: false,
+      result: { feed, metadata: { title: ["Loader"] }, items: [{ title: [`Item ${loadedAt}`], url: "https://example.com/item" }] },
+    },
+  }
 }
 
-function summary(card: LiveCard, loadedAt: number, title = "Loaded", available = true, checkedAt = loadedAt) {
-  return createLiveCardSummary(card, state(card, loadedAt, title, available, checkedAt))
+function summary(card: LiveCard, loadedAt: number, title = "Loaded", available = true, checkedAt = loadedAt): LiveCardSummary {
+  const read = state(card, loadedAt, title, available, checkedAt)
+  return { cardId: card.cardId, feed: read.snapshot!.result.feed, definitionAvailable: available, checkedAt, loadedAt, metadata: read.metadata }
 }
 
 const clients: QueryClient[] = []
@@ -131,6 +137,8 @@ describe("liveCard summaries", () => {
     const old = [summary(a, 100)]
     cache.setQueryData(oldKey, old)
     cache.setQueryData(nextKey, [summary(other, 100)])
+    updateLiveCardSummary(cache, other, state(a, 300, "Stale Alice"))
+    expect(cache.getQueryData(nextKey)![0]!.metadata?.title).toEqual(["Loaded"])
     updateLiveCardSummary(cache, other, state(other, 200, "Bob"))
     expect(cache.getQueryData(oldKey)).toBe(old)
     expect(cache.getQueryData(nextKey)![0]!.metadata?.title).toEqual(["Bob"])

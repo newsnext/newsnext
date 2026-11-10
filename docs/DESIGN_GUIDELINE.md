@@ -98,7 +98,7 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
   clickable. Show host and port without the URL scheme; open the full URL directly
   in the browser. Keep
   the local link available when LAN access is off, and disable LAN controls while
-  Web access is off. Keep password and port editing in native settings.
+  Web access is off. Keep port editing in native settings.
   Settings and About; Quit. Keep version and update controls in About.
   Status is Starting, Running, Restarting or Stopped; Restart Server stays visible
   but disabled during startup/restart. Backend failure preserves the tray and
@@ -556,13 +556,12 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
   entry, tray About entry and `/settings/about` open this same native tab. Version
   information and update controls appear only here. About remains readable
   while shared settings load or a daemon request is pending.
-- Connections contains Web access, LAN access, password protection, validated port
-  changes, live browser selection and CLI installation. Respect read-only and
-  environment-owned host/port settings. Enable password protection only after a
-  valid password is submitted. Never echo saved passwords. Copy addresses directly
-  with inline feedback beside that address for two seconds; copying again resets
-  the duration. Debounce port checks; only an available current candidate
-  can be applied, while the daemon bind remains authoritative.
+- Connections contains Web access, LAN access, validated port changes, live browser
+  selection and CLI installation. Respect read-only and environment-owned host/port
+  settings. Copy addresses directly and show inline feedback beside the address
+  for two seconds. Copying again resets the duration. Debounce port checks.
+  Allow only the current available candidate and confirm availability when the
+  daemon binds.
 - Data uses native open/save dialogs and portable export version 10. Settings and
   Boards are independently selectable. Validate imports completely in the daemon;
   replace selected data and settings in one persisted revision. Reject unsupported

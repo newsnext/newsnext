@@ -61,4 +61,15 @@ describe("findFeedSnapshot", () => {
 
     expect(findFeedSnapshot(queryClient, feed.id, {})).toBeUndefined()
   })
+
+  it("matches the submitted draft even when the daemon normalizes its parameters", () => {
+    const queryClient = new QueryClient()
+    const params = { page: "02" }
+    const result = { items: [], feed }
+    const target = createFeedQueryTarget(feed.id, feed, params)
+    queryClient.setQueryData(getFeedQueryKey(target), { result, loadedAt: 100, params: { page: 2 } })
+
+    expect(findFeedSnapshot(queryClient, feed.id, params)?.data).toEqual(result)
+    expect(findFeedSnapshot(queryClient, feed.id, { page: 2 })).toBeUndefined()
+  })
 })

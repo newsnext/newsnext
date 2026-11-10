@@ -112,7 +112,9 @@ func (a *desktopApp) connectionEvents(s *nativeConnectionsSession, b *backend) {
 		})
 		return err
 	}
+	var feedIconTemplate string
 	receiveSettings := func(snapshot settingsSnapshot) {
+		feedIconTemplate = snapshot.Settings.General.FeedIcon.Template
 		appMain(func() {
 			if ctx.Err() != nil || a.connections != s {
 				return
@@ -140,12 +142,16 @@ func (a *desktopApp) connectionEvents(s *nativeConnectionsSession, b *backend) {
 		return errors.Join(refresh(rpc), refreshWeb(rpc), refreshSettings(rpc))
 	}, func(rpc nativeRPC, event nativeEvent) error {
 		switch event.Name {
-		case "state":
+		case "state", "settings.changed":
 			var snapshot settingsSnapshot
 			if err := json.Unmarshal(event.Payload, &snapshot); err != nil {
 				return err
 			}
+			previousTemplate := feedIconTemplate
 			receiveSettings(snapshot)
+			if event.Name == "settings.changed" && previousTemplate == feedIconTemplate {
+				return nil
+			}
 			fallthrough
 		case "liveCard.changed", "collection.changed", "source.catalogChanged":
 			appMain(func() {

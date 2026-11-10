@@ -147,7 +147,7 @@ Read the relevant guide before changing its area:
 | `apps/extension` | Browser transport/session capabilities in `src/browser`, Radar inspection in `src/radar`, Native authentication and WXT entries in `src/entrypoints`. |
 | `apps/landing` | Independent marketing/privacy/support website with framework-owned routes/components. |
 | `packages/sdk` | Public clients, models, Action contracts, schemas and author helpers. Keep browser-safe transforms in `@newsnext/sdk/source/transforms`; the Source author entry includes Node capabilities. |
-| `packages/application` | Portable application models, mutation/UI helpers and Action definitions. |
+| `packages/application` | Application projections, settings, Radar matching and UI helpers. |
 | `packages/source-engine` | Source validation/resolution and Feed processing, grouped into `source`, `feed`, `loaders`, `params`, `radar`, `templates`. |
 | `packages/internal-contracts` | Runtime identities, Native Messaging and internal events. |
 | `packages/shared` | Browser-safe theme palette/types, favicon URLs and bounded memory caches. No domain models, host contracts or dependencies on other NewsNext packages. |
@@ -164,9 +164,8 @@ Read the relevant guide before changing its area:
   initialization per Source. Snapshot/summary reads must never enter a VM; omitted
   snapshot `definition` means unresolved, while `null` means unavailable. Full
   catalog listing and global Radar matching may resolve every Source explicitly.
-- Generate contracts with `bun run --cwd apps/cli generate`,
-  `bun apps/daemon/scripts/generate-contracts.ts`, and
-  `bun apps/daemon/scripts/generate-state-fixtures.ts`; do not hand-edit outputs.
+- Generate contracts with `bun run --cwd apps/cli generate` and
+  `bun apps/daemon/scripts/generate-contracts.ts`.
 - SDK schema definitions and the validator registry live in `packages/sdk/src/schemas/definitions.ts`
   and its domain modules. After changing them, run `bun run schemas:generate` to update
   authoring JSON schemas, compiled validators and their lookup together. Keep generated
@@ -180,10 +179,12 @@ Read the relevant guide before changing its area:
   moejs owns authored JavaScript and continuous JS transformations. Browser UI
   and extension code run independently. Keep per-record loops in one runtime,
   bypass VMs for cached/script-free paths, and preserve streaming backpressure.
-- Workspace mutations serialize, validate and atomically persist before publishing
-  revisioned `{ revision, data, settings }`. Clients adopt cloned snapshots and
-  reject older revisions; settings writes stay in the native UI. Do not create a second
-  authoritative Workspace or replay writes with unknown commit outcomes.
+- Workspace mutations serialize, validate and persist before publishing in revision
+  order. Board changes publish a full `state` and wake collection. Settings-only
+  changes publish `settings.changed` with `{ revision, settings }`. Clients use
+  `app.state` for initial reads and recovery from missed revisions. Settings
+  writes stay in the native UI. Do not create a second authoritative Workspace
+  or replay writes with unknown outcomes.
 - Item read status belongs to the app, keyed by exact item URL across cards and
   clients, never browser `:visited`. Opening an original or expanded preview
   (including preview navigation) marks it read; hovering does not. Persist it in
@@ -193,10 +194,12 @@ Read the relevant guide before changing its area:
   never block content rendering or invalidate Feed queries.
 - The daemon owns `config.json` (shared settings, desktop preferences, Web access
   and browser selection) and `workspace.json` (revisioned application data).
-  Commit their changes through the recoverable `data/.state-transaction.json`
-  journal. SQLite history/cache live in `data/`; `runtime/` holds process, session
-  and WebView files. Accept only the current storage layout; reject incomplete or
-  unsupported files instead of upgrading or overwriting them.
+  Each versioned file can be replaced atomically on its own. Restore the public
+  revision from the newer file. Use `data/.state-transaction.json` for writes
+  spanning both files and recover committed transactions on startup. Accept
+  only the current storage layout and reject incomplete or unsupported files.
+  SQLite history and cache live in `data/`. Process, session and WebView files
+  live in `runtime/`.
 - Source credentials are persisted only in browser session storage. `ctx.secrets`
   is a mutable execution-local record; property writes/deletes return declared,
   cacheable changes to that same captured browser when the loader settles. Never
@@ -204,7 +207,8 @@ Read the relevant guide before changing its area:
   bounded and invalidate refreshed overrides when their website value changes.
 - Preserve database transactions and writer leases through cleanup. Never remove
   `.writer-lock` files while a writer is running or rewrite unsupported data.
-  Current versions: Workspace/application data 14, export 10, SQLite 21, Native Messaging 48.
+  Current versions are storage 1, application data 14, export 10, SQLite 21
+  and Native Messaging 48.
 - Each script execution gets a fresh cancellable moejs VM with 256 MiB, four
   concurrent slots and at most 64 queued executions. Reentrant calls fail with
   overload rather than deadlock. Share immutable compiled code, invalidate changed
@@ -215,6 +219,10 @@ Read the relevant guide before changing its area:
   metadata resolution, RSS parsing, output validation and summaries; JS owns request
   rendering, ky, JMESPath, transforms and HTML-to-Markdown. Preserve undefined and
   non-finite terminal values for Go validation; do not round-trip normalized output.
+- Web draft query keys use submitted parameters. LiveCard reads carry the saved
+  request and resolved automatic metadata. Match pushes against the saved inputs
+  and use the returned metadata for saved cards and search. Source authoring,
+  Radar previews and form feedback use the portable TypeScript helpers.
 - SDK/Source fetch uses `@newsnext/sdk/fetch`. ky owns retries/timeouts; Go owns
   one shared hostname scheduler: one active request and one start per rolling
   500 ms by default. Retries rejoin it; cancellation and selected-browser leases
@@ -269,9 +277,11 @@ Read the relevant guide before changing its area:
   App icon color belongs to shared Workspace appearance; native surfaces and Web
   favicons follow the same confirmed value independently of Board themes.
   Keep lifecycle IPC free of business calls. Never add a settings WebView or HTML entry.
-- Desktop sessions/bindings belong only to the owned main page, including when
-  ordinary Web login is disabled. Keep desktop/Radar sessions out of URLs and
-  persistent storage, and native credentials/bindings out of Insight frames.
+- Web access uses the configured enablement and listener. Enforce external
+  access at the network boundary. Desktop sessions/bindings belong only to the
+  owned main page, including when Web access is disabled. Keep desktop/Radar
+  sessions out of URLs and persistent storage, and native credentials/bindings
+  out of Insight frames.
   Peek uses an isolated untrusted WebView/session; sanitize Reader content and
   keep native bindings/application storage inaccessible to website content.
 - Browser identity uses a per-document challenge with exact top-level HTTP(S)

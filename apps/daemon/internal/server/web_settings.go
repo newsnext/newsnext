@@ -2,9 +2,6 @@ package server
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/subtle"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"net"
@@ -12,44 +9,17 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
-	"strings"
 	"syscall"
 	"time"
-
-	"golang.org/x/crypto/argon2"
 )
 
-func hashPassword(password string) (string, error) {
-	salt := make([]byte, 16)
-	if _, err := rand.Read(salt); err != nil {
-		return "", err
-	}
-	hash := argon2.IDKey([]byte(password), salt, 2, 65536, 1, 32)
-	return fmt.Sprintf("$argon2id$v=19$m=65536,t=2,p=1$%s$%s", base64.RawStdEncoding.EncodeToString(salt), base64.RawStdEncoding.EncodeToString(hash)), nil
-}
-func verifyPassword(password, hash string) bool {
-	parts := strings.Split(hash, "$")
-	if len(parts) != 6 || parts[1] != "argon2id" || parts[2] != "v=19" {
-		return false
-	}
-	var memory, iterations uint32
-	var parallel uint8
-	if _, err := fmt.Sscanf(parts[3], "m=%d,t=%d,p=%d", &memory, &iterations, &parallel); err != nil || memory < 8 || memory > 262144 || iterations < 1 || iterations > 10 || parallel < 1 || parallel > 16 {
-		return false
-	}
-	salt, err := base64.RawStdEncoding.DecodeString(parts[4])
-	if err != nil || len(salt) < 8 || len(salt) > 64 {
-		return false
-	}
-	expected, err := base64.RawStdEncoding.DecodeString(parts[5])
-	if err != nil || len(expected) < 16 || len(expected) > 64 {
-		return false
-	}
-	actual := argon2.IDKey([]byte(password), salt, iterations, memory, parallel, uint32(len(expected)))
-	return subtle.ConstantTimeCompare(actual, expected) == 1
-}
-
 var excludedInterface = regexp.MustCompile(`(?i)^(utun|tun|tap|wg|tailscale|docker|veth)`)
+
+const webServerChanged = "daemon.webServerChanged"
+
+func webServerPortEvent(port int) Event {
+	return Event{Name: webServerChanged, Payload: Object{"port": port}}
+}
 
 func (w *webServer) settings() Object {
 	w.mu.RLock()
@@ -77,7 +47,7 @@ func (w *webServer) settings() Object {
 		}
 		sort.Strings(addresses)
 	}
-	return Object{"port": w.port, "portManaged": w.portManaged, "enabled": w.enabled, "lanAccess": lan, "requirePassword": w.requirePassword, "hasPassword": w.passwordHash != "", "localAddress": "http://127.0.0.1:" + strconv.Itoa(w.port), "addresses": addresses, "readonly": w.app.Config.Readonly, "hostManaged": w.hostManaged}
+	return Object{"port": w.port, "portManaged": w.portManaged, "enabled": w.enabled, "lanAccess": lan, "localAddress": "http://127.0.0.1:" + strconv.Itoa(w.port), "addresses": addresses, "readonly": w.app.Config.Readonly, "hostManaged": w.hostManaged}
 }
 func (w *webServer) checkPort(value any) (any, error) {
 	if err := checkInteger(value, 1, 65535); err != nil {
@@ -117,17 +87,13 @@ func (w *webServer) configure(input Object) (any, error) {
 		return nil, fail("DATABASE_READ_ONLY", "Workspace is read-only")
 	}
 	for name := range input {
-		if name != "enabled" && name != "lanAccess" && name != "requirePassword" && name != "password" && name != "port" {
+		if name != "enabled" && name != "lanAccess" && name != "port" {
 			return nil, invalid("Unknown Web access setting")
 		}
 	}
 	lan, ok := input["lanAccess"].(bool)
 	if !ok {
 		return nil, invalid("Expected lanAccess")
-	}
-	required, ok := input["requirePassword"].(bool)
-	if !ok {
-		return nil, invalid("Expected requirePassword")
 	}
 	current := w.settings()
 	enabled := boolean(current["enabled"])
@@ -136,14 +102,6 @@ func (w *webServer) configure(input Object) (any, error) {
 		enabled, ok = value.(bool)
 		if !ok {
 			return nil, invalid("Invalid enabled setting")
-		}
-	}
-	password := ""
-	if value, exists := input["password"]; exists {
-		var ok bool
-		password, ok = value.(string)
-		if !ok || len([]rune(password)) < 8 || len([]rune(password)) > 256 {
-			return nil, invalid("Passwords must contain 8–256 characters")
 		}
 	}
 	port := int(number(current["port"]))
@@ -160,18 +118,8 @@ func (w *webServer) configure(input Object) (any, error) {
 		return nil, invalid("The listening address is managed by NEWSNEXT_WEB_HOST")
 	}
 	w.mu.RLock()
-	hash, configured, oldHost, oldPort, oldServer := w.passwordHash, w.configuredHost, w.host, w.port, w.server
+	configured, oldHost, oldPort, oldServer := w.configuredHost, w.host, w.port, w.server
 	w.mu.RUnlock()
-	if password != "" {
-		var err error
-		hash, err = hashPassword(password)
-		if err != nil {
-			return nil, err
-		}
-	}
-	if required && hash == "" {
-		return nil, invalid("Set a password before enabling password protection")
-	}
 	if lan != boolean(current["lanAccess"]) {
 		if lan {
 			configured = "0.0.0.0"
@@ -206,9 +154,9 @@ func (w *webServer) configure(input Object) (any, error) {
 			return nil, err
 		}
 	}
-	_, err := w.app.workspace.Mutate(func(state *workspaceFile) (any, error) {
-		state.Web = webConfig{Enabled: enabled, Host: configured, Port: port, RequirePassword: required, PasswordHash: hash}
-		return nil, validateWebConfig(state.Web)
+	_, err := w.app.workspace.updateConfig(func(config *persistedConfig, _ ApplicationData) error {
+		config.Web = webConfig{Enabled: enabled, Host: configured, Port: port}
+		return nil
 	})
 	if err != nil {
 		if changed {
@@ -225,26 +173,17 @@ func (w *webServer) configure(input Object) (any, error) {
 		return nil, err
 	}
 	w.mu.Lock()
-	authChanged := enabled != w.enabled || required != w.requirePassword || password != ""
-	w.server, w.listener, w.host, w.configuredHost, w.port, w.enabled, w.requirePassword, w.passwordHash = server, listener, host, configured, port, enabled, required, hash
-	if authChanged {
-		for token, session := range w.sessions {
-			if token != w.app.Config.DesktopToken && session.Radar == nil {
-				session.ExpiresAt = 0
-				delete(w.sessions, token)
-			}
-		}
+	if enabled != w.enabled || changed {
+		close(w.accessChanged)
+		w.accessChanged = make(chan struct{})
 	}
-	if authChanged || changed {
-		close(w.authChanged)
-		w.authChanged = make(chan struct{})
-	}
+	w.server, w.listener, w.host, w.configuredHost, w.port, w.enabled = server, listener, host, configured, port, enabled
 	w.mu.Unlock()
 	if changed && port != oldPort {
 		w.retire(oldServer)
 	}
 	if port != oldPort {
-		w.app.events.publish(Event{Name: "daemon.webServerChanged", Payload: Object{"port": port}})
+		w.app.events.publish(webServerPortEvent(port))
 	}
 	w.app.events.publish(Event{Name: "daemon.statusChanged", Payload: Object{}})
 	return w.settings(), nil

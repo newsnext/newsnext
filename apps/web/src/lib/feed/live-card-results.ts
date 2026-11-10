@@ -1,6 +1,5 @@
 import type { FeedLoadResponse, LiveCardReadResult, StoredLiveCard } from "@newsnext/sdk/models"
 import type { QueryClient } from "@tanstack/solid-query"
-import { normalizeFeedParams } from "@newsnext/source-engine/request"
 import { hashKey, replaceEqualDeep } from "@tanstack/solid-query"
 import { actions } from "@/lib/actions"
 import { runCardRead } from "./live-card-read-queue"
@@ -13,9 +12,11 @@ export function shareLiveCardResult(previous: unknown, incoming: unknown): LiveC
     return current
   const before = current?.snapshot
   const after = next.snapshot
-  const sameRequest = before && after && hashKey([before.result.feed.id, before.result.feed.version, before.params]) === hashKey([after.result.feed.id, after.result.feed.version, after.params])
-  const snapshot = sameRequest && (before.loadedAt > after.loadedAt || (before.loadedAt === after.loadedAt && before.fetchedAt > after.fetchedAt)) ? before : after
-  return replaceEqualDeep(current, snapshot === after ? next : { ...next, snapshot })
+  const sameRequest = before && after
+    && hashKey([current?.request, before.result.feed.id, before.result.feed.version, before.params])
+    === hashKey([next.request, after.result.feed.id, after.result.feed.version, after.params])
+  const keepPrevious = sameRequest && (before.loadedAt > after.loadedAt || (before.loadedAt === after.loadedAt && before.fetchedAt > after.fetchedAt))
+  return replaceEqualDeep(current, keepPrevious ? { ...next, snapshot: before, metadata: current?.metadata } : next)
 }
 export function isLiveCardReadResult(data: FeedLoadResponse | LiveCardReadResult | undefined): data is LiveCardReadResult {
   return data !== undefined && "snapshot" in data
@@ -23,14 +24,12 @@ export function isLiveCardReadResult(data: FeedLoadResponse | LiveCardReadResult
 export function isLiveCardDefinitionMissing(data: FeedLoadResponse | LiveCardReadResult | undefined): boolean {
   return isLiveCardReadResult(data) && data.definition === null
 }
-export function matchesLiveCardResult(card: StoredLiveCard, response: FeedLoadResponse): boolean {
-  if (card.feedId !== response.result.feed.id)
-    return false
-  try {
-    return hashKey([normalizeFeedParams(response.result.feed, card.patch.params)]) === hashKey([response.params])
-  } catch {
-    return false
-  }
+export function matchesLiveCardResult(card: StoredLiveCard, state: LiveCardReadResult): boolean {
+  return hashKey([state.request]) === hashKey([{
+    feedId: card.feedId,
+    params: card.patch.params ?? {},
+    initialMetadata: card.initialMetadata,
+  }])
 }
 export function setLiveCardResult(client: QueryClient, cardId: string, result: LiveCardReadResult): LiveCardReadResult {
   const key = getFeedQueryKey({ cardId })
@@ -49,11 +48,11 @@ export async function loadLiveCardResult(client: QueryClient, cardId: string, si
     try {
       const result = await runCardRead(signal, () => actions.liveCard.readSnapshot({ cardId }))
       signal.throwIfAborted()
-      const previous = client.getQueryData<LiveCardReadResult>(key)?.snapshot
+      const previous = client.getQueryData<LiveCardReadResult>(key)
       // A parameter edit can invalidate the persisted snapshot. Keep the visible
       // content while refreshing, but never revive it for a missing definition.
-      const retained = !result.snapshot && result.definition && previous?.result.feed.id === result.definition.id && previous.result.feed.version === result.definition.version
-        ? { ...result, snapshot: previous }
+      const retained = !result.snapshot && result.definition && previous?.snapshot?.result.feed.id === result.definition.id && previous.snapshot.result.feed.version === result.definition.version
+        ? { ...result, snapshot: previous.snapshot, request: previous.request, metadata: previous.metadata }
         : result
       current = setLiveCardResult(client, cardId, retained)
     } catch (error) {

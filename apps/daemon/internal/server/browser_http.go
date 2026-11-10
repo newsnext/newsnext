@@ -219,7 +219,7 @@ func (w *webServer) browserAPI(response http.ResponseWriter, request *http.Reque
 		}
 		updates, unsubscribe := w.app.events.subscribe()
 		defer unsubscribe()
-		state := w.app.workspace.Read()
+		state := w.app.workspace.readSettings()
 		iconRevision := state.Revision
 		iconColor := text(object(state.Settings["appearance"])["appIconColor"])
 		if !write(Object{"type": "ready", "appIconColor": iconColor}) {
@@ -234,15 +234,20 @@ func (w *webServer) browserAPI(response http.ResponseWriter, request *http.Reque
 				if !ok {
 					return
 				}
-				if event.Name != "state" {
+				var settings settingsState
+				switch state := event.Payload.(type) {
+				case State:
+					settings = state.settingsState()
+				case settingsState:
+					settings = state
+				default:
 					continue
 				}
-				state, ok := event.Payload.(State)
-				if !ok || state.Revision <= iconRevision {
+				if settings.Revision <= iconRevision {
 					continue
 				}
-				iconRevision = state.Revision
-				color := text(object(state.Settings["appearance"])["appIconColor"])
+				iconRevision = settings.Revision
+				color := text(object(settings.Settings["appearance"])["appIconColor"])
 				if color != iconColor {
 					if !write(Object{"type": "icon", "appIconColor": color}) {
 						return
