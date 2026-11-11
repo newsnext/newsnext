@@ -61,7 +61,7 @@ func TestSDKMutationOwnsNestedInput(t *testing.T) {
 	app.workspace = workspace
 	app.catalog = &catalog{feeds: map[string]Object{}}
 	boardID := workspace.Read().Data.BoardOrder[0]
-	created, err := app.Action(context.Background(), "liveWidget.create", Object{"boardId": boardID, "insightId": "example", "dataScope": Object{"type": "board"}, "size": Object{"width": 2, "height": 1}})
+	created, err := app.Action(context.Background(), "liveWidget.create", Object{"boardId": boardID, "widgetId": "example", "dataScope": Object{"type": "board"}, "size": Object{"width": 2, "height": 1}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest"
-import { connectDaemonEvents, daemonCall, daemonEvents, daemonInsight, getDaemonDeepLinkScheme, normalizeBackend, setDaemonBackend, setDaemonDeepLinkScheme, setDesktopSessionToken } from "./daemon"
+import { connectDaemonEvents, daemonCall, daemonEvents, daemonWidget, getDaemonDeepLinkScheme, normalizeBackend, setDaemonBackend, setDaemonDeepLinkScheme, setDesktopSessionToken } from "./daemon"
 
 afterEach(() => {
   setDaemonBackend("")
@@ -14,10 +14,10 @@ it("uses the desktop session for application and SDK calls", async () => {
   setDaemonBackend("http://127.0.0.1:7332")
   setDesktopSessionToken("desktop-session")
   expect(await daemonCall("app.state")).toEqual({ value: 42 })
-  await daemonInsight({ method: "actions.list" })
+  await daemonWidget({ method: "actions.list" })
   expect(fetch.mock.calls).toMatchObject([
     ["http://127.0.0.1:7332/api/rpc", { method: "POST", body: JSON.stringify({ method: "app.state", params: {} }) }],
-    ["http://127.0.0.1:7332/api/insight", { method: "POST", body: JSON.stringify({ method: "actions.list" }) }],
+    ["http://127.0.0.1:7332/api/widget", { method: "POST", body: JSON.stringify({ method: "actions.list" }) }],
   ])
   const headers = (fetch.mock.calls[0] as unknown as [string, RequestInit])[1].headers as Headers
   expect(headers.get("Authorization")).toBe("Bearer desktop-session")

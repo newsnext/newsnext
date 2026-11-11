@@ -11,7 +11,7 @@ export const desktopInputRoots = [
   "../../packages/ui/src/assets/brand",
   "../daemon",
   "../cli",
-  "../web/public/insights",
+  "../web/public/widgets",
   "../../skills/newsnext-sdk",
   "../../bun.lock",
   "../../package.json",

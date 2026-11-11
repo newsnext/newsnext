@@ -361,8 +361,10 @@ func (s *Server) loadCard(ctx context.Context, cardID string, retain bool) (Obje
 			}
 		}
 		if retain {
-			if _, err := s.database.RetainContext(ctx, card.HistoryScopeID, load); err != nil {
+			if changed, err := s.database.RetainChangedContext(ctx, card.HistoryScopeID, load); err != nil {
 				return nil, err
+			} else if changed && s.widgets != nil && s.widgets.scheduler != nil {
+				s.widgets.scheduler.dataChanged(cardID)
 			}
 		}
 	}

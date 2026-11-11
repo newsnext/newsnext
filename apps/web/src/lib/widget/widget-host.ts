@@ -64,3 +64,26 @@ export function sdkErrorFrame(error: unknown): object {
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
 }
+
+/** A custom view opts links into the host's existing news-item preview. */
+export type WidgetLinkPreviewMessage = {
+  type: "newsnext.widget.preview"
+  version: 1
+} & ({ action: "enter", url: string, title: string, rect: { x: number, y: number, width: number, height: number } } | { action: "leave" | "dismiss" })
+
+export function isWidgetLinkPreview(value: unknown): value is WidgetLinkPreviewMessage {
+  if (!isRecord(value) || value.type !== "newsnext.widget.preview" || value.version !== 1) return false
+  if (value.action === "leave" || value.action === "dismiss") return true
+  if (value.action !== "enter" || typeof value.url !== "string" || value.url.length > 8192
+    || typeof value.title !== "string" || !value.title.trim() || value.title.length > 2048 || !isRecord(value.rect)) {
+    return false
+  }
+  try {
+    if (!["http:", "https:"].includes(new URL(value.url).protocol)) return false
+  } catch {
+    return false
+  }
+  const rect = value.rect
+  return [rect.x, rect.y, rect.width, rect.height].every(part => typeof part === "number" && Number.isFinite(part) && Math.abs(part) <= 100000)
+    && Number(rect.width) > 0 && Number(rect.height) > 0
+}

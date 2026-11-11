@@ -199,7 +199,7 @@ func mutateData(data *ApplicationData, name string, input Object, feeds map[stri
 			return nil, err
 		}
 		widgetID = id()
-		widget := Widget{DataScope: scope, InsightID: text(input["insightId"])}
+		widget := Widget{DataScope: scope, WidgetID: text(input["widgetId"])}
 		size := object(input["size"])
 		widget.Layout.Width = int(number(size["width"]))
 		widget.Layout.Height = int(number(size["height"]))

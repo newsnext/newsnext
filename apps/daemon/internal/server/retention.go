@@ -45,21 +45,32 @@ func (d *Database) Retain(scope string, load Load) (bool, error) {
 	return d.RetainContext(context.Background(), scope, load)
 }
 func (d *Database) RetainContext(ctx context.Context, scope string, load Load) (bool, error) {
+	inserted, _, err := d.retainContext(ctx, scope, load)
+	return inserted, err
+}
+
+// RetainChangedContext retains every observation but reports changes to content,
+// metrics or presentation, so repeated identical collections do not rerun Widgets.
+func (d *Database) RetainChangedContext(ctx context.Context, scope string, load Load) (bool, error) {
+	_, changed, err := d.retainContext(ctx, scope, load)
+	return changed, err
+}
+func (d *Database) retainContext(ctx context.Context, scope string, load Load) (bool, bool, error) {
 	if scope == "" || load.FetchedAt < 0 || load.FetchedAt > 9007199254740991 {
-		return false, invalid("Invalid retained load")
+		return false, false, invalid("Invalid retained load")
 	}
 	feedID := text(load.Result.Feed["id"])
 	source, _, ok := strings.Cut(feedID, ":")
 	if !ok || source == "" {
-		return false, invalid("Feed has no Source")
+		return false, false, invalid("Feed has no Source")
 	}
 	kind, err := historyKind(load)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	version := int(number(load.Result.Feed["version"]))
 	params := canonical(load.Params)
-	retained := false
+	retained, changed := false, false
 	err = d.transactionContext(ctx, func(tx *sql.Tx) error {
 		var datasetID string
 		err := tx.QueryRowContext(ctx, "SELECT id FROM history_datasets WHERE worker_id=? AND feed_id=? AND feed_version=? AND params_json=?", scope, feedID, version, params).Scan(&datasetID)
@@ -179,6 +190,14 @@ func (d *Database) RetainContext(ctx context.Context, scope string, load Load) (
 		if load.Result.Metadata != nil {
 			metadata = string(raw(load.Result.Metadata))
 		}
+		var previousSnapshot, previousMetrics int64
+		var previousKind string
+		var previousMetadata sql.NullString
+		previousErr := tx.QueryRowContext(ctx, "SELECT snapshot_id,metric_snapshot_id,kind,metadata_json FROM history_observations WHERE dataset_id=? ORDER BY observed_at DESC,id DESC LIMIT 1", datasetID).Scan(&previousSnapshot, &previousMetrics, &previousKind, &previousMetadata)
+		if previousErr != nil && !errors.Is(previousErr, sql.ErrNoRows) {
+			return previousErr
+		}
+		changed = errors.Is(previousErr, sql.ErrNoRows) || previousSnapshot != snapshotID || previousMetrics != metricSnapshotID || previousKind != kind || (previousMetadata.Valid != (metadata != nil)) || (metadata != nil && previousMetadata.String != metadata)
 		if _, err := tx.ExecContext(ctx, "INSERT INTO history_observations(dataset_id,observed_at,feed_version,kind,metadata_json,snapshot_id,metric_snapshot_id) VALUES(?,?,?,?,?,?,?)", datasetID, load.FetchedAt, version, kind, metadata, snapshotID, metricSnapshotID); err != nil {
 			return err
 		}
@@ -188,7 +207,7 @@ func (d *Database) RetainContext(ctx context.Context, scope string, load Load) (
 		retained = true
 		return nil
 	})
-	return retained, err
+	return retained, changed, err
 }
 func feedText(value any) string {
 	switch value := value.(type) {

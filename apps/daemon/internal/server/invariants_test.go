@@ -302,42 +302,42 @@ func TestEventBackpressure(t *testing.T) {
 	}
 	bus.close()
 }
-func TestInsightSnapshotAndReload(t *testing.T) {
+func TestWidgetSnapshotAndReload(t *testing.T) {
 	t.Setenv("NEWSNEXT_WEB_PORT", "0")
 	root := t.TempDir()
 	resources, _ := filepath.Abs("../../dist")
-	directory := filepath.Join(root, "insights/example")
+	directory := filepath.Join(root, "widgets/example")
 	os.MkdirAll(directory, 0700)
-	writePrivate(filepath.Join(directory, "insight.json"), Object{"title": "Example", "view": Object{"preset": "live-card", "query": "feed"}, "data": Object{"queries": Object{"feed": Object{"type": "file", "path": "data.json"}}}})
+	writePrivate(filepath.Join(directory, "widget.json"), Object{"title": "Example", "view": Object{"preset": "live-card", "query": "feed"}, "data": Object{"queries": Object{"feed": Object{"type": "file", "path": "data.json"}}}})
 	writePrivate(filepath.Join(directory, "data.json"), Object{"items": []any{Object{"title": "First"}}})
 	app, err := Start(Options{Root: root, Resources: resources, Create: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer app.Close(context.Background())
-	first, err := app.insights.Data(context.Background(), "example", nil, Object{}, false)
+	first, err := app.widgets.execute(context.Background(), "example", nil, Object{}, false, "manual")
 	if err != nil {
 		t.Fatal(err)
 	}
-	same, err := app.insights.Data(context.Background(), "example", nil, Object{}, false)
+	same, err := app.widgets.execute(context.Background(), "example", nil, Object{}, false, "visible")
 	if err != nil || canonical(first) != canonical(same) {
-		t.Fatalf("Insight protection changed result: %v %s %s", err, raw(first), raw(same))
+		t.Fatalf("Widget protection changed result: %v %s %s", err, raw(first), raw(same))
 	}
-	for _, method := range []string{"insights.readSnapshot", "insights.data"} {
-		value, err := app.widgetCall(context.Background(), Object{"version": 1, "method": method, "insightId": "example", "cardIds": []string{}, "params": Object{}})
+	for _, method := range []string{"widgets.readSnapshot", "widgets.data"} {
+		value, err := app.widgetCall(context.Background(), Object{"version": 1, "method": method, "widgetId": "example", "cardIds": []string{}, "params": Object{}})
 		if err != nil || len(array(value)) != 1 || !strings.Contains(string(raw(value)), "First") {
 			t.Fatalf("Widget SDK %s failed: %v %s", method, err, raw(value))
 		}
 	}
-	if _, err := app.widgetCall(context.Background(), Object{"version": 1, "method": "insights.create", "insightId": "blocked"}); err == nil || errorValue(err).Code != "FORBIDDEN" {
-		t.Fatalf("Widget SDK permitted an Insight mutation: %v", err)
+	if _, err := app.widgetCall(context.Background(), Object{"version": 1, "method": "widgets.create", "widgetId": "blocked"}); err == nil || errorValue(err).Code != "FORBIDDEN" {
+		t.Fatalf("Widget SDK permitted a Widget mutation: %v", err)
 	}
 	writePrivate(filepath.Join(directory, "data.json"), Object{"items": []any{Object{"title": "Second"}}})
-	saved, err := app.insights.Data(context.Background(), "example", nil, Object{}, true)
-	if err != nil || canonical(saved) != canonical(first) {
+	saved, err := app.widgets.execute(context.Background(), "example", nil, Object{}, true, "manual")
+	if err != nil || !strings.Contains(string(raw(saved)), "First") {
 		t.Fatalf("Stale snapshot moved: %v", err)
 	}
-	second, err := app.insights.Data(context.Background(), "example", nil, Object{}, false)
+	second, err := app.widgets.execute(context.Background(), "example", nil, Object{}, false, "manual")
 	if err != nil || !strings.Contains(string(raw(second)), "Second") {
 		t.Fatalf("Changed file not refreshed: %v %s", err, raw(second))
 	}

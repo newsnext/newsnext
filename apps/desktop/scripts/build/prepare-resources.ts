@@ -31,7 +31,7 @@ async function prepareResources(prepared: string): Promise<void> {
   await writeFile(join(prepared, "build.json"), `${JSON.stringify({ framework: "mygo", production, developmentUrl: developmentUrl ?? null, configDirectory: environment.configDirectory, deepLinkScheme: environment.deepLinkScheme, serverRuntime: "go", scriptRuntime: "moejs", launcher }, null, 2)}\n`)
   const daemon = join(prepared, "app/daemon")
   await cp(daemonBuildDirectory, daemon, { recursive: true, verbatimSymlinks: true })
-  await cp(join(root, developmentUrl ? "../web/public/insights" : "../web/dist"), join(daemon, developmentUrl ? "web/insights" : "web"), { recursive: true })
+  await cp(join(root, developmentUrl ? "../web/public/widgets" : "../web/dist"), join(daemon, developmentUrl ? "web/widgets" : "web"), { recursive: true })
   const server = process.platform === "win32" ? "newsnext-server.exe" : "newsnext-server"
   await copyFile(join(daemon, server), join(prepared, "bin", server))
   await rm(join(daemon, server))

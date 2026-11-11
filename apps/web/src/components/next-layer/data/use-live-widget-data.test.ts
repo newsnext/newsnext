@@ -7,8 +7,8 @@ const { load } = vi.hoisted(() => {
   vi.stubGlobal("window", {})
   return { load: vi.fn() }
 })
-vi.mock("@/lib/insight/sdk-client", () => ({ createDaemonClient: () => ({ liveWidgets: { data: load } }) }))
-const input = { insightId: "gold", cardIds: [], params: {}, dataRevision: "1" }
+vi.mock("@/lib/widget/sdk-client", () => ({ createDaemonClient: () => ({ widgets: { data: load } }) }))
+const input = { widgetId: "gold", cardIds: [], params: {}, dataRevision: "1" }
 const snapshot = { queries: { gold: { latest: 862 } }, errors: [], refreshedAt: 1000 }
 
 afterEach(() => {

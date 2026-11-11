@@ -30,14 +30,14 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 			return nil, invalid("Status takes no parameters")
 		}
 		status := s.browsers.status()
-		status["capabilities"] = []string{"actions", "history", "historySearch", "rankingHistory", "collectionStatus", "collectionStatusPush", "logsPush", "insightServer", "insightData", "localSources"}
+		status["capabilities"] = []string{"actions", "history", "historySearch", "rankingHistory", "collectionStatus", "collectionStatusPush", "logsPush", "widgetServer", "widgetData", "localSources"}
 		status["daemonVersion"] = contracts.Version
 		status["pid"] = os.Getpid()
 		status["protocolVersion"] = contracts.ProtocolVersion
 		status["startedAt"] = s.startedAt
 		status["webUrl"] = s.URL()
 		status["sourceCount"] = s.catalog.SourceCount()
-		status["paths"] = Object{"config": s.Config.Root, "database": s.Config.Database, "sources": s.Config.Sources, "insights": s.Config.Insights, "plugins": s.Config.Plugins, "actions": s.Config.Actions, "logs": s.Config.Logs}
+		status["paths"] = Object{"config": s.Config.Root, "database": s.Config.Database, "sources": s.Config.Sources, "widgets": s.Config.Widgets, "plugins": s.Config.Plugins, "actions": s.Config.Actions, "logs": s.Config.Logs}
 		return status, nil
 	case "stop":
 		if len(input) != 0 {
@@ -175,19 +175,26 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 			return nil, err
 		}
 		return s.runAction(ctx, localAction{Directory: directory, InputSchema: object(manifest["inputSchema"]), OutputSchema: object(manifest["outputSchema"])}, object(input["input"]), int64(number(input["timeoutMs"])))
-	case "insights.data", "insights.readSnapshot":
-		return s.insights.Data(ctx, text(input["insightId"]), stringArray(input["cardIds"]), object(input["params"]), method == "insights.readSnapshot")
-	case "insights.list":
-		return s.insights.List(), nil
-	case "insights.validate":
-		return s.insights.Validate(text(input["insightId"]))
-	case "insights.create":
-		return s.insights.Create(text(input["insightId"]), text(input["preset"]), boolean(input["force"]))
+	case "widgets.data", "widgets.readSnapshot":
+		trigger := text(input["trigger"])
+		if trigger == "" {
+			trigger = "manual"
+		}
+		if trigger != "manual" && trigger != "visible" {
+			return nil, invalid("Invalid Widget trigger")
+		}
+		return s.widgets.execute(ctx, text(input["widgetId"]), stringArray(input["cardIds"]), object(input["params"]), method == "widgets.readSnapshot", trigger)
+	case "widgets.list":
+		return s.widgets.List(), nil
+	case "widgets.validate":
+		return s.widgets.Validate(text(input["widgetId"]))
+	case "widgets.create":
+		return s.widgets.Create(text(input["widgetId"]), text(input["preset"]), boolean(input["force"]))
 	case "catalog.reload":
 		if err := s.catalog.Refresh(ctx); err != nil {
 			return nil, err
 		}
-		return nil, s.insights.Refresh(ctx)
+		return nil, s.widgets.Refresh(ctx)
 	default:
 		return nil, &Error{Code: "METHOD_NOT_FOUND", Message: "Unknown method '" + method + "'", RPCCode: -32601}
 	}
@@ -382,9 +389,9 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 	boardID, cardID, widgetID := text(input["boardId"]), text(input["cardId"]), text(input["liveWidgetId"])
 	switch name {
 	case "daemon.getStatus":
-		return Object{"ready": true, "state": "connected", "capabilities": []string{"history", "collectionStatus", "insightData"}, "insightServerOrigin": "", "daemonVersion": contracts.Version}, nil
-	case "daemon.getInsights":
-		return s.insights.Entries(), nil
+		return Object{"ready": true, "state": "connected", "capabilities": []string{"history", "collectionStatus", "widgetData"}, "widgetServerOrigin": "", "daemonVersion": contracts.Version}, nil
+	case "daemon.getWidgets":
+		return s.widgets.Entries(), nil
 	case "daemon.getLogs":
 		return s.logs.list(500), nil
 	case "daemon.setLogLevel":
@@ -542,6 +549,15 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 			if _, err := s.resolveFeed(ctx, text(object(value)["feedId"])); err != nil {
 				return nil, err
 			}
+		}
+	}
+	if name == "liveWidget.create" && s.widgets != nil {
+		manifest, err := s.widgets.manifest(s.widgets.allLocations()[text(input["widgetId"])])
+		if err != nil {
+			return nil, err
+		}
+		if len(object(manifest["view"])) == 0 {
+			return nil, invalid("Data-only Widgets cannot be placed on a Board")
 		}
 	}
 	return s.workspace.Mutate(func(state *State) (any, error) {

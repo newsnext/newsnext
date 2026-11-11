@@ -8,11 +8,11 @@ import { daemonEvents } from "@/lib/daemon"
 import { LiveWidgetGrid } from "./live-widget-grid"
 
 const mocks = vi.hoisted(() => ({ status: vi.fn(), catalog: vi.fn(), data: vi.fn(), snapshot: vi.fn(), bind: vi.fn() }))
-vi.mock("@/lib/actions", () => ({ actions: { daemon: { getStatus: mocks.status, getInsights: mocks.catalog } } }))
-vi.mock("@/lib/insight/sdk-client", () => ({ createDaemonClient: () => ({ liveWidgets: { data: mocks.data, readSnapshot: mocks.snapshot } }) }))
+vi.mock("@/lib/actions", () => ({ actions: { daemon: { getStatus: mocks.status, getWidgets: mocks.catalog } } }))
+vi.mock("@/lib/widget/sdk-client", () => ({ createDaemonClient: () => ({ widgets: { data: mocks.data, readSnapshot: mocks.snapshot } }) }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock("@/hooks/use-sortable", () => ({ useSortable: () => ({ setNodeRef: () => {}, setHandleRef: () => {} }) }))
-vi.mock("@/store/board", () => ({ boards: () => [{ id: "board", nowLayer: { liveCards: [] }, nextLayer: { liveWidgets: [{ liveWidgetId: "placed", insightId: "clock", layout: { width: 2, height: 2 } }] } }] }))
+vi.mock("@/store/board", () => ({ boards: () => [{ id: "board", nowLayer: { liveCards: [] }, nextLayer: { liveWidgets: [{ liveWidgetId: "placed", widgetId: "clock", layout: { width: 2, height: 2 } }] } }] }))
 vi.mock("@newsnext/ui/components/flip-animate", () => ({ FlipAnimate: (props: { front: JSX.Element }) => props.front }))
 vi.mock("@/components/card-shell", () => ({ CardShell: (props: ParentProps) => <section>{props.children}</section> }))
 vi.mock("@/components/card-shell/card-header", () => ({ CardHeader: () => null, CardHeaderActionButton: () => null }))
@@ -20,7 +20,7 @@ vi.mock("./grid/sortable-widget-grid", () => ({ SortableWidgetGrid: (props: { no
 vi.mock("./widget-item-list-content", () => ({ WidgetItemListContent: (props: { queries: unknown }) => <output>{JSON.stringify(props.queries)}</output> }))
 vi.mock("./widget-sdk", () => ({ bindWidgetSdk: mocks.bind }))
 
-const manifest = { id: "clock", title: "Clock", width: 2, height: 2, minWidth: 2, minHeight: 1, hasData: true, dataFiles: [], dataRevision: "1", viewRevision: "1", view: { preset: "live-card", query: "items" } }
+const manifest = { id: "clock", title: "Clock", width: 2, height: 2, minWidth: 2, minHeight: 1, hasData: true, hasView: true, dataFiles: [], dataRevision: "1", viewRevision: "1", view: { preset: "live-card", query: "items" } }
 const saved = { queries: { items: { items: [{ value: { title: ["Saved content"], url: "https://example.com/item" } }] } }, errors: [], refreshedAt: 1000 }
 const disposers: Array<() => void> = []
 afterEach(() => {
@@ -33,7 +33,7 @@ afterEach(() => {
 
 function mountGrid(entry: Record<string, unknown> = manifest, visible = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  mocks.status.mockResolvedValue({ state: "connected", ready: true, insightServerOrigin: "http://127.0.0.1:2333" })
+  mocks.status.mockResolvedValue({ state: "connected", ready: true, widgetServerOrigin: "http://127.0.0.1:2333" })
   mocks.catalog.mockResolvedValue([entry])
   mocks.snapshot.mockResolvedValue(saved)
   mocks.data.mockResolvedValue(saved)
@@ -64,7 +64,7 @@ it("retains mounted Widget views after a catalog refresh fails", async () => {
   await vi.waitFor(() => expect(root.textContent).toContain("Saved content"))
   const content = root.querySelector("output")
   mocks.catalog.mockRejectedValue(new Error("Offline"))
-  await client.invalidateQueries({ queryKey: ["insight-catalog"] })
+  await client.invalidateQueries({ queryKey: ["widget-catalog"] })
   expect(root.querySelector("output")).toBe(content)
   expect(root.textContent).toContain("Saved content")
   expect(root.textContent).toContain("loadWidgetsFailed")
@@ -84,12 +84,12 @@ it("removes a view when a successful catalog refresh confirms its definition was
   const { client, root } = mountGrid()
   await vi.waitFor(() => expect(root.textContent).toContain("Saved content"))
   mocks.catalog.mockResolvedValue([])
-  await client.invalidateQueries({ queryKey: ["insight-catalog"] })
+  await client.invalidateQueries({ queryKey: ["widget-catalog"] })
   await vi.waitFor(() => expect(root.textContent).toContain("widgetDefinitionMissing"))
   expect(root.querySelector("output")).toBeNull()
 })
 
-it("defers custom frames until visible and skips the data pipeline for data-free Insights", async () => {
+it("defers custom frames until visible and skips the data pipeline for data-free Widgets", async () => {
   const unbind = vi.fn()
   mocks.bind.mockReturnValue(unbind)
   const setAttribute = Element.prototype.setAttribute
@@ -99,7 +99,7 @@ it("defers custom frames until visible and skips the data pipeline for data-free
       setAttribute.call(this, "srcdoc", "<!doctype html>")
     setAttribute.call(this, name, value)
   })
-  const { client, root, setVisible } = mountGrid({ ...manifest, view: undefined, hasData: false, url: "http://127.0.0.1:2333/insights/clock/index.html" }, false)
+  const { client, root, setVisible } = mountGrid({ ...manifest, view: undefined, hasData: false, url: "http://127.0.0.1:2333/widgets/clock/index.html" }, false)
   await vi.waitFor(() => expect(root.querySelector("article")).not.toBeNull())
   expect(root.querySelector("iframe")).toBeNull()
   setVisible(true)
@@ -116,7 +116,7 @@ it("defers custom frames until visible and skips the data pipeline for data-free
   expect(root.querySelector("iframe")).toBe(frame)
   expect(unbind).not.toHaveBeenCalled()
   mocks.catalog.mockResolvedValue([manifest])
-  await client.invalidateQueries({ queryKey: ["insight-catalog"] })
+  await client.invalidateQueries({ queryKey: ["widget-catalog"] })
   await vi.waitFor(() => expect(root.querySelector("iframe")).toBeNull())
   expect(unbind).toHaveBeenCalledOnce()
 })

@@ -69,7 +69,7 @@ per-capability manifest list:
 | Directory | Contents |
 | --- | --- |
 | `actions/<action-name>/` | `action.json` and `index.mjs`, as above |
-| `insights/<insight-id>/` | [Insight files](insight-authoring.md) |
+| `widgets/<widget-id>/` | [Widget files](widget-authoring.md) |
 | `sources/` | [JSON or JavaScript Sources](source-authoring.md#source-files) |
 
 Include at least one capability. Plugin IDs and Action names use letters,

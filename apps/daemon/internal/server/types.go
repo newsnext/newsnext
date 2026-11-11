@@ -275,10 +275,10 @@ type Widget struct {
 		Height int `json:"height"`
 		Width  int `json:"width"`
 	} `json:"layout"`
-	InsightID string `json:"insightId"`
+	WidgetID string `json:"widgetId"`
 }
 
-const applicationDataVersion = 14
+const applicationDataVersion = 15
 
 type ApplicationData struct {
 	Version     int               `json:"version"`

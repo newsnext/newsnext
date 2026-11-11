@@ -7,15 +7,17 @@ export * from "./developer.js"
 export * from "./feed.js"
 export * from "./field-transform.js"
 export * from "./html-field.js"
-export * from "./insight-view.js"
 export * from "./items.js"
 export * from "./live-card.js"
 export * from "./load-result.js"
 export * from "./params.js"
 export * from "./radar.js"
 export * from "./service.js"
-
 export * from "./source.js"
 
 export * from "./text.js"
+
 export * from "./util.js"
+export * from "./widget-view.js"
+
+export * from "./widget.js"

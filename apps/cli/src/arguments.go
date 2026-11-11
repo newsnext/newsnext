@@ -93,8 +93,8 @@ func parseCommandArguments(root *cobra.Command, argv []string) (arguments, error
 		}
 		a.Timeout = time.Duration(value*1000+.5) * time.Millisecond
 	}
-	if preset, ok := a.Values["preset"]; ok && preset != "live-card" && preset != "data-only" && preset != "word-cloud" && preset != "custom" {
-		return a, fmt.Errorf("invalid value for --preset: choose live-card, data-only, word-cloud or custom")
+	if preset, ok := a.Values["preset"]; ok && preset != "live-card" && preset != "data-only" && preset != "word-cloud" && preset != "custom" && preset != "view-only" {
+		return a, fmt.Errorf("invalid value for --preset: choose live-card, data-only, word-cloud, custom or view-only")
 	}
 	if limit, ok := a.Values["limit"]; ok {
 		value, parseError := strconv.Atoi(limit)

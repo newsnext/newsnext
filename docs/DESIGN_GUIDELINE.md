@@ -3,7 +3,7 @@
 Canonical visual and interaction rules for the shared Solid UI and desktop shell.
 Use [AGENTS.md](../AGENTS.md) for development and validation,
 [Performance Guideline](PERFORMANCE_GUIDELINE.md) for rendering and lifecycle,
-and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
+and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 
 ## Shared foundations
 
@@ -113,7 +113,7 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
   icon; Windows/Linux use colored icons.
 - Native window controls and OS actions belong to the desktop shell; browser and
   LAN clients share the Web UI. Only the trusted main page receives native bindings;
-  Insight documents remain sandboxed. Business calls use HTTP/SSE.
+  Widget documents remain sandboxed. Business calls use HTTP/SSE.
 
 ### Landing page
 
@@ -202,7 +202,7 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
 - Board viewport, board nav, Widget grid, both LiveCard faces, and embedded
   Widget docs use `scrollbar-hidden` — never custom instances there. Keep
   keyboard scroll, scroll refs, virtual lists. Widget docs never scroll; host
-  panel owns scrolling (`INSIGHT_GUIDELINE.md`).
+  panel owns scrolling (`WIDGET_GUIDELINE.md`).
 - Tracks sit on the surface's outer edge. Settings/Board dialogs: move shell's
   10px right padding into the scroller so text keeps inset, scrollbar reaches
   edge.
@@ -254,7 +254,7 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
 - `FeedIcon` is circular, sized for context, and receives both icon and badge.
   Missing/failed icons use the shared geometric `bauhaus` SVG avatar, inheriting
   the card palette. Stable seeds preserve geometry across edits; LiveWidgets use
-  Insight ID. Theme changes update shades without changing identity.
+  Widget ID. Theme changes update shades without changing identity.
 - Headers: single title line beside icon + actions, 8px gap to inner panel
   both faces. No refresh times/subtitles; refresh shown via action animation.
 - Actions: content-sized, background-free, shared `CardHeaderActionButton`;
@@ -348,7 +348,7 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
   Keep Widget and LiveCard drag identities distinct; trash requires the originating
   Board and entity IDs.
 - Footprints in half-card units (`2×2` = 400×500 LiveCard; see
-  `INSIGHT_GUIDELINE.md`). Widths 2–4 units → visible 400/612/824px at
+  `WIDGET_GUIDELINE.md`). Widths 2–4 units → visible 400/612/824px at
   24px gutter, every viewport. Center complete columns up to 4 cards;
   horizontal scroll when widest widget can't fit. Cells 212×262 incl. gutter;
   `2×1` = 400×238 after gutter. Width ≥2 and height ≥1; never backfill gaps.
@@ -562,7 +562,7 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
   for two seconds. Copying again resets the duration. Debounce port checks.
   Allow only the current available candidate and confirm availability when the
   daemon binds.
-- Data uses native open/save dialogs and portable export version 10. Settings and
+- Data uses native open/save dialogs and portable export version 11. Settings and
   Boards are independently selectable. Validate imports completely in the daemon;
   replace selected data and settings in one persisted revision. Reject unsupported
   or invalid files without changing existing data. Clear data requires a native

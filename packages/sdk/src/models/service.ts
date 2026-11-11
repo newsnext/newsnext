@@ -1,5 +1,6 @@
 import type { Static, TProperties } from "typebox"
 import Type from "typebox"
+import { widgetTriggersDefinition } from "../schemas/widget"
 
 const text = Type.String()
 const id = Type.String({ minLength: 1 })
@@ -19,7 +20,7 @@ export const longTaskProgressSchema = response({
   startedAt: uint,
   elapsedMs: uint,
 })
-export const insightCatalogEntrySchema = response({
+export const widgetCatalogEntrySchema = response({
   id,
   title: text,
   color: text,
@@ -35,17 +36,19 @@ export const insightCatalogEntrySchema = response({
   dataFiles: strings,
   /** Fingerprint of the custom entry document or built-in view definition. */
   viewRevision: text,
-  /** False when the Insight declares neither queries nor data.mjs. */
+  /** False when the Widget declares neither queries nor data.run. */
   hasData: Type.Boolean(),
+  hasView: Type.Boolean(),
+  on: Type.Optional(widgetTriggersDefinition),
 })
-export const insightCatalogSchema = Type.Array(insightCatalogEntrySchema)
+export const widgetCatalogSchema = Type.Array(widgetCatalogEntrySchema)
 export const logLevelSchema = Type.Union([Type.Literal("error"), Type.Literal("warn"), Type.Literal("info")])
 export const logEntrySchema = response({ id: uint, timestamp: text, level: logLevelSchema, target: text, message: text })
 export const logsSchema = Type.Array(logEntrySchema)
 export const logsSetLevelParamsSchema = object({ level: Type.Union([Type.Literal("off"), Type.Literal("info"), Type.Literal("warn"), Type.Literal("error")]) })
 export type BrowserConnection = Static<typeof browserSchema>
 export type LongTaskProgress = Static<typeof longTaskProgressSchema>
-export type InsightCatalogEntry = Static<typeof insightCatalogEntrySchema>
+export type WidgetCatalogEntry = Static<typeof widgetCatalogEntrySchema>
 export type LogLevel = Static<typeof logLevelSchema>
 export type LogEntry = Static<typeof logEntrySchema>
 

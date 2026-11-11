@@ -7,7 +7,7 @@ const EmptyObject = Type.Object({}, { additionalProperties: false })
 // Daemon-to-UI invalidation signals. Catalog changes identify affected Feeds;
 // receivers re-pull authoritative state rather than executable definitions.
 const daemonStatusChangedEvent = defineEventContract({
-  description: "Insight catalog or daemon state changed; re-read daemon.getStatus and daemon.getInsights.",
+  description: "Widget catalog or daemon state changed; re-read daemon.getStatus and daemon.getWidgets.",
   name: "daemon.statusChanged",
   payload: EmptyObject,
 })
@@ -30,11 +30,18 @@ const browserSelectionChangedEvent = defineEventContract({
   payload: EmptyObject,
 })
 
+const widgetChangedEvent = defineEventContract({
+  description: "Widget data changed; re-read its persisted snapshot.",
+  name: "widget.changed",
+  payload: Type.Object({ widgetId: Type.String() }, { additionalProperties: false }),
+})
+
 export const eventContracts = createEventCatalog([
   browserSelectionChangedEvent,
   browserChangedEvent,
   daemonStatusChangedEvent,
   feedCatalogChangedEvent,
+  widgetChangedEvent,
 ])
 export type AllEventName = keyof typeof eventContracts
 export type EventPayload<Name extends AllEventName> = Static<typeof eventContracts[Name]["payload"]>

@@ -10,7 +10,7 @@ export const {
   params: paramsSchema,
   plugin: pluginManifestSchema,
   source: sourceManifestSchema,
-  insight: insightManifestSchema,
+  widget: widgetManifestSchema,
 } = portableJsonSchemas
 
 export const sourceSchema = schemaDefinitions["runtime-source"]

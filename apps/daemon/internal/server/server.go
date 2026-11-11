@@ -22,7 +22,7 @@ type Server struct {
 	workspace           *Workspace
 	browsers            *browsers
 	catalog             *catalog
-	insights            *insights
+	widgets             *widgets
 	collection          *collector
 	web                 *webServer
 	engine              *script.Engine
@@ -112,13 +112,14 @@ func (s *Server) start() error {
 	if err := s.ctx.Err(); err != nil {
 		return err
 	}
-	s.insights = newInsights(s)
-	if err := s.insights.Refresh(s.ctx); err != nil {
+	s.widgets = newWidgets(s)
+	if err := s.widgets.Refresh(s.ctx); err != nil {
 		return err
 	}
 	if err := s.ctx.Err(); err != nil {
 		return err
 	}
+	s.widgets.startScheduler()
 	s.collection = newCollector(s)
 	if err := s.collection.start(); err != nil {
 		return err
@@ -195,8 +196,11 @@ func (s *Server) Close(ctx context.Context) error {
 	}
 	s.requests.Wait()
 	s.loads.wait()
-	if s.insights != nil {
-		s.insights.running.wait()
+	if s.widgets != nil {
+		if s.widgets.scheduler != nil {
+			<-s.widgets.scheduler.done
+		}
+		s.widgets.running.wait()
 	}
 	s.events.close()
 	if s.database != nil {

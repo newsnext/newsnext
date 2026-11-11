@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Insight</title>
-  <!-- The daemon injects its built-in stylesheet (/insights/newsnext.css); only
+  <title>Widget</title>
+  <!-- The daemon injects its built-in stylesheet (/widgets/newsnext.css); only
        add content styles here. The document never scrolls: the host owns the
        shell, surface, and scrolling, and sizes the iframe from the reported
        height. -->
@@ -41,7 +41,7 @@
 <body>
   <main id="root"></main>
   <script type="module">
-    import { createView } from "/insights/newsnext.js"
+    import { createView } from "/widgets/newsnext.js"
 
     createView({
       root: document.getElementById("root"),

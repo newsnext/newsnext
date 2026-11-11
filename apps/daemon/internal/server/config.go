@@ -18,7 +18,7 @@ type Options struct {
 }
 type Config struct {
 	Options
-	Sources, Plugins, Insights, Actions, Logs string
+	Sources, Plugins, Widgets, Actions, Logs string
 }
 
 func canonicalPath(path string) (string, error) {
@@ -118,7 +118,7 @@ func ResolveConfig(options Options) (Config, error) {
 	if logs == "" {
 		logs = filepath.Join(options.Root, "logs")
 	}
-	return Config{Options: options, Sources: path("sources"), Plugins: path("plugins"), Insights: path("insights"), Actions: path("actions"), Logs: logs}, nil
+	return Config{Options: options, Sources: path("sources"), Plugins: path("plugins"), Widgets: path("widgets"), Actions: path("actions"), Logs: logs}, nil
 }
 func upper(value string) string {
 	b := []byte(value)

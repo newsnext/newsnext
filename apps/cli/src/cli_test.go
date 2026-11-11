@@ -21,7 +21,7 @@ import (
 )
 
 func TestStrictArguments(t *testing.T) {
-	for _, argv := range [][]string{{"insight.create", "demo"}, {"--preset", "custom", "insight", "create", "demo"}, {"insight", "--preset", "custom", "create", "demo"}, {"log", "--pretty", "--follow"}, {"log", "--limit", "-1"}, {"log", "--limit", "501"}, {"status", "--input", "{}"}, {"insight", "validate", "--run"}, {"insight", "validate", "--param", "a=1"}, {"--typo", "status"}, {"insight", "--typo", "list"}, {"eval", "return 1", "ignored"}, {"insight", "create"}, {"insight", "create", "demo", "--preset", "invalid"}, {"native-host", "--create"}, {"native-host", "--readonly"}, {"unknown"}, {"status", "--timeout", "NaN"}, {"install-native-host", "chrome", "--config-dir", "/custom"}, {"install-native-host", "chrome", "--db", "/custom/db"}, {"install-native-host", "chrome", "--ipc-name", "custom"}, {"install-native-host", "chrome", "--host-name", "app.newsnext.host.custom"}, {"doctor", "--host-name", "app.newsnext.host.custom"}} {
+	for _, argv := range [][]string{{"widget.create", "demo"}, {"--preset", "custom", "widget", "create", "demo"}, {"widget", "--preset", "custom", "create", "demo"}, {"log", "--pretty", "--follow"}, {"log", "--limit", "-1"}, {"log", "--limit", "501"}, {"status", "--input", "{}"}, {"widget", "validate", "--run"}, {"widget", "validate", "--param", "a=1"}, {"--typo", "status"}, {"widget", "--typo", "list"}, {"eval", "return 1", "ignored"}, {"widget", "create"}, {"widget", "create", "demo", "--preset", "invalid"}, {"native-host", "--create"}, {"native-host", "--readonly"}, {"unknown"}, {"status", "--timeout", "NaN"}, {"install-native-host", "chrome", "--config-dir", "/custom"}, {"install-native-host", "chrome", "--db", "/custom/db"}, {"install-native-host", "chrome", "--ipc-name", "custom"}, {"install-native-host", "chrome", "--host-name", "app.newsnext.host.custom"}, {"doctor", "--host-name", "app.newsnext.host.custom"}} {
 		if _, err := parseArguments(argv); err == nil {
 			t.Errorf("accepted invalid command: %v", argv)
 		}
@@ -30,8 +30,8 @@ func TestStrictArguments(t *testing.T) {
 	if err != nil || a.Command != "eval" || a.Values["config-dir"] != "/tmp/example" || !a.Flags["pretty"] || !reflect.DeepEqual(a.Positionals, []string{"return 1"}) {
 		t.Fatalf("lost command arguments: %+v %v", a, err)
 	}
-	nested, err := parseArguments([]string{"insight", "--config-dir", "/tmp/nested", "create", "demo"})
-	if err != nil || nested.Command != "insight.create" || nested.Values["config-dir"] != "/tmp/nested" {
+	nested, err := parseArguments([]string{"widget", "--config-dir", "/tmp/nested", "create", "demo"})
+	if err != nil || nested.Command != "widget.create" || nested.Values["config-dir"] != "/tmp/nested" {
 		t.Fatalf("invalid nested command: %+v %v", nested, err)
 	}
 	help, err := parseArguments([]string{"--help"})

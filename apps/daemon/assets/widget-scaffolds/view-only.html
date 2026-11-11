@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clock</title>
+  <style>
+    html, body { margin: 0; overflow: hidden; background: transparent; }
+    time { display: block; font-size: 2rem; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <time id="clock"></time>
+  <script type="module">
+    import { createView } from "/widgets/newsnext.js"
+    const clock = document.querySelector("#clock")
+    const render = () => {
+      const now = new Date()
+      clock.dateTime = now.toISOString()
+      clock.textContent = now.toLocaleTimeString()
+    }
+    render()
+    setInterval(render, 1000)
+    createView({ root: document.body, render() {} })
+  </script>
+</body>
+</html>

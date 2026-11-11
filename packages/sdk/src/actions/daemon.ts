@@ -1,6 +1,6 @@
 import type { DaemonStatus, FeedLoadResponse, LiveCardReadResult, LiveCardSummary, RunDeveloperFeedInput, RunDeveloperFeedOutput } from "../models/index.js"
 import Type from "typebox"
-import { insightCatalogEntrySchema, logEntrySchema, logsSetLevelParamsSchema } from "../models/service"
+import { logEntrySchema, logsSetLevelParamsSchema, widgetCatalogEntrySchema } from "../models/service"
 import { defineActionContract } from "./definition.js"
 import { EmptyObject, Identifier, RecordValue, stringEnum } from "./schema.js"
 
@@ -29,7 +29,7 @@ const DaemonStatusResult = Type.Unsafe<DaemonStatus>(Type.Object({
   daemonVersion: Type.Optional(Type.String()),
   capabilities: Type.Array(Type.String()),
   state: stringEnum(["connected", "serviceNotRunning"] as const),
-  insightServerOrigin: Type.Optional(Type.String()),
+  widgetServerOrigin: Type.Optional(Type.String()),
 }, { additionalProperties: false }))
 
 const browserOpenLoginAction = defineActionContract({
@@ -121,12 +121,12 @@ const daemonGetStatusAction = defineActionContract({
   result: DaemonStatusResult,
 })
 
-const daemonGetInsightsAction = defineActionContract({
-  name: "daemon.getInsights",
+const daemonGetWidgetsAction = defineActionContract({
+  name: "daemon.getWidgets",
   kind: "query",
-  description: "List the renderable Insight definitions the daemon last published, including their entry URLs.",
+  description: "List Widget definitions, including data-only definitions and renderable view entry URLs.",
   params: EmptyObject,
-  result: Type.Array(insightCatalogEntrySchema),
+  result: Type.Array(widgetCatalogEntrySchema),
 })
 
 const daemonGetLogsAction = defineActionContract({
@@ -183,7 +183,7 @@ export const daemonActionContracts = [
   feedLoadAction,
   feedCancelAction,
   daemonGetStatusAction,
-  daemonGetInsightsAction,
+  daemonGetWidgetsAction,
   daemonGetLogsAction,
   daemonSetLogLevelAction,
   liveCardLoadAction,

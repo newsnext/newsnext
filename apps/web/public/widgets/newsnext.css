@@ -1,6 +1,6 @@
-/* Built-in stylesheet served by the Web host at /insights/newsnext.css.
+/* Built-in stylesheet served by the Web host at /widgets/newsnext.css.
  * These values mirror the app's semantic tokens and must stay in sync with
- * the app design spec (see the shared NewsNext Insight guideline). */
+ * the app design spec (see the shared NewsNext Widget guideline). */
 
 :root {
   color-scheme: light dark;

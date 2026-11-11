@@ -158,7 +158,7 @@ func TestNavigationBoundary(t *testing.T) {
 			t.Errorf("app page blocked: %s", value)
 		}
 	}
-	for _, value := range []string{"https://example.com", "mygo://localhost/index.html", "mygo://other/", "mygo://localhost/insights/user/index.html", "file:///tmp/index.html", "mygo://user@localhost/"} {
+	for _, value := range []string{"https://example.com", "mygo://localhost/index.html", "mygo://other/", "mygo://localhost/widgets/user/index.html", "file:///tmp/index.html", "mygo://user@localhost/"} {
 		if allowedNavigation(value, "mygo://localhost/") {
 			t.Errorf("untrusted page allowed: %s", value)
 		}

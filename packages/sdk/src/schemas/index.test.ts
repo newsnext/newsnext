@@ -6,12 +6,12 @@ import {
 
   actionManifestSchema,
   firstJsonSchemaIssue,
-  insightManifestSchema,
   paramsSchema,
   pluginManifestSchema,
   resolvedFeedLoaderSchema,
   sourceManifestSchema,
   sourceSchema,
+  widgetManifestSchema,
 } from "./index"
 
 describe("portable manifest schemas", () => {
@@ -54,12 +54,12 @@ describe("portable manifest schemas", () => {
       outputSchema: { type: "object" },
     })).toBeDefined()
 
-    expect(firstJsonSchemaIssue(insightManifestSchema, {
+    expect(firstJsonSchemaIssue(widgetManifestSchema, {
       title: "Feed",
       view: { preset: "live-card", query: "feed" },
       data: { queries: { feed: { type: "latest", limit: 20 } } },
     })).toBeUndefined()
-    expect(firstJsonSchemaIssue(insightManifestSchema, {
+    expect(firstJsonSchemaIssue(widgetManifestSchema, {
       data: { queries: { feed: { type: "latest", limit: 0 } } },
     })).toBeDefined()
 
@@ -161,8 +161,8 @@ describe("portable manifest schemas", () => {
       [sourceManifestSchema, "rss-source/example.json"],
       [sourceManifestSchema, "json-source/example.json"],
       [sourceManifestSchema, "html-source/example.json"],
-      [insightManifestSchema, "word-cloud-insight/insight.json"],
-      [insightManifestSchema, "custom-html-insight/insight.json"],
+      [widgetManifestSchema, "word-cloud-widget/widget.json"],
+      [widgetManifestSchema, "custom-html-widget/widget.json"],
     ] as const
 
     for (const [schema, path] of manifests) {
@@ -170,4 +170,24 @@ describe("portable manifest schemas", () => {
       expect(firstJsonSchemaIssue(schema, value), path).toBeUndefined()
     }
   })
+})
+
+it("validates Widget event declarations and explicit capabilities", () => {
+  const definition = {
+    title: "Daily report",
+    on: { schedule: [{ cron: "0 9 * * *", timezone: "Asia/Shanghai" }], manual: {} },
+    data: { run: "data.mjs" },
+  }
+  expect(firstJsonSchemaIssue(widgetManifestSchema, definition)).toBeUndefined()
+  expect(firstJsonSchemaIssue(widgetManifestSchema, { title: "Clock", view: { entry: "index.html" } })).toBeUndefined()
+  for (const value of [
+    { title: "Empty" },
+    { title: "Clock", view: { entry: "index.html" }, on: {} },
+    { title: "Clock", view: { entry: "index.html" }, on: { visible: {} } },
+    { title: "Clock", view: { entry: "index.html" }, on: { schedule: [{ cron: "*/5 * * * *", timezone: "UTC" }] } },
+    { ...definition, on: { unknown: {} } },
+    { ...definition, on: { visible: { interval: "five minutes" } } },
+    { ...definition, on: { schedule: [{ cron: "0 0 * * * *", timezone: "UTC" }] } },
+    { ...definition, data: { script: "data.mjs" } },
+  ]) expect(firstJsonSchemaIssue(widgetManifestSchema, value)).toBeDefined()
 })

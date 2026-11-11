@@ -75,7 +75,7 @@ it.each([
 })
 
 it.each([
-  ["../web/public/insights", "newsnext.js"],
+  ["../web/public/widgets", "newsnext.js"],
   ["../../skills/newsnext-sdk", "references/sdk.md"],
 ])("watches copied runtime resources in %s", (root, path) => {
   expect(desktopInputRoots).toContain(root)

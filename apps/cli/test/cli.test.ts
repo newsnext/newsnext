@@ -31,7 +31,7 @@ it("installs its complete skill for agent loading after relocation", async ({ on
     const [code, stdout, stderr] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()])
     return { code, stdout, stderr }
   }
-  for (const topic of [[], ["status"], ["insight", "list"], ["eval"]]) {
+  for (const topic of [[], ["status"], ["widget", "list"], ["eval"]]) {
     const help = await run(...topic, "--help")
     expect(help.code, help.stderr).toBe(0)
     for (const option of ["--config-dir", "--db", "--ipc-name", "--production"]) expect(help.stdout).not.toContain(option)
@@ -48,7 +48,7 @@ it("installs its complete skill for agent loading after relocation", async ({ on
   expect(installed.stdout).toContain(`Installed newsnext-sdk to ${join(await realpath(skills), "newsnext-sdk")}`)
   expect((await lstat(join(skills, "newsnext-sdk"))).isSymbolicLink()).toBe(true)
   expect(await realpath(join(skills, "newsnext-sdk"))).toBe(await realpath(join(dirname(binary), "skills/newsnext-sdk")))
-  for (const reference of ["SKILL.md", "references/sdk.md", "references/history.md", "references/plugins.md", "references/schemas/source/feed.json", "references/examples/custom-html-insight/index.html"]) {
+  for (const reference of ["SKILL.md", "references/sdk.md", "references/history.md", "references/plugins.md", "references/schemas/source/feed.json", "references/examples/custom-html-widget/index.html"]) {
     expect(await readFile(join(skills, "newsnext-sdk", reference), "utf8")).toBe(await readFile(new URL(`../../../skills/newsnext-sdk/${reference}`, import.meta.url), "utf8"))
   }
   const repeated = await run("install-skill", skills)
@@ -129,7 +129,7 @@ it("cLI operations connect to explicitly started isolated development daemons", 
     await cli(two, ["stop"], { text: true }).catch(() => {})
   }
 })
-it("ignores synchronized registries while preserving local plugins, Actions and Insights", async () => {
+it("ignores synchronized registries while preserving local plugins, Actions and Widgets", async () => {
   const temporary = await mkdtemp(join(tmpdir(), "newsnext-registry-cli-"))
   const root = join(temporary, "config")
   await mkdir(root, { recursive: true })
@@ -140,7 +140,7 @@ it("ignores synchronized registries while preserving local plugins, Actions and 
   await write(join(root, "plugins/demo/lib/identity.mjs"), "export const identity = value => value")
   await write(join(root, "plugins/demo/actions/echo/action.json"), { description: "Echo", inputSchema: {}, outputSchema: {} })
   await write(join(root, "plugins/demo/actions/echo/index.mjs"), "import { identity } from '../../lib/identity.mjs'; export default async input => identity(input)")
-  await write(join(root, "plugins/demo/insights/sample/insight.json"), { title: "Sample" })
+  await write(join(root, "plugins/demo/widgets/sample/widget.json"), { title: "Sample" })
   try {
     await developmentDaemon(root)
     let sources = await cli<{ id: string, title: string }[]>(root, ["eval", "return await client.actions.source.list()"])
@@ -157,7 +157,7 @@ it("ignores synchronized registries while preserving local plugins, Actions and 
     expect(sources.find(source => source.id === "plugin-only")?.title).toBe("Plugin")
     expect(await cli(root, ["eval", "return await client.plugins.execute('demo.echo', {value:42})"])).toEqual({ value: 42 })
     expect(await cli(root, ["eval", "return await client.plugins.list()"])).toMatchObject([{ id: "demo" }])
-    expect(await cli(root, ["insight", "list"])).toMatchObject([{ id: "sample" }])
+    expect(await cli(root, ["widget", "list"])).toMatchObject([{ id: "sample" }])
   } finally {
     await cli(root, ["stop"], { text: true }).catch(() => {})
     await rm(temporary, { recursive: true, force: true })
@@ -167,7 +167,7 @@ it("ignores synchronized registries while preserving local plugins, Actions and 
 it("rejects unknown commands and unsupported flags before creating configuration", async () => {
   const root = await mkdtemp(join(tmpdir(), "newsnext-cli-invalid-"))
   try {
-    for (const args of [["unknown"], ["insight", "unknown"], ["start", "--create"], ["start", "--port", "7332"]])
+    for (const args of [["unknown"], ["widget", "unknown"], ["start", "--create"], ["start", "--port", "7332"]])
       expect(await cli<string>(root, args, { success: false })).toMatch(/unknown (?:command|option|flag)/i)
     await expect(readFile(join(root, "data", "newsnext.history.db"))).rejects.toThrow()
   } finally {
@@ -198,7 +198,7 @@ it("keeps public command results compact and preserves validation failures as da
     const version = await result(["--version"])
     expect(version.code, version.stderr).toBe(0)
     expect(version.stdout.trim()).toMatch(/^\d+\.\d+\.\d+(?:-[\w.]+)?$/)
-    for (const command of [["start"], ["restart"], ["stop"], ["insight", "create", "ignored"], ["--version"]]) {
+    for (const command of [["start"], ["restart"], ["stop"], ["widget", "create", "ignored"], ["--version"]]) {
       for (const option of ["--json", "--pretty"]) {
         const rejected = await result([...command, option])
         expect(rejected.code).toBe(1)
@@ -214,36 +214,36 @@ it("keeps public command results compact and preserves validation failures as da
     expect(doctor.code, doctor.stderr).toBe(0)
     expect(doctor.stdout).toContain("NewsNext diagnostics")
 
-    expect(await cli(root, ["--ipc-name", basename(endpoint), "insight", "list", "--json"])).toEqual([])
-    const created = await result(["insight", "create", "audit", "--preset", "custom"])
+    expect(await cli(root, ["--ipc-name", basename(endpoint), "widget", "list", "--json"])).toEqual([])
+    const created = await result(["widget", "create", "audit", "--preset", "custom"])
     expect(created.code, created.stderr).toBe(0)
-    expect(created.stdout).toContain("Created Insight 'audit'")
+    expect(created.stdout).toContain("Created Widget 'audit'")
     expect(Buffer.byteLength(created.stdout)).toBeLessThan(4096)
-    for (const args of [["insight", "list", "--json=false"], ["insight", "validate", "audit", "--json=false"]]) {
+    for (const args of [["widget", "list", "--json=false"], ["widget", "validate", "audit", "--json=false"]]) {
       const response = await result(args)
       expect(response.code, response.stderr).toBe(0)
       expect(response.stdout).toContain("audit")
       expect(response.stdout).toContain("Valid")
     }
     // Listing and static validation must never execute or print the data script.
-    await write(join(root, "insights/audit/data.mjs"), `throw new Error("DATA_SCRIPT_MUST_NOT_RUN")`)
-    for (const args of [["insight", "list", "--json"], ["insight", "validate", "audit", "--pretty"]]) {
+    await write(join(root, "widgets/audit/data.mjs"), `throw new Error("DATA_SCRIPT_MUST_NOT_RUN")`)
+    for (const args of [["widget", "list", "--json"], ["widget", "validate", "audit", "--pretty"]]) {
       const response = await result(args)
       expect(response.code, response.stderr).toBe(0)
       expect(JSON.parse(response.stdout)).toEqual([expect.objectContaining({ id: "audit", valid: true })])
       expect(response.stdout).not.toContain("DATA_SCRIPT_MUST_NOT_RUN")
       expect(Buffer.byteLength(response.stdout)).toBeLessThan(4096)
     }
-    await write(join(root, "insights/audit/insight.json"), {})
-    const invalid = await result(["insight", "validate", "audit", "--json"])
+    await write(join(root, "widgets/audit/widget.json"), {})
+    const invalid = await result(["widget", "validate", "audit", "--json"])
     expect(invalid.code).toBe(1)
     expect(invalid.stderr).toBe("")
     expect(JSON.parse(invalid.stdout)).toEqual([{ id: "audit", valid: false, error: expect.any(String) }])
-    const invalidText = await result(["insight", "validate", "audit", "--json=false"])
+    const invalidText = await result(["widget", "validate", "audit", "--json=false"])
     expect(invalidText.code).toBe(1)
     expect(invalidText.stderr).toBe("")
     expect(invalidText.stdout).toContain("Invalid")
-    for (const args of [["status", "--json", "--timeout", "0"], ["insight", "list", "--json", "--timeout", "0"], ["insight", "validate", "missing", "--pretty"]]) {
+    for (const args of [["status", "--json", "--timeout", "0"], ["widget", "list", "--json", "--timeout", "0"], ["widget", "validate", "missing", "--pretty"]]) {
       const response = await result(args)
       expect(response.code).toBe(1)
       expect(response.stdout).toBe("")

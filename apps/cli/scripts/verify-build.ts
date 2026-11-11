@@ -36,7 +36,7 @@ try {
   const config = configFor(database, endpoint, { root, create: true })
   await ensureDaemon(config)
   const sources = await rpcCall(endpoint, "app.action", { name: "feed.list", input: {} }) as { id: string }[]
-  assert.deepEqual(sources.map(source => source.id), ["demo:feed", "rss:feed"])
+  assert.deepEqual(sources.map(source => source.id), ["demo:feed"])
   assert.equal((await cli(["eval", "return await client.history.datasetPage({limit: 1})"])).datasets.length, 0)
   const imported = await cli(["eval", `return await client.actions.board.importOpml({xml:await (await import("node:fs/promises")).readFile(${JSON.stringify(opmlPath)}, "utf8")})`])
   assert.equal(imported.board.name, "Imported reading")
@@ -55,18 +55,31 @@ try {
   assert.deepEqual(await cli(["eval", "return await client.plugins.execute('sample.echo', {value:42})"]), { value: 42 })
   assert.deepEqual(await cli(["eval", `return await client.localActions.runDirectory(${JSON.stringify(join(root, "actions", "echo"))}, {value:42})`]), { value: 42 })
 
-  for (const preset of ["data-only", "live-card", "word-cloud", "custom"]) {
-    await cli(["insight", "create", preset, "--preset", preset], false)
-    assert.equal((await cli(["insight", "validate", preset]))[0].valid, true)
-    await cli(["eval", `return await client.liveWidgets.data({insightId:${JSON.stringify(preset)}})`])
+  for (const preset of ["data-only", "live-card", "word-cloud", "custom", "view-only"]) {
+    await cli(["widget", "create", preset, "--preset", preset], false)
+    assert.equal((await cli(["widget", "validate", preset]))[0].valid, true)
+    if (preset === "view-only") {
+      const definition = await Bun.file(join(root, "widgets", preset, "widget.json")).json()
+      assert.equal("data" in definition, false)
+      assert.equal("on" in definition, false)
+    }
+    if (preset !== "view-only")
+      await cli(["eval", `return await client.widgets.data({widgetId:${JSON.stringify(preset)}})`])
   }
+  const eventWidget = join(root, "widgets", "event-check")
+  await mkdir(eventWidget, { recursive: true })
+  await writeFile(join(eventWidget, "widget.json"), JSON.stringify({ title: "Event check", on: { schedule: [{ cron: "0 * * * *", timezone: "Asia/Shanghai" }] }, data: { run: "data.mjs" } }))
+  await writeFile(join(eventWidget, "data.mjs"), "export default ({ widgetId, event }) => ({ event: { widgetId, name: event.name } })")
+  await rpcCall(endpoint, "catalog.reload")
+  assert.deepEqual((await cli(["eval", "return await client.widgets.data({widgetId:'event-check'})"])).queries, { event: { widgetId: "event-check", name: "manual" } })
+  assert.equal((await cli(["widget", "validate", "event-check"]))[0].valid, true)
   const { webUrl } = await cli(["eval", "return await client.status()"])
-  const catalog = await fetch(`${webUrl}/api/rpc`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web" }, body: JSON.stringify({ method: "app.action", params: { name: "daemon.getInsights", input: {} } }) })
+  const catalog = await fetch(`${webUrl}/api/rpc`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web" }, body: JSON.stringify({ method: "app.action", params: { name: "daemon.getWidgets", input: {} } }) })
   assert.equal(catalog.status, 200)
-  const { result: insights } = await catalog.json() as { result: { id: string, url?: string }[] }
-  const custom = insights.find(insight => insight.id === "custom")!.url!
-  assert.equal(custom, `${webUrl}/insights/custom/index.html`)
-  for (const path of [`${webUrl}/insights/newsnext.css`, `${webUrl}/insights/newsnext.js`, custom]) {
+  const { result: widgets } = await catalog.json() as { result: { id: string, url?: string }[] }
+  const custom = widgets.find(widget => widget.id === "custom")!.url!
+  assert.equal(custom, `${webUrl}/widgets/custom/index.html`)
+  for (const path of [`${webUrl}/widgets/newsnext.css`, `${webUrl}/widgets/newsnext.js`, custom]) {
     const response = await fetch(path)
     assert.equal(response.status, 200, path)
     assert.ok((await response.text()).length > 0, path)
@@ -92,7 +105,7 @@ try {
   await cli(["stop"], false)
   await ensureDaemon(config)
   assert.equal((await cli(["eval", "return 42"])), 42)
-  console.log("Compiled CLI, OPML import Action, configuration Feed discovery, Action discovery, SDK eval, daemon Feed/browser bridge, four Insight presets and development daemon restart verified")
+  console.log("Compiled CLI, OPML import Action, configuration Feed discovery, Action discovery, SDK eval, daemon Feed/browser bridge, five Widget presets and development daemon restart verified")
 } finally {
   connection?.peer.destroy()
   await cli(["stop"], false).catch(() => {})

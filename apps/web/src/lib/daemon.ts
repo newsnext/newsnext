@@ -55,8 +55,8 @@ export async function daemonFetch(path: string, init: RequestInit = {}): Promise
 export async function daemonCall<T = unknown>(method: string, params: unknown = {}, signal?: AbortSignal): Promise<T> {
   return daemonRequest<T>("/api/rpc", { method, params }, signal)
 }
-export async function daemonInsight(input: Record<string, unknown>, signal?: AbortSignal): Promise<unknown[]> {
-  return daemonRequest<unknown[]>("/api/insight", input, signal)
+export async function daemonWidget(input: Record<string, unknown>, signal?: AbortSignal): Promise<unknown[]> {
+  return daemonRequest<unknown[]>("/api/widget", input, signal)
 }
 async function daemonRequest<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
   signal?.throwIfAborted()

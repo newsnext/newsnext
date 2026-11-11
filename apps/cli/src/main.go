@@ -207,13 +207,13 @@ func run(parent context.Context, a arguments, c configuration, input io.Reader, 
 			return 0, err
 		}
 		return 0, writeAll(diagnostics, []byte(result.Stderr))
-	case "insight.list", "insight.create", "insight.validate":
-		method := strings.Replace(a.Command, "insight.", "insights.", 1)
+	case "widget.list", "widget.create", "widget.validate":
+		method := strings.Replace(a.Command, "widget.", "widgets.", 1)
 		params := map[string]any{}
 		if len(a.Positionals) > 0 {
-			params["insightId"] = a.Positionals[0]
+			params["widgetId"] = a.Positionals[0]
 		}
-		if a.Command == "insight.create" {
+		if a.Command == "widget.create" {
 			preset := a.Values["preset"]
 			if preset == "" {
 				preset = "live-card"
@@ -228,7 +228,7 @@ func run(parent context.Context, a arguments, c configuration, input io.Reader, 
 		if err := print(value); err != nil {
 			return 0, err
 		}
-		if a.Command == "insight.validate" {
+		if a.Command == "widget.validate" {
 			var results []struct {
 				Valid bool `json:"valid"`
 			}

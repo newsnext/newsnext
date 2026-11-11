@@ -2,7 +2,7 @@ import type { KyInstance } from "ky"
 import type { AllActionContract } from "../actions/index.js"
 import type { LiveCardReadResult } from "../models/live-card.js"
 import type { ActionDescriptor, ActionInput, ActionName, ActionResult, RunInput, RunResult } from "./actions.js"
-import type { ActionListOptions, CacheEntry, CacheGetQuery, CachePutQuery, CallOptions, CompareQuery, Comparison, Dataset, DatasetPage, DatasetQuery, ExportQuery, HistoryLatestQuery, HistorySearchPage, HistorySearchQuery, HistoryTime, JsonObject, JsonValue, LiveCardDataQuery, LiveWidgetDataQuery, LiveWidgetDataResult, LiveWidgetSnapshotResult, Observation, ObservationPage, ObservationQuery, ObservationResult, PluginActionDescriptor, PluginDescriptor, StandaloneActionDescriptor, Status } from "./types.js"
+import type { ActionListOptions, CacheEntry, CacheGetQuery, CachePutQuery, CallOptions, CompareQuery, Comparison, Dataset, DatasetPage, DatasetQuery, ExportQuery, HistoryLatestQuery, HistorySearchPage, HistorySearchQuery, HistoryTime, JsonObject, JsonValue, LiveCardDataQuery, Observation, ObservationPage, ObservationQuery, ObservationResult, PluginActionDescriptor, PluginDescriptor, StandaloneActionDescriptor, Status, WidgetDataQuery, WidgetDataResult, WidgetSnapshotResult } from "./types.js"
 import { createActionsClient } from "../actions/client.js"
 import { createFetch } from "../fetch.js"
 import { historyTime, NewsNextError, timeRange } from "./protocol.js"
@@ -105,15 +105,15 @@ export class NewsNextClient {
       this.executeAction("liveCard.load", query, options),
   }
 
-  readonly liveWidgets = {
-    /** Read the latest matching Insight snapshot without computing new data. */
-    readSnapshot: (query: LiveWidgetDataQuery, options?: CallOptions): Promise<LiveWidgetSnapshotResult> => this.call({
-      method: "insights.readSnapshot",
+  readonly widgets = {
+    /** Read the latest matching Widget snapshot without computing new data. */
+    readSnapshot: (query: Omit<WidgetDataQuery, "trigger">, options?: CallOptions): Promise<WidgetSnapshotResult> => this.call({
+      method: "widgets.readSnapshot",
       ...query,
     }, options),
-    /** Compute Insight data with a daemon-owned one-minute request protection window. */
-    data: (query: LiveWidgetDataQuery, options?: CallOptions): Promise<LiveWidgetDataResult> => this.call({
-      method: "insights.data",
+    /** Run Widget data manually, or request visible refresh with bounded result reuse. */
+    data: (query: WidgetDataQuery, options?: CallOptions): Promise<WidgetDataResult> => this.call({
+      method: "widgets.data",
       ...query,
     }, options),
   }

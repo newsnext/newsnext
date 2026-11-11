@@ -1,5 +1,5 @@
-import { daemonInsight } from "@/lib/daemon"
-import { isWidgetSdkControl, isWidgetSdkRequest, sdkErrorFrame } from "@/lib/insight/widget-host"
+import { daemonWidget } from "@/lib/daemon"
+import { isWidgetSdkControl, isWidgetSdkRequest, sdkErrorFrame } from "@/lib/widget/widget-host"
 /** The installed, sandboxed iframe owns a pull stream; it never receives the parent's session. */
 export function bindWidgetSdk(iframe: HTMLIFrameElement): () => void {
   const connections = new Set<() => void>()
@@ -34,7 +34,7 @@ export function bindWidgetSdk(iframe: HTMLIFrameElement): () => void {
         return
       }
       pulling = true
-      frames ??= daemonInsight(request, controller.signal)
+      frames ??= daemonWidget(request, controller.signal)
       void frames.then((values) => {
         if (controller.signal.aborted)
           return

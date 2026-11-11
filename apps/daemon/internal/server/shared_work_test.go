@@ -111,7 +111,7 @@ func TestSharedWorkPreservesValuesAndStopsWithItsLifetime(t *testing.T) {
 	caller := context.WithValue(t.Context(), executionKey{}, 12)
 	done := make(chan error, 1)
 	go func() {
-		_, err := group.do(caller, lifetime, "insight", func(ctx context.Context) (int, error) {
+		_, err := group.do(caller, lifetime, "widget", func(ctx context.Context) (int, error) {
 			if ctx.Value(executionKey{}) != 12 {
 				t.Error("Script execution context was lost")
 			}
@@ -120,7 +120,7 @@ func TestSharedWorkPreservesValuesAndStopsWithItsLifetime(t *testing.T) {
 		})
 		done <- err
 	}()
-	waitForSharedWaiters(t, &group, "insight", 1)
+	waitForSharedWaiters(t, &group, "widget", 1)
 	stop()
 	if err := <-done; !errors.Is(err, context.Canceled) {
 		t.Fatal(err)

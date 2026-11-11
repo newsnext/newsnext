@@ -21,7 +21,7 @@ export interface PluginDescriptor {
   id: string
   name: string
   actions: string[]
-  insights: string[]
+  widgets: string[]
   sources: string[]
 }
 export interface CacheEntry<T extends JsonValue = JsonValue> {
@@ -151,12 +151,12 @@ export interface Status {
     config: string
     database: string
     sources: string
-    insights: string
+    widgets: string
     actions: string
     plugins: string
     logs: string
   }
-  /** Main Web origin; custom Insight views are served under /insights/. */
+  /** Main Web origin; custom Widget views are served under /widgets/. */
   webUrl: string
 }
 
@@ -170,11 +170,11 @@ export interface ActionListOptions extends CallOptions {
 export interface LiveCardDataQuery { cardId: string }
 
 /** Data-only execution against the definition. `cardIds` sets standalone scope; installed views use their placement's scope. */
-export interface LiveWidgetDataQuery { insightId: string, cardIds?: string[], params?: Record<string, unknown> }
+export interface WidgetDataQuery { trigger?: "manual" | "visible", widgetId: string, cardIds?: string[], params?: Record<string, unknown> }
 /** Named query results plus completion `refreshedAt` and LiveCard `errors`. Empty `queries` means data-free. */
-export interface LiveWidgetDataResult {
+export interface WidgetDataResult {
   queries: Record<string, JsonValue>
   refreshedAt: number
   errors: JsonValue[]
 }
-export type LiveWidgetSnapshotResult = LiveWidgetDataResult | null
+export type WidgetSnapshotResult = WidgetDataResult | null

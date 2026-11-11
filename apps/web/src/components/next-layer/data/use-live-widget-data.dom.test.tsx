@@ -1,15 +1,16 @@
-import type { LiveWidgetDataResult } from "@newsnext/sdk/runtime"
+import type { WidgetDataResult } from "@newsnext/sdk/runtime"
 import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { createSignal, flush } from "solid-js"
 import { afterEach, expect, it, vi } from "vitest"
-import { getWidgetDataQueryOptions, useLiveWidgetData } from "./use-live-widget-data"
+import { daemonEvents } from "@/lib/daemon"
+import { getWidgetDataQueryOptions, useWidgetData } from "./use-live-widget-data"
 
 const mocks = vi.hoisted(() => ({ data: vi.fn(), readSnapshot: vi.fn() }))
-vi.mock("@/lib/insight/sdk-client", () => ({ createDaemonClient: () => ({ liveWidgets: mocks }) }))
+vi.mock("@/lib/widget/sdk-client", () => ({ createDaemonClient: () => ({ widgets: mocks }) }))
 
-const input = { insightId: "gold", cardIds: [] as string[], params: {}, dataRevision: "1" }
-const saved: LiveWidgetDataResult = { queries: { gold: { latest: 862 } }, errors: [], refreshedAt: 1000 }
+const input = { widgetId: "gold", cardIds: [] as string[], params: {}, dataRevision: "1" }
+const saved: WidgetDataResult = { queries: { gold: { latest: 862 } }, errors: [], refreshedAt: 1000 }
 const disposers: Array<() => void> = []
 afterEach(() => {
   disposers.splice(0).forEach(dispose => dispose())
@@ -19,12 +20,12 @@ afterEach(() => {
 
 it("renders a persisted Widget snapshot when activated before its refresh settles", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const refresh = Promise.withResolvers<LiveWidgetDataResult>()
+  const refresh = Promise.withResolvers<WidgetDataResult>()
   const [active, setActive] = createSignal(false)
   mocks.readSnapshot.mockResolvedValue(saved)
   mocks.data.mockReturnValue(refresh.promise)
   function Panel() {
-    const query = useLiveWidgetData(() => input, active)
+    const query = useWidgetData(() => input, active)
     return <output>{query.data?.refreshedAt ?? "Loading"}</output>
   }
   const root = document.createElement("div")
@@ -48,12 +49,12 @@ it.each([
   { ...input, dataRevision: "2" },
 ])("retains displayed data after a changed input fails to refresh ($dataRevision, $params, $cardIds)", async (next) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const refresh = Promise.withResolvers<LiveWidgetDataResult>()
+  const refresh = Promise.withResolvers<WidgetDataResult>()
   const [current, setCurrent] = createSignal(input)
   mocks.readSnapshot.mockResolvedValueOnce(saved).mockResolvedValue(null)
   mocks.data.mockResolvedValueOnce(saved).mockReturnValue(refresh.promise)
   function Panel() {
-    const query = useLiveWidgetData(current, () => true)
+    const query = useWidgetData(current, () => true)
     return (
       <output>
         {query.data?.refreshedAt ?? "Loading"}
@@ -76,11 +77,11 @@ it.each([
 it("prefers a newer persisted snapshot over an older in-memory result during refresh", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   client.setQueryData(getWidgetDataQueryOptions(input).queryKey, saved, { updatedAt: 1 })
-  const refresh = Promise.withResolvers<LiveWidgetDataResult>()
+  const refresh = Promise.withResolvers<WidgetDataResult>()
   mocks.readSnapshot.mockResolvedValue({ ...saved, refreshedAt: 2000 })
   mocks.data.mockReturnValue(refresh.promise)
   function Panel() {
-    const query = useLiveWidgetData(() => input, () => true)
+    const query = useWidgetData(() => input, () => true)
     return <output>{query.data?.refreshedAt ?? "Loading"}</output>
   }
   const root = document.createElement("div")
@@ -95,13 +96,13 @@ it("prefers a newer persisted snapshot over an older in-memory result during ref
   }
 })
 
-it("does not retain data from a different Insight definition", async () => {
+it("does not retain data from a different Widget definition", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const [current, setCurrent] = createSignal(input)
   mocks.readSnapshot.mockResolvedValueOnce(saved).mockResolvedValue(null)
   mocks.data.mockResolvedValueOnce(saved).mockRejectedValue(new Error("Offline"))
   function Panel() {
-    const query = useLiveWidgetData(current, () => true)
+    const query = useWidgetData(current, () => true)
     return (
       <output>
         {query.data?.refreshedAt ?? "Empty"}
@@ -114,6 +115,91 @@ it("does not retain data from a different Insight definition", async () => {
   disposers.push(render(() => <QueryClientProvider client={client}><Panel /></QueryClientProvider>, root))
   disposers.push(() => client.clear())
   await vi.waitFor(() => expect(root.textContent).toBe("1000"))
-  setCurrent({ ...input, insightId: "different" })
+  setCurrent({ ...input, widgetId: "different" })
   await vi.waitFor(() => expect(root.textContent).toBe("Empty Offline"))
+})
+
+it("reads background snapshots without executing data on mount and follows result updates", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const [active, setActive] = createSignal(true)
+  const current = { ...input, on: { schedule: [{ cron: "*/30 * * * *", timezone: "Asia/Shanghai" }] } }
+  mocks.readSnapshot.mockResolvedValue(saved)
+  function Panel() {
+    const query = useWidgetData(() => current, active)
+    return <output>{query.data?.refreshedAt ?? "Empty"}</output>
+  }
+  const root = document.createElement("div")
+  document.body.append(root)
+  disposers.push(render(() => <QueryClientProvider client={client}><Panel /></QueryClientProvider>, root))
+  disposers.push(() => client.clear())
+  flush()
+  await vi.waitFor(() => expect(root.textContent).toBe("1000"))
+  expect(mocks.data).not.toHaveBeenCalled()
+  mocks.readSnapshot.mockResolvedValue({ ...saved, refreshedAt: 2000 })
+  daemonEvents.dispatchEvent(new CustomEvent("widget.changed", { detail: { widgetId: input.widgetId } }))
+  await vi.waitFor(() => expect(root.textContent).toBe("2000"))
+  setActive(false)
+  flush()
+  mocks.readSnapshot.mockResolvedValue({ ...saved, refreshedAt: 3000 })
+  const reads = mocks.readSnapshot.mock.calls.length
+  daemonEvents.dispatchEvent(new CustomEvent("widget.changed", { detail: { widgetId: input.widgetId } }))
+  await Promise.resolve()
+  expect(mocks.readSnapshot).toHaveBeenCalledTimes(reads)
+  setActive(true)
+  flush()
+  await vi.waitFor(() => expect(root.textContent).toBe("3000"))
+  expect(mocks.data).not.toHaveBeenCalled()
+})
+
+it("manually executes a Widget without visible refresh and retains its result on failure", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  mocks.readSnapshot.mockResolvedValue(saved)
+  mocks.data.mockResolvedValue({ ...saved, refreshedAt: 2000 })
+  function Panel() {
+    const query = useWidgetData(() => ({ ...input, on: {} }), () => true)
+    return (
+      <>
+        <button onClick={() => void query.refetch()}>Refresh</button>
+        <output>
+          {query.data?.refreshedAt}
+          <span>{query.error?.message}</span>
+        </output>
+      </>
+    )
+  }
+  const root = document.createElement("div")
+  document.body.append(root)
+  disposers.push(render(() => <QueryClientProvider client={client}><Panel /></QueryClientProvider>, root))
+  disposers.push(() => client.clear())
+  flush()
+  await vi.waitFor(() => expect(root.querySelector("output")?.textContent).toBe("1000"))
+  expect(mocks.data).not.toHaveBeenCalled()
+  root.querySelector("button")!.click()
+  await vi.waitFor(() => expect(root.querySelector("output")?.textContent).toBe("2000"))
+  expect(mocks.data).toHaveBeenCalledWith(expect.objectContaining({ trigger: "manual" }), expect.anything())
+  mocks.data.mockRejectedValue(new Error("Offline"))
+  root.querySelector("button")!.click()
+  await vi.waitFor(() => expect(root.querySelector("output")?.textContent).toBe("2000Offline"))
+})
+
+it("reads a newer background snapshot after remounting with an existing query cache", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })
+  disposers.push(() => client.clear())
+  mocks.readSnapshot.mockResolvedValue(saved)
+  function Panel() {
+    const query = useWidgetData(() => ({ ...input, on: {} }), () => true)
+    return <output>{query.data?.refreshedAt ?? "Empty"}</output>
+  }
+  const root = document.createElement("div")
+  document.body.append(root)
+  const mount = () => render(() => <QueryClientProvider client={client}><Panel /></QueryClientProvider>, root)
+  const unmount = mount()
+  flush()
+  await vi.waitFor(() => expect(root.textContent).toBe("1000"))
+  unmount()
+  mocks.readSnapshot.mockResolvedValue({ ...saved, refreshedAt: 2000 })
+  disposers.push(mount())
+  flush()
+  await vi.waitFor(() => expect(root.textContent).toBe("2000"))
+  expect(mocks.data).not.toHaveBeenCalled()
 })

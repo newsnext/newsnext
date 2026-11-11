@@ -1,4 +1,4 @@
-import type { DaemonStatus, InsightCatalogEntry } from "@newsnext/sdk/models"
+import type { DaemonStatus, WidgetCatalogEntry } from "@newsnext/sdk/models"
 import type { QueryObserverResult } from "@tanstack/solid-query"
 import type { Accessor } from "solid-js"
 import { useQueryClient } from "@tanstack/solid-query"
@@ -9,7 +9,7 @@ import { daemonEvents } from "@/lib/daemon"
 import { displayQuery } from "@/lib/display-query"
 
 export const DAEMON_STATUS_QUERY_KEY = ["daemon-status"] as const
-export const INSIGHT_CATALOG_QUERY_KEY = ["insight-catalog"] as const
+export const WIDGET_CATALOG_QUERY_KEY = ["widget-catalog"] as const
 function useStatusChangedInvalidation(queryKey: readonly string[], enabled: Accessor<boolean>): void {
   const queryClient = useQueryClient()
   useDaemonEvent("daemon.statusChanged", () => {
@@ -35,11 +35,11 @@ export function useDaemonStatus(enabled: Accessor<boolean> = () => true): QueryO
     enabled: enabled(),
   }))
 }
-export function useInsightCatalog(enabled: Accessor<boolean> = () => true): QueryObserverResult<InsightCatalogEntry[]> {
-  useStatusChangedInvalidation(INSIGHT_CATALOG_QUERY_KEY, () => enabled())
+export function useWidgetCatalog(enabled: Accessor<boolean> = () => true): QueryObserverResult<WidgetCatalogEntry[]> {
+  useStatusChangedInvalidation(WIDGET_CATALOG_QUERY_KEY, () => enabled())
   return displayQuery(() => ({
-    queryKey: INSIGHT_CATALOG_QUERY_KEY,
-    queryFn: ({ signal }) => actions.daemon.getInsights(undefined, { signal }),
+    queryKey: WIDGET_CATALOG_QUERY_KEY,
+    queryFn: ({ signal }) => actions.daemon.getWidgets(undefined, { signal }),
     enabled: enabled(),
   }))
 }

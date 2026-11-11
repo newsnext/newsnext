@@ -10,6 +10,6 @@ export async function execute(input: { kind: string, entry?: string, script?: st
   if (!input.entry) throw new Error("Script entry is required")
   const module = await import(input.entry)
   if (typeof module.default !== "function") throw new TypeError("Entry must default-export a function")
-  if (input.kind === "insight") return module.default({ ...input.context, client, signal })
+  if (input.kind === "widget") return module.default({ ...input.context, client, signal })
   return module.default(input.input ?? {}, { client, signal })
 }

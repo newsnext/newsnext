@@ -4,5 +4,5 @@ export interface DaemonStatus {
   daemonVersion?: string
   capabilities: string[]
   state: "connected" | "serviceNotRunning"
-  insightServerOrigin?: string
+  widgetServerOrigin?: string
 }

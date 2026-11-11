@@ -1,5 +1,5 @@
 import type { ActionDescriptor, ActionListOptions } from "@newsnext/sdk"
-import type { BrowserConnection, FeedMetadata, FeedRequestRule, InsightCatalogEntry, LiveCardReadResult, NewsItem } from "@newsnext/sdk/models"
+import type { BrowserConnection, FeedMetadata, FeedRequestRule, LiveCardReadResult, NewsItem, WidgetCatalogEntry } from "@newsnext/sdk/models"
 import type { FeedConfig, HashAlgorithm, SourceConfig } from "@newsnext/sdk/source"
 import type { HtmlDocument, HtmlNode } from "@newsnext/sdk/source/html"
 import { createClient, NewsNextError } from "@newsnext/sdk"
@@ -68,7 +68,7 @@ const error = new NewsNextError("FEED_LOGIN_REQUIRED", "Sign in", { loginUrl: "h
 const loginUrl: string | undefined = error.loginUrl
 // @ts-expect-error Embedded clients do not accept subprocess configuration.
 createClientWithTransport(async function* () {}, { command: ["newsnext"] })
-const exportedModels = null as unknown as [BrowserConnection, InsightCatalogEntry, NewsItem, FeedMetadata, FeedRequestRule]
+const exportedModels = null as unknown as [BrowserConnection, WidgetCatalogEntry, NewsItem, FeedMetadata, FeedRequestRule]
 void [generatedUuid, generatedHex, generatedId, htmlNodes, htmlText, htmlAttribute, inheritedSource, conflictingRequest, metadata, song, jsonFeed, source, client, hostClient, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceSchema, parseHtml, digest, sha, lowercase, importOpml, loadCard, filteredActions, configDirectory, groupCount, fetchJson, postJson, sharedFetch, HTTPError]
 
 // @ts-expect-error SDK clients are always hosted by NewsNext.

@@ -15,7 +15,7 @@ import (
 )
 
 type configuration struct {
-	Root, Database, Endpoint, IPCName, Sources, Insights, Logs, Resources string
+	Root, Database, Endpoint, IPCName, Sources, Widgets, Logs, Resources string
 	Production                                                            bool
 	Build                                                                 buildManifest
 }
@@ -136,7 +136,7 @@ func application(a arguments, resources string) (configuration, error) {
 		return filepath.Join(c.Root, name)
 	}
 	c.Sources = path("sources")
-	c.Insights = path("insights")
+	c.Widgets = path("widgets")
 	c.Logs = os.Getenv("NEWSNEXT_LOG_DIR")
 	if c.Logs == "" {
 		c.Logs = filepath.Join(c.Root, "logs")

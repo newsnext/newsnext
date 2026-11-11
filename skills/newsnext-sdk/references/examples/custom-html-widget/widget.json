@@ -1,0 +1,18 @@
+{
+  "title": "Example Custom HTML",
+  "color": "slate",
+  "width": 2,
+  "height": 1,
+  "on": {
+    "visible": {
+      "interval": "5m"
+    },
+    "manual": {}
+  },
+  "data": {
+    "run": "data.mjs"
+  },
+  "view": {
+    "entry": "index.html"
+  }
+}

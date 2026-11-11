@@ -1,8 +1,8 @@
-/* Built-in view runtime served by the Web host at /insights/newsnext.js.
+/* Built-in view runtime served by the Web host at /widgets/newsnext.js.
  * Implements the custom-view host protocol (ready/status/size/data messages)
  * and the grid-span layout engine so widget documents only render content.
- * Import it as a module: import { createView } from "/insights/newsnext.js"
- * See the shared NewsNext Insight guideline for the full contract. */
+ * Import it as a module: import { createView } from "/widgets/newsnext.js"
+ * See the shared NewsNext Widget guideline for the full contract. */
 
 const PROTOCOL_VERSION = 1
 
@@ -32,6 +32,73 @@ export function plural(count, noun, format = new Intl.NumberFormat()) {
   return `${format.format(count)} ${noun}${count === 1 ? "" : "s"}`
 }
 
+/** Opt-in anchors use data-newsnext-preview="original item title". */
+export function bindLinkPreviews(root) {
+  let current = null
+  let engaged = false
+  const post = message => parent.postMessage({ type: "newsnext.widget.preview", version: PROTOCOL_VERSION, ...message }, "*")
+  const anchorFor = target => target instanceof Element ? target.closest("a[data-newsnext-preview]") : null
+  const enter = (event) => {
+    if (event.pointerType === "touch") return
+    const anchor = anchorFor(event.target)
+    if (!anchor) {
+      if (engaged) post({ action: "leave" })
+      return
+    }
+    if (!root.contains(anchor) || anchor.contains(event.relatedTarget)) return
+    let url
+    try {
+      url = new URL(anchor.href)
+    } catch {
+      return
+    }
+    if (!["http:", "https:"].includes(url.protocol)) return
+    const title = (anchor.getAttribute("data-newsnext-preview") || anchor.title || anchor.textContent || "").trim()
+    if (!title) return
+    const rect = anchor.getBoundingClientRect()
+    current = anchor
+    engaged = true
+    post({ action: "enter", url: url.href, title: title.slice(0, 2048), rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height } })
+  }
+  const leave = (event) => {
+    const anchor = anchorFor(event.target)
+    if (!anchor || anchor !== current || anchor.contains(event.relatedTarget)) return
+    current = null
+    post({ action: "leave" })
+  }
+  const dismiss = () => {
+    if (!engaged) return
+    current = null
+    engaged = false
+    post({ action: "dismiss" })
+  }
+  const keydown = (event) => {
+    if (event.key === "Escape") dismiss()
+  }
+  root.addEventListener("pointerover", enter)
+  root.addEventListener("pointerout", leave)
+  root.addEventListener("focusin", enter)
+  root.addEventListener("focusout", leave)
+  root.addEventListener("keydown", keydown)
+  window.addEventListener("blur", dismiss)
+  window.addEventListener("pagehide", dismiss)
+  window.addEventListener("scroll", dismiss, true)
+  return {
+    dismiss,
+    dispose() {
+      dismiss()
+      root.removeEventListener("pointerover", enter)
+      root.removeEventListener("pointerout", leave)
+      root.removeEventListener("focusin", enter)
+      root.removeEventListener("focusout", leave)
+      root.removeEventListener("keydown", keydown)
+      window.removeEventListener("blur", dismiss)
+      window.removeEventListener("pagehide", dismiss)
+      window.removeEventListener("scroll", dismiss, true)
+    },
+  }
+}
+
 /**
  * Wires a custom view to the host. `render(frame)` runs on every data message
  * and every layout change; the frame carries the parsed payload plus the
@@ -45,7 +112,8 @@ export function plural(count, noun, format = new Intl.NumberFormat()) {
  * card, and reports the exact panel height of any span to the host before it
  * resizes, so the content always matches the card without scrolling.
  */
-export function createView({ insightId, root, fill = false, render }) {
+export function createView({ widgetId, root, fill = false, render }) {
+  const linkPreviews = bindLinkPreviews(root)
   let span = null
   let chrome = GRID.defaultChrome
   let chromeKnown = false
@@ -111,6 +179,7 @@ export function createView({ insightId, root, fill = false, render }) {
   }
 
   function draw() {
+    linkPreviews.dismiss()
     const height = desiredHeight()
     laidOutHeight = height
     laidOutWidth = root.clientWidth
@@ -155,7 +224,7 @@ export function createView({ insightId, root, fill = false, render }) {
     if (event.source !== window.parent) return
     const data = event.data
     if (!data || data.type !== "newsnext.widget.data" || data.version !== PROTOCOL_VERSION) return
-    if (insightId && data.insightId && data.insightId !== insightId) return
+    if (widgetId && data.widgetId && data.widgetId !== widgetId) return
     handle(data)
   })
 

@@ -30,10 +30,10 @@ it.each([
   expect(() => developmentProxyHeaders(settings, { host, remoteAddress, path: "/api/rpc" })).toThrow()
 })
 
-it("rejects foreign API origins while allowing sandboxed Insight resources", () => {
+it("rejects foreign API origins while allowing sandboxed Widget resources", () => {
   const request = { host: "192.168.1.10:3012", remoteAddress: "192.168.1.20", origin: "null" }
   expect(() => developmentProxyHeaders(backend, { ...request, path: "/api/rpc" })).toThrow("Origin rejected")
-  expect(developmentProxyHeaders(backend, { ...request, path: "/insights/test/index.html" }).host).toBe("192.168.1.10:7332")
+  expect(developmentProxyHeaders(backend, { ...request, path: "/widgets/test/index.html" }).host).toBe("192.168.1.10:7332")
 })
 
 function harness() {

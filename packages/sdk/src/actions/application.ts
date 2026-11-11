@@ -1,10 +1,10 @@
-import type { ApplicationData, ApplicationNextLayerLiveWidget, ApplicationNowLayerLiveCard, Board, BoardDeleteInput, FeedDescriptor, FeedMetadata, LiveCard, LiveCardPatch, LiveWidget, LiveWidgetDataScope, LiveWidgetInstallSize, SourceDescriptor } from "../models/index.js"
+import type { ApplicationData, ApplicationNextLayerLiveWidget, ApplicationNowLayerLiveCard, Board, BoardDeleteInput, FeedDescriptor, FeedMetadata, LiveCard, LiveCardPatch, LiveWidget, LiveWidgetInstallSize, SourceDescriptor, WidgetDataScope } from "../models/index.js"
 import Type from "typebox"
 import { CATEGORY_IDS, COLORS, MIN_WIDGET_WIDTH } from "../models/index.js"
 import { strictObject } from "../schemas/common.js"
 import { feedMetadataDefinition, feedTitleDefinition } from "../schemas/source-metadata.js"
 import { defineActionContract } from "./definition.js"
-import { BoardIdParam, CardIdParam, EmptyObject, FeedIdParam, Identifier, InsightIdParam, LiveWidgetIdParam, RecordValue, SourceIdParam, stringEnum, TargetBoardIdParam } from "./schema.js"
+import { BoardIdParam, CardIdParam, EmptyObject, FeedIdParam, Identifier, LiveWidgetIdParam, RecordValue, SourceIdParam, stringEnum, TargetBoardIdParam, WidgetIdParam } from "./schema.js"
 
 const IdentifierArray = Type.Array(Identifier, { uniqueItems: true })
 
@@ -33,7 +33,7 @@ const LiveCardCreationParams = Type.Object({
   feedId: FeedIdParam,
 }, { additionalProperties: false })
 
-const WidgetDataScopeParams = Type.Unsafe<LiveWidgetDataScope>(Type.Union([
+const WidgetDataScopeParams = Type.Unsafe<WidgetDataScope>(Type.Union([
   Type.Object({ type: Type.Literal("board") }, { additionalProperties: false }),
   Type.Object({
     cardIds: IdentifierArray,
@@ -86,7 +86,7 @@ const LiveWidgetFields = {
   layout: LiveWidgetLayoutResult,
   liveWidgetId: Identifier,
   patch: Type.Optional(LiveWidgetPatchResult),
-  insightId: Identifier,
+  widgetId: Identifier,
 }
 
 const LiveWidgetResult = Type.Unsafe<LiveWidget>(strictObject(LiveWidgetFields))
@@ -219,7 +219,7 @@ const liveWidgetCreateAction = defineActionContract({
     boardId: BoardIdParam,
     dataScope: WidgetDataScopeParams,
     size: WidgetInstallSizeParams,
-    insightId: InsightIdParam,
+    widgetId: WidgetIdParam,
   }, { additionalProperties: false }),
   result: LiveWidgetCreatedResult,
 })
@@ -261,7 +261,7 @@ const liveWidgetDeleteAction = defineActionContract({
 const liveWidgetConfigureAction = defineActionContract({
   name: "liveWidget.configure",
   kind: "mutation",
-  description: "Merge sparse overrides into a LiveWidget. Null resets a section to insight.json defaults. Returns the updated placement.",
+  description: "Merge sparse overrides into a LiveWidget. Null resets a section to widget.json defaults. Returns the updated placement.",
   params: Type.Object({
     liveWidgetId: LiveWidgetIdParam,
     patch: Type.Object({

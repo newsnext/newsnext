@@ -50,7 +50,7 @@ func TestHelpRouting(t *testing.T) {
 			t.Fatalf("accepted unsupported invocation: %v", argv)
 		}
 	}
-	args, err := parseArguments([]string{"--json", "insight", "list"})
+	args, err := parseArguments([]string{"--json", "widget", "list"})
 	if err != nil || !args.Flags["json"] {
 		t.Fatalf("JSON connection prefix rejected: %+v, %v", args, err)
 	}
@@ -77,8 +77,8 @@ func TestJSONOutputSelection(t *testing.T) {
 	}{
 		{command: "doctor", terminal: true},
 		{command: "doctor", json: true},
-		{command: "insight.list", terminal: true},
-		{command: "insight.list", json: true},
+		{command: "widget.list", terminal: true},
+		{command: "widget.list", json: true},
 		{command: "status", terminal: true},
 		{command: "status"},
 		{command: "status", terminal: true, flags: map[string]bool{"json": true}, json: true},
@@ -100,13 +100,13 @@ func TestJSONOutputSelection(t *testing.T) {
 	}
 }
 
-func TestSummaryPreservesInvalidInsightDetails(t *testing.T) {
+func TestSummaryPreservesInvalidWidgetDetails(t *testing.T) {
 	value := json.RawMessage(`[{"id":"broken","valid":false,"error":"Missing query: latest"},{"id":"working","valid":true,"title":"Daily news"}]`)
 	var output bytes.Buffer
-	if err := printSummary(&output, "insight.validate", value, configuration{}); err != nil {
+	if err := printSummary(&output, "widget.validate", value, configuration{}); err != nil {
 		t.Fatal(err)
 	}
-	for _, text := range []string{"broken", "Invalid", "Missing query: latest", "working", "Valid", "2 Insights, 1 invalid"} {
+	for _, text := range []string{"broken", "Invalid", "Missing query: latest", "working", "Valid", "2 Widgets, 1 invalid"} {
 		if !strings.Contains(output.String(), text) {
 			t.Errorf("missing %q in summary: %s", text, &output)
 		}
@@ -121,12 +121,12 @@ func TestSummaryPreservesInvalidInsightDetails(t *testing.T) {
 }
 
 func TestStatusSummaryDistinguishesBrowserStates(t *testing.T) {
-	value := json.RawMessage(`{"pid":42,"daemonVersion":"1.0.0","sourceCount":3,"paths":{"config":"/server-config","sources":"/server-sources","insights":"/server-insights"},"browsers":[{"id":"selected","browser":"chrome","extensionVersion":"1.0","connected":true},{"id":"offline","browser":"firefox","connected":false}],"selectedBrowserId":"selected"}`)
+	value := json.RawMessage(`{"pid":42,"daemonVersion":"1.0.0","sourceCount":3,"paths":{"config":"/server-config","sources":"/server-sources","widgets":"/server-widgets"},"browsers":[{"id":"selected","browser":"chrome","extensionVersion":"1.0","connected":true},{"id":"offline","browser":"firefox","connected":false}],"selectedBrowserId":"selected"}`)
 	var output bytes.Buffer
 	if err := printSummary(&output, "status", value, configuration{Production: true, Root: "/cli-config"}); err != nil {
 		t.Fatal(err)
 	}
-	for _, text := range []string{"production", "1 connected", "connected, selected", "disconnected", "Disabled", "/server-config", "/server-sources", "/server-insights", "3 local"} {
+	for _, text := range []string{"production", "1 connected", "connected, selected", "disconnected", "Disabled", "/server-config", "/server-sources", "/server-widgets", "3 local"} {
 		if !strings.Contains(output.String(), text) {
 			t.Errorf("missing %q in status: %s", text, &output)
 		}
@@ -142,11 +142,11 @@ func TestArgumentErrorHasRelevantHelpAndSuggestion(t *testing.T) {
 		want string
 	}{
 		{argv: []string{"stats"}, want: "\n  status"},
-		{argv: []string{"help", "insight", "creat"}, want: "Did you mean this?\n  create"},
-		{argv: []string{"insight", "create"}, want: "newsnext insight create --help"},
+		{argv: []string{"help", "widget", "creat"}, want: "Did you mean this?\n  create"},
+		{argv: []string{"widget", "create"}, want: "newsnext widget create --help"},
 		{argv: []string{"status", "--force"}, want: "newsnext status --help"},
 		{argv: []string{"status", "--typo"}, want: "newsnext status --help"},
-		{argv: []string{"help", "insight", "create", "--unknown"}, want: "newsnext insight create --help"},
+		{argv: []string{"help", "widget", "create", "--unknown"}, want: "newsnext widget create --help"},
 	} {
 		args, err := parseArguments(example.argv)
 		if err == nil {
@@ -181,15 +181,15 @@ func TestSummaryPropagatesWriteFailure(t *testing.T) {
 }
 
 func TestCommandResultPresentation(t *testing.T) {
-	status := json.RawMessage(`{"pid":42,"daemonVersion":"1.0.0","sourceCount":0,"paths":{"config":"/config","sources":"/sources","insights":"/insights"},"browsers":[]}`)
+	status := json.RawMessage(`{"pid":42,"daemonVersion":"1.0.0","sourceCount":0,"paths":{"config":"/config","sources":"/sources","widgets":"/widgets"},"browsers":[]}`)
 	values := map[string]any{
 		"start": status, "restart": status, "status": status,
 		"stop":                nil,
 		"doctor":              json.RawMessage(`{"runtime":{"name":"go","version":"go1.27"},"platform":"darwin","database":"/db","configDirectory":"/config","daemon":{"connected":false,"error":"offline"},"nativeHosts":[]}`),
 		"install-native-host": map[string]any{"launcher": "/app/native-host", "manifests": []string{"/browser/manifest.json"}},
-		"insight.list":        json.RawMessage(`[]`),
-		"insight.validate":    json.RawMessage(`[{"id":"broken","valid":false,"error":"Missing title"}]`),
-		"insight.create":      map[string]any{"id": "demo", "directory": "/insights/demo", "files": []string{"insight.json"}},
+		"widget.list":        json.RawMessage(`[]`),
+		"widget.validate":    json.RawMessage(`[{"id":"broken","valid":false,"error":"Missing title"}]`),
+		"widget.create":      map[string]any{"id": "demo", "directory": "/widgets/demo", "files": []string{"widget.json"}},
 	}
 	var visit func(*cobra.Command)
 	visit = func(parent *cobra.Command) {
@@ -215,7 +215,7 @@ func TestCommandResultPresentation(t *testing.T) {
 			}
 			if command.Flags().Lookup("json") == nil {
 				argv := strings.Fields(strings.ReplaceAll(id, ".", " "))
-				if id == "insight.create" {
+				if id == "widget.create" {
 					argv = append(argv, "demo")
 				}
 				args, err := parseArguments(argv)
@@ -230,7 +230,7 @@ func TestCommandResultPresentation(t *testing.T) {
 			}
 			for _, pretty := range []bool{false, true} {
 				argv := append(strings.Fields(strings.ReplaceAll(id, ".", " ")), "--json")
-				if id == "insight.create" {
+				if id == "widget.create" {
 					argv = append(argv, "demo")
 				}
 				if pretty {
@@ -284,7 +284,7 @@ func TestLogFormattingAndWriteFailures(t *testing.T) {
 
 func TestConnectionOptionsOnlyExistInDevelopment(t *testing.T) {
 	for _, development := range []bool{false, true} {
-		for _, topic := range [][]string{nil, {"status"}, {"insight", "list"}, {"eval"}} {
+		for _, topic := range [][]string{nil, {"status"}, {"widget", "list"}, {"eval"}} {
 			args, err := parseCommandArguments(commandTree(development), append(append([]string{}, topic...), "--help"))
 			if err != nil {
 				t.Fatal(err)
@@ -307,7 +307,7 @@ func TestConnectionOptionsOnlyExistInDevelopment(t *testing.T) {
 }
 
 func TestOutputOptionsMatchCommandPurpose(t *testing.T) {
-	for _, command := range [][]string{{"start"}, {"restart"}, {"stop"}, {"install-skill"}, {"install-native-host", "chrome"}, {"insight", "create", "demo"}, {"--version"}} {
+	for _, command := range [][]string{{"start"}, {"restart"}, {"stop"}, {"install-skill"}, {"install-native-host", "chrome"}, {"widget", "create", "demo"}, {"--version"}} {
 		for _, option := range []string{"--json", "--pretty"} {
 			argv := append(append([]string{}, command...), option)
 			if _, err := parseArguments(argv); err == nil {
@@ -320,7 +320,7 @@ func TestOutputOptionsMatchCommandPurpose(t *testing.T) {
 			}
 		}
 	}
-	for _, argv := range [][]string{{"status", "--json"}, {"doctor", "--pretty"}, {"insight", "list", "--json"}, {"insight", "validate", "--pretty"}, {"log", "--json"}, {"eval", "return 1", "--pretty"}} {
+	for _, argv := range [][]string{{"status", "--json"}, {"doctor", "--pretty"}, {"widget", "list", "--json"}, {"widget", "validate", "--pretty"}, {"log", "--json"}, {"eval", "return 1", "--pretty"}} {
 		if _, err := parseArguments(argv); err != nil {
 			t.Fatalf("necessary output option rejected: %v: %v", argv, err)
 		}

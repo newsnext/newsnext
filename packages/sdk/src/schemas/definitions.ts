@@ -1,11 +1,11 @@
 import Type from "typebox"
 import { nonBlank, strictObject } from "./common"
-import { insightManifestDefinition } from "./insight"
 import { paramsDefinition } from "./params"
 import { sourceDefinition, sourceManifestDefinition } from "./source"
 import { fieldTransformsDefinition } from "./source-fields"
 import { resolvedFeedLoaderDefinition } from "./source-loaders"
 import { radarPageParamDefinition } from "./source-radar"
+import { widgetManifestDefinition } from "./widget"
 
 export const pluginManifestDefinition = strictObject({ name: nonBlank() })
 
@@ -28,7 +28,7 @@ export const portableJsonSchemas = {
   params: portableJsonSchema(paramsDefinition),
   plugin: portableJsonSchema(pluginManifestDefinition),
   source: portableJsonSchema(sourceManifestDefinition),
-  insight: portableJsonSchema(insightManifestDefinition),
+  widget: portableJsonSchema(widgetManifestDefinition),
 }
 
 /** The generator uses this registry for both validators and their runtime lookup. */

@@ -51,7 +51,7 @@ export function developmentProxy(endpoint: string): Record<string, ProxyOptions>
     return checking
   }
 
-  return Object.fromEntries(["/api", "/insights"].map(path => [path, {
+  return Object.fromEntries(["/api", "/widgets"].map(path => [path, {
     target: "http://127.0.0.1",
     changeOrigin: false,
     configure(_proxy, options) {

@@ -1,16 +1,16 @@
 import type { Color } from "@newsnext/shared/theme"
 /**
- * Appearance snapshot for a removed Insight definition: title/color only, so
+ * Appearance snapshot for a removed Widget definition: title/color only, so
  * the error placeholder keeps its identity instead of disappearing. Snapshot
  * data must never render once the definition is gone.
  */
-export interface InsightAppearanceSnapshot {
+export interface WidgetAppearanceSnapshot {
   color: Color
   id: string
   title: string
   updatedAt: number
 }
-const STORAGE_KEY = "newsnext.insight-appearance-snapshots.v1"
+const STORAGE_KEY = "newsnext.widget-appearance-snapshots.v1"
 const MAX_ENTRIES = 200
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -18,7 +18,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function isColor(value: unknown): value is Color {
   return typeof value === "string" && value.length > 0
 }
-function isSnapshot(value: unknown): value is InsightAppearanceSnapshot {
+function isSnapshot(value: unknown): value is WidgetAppearanceSnapshot {
   if (!isRecord(value))
     return false
   const candidate = value
@@ -29,7 +29,7 @@ function isSnapshot(value: unknown): value is InsightAppearanceSnapshot {
     && isColor(candidate.color)
     && typeof candidate.updatedAt === "number"
 }
-export function rememberInsightAppearances(manifests: readonly {
+export function rememberWidgetAppearances(manifests: readonly {
   color: Color
   id: string
   title: string
@@ -37,7 +37,7 @@ export function rememberInsightAppearances(manifests: readonly {
   if (manifests.length === 0)
     return
   try {
-    const record = readInsightAppearanceSnapshots()
+    const record = readWidgetAppearanceSnapshots()
     const now = Date.now()
     for (const manifest of manifests) {
       record[manifest.id] = {
@@ -53,7 +53,7 @@ export function rememberInsightAppearances(manifests: readonly {
     // Appearance cache must never break rendering.
   }
 }
-export function readInsightAppearanceSnapshots(): Record<string, InsightAppearanceSnapshot> {
+export function readWidgetAppearanceSnapshots(): Record<string, WidgetAppearanceSnapshot> {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     const parsed: unknown = raw ? JSON.parse(raw) : {}
@@ -61,7 +61,7 @@ export function readInsightAppearanceSnapshots(): Record<string, InsightAppearan
       return {}
     return Object.fromEntries(Object.entries(parsed).filter((entry): entry is [
       string,
-      InsightAppearanceSnapshot,
+      WidgetAppearanceSnapshot,
     ] => isSnapshot(entry[1])))
   } catch {
     return {}

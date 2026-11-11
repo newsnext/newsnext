@@ -1,7 +1,7 @@
 # SDK
 
 The SDK is built into NewsNext. Run scripts with `newsnext eval` or use it in
-Sources, Actions and Insights; no standalone Node or Cloudflare Worker SDK is provided.
+Sources, Actions and Widgets; no standalone Node or Cloudflare Worker SDK is provided.
 
 History has its own [reference](history.md); Feed requests belong to the
 [Feed workflow](source-authoring.md#test-requests).
@@ -100,7 +100,7 @@ if (updated.color !== "blue") throw new Error("Board color verification failed")
 return { id: updated.id, name: updated.name, color: updated.color }
 ```
 
-Deletes and removals return `{}`. `insightId` identifies an Insight definition;
+Deletes and removals return `{}`. `widgetId` identifies a Widget definition;
 `liveWidgetId` identifies one installed instance.
 
 Inspect `NewsNextError.code` before retrying. `FEED_LOGIN_REQUIRED` carries
@@ -115,8 +115,8 @@ Choose a read that matches the task:
 | --- | --- |
 | Saved LiveCard data without a refresh | `client.actions.liveCard.readSnapshot({ cardId })` |
 | Refresh a LiveCard | `client.liveCards.data({ cardId })` |
-| Run an Insight without installing it | `client.liveWidgets.data({ insightId, cardIds, params })` |
-| Read an Insight's saved result without executing it | `client.liveWidgets.readSnapshot({ insightId, cardIds, params })` |
+| Run a Widget without installing it | `client.widgets.data({ widgetId, cardIds, params })` |
+| Read a Widget's saved result without executing it | `client.widgets.readSnapshot({ widgetId, cardIds, params })` |
 
 LiveCard data returns `{ definition, snapshot, checkedAt }`. A snapshot contains
 `result`, `params`, `fetchedAt`, `loadedAt`, and `fetchProtected`, or is `null`
@@ -132,9 +132,9 @@ parameters clears initial metadata tied to the previous parameter values.
 
 LiveWidget data returns `{ queries, refreshedAt, errors }`; named queries may
 hold arbitrary JSON. `cardIds` explicitly selects input LiveCards. No Board
-placement or view is required, and running an Insight does not refresh its
+placement or view is required, and running a Widget does not refresh its
 Feeds. `readSnapshot` returns the latest matching result, including stale data,
-or `null`. See the [Insight workflow](insight-authoring.md#data) for its reuse rules.
+or `null`. See the [Widget workflow](widget-authoring.md#data) for its reuse rules.
 
 ## Cache
 

@@ -57,7 +57,7 @@ type statusReport struct {
 	WebURL      string `json:"webUrl"`
 	SourceCount int    `json:"sourceCount"`
 	Paths       struct {
-		Config, Sources, Insights string
+		Config, Sources, Widgets string
 	} `json:"paths"`
 	SelectedBrowserID *string `json:"selectedBrowserId"`
 	Browsers          []struct {
@@ -79,7 +79,7 @@ func statusSummary(output io.Writer, status statusReport, config configuration) 
 	if web == "" {
 		web = "Disabled"
 	}
-	fmt.Fprintf(output, "Web\t%s\nConfig\t%s\nSources\t%s (%d local)\nInsights\t%s\n", web, status.Paths.Config, status.Paths.Sources, status.SourceCount, status.Paths.Insights)
+	fmt.Fprintf(output, "Web\t%s\nConfig\t%s\nSources\t%s (%d local)\nWidgets\t%s\n", web, status.Paths.Config, status.Paths.Sources, status.SourceCount, status.Paths.Widgets)
 	connected := 0
 	for _, browser := range status.Browsers {
 		if browser.Connected {
@@ -181,52 +181,52 @@ func printSummary(output io.Writer, command string, value any, config configurat
 		if needsRegistration {
 			fmt.Fprintln(rows, "\nTo register a browser: newsnext install-native-host <browser>")
 		}
-	case "insight.list", "insight.validate":
-		var insights []struct {
+	case "widget.list", "widget.validate":
+		var widgets []struct {
 			ID, Title, Directory, Error string
 			Valid                       bool
 		}
-		if err := json.Unmarshal(data, &insights); err != nil {
+		if err := json.Unmarshal(data, &widgets); err != nil {
 			return err
 		}
-		if len(insights) == 0 {
-			fmt.Fprintln(rows, "No Insights installed.\nCreate one with 'newsnext insight create <id>'.")
+		if len(widgets) == 0 {
+			fmt.Fprintln(rows, "No Widgets installed.\nCreate one with 'newsnext widget create <id>'.")
 			break
 		}
 		width := len("ID")
-		for _, insight := range insights {
-			width = max(width, len(insight.ID))
+		for _, widget := range widgets {
+			width = max(width, len(widget.ID))
 		}
 		fmt.Fprintf(rows, "%-*s  %-7s  %s\n", width, "ID", "STATUS", "TITLE")
 		invalid := 0
-		for _, insight := range insights {
+		for _, widget := range widgets {
 			state := "Valid"
-			if !insight.Valid {
+			if !widget.Valid {
 				state = "Invalid"
 				invalid++
 			}
-			fmt.Fprintf(rows, "%-*s  %-7s  %s\n", width, insight.ID, state, insight.Title)
-			if command == "insight.list" {
-				fmt.Fprintf(rows, "  %s\n", insight.Directory)
+			fmt.Fprintf(rows, "%-*s  %-7s  %s\n", width, widget.ID, state, widget.Title)
+			if command == "widget.list" {
+				fmt.Fprintf(rows, "  %s\n", widget.Directory)
 			}
-			if insight.Error != "" {
-				fmt.Fprintf(rows, "  %s\n", insight.Error)
+			if widget.Error != "" {
+				fmt.Fprintf(rows, "  %s\n", widget.Error)
 			}
 		}
-		fmt.Fprintf(rows, "\n%d Insights, %d invalid.\n", len(insights), invalid)
-	case "insight.create":
-		var insight struct {
+		fmt.Fprintf(rows, "\n%d Widgets, %d invalid.\n", len(widgets), invalid)
+	case "widget.create":
+		var widget struct {
 			ID, Directory string
 			Files         []string
 		}
-		if err := json.Unmarshal(data, &insight); err != nil {
+		if err := json.Unmarshal(data, &widget); err != nil {
 			return err
 		}
-		fmt.Fprintf(rows, "Created Insight '%s'.\n\nDirectory\t%s\n", insight.ID, insight.Directory)
-		for _, file := range insight.Files {
+		fmt.Fprintf(rows, "Created Widget '%s'.\n\nDirectory\t%s\n", widget.ID, widget.Directory)
+		for _, file := range widget.Files {
 			fmt.Fprintf(rows, "  %s\n", file)
 		}
-		fmt.Fprintf(rows, "\nValidate with 'newsnext insight validate %s'.\n", insight.ID)
+		fmt.Fprintf(rows, "\nValidate with 'newsnext widget validate %s'.\n", widget.ID)
 	case "install-native-host":
 		var registration struct {
 			Launcher  string

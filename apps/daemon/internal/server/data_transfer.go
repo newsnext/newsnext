@@ -5,7 +5,7 @@ import (
 )
 
 const portableDataKind = "newsnext-user-data"
-const portableDataVersion = 10
+const portableDataVersion = 11
 
 func portableSlices(input Object) (map[string]bool, error) {
 	values, ok := input["slices"].([]any)

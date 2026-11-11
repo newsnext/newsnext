@@ -1,6 +1,6 @@
 {
   "initial": {
-    "version": 14,
+    "version": 15,
     "boardOrder": [
       "reading",
       "target"
@@ -74,7 +74,7 @@
     },
     "liveWidgets": {
       "first": {
-        "insightId": "test",
+        "widgetId": "test",
         "dataScope": {
           "type": "cards",
           "cardIds": [
@@ -96,7 +96,7 @@
         }
       },
       "second": {
-        "insightId": "test",
+        "widgetId": "test",
         "dataScope": {
           "type": "board"
         },
@@ -116,7 +116,7 @@
         "layer": "next"
       },
       "expected": {
-        "version": 14,
+        "version": 15,
         "boardOrder": [
           "reading",
           "target"
@@ -190,7 +190,7 @@
         },
         "liveWidgets": {
           "first": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "cards",
               "cardIds": [
@@ -212,7 +212,7 @@
             }
           },
           "second": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "board"
             },
@@ -239,7 +239,7 @@
         "targetBoardId": "target"
       },
       "expected": {
-        "version": 14,
+        "version": 15,
         "boardOrder": [
           "target"
         ],
@@ -300,7 +300,7 @@
         },
         "liveWidgets": {
           "first": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "cards",
               "cardIds": [
@@ -322,7 +322,7 @@
             }
           },
           "second": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "board"
             },
@@ -341,7 +341,7 @@
         "deleteLiveCards": true
       },
       "expected": {
-        "version": 14,
+        "version": 15,
         "boardOrder": [
           "target"
         ],
@@ -381,7 +381,7 @@
         ]
       },
       "expected": {
-        "version": 14,
+        "version": 15,
         "boardOrder": [
           "reading",
           "target"
@@ -455,7 +455,7 @@
         },
         "liveWidgets": {
           "first": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "cards",
               "cardIds": [
@@ -477,7 +477,7 @@
             }
           },
           "second": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "board"
             },
@@ -510,7 +510,7 @@
         ]
       },
       "expected": {
-        "version": 14,
+        "version": 15,
         "boardOrder": [
           "reading",
           "target"
@@ -584,7 +584,7 @@
         },
         "liveWidgets": {
           "first": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "cards",
               "cardIds": [
@@ -606,7 +606,7 @@
             }
           },
           "second": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "board"
             },
@@ -629,7 +629,7 @@
         }
       },
       "expected": {
-        "version": 14,
+        "version": 15,
         "boardOrder": [
           "reading",
           "target"
@@ -698,7 +698,7 @@
         },
         "liveWidgets": {
           "first": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "cards",
               "cardIds": [
@@ -720,7 +720,7 @@
             }
           },
           "second": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "board"
             },
@@ -743,7 +743,7 @@
         }
       },
       "expected": {
-        "version": 14,
+        "version": 15,
         "boardOrder": [
           "reading",
           "target"
@@ -817,7 +817,7 @@
         },
         "liveWidgets": {
           "first": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "cards",
               "cardIds": [
@@ -839,7 +839,7 @@
             }
           },
           "second": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "board"
             },
@@ -862,7 +862,7 @@
         }
       },
       "expected": {
-        "version": 14,
+        "version": 15,
         "boardOrder": [
           "reading",
           "target"
@@ -936,7 +936,7 @@
         },
         "liveWidgets": {
           "first": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "cards",
               "cardIds": [
@@ -958,7 +958,7 @@
             }
           },
           "second": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "board"
             },
@@ -980,7 +980,7 @@
         }
       },
       "expected": {
-        "version": 14,
+        "version": 15,
         "boardOrder": [
           "reading",
           "target"
@@ -1054,7 +1054,7 @@
         },
         "liveWidgets": {
           "first": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "cards",
               "cardIds": [
@@ -1076,7 +1076,7 @@
             }
           },
           "second": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "board"
             },
@@ -1094,7 +1094,7 @@
         "cardId": "one"
       },
       "expected": {
-        "version": 14,
+        "version": 15,
         "boardOrder": [
           "reading",
           "target"
@@ -1166,7 +1166,7 @@
         },
         "liveWidgets": {
           "first": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "cards",
               "cardIds": [
@@ -1188,7 +1188,7 @@
             }
           },
           "second": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "board"
             },
@@ -1206,7 +1206,7 @@
         "cardId": "one"
       },
       "expected": {
-        "version": 14,
+        "version": 15,
         "boardOrder": [
           "reading",
           "target"
@@ -1272,7 +1272,7 @@
         },
         "liveWidgets": {
           "first": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "cards",
               "cardIds": [
@@ -1294,7 +1294,7 @@
             }
           },
           "second": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "board"
             },
@@ -1313,7 +1313,7 @@
         "boardId": "target"
       },
       "expected": {
-        "version": 14,
+        "version": 15,
         "boardOrder": [
           "reading",
           "target"
@@ -1388,7 +1388,7 @@
         },
         "liveWidgets": {
           "first": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "cards",
               "cardIds": [
@@ -1409,7 +1409,7 @@
             }
           },
           "second": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "board"
             },
@@ -1427,7 +1427,7 @@
         "cardId": "one"
       },
       "expected": {
-        "version": 14,
+        "version": 15,
         "boardOrder": [
           "reading",
           "target"
@@ -1477,7 +1477,7 @@
         },
         "liveWidgets": {
           "first": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "cards",
               "cardIds": [
@@ -1498,7 +1498,7 @@
             }
           },
           "second": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "board"
             },
@@ -1524,7 +1524,7 @@
         }
       },
       "expected": {
-        "version": 14,
+        "version": 15,
         "boardOrder": [
           "reading",
           "target"
@@ -1598,7 +1598,7 @@
         },
         "liveWidgets": {
           "first": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "cards",
               "cardIds": [
@@ -1620,7 +1620,7 @@
             }
           },
           "second": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "board"
             },
@@ -1644,7 +1644,7 @@
         }
       },
       "expected": {
-        "version": 14,
+        "version": 15,
         "boardOrder": [
           "reading",
           "target"
@@ -1718,7 +1718,7 @@
         },
         "liveWidgets": {
           "first": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "board"
             },
@@ -1734,7 +1734,7 @@
             }
           },
           "second": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "board"
             },
@@ -1756,7 +1756,7 @@
         }
       },
       "expected": {
-        "version": 14,
+        "version": 15,
         "boardOrder": [
           "reading",
           "target"
@@ -1830,7 +1830,7 @@
         },
         "liveWidgets": {
           "first": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "cards",
               "cardIds": [
@@ -1845,7 +1845,7 @@
             "patch": {}
           },
           "second": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "board"
             },
@@ -1878,7 +1878,7 @@
         "liveWidgetId": "first"
       },
       "expected": {
-        "version": 14,
+        "version": 15,
         "boardOrder": [
           "reading",
           "target"
@@ -1952,7 +1952,7 @@
         },
         "liveWidgets": {
           "first": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "cards",
               "cardIds": [
@@ -1972,7 +1972,7 @@
             }
           },
           "second": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "board"
             },
@@ -1990,7 +1990,7 @@
         "liveWidgetId": "first"
       },
       "expected": {
-        "version": 14,
+        "version": 15,
         "boardOrder": [
           "reading",
           "target"
@@ -2064,7 +2064,7 @@
         },
         "liveWidgets": {
           "first": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "cards",
               "cardIds": [
@@ -2084,7 +2084,7 @@
             }
           },
           "second": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "board"
             },
@@ -2103,7 +2103,7 @@
         "boardId": "target"
       },
       "expected": {
-        "version": 14,
+        "version": 15,
         "boardOrder": [
           "reading",
           "target"
@@ -2178,7 +2178,7 @@
         },
         "liveWidgets": {
           "first": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "cards",
               "cardIds": []
@@ -2197,7 +2197,7 @@
             }
           },
           "second": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "board"
             },
@@ -2215,7 +2215,7 @@
         "liveWidgetId": "first"
       },
       "expected": {
-        "version": 14,
+        "version": 15,
         "boardOrder": [
           "reading",
           "target"
@@ -2288,7 +2288,7 @@
         },
         "liveWidgets": {
           "second": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "board"
             },
@@ -2318,7 +2318,7 @@
         ]
       },
       "expected": {
-        "version": 14,
+        "version": 15,
         "boardOrder": [
           "reading",
           "target"
@@ -2392,7 +2392,7 @@
         },
         "liveWidgets": {
           "first": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "cards",
               "cardIds": [
@@ -2414,7 +2414,7 @@
             }
           },
           "second": {
-            "insightId": "test",
+            "widgetId": "test",
             "dataScope": {
               "type": "board"
             },

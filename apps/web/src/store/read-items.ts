@@ -17,5 +17,11 @@ export function useItemRead(url: Accessor<string>): { read: Accessor<boolean>, m
   const state = useContext(ItemReadStateContext)
   const [read, setRead] = createSignal(false)
   createEffect(url, address => state.observe(address, setRead))
-  return { read, mark: url => void state.mark(url).catch(console.error) }
+  return { read, mark: useMarkItemRead() }
+}
+
+/** Mark explicit opens without registering a read-status observer. */
+export function useMarkItemRead(): (url: string) => void {
+  const state = useContext(ItemReadStateContext)
+  return url => void state.mark(url).catch(console.error)
 }

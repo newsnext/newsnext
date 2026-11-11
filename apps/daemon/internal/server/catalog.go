@@ -32,7 +32,7 @@ type Plugin struct {
 	ID        string   `json:"id"`
 	Name      string   `json:"name"`
 	Actions   []string `json:"actions"`
-	Insights  []string `json:"insights"`
+	Widgets   []string `json:"widgets"`
 	Sources   []string `json:"sources"`
 	Directory string   `json:"-"`
 }
@@ -163,7 +163,7 @@ func (c *catalog) Refresh(ctx context.Context) error {
 			c.logs.write("warn", "newsnext::plugins", fmt.Sprintf("Skipping plugin %s: %v", id, err))
 			continue
 		}
-		plugin := Plugin{ID: id, Name: text(manifest["name"]), Directory: directory, Actions: directories(filepath.Join(directory, "actions")), Insights: directories(filepath.Join(directory, "insights")), Sources: []string{}}
+		plugin := Plugin{ID: id, Name: text(manifest["name"]), Directory: directory, Actions: directories(filepath.Join(directory, "actions")), Widgets: directories(filepath.Join(directory, "widgets")), Sources: []string{}}
 		for _, source := range c.scanSources(ctx, filepath.Join(directory, "sources")) {
 			plugin.Sources = append(plugin.Sources, source.ID)
 			paths[source.ID] = append(paths[source.ID], source.Path)

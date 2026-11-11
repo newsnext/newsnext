@@ -192,7 +192,7 @@ func TestStorageRejectsIncompleteOrUnsupportedFiles(t *testing.T) {
 	if err := initializeContracts(); err != nil {
 		t.Fatal(err)
 	}
-	for _, scenario := range []string{"missing-config", "missing-workspace", "future-config", "unversioned-pair", "credentials-in-workspace"} {
+	for _, scenario := range []string{"missing-config", "missing-workspace", "future-config", "unversioned-pair", "obsolete-widget-data", "obsolete-widget-field", "credentials-in-workspace"} {
 		t.Run(scenario, func(t *testing.T) {
 			root := t.TempDir()
 			w, err := openWorkspace(root, false, nil)
@@ -215,6 +215,14 @@ func TestStorageRejectsIncompleteOrUnsupportedFiles(t *testing.T) {
 				if err = writePrivate(w.configPath(), config); err == nil {
 					err = writePrivate(w.path, data)
 				}
+			case "obsolete-widget-data":
+				data := w.state.workspaceRecord()
+				data.Data.Version = 14
+				err = writePrivate(w.path, data)
+			case "obsolete-widget-field":
+				data := jsonValue(w.state.workspaceRecord())
+				object(data["data"])["liveWidgets"] = Object{"placement": Object{"insightId": "example"}}
+				err = writePrivate(w.path, data)
 			case "credentials-in-workspace":
 				var data Object
 				data, err = readJSON(w.path)

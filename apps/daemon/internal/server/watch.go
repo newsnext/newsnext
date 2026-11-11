@@ -14,7 +14,7 @@ func (s *Server) watch() error {
 	if err != nil {
 		return err
 	}
-	roots := []string{s.Config.Sources, s.Config.Plugins, s.Config.Insights, s.Config.Actions}
+	roots := []string{s.Config.Sources, s.Config.Plugins, s.Config.Widgets, s.Config.Actions}
 	add := func(root string) {
 		filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
 			if err != nil {
@@ -52,8 +52,8 @@ func (s *Server) watch() error {
 			}
 		}
 		s.catalog.mu.RUnlock()
-		s.insights.mu.RLock()
-		for _, inputs := range s.insights.dependencies {
+		s.widgets.mu.RLock()
+		for _, inputs := range s.widgets.dependencies {
 			for path := range inputs {
 				watcher.Add(filepath.Dir(path))
 				resolved, err := canonicalPath(path)
@@ -62,7 +62,7 @@ func (s *Server) watch() error {
 				}
 			}
 		}
-		s.insights.mu.RUnlock()
+		s.widgets.mu.RUnlock()
 	}
 	watchDependencies()
 	for _, root := range roots {
@@ -125,8 +125,8 @@ func (s *Server) watch() error {
 				if err := s.catalog.Refresh(s.ctx); err != nil && s.ctx.Err() == nil {
 					s.logs.write("warn", "newsnext::sources", err.Error())
 				}
-				if err := s.insights.Refresh(s.ctx); err != nil && s.ctx.Err() == nil {
-					s.logs.write("warn", "newsnext::insights", err.Error())
+				if err := s.widgets.Refresh(s.ctx); err != nil && s.ctx.Err() == nil {
+					s.logs.write("warn", "newsnext::widgets", err.Error())
 				}
 				watchDependencies()
 			case <-s.dependenciesChanged:

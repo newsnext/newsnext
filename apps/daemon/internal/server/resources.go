@@ -76,7 +76,7 @@ func acceptedEncodings(header string) []string {
 	}
 	return result
 }
-func rewriteInsightHTML(body []byte) ([]byte, error) {
+func rewriteWidgetHTML(body []byte) ([]byte, error) {
 	tokenizer := html.NewTokenizer(bytes.NewReader(body))
 	result := bytes.Buffer{}
 	linked := false
@@ -92,7 +92,7 @@ func rewriteInsightHTML(body []byte) ([]byte, error) {
 			token := tokenizer.Token()
 			if token.Data == "link" {
 				for _, attribute := range token.Attr {
-					if attribute.Key == "href" && (attribute.Val == "/insights/newsnext.css" || attribute.Val == "../newsnext.css") {
+					if attribute.Key == "href" && (attribute.Val == "/widgets/newsnext.css" || attribute.Val == "../newsnext.css") {
 						linked = true
 					}
 				}
@@ -101,7 +101,7 @@ func rewriteInsightHTML(body []byte) ([]byte, error) {
 		if kind == html.EndTagToken {
 			name, _ := tokenizer.TagName()
 			if string(name) == "head" && !linked {
-				result.WriteString(`<link rel="stylesheet" href="/insights/newsnext.css">`)
+				result.WriteString(`<link rel="stylesheet" href="/widgets/newsnext.css">`)
 			}
 		}
 		result.Write(tokenizer.Raw())
@@ -113,21 +113,21 @@ func (w *webServer) resource(response http.ResponseWriter, request *http.Request
 		return
 	}
 	path := request.URL.Path
-	insight := strings.HasPrefix(path, "/insights/")
-	if insight {
-		resource := strings.TrimPrefix(path, "/insights/")
+	widget := strings.HasPrefix(path, "/widgets/")
+	if widget {
+		resource := strings.TrimPrefix(path, "/widgets/")
 		shared := resource == "newsnext.js" || resource == "newsnext.css"
 		var file string
 		var err error
 		if shared {
-			file, err = safeFile(w.app.Config.WebDirectory, "insights/"+resource)
+			file, err = safeFile(w.app.Config.WebDirectory, "widgets/"+resource)
 		} else {
 			id, name, ok := strings.Cut(resource, "/")
 			if !ok || !identifier.MatchString(id) {
 				http.NotFound(response, request)
 				return
 			}
-			file, err = w.app.insights.ViewFile(id, name)
+			file, err = w.app.widgets.ViewFile(id, name)
 		}
 		if err != nil {
 			http.NotFound(response, request)
@@ -138,7 +138,7 @@ func (w *webServer) resource(response http.ResponseWriter, request *http.Request
 		if shared {
 			response.Header().Set("Cache-Control", "public, no-cache")
 		}
-		resources := origin + "/insights/"
+		resources := origin + "/widgets/"
 		response.Header().Set("Content-Security-Policy", "sandbox allow-scripts; default-src 'self' "+resources+" data: blob:; script-src 'self' "+resources+" 'unsafe-inline'; style-src 'self' "+resources+" 'unsafe-inline'; connect-src 'none'")
 		w.serveResource(response, request, file, shared, strings.HasSuffix(file, ".html"), 16<<20)
 		return
@@ -237,12 +237,12 @@ func (w *webServer) serveResource(response http.ResponseWriter, request *http.Re
 	if rewrite {
 		body, err := readBounded(path, limit)
 		if err != nil {
-			http.Error(response, "Could not load Insight resource", 500)
+			http.Error(response, "Could not load Widget resource", 500)
 			return
 		}
 		body, err = w.documents.rewrite(body)
 		if err != nil {
-			http.Error(response, "Could not load Insight document", 500)
+			http.Error(response, "Could not load Widget document", 500)
 			return
 		}
 		response.Header().Set("Content-Length", strconv.Itoa(len(body)))

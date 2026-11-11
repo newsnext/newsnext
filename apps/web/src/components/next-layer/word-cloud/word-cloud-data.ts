@@ -1,11 +1,11 @@
-import type { InsightWordCloudView } from "@newsnext/sdk/models"
+import type { WidgetWordCloudView } from "@newsnext/sdk/models"
 
 export interface WordCloudRow {
   label: string
   value: number
 }
 /** Invalid observations are surfaced, never silently converted to zero. */
-export function parseWordCloudRows(input: unknown, view: InsightWordCloudView): WordCloudRow[] {
+export function parseWordCloudRows(input: unknown, view: WidgetWordCloudView): WordCloudRow[] {
   if (!input || typeof input !== "object" || !("rows" in input) || !Array.isArray(input.rows))
     throw new Error("Expected a query result with a rows array.")
   if (input.rows.length > 10000)

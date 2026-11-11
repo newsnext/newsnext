@@ -1,6 +1,6 @@
 import type { Color } from "@newsnext/sdk/models"
 import type { JSX } from "@solidjs/web"
-import type { InsightView } from "./catalog/insight-manifest"
+import type { WidgetView } from "./catalog/widget-manifest"
 import { createMemo, createSignal } from "solid-js"
 import { FeedErrorState } from "@/components/live-card/card-feed-state"
 import { LiveCardItems } from "@/components/live-card/card-items"
@@ -9,7 +9,7 @@ import { LiveCardIdentityContext } from "@/components/live-card/live-card-identi
 import { parseWidgetItems } from "./data/widget-items"
 
 interface WidgetItemListContentProps {
-  ui: Extract<InsightView, {
+  ui: Extract<WidgetView, {
     preset: "live-card"
   }>
   title: string

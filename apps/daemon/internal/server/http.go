@@ -321,7 +321,7 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 			return err
 		}
 		w.json(response, 200, Object{"result": result})
-	case "/api/insight":
+	case "/api/widget":
 		result, err := w.app.widgetCall(request.Context(), input)
 		if err != nil {
 			return err
@@ -414,11 +414,11 @@ func (s *Server) webCall(ctx context.Context, method string, input Object, origi
 	}
 	if method == "app.action" && input["name"] == "daemon.getStatus" {
 		value := object(result)
-		value["insightServerOrigin"] = origin
+		value["widgetServerOrigin"] = origin
 		return value, nil
 	}
-	if method == "app.action" && input["name"] == "daemon.getInsights" {
-		entries := s.insights.Entries()
+	if method == "app.action" && input["name"] == "daemon.getWidgets" {
+		entries := s.widgets.Entries()
 		for _, entry := range entries {
 			if path := text(entry["url"]); path != "" {
 				entry["url"] = origin + path
@@ -429,7 +429,7 @@ func (s *Server) webCall(ctx context.Context, method string, input Object, origi
 	return result, nil
 }
 func (s *Server) widgetCall(ctx context.Context, input Object) (any, error) {
-	allowed := map[string]bool{"history.query": true, "history.search": true, "insights.data": true, "insights.readSnapshot": true, "actions.list": true, "actions.execute": true}
+	allowed := map[string]bool{"history.query": true, "history.search": true, "widgets.data": true, "widgets.readSnapshot": true, "actions.list": true, "actions.execute": true}
 	method := text(input["method"])
 	if !allowed[method] {
 		return nil, fail("FORBIDDEN", "Widget SDK method is not permitted")

@@ -40,7 +40,7 @@ Read the relevant guide before changing its area:
 | UI, Peek, settings, motion and accessibility | [Design guideline](docs/DESIGN_GUIDELINE.md) |
 | Solid rendering, queries and performance verification | [Performance guideline](docs/PERFORMANCE_GUIDELINE.md) |
 | Sources, Feed metadata, extraction and validation | [Source guide](docs/SOURCE_GUIDELINE.md) |
-| Insight data, views and sandbox protocol | [Insight guide](docs/INSIGHT_GUIDELINE.md) |
+| Widget data, views and sandbox protocol | [Widget guide](docs/WIDGET_GUIDELINE.md) |
 | Installed CLI/SDK workflows and author examples | [SDK skill](skills/newsnext-sdk/SKILL.md) |
 
 ## Commands and validation
@@ -130,7 +130,7 @@ Read the relevant guide before changing its area:
 - Development desktop/daemon hosts require Vite at `http://127.0.0.1:3012`; they do
   not fall back to static UI. `dev` starts Vite; standalone `dev:daemon` needs `dev:web`.
   Restart development commands after dependency/compiler-plugin changes.
-- Vite owns frontend serving/HMR. The daemon serves APIs and Insight resources.
+- Vite owns frontend serving/HMR. The daemon serves APIs and Widget resources.
   Preserve LAN Host/peer checks in the development proxy; forwarded headers must
   never turn LAN traffic into trusted loopback requests.
 - Read existing logs through Rex: use `$REX_SESSION`, or `rex whoami --json` and
@@ -153,7 +153,7 @@ Read the relevant guide before changing its area:
 | `apps/web` | Solid UI. Desktop integration in `src/lib/desktop`, Feed helpers in `src/lib/feed`, appearance in `src/lib/appearance`, internal types in `src/types`; Vite-only support in `dev`. Layer directories use `now-layer` and `next-layer`. |
 | `apps/extension` | Browser transport/session capabilities in `src/browser`, Radar inspection in `src/radar`, Native authentication and WXT entries in `src/entrypoints`. |
 | `apps/landing` | Independent marketing/privacy/support website with framework-owned routes/components. |
-| `packages/sdk` | Built-in NewsNext clients, models, Action contracts, schemas and script helpers. Source helpers run in the daemon’s moejs host; browser/Insight clients use application-owned transports. No standalone SDK or npm distribution. |
+| `packages/sdk` | Built-in NewsNext clients, models, Action contracts, schemas and script helpers. Source helpers run in the daemon’s moejs host; browser/Widget clients use application-owned transports. No standalone SDK or npm distribution. |
 | `packages/application` | Application projections, settings, Radar matching and UI helpers. |
 | `packages/source-engine` | Source validation/resolution and Feed processing, grouped into `source`, `feed`, `loaders`, `params`, `radar`, `templates`. |
 | `packages/internal-contracts` | Runtime identities, Native Messaging and internal events. |
@@ -226,8 +226,8 @@ Read the relevant guide before changing its area:
   bounded and invalidate refreshed overrides when their website value changes.
 - Preserve database transactions and writer leases through cleanup. Never remove
   `.writer-lock` files while a writer is running or rewrite unsupported data.
-  Current versions are storage 1, application data 14, export 10, SQLite 21
-  and Native Messaging 48.
+  Current versions are storage 1, application data 15, export 11, SQLite 21
+  and Native Messaging 49.
 - Each script execution gets a fresh cancellable moejs VM with 256 MiB and four
   baseline concurrent slots. Each execution running longer than one second lends
   one temporary slot until it finishes, capped at eight running VMs total. Queue
@@ -256,7 +256,7 @@ Read the relevant guide before changing its area:
   `client/transports/host.ts` and browser/RSS fetch selection in
   `client/transports/host-fetch.ts`. Runtime executors import those SDK modules
   directly; script import entries only define the supported authored API.
-  Browser/Insight clients retain their application-owned message transports;
+  Browser/Widget clients retain their application-owned message transports;
   models and schema helpers remain usable by the Web UI.
   Run the shared HTML fixtures in moejs. Native DOM handles and budgets are
   execution-local. Preserve undefined and non-finite terminal values for Go
@@ -311,7 +311,7 @@ Read the relevant guide before changing its area:
 - Bound caches explicitly (`@newsnext/shared/memory-cache` in TS). Keep Feed request
   reuse separate from persistent snapshots/history. `app.invalidateFeedRequests`
   invalidates reuse only. Preserve Feed parity fixtures and host-call-count checks.
-  Shared Feed/Insight executions retain remaining callers when one request leaves;
+  Shared Feed/Widget executions retain remaining callers when one request leaves;
   cancel upstream when the final caller leaves and drain workers before database close.
 - Preserve resource path/size/sandbox checks and cache invalidation. RSS is limited
   to 16 MiB; XML to 100,000 elements and 256 levels. Radar inspection caches must
@@ -342,7 +342,7 @@ Read the relevant guide before changing its area:
   access at the network boundary. Desktop sessions/bindings belong only to the
   owned main page, including when Web access is disabled. Keep desktop/Radar
   sessions out of URLs and persistent storage, and native credentials/bindings
-  out of Insight frames.
+  out of Widget frames.
   Peek uses an isolated untrusted WebView/session; sanitize Reader content and
   keep native bindings/application storage inaccessible to website content.
 - Browser identity uses a per-document challenge with exact top-level HTTP(S)

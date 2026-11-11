@@ -77,7 +77,7 @@ Chromium; browser results do not establish native playback behavior.
   changes retain the frame. Host messages capture a complete reactive payload;
   custom content remains sandboxed and never receives native session credentials.
   Defer custom document mounting until the Widget first becomes active and visible;
-  retain its frame on later exits. Insights without a data pipeline send an empty
+  retain its frame on later exits. Widgets without a data pipeline send an empty
   ready payload and do not request snapshots or evaluations.
 
 ## Data and requests
@@ -99,7 +99,7 @@ card reads; do not add a shared frontend queue that makes snapshots wait behind
 refreshes. Board titles and search use batched read-only summaries without loading
 full items or executing Sources. Query owns request deduplication and cancellation;
 pass its AbortSignal through Actions to HTTP. The daemon owns database, script and
-network scheduling. Shared Feed/Insight execution survives individual caller
+network scheduling. Shared Feed/Widget execution survives individual caller
 cancellation and stops when its final caller leaves. Keep rendering
 identity within keyed owners, not global identity caches.
 
@@ -116,7 +116,7 @@ connections: independent mocked Actions cannot expose abandoned refreshes or ima
 requests blocking a newly visible card's snapshot.
 
 Widgets retain displayed results through parameter/scope/revision changes and
-failed refreshes, but never carry data to another Insight definition. Prefer the
+failed refreshes, but never carry data to another Widget definition. Prefer the
 newer result when memory and persisted snapshots describe the current inputs.
 Transient catalog/connection failures retain mounted content and report their
 error locally; successful catalog updates still remove deleted definitions.

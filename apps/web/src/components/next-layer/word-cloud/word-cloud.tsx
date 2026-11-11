@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web"
 import type { PlacedSprite } from "d3-cloud"
 import type { WordCloudRow } from "./word-cloud-data"
-import type { WidgetLayoutSpan } from "@/lib/insight/widget-host"
+import type { WidgetLayoutSpan } from "@/lib/widget/widget-host"
 import CloudLayout from "d3-cloud"
 import { createEffect, createSignal, deep, For, snapshot } from "solid-js"
 import { useI18n } from "@/hooks/use-i18n"

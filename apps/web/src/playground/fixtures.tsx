@@ -139,7 +139,7 @@ function Navigation() {
                         <TabsTrigger value="disabled" disabled>Disabled</TabsTrigger>
                       </TabsList>
                       <TabsContent value="now" class="pt-4 text-sm">Live updates from your sources.</TabsContent>
-                      <TabsContent value="next" class="pt-4 text-sm">Insights for what comes next.</TabsContent>
+                      <TabsContent value="next" class="pt-4 text-sm">Widgets for what comes next.</TabsContent>
                     </Tabs>
                   </State>
                 )}

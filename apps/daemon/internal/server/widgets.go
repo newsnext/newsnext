@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-type insights struct {
+type widgets struct {
 	app          *Server
 	mu           sync.RWMutex
 	refreshMu    sync.Mutex
@@ -23,25 +23,27 @@ type insights struct {
 	locations    map[string]string
 	dependencies map[string]map[string]string
 	running      sharedWork[any]
+	definitions  map[string]Object
+	scheduler    *widgetScheduler
 }
 
-func newInsights(app *Server) *insights {
-	return &insights{app: app, entries: []Object{}, locations: map[string]string{}, dependencies: map[string]map[string]string{}}
+func newWidgets(app *Server) *widgets {
+	return &widgets{app: app, entries: []Object{}, locations: map[string]string{}, dependencies: map[string]map[string]string{}}
 }
-func (i *insights) allLocations() map[string]string {
+func (i *widgets) allLocations() map[string]string {
 	result := map[string]string{}
 	for _, plugin := range i.app.catalog.Plugins() {
-		for _, id := range directories(filepath.Join(plugin.Directory, "insights")) {
-			result[id] = filepath.Join(plugin.Directory, "insights", id)
+		for _, id := range directories(filepath.Join(plugin.Directory, "widgets")) {
+			result[id] = filepath.Join(plugin.Directory, "widgets", id)
 		}
 	}
-	for _, id := range directories(i.app.Config.Insights) {
-		result[id] = filepath.Join(i.app.Config.Insights, id)
+	for _, id := range directories(i.app.Config.Widgets) {
+		result[id] = filepath.Join(i.app.Config.Widgets, id)
 	}
 	return result
 }
-func (i *insights) manifest(directory string, dataOnly bool) (Object, error) {
-	path, err := safeFile(directory, "insight.json")
+func (i *widgets) manifest(directory string) (Object, error) {
+	path, err := safeFile(directory, "widget.json")
 	if err != nil {
 		return nil, err
 	}
@@ -49,24 +51,21 @@ func (i *insights) manifest(directory string, dataOnly bool) (Object, error) {
 	if err != nil {
 		return nil, err
 	}
-	checked := manifest
-	if dataOnly {
-		checked = Object{}
-		for _, key := range []string{"params", "data"} {
-			if value, ok := manifest[key]; ok {
-				checked[key] = value
-			}
-		}
-	}
-	if err := validate("insight", checked); err != nil {
+	if err := validate("widget", manifest); err != nil {
 		return nil, err
+	}
+	if err := validateWidgetTriggers(object(manifest["on"])); err != nil {
+		return nil, err
+	}
+	if manifest["data"] != nil && manifest["on"] == nil {
+		manifest["on"] = Object{"visible": Object{"interval": "5m"}, "manual": Object{}}
 	}
 	data := object(manifest["data"])
 	queries := object(data["queries"])
 	normalized := Object{}
 	for name, value := range queries {
 		if !identifier.MatchString(name) {
-			return nil, invalid("Invalid Insight query name")
+			return nil, invalid("Invalid Widget query name")
 		}
 		query := clone(object(value))
 		if query["type"] != "file" {
@@ -89,32 +88,36 @@ func (i *insights) manifest(directory string, dataOnly bool) (Object, error) {
 		}
 		normalized[name] = query
 	}
-	_, scriptErr := safeFile(directory, "data.mjs")
-	if scriptErr != nil && !os.IsNotExist(scriptErr) {
-		return nil, scriptErr
-	}
-	_, viewErr := safeFile(directory, "index.html")
-	if viewErr != nil && !os.IsNotExist(viewErr) {
-		return nil, viewErr
+	run := text(data["run"])
+	if run != "" {
+		if _, err := safeFile(directory, run); err != nil {
+			return nil, err
+		}
 	}
 	view := object(manifest["view"])
-	custom := len(view) == 0 && viewErr == nil
-	if !dataOnly && (len(view) > 0 || custom) && strings.TrimSpace(text(manifest["title"])) == "" {
-		return nil, invalid("Renderable Insight requires a title")
+	custom := text(view["entry"]) != ""
+	if custom {
+		if _, err := safeFile(directory, text(view["entry"])); err != nil {
+			return nil, err
+		}
 	}
-	if len(view) > 0 && (!identifier.MatchString(text(view["query"])) || (scriptErr != nil && normalized[text(view["query"])] == nil)) {
-		return nil, invalid("Invalid Insight view query")
+	if manifest["data"] != nil && run == "" && len(normalized) == 0 {
+		return nil, invalid("Widget data requires queries or run")
 	}
-	for key, value := range (Object{"params": Object{}, "title": "", "color": "slate", "width": 2, "height": 2}) {
+	if len(view) > 0 && !custom && (!identifier.MatchString(text(view["query"])) || (run == "" && normalized[text(view["query"])] == nil)) {
+		return nil, invalid("Invalid Widget view query")
+	}
+	for key, value := range (Object{"params": Object{}, "color": "slate", "width": 2, "height": 2}) {
 		if manifest[key] == nil {
 			manifest[key] = value
 		}
 	}
-	manifest["custom"] = custom
-	manifest["data"] = Object{"hasScript": scriptErr == nil, "queries": normalized}
+	if manifest["data"] != nil {
+		manifest["data"] = Object{"run": run, "queries": normalized}
+	}
 	return manifest, nil
 }
-func (i *insights) inputs(directory string, manifest Object, previous map[string]string) (map[string]string, error) {
+func (i *widgets) inputs(directory string, manifest Object, previous map[string]string) (map[string]string, error) {
 	result := map[string]string{}
 	for path := range previous {
 		result[path] = fileHash(path)
@@ -129,8 +132,8 @@ func (i *insights) inputs(directory string, manifest Object, previous map[string
 			result[path] = fileHash(path)
 		}
 	}
-	if boolean(object(manifest["data"])["hasScript"]) {
-		path, err := safeFile(directory, "data.mjs")
+	if text(object(manifest["data"])["run"]) != "" {
+		path, err := safeFile(directory, text(object(manifest["data"])["run"]))
 		if err != nil {
 			return nil, err
 		}
@@ -146,11 +149,12 @@ func unchanged(inputs map[string]string) bool {
 	}
 	return true
 }
-func (i *insights) Refresh(ctx context.Context) error {
+func (i *widgets) Refresh(ctx context.Context) error {
 	i.refreshMu.Lock()
 	defer i.refreshMu.Unlock()
 	locations := i.allLocations()
 	entries := []Object{}
+	definitions := map[string]Object{}
 	ids := []string{}
 	for id := range locations {
 		ids = append(ids, id)
@@ -161,14 +165,12 @@ func (i *insights) Refresh(ctx context.Context) error {
 			return err
 		}
 		directory := locations[id]
-		manifest, err := i.manifest(directory, false)
+		manifest, err := i.manifest(directory)
 		if err != nil {
-			i.app.logs.write("warn", "newsnext::insights", fmt.Sprintf("Skipping Insight %s: %v", id, err))
+			i.app.logs.write("warn", "newsnext::widgets", fmt.Sprintf("Skipping Widget %s: %v", id, err))
 			continue
 		}
-		if !boolean(manifest["custom"]) && len(object(manifest["view"])) == 0 {
-			continue
-		}
+		definitions[id] = clone(manifest)
 		i.mu.RLock()
 		previous := clone(i.dependencies[directory])
 		i.mu.RUnlock()
@@ -183,32 +185,31 @@ func (i *insights) Refresh(ctx context.Context) error {
 				files = append(files, text(q["path"]))
 			}
 		}
-		if boolean(object(manifest["data"])["hasScript"]) {
-			files = append(files, "data.mjs")
+		if text(object(manifest["data"])["run"]) != "" {
+			files = append(files, text(object(manifest["data"])["run"]))
 		}
 		slices.Sort(files)
 		files = slices.Compact(files)
-		entry := Object{"id": id, "title": manifest["title"], "color": manifest["color"], "width": manifest["width"], "height": manifest["height"], "minWidth": 2, "minHeight": 1, "params": manifest["params"], "dataRevision": fingerprint("insight-data", []any{manifest["data"], manifest["params"], inputs}), "dataFiles": files, "hasData": len(object(object(manifest["data"])["queries"])) > 0 || boolean(object(manifest["data"])["hasScript"])}
-		if boolean(manifest["custom"]) {
-			body, err := readBounded(filepath.Join(directory, "index.html"), 16<<20)
+		entry := Object{"hasView": len(object(manifest["view"])) > 0, "id": id, "title": manifest["title"], "color": manifest["color"], "width": manifest["width"], "height": manifest["height"], "minWidth": 2, "minHeight": 1, "params": manifest["params"], "dataRevision": fingerprint("widget-data", []any{manifest["data"], manifest["params"], inputs}), "dataFiles": files, "hasData": manifest["data"] != nil}
+		if manifest["on"] != nil {
+			entry["on"] = manifest["on"]
+		}
+		if text(object(manifest["view"])["entry"]) != "" {
+			body, err := readBounded(filepath.Join(directory, text(object(manifest["view"])["entry"])), 16<<20)
 			if err != nil {
 				continue
 			}
-			bytes := make([]int, len(body))
-			for index, b := range body {
-				bytes[index] = int(b)
-			}
-			entry["viewRevision"] = fingerprint("insight-view", bytes)
-			entry["url"] = "/insights/" + id + "/index.html"
+			entry["viewRevision"] = fingerprint("widget-view", []any{manifest["view"], body})
+			entry["url"] = "/widgets/" + id + "/" + text(object(manifest["view"])["entry"])
 		} else {
-			entry["viewRevision"] = fingerprint("insight-view", manifest["view"])
+			entry["viewRevision"] = fingerprint("widget-view", manifest["view"])
 			entry["view"] = manifest["view"]
 		}
 		entries = append(entries, entry)
 	}
 	i.mu.Lock()
 	changed := canonical(i.entries) != canonical(entries)
-	i.entries, i.locations = entries, locations
+	i.entries, i.locations, i.definitions = entries, locations, definitions
 	for directory := range i.dependencies {
 		found := false
 		for _, active := range locations {
@@ -226,8 +227,8 @@ func (i *insights) Refresh(ctx context.Context) error {
 	}
 	return nil
 }
-func (i *insights) Entries() []Object { i.mu.RLock(); defer i.mu.RUnlock(); return clone(i.entries) }
-func (i *insights) ViewFile(id, name string) (string, error) {
+func (i *widgets) Entries() []Object { i.mu.RLock(); defer i.mu.RUnlock(); return clone(i.entries) }
+func (i *widgets) ViewFile(id, name string) (string, error) {
 	i.mu.RLock()
 	directory := i.locations[id]
 	renderable := false
@@ -242,7 +243,7 @@ func (i *insights) ViewFile(id, name string) (string, error) {
 	}
 	return safeFile(directory, name)
 }
-func (i *insights) List() []Object {
+func (i *widgets) List() []Object {
 	locations := i.allLocations()
 	ids := []string{}
 	for id := range locations {
@@ -251,7 +252,7 @@ func (i *insights) List() []Object {
 	sort.Strings(ids)
 	result := []Object{}
 	for _, id := range ids {
-		manifest, err := i.manifest(locations[id], false)
+		manifest, err := i.manifest(locations[id])
 		entry := Object{"id": id, "directory": locations[id], "valid": err == nil}
 		if err != nil {
 			entry["error"] = err.Error()
@@ -262,7 +263,7 @@ func (i *insights) List() []Object {
 	}
 	return result
 }
-func (i *insights) Validate(id string) (any, error) {
+func (i *widgets) Validate(id string) (any, error) {
 	result := []Object{}
 	for _, entry := range i.List() {
 		if id == "" || entry["id"] == id {
@@ -270,7 +271,7 @@ func (i *insights) Validate(id string) (any, error) {
 		}
 	}
 	if id != "" && len(result) == 0 {
-		return nil, invalid("Unknown Insight")
+		return nil, invalid("Unknown Widget")
 	}
 	for _, entry := range result {
 		delete(entry, "directory")
@@ -278,11 +279,11 @@ func (i *insights) Validate(id string) (any, error) {
 
 	return result, nil
 }
-func resolveInsightParams(definitions, overrides Object) (Object, error) {
+func resolveWidgetParams(definitions, overrides Object) (Object, error) {
 	result := Object{}
 	for name := range overrides {
 		if definitions[name] == nil {
-			return nil, invalid("Unknown Insight parameter: " + name)
+			return nil, invalid("Unknown Widget parameter: " + name)
 		}
 	}
 	for name, raw := range definitions {
@@ -326,7 +327,7 @@ func resolveInsightParams(definitions, overrides Object) (Object, error) {
 			}
 		}
 		if !valid {
-			return nil, invalid("Invalid Insight parameter: " + name)
+			return nil, invalid("Invalid Widget parameter: " + name)
 		}
 		result[name] = value
 	}
@@ -354,7 +355,7 @@ func materialize(value any) (Object, error) {
 	result := object(value)
 	items, ok := result["items"].([]any)
 	if !ok || len(items) > 500 {
-		return nil, invalid("Insight data must contain at most 500 items")
+		return nil, invalid("Widget data must contain at most 500 items")
 	}
 	wrapped := []any{}
 	for _, item := range items {
@@ -363,19 +364,25 @@ func materialize(value any) (Object, error) {
 	result["items"] = wrapped
 	return result, nil
 }
-func (i *insights) Data(ctx context.Context, id string, cardIDs []string, overrides Object, snapshot bool) (any, error) {
+func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, overrides Object, snapshot bool, trigger string) (any, error) {
 	if !identifier.MatchString(id) {
-		return nil, invalid("Invalid Insight ID")
+		return nil, invalid("Invalid Widget ID")
 	}
 	directory := i.allLocations()[id]
 	if directory == "" {
-		return nil, invalid("Unknown Insight")
+		return nil, invalid("Unknown Widget")
 	}
-	manifest, err := i.manifest(directory, true)
+	manifest, err := i.manifest(directory)
 	if err != nil {
 		return nil, err
 	}
-	params, err := resolveInsightParams(object(manifest["params"]), overrides)
+	if manifest["data"] == nil {
+		if snapshot {
+			return nil, nil
+		}
+		return nil, invalid("Widget has no data pipeline")
+	}
+	params, err := resolveWidgetParams(object(manifest["params"]), overrides)
 	if err != nil {
 		return nil, err
 	}
@@ -411,8 +418,8 @@ func (i *insights) Data(ctx context.Context, id string, cardIDs []string, overri
 		}
 		scopeValues[name] = values
 	}
-	key := id + ":" + fingerprint("insight-data", []any{manifest["data"], manifest["params"]}) + ":" + fingerprint("insight-scope", []any{scopeValues, cardIDs, params})
-	cache, err := i.app.database.GetCache(ctx, "insight-snapshot:", []string{key, key + ":inputs"}, true)
+	key := id + ":" + fingerprint("widget-data", []any{manifest["data"], manifest["params"]}) + ":" + fingerprint("widget-scope", []any{scopeValues, cardIDs, params})
+	cache, err := i.app.database.GetCache(ctx, "widget-snapshot:", []string{key, key + ":inputs"}, true)
 	if err != nil {
 		return nil, err
 	}
@@ -429,10 +436,18 @@ func (i *insights) Data(ctx context.Context, id string, cardIDs []string, overri
 	if err != nil {
 		return nil, err
 	}
-	if hasCache && (cached.ExpiresAt == nil || *cached.ExpiresAt > now()) && len(cache[key+":inputs"].Value) > 0 && canonical(inputs) == canonical(previous) {
+	if trigger == "visible" && object(manifest["on"])["visible"] == nil {
+		return nil, invalid("Widget does not enable visible refresh")
+	}
+	reuseFor := int64(60000)
+	if value := text(object(object(manifest["on"])["visible"])["interval"]); value != "" {
+		duration, _ := widgetInterval(value)
+		reuseFor = min(reuseFor, duration.Milliseconds())
+	}
+	if trigger == "visible" && hasCache && now()-cached.CreatedAt < reuseFor && (cached.ExpiresAt == nil || *cached.ExpiresAt > now()) && len(cache[key+":inputs"].Value) > 0 && canonical(inputs) == canonical(previous) {
 		return Object{"queries": cached.Value, "errors": []any{}, "refreshedAt": cached.CreatedAt}, nil
 	}
-	return i.running.do(ctx, i.app.ctx, key+":"+fingerprint("insight-inputs", inputs), func(ctx context.Context) (any, error) {
+	return i.running.do(ctx, i.app.ctx, key+":"+fingerprint("widget-inputs", inputs), func(ctx context.Context) (any, error) {
 		queries := Object{}
 		for name, value := range object(object(manifest["data"])["queries"]) {
 			q := object(value)
@@ -470,14 +485,14 @@ func (i *insights) Data(ctx context.Context, id string, cardIDs []string, overri
 			}
 		}
 		output := queries
-		if boolean(object(manifest["data"])["hasScript"]) {
+		if text(object(manifest["data"])["run"]) != "" {
 			execution, cancel := context.WithTimeout(ctx, 55*time.Second)
 			defer cancel()
-			entry, err := safeFile(directory, "data.mjs")
+			entry, err := safeFile(directory, text(object(manifest["data"])["run"]))
 			if err != nil {
 				return nil, err
 			}
-			result, err := i.app.engine.Run(execution, "execute", Object{"kind": "insight", "entry": entry, "context": Object{"queries": queries, "params": params, "cardIds": cardIDs, "insightId": id}}, directory, i.app.scriptHost(), i.app.httpClient)
+			result, err := i.app.engine.Run(execution, "execute", Object{"kind": "widget", "entry": entry, "context": Object{"queries": queries, "params": params, "cardIds": cardIDs, "widgetId": id, "event": Object{"name": trigger}}}, directory, i.app.scriptHost(), i.app.httpClient)
 			if err != nil {
 				return nil, scriptError(err)
 			}
@@ -485,14 +500,14 @@ func (i *insights) Data(ctx context.Context, id string, cardIDs []string, overri
 				if err != nil {
 					return nil, err
 				}
-				return nil, invalid("Insight output must be an object")
+				return nil, invalid("Widget output must be an object")
 			}
 			for path, hash := range result.Dependencies {
 				inputs[path] = hash
 			}
 			for name, value := range output {
 				if !identifier.MatchString(name) {
-					return nil, invalid("Invalid Insight query name")
+					return nil, invalid("Invalid Widget query name")
 				}
 				if object(value)["items"] != nil {
 					output[name], err = materialize(value)
@@ -502,7 +517,7 @@ func (i *insights) Data(ctx context.Context, id string, cardIDs []string, overri
 				}
 			}
 		}
-		if err := validateInsightOutput(manifest, output); err != nil {
+		if err := validateWidgetOutput(manifest, output); err != nil {
 			return nil, err
 		}
 		refreshedAt := now()
@@ -512,22 +527,23 @@ func (i *insights) Data(ctx context.Context, id string, cardIDs []string, overri
 			i.mu.Unlock()
 			i.app.noteDependencies()
 			if !i.app.Config.Readonly {
-				if err := i.app.database.PutCache(ctx, "insight-snapshot:", map[string]json.RawMessage{key: raw(output), key + ":inputs": raw(inputs)}, 60000, refreshedAt); err != nil {
+				if err := i.app.database.PutCache(ctx, "widget-snapshot:", map[string]json.RawMessage{key: raw(output), key + ":inputs": raw(inputs)}, 60000, refreshedAt); err != nil {
 					return nil, err
 				}
 			}
 		}
+		i.app.events.publish(Event{Name: "widget.changed", Payload: Object{"widgetId": id}})
 		return Object{"queries": output, "errors": []any{}, "refreshedAt": refreshedAt}, nil
 	})
 }
-func validateInsightOutput(manifest, output Object) error {
+func validateWidgetOutput(manifest, output Object) error {
 	view := object(manifest["view"])
-	if len(view) == 0 {
+	if len(view) == 0 || view["entry"] != nil {
 		return nil
 	}
 	result := object(output[text(view["query"])])
 	if len(result) == 0 {
-		return invalid("Insight view result must be an object")
+		return invalid("Widget view result must be an object")
 	}
 	if view["preset"] == "live-card" && result["items"] != nil {
 		items := array(result["items"])
@@ -562,15 +578,15 @@ func validateInsightOutput(manifest, output Object) error {
 	}
 	return nil
 }
-func (i *insights) Create(id, preset string, force bool) (any, error) {
+func (i *widgets) Create(id, preset string, force bool) (any, error) {
 	if i.app.Config.Readonly {
 		return nil, fail("DATABASE_READ_ONLY", "Workspace is read-only")
 	}
 	if preset == "" {
 		preset = "live-card"
 	}
-	if !identifier.MatchString(id) || !slices.Contains([]string{"live-card", "data-only", "word-cloud", "custom"}, preset) {
-		return nil, invalid("Invalid Insight ID or preset")
+	if !identifier.MatchString(id) || !slices.Contains([]string{"live-card", "data-only", "word-cloud", "custom", "view-only"}, preset) {
+		return nil, invalid("Invalid Widget ID or preset")
 	}
 	manifest := Object{"title": id, "color": "slate"}
 	files := map[string][]byte{}
@@ -580,6 +596,8 @@ func (i *insights) Create(id, preset string, force bool) (any, error) {
 		if preset == "live-card" {
 			manifest["view"] = Object{"preset": "live-card", "query": "feed"}
 		}
+	case "view-only":
+		manifest["view"] = Object{"entry": "index.html"}
 	case "word-cloud":
 		manifest["color"] = "teal"
 		manifest["view"] = Object{"preset": "word-cloud", "query": "observations"}
@@ -588,20 +606,35 @@ func (i *insights) Create(id, preset string, force bool) (any, error) {
 	if preset == "word-cloud" {
 		scaffolds["data.mjs"] = "word-cloud-data.mjs"
 	}
+	if preset == "custom" || preset == "view-only" {
+		manifest["view"] = Object{"entry": "index.html"}
+		scaffolds["index.html"] = "custom-view.html"
+		if preset == "view-only" {
+			scaffolds["index.html"] = "view-only.html"
+		}
+	}
 	if preset == "custom" {
 		scaffolds["data.mjs"] = "custom-data.mjs"
-		scaffolds["index.html"] = "custom-view.html"
+	}
+	if scaffolds["data.mjs"] != "" {
+		manifest["data"] = Object{"run": "data.mjs"}
+	}
+	if manifest["data"] != nil {
+		manifest["on"] = Object{"visible": Object{"interval": "5m"}, "manual": Object{}}
+		if preset == "data-only" {
+			manifest["on"] = Object{"manual": Object{}}
+		}
 	}
 	for name, asset := range scaffolds {
-		body, err := os.ReadFile(filepath.Join(i.app.Config.Resources, "assets/insight-scaffolds", asset))
+		body, err := os.ReadFile(filepath.Join(i.app.Config.Resources, "assets/widget-scaffolds", asset))
 		if err != nil {
 			return nil, err
 		}
 		files[name] = body
 	}
 	body, _ := json.MarshalIndent(manifest, "", "  ")
-	files["insight.json"] = append(body, '\n')
-	directory := filepath.Join(i.app.Config.Insights, id)
+	files["widget.json"] = append(body, '\n')
+	directory := filepath.Join(i.app.Config.Widgets, id)
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		return nil, err
 	}

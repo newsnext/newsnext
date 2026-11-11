@@ -2,9 +2,73 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$comment": "Generated from @newsnext/sdk TypeBox definitions; do not edit directly.",
   "type": "object",
+  "required": [
+    "title"
+  ],
   "properties": {
     "title": {
-      "type": "string"
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "on": {
+      "type": "object",
+      "properties": {
+        "visible": {
+          "type": "object",
+          "properties": {
+            "interval": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*(s|m|h|d)$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "schedule": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "cron",
+              "timezone"
+            ],
+            "properties": {
+              "cron": {
+                "type": "string",
+                "minLength": 9,
+                "maxLength": 256,
+                "pattern": "^\\S+(?:\\s+\\S+){4}$"
+              },
+              "timezone": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            },
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "data_changed": {
+          "type": "object",
+          "properties": {
+            "cards": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "uniqueItems": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "manual": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
     },
     "color": {
       "anyOf": [
@@ -492,6 +556,10 @@
     "data": {
       "type": "object",
       "properties": {
+        "run": {
+          "type": "string",
+          "pattern": "\\S"
+        },
         "queries": {
           "type": "object",
           "patternProperties": {
@@ -649,6 +717,20 @@
         {
           "type": "object",
           "required": [
+            "entry"
+          ],
+          "properties": {
+            "entry": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\.html$"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
             "preset",
             "query"
           ],
@@ -730,5 +812,22 @@
       ]
     }
   },
-  "additionalProperties": false
+  "additionalProperties": false,
+  "anyOf": [
+    {
+      "required": [
+        "data"
+      ]
+    },
+    {
+      "required": [
+        "view"
+      ],
+      "not": {
+        "required": [
+          "on"
+        ]
+      }
+    }
+  ]
 }

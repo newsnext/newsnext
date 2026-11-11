@@ -71,3 +71,19 @@ it("preserves Feed login links in Widget SDK errors", () => {
   const error = Object.assign(new Error("Sign in"), { code: "FEED_LOGIN_REQUIRED", loginUrl: "https://example.com/login" })
   expect(sdkErrorFrame(error)).toEqual({ version: 1, type: "error", error: { code: "FEED_LOGIN_REQUIRED", message: "Sign in", loginUrl: "https://example.com/login" } })
 })
+
+it("accepts only bounded HTTP(S) preview requests and finite anchor geometry", async () => {
+  const { isWidgetLinkPreview } = await import("./widget-host")
+  const valid = { type: "newsnext.widget.preview", version: 1, action: "enter", url: "https://example.com/a", title: "Original title", rect: { x: 5, y: 10, width: 100, height: 20 } }
+  expect(isWidgetLinkPreview(valid)).toBe(true)
+  expect(isWidgetLinkPreview({ type: valid.type, version: 1, action: "leave" })).toBe(true)
+  for (const value of [
+    { ...valid, version: 2 },
+    { ...valid, url: "javascript:alert(1)" },
+    { ...valid, title: " " },
+    { ...valid, title: "a".repeat(2049) },
+    { ...valid, rect: { ...valid.rect, width: -1 } },
+    { ...valid, rect: { ...valid.rect, x: Infinity } },
+    { ...valid, rect: { ...valid.rect, height: NaN } },
+  ]) expect(isWidgetLinkPreview(value)).toBe(false)
+})

@@ -29,7 +29,7 @@ func (c *htmlCache) rewrite(body []byte) ([]byte, error) {
 		return result, nil
 	}
 	c.mu.Unlock()
-	rewritten, err := rewriteInsightHTML(body)
+	rewritten, err := rewriteWidgetHTML(body)
 	if err != nil {
 		return nil, err
 	}

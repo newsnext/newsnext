@@ -1,6 +1,6 @@
 ---
 name: newsnext-sdk
-description: Query NewsNext history, manage Boards and LiveCards, and develop website Feeds, Insights, Actions, and local plugins through the CLI and SDK.
+description: Query NewsNext history, manage Boards and LiveCards, and develop website Feeds, Widgets, Actions, and local plugins through the CLI and SDK.
 ---
 
 # NewsNext SDK
@@ -26,7 +26,7 @@ search schemas for the needed field.
 | History search, daily digests, or ranking changes | [History](references/history.md): publication time versus collection time |
 | SDK execution, snapshots, caching, or OPML import | [SDK](references/sdk.md) |
 | Discover a Feed from a website or author a Source | [Feed workflow](references/source-authoring.md) |
-| Create, validate, or install an Insight | [Insight workflow](references/insight-authoring.md) |
+| Create, validate, or install a Widget | [Widget workflow](references/widget-authoring.md) |
 | Run or author local Actions and plugins | [Actions and plugins](references/plugins.md) |
 
 ## Mutations
@@ -35,5 +35,5 @@ When a user identifies a Board or LiveCard by name, resolve it to a unique ID
 before mutating it. Update only the requested fields and verify the affected
 entity returned by the Action.
 
-Installing an Insight mutates a Board. If the user did not name a target Board,
+Installing a Widget mutates a Board. If the user did not name a target Board,
 list the Boards and ask which one to install into.

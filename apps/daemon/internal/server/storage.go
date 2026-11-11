@@ -48,6 +48,7 @@ func readStrict(path string, value any) error {
 	}
 	return decodeStrict(b, value)
 }
+
 func decodeStrict(b []byte, value any) error {
 	decoder := json.NewDecoder(bytes.NewReader(b))
 	decoder.DisallowUnknownFields()
@@ -64,6 +65,8 @@ func (w *Workspace) journalPath() string {
 	return filepath.Join(filepath.Dir(w.path), "data", ".state-transaction.json")
 }
 
+// New state needs a journaled commit; pending means an existing committed
+// journal still needs checkpointing.
 func (w *Workspace) load() (created bool, err error) {
 	var journal stateTransaction
 	if err := readStrict(w.journalPath(), &journal); err == nil {
