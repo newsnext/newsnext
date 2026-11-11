@@ -71,7 +71,7 @@ func TestMoejsSDK(t *testing.T) {
 			return fmt.Errorf("Unexpected SDK request %v", request["method"])
 		}
 		return yield(Object{"ready": true})
-	}}, nil, parseXML)
+	}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,18 +185,5 @@ export default {
 	response.Body.Close()
 	if response.StatusCode != 200 {
 		t.Fatalf("Desktop request failed: %d", response.StatusCode)
-	}
-}
-func TestScriptHostFunctions(t *testing.T) {
-	resources, _ := filepath.Abs("../../dist")
-	engine := script.New(resources)
-	defer engine.Close()
-	output, err := engine.Run(context.Background(), "execute", Object{"kind": "eval", "script": `const xml=__newsnextHost.parseXml(new TextEncoder().encode('<rss><item>x</item></rss>'));const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('test'))),b=>b.toString(16).padStart(2,'0')).join('');return {xml,sha,uuid:crypto.randomUUID()};`}, t.TempDir(), script.Host{}, nil, parseXML)
-	if err != nil {
-		t.Fatal(err)
-	}
-	result := object(object(output.Value)["result"])
-	if text(result["sha"]) != "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08" || len(text(result["uuid"])) != 36 || object(object(result["xml"])["rss"])["item"] != "x" {
-		t.Fatalf("Host functions: %s", output.Value)
 	}
 }

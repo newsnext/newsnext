@@ -1,5 +1,5 @@
 import { cp } from "node:fs/promises"
-import { dirname, join, resolve } from "node:path"
+import { join, resolve } from "node:path"
 import process from "node:process"
 import { buildDirectory } from "@newsnext/build-tools/directory"
 
@@ -12,7 +12,7 @@ export async function buildDaemon(outdir = daemonBuildDirectory, options: { libr
       if (await generated.exited !== 0) throw new Error("Go contracts are stale; run bun run generate")
     }
     const result = await Bun.build({
-      entrypoints: ["script-executor", "source-executor", "sdk-client", "fetch-api", "source-api", "analytics-api"].map(name => join(root, `src/runtime/${name}.ts`)),
+      entrypoints: ["script-executor", "source-executor", "sdk-client", "fetch-api", "source-api", "source-html", "source-transforms", "source-hash", "analytics-api"].map(name => join(root, `src/runtime/${name}.ts`)),
       target: "browser",
       outdir: directory,
       naming: { entry: "[name].js", chunk: "chunk-[hash].js" },
@@ -20,9 +20,11 @@ export async function buildDaemon(outdir = daemonBuildDirectory, options: { libr
       minify: true,
       external: ["node:*"],
       plugins: [{
-        name: "portable-character-decoder",
+        name: "go-processing-only",
         setup(build) {
-          build.onResolve({ filter: /^decode-named-character-reference$/ }, args => ({ path: Bun.resolveSync("decode-named-character-reference", dirname(args.importer)) }))
+          build.onResolve({ filter: /^(?:cheerio|htmlparser2|domhandler|domutils|dom-serializer|css-select)(?:\/|$)/ }, ({ path }) => {
+            throw new Error(`Go runtime must not bundle the JavaScript HTML backend: ${path}`)
+          })
         },
       }],
     })

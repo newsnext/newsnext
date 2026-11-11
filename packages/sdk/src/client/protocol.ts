@@ -3,7 +3,7 @@ import type { HistoryTime } from "./types.js"
 
 export const DEFAULT_TIMEOUT_MS = 60_000
 
-/** Shared request envelope and limits for subprocess and Widget transports. */
+/** Shared request envelope and limits for embedded and Widget transports. */
 export function prepareRequest(request: object, timeoutMs = DEFAULT_TIMEOUT_MS): {
   payload: { version: number, timeoutMs: number }
   serialized: string
@@ -34,19 +34,9 @@ export class NewsNextError extends Error {
 
 export type Frame = { type: "data", data: unknown } | { type: "end" } | { type: "error", error: { code: string, message: string, loginUrl?: string, diagnostics?: FeedFetchResult[] } }
 
-export function parseFrame(line: string): Frame {
-  let value: unknown
-  try {
-    value = JSON.parse(line)
-  } catch {
-    throw new NewsNextError("SDK_PROTOCOL_ERROR", "CLI emitted invalid JSON")
-  }
-  return parseFrameValue(value)
-}
-
 export function parseFrameValue(value: unknown): Frame {
   if (!value || typeof value !== "object" || !("version" in value) || value.version !== 1 || !("type" in value)) {
-    throw new NewsNextError("SDK_PROTOCOL_ERROR", "Invalid or unsupported CLI protocol frame")
+    throw new NewsNextError("SDK_PROTOCOL_ERROR", "Invalid or unsupported SDK protocol frame")
   }
   if (value.type === "end") return { type: "end" }
   if (value.type === "data" && "data" in value) return { type: "data", data: value.data }
@@ -56,7 +46,7 @@ export function parseFrameValue(value: unknown): Frame {
     && (!("loginUrl" in value.error) || typeof value.error.loginUrl === "string")) {
     return { type: "error", error: { code: value.error.code, message: value.error.message, ...("loginUrl" in value.error ? { loginUrl: value.error.loginUrl as string } : {}), ...("diagnostics" in value.error && Array.isArray(value.error.diagnostics) ? { diagnostics: value.error.diagnostics as FeedFetchResult[] } : {}) } }
   }
-  throw new NewsNextError("SDK_PROTOCOL_ERROR", "Invalid CLI protocol frame")
+  throw new NewsNextError("SDK_PROTOCOL_ERROR", "Invalid SDK protocol frame")
 }
 
 /** Date-only strings mean midnight UTC; datetime strings must include an explicit zone. */

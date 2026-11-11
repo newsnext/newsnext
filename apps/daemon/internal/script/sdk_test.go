@@ -41,7 +41,7 @@ func TestSDKStreamOwnership(t *testing.T) {
 			}}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			if _, err := engine.Run(ctx, "execute", Object{"kind": "eval", "script": test.code}, t.TempDir(), host, nil, nil); err != nil {
+			if _, err := engine.Run(ctx, "execute", Object{"kind": "eval", "script": test.code}, t.TempDir(), host, nil); err != nil {
 				t.Fatal(err)
 			}
 			select {
@@ -84,7 +84,7 @@ func TestSDKUnaryAbortAndErrors(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			output, err := engine.Run(ctx, "execute", Object{"kind": "eval", "script": code}, t.TempDir(), host, nil, nil)
+			output, err := engine.Run(ctx, "execute", Object{"kind": "eval", "script": code}, t.TempDir(), host, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -138,8 +138,8 @@ func TestSDKUnaryBoundary(t *testing.T) {
 				}
 				return nil
 			}}
-			code := `let entries=0;const native=__sdkCall;globalThis.__sdkCall=(...args)=>{entries++;return native(...args)};globalThis.__sdkStream=()=>{throw Error('Unary request opened a stream')};let value,code;try{value=await client.status()}catch(error){code=error.code}return {entries,value,code}`
-			output, err := engine.Run(context.Background(), "execute", Object{"kind": "eval", "script": code}, t.TempDir(), host, nil, nil)
+			code := `let entries=0;const native=__newsnextTransport.call;globalThis.__newsnextTransport.call=(...args)=>{entries++;return native(...args)};globalThis.__newsnextTransport.stream=()=>{throw Error('Unary request opened a stream')};let value,code;try{value=await client.status()}catch(error){code=error.code}return {entries,value,code}`
+			output, err := engine.Run(context.Background(), "execute", Object{"kind": "eval", "script": code}, t.TempDir(), host, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -179,7 +179,7 @@ func TestSDKUnaryTimeout(t *testing.T) {
 	}}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	output, err := engine.Run(ctx, "execute", Object{"kind": "eval", "script": `try{await client.status({timeoutMs:20})}catch(error){return error.code}`}, t.TempDir(), host, nil, nil)
+	output, err := engine.Run(ctx, "execute", Object{"kind": "eval", "script": `try{await client.status({timeoutMs:20})}catch(error){return error.code}`}, t.TempDir(), host, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -41,14 +41,8 @@ export type HistoryTime = number | string | Date
 export interface CallOptions {
   /** Timeout for each daemon request (1–600000 ms). */
   timeoutMs?: number
-  /** Cancels the request and active stream; subprocess transport also terminates its CLI. */
+  /** Cancels the request and active stream. */
   signal?: AbortSignal
-}
-
-export interface ClientOptions extends CallOptions {
-  /** Executable followed by prefix arguments; no shell evaluation. */
-  command?: readonly [string, ...string[]]
-  cwd?: string
 }
 
 export interface Dataset {

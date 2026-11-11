@@ -196,6 +196,34 @@ intact; resetting them restores automatic values.
   `stats`/`mark`/`content`, secret or request-rule keys are rejected. JSON/HTML
   loaders require `fields.title` and `fields.url` after defaults are merged;
   `request` and `fetchOptions` are mutually exclusive.
+- The HTML loader parses and extracts selected values in Go, then applies field
+  templates and conversions in JavaScript. `strip_html` and collected
+  HTML-to-Markdown also use direct Go host methods. Loader syntax and
+  `fieldTransforms` calls are unchanged.
+- `parseHtml(html)` is built into the NewsNext script runtime and uses the Go
+  HTML processor. Import it from `@newsnext/sdk/source` or
+  `@newsnext/sdk/source/html` in `newsnext eval`, Sources and internal scripts.
+  `hash` and `fieldTransforms.strip_html` also call Go directly. The SDK does not
+  provide standalone JavaScript or Cloudflare Worker backends. Public node and
+  selection types belong to the SDK; script call syntax stays unchanged.
+- The shared HTML API covers selection (`find`, `filter`, `not`, `is`, `has`),
+  traversal (`parent`, `parents`, `closest`, `children`, `contents`, `next`, `prev`,
+  `siblings`), collections (`get`, `toArray`, `each`, `map`, `eq`, `first`, `last`,
+  `slice`, `add`, `addBack`, `end`) and mutation (`clone`, `remove`, `empty`,
+  `text`, `html`, `attr`, `removeAttr`, `append`, `prepend`, `before`, `after`,
+  `replaceWith`). Nodes expose read-only type, name, data, attributes and links;
+  modify them through chain methods. Callbacks execute in JavaScript.
+- Go selectors use Cascadia and support leading `>` child selectors,
+  `:has(...)` including child selectors, case-sensitive `:contains(...)`,
+  `:matches(...)`/`:is(...)`/`:where(...)`, and terminal `:first`, `:last`, `:eq(n)`,
+  `:lt(n)`, `:gt(n)`, `:even`, `:odd`. Positional filters inside `:is`,
+  `:matches` and `:where` are unsupported. Unsupported selectors throw; the API does
+  not expose all Cheerio extensions or XML/parser options. HTML trees retain the
+  SDK's non-browser parsing behavior, including table children and textarea text.
+- JSON loaders with `embeddedJson` reuse the Go HTML extractor to read the first
+  matching element's text or decoded attribute. JSON parsing stays in JavaScript,
+  preserving JSON root values and errors. Native DOM handles are local to each
+  execution, with bounds on input, nodes, depth and cumulative allocation.
 - `baseUrl` is an absolute HTTP(S) URL without credentials. It resolves request,
   entity and content URLs; HTML links resolve during Markdown conversion.
 - Custom loaders return `{ metadata?, items }`; results retain at most 50 items.
@@ -233,7 +261,9 @@ intact; resetting them restores automatic values.
   [request diagnostics](../skills/newsnext-sdk/references/sdk.md#browser-page-access-and-diagnostics).
 - Bump `version` when behavior or collected shape changes.
 - Validate from the app with `bun run sources:validate <source-directory>` and
-  run representative Feeds through `bun run cli eval`. Verify full results,
+  run representative Feeds through `bun run cli eval`. Source validation resolves
+  definitions without executing loaders; exercise signing and request helpers with
+  mocked responses to check runtime dependencies before live collection. Verify full results,
   Radar creation, persistence and reset behavior, not only schema acceptance.
 
 Authoritative types: `packages/sdk/src/source/definition.ts`,

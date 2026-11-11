@@ -45,7 +45,7 @@ func TestHelpRouting(t *testing.T) {
 			t.Fatalf("general help %v: %+v, %v", argv, args, err)
 		}
 	}
-	for _, argv := range [][]string{{"skill"}, {"skill", "references/sdk.md"}, {"help", "skill"}, {"help", "status", "extra"}, {"__sdk", "--json"}, {"__sdk", "extra"}, {"native-host", "--json"}, {"eval", "--json"}, {"status", "--timeout", "0.0001"}} {
+	for _, argv := range [][]string{{"skill"}, {"skill", "references/sdk.md"}, {"help", "skill"}, {"help", "status", "extra"}, {"native-host", "--json"}, {"eval", "--json"}, {"status", "--timeout", "0.0001"}} {
 		if _, err := parseArguments(argv); err == nil {
 			t.Fatalf("accepted unsupported invocation: %v", argv)
 		}

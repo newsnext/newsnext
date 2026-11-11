@@ -17,16 +17,26 @@ func TestSDKHashesUseGoHost(t *testing.T) {
 	output, err := engine.Run(context.Background(), "execute", Object{"kind": "eval", "script": `
 const {hash} = await import('@newsnext/sdk/source');
 const {fieldTransforms} = await import('@newsnext/sdk/source/transforms');
-if (fieldTransforms.lowercase('NEWS') !== 'news') throw new Error('Portable Source transforms unavailable');
-crypto.subtle.digest = () => { throw new Error('Unexpected WebCrypto call'); };
+if (fieldTransforms.lowercase('NEWS') !== 'news') throw new Error('Built-in Source transforms unavailable');
+const direct = await import('@newsnext/sdk/source/hash');
+if (hash !== direct.hash) throw new Error('Hash entrypoints differ');
+let calls = 0;
+const native = __newsnextProcessing.hash;
+__newsnextProcessing.hash = (...args) => { calls++; return native(...args); };
 const result = {};
 for (const algorithm of ['MD5', 'SHA-1', 'SHA-256', 'SHA-384', 'SHA-512']) {
   const value = hash('新闻🌍', algorithm);
   if (typeof value !== 'string') throw new Error('Expected a synchronous hash');
   result[algorithm] = value;
 }
+if (calls !== 5) throw new Error('Expected five native hash calls');
+for (const args of [['text','SHA-224'], [42,'MD5']]) {
+  let failed = false;
+  try { hash(...args); } catch { failed = true; }
+  if (!failed) throw new Error('Invalid hash arguments accepted');
+}
 return result;
-`}, t.TempDir(), Host{}, nil, nil)
+`}, t.TempDir(), Host{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

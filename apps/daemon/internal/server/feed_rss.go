@@ -104,7 +104,7 @@ func rssParsedFeed(items []rssParsedItem, metadata Object) Object {
 }
 
 func parseXMLRSS(ctx context.Context, source string) (Object, error) {
-	value, err := parseXMLContext(ctx, source)
+	value, err := parseXML(ctx, source)
 	if err != nil {
 		return nil, err
 	}

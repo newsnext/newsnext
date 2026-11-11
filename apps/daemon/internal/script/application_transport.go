@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync"
+	"time"
 
 	"github.com/MoeForge/moejs"
 	"github.com/MoeForge/moejs/eventloop"
@@ -56,9 +58,9 @@ func sdkRequest(ctx context.Context, handler SDKHandler, input json.RawMessage) 
 	return result, nil
 }
 
-func installSDK(ctx context.Context, loop *eventloop.Loop, handler SDKHandler) error {
+func sdkStream(ctx context.Context, loop *eventloop.Loop, handler SDKHandler) moejs.NativeFunc {
 	rt := loop.Runtime()
-	return rt.SetGlobal("__sdkStream", moejs.NativeFunc(func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
+	return moejs.NativeFunc(func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
 		if handler == nil {
 			return moejs.Undefined(), fmt.Errorf("SDK transport is unavailable in this script")
 		}
@@ -135,5 +137,74 @@ func installSDK(ctx context.Context, loop *eventloop.Loop, handler SDKHandler) e
 				return promise, nil
 			}),
 		})
-	}))
+	})
+}
+
+// App SDK requests, cancellation and streams share one transport per execution.
+func installApplicationTransport(ctx context.Context, loop *eventloop.Loop, host Host) error {
+	rt := loop.Runtime()
+	pending := map[string]context.CancelFunc{}
+	var pendingMu sync.Mutex
+	return rt.SetGlobal("__newsnextTransport", Object{
+		"call": moejs.NativeFunc(func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
+			method := moejs.Arg(args, 0).String()
+			if method != "sdk.request" && host.Call == nil {
+				return moejs.Undefined(), errors.New("Host calls are unavailable in this script")
+			}
+			var params json.RawMessage
+			if method == "sdk.request" {
+				params = []byte(moejs.Arg(args, 1).String())
+			} else {
+				var err error
+				params, err = rt.AppendJSON(nil, moejs.Arg(args, 1))
+				if err != nil {
+					return moejs.Undefined(), err
+				}
+			}
+			id := moejs.Arg(args, 2).String()
+			var timeout int64
+			rt.ToGoInto(moejs.Arg(args, 3), &timeout)
+			if timeout < 1 || timeout > 600000 {
+				timeout = 60000
+			}
+			callCtx, stopCall := context.WithTimeout(ctx, time.Duration(timeout)*time.Millisecond)
+			pendingMu.Lock()
+			pending[id] = stopCall
+			pendingMu.Unlock()
+			promise, settle := loop.NewPromise()
+			go func() {
+				defer stopCall()
+				defer func() { pendingMu.Lock(); delete(pending, id); pendingMu.Unlock() }()
+				var value any
+				var err error
+				if method == "sdk.request" {
+					value, err = sdkRequest(callCtx, host.SDK, params)
+				} else {
+					value, err = host.Call(callCtx, method, params)
+				}
+				envelope := Object{"result": value}
+				if err != nil {
+					envelope = Object{"error": hostFailure(err)}
+				}
+				b, encodeErr := json.Marshal(envelope)
+				settle(func(rt *moejs.Runtime) (moejs.Value, error) {
+					if encodeErr != nil {
+						return moejs.Undefined(), encodeErr
+					}
+					return rt.ParseJSON(b)
+				})
+			}()
+			return promise, nil
+		}),
+		"cancel": moejs.NativeFunc(func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
+			pendingMu.Lock()
+			cancel := pending[moejs.Arg(args, 0).String()]
+			pendingMu.Unlock()
+			if cancel != nil {
+				cancel()
+			}
+			return moejs.Undefined(), nil
+		}),
+		"stream": sdkStream(ctx, loop, host.SDK),
+	})
 }

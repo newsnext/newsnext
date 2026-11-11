@@ -26,11 +26,7 @@ func xmlName(name xml.Name) string {
 	}
 	return name.Local
 }
-func parseXML(source string) (any, error) {
-	return parseXMLContext(context.Background(), source)
-}
-
-func parseXMLContext(ctx context.Context, source string) (any, error) {
+func parseXML(ctx context.Context, source string) (any, error) {
 	if len(source) > 16<<20 {
 		return nil, fmt.Errorf("XML document exceeds 16 MiB")
 	}

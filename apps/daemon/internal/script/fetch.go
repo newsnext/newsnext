@@ -28,13 +28,25 @@ func (t scriptFetchTransport) RoundTrip(request *http.Request) (*http.Response, 
 	rss := request.Header.Get("X-NewsNext-Format") == "rss"
 	request.Header.Del("X-NewsNext-Format")
 	response, err := t.host.Fetch(request)
+	if err != nil && response != nil && response.Body != nil {
+		response.Body.Close()
+	}
 	var failure *Error
 	if errors.As(err, &failure) {
 		encoded, _ := json.Marshal(failure)
 		return &http.Response{StatusCode: 200, Status: "200 OK", Header: http.Header{"X-Newsnext-Error": []string{string(encoded)}}, Body: http.NoBody, Request: request}, nil
 	}
-	if err != nil || !rss || response.StatusCode < 200 || response.StatusCode >= 300 {
-		return response, err
+	if err != nil {
+		return nil, err
+	}
+	if response == nil {
+		return nil, errors.New("Browser fetch returned no response")
+	}
+	if response.Body == nil {
+		response.Body = http.NoBody
+	}
+	if !rss || response.StatusCode < 200 || response.StatusCode >= 300 {
+		return response, nil
 	}
 	defer response.Body.Close()
 	if t.host.RSS == nil {
@@ -63,4 +75,24 @@ func (t scriptFetchTransport) RoundTrip(request *http.Request) (*http.Response, 
 	result.Body = io.NopCloser(bytes.NewReader(encoded))
 	result.ContentLength = int64(len(encoded))
 	return &result, nil
+}
+
+// Supply the selected browser transport through the standard fetch client's seam.
+func scriptHTTPClient(client *http.Client, host Host) *http.Client {
+	if host.Fetch != nil {
+		var native http.RoundTripper
+		if client != nil {
+			native = client.Transport
+			if native == nil {
+				native = http.DefaultTransport
+			}
+		}
+		configured := http.Client{}
+		if client != nil {
+			configured = *client
+		}
+		configured.Transport = scriptFetchTransport{native: native, host: host}
+		client = &configured
+	}
+	return client
 }

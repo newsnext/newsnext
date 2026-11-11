@@ -477,7 +477,7 @@ func (i *insights) Data(ctx context.Context, id string, cardIDs []string, overri
 			if err != nil {
 				return nil, err
 			}
-			result, err := i.app.engine.Run(execution, "execute", Object{"kind": "insight", "entry": entry, "context": Object{"queries": queries, "params": params, "cardIds": cardIDs, "insightId": id}}, directory, i.app.scriptHost(), i.app.scriptClient, parseXML)
+			result, err := i.app.engine.Run(execution, "execute", Object{"kind": "insight", "entry": entry, "context": Object{"queries": queries, "params": params, "cardIds": cardIDs, "insightId": id}}, directory, i.app.scriptHost(), i.app.scriptClient)
 			if err != nil {
 				return nil, scriptError(err)
 			}

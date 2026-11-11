@@ -135,7 +135,7 @@ func (c *catalog) loadSource(ctx context.Context, previous *Source) (*Source, er
 		var output script.Result
 		if err == nil {
 			execution, cancel := context.WithTimeout(ctx, 15*time.Second)
-			output, err = c.engine.Run(execution, "catalog", input, filepath.Dir(path), script.Host{}, nil, parseXML)
+			output, err = c.engine.Run(execution, "catalog", input, filepath.Dir(path), script.Host{}, nil)
 			cancel()
 		}
 		if ctx.Err() != nil {

@@ -139,7 +139,7 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
   const version = resolveFeedVersion(versionInput, `${feedId}.version`)
   let resolvedLoader: FeedCollector<TParams>
   if (loader.type === "custom") {
-    resolvedLoader = async (params, context) => collectFeedOutput(await loader.load(params, context), baseUrl)
+    resolvedLoader = async (params, context) => collectFeedOutput(await loader.load(params, context), runtime.htmlToMarkdown, baseUrl)
   } else {
     const requestTemplates = templates.request
     if (!requestTemplates) throw new Error(`Missing compiled request for ${feedId}`)
@@ -163,19 +163,19 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
     switch (loader.type) {
       case "json": {
         const { type: _type, url: _url, query: _query, fetchOptions: _fetchOptions, request: _request, ...options } = loader
-        resolvedLoader = withRequest(async (requestOptions, context) => collectFeedOutput(await loadJson({ ...options, ...requestOptions }, context), baseUrl))
+        resolvedLoader = withRequest(async (requestOptions, context) => collectFeedOutput(await loadJson({ ...options, ...requestOptions }, context, runtime.extractHtml), runtime.htmlToMarkdown, baseUrl))
         break
       }
       case "html": {
         const { type: _type, url: _url, query: _query, fetchOptions: _fetchOptions, request: _request, ...options } = loader
-        resolvedLoader = withRequest(async (requestOptions, context) => collectFeedOutput(await loadHtml({ ...options, ...requestOptions }, context, runtime.decodeText), baseUrl))
+        resolvedLoader = withRequest(async (requestOptions, context) => collectFeedOutput(await loadHtml({ ...options, ...requestOptions }, context, runtime), runtime.htmlToMarkdown, baseUrl))
         break
       }
       case "rss": {
         resolvedLoader = withRequest(async ({ url }, context) => {
           const { result, baseUrl } = await runtime.fetchRss(url, context)
           if (!result?.items.length) throw new Error("Cannot fetch RSS data")
-          return collectFeedOutput(result, baseUrl, null)
+          return collectFeedOutput(result, runtime.htmlToMarkdown, baseUrl, null)
         })
         break
       }

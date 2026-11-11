@@ -94,15 +94,14 @@ try {
   const [code, output, error] = await Promise.all([cli.exited, new Response(cli.stdout).text(), new Response(cli.stderr).text()])
   assert.equal(code, 0, error)
   assert.equal(JSON.parse(output), 42)
-  const sdk = Bun.spawn([installed, "__sdk"], {
+  const sdk = Bun.spawn([installed, "eval", "return await client.history.datasetPage({limit: 1})"], {
     env: { ...process.env, NEWSNEXT_CONFIG_DIR: root, PATH: "/usr/bin:/bin" },
-    stdin: new TextEncoder().encode(JSON.stringify({ version: 1, method: "history.query", type: "datasets", timeoutMs: 5000 })),
     stdout: "pipe",
     stderr: "pipe",
   })
   const [sdkCode, sdkOutput, sdkError] = await Promise.all([sdk.exited, new Response(sdk.stdout).text(), new Response(sdk.stderr).text()])
   assert.equal(sdkCode, 0, sdkError)
-  assert.deepEqual(sdkOutput.trim().split("\n").map(line => JSON.parse(line)), [{ version: 1, type: "data", data: { datasets: [], hasMore: false } }, { version: 1, type: "end" }])
+  assert.deepEqual(JSON.parse(sdkOutput), { datasets: [], hasMore: false })
   for (const origin of ["null", "mygo://localhost", "http://mygo.localhost"]) {
     const options: { method: string, headers: Record<string, string>, body: string } = { method: "POST", headers: { "Origin": origin, "Content-Type": "application/json", "X-NewsNext-Client": "web", "Authorization": `Bearer ${connection.token}` }, body: JSON.stringify({ method: "app.state" }) }
     assert.equal((await fetch(`${connection.backend}/api/rpc`, options)).status, 200)

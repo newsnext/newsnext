@@ -25,10 +25,6 @@ func (w *webServer) startBrowserHTTP() error {
 			w.browserAPI(response, request)
 			return
 		}
-		if request.URL.Path == "/api/fetch" {
-			w.sdkFetch(response, request)
-			return
-		}
 		response.WriteHeader(404)
 	})}
 	go w.browserServer.Serve(listener)

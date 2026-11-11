@@ -1,6 +1,6 @@
 import type { FeedLoaderOutput, FeedMetadata, FeedTemplateVars, NewsItem } from "@newsnext/sdk/models"
 import type { JsonField, JsonFieldConfig, JsonLoaderOptions, LoaderFields } from "@newsnext/sdk/source"
-import type { LoaderContext } from "@newsnext/source-engine/types"
+import type { LoaderContext, SourceRuntime } from "@newsnext/source-engine/types"
 import { compile, search } from "@jmespath-community/jmespath"
 import { LRUCache } from "@newsnext/shared/memory-cache"
 import { informationFieldEntries } from "../feed/information-fields"
@@ -205,11 +205,12 @@ function resolveJsonTitle(item: unknown, context: JsonFieldContext, fields: Load
 export async function loadJson(
   options: JsonLoaderOptions,
   loaderContext: LoaderContext = {},
+  extractHtml: SourceRuntime["extractHtml"],
 ): Promise<FeedLoaderOutput> {
   const { url, items: itemsSelect, fields, metadata } = options
   const response = await requestLoaderResponse(options, loaderContext)
   const json: unknown = options.embeddedJson
-    ? parseEmbeddedJson(await response.text(), options.embeddedJson)
+    ? parseEmbeddedJson(await response.text(), options.embeddedJson, extractHtml)
     : await response.json()
 
   const metadataContext: JsonFieldContext = {

@@ -32,20 +32,6 @@ const DaemonStatusResult = Type.Unsafe<DaemonStatus>(Type.Object({
   insightServerOrigin: Type.Optional(Type.String()),
 }, { additionalProperties: false }))
 
-const developerConnectFetchAction = defineActionContract({
-  name: "developer.connectFetch",
-  kind: "command",
-  description: "Create a short-lived, single-request binary HTTP transport through the selected browser.",
-  params: Type.Object({
-    url: Identifier,
-    method: Identifier,
-    headers: Type.Array(Type.Tuple([Type.String(), Type.String()]), { maxItems: 128 }),
-    credentials: Type.Optional(stringEnum(["include", "omit", "same-origin"] as const)),
-    redirect: Type.Optional(stringEnum(["follow", "manual", "error"] as const)),
-  }, { additionalProperties: false }),
-  result: Type.Object({ url: Type.String(), token: Type.String() }, { additionalProperties: false }),
-})
-
 const browserOpenLoginAction = defineActionContract({
   name: "browser.openLogin",
   kind: "command",
@@ -191,7 +177,6 @@ const liveCardReadSummariesAction = defineActionContract({
 })
 
 export const daemonActionContracts = [
-  developerConnectFetchAction,
   browserOpenLoginAction,
   browserReadPageAction,
   developerRunFeedAction,

@@ -49,9 +49,10 @@ and installed dependencies; the host supplies `@newsnext/sdk/analytics`.
 Exercise the Action with representative input before delivery.
 
 The host provides `fetch`, Web request/response APIs, timers, `AbortController`,
-supported `node:fs` / `node:fs/promises` operations, `node:buffer`, and `node:crypto`
-hashing, HMAC, random bytes and UUIDs. Other Node built-ins and Bun APIs are unavailable.
-Use SDK helpers for Source parsing and transformations.
+supported `node:fs` / `node:fs/promises` operations and `node:buffer`.
+Use `hash(text, algorithm)`, `nanoid(size, alphabet?)` and `uuid()` from `@newsnext/sdk/source`
+for hashing and secure random identifiers. Use SDK helpers for HTML parsing and
+transformations. Other Node built-ins and Bun APIs are unavailable.
 
 ## Bundle capabilities
 

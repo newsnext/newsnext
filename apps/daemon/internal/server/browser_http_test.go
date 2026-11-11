@@ -228,38 +228,6 @@ func TestBrowserHTTPAuthentication(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 }
-func TestSDKBinaryHTTP(t *testing.T) {
-	app := browserTestApp(t)
-	connectTestBrowser(t, app, "one", func(context.Context, string, Object) (any, error) {
-		return testHTTPResponse("https://example.test/final", 200, []byte{0, 255, 128}), nil
-	})
-	value, err := app.Action(context.Background(), "developer.connectFetch", Object{"url": "https://example.test/start", "method": "POST", "headers": []any{[]any{"Content-Type", "application/octet-stream"}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	connection := object(value)
-	request, _ := http.NewRequest("POST", text(connection["url"]), bytes.NewReader([]byte{255, 0}))
-	request.Header.Set("Authorization", "Bearer "+text(connection["token"]))
-	response, err := http.DefaultClient.Do(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, err := io.ReadAll(response.Body)
-	response.Body.Close()
-	if err != nil || !bytes.Equal(body, []byte{0, 255, 128}) || response.Header.Get("X-NewsNext-Response") == "" {
-		t.Fatalf("Invalid binary HTTP response: %v %v", body, err)
-	}
-	request, _ = http.NewRequest("POST", text(connection["url"]), nil)
-	request.Header.Set("Authorization", "Bearer "+text(connection["token"]))
-	response, err = http.DefaultClient.Do(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	response.Body.Close()
-	if response.StatusCode != 401 {
-		t.Fatal("Fetch ticket replayed")
-	}
-}
 func TestFetchDiagnosticsRedaction(t *testing.T) {
 	app := browserTestApp(t)
 	connectTestBrowser(t, app, "one", func(context.Context, string, Object) (any, error) {

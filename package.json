@@ -26,7 +26,6 @@
       "@tanstack/solid-start": "2.0.0-rc.9",
       "@types/node": "^26.6.6",
       "@wxt-dev/browser": "^0.3.7",
-      "cheerio": "^1.2.0",
       "date-fns": "^4.4.0",
       "es-toolkit": "^1.53.2",
       "ky": "^2.2.0",

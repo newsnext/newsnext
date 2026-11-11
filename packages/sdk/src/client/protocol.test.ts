@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { historyTime, NewsNextError, parseFrame, prepareRequest, timeRange } from "./protocol.js"
+import { historyTime, NewsNextError, parseFrameValue, prepareRequest, timeRange } from "./protocol.js"
 
 describe("history time boundaries", () => {
   it("normalizes milliseconds, UTC dates and explicit offsets", () => {
@@ -16,20 +16,20 @@ describe("history time boundaries", () => {
   })
 })
 
-describe("cLI protocol frames", () => {
+describe("sDK protocol frames", () => {
   it("preserves structured errors and unicode data", () => {
-    expect(parseFrame("{\"version\":1,\"type\":\"data\",\"data\":{\"title\":\"微博\"}}")).toEqual({ type: "data", data: { title: "微博" } })
-    expect(parseFrame("{\"version\":1,\"type\":\"error\",\"error\":{\"code\":\"HISTORY_INCOMPLETE\",\"message\":\"Missing revision\"}}")).toEqual({ type: "error", error: { code: "HISTORY_INCOMPLETE", message: "Missing revision" } })
+    expect(parseFrameValue({ version: 1, type: "data", data: { title: "微博" } })).toEqual({ type: "data", data: { title: "微博" } })
+    expect(parseFrameValue({ version: 1, type: "error", error: { code: "HISTORY_INCOMPLETE", message: "Missing revision" } })).toEqual({ type: "error", error: { code: "HISTORY_INCOMPLETE", message: "Missing revision" } })
   })
   it("preserves login metadata and rejects invalid login URLs in error frames", () => {
     const error = { code: "FEED_LOGIN_REQUIRED", message: "Sign in", loginUrl: "https://example.com/login" }
-    expect(parseFrame(JSON.stringify({ version: 1, type: "error", error }))).toEqual({ type: "error", error })
-    expect(() => parseFrame(JSON.stringify({ version: 1, type: "error", error: { ...error, loginUrl: 42 } }))).toThrow(NewsNextError)
+    expect(parseFrameValue({ version: 1, type: "error", error })).toEqual({ type: "error", error })
+    expect(() => parseFrameValue({ version: 1, type: "error", error: { ...error, loginUrl: 42 } })).toThrow(NewsNextError)
   })
   it("rejects incompatible versions and malformed envelopes", () => {
-    expect(() => parseFrame("not JSON")).toThrow(NewsNextError)
+    expect(() => parseFrameValue("not JSON")).toThrow(NewsNextError)
     for (const value of [null, {}, { version: 2, type: "end" }, { version: 1, type: "data" }, { version: 1, type: "error", error: "failed" }]) {
-      expect(() => parseFrame(JSON.stringify(value))).toThrow(NewsNextError)
+      expect(() => parseFrameValue(value)).toThrow(NewsNextError)
     }
   })
 })

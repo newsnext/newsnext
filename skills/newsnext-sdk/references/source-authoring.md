@@ -72,6 +72,12 @@ JavaScript Sources use ESM and explicit relative extensions. Ship helper files
 with the Source. `@newsnext/sdk/source` provides `parseHtml`,
 `parseRelativeDate`, `fieldTransforms`, `FeedLoginRequiredError`, and
 `hash(text, algorithm)`, which synchronously returns a hex digest from the Go host.
+`nanoid(size = 21, alphabet?)` generates a Nano ID through the Go host;
+`size` must be an integer between 0 and 256. The default alphabet is URL-safe;
+a custom alphabet must contain 2–256 unique characters. Use a hex alphabet when
+a request nonce or signature requires hexadecimal output.
+`uuid()` generates a standard UUID v4 through the Go host. Use it when a website
+requires UUID format, version and variant bits.
 Algorithms are `MD5`, `SHA-1`, `SHA-256`, `SHA-384`, and `SHA-512`.
 Configuration must be JSON-serializable
 except `loader.load` and `loader.request`, including defaults. Put non-JSON

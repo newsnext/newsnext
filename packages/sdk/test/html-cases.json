@@ -1,0 +1,589 @@
+[
+  {
+    "name": "selection",
+    "html": "<section><a href=\"/one\">One</a><a href=\"/two\">Two</a></section>",
+    "script": "return {titles:$('a').map((_,node)=>$(node).text()).get(),url:$('section').find('a').eq(-1).attr('href'),empty:$('missing').html(),count:$('a')[0] === $('a').get(0),parent:$('a').first().parent().get(0)===$('section').get(0)}",
+    "expected": {
+      "titles": [
+        "One",
+        "Two"
+      ],
+      "url": "/two",
+      "empty": null,
+      "count": true,
+      "parent": true
+    }
+  },
+  {
+    "name": "document-order",
+    "html": "<main><a>A</a><b>B</b><a>C</a></main>",
+    "script": "return {group:$('b,a').text(),position:$('a:eq(1)').text(),first:$('a:first').text(),last:$('a:last').text(),filter:$('a').filter(':first').text(),odd:$('main > *:odd').text()}",
+    "expected": {
+      "group": "ABC",
+      "position": "C",
+      "first": "A",
+      "last": "C",
+      "filter": "A",
+      "odd": "B"
+    }
+  },
+  {
+    "name": "relative-selectors",
+    "html": "<article><h2><a>One</a></h2><p>P</p><div><h2>Nested</h2></div></article>",
+    "script": "return {direct:$('article').find('>h2 a').text(),mixed:$('article').find('>h2,p').text(),has:$('article:has(>h2 a)').length,not:$('article > *:not(:has(a))').text()}",
+    "expected": {
+      "direct": "One",
+      "mixed": "OneP",
+      "has": 1,
+      "not": "PNested"
+    }
+  },
+  {
+    "name": "pseudo-classes",
+    "html": "<p>Alpha</p><p>alpha</p><p>Beta</p>",
+    "script": "return {contains:$('p:contains(Alpha)').text(),matches:$('p:matches(:contains(Alpha),:contains(Beta))').text(),not:$('p:not(:contains(Alpha))').text(),markup:$('p:contains(Alpha)').html()}",
+    "expected": {
+      "contains": "Alpha",
+      "matches": "AlphaBeta",
+      "not": "alphaBeta",
+      "markup": "Alpha"
+    }
+  },
+  {
+    "name": "traversal",
+    "html": "<section><i>A</i><div><b>B</b><b>C</b></div><p>D</p></section>",
+    "script": "return {parent:$('b').parent().get(0)===$('div').get(0),parents:$('b').first().parents().map((_,node)=>node.name).get(),closest:$('b').closest('section').length,next:$('i').next().text(),prev:$('p').prev().text(),siblings:$('div').siblings().text(),children:$('div').children('b').text()}",
+    "expected": {
+      "parent": true,
+      "parents": [
+        "div",
+        "section"
+      ],
+      "closest": 1,
+      "next": "BC",
+      "prev": "BC",
+      "siblings": "AD",
+      "children": "BC"
+    }
+  },
+  {
+    "name": "clone-and-mutate",
+    "html": "<article><h2>新闻</h2><img src=\"/old\"><script>ignore()</script></article>",
+    "script": "const copy=$('article').clone();copy.find('script').remove();copy.find('img').attr('src','/new');copy.find('h2').text('Changed');return {original:$('h2').text(),title:copy.find('h2').text(),image:copy.find('img').attr('src'),html:copy.html()}",
+    "expected": {
+      "original": "新闻",
+      "title": "Changed",
+      "image": "/new",
+      "html": "<h2>Changed</h2><img src=\"/new\">"
+    }
+  },
+  {
+    "name": "text-node-replacement",
+    "html": "<p>A\nB<code>C\nD</code></p>",
+    "script": "$.root().find('*').addBack().contents().each((_,node)=>{if(node.type!=='text'||$(node).parents('pre,code').length||!node.data.includes('\\n'))return;$(node).replaceWith(node.data.split('\\n').join('<br>'))});return $.html()",
+    "expected": "<p>A<br>B<code>C\nD</code></p>"
+  },
+  {
+    "name": "attributes",
+    "html": "<img src=\"old\" disabled><p>keep</p>",
+    "script": "$('img').attr({src:'new',title:'新闻',disabled:null}).attr('alt','');$('p').removeAttr('missing');return {src:$('img').attr('src'),missing:$('img').attr('disabled')??null,html:$.html(),attrs:$('img').get(0).attribs}",
+    "expected": {
+      "src": "new",
+      "missing": null,
+      "html": "<img src=\"new\" title=\"&#x65b0;&#x95fb;\" alt><p>keep</p>",
+      "attrs": {
+        "src": "new",
+        "title": "新闻",
+        "alt": ""
+      }
+    }
+  },
+  {
+    "name": "html-and-empty",
+    "html": "<article><b>A</b></article><article><b>B</b></article>",
+    "script": "$('article').html('<i>X</i>');$('article').last().empty().append('<u>Y</u>');return $.html()",
+    "expected": "<article><i>X</i></article><article><u>Y</u></article>"
+  },
+  {
+    "name": "insertion",
+    "html": "<main><p>A</p><p>B</p></main>",
+    "script": "$('p').before('<i>before</i>').after('<i>after</i>').prepend('<b>start</b>').append('<b>end</b>');return $.html()",
+    "expected": "<main><i>before</i><p><b>start</b>A<b>end</b></p><i>after</i><i>before</i><p><b>start</b>B<b>end</b></p><i>after</i></main>"
+  },
+  {
+    "name": "move-and-create",
+    "html": "<main><p>A</p><p>B</p></main><aside><b>C</b></aside>",
+    "script": "$('p').append($('aside b'));const fresh=$('<i>D</i>');$('main').append(fresh);return {html:$.html(),fresh:fresh.get(0)===$('main > i').get(0)}",
+    "expected": {
+      "html": "<main><p>A<b>C</b></p><p>B<b>C</b></p><i>D</i></main><aside></aside>",
+      "fresh": true
+    }
+  },
+  {
+    "name": "callback-and-stack",
+    "html": "<p>A<br>B</p><p>C</p>",
+    "script": "const text=$('p').first().clone().find('br').replaceWith(' / ').end().text();$('p').last().replaceWith((index,node)=>'<h2>'+$(node).text()+index+'</h2>');return {text,html:$.html(),map:$('p,h2').map((index,node)=>index===0?null:[$(node).text(),'tail']).get()}",
+    "expected": {
+      "text": "A / B",
+      "html": "<p>A<br>B</p><h2>C0</h2>",
+      "map": [
+        "C0",
+        "tail"
+      ]
+    }
+  },
+  {
+    "name": "node-links",
+    "html": "<div>A<b>B</b><!--C-->D</div>",
+    "script": "const list=$('div').contents().get();return {types:list.map(n=>n.type),data:list.filter(n=>n.type==='text').map(n=>n.data),next:list[0].next===list[1],prev:list[2].prev===list[1],parent:list[0].parent===$('div')[0],children:$('div')[0].children.length,contains:$.contains($('div')[0],list[0]),self:$.contains(list[0],list[0])}",
+    "expected": {
+      "types": [
+        "text",
+        "tag",
+        "comment",
+        "text"
+      ],
+      "data": [
+        "A",
+        "D"
+      ],
+      "next": true,
+      "prev": true,
+      "parent": true,
+      "children": 4,
+      "contains": true,
+      "self": false
+    }
+  },
+  {
+    "name": "svg",
+    "html": "<svg viewBox=\"0 0 1 1\"><linearGradient id=\"x\"/><path d=\"M0 0\"/><text>新闻</text><foreignObject><p>x</p></foreignObject></svg>",
+    "script": "return {html:$.html(),text:$('svg').text(),path:$('svg > path').attr('d')}",
+    "expected": {
+      "html": "<svg viewBox=\"0 0 1 1\"><linearGradient id=\"x\"/><path d=\"M0 0\"/><text>&#x65b0;&#x95fb;</text><foreignObject><p>x</p></foreignObject></svg>",
+      "text": "新闻x",
+      "path": "M0 0"
+    }
+  },
+  {
+    "name": "non-browser-tree",
+    "html": "<table><tr><td>A</td></tr></table><select><option>B</option><span>C</span></select><p>D<p>E",
+    "script": "return {html:$.html(),cell:$('table > tr > td').text(),select:$('select span').text(),paragraphs:$('p').length}",
+    "expected": {
+      "html": "<table><tr><td>A</td></tr></table><select><option>B</option><span>C</span></select><p>D</p><p>E</p>",
+      "cell": "A",
+      "select": "C",
+      "paragraphs": 2
+    }
+  },
+  {
+    "name": "raw-text",
+    "html": "<textarea>A&amp;\r\nB</textarea><title>A&amp;\r\nB</title><script>{\"x\":\"\u0000\"}</script>",
+    "script": "return {textarea:$('textarea').text(),title:$('title').text(),script:$('script').text(),html:$('textarea').html()}",
+    "expected": {
+      "textarea": "A&amp;\r\nB",
+      "title": "A&\r\nB",
+      "script": "{\"x\":\"\u0000\"}",
+      "html": "A&amp;amp;\r\nB"
+    }
+  },
+  {
+    "name": "entities",
+    "html": "<p title=\"&quot;&apos;&amp;\">新闻🌍 ©$ &nbsp; &amp;</p>",
+    "script": "return {text:$('p').text(),html:$.html(),attr:$('p').attr('title')}",
+    "expected": {
+      "text": "新闻🌍 ©$ \u00a0 &",
+      "html": "<p title=\"&quot;&apos;&amp;\">&#x65b0;&#x95fb;&#x1f30d; &#xa9;&#x24; &#xa0; &amp;</p>",
+      "attr": "\"'&"
+    }
+  },
+  {
+    "name": "svg-fragments",
+    "html": "<svg viewBox=\"0\"><path/><text>A</text></svg>",
+    "script": "return {inner:$('svg').html(),outer:$.html($('path')),whole:$.html()}",
+    "expected": {
+      "inner": "<path></path><text>A</text>",
+      "outer": "<path></path>",
+      "whole": "<svg viewBox=\"0\"><path/><text>A</text></svg>"
+    }
+  },
+  {
+    "name": "document-child-context",
+    "html": "<main><p>A</p><p>B</p></main><aside>C</aside>",
+    "script": "return {direct:$.root().find('>main,>aside').text(),context:$('>p','main').text(),filter:$('p,aside').filter('aside,p').text(),is:$('p').is((index,node)=>index===1 && $(node).text()==='B'),not:$('p').not(':first').text()}",
+    "expected": {
+      "direct": "",
+      "context": "AB",
+      "filter": "ABC",
+      "is": true,
+      "not": "B"
+    }
+  },
+  {
+    "name": "escaped-selector-text",
+    "html": "<p data-x=\"a,b\">A(B)</p><p>B</p>",
+    "script": "return {quoted:$('p:contains(\"A(B)\")').text(),attribute:$('[data-x=\"a,b\"]').text(),nested:$('p:is(:not(:contains(B)),[data-x])').text()}",
+    "expected": {
+      "quoted": "A(B)",
+      "attribute": "A(B)",
+      "nested": "A(B)"
+    }
+  },
+  {
+    "name": "attr-newlines",
+    "html": "<p title=\"A\r\nB\rC\">X</p>",
+    "script": "return {html:$.html(),text:$.text(),title:$('p').attr('title')??null,types:$.root().contents().map((_,n)=>({type:n.type,name:n.name??null,data:n.data??null})).get()}",
+    "expected": {
+      "html": "<p title=\"A\r\nB\rC\">X</p>",
+      "text": "X",
+      "title": "A\r\nB\rC",
+      "types": [
+        {
+          "type": "tag",
+          "name": "p",
+          "data": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "nul-sentinel",
+    "html": "<p title=\"&#xe000;\u0000\">&#xe000;\u0000</p>",
+    "script": "return {html:$.html(),text:$.text(),title:$('p').attr('title')??null,types:$.root().contents().map((_,n)=>({type:n.type,name:n.name??null,data:n.data??null})).get()}",
+    "expected": {
+      "html": "<p title=\"&#xe000;\u0000\">&#xe000;\u0000</p>",
+      "text": "\u0000",
+      "title": "\u0000",
+      "types": [
+        {
+          "type": "tag",
+          "name": "p",
+          "data": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "incomplete-doctype",
+    "html": "<!DOCTYPE",
+    "script": "return {html:$.html(),text:$.text(),title:$('p').attr('title')??null,types:$.root().contents().map((_,n)=>({type:n.type,name:n.name??null,data:n.data??null})).get()}",
+    "expected": {
+      "html": "DOCTYPE",
+      "text": "DOCTYPE",
+      "title": null,
+      "types": [
+        {
+          "type": "text",
+          "name": null,
+          "data": "DOCTYPE"
+        }
+      ]
+    }
+  },
+  {
+    "name": "directive",
+    "html": "<?xml version=\"1.0\"?><!DOCTYPE html><p>A</p>",
+    "script": "return {html:$.html(),text:$.text(),title:$('p').attr('title')??null,types:$.root().contents().map((_,n)=>({type:n.type,name:n.name??null,data:n.data??null})).get()}",
+    "expected": {
+      "html": "<?xml version=\"1.0\"?><!DOCTYPE html><p>A</p>",
+      "text": "A",
+      "title": null,
+      "types": [
+        {
+          "type": "directive",
+          "name": "?xml",
+          "data": "?xml version=\"1.0\"?"
+        },
+        {
+          "type": "directive",
+          "name": "!doctype",
+          "data": "!DOCTYPE html"
+        },
+        {
+          "type": "tag",
+          "name": "p",
+          "data": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "raw-selfclosing",
+    "html": "<script/>const a=\"x\";</script><style/>a>b{}</style><textarea/>A&amp;</textarea>",
+    "script": "return {html:$.html(),text:$.text(),title:$('p').attr('title')??null,types:$.root().contents().map((_,n)=>({type:n.type,name:n.name??null,data:n.data??null})).get()}",
+    "expected": {
+      "html": "<script>const a=\"x\";</script><style>a>b{}</style><textarea>A&amp;</textarea>",
+      "text": "const a=\"x\";a>b{}A&",
+      "title": null,
+      "types": [
+        {
+          "type": "script",
+          "name": "script",
+          "data": null
+        },
+        {
+          "type": "style",
+          "name": "style",
+          "data": null
+        },
+        {
+          "type": "tag",
+          "name": "textarea",
+          "data": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "foreign-raw",
+    "html": "<svg><script>a &amp; b</script><![CDATA[<b>hi</b>]]><foreignObject><p/>X</foreignObject></svg>",
+    "script": "return {html:$.html(),text:$.text(),title:$('p').attr('title')??null,types:$.root().contents().map((_,n)=>({type:n.type,name:n.name??null,data:n.data??null})).get()}",
+    "expected": {
+      "html": "<svg><script>a &amp;amp; b</script><!--[CDATA[<b>hi</b>]]--><foreignObject><p>X</p></foreignObject></svg>",
+      "text": "a &amp; bX",
+      "title": null,
+      "types": [
+        {
+          "type": "tag",
+          "name": "svg",
+          "data": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "malformed-comments",
+    "html": "A<!-- x --!>B<!foo>C<!>D<?pi?>E",
+    "script": "return {html:$.html(),text:$.text(),title:$('p').attr('title')??null,types:$.root().contents().map((_,n)=>({type:n.type,name:n.name??null,data:n.data??null})).get()}",
+    "expected": {
+      "html": "A<!-- x --!>B<!foo>C<!>D<?pi?>E-->",
+      "text": "A",
+      "title": null,
+      "types": [
+        {
+          "type": "text",
+          "name": null,
+          "data": "A"
+        },
+        {
+          "type": "comment",
+          "name": null,
+          "data": " x --!>B<!foo>C<!>D<?pi?>E"
+        }
+      ]
+    }
+  },
+  {
+    "name": "selfclosing-html",
+    "html": "<p/>A<br/>B<img/><p>C",
+    "script": "return {html:$.html(),text:$.text(),title:$('p').attr('title')??null,types:$.root().contents().map((_,n)=>({type:n.type,name:n.name??null,data:n.data??null})).get()}",
+    "expected": {
+      "html": "<p>A<br>B<img></p><p>C</p>",
+      "text": "ABC",
+      "title": null,
+      "types": [
+        {
+          "type": "tag",
+          "name": "p",
+          "data": null
+        },
+        {
+          "type": "tag",
+          "name": "p",
+          "data": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "unclosed-tags",
+    "html": "<ul><li>A<li>B</ul></br></p>",
+    "script": "return {html:$.html(),text:$.text(),title:$('p').attr('title')??null,types:$.root().contents().map((_,n)=>({type:n.type,name:n.name??null,data:n.data??null})).get()}",
+    "expected": {
+      "html": "<ul><li>A</li><li>B</li></ul><br><p></p>",
+      "text": "AB",
+      "title": null,
+      "types": [
+        {
+          "type": "tag",
+          "name": "ul",
+          "data": null
+        },
+        {
+          "type": "tag",
+          "name": "br",
+          "data": null
+        },
+        {
+          "type": "tag",
+          "name": "p",
+          "data": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "title-markup",
+    "html": "<title>A<b>x</b>&amp;</title><textarea>A<b>x</b>&amp;</textarea>",
+    "script": "return {html:$.html(),text:$.text(),title:$('p').attr('title')??null,types:$.root().contents().map((_,n)=>({type:n.type,name:n.name??null,data:n.data??null})).get()}",
+    "expected": {
+      "html": "<title>A&lt;b&gt;x&lt;/b&gt;&amp;</title><textarea>A&lt;b&gt;x&lt;/b&gt;&amp;amp;</textarea>",
+      "text": "A<b>x</b>&A<b>x</b>&amp;",
+      "title": null,
+      "types": [
+        {
+          "type": "tag",
+          "name": "title",
+          "data": null
+        },
+        {
+          "type": "tag",
+          "name": "textarea",
+          "data": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "parents-order",
+    "html": "<main><section id=\"a\"><div><p class=\"x\">Alpha</p><p>Beta</p></div></section><section id=\"b\"><p class=\"x\">A(B)</p><b>B</b></section></main>",
+    "script": "return $('p').parents().map((_,n)=>n.name+':'+($(n).attr('id')??'')).get()",
+    "expected": [
+      "section:b",
+      "div:",
+      "section:a",
+      "main:"
+    ]
+  },
+  {
+    "name": "relative-root",
+    "html": "<main><section id=\"a\"><div><p class=\"x\">Alpha</p><p>Beta</p></div></section><section id=\"b\"><p class=\"x\">A(B)</p><b>B</b></section></main>",
+    "script": "return $('section').find('>p,>div').text()",
+    "expected": "AlphaBetaA(B)"
+  },
+  {
+    "name": "empty-read",
+    "html": "<main><section id=\"a\"><div><p class=\"x\">Alpha</p><p>Beta</p></div></section><section id=\"b\"><p class=\"x\">A(B)</p><b>B</b></section></main>",
+    "script": "return {text:$('p').contents().first().html(),empty:$('missing').html(),root:$().html()}",
+    "expected": {
+      "text": null,
+      "empty": null,
+      "root": null
+    }
+  },
+  {
+    "name": "escaped-contains",
+    "html": "<main><section id=\"a\"><div><p class=\"x\">Alpha</p><p>Beta</p></div></section><section id=\"b\"><p class=\"x\">A(B)</p><b>B</b></section></main>",
+    "script": "return $('p:contains(A\\\\(B\\\\))').text()",
+    "expected": "A(B)"
+  },
+  {
+    "name": "hex-contains",
+    "html": "<main><section id=\"a\"><div><p class=\"x\">Alpha</p><p>Beta</p></div></section><section id=\"b\"><p class=\"x\">A(B)</p><b>B</b></section></main>",
+    "script": "return $('p:contains(\\\\41 lpha)').text()",
+    "expected": "Alpha"
+  },
+  {
+    "name": "has-mixed",
+    "html": "<main><section id=\"a\"><div><p class=\"x\">Alpha</p><p>Beta</p></div></section><section id=\"b\"><p class=\"x\">A(B)</p><b>B</b></section></main>",
+    "script": "return $('section:has(>p,>div)').map((_,n)=>$(n).attr('id')).get()",
+    "expected": [
+      "a",
+      "b"
+    ]
+  },
+  {
+    "name": "position-neg",
+    "html": "<main><section id=\"a\"><div><p class=\"x\">Alpha</p><p>Beta</p></div></section><section id=\"b\"><p class=\"x\">A(B)</p><b>B</b></section></main>",
+    "script": "return {lt:$('p:lt(-1)').text(),gt:$('p:gt(-2)').text(),even:$('p:even').text(),odd:$('p:odd').text()}",
+    "expected": {
+      "lt": "AlphaBetaA(B)",
+      "gt": "A(B)",
+      "even": "AlphaA(B)",
+      "odd": "Beta"
+    }
+  },
+  {
+    "name": "relative-has-nested",
+    "html": "<main><section id=\"a\"><div><p class=\"x\">Alpha</p><p>Beta</p></div></section><section id=\"b\"><p class=\"x\">A(B)</p><b>B</b></section></main>",
+    "script": "return $('main:has(> section:has(>p.x))').length",
+    "expected": 1
+  },
+  {
+    "name": "not-is",
+    "html": "<main><section id=\"a\"><div><p class=\"x\">Alpha</p><p>Beta</p></div></section><section id=\"b\"><p class=\"x\">A(B)</p><b>B</b></section></main>",
+    "script": "return $('p:not(:is(.x,:contains(Beta)))').text()",
+    "expected": ""
+  },
+  {
+    "name": "node-after-remove",
+    "html": "<main><section id=\"a\"><div><p class=\"x\">Alpha</p><p>Beta</p></div></section><section id=\"b\"><p class=\"x\">A(B)</p><b>B</b></section></main>",
+    "script": "const p=$('p').first();p.remove();return {parent:p[0].parent,next:p[0].next,prev:p[0].prev,html:$.html(p)}",
+    "expected": {
+      "parent": null,
+      "next": null,
+      "prev": null,
+      "html": "<p class=\"x\">Alpha</p>"
+    }
+  },
+  {
+    "name": "empty-mutate",
+    "html": "<main><section id=\"a\"><div><p class=\"x\">Alpha</p><p>Beta</p></div></section><section id=\"b\"><p class=\"x\">A(B)</p><b>B</b></section></main>",
+    "script": "$('missing').append('<p>X</p>').before('<p>Y</p>').html('<b>B</b>').text('text');return $.html()",
+    "expected": "<main><section id=\"a\"><div><p class=\"x\">Alpha</p><p>Beta</p></div></section><section id=\"b\"><p class=\"x\">A(B)</p><b>B</b></section></main>"
+  },
+  {
+    "name": "text-node-html",
+    "html": "<main><section id=\"a\"><div><p class=\"x\">Alpha</p><p>Beta</p></div></section><section id=\"b\"><p class=\"x\">A(B)</p><b>B</b></section></main>",
+    "script": "$('p').first().contents().html('<b>X</b>');return $.html()",
+    "expected": "<main><section id=\"a\"><div><p class=\"x\">Alpha</p><p>Beta</p></div></section><section id=\"b\"><p class=\"x\">A(B)</p><b>B</b></section></main>"
+  },
+  {
+    "name": "add-detached",
+    "html": "<main><section id=\"a\"><div><p class=\"x\">Alpha</p><p>Beta</p></div></section><section id=\"b\"><p class=\"x\">A(B)</p><b>B</b></section></main>",
+    "script": "const c=$('<p>C</p>');return $('p').first().add(c).map((_,n)=>$(n).text()).get()",
+    "expected": [
+      "Alpha",
+      "C"
+    ]
+  },
+  {
+    "name": "repeated-selector",
+    "html": "<main><section id=\"a\"><div><p class=\"x\">Alpha</p><p>Beta</p></div></section><section id=\"b\"><p class=\"x\">A(B)</p><b>B</b></section></main>",
+    "script": "return {a:$('section').find('>p:first').text(),b:$('section').find('>p:last').text(),c:$('p').filter('p:eq(-1)').text()}",
+    "expected": {
+      "a": "A(B)",
+      "b": "A(B)",
+      "c": "A(B)"
+    }
+  },
+  {
+    "name": "position-boundaries",
+    "html": "<p id=\"item:first\">A</p><p>B</p><p>C</p>",
+    "script": "return {last:$('p:gt(-1)').text(),boundary:$('p:eq(-3)').text(),escaped:$('#item\\\\:first').text()}",
+    "expected": {
+      "last": "ABC",
+      "boundary": "",
+      "escaped": "A"
+    }
+  },
+  {
+    "name": "parents-filter-order",
+    "html": "<main><section><div><p>A</p><p>B</p></div></section><section><p>C</p></section></main>",
+    "script": "return {first:$('p').parents(':first').get(0).name,second:$('p').parents(':eq(3)').get(0).name,all:$('p').parents('section').length}",
+    "expected": {
+      "first": "div",
+      "second": "div",
+      "all": 2
+    }
+  },
+  {
+    "name": "authored-selector-attribute",
+    "html": "<p data-newsnext-selector-0=\"authored\">Alpha</p>",
+    "script": "return {value:$('p:contains(Alpha)').attr('data-newsnext-selector-0'),html:$.html()}",
+    "expected": {
+      "value": "authored",
+      "html": "<p data-newsnext-selector-0=\"authored\">Alpha</p>"
+    }
+  }
+]

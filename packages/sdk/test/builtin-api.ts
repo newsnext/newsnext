@@ -1,6 +1,7 @@
 import type { ActionDescriptor, ActionListOptions } from "@newsnext/sdk"
 import type { BrowserConnection, FeedMetadata, FeedRequestRule, InsightCatalogEntry, LiveCardReadResult, NewsItem } from "@newsnext/sdk/models"
 import type { FeedConfig, HashAlgorithm, SourceConfig } from "@newsnext/sdk/source"
+import type { HtmlDocument, HtmlNode } from "@newsnext/sdk/source/html"
 import { createClient, NewsNextError } from "@newsnext/sdk"
 import { actionContracts } from "@newsnext/sdk/actions"
 import { createActionsClient } from "@newsnext/sdk/actions/client"
@@ -8,7 +9,7 @@ import { groupCount } from "@newsnext/sdk/analytics"
 import { createFetch, HTTPError } from "@newsnext/sdk/fetch"
 import { createClientWithTransport, NewsNextClient as RuntimeClient } from "@newsnext/sdk/runtime"
 import { firstJsonSchemaIssue, sourceSchema } from "@newsnext/sdk/schemas"
-import { hash, parseHtml } from "@newsnext/sdk/source"
+import { hash, nanoid, parseHtml, uuid } from "@newsnext/sdk/source"
 import { fieldTransforms } from "@newsnext/sdk/source/transforms"
 import { createClient as createWidgetClient } from "@newsnext/sdk/widget"
 
@@ -52,14 +53,23 @@ const fetchJson: Promise<{ title: string }> = client.fetch.get("https://example.
 const nativeFetch = client.fetch.extend({ fetch: globalThis.fetch })
 const postJson: Promise<{ ok: boolean }> = nativeFetch.post("https://example.com/items", { json: { title: "News" } }).json<{ ok: boolean }>()
 const sharedFetch = createFetch({ timeout: 1000, retry: 0 })
+const generatedUuid: string = uuid()
+const generatedId: string = nanoid(36)
+const generatedHex: string = nanoid(32, "0123456789abcdef")
 const digest: string = hash("newsnext", "MD5")
 const algorithm: HashAlgorithm = "SHA-256"
 const sha: string = hash("newsnext", algorithm)
+const htmlDocument: HtmlDocument = parseHtml("<p>News</p>")
+const htmlNodes: HtmlNode[] = htmlDocument("p").toArray()
+const htmlText: string[] = htmlDocument("p").map((_, node) => htmlDocument(node).text()).get()
+const htmlAttribute: string | undefined = htmlDocument("p").attr("title")
 const lowercase: string = fieldTransforms.lowercase("News")
-const cli = createClient({ command: ["bun", "newsnext"], cwd: "/tmp" })
 const error = new NewsNextError("FEED_LOGIN_REQUIRED", "Sign in", { loginUrl: "https://example.com/login" })
 const loginUrl: string | undefined = error.loginUrl
-// @ts-expect-error Custom transports must not accept subprocess configuration.
+// @ts-expect-error Embedded clients do not accept subprocess configuration.
 createClientWithTransport(async function* () {}, { command: ["newsnext"] })
 const exportedModels = null as unknown as [BrowserConnection, InsightCatalogEntry, NewsItem, FeedMetadata, FeedRequestRule]
-void [inheritedSource, conflictingRequest, metadata, song, jsonFeed, source, client, hostClient, cli, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceSchema, parseHtml, digest, sha, lowercase, importOpml, loadCard, filteredActions, configDirectory, groupCount, fetchJson, postJson, sharedFetch, HTTPError]
+void [generatedUuid, generatedHex, generatedId, htmlNodes, htmlText, htmlAttribute, inheritedSource, conflictingRequest, metadata, song, jsonFeed, source, client, hostClient, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceSchema, parseHtml, digest, sha, lowercase, importOpml, loadCard, filteredActions, configDirectory, groupCount, fetchJson, postJson, sharedFetch, HTTPError]
+
+// @ts-expect-error SDK clients are always hosted by NewsNext.
+createClient({ command: ["newsnext"] })

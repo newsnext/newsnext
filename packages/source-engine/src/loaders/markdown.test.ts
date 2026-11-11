@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { validateFeedLoaderOutput } from "../../test/runtime"
-import { htmlToMarkdown } from "./markdown"
+import { htmlToMarkdown, validateFeedLoaderOutput } from "../../test/runtime"
 import { validateNewsItems } from "./result"
 
 describe("collected body normalization", () => {

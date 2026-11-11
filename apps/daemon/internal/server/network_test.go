@@ -156,7 +156,7 @@ export default {title:"Network",color:"blue",feeds};`, web.URL)
 			go func() {
 				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 				defer cancel()
-				output, err := app.engine.Run(ctx, "execute", Object{"kind": "eval", "script": fmt.Sprintf(`return await client.fetch.get(%q,{retry:0}).json()`, web.URL+"/items")}, root, app.scriptHost(), nil, parseXML)
+				output, err := app.engine.Run(ctx, "execute", Object{"kind": "eval", "script": fmt.Sprintf(`return await client.fetch.get(%q,{retry:0}).json()`, web.URL+"/items")}, root, app.scriptHost(), nil)
 				if err == nil {
 					var value Object
 					if json.Unmarshal(output.Value, &value) != nil || object(value["result"])["title"] != "browser" {

@@ -8,7 +8,6 @@ import { endpointPath, rpcCall } from "@newsnext/daemon/dev/ipc-client"
 import { configFor } from "@newsnext/daemon/dev/server-config"
 import { ensureDaemon } from "@newsnext/daemon/dev/server-process"
 import { browser, eventually } from "@newsnext/daemon/dev/test-fixtures"
-import { createClient } from "@newsnext/sdk"
 
 process.env.NEWSNEXT_WEB_PORT = "0"
 // The daemon bundle owns backend assets; Web assets are built independently.
@@ -78,8 +77,7 @@ try {
     assert.equal(request.name, "browser.fetch")
     return new Response(JSON.stringify({ title: "Compiled browser fetch" }), { headers: { "content-type": "application/json" } })
   })
-  const sdk = createClient({ command: [entrypoint, ...args] })
-  assert.deepEqual(await sdk.fetch.get("https://example.com/feed", { retry: 0 }).json(), { title: "Compiled browser fetch" })
+  assert.deepEqual(await cli(["eval", "return await client.fetch.get(\"https://example.com/feed\", { retry: 0 }).json()"]), { title: "Compiled browser fetch" })
   const boards = await rpcCall(endpoint, "app.action", { name: "board.list", input: {} }) as { id: string }[]
   const card = await rpcCall(endpoint, "app.action", { name: "liveCard.create", input: { boardId: boards[0]!.id, feedId: "demo:feed", patch: {} } }) as { cardId: string }
   const source = await rpcCall(endpoint, "app.action", { name: "liveCard.load", input: { cardId: card.cardId } }) as { snapshot: { result: { items: { title: string[] }[] } } }

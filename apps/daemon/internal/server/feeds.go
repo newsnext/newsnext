@@ -213,7 +213,7 @@ func (s *Server) executeFeed(ctx context.Context, source *Source, key string, pa
 	} else {
 		input["source"] = source.Definition
 	}
-	output, err := s.engine.Run(ctx, "load", input, directory, host, &http.Client{Timeout: 60 * time.Second, Transport: network}, parseXML)
+	output, err := s.engine.Run(ctx, "load", input, directory, host, &http.Client{Timeout: 60 * time.Second, Transport: network})
 	if err != nil {
 		if lease.Used.Load() {
 			if changed := s.browsers.Assert(lease); changed != nil {
@@ -372,7 +372,7 @@ func (s *Server) developerRun(ctx context.Context, input Object) (any, error) {
 	if inline := text(input["sourceId"]); inline != "" {
 		sourceID, key = inline, feedID
 		definition := raw(input["source"])
-		output, err := s.engine.Run(ctx, "catalog", Object{"sourceId": sourceID, "source": definition}, s.Config.Root, s.scriptHost(), nil, parseXML)
+		output, err := s.engine.Run(ctx, "catalog", Object{"sourceId": sourceID, "source": definition}, s.Config.Root, s.scriptHost(), nil)
 		if err != nil {
 			return nil, scriptError(err)
 		}

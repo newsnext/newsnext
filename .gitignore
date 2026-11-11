@@ -46,7 +46,7 @@ dist-hosted/
 .cottontail-tmp/
 apps/desktop/build/
 apps/desktop/artifacts/
-apps/desktop/.generated/
+.generated/
 
 # Private staging directories for finite artifact producers.
 .build-*/

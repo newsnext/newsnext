@@ -9,7 +9,6 @@ import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/daemon/dev/ipc-c
 import { configFor } from "@newsnext/daemon/dev/server-config"
 import { ensureDaemon } from "@newsnext/daemon/dev/server-process"
 import { eventually, fixture, write } from "@newsnext/daemon/dev/test-fixtures"
-import { createClient, NewsNextError } from "@newsnext/sdk"
 import { expect, it } from "vitest"
 
 const entrypoint = fileURLToPath(new URL(`../dist/newsnext${process.platform === "win32" ? ".exe" : ""}`, import.meta.url))
@@ -104,16 +103,14 @@ it("cLI operations connect to explicitly started isolated development daemons", 
   await write(join(one, "sources/slow.mjs"), "await new Promise(resolve => setTimeout(resolve, 150)); export default { title: 'Slow', color: 'slate', feeds: { feed: { loader: { type: 'custom', load: async () => ({items: []}) } } } }")
   try {
     await developmentDaemon(one)
-    const client = createClient({ command: [entrypoint, "--config-dir", one], timeoutMs: 5000 })
     const status = await cli<{ paths: { config: string, sources: string } }>(one, ["status", "--json"])
     expect(status.paths).toMatchObject({ config: one, sources: join(one, "sources") })
     expect(status).not.toHaveProperty("workspace")
     expect(status).not.toHaveProperty("localSources")
-    expect((await client.status()).paths).toEqual(status.paths)
-    const loginError = await client.actions.feed.load({ feedId: "login:feed" }).catch(error => error)
-    expect(loginError).toBeInstanceOf(NewsNextError)
-    expect(loginError).toMatchObject({ code: "FEED_LOGIN_REQUIRED", loginUrl: "https://example.com/login" })
-    await expect(client.actions.feed.get({ feedId: "login:missing" })).rejects.toMatchObject({ code: "FEED_NOT_FOUND" })
+    expect(await cli(one, ["eval", "return (await client.status()).paths"])).toEqual(status.paths)
+    const loginError = await cli(one, ["eval", "try { await client.actions.feed.load({feedId:'login:feed'}) } catch(error) { return {name:error.name,code:error.code,loginUrl:error.loginUrl} }"])
+    expect(loginError).toMatchObject({ name: "NewsNextError", code: "FEED_LOGIN_REQUIRED", loginUrl: "https://example.com/login" })
+    expect(await cli(one, ["eval", "try { await client.actions.feed.get({feedId:'login:missing'}) } catch(error) { return error.code }"])).toBe("FEED_NOT_FOUND")
     expect((await cli<{ name: string }[]>(one, ["eval", "return await client.localActions.list()"])).map((action: { name: string }) => action.name)).toStrictEqual(["echo"])
     await cli(one, ["eval", "await client.cache.putMany({namespace:\"scope\",entries:[{key:\"key\",value:\"one\"}]}); return true"])
     await developmentDaemon(two)
@@ -178,21 +175,9 @@ it("rejects unknown commands and unsupported flags before creating configuration
   }
 })
 
-it("streams SDK frames through the CLI IPC transport", async () => {
-  await fixture(async ({ root, path, endpoint }) => {
-    const child = spawn(entrypoint, ["--db", path, "--config-dir", root, "--ipc-name", basename(endpoint), "__sdk"], { stdio: ["pipe", "pipe", "pipe"] })
-    const stdout: Buffer[] = []
-    const stderr: Buffer[] = []
-    child.stdout.on("data", chunk => stdout.push(chunk))
-    child.stderr.on("data", chunk => stderr.push(chunk))
-    const completion = new Promise<number | null>((resolve, reject) => {
-      child.on("error", reject)
-      child.on("close", resolve)
-    })
-    child.stdin.end(JSON.stringify({ version: 1, method: "history.query", type: "datasets", timeoutMs: 5000 }))
-    expect(await completion, Buffer.concat(stderr).toString()).toBe(0)
-    const frames = Buffer.concat(stdout).toString().trim().split("\n").map(line => JSON.parse(line))
-    expect(frames).toStrictEqual([{ version: 1, type: "data", data: { datasets: [], hasMore: false } }, { version: 1, type: "end" }])
+it("uses the built-in SDK through eval", async () => {
+  await fixture(async ({ root, endpoint }) => {
+    expect(await cli(root, ["--ipc-name", basename(endpoint), "eval", "return await client.history.datasetPage({limit: 1})"])).toStrictEqual({ datasets: [], hasMore: false })
   })
 })
 

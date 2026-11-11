@@ -35,11 +35,6 @@ type Loader struct {
 	loading   map[string]*moduleLoad
 }
 
-// Static and dynamic imports must resolve to the same compiled module.
-var compiledCryptoModule = sync.OnceValues(func() (*moejs.Module, error) {
-	return moejs.Compile("node:crypto", cryptoModule)
-})
-
 func NewLoader(directory string) *Loader {
 	return &Loader{Directory: directory, ctx: context.Background(), modules: map[string]compiled{}, loading: map[string]*moduleLoad{}, mu: &sync.Mutex{}, used: map[string]compiled{}}
 }
@@ -49,13 +44,10 @@ func (l *Loader) Session(ctx context.Context) *Loader {
 }
 
 func (l *Loader) Resolve(referrer moejs.Referrer, specifier string) (*moejs.Module, error) {
-	if specifier == "node:crypto" || specifier == "crypto" {
-		return compiledCryptoModule()
-	}
 	if strings.HasPrefix(specifier, "node:") || strings.HasPrefix(specifier, "bun:") || specifier == "bun" {
 		return nil, fmt.Errorf("Script module %s is unavailable in moejs", specifier)
 	}
-	aliases := map[string]string{"@newsnext/sdk": "sdk-client.js", "@newsnext/sdk/runtime": "sdk-client.js", "@newsnext/sdk/analytics": "analytics-api.js", "@newsnext/sdk/source": "source-api.js", "@newsnext/sdk/source/transforms": "source-api.js", "@newsnext/sdk/fetch": "fetch-api.js"}
+	aliases := map[string]string{"@newsnext/sdk": "sdk-client.js", "@newsnext/sdk/analytics": "analytics-api.js", "@newsnext/sdk/source": "source-api.js", "@newsnext/sdk/source/hash": "source-hash.js", "@newsnext/sdk/source/html": "source-html.js", "@newsnext/sdk/source/transforms": "source-transforms.js", "@newsnext/sdk/fetch": "fetch-api.js"}
 	if file, ok := aliases[specifier]; ok {
 		return l.Module(filepath.Join(l.Directory, file))
 	}
@@ -198,7 +190,7 @@ func (l *Loader) load(path string, previous compiled) (compiled, error) {
 			EntryPoints: []string{path}, AbsWorkingDir: filepath.Dir(path),
 			Bundle: true, Write: false, Format: api.FormatESModule,
 			Platform: api.PlatformNeutral, Target: api.ES2024, Metafile: true,
-			External: []string{"node:*", "fs", "fs/promises", "buffer", "crypto", "@newsnext/sdk", "@newsnext/sdk/*"},
+			External: []string{"node:*", "fs", "fs/promises", "buffer", "@newsnext/sdk", "@newsnext/sdk/*"},
 			LogLevel: api.LogLevelSilent,
 			Plugins: []api.Plugin{{Name: "execution-context", Setup: func(build api.PluginBuild) {
 				build.OnStart(func() (api.OnStartResult, error) { return api.OnStartResult{}, l.ctx.Err() })

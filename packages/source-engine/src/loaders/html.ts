@@ -1,9 +1,6 @@
-import type { FeedLoaderOutput, FeedMetadata, FeedTemplateVars, HtmlField, HtmlFieldConfig, HtmlTraversal, NewsItem } from "@newsnext/sdk/models"
+import type { FeedLoaderOutput, FeedMetadata, FeedTemplateVars, HtmlField, HtmlFieldConfig, NewsItem } from "@newsnext/sdk/models"
 import type { HtmlLoaderOptions } from "@newsnext/sdk/source"
-import type { LoaderContext, SourceRuntime } from "@newsnext/source-engine/types"
-import type * as cheerio from "cheerio/slim"
-import type { AnyNode } from "domhandler"
-import { load } from "cheerio/slim"
+import type { HtmlExtractedValues, HtmlExtractionFields, LoaderContext, SourceRuntime } from "@newsnext/source-engine/types"
 import { informationFieldEntries } from "../feed/information-fields"
 import {
   compileFeedTemplate,
@@ -19,7 +16,6 @@ import {
   sortLoaderItemsByTimestamp,
 } from "./shared"
 
-const MAX_SELECTED_ITEMS = 2_000 // WHY: cap DOM selection before per-item work; truncating here avoids OOM on huge pages.
 const fieldTemplates = new WeakMap<HtmlFieldConfig, ReturnType<typeof compileFeedTemplate>>()
 
 interface HtmlFieldContext {
@@ -108,97 +104,20 @@ function createFieldEntry(
   }
 }
 
-function extractField(
-  $: cheerio.CheerioAPI,
-  element: AnyNode,
-  config: HtmlFieldConfig,
-): unknown {
-  const target = selectTarget($, element, config)
-  const values = config.all
-    ? target.toArray().map(node => extractNodeValue($, $(node), config))
-    : [extractNodeValue($, target.first(), config)]
-  const value = config.all
-    ? values.filter((entry): entry is string => entry !== undefined).join(config.separator ?? "")
-    : values[0]
+const fieldKey = (path: readonly string[]) => JSON.stringify(path)
 
-  return value
-}
-
-function selectTarget(
-  $: cheerio.CheerioAPI,
-  element: AnyNode,
-  config: HtmlFieldConfig,
-): cheerio.Cheerio<AnyNode> {
-  const initialRoot = config.scope === "document" ? $.root() : $(element)
-  const traversals = config.traverse
-    ? (Array.isArray(config.traverse) ? config.traverse : [config.traverse])
-    : []
-  const root = traversals.reduce<cheerio.Cheerio<AnyNode>>(
-    (current, traversal) => traverse(current, traversal),
-    initialRoot,
-  )
-  const selectors = typeof config.select === "string"
-    ? [config.select]
-    : config.select ?? [""]
-
-  for (const selector of selectors) {
-    const target = selector ? root.find(selector) : root
-    if (target.length > 0) return target
-  }
-
-  return root.slice(0, 0)
-}
-
-function traverse(
-  element: cheerio.Cheerio<AnyNode>,
-  traversal: HtmlTraversal,
-): cheerio.Cheerio<AnyNode> {
-  switch (traversal.type) {
-    case "closest":
-      return element.closest(traversal.selector)
-    case "next":
-      return traversal.selector
-        ? element.next(traversal.selector)
-        : element.next()
-    case "parent":
-      return element.parent()
-    case "previous":
-      return traversal.selector
-        ? element.prev(traversal.selector)
-        : element.prev()
-    case "siblings":
-      return traversal.selector
-        ? element.siblings(traversal.selector)
-        : element.siblings()
-  }
-}
-
-function extractNodeValue(
-  $: cheerio.CheerioAPI,
-  target: cheerio.Cheerio<AnyNode>,
-  config: HtmlFieldConfig,
-): string | undefined {
-  if (target.length === 0) return undefined
-  if (config.attr) return target.attr(config.attr)
-
-  switch (config.content) {
-    case "html":
-      return target.html() ?? undefined
-    case "outerHtml":
-      return $.html(target)
-    case "text":
-    case undefined:
-      if (config.brSeparator === undefined) {
-        return target.text().trim() || undefined
-      }
-      return target
-        .clone()
-        .find("br")
-        .replaceWith(config.brSeparator)
-        .end()
-        .text()
-        .trim() || undefined
-  }
+function extractionFields(entries: readonly FieldEntry[], info: HtmlLoaderOptions["fields"]["info"]): HtmlExtractionFields {
+  const queries = (entries: readonly FieldEntry[]) => Object.fromEntries(entries
+    .filter(entry => entry.path[0] !== "info" || entry.path[2] !== "fields")
+    .map(({ path, config }) => {
+      const { template: _template, transform: _transform, ...query } = config
+      return [fieldKey(path), query]
+    }))
+  const groups = Object.fromEntries(Object.entries(info ?? {}).flatMap(([key, field]) => {
+    if (!field || typeof field !== "object" || !("items" in field) || !("fields" in field)) return []
+    return [[fieldKey(["info", key]), { items: field.items, fields: queries(Object.entries(field.fields).map(([part, leaf]) => createFieldEntry([part], leaf))) }]]
+  }))
+  return { fields: queries(entries), groups }
 }
 
 function resolveField(
@@ -240,7 +159,7 @@ function getHtmlFieldTemplate(
 export async function loadHtml(
   options: HtmlLoaderOptions,
   loaderContext: LoaderContext,
-  decodeText: SourceRuntime["decodeText"],
+  runtime: Pick<SourceRuntime, "decodeText" | "extractHtml">,
 ): Promise<FeedLoaderOutput> {
   const {
     url,
@@ -254,20 +173,20 @@ export async function loadHtml(
   let html: string
   if (decoding && decoding.toLowerCase() !== "utf-8") {
     const data = new Uint8Array(await response.arrayBuffer())
-    html = decodeText(data, decoding)
+    html = runtime.decodeText(data, decoding)
   } else {
     html = await response.text()
   }
 
-  const $ = load(html)
-  // WHY: no items selector means "no rows", not an error; validateFeedLoaderOutput downstream decides if empty fails.
-  const items = itemsSelect
-    ? $(itemsSelect).toArray().slice(0, MAX_SELECTED_ITEMS)
-    : []
   const entries = collectFieldEntries(fields)
+  const extracted = runtime.extractHtml(html, {
+    items: itemsSelect,
+    ...extractionFields(entries, fields.info),
+    metadata: metadata ? extractionFields(collectMetadataEntries(metadata), metadata.info) : undefined,
+  })
   const news: NewsItem[] = []
 
-  items.forEach((element, index) => {
+  extracted.items.forEach((raw, index) => {
     const fieldContext: HtmlFieldContext = {
       vars: loaderContext.vars ?? {},
       index,
@@ -275,8 +194,7 @@ export async function loadHtml(
       requestUrl: url,
     }
     const resolvedItem = extractAndResolveFields(
-      $,
-      element,
+      raw,
       entries,
       fieldContext,
     ) as HtmlExtractedItem
@@ -308,7 +226,7 @@ export async function loadHtml(
       }
     }
 
-    if (fields.info) item.info = resolveHtmlInfo($, element, fields.info, fieldContext, item.info) as NewsItem["info"]
+    if (fields.info) item.info = resolveHtmlInfo(raw, fields.info, fieldContext, item.info) as NewsItem["info"]
     applyInfoVisibility(item as unknown as Record<string, unknown>, fields)
     news.push(item)
   })
@@ -317,7 +235,7 @@ export async function loadHtml(
   return {
     items: sortedNews,
     metadata: metadata
-      ? resolveHtmlMetadata($, metadata, {
+      ? resolveHtmlMetadata(extracted.metadata ?? {}, metadata, {
           vars: loaderContext.vars ?? {},
           index: 0,
           params: loaderContext.params ?? {},
@@ -328,27 +246,18 @@ export async function loadHtml(
 }
 
 function resolveHtmlMetadata(
-  $: cheerio.CheerioAPI,
+  raw: HtmlExtractedValues,
   metadata: NonNullable<HtmlLoaderOptions["metadata"]>,
   context: HtmlFieldContext,
 ): FeedMetadata | undefined {
-  const root = $.root().get(0)
-  if (!root) return undefined
-
-  const resolved = extractAndResolveFields(
-    $,
-    root,
-    collectMetadataEntries(metadata),
-    context,
-  )
-  if (metadata.info) resolved.info = resolveHtmlInfo($, root, metadata.info, context, resolved.info as Record<string, unknown>)
+  const resolved = extractAndResolveFields(raw, collectMetadataEntries(metadata), context)
+  if (metadata.info) resolved.info = resolveHtmlInfo(raw, metadata.info, context, resolved.info as Record<string, unknown>)
   applyInfoVisibility(resolved, metadata)
   return normalizeLoaderMetadata(resolved)
 }
 
 function extractAndResolveFields(
-  $: cheerio.CheerioAPI,
-  root: AnyNode,
+  raw: HtmlExtractedValues,
   entries: readonly FieldEntry[],
   context: HtmlFieldContext,
 ): Record<string, unknown> {
@@ -356,7 +265,7 @@ function extractAndResolveFields(
   const directEntries = entries.filter(entry => entry.path[0] !== "info" || entry.path[2] !== "fields")
   // WHY: extract every field before resolving any template, so scope.item is complete and output is independent of field order.
   for (const entry of directEntries) {
-    setPath(extracted, entry.path, extractField($, root, entry.config))
+    setPath(extracted, entry.path, raw[fieldKey(entry.path)])
   }
 
   const resolved: Record<string, unknown> = {}
@@ -396,12 +305,13 @@ function hasValue(value: unknown): boolean {
   return value !== undefined && value !== null && value !== ""
 }
 
-function resolveHtmlInfo($: cheerio.CheerioAPI, root: AnyNode, fields: NonNullable<HtmlLoaderOptions["fields"]["info"]>, context: HtmlFieldContext, initial: Record<string, unknown> = {}): Record<string, unknown> {
+function resolveHtmlInfo(raw: HtmlExtractedValues, fields: NonNullable<HtmlLoaderOptions["fields"]["info"]>, context: HtmlFieldContext, initial: Record<string, unknown> = {}): Record<string, unknown> {
   const info = { ...initial }
   for (const [key, field] of Object.entries(fields)) {
     if (!field || typeof field !== "object" || !("items" in field) || !("fields" in field)) continue
     const entries = Object.entries(field.fields).map(([part, leaf]) => createFieldEntry([part], leaf))
-    info[key] = $(root).find(field.items).toArray().slice(0, 200).map(node => extractAndResolveFields($, node, entries, context))
+    const rows = raw[fieldKey(["info", key])]
+    info[key] = Array.isArray(rows) ? rows.map(row => extractAndResolveFields(row, entries, context)) : []
   }
   return info
 }

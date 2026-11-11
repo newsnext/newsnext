@@ -1,4 +1,4 @@
-import type { FeedDescriptor, FeedLoaderOutput, FeedParamSchemaMap, FeedTemplateVars, InferFeedParams } from "@newsnext/sdk/models"
+import type { FeedDescriptor, FeedLoaderOutput, FeedParamSchemaMap, FeedTemplateVars, HtmlFieldConfig, InferFeedParams } from "@newsnext/sdk/models"
 import type { FeedLoaderContext, LoaderFetchContext } from "@newsnext/sdk/source"
 
 export interface CollectedFeed {
@@ -21,5 +21,22 @@ export interface LoaderContext extends Partial<LoaderFetchContext> {
 
 export interface SourceRuntime {
   decodeText: (data: Uint8Array, encoding: string) => string
+  htmlToMarkdown: (html: string, baseUrl?: string) => string
+  extractHtml: (html: string, options: HtmlExtraction) => HtmlExtracted
   fetchRss: (url: string, context: LoaderContext) => Promise<{ result: FeedLoaderOutput | undefined, baseUrl: string }>
 }
+
+export type HtmlExtractionField = Omit<HtmlFieldConfig, "transform" | "template"> & {
+  rawText?: boolean
+}
+export interface HtmlExtractionFields {
+  fields: Record<string, HtmlExtractionField>
+  groups?: Record<string, { items: string, fields: Record<string, HtmlExtractionField> }>
+}
+export interface HtmlExtraction extends HtmlExtractionFields {
+  items?: string
+  limit?: number
+  metadata?: HtmlExtractionFields
+}
+export interface HtmlExtractedValues { [key: string]: string | HtmlExtractedValues[] | undefined }
+export interface HtmlExtracted { items: HtmlExtractedValues[], metadata?: HtmlExtractedValues }

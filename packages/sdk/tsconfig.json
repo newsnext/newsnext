@@ -13,8 +13,6 @@
   "include": [
     "src",
     "scripts/generate-schemas.ts",
-    "tsdown.config.ts",
-    "scripts/verify-package.ts",
     "test"
   ]
 }

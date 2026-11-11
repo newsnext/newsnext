@@ -26,7 +26,6 @@ type radarSession struct {
 type webServer struct {
 	browserServer                     *http.Server
 	browserURL                        string
-	fetchTickets                      map[string]sdkFetchTicket
 	documents                         htmlCache
 	app                               *Server
 	mu                                sync.RWMutex

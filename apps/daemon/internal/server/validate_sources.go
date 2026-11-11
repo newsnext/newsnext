@@ -59,7 +59,7 @@ func ValidateSources(ctx context.Context, root, resources string) (int, int, err
 			input["entry"] = path
 		}
 		execution, cancel := context.WithTimeout(ctx, 15*time.Second)
-		result, err := engine.Run(execution, "catalog", input, filepath.Dir(path), script.Host{}, nil, parseXML)
+		result, err := engine.Run(execution, "catalog", input, filepath.Dir(path), script.Host{}, nil)
 		cancel()
 		if err != nil {
 			return 0, 0, fmt.Errorf("Invalid Source '%s': %w", path, err)
@@ -74,7 +74,7 @@ func ValidateSources(ctx context.Context, root, resources string) (int, int, err
 		feedCount += len(feeds)
 		seen[name] = true
 	}
-	if _, err := engine.Run(ctx, "rules", Object{"rules": rules}, root, script.Host{}, nil, parseXML); err != nil {
+	if _, err := engine.Run(ctx, "rules", Object{"rules": rules}, root, script.Host{}, nil); err != nil {
 		return 0, 0, fmt.Errorf("Invalid combined request rules: %w", err)
 	}
 	return len(seen), feedCount, nil

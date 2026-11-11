@@ -91,26 +91,12 @@ func printJSON(output io.Writer, value any, pretty bool) error {
 	}
 	return writeAll(output, append(data, '\n'))
 }
-func emit(output io.Writer, value any) error {
-	data, err := encode(value)
-	if err != nil {
-		return err
-	}
-	if len(data) > maxFrame {
-		return errors.New("SDK frame exceeds 64 MiB")
-	}
-	return writeAll(output, append(data, '\n'))
-}
-
 func run(parent context.Context, a arguments, c configuration, input io.Reader, output, diagnostics io.Writer) (int, error) {
 	if a.Command == "native-host" {
 		return 0, nativeHost(parent, c, input, output)
 	}
 	if a.Command == "log" {
 		return 0, runLogs(parent, a, c, output)
-	}
-	if a.Command == "__sdk" {
-		return 0, sdkRequest(parent, a, c, input, output)
 	}
 	ctx, cancel := context.WithTimeout(parent, a.Timeout)
 	defer cancel()
@@ -279,49 +265,4 @@ func run(parent context.Context, a arguments, c configuration, input io.Reader, 
 		return 0, print(map[string]any{"runtime": map[string]any{"name": "go", "version": runtime.Version()}, "platform": runtime.GOOS, "database": c.Database, "configDirectory": c.Root, "daemon": daemon, "nativeHosts": hosts})
 	}
 	return 0, errors.New("Unknown command")
-}
-
-func sdkRequest(parent context.Context, a arguments, c configuration, input io.Reader, output io.Writer) error {
-	work := func() error {
-		startup, cancel := context.WithTimeout(parent, a.Timeout)
-		defer cancel()
-		if err := ensureApp(startup, c); err != nil {
-			return err
-		}
-		data, err := limitedInput(input, 8*1024*1024)
-		if err != nil {
-			return err
-		}
-		var request map[string]any
-		if err := json.Unmarshal(data, &request); err != nil {
-			return err
-		}
-		if request == nil {
-			return errors.New("Invalid SDK request")
-		}
-		timeout := a.Timeout
-		if value, ok := request["timeoutMs"]; ok {
-			number, ok := value.(float64)
-			if !ok || number < 1 || number > 600000 || number != float64(int64(number)) {
-				return errors.New("Invalid SDK timeoutMs")
-			}
-			timeout = time.Duration(number) * time.Millisecond
-		} else {
-			request["timeoutMs"] = timeout.Milliseconds()
-		}
-		_, err = rpcIdle(parent, c.Endpoint, "sdk.request", request, timeout, func(method string, data json.RawMessage) error {
-			if method != "sdk.data" {
-				return errors.New("Unexpected SDK notification")
-			}
-			return emit(output, map[string]any{"version": 1, "type": "data", "data": data})
-		})
-		if err != nil {
-			return err
-		}
-		return emit(output, map[string]any{"version": 1, "type": "end"})
-	}
-	if err := work(); err != nil {
-		return emit(output, map[string]any{"version": 1, "type": "error", "error": errorInfo(err)})
-	}
-	return nil
 }

@@ -58,7 +58,6 @@ Read the relevant guide before changing its area:
 | `bun run package:desktop` | Production native App/installer for the current OS/CPU |
 | `bun run package:desktop:dev` | Signed development App/installer with static Web resources |
 | `bun run verify:desktop` | Packaged runtime/lifecycle checks with isolated data, without GUI |
-| `bun run --cwd packages/sdk verify:package` | Packed SDK declarations, Node APIs and browser entries outside the workspace |
 | `bun run --cwd apps/landing verify:build` | Built landing routes under workerd with Node; run the landing root build first |
 | `bun run desktop:prepare` | Generate native/Web bindings |
 | `bun run generate` | Explicitly regenerate contracts, schemas and native/Web bindings |
@@ -126,7 +125,7 @@ Read the relevant guide before changing its area:
   rebuilding them. Keep fixture data isolated so the suites can run concurrently.
 
 - For code changes, run lint, type checks, relevant existing tests and builds.
-  SDK exports, public types or dependencies also require `verify:package`.
+  SDK API changes require embedded-runtime integration tests and SDK type checks.
   Desktop action/preference changes require `go -C apps/desktop test ./... -count=5`.
 - Development desktop/daemon hosts require Vite at `http://127.0.0.1:3012`; they do
   not fall back to static UI. `dev` starts Vite; standalone `dev:daemon` needs `dev:web`.
@@ -154,7 +153,7 @@ Read the relevant guide before changing its area:
 | `apps/web` | Solid UI. Desktop integration in `src/lib/desktop`, Feed helpers in `src/lib/feed`, appearance in `src/lib/appearance`, internal types in `src/types`; Vite-only support in `dev`. Layer directories use `now-layer` and `next-layer`. |
 | `apps/extension` | Browser transport/session capabilities in `src/browser`, Radar inspection in `src/radar`, Native authentication and WXT entries in `src/entrypoints`. |
 | `apps/landing` | Independent marketing/privacy/support website with framework-owned routes/components. |
-| `packages/sdk` | Public clients, models, Action contracts, schemas and author helpers. Keep browser-safe transforms in `@newsnext/sdk/source/transforms`; the Source author entry includes Node capabilities. |
+| `packages/sdk` | Built-in NewsNext clients, models, Action contracts, schemas and script helpers. Source helpers run in the daemon’s moejs host; browser/Insight clients use application-owned transports. No standalone SDK or npm distribution. |
 | `packages/application` | Application projections, settings, Radar matching and UI helpers. |
 | `packages/source-engine` | Source validation/resolution and Feed processing, grouped into `source`, `feed`, `loaders`, `params`, `radar`, `templates`. |
 | `packages/internal-contracts` | Runtime identities, Native Messaging and internal events. |
@@ -165,7 +164,7 @@ Read the relevant guide before changing its area:
 
 - Cross-application imports use public package exports, including
   `@newsnext/daemon/build` and `@newsnext/daemon/dev/*`; never reach into another
-  application's source/scripts/tests. The public SDK must not depend on private runtimes.
+  application's source/scripts/tests. SDK modules own their host contracts and must not import application implementations.
 - Generate entity and request IDs through `@newsnext/application/id`, preserving
   the 16-character alphanumeric contract. Widget IDs remain manifest-authored.
 - Load Sources/Feeds from runtime configuration's `sources/` and local plugins.
@@ -219,16 +218,51 @@ Read the relevant guide before changing its area:
   `.writer-lock` files while a writer is running or rewrite unsupported data.
   Current versions are storage 1, application data 14, export 10, SQLite 21
   and Native Messaging 48.
-- Each script execution gets a fresh cancellable moejs VM with 256 MiB, four
-  concurrent slots and at most 64 queued executions. Reentrant calls fail with
+- Each script execution gets a fresh cancellable moejs VM with 256 MiB and four
+  baseline concurrent slots. Each execution running longer than one second lends
+  one temporary slot until it finishes, capped at eight running VMs total. Queue
+  at most 64 executions in arrival order. Reentrant calls fail with
   overload rather than deadlock. Share immutable compiled code, invalidate changed
   imports, and isolate mutable VM state. Coalesce module loads per path, keep file
   I/O and compilation outside the shared cache lock, and pin imports per execution.
   Trusted local scripts are not an OS sandbox.
 - One uncached Feed load enters the VM once for its selected Feed. Go owns params,
-  metadata resolution, RSS parsing, output validation and summaries; JS owns request
-  rendering, ky, JMESPath, transforms and HTML-to-Markdown. Preserve undefined and
-  non-finite terminal values for Go validation; do not round-trip normalized output.
+  metadata resolution, RSS parsing, HTML parsing/extraction (including embedded
+  JSON payloads), HTML-to-Markdown, `strip_html`, output validation and summaries;
+  JS owns request rendering, ky, JMESPath, field templates and other transforms.
+  `internal/script/runtime.go` owns execution lifecycle and assembles three owners:
+  `standard_runtime.go` installs standard Web/Node APIs;
+  `processing.go` registers Nano IDs, UUIDs, hashing and HTML/text processing;
+  `application_transport.go` owns business calls, cancellation and SDK streams.
+  Their private bridges are implementation details, not author-facing APIs.
+  HTML processing uses synchronous moejs host methods. The SDK owns a shared
+  `parseHtml` chain API; HTML parsing, `strip_html` and hashing bind directly to the
+  execution-local Go host. Keep one implementation, with no JavaScript parser
+  backend, backend replacement plugin, or Cheerio fallback. SDK Source helpers
+  are built into daemon resources and used by `newsnext eval` and internal scripts;
+  they are not an independently runnable package or Cloudflare Worker SDK.
+  Backend contracts and binding helpers live inside `packages/sdk`; Go registers
+  the host before module evaluation. Keep application transport in
+  `client/transports/host.ts` and browser/RSS fetch selection in
+  `client/transports/host-fetch.ts`. Runtime executors import those SDK modules
+  directly; script import entries only define the supported authored API.
+  Browser/Insight clients retain their application-owned message transports;
+  models and schema helpers remain usable by the Web UI.
+  Run the shared HTML fixtures in moejs. Native DOM handles and budgets are
+  execution-local. Preserve undefined and non-finite terminal values for Go
+  validation; do not round-trip normalized output.
+- RSS parses XML directly in Go with the request context; do not install an unused
+  XML callback in moejs. Text decoding matches TextDecoder's default BOM handling.
+  SDK `nanoid(size, alphabet?)` uses `sixafter/nanoid` with its default secure
+  random source
+  and URL-safe characters (21 by default, 0–256 characters). Keep application entity
+  IDs on their existing 16-character alphanumeric contract. Custom alphabets contain
+  2–256 unique characters; cache at most 64 generators per execution.
+  SDK `uuid()` uses Go to generate standard UUID v4 values for website protocols
+  that require UUID semantics. SDK `hash(text, algorithm)` binds directly to Go in moejs. Do not install custom
+  Node/WebCrypto compatibility shims. Keep host console accumulation linear and
+  bounded, RSS bodies closed on transform/error paths,
+  and temporary selector state bounded and removed even when matching fails.
 - JSON extraction uses `@jmespath-community/jmespath` with its native types.
   Backticks must contain valid JSON; migrate existing Feed expressions instead
   of enabling legacy literals. Keep the expression length limit, bounded
@@ -260,7 +294,7 @@ Read the relevant guide before changing its area:
   overall, with five seconds for the native attempt. Rule updates wait until
   active browser requests receive their final response headers.
 - Native capabilities enter through daemon adapters/`SourceRuntime`; author I/O
-  uses `node:fs/promises`, hashing uses `node:crypto`. Preserve structured errors,
+  uses `node:fs/promises`, hashing uses the SDK `hash` helper. Preserve structured errors,
   cancellation, response counts, iterator cleanup and pull-based history export.
   SDK requests use canonical methods and flat fields; embedded clients do not spawn CLI.
 - Bound caches explicitly (`@newsnext/shared/memory-cache` in TS). Keep Feed request

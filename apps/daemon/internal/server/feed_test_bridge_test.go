@@ -8,6 +8,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"newsnext/server/internal/htmlprocessing"
 )
 
 // TypeScript tests use the same terminal Go processors as a completed VM execution.
@@ -55,6 +57,23 @@ func TestFeedRuntimeBridge(t *testing.T) {
 	var result any
 	var err error
 	switch request.Method {
+	case "htmlToMarkdown":
+		var baseURL *string
+		if len(request.Args) > 1 {
+			if value, ok := decode(request.Args[1]).(string); ok {
+				baseURL = &value
+			}
+		}
+		result, err = htmlprocessing.Markdown(ctx, text(request.Args[0]), baseURL)
+	case "stripHtml":
+		result, err = htmlprocessing.Strip(ctx, text(request.Args[0]))
+	case "extractHtml":
+		var options htmlprocessing.Extraction
+		if err := json.Unmarshal(raw(decode(request.Args[1])), &options); err != nil {
+			t.Fatal(err)
+		}
+		result, err = htmlprocessing.Extract(ctx, text(request.Args[0]), options)
+
 	case "normalizeOutput":
 		if value, ok := request.Args[0].(map[string]any); ok && value["metadata"] == request.Token+"undefined" {
 			delete(value, "metadata")

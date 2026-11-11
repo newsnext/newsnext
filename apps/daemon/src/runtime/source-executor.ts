@@ -1,13 +1,17 @@
 import type { FeedLoaderOutput, FeedRequestRule, FeedSecrets } from "@newsnext/sdk/models"
 import type { SourceRuntime } from "@newsnext/source-engine/types"
-import { createFetch } from "@newsnext/sdk/fetch"
+import { browserFetch, createFetch, rssFetch } from "@newsnext/sdk/fetch"
+import { callHost } from "@newsnext/sdk/internal/host"
 import { normalizeRequestRules } from "@newsnext/source-engine/feed/request-rules"
 import { toFeedDescriptor } from "@newsnext/source-engine/request"
 import { resolveSource } from "@newsnext/source-engine/source"
-import { browserFetch, call, decodeText, rssFetch } from "./host-bridge"
+
+declare const __newsnextProcessing: Pick<SourceRuntime, "decodeText" | "extractHtml" | "htmlToMarkdown">
 
 const runtime: SourceRuntime = {
-  decodeText,
+  decodeText: (data, encoding) => __newsnextProcessing.decodeText(data, encoding),
+  extractHtml: (html, options) => __newsnextProcessing.extractHtml(html, options),
+  htmlToMarkdown: (html, baseUrl) => __newsnextProcessing.htmlToMarkdown(html, baseUrl),
   async fetchRss(url, context) {
     const fetch = createFetch({ signal: context.signal, fetch: rssFetch })
     const response = await fetch(url)
@@ -70,7 +74,7 @@ export async function load(input: Parameters<typeof definition>[0] & { feedKey: 
   } finally {
     // A refreshed login remains useful even if a later request fails. Await the
     // browser acknowledgement before the execution result or error can escape.
-    if (Object.keys(updates).length) await call("source.secrets", { updates, values: [...values] })
+    if (Object.keys(updates).length) await callHost("source.secrets", { updates, values: [...values] })
   }
   const fetchedAt = Date.now()
   return { params, ...collected, fetchedAt, loadedAt: fetchedAt, fetchProtected: false }

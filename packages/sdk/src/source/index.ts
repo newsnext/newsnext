@@ -1,10 +1,13 @@
+// Source author API; execution and host adapters belong to the Go daemon.
 export type * from "./definition"
 export { FeedLoginRequiredError } from "./source-error"
-// Source author API; Feed execution and host capabilities belong to the Go daemon.
-export { fieldTransforms } from "./transforms"
 export type * from "./types"
-export * from "./utils/hash"
 export * from "./utils/jwt"
+export { nanoid } from "./utils/nanoid"
+export { uuid } from "./utils/uuid"
 export { parseRelativeDate } from "@newsnext/date-parser"
+export * from "@newsnext/sdk/source/hash"
+export { parseHtml } from "@newsnext/sdk/source/html"
 
-export { load as parseHtml } from "cheerio/slim"
+export type { HtmlDocument, HtmlNode, HtmlSelection } from "@newsnext/sdk/source/html"
+export { fieldTransforms } from "@newsnext/sdk/source/transforms"

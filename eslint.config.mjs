@@ -75,19 +75,19 @@ export default createLintConfig(
       "no-restricted-imports": ["error", {
         patterns: [{
           regex: "^@newsnext/(source-engine|internal-contracts|application|daemon|cli|desktop|web|extension)(/|$)|(?:^|/)apps/",
-          message: "The public SDK must remain independent of private application runtimes and protocols.",
+          message: "SDK modules own host contracts and must not import private application implementations.",
         }],
       }],
     },
   },
   {
-    name: "newsnext/portable-sdk-boundaries",
-    files: ["packages/sdk/src/models/**/*.ts", "packages/sdk/src/schemas/**/*.ts", "packages/sdk/src/source/transforms.ts"],
+    name: "newsnext/browser-data-boundaries",
+    files: ["packages/sdk/src/models/**/*.ts", "packages/sdk/src/schemas/**/*.ts"],
     ignores: ["**/*.test.ts"],
     rules: {
       "no-restricted-syntax": ["error", {
         selector: "ImportDeclaration[source.value=/^node:/]",
-        message: "Portable SDK models, schemas and transforms must not import Node host capabilities.",
+        message: "Browser models and schema helpers must not import Node host capabilities.",
       }],
     },
   },

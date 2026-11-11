@@ -2,18 +2,18 @@ import { parseRelativeDate, transformToUTC } from "@newsnext/date-parser"
 import { getFavicon } from "@newsnext/shared/favicon"
 import { LRUCache } from "@newsnext/shared/memory-cache"
 import { compileFeedRegex, validateFeedRegexInput } from "../schemas/source-regex"
+import { processingHost } from "./processing"
 
 const CACHE_LIMIT = 256
 const regexCache = new LRUCache<string, RegExp>({ max: CACHE_LIMIT })
 
-/** Shared conversions for declarative fields and direct, typed use in custom loaders. */
 export const fieldTransforms = {
   number_format: (value: unknown, options: { style?: "decimal" | "percent", maximumFractionDigits?: number } = {}): string | undefined => {
     if (value === undefined || value === null || value === "") return undefined
     const number = Number(value)
     return Number.isFinite(number) ? new Intl.NumberFormat("en-US", { useGrouping: false, maximumFractionDigits: 2, ...options }).format(number) : undefined
   },
-  strip_html: (value: unknown): string => stripHtml(stringify(value)),
+  strip_html: (value: unknown): string => processingHost().stripHtml(stringify(value)),
   lowercase: (value: unknown): string => stringify(value).toLowerCase(),
   seconds_to_ms: (value: unknown): number | undefined => {
     if (value === undefined || value === null || value === "") return undefined
@@ -156,27 +156,4 @@ function getRegex(patternValue: unknown, global = false): RegExp {
 
 function stringify(value: unknown): string {
   return value === undefined || value === null ? "" : String(value)
-}
-
-// Linear scan tolerates unclosed markup without a backtracking regular expression.
-function stripHtml(text: string): string {
-  const blocks = new Map([["<script", "</script>"], ["<style", "</style>"], ["<!--", "-->"], ["<", ">"]])
-  let result = ""
-  let cursor = 0
-  while (cursor < text.length) {
-    const start = text.indexOf("<", cursor)
-    if (start < 0) return result + text.slice(cursor)
-    result += text.slice(cursor, start)
-    for (const [open, close] of blocks) {
-      if (!text.startsWith(open, start)) continue
-      const end = text.indexOf(close, start + open.length)
-      if (end >= 0) {
-        cursor = end + close.length
-        break
-      }
-      blocks.delete(open)
-    }
-    if (cursor <= start) return result + text.slice(start)
-  }
-  return result
 }

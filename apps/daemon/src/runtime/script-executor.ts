@@ -1,4 +1,4 @@
-import { client } from "./host-bridge"
+import { client } from "@newsnext/sdk"
 
 export async function execute(input: { kind: string, entry?: string, script?: string, input?: unknown, context?: Record<string, unknown> }) {
   const signal = new AbortController().signal

@@ -1,14 +1,19 @@
 import type { EmbeddedJsonOptions } from "@newsnext/sdk/models"
-import { load } from "cheerio/slim"
+import type { SourceRuntime } from "../types"
 
 /** Parse one JSON document from HTML. Missing elements and invalid JSON fail explicitly. */
-export function parseEmbeddedJson(html: string, options: EmbeddedJsonOptions): unknown {
+export function parseEmbeddedJson(html: string, options: EmbeddedJsonOptions, extractHtml: SourceRuntime["extractHtml"]): unknown {
   if (!options.select.trim()) throw new Error("Embedded JSON requires a CSS selector")
-  const $ = load(html)
-  const element = $(options.select).first()
-  if (!element.length) throw new Error(`Embedded JSON element not found: ${options.select}`)
-  const text = options.attr === undefined ? element.text() : element.attr(options.attr)
-  if (!text?.trim()) throw new Error(`Embedded JSON content is empty: ${options.select}`)
+  const { items } = extractHtml(html, {
+    items: options.select,
+    limit: 1,
+    // Empty attribute names never match; still distinguish a missing element.
+    fields: options.attr === "" ? {} : { json: { rawText: true, attr: options.attr } },
+  })
+  const element = items[0]
+  if (!element) throw new Error(`Embedded JSON element not found: ${options.select}`)
+  const text = element.json
+  if (typeof text !== "string" || !text.trim()) throw new Error(`Embedded JSON content is empty: ${options.select}`)
   try {
     return JSON.parse(text) as unknown
   } catch (cause) {

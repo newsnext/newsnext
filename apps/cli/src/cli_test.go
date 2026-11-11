@@ -38,7 +38,7 @@ func TestStrictArguments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(help.Help, "__sdk") || strings.Contains(help.Help, "native-host\n") {
+	if strings.Contains(help.Help, "native-host\n") {
 		t.Fatal("internal entrypoints leaked into help")
 	}
 }

@@ -55,10 +55,10 @@ func TestNativeDeclarativeRequests(t *testing.T) {
 				}
 				return testHTTPResponse(expectedURL, 200, []byte(body)), nil
 			}}
-			if _, err := engine.Run(context.Background(), "catalog", input, directory, bridge, nil, nil); err != nil {
+			if _, err := engine.Run(context.Background(), "catalog", input, directory, bridge, nil); err != nil {
 				t.Fatal(err)
 			}
-			output, err := engine.Run(context.Background(), "load", input, directory, bridge, nil, nil)
+			output, err := engine.Run(context.Background(), "load", input, directory, bridge, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

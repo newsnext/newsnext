@@ -59,9 +59,8 @@ func commandTree(development bool) *cobra.Command {
 	install := add(root, "install-native-host [browser ...]", "Set up browser connections", "Open NewsNext first. Choose browsers or use --current-dir.\nBrowsers: "+strings.Join(browsers, ", ")+".", "newsnext install-native-host chrome firefox\nnewsnext install-native-host ego-lite", cobra.ArbitraryArgs)
 	install.Flags().String("current-dir", "", "Write a host manifest here for `family`: chromium-based or firefox-based")
 	install.Flags().Bool("registered", false, "Refresh existing NewsNext browser registrations")
-	sdk := add(root, "__sdk", "", "", "", cobra.NoArgs)
 	native := add(root, "native-host [origin ...]", "", "", "", cobra.ArbitraryArgs)
-	sdk.Hidden, native.Hidden = true, true
+	native.Hidden = true
 	for _, command := range []*cobra.Command{status, doctor, insight, list, validate} {
 		resultFlags(command, true, true, true)
 	}
@@ -70,7 +69,6 @@ func commandTree(development bool) *cobra.Command {
 	}
 	resultFlags(eval, true, false, true)
 	resultFlags(log, true, true, false)
-	resultFlags(sdk, true, false, false)
 	root.SetHelpFunc(func(command *cobra.Command, _ []string) { fmt.Fprint(command.OutOrStdout(), renderHelp(command)) })
 	// Resolve help through the same command tree and flag definitions. Cobra's
 	// default help command reports unknown topics on stdout with a successful exit.

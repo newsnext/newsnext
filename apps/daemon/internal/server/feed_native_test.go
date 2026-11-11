@@ -29,11 +29,11 @@ func TestCardReadsWithOccupiedScriptSlots(t *testing.T) {
 	ready := make(chan struct{}, 4)
 	for range 4 {
 		workers.Go(func() {
-			_, err := engine.Run(holding, "execute", Object{"kind": "eval", "script": `await __sdkCall("hold", {}, "hold", 60000)`}, t.TempDir(), script.Host{Call: func(ctx context.Context, _ string, _ json.RawMessage) (any, error) {
+			_, err := engine.Run(holding, "execute", Object{"kind": "eval", "script": `await __newsnextTransport.call("hold", {}, "hold", 60000)`}, t.TempDir(), script.Host{Call: func(ctx context.Context, _ string, _ json.RawMessage) (any, error) {
 				ready <- struct{}{}
 				<-ctx.Done()
 				return nil, ctx.Err()
-			}}, nil, nil)
+			}}, nil)
 			if holding.Err() == nil {
 				t.Errorf("Holding script stopped unexpectedly: %v", err)
 			}
@@ -153,7 +153,7 @@ loader:{type:"custom",load:async params=>({items:[{title:typeof params.count+":"
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	output, err := engine.Run(ctx, "catalog", Object{"sourceId": "example", "entry": entry}, directory, script.Host{}, nil, nil)
+	output, err := engine.Run(ctx, "catalog", Object{"sourceId": "example", "entry": entry}, directory, script.Host{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +211,7 @@ func TestNativeFeedBridgeValues(t *testing.T) {
 			if err := os.WriteFile(entry, []byte(code), 0600); err != nil {
 				t.Fatal(err)
 			}
-			output, err := engine.Run(context.Background(), "load", Object{"sourceId": "example", "entry": entry, "feedKey": "feed"}, directory, script.Host{}, nil, nil)
+			output, err := engine.Run(context.Background(), "load", Object{"sourceId": "example", "entry": entry, "feedKey": "feed"}, directory, script.Host{}, nil)
 			var load Load
 			if err == nil {
 				load, err = finalizeFeedCollection(context.Background(), output.Collected)
@@ -250,10 +250,7 @@ func TestNativeRSSProcessing(t *testing.T) {
 			}}, t.TempDir(), script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
 				fetches++
 				return testHTTPResponse("https://redirect.example/news/feed", 200, []byte(test.body)), nil
-			}}, nil, func(string) (any, error) {
-				t.Fatal("RSS used the generic XML bridge")
-				return nil, nil
-			})
+			}}, nil)
 			if fetches != 1 {
 				t.Fatalf("RSS bridge count differs: fetch=%d", fetches)
 			}
@@ -300,7 +297,7 @@ func TestRSSFetchRetries(t *testing.T) {
 			}}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			output, err := engine.Run(ctx, "load", input, t.TempDir(), host, nil, nil)
+			output, err := engine.Run(ctx, "load", input, t.TempDir(), host, nil)
 			if status == 204 {
 				if err == nil || !strings.Contains(err.Error(), "Cannot fetch RSS data") || attempts != 1 {
 					t.Fatalf("Empty response: attempts=%d, err=%v", attempts, err)
@@ -334,7 +331,7 @@ func TestRSSFetchCancellation(t *testing.T) {
 	finished := make(chan error, 1)
 	directory := t.TempDir()
 	go func() {
-		_, err := engine.Run(ctx, "load", Object{"sourceId": "rss", "feedKey": "feed", "source": Object{"title": "RSS", "color": "blue", "feeds": Object{"feed": Object{"loader": Object{"type": "rss", "url": "https://example.test/feed"}}}}}, directory, host, nil, nil)
+		_, err := engine.Run(ctx, "load", Object{"sourceId": "rss", "feedKey": "feed", "source": Object{"title": "RSS", "color": "blue", "feeds": Object{"feed": Object{"loader": Object{"type": "rss", "url": "https://example.test/feed"}}}}}, directory, host, nil)
 		finished <- err
 	}()
 	select {
@@ -366,7 +363,7 @@ func TestNativeRSSLimits(t *testing.T) {
 		"<feed>" + strings.Repeat("<item/>", 100000) + "</feed>",
 		strings.Repeat("<feed>", 257) + strings.Repeat("</feed>", 257),
 	} {
-		if _, err := parseXMLContext(context.Background(), document); err == nil {
+		if _, err := parseXML(context.Background(), document); err == nil {
 			t.Fatal("XML exceeded its parsing budget")
 		}
 	}

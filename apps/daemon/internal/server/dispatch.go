@@ -127,7 +127,7 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 		}
 		ctx, cancel := context.WithTimeout(ctx, time.Duration(duration)*time.Millisecond)
 		defer cancel()
-		output, err := s.engine.Run(ctx, "execute", Object{"kind": "eval", "script": code}, s.Config.Root, s.scriptHost(), s.scriptClient, parseXML)
+		output, err := s.engine.Run(ctx, "execute", Object{"kind": "eval", "script": code}, s.Config.Root, s.scriptHost(), s.scriptClient)
 		if err != nil {
 			return nil, scriptError(err)
 		}
@@ -244,7 +244,7 @@ func (s *Server) runAction(ctx context.Context, action localAction, input Object
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(timeout)*time.Millisecond)
 	defer cancel()
-	output, err := s.engine.Run(ctx, "execute", Object{"kind": "action", "entry": entry, "input": input}, action.Directory, s.scriptHost(), s.scriptClient, parseXML)
+	output, err := s.engine.Run(ctx, "execute", Object{"kind": "action", "entry": entry, "input": input}, action.Directory, s.scriptHost(), s.scriptClient)
 	if err != nil {
 		return nil, scriptError(err)
 	}
@@ -508,8 +508,6 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 		return s.readCard(ctx, cardID)
 	case "liveCard.readSummaries":
 		return s.cardSummaries(ctx, stringArray(input["cardIds"]))
-	case "developer.connectFetch":
-		return s.web.connectFetch(input)
 	case "browser.openLogin", "browser.readPage":
 		if err := (sourceTransport{hosts: []string{"*"}}).checkURL(text(input["url"])); err != nil {
 			return nil, err

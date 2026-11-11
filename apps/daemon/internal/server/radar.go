@@ -73,7 +73,7 @@ func (s *Server) openRadar(input Object) error {
 }
 func (s *Server) radarScript(ctx context.Context, input Object) (json.RawMessage, error) {
 	input["feeds"] = sortedFeeds(s.catalog.Feeds())
-	result, err := s.engine.Run(ctx, "radar", input, s.Config.Root, s.scriptHost(), nil, parseXML)
+	result, err := s.engine.Run(ctx, "radar", input, s.Config.Root, s.scriptHost(), nil)
 	return result.Value, scriptError(err)
 }
 func (s *Server) radarCount(input Object) (any, error) {

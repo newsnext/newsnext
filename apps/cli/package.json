@@ -23,7 +23,6 @@
     "@newsnext/build-tools": "workspace:*",
     "@newsnext/daemon": "workspace:*",
     "@newsnext/internal-contracts": "workspace:*",
-    "@newsnext/sdk": "workspace:*",
     "@types/bun": "^1.4.4",
     "eslint": "^10.14.0",
     "typescript": "6.0.3",

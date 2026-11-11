@@ -8,7 +8,7 @@ export { NewsNextError, prepareRequest } from "./client/protocol.js"
 export type * from "./client/types.js"
 export { createFetch } from "./fetch.js"
 
-/** Creates a client using the host's transport without starting a CLI process. */
+/** Creates an internal client for an application-owned transport. */
 export function createClientWithTransport(transport: SdkTransport, options: CallOptions = {}, fetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>): NewsNextClient {
   return new NewsNextClient(options, transport, fetch)
 }

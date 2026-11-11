@@ -1,22 +1,22 @@
-import type { ClientOptions } from "./client/types.js"
+import type { CallOptions } from "./client/types.js"
 import { NewsNextClient as BaseClient } from "./client/index.js"
-import { createHttpFetch } from "./client/transports/http-fetch.js"
-import { stream } from "./client/transports/process.js"
+import { browserFetch } from "./client/transports/host-fetch.js"
+import { transport } from "./client/transports/host.js"
 
 export type * from "./client/actions.js"
 export { NewsNextError } from "./client/protocol.js"
 export type * from "./client/types.js"
 export { createFetch } from "./fetch.js"
 
+/** Client for the execution-local NewsNext host. */
 export class NewsNextClient extends BaseClient {
-  constructor(options: ClientOptions = {}) {
-    const transport = (request: object, callOptions: import("./client/types.js").CallOptions) => stream(options, request, callOptions)
-    super(options, transport, createHttpFetch(transport))
+  constructor(options: CallOptions = {}) {
+    super(options, transport, browserFetch)
   }
 }
 
-export function createClient(options: ClientOptions = {}): NewsNextClient {
+export function createClient(options: CallOptions = {}): NewsNextClient {
   return new NewsNextClient(options)
 }
 
-export { createClientWithTransport } from "./runtime.js"
+export const client = createClient()

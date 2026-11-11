@@ -159,7 +159,7 @@ func TestScriptCancellationAndDependencies(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
 	defer cancel()
 	started := time.Now()
-	_, err := engine.Run(ctx, "execute", Object{"kind": "eval", "script": "while(true){}"}, t.TempDir(), script.Host{}, nil, parseXML)
+	_, err := engine.Run(ctx, "execute", Object{"kind": "eval", "script": "while(true){}"}, t.TempDir(), script.Host{}, nil)
 	if err == nil || time.Since(started) > time.Second {
 		t.Fatalf("CPU cancellation failed: %v", err)
 	}
@@ -172,7 +172,7 @@ func TestScriptCancellationAndDependencies(t *testing.T) {
 	os.WriteFile(entry, []byte(`import data from './data.json' with {type:'json'};export default()=>data`), 0600)
 	os.WriteFile(dependency, []byte(`{"value":1}`), 0600)
 	run := func() script.Result {
-		result, err := engine.Run(context.Background(), "execute", Object{"kind": "action", "entry": entry}, directory, script.Host{}, nil, parseXML)
+		result, err := engine.Run(context.Background(), "execute", Object{"kind": "action", "entry": entry}, directory, script.Host{}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -200,7 +200,7 @@ func TestRSSNativeXMLHost(t *testing.T) {
 			source := Object{"title": "RSS", "color": "orange", "feeds": Object{"feed": Object{"capabilities": Object{"network": []string{"*"}}, "loader": Object{"type": "rss", "url": "https://example.test/feed"}}}}
 			result, err := engine.Run(context.Background(), "load", Object{"sourceId": "rss", "feedKey": "feed", "source": source, "params": Object{}}, t.TempDir(), script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
 				return testHTTPResponse("https://example.test/feed", 200, test.xml), nil
-			}}, nil, parseXML)
+			}}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -381,19 +381,5 @@ func TestBrowserSelectionCancelsCapturedExecution(t *testing.T) {
 	one.peer.Close()
 	if manager.status()["selectedBrowserId"] != "two" {
 		t.Fatal("Unselected disconnect changed selection")
-	}
-}
-
-func TestNativeCryptoModule(t *testing.T) {
-	resources, _ := filepath.Abs("../../dist")
-	engine := script.New(resources)
-	defer engine.Close()
-	result, err := engine.Run(context.Background(), "execute", Object{"kind": "eval", "script": `const {createHash,createHmac,randomUUID,randomBytes,timingSafeEqual}=await import('node:crypto');return {hash:createHash('sha256').update('te').update('st').digest('hex'),hmac:createHmac('sha256','key').update('test').digest('hex'),uuid:randomUUID().length,random:randomBytes(70000).byteLength,equal:timingSafeEqual(Buffer.from('test'),Buffer.from('test'))}`}, t.TempDir(), script.Host{}, nil, parseXML)
-	if err != nil {
-		t.Fatal(err)
-	}
-	value := object(object(result.Value)["result"])
-	if value["hash"] != "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08" || value["hmac"] != "02afb56304902c656fcb737cdd03de6205bb6d401da2812efd9b2d36a08af159" || number(value["uuid"]) != 36 || number(value["random"]) != 70000 || value["equal"] != true {
-		t.Fatalf("Crypto module: %s", result.Value)
 	}
 }

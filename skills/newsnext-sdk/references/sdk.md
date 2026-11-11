@@ -1,5 +1,8 @@
 # SDK
 
+The SDK is built into NewsNext. Run scripts with `newsnext eval` or use it in
+Sources, Actions and Insights; no standalone Node or Cloudflare Worker SDK is provided.
+
 History has its own [reference](history.md); Feed requests belong to the
 [Feed workflow](source-authoring.md#test-requests).
 
