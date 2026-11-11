@@ -1,8 +1,8 @@
-import type { HotkeyChord as Hotkey } from "@tanstack/hotkeys"
+import type { HotkeyChord } from "@tanstack/hotkeys"
 
 export interface ShortcutSettings {
-  search: Hotkey | null
-  toggleNextLayer: Hotkey | null
+  search: HotkeyChord | null
+  toggleNextLayer: HotkeyChord | null
 }
 
 export type ShortcutId = keyof ShortcutSettings

@@ -2,8 +2,7 @@ import type { HotkeyChord } from "@tanstack/hotkeys"
 import { matchesKeyboardEvent, parseHotkey } from "@tanstack/hotkeys"
 
 export function createLayerShortcutHandlers(shortcut: HotkeyChord | null, toggle: () => void, isBlocked: (event: KeyboardEvent, ignoreInputs: boolean) => boolean) {
-  const parsed = shortcut ? parseHotkey(shortcut) : undefined
-  const hotkey = Array.isArray(parsed) ? parsed[0] : parsed
+  const hotkey = shortcut ? parseHotkey(shortcut) : undefined
   const ignoreInputs = hotkey ? !hotkey.ctrl && !hotkey.meta && hotkey.key !== "Escape" : true
   const consumedKeys = new Set<string>()
   return {

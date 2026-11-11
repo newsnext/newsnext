@@ -130,6 +130,10 @@ album image again as a body picture merely to make it visible in a compact row.
 ## Declarative extraction
 
 JSON strings are JMESPath expressions; HTML strings are CSS selectors.
+JSON extraction follows JMESPath Community: raw strings decode escaped
+backslashes and single quotes, while sequences such as `\n` remain literal text.
+Use single-quoted raw strings for text constants. Backtick literals must contain
+valid JSON, including double quotes around JSON strings; legacy literals are disabled.
 Objects use `select`, `attr`, traversal, `transform` and `template`
 syntax. Collection fields and entity properties use those same extraction leaves.
 Use a template only for composition or a literal, not to read a selected field.

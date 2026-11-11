@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web"
 import type { Board } from "@/lib/board"
 import type { LiveCardViewModel } from "@/types/feed"
-import { DEFAULT_SHORTCUT_SETTINGS, SHORTCUT_DEFINITIONS } from "@newsnext/application/settings/shortcuts"
+import { SHORTCUT_DEFINITIONS } from "@newsnext/application/settings/shortcuts"
 import { feedText } from "@newsnext/sdk/models"
 import { Button } from "@newsnext/ui/components/button"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@newsnext/ui/components/command"
@@ -58,10 +58,7 @@ export function SearchDialog(): JSX.Element {
   const i18n = useI18n()
   const [open, setOpen] = createSignal(false)
   const shortcuts = storeShortcutSettings
-  useHotkey(() => shortcuts().search ?? DEFAULT_SHORTCUT_SETTINGS.search, () => setOpen(prev => !prev), {
-    get enabled() {
-      return shortcuts().search !== null
-    },
+  useHotkey(() => shortcuts().search, () => setOpen(prev => !prev), {
     meta: {
       name: SHORTCUT_DEFINITIONS.search.label,
       description: SHORTCUT_DEFINITIONS.search.description,

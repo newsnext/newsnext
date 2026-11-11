@@ -1,8 +1,8 @@
 import type { FeedLoaderOutput, FeedMetadata, FeedTemplateVars, NewsItem } from "@newsnext/sdk/models"
 import type { JsonField, JsonFieldConfig, JsonLoaderOptions, LoaderFields } from "@newsnext/sdk/source"
 import type { LoaderContext } from "@newsnext/source-engine/types"
+import { compile, search } from "@jmespath-community/jmespath"
 import { LRUCache } from "@newsnext/shared/memory-cache"
-import * as jmespath from "jmespath"
 import { informationFieldEntries } from "../feed/information-fields"
 import {
   compileFeedTemplate,
@@ -23,9 +23,6 @@ const validatedExpressions = new LRUCache<string, true>({ max: 256 })
 const blockedExpressionNames = new Set(["__proto__", "constructor", "prototype"])
 // WHY: every number (including 0) is truthy in JMESPath; authors must compare numeric flags explicitly (e.g. `[?is_ad != `1`]`).
 const fieldTemplates = new WeakMap<JsonFieldConfig, ReturnType<typeof compileFeedTemplate>>()
-const jmespathCompiler = jmespath as typeof jmespath & {
-  compile: (expression: string) => unknown
-}
 
 interface JsonFieldContext {
   vars: FeedTemplateVars
@@ -68,7 +65,7 @@ function collectJsonMetadata(metadata: JsonLoaderOptions["metadata"]): JsonField
 
 function selectJson(value: unknown, expression: string): unknown {
   validateJsonExpression(expression)
-  return jmespath.search(value, expression)
+  return search(value, expression)
 }
 
 export function validateJsonExpression(expression: string): void {
@@ -77,7 +74,7 @@ export function validateJsonExpression(expression: string): void {
     throw new Error(`JMESPath expression exceeds ${MAX_EXPRESSION_LENGTH} characters`)
   }
 
-  const compiled = jmespathCompiler.compile(expression)
+  const compiled = compile(expression)
   assertSafeExpression(compiled)
   validatedExpressions.set(expression, true)
 }

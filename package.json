@@ -13,13 +13,13 @@
     ],
     "catalog": {
       "@atlaskit/pragmatic-drag-and-drop": "^4.0.0",
-      "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "3.0.0",
+      "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "3.2.1",
       "@cloudflare/vite-plugin": "^1.68.0",
-      "@solidjs/compiler": "2.0.0-rc.20",
-      "@solidjs/vite-plugin": "3.0.0-next.54",
-      "@solidjs/web": "2.0.0-rc.20",
+      "@solidjs/compiler": "2.0.0-rc.21",
+      "@solidjs/vite-plugin": "3.0.0-next.57",
+      "@solidjs/web": "2.0.0-rc.21",
       "@tailwindcss/vite": "^4.3.5",
-      "@tanstack/hotkeys": "0.21.0",
+      "@tanstack/hotkeys": "0.27.1",
       "@tanstack/query-devtools": "5.101.4",
       "@tanstack/solid-query": "6.0.0-rc.5",
       "@tanstack/solid-router": "2.0.0-rc.9",
@@ -28,11 +28,10 @@
       "@wxt-dev/browser": "^0.3.7",
       "cheerio": "^1.2.0",
       "date-fns": "^4.4.0",
-      "defu": "^6.1.7",
       "es-toolkit": "^1.53.2",
       "ky": "^2.2.0",
       "motion": "^14.12.0",
-      "solid-js": "2.0.0-rc.20",
+      "solid-js": "2.0.0-rc.21",
       "tailwind-variants": "^4.0.2",
       "tailwindcss": "^4.3.5",
       "vite": "^8.3.7",
@@ -73,17 +72,12 @@
   },
   "devDependencies": {
     "@antfu/eslint-config": "^10.0.0",
-    "@eslint/js": "^10.0.1",
     "@solidjs/compiler": "catalog:",
     "@solidjs/vite-plugin": "catalog:",
     "@solidjs/web": "catalog:",
     "@types/bun": "^1.4.4",
-    "bumpp": "^12.3.0",
     "eslint": "^10.14.0",
-    "globals": "^17.14.0",
     "happy-dom": "21.0.4",
-    "lint-staged": "^17.6.0",
-    "simple-git-hooks": "^2.14.0",
     "solid-js": "catalog:",
     "taze": "^21.3.0",
     "turbo": "2.11.10",
@@ -92,6 +86,6 @@
   },
   "overrides": {
     "@solidjs/meta": "1.0.0-next.2",
-    "@solidjs/signals": "2.0.0-rc.20"
+    "@solidjs/signals": "2.0.0-rc.21"
   }
 }

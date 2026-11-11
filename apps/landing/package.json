@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "bun run --bun vite dev",
     "build": "vite build",
+    "verify:build": "node scripts/verify-build.mjs",
     "preview": "vite preview",
     "deploy": "bun run build && wrangler deploy",
     "cf-typegen": "wrangler types",

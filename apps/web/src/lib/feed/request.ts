@@ -1,5 +1,5 @@
 import type { FeedLoadResponse } from "@newsnext/sdk/models"
-import { createId } from "@/lib/id"
+import { createId } from "@newsnext/application/id"
 import { actions } from "../actions"
 
 export type { FeedLoadResponse, FeedLoadResult } from "@newsnext/sdk/models"

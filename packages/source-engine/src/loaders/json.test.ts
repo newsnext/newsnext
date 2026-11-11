@@ -1,7 +1,31 @@
 import { describe, expect, it } from "vitest"
-import { resolveJsonMetadata } from "./json"
+import { resolveJsonMetadata, validateJsonExpression } from "./json"
 
 describe("resolveJsonMetadata", () => {
+  it("decodes escaped backslashes in a JMESPath raw string", () => {
+    const json = {}
+    expect(resolveJsonMetadata(json, { description: String.raw`'\\'` }, {
+      vars: {},
+      json,
+      index: 0,
+      params: {},
+      requestUrl: "https://example.com/",
+    })?.description).toBe("\\")
+  })
+
+  it("accepts standard raw strings and JSON string literals", () => {
+    const json = {}
+    for (const description of ["'Existing label'", "`\"Existing label\"`"]) {
+      expect(resolveJsonMetadata(json, { description }, {
+        vars: {},
+        json,
+        index: 0,
+        params: {},
+        requestUrl: "https://example.com/",
+      })?.description).toBe("Existing label")
+    }
+  })
+
   it("selects display metadata from the complete response", () => {
     const json = {
       result: {
@@ -38,5 +62,29 @@ describe("resolveJsonMetadata", () => {
         },
       },
     })
+  })
+})
+
+describe("validateJsonExpression", () => {
+  it("rejects legacy unquoted backtick strings", () => {
+    expect(() => validateJsonExpression("`Existing label`")).toThrow()
+  })
+
+  it.each([
+    "__proto__",
+    "\"constructor\"",
+    "items[].prototype",
+    "map(&constructor, items)",
+    "{value: items[0].__proto__}",
+  ])("rejects protected property access in %s", (expression) => {
+    expect(() => validateJsonExpression(expression)).toThrow(/JMESPath property .* is not allowed/)
+  })
+
+  it("allows protected names as literal data", () => {
+    expect(() => validateJsonExpression("'constructor'")).not.toThrow()
+  })
+
+  it("rejects oversized expressions before parsing", () => {
+    expect(() => validateJsonExpression("a".repeat(2_001))).toThrow("JMESPath expression exceeds 2000 characters")
   })
 })

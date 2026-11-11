@@ -1,4 +1,4 @@
-import type { Hotkey } from "@tanstack/hotkeys"
+import type { HotkeyChord } from "@tanstack/hotkeys"
 import { describe, expect, it, vi } from "vitest"
 import { createLayerShortcutHandlers } from "./layer-shortcut"
 
@@ -113,7 +113,7 @@ describe("createLayerShortcutHandlers", () => {
     { shortcut: "Control+N", key: "n", init: { ctrlKey: true }, ignoreInputs: false },
     { shortcut: "Meta+N", key: "n", init: { metaKey: true }, ignoreInputs: false },
     { shortcut: "Escape", key: "Escape", init: {}, ignoreInputs: false },
-  ] satisfies { shortcut: Hotkey, key: string, init: Partial<KeyboardEvent>, ignoreInputs: boolean }[])(
+  ] satisfies { shortcut: HotkeyChord, key: string, init: Partial<KeyboardEvent>, ignoreInputs: boolean }[])(
     "preserves TanStack input filtering for $shortcut",
     ({ shortcut, key, init, ignoreInputs }) => {
       const isBlocked = vi.fn(() => false)

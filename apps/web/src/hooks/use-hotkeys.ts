@@ -4,11 +4,9 @@ import { getHotkeyManager } from "@tanstack/hotkeys"
 import { createEffect } from "solid-js"
 
 export function useHotkey(hotkey: Accessor<HotkeyChord | null>, callback: HotkeyCallback, options: HotkeyChordOptions = {}) {
-  createEffect(() => ({ hotkey: hotkey(), ...options }), ({ hotkey, ...settings }) => {
-    if (!hotkey || settings.target === null)
-      return
-    const handle = getHotkeyManager().register(hotkey, callback, settings)
-    return () => handle.unregister()
+  useHotkeys(() => {
+    const chord = hotkey()
+    return chord ? [{ hotkey: chord, callback, options }] : []
   })
 }
 export function useHotkeys(hotkeys: Accessor<Array<{

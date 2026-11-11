@@ -19,7 +19,7 @@
     "@newsnext/primitives": "workspace:*",
     "@newsnext/shared": "workspace:*",
     "@solidjs/web": "catalog:",
-    "@tanstack/virtual-core": "3.19.9",
+    "@tanstack/virtual-core": "3.19.11",
     "entities": "^7.0.1",
     "marked": "^18.2.0",
     "motion": "catalog:",

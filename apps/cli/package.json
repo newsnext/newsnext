@@ -20,15 +20,12 @@
     "typecheck": "bun scripts/generate.ts --check && go vet ./... && bun check"
   },
   "devDependencies": {
-    "@antfu/eslint-config": "^10.0.0",
     "@newsnext/build-tools": "workspace:*",
     "@newsnext/daemon": "workspace:*",
     "@newsnext/internal-contracts": "workspace:*",
     "@newsnext/sdk": "workspace:*",
     "@types/bun": "^1.4.4",
     "eslint": "^10.14.0",
-    "lint-staged": "^17.6.0",
-    "simple-git-hooks": "^2.14.0",
     "typescript": "6.0.3",
     "vitest": "^5.1.0"
   }

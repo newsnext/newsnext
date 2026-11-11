@@ -21,6 +21,8 @@ Run development commands from this checkout.
   native GUI launches also require an explicit request.
 - Keep one canonical implementation and contract per feature, with validation,
   cancellation and data-integrity protections.
+- Shared ESLint defaults and semantic-name rule registration belong to
+  `scripts/eslint-base.mjs`; area configurations own their import boundaries.
 - Use descriptive names: kebab-case for TypeScript files/directories, snake_case
   and platform suffixes for Go. Keep framework-generated names and use `index`
   for directory entrypoints. Numbered placeholder bindings are forbidden by ESLint.
@@ -57,6 +59,7 @@ Read the relevant guide before changing its area:
 | `bun run package:desktop:dev` | Signed development App/installer with static Web resources |
 | `bun run verify:desktop` | Packaged runtime/lifecycle checks with isolated data, without GUI |
 | `bun run --cwd packages/sdk verify:package` | Packed SDK declarations, Node APIs and browser entries outside the workspace |
+| `bun run --cwd apps/landing verify:build` | Built landing routes under workerd with Node; run the landing root build first |
 | `bun run desktop:prepare` | Generate native/Web bindings |
 | `bun run generate` | Explicitly regenerate contracts, schemas and native/Web bindings |
 | `bun run --cwd apps/desktop widgetkit:test` | Test native WidgetKit projection and snapshot storage |
@@ -99,6 +102,11 @@ Read the relevant guide before changing its area:
   metadata rather than the checkout's Git HEAD/dirty state.
   The landing site's Cloudflare build is not cached by Turbo; validate its worker
   toolchain when changing the Bun version.
+- TODO(tanstack): The [GHSA-qx66-fv34-fjm8](https://github.com/TanStack/router/security/advisories/GHSA-qx66-fv34-fjm8)
+  fix is deferred until a compatible Solid 2 RC includes [upstream #8573](https://github.com/TanStack/router/pull/8573);
+  track [the RC release PR (#8915)](https://github.com/TanStack/router/pull/8915).
+  Upgrade Router/Start and their cores together, without independent core
+  overrides. Verify transport regressions and built Worker routes when upgrading.
 - `dev` starts Vite with `with` while Turbo prepares desktop artifacts in parallel.
   The desktop task depends on both `artifacts` and `dev:ready`; its initial resource
   preparation consumes those completed artifacts without invoking Turbo again.
@@ -158,6 +166,8 @@ Read the relevant guide before changing its area:
 - Cross-application imports use public package exports, including
   `@newsnext/daemon/build` and `@newsnext/daemon/dev/*`; never reach into another
   application's source/scripts/tests. The public SDK must not depend on private runtimes.
+- Generate entity and request IDs through `@newsnext/application/id`, preserving
+  the 16-character alphanumeric contract. Widget IDs remain manifest-authored.
 - Load Sources/Feeds from runtime configuration's `sources/` and local plugins.
   Preserve Source/Feed IDs and `historyScopeId`; browser selection is application-wide.
 - Discover Sources at startup and resolve definitions on demand, with one shared
@@ -219,6 +229,10 @@ Read the relevant guide before changing its area:
   metadata resolution, RSS parsing, output validation and summaries; JS owns request
   rendering, ky, JMESPath, transforms and HTML-to-Markdown. Preserve undefined and
   non-finite terminal values for Go validation; do not round-trip normalized output.
+- JSON extraction uses `@jmespath-community/jmespath` with its native types.
+  Backticks must contain valid JSON; migrate existing Feed expressions instead
+  of enabling legacy literals. Keep the expression length limit, bounded
+  validation cache and protected-property checks when updating the implementation.
 - Web draft query keys use submitted parameters. LiveCard reads carry the saved
   request and resolved automatic metadata. Match pushes against the saved inputs
   and use the returned metadata for saved cards and search. Source authoring,
@@ -313,7 +327,7 @@ Read the relevant guide before changing its area:
 
 - Core reactivity/stores come from `solid-js`, DOM/types from `@solidjs/web`;
   JSX uses `preserve` and `jsxImportSource: "@solidjs/web"`. Keep core, DOM, compiler
-  and signals aligned at `2.0.0-rc.20`; upgrade together with compatible TanStack
+  and signals aligned at `2.0.0-rc.21`; upgrade together with compatible TanStack
   prereleases and preserve the asynchronous-mount regression. Use one renderer.
 - Components initialize once. Read reactive inputs in JSX/memos/effect computation,
   pass accessors/getters, and use keyed `For` for persistent identities. Mutate
@@ -412,8 +426,8 @@ Read the relevant guide before changing its area:
 ### Desktop distribution
 
 - Development uses the exact Bun version in root `package.json`,
-  Go 1.27.3+, pinned daemon moejs, mygo Go
-  `v0.7.5-0.20261104112557-7d8b4144ac85`, and mygo npm tooling/runtime `0.7.4`.
+  Go 1.27.3+, daemon moejs `v0.1.0`, mygo Go
+  `v0.8.3`, and mygo npm tooling/runtime `0.8.3`.
   Installed Apps need no Bun. Ship Go server/CLI in `Resources/bin` and Web/script
   resources in `Resources/app/daemon`; strip Go binaries before signing.
 - Prepare resources privately. Development atomically publishes changed files and

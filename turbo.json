@@ -4,6 +4,8 @@
     "scripts/check-runtime.ts",
     "tsconfig.json",
     "eslint.config.mjs",
+    "scripts/eslint-base.mjs",
+    "scripts/eslint-semantic-names.mjs",
     "LICENSE"
   ],
   "globalPassThroughEnv": [

@@ -1,15 +1,9 @@
-import antfu from "@antfu/eslint-config"
-import semanticNames from "./scripts/eslint-semantic-names.mjs"
+import { createLintConfig } from "./scripts/eslint-base.mjs"
 
-export default antfu(
+export default createLintConfig(
   {
     react: false,
     jsx: true,
-    lessOpinionated: true,
-    markdown: false,
-    stylistic: {
-      quotes: "double",
-    },
     ignores: [
       "**/.build-*/**",
       "**/.wrangler/**",
@@ -27,12 +21,6 @@ export default antfu(
       "packages/sdk/src/schemas/compiled/*.gen.ts",
       "public/**",
     ],
-    rules: {
-      "antfu/curly": "error",
-      "curly": "off",
-      "style/brace-style": ["error", "1tbs"],
-      "unused-imports/no-unused-vars": "warn",
-    },
   },
   {
     name: "newsnext/command-line-scripts",
@@ -103,6 +91,4 @@ export default antfu(
       }],
     },
   },
-
-  semanticNames,
 )

@@ -28,7 +28,7 @@ import { NewsItemAnnotation } from "@/components/live-card/news-item-annotation"
 import { NewsItemPreviewDialog } from "@/components/live-card/news-item-preview"
 import { RankingHistory } from "@/components/live-card/ranking-history"
 import { useFeedParams } from "@/hooks/use-feed-params"
-import { useHotkeys } from "@/hooks/use-hotkeys"
+import { useHotkey, useHotkeys } from "@/hooks/use-hotkeys"
 import { useI18n } from "@/hooks/use-i18n"
 import { displayQuery } from "@/lib/display-query"
 import { getSemanticImageScale } from "@/lib/feed/normalize-semantic-image"
@@ -120,13 +120,22 @@ describe("solid presentation contracts", () => {
     expect(index()).toBe(0)
     expect(previous.disabled).toBe(true)
   })
-  it("waits for a scoped shortcut target instead of registering it on document", async () => {
+  it.each(["single", "multiple"])("waits for a target and unregisters disabled %s shortcuts", async (kind) => {
     const register = vi.spyOn(getHotkeyManager(), "register")
     const [target, setTarget] = createSignal<HTMLElement | null>(null)
+    const [hotkey, setHotkey] = createSignal<"F8" | null>("F8")
     const root = mount(() => {
-      useHotkeys(() => [{ hotkey: "F8", callback: () => {} }], { get target() {
+      const options = { get target() {
         return target()
-      } })
+      } }
+      if (kind === "single") {
+        useHotkey(hotkey, () => {}, options)
+      } else {
+        useHotkeys(() => {
+          const chord = hotkey()
+          return chord ? [{ hotkey: chord, callback: () => {} }] : []
+        }, options)
+      }
       return <div />
     })
     await settle()
@@ -135,6 +144,11 @@ describe("solid presentation contracts", () => {
     await settle()
     expect(register).toHaveBeenCalledOnce()
     expect(register.mock.calls[0]![2]?.target).toBe(root.firstElementChild)
+    const unregister = vi.spyOn(register.mock.results[0]!.value, "unregister")
+    setHotkey(null)
+    await settle()
+    expect(unregister).toHaveBeenCalledOnce()
+    unregister.mockRestore()
     register.mockRestore()
   })
   it("reveals ranking history when its asynchronous result arrives after the preview opens", async () => {

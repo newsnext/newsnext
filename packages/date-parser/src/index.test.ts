@@ -1,15 +1,17 @@
-import process from "node:process"
 import { add, sub } from "date-fns"
-import MockDate from "mockdate"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   isValidTimeZone,
   parseRelativeDate,
   transformToUTC,
 } from "./index"
 
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.useRealTimers()
+})
+
 describe("parseRelativeDate", () => {
-  Object.assign(process.env, { TZ: "UTC" })
   const second = 1000
   const minute = 60 * second
   const hour = 60 * minute
@@ -20,8 +22,10 @@ describe("parseRelativeDate", () => {
 
   const weekday = (d: number) => +new Date(date.getFullYear(), date.getMonth(), date.getDate() + d - (date.getDay() > d ? date.getDay() : date.getDay() + 7))
 
-  // 固定时间
-  MockDate.set(date)
+  beforeEach(() => {
+    vi.stubEnv("TZ", "UTC")
+    vi.setSystemTime(date)
+  })
 
   it("s秒钟前", () => {
     expect(+new Date(parseRelativeDate("10秒前"))).toBe(+date - 10 * second)
@@ -194,21 +198,15 @@ describe("parseRelativeDate", () => {
 })
 
 describe("parse relative dates as UTC in different system timezones", () => {
-  const originalTimezone = process.env.TZ
   const fixedNow = "2025-08-31T12:00:00.000Z"
-
-  afterAll(() => {
-    process.env.TZ = originalTimezone
-    MockDate.reset()
-  })
 
   it.each([
     "UTC",
     "Asia/Shanghai",
     "America/New_York",
   ])("returns the same UTC results in %s", (systemTimezone) => {
-    process.env.TZ = systemTimezone
-    MockDate.set(fixedNow)
+    vi.stubEnv("TZ", systemTimezone)
+    vi.setSystemTime(fixedNow)
 
     expect(parseRelativeDate("Today 08:00").toISOString()).toBe("2025-08-31T08:00:00.000Z")
     expect(parseRelativeDate("Tomorrow 20:00").toISOString()).toBe("2025-09-01T20:00:00.000Z")
@@ -313,19 +311,19 @@ describe("transform Beijing time to UTC in different timezone", () => {
   const a = "2024/10/3 12:26:16"
   const b = 1727929576000
   it("in UTC", () => {
-    Object.assign(process.env, { TZ: "UTC" })
+    vi.stubEnv("TZ", "UTC")
     const date = transformToUTC(a)
     expect(date).toBe(b)
   })
 
   it("in Beijing", () => {
-    Object.assign(process.env, { TZ: "Asia/Shanghai" })
+    vi.stubEnv("TZ", "Asia/Shanghai")
     const date = transformToUTC(a)
     expect(date).toBe(b)
   })
 
   it("in New York", () => {
-    Object.assign(process.env, { TZ: "America/New_York" })
+    vi.stubEnv("TZ", "America/New_York")
     const date = transformToUTC(a)
     expect(date).toBe(b)
   })
