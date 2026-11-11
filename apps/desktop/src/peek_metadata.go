@@ -3,12 +3,12 @@ package main
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"image/png"
 	"strings"
 	"time"
 
+	"github.com/MoeForge/moego/base64"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )

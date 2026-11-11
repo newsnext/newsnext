@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/MoeForge/moego/ojson"
 )
 
 type Dataset struct {
@@ -268,16 +270,18 @@ func (d *Database) compare(ctx context.Context, datasetID string, before, after 
 		if object(old["observation"])["kind"] == "ranking" && object(current["observation"])["kind"] == "ranking" && number(was["position"]) != number(entry["position"]) {
 			moved = append(moved, Object{"identity": entry["identity"], "beforePosition": was["position"], "afterPosition": entry["position"]})
 		}
+		previousFields := storedValueFields(was["value"].(json.RawMessage))
+		currentFields := storedValueFields(entry["value"].(json.RawMessage))
 		keys := map[string]bool{}
-		for key := range object(was["value"]) {
+		for key := range previousFields {
 			keys[key] = true
 		}
-		for key := range object(entry["value"]) {
+		for key := range currentFields {
 			keys[key] = true
 		}
 		changed := []string{}
 		for key := range keys {
-			if storedValueFields(was["value"])[key] != storedValueFields(entry["value"])[key] {
+			if previousFields[key] != currentFields[key] {
 				changed = append(changed, key)
 			}
 		}
@@ -295,25 +299,26 @@ func (d *Database) compare(ctx context.Context, datasetID string, before, after 
 	result["diff"] = Object{"added": added, "missing": removed, "moved": moved, "updated": updated, "beforeObservedAt": before, "afterObservedAt": after}
 	return result, nil
 }
-func rawFields(value json.RawMessage) ([][2]json.RawMessage, error) {
-	decoder := json.NewDecoder(strings.NewReader(string(value)))
-	if _, err := decoder.Token(); err != nil {
-		return nil, err
+
+type rawField struct {
+	name  string
+	value json.RawMessage
+}
+
+func rawFields(value json.RawMessage) ([]rawField, error) {
+	if !json.Valid(value) {
+		return nil, fmt.Errorf("Invalid JSON object")
 	}
-	result := [][2]json.RawMessage{}
-	for decoder.More() {
-		token, err := decoder.Token()
-		if err != nil {
-			return nil, err
-		}
-		var field json.RawMessage
-		if err := decoder.Decode(&field); err != nil {
-			return nil, err
-		}
-		result = append(result, [2]json.RawMessage{raw(token), field})
+	parsed := ojson.ParseBytes(value)
+	if !parsed.IsObject() {
+		return nil, fmt.Errorf("Expected JSON object")
 	}
-	_, err := decoder.Token()
-	return result, err
+	result := []rawField{}
+	parsed.ForEach(func(key, field ojson.Result) bool {
+		result = append(result, rawField{name: key.Str, value: json.RawMessage(field.Raw)})
+		return true
+	})
+	return result, nil
 }
 func contentValue(value json.RawMessage) (json.RawMessage, []string, error) {
 	fields, err := rawFields(value)
@@ -323,18 +328,15 @@ func contentValue(value json.RawMessage) (json.RawMessage, []string, error) {
 	parts := []string{}
 	info := []string{}
 	for _, field := range fields {
-		var key string
-		json.Unmarshal(field[0], &key)
+		key := field.name
 		if key == "url" || key == "stats" {
 			continue
 		}
-		parts = append(parts, string(field[0])+":"+string(field[1]))
+		parts = append(parts, string(raw(key))+":"+string(field.value))
 		if key == "info" {
-			entries, _ := rawFields(field[1])
+			entries, _ := rawFields(field.value)
 			for _, entry := range entries {
-				var key string
-				json.Unmarshal(entry[0], &key)
-				info = append(info, key)
+				info = append(info, entry.name)
 			}
 		}
 	}
@@ -391,25 +393,18 @@ func foldText(value any) string {
 	return ""
 }
 
-func storedValueFields(value any) map[string]string {
-	serialized, ok := value.(json.RawMessage)
-	if !ok {
-		serialized = raw(value)
-	}
-	fields, _ := rawFields(serialized)
+func storedValueFields(value json.RawMessage) map[string]string {
+	fields, _ := rawFields(value)
 	result := map[string]string{}
 	for _, field := range fields {
-		var key string
-		json.Unmarshal(field[0], &key)
+		key := field.name
 		var value any
-		json.Unmarshal(field[1], &value)
+		json.Unmarshal(field.value, &value)
 		if key == "info" && len(object(value)) > 0 {
-			entries, _ := rawFields(field[1])
+			entries, _ := rawFields(field.value)
 			ordered := []any{}
 			for _, entry := range entries {
-				var name string
-				json.Unmarshal(entry[0], &name)
-				ordered = append(ordered, []any{name, object(value)[name]})
+				ordered = append(ordered, []any{entry.name, object(value)[entry.name]})
 			}
 			result[key] = canonical(ordered)
 		} else {
