@@ -1,15 +1,14 @@
-import type { Color } from "@newsnext/shared/theme"
 import { Button } from "@newsnext/ui/components/button"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@newsnext/ui/components/command"
 import { ContentDialogContent, Dialog, DialogDescription, DialogTitle } from "@newsnext/ui/components/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@newsnext/ui/components/dropdown-menu"
 import { DynamicIsland } from "@newsnext/ui/components/dynamic-island"
 import { PillGroup, PillGroupIndicator } from "@newsnext/ui/components/pill-group"
-import { ThemeSelector } from "@newsnext/ui/components/theme-selector"
 import { motionValue } from "motion"
 import { createSignal, For, onSettled, untrack, useContext } from "solid-js"
 import { BoardNavItem } from "@/components/header/board-nav-item"
 import { DateTime } from "@/components/header/date-time"
+import { IslandNotification } from "@/components/header/island-notification"
 import { TitleIslandProgress } from "@/components/header/title-island/progress"
 import { PhCircleDashed, PhFileArrowUp, PhGear, PhMagnifyingGlass, PhPlusCircle } from "@/components/icons/ph"
 import { useI18n } from "@/hooks/use-i18n"
@@ -103,8 +102,7 @@ function ClockPill(props: { state?: PreviewState }) {
 export function TitleIslandSample(props: { expanded?: boolean, header?: boolean, scrolled?: boolean }) {
   const theme = useContext(PreviewThemeContext)
   const scrolled = untrack(() => props.scrolled ?? false)
-  const [color, setColor] = createSignal<Color>(() => theme.color)
-  const [expanded, setExpanded] = createSignal(false)
+  const [isNextLayer, setIsNextLayer] = createSignal(false)
   const [atTop, setAtTop] = createSignal(!scrolled)
   const opacity = motionValue(scrolled ? 1 : 0)
   const progress = motionValue(scrolled ? 0.65 : 0)
@@ -113,14 +111,14 @@ export function TitleIslandSample(props: { expanded?: boolean, header?: boolean,
     progress.destroy()
   })
   return (
-    <div class={[props.header ? "h-11 w-37.5 shrink-0" : "relative h-40", color()]}>
-      <DynamicIsland expanded={props.expanded ?? expanded()} onChange={small => setExpanded(!small)} blockOutsideInteraction={false} wrapperClassName="absolute" top={props.header ? 26 : 20} smallWidth={150} smallHeight={40} largeWidth={270} largeHeight={110} initialAnimation={false}>
+    <div class={[props.header ? "h-11 w-37.5 shrink-0" : "relative h-40", theme.color]}>
+      <DynamicIsland expanded={props.expanded ?? false} onChange={small => !small && setIsNextLayer(previous => !previous)} blockOutsideInteraction={false} wrapperClassName="absolute" top={props.header ? 26 : 20} smallWidth={150} smallHeight={40} largeWidth={340} largeHeight={80} initialAnimation={false}>
         {small => small
           ? (
               <TitleIslandProgress
                 isAtTop={atTop()}
-                isNextLayer={false}
-                themeColor={color()}
+                isNextLayer={isNextLayer()}
+                themeColor={theme.color}
                 opacity={opacity}
                 scrollYProgress={progress}
                 handleScrollToTop={(event) => {
@@ -131,7 +129,7 @@ export function TitleIslandSample(props: { expanded?: boolean, header?: boolean,
                 }}
               />
             )
-          : <div class="size-full p-3"><ThemeSelector value={color()} onValueChange={setColor} /></div>}
+          : <IslandNotification notification={{ title: "Connection unavailable", description: "Check the connection and try again.", tone: "error" }} />}
       </DynamicIsland>
     </div>
   )

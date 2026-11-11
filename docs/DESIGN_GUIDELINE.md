@@ -676,9 +676,12 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
 
 ## Dynamic Islands
 
+- Clicking the collapsed Title Island at the top switches Now / Next Layer through
+  Board navigation. The scrolled state keeps its scroll-to-top action. Board theme
+  color is edited in the Board dialog.
 - Expanded Title Island states use `TitleIslandFeature` for content, size,
   dismissal, blocking and priority. The shell owns progress and shape transitions.
-  Priority is direct manipulation, then notifications, then user panels.
+  Direct manipulation takes priority over notifications.
 - Compact centered controls expand in place with one shared glass material:
   light 82% semantic background + 4% theme wash, dark 78% + 5%; 32px backdrop blur,
   short vertical highlight and inset top light (65% white light / 24% dark).
@@ -700,7 +703,7 @@ and [Insight Guideline](INSIGHT_GUIDELINE.md) for Widget host contracts.
   disable.
 - Header notifications expand automatically without blocking or taking focus,
   using alert semantics. Outside click/scroll or 8s timeout dismisses them,
-  restoring the prior Board panel or collapsing; no separate toast/dismiss button.
+  collapsing afterward; no separate toast/dismiss button.
 - Scroll progress: completed outline tinted active theme + restrained matching
   outer glow on unclipped shell (beyond edge), tied to path visibility — never
   whole-island illumination at rest.

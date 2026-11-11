@@ -1,7 +1,6 @@
 import type { JSX } from "@solidjs/web"
 
 export const TITLE_ISLAND_FEATURE_PRIORITY = {
-  panel: 100,
   notification: 200,
   interaction: 300,
 } as const
@@ -9,7 +8,6 @@ export interface TitleIslandFeature {
   blockOutsideInteraction?: boolean
   content: JSX.Element
   height: number
-  id: string
   onDismiss?: () => void
   priority: number
   width: number

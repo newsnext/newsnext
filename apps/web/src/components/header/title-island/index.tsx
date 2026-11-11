@@ -1,11 +1,12 @@
 import type { HeaderNotification } from "../notification"
 import type { TitleIslandFeature } from "./feature"
 import { DynamicIsland } from "@newsnext/ui/components/dynamic-island"
+import { useNavigate } from "@tanstack/solid-router"
 import { createMemo, createSignal } from "solid-js"
 import { currentBoard as storeCurrentBoard } from "@/store/board"
 import { useHeaderProgress } from "../use-header-progress"
 import { resolveTitleIslandFeature } from "./feature"
-import { useNotificationFeature, useThemeFeature } from "./features"
+import { useNotificationFeature } from "./notification-feature"
 import { TitleIslandProgress, TitleIslandProgressGlow } from "./progress"
 
 export interface TitleIslandProps {
@@ -17,14 +18,13 @@ export interface TitleIslandProps {
 export function TitleIsland(props: TitleIslandProps) {
   const progress = useHeaderProgress()
   const themeColor = createMemo(() => storeCurrentBoard()?.color ?? "red")
-  const themeFeature = useThemeFeature()
+  const navigate = useNavigate()
   const notificationFeature = useNotificationFeature(() => props.notification, props.onDismissNotification)
   const activeFeature = createMemo(() => resolveTitleIslandFeature([
-    themeFeature.feature,
     notificationFeature(),
     ...props.additionalFeatures ?? [],
   ]))
-  const [panelFeature] = createSignal<TitleIslandFeature | null>(previous => activeFeature() ?? previous ?? null)
+  const [retainedFeature] = createSignal<TitleIslandFeature | null>(previous => activeFeature() ?? previous ?? null)
   return (
     <>
       <div class="h-11 shrink-0" style={{ width: `${props.width ?? 150}px` }} />
@@ -43,7 +43,15 @@ export function TitleIsland(props: TitleIslandProps) {
           if (isSmall) {
             activeFeature()?.onDismiss?.()
           } else {
-            themeFeature.open()
+            const board = storeCurrentBoard()
+            if (board) {
+              void navigate({
+                to: "/board/$boardId",
+                params: { boardId: board.id },
+                search: { layer: progress.isNextLayer ? "now" : "next" },
+                replace: true,
+              }).catch(console.error)
+            }
           }
         }}
         outerDecoration={isSmall => isSmall
@@ -52,7 +60,7 @@ export function TitleIsland(props: TitleIslandProps) {
       >
         {isSmall => isSmall
           ? <TitleIslandProgress {...progress} themeColor={themeColor()} />
-          : panelFeature()?.content}
+          : retainedFeature()?.content}
       </DynamicIsland>
     </>
   )

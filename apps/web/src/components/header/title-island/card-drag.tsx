@@ -181,7 +181,6 @@ export function useCardDragFeature(onNotify: (notification: HeaderNotification) 
             const count = storeBoards().filter(board => board.id !== currentDrag.boardId).length
             return Math.min(viewport().height - 58, getCardDragMenuHeight(count))
           },
-          id: "card-drag",
           priority: TITLE_ISLAND_FEATURE_PRIORITY.interaction,
           get width() {
             return Math.min(CARD_DRAG_MENU_WIDTH, viewport().width - 32)
