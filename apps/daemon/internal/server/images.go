@@ -93,7 +93,7 @@ func (s *Server) browserImage(ctx context.Context, address, feedID string) (imag
 	defer stop()
 	if feedID != "" {
 		// Feed identity supplies optional DNR rules, never image authorization.
-		if _, err := s.catalog.ResolveFeed(ctx, feedID); err != nil {
+		if _, err := s.resolveFeed(ctx, feedID); err != nil {
 			return imageResult{}, err
 		}
 	}

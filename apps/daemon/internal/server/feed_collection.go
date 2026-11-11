@@ -3,7 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+	"errors"
 )
 
 func finalizeFeedCollection(ctx context.Context, collected Object) (Load, error) {
@@ -29,7 +29,7 @@ func finalizeFeedCollection(ctx context.Context, collected Object) (Load, error)
 		return Load{}, err
 	}
 	if len(encoded) > 16<<20 {
-		return Load{}, fmt.Errorf("JavaScript result exceeds 16 MiB")
+		return Load{}, errors.New("Feed result exceeds 16 MiB")
 	}
 	return load, ctx.Err()
 }

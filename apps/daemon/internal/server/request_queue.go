@@ -193,6 +193,9 @@ func (t requestTransport) RoundTrip(request *http.Request) (*http.Response, erro
 	if err != nil {
 		return nil, err
 	}
+	if timing, ok := request.Context().Value(requestTimingKey{}).(func(string)); ok {
+		timing("request")
+	}
 	response, err := t.base.RoundTrip(request)
 	if err != nil || response.Body == nil || response.Body == http.NoBody {
 		release()

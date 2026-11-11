@@ -127,7 +127,7 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 		}
 		ctx, cancel := context.WithTimeout(ctx, time.Duration(duration)*time.Millisecond)
 		defer cancel()
-		output, err := s.engine.Run(ctx, "execute", Object{"kind": "eval", "script": code}, s.Config.Root, s.scriptHost(), s.scriptClient)
+		output, err := s.engine.Run(ctx, "execute", Object{"kind": "eval", "script": code}, s.Config.Root, s.scriptHost(), s.httpClient)
 		if err != nil {
 			return nil, scriptError(err)
 		}
@@ -244,7 +244,7 @@ func (s *Server) runAction(ctx context.Context, action localAction, input Object
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(timeout)*time.Millisecond)
 	defer cancel()
-	output, err := s.engine.Run(ctx, "execute", Object{"kind": "action", "entry": entry, "input": input}, action.Directory, s.scriptHost(), s.scriptClient)
+	output, err := s.engine.Run(ctx, "execute", Object{"kind": "action", "entry": entry, "input": input}, action.Directory, s.scriptHost(), s.httpClient)
 	if err != nil {
 		return nil, scriptError(err)
 	}
@@ -450,7 +450,7 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 		}
 		return sortedFeeds(s.catalog.Feeds()), nil
 	case "feed.get":
-		feed, err := s.catalog.ResolveFeed(ctx, text(input["feedId"]))
+		feed, err := s.resolveFeed(ctx, text(input["feedId"]))
 		if err != nil {
 			return nil, err
 		}
@@ -534,18 +534,18 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 		return nil, fail("ACTION_NOT_AVAILABLE", "Action is unavailable")
 	}
 	if name == "liveCard.create" {
-		if _, err := s.catalog.ResolveFeed(ctx, text(input["feedId"])); err != nil {
+		if _, err := s.resolveFeed(ctx, text(input["feedId"])); err != nil {
 			return nil, err
 		}
 	} else if name == "board.create" {
 		for _, value := range array(input["liveCards"]) {
-			if _, err := s.catalog.ResolveFeed(ctx, text(object(value)["feedId"])); err != nil {
+			if _, err := s.resolveFeed(ctx, text(object(value)["feedId"])); err != nil {
 				return nil, err
 			}
 		}
 	}
 	return s.workspace.Mutate(func(state *State) (any, error) {
-		result, err := mutateData(&state.Data, name, input, s.catalog.Feeds())
+		result, err := mutateData(&state.Data, name, input, s.feedDefinitions())
 		if err != nil {
 			return nil, err
 		}

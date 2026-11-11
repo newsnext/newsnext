@@ -167,7 +167,13 @@ Read the relevant guide before changing its area:
   application's source/scripts/tests. SDK modules own their host contracts and must not import application implementations.
 - Generate entity and request IDs through `@newsnext/application/id`, preserving
   the 16-character alphanumeric contract. Widget IDs remain manifest-authored.
-- Load Sources/Feeds from runtime configuration's `sources/` and local plugins.
+- Load authored Sources/Feeds from runtime configuration's `sources/` and local plugins.
+  The reserved `rss:feed` is built into the daemon for subscriptions and OPML;
+  omit it from ordinary discovery catalogs and never load a configured `rss` Source.
+  Its static descriptor, HTTP retries, RSS parsing and output processing run directly
+  in Go, outside Source discovery, dependency tracking and the JS VM. RSS uses
+  native HTTP and the shared hostname scheduler, without a browser dependency or
+  Source network allowlist; browser selection never affects RSS caches or requests.
   Preserve Source/Feed IDs and `historyScopeId`; browser selection is application-wide.
 - Discover Sources at startup and resolve definitions on demand, with one shared
   initialization per Source. Snapshot/summary reads must never enter a VM; omitted
@@ -230,7 +236,7 @@ Read the relevant guide before changing its area:
   imports, and isolate mutable VM state. Coalesce module loads per path, keep file
   I/O and compilation outside the shared cache lock, and pin imports per execution.
   Trusted local scripts are not an OS sandbox.
-- One uncached Feed load enters the VM once for its selected Feed. Go owns params,
+- One uncached authored Feed load enters the VM once for its selected Feed. Go owns params,
   metadata resolution, RSS parsing, HTML parsing/extraction (including embedded
   JSON payloads), HTML-to-Markdown, `strip_html`, output validation and summaries;
   JS owns request rendering, ky, JMESPath, field templates and other transforms.
@@ -275,8 +281,9 @@ Read the relevant guide before changing its area:
   request and resolved automatic metadata. Match pushes against the saved inputs
   and use the returned metadata for saved cards and search. Source authoring,
   Radar previews and form feedback use the portable TypeScript helpers.
-- SDK/Source fetch uses `@newsnext/sdk/fetch`. ky owns retries/timeouts; Go owns
-  one shared hostname scheduler: one active request and one start per rolling
+- SDK/Source fetch uses `@newsnext/sdk/fetch`. ky owns authored Source/SDK
+  retries/timeouts; built-in RSS owns its Go request policy. Go owns one shared
+  hostname scheduler: one active request and one start per rolling
   500 ms by default. Retries rejoin it; cancellation and selected-browser leases
   span native/browser transports. Keep images in their own queue below; reuse
   the scheduler implementation and do not duplicate ky execution.

@@ -15,7 +15,7 @@ type cardSummarySnapshot struct {
 
 func (s *Server) cardSummaries(ctx context.Context, ids []string) (any, error) {
 	data := s.workspace.Read().Data
-	feeds := s.catalog.Feeds()
+	feeds := s.feedDefinitions()
 	result := []any{}
 	appendSummary := func(id string, snapshot *cardSummarySnapshot) error {
 		card, ok := data.LiveCards[id]

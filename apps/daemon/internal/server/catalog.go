@@ -271,7 +271,7 @@ func (c *catalog) scanSources(ctx context.Context, root string) []sourceEntry {
 				}
 			}
 		}
-		if path == "" || !identifier.MatchString(name) {
+		if path == "" || name == "rss" || !identifier.MatchString(name) {
 			continue
 		}
 		extension := filepath.Ext(path)

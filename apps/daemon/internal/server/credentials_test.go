@@ -190,7 +190,7 @@ export default {title:'Private',color:'blue',feeds:{feed:{
 			lease := app.browsers.Capture()
 			done := make(chan error, 1)
 			go func() {
-				_, err := app.executeFeed(ctx, source, "feed", Object{}, lease, nil)
+				_, err := app.executeSourceFeed(ctx, source, "feed", Object{}, lease, nil)
 				done <- err
 			}()
 			for {

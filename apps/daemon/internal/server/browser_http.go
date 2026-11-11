@@ -457,7 +457,7 @@ func (b *browsers) fetch(request *http.Request, lease *BrowserLease, queue *requ
 	ctx, cancel := context.WithCancel(request.Context())
 	request = request.WithContext(ctx)
 	stop := context.AfterFunc(lease.Context, cancel)
-	timing, _ := ctx.Value(browserTimingKey{}).(func(string))
+	timing, _ := ctx.Value(requestTimingKey{}).(func(string))
 	if timing != nil {
 		timing("queue")
 	}

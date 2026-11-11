@@ -25,9 +25,9 @@ func TestRadarWithoutFeeds(t *testing.T) {
 	if err != nil || len(array(suggestions)) != 0 {
 		t.Fatalf("Empty discovery: %v, %v", suggestions, err)
 	}
-	_, err = app.radar(context.Background(), Object{"subscription": Object{"feedUrl": "https://example.test/feed"}})
-	if err == nil || errorValue(err).Code != "FEED_NOT_FOUND" {
-		t.Fatalf("Missing subscription Feed was not reported: %v", err)
+	suggestions, err = app.radar(context.Background(), Object{"subscription": Object{"feedUrl": "https://example.test/feed"}})
+	if err != nil || len(array(suggestions)) != 1 {
+		t.Fatalf("Built-in RSS subscription failed without Sources: %v", err)
 	}
 }
 

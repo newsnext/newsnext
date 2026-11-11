@@ -97,16 +97,10 @@ func (s *Server) radar(ctx context.Context, input Object) (any, error) {
 		if message := text(subscription["message"]); message != "" {
 			return nil, invalid(message)
 		}
-		feed, err := s.catalog.ResolveFeed(ctx, "rss:feed")
-		if err != nil {
-			return nil, err
-		}
-		if feed == nil {
-			return nil, fail("FEED_NOT_FOUND", "RSS Feed is unavailable")
-		}
+		feed := builtinRSSFeed()
 		address := text(subscription["feedUrl"])
 		normalized, _, _ := strings.Cut(address, "#")
-		return []any{Object{"id": "rss:" + normalized, "ruleId": "rss-subscription", "kind": "rss", "feedId": "rss:feed", "feed": feed, "patch": Object{"params": Object{"url": normalized}, "metadata": Object{"url": address}}}}, nil
+		return []any{Object{"id": "rss:" + normalized, "ruleId": "rss-subscription", "kind": "rss", "feedId": rssFeedID, "feed": feed, "patch": Object{"params": Object{"url": normalized}, "metadata": Object{"url": address}}}}, nil
 	}
 	if s.catalog.SourceCount() == 0 {
 		return []any{}, nil
@@ -138,13 +132,6 @@ func (s *Server) radar(ctx context.Context, input Object) (any, error) {
 func (s *Server) importOPML(ctx context.Context, body string) (any, error) {
 	if len(body) > 16<<20 {
 		return nil, invalid("OPML exceeds size limit")
-	}
-	feed, err := s.catalog.ResolveFeed(ctx, "rss:feed")
-	if err != nil {
-		return nil, err
-	}
-	if feed == nil {
-		return nil, fail("FEED_NOT_FOUND", "RSS Feed is unavailable")
 	}
 	decoder := xml.NewDecoder(strings.NewReader(body))
 	title := "Imported Feeds"
@@ -208,17 +195,18 @@ func (s *Server) importOPML(ctx context.Context, body string) (any, error) {
 		return nil, invalid("OPML contains no RSS subscriptions")
 	}
 	return s.workspace.Mutate(func(state *State) (any, error) {
-		created, err := mutateData(&state.Data, "board.create", Object{"name": title, "color": "orange"}, s.catalog.Feeds())
+		definitions := s.feedDefinitions()
+		created, err := mutateData(&state.Data, "board.create", Object{"name": title, "color": "orange"}, definitions)
 		if err != nil {
 			return nil, err
 		}
 		boardID := text(object(created)["boardId"])
 		for _, feed := range feeds {
-			patch := Object{"params": Object{"url": feed.url}}
-			if feed.title != "" {
-
+			input := Object{"boardId": boardID, "feedId": rssFeedID, "patch": Object{"params": Object{"url": feed.url}}}
+			if title := strings.TrimSpace(feed.title); title != "" {
+				input["initialMetadata"] = Object{"title": []string{title}}
 			}
-			if _, err := mutateData(&state.Data, "liveCard.create", Object{"boardId": boardID, "feedId": "rss:feed", "initialMetadata": Object{"title": []string{feed.title}}, "patch": patch}, s.catalog.Feeds()); err != nil {
+			if _, err := mutateData(&state.Data, "liveCard.create", input, definitions); err != nil {
 				return nil, err
 			}
 		}

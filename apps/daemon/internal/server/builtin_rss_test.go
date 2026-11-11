@@ -1,0 +1,235 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+func TestBuiltinRSSIsAvailableWithoutConfigurationAndHiddenFromCatalogs(t *testing.T) {
+	cat := testCatalog(t)
+	ctx := context.Background()
+	cat.engine = nil
+	app := &Server{catalog: cat, workspace: &Workspace{}}
+	if err := cat.Refresh(ctx); err != nil {
+		t.Fatal(err)
+	}
+	feed, err := app.resolveFeed(ctx, "rss:feed")
+	if err != nil || feed == nil {
+		t.Fatalf("built-in RSS did not resolve: %v", err)
+	}
+	if text(object(feed["source"])["title"]) != "RSS" || number(feed["version"]) != 1 {
+		t.Fatalf("unexpected RSS descriptor: %s", raw(feed))
+	}
+	if cat.SourceCount() != 0 || len(cat.Feeds()) != 0 {
+		t.Fatal("built-in RSS appeared as an authored Source or Feed")
+	}
+	for _, name := range []string{"source.list", "feed.list"} {
+		result, err := app.action(ctx, ActionDescriptor{Name: name}, Object{})
+		if err != nil || len(array(result)) != 0 {
+			t.Fatalf("RSS appeared in %s: %s, %v", name, raw(result), err)
+		}
+	}
+	settings, err := app.settingsCatalog(ctx)
+	if err != nil || len(settings.([]Object)) != 0 {
+		t.Fatalf("RSS appeared in settings: %s, %v", raw(settings), err)
+	}
+	if _, err := app.action(ctx, ActionDescriptor{Name: "source.get"}, Object{"sourceId": "rss"}); err == nil {
+		t.Fatal("built-in RSS must not resolve as a Source")
+	}
+	if cat.Source("rss") != nil {
+		t.Fatal("RSS entered Source discovery")
+	}
+	suggestions, err := app.radar(ctx, Object{"subscription": Object{"feedUrl": "https://example.test/feed"}})
+	if err != nil || len(array(suggestions)) != 1 || text(object(array(suggestions)[0])["feedId"]) != "rss:feed" {
+		t.Fatalf("RSS subscription without configured Sources failed: %s, %v", raw(suggestions), err)
+	}
+	workspace, err := openWorkspace(cat.config.Root, false, func(Event) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.workspace = workspace
+	if _, err := app.importOPML(ctx, `<opml version="2.0"><body><outline title="Example" xmlUrl="https://example.test/feed"/><outline xmlUrl="https://example.test/untitled"/></body></opml>`); err != nil {
+		t.Fatalf("OPML import without configured Sources failed: %v", err)
+	}
+	state := workspace.Read()
+	if len(state.Data.LiveCards) != 2 {
+		t.Fatal("OPML import did not create both RSS cards")
+	}
+	for _, card := range state.Data.LiveCards {
+		address := text(object(card.Patch["params"])["url"])
+		if card.FeedID != rssFeedID || (address != "https://example.test/feed" && address != "https://example.test/untitled") {
+			t.Fatalf("OPML import lost the RSS identity or URL: %s", raw(card))
+		}
+		if address == "https://example.test/untitled" && card.InitialMetadata != nil {
+			t.Fatal("Untitled OPML feeds must not store empty title overrides")
+		}
+	}
+
+}
+
+func TestBuiltinRSSCannotBeOverriddenByConfigurationOrPlugins(t *testing.T) {
+	cat := testCatalog(t)
+	plugin := filepath.Join(cat.config.Plugins, "example")
+	if err := os.MkdirAll(filepath.Join(plugin, "sources"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for path, body := range map[string]string{
+		filepath.Join(plugin, "plugin.json"):          `{"name":"Example"}`,
+		filepath.Join(plugin, "sources/rss.mjs"):      `throw new Error("RSS plugin must not execute")`,
+		filepath.Join(cat.config.Sources, "rss.json"): `{"invalid":true}`,
+	} {
+		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := cat.Refresh(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	source, err := cat.Resolve(context.Background(), "rss")
+	if err != nil || source != nil || cat.SourceCount() != 0 {
+		t.Fatalf("configuration replaced built-in RSS: %v", err)
+	}
+	if len(cat.Plugins()[0].Sources) != 0 {
+		t.Fatal("reserved RSS appeared in plugin Sources")
+	}
+}
+
+// No browser runtime, script engine or Source catalog is available.
+func builtinRSSTestServer(t *testing.T) *Server {
+	t.Helper()
+	service := transferServer(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	database, err := openDatabase(filepath.Join(t.TempDir(), "history.db"), false, true)
+	if err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+	service.ctx, service.database, service.catalog = ctx, database, &catalog{}
+	service.httpClient = &http.Client{Transport: requestTransport{queue: newRequestQueue(ctx, defaultRequestPolicy), base: http.DefaultTransport}}
+	t.Cleanup(func() { cancel(); service.loads.wait(); database.Close() })
+	return service
+}
+
+func TestBuiltinRSSLoadsAndCachesWithoutBrowserOrScriptEngine(t *testing.T) {
+	service := builtinRSSTestServer(t)
+	workspace := service.workspace
+	var requests atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/feed" {
+			http.Redirect(w, r, "/news/feed", http.StatusFound)
+			return
+		}
+		requests.Add(1)
+		fmt.Fprintf(w, `<rss><channel><title>Example</title><link>http://%s/</link><item><title>Post</title><link>http://%s/post</link><description><![CDATA[<p><a href="/details">Details</a></p>]]></description></item></channel></rss>`, r.Host, r.Host)
+	}))
+	defer upstream.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	params := Object{"url": upstream.URL + "/feed"}
+	first, err := service.loadFeed(ctx, rssFeedID, params, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first.Result.Items) != 1 || text(first.Result.Feed["id"]) != rssFeedID || len(array(first.Result.Metadata["title"])) == 0 {
+		t.Fatalf("RSS result missing Feed identity, items or metadata: %s", raw(first))
+	}
+	item := Object{}
+	if err := json.Unmarshal(first.Result.Items[0], &item); err != nil {
+		t.Fatal(err)
+	}
+	if markdown := text(object(item["content"])["markdown"]); !strings.Contains(markdown, "[Details]("+upstream.URL+"/details)") {
+		t.Fatalf("RSS HTML did not pass through Go Markdown conversion: %s", raw(item))
+	}
+	second, err := service.loadFeed(ctx, rssFeedID, params, "", &BrowserLease{ID: "unrelated", Revision: "changed"})
+	if err != nil || !second.FetchProtected || requests.Load() != 1 {
+		t.Fatalf("RSS cache reuse failed: %v, requests=%d", err, requests.Load())
+	}
+	created, err := service.action(ctx, ActionDescriptor{Name: "liveCard.create", Kind: "mutation"}, Object{"boardId": workspace.Read().Data.BoardOrder[0], "feedId": rssFeedID, "patch": Object{"params": params}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cardID := text(object(created)["cardId"])
+	before, err := service.readCard(ctx, cardID)
+	if err != nil || object(before["definition"])["id"] != rssFeedID {
+		t.Fatalf("RSS snapshot read tried lazy Source resolution: %v, %s", err, raw(before))
+	}
+	if _, err := service.loadCard(ctx, cardID, true); err != nil {
+		t.Fatalf("RSS card load failed without a Source or VM: %v", err)
+	}
+	after, err := service.readCard(ctx, cardID)
+	if err != nil || after["snapshot"] == nil || requests.Load() != 1 {
+		t.Fatalf("RSS snapshot persistence or cache reuse failed: %v, %s", err, raw(after))
+	}
+	summaries, err := service.cardSummaries(ctx, []string{cardID})
+	if err != nil || len(array(summaries)) != 1 || object(array(summaries)[0])["definitionAvailable"] != true {
+		t.Fatalf("RSS summary requires a Source or VM: %v, %s", err, raw(summaries))
+	}
+	result, err := service.developerRun(ctx, Object{"feedId": rssFeedID, "params": params, "debug": true})
+	if err != nil {
+		t.Fatalf("RSS developer execution requires a browser or VM: %v", err)
+	}
+	fetches := object(result)["fetches"].([]Object)
+	if len(fetches) != 1 || object(fetches[0])["transport"] != "native" || object(fetches[0])["complete"] != true || object(fetches[0])["browserId"] != nil {
+		t.Fatalf("RSS diagnostics must describe native HTTP: %s", raw(fetches))
+	}
+	beforeRequests := requests.Load()
+	if _, err := service.loadFeed(ctx, rssFeedID, Object{}, "", nil); err == nil || requests.Load() != beforeRequests {
+		t.Fatal("RSS silently substituted a default URL")
+	}
+}
+
+func TestBuiltinRSSRetriesAndCancelsInGo(t *testing.T) {
+	service := builtinRSSTestServer(t)
+	var requests atomic.Int32
+	started := make(chan struct{}, 1)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/cancel" {
+			started <- struct{}{}
+			<-r.Context().Done()
+			return
+		}
+		if requests.Add(1) == 1 {
+			w.Header().Set("Retry-After", "0")
+			w.WriteHeader(503)
+			return
+		}
+		fmt.Fprintf(w, `{"version":"https://jsonfeed.org/version/1.1","title":"Example","items":[{"title":"Post","url":"http://%s/post","content_text":"Text"}]}`, r.Host)
+	}))
+	defer upstream.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if _, err := service.executeBuiltinRSS(ctx, Object{"url": upstream.URL + "/feed"}, nil); err != nil || requests.Load() != 2 {
+		t.Fatalf("RSS retry failed: %v, requests=%d", err, requests.Load())
+	}
+	canceled, stop := context.WithCancel(ctx)
+	defer stop()
+	done := make(chan error, 1)
+	go func() {
+		_, err := service.executeBuiltinRSS(canceled, Object{"url": upstream.URL + "/cancel"}, nil)
+		done <- err
+	}()
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal("RSS request did not start")
+	}
+	stop()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("RSS ignored cancellation: %v", err)
+		}
+	case <-ctx.Done():
+		t.Fatal("RSS cancellation blocked")
+	}
+}

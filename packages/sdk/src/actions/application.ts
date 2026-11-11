@@ -146,7 +146,7 @@ const boardCreateAction = defineActionContract({
 const boardImportOpmlAction = defineActionContract({
   name: "board.importOpml",
   kind: "mutation",
-  description: "Import OPML XML into a new Board with RSS LiveCards. The daemon parses and validates the document, deduplicates feed URLs and creates the Board atomically. Requires the configured rss:feed Feed. Returns the created Board.",
+  description: "Import OPML XML into a new Board with RSS LiveCards. The daemon parses and validates the document, deduplicates feed URLs and creates the Board atomically. Uses the built-in rss:feed Feed. Returns the created Board.",
   params: Type.Object({ xml: Type.String({ minLength: 1 }) }, { additionalProperties: false }),
   result: BoardCreatedResult,
 })

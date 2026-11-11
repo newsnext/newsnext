@@ -14,27 +14,27 @@ import (
 
 type loadController struct{ cancel context.CancelFunc }
 type sharedLoad struct {
-	Load Load
-	Used bool
+	Load        Load `json:"load"`
+	BrowserUsed bool `json:"browserUsed,omitempty"`
 }
 
 func (s *Server) loadFeed(ctx context.Context, feedID string, requested Object, requestID string, lease *BrowserLease) (Load, error) {
-	sourceID, key, ok := strings.Cut(feedID, ":")
-	if !ok {
-		return Load{}, invalid("Invalid Feed ID")
-	}
-	source, err := s.catalog.Resolve(ctx, sourceID)
+	execution, err := s.resolveFeedExecution(ctx, feedID)
 	if err != nil {
 		return Load{}, err
 	}
-	var feed Object
-	if source != nil {
-		feed = source.Feeds[feedID]
-	}
-	if source == nil || feed == nil {
+	if execution == nil {
 		return Load{}, fail("FEED_NOT_FOUND", "Feed is unavailable")
 	}
-	if lease == nil {
+	return s.loadResolvedFeed(ctx, execution, requested, requestID, lease)
+}
+
+func (s *Server) loadResolvedFeed(ctx context.Context, execution *feedExecution, requested Object, requestID string, lease *BrowserLease) (Load, error) {
+	feed := execution.feed
+	feedID := text(feed["id"])
+	if execution.source == nil {
+		lease = nil
+	} else if lease == nil {
 		lease = s.browsers.Capture()
 	}
 	params, err := normalizeFeedParams(ctx, feed, requested)
@@ -44,26 +44,29 @@ func (s *Server) loadFeed(ctx context.Context, feedID string, requested Object, 
 	s.loadMu.Lock()
 	generation := s.generation
 	s.loadMu.Unlock()
-	cacheKey := fingerprint("feed-result", []any{feedID, feed["version"], source.Revision, params, lease.ID, lease.Revision, generation})
+	cacheIdentity := []any{feedID, feed["version"], execution.revision, params}
+	if lease != nil {
+		cacheIdentity = append(cacheIdentity, lease.ID, lease.Revision)
+	}
+	cacheKey := fingerprint("feed-result", append(cacheIdentity, generation))
 	cache, err := s.database.GetCache(ctx, "app-feed", []string{cacheKey}, false)
 	if err != nil {
 		return Load{}, err
 	}
 	if entry, ok := cache[cacheKey]; ok {
-		var cached struct {
-			Response    Load `json:"response"`
-			BrowserUsed bool `json:"browserUsed"`
-		}
-		if json.Unmarshal(entry.Value, &cached) == nil && now()-cached.Response.FetchedAt < 70000 {
-			lease.Used.Store(cached.BrowserUsed)
+		var cached sharedLoad
+		if json.Unmarshal(entry.Value, &cached) == nil && now()-cached.Load.FetchedAt < 70000 && (!cached.BrowserUsed || lease != nil) {
+			if lease != nil {
+				lease.Used.Store(cached.BrowserUsed)
+			}
 			if cached.BrowserUsed {
 				if err := s.browsers.Assert(lease); err != nil {
 					return Load{}, err
 				}
 			}
-			cached.Response.FetchProtected = true
-			cached.Response.LoadedAt = now()
-			return cached.Response, nil
+			cached.Load.FetchProtected = true
+			cached.Load.LoadedAt = now()
+			return cached.Load, nil
 		}
 	}
 	if requestID != "" {
@@ -85,34 +88,38 @@ func (s *Server) loadFeed(ctx context.Context, feedID string, requested Object, 
 	shared, err := s.loads.do(ctx, s.ctx, cacheKey, func(ctx context.Context) (sharedLoad, error) {
 		ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 		defer cancel()
-		load, err := s.executeFeed(ctx, source, key, params, lease, nil)
+		load, err := s.executeFeed(ctx, execution, params, lease, nil)
 		if err != nil {
 			return sharedLoad{}, err
 		}
-		if lease.Used.Load() {
+		used := lease != nil && lease.Used.Load()
+		if used {
 			if err := s.browsers.Assert(lease); err != nil {
 				return sharedLoad{}, err
 			}
 		}
+		shared := sharedLoad{Load: load, BrowserUsed: used}
 		if !s.Config.Readonly {
-			if err := s.database.PutCache(ctx, "app-feed", map[string]json.RawMessage{cacheKey: raw(Object{"response": load, "browserUsed": lease.Used.Load()})}, 30*86400000); err != nil {
+			if err := s.database.PutCache(ctx, "app-feed", map[string]json.RawMessage{cacheKey: raw(shared)}, 30*86400000); err != nil {
 				return sharedLoad{}, err
 			}
 		}
-		return sharedLoad{load, lease.Used.Load()}, nil
+		return shared, nil
 	})
 	if err != nil {
 		return Load{}, err
 	}
-	lease.Used.Store(shared.Used)
-	if shared.Used {
+	if lease != nil {
+		lease.Used.Store(shared.BrowserUsed)
+	}
+	if shared.BrowserUsed {
 		if err := s.browsers.Assert(lease); err != nil {
 			return Load{}, err
 		}
 	}
 	return shared.Load, nil
 }
-func (s *Server) executeFeed(ctx context.Context, source *Source, key string, params Object, lease *BrowserLease, traces *fetchDiagnostics) (result Load, resultErr error) {
+func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key string, params Object, lease *BrowserLease, traces *fetchDiagnostics) (result Load, resultErr error) {
 	if source == nil {
 		return Load{}, fail("FEED_NOT_FOUND", "Feed is unavailable")
 	}
@@ -152,7 +159,7 @@ func (s *Server) executeFeed(ctx context.Context, source *Source, key string, pa
 			return Load{}, &Error{Code: "FEED_LOGIN_REQUIRED", Message: "Sign in to the source website", LoginURL: text(definition["origin"])}
 		}
 	}
-	network := sourceTransport{hosts: stringArray(object(feed["capabilities"])["network"]), base: s.scriptClient.Transport}
+	network := sourceTransport{hosts: stringArray(object(feed["capabilities"])["network"]), base: s.httpClient.Transport}
 	host := s.scriptHost()
 	host.Call = func(ctx context.Context, method string, input json.RawMessage) (any, error) {
 		if method != "source.secrets" {
@@ -287,7 +294,7 @@ func (s *Server) readCard(ctx context.Context, cardID string) (Object, error) {
 	if !ok {
 		return nil, fail("LIVE_CARD_FAILED", "LiveCard is unavailable")
 	}
-	definition, pending := s.catalog.ReadFeed(card.FeedID)
+	definition, pending := s.readFeed(card.FeedID)
 	checkedAt := now()
 	// A compatible saved snapshot remains displayable after its cache TTL.
 	entries, err := s.database.GetCache(ctx, "app-card", []string{cardID}, true)
@@ -314,26 +321,26 @@ func (s *Server) loadCard(ctx context.Context, cardID string, retain bool) (Obje
 	if !ok {
 		return nil, fail("LIVE_CARD_FAILED", "LiveCard is unavailable")
 	}
-	sourceID, _, _ := strings.Cut(card.FeedID, ":")
-	source, err := s.catalog.Resolve(ctx, sourceID)
+	execution, err := s.resolveFeedExecution(ctx, card.FeedID)
 	if err != nil {
 		return nil, err
 	}
-	if source == nil || source.Feeds[card.FeedID] == nil {
+	if execution == nil {
 		return s.readCard(ctx, cardID)
 	}
-	revision := source.Revision
-	lease := s.browsers.Capture()
-	load, err := s.loadFeed(ctx, card.FeedID, object(card.Patch["params"]), "", lease)
+	var lease *BrowserLease
+	if execution.source != nil {
+		lease = s.browsers.Capture()
+	}
+	load, err := s.loadResolvedFeed(ctx, execution, object(card.Patch["params"]), "", lease)
 	if err != nil {
 		return nil, err
 	}
 	current, ok := s.workspace.Read().Data.LiveCards[cardID]
-	source = s.catalog.Source(sourceID)
-	if !ok || current.HistoryScopeID != card.HistoryScopeID || current.FeedID != card.FeedID || current.CreatedAt != card.CreatedAt || canonical(object(current.Patch["params"])) != canonical(object(card.Patch["params"])) || source == nil || source.Revision != revision {
+	if !ok || current.HistoryScopeID != card.HistoryScopeID || current.FeedID != card.FeedID || current.CreatedAt != card.CreatedAt || canonical(object(current.Patch["params"])) != canonical(object(card.Patch["params"])) || !execution.current(s.catalog) {
 		return nil, fail("ABORTED", "The LiveCard or Feed changed while loading")
 	}
-	if lease.Used.Load() {
+	if lease != nil && lease.Used.Load() {
 		if err := s.browsers.Assert(lease); err != nil {
 			return nil, err
 		}
@@ -342,7 +349,7 @@ func (s *Server) loadCard(ctx context.Context, cardID string, retain bool) (Obje
 		if err := s.database.PutCache(ctx, "app-card", map[string]json.RawMessage{cardID: raw(load)}, 30*86400000); err != nil {
 			return nil, err
 		}
-		if lease.Used.Load() {
+		if lease != nil && lease.Used.Load() {
 			if err := s.browsers.Assert(lease); err != nil {
 				return nil, err
 			}
@@ -353,11 +360,14 @@ func (s *Server) loadCard(ctx context.Context, cardID string, retain bool) (Obje
 			}
 		}
 	}
-	state, err := cardReadState(ctx, current, clone(source.Feeds[card.FeedID]), false, &load, now())
+	state, err := cardReadState(ctx, current, clone(execution.feed), false, &load, now())
 	if err != nil {
 		return nil, err
 	}
-	if err := s.browsers.PublishCurrent(lease, Event{Name: "liveCard.changed", Payload: Object{"cardId": cardID, "state": state}}); err != nil {
+	event := Event{Name: "liveCard.changed", Payload: Object{"cardId": cardID, "state": state}}
+	if lease == nil {
+		s.events.publish(event)
+	} else if err := s.browsers.PublishCurrent(lease, event); err != nil {
 		return nil, err
 	}
 	return state, nil
@@ -367,10 +377,9 @@ func (s *Server) developerRun(ctx context.Context, input Object) (any, error) {
 	defer cancel()
 	started := time.Now()
 	feedID := text(input["feedId"])
-	sourceID, key, ok := strings.Cut(feedID, ":")
-	var source *Source
-	if inline := text(input["sourceId"]); inline != "" {
-		sourceID, key = inline, feedID
+	var execution *feedExecution
+	if sourceID := text(input["sourceId"]); sourceID != "" {
+		key := feedID
 		definition := raw(input["source"])
 		output, err := s.engine.Run(ctx, "catalog", Object{"sourceId": sourceID, "source": definition}, s.Config.Root, s.scriptHost(), nil)
 		if err != nil {
@@ -384,25 +393,23 @@ func (s *Server) developerRun(ctx context.Context, input Object) (any, error) {
 		if !boolean(input["useSourceSecrets"]) {
 			secretID = "developer:" + sourceID
 		}
-		source = &Source{ID: sourceID, SecretID: secretID, Definition: definition, Feeds: map[string]Object{}, Dependencies: map[string]string{}}
+		source := &Source{ID: sourceID, SecretID: secretID, Definition: definition, Feeds: map[string]Object{}, Dependencies: map[string]string{}}
 		for _, feed := range feeds {
 			source.Feeds[text(feed["id"])] = feed
 		}
 		feedID = sourceID + ":" + key
+		execution = &feedExecution{feed: source.Feeds[feedID], source: source, key: key}
 	} else {
-		if !ok {
-			return nil, invalid("Invalid Feed ID")
-		}
 		var err error
-		source, err = s.catalog.Resolve(ctx, sourceID)
+		execution, err = s.resolveFeedExecution(ctx, feedID)
 		if err != nil {
 			return nil, err
 		}
 	}
-	if source == nil {
-		return nil, fail("SOURCE_NOT_FOUND", "Source is unavailable")
+	if execution == nil || execution.feed == nil {
+		return nil, fail("FEED_NOT_FOUND", "Feed is unavailable")
 	}
-	params, err := normalizeFeedParams(ctx, source.Feeds[feedID], object(input["params"]))
+	params, err := normalizeFeedParams(ctx, execution.feed, object(input["params"]))
 	if err != nil {
 		return nil, err
 	}
@@ -410,7 +417,11 @@ func (s *Server) developerRun(ctx context.Context, input Object) (any, error) {
 	if boolean(input["debug"]) {
 		traces = &fetchDiagnostics{}
 	}
-	load, err := s.executeFeed(ctx, source, key, params, s.browsers.Capture(), traces)
+	var lease *BrowserLease
+	if execution.source != nil {
+		lease = s.browsers.Capture()
+	}
+	load, err := s.executeFeed(ctx, execution, params, lease, traces)
 	if err != nil {
 		failure := *errorValue(err)
 		if traces != nil {
@@ -418,6 +429,7 @@ func (s *Server) developerRun(ctx context.Context, input Object) (any, error) {
 		}
 		return nil, &failure
 	}
+	sourceID, _, _ := strings.Cut(feedID, ":")
 	result := Object{"data": load.Result.Items, "execution": Object{"durationMs": time.Since(started).Milliseconds(), "loadedAt": load.LoadedAt, "params": load.Params, "sourceId": sourceID, "feedId": feedID, "feedVersion": load.Result.Feed["version"]}}
 	if load.Result.Metadata != nil {
 		result["metadata"] = load.Result.Metadata

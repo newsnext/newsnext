@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-type browserTimingKey struct{}
+type requestTimingKey struct{}
 
 type fetchDiagnostics struct {
 	mu      sync.Mutex
@@ -69,14 +69,24 @@ func (s *Server) tracedBrowserFetch(request *http.Request, lease *BrowserLease, 
 	if lease == nil {
 		lease = s.browsers.Capture()
 	}
+	return traceFetch(request, "browser", lease.ID, d, func(request *http.Request) (*http.Response, error) { return s.browsers.Fetch(request, lease) })
+}
+
+func traceFetch(request *http.Request, transport, browserID string, d *fetchDiagnostics, fetch func(*http.Request) (*http.Response, error)) (*http.Response, error) {
+	if d == nil {
+		return fetch(request)
+	}
 	started := time.Now()
-	trace := Object{"browserId": lease.ID, "stage": "connection", "transport": "browser", "request": Object{"method": request.Method, "url": diagnosticURL(request.URL.String())}, "bytes": 0, "complete": false}
+	trace := Object{"stage": "connection", "transport": transport, "request": Object{"method": request.Method, "url": diagnosticURL(request.URL.String())}, "bytes": 0, "complete": false}
+	if transport == "browser" {
+		trace["browserId"] = browserID
+	}
 	d.mu.Lock()
 	if len(d.entries) < 100 {
 		d.entries = append(d.entries, trace)
 	}
 	d.mu.Unlock()
-	request = request.WithContext(context.WithValue(request.Context(), browserTimingKey{}, func(stage string) {
+	request = request.WithContext(context.WithValue(request.Context(), requestTimingKey{}, func(stage string) {
 		d.mu.Lock()
 		defer d.mu.Unlock()
 		trace["stage"] = stage
@@ -84,7 +94,7 @@ func (s *Server) tracedBrowserFetch(request *http.Request, lease *BrowserLease, 
 			trace["queueMs"] = time.Since(started).Milliseconds()
 		}
 	}))
-	response, err := s.browsers.Fetch(request, lease)
+	response, err := fetch(request)
 	d.mu.Lock()
 	trace["headersMs"] = time.Since(started).Milliseconds()
 	d.mu.Unlock()
@@ -100,7 +110,7 @@ func (s *Server) tracedBrowserFetch(request *http.Request, lease *BrowserLease, 
 		}
 		if err != nil && err != io.EOF {
 			trace["stage"] = "error"
-			trace["error"] = Object{"code": errorValue(err).Code, "message": "Browser request did not complete"}
+			trace["error"] = Object{"code": errorValue(err).Code, "message": "HTTP request did not complete"}
 		}
 	}
 	if err != nil {

@@ -97,7 +97,7 @@ func TestCardReadsWithOccupiedScriptSlots(t *testing.T) {
 	}
 	service.catalog.sources["example"], service.catalog.feeds[card.FeedID] = source, feed
 	cacheKey := fingerprint("feed-result", []any{card.FeedID, feed["version"], source.Revision, snapshot.Params, "", "", uint64(0)})
-	if err := database.PutCache(ctx, "app-feed", map[string]json.RawMessage{cacheKey: raw(Object{"response": snapshot, "browserUsed": false})}, 0); err != nil {
+	if err := database.PutCache(ctx, "app-feed", map[string]json.RawMessage{cacheKey: raw(sharedLoad{Load: snapshot})}, 0); err != nil {
 		t.Fatal(err)
 	}
 	load, err := service.loadFeed(ctx, card.FeedID, object(card.Patch["params"]), "", &BrowserLease{})
@@ -165,7 +165,7 @@ loader:{type:"custom",load:async params=>({items:[{title:typeof params.count+":"
 	service := &Server{
 		Config: Config{Root: directory}, engine: engine,
 		catalog: &catalog{sources: map[string]*Source{"example": source}}, workspace: &Workspace{},
-		browsers: &browsers{}, scriptClient: &http.Client{Transport: http.DefaultTransport},
+		browsers: &browsers{}, httpClient: &http.Client{Transport: http.DefaultTransport},
 	}
 	for _, test := range []struct {
 		params, expected Object

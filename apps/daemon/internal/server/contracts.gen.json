@@ -866,7 +866,7 @@
     {
       "name": "board.importOpml",
       "kind": "mutation",
-      "description": "Import OPML XML into a new Board with RSS LiveCards. The daemon parses and validates the document, deduplicates feed URLs and creates the Board atomically. Requires the configured rss:feed Feed. Returns the created Board.",
+      "description": "Import OPML XML into a new Board with RSS LiveCards. The daemon parses and validates the document, deduplicates feed URLs and creates the Board atomically. Uses the built-in rss:feed Feed. Returns the created Board.",
       "inputSchema": {
         "type": "object",
         "required": [

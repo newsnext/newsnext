@@ -202,11 +202,11 @@ export default {title:"Network",color:"blue",feeds};`, web.URL)
 		}
 		calls := []func() error{
 			func() error {
-				_, err := app.executeFeed(ctx, source, "browser-allowed", Object{}, app.browsers.Capture(), nil)
+				_, err := app.executeSourceFeed(ctx, source, "browser-allowed", Object{}, app.browsers.Capture(), nil)
 				return err
 			},
 			func() error {
-				_, err := app.executeFeed(ctx, source, "native-allowed", Object{}, app.browsers.Capture(), nil)
+				_, err := app.executeSourceFeed(ctx, source, "native-allowed", Object{}, app.browsers.Capture(), nil)
 				return err
 			},
 			func() error {

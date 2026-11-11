@@ -10,6 +10,17 @@ app workspace package. Use JSON for declarative loaders, JavaScript or TypeScrip
 for callbacks and shared helpers. One Source uses one format. A Feed ID
 is `<source>:<feed>`.
 
+The application reserves `rss:feed` as a built-in Feed for
+RSS subscriptions and OPML imports; it needs no `sources/rss.json`, cannot be
+overridden by configuration or plugins, and is omitted from ordinary Source,
+Feed and settings catalogs. Direct Feed lookup uses the built-in descriptor.
+Its descriptor and execution are implemented in Go without a
+Source definition, discovery, lazy initialization, dependency tracking or JS VM.
+RSS requests use native HTTP without a browser session or Source network
+allowlist. They share the hostname queue and retain cancellation, response limits
+and bounded retries. The Feed URL is required; no example subscription is used
+as a default. Parsing and content normalization reuse the Go processors.
+
 ```js
 export default {
   title: "Example",
@@ -234,7 +245,7 @@ intact; resetting them restores automatic values.
   When the loader settles, declared, cacheable changes are acknowledged by that
   same browser's session storage; daemon configuration, Workspace and SQLite never
   store credentials. A browser write failure fails the execution.
-- Declare every possible network hostname. Feed requests use the selected browser;
+- Declare every possible network hostname. Authored Feed requests use the selected browser;
   Radar inspects its issuing extension. Callbacks may choose native fetch explicitly.
   Both transports enforce network capabilities and share the daemon's
   [HTTP defaults and scheduler](../skills/newsnext-sdk/references/sdk.md#execution).
