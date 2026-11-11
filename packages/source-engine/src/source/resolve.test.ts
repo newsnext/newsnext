@@ -28,6 +28,15 @@ describe("unified Source resolution", () => {
     expect(toFeedDescriptor("example:feed", json)).toEqual(toFeedDescriptor("example:feed", module))
     expect(module.vars).toEqual({ endpoint: { origin: "https://example.com", version: "v2" } })
     expect(module.source).toEqual({ title: "Example", color: "slate" })
+    expect(module.transport).toBe("browser")
+  })
+
+  it("inherits and overrides the loader HTTP transport", () => {
+    const definition = { ...source, defaults: { ...source.defaults, transport: "native" as const }, feeds: { feed: {}, browser: { transport: "browser" as const } } }
+    const resolved = resolveSource("example", definition)
+    expect(toFeedDescriptor("example:feed", resolved.feeds.feed!).transport).toBe("native")
+    expect(resolved.feeds.browser?.transport).toBe("browser")
+    expect(() => resolveSource("example", { ...source, defaults: { ...source.defaults, transport: "auto" } })).toThrow()
   })
 
   it("allows callbacks only in loader slots without calling them during resolution", () => {

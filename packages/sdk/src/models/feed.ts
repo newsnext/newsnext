@@ -185,9 +185,13 @@ export type FeedRequestRule = Omit<Browser.declarativeNetRequest.Rule, "id" | "c
   condition: Omit<Browser.declarativeNetRequest.RuleCondition, "resourceTypes" | "excludedResourceTypes" | "domains" | "excludedDomains" | "initiatorDomains" | "excludedInitiatorDomains"> & { requestDomains: string[] }
 }
 
+export type FeedTransport = "browser" | "native"
+
 export interface FeedDescriptor<TParams extends FeedParamSchemaMap = FeedParamSchemaMap> {
   source: SourceIdentity
   version: number
+  /** Resolved HTTP transport for loader requests. */
+  transport?: FeedTransport
   baseUrl?: string
   /** Collection defaults; string leaves may interpolate scope.params and source.vars. */
   metadata: FeedMetadata

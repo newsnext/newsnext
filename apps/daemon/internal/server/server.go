@@ -27,6 +27,7 @@ type Server struct {
 	web                 *webServer
 	engine              *script.Engine
 	httpClient          *http.Client
+	rssClient           *http.Client
 	networkQueue        *requestQueue
 	imageClient         *http.Client
 	imageQueue          *requestQueue
@@ -101,6 +102,7 @@ func (s *Server) start() error {
 	s.browsers.app = s
 	s.engine = script.New(s.Config.Resources)
 	s.httpClient = &http.Client{Timeout: 60 * time.Second, Transport: requestTransport{queue: s.networkQueue, base: http.DefaultTransport}}
+	s.rssClient = &http.Client{Timeout: 60 * time.Second, Transport: http.DefaultTransport}
 	s.catalog = &catalog{config: s.Config, engine: s.engine, logs: s.logs, sources: map[string]*Source{}, feeds: map[string]Object{}, events: &s.events, dependenciesChanged: s.dependenciesChanged}
 	catalogStarted := time.Now()
 	if err := s.catalog.Refresh(s.ctx); err != nil {

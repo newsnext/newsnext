@@ -186,6 +186,7 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
 
   return {
     version,
+    transport: config.transport ?? "browser",
     metadata: normalizeInformation(metadata) as FeedMetadata,
     baseUrl,
     vars,

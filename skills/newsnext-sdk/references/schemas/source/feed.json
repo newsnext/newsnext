@@ -5,6 +5,18 @@
     "feedConfig": {
       "type": "object",
       "properties": {
+        "transport": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "browser"
+            },
+            {
+              "type": "string",
+              "const": "native"
+            }
+          ]
+        },
         "metadata": {
           "$ref": "metadata.json#/$defs/feedMetadata",
           "description": "Shared collection defaults. String leaves may interpolate scope.params and source.vars; page and response extraction belongs to Radar and the loader."

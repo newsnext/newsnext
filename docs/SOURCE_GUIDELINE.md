@@ -17,7 +17,7 @@ Feed and settings catalogs. Direct Feed lookup uses the built-in descriptor.
 Its descriptor and execution are implemented in Go without a
 Source definition, discovery, lazy initialization, dependency tracking or JS VM.
 RSS requests use native HTTP without a browser session or Source network
-allowlist. They share the hostname queue and retain cancellation, response limits
+allowlist or hostname throttling. They retain cancellation, response limits
 and bounded retries. The Feed URL is required; no example subscription is used
 as a default. Parsing and content normalization reuse the Go processors.
 
@@ -245,7 +245,14 @@ intact; resetting them restores automatic values.
   When the loader settles, declared, cacheable changes are acknowledged by that
   same browser's session storage; daemon configuration, Workspace and SQLite never
   store credentials. A browser write failure fails the execution.
-- Declare every possible network hostname. Authored Feed requests use the selected browser;
+- Set `defaults.transport: "native"` to send loader HTTP requests directly through
+  the Go daemon without a browser connection. Individual Feeds may override
+  `transport` with `"native"` or `"browser"`; omission defaults to `"browser"`.
+  This applies to JSON, HTML, RSS and custom loaders using `ctx.fetch`. Native
+  requests do not carry browser cookies or apply DNR `requestRules`. Declared
+  `secrets` and explicit browser SDK calls still require the selected browser;
+  omit them for browser-independent collection.
+- Declare every possible network hostname. By default, authored Feed requests use the selected browser;
   Radar inspects its issuing extension. Callbacks may choose native fetch explicitly.
   Both transports enforce network capabilities and share the daemon's
   [HTTP defaults and scheduler](../skills/newsnext-sdk/references/sdk.md#execution).

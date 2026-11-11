@@ -58,7 +58,8 @@ hostname scheduler across clients and VMs. Defaults are one active request and
 one start per rolling 500 ms window per hostname; different hostnames proceed
 independently. Retries rejoin the queue, and abort cancels queued or active work.
 Read or cancel response bodies to release concurrency. These limits are
-owned by the daemon, not independent SDK instances.
+owned by the daemon, not independent SDK instances. Built-in `rss:feed` uses
+its own native HTTP client without hostname throttling.
 
 ## Actions
 

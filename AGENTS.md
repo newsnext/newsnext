@@ -172,7 +172,7 @@ Read the relevant guide before changing its area:
   omit it from ordinary discovery catalogs and never load a configured `rss` Source.
   Its static descriptor, HTTP retries, RSS parsing and output processing run directly
   in Go, outside Source discovery, dependency tracking and the JS VM. RSS uses
-  native HTTP and the shared hostname scheduler, without a browser dependency or
+  native HTTP without Source hostname throttling, a browser dependency or
   Source network allowlist; browser selection never affects RSS caches or requests.
   Preserve Source/Feed IDs and `historyScopeId`; browser selection is application-wide.
 - Discover Sources at startup and resolve definitions on demand, with one shared

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -374,5 +375,53 @@ func TestRSSLocalTimestamp(t *testing.T) {
 	got := rssTimestamp("2026-07-24T00:12")
 	if got == nil || *got != want {
 		t.Fatalf("Timezone-less feed dates must use the server's local zone: %v, want %d", got, want)
+	}
+}
+
+func TestSourceNativeTransport(t *testing.T) {
+	resources, _ := filepath.Abs("../../dist")
+	engine := script.New(resources)
+	defer engine.Close()
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-NewsNext-Credentials") != "" || r.Header.Get("X-NewsNext-Redirect") != "" {
+			t.Error("Internal transport headers reached upstream")
+		}
+		switch r.URL.Path {
+		case "/rss":
+			fmt.Fprint(w, `<rss><channel><item><title>Post</title><link>https://example.com/post</link></item></channel></rss>`)
+		case "/html":
+			fmt.Fprint(w, `<article><a href="https://example.com/post">Post</a></article>`)
+		default:
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprint(w, `[{"title":"Post","url":"https://example.com/post"}]`)
+		}
+	}))
+	defer upstream.Close()
+	service := &Server{Config: Config{Root: t.TempDir()}, engine: engine, catalog: &catalog{sources: map[string]*Source{}}, browsers: &browsers{}, httpClient: upstream.Client()}
+	for _, kind := range []string{"json", "html", "rss"} {
+		t.Run(kind, func(t *testing.T) {
+			loader := Object{"type": kind, "url": upstream.URL + "/" + kind}
+			if kind == "json" {
+				loader["fields"] = Object{"title": "title", "url": "url"}
+			}
+			if kind == "html" {
+				loader["items"] = "article"
+				loader["fields"] = Object{"title": "a", "url": Object{"select": "a", "attr": "href"}}
+			}
+			source := Object{"title": "Example", "color": "blue", "defaults": Object{"transport": "native"}, "feeds": Object{"feed": Object{"loader": loader}}}
+			value, err := service.developerRun(context.Background(), Object{"sourceId": "example", "source": source, "feedId": "feed", "debug": true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			result := jsonValue(value)
+			fetches := array(result["fetches"])
+			if len(array(result["data"])) != 1 || len(fetches) != 1 || object(fetches[0])["transport"] != "native" || object(fetches[0])["browserId"] != nil || object(fetches[0])["complete"] != true {
+				t.Fatalf("Native Source did not complete without a browser: %s", raw(result))
+			}
+			source["defaults"] = Object{"transport": "browser"}
+			if _, err := service.developerRun(context.Background(), Object{"sourceId": "example", "source": source, "feedId": "feed"}); err == nil {
+				t.Fatal("Browser transport unexpectedly succeeded without a browser")
+			}
+		})
 	}
 }

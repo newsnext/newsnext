@@ -1,8 +1,8 @@
 import type { FeedLoaderResult } from "./feed.js"
 
 export interface FeedFetchResult {
-  transport: "browser"
-  browserId: string
+  transport: "browser" | "native"
+  browserId?: string
   stage: "connection" | "queue" | "request" | "body" | "complete" | "closed" | "error"
   queueMs?: number
   durationMs: number

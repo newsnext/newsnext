@@ -37,6 +37,16 @@ JMESPath fields. A client-rendered shell without item data cannot use an HTML lo
 For private APIs, use browser sessions, declared secrets, and bounded capabilities;
 never hard-code cookies, access tokens, signatures, or transient build/DevTools values.
 
+### HTTP transport
+
+Set `defaults.transport: "native"` to send loader requests directly through the
+Go daemon. A Feed can override `transport` with `"native"` or `"browser"`;
+omission uses the selected browser. This covers JSON, HTML, RSS and custom
+loaders using `ctx.fetch`, retaining network capabilities and hostname limits.
+Native requests do not use browser cookies or DNR request rules. Declared
+`secrets` and explicit browser SDK calls still require a browser connection;
+omit them for browser-independent collection.
+
 ## Source files
 
 Discover existing Feeds with `client.actions.feed.list()` and inspect the Source

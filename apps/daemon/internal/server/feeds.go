@@ -206,6 +206,12 @@ func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key stri
 		return scriptHostError(s.SDK(context.WithValue(ctx, browserLeaseKey{}, lease), request, yield))
 	}
 	host.Fetch = func(request *http.Request) (*http.Response, error) {
+		if text(feed["transport"]) == "native" {
+			request = request.Clone(request.Context())
+			request.Header.Del("X-NewsNext-Credentials")
+			request.Header.Del("X-NewsNext-Redirect")
+			return traceFetch(request, "native", "", traces, network.RoundTrip)
+		}
 		if err := network.checkURL(request.URL.String()); err != nil {
 			return nil, err
 		}

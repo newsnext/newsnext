@@ -19,7 +19,7 @@ const rssFeedID = "rss:feed"
 
 func builtinRSSFeed() Object {
 	return Object{
-		"id": rssFeedID, "version": 1,
+		"id": rssFeedID, "version": 1, "transport": "native",
 		"source":       Object{"title": "RSS", "category": "news", "color": "orange", "icon": "https://s3.newsnext.app/icons/rss.png"},
 		"metadata":     Object{"title": []any{"RSS Feed"}},
 		"params":       Object{"url": Object{"type": "url", "default": "", "required": true, "title": "Feed URL", "description": "The HTTP or HTTPS URL of an RSS, Atom, or JSON Feed."}},
@@ -27,7 +27,7 @@ func builtinRSSFeed() Object {
 	}
 }
 
-// Built-in RSS uses native HTTP and the shared host scheduler directly.
+// Built-in RSS uses native HTTP without the Source hostname scheduler.
 // It never loads a Source definition or enters the script runtime.
 func (s *Server) executeBuiltinRSS(ctx context.Context, params Object, traces *fetchDiagnostics) (Load, error) {
 	var result Object
@@ -95,7 +95,7 @@ func (s *Server) fetchBuiltinRSS(ctx context.Context, address string, traces *fe
 	if err != nil {
 		return rssFetchAttempt{}, err
 	}
-	response, err := traceFetch(request, "native", "", traces, s.httpClient.Do)
+	response, err := traceFetch(request, "native", "", traces, s.rssClient.Do)
 	if err != nil {
 		var failure *Error
 		return rssFetchAttempt{retry: attempt.Err() == nil && !errors.As(err, &failure), delay: -1}, err

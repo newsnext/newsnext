@@ -115,7 +115,7 @@ func builtinRSSTestServer(t *testing.T) *Server {
 		t.Fatal(err)
 	}
 	service.ctx, service.database, service.catalog = ctx, database, &catalog{}
-	service.httpClient = &http.Client{Transport: requestTransport{queue: newRequestQueue(ctx, defaultRequestPolicy), base: http.DefaultTransport}}
+	service.rssClient = &http.Client{Transport: http.DefaultTransport}
 	t.Cleanup(func() { cancel(); service.loads.wait(); database.Close() })
 	return service
 }
@@ -231,5 +231,42 @@ func TestBuiltinRSSRetriesAndCancelsInGo(t *testing.T) {
 		}
 	case <-ctx.Done():
 		t.Fatal("RSS cancellation blocked")
+	}
+}
+
+func TestBuiltinRSSDoesNotSerializeRequestsByHostname(t *testing.T) {
+	service := builtinRSSTestServer(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	started := make(chan struct{}, 2)
+	release := make(chan struct{})
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		started <- struct{}{}
+		select {
+		case <-release:
+			fmt.Fprint(w, `<rss><channel><item><title>Post</title><link>https://example.com/post</link></item></channel></rss>`)
+		case <-r.Context().Done():
+		}
+	}))
+	defer upstream.Close()
+	done := make(chan error, 2)
+	for range 2 {
+		go func() {
+			_, err := service.executeBuiltinRSS(ctx, Object{"url": upstream.URL + "/feed"}, nil)
+			done <- err
+		}()
+	}
+	for range 2 {
+		select {
+		case <-started:
+		case <-ctx.Done():
+			t.Fatal("RSS requests to one hostname were serialized")
+		}
+	}
+	close(release)
+	for range 2 {
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
 	}
 }
