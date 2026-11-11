@@ -189,8 +189,8 @@ export function SortableWidgetGrid(props: SortableWidgetGridProps) {
   }), node: SortableWidgetNode, axis: ResizeAxis) => {
     if (!props.enabled || event.button !== 0)
       return
+    // Pointer capture owns resizing without moving keyboard focus to the edge handle.
     event.preventDefault()
-    event.currentTarget.focus({ preventScroll: true })
     event.currentTarget.setPointerCapture(event.pointerId)
     resizeRef.current = { original: layout(), node, axis, clientX: event.clientX, clientY: event.clientY, pointerId: event.pointerId }
     setResizingId(node.id)
