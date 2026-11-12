@@ -36,7 +36,7 @@ import { SortableWidgetGrid } from "./grid/sortable-widget-grid"
 import { clampWidgetWidth, getChangedWidgetLayouts, getGridWidgetId } from "./grid/widget-layout"
 import { DeleteWidgetButton, WidgetBoardSelect } from "./widget-actions"
 import { WidgetItemListContent } from "./widget-item-list-content"
-import { WidgetLinkPreview } from "./widget-link-preview"
+import { WidgetPreviewBridge } from "./widget-preview-bridge"
 import { bindWidgetSdk } from "./widget-sdk"
 import { WidgetWordCloudContent } from "./word-cloud/word-cloud-content"
 import { parseWordCloudRows } from "./word-cloud/word-cloud-data"
@@ -277,7 +277,7 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
                           }}
                         </For>
                       </div>
-                      <WidgetLinkPreview iframe={iframeElement()} active={active() && !isFlipped()} cardIds={frame.cardIds} title={title()} color={color()} />
+                      <WidgetPreviewBridge iframe={iframeElement()} active={active() && !isFlipped()} queries={dataPayload().queries} revision={dataPayload().refreshedAt ?? 0} title={title()} color={color()} />
                     </>
                   )}
           </WidgetFace>
@@ -310,7 +310,7 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
               }}
             />
             <ParameterSettings params={frame.params} draftFeedParams={parameterState.draftParams} hasFeedParams={parameterState.hasParams} hasFeedParamChanges={parameterState.isDirty} feedParamValidation={parameterState.validation} onFeedParamChange={parameterState.updateDraftParam} onSaveFeedParams={() => saveParams(parameterState.getDraftParams())} onResetFeedParams={() => saveParams({})} onDiscardFeedParams={parameterState.discardDraftParams} />
-            <dl class="space-y-4">
+            <dl class="space-y-4 text-sm">
               <div>
                 <dt class="text-muted-foreground">{i18n.t("widgetDataStatus")}</dt>
                 <dd class="mt-1" role="status">

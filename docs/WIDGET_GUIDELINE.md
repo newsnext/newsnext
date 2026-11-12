@@ -90,6 +90,8 @@ backgrounds, natural heights, no viewport heights and no internal scrolling.
 - Views send `newsnext.widget.ready` after installing listeners.
 - The host sends `newsnext.widget.data` with status, stale flag, queries, params,
   layout, widgetId and liveWidgetId; it resends the latest payload after load.
+  Layout is required and uses integer half-card spans (width ≥2, height ≥1).
+  Managed views reject missing or invalid layouts instead of estimating spans.
 - Views send `newsnext.widget.status` (`message: null` clears) for empty/malformed
   results. The host renders status once in its shared bottom layer.
 - Views send `newsnext.widget.size` for natural content height.
@@ -111,15 +113,63 @@ Validation checks files and declarations without executing data. Use the SDK
 query/output formats and explicit Board installation. UI and lifecycle rules live
 in [design](DESIGN_GUIDELINE.md) and [performance](PERFORMANCE_GUIDELINE.md).
 
-### Source-link previews
+### Standard item preview links
 
-Custom views opt an original-item link into LiveCard previews with
-`<a href="https://example.com/article" data-newsnext-preview="Original item title">Source</a>`.
-The shared view runtime delegates pointer and keyboard focus intent, sending only
-an HTTP(S) URL, original title and link rectangle to the host. Ordinary navigation
-is preserved. The host validates the issuing iframe and bounded geometry, reads
-an exact URL match from history within the placement's card scope, and renders
-the existing LiveCard hover preview and expanded dialog in the main document.
-Hover does not mark an item read; opening the expanded dialog does. Leaving a
-link cancels pending intent, and scroll, frame reload, visibility changes and
-unmount dismiss the host preview. Frames never receive native capabilities.
+Custom views use the shared `previewLink(query, index, label?)` component supplied
+by `createView`. It returns a normal anchor backed by the existing LiveCard hover
+preview and expanded dialog; views do not implement overlays or fetch preview data.
+LiveCard and Widget entries share one app-wide preview host and the same entry
+normalizer. Each Widget registers only its iframe adapter; it owns no hover or
+modal instance. The host routes sandbox messages by the registered source window.
+
+```js
+import { createView } from "/widgets/newsnext.js"
+
+createView({
+  root: document.getElementById("root"),
+  render({ root, queries, previewLink }) {
+    const list = document.createElement("ul")
+    for (const [index] of (queries.feed?.items ?? []).entries()) {
+      const row = document.createElement("li")
+      row.append(previewLink("feed", index)) // optional third argument: source label
+      list.append(row)
+    }
+    root.replaceChildren(list)
+  },
+})
+```
+
+The reference addresses `queries[query].items[index]` in the **current displayed
+snapshot**. Each entry is `{ value: NewsItem, metadata?: FeedMetadata, feedId?: string }`.
+History query results already use this envelope. Data scripts may return bare
+NewsItems or preserve these envelopes; the daemon materializes each item exactly
+once, retaining envelope metadata. Custom data scripts preserve the
+original item, including its content, in an ordinary named query. The query name
+is authored, not reserved. Aggregate reports can emit a separate `previews` query
+and reuse each entry from many citations; never copy bodies into DOM attributes
+or every citation. Keep the existing 16 MiB Widget result limit.
+
+The equivalent declarative contract is
+`<a href="https://example.com/article" data-newsnext-preview="feed:0">Source</a>`.
+Query names are nonblank and at most 128 characters; indices are zero-based
+integers from 0 to 9999. The final colon separates query and index. The exported
+`createPreviewLink(query, index, entry, label?)` and `bindLinkPreviews(root, getRevision)` support
+manual runtimes; managed views should use `previewLink`. `createView` returns
+`dispose()` to remove its listeners and resize observer on explicit teardown.
+
+The view runtime delegates pointer and keyboard focus intent through one listener
+set per root. Messages carry the reference, snapshot `refreshedAt` as `revision`,
+HTTP(S) URL and link rectangle only. Manual bindings supply
+`() => currentPayload.refreshedAt ?? 0` as `getRevision`.
+The host validates the issuing iframe, bounds, revision, reference and canonical URL, then
+normalizes the selected entry once and reuses it with weak caching. Item lookup
+is direct: no enumeration, History search, pagination, Feed execution or website
+fetch occurs during hover. Preview DOM mounts on first use; images activate only
+while the preview or expanded dialog is open. Normal click navigation is preserved.
+
+Missing, malformed or stale references do not open a preview. There is no temporary
+title or loading indicator. Replacing the data snapshot dismisses pending and open
+previews, preventing old indices from displaying another article. Hover does not
+mark read; opening the expanded dialog does. Leaving a link cancels pending intent;
+scroll, frame reload, visibility changes and unmount dismiss the host preview.
+Frames never receive native capabilities.

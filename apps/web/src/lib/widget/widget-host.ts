@@ -66,16 +66,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** A custom view opts links into the host's existing news-item preview. */
-export type WidgetLinkPreviewMessage = {
+export type WidgetPreviewMessage = {
   type: "newsnext.widget.preview"
   version: 1
-} & ({ action: "enter", url: string, title: string, rect: { x: number, y: number, width: number, height: number } } | { action: "leave" | "dismiss" })
+} & ({ action: "enter", query: string, index: number, revision: number, url: string, rect: { x: number, y: number, width: number, height: number } } | { action: "leave" | "dismiss" })
 
-export function isWidgetLinkPreview(value: unknown): value is WidgetLinkPreviewMessage {
+export function isWidgetPreviewMessage(value: unknown): value is WidgetPreviewMessage {
   if (!isRecord(value) || value.type !== "newsnext.widget.preview" || value.version !== 1) return false
   if (value.action === "leave" || value.action === "dismiss") return true
   if (value.action !== "enter" || typeof value.url !== "string" || value.url.length > 8192
-    || typeof value.title !== "string" || !value.title.trim() || value.title.length > 2048 || !isRecord(value.rect)) {
+    || typeof value.query !== "string" || !value.query.trim() || value.query.length > 128
+    || typeof value.index !== "number" || !Number.isInteger(value.index) || value.index < 0 || value.index >= 10000
+    || typeof value.revision !== "number" || !Number.isSafeInteger(value.revision) || value.revision < 0
+    || !isRecord(value.rect)) {
     return false
   }
   try {

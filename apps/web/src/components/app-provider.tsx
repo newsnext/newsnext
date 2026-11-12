@@ -5,6 +5,7 @@ import { ImageProxyContext, ImageRequestContext } from "@newsnext/ui/hooks/use-p
 import { QueryClientProvider } from "@tanstack/solid-query"
 import { createEffect, createSignal, onSettled } from "solid-js"
 import { I18nProvider } from "@/components/i18n-provider"
+import { ItemPreviewProvider } from "@/components/preview/item-preview-provider"
 import { getFeedErrorCode } from "@/hooks/feed-login-error"
 import { useDaemonEvent } from "@/hooks/use-daemon-event"
 import { useTypography } from "@/hooks/use-typography"
@@ -87,7 +88,7 @@ export function AppProvider(props: ParentProps<AppProviderProps>) {
             return imageRevision()
           } }}
           >
-            {props.children}
+            <ItemPreviewProvider>{props.children}</ItemPreviewProvider>
           </ImageRequestContext>
         </ImageProxyContext>
       </QueryClientProvider>

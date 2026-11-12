@@ -25,8 +25,10 @@ import { LiveCardItems } from "@/components/live-card/card-items"
 import { FeedMarkScaleProvider } from "@/components/live-card/feed-mark-scale"
 import { LiveCardIdentityContext } from "@/components/live-card/live-card-identity-context"
 import { NewsItemAnnotation } from "@/components/live-card/news-item-annotation"
-import { NewsItemPreviewDialog } from "@/components/live-card/news-item-preview"
+import { NewsItemLink } from "@/components/live-card/news-item-row"
 import { RankingHistory } from "@/components/live-card/ranking-history"
+import { ItemPreviewDialog } from "@/components/preview/item-preview"
+import { ItemPreviewProvider } from "@/components/preview/item-preview-provider"
 import { useFeedParams } from "@/hooks/use-feed-params"
 import { useHotkey, useHotkeys } from "@/hooks/use-hotkeys"
 import { useI18n } from "@/hooks/use-i18n"
@@ -68,12 +70,36 @@ function Context(props: {
   return (
     <ItemReadStateContext value={readItems}>
       <I18nRuntimeContext value={{ locale: "en", preference: "en" }}>
-        {props.children}
+        <ItemPreviewProvider>{props.children}</ItemPreviewProvider>
       </I18nRuntimeContext>
     </ItemReadStateContext>
   )
 }
 describe("solid presentation contracts", () => {
+  it("opens the global item modal from hover and restores the source link on Escape", async () => {
+    const root = mount(() => (
+      <Context>
+        <LiveCardIdentityContext value={{ title: ["Feed"], color: "blue" }}>
+          <NewsItemLink item={{ title: ["Article"], url: "https://example.com/article", content: { text: "Full article body" } }}>Article</NewsItemLink>
+        </LiveCardIdentityContext>
+      </Context>
+    ))
+    await settle()
+    const link = root.querySelector<HTMLAnchorElement>("[data-news-item]")!
+    root.querySelector("[data-preview-trigger]")!.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }))
+    await vi.waitFor(() => expect(document.querySelector("[data-slot=hover-card-content][data-expanded] button")).not.toBeNull())
+    document.querySelector<HTMLButtonElement>("[data-slot=hover-card-content][data-expanded] button")!.click()
+    await settle()
+    const modal = document.querySelector("[data-slot=dialog-content][data-expanded]")!
+    expect(modal.textContent).toContain("Full article body")
+    expect(modal.classList.contains("blue")).toBe(true)
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape", bubbles: true, cancelable: true }))
+    await settle()
+    await vi.waitFor(() => expect(document.querySelector("[data-slot=dialog-content][data-expanded]")).toBeNull())
+    expect(document.activeElement).toBe(link)
+  })
+
   it("updates the recovery icon identity when the card title changes", async () => {
     const [title, setTitle] = createSignal("First collection")
     const root = mount(() => (
@@ -99,7 +125,7 @@ describe("solid presentation contracts", () => {
       <Context>
         <LiveCardIdentityContext value={{ title: ["Feed"], color: "red" }}>
           <FeedMarkScaleProvider items={items} feedKey="feed">
-            <NewsItemPreviewDialog open item={items[index()]!} index={0} onIndexChange={() => {}} onClose={() => {}} onPreviousItem={index() > 0 ? () => setIndex(value => value - 1) : undefined} onNextItem={index() < 1 ? () => setIndex(value => value + 1) : undefined} />
+            <ItemPreviewDialog open item={items[index()]!} index={0} onIndexChange={() => {}} onClose={() => {}} onPreviousItem={index() > 0 ? () => setIndex(value => value - 1) : undefined} onNextItem={index() < 1 ? () => setIndex(value => value + 1) : undefined} />
           </FeedMarkScaleProvider>
         </LiveCardIdentityContext>
       </Context>

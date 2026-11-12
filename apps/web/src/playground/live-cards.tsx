@@ -7,7 +7,7 @@ import { ParameterSettings } from "@/components/card-shell/settings/parameter-se
 import { LiveCardBack } from "@/components/live-card/card-back"
 import { LiveCardFront } from "@/components/live-card/card-front"
 import { LiveCardIdentityContext } from "@/components/live-card/live-card-identity-context"
-import { NewsItemPreview, NewsItemPreviewDialog } from "@/components/live-card/news-item-preview"
+import { ItemPreview, ItemPreviewDialog } from "@/components/preview/item-preview"
 import { useFeedParams } from "@/hooks/use-feed-params"
 import { samplePicture } from "./media"
 import { initializeState, State, StateGrid } from "./section"
@@ -156,15 +156,15 @@ function ArticleSample(props: { kind: "gallery" | "text" | "title", initialIndex
   const item = createMemo(() => props.kind === "gallery" ? mediaItems[0]! : props.kind === "text" ? sampleItems[0]! : { ...sampleItems[0]!, content: undefined })
   return (
     <LiveCardIdentityContext value={{ title: ["Reading notes"], color: "blue" }}>
-      <NewsItemPreview item={item()} pictureIndex={index()} onPictureIndexChange={setIndex} onOpen={() => setOpen(true)} />
-      <NewsItemPreviewDialog item={item()} open={open()} index={index()} onIndexChange={setIndex} onClose={() => setOpen(false)} />
+      <ItemPreview item={item()} pictureIndex={index()} onPictureIndexChange={setIndex} onOpen={() => setOpen(true)} />
+      <ItemPreviewDialog item={item()} open={open()} index={index()} onIndexChange={setIndex} onClose={() => setOpen(false)} />
     </LiveCardIdentityContext>
   )
 }
 export function ArticleDialogExample(props: { media: boolean }) {
   const [index, setIndex] = createSignal(0)
   const [open, setOpen] = createSignal(true)
-  return <LiveCardIdentityContext value={{ title: ["Reading notes"], color: "blue" }}><NewsItemPreviewDialog item={props.media ? mediaItems[0]! : sampleItems[0]!} open={open()} index={index()} onIndexChange={setIndex} onClose={() => setOpen(false)} /></LiveCardIdentityContext>
+  return <LiveCardIdentityContext value={{ title: ["Reading notes"], color: "blue" }}><ItemPreviewDialog item={props.media ? mediaItems[0]! : sampleItems[0]!} open={open()} index={index()} onIndexChange={setIndex} onClose={() => setOpen(false)} /></LiveCardIdentityContext>
 }
 export function LiveCardMediaFixture() {
   const feed = { ...createSampleFeed(), metadata: { title: ["Reading notes"], type: "list" as const } }

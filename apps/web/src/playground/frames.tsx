@@ -2,6 +2,7 @@ import type { Color } from "@newsnext/shared/theme"
 import type { JSX } from "@solidjs/web"
 import { COLORS } from "@newsnext/shared/theme"
 import { createSignal, onSettled, untrack } from "solid-js"
+import { ItemPreviewProvider } from "@/components/preview/item-preview-provider"
 import { I18nRuntimeContext } from "@/lib/i18n"
 import { PreviewThemeContext } from "./context"
 import { OpenSelect } from "./controls"
@@ -50,12 +51,14 @@ export function FramePage(props: { state: string }) {
   })
   return (
     <I18nRuntimeContext value={{ locale: "en", preference: "en" }}>
-      <PreviewThemeContext value={{ get color() {
-        return color()
-      } }}
-      >
-        {Example ? <Example /> : <p>Unknown preview state.</p>}
-      </PreviewThemeContext>
+      <ItemPreviewProvider>
+        <PreviewThemeContext value={{ get color() {
+          return color()
+        } }}
+        >
+          {Example ? <Example /> : <p>Unknown preview state.</p>}
+        </PreviewThemeContext>
+      </ItemPreviewProvider>
     </I18nRuntimeContext>
   )
 }

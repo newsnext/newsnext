@@ -103,6 +103,18 @@ network scheduling. Shared Feed/Widget execution survives individual caller
 cancellation and stops when its final caller leaves. Keep rendering
 identity within keyed owners, not global identity caches.
 
+Item previews use one `ItemPreviewProvider` per application root (and per isolated
+playground root). LiveCard links and sandboxed Widget links submit an existing
+entry and anchor to that host. The host owns one hover surface, one expanded
+dialog, image activation, carousel/navigation state, read marking and ranking
+requests. It also owns one Widget message dispatcher and one set of document
+dismissal listeners. Entry normalization is shared and weakly cached; selecting a
+link does not enumerate queries or load article data. Replacing a pending trigger
+retains the closing surface's content until the next hover actually opens.
+Switching sources aborts ranking work and invalidates late results. Source
+disposal releases its geometry, callbacks and item references. Preserve focus
+restoration, source theme, IME handling and explicit-open read semantics.
+
 Panels use `displayQuery` with accessor options for explicit loading, retained
 content and error UI. It subscribes to TanStack's synchronous QueryObserver
 results in the existing QueryClient, preserving field-level updates and request
@@ -118,6 +130,12 @@ requests blocking a newly visible card's snapshot.
 Widgets retain displayed results through parameter/scope/revision changes and
 failed refreshes, but never carry data to another Widget definition. Prefer the
 newer result when memory and persisted snapshots describe the current inputs.
+Keep the display snapshot key stable across data-code revisions, scoped by Widget,
+card scope and parameters. Execution keys still include the revision. Successful
+executions update the snapshot cache, so remounts retain the latest result while
+saved data is revalidated. Delayed, missing or failed snapshot reads must not
+erase that result. A cold snapshot read remains loading until it settles; only
+a confirmed absence may render an empty state.
 Transient catalog/connection failures retain mounted content and report their
 error locally; successful catalog updates still remove deleted definitions.
 Keep widget data outside grid readiness so visible Widgets can mount before their

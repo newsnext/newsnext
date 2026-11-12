@@ -351,7 +351,7 @@ func windowMilliseconds(value string) (int64, error) {
 	}
 	return n * multiplier, nil
 }
-func materialize(value any) (Object, error) {
+func materializeWidgetItems(value any) (Object, error) {
 	result := object(value)
 	items, ok := result["items"].([]any)
 	if !ok || len(items) > 500 {
@@ -359,7 +359,16 @@ func materialize(value any) (Object, error) {
 	}
 	wrapped := []any{}
 	for _, item := range items {
-		wrapped = append(wrapped, Object{"value": item})
+		entry := object(item)
+		if value, exists := entry["value"]; exists {
+			itemValue := object(value)
+			if _, nested := itemValue["value"]; nested || len(itemValue) == 0 {
+				return nil, invalid("Widget item envelope must contain one item value")
+			}
+			wrapped = append(wrapped, entry)
+		} else {
+			wrapped = append(wrapped, Object{"value": item})
+		}
 	}
 	result["items"] = wrapped
 	return result, nil
@@ -460,7 +469,7 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 				if err != nil {
 					return nil, err
 				}
-				queries[name], err = materialize(value)
+				queries[name], err = materializeWidgetItems(value)
 				if err != nil {
 					return nil, err
 				}
@@ -510,7 +519,7 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 					return nil, invalid("Invalid Widget query name")
 				}
 				if object(value)["items"] != nil {
-					output[name], err = materialize(value)
+					output[name], err = materializeWidgetItems(value)
 					if err != nil {
 						return nil, err
 					}

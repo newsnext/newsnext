@@ -32,8 +32,26 @@ export function plural(count, noun, format = new Intl.NumberFormat()) {
   return `${format.format(count)} ${noun}${count === 1 ? "" : "s"}`
 }
 
-/** Opt-in anchors use data-newsnext-preview="original item title". */
-export function bindLinkPreviews(root) {
+/** Standard preview link; entry is a { value: NewsItem, metadata?, feedId? } envelope. */
+export function createPreviewLink(query, index, entry, label) {
+  if (typeof query !== "string" || !query.trim() || query.length > 128
+    || !Number.isInteger(index) || index < 0 || index >= 10000) {
+    throw new TypeError("Invalid Widget preview reference")
+  }
+  const item = entry?.value
+  const url = new URL(item?.url)
+  if (!["http:", "https:"].includes(url.protocol) || url.href.length > 8192) throw new TypeError("Widget preview requires a bounded HTTP(S) item URL")
+  const anchor = document.createElement("a")
+  anchor.href = url.href
+  anchor.target = "_blank"
+  anchor.rel = "noopener noreferrer"
+  anchor.dataset.newsnextPreview = `${query}:${index}`
+  anchor.textContent = label ?? (item.title ?? []).map(part => typeof part === "string" ? part : part.name).join(" ")
+  return anchor
+}
+
+/** Opt-in anchors address the current data snapshot with data-newsnext-preview="query:index". */
+export function bindLinkPreviews(root, getRevision) {
   let current = null
   let engaged = false
   const post = message => parent.postMessage({ type: "newsnext.widget.preview", version: PROTOCOL_VERSION, ...message }, "*")
@@ -53,12 +71,16 @@ export function bindLinkPreviews(root) {
       return
     }
     if (!["http:", "https:"].includes(url.protocol)) return
-    const title = (anchor.getAttribute("data-newsnext-preview") || anchor.title || anchor.textContent || "").trim()
-    if (!title) return
+    const reference = anchor.getAttribute("data-newsnext-preview") || ""
+    const separator = reference.lastIndexOf(":")
+    const query = reference.slice(0, separator)
+    const position = reference.slice(separator + 1)
+    if (separator < 1 || !query.trim() || query.length > 128 || !/^(?:0|[1-9]\d{0,3})$/.test(position)) return
+    const index = Number(position)
     const rect = anchor.getBoundingClientRect()
     current = anchor
     engaged = true
-    post({ action: "enter", url: url.href, title: title.slice(0, 2048), rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height } })
+    post({ action: "enter", query, index, revision: getRevision(), url: url.href, rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height } })
   }
   const leave = (event) => {
     const anchor = anchorFor(event.target)
@@ -104,8 +126,8 @@ export function bindLinkPreviews(root) {
  * and every layout change; the frame carries the parsed payload plus the
  * measured box and grid span:
  *
- *   { root, width, height, span: { w, h, exact }, status, stale, queries,
- *     params, reportStatus }
+ *   { root, width, height, span: { w, h }, status, stale, queries,
+ *     params, reportStatus, previewLink(query, index, label?) }
  *
  * With `fill: true` the runtime owns sizing: it grows html/body/root to the
  * card's content panel, calibrates the shell chrome from the first measured
@@ -113,13 +135,13 @@ export function bindLinkPreviews(root) {
  * resizes, so the content always matches the card without scrolling.
  */
 export function createView({ widgetId, root, fill = false, render }) {
-  const linkPreviews = bindLinkPreviews(root)
+  let latest = null
+  const linkPreviews = bindLinkPreviews(root, () => latest?.refreshedAt ?? 0)
   let span = null
   let chrome = GRID.defaultChrome
   let chromeKnown = false
   let laidOutHeight = 0
   let laidOutWidth = 0
-  let latest = null
 
   if (fill) {
     document.documentElement.style.height = "100%"
@@ -133,26 +155,17 @@ export function createView({ widgetId, root, fill = false, render }) {
     return units * GRID.unitHeight + (units - 1) * GRID.gutter - chrome
   }
 
-  // The root is pinned to an exact pixel height only once the span is exact
-  // and the chrome is calibrated; before that it stays fluid (100%) so a
-  // transient near-empty measurement can never freeze the layout.
-  const pinned = () => fill && Boolean(span?.exact && chromeKnown)
+  // Stay fluid until the first layout and a reliable chrome measurement arrive.
+  const pinned = () => fill && Boolean(span && chromeKnown)
 
   function desiredHeight() {
     return pinned() ? panelHeight(span.h) : root.clientHeight
   }
 
-  // Reporting 0 keeps the iframe fluid (100% of the panel). Estimated spans
-  // always stay fluid: the fluid iframe already matches the panel exactly,
-  // and a pinned measurement would go stale on resize. Exact spans calibrate
-  // the shell chrome while fluid — the only moment a measured height is the
-  // exact panel height of the current span — and report the computed panel
-  // height once calibrated. Implausible measurements (mount transients, a
-  // resize message that arrived before the panel settled) defer calibration
-  // by reporting 0. Filling panels are never shorter than one grid unit.
+  // A transient mount measurement must not pin the iframe to an empty height.
   function reportSize() {
     let height = Math.ceil(desiredHeight())
-    if (fill && !span?.exact) {
+    if (fill && !span) {
       height = 0
     } else if (fill && !chromeKnown) {
       const measuredChrome = span.h * GRID.unitHeight + (span.h - 1) * GRID.gutter - root.clientHeight
@@ -167,15 +180,12 @@ export function createView({ widgetId, root, fill = false, render }) {
     parent.postMessage({ type: "newsnext.widget.size", version: PROTOCOL_VERSION, height }, "*")
   }
 
-  function resolveSpan(layout, width, height) {
-    if (layout && Number.isFinite(layout.width) && Number.isFinite(layout.height)) {
-      return { w: Math.max(2, Math.round(layout.width)), h: Math.max(1, Math.round(layout.height)), exact: true }
+  function resolveSpan(layout) {
+    if (!layout || !Number.isSafeInteger(layout.width) || layout.width < 2
+      || !Number.isSafeInteger(layout.height) || layout.height < 1) {
+      return null
     }
-    // Estimated from the measured panel for hosts that do not send the layout
-    // field, using the midpoints between neighboring spans.
-    const w = width < 486 ? 2 : width < 698 ? 3 : 4
-    const h = height < 319 ? 1 : height < 581 ? 2 : 3
-    return { w, h, exact: false }
+    return { w: layout.width, h: layout.height }
   }
 
   function draw() {
@@ -194,39 +204,43 @@ export function createView({ widgetId, root, fill = false, render }) {
       queries: latest?.queries ?? {},
       params: latest?.params ?? {},
       reportStatus,
+      previewLink: (query, index, label) => createPreviewLink(query, index, latest?.queries?.[query]?.items?.[index], label),
     })
     reportSize()
   }
 
   function handle(payload) {
-    span = resolveSpan(payload.layout, root.clientWidth, root.clientHeight)
+    const layout = resolveSpan(payload.layout)
+    if (!layout) return
+    span = layout
     latest = payload
     draw()
   }
 
-  new ResizeObserver(() => {
+  const resizeObserver = new ResizeObserver(() => {
     reportSize()
     if (!latest || latest.status !== "ready" || !span) return
-    if (!span.exact) {
-      const next = resolveSpan(null, root.clientWidth, root.clientHeight)
-      if (next.w !== span.w || next.h !== span.h) {
-        span = next
-        draw()
-      }
-      return
-    }
     const widthMoved = Math.abs(root.clientWidth - laidOutWidth) >= 2
     const heightSettled = Math.abs(root.clientHeight - laidOutHeight) >= 8
     if (widthMoved || heightSettled) draw()
-  }).observe(root)
+  })
+  resizeObserver.observe(root)
 
-  window.addEventListener("message", (event) => {
+  const receive = (event) => {
     if (event.source !== window.parent) return
     const data = event.data
     if (!data || data.type !== "newsnext.widget.data" || data.version !== PROTOCOL_VERSION) return
-    if (widgetId && data.widgetId && data.widgetId !== widgetId) return
+    if (widgetId && data.widgetId !== widgetId) return
     handle(data)
-  })
+  }
+  window.addEventListener("message", receive)
 
   parent.postMessage({ type: "newsnext.widget.ready", version: PROTOCOL_VERSION }, "*")
+  return {
+    dispose() {
+      linkPreviews.dispose()
+      resizeObserver.disconnect()
+      window.removeEventListener("message", receive)
+    },
+  }
 }

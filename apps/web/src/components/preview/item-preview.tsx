@@ -11,16 +11,16 @@ import { cn } from "@newsnext/ui/lib/utils"
 import { dynamic } from "@solidjs/web"
 import { createMemo, createSignal, For, Show } from "solid-js"
 import { FeedIcon } from "@/components/card-shell/feed-icon"
+import { useLiveCardIdentity } from "@/components/live-card/live-card-identity-context"
+import { getTitleStartRect } from "@/components/live-card/news-item-animation"
+import { NewsItemAnnotation } from "@/components/live-card/news-item-annotation"
+import { RankingHistory } from "@/components/live-card/ranking-history"
+import { ZoomablePicture } from "@/components/live-card/zoomable-picture"
 import { useHotkeys } from "@/hooks/use-hotkeys"
 import { useI18n } from "@/hooks/use-i18n"
 import { createCardPresentation } from "@/lib/feed/card-presentation"
-import { useLiveCardIdentity } from "./live-card-identity-context"
-import { getTitleStartRect } from "./news-item-animation"
-import { NewsItemAnnotation } from "./news-item-annotation"
-import { RankingHistory } from "./ranking-history"
-import { ZoomablePicture } from "./zoomable-picture"
 
-interface NewsItemPreviewProps {
+interface ItemPreviewProps {
   item: NewsItem
   rankingHistory?: RankingHistoryData
   currentPosition?: number
@@ -37,11 +37,11 @@ function getPictures(item: Pick<NewsItem, "content">): string[] {
 function getNextPictureIndex(index: number, offset: number, count: number): number {
   return (Math.min(index, count - 1) + offset + count) % count
 }
-interface NewsItemPreviewIdentityProps {
+interface ItemPreviewIdentityProps {
   centered: boolean
   presentation: ReturnType<typeof createCardPresentation>["header"]
 }
-function NewsItemPreviewIdentity(props: NewsItemPreviewIdentityProps): JSX.Element {
+function ItemPreviewIdentity(props: ItemPreviewIdentityProps): JSX.Element {
   const identity = useLiveCardIdentity()
   return (
     <div class={cn("flex min-w-0 w-full items-center gap-2.5", props.centered && "mx-auto max-w-3xl")}>
@@ -52,7 +52,7 @@ function NewsItemPreviewIdentity(props: NewsItemPreviewIdentityProps): JSX.Eleme
     </div>
   )
 }
-export function NewsItemPreview(props: NewsItemPreviewProps): JSX.Element {
+export function ItemPreview(props: ItemPreviewProps): JSX.Element {
   const i18n = useI18n()
   const item = createMemo(() => props.item)
   const pictures = createMemo(() => getPictures(props.item))
@@ -65,7 +65,7 @@ export function NewsItemPreview(props: NewsItemPreviewProps): JSX.Element {
         props.onOpen()
       }}
     >
-      {pictures().length > 0 && (<NewsItemPictureCarousel pictures={pictures()} title={feedText(props.item.title)} index={props.pictureIndex} onIndexChange={props.onPictureIndexChange} onPictureOpen={props.onOpen} />)}
+      {pictures().length > 0 && (<ItemPictureCarousel pictures={pictures()} title={feedText(props.item.title)} index={props.pictureIndex} onIndexChange={props.onPictureIndexChange} onPictureOpen={props.onOpen} />)}
       {item().content?.markdown
         ? (
             <div
@@ -104,7 +104,7 @@ export function NewsItemPreview(props: NewsItemPreviewProps): JSX.Element {
     </div>
   )
 }
-interface NewsItemPictureCarouselProps {
+interface ItemPictureCarouselProps {
   pictures: string[]
   title: string
   expanded?: boolean
@@ -112,7 +112,7 @@ interface NewsItemPictureCarouselProps {
   onIndexChange: (index: number) => void
   onPictureOpen?: () => void
 }
-function NewsItemPictureCarousel(props: NewsItemPictureCarouselProps): JSX.Element {
+function ItemPictureCarousel(props: ItemPictureCarouselProps): JSX.Element {
   const i18n = useI18n()
   const index = createMemo(() => Math.min(props.index, props.pictures.length - 1))
   const hasMultiplePictures = createMemo(() => props.pictures.length > 1)
@@ -192,7 +192,7 @@ function PictureNavigationButton(props: {
     </button>
   )
 }
-interface NewsItemPreviewDialogProps {
+interface ItemPreviewDialogProps {
   item: NewsItem
   rankingHistory?: RankingHistoryData
   currentPosition?: number
@@ -204,7 +204,7 @@ interface NewsItemPreviewDialogProps {
   onPreviousItem?: () => void
   onNextItem?: () => void
 }
-export function NewsItemPreviewDialog(props: NewsItemPreviewDialogProps): JSX.Element {
+export function ItemPreviewDialog(props: ItemPreviewDialogProps): JSX.Element {
   const i18n = useI18n()
   const identity = useLiveCardIdentity()
   const presentation = createMemo(() => createCardPresentation({ item: props.item, card: identity, view: "detail" }))
@@ -259,16 +259,16 @@ export function NewsItemPreviewDialog(props: NewsItemPreviewDialogProps): JSX.El
           props.onClose(previewTitleRef.current ? getTitleStartRect(previewTitleRef.current) : undefined)
       }}
     >
-      <DialogContent ref={setDialogElement} variant="bare" class="h-[calc(100dvh-2rem)] w-[calc(100dvw-2rem)] [text-autospace:normal] sm:h-[calc(100dvh-3rem)] sm:w-[calc(100dvw-3rem)] sm:max-w-6xl lg:w-[calc(100dvw-11rem)]" surfaceClassName="min-h-0 min-w-0 overflow-hidden bg-background shadow-2xl">
+      <DialogContent ref={setDialogElement} variant="bare" class={`h-[calc(100dvh-2rem)] w-[calc(100dvw-2rem)] [text-autospace:normal] sm:h-[calc(100dvh-3rem)] sm:w-[calc(100dvw-3rem)] sm:max-w-6xl lg:w-[calc(100dvw-11rem)] ${identity.color}`} surfaceClassName="min-h-0 min-w-0 overflow-hidden bg-background shadow-2xl">
         <div class={cn("grid size-full min-h-0 min-w-0 grid-cols-1", hasMedia() && "grid-rows-[42dvh_minmax(0,1fr)] lg:grid-cols-[minmax(0,3fr)_minmax(22rem,2fr)] lg:grid-rows-1")}>
           {hasMedia() && (
             <div class="min-h-0 min-w-0 bg-neutral-200/50 lg:h-full dark:bg-neutral-800/25">
-              <For each={[props.item.url]}>{() => <NewsItemPictureCarousel expanded pictures={pictures()} title={feedText(props.item.title)} index={props.index} onIndexChange={props.onIndexChange} />}</For>
+              <For each={[props.item.url]}>{() => <ItemPictureCarousel expanded pictures={pictures()} title={feedText(props.item.title)} index={props.index} onIndexChange={props.onIndexChange} />}</For>
             </div>
           )}
           <section class={cn("flex min-h-0 min-w-0 flex-col select-text", hasMedia() && "border-t border-border/60 lg:border-t-0 lg:border-l")}>
             <header class="flex h-16 shrink-0 items-center px-4 sm:h-18 sm:px-6">
-              <NewsItemPreviewIdentity centered={!hasMedia()} presentation={presentation().header} />
+              <ItemPreviewIdentity centered={!hasMedia()} presentation={presentation().header} />
             </header>
             <article ref={overlayScrollbarsRef()} class="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 pb-6 sm:px-6 sm:pb-10">
               <div class={cn("min-w-0", !hasMedia() && "mx-auto w-full max-w-3xl")}>

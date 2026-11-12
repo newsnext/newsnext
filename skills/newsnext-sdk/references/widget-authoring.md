@@ -86,14 +86,16 @@ For custom processing, declare `"run": "data.mjs"` inside `data` and default-exp
 
 ```js
 export default async function load({ client, signal, queries, params, cardIds, widgetId, event }) {
-  const items = (queries.feed?.items ?? []).map(item => item.value)
+  const items = queries.feed?.items ?? []
   return { feed: { items: items.slice(0, params.limit ?? 10) } }
 }
 ```
 
 The runtime materializes manifest queries before calling the function. Input
-items use `{ value: NewsItem, cardId?, feedId?, metadata? }` envelopes; return
-raw NewsItems in output `items` arrays. The return value replaces the named
+items use `{ value: NewsItem, cardId?, feedId?, metadata? }` envelopes. Output
+`items` arrays accept bare NewsItems or existing envelopes; the daemon wraps bare
+items once and preserves envelopes, including their Feed metadata. Preserve the
+envelopes when passing History results through to lists and preview links. The return value replaces the named
 query results, which may also contain arbitrary JSON such as statistics.
 Preserve original millisecond `publishedAt`; collection time is a separate fact.
 
@@ -260,7 +262,8 @@ grid span to the view. For manual integration, use protocol version 1:
 | View → host measured height | `{ type: "newsnext.widget.size", version: 1, height }` |
 
 Check `event.source === window.parent`. `status` is `loading`, `ready`, or
-`error`; `layout` contains width/height in half-LiveCard units. The host owns
+`error`; required `layout` contains integer width/height in half-LiveCard units
+(width ≥2, height ≥1). The host owns
 scrolling: report content height and keep document/root overflow hidden, with
 no viewport-height or nested scroll containers. Links may open in new tabs.
 
@@ -272,16 +275,62 @@ methods belong in trusted local scripts such as `data.mjs`. Placement scope
 selects manifest inputs; it does not restrict a query Action to that Board.
 Abort, unmount, or disconnect cancels active requests.
 
-### LiveCard hover previews for source links
+### Standard item preview links
 
-Set `data-newsnext-preview` to the **original article title**, rather than the
-short source label. `createView` handles the hover/focus bridge automatically:
+Use the shared component from the managed runtime. It creates an ordinary link
+with LiveCard hover preview, pictures, Markdown and expanded dialog:
 
-```html
-<a href="https://example.com/article" data-newsnext-preview="Original article title"
-   target="_blank" rel="noopener noreferrer">Hacker News ↗</a>
+```js
+createView({
+  root: document.getElementById("root"),
+  render({ root, queries, previewLink }) {
+    const list = document.createElement("ul")
+    for (const [index] of (queries.news?.items ?? []).entries()) {
+      const row = document.createElement("li")
+      row.append(previewLink("news", index))
+      list.append(row)
+    }
+    root.replaceChildren(list)
+  },
+})
 ```
 
-The host reads the retained item within the placement's card scope and reuses
-LiveCard's preview, including pictures, Markdown and its expanded dialog. No Feed
-or website is executed for preview. Normal click navigation remains unchanged.
+`previewLink(query, index, label?)` addresses `queries[query].items[index]`; omitted
+label uses the article title. An entry is
+`{ value: NewsItem, metadata?: FeedMetadata, feedId?: string }`, matching History
+query output. Preserve the envelope when transforming results. For an aggregate
+or AI report, keep each original item once in a separate named query:
+
+```js
+export default function load({ queries }) {
+  return {
+    report: { /* aggregate output with references to original item indices */ },
+    originals: { items: queries.news.items },
+  }
+}
+// In the view: previewLink("originals", referenceIndex, "Source ↗")
+```
+
+Do not return only URLs/titles and expect the host to search History later. Keep
+original content and optional Feed metadata with the displayed snapshot, within
+the 16 MiB result limit. Many citations may reference the same entry without
+copying its body. Query names are nonblank, at most 128 characters; indices range
+from 0 to 9999. Use the original query index when sorting/filtering display rows.
+
+Manual markup can use
+`<a href="https://example.com/article" data-newsnext-preview="news:0">Source</a>`.
+The final colon separates query and index. `createView` delegates hover/focus
+intent automatically. Manual runtimes can import `createPreviewLink(query, index,
+entry, label?)` and `bindLinkPreviews(root, getRevision)` from `/widgets/newsnext.js`.
+
+For manual bindings, `getRevision` returns the current payload's `refreshedAt` (or
+zero without data); the host rejects messages from older snapshots. See the
+[complete example](examples/preview-links-widget/index.html) and its
+[manifest](examples/preview-links-widget/widget.json).
+
+Hover reads the referenced snapshot entry directly and makes no data request.
+Images load when the preview opens. Invalid/missing references or mismatched URLs
+have no preview; normal navigation remains available. A new snapshot dismisses
+existing previews. Hover does not mark read; expansion does. The host owns all
+preview rendering, cancellation and sandbox validation. The complete contract
+is maintained in the app's Widget guideline.

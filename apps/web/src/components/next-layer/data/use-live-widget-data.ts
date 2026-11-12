@@ -3,7 +3,7 @@ import type { WidgetDataResult } from "@newsnext/sdk/runtime"
 import type { Accessor } from "solid-js"
 import { widgetVisibleInterval } from "@newsnext/sdk/models"
 import { queryOptions, useQueryClient } from "@tanstack/solid-query"
-import { createMemo } from "solid-js"
+import { createEffect, createMemo, deep, snapshot } from "solid-js"
 import { useDaemonEvent } from "@/hooks/use-daemon-event"
 import { displayQuery } from "@/lib/display-query"
 import { FEED_QUERY_STALE_TIME_MS } from "@/lib/feed/query-policy"
@@ -28,17 +28,31 @@ interface WidgetDataView {
 function widgetQueryKey(input: WidgetDataInput): readonly unknown[] {
   return [input.widgetId, [...input.cardIds].sort(), input.dataRevision, input.params]
 }
+// Displayed results survive executable revisions. Scope and parameter changes
+// still have independent snapshots; execution reuse remains revision-specific.
+function widgetSnapshotKey(input: WidgetDataInput): readonly unknown[] {
+  return ["live-widget-snapshot", input.widgetId, [...input.cardIds].sort(), input.params]
+}
+function newestWidgetData(saved: WidgetDataResult | null | undefined, loaded: WidgetDataResult | null | undefined): WidgetDataResult | undefined {
+  return saved && (!loaded || saved.refreshedAt > loaded.refreshedAt) ? saved : loaded ?? undefined
+}
 export function useWidgetData(input: Accessor<WidgetDataInput>, active: Accessor<boolean>): WidgetDataView {
   const queryClient = useQueryClient()
   useDaemonEvent("widget.changed", ({ widgetId }) => {
     if (widgetId === input().widgetId)
-      void queryClient.invalidateQueries({ queryKey: ["live-widget-snapshot", ...widgetQueryKey(input())] })
+      void queryClient.invalidateQueries({ queryKey: widgetSnapshotKey(input()), exact: true })
   })
   const snapshotQuery = displayQuery(() => {
     const current = input()
+    const queryKey = widgetSnapshotKey(current)
     return {
-      queryKey: ["live-widget-snapshot", ...widgetQueryKey(current)],
-      queryFn: queryContext => client.widgets.readSnapshot({ widgetId: current.widgetId, cardIds: current.cardIds, params: current.params }, { signal: queryContext.signal }),
+      queryKey,
+      queryFn: async (queryContext) => {
+        const saved = await client.widgets.readSnapshot({ widgetId: current.widgetId, cardIds: current.cardIds, params: current.params }, { signal: queryContext.signal })
+        // A delayed or missing disk snapshot must not erase a newer successful
+        // execution that arrived while this request was in flight.
+        return newestWidgetData(saved, queryClient.getQueryData<WidgetDataResult>(queryKey)) ?? null
+      },
       enabled: active(),
       networkMode: "offlineFirst",
       retry: false,
@@ -50,11 +64,19 @@ export function useWidgetData(input: Accessor<WidgetDataInput>, active: Accessor
     ...getWidgetDataQueryOptions(input()),
     enabled: active() && snapshotQuery.isFetched && widgetVisibleInterval(input().on) !== false,
   }))
+  createEffect(() => ({ widgetId: input().widgetId, revision: input().dataRevision, queryKey: snapshot(deep(widgetSnapshotKey(input()))) }), (current, previous) => {
+    if (previous && previous.widgetId === current.widgetId && previous.revision !== current.revision)
+      void queryClient.invalidateQueries({ queryKey: current.queryKey, exact: true })
+  })
+  createEffect(() => snapshot(deep({ queryKey: widgetSnapshotKey(input()), loaded: query.data })), ({ queryKey, loaded }) => {
+    if (loaded)
+      queryClient.setQueryData<WidgetDataResult | null>(queryKey, saved => newestWidgetData(saved, loaded))
+  })
   const displayed = createMemo<{ widgetId: string, data?: WidgetDataResult }>((previous) => {
     const widgetId = input().widgetId
     const saved = snapshotQuery.data ?? undefined
     const loaded = query.data
-    const current = saved && (!loaded || saved.refreshedAt > loaded.refreshedAt) ? saved : loaded
+    const current = newestWidgetData(saved, loaded)
     // Keep the mounted view readable through input changes and refresh errors.
     // Data from a different Widget definition must never become its fallback.
     return { widgetId, data: current ?? (previous?.widgetId === widgetId ? previous.data : undefined) }
@@ -68,7 +90,7 @@ export function useWidgetData(input: Accessor<WidgetDataInput>, active: Accessor
       return error instanceof Error ? error : undefined
     },
     get isFetching() {
-      return query.isFetching || (snapshotQuery.isFetching && !displayed().data)
+      return query.isFetching || (active() && !displayed().data && (snapshotQuery.isPending || snapshotQuery.isFetching))
     },
     refetch: async () => {
       const current = input()

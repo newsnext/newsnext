@@ -203,3 +203,120 @@ it("reads a newer background snapshot after remounting with an existing query ca
   await vi.waitFor(() => expect(root.textContent).toBe("2000"))
   expect(mocks.data).not.toHaveBeenCalled()
 })
+
+it.each([{}, undefined])("retains a cached snapshot immediately after remounting with a new code revision (on: %j)", async (on) => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })
+  const [revision, setRevision] = createSignal("1")
+  const pending = Promise.withResolvers<WidgetDataResult | null>()
+  mocks.readSnapshot.mockResolvedValueOnce(saved).mockReturnValue(pending.promise)
+  mocks.data.mockResolvedValue(saved)
+  function Panel() {
+    const query = useWidgetData(() => ({ ...input, dataRevision: revision(), on }), () => true)
+    return <output>{query.data?.refreshedAt ?? "Empty"}</output>
+  }
+  const root = document.createElement("div")
+  document.body.append(root)
+  const mount = () => render(() => <QueryClientProvider client={client}><Panel /></QueryClientProvider>, root)
+  const unmount = mount()
+  disposers.push(() => client.clear())
+  await vi.waitFor(() => expect(root.textContent).toBe("1000"))
+  unmount()
+  setRevision("2")
+  disposers.push(mount())
+  flush()
+  expect(root.textContent).toBe("1000")
+  await vi.waitFor(() => expect(mocks.readSnapshot).toHaveBeenCalledTimes(2))
+  pending.reject(new Error("Offline"))
+  await vi.waitFor(() => expect(client.getQueryCache().find({ queryKey: ["live-widget-snapshot"], exact: false })?.state.status).toBe("error"))
+  expect(root.textContent).toBe("1000")
+})
+
+it("retains the latest manual result across code revisions and ignores an older snapshot response", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })
+  const [revision, setRevision] = createSignal("1")
+  const pending = Promise.withResolvers<WidgetDataResult | null>()
+  mocks.readSnapshot.mockResolvedValueOnce(saved).mockReturnValue(pending.promise)
+  mocks.data.mockResolvedValue({ ...saved, refreshedAt: 3000 })
+  function Panel() {
+    const query = useWidgetData(() => ({ ...input, dataRevision: revision(), on: {} }), () => true)
+    return (
+      <>
+        <button onClick={() => void query.refetch()}>Refresh</button>
+        <output>{query.data?.refreshedAt ?? "Empty"}</output>
+      </>
+    )
+  }
+  const root = document.createElement("div")
+  document.body.append(root)
+  const mount = () => render(() => <QueryClientProvider client={client}><Panel /></QueryClientProvider>, root)
+  disposers.push(() => client.clear())
+  const unmount = mount()
+  await vi.waitFor(() => expect(root.querySelector("output")?.textContent).toBe("1000"))
+  root.querySelector("button")!.click()
+  await vi.waitFor(() => expect(root.querySelector("output")?.textContent).toBe("3000"))
+  unmount()
+  setRevision("2")
+  disposers.push(mount())
+  flush()
+  expect(root.querySelector("output")?.textContent).toBe("3000")
+  await vi.waitFor(() => expect(mocks.readSnapshot).toHaveBeenCalledTimes(2))
+  pending.resolve({ ...saved, refreshedAt: 2000 })
+  await vi.waitFor(() => expect(client.isFetching({ queryKey: ["live-widget-snapshot"] })).toBe(0))
+  expect(root.querySelector("output")?.textContent).toBe("3000")
+})
+
+it.each([
+  { ...input, params: { currency: "USD" } },
+  { ...input, cardIds: ["another-card"] },
+  { ...input, widgetId: "different" },
+])("does not seed another snapshot identity when remounting ($widgetId, $params, $cardIds)", async (next) => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })
+  const [current, setCurrent] = createSignal(input)
+  const pending = Promise.withResolvers<WidgetDataResult | null>()
+  mocks.readSnapshot.mockResolvedValueOnce(saved).mockReturnValue(pending.promise)
+  function Panel() {
+    const query = useWidgetData(() => ({ ...current(), on: {} }), () => true)
+    return <output>{query.data?.refreshedAt ?? (query.isFetching ? "Loading" : "Empty")}</output>
+  }
+  const root = document.createElement("div")
+  document.body.append(root)
+  const mount = () => render(() => <QueryClientProvider client={client}><Panel /></QueryClientProvider>, root)
+  disposers.push(() => client.clear())
+  const unmount = mount()
+  await vi.waitFor(() => expect(root.textContent).toBe("1000"))
+  unmount()
+  setCurrent(next)
+  disposers.push(mount())
+  flush()
+  expect(root.textContent).toBe("Loading")
+  pending.resolve(null)
+  await vi.waitFor(() => expect(root.textContent).toBe("Empty"))
+  expect(mocks.data).not.toHaveBeenCalled()
+})
+
+it("keeps the saved result if a code revision has no persisted snapshot yet", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })
+  const [revision, setRevision] = createSignal("1")
+  const pending = Promise.withResolvers<WidgetDataResult | null>()
+  mocks.readSnapshot.mockResolvedValueOnce(saved).mockReturnValue(pending.promise)
+  function Panel() {
+    const query = useWidgetData(() => ({ ...input, dataRevision: revision(), on: {} }), () => true)
+    return <output>{query.data?.refreshedAt ?? "Empty"}</output>
+  }
+  const root = document.createElement("div")
+  document.body.append(root)
+  const mount = () => render(() => <QueryClientProvider client={client}><Panel /></QueryClientProvider>, root)
+  disposers.push(() => client.clear())
+  const unmount = mount()
+  await vi.waitFor(() => expect(root.textContent).toBe("1000"))
+  unmount()
+  setRevision("2")
+  disposers.push(mount())
+  flush()
+  expect(root.textContent).toBe("1000")
+  await vi.waitFor(() => expect(mocks.readSnapshot).toHaveBeenCalledTimes(2))
+  pending.resolve(null)
+  await vi.waitFor(() => expect(client.isFetching({ queryKey: ["live-widget-snapshot"] })).toBe(0))
+  expect(root.textContent).toBe("1000")
+  expect(mocks.data).not.toHaveBeenCalled()
+})

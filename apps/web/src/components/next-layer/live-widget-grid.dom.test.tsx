@@ -4,6 +4,7 @@ import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { For } from "solid-js"
 import { afterEach, expect, it, vi } from "vitest"
+import { ItemPreviewProvider } from "@/components/preview/item-preview-provider"
 import { daemonEvents } from "@/lib/daemon"
 import { LiveWidgetGrid } from "./live-widget-grid"
 
@@ -53,7 +54,7 @@ function mountGrid(entry: Record<string, unknown> = manifest, visible = true) {
   })
   const root = document.createElement("div")
   document.body.append(root)
-  disposers.push(render(() => <QueryClientProvider client={client}><LiveWidgetGrid boardId="board" viewReady /></QueryClientProvider>, root))
+  disposers.push(render(() => <QueryClientProvider client={client}><ItemPreviewProvider><LiveWidgetGrid boardId="board" viewReady /></ItemPreviewProvider></QueryClientProvider>, root))
   disposers.push(() => client.clear())
   disposers.push(() => vi.unstubAllGlobals())
   return { client, root, setVisible: (visible: boolean) => intersect?.(visible) }
