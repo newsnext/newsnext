@@ -6,9 +6,37 @@ Authors supply facts; the UI allocates titles, images and annotation.
 ## Source and Feed
 
 Sources live in the daemon configuration's `sources/` directory, never in an
-app workspace package. Use JSON for declarative loaders, JavaScript or TypeScript
-for callbacks and shared helpers. One Source uses one format. A Feed ID
-is `<source>:<feed>`.
+app workspace package. Each Source uses `<source-id>/source.json` as its static
+manifest. Optional JavaScript or TypeScript modules provide named `load` or
+`request` callbacks. A Feed ID is `<source>:<feed>`. Pure declarative manifests
+may also use the standalone `<source-id>.json` shorthand.
+
+Catalog resolution and validation read the manifest without evaluating author
+modules. Callback references use `"./loaders.js#loadLatest"`.
+Paths are relative to the manifest, must remain inside its directory (including
+symlinks), and must name `.js`, `.mjs` or `.ts` files. Modules use ESM and explicit
+relative extensions. Missing files fail definition validation; missing or
+non-function exports fail when that callback executes. Only the selected
+callback's module is imported, along with that module's own dependencies.
+
+Use `loader.load` with `type: "custom"` for a complete collector, or
+`loader.request` with JSON/HTML extraction to customize the request while
+keeping extraction declarative. References work in `defaults` too. The `request`
+callback still receives the rendered URL, fetch and signal; it is mutually
+exclusive with `fetchOptions`. Source metadata, parameters, capabilities, secrets
+declarations and Radar rules stay in JSON. Execution results may supply dynamic
+metadata. Keep callback helpers and their licenses with the Source.
+
+Use `defaults` only for configuration shared by multiple Feeds. With one Feed,
+put its configuration directly on that Feed. Remove defaults overridden by every
+Feed, and move values inherited by only one Feed onto that Feed. Shared loader
+types, callback references, request options, extraction fields, metadata and
+capabilities belong in defaults; Feeds declare their differences.
+Objects inherit missing keys, while arrays replace inherited arrays. An explicit
+loader type change replaces the complete inherited loader. Keep Feed-specific
+parameters and secrets out of defaults unless every Feed should inherit them;
+parameter definitions must remain complete wherever declared. Do not broaden
+network or cookie permissions to shorten configuration.
 
 The application reserves `rss:feed` as a built-in Feed for
 RSS subscriptions and OPML imports; it needs no `sources/rss.json`, cannot be
@@ -21,28 +49,23 @@ allowlist or hostname throttling. They retain cancellation, response limits
 and bounded retries. The Feed URL is required; no example subscription is used
 as a default. Parsing and content normalization reuse the Go processors.
 
-```js
-export default {
-  title: "Example",
-  color: "blue",
-  defaults: { baseUrl: "https://example.com/" },
-  feeds: {
-    latest: {
-      metadata: { title: "Latest" },
-      loader: {
-        type: "json",
-        url: "/articles",
-        items: "data.items",
-        metadata: {
-          id: "feed.id",
-          title: "feed.name",
-          icon: "feed.image",
-          url: "feed.url",
-        },
-        fields: { title: "title", url: "url" },
-      },
-    },
-  },
+```json
+{
+  "title": "Example",
+  "color": "blue",
+  "feeds": {
+    "latest": {
+      "baseUrl": "https://example.com/",
+      "metadata": { "title": "Latest" },
+      "loader": {
+        "type": "json",
+        "url": "/articles",
+        "items": "data.items",
+        "metadata": { "id": "feed.id", "title": "feed.name", "icon": "feed.image", "url": "feed.url" },
+        "fields": { "title": "title", "url": "url" }
+      }
+    }
+  }
 }
 ```
 
@@ -284,7 +307,7 @@ intact; resetting them restores automatic values.
   mocked responses to check runtime dependencies before live collection. Verify full results,
   Radar creation, persistence and reset behavior, not only schema acceptance.
 
-Authoritative types: `packages/sdk/src/source/definition.ts`,
+Authoritative manifest and callback types: `packages/sdk/src/source/definition.ts` (`SourceManifest`, `SourceFunctionReference`, `FeedLoaderDefinition`),
 `packages/sdk/src/models/source.ts`, `packages/sdk/src/models/feed.ts`, `packages/sdk/src/models/items.ts`.
 Runtime ownership is defined in [AGENTS.md](../AGENTS.md#runtime-and-data-boundaries).
 

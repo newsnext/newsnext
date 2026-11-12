@@ -89,8 +89,15 @@ func imageTestSource(t *testing.T, app *Server, referer string) {
 	if err := os.MkdirAll(app.Config.Sources, 0700); err != nil {
 		t.Fatal(err)
 	}
-	body := `export default {title:"Images",color:"blue",defaults:{capabilities:{network:["example.test"]},requestRules:[{action:{type:"modifyHeaders",requestHeaders:[{header:"Referer",operation:"set",value:"` + referer + `"}]},condition:{requestDomains:["example.test"]}}]},feeds:{cached:{loader:{type:"custom",load(){throw new Error("Feed must not execute")}}}}}`
-	if err := os.WriteFile(filepath.Join(app.Config.Sources, "images.mjs"), []byte(body), 0600); err != nil {
+	directory := filepath.Join(app.Config.Sources, "images")
+	if err := os.MkdirAll(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	definition := Object{"title": "Images", "color": "blue", "defaults": Object{"capabilities": Object{"network": []string{"example.test"}}, "requestRules": []any{Object{"action": Object{"type": "modifyHeaders", "requestHeaders": []any{Object{"header": "Referer", "operation": "set", "value": referer}}}, "condition": Object{"requestDomains": []string{"example.test"}}}}}, "feeds": Object{"cached": Object{"loader": Object{"type": "custom", "load": "./loaders.js#loadFeed"}}}}
+	if err := writePrivate(filepath.Join(directory, "source.json"), definition); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(directory, "loaders.js"), []byte(`export function loadFeed(){throw new Error("Feed must not execute")}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := app.catalog.Refresh(context.Background()); err != nil {

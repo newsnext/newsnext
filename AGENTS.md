@@ -236,6 +236,9 @@ Read the relevant guide before changing its area:
   imports, and isolate mutable VM state. Coalesce module loads per path, keep file
   I/O and compilation outside the shared cache lock, and pin imports per execution.
   Trusted local scripts are not an OS sandbox.
+- Sources use a static `source.json` manifest with optional named `load`/`request`
+  module references. Catalog resolution must not evaluate those modules; resolve
+  references inside the Source directory and track execution dependencies.
 - One uncached authored Feed load enters the VM once for its selected Feed. Go owns params,
   metadata resolution, RSS parsing, HTML parsing/extraction (including embedded
   JSON payloads), HTML-to-Markdown, `strip_html`, output validation and summaries;

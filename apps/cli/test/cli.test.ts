@@ -99,8 +99,9 @@ it("cLI operations connect to explicitly started isolated development daemons", 
   await mkdir(two)
   await write(join(one, "actions/echo/action.json"), { description: "Echo", inputSchema: { type: "object" }, outputSchema: { type: "object" } })
   await write(join(one, "actions/echo/index.mjs"), "export default async input => input")
-  await write(join(one, "sources/login.mjs"), `import { FeedLoginRequiredError } from '@newsnext/sdk/source'; export default { title: 'Login', color: 'slate', feeds: { feed: { loader: { type: 'custom', load: async () => { throw new FeedLoginRequiredError('https://example.com/login'); } } } } };`)
-  await write(join(one, "sources/slow.mjs"), "await new Promise(resolve => setTimeout(resolve, 150)); export default { title: 'Slow', color: 'slate', feeds: { feed: { loader: { type: 'custom', load: async () => ({items: []}) } } } }")
+  await write(join(one, "sources/login/source.json"), { title: "Login", color: "slate", feeds: { feed: { loader: { type: "custom", load: "./loaders.mjs#loadFeed" } } } })
+  await write(join(one, "sources/login/loaders.mjs"), `import { FeedLoginRequiredError } from '@newsnext/sdk/source'; export async function loadFeed() { throw new FeedLoginRequiredError('https://example.com/login'); }`)
+
   try {
     await developmentDaemon(one)
     const status = await cli<{ paths: { config: string, sources: string } }>(one, ["status", "--json"])

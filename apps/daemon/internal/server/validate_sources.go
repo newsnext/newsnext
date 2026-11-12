@@ -28,36 +28,25 @@ func ValidateSources(ctx context.Context, root, resources string) (int, int, err
 		}
 		name, path := entry.Name(), filepath.Join(root, entry.Name())
 		if entry.IsDir() {
-			candidates := []string{}
-			for _, candidate := range []string{"index.js", "index.mjs", "index.ts"} {
-				if info, err := os.Stat(filepath.Join(path, candidate)); err == nil && info.Mode().IsRegular() {
-					candidates = append(candidates, filepath.Join(path, candidate))
-				}
-			}
-			if len(candidates) != 1 {
-				return 0, 0, fmt.Errorf("Expected one Source entry in '%s'", name)
-			}
-			path = candidates[0]
+			path = filepath.Join(path, "source.json")
 		} else {
-			extension := filepath.Ext(name)
-			if strings.Contains(name, ".test.") || strings.Contains(name, ".spec.") || (extension != ".json" && extension != ".mjs" && extension != ".js" && extension != ".ts") {
+			if filepath.Ext(name) != ".json" || strings.Contains(name, ".test.") || strings.Contains(name, ".spec.") {
 				continue
 			}
-			name = strings.TrimSuffix(name, extension)
+			name = strings.TrimSuffix(name, ".json")
 		}
 		if !identifier.MatchString(name) || seen[name] {
 			return 0, 0, fmt.Errorf("Invalid or duplicate Source ID '%s'", name)
 		}
-		input := Object{"sourceId": name}
-		if filepath.Ext(path) == ".json" {
-			body, err := readBounded(path, 16<<20)
-			if err != nil {
-				return 0, 0, err
-			}
-			input["source"] = json.RawMessage(body)
-		} else {
-			input["entry"] = path
+		body, err := readBounded(path, 16<<20)
+		if err != nil {
+			return 0, 0, fmt.Errorf("Invalid Source '%s': %w", path, err)
 		}
+		definition := json.RawMessage(body)
+		if _, err := sourceModules(definition, filepath.Dir(path)); err != nil {
+			return 0, 0, fmt.Errorf("Invalid Source '%s': %w", path, err)
+		}
+		input := Object{"sourceId": name, "source": definition}
 		execution, cancel := context.WithTimeout(ctx, 15*time.Second)
 		result, err := engine.Run(execution, "catalog", input, filepath.Dir(path), script.Host{}, nil)
 		cancel()

@@ -1,1 +1,1 @@
-export { resolveSource } from "./resolve"
+export { resolveSourceManifest } from "./manifest"

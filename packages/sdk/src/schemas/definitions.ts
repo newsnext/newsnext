@@ -1,7 +1,7 @@
 import Type from "typebox"
 import { nonBlank, strictObject } from "./common"
 import { paramsDefinition } from "./params"
-import { sourceDefinition, sourceManifestDefinition } from "./source"
+import { sourceManifestDefinition } from "./source"
 import { fieldTransformsDefinition } from "./source-fields"
 import { resolvedFeedLoaderDefinition } from "./source-loaders"
 import { radarPageParamDefinition } from "./source-radar"
@@ -34,7 +34,6 @@ export const portableJsonSchemas = {
 /** The generator uses this registry for both validators and their runtime lookup. */
 export const schemaDefinitions = {
   ...portableJsonSchemas,
-  "runtime-source": sourceDefinition,
   "resolved-feed-loader": resolvedFeedLoaderDefinition,
   "field-transforms": fieldTransformsDefinition,
   "radar-page-param": radarPageParamDefinition,

@@ -19,8 +19,8 @@ func TestNativeDeclarativeRequests(t *testing.T) {
 	defer engine.Close()
 	const expectedURL = "https://example.com/api?keep=+%7E&old=a%2Fb+%E4%B8%AD&2=two&zebra=last"
 	const body = `{"rows":[{"title":"POST","url":"/post","views":"0","body":"<p>Body</p>"}]}`
-	for _, module := range []bool{false, true} {
-		t.Run(fmt.Sprintf("module=%t", module), func(t *testing.T) {
+	for _, customRequest := range []bool{false, true} {
+		t.Run(fmt.Sprintf("customRequest=%t", customRequest), func(t *testing.T) {
 			directory := t.TempDir()
 			definition := Object{"title": "Example", "color": "blue", "defaults": Object{
 				"baseUrl": "https://example.com/news/",
@@ -33,16 +33,18 @@ func TestNativeDeclarativeRequests(t *testing.T) {
 				"fields": Object{"title": Object{"select": "title", "transform": "lowercase"}},
 			}}}}
 			input := Object{"sourceId": "example", "feedKey": "feed", "params": Object{"id": "a/b 中"}}
-			if module {
+			if customRequest {
 				entry := filepath.Join(directory, "source.mjs")
-				code := "const source=" + string(raw(definition)) + "; delete source.defaults.loader.fetchOptions; source.defaults.loader.request = ({url}) => {if(url !== " + string(raw(expectedURL)) + ") throw Error('request URL changed'); return new Response(" + string(raw(body)) + ",{headers:{'content-type':'application/json'}})}; export default source"
+				code := "export function requestFeed({url}) {if(url !== " + string(raw(expectedURL)) + ") throw Error('request URL changed'); return new Response(" + string(raw(body)) + ",{headers:{'content-type':'application/json'}})}"
 				if err := os.WriteFile(entry, []byte(code), 0600); err != nil {
 					t.Fatal(err)
 				}
-				input["entry"] = entry
-			} else {
-				input["source"] = definition
+				loader := object(object(definition["defaults"])["loader"])
+				delete(loader, "fetchOptions")
+				loader["request"] = "./source.mjs#requestFeed"
+				input["modules"] = Object{"./source.mjs": entry}
 			}
+			input["source"] = definition
 			fetches := 0
 			bridge := script.Host{Fetch: func(request *http.Request) (*http.Response, error) {
 				fetches++
@@ -71,7 +73,7 @@ func TestNativeDeclarativeRequests(t *testing.T) {
 			if canonical(item) != canonical(Object{"title": []any{"post"}, "url": "https://example.com/post", "stats": Object{"views": 0}, "content": Object{"markdown": "Body"}}) {
 				t.Fatalf("JSON extraction or normalization changed: %s", raw(item))
 			}
-			if (!module && fetches != 1) || (module && fetches != 0) {
+			if (!customRequest && fetches != 1) || (customRequest && fetches != 0) {
 				t.Fatalf("Native request/output path repeated or skipped work: fetches=%d", fetches)
 			}
 		})

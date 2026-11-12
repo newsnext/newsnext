@@ -42,10 +42,20 @@ describe("modular Source authoring schema", () => {
     expect(validate(await readJson(new URL(`${kind}-source/example.json`, examples)))).toBe(true)
   })
 
+  it("validates the custom callback example", async () => {
+    expect(validate(await readJson(new URL("custom-source/source.json", examples)))).toBe(true)
+  })
+
   const loader = { type: "json", url: "https://example.com", fields: { title: "title", url: "url" } }
   const feed = { loader }
   it.each([
     [true, feed],
+    [false, { loader: { type: "custom", load: { module: "./loaders.js", export: "loadItems" } } }],
+    [true, { loader: { type: "custom", load: "./loaders.ts#loadItems" } }],
+    [true, { loader: { ...loader, request: "./request.js#requestItems" } }],
+    [false, { loader: { type: "custom", load: "../outside.js#loadItems" } }],
+    [false, { loader: { type: "custom", load: "./loaders.js" } }],
+    [false, { loader: { ...loader, request: "./request.js#requestItems", fetchOptions: {} } }],
     [true, { ...feed, metadata: { title: [{ name: "Collection" }], info: { author: { name: "Alice" } } } }],
     [true, { ...feed, radar: [{ id: "page", match: { hosts: ["example.com"] }, patch: { metadata: { title: [{ name: { select: "h1", transform: "normalize_whitespace" } }] } } }] }],
     [false, { loader: { ...loader, fields: { title: "title" } } }],

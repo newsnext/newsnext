@@ -2,32 +2,17 @@
   "title": "Example HTML",
   "category": "forum",
   "color": "orange",
-  "defaults": {
-    "baseUrl": "https://news.ycombinator.com/"
-  },
   "feeds": {
     "frontpage": {
-      "metadata": {
-        "type": "ranking",
-        "title": "Front Page"
-      },
+      "baseUrl": "https://news.ycombinator.com/",
+      "metadata": {"type": "ranking", "title": "Front Page"},
       "loader": {
         "type": "html",
         "url": "/",
         "items": ".athing",
-        "fields": {
-          "title": ".titleline>a",
-          "url": {
-            "select": ".titleline>a",
-            "attr": "href"
-          }
-        }
+        "fields": {"title": ".titleline>a", "url": {"select": ".titleline>a", "attr": "href"}}
       },
-      "capabilities": {
-        "network": [
-          "news.ycombinator.com"
-        ]
-      }
+      "capabilities": {"network": ["news.ycombinator.com"]}
     }
   }
 }

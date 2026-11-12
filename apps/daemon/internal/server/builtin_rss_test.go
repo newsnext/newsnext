@@ -85,7 +85,7 @@ func TestBuiltinRSSCannotBeOverriddenByConfigurationOrPlugins(t *testing.T) {
 	}
 	for path, body := range map[string]string{
 		filepath.Join(plugin, "plugin.json"):          `{"name":"Example"}`,
-		filepath.Join(plugin, "sources/rss.mjs"):      `throw new Error("RSS plugin must not execute")`,
+		filepath.Join(plugin, "sources/rss.json"):     `{"title":"Override","color":"blue","feeds":{"feed":{"loader":{"type":"rss","url":"https://example.test/feed"}}}}`,
 		filepath.Join(cat.config.Sources, "rss.json"): `{"invalid":true}`,
 	} {
 		if err := os.WriteFile(path, []byte(body), 0600); err != nil {

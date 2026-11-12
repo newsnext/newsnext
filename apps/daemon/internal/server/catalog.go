@@ -21,12 +21,13 @@ import (
 var identifier = regexp.MustCompile(`^[\w-]+$`)
 
 type Source struct {
-	ID, Entry, Revision, SecretID string
-	Definition                    json.RawMessage
-	Feeds                         map[string]Object
-	Dependencies                  map[string]string
-	Paths                         []string
-	loading                       chan struct{}
+	ID, Revision, SecretID, Directory string
+	Modules                           map[string]string
+	Definition                        json.RawMessage
+	Feeds                             map[string]Object
+	Dependencies                      map[string]string
+	Paths                             []string
+	loading                           chan struct{}
 }
 type Plugin struct {
 	ID        string   `json:"id"`
@@ -262,20 +263,14 @@ func (c *catalog) scanSources(ctx context.Context, root string) []sourceEntry {
 		name := strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name()))
 		if entry.IsDir() {
 			name = entry.Name()
-			path = ""
-			for _, candidate := range []string{"index.js", "index.mjs", "index.ts"} {
-				p := filepath.Join(root, entry.Name(), candidate)
-				if info, err := os.Stat(p); err == nil && info.Mode().IsRegular() {
-					path = p
-					break
-				}
-			}
-		}
-		if path == "" || name == "rss" || !identifier.MatchString(name) {
+			path = filepath.Join(path, "source.json")
+		} else if filepath.Ext(path) != ".json" || strings.Contains(name, ".test.") || strings.Contains(name, ".spec.") {
 			continue
 		}
-		extension := filepath.Ext(path)
-		if extension != ".json" && extension != ".js" && extension != ".mjs" && extension != ".ts" {
+		if name == "rss" || !identifier.MatchString(name) {
+			continue
+		}
+		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
 			continue
 		}
 		result = append(result, sourceEntry{ID: name, Path: path})

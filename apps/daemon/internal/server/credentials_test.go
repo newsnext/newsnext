@@ -13,48 +13,47 @@ import (
 
 func TestSourceSecretsStayTemporaryAndUpdatesReturnToTheBrowser(t *testing.T) {
 	app := browserTestApp(t)
-	entry := filepath.Join(app.Config.Sources, "private.mjs")
+	entry := filepath.Join(app.Config.Sources, "private", "loaders.mjs")
 	if err := os.MkdirAll(filepath.Dir(entry), 0700); err != nil {
 		t.Fatal(err)
 	}
-	code := `export default {
-  title: 'Private', color: 'blue',
-  defaults: { secrets: [
-   {type:'cookie',key:'token',origin:'https://example.test',itemKey:'token'},
-   {type:'cookie',key:'removable',origin:'https://example.test',itemKey:'removable',required:false},
-   {type:'cookie',key:'uncached',origin:'https://example.test',itemKey:'uncached',cache:false,required:false}
-  ] },
-  feeds: {
-   feed: {loader:{type:'custom',load:async(_,ctx)=>{
+	code := `export const feed = async(_,ctx)=>{
     if(ctx.secrets.token !== 'temporary-original-token') throw new Error('Missing temporary credential');
     if('updateSecrets' in ctx) throw new Error('Retired credential callback remains available');
     ctx.secrets.token = 'temporary-refreshed-token';
     Object.assign(ctx.secrets, {uncached:'temporary-uncached-token', undeclared:'temporary-undeclared-token'});
     if(ctx.secrets.token !== 'temporary-refreshed-token') throw new Error('Credential assignment was not immediately readable');
     return {items:[{title:'Business data',url:'https://example.test/post'}]};
-   }}},
-   failure: {loader:{type:'custom',load:async(_,ctx)=>{
+   };
+export const failure = async(_,ctx)=>{
     const original = ctx.secrets.token;
     ctx.secrets.token = 'temporary-intermediate-token';
     const intermediate = ctx.secrets.token;
     Object.defineProperty(ctx.secrets,'token',{value:'temporary-refreshed-token'});
     Object.assign(ctx.secrets, {uncached:'temporary-uncached-token', undeclared:'temporary-undeclared-token'});
     throw new Error([original,intermediate,ctx.secrets.token,ctx.secrets.uncached,ctx.secrets.undeclared].join(' '));
-   }}},
-   clear: {loader:{type:'custom',load:async(_,ctx)=>{
+   };
+export const clear = async(_,ctx)=>{
     ctx.secrets.token = undefined;
     ctx.secrets.removable = 'temporary-deleted-token';
     delete ctx.secrets.removable;
     if(ctx.secrets.token !== undefined || 'removable' in ctx.secrets) throw new Error('Credential removal was not immediately readable');
     return {items:[{title:'Business data',url:'https://example.test/post'}]};
-   }}},
-   unchanged: {loader:{type:'custom',load:async()=>({items:[{title:'Business data',url:'https://example.test/post'}]})}},
-   rejected: {loader:{type:'custom',load:async(_,ctx)=>{
+   };
+export const unchanged = async()=>({items:[{title:'Business data',url:'https://example.test/post'}]});
+export const rejected = async(_,ctx)=>{
     ctx.secrets.token = 'temporary-rejected-token';
     return {items:[{title:'Business data',url:'https://example.test/post'}]};
-   }}}
-  }
- }`
+   };`
+	definition := Object{"title": "Private", "color": "blue", "defaults": Object{"loader": Object{"type": "custom"}, "secrets": []any{
+		Object{"type": "cookie", "key": "token", "origin": "https://example.test", "itemKey": "token"},
+		Object{"type": "cookie", "key": "removable", "origin": "https://example.test", "itemKey": "removable", "required": false},
+		Object{"type": "cookie", "key": "uncached", "origin": "https://example.test", "itemKey": "uncached", "cache": false, "required": false},
+	}}, "feeds": Object{"feed": Object{"loader": Object{"load": "./loaders.mjs#feed"}}, "failure": Object{"loader": Object{"load": "./loaders.mjs#failure"}}, "clear": Object{"loader": Object{"load": "./loaders.mjs#clear"}}, "unchanged": Object{"loader": Object{"load": "./loaders.mjs#unchanged"}}, "rejected": Object{"loader": Object{"load": "./loaders.mjs#rejected"}}}}
+	if err := writePrivate(filepath.Join(filepath.Dir(entry), "source.json"), definition); err != nil {
+		t.Fatal(err)
+	}
+
 	if err := os.WriteFile(entry, []byte(code), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +124,7 @@ func TestSourceSecretsStayTemporaryAndUpdatesReturnToTheBrowser(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if entry.IsDir() || path == filepath.Join(app.Config.Root, "sources", "private.mjs") {
+		if entry.IsDir() || path == filepath.Join(app.Config.Sources, "private", "loaders.mjs") {
 			return nil
 		}
 		data, err := os.ReadFile(path)
@@ -146,23 +145,23 @@ func TestSourceSecretChangesKeepTheirExecutionBrowser(t *testing.T) {
 		t.Run(action, func(t *testing.T) {
 			app := browserTestApp(t)
 			ready, resume := filepath.Join(app.Config.Root, "ready"), filepath.Join(app.Config.Root, "resume")
-			entry := filepath.Join(app.Config.Sources, "private.mjs")
+			entry := filepath.Join(app.Config.Sources, "private", "loaders.mjs")
 			if err := os.MkdirAll(filepath.Dir(entry), 0700); err != nil {
 				t.Fatal(err)
 			}
-			code := fmt.Sprintf(`import {readFile,writeFile} from 'node:fs/promises';
-export default {title:'Private',color:'blue',feeds:{feed:{
- secrets:[{type:'cookie',key:'token',origin:'https://example.test',itemKey:'token'}],
- loader:{type:'custom',load:async(_,ctx)=>{
+			code := fmt.Sprintf(`import {readFile,writeFile} from 'node:fs/promises'; export const loadFeed=async(_,ctx)=>{
   ctx.secrets.token='temporary-refreshed-token';
   await writeFile(%q,'ready');
   while(!await readFile(%q).then(()=>true,()=>false)) await new Promise(resolve=>setTimeout(resolve,5));
   return {items:[{title:'Business data',url:'https://example.test/post'}]};
- }}
-}}};`, ready, resume)
+ }`, ready, resume)
 			if err := os.WriteFile(entry, []byte(code), 0600); err != nil {
 				t.Fatal(err)
 			}
+			if err := writePrivate(filepath.Join(filepath.Dir(entry), "source.json"), Object{"title": "Private", "color": "blue", "feeds": Object{"feed": Object{"secrets": []any{Object{"type": "cookie", "key": "token", "origin": "https://example.test", "itemKey": "token"}}, "loader": Object{"type": "custom", "load": "./loaders.mjs#loadFeed"}}}}); err != nil {
+				t.Fatal(err)
+			}
+
 			if err := app.catalog.Refresh(context.Background()); err != nil {
 				t.Fatal(err)
 			}

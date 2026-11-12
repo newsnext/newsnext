@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest"
 import { assignFeedDefaults } from "./resolver"
 
 describe("vM-local Feed defaults", () => {
-  it("preserves callbacks, explicit replacements and input identity", () => {
-    const load = async () => ({ items: [] })
+  it("preserves callback references, explicit replacements and input identity", () => {
+    const load = "./loaders.js#load"
     const title: string[] = []
     const defaults = { loader: { type: "custom", load }, metadata: { title: ["Default"], icon: "/icon" } } as const
     const result = assignFeedDefaults({ metadata: { title, icon: undefined } }, defaults)

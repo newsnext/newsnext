@@ -53,16 +53,46 @@ Discover existing Feeds with `client.actions.feed.list()` and inspect the Source
 directory for the closest transport and parameter shape. Reuse field
 semantics, not site-specific selectors or workarounds.
 
-Prefer declarative `<source-id>.json`. For callbacks and helpers, use `.js`, `.mjs`
-or `.ts`, either as `<source-id>.<extension>` or `<source-id>/index.<extension>`.
-Changes reload automatically. Local Source IDs replace whole plugin Sources,
-so use a distinct ID unless replacement is intended.
+Use `<source-id>/source.json` for the static definition and optional `.js`, `.mjs`
+or `.ts` helper modules beside it. Pure declarative Sources may use the standalone
+`<source-id>.json` shorthand. A custom loader references a named export:
+
+```json
+{ "type": "custom", "load": "./loaders.js#loadLatest" }
+```
+
+```js
+export async function loadLatest(params, ctx) {
+  const response = await ctx.fetch.get("https://example.com/items").json()
+  return { items: response.items }
+}
+```
+
+Declare that custom loader's network capabilities in the manifest. For JSON/HTML
+extraction with a custom request, use the same reference shape in `loader.request`
+and keep `url`, `query`, `items`, `fields` and `metadata` in JSON. Request callbacks
+receive `{ url, fetch, signal }` and return a Response; `fetchOptions` and `request`
+are mutually exclusive. References also work in defaults. Paths must start with
+`./`, stay inside the Source directory (including symlinks), and name a real module.
+Validation checks definitions and file existence without evaluating author code;
+named exports are checked when called. A module may export multiple callbacks.
+
+Use `defaults` only for configuration shared by multiple Feeds. A single Feed
+keeps its configuration directly on the Feed. Remove defaults overridden by all
+Feeds, and move values used by only one Feed onto that Feed. Shared loader types,
+callback references, request options, fields, metadata and capabilities belong in
+defaults; each Feed supplies its differences. Objects
+inherit missing keys and arrays replace arrays. An explicit loader type change
+replaces the complete loader. Parameters must have complete definitions wherever
+declared; put parameters and secrets in defaults only when all Feeds need them.
+Keep network/cookie permissions unchanged when factoring configuration.
 
 Start from one matching example:
 
 - [RSS](examples/rss-source/example.json)
 - [JSON API](examples/json-source/example.json): numeric parameter, JMESPath, structured query
 - [HTML](examples/html-source/example.json): CSS selectors and ranking metadata
+- [Custom callback](examples/custom-source/source.json): static manifest and named module export
 
 Read only the relevant generated schema; keep its directory intact for `$ref`:
 
@@ -78,7 +108,7 @@ Read only the relevant generated schema; keep its directory intact for `$ref`:
 | Value conversion | [Transforms](schemas/source/transforms.json) |
 | User choices | [Parameters](schemas/params.json) |
 
-JavaScript Sources use ESM and explicit relative extensions. Ship helper files
+Source callback modules use ESM and explicit relative extensions. Ship helper files
 with the Source. `@newsnext/sdk/source` provides `parseHtml`,
 `parseRelativeDate`, `fieldTransforms`, `FeedLoginRequiredError`, and
 `hash(text, algorithm)`, which synchronously returns a hex digest from the Go host.
@@ -89,9 +119,9 @@ a request nonce or signature requires hexadecimal output.
 `uuid()` generates a standard UUID v4 through the Go host. Use it when a website
 requires UUID format, version and variant bits.
 Algorithms are `MD5`, `SHA-1`, `SHA-256`, `SHA-384`, and `SHA-512`.
-Configuration must be JSON-serializable
-except `loader.load` and `loader.request`, including defaults. Put non-JSON
-request options inside those callbacks. Radar uses portable `query`, `date-range`,
+Configuration must be JSON-serializable. `loader.load` and `loader.request`
+contain module#export references, including in defaults; executable functions
+live only in modules. Put non-JSON request options inside those callbacks. Radar uses portable `query`, `date-range`,
 or `selected` rules, not page-executed functions.
 
 ## Fields and metadata

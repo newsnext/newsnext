@@ -61,27 +61,35 @@ func TestSourceFetchTransports(t *testing.T) {
 	if err := os.MkdirAll(sources, 0700); err != nil {
 		t.Fatal(err)
 	}
-	source := fmt.Sprintf(`
-const feeds={};
-for(const transport of ["browser","native"]){
-  for(const operation of ["allowed","blocked","abort"]){
-    feeds[transport+"-"+operation]={capabilities:{network:["127.0.0.1"]},loader:{type:"custom",load:async(_,{fetch,signal})=>{
-      const url=operation==="blocked"?"https://undeclared.invalid/items":%q+(operation==="abort"?"/abort":"/items");
-      const controller=new AbortController();
-      if(operation==="abort")setTimeout(()=>controller.abort(),50);
-      try{
-        const response=await (transport==="browser"?fetch(url,{retry:0,timeout:false,signal:controller.signal}):globalThis.fetch(url,{signal:controller.signal}));
-        const data=await response.json();
-        return {items:[{url:"https://example.test/item",title:data.title}]};
-      }catch(error){
-        if(operation!=="abort")throw error;
-        return {items:[{url:"https://example.test/item",title:error.name}]};
-      }
-    }}};
-  }
-}
-export default {title:"Network",color:"blue",feeds};`, web.URL)
-	if err := os.WriteFile(filepath.Join(sources, "network.mjs"), []byte(source), 0600); err != nil {
+	directory := filepath.Join(sources, "network")
+	if err := os.MkdirAll(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	code := fmt.Sprintf(`async function loadFeed(transport,operation,{fetch,signal}){
+ const url=operation==="blocked"?"https://undeclared.invalid/items":%q+(operation==="abort"?"/abort":"/items");
+ const controller=new AbortController();
+ if(operation==="abort")setTimeout(()=>controller.abort(),50);
+ try{
+  const response=await (transport==="browser"?fetch(url,{retry:0,timeout:false,signal:controller.signal}):globalThis.fetch(url,{signal:controller.signal}));
+  const data=await response.json();
+  return {items:[{url:"https://example.test/item",title:data.title}]};
+ }catch(error){
+  if(operation!=="abort")throw error;
+  return {items:[{url:"https://example.test/item",title:error.name}]};
+ }
+}`, web.URL)
+	feeds := Object{}
+	for _, transport := range []string{"browser", "native"} {
+		for _, operation := range []string{"allowed", "blocked", "abort"} {
+			name := transport + "_" + operation
+			code += fmt.Sprintf("\nexport const %s=(_,ctx)=>loadFeed(%q,%q,ctx);", name, transport, operation)
+			feeds[transport+"-"+operation] = Object{"loader": Object{"load": "./loaders.mjs#" + name}}
+		}
+	}
+	if err := os.WriteFile(filepath.Join(directory, "loaders.mjs"), []byte(code), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := writePrivate(filepath.Join(directory, "source.json"), Object{"title": "Network", "color": "blue", "defaults": Object{"capabilities": Object{"network": []string{"127.0.0.1"}}, "loader": Object{"type": "custom"}}, "feeds": feeds}); err != nil {
 		t.Fatal(err)
 	}
 	app, err := Start(Options{Root: root, Resources: resources, Create: true})

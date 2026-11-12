@@ -1,10 +1,10 @@
-import type { SourceConfig } from "@newsnext/sdk/source"
+import type { SourceManifest } from "@newsnext/sdk/source"
 import { createFetch } from "@newsnext/sdk/fetch"
 import { describe, expect, it } from "vitest"
 import { resolveSource } from "../../test/runtime"
 import { toFeedDescriptor } from "../request"
 
-const source: SourceConfig = {
+const source: SourceManifest = {
   title: "Example",
   color: "slate",
   defaults: {
@@ -21,14 +21,14 @@ const source: SourceConfig = {
   },
 }
 
-describe("unified Source resolution", () => {
-  it("resolves JSON and module definitions with identical inherited data", () => {
+describe("source manifest resolution", () => {
+  it("resolves inherited static definitions without changing the input", () => {
     const json = resolveSource("example", JSON.parse(JSON.stringify(source))).feeds.feed!
-    const module = resolveSource("example", source).feeds.feed!
-    expect(toFeedDescriptor("example:feed", json)).toEqual(toFeedDescriptor("example:feed", module))
-    expect(module.vars).toEqual({ endpoint: { origin: "https://example.com", version: "v2" } })
-    expect(module.source).toEqual({ title: "Example", color: "slate" })
-    expect(module.transport).toBe("browser")
+    const resolved = resolveSource("example", source).feeds.feed!
+    expect(toFeedDescriptor("example:feed", json)).toEqual(toFeedDescriptor("example:feed", resolved))
+    expect(resolved.vars).toEqual({ endpoint: { origin: "https://example.com", version: "v2" } })
+    expect(resolved.source).toEqual({ title: "Example", color: "slate" })
+    expect(resolved.transport).toBe("browser")
   })
 
   it("inherits and overrides the loader HTTP transport", () => {
@@ -54,7 +54,7 @@ describe("unified Source resolution", () => {
     })).toThrow()
   })
 
-  it("rejects the same invalid fields for JSON and module definitions", () => {
+  it("rejects invalid manifest fields", () => {
     for (const patch of [
       { unexpected: true },
       { params: { limit: { type: "number", title: "Limit", default: "ten" } } },
@@ -134,7 +134,7 @@ describe("loader defaults and complete validation", () => {
   })
 
   it("inherits untyped defaults when the Feed declares a loader kind", () => {
-    const config: SourceConfig = {
+    const config: SourceManifest = {
       title: "Example",
       color: "blue",
       defaults: { loader: { url: "https://example.com/api", fields: { title: "title" } } },

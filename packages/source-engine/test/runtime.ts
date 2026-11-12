@@ -3,7 +3,7 @@ import type { SourceRuntime } from "../src/types"
 import { callNative } from "../../../scripts/test-feed-host"
 import { prepareFeedLoaderHtml } from "../src/loaders/content"
 import { requestLoaderResponse } from "../src/loaders/shared"
-import { resolveSource as resolveDefinition } from "../src/source/resolve"
+import { resolveSourceManifest } from "../src/source/manifest"
 
 export const runtime: SourceRuntime = {
   decodeText: (data, encoding) => new TextDecoder(encoding).decode(data),
@@ -20,7 +20,27 @@ export const runtime: SourceRuntime = {
 }
 
 export function resolveSource(sourceId: string, value: unknown) {
-  const resolved = resolveDefinition(sourceId, value, runtime)
+  const callbacks: Record<string, unknown> = {}
+  const record = (input: unknown): input is Record<string, unknown> => !!input && typeof input === "object" && !Array.isArray(input)
+  const bind = (input: unknown): unknown => {
+    if (!record(input) || !record(input.loader)) return input
+    const loader = { ...input.loader }
+    for (const key of ["load", "request"]) {
+      if (typeof loader[key] !== "function") continue
+      const name = `callback${Object.keys(callbacks).length}`
+      callbacks[name] = loader[key]
+      loader[key] = `./test-loaders.js#${name}`
+    }
+    return { ...input, loader }
+  }
+  const manifest = record(value)
+    ? {
+        ...value,
+        defaults: bind(value.defaults),
+        feeds: record(value.feeds) ? Object.fromEntries(Object.entries(value.feeds).map(([key, feed]) => [key, bind(feed)])) : value.feeds,
+      }
+    : value
+  const resolved = resolveSourceManifest(sourceId, manifest, runtime, async () => callbacks)
   return { feeds: Object.fromEntries(Object.entries(resolved.feeds).map(([key, feed]) => [key, {
     ...feed,
     loader: async (...args: Parameters<typeof feed.loader>): Promise<FeedLoaderResult> => {

@@ -12,9 +12,15 @@ const structuredCommon = {
   items: Type.Optional(Type.String()),
   sortByTimestamp: Type.Optional(Type.Boolean()),
 }
+export const sourceFunctionReference = Type.String({
+  pattern: "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$",
+})
+
+const requestReference = Type.Optional(sourceFunctionReference)
 const loaderDefinitions = {
   json: strictObject({
     ...structuredCommon,
+    request: requestReference,
     type: Type.Optional(Type.Literal("json")),
     fields: Type.Optional(schemaRef("jsonFields")),
     metadata: Type.Optional(schemaRef("jsonMetadataFields")),
@@ -22,6 +28,7 @@ const loaderDefinitions = {
   }),
   html: strictObject({
     ...structuredCommon,
+    request: requestReference,
     type: Type.Optional(Type.Literal("html")),
     fields: Type.Optional(schemaRef("htmlFields")),
     metadata: Type.Optional(schemaRef("htmlMetadataFields")),
@@ -33,8 +40,12 @@ type StructuredLoaderType = keyof typeof loaderDefinitions
 type LoaderType = StructuredLoaderType | "custom"
 const loaderTypes = Object.keys(loaderDefinitions) as StructuredLoaderType[]
 const loaderReference = (type: LoaderType) => schemaRef(`${type}Loader`)
-export const loaderDefs = Object.fromEntries(loaderTypes.map(type => [`${type}Loader`, loaderDefinitions[type]]))
-export const feedLoader = Type.Union(loaderTypes.map(loaderReference))
+export const loaderDefs = {
+  ...Object.fromEntries(loaderTypes.map(type => [`${type}Loader`, loaderDefinitions[type]])),
+  customLoader: strictObject({ type: Type.Optional(Type.Literal("custom")), load: Type.Optional(sourceFunctionReference) }),
+}
+const manifestLoaderTypes: LoaderType[] = [...loaderTypes, "custom"]
+export const feedLoader = Type.Union(manifestLoaderTypes.map(loaderReference))
 
 function completeLoaderVariants(types: LoaderType[]) {
   return {
@@ -57,7 +68,7 @@ function completeLoaderVariants(types: LoaderType[]) {
     })),
   }
 }
-export const completePortableLoader = completeLoaderVariants(loaderTypes)
+export const completePortableLoader = completeLoaderVariants(manifestLoaderTypes)
 const request = Type.Optional(Type.Function([], Type.Unknown()))
 export const runtimeLoaderDefs = {
   ...loaderDefs,
@@ -66,8 +77,7 @@ export const runtimeLoaderDefs = {
   customLoader: strictObject({ type: Type.Optional(Type.Literal("custom")), load: Type.Optional(Type.Function([], Type.Unknown())) }),
 }
 const runtimeLoaderTypes: LoaderType[] = [...loaderTypes, "custom"]
-export const runtimeFeedLoader = Type.Union(runtimeLoaderTypes.map(loaderReference))
-export const completeRuntimeLoader = completeLoaderVariants(runtimeLoaderTypes)
+const completeRuntimeLoader = completeLoaderVariants(runtimeLoaderTypes)
 
 /** Validate a complete loader after Source defaults have been applied. */
 export const resolvedFeedLoaderDefinition = Type.Unsafe({

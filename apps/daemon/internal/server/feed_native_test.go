@@ -145,16 +145,17 @@ func TestDeveloperFeedNativeParams(t *testing.T) {
 	engine := script.New(resources)
 	defer engine.Close()
 	directory := t.TempDir()
-	entry := filepath.Join(directory, "source.mjs")
-	if err := os.WriteFile(entry, []byte(`export default {title:"Example",color:"blue",feeds:{feed:{
-params:{count:{type:"number",title:"Count",default:2,min:1},owner:{type:"text",title:"Owner",default:"default"}},
-metadata:{title:"{{ scope.params.owner }} {{ scope.params.count }}"},
-loader:{type:"custom",load:async params=>({items:[{title:typeof params.count+":"+params.count+":"+params.owner,url:"https://example.com/post",content:{html:'<p>Body <a href="/link">link</a></p>'}}],metadata:{description:"Loaded"}})}
-}}};`), 0600); err != nil {
+	entry := filepath.Join(directory, "loaders.mjs")
+	if err := os.WriteFile(entry, []byte(`export async function loadFeed(params) {return {items:[{title:typeof params.count+":"+params.count+":"+params.owner,url:"https://example.com/post",content:{html:'<p>Body <a href="/link">link</a></p>'}}],metadata:{description:"Loaded"}}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
+	definition := Object{"title": "Example", "color": "blue", "feeds": Object{"feed": Object{
+		"baseUrl": "https://example.com/", "params": Object{"count": Object{"type": "number", "title": "Count", "default": 2, "min": 1}, "owner": Object{"type": "text", "title": "Owner", "default": "default"}},
+		"metadata": Object{"title": "{{ scope.params.owner }} {{ scope.params.count }}"},
+		"loader":   Object{"type": "custom", "load": "./loaders.mjs#loadFeed"},
+	}}}
 	ctx := context.Background()
-	output, err := engine.Run(ctx, "catalog", Object{"sourceId": "example", "entry": entry}, directory, script.Host{}, nil)
+	output, err := engine.Run(ctx, "catalog", Object{"sourceId": "example", "source": definition}, directory, script.Host{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +163,7 @@ loader:{type:"custom",load:async params=>({items:[{title:typeof params.count+":"
 	if err := json.Unmarshal(output.Value, &feeds); err != nil || len(feeds) != 1 {
 		t.Fatalf("Invalid catalog: %s, %v", output.Value, err)
 	}
-	source := &Source{ID: "example", Entry: entry, Revision: "fixed", Feeds: map[string]Object{"example:feed": feeds[0]}, Dependencies: map[string]string{entry: fileHash(entry)}}
+	source := &Source{ID: "example", Definition: raw(definition), Directory: directory, Modules: map[string]string{"./loaders.mjs": entry}, Revision: "fixed", Feeds: map[string]Object{"example:feed": feeds[0]}, Dependencies: map[string]string{entry: fileHash(entry)}}
 	service := &Server{
 		Config: Config{Root: directory}, engine: engine,
 		catalog: &catalog{sources: map[string]*Source{"example": source}}, workspace: &Workspace{},
@@ -208,11 +209,11 @@ func TestNativeFeedBridgeValues(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			directory := t.TempDir()
 			entry := filepath.Join(directory, "source.mjs")
-			code := `export default {title:"Example",color:"blue",feeds:{feed:{baseUrl:"https://example.com/",loader:{type:"custom",load:async()=> (` + test.value + `)}}}}`
+			code := `export async function loadFeed(){return (` + test.value + `)}`
 			if err := os.WriteFile(entry, []byte(code), 0600); err != nil {
 				t.Fatal(err)
 			}
-			output, err := engine.Run(context.Background(), "load", Object{"sourceId": "example", "entry": entry, "feedKey": "feed"}, directory, script.Host{}, nil)
+			output, err := engine.Run(context.Background(), "load", Object{"sourceId": "example", "source": Object{"title": "Example", "color": "blue", "feeds": Object{"feed": Object{"baseUrl": "https://example.com/", "loader": Object{"type": "custom", "load": "./source.mjs#loadFeed"}}}}, "modules": Object{"./source.mjs": entry}, "feedKey": "feed"}, directory, script.Host{}, nil)
 			var load Load
 			if err == nil {
 				load, err = finalizeFeedCollection(context.Background(), output.Collected)

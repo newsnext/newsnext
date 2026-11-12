@@ -10,7 +10,6 @@ import {
   pluginManifestSchema,
   resolvedFeedLoaderSchema,
   sourceManifestSchema,
-  sourceSchema,
   widgetManifestSchema,
 } from "./index"
 
@@ -19,9 +18,9 @@ describe("portable manifest schemas", () => {
     const loader = { type: "custom", load: async () => ({ items: [] }) }
     const source = { title: "Example", color: "slate", feeds: { feed: { loader } } }
     const cases: [object, unknown][] = [
-      [sourceSchema, source],
-      [sourceSchema, { ...source, color: "unknown" }],
-      [sourceSchema, { ...source, feeds: { feed: { loader: { ...loader, load: "invalid" } } } }],
+      [sourceManifestSchema, { ...source, feeds: { feed: { loader: { type: "custom", load: "./loaders.js#load" } } } }],
+      [sourceManifestSchema, { ...source, color: "unknown" }],
+      [sourceManifestSchema, { ...source, feeds: { feed: { loader: { ...loader, load: "invalid" } } } }],
       [sourceManifestSchema, source],
       [resolvedFeedLoaderSchema, loader],
       [resolvedFeedLoaderSchema, { ...loader, load: "invalid" }],

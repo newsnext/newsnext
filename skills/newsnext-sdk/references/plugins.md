@@ -70,7 +70,7 @@ per-capability manifest list:
 | --- | --- |
 | `actions/<action-name>/` | `action.json` and `index.mjs`, as above |
 | `widgets/<widget-id>/` | [Widget files](widget-authoring.md) |
-| `sources/` | [JSON or JavaScript Sources](source-authoring.md#source-files) |
+| `sources/` | [Source manifests and callback modules](source-authoring.md#source-files) |
 
 Include at least one capability. Plugin IDs and Action names use letters,
 digits, underscores, and hyphens; names are qualified as `<plugin-id>.<action-name>`.

@@ -5,7 +5,7 @@ import { nonBlank, schemaRef, strictObject } from "./common"
 import { paramsDefinition } from "./params"
 import { feedRequestRuleDefinition } from "./request-rules"
 import { extractionDefs } from "./source-fields"
-import { completePortableLoader, completeRuntimeLoader, feedLoader, loaderDefs, runtimeFeedLoader, runtimeLoaderDefs } from "./source-loaders"
+import { completePortableLoader, feedLoader, loaderDefs } from "./source-loaders"
 import { feedMetadataInputDefinition } from "./source-metadata"
 import { radarMetadataFields, radarRule } from "./source-radar"
 
@@ -101,14 +101,3 @@ const sourceManifest = {
 }
 
 export const sourceManifestDefinition = Type.Unsafe(sourceManifest)
-
-/** Runtime validation shares the JSON contract and additionally accepts loader callbacks. */
-export const sourceDefinition = Type.Unsafe({
-  ...sourceManifest,
-  $defs: {
-    ...sourceManifest.$defs,
-    ...runtimeLoaderDefs,
-    feedConfig: strictObject({ ...feedConfig.properties, loader: Type.Optional(runtimeFeedLoader) }),
-    resolvedLoader: completeRuntimeLoader,
-  },
-})

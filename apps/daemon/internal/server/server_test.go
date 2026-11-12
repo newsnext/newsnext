@@ -90,16 +90,18 @@ func TestNativeServer(t *testing.T) {
 	if err := os.MkdirAll(sources, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(sources, "local.mjs"), []byte(`
-export default {
-  title: "Local", color: "slate",
-  feeds: { feed: {
-    params: { page: { type: "number", title: "Page", default: 1 } },
-    metadata: { title: ["Page {{ scope.params.page }}"] },
-    loader: { type: "custom", load: async () => ({ items: [{ url: "https://example.test/1", title: "Hello" }] }) }
-  } }
-}
-`), 0600); err != nil {
+	directory := filepath.Join(sources, "local")
+	if err := os.MkdirAll(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := writePrivate(filepath.Join(directory, "source.json"), Object{"title": "Local", "color": "slate", "feeds": Object{"feed": Object{
+		"params":   Object{"page": Object{"type": "number", "title": "Page", "default": 1}},
+		"metadata": Object{"title": []string{"Page {{ scope.params.page }}"}},
+		"loader":   Object{"type": "custom", "load": "./loaders.mjs#loadFeed"},
+	}}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(directory, "loaders.mjs"), []byte(`export async function loadFeed(){return {items:[{url:"https://example.test/1",title:"Hello"}]}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	service, err := Start(Options{Root: root, Resources: resources, Create: true, DesktopToken: "test-desktop-session"})

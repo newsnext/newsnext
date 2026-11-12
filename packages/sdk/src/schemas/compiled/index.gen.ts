@@ -5,7 +5,6 @@ import { Check as checkParams } from "./params.gen"
 import { Check as checkPlugin } from "./plugin.gen"
 import { Check as checkSource } from "./source.gen"
 import { Check as checkWidget } from "./widget.gen"
-import { Check as checkRuntimeSource } from "./runtime-source.gen"
 import { Check as checkResolvedFeedLoader } from "./resolved-feed-loader.gen"
 import { Check as checkFieldTransforms } from "./field-transforms.gen"
 import { Check as checkRadarPageParam } from "./radar-page-param.gen"
@@ -16,7 +15,6 @@ export const compiledChecks = new Map<object, (value: unknown) => boolean>([
   [schemaDefinitions["plugin"], checkPlugin],
   [schemaDefinitions["source"], checkSource],
   [schemaDefinitions["widget"], checkWidget],
-  [schemaDefinitions["runtime-source"], checkRuntimeSource],
   [schemaDefinitions["resolved-feed-loader"], checkResolvedFeedLoader],
   [schemaDefinitions["field-transforms"], checkFieldTransforms],
   [schemaDefinitions["radar-page-param"], checkRadarPageParam],

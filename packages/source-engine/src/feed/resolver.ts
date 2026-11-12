@@ -1,5 +1,5 @@
 import type { FeedCapabilities, FeedMetadata, FeedParamSchemaMap, FeedTemplateVars, InferFeedParams, SourceIdentity } from "@newsnext/sdk/models"
-import type { FeedConfig, LoaderRequestOptions, SourceFeedConfig } from "@newsnext/sdk/source"
+import type { FeedConfig, LoaderRequestOptions, SourceManifestFeedConfig } from "@newsnext/sdk/source"
 import type { CollectedFeed, FeedCollector, LoaderContext, RuntimeFeed, SourceRuntime } from "@newsnext/source-engine/types"
 
 import type { CompiledFeedRequest } from "../templates/request"
@@ -211,14 +211,14 @@ export function resolveFeedVersion(value: unknown, location: string): number {
 }
 
 /** Objects inherit missing keys; arrays and explicit null replace defaults. */
-export function assignFeedDefaults(feed: SourceFeedConfig, defaults: SourceFeedConfig): SourceFeedConfig {
+export function assignFeedDefaults(feed: SourceManifestFeedConfig, defaults: SourceManifestFeedConfig): SourceManifestFeedConfig {
   const merge = (fallback: unknown, value: unknown): unknown => {
     if (value === undefined) return fallback
     const record = (input: unknown): input is Record<string, unknown> => input !== null && typeof input === "object" && !Array.isArray(input)
     if (!record(fallback) || !record(value)) return value
     return Object.fromEntries([...new Set([...Object.keys(fallback), ...Object.keys(value)])].map(key => [key, merge(fallback[key], value[key])]))
   }
-  const result = merge(defaults, feed) as SourceFeedConfig
+  const result = merge(defaults, feed) as SourceManifestFeedConfig
   if (defaults.loader?.type !== undefined && feed.loader?.type !== undefined && defaults.loader.type !== feed.loader.type) result.loader = feed.loader
   return result
 }

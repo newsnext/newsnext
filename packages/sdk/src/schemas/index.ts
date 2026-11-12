@@ -13,7 +13,6 @@ export const {
   widget: widgetManifestSchema,
 } = portableJsonSchemas
 
-export const sourceSchema = schemaDefinitions["runtime-source"]
 export const resolvedFeedLoaderSchema = schemaDefinitions["resolved-feed-loader"]
 
 /** Validate a schema without changing the input value. */

@@ -124,19 +124,17 @@ func (c *catalog) loadSource(ctx context.Context, previous *Source) (*Source, er
 		source.Dependencies[path] = fileHash(path)
 	}
 	for _, path := range source.Paths {
-		input := Object{"sourceId": source.ID, "entry": path}
-		var definition json.RawMessage
-		var err error
-		if filepath.Ext(path) == ".json" {
-			definition, err = readBounded(path, 16*1024*1024)
-			delete(input, "entry")
-			input["source"] = definition
-		}
+		definition, err := readBounded(path, 16*1024*1024)
+		input := Object{"sourceId": source.ID, "source": json.RawMessage(definition)}
+		var modules map[string]string
 		var output script.Result
 		if err == nil {
 			execution, cancel := context.WithTimeout(ctx, 15*time.Second)
 			output, err = c.engine.Run(execution, "catalog", input, filepath.Dir(path), script.Host{}, nil)
 			cancel()
+		}
+		if err == nil {
+			modules, err = sourceModules(definition, filepath.Dir(path))
 		}
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -149,9 +147,10 @@ func (c *catalog) loadSource(ctx context.Context, previous *Source) (*Source, er
 			c.logs.write("warn", "newsnext::sources", fmt.Sprintf("Skipping Source %s (%s): %v", source.ID, path, err))
 			continue
 		}
-		source.Entry, source.Definition = path, definition
-		if definition != nil {
-			source.Entry = ""
+		source.Definition = definition
+		source.Directory, source.Modules = filepath.Dir(path), modules
+		for _, module := range modules {
+			source.Dependencies[module] = fileHash(module)
 		}
 		for _, feed := range descriptors {
 			source.Feeds[text(feed["id"])] = feed

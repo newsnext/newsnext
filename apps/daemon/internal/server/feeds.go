@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -218,13 +217,10 @@ func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key stri
 		response, err := s.tracedBrowserFetch(request, lease, traces)
 		return response, scriptHostError(err)
 	}
-	input := Object{"sourceId": source.ID, "feedKey": key, "params": params, "secrets": secrets}
-	directory := s.Config.Root
-	if source.Entry != "" {
-		input["entry"] = source.Entry
-		directory = filepath.Dir(source.Entry)
-	} else {
-		input["source"] = source.Definition
+	input := Object{"sourceId": source.ID, "feedKey": key, "params": params, "secrets": secrets, "source": source.Definition, "modules": source.Modules}
+	directory := source.Directory
+	if directory == "" {
+		directory = s.Config.Root
 	}
 	output, err := s.engine.Run(ctx, "load", input, directory, host, &http.Client{Timeout: 60 * time.Second, Transport: network})
 	if err != nil {

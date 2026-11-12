@@ -151,11 +151,21 @@ export type FeedConfig<TParams extends FeedParamSchemaMap = any> = FeedConfigBas
   loader: StructuredLoaderConfig | { type: "custom", load: CustomLoaderFunction<TParams> }
 }
 
-export type SourceFeedConfig<TParams extends FeedParamSchemaMap = any> = FeedConfigBase<TParams> & {
-  loader?: FeedLoaderConfig<TParams>
+/** A local module path and named export, separated by #. */
+export type SourceFunctionReference = `./${string}#${string}`
+
+type ManifestLoader<TLoader> = TLoader extends unknown
+  ? { [K in keyof TLoader]: K extends "load" | "request"
+      ? [NonNullable<TLoader[K]>] extends [never] ? TLoader[K] : SourceFunctionReference
+      : TLoader[K] }
+  : never
+
+export type SourceManifestFeedConfig = FeedConfigBase<FeedParamSchemaMap> & {
+  loader?: ManifestLoader<FeedLoaderConfig<FeedParamSchemaMap>>
 }
 
-export interface SourceConfig extends SourceIdentity {
-  defaults?: SourceFeedConfig
-  feeds: Record<string, SourceFeedConfig>
+/** Static authoring contract; executable callbacks live in referenced modules. */
+export interface SourceManifest extends SourceIdentity {
+  defaults?: SourceManifestFeedConfig
+  feeds: Record<string, SourceManifestFeedConfig>
 }

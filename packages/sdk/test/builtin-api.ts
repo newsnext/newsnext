@@ -1,6 +1,6 @@
 import type { ActionDescriptor, ActionListOptions } from "@newsnext/sdk"
 import type { BrowserConnection, FeedMetadata, FeedRequestRule, LiveCardReadResult, NewsItem, WidgetCatalogEntry } from "@newsnext/sdk/models"
-import type { FeedConfig, HashAlgorithm, SourceConfig } from "@newsnext/sdk/source"
+import type { FeedConfig, HashAlgorithm, SourceManifest } from "@newsnext/sdk/source"
 import type { HtmlDocument, HtmlNode } from "@newsnext/sdk/source/html"
 import { createClient, NewsNextError } from "@newsnext/sdk"
 import { actionContracts } from "@newsnext/sdk/actions"
@@ -8,7 +8,7 @@ import { createActionsClient } from "@newsnext/sdk/actions/client"
 import { groupCount } from "@newsnext/sdk/analytics"
 import { createFetch, HTTPError } from "@newsnext/sdk/fetch"
 import { createClientWithTransport, NewsNextClient as RuntimeClient } from "@newsnext/sdk/runtime"
-import { firstJsonSchemaIssue, sourceSchema } from "@newsnext/sdk/schemas"
+import { firstJsonSchemaIssue, sourceManifestSchema } from "@newsnext/sdk/schemas"
 import { hash, nanoid, parseHtml, uuid } from "@newsnext/sdk/source"
 import { fieldTransforms } from "@newsnext/sdk/source/transforms"
 import { createClient as createWidgetClient } from "@newsnext/sdk/widget"
@@ -29,8 +29,8 @@ const feed: FeedConfig<typeof params> = { params, metadata: { title: "{{ scope.p
 const metadata: FeedMetadata = { title: ["Playlist"], id: "test:playlist:1", icon: "/cover" }
 const song: NewsItem = { title: ["Song"], url: "/song", info: { artists: [{ id: "test:artist:1", name: "Alice" }, { name: "Bob" }], album: { name: "Album", icon: "/cover" }, price: { value: 0, text: "$0" }, available: false } }
 const jsonFeed: FeedConfig = { metadata, loader: { type: "json", url: "https://example.com/playlist", items: "tracks", fields: { title: "name", url: "url", info: { artists: { items: "artists", fields: { name: "name", url: "url" } } } } } }
-const source: SourceConfig = { title: "Test", color: "slate", feeds: { feed } }
-const inheritedSource: SourceConfig = {
+const source: SourceManifest = { title: "Test", color: "slate", feeds: { feed: { params, loader: { type: "custom", load: "./loaders.js#loadFeed" } } } }
+const inheritedSource: SourceManifest = {
   title: "Inherited",
   color: "blue",
   defaults: { loader: { type: "json", url: "https://example.com", fields: { title: "title" } } },
@@ -69,7 +69,7 @@ const loginUrl: string | undefined = error.loginUrl
 // @ts-expect-error Embedded clients do not accept subprocess configuration.
 createClientWithTransport(async function* () {}, { command: ["newsnext"] })
 const exportedModels = null as unknown as [BrowserConnection, WidgetCatalogEntry, NewsItem, FeedMetadata, FeedRequestRule]
-void [generatedUuid, generatedHex, generatedId, htmlNodes, htmlText, htmlAttribute, inheritedSource, conflictingRequest, metadata, song, jsonFeed, source, client, hostClient, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceSchema, parseHtml, digest, sha, lowercase, importOpml, loadCard, filteredActions, configDirectory, groupCount, fetchJson, postJson, sharedFetch, HTTPError]
+void [feed, generatedUuid, generatedHex, generatedId, htmlNodes, htmlText, htmlAttribute, inheritedSource, conflictingRequest, metadata, song, jsonFeed, source, client, hostClient, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceManifestSchema, parseHtml, digest, sha, lowercase, importOpml, loadCard, filteredActions, configDirectory, groupCount, fetchJson, postJson, sharedFetch, HTTPError]
 
 // @ts-expect-error SDK clients are always hosted by NewsNext.
 createClient({ command: ["newsnext"] })
