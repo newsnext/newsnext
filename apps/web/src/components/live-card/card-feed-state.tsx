@@ -68,7 +68,7 @@ export function FeedStatusMessage(props: {
   action?: JSX.Element
 }) {
   return (
-    <div role="alert" class="relative z-10 max-h-40 shrink-0 overflow-y-auto border-t border-foreground/10 bg-background/45 px-3 py-2 backdrop-blur-sm">
+    <div role="alert" class="relative z-10 max-h-40 shrink-0 overflow-y-auto border-t border-foreground/10 bg-background/45 p-2 backdrop-blur-sm">
       <div class="flex items-start justify-center gap-1 text-pretty text-xs leading-5 text-muted-foreground">
         <PhInfo class="mt-1 size-[1em] shrink-0" />
         <div class="min-w-0 flex-1 wrap-anywhere">{props.message}</div>

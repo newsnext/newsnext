@@ -244,6 +244,20 @@ surface, scroll container, and status layer. Keep the document transparent and
 content-only; use the injected `/widgets/newsnext.css` semantic tokens and
 `nn-*` components without redeclaring them or duplicating the header, refresh
 control, outer padding, rounded shell, or background.
+The host scroll container supplies 16px padding around the zero-margin block
+iframe. Keep the document and content root free of outer margin and padding;
+use spacing only between or within content elements.
+Use host-synchronized `--accent` and `--accent-wash` for primary colors, or
+`--color-theme-100` through `--color-theme-900` for specific shades. Do not declare a
+separate accent palette; the injected bridge follows the container's theme even
+for views using the manual protocol.
+The bridge applies the container's named theme class to `<html>`. The injected
+stylesheet loads a palette generated from the same UI theme classes and Tailwind
+colors used by LiveCards; views must not duplicate those definitions.
+Theme synchronization is automatic and independent of data messages. CSS/SVG
+colors update through variables; Canvas views should read the current variables
+when drawing instead of retaining a startup palette. Light/dark preference follows
+the embedding container's `color-scheme`.
 
 Prefer the managed runtime:
 

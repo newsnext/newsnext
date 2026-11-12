@@ -86,6 +86,22 @@ and assets are served from `/widgets/<id>/...` in sandboxed frames without nativ
 credentials. Custom frames mount on first active visibility and retain identity
 through later exits; only a view revision remounts them. Documents use transparent
 backgrounds, natural heights, no viewport heights and no internal scrolling.
+The host scroll container owns the 16px custom-view content padding. Custom iframes are block
+elements with zero margin; documents and their content roots must not add outer
+margin or padding. Spacing within content belongs to the view.
+An injected theme bridge announces `newsnext.widget.theme.ready`. The host replies
+with `newsnext.widget.theme` (version 1, `theme: "purple"`), using the same theme
+name as the container. It resends on frame load and container color changes,
+including edit previews. Theme updates never
+resend data or remount the frame. The bridge validates the theme name and replaces
+only theme classes on the document root. `/widgets/themes.css` provides all nine
+`--color-theme-100` through `--color-theme-900` shades from the shared UI class
+definitions and the UI package's Tailwind palette, generated and checked by
+`assets:generate` / `assets:check`. `newsnext.css` derives `--accent`, `--accent-wash`
+and chart colors. Use these tokens
+for primary colors; never hardcode a separate view theme. Semantic status colors
+may remain distinct. The embedding element's `color-scheme` supplies the frame's
+light/dark preference; the bridge does not maintain another appearance setting.
 
 - Views send `newsnext.widget.ready` after installing listeners.
 - The host sends `newsnext.widget.data` with status, stale flag, queries, params,

@@ -92,7 +92,7 @@ func rewriteWidgetHTML(body []byte) ([]byte, error) {
 			token := tokenizer.Token()
 			if token.Data == "link" {
 				for _, attribute := range token.Attr {
-					if attribute.Key == "href" && (attribute.Val == "/widgets/newsnext.css" || attribute.Val == "../newsnext.css") {
+					if attribute.Key == "href" && attribute.Val == "/widgets/newsnext.css" {
 						linked = true
 					}
 				}
@@ -100,8 +100,11 @@ func rewriteWidgetHTML(body []byte) ([]byte, error) {
 		}
 		if kind == html.EndTagToken {
 			name, _ := tokenizer.TagName()
-			if string(name) == "head" && !linked {
-				result.WriteString(`<link rel="stylesheet" href="/widgets/newsnext.css">`)
+			if string(name) == "head" {
+				if !linked {
+					result.WriteString(`<link rel="stylesheet" href="/widgets/newsnext.css">`)
+				}
+				result.WriteString(`<script src="/widgets/theme.js"></script>`)
 			}
 		}
 		result.Write(tokenizer.Raw())
@@ -116,7 +119,7 @@ func (w *webServer) resource(response http.ResponseWriter, request *http.Request
 	widget := strings.HasPrefix(path, "/widgets/")
 	if widget {
 		resource := strings.TrimPrefix(path, "/widgets/")
-		shared := resource == "newsnext.js" || resource == "newsnext.css"
+		shared := resource == "newsnext.js" || resource == "newsnext.css" || resource == "theme.js" || resource == "themes.css"
 		var file string
 		var err error
 		if shared {

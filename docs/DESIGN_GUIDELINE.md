@@ -248,7 +248,10 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   card light/dark states.
 - Theme palette (12, intentional): red, pink, fuchsia, purple, indigo, blue,
   cyan, teal, green, amber, orange, slate.
-- Shell/content gap `p-2.5` (10px) where shell must show. Desktop card height
+- LiveCard and LiveWidget shell/content padding is `p-2` (8px),
+  including both faces, preset content, status bars and drag previews.
+  Custom iframe scroll containers use `p-4` (16px); their HTML adds no outer spacing.
+  Desktop card height
   `h-125` (500px); Radar-type surfaces may define their own.
 - Outer shell: identity + actions. Inner panel: editable fields + content.
 - `FeedIcon` is circular, sized for context, and receives both icon and badge.

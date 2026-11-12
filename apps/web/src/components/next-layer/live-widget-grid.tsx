@@ -8,6 +8,7 @@ import type { SortableWidgetNode } from "./grid/sortable-widget-grid"
 import type { WidgetLayoutSpan } from "@/lib/widget/widget-host"
 import { MIN_WIDGET_WIDTH, widgetVisibleInterval } from "@newsnext/sdk/models"
 import { FlipAnimate } from "@newsnext/ui/components/flip-animate"
+import { isEqual } from "es-toolkit"
 import { createEffect, createMemo, createSignal, deep, For, onSettled, snapshot, untrack } from "solid-js"
 import { CardHeader, CardHeaderActionButton } from "@/components/card-shell/card-header"
 import { CardContentBackground } from "@/components/card-shell/card-refresh"
@@ -72,6 +73,7 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
   const color = createMemo(() => frame.metadata?.color ?? frame.color)
   const previewColor = createMemo(() => previewMetadata()?.color ?? color())
   const [isFlipped, setIsFlipped] = createSignal(false)
+  const containerColor = createMemo(() => isFlipped() ? previewColor() : color())
   const articleRef = { current: null as HTMLElement | null }
   const sortable = useSortable({
     get id() {
@@ -187,11 +189,26 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
   }))
   const sendMessage = (payload: ReturnType<typeof message>) => iframeRef.current?.contentWindow?.postMessage(payload, "*")
   const postData = () => sendMessage(untrack(() => snapshot(message())))
+  const postTheme = () => {
+    const iframe = iframeRef.current
+    if (!iframe)
+      return
+    iframe.contentWindow?.postMessage({
+      type: "newsnext.widget.theme",
+      version: WIDGET_PROTOCOL_VERSION,
+      theme: untrack(containerColor),
+    }, "*")
+  }
+  createEffect(() => [iframeElement(), containerColor()] as const, () => postTheme())
   createEffect(() => [postData] as const, ([currentPostData]) => {
     function handleMessage(event: MessageEvent<unknown>): void {
       if (event.source !== iframeRef.current?.contentWindow)
         return
-      if (isWidgetReady(event.data)) {
+      if (isWidgetReady(event.data, "newsnext.widget.theme.ready")) {
+        postTheme()
+        return
+      }
+      if (isWidgetReady(event.data, "newsnext.widget.ready")) {
         currentPostData()
         return
       }
@@ -203,12 +220,13 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
     window.addEventListener("message", handleMessage)
     return () => window.removeEventListener("message", handleMessage)
   })
-  createEffect(() => snapshot(deep(message())), (payload) => {
+  const dataMessage = createMemo(() => snapshot(deep(message())), { equals: isEqual })
+  createEffect(dataMessage, (payload) => {
     if (loadedRef.current)
       sendMessage(payload)
   })
   return (
-    <article ref={setArticleRef} class={`relative h-full min-h-0 select-none ${isFlipped() ? previewColor() : color()}`}>
+    <article ref={setArticleRef} class={`relative h-full min-h-0 select-none ${containerColor()}`}>
       <FlipAnimate
         rotate="y"
         flipped={isFlipped()}
@@ -233,7 +251,7 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
                 ? (<FeedImageProvider active={active()}><WidgetItemListContent color={color()} ui={frame.ui} title={title()} loading={isContentLoading()} onRefresh={dataQuery.refetch} queries={dataQuery.data?.queries ?? {}} /></FeedImageProvider>)
                 : (
                     <>
-                      <div class="size-full overflow-y-auto">
+                      <div class="size-full overflow-y-auto p-4">
                         <For each={mountView() ? [`${frame.url}:${frame.viewRevision}`] : []}>
                           {() => {
                             const elementRef = { current: null as HTMLIFrameElement | null }
@@ -259,7 +277,7 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
                                   iframeRef.current = element
                                   setIframeElement(element)
                                 }}
-                                class="relative w-full border-0 bg-transparent"
+                                class="relative m-0 block w-full border-0 bg-transparent"
                                 style={{ height: viewHeight() ? `${viewHeight()}px` : "100%" }}
                                 referrerpolicy="no-referrer"
                                 sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
@@ -270,6 +288,7 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
                                   // A reloaded view re-derives its own status and size from the payload we resend.
                                   setViewStatus(undefined)
                                   setViewHeight(undefined)
+                                  postTheme()
                                   postData()
                                 }}
                               />
@@ -369,8 +388,8 @@ function WidgetFace(props: WidgetFaceProps): JSX.Element {
     </CardShell>
   )
 }
-function isWidgetReady(value: unknown): boolean {
-  return isRecord(value) && value.type === "newsnext.widget.ready" && value.version === WIDGET_PROTOCOL_VERSION
+function isWidgetReady(value: unknown, type: "newsnext.widget.ready" | "newsnext.widget.theme.ready"): boolean {
+  return isRecord(value) && value.type === type && value.version === WIDGET_PROTOCOL_VERSION
 }
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)

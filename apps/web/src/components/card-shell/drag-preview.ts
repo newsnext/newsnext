@@ -18,7 +18,7 @@ export function generateCardDragPreview(options: {
   options.container.style.width = `${previewWidth}px`
   const layer = document.createElement("div")
   layer.className = "relative rounded-3xl shadow-md"
-  layer.style.padding = "0.625rem"
+  layer.style.padding = "0.5rem"
   const surfaceColor = getComputedStyle(surface).backgroundColor
   layer.style.background = `linear-gradient(${surfaceColor}, ${surfaceColor}), ${backgroundColor}`
   for (let node: HTMLElement | null = header; node && options.element.contains(node); node = node.parentElement) {

@@ -64,7 +64,7 @@ Read the relevant guide before changing its area:
 | `bun run --cwd apps/desktop widgetkit:test` | Test native WidgetKit projection and snapshot storage |
 | `bun run --cwd apps/desktop widgetkit:verify` | Verify signing and read the shared catalog under the extension sandbox |
 | `bun run sources:validate [directory]` | Validate development Sources or an explicit directory |
-| `bun run assets:generate` | Regenerate brand assets from shared originals |
+| `bun run assets:generate` | Regenerate brand assets and the shared Widget theme palette |
 | `bun run release:desktop` | Prepare signed local release artifacts; no upload/publication |
 
 - `turbo.json` owns task ordering, source-only package dependencies, outputs and

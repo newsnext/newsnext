@@ -2,6 +2,8 @@
  * These values mirror the app's semantic tokens and must stay in sync with
  * the app design spec (see the shared NewsNext Widget guideline). */
 
+@import url("./themes.css");
+
 :root {
   color-scheme: light dark;
 
@@ -11,12 +13,14 @@
   /* Muted surface tint, identical in both schemes. */
   --muted: oklch(70.8% 0 none / 10%);
   --border: light-dark(color-mix(in oklab, oklch(37.1% 0 none) 20%, transparent), color-mix(in oklab, white 10%, transparent));
+  --accent: light-dark(var(--color-theme-600), var(--color-theme-400));
+  --accent-wash: color-mix(in oklab, var(--accent) 7%, transparent);
 
-  /* Derived overlays mixed from --foreground at the noted opacity. */
+  /* Surface and theme overlays at the noted opacity. */
   --track: color-mix(in oklab, var(--foreground) 8%, transparent);
   --rule: color-mix(in oklab, var(--foreground) 10%, transparent);
-  --line: color-mix(in oklab, var(--foreground) 45%, transparent);
-  --area: color-mix(in oklab, var(--foreground) 10%, transparent);
+  --line: color-mix(in oklab, var(--accent) 45%, transparent);
+  --area: color-mix(in oklab, var(--accent) 10%, transparent);
   --hover: color-mix(in oklab, var(--foreground) 6%, transparent);
 
   --duration: 150ms;
