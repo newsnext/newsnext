@@ -28,6 +28,7 @@ function createFeedConfig(radar: NonNullable<FeedConfig["radar"]>): FeedConfig {
       title: [{ name: "Test" }],
     },
     radar,
+    params: { value: { type: "text", title: "Value", default: "test" } },
     loader: {
       type: "json",
       url: "https://example.com/items",

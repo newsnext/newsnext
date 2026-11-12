@@ -52,6 +52,7 @@ describe("portable Radar parameters", () => {
       title: "Example",
       color: "slate" as const,
       feeds: { top: {
+        params: { order: { type: "select" as const, title: "Order", values: [{ label: "Latest", value: "latest" }, { label: "Hot", value: "hot" }], default: "latest" } },
         loader: { type: "json" as const, url: "https://example.com/feed", fields: { title: "title", url: "url" } },
         radar: [{ id: "tabs", match: { hosts: ["example.com"] }, patch: { params: { order: selected } } }],
       } },

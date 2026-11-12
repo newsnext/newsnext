@@ -279,6 +279,9 @@ intact; resetting them restores automatic values.
   Radar inspects its issuing extension. Callbacks may choose native fetch explicitly.
   Both transports enforce network capabilities and share the daemon's
   [HTTP defaults and scheduler](../skills/newsnext-sdk/references/sdk.md#execution).
+- Radar `patch.params` keys must reference parameters declared on the resolved Feed,
+  including inherited definitions. Literal string values must satisfy the parameter
+  constraints; template and page-derived values are validated during matching.
 - `requestRules` use browser DNR conditions/actions with required `requestDomains`
   covered by the Feed's network capabilities. The host supplies the extension
   initiator and `xmlhttprequest` resource type; authors configure request domains

@@ -1,14 +1,16 @@
-import type { FeedRadarRule, HtmlFieldConfig } from "@newsnext/sdk/models"
+import type { FeedParamSchemaMap, FeedRadarRule, HtmlFieldConfig } from "@newsnext/sdk/models"
 import { isFeedMetadataKey, isFeedPresentationType } from "@newsnext/sdk/models"
 import { firstJsonSchemaIssue, radarPageParamDefinition } from "@newsnext/sdk/schemas"
 import { informationFieldEntries } from "../feed/information-fields"
 import { FEED_LIMITS } from "../limits"
 import { validateFieldTransforms } from "../loaders/field-transforms"
+import { validateFeedParamValue } from "../params/index"
 import { compileFeedTemplate, isTemplate } from "../templates/index"
 
 export function validateRadarRules(
   rules: FeedRadarRule[] | undefined,
   location: string,
+  params: FeedParamSchemaMap | undefined,
 ): void {
   rules?.forEach((rule, index) => {
     if (rule.priority !== undefined && !Number.isSafeInteger(rule.priority)) {
@@ -18,8 +20,16 @@ export function validateRadarRules(
     const patchLocation = `${location}.${index}.patch`
     for (const [key, template] of Object.entries(rule.patch?.params ?? {})) {
       const paramLocation = `${patchLocation}.params.${key}`
+      const param = params && Object.hasOwn(params, key) ? params[key] : undefined
+      if (!param) {
+        throw new TypeError(`${paramLocation} references an undeclared Feed parameter`)
+      }
       if (typeof template === "string") {
         compileFeedTemplate(template, { location: paramLocation, slot: "radarParams" })
+        if (!isTemplate(template)) {
+          const result = validateFeedParamValue(param, template)
+          if (!result.valid) throw new TypeError(`${paramLocation}: ${result.error}`)
+        }
       } else {
         const issue = firstJsonSchemaIssue(radarPageParamDefinition, template)
         if (issue) throw new TypeError(`${paramLocation}${issue.instancePath}: ${issue.message}`)

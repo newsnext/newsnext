@@ -4,9 +4,9 @@
   "feeds": {
     "latest": {
       "baseUrl": "https://example.com/",
-      "metadata": {"title": "Latest"},
-      "capabilities": {"network": ["example.com"]},
-      "loader": {"type": "custom", "load": "./loaders.js#loadLatest"}
+      "metadata": { "title": "Latest" },
+      "capabilities": { "network": ["example.com"] },
+      "loader": { "type": "custom", "load": "./loaders.js#loadLatest" }
     }
   }
 }

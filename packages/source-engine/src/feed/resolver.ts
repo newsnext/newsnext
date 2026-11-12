@@ -60,7 +60,6 @@ function compileFeedTemplates(
     compileHtmlLoaderTemplates(loader, `${feedId}.loader`)
   }
 
-  validateRadarRules(config.radar, `${feedId}.radar`)
   return { request }
 }
 
@@ -125,6 +124,7 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
     metadata = {},
   } = config
   validateFeedParamDefinitions(params, `${feedId}.params`)
+  validateRadarRules(radar, `${feedId}.radar`, params)
   const baseUrl = baseUrlInput === undefined
     ? undefined
     : parseFeedBaseUrl(baseUrlInput, `${feedId}.baseUrl`)
