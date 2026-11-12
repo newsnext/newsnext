@@ -1,6 +1,6 @@
 import type { CardMetadata } from "./card.js"
 import type { FeedDescriptor, FeedMetadata, FeedPresentationType } from "./feed.js"
-import type { FeedLoadResponse } from "./load-result.js"
+import type { NewsItem } from "./items.js"
 import type { SourceIdentity } from "./source.js"
 import type { FeedTitle } from "./text.js"
 
@@ -29,25 +29,25 @@ export interface LiveCardPatch {
   metadata?: LiveCardMetadata
 }
 
-/** Current execution availability and the last compatible successful result are independent. */
-export interface LiveCardReadResult {
-  /** Omitted until its Source resolves; null means the definition is unavailable. */
-  definition?: FeedDescriptor | null
-  snapshot: FeedLoadResponse | null
-  checkedAt: number
-  /** Stored inputs this result describes, before Feed parameter normalization. */
-  request: Pick<LiveCard, "feedId" | "initialMetadata"> & { params: Record<string, unknown> }
-  /** Automatic presentation resolved by the daemon, before personal overrides. */
+/** Read-only presentation shared by Board, search and full card reads. */
+export interface LiveCardSummary {
+  cardId: string
+  /** Canonical stored inputs, independent of normalized content parameters. */
+  inputKey: string
+  /** Daemon-issued order for an internally consistent card view. */
+  revision: number
+  definitionStatus: "pending" | "available" | "missing"
+  feed: Pick<FeedDescriptor, "id" | "version" | "source"> | null
+  /** Automatic presentation before personal overrides. */
   metadata?: FeedMetadata
 }
 
-/** Read-only presentation projected from the definition or its retained snapshot. */
-export interface LiveCardSummary {
-  cardId: string
-  checkedAt: number
-  loadedAt: number | null
-  definitionAvailable: boolean
-  /** Current definition, or the captured Feed presentation when the definition is missing. */
-  feed: FeedDescriptor | null
-  metadata?: FeedMetadata
+/** Content is loaded only for active cards; definitions live in the Feed catalog. */
+export interface LiveCardReadResult extends LiveCardSummary {
+  content: {
+    params: Record<string, unknown>
+    feedVersion: number
+    items: NewsItem[]
+    fetchedAt: number
+  } | null
 }

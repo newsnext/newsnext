@@ -1,8 +1,6 @@
 import type { FeedDescriptor } from "@newsnext/sdk/models"
-import { hashKey } from "@tanstack/solid-query"
 
 export const FEED_QUERY_KEY = ["feed"] as const
-export const LIVE_CARD_QUERY_KEY = ["card"] as const
 export interface LiveCardQueryTarget {
   cardId: string
 }
@@ -12,11 +10,6 @@ export interface DraftFeedQueryTarget {
   version: number
 }
 export type FeedQueryTarget = LiveCardQueryTarget | DraftFeedQueryTarget
-export function createLiveCardQueryTarget(cardId: string): LiveCardQueryTarget {
-  return {
-    cardId,
-  }
-}
 export function createFeedQueryTarget(feedId: string, feed: Pick<FeedDescriptor, "version">, params: Record<string, unknown> = {}): DraftFeedQueryTarget {
   return {
     params,
@@ -34,7 +27,7 @@ export function getFeedQueryKey(target: FeedQueryTarget): readonly [
   Record<string, unknown>,
 ] {
   if ("cardId" in target) {
-    return [...LIVE_CARD_QUERY_KEY, target.cardId]
+    return ["card", target.cardId]
   }
   return [
     ...FEED_QUERY_KEY,
@@ -42,7 +35,4 @@ export function getFeedQueryKey(target: FeedQueryTarget): readonly [
     target.version,
     target.params,
   ]
-}
-export function getFeedQueryHash(target: FeedQueryTarget): string {
-  return hashKey(getFeedQueryKey(target))
 }

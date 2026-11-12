@@ -9,7 +9,6 @@ import { createMemo, createSignal, For } from "solid-js"
 import { LiveCardBack } from "@/components/live-card/card-back"
 import { LiveCardFront } from "@/components/live-card/card-front"
 import { RadarDeckView } from "@/components/radar/radar-deck-view"
-import { useFeedParams } from "@/hooks/use-feed-params"
 import { sampleItems } from "./live-cards"
 import { Section, State } from "./section"
 
@@ -35,14 +34,8 @@ function SampleRadarCard(props: RadarDeckCardProps) {
   const [hasOpenedDetails, setHasOpenedDetails] = createSignal(false)
   const [items, setItems] = createSignal(sampleItems)
   const visibleItems = createMemo(() => items().slice(0, Number(props.feed.paramsValue?.limit ?? 6)))
-  const parameters = useFeedParams({ get params() {
-    return props.feed.params
-  }, get initialValues() {
-    return props.feed.paramsValue
-  } })
   const saveParameters = (params: Record<string, unknown>) => {
     props.onPatchChange({ params })
-    parameters.commitParams(params)
   }
   return (
     <div class={cn("select-none font-sans text-xs font-normal leading-4.5 tracking-normal text-foreground", props.class)}>
@@ -66,14 +59,10 @@ function SampleRadarCard(props: RadarDeckCardProps) {
           <LiveCardBack
             feed={props.feed}
             target={{ kind: "draft" }}
-            draftFeedParams={parameters.draftParams}
-            hasFeedParams={parameters.hasParams}
-            hasFeedParamChanges={parameters.isDirty}
-            feedParamValidation={parameters.validation}
-            onFeedParamChange={parameters.updateDraftParam}
-            onSaveFeedParams={() => saveParameters(parameters.getDraftParams())}
+            active={flipped()}
+            definitionMissing={false}
+            onSaveFeedParams={saveParameters}
             onResetFeedParams={() => saveParameters({})}
-            onDiscardFeedParams={parameters.discardDraftParams}
             onSaveFeedMeta={metadata => props.onPatchChange({ metadata })}
             onFlip={() => setFlipped(false)}
           />

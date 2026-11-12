@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest"
 import {
   createFeedQueryTarget,
   getFeedQueryKey,
-} from "./feed-query"
+} from "@/lib/feed/query-target"
 import {
   findFeedSnapshot,
 } from "./use-feed-snapshot"

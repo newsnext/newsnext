@@ -80,7 +80,7 @@ export function SearchDialog(): JSX.Element {
 function SearchDialogContent(): JSX.Element {
   const boards = storeBoards
   const savedCards = storeLiveCards
-  const summaries = useLiveCardSummaries(() => savedCards())
+  const summaries = useLiveCardSummaries()
   const resolvedLiveCards = createMemo<LiveCardViewModel[]>(() => buildLiveCards({
     summaries: summaries.data,
     liveCards: savedCards(),

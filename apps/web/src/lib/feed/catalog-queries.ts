@@ -10,9 +10,11 @@ export function feedCatalogQueryFilter(feedIds: readonly string[], cards: readon
     }) => {
       if (cachedQuery.queryKey[0] === "card")
         return cardIds.has(String(cachedQuery.queryKey[1]))
+      if (cachedQuery.queryKey[0] === "feed-definition")
+        return feeds.has(String(cachedQuery.queryKey[1]))
       if (cachedQuery.queryKey[0] === "feed")
         return feeds.has(String(cachedQuery.queryKey[1]))
-      return cachedQuery.queryKey[0] === "feed-catalog" || cachedQuery.queryKey[0] === "radar"
+      return cachedQuery.queryKey[0] === "live-card-summaries" || cachedQuery.queryKey[0] === "radar"
     },
   }
 }

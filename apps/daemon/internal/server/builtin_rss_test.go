@@ -160,18 +160,18 @@ func TestBuiltinRSSLoadsAndCachesWithoutBrowserOrScriptEngine(t *testing.T) {
 	}
 	cardID := text(object(created)["cardId"])
 	before, err := service.readCard(ctx, cardID)
-	if err != nil || object(before["definition"])["id"] != rssFeedID {
+	if err != nil || object(before["feed"])["id"] != rssFeedID {
 		t.Fatalf("RSS snapshot read tried lazy Source resolution: %v, %s", err, raw(before))
 	}
-	if _, err := service.loadCard(ctx, cardID, true); err != nil {
+	if _, err := service.loadCard(ctx, cardID); err != nil {
 		t.Fatalf("RSS card load failed without a Source or VM: %v", err)
 	}
 	after, err := service.readCard(ctx, cardID)
-	if err != nil || after["snapshot"] == nil || requests.Load() != 1 {
+	if err != nil || after["content"] == nil || requests.Load() != 1 {
 		t.Fatalf("RSS snapshot persistence or cache reuse failed: %v, %s", err, raw(after))
 	}
 	summaries, err := service.cardSummaries(ctx, []string{cardID})
-	if err != nil || len(array(summaries)) != 1 || object(array(summaries)[0])["definitionAvailable"] != true {
+	if err != nil || len(array(summaries)) != 1 || object(array(summaries)[0])["definitionStatus"] != "available" {
 		t.Fatalf("RSS summary requires a Source or VM: %v, %s", err, raw(summaries))
 	}
 	result, err := service.developerRun(ctx, Object{"feedId": rssFeedID, "params": params, "debug": true})

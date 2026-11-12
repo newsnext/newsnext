@@ -27,10 +27,9 @@ async function cli(command: string[], parseJSON = true) {
 }
 let connection: Awaited<ReturnType<typeof browser>> | undefined
 try {
-  await mkdir(join(root, "sources"), { recursive: true })
-  await writeFile(join(root, "source-metadata.json"), JSON.stringify({ title: "Demo" }))
-  await writeFile(join(root, "sources/demo.mjs"), `import metadata from '../source-metadata.json' with { type: 'json' }; export default { title: metadata.title, color: 'slate', defaults: { capabilities: { network: ['example.com'] } }, feeds: { feed: { loader: { type: 'custom', load: async (_, ctx) => { const data = await ctx.fetch.get('https://example.com/feed').json(); return { items: [{ url: 'https://example.com/item', title: data.title }] }; } } } } };`)
-  await writeFile(join(root, "sources/rss.json"), JSON.stringify({ title: "RSS", color: "orange", feeds: { feed: { params: { url: { type: "url", title: "URL", default: "https://example.com/rss" } }, capabilities: { network: ["*"] }, loader: { type: "rss", url: "{{ scope.params.url }}" } } } }))
+  await mkdir(join(root, "sources/demo"), { recursive: true })
+  await writeFile(join(root, "sources/demo/source.json"), JSON.stringify({ title: "Demo", color: "slate", defaults: { capabilities: { network: ["example.com"] } }, feeds: { feed: { loader: { type: "custom", load: "./loaders.mjs#loadFeed" } } } }))
+  await writeFile(join(root, "sources/demo/loaders.mjs"), "export async function loadFeed(_, ctx) { const data = await ctx.fetch.get('https://example.com/feed').json(); return { items: [{ url: 'https://example.com/item', title: data.title }] }; }")
   const opmlPath = join(root, "reading.opml")
   await writeFile(opmlPath, "<opml><head><title>Imported reading</title></head><body><outline text=\"Example\" xmlUrl=\"https://example.com/rss\"/></body></opml>")
   const config = configFor(database, endpoint, { root, create: true })
@@ -93,8 +92,16 @@ try {
   assert.deepEqual(await cli(["eval", "return await client.fetch.get(\"https://example.com/feed\", { retry: 0 }).json()"]), { title: "Compiled browser fetch" })
   const boards = await rpcCall(endpoint, "app.action", { name: "board.list", input: {} }) as { id: string }[]
   const card = await rpcCall(endpoint, "app.action", { name: "liveCard.create", input: { boardId: boards[0]!.id, feedId: "demo:feed", patch: {} } }) as { cardId: string }
-  const source = await rpcCall(endpoint, "app.action", { name: "liveCard.load", input: { cardId: card.cardId } }) as { snapshot: { result: { items: { title: string[] }[] } } }
-  assert.deepEqual(source.snapshot.result.items[0]!.title, ["Compiled browser fetch"])
+  const source = await cli(["eval", `return await client.liveCards.data({ cardId: ${JSON.stringify(card.cardId)} })`]) as { content: { items: { title: string[] }[] }, definitionStatus: string }
+  assert.deepEqual(source.content.items[0]!.title, ["Compiled browser fetch"])
+  assert.equal(source.definitionStatus, "available")
+  assert.equal("snapshot" in source, false)
+  const saved = await cli(["eval", `return await client.actions.liveCard.readSnapshot({ cardId: ${JSON.stringify(card.cardId)} })`])
+  assert.deepEqual(saved.content, source.content)
+  const [summary] = await cli(["eval", `return await client.actions.liveCard.readSummaries({ cardIds: [${JSON.stringify(card.cardId)}] })`])
+  assert.deepEqual(summary.metadata, saved.metadata)
+  assert.deepEqual(summary.feed, saved.feed)
+  assert.equal("content" in summary, false)
   await eventually(async () => {
     const page = await rpcCall(endpoint, "history.search", { keyword: "Compiled browser", limit: 1 }) as { items: { value: { title: string[] } }[] }
     return page.items[0]?.value.title[0] === "Compiled browser fetch"

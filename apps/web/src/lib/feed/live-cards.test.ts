@@ -60,8 +60,8 @@ function createCustomLiveCard(patch: Partial<LiveCard> = {}): LiveCard {
 }
 
 const testSummaries: LiveCardSummary[] = [
-  { cardId: "test:feed::AbCdEfGh1234", feed: testFeeds[0]!, checkedAt: 1, loadedAt: null, definitionAvailable: true },
-  { cardId: "test:latest::ZyXwVuTs9876", feed: testFeeds[1]!, checkedAt: 1, loadedAt: null, definitionAvailable: true },
+  { cardId: "test:feed::AbCdEfGh1234", feed: testFeeds[0]!, metadata: testFeeds[0]!.metadata, revision: 1, inputKey: "test", definitionStatus: "available" },
+  { cardId: "test:latest::ZyXwVuTs9876", feed: testFeeds[1]!, metadata: testFeeds[1]!.metadata, revision: 1, inputKey: "test", definitionStatus: "available" },
 ]
 
 describe("buildLiveCards", () => {
@@ -251,7 +251,7 @@ describe("buildLiveCards", () => {
 describe("metadata updates and explicit overrides", () => {
   it("keeps Radar defaults until the loader supplies a field", () => {
     const initialMetadata = { title: [{ id: "test:user:1", name: "Radar owner", url: "https://radar.example.com" }], id: "test:user:1", description: "Radar description", url: "https://radar.example.com" }
-    const [base] = buildLiveCards({ summaries: testSummaries, boardId: null, liveCards: [createCustomLiveCard({ initialMetadata })] })
+    const [base] = buildLiveCards({ summaries: [{ ...testSummaries[0]!, metadata: { ...testFeeds[0]!.metadata, ...initialMetadata } }], boardId: null, liveCards: [createCustomLiveCard({ initialMetadata })] })
     const loaded = applyFeedMetadata(base!, { title: [{ name: "Loaded owner", icon: "/owner" }], icon: "/owner" })
     expect(loaded.feedMetadata).toEqual({ ...initialMetadata, title: [{ name: "Loaded owner", icon: "/owner" }], icon: "/owner" })
     expect(loaded.metadata).toMatchObject({ title: [{ name: "Loaded owner" }], desc: "Radar description", home: initialMetadata.url, badge: "/owner" })

@@ -50,7 +50,7 @@ func TestFeedParity(t *testing.T) {
 				if err := json.Unmarshal(raw(input["card"]), &card); err != nil {
 					t.Fatal(err)
 				}
-				var snapshot *cardSummarySnapshot
+				var snapshot *Load
 				if err := json.Unmarshal(raw(input["snapshot"]), &snapshot); err != nil {
 					t.Fatal(err)
 				}
@@ -58,7 +58,7 @@ func TestFeedParity(t *testing.T) {
 				if input["definition"] != nil {
 					definition = object(input["definition"])
 				}
-				result, err = summarizeCard(ctx, text(object(input["card"])["cardId"]), card, definition, snapshot, int64(number(input["checkedAt"])))
+				result, err = summarizeCard(ctx, text(object(input["card"])["cardId"]), card, definition, snapshot, int64(number(input["revision"])))
 			case "result":
 				var collected FeedResult
 				if err := json.Unmarshal(raw(input["result"]), &collected); err != nil {

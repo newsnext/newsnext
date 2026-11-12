@@ -18,9 +18,8 @@ final class WidgetDataTests: XCTestCase {
     }
 
     func testUsesResolvedMetadataAndAbsolutePublicationTime() throws {
-        let summary = try json(#"{"definitionAvailable":true,"metadata":{"title":["User title"],"type":"ranking"}}"#)
-        let read = try json(#"{"snapshot":{"result":{"metadata":{"title":["Loader title"]},"items":[{"title":["First",{"name":"Entity"}],"url":"https://example.com/1","publishedAt":1200}]}}}"#)
-        let card = try WidgetProjection.card(reference(), summary: summary, read: read)
+        let view = try json(#"{"definitionStatus":"available","metadata":{"title":["User title"],"type":"ranking"},"content":{"items":[{"title":["First",{"name":"Entity"}],"url":"https://example.com/1","publishedAt":1200}]}}"#)
+        let card = try WidgetProjection.card(reference(), view: view)
         XCTAssertEqual(card.title, "User title")
         XCTAssertEqual(card.presentation, .ranking)
         XCTAssertEqual(card.color, "red")
@@ -32,60 +31,58 @@ final class WidgetDataTests: XCTestCase {
     func testPersonalTitleAndPresentationOverrideAutomaticMetadata() throws {
         let card = try json(#"{"cardId":"card","feedId":"source:feed","patch":{"metadata":{"title":["Personal title"],"type":"list"}}}"#)
         let reference = WidgetCardReference(card: card, boardID: "board", boardTitle: "Board")
-        let summary = try json(#"{"metadata":{"title":["Automatic title"],"type":"ranking"}}"#)
-        let snapshot = WidgetProjection.card(reference, summary: summary, read: .null)
+        let view = try json(#"{"metadata":{"title":["Automatic title"],"type":"ranking"}}"#)
+        let snapshot = WidgetProjection.card(reference, view: view)
         XCTAssertEqual(snapshot.title, "Personal title")
         XCTAssertEqual(snapshot.presentation, .list)
     }
 
-    func testResolvedSummarySourceOverridesCapturedSourceAndSnapshot() throws {
-        let summary = try json(#"{"feed":{"source":{"title":"Current Source","color":"blue","icon":"https://example.com/current.png"}},"metadata":{}}"#)
-        let read = try json(#"{"snapshot":{"result":{"feed":{"source":{"title":"Old Source","color":"green","icon":"https://example.com/old.png"}},"items":[]}}}"#)
+    func testResolvedSourceOverridesCapturedSource() throws {
+        let view = try json(#"{"feed":{"source":{"title":"Current Source","color":"blue","icon":"https://example.com/current.png"}},"metadata":{},"content":{"items":[]}}"#)
         let reference = try reference()
-        let card = WidgetProjection.card(reference, summary: summary, read: read)
+        let card = WidgetProjection.card(reference, view: view)
         XCTAssertEqual(card.sourceTitle, "Current Source")
         XCTAssertEqual(card.title, "Current Source")
         XCTAssertEqual(card.color, "blue")
-        XCTAssertEqual(WidgetProjection.headerImages(reference, summary: summary, faviconTemplate: "").icon, "https://example.com/current.png")
+        XCTAssertEqual(WidgetProjection.headerImages(reference, view: view, faviconTemplate: "").icon, "https://example.com/current.png")
     }
 
     func testHeaderKeepsSourceIconAndResolvesPersonalFeedBadge() throws {
-        let summary = try json(#"{"feed":{"source":{"icon":"https://example.com/source.png"}},"metadata":{"icon":"https://example.com/feed.png"}}"#)
-        let automatic = try WidgetProjection.headerImages(reference(), summary: summary, faviconTemplate: "")
+        let view = try json(#"{"feed":{"source":{"icon":"https://example.com/source.png"}},"metadata":{"icon":"https://example.com/feed.png"}}"#)
+        let automatic = try WidgetProjection.headerImages(reference(), view: view, faviconTemplate: "")
         XCTAssertEqual(automatic.icon, "https://example.com/source.png")
         XCTAssertEqual(automatic.badge, "https://example.com/feed.png")
 
         for badge in ["https://example.com/personal.png", ""] {
             let card = try json("{\"cardId\":\"card\",\"patch\":{\"metadata\":{\"badge\":\"\(badge)\"}}}")
             let reference = WidgetCardReference(card: card, boardID: "board", boardTitle: "Board")
-            let header = WidgetProjection.headerImages(reference, summary: summary, faviconTemplate: "")
+            let header = WidgetProjection.headerImages(reference, view: view, faviconTemplate: "")
             XCTAssertEqual(header.icon, automatic.icon)
             XCTAssertEqual(header.badge, badge)
         }
-        XCTAssertNil(try WidgetProjection.headerImages(reference(), summary: .null, faviconTemplate: "").badge)
+        XCTAssertNil(try WidgetProjection.headerImages(reference(), view: .null, faviconTemplate: "").badge)
         let duplicate = try json(#"{"feed":{"source":{"icon":"https://example.com/source.png"}},"metadata":{"icon":"https://example.com/source.png"}}"#)
-        XCTAssertNil(try WidgetProjection.headerImages(reference(), summary: duplicate, faviconTemplate: "").badge)
+        XCTAssertNil(try WidgetProjection.headerImages(reference(), view: duplicate, faviconTemplate: "").badge)
     }
 
     func testMissingSourceIconUsesSharedFaviconSettingsAndCollectionArtworkStaysInBadge() throws {
-        let summary = try json(#"{"metadata":{"icon":"https://example.com/ai.png","url":"https://app.folo.is/timeline/list"}}"#)
+        let view = try json(#"{"metadata":{"icon":"https://example.com/ai.png","url":"https://app.folo.is/timeline/list"}}"#)
         let reference = try reference()
-        let header = WidgetProjection.headerImages(reference, summary: summary, faviconTemplate: "https://favicon.example/{hostname}?larger=true")
+        let header = WidgetProjection.headerImages(reference, view: view, faviconTemplate: "https://favicon.example/{hostname}?larger=true")
         XCTAssertEqual(header.icon, "https://favicon.example/app.folo.is?larger=true")
         XCTAssertEqual(header.badge, "https://example.com/ai.png")
-        let custom = WidgetProjection.headerImages(reference, summary: summary, faviconTemplate: "https://favicon.example/?origin={origin}&url={url}")
+        let custom = WidgetProjection.headerImages(reference, view: view, faviconTemplate: "https://favicon.example/?origin={origin}&url={url}")
         XCTAssertEqual(custom.icon, "https://favicon.example/?origin=https%3A%2F%2Fapp.folo.is&url=https%3A%2F%2Fapp.folo.is%2Ftimeline%2Flist")
-        XCTAssertNil(WidgetProjection.headerImages(reference, summary: summary, faviconTemplate: "").icon)
+        XCTAssertNil(WidgetProjection.headerImages(reference, view: view, faviconTemplate: "").icon)
         let card = try json(#"{"cardId":"card","patch":{"metadata":{"home":"https://personal.example/feed"}}}"#)
         let personal = WidgetCardReference(card: card, boardID: "board", boardTitle: "Board")
-        XCTAssertEqual(WidgetProjection.headerImages(personal, summary: summary, faviconTemplate: "https://favicon.example/{hostname}").icon, "https://favicon.example/personal.example")
+        XCTAssertEqual(WidgetProjection.headerImages(personal, view: view, faviconTemplate: "https://favicon.example/{hostname}").icon, "https://favicon.example/personal.example")
     }
 
     func testTimelineInferenceRequiresEveryItemInDescendingOrder() throws {
-        let summary = try json(#"{"metadata":{"title":["Timeline"]}}"#)
         func project(_ timestamps: String) throws -> LiveCardSnapshot {
-            let read = try json("{\"snapshot\":{\"result\":{\"items\":[\(timestamps)]}}}")
-            return try WidgetProjection.card(reference(), summary: summary, read: read)
+            let view = try json("{\"metadata\":{\"title\":[\"Timeline\"]},\"content\":{\"items\":[\(timestamps)]}}")
+            return try WidgetProjection.card(reference(), view: view)
         }
         let recent = #"{"title":["A"],"url":"https://example.com/1","publishedAt":2000}"#
         let earlier = #"{"title":["B"],"url":"https://example.com/2","publishedAt":1000}"#
@@ -97,9 +94,8 @@ final class WidgetDataTests: XCTestCase {
     }
 
     func testUnavailableSourceRetainsItsSavedContentAndRejectsUnsafeLinks() throws {
-        let summary = try json(#"{"definitionAvailable":false,"metadata":{}}"#)
-        let read = try json(#"{"snapshot":{"result":{"items":[{"title":["Unsafe"],"url":"javascript:alert(1)"},{"title":["Retained"],"url":"https://example.com/saved"}]}}}"#)
-        let card = try WidgetProjection.card(reference(), summary: summary, read: read)
+        let view = try json(#"{"definitionStatus":"missing","metadata":{},"content":{"items":[{"title":["Unsafe"],"url":"javascript:alert(1)"},{"title":["Retained"],"url":"https://example.com/saved"}]}}"#)
+        let card = try WidgetProjection.card(reference(), view: view)
         XCTAssertFalse(card.sourceAvailable)
         XCTAssertEqual(card.items.map(\.title), ["Retained"])
         XCTAssertEqual(card.items.first?.url.absoluteString, "https://example.com/saved")

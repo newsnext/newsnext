@@ -2,7 +2,8 @@ import type { FeedLoadResponse, LiveCardReadResult, StoredLiveCard } from "@news
 import { QueryClient } from "@tanstack/solid-query"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { getFeedQueryOptions } from "@/hooks/feed-query"
-import { isLiveCardDefinitionMissing, matchesLiveCardResult, setLiveCardResult } from "./live-card-results"
+import { getLiveCardInputKey, matchesLiveCardResult } from "./live-card-presentation"
+import { isLiveCardDefinitionMissing, setLiveCardResult } from "./live-card-results"
 
 const mocks = vi.hoisted(() => ({ load: vi.fn(), readSnapshot: vi.fn(), loadFeed: vi.fn() }))
 vi.mock("@/lib/actions", () => ({ actions: { liveCard: mocks } }))
@@ -31,8 +32,16 @@ function response(loadedAt: number): FeedLoadResponse {
   }
 }
 
-function readResult(loadedAt: number | null, available = true, checkedAt = loadedAt ?? 100): LiveCardReadResult {
-  return { definition: available ? response(100).result.feed : null, snapshot: loadedAt === null ? null : response(loadedAt), checkedAt, request }
+function readResult(loadedAt: number | null, available = true, revision = loadedAt ?? 100): LiveCardReadResult {
+  const load = response(loadedAt ?? 100)
+  return {
+    cardId: "card",
+    inputKey: getLiveCardInputKey({ ...request, patch: { params: request.params } }),
+    revision,
+    definitionStatus: available ? "available" : "missing",
+    feed: { id: load.result.feed.id, version: load.result.feed.version, source: load.result.feed.source },
+    content: loadedAt === null ? null : { params: load.params, feedVersion: 1, items: load.result.items, fetchedAt: load.fetchedAt },
+  }
 }
 
 function deferred<T>() {
@@ -60,7 +69,7 @@ describe("liveCard result lifecycle", () => {
   it("shows a retained snapshot and loads an unresolved Source instead of treating it as missing", async () => {
     const cache = client()
     const refresh = deferred<LiveCardReadResult>()
-    const unresolved: LiveCardReadResult = { snapshot: response(100), checkedAt: 100, request }
+    const unresolved: LiveCardReadResult = { ...readResult(100), definitionStatus: "pending" }
     mocks.readSnapshot.mockResolvedValue(unresolved)
     mocks.load.mockReturnValue(refresh.promise)
     const pending = cache.fetchQuery(getFeedQueryOptions({ cardId: "card" }, cache))
@@ -73,7 +82,7 @@ describe("liveCard result lifecycle", () => {
 
   it("starts the first load for an unresolved Source without a saved snapshot", async () => {
     const cache = client()
-    mocks.readSnapshot.mockResolvedValue({ snapshot: null, checkedAt: 100, request })
+    mocks.readSnapshot.mockResolvedValue({ ...readResult(null), definitionStatus: "pending" })
     mocks.load.mockResolvedValue(readResult(200))
     expect(await cache.fetchQuery(getFeedQueryOptions({ cardId: "card" }, cache))).toEqual(readResult(200))
     expect(mocks.load).toHaveBeenCalledOnce()
@@ -182,9 +191,9 @@ describe("liveCard result lifecycle", () => {
     setLiveCardResult(cache, "card", readResult(200))
     mocks.readSnapshot.mockResolvedValue(readResult(100, false, 300))
     await cache.invalidateQueries({ queryKey: ["card", "card"], refetchType: "none" })
-    expect(await cache.fetchQuery(getFeedQueryOptions({ cardId: "card" }, cache))).toEqual(readResult(200, false, 300))
+    expect(await cache.fetchQuery(getFeedQueryOptions({ cardId: "card" }, cache))).toEqual(readResult(100, false, 300))
     setLiveCardResult(cache, "card", readResult(150))
-    expect(cache.getQueryData(["card", "card"])).toEqual(readResult(200, false, 300))
+    expect(cache.getQueryData(["card", "card"])).toEqual(readResult(100, false, 300))
     expect(mocks.load).not.toHaveBeenCalled()
   })
 
@@ -227,17 +236,17 @@ describe("liveCard result lifecycle", () => {
     mocks.load.mockReturnValue(refresh.promise)
     const pending = cache.fetchQuery(getFeedQueryOptions({ cardId: "card" }, cache))
     const failed = expect(pending).rejects.toThrow("Offline")
-    await vi.waitFor(() => expect(cache.getQueryData(["card", "card"])).toEqual(readResult(100, true, 300)))
+    await vi.waitFor(() => expect(cache.getQueryData(["card", "card"])).toEqual(readResult(100)))
     refresh.reject(new Error("Offline"))
     await failed
-    expect(cache.getQueryData(["card", "card"])).toEqual(readResult(100, true, 300))
+    expect(cache.getQueryData(["card", "card"])).toEqual(readResult(100))
   })
 })
 
 it("matches the saved request independently of the daemon's normalized Feed params", () => {
   const card: StoredLiveCard = { historyScopeId: "daemon", feedId: "test:feed", source: { title: "Test", color: "blue" }, patch: {}, createdAt: 1 }
-  const state = { ...readResult(100), request: { feedId: card.feedId, params: {} } }
-  expect(state.snapshot?.params).toEqual({ user: "alice" })
+  const state = readResult(100)
+  expect(state.content?.params).toEqual({ user: "alice" })
   expect(matchesLiveCardResult(card, state)).toBe(true)
   expect(matchesLiveCardResult({ ...card, patch: { params: { user: "alice" } } }, state)).toBe(false)
   expect(matchesLiveCardResult({ ...card, feedId: "other:feed" }, state)).toBe(false)

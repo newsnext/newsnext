@@ -11,6 +11,11 @@ const stable = (value: unknown): string => JSON.stringify(value, (_key, value) =
 const fixtures: { name: string, operation: string, input: Input, expected?: unknown, error?: string, typeError?: boolean }[] = JSON.parse(await readFile(new URL("../internal/server/testdata/feed.json", import.meta.url), "utf8"))
 for (const fixture of fixtures) {
   const { input, operation } = fixture
+  if (operation === "summary" && !fixture.error) {
+    const card = input.card
+    const inputKey = stable([{ feedId: card.feedId, params: card.patch?.params ?? {}, ...(card.initialMetadata === undefined ? {} : { initialMetadata: card.initialMetadata }) }])
+    if ((fixture.expected as Input).inputKey !== inputKey) throw new Error(`Card input identity differs from JavaScript: ${fixture.name}`)
+  }
   if (!["params", "metadata", "defaults", "request"].includes(operation)) continue
   let result: unknown
   let failure: unknown

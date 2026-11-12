@@ -5,25 +5,33 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 )
 
-type cardSummarySnapshot struct {
-	Params   Object     `json:"params"`
-	Result   FeedResult `json:"result"`
-	LoadedAt *int64     `json:"loadedAt"`
-}
-
 func (s *Server) cardSummaries(ctx context.Context, ids []string) (any, error) {
+	s.cardMu.Lock()
+	defer s.cardMu.Unlock()
+	revision := s.nextCardRevision()
 	data := s.workspace.Read().Data
-	feeds := s.feedDefinitions()
 	result := []any{}
-	appendSummary := func(id string, snapshot *cardSummarySnapshot) error {
+	appendSummary := func(id string, snapshot *Load) error {
 		card, ok := data.LiveCards[id]
 		if !ok {
 			return nil
 		}
-		summary, err := summarizeCard(ctx, id, card, feeds[card.FeedID], snapshot, now())
+		definition, pending := s.readFeed(card.FeedID)
+		retained, err := s.readonlyCardLoad(ctx, id, card, definition)
+		if err != nil {
+			return err
+		}
+		if retained != nil && (snapshot == nil || retained.LoadedAt >= snapshot.LoadedAt) {
+			snapshot = retained
+		}
+		summary, err := summarizeCard(ctx, id, card, definition, snapshot, revision)
 		if err == nil {
+			if pending {
+				summary["definitionStatus"] = "pending"
+			}
 			result = append(result, summary)
 		}
 		return err
@@ -42,9 +50,6 @@ func (s *Server) cardSummaries(ctx context.Context, ids []string) (any, error) {
 			end = len(ids)
 		}
 		batch := ids[offset:end]
-		if len(batch) == 0 {
-			continue
-		}
 		args := []any{"app-card"}
 		for _, id := range batch {
 			args = append(args, id)
@@ -53,7 +58,7 @@ func (s *Server) cardSummaries(ctx context.Context, ids []string) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		snapshots := map[string]*cardSummarySnapshot{}
+		snapshots := map[string]*Load{}
 		for rows.Next() {
 			var id, value string
 			if err := rows.Scan(&id, &value); err != nil {
@@ -62,7 +67,7 @@ func (s *Server) cardSummaries(ctx context.Context, ids []string) (any, error) {
 			}
 			var fields []json.RawMessage
 			if json.Unmarshal([]byte(value), &fields) == nil && len(fields) == 4 {
-				var snapshot cardSummarySnapshot
+				var snapshot Load
 				if json.Unmarshal(fields[0], &snapshot.Params) == nil && json.Unmarshal(fields[1], &snapshot.Result.Feed) == nil && json.Unmarshal(fields[2], &snapshot.Result.Metadata) == nil && json.Unmarshal(fields[3], &snapshot.LoadedAt) == nil {
 					snapshots[id] = &snapshot
 				}
@@ -133,21 +138,56 @@ func resolveCardMetadata(ctx context.Context, card Card, definition Object, snap
 	return mergeFeedMetadata(defaults, card.InitialMetadata, loaded), nil
 }
 
-func cardReadState(ctx context.Context, card Card, definition Object, pending bool, snapshot *Load, checkedAt int64) (Object, error) {
-	request := Object{"feedId": card.FeedID, "params": object(card.Patch["params"])}
+// cardMu serializes cached card reads and commits, never Source execution.
+// Microseconds keep revisions ordered across normal daemon restarts and within JS's safe integers.
+func (s *Server) nextCardRevision() int64 {
+	revision := time.Now().UnixMicro()
+	if revision <= s.cardRevision {
+		revision = s.cardRevision + 1
+	}
+	s.cardRevision = revision
+	return revision
+}
+
+// Read-only hosts retain successful loads in memory so later summaries do not
+// regress to an older on-disk snapshot under a newer presentation revision.
+func (s *Server) readonlyCardLoad(ctx context.Context, id string, card Card, definition Object) (*Load, error) {
+	load, ok := s.readonlyCardLoads[id]
+	if !ok {
+		return nil, nil
+	}
+	matches, err := matchesCardSnapshot(ctx, card, definition, load.Result.Feed, load.Params)
+	if err != nil || !matches {
+		return nil, err
+	}
+	return &load, nil
+}
+
+func cardInputKey(card Card) string {
+	input := Object{"feedId": card.FeedID, "params": object(card.Patch["params"])}
 	if card.InitialMetadata != nil {
-		request["initialMetadata"] = card.InitialMetadata
+		input["initialMetadata"] = card.InitialMetadata
 	}
-	state := Object{"request": request, "snapshot": nil, "checkedAt": checkedAt}
-	if !pending {
-		state["definition"] = definition
+	return canonical([]any{input})
+}
+
+func cardPresentation(ctx context.Context, cardID string, card Card, definition Object, pending bool, snapshot *FeedResult, revision int64) (Object, error) {
+	status := "available"
+	if pending {
+		status = "pending"
+	} else if definition == nil {
+		status = "missing"
 	}
-	var result *FeedResult
-	if snapshot != nil {
-		state["snapshot"] = *snapshot
-		result = &snapshot.Result
+	feed := definition
+	if feed == nil && snapshot != nil {
+		feed = snapshot.Feed
 	}
-	metadata, err := resolveCardMetadata(ctx, card, definition, result)
+	var presentation any
+	if feed != nil {
+		presentation = Object{"id": feed["id"], "version": feed["version"], "source": feed["source"]}
+	}
+	state := Object{"cardId": cardID, "inputKey": cardInputKey(card), "revision": revision, "definitionStatus": status, "feed": presentation}
+	metadata, err := resolveCardMetadata(ctx, card, definition, snapshot)
 	if err != nil {
 		return nil, err
 	}
@@ -157,7 +197,23 @@ func cardReadState(ctx context.Context, card Card, definition Object, pending bo
 	return state, nil
 }
 
-func summarizeCard(ctx context.Context, id string, card Card, definition Object, snapshot *cardSummarySnapshot, checkedAt int64) (Object, error) {
+func cardReadState(ctx context.Context, cardID string, card Card, definition Object, pending bool, snapshot *Load, revision int64) (Object, error) {
+	var result *FeedResult
+	if snapshot != nil {
+		result = &snapshot.Result
+	}
+	state, err := cardPresentation(ctx, cardID, card, definition, pending, result, revision)
+	if err != nil {
+		return nil, err
+	}
+	state["content"] = nil
+	if snapshot != nil {
+		state["content"] = Object{"params": snapshot.Params, "feedVersion": snapshot.Result.Feed["version"], "items": snapshot.Result.Items, "fetchedAt": snapshot.FetchedAt}
+	}
+	return state, nil
+}
+
+func summarizeCard(ctx context.Context, id string, card Card, definition Object, snapshot *Load, revision int64) (Object, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -170,26 +226,11 @@ func summarizeCard(ctx context.Context, id string, card Card, definition Object,
 			snapshot = nil
 		}
 	}
-	feed := definition
-	if feed == nil && snapshot != nil {
-		feed = snapshot.Result.Feed
-	}
-	result := Object{"cardId": id, "definitionAvailable": definition != nil, "feed": feed, "checkedAt": checkedAt, "loadedAt": nil}
-	if snapshot != nil && snapshot.LoadedAt != nil {
-		result["loadedAt"] = *snapshot.LoadedAt
-	}
 	var snapshotResult *FeedResult
 	if snapshot != nil {
 		snapshotResult = &snapshot.Result
 	}
-	metadata, err := resolveCardMetadata(ctx, card, definition, snapshotResult)
-	if err != nil {
-		return nil, err
-	}
-	if metadata != nil {
-		result["metadata"] = metadata
-	}
-	return result, nil
+	return cardPresentation(ctx, id, card, definition, false, snapshotResult, revision)
 }
 
 func (s *Server) ranking(ctx context.Context, input Object) (any, error) {

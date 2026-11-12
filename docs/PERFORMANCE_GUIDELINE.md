@@ -90,15 +90,25 @@ the stream connected.
 
 TanStack Solid Query owns remote data. Cache one full result at `["card", cardId]`,
 read the saved snapshot before fresh content, retain it on refresh failure, and
-merge late responses without replacing newer state. Keep descriptor, metadata
-and items consistent. Missing definitions retain compatible saved content and
-pause refresh. Snapshot reads and summaries may display expired saved content;
+reject late responses using the daemon-issued view revision. Keep presentation
+and content consistent; do not merge individual fields from different revisions.
+Missing definitions retain compatible saved content and pause refresh. Snapshot reads and summaries may display expired saved content;
 Feed identity, version and normalized parameters must still match. Feed request
 reuse retains its freshness checks. The existing viewport lifecycle gates full
 card reads; do not add a shared frontend queue that makes snapshots wait behind
-refreshes. Board titles and search use batched read-only summaries without loading
-full items or executing Sources. Query owns request deduplication and cancellation;
-pass its AbortSignal through Actions to HTTP. The daemon owns database, script and
+refreshes. Board titles and search share one batched read-only summary cache for
+all saved cards, without loading full items or executing Sources. Background
+card events update summaries and existing full queries; they must not create
+full content queries for cards that have never been opened. Full reads and summaries
+use the same daemon presentation. Read full Feed definitions only when card
+details first mount, sharing the definition query by Feed identity. Keep definition
+queries and parameter drafts inside the retained details owner; closed cards must
+not create disabled definition entries. Draft previews use their supplied schema
+without a definition query. Board/search must
+not resolve every Source for their initial presentation. Catalog changes invalidate
+that shared summary query; do not keep a second partial-refresh path.
+Item-only revision changes must not recompute search presentation. Query owns
+request deduplication and cancellation; pass its AbortSignal through Actions to HTTP. The daemon owns database, script and
 network scheduling. Shared Feed/Widget execution survives individual caller
 cancellation and stops when its final caller leaves. Keep rendering
 identity within keyed owners, not global identity caches.

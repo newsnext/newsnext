@@ -46,6 +46,9 @@ type Server struct {
 	loads               sharedWork[sharedLoad]
 	images              imageCache
 	radarPlans          radarPlanCache
+	cardMu              sync.Mutex
+	cardRevision        int64
+	readonlyCardLoads   map[string]Load
 	loadMu              sync.Mutex
 	loadControllers     map[string]*loadController
 	generation          uint64

@@ -54,6 +54,9 @@ export function createFeedPlaceholder(feedId: string, source: FeedDescriptor["so
     source,
   }
 }
+export function resolveCardDescriptor(card: LiveCard, summary: LiveCardSummary | undefined): FeedDescriptor {
+  return { ...createFeedPlaceholder(card.feedId, card.source), ...summary?.feed, metadata: summary?.metadata ?? {} }
+}
 export function buildLiveCards(options: {
   summaries?: readonly LiveCardSummary[]
   liveCards: LiveCard[]
@@ -72,7 +75,7 @@ export function buildLiveCards(options: {
   })
   const summariesByCardId = new Map(options.summaries?.map(summary => [summary.cardId, summary]))
   const ordered = [...liveCardGroups.entries()].sort(([a], [b]) => a.localeCompare(b))
-  return ordered.flatMap(([feedId, cards]) => {
+  return ordered.flatMap(([_feedId, cards]) => {
     // Missing definition: keep the card with a generic placeholder so it
     // explains itself instead of disappearing. Appearance snapshots upgrade
     // this placeholder once the load result arrives.
@@ -80,7 +83,7 @@ export function buildLiveCards(options: {
       .sort((a, b) => a.createdAt - b.createdAt)
       .map((card) => {
         const summary = summariesByCardId.get(card.cardId)
-        return createLiveCard(summary?.feed ?? createFeedPlaceholder(feedId, card.source), card, options.boardId, summary?.metadata)
+        return createLiveCard(resolveCardDescriptor(card, summary), card, options.boardId, summary?.metadata)
       })
   })
 }

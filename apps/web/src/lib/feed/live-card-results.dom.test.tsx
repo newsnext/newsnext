@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from "vitest"
 import { getFeedQueryOptions } from "@/hooks/feed-query"
 import { useDocumentVisible } from "@/hooks/use-document-visible"
 import { useFeedQuery } from "@/hooks/use-feed-query"
+import { getLiveCardInputKey } from "./live-card-presentation"
 import { setLiveCardResult } from "./live-card-results"
 import { createLiveCard } from "./live-cards"
 
@@ -15,10 +16,12 @@ vi.mock("@/lib/actions", () => ({ actions: { liveCard: mocks } }))
 const feed = { id: "test:feed", version: 1, source: { title: "Test", color: "blue" as const }, metadata: {}, capabilities: { network: [], cookies: [] } }
 function result(loadedAt: number): LiveCardReadResult {
   return {
-    definition: feed,
-    checkedAt: loadedAt,
-    request: { feedId: feed.id, params: {} },
-    snapshot: { loadedAt, fetchedAt: loadedAt, fetchProtected: false, params: {}, result: { feed, items: [{ title: [`Item ${loadedAt}`], url: "https://example.com/item" }] } },
+    cardId: "card",
+    inputKey: getLiveCardInputKey({ feedId: feed.id, patch: {} }),
+    revision: loadedAt,
+    definitionStatus: "available",
+    feed,
+    content: { fetchedAt: loadedAt, feedVersion: 1, params: {}, items: [{ title: [`Item ${loadedAt}`], url: "https://example.com/item" }] },
   }
 }
 const disposers: Array<() => void> = []
@@ -35,7 +38,7 @@ function mountCard(client: QueryClient, active = () => true) {
     const query = useFeedQuery({ feed: card, cardId: "card", get active() {
       return active() && documentVisible()
     } })
-    return <output>{query.result?.items[0]?.title.join("") ?? "Loading"}</output>
+    return <output>{query.items[0]?.title.join("") ?? "Loading"}</output>
   }
   const root = document.createElement("div")
   document.body.append(root)

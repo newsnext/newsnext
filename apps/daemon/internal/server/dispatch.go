@@ -510,7 +510,7 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 		}
 		return Object{}, nil
 	case "liveCard.load":
-		return s.loadCard(ctx, cardID, true)
+		return s.loadCard(ctx, cardID)
 	case "liveCard.readSnapshot":
 		return s.readCard(ctx, cardID)
 	case "liveCard.readSummaries":

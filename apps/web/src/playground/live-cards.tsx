@@ -103,8 +103,8 @@ function CardDetailsSample(props: { state: "Front" | "Details" | "Editing metada
   const state = untrack(() => props.state)
   const [flipped, setFlipped] = createSignal(state !== "Front")
   const [metadata, setMetadata] = createSignal<LiveCardMetadata>(createSampleFeed().metadata)
-  const parameters = useFeedParams({ params: sampleParams })
-  const feed = createMemo(() => ({ ...createSampleFeed(), metadata: metadata() }))
+  const [params, setParams] = createSignal<Record<string, unknown>>({})
+  const feed = createMemo(() => ({ ...createSampleFeed(), metadata: metadata(), paramsValue: params() }))
   let root: HTMLDivElement | undefined
   if (state.startsWith("Editing"))
     initializeState(() => root, element => element.querySelector<HTMLButtonElement>(state === "Editing metadata" ? "button[title=\"Edit metadata\"]" : "button[title=\"Edit parameters\"]")!.click())
@@ -118,14 +118,14 @@ function CardDetailsSample(props: { state: "Front" | "Details" | "Editing metada
           <LiveCardBack
             feed={feed()}
             target={{ kind: "draft" }}
-            draftFeedParams={parameters.draftParams}
-            hasFeedParams={parameters.hasParams}
-            hasFeedParamChanges={parameters.isDirty}
-            feedParamValidation={parameters.validation}
-            onFeedParamChange={parameters.updateDraftParam}
-            onSaveFeedParams={() => parameters.commitParams(parameters.getDraftParams())}
-            onResetFeedParams={() => parameters.commitParams({})}
-            onDiscardFeedParams={parameters.discardDraftParams}
+            active={flipped()}
+            definitionMissing={false}
+            onSaveFeedParams={(next) => {
+              setParams(next)
+            }}
+            onResetFeedParams={() => {
+              setParams({})
+            }}
             onSaveFeedMeta={(patch) => {
               setMetadata(previous => ({ ...previous, ...patch }))
             }}

@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 import {
-  createLiveCardQueryTarget,
   getFeedQueryKey,
-} from "./feed-query"
+} from "@/lib/feed/query-target"
 
 vi.mock("@/lib/feed", () => ({
   loadFeed: vi.fn(() => Promise.reject(new Error("Unexpected Feed load"))),
@@ -28,10 +27,10 @@ describe("source queries", () => {
 
   it("identifies configured queries only by LiveCard", () => {
     expect(
-      getFeedQueryKey(createLiveCardQueryTarget("personal")),
+      getFeedQueryKey({ cardId: "personal" }),
     ).toEqual(["card", "personal"])
     expect(
-      getFeedQueryKey(createLiveCardQueryTarget("work")),
+      getFeedQueryKey({ cardId: "work" }),
     ).toEqual(["card", "work"])
   })
 })

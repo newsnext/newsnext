@@ -1,6 +1,7 @@
 import type { FeedLoadResponse, FeedLoadResult } from "@newsnext/sdk/models"
 import type { QueryClient } from "@tanstack/solid-query"
-import { createFeedQueryTarget, FEED_QUERY_KEY, getFeedQueryHash } from "@/hooks/feed-query"
+import { hashKey } from "@tanstack/solid-query"
+import { createFeedQueryTarget, FEED_QUERY_KEY, getFeedQueryKey } from "@/lib/feed/query-target"
 
 interface FeedSnapshotQuery {
   data: FeedLoadResult
@@ -33,7 +34,7 @@ export function findFeedSnapshot(queryClient: QueryClient, feedId: string, param
     if (!snapshot)
       continue
     const target = createFeedQueryTarget(feedId, snapshot.data.feed, params)
-    if (query.queryHash === getFeedQueryHash(target)) {
+    if (query.queryHash === hashKey(getFeedQueryKey(target))) {
       return snapshot
     }
   }

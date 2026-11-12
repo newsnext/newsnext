@@ -8,7 +8,6 @@ import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progres
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo, createSignal } from "solid-js"
 import { FeedImageProvider } from "@/components/feed-image-provider"
-import { useFeedParams } from "@/hooks"
 import { useDocumentVisible } from "@/hooks/use-document-visible"
 import { useI18n } from "@/hooks/use-i18n"
 import { useInView } from "@/hooks/use-in-view"
@@ -61,36 +60,23 @@ function LiveCardContent(props: LiveCardProps & { active: boolean }) {
       return props.feed
     },
   })
-  const parameters = useFeedParams({
-    get params() {
-      return renderModel.feed.params
-    },
-    get initialValues() {
-      return renderModel.feed.paramsValue
-    },
-  })
   const handleFlip = () => {
     setHasOpenedDetails(true)
     setIsFlipped(prev => !prev)
   }
-  const handleSaveFeedParams = async () => {
-    const nextParams = parameters.getDraftParams()
+  const handleSaveFeedParams = async (nextParams: Record<string, unknown>) => {
     if (props.target.kind === "draft") {
       props.target.onPatchChange({ params: nextParams })
-      parameters.commitParams(nextParams)
       return
     }
     await setLiveCardPatch({ cardId: props.target.cardId, patch: { params: nextParams } })
-    parameters.commitParams(nextParams)
   }
   const handleResetFeedParams = async () => {
     if (props.target.kind === "draft") {
       props.target.onPatchChange({ params: {} })
-      parameters.commitParams({})
       return
     }
     await resetLocalParams(props.target.cardId)
-    parameters.commitParams({})
   }
   const handleSaveFeedMeta = async (metadata: LiveCardMetadata) => {
     if (props.target.kind === "draft") {
@@ -131,15 +117,11 @@ function LiveCardContent(props: LiveCardProps & { active: boolean }) {
         back={hasOpenedDetails() && (
           <LiveCardBack
             feed={renderModel.feed}
+            active={isFlipped() && props.active}
+            definitionMissing={renderModel.isDefinitionMissing}
             target={props.target}
-            draftFeedParams={parameters.draftParams}
-            hasFeedParams={parameters.hasParams}
-            hasFeedParamChanges={parameters.isDirty}
-            feedParamValidation={parameters.validation}
-            onFeedParamChange={parameters.updateDraftParam}
             onSaveFeedParams={handleSaveFeedParams}
             onResetFeedParams={handleResetFeedParams}
-            onDiscardFeedParams={parameters.discardDraftParams}
             onSaveFeedMeta={handleSaveFeedMeta}
             onResetFeedMeta={props.target.kind === "card"
               ? async () => {

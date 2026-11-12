@@ -292,12 +292,13 @@ func (t sourceTransport) RoundTrip(request *http.Request) (*http.Response, error
 	return t.base.RoundTrip(request)
 }
 func (s *Server) readCard(ctx context.Context, cardID string) (Object, error) {
+	s.cardMu.Lock()
+	defer s.cardMu.Unlock()
 	card, ok := s.workspace.Read().Data.LiveCards[cardID]
 	if !ok {
 		return nil, fail("LIVE_CARD_FAILED", "LiveCard is unavailable")
 	}
 	definition, pending := s.readFeed(card.FeedID)
-	checkedAt := now()
 	// A compatible saved snapshot remains displayable after its cache TTL.
 	entries, err := s.database.GetCache(ctx, "app-card", []string{cardID}, true)
 	if err != nil {
@@ -316,19 +317,33 @@ func (s *Server) readCard(ctx context.Context, cardID string) (Object, error) {
 			}
 		}
 	}
-	return cardReadState(ctx, card, definition, pending, snapshot, checkedAt)
-}
-func (s *Server) loadCard(ctx context.Context, cardID string, retain bool) (Object, error) {
-	card, ok := s.workspace.Read().Data.LiveCards[cardID]
-	if !ok {
-		return nil, fail("LIVE_CARD_FAILED", "LiveCard is unavailable")
-	}
-	execution, err := s.resolveFeedExecution(ctx, card.FeedID)
+	retained, err := s.readonlyCardLoad(ctx, cardID, card, definition)
 	if err != nil {
 		return nil, err
 	}
+	if retained != nil && (snapshot == nil || retained.LoadedAt >= snapshot.LoadedAt) {
+		snapshot = retained
+	}
+	return cardReadState(ctx, cardID, card, definition, pending, snapshot, s.nextCardRevision())
+}
+func (s *Server) loadCard(ctx context.Context, cardID string) (Object, error) {
+	_, state, err := s.refreshCard(ctx, cardID)
+	return state, err
+}
+
+// Collection consumes the execution result directly; HTTP/SSE use its presentation.
+func (s *Server) refreshCard(ctx context.Context, cardID string) (Load, Object, error) {
+	card, ok := s.workspace.Read().Data.LiveCards[cardID]
+	if !ok {
+		return Load{}, nil, fail("LIVE_CARD_FAILED", "LiveCard is unavailable")
+	}
+	execution, err := s.resolveFeedExecution(ctx, card.FeedID)
+	if err != nil {
+		return Load{}, nil, err
+	}
 	if execution == nil {
-		return s.readCard(ctx, cardID)
+		state, err := s.readCard(ctx, cardID)
+		return Load{}, state, err
 	}
 	var lease *BrowserLease
 	if execution.source != nil {
@@ -336,45 +351,84 @@ func (s *Server) loadCard(ctx context.Context, cardID string, retain bool) (Obje
 	}
 	load, err := s.loadResolvedFeed(ctx, execution, object(card.Patch["params"]), "", lease)
 	if err != nil {
-		return nil, err
+		return Load{}, nil, err
 	}
-	current, ok := s.workspace.Read().Data.LiveCards[cardID]
-	if !ok || current.HistoryScopeID != card.HistoryScopeID || current.FeedID != card.FeedID || current.CreatedAt != card.CreatedAt || canonical(object(current.Patch["params"])) != canonical(object(card.Patch["params"])) || !execution.current(s.catalog) {
-		return nil, fail("ABORTED", "The LiveCard or Feed changed while loading")
-	}
-	if lease != nil && lease.Used.Load() {
-		if err := s.browsers.Assert(lease); err != nil {
-			return nil, err
-		}
+	load, state, err := s.commitCardLoad(ctx, cardID, card, execution, lease, load)
+	if err != nil {
+		return Load{}, nil, err
 	}
 	if !s.Config.Readonly {
-		if err := s.database.PutCache(ctx, "app-card", map[string]json.RawMessage{cardID: raw(load)}, 30*86400000); err != nil {
-			return nil, err
+		if changed, err := s.database.RetainChangedContext(ctx, card.HistoryScopeID, load); err != nil {
+			return Load{}, nil, err
+		} else if changed && s.widgets != nil && s.widgets.scheduler != nil {
+			s.widgets.scheduler.dataChanged(cardID)
 		}
-		if lease != nil && lease.Used.Load() {
-			if err := s.browsers.Assert(lease); err != nil {
-				return nil, err
-			}
-		}
-		if retain {
-			if changed, err := s.database.RetainChangedContext(ctx, card.HistoryScopeID, load); err != nil {
-				return nil, err
-			} else if changed && s.widgets != nil && s.widgets.scheduler != nil {
-				s.widgets.scheduler.dataChanged(cardID)
-			}
-		}
-	}
-	state, err := cardReadState(ctx, current, clone(execution.feed), false, &load, now())
-	if err != nil {
-		return nil, err
 	}
 	event := Event{Name: "liveCard.changed", Payload: Object{"cardId": cardID, "state": state}}
 	if lease == nil {
 		s.events.publish(event)
 	} else if err := s.browsers.PublishCurrent(lease, event); err != nil {
-		return nil, err
+		return Load{}, nil, err
 	}
-	return state, nil
+	return load, state, nil
+}
+func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, execution *feedExecution, lease *BrowserLease, load Load) (Load, Object, error) {
+	s.cardMu.Lock()
+	defer s.cardMu.Unlock()
+	current, ok := s.workspace.Read().Data.LiveCards[cardID]
+	if !ok || current.HistoryScopeID != card.HistoryScopeID || current.FeedID != card.FeedID || current.CreatedAt != card.CreatedAt || cardInputKey(current) != cardInputKey(card) || !execution.current(s.catalog) {
+		return Load{}, nil, fail("ABORTED", "The LiveCard or Feed changed while loading")
+	}
+	if lease != nil && lease.Used.Load() {
+		if err := s.browsers.Assert(lease); err != nil {
+			return Load{}, nil, err
+		}
+	}
+	// A reused Feed execution can finish after a more recent card load.
+	// Select the newest compatible content before issuing a single view revision.
+	entries, err := s.database.GetCache(ctx, "app-card", []string{cardID}, true)
+	if err != nil {
+		return Load{}, nil, err
+	}
+	if entry, ok := entries[cardID]; ok {
+		var saved Load
+		if json.Unmarshal(entry.Value, &saved) == nil {
+			matches, matchErr := matchesCardSnapshot(ctx, current, execution.feed, saved.Result.Feed, saved.Params)
+			if matchErr != nil {
+				return Load{}, nil, matchErr
+			}
+			if matches && (saved.LoadedAt > load.LoadedAt || saved.LoadedAt == load.LoadedAt && saved.FetchedAt > load.FetchedAt) {
+				load = saved
+			}
+		}
+	}
+	retained, err := s.readonlyCardLoad(ctx, cardID, current, execution.feed)
+	if err != nil {
+		return Load{}, nil, err
+	}
+	if retained != nil && (retained.LoadedAt > load.LoadedAt || retained.LoadedAt == load.LoadedAt && retained.FetchedAt > load.FetchedAt) {
+		load = *retained
+	}
+	if !s.Config.Readonly {
+		if err := s.database.PutCache(ctx, "app-card", map[string]json.RawMessage{cardID: raw(load)}, 30*86400000); err != nil {
+			return Load{}, nil, err
+		}
+		if lease != nil && lease.Used.Load() {
+			if err := s.browsers.Assert(lease); err != nil {
+				return Load{}, nil, err
+			}
+		}
+	} else {
+		if s.readonlyCardLoads == nil {
+			s.readonlyCardLoads = map[string]Load{}
+		}
+		s.readonlyCardLoads[cardID] = load
+	}
+	state, err := cardReadState(ctx, cardID, current, clone(execution.feed), false, &load, s.nextCardRevision())
+	if err != nil {
+		return Load{}, nil, err
+	}
+	return load, state, nil
 }
 func (s *Server) developerRun(ctx context.Context, input Object) (any, error) {
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)

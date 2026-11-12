@@ -5934,82 +5934,18 @@
           }
         }
       },
-      "checkedAt": 2000
+      "revision": 2000
     },
     "expected": {
       "cardId": "card",
-      "definitionAvailable": true,
       "feed": {
         "id": "example:feed",
         "version": 2,
         "source": {
           "title": "Example",
           "color": "blue"
-        },
-        "capabilities": {
-          "network": [
-            "example.com"
-          ],
-          "cookies": []
-        },
-        "baseUrl": "https://example.com/news/",
-        "vars": {
-          "labels": {
-            "new": "Latest",
-            "hot": "Popular"
-          },
-          "values": [
-            "first",
-            "second"
-          ],
-          "zero": 0,
-          "enabled": false
-        },
-        "params": {
-          "owner": {
-            "type": "text",
-            "title": "Owner",
-            "default": "default"
-          },
-          "sort": {
-            "type": "select",
-            "title": "Sort",
-            "default": "new",
-            "values": [
-              {
-                "value": "new"
-              },
-              {
-                "value": "hot"
-              }
-            ]
-          }
-        },
-        "metadata": {
-          "title": [
-            {
-              "id": "user:{{ scope.params.owner }}",
-              "name": "{{ scope.params.owner }}",
-              "url": "/users/{{ scope.params.owner | url_path }}"
-            },
-            "{{ source.vars.labels[scope.params.sort] }}"
-          ],
-          "id": "user:{{ scope.params.owner }}",
-          "url": "/users/{{ scope.params.owner | url_path }}",
-          "icon": "../badge.png",
-          "info": {
-            "author": [
-              {
-                "name": "{{ scope.params.owner }}",
-                "url": "./author",
-                "icon": "./avatar.png"
-              }
-            ]
-          }
         }
       },
-      "checkedAt": 2000,
-      "loadedAt": 1000,
       "metadata": {
         "title": [
           "Loaded"
@@ -6021,7 +5957,10 @@
           "count": 0
         },
         "description": "Initial description"
-      }
+      },
+      "inputKey": "[{\"feedId\":\"example:feed\",\"initialMetadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
+      "revision": 2000,
+      "definitionStatus": "available"
     }
   },
   {
@@ -6119,82 +6058,18 @@
         }
       },
       "snapshot": null,
-      "checkedAt": 2000
+      "revision": 2000
     },
     "expected": {
       "cardId": "card",
-      "definitionAvailable": true,
       "feed": {
         "id": "example:feed",
         "version": 2,
         "source": {
           "title": "Example",
           "color": "blue"
-        },
-        "capabilities": {
-          "network": [
-            "example.com"
-          ],
-          "cookies": []
-        },
-        "baseUrl": "https://example.com/news/",
-        "vars": {
-          "labels": {
-            "new": "Latest",
-            "hot": "Popular"
-          },
-          "values": [
-            "first",
-            "second"
-          ],
-          "zero": 0,
-          "enabled": false
-        },
-        "params": {
-          "owner": {
-            "type": "text",
-            "title": "Owner",
-            "default": "default"
-          },
-          "sort": {
-            "type": "select",
-            "title": "Sort",
-            "default": "new",
-            "values": [
-              {
-                "value": "new"
-              },
-              {
-                "value": "hot"
-              }
-            ]
-          }
-        },
-        "metadata": {
-          "title": [
-            {
-              "id": "user:{{ scope.params.owner }}",
-              "name": "{{ scope.params.owner }}",
-              "url": "/users/{{ scope.params.owner | url_path }}"
-            },
-            "{{ source.vars.labels[scope.params.sort] }}"
-          ],
-          "id": "user:{{ scope.params.owner }}",
-          "url": "/users/{{ scope.params.owner | url_path }}",
-          "icon": "../badge.png",
-          "info": {
-            "author": [
-              {
-                "name": "{{ scope.params.owner }}",
-                "url": "./author",
-                "icon": "./avatar.png"
-              }
-            ]
-          }
         }
       },
-      "checkedAt": 2000,
-      "loadedAt": null,
       "metadata": {
         "title": [
           "Initial"
@@ -6212,7 +6087,10 @@
           ]
         },
         "description": "Initial description"
-      }
+      },
+      "inputKey": "[{\"feedId\":\"example:feed\",\"initialMetadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
+      "revision": 2000,
+      "definitionStatus": "available"
     }
   },
   {
@@ -6315,69 +6193,18 @@
           }
         }
       },
-      "checkedAt": 2000
+      "revision": 2000
     },
     "expected": {
       "cardId": "card",
-      "definitionAvailable": false,
       "feed": {
-        "capabilities": {
-          "network": [
-            "example.com"
-          ],
-          "cookies": []
-        },
         "id": "example:feed",
-        "metadata": {
-          "title": [
-            {
-              "id": "user:Alice",
-              "name": "Alice",
-              "url": "https://example.com/users/Alice"
-            },
-            "Popular"
-          ],
-          "id": "user:Alice",
-          "url": "https://example.com/users/Alice",
-          "icon": "https://example.com/badge.png",
-          "info": {
-            "author": [
-              {
-                "name": "Alice",
-                "url": "https://example.com/news/author",
-                "icon": "https://example.com/news/avatar.png"
-              }
-            ]
-          }
-        },
-        "params": {
-          "owner": {
-            "type": "text",
-            "title": "Owner",
-            "default": "default"
-          },
-          "sort": {
-            "type": "select",
-            "title": "Sort",
-            "default": "new",
-            "values": [
-              {
-                "value": "new"
-              },
-              {
-                "value": "hot"
-              }
-            ]
-          }
-        },
+        "version": 2,
         "source": {
           "title": "Example",
           "color": "blue"
-        },
-        "version": 2
+        }
       },
-      "checkedAt": 2000,
-      "loadedAt": 1000,
       "metadata": {
         "title": [
           "Loaded"
@@ -6389,7 +6216,10 @@
           "count": 0
         },
         "description": "Initial description"
-      }
+      },
+      "inputKey": "[{\"feedId\":\"example:feed\",\"initialMetadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
+      "revision": 2000,
+      "definitionStatus": "missing"
     }
   },
   {
@@ -6419,14 +6249,14 @@
       },
       "definition": null,
       "snapshot": null,
-      "checkedAt": 2000
+      "revision": 2000
     },
     "expected": {
       "cardId": "card",
-      "definitionAvailable": false,
       "feed": null,
-      "checkedAt": 2000,
-      "loadedAt": null
+      "inputKey": "[{\"feedId\":\"example:feed\",\"initialMetadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
+      "revision": 2000,
+      "definitionStatus": "missing"
     }
   },
   {
@@ -6597,82 +6427,18 @@
           }
         }
       },
-      "checkedAt": 2000
+      "revision": 2000
     },
     "expected": {
       "cardId": "card",
-      "definitionAvailable": true,
       "feed": {
         "id": "example:feed",
         "version": 3,
         "source": {
           "title": "Example",
           "color": "blue"
-        },
-        "capabilities": {
-          "network": [
-            "example.com"
-          ],
-          "cookies": []
-        },
-        "baseUrl": "https://example.com/news/",
-        "vars": {
-          "labels": {
-            "new": "Latest",
-            "hot": "Popular"
-          },
-          "values": [
-            "first",
-            "second"
-          ],
-          "zero": 0,
-          "enabled": false
-        },
-        "params": {
-          "owner": {
-            "type": "text",
-            "title": "Owner",
-            "default": "default"
-          },
-          "sort": {
-            "type": "select",
-            "title": "Sort",
-            "default": "new",
-            "values": [
-              {
-                "value": "new"
-              },
-              {
-                "value": "hot"
-              }
-            ]
-          }
-        },
-        "metadata": {
-          "title": [
-            {
-              "id": "user:{{ scope.params.owner }}",
-              "name": "{{ scope.params.owner }}",
-              "url": "/users/{{ scope.params.owner | url_path }}"
-            },
-            "{{ source.vars.labels[scope.params.sort] }}"
-          ],
-          "id": "user:{{ scope.params.owner }}",
-          "url": "/users/{{ scope.params.owner | url_path }}",
-          "icon": "../badge.png",
-          "info": {
-            "author": [
-              {
-                "name": "{{ scope.params.owner }}",
-                "url": "./author",
-                "icon": "./avatar.png"
-              }
-            ]
-          }
         }
       },
-      "checkedAt": 2000,
-      "loadedAt": null,
       "metadata": {
         "title": [
           "Initial"
@@ -6690,7 +6456,10 @@
           ]
         },
         "description": "Initial description"
-      }
+      },
+      "inputKey": "[{\"feedId\":\"example:feed\",\"initialMetadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
+      "revision": 2000,
+      "definitionStatus": "available"
     }
   },
   {
@@ -6855,82 +6624,18 @@
           }
         }
       },
-      "checkedAt": 2000
+      "revision": 2000
     },
     "expected": {
       "cardId": "card",
-      "definitionAvailable": true,
       "feed": {
         "id": "example:feed",
         "version": 2,
         "source": {
           "title": "Example",
           "color": "blue"
-        },
-        "capabilities": {
-          "network": [
-            "example.com"
-          ],
-          "cookies": []
-        },
-        "baseUrl": "https://example.com/news/",
-        "vars": {
-          "labels": {
-            "new": "Latest",
-            "hot": "Popular"
-          },
-          "values": [
-            "first",
-            "second"
-          ],
-          "zero": 0,
-          "enabled": false
-        },
-        "params": {
-          "owner": {
-            "type": "text",
-            "title": "Owner",
-            "default": "default"
-          },
-          "sort": {
-            "type": "select",
-            "title": "Sort",
-            "default": "new",
-            "values": [
-              {
-                "value": "new"
-              },
-              {
-                "value": "hot"
-              }
-            ]
-          }
-        },
-        "metadata": {
-          "title": [
-            {
-              "id": "user:{{ scope.params.owner }}",
-              "name": "{{ scope.params.owner }}",
-              "url": "/users/{{ scope.params.owner | url_path }}"
-            },
-            "{{ source.vars.labels[scope.params.sort] }}"
-          ],
-          "id": "user:{{ scope.params.owner }}",
-          "url": "/users/{{ scope.params.owner | url_path }}",
-          "icon": "../badge.png",
-          "info": {
-            "author": [
-              {
-                "name": "{{ scope.params.owner }}",
-                "url": "./author",
-                "icon": "./avatar.png"
-              }
-            ]
-          }
         }
       },
-      "checkedAt": 2000,
-      "loadedAt": null,
       "metadata": {
         "title": [
           "Initial"
@@ -6948,7 +6653,10 @@
           ]
         },
         "description": "Initial description"
-      }
+      },
+      "inputKey": "[{\"feedId\":\"example:feed\",\"initialMetadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\"Bob\"}}]",
+      "revision": 2000,
+      "definitionStatus": "available"
     }
   },
   {
@@ -7113,82 +6821,18 @@
           }
         }
       },
-      "checkedAt": 2000
+      "revision": 2000
     },
     "expected": {
       "cardId": "card",
-      "definitionAvailable": true,
       "feed": {
         "id": "example:feed",
         "version": 2,
         "source": {
           "title": "Example",
           "color": "blue"
-        },
-        "capabilities": {
-          "network": [
-            "example.com"
-          ],
-          "cookies": []
-        },
-        "baseUrl": "https://example.com/news/",
-        "vars": {
-          "labels": {
-            "new": "Latest",
-            "hot": "Popular"
-          },
-          "values": [
-            "first",
-            "second"
-          ],
-          "zero": 0,
-          "enabled": false
-        },
-        "params": {
-          "owner": {
-            "type": "text",
-            "title": "Owner",
-            "default": "default"
-          },
-          "sort": {
-            "type": "select",
-            "title": "Sort",
-            "default": "new",
-            "values": [
-              {
-                "value": "new"
-              },
-              {
-                "value": "hot"
-              }
-            ]
-          }
-        },
-        "metadata": {
-          "title": [
-            {
-              "id": "user:{{ scope.params.owner }}",
-              "name": "{{ scope.params.owner }}",
-              "url": "/users/{{ scope.params.owner | url_path }}"
-            },
-            "{{ source.vars.labels[scope.params.sort] }}"
-          ],
-          "id": "user:{{ scope.params.owner }}",
-          "url": "/users/{{ scope.params.owner | url_path }}",
-          "icon": "../badge.png",
-          "info": {
-            "author": [
-              {
-                "name": "{{ scope.params.owner }}",
-                "url": "./author",
-                "icon": "./avatar.png"
-              }
-            ]
-          }
         }
       },
-      "checkedAt": 2000,
-      "loadedAt": null,
       "metadata": {
         "title": [
           "Initial"
@@ -7206,7 +6850,10 @@
           ]
         },
         "description": "Initial description"
-      }
+      },
+      "inputKey": "[{\"feedId\":\"example:feed\",\"initialMetadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"sort\":\"unknown\"}}]",
+      "revision": 2000,
+      "definitionStatus": "available"
     }
   },
   {
@@ -7377,82 +7024,18 @@
           }
         }
       },
-      "checkedAt": 2000
+      "revision": 2000
     },
     "expected": {
       "cardId": "card",
-      "definitionAvailable": true,
       "feed": {
         "id": "example:feed",
         "version": 2,
         "source": {
           "title": "Example",
           "color": "blue"
-        },
-        "capabilities": {
-          "network": [
-            "example.com"
-          ],
-          "cookies": []
-        },
-        "baseUrl": "https://example.com/news/",
-        "vars": {
-          "labels": {
-            "new": "Latest",
-            "hot": "Popular"
-          },
-          "values": [
-            "first",
-            "second"
-          ],
-          "zero": 0,
-          "enabled": false
-        },
-        "params": {
-          "owner": {
-            "type": "text",
-            "title": "Owner",
-            "default": "default"
-          },
-          "sort": {
-            "type": "select",
-            "title": "Sort",
-            "default": "new",
-            "values": [
-              {
-                "value": "new"
-              },
-              {
-                "value": "hot"
-              }
-            ]
-          }
-        },
-        "metadata": {
-          "title": [
-            {
-              "id": "user:{{ scope.params.owner }}",
-              "name": "{{ scope.params.owner }}",
-              "url": "/users/{{ scope.params.owner | url_path }}"
-            },
-            "{{ source.vars.labels[scope.params.sort] }}"
-          ],
-          "id": "user:{{ scope.params.owner }}",
-          "url": "/users/{{ scope.params.owner | url_path }}",
-          "icon": "../badge.png",
-          "info": {
-            "author": [
-              {
-                "name": "{{ scope.params.owner }}",
-                "url": "./author",
-                "icon": "./avatar.png"
-              }
-            ]
-          }
         }
       },
-      "checkedAt": 2000,
-      "loadedAt": null,
       "metadata": {
         "title": [
           "Initial"
@@ -7470,7 +7053,10 @@
           ]
         },
         "description": "Initial description"
-      }
+      },
+      "inputKey": "[{\"feedId\":\"example:feed\",\"initialMetadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
+      "revision": 2000,
+      "definitionStatus": "available"
     }
   },
   {
@@ -7567,14 +7153,14 @@
           }
         }
       },
-      "checkedAt": 2000
+      "revision": 2000
     },
     "expected": {
       "cardId": "card",
-      "definitionAvailable": false,
       "feed": null,
-      "checkedAt": 2000,
-      "loadedAt": null
+      "inputKey": "[{\"feedId\":\"example:feed\",\"initialMetadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\"Bob\"}}]",
+      "revision": 2000,
+      "definitionStatus": "missing"
     }
   },
   {
@@ -7742,82 +7328,18 @@
           }
         }
       },
-      "checkedAt": 2000
+      "revision": 2000
     },
     "expected": {
       "cardId": "card",
-      "definitionAvailable": true,
       "feed": {
         "id": "example:feed",
         "version": 2,
         "source": {
           "title": "Example",
           "color": "blue"
-        },
-        "capabilities": {
-          "network": [
-            "example.com"
-          ],
-          "cookies": []
-        },
-        "baseUrl": "https://example.com/news/",
-        "vars": {
-          "labels": {
-            "new": "Latest",
-            "hot": "Popular"
-          },
-          "values": [
-            "first",
-            "second"
-          ],
-          "zero": 0,
-          "enabled": false
-        },
-        "params": {
-          "owner": {
-            "type": "text",
-            "title": "Owner",
-            "default": "default"
-          },
-          "sort": {
-            "type": "select",
-            "title": "Sort",
-            "default": "new",
-            "values": [
-              {
-                "value": "new"
-              },
-              {
-                "value": "hot"
-              }
-            ]
-          }
-        },
-        "metadata": {
-          "title": [
-            {
-              "id": "user:{{ scope.params.owner }}",
-              "name": "{{ scope.params.owner }}",
-              "url": "/users/{{ scope.params.owner | url_path }}"
-            },
-            "{{ source.vars.labels[scope.params.sort] }}"
-          ],
-          "id": "user:{{ scope.params.owner }}",
-          "url": "/users/{{ scope.params.owner | url_path }}",
-          "icon": "../badge.png",
-          "info": {
-            "author": [
-              {
-                "name": "{{ scope.params.owner }}",
-                "url": "./author",
-                "icon": "./avatar.png"
-              }
-            ]
-          }
         }
       },
-      "checkedAt": 2000,
-      "loadedAt": null,
       "metadata": {
         "title": [
           "Initial"
@@ -7835,7 +7357,10 @@
           ]
         },
         "description": "Initial description"
-      }
+      },
+      "inputKey": "[{\"feedId\":\"example:feed\",\"initialMetadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
+      "revision": 2000,
+      "definitionStatus": "available"
     }
   },
   {
@@ -8006,82 +7531,18 @@
           }
         }
       },
-      "checkedAt": 2000
+      "revision": 2000
     },
     "expected": {
       "cardId": "card",
-      "definitionAvailable": true,
       "feed": {
         "id": "example:feed",
         "version": 2,
         "source": {
           "title": "Example",
           "color": "blue"
-        },
-        "capabilities": {
-          "network": [
-            "example.com"
-          ],
-          "cookies": []
-        },
-        "baseUrl": "https://example.com/news/",
-        "vars": {
-          "labels": {
-            "new": "Latest",
-            "hot": "Popular"
-          },
-          "values": [
-            "first",
-            "second"
-          ],
-          "zero": 0,
-          "enabled": false
-        },
-        "params": {
-          "owner": {
-            "type": "text",
-            "title": "Owner",
-            "default": "default"
-          },
-          "sort": {
-            "type": "select",
-            "title": "Sort",
-            "default": "new",
-            "values": [
-              {
-                "value": "new"
-              },
-              {
-                "value": "hot"
-              }
-            ]
-          }
-        },
-        "metadata": {
-          "title": [
-            {
-              "id": "user:{{ scope.params.owner }}",
-              "name": "{{ scope.params.owner }}",
-              "url": "/users/{{ scope.params.owner | url_path }}"
-            },
-            "{{ source.vars.labels[scope.params.sort] }}"
-          ],
-          "id": "user:{{ scope.params.owner }}",
-          "url": "/users/{{ scope.params.owner | url_path }}",
-          "icon": "../badge.png",
-          "info": {
-            "author": [
-              {
-                "name": "{{ scope.params.owner }}",
-                "url": "./author",
-                "icon": "./avatar.png"
-              }
-            ]
-          }
         }
       },
-      "checkedAt": 2000,
-      "loadedAt": null,
       "metadata": {
         "title": [
           "Loaded"
@@ -8093,7 +7554,10 @@
           "count": 0
         },
         "description": "Initial description"
-      }
+      },
+      "inputKey": "[{\"feedId\":\"example:feed\",\"initialMetadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
+      "revision": 2000,
+      "definitionStatus": "available"
     }
   },
   {

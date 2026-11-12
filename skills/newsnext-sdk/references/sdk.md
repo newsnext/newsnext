@@ -118,11 +118,16 @@ Choose a read that matches the task:
 | Run a Widget without installing it | `client.widgets.data({ widgetId, cardIds, params })` |
 | Read a Widget's saved result without executing it | `client.widgets.readSnapshot({ widgetId, cardIds, params })` |
 
-LiveCard data returns `{ definition, snapshot, checkedAt }`. A snapshot contains
-`result`, `params`, `fetchedAt`, `loadedAt`, and `fetchProtected`, or is `null`
-before the first successful load. Snapshot reads omit `definition` until the Source
-resolves; `definition: null` means unavailable. A retained snapshot can still be
-displayed. Refreshing uses the selected browser for browser capabilities.
+LiveCard data returns the same presentation as `readSummaries`, plus `content`.
+Presentation contains `cardId`, `inputKey`, `revision`, `definitionStatus`, a small
+`feed` identity (`id`, `version`, `source`), and daemon-resolved automatic `metadata`.
+`definitionStatus` is `pending`, `available`, or `missing`; full definitions and
+parameter schemas are obtained through `client.actions.feed.list()` / `feed.get()`.
+`content` contains `items`, normalized `params`, `feedVersion`, and `fetchedAt`,
+or is `null` before a compatible successful load. Missing definitions
+can retain compatible saved content. Compare daemon `revision` values to reject
+out-of-order updates; `inputKey` describes the stored inputs, not normalized content
+parameters. Refreshing uses the selected browser for browser capabilities.
 
 `initialMetadata` holds automatic creation defaults, such as Radar discoveries
 or OPML titles. Explicit user settings belong in `patch.metadata`. Display

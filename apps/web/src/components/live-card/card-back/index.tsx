@@ -1,18 +1,24 @@
+import type { JSX } from "@solidjs/web"
 import type { CardDragHandleRef } from "@/components/card-shell/card-header"
-import type { FeedParamValidationState } from "@/components/card-shell/settings/parameter-settings"
 import type { LiveCardMetadata } from "@/lib/feed"
 import type { LiveCardViewModel } from "@/types/feed"
 import { feedText } from "@newsnext/sdk/models"
+import { Button } from "@newsnext/ui/components/button"
 import { createMemo, createSignal } from "solid-js"
 import { CardBackContent, CardShell } from "@/components/card-shell"
 import { CardHeader, CardHeaderActionButton } from "@/components/card-shell/card-header"
 import { PhArrowCircleLeftDuotone } from "@/components/icons/ph"
+import { useFeedDefinition } from "@/hooks/use-feed-definition"
 import { useFeedIcon } from "@/hooks/use-feed-icon"
+import { useFeedParams } from "@/hooks/use-feed-params"
 import { useI18n } from "@/hooks/use-i18n"
+import { applyFeedDescriptor } from "@/lib/feed"
 import { DeleteLiveCardButton, LiveCardBoardSelect } from "./actions"
 import { LiveCardEditForm } from "./edit-form"
 
 export interface LiveCardBackProps {
+  active: boolean
+  definitionMissing: boolean
   feed: LiveCardViewModel
   target: {
     kind: "card"
@@ -20,22 +26,60 @@ export interface LiveCardBackProps {
   } | {
     kind: "draft"
   }
-  draftFeedParams: Record<string, unknown>
-  hasFeedParams: boolean
-  hasFeedParamChanges: boolean
-  feedParamValidation: FeedParamValidationState
-  onFeedParamChange: (key: string, value: unknown) => void
-  onSaveFeedParams: () => Promise<void> | void
+  onSaveFeedParams: (params: Record<string, unknown>) => Promise<void> | void
   onResetFeedParams: () => Promise<void> | void
-  onDiscardFeedParams: () => void
   onResetFeedMeta?: () => Promise<void> | void
   onSaveFeedMeta: (meta: LiveCardMetadata) => Promise<void> | void
   onFlip: () => void
   dragHandleRef?: CardDragHandleRef
 }
 export function LiveCardBack(props: LiveCardBackProps) {
+  return <>{props.target.kind === "card" ? <SavedLiveCardBack {...props} /> : <LiveCardBackForm {...props} />}</>
+}
+function SavedLiveCardBack(props: LiveCardBackProps) {
+  const i18n = useI18n()
+  const definition = useFeedDefinition(() => props.feed.feedId, () => props.active && !props.definitionMissing)
+  const feed = createMemo(() => definition.data
+    ? applyFeedDescriptor(props.feed, definition.data, props.feed.feedMetadata)
+    : props.feed)
+  return (
+    <LiveCardBackForm
+      {...props}
+      feed={feed()}
+      definitionReady={Boolean(definition.data)}
+      definitionState={!props.definitionMissing && (
+        definition.isError
+          ? (
+              <div role="alert" class="text-sm">
+                <p>{definition.error instanceof Error ? definition.error.message : i18n.t("feedDefinitionUnavailable")}</p>
+                <Button variant="ghost" size="sm" onClick={() => void definition.refetch()}>{i18n.t("retry")}</Button>
+              </div>
+            )
+          : !definition.data && <div aria-busy="true" class="h-4 w-24 animate-pulse rounded bg-foreground/10" />
+      )}
+    />
+  )
+}
+function LiveCardBackForm(props: LiveCardBackProps & { definitionReady?: boolean, definitionState?: JSX.Element }) {
   const i18n = useI18n()
   const feed = createMemo(() => props.feed)
+  const parameters = useFeedParams({
+    get params() {
+      return feed().params
+    },
+    get initialValues() {
+      return props.feed.paramsValue
+    },
+  })
+  const saveParams = async () => {
+    const next = parameters.getDraftParams()
+    await props.onSaveFeedParams(next)
+    parameters.commitParams(next)
+  }
+  const resetParams = async () => {
+    await props.onResetFeedParams()
+    parameters.commitParams({})
+  }
   const metadata = createMemo(() => props.feed.metadata)
   const [previewMetadata, setPreviewMetadata] = createSignal<LiveCardMetadata | null>(null)
   const previewTitle = createMemo(() => feedText(previewMetadata()?.title ?? metadata().title))
@@ -79,7 +123,22 @@ export function LiveCardBack(props: LiveCardBackProps) {
     >
       <CardBackContent>
         {props.target.kind === "card" && <LiveCardBoardSelect id={props.target.cardId} />}
-        <LiveCardEditForm feed={props.feed} draftFeedParams={props.draftFeedParams} hasFeedParams={props.hasFeedParams} hasFeedParamChanges={props.hasFeedParamChanges} feedParamValidation={props.feedParamValidation} onFeedParamChange={props.onFeedParamChange} onSaveFeedParams={props.onSaveFeedParams} onResetFeedParams={props.onResetFeedParams} onDiscardFeedParams={props.onDiscardFeedParams} onSaveFeedMeta={props.onSaveFeedMeta} onResetFeedMeta={props.onResetFeedMeta} onPreviewMetadataChange={setPreviewMetadata} />
+        <LiveCardEditForm
+          definitionReady={props.definitionReady}
+          definitionState={props.definitionState}
+          feed={feed()}
+          draftFeedParams={parameters.draftParams}
+          hasFeedParams={parameters.hasParams}
+          hasFeedParamChanges={parameters.isDirty}
+          feedParamValidation={parameters.validation}
+          onFeedParamChange={parameters.updateDraftParam}
+          onSaveFeedParams={saveParams}
+          onResetFeedParams={resetParams}
+          onDiscardFeedParams={parameters.discardDraftParams}
+          onSaveFeedMeta={props.onSaveFeedMeta}
+          onResetFeedMeta={props.onResetFeedMeta}
+          onPreviewMetadataChange={setPreviewMetadata}
+        />
       </CardBackContent>
     </CardShell>
   )

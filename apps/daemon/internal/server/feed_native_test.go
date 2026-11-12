@@ -77,7 +77,7 @@ func TestCardReadsWithOccupiedScriptSlots(t *testing.T) {
 		catalog:   &catalog{feeds: map[string]Object{card.FeedID: feed}, sources: map[string]*Source{"example": source}},
 	}
 	read, err := service.readCard(ctx, "card")
-	if err != nil || read["snapshot"] == nil {
+	if err != nil || read["content"] == nil {
 		t.Fatalf("Snapshot read waited for a script slot: %v, %s", err, raw(read))
 	}
 	summaries, err := service.cardSummaries(ctx, []string{"card", "missing", "card"})
@@ -90,7 +90,7 @@ func TestCardReadsWithOccupiedScriptSlots(t *testing.T) {
 	service.catalog.sources["example"] = &Source{ID: "example", Paths: []string{"unresolved"}, loading: make(chan struct{}, 1)}
 	delete(service.catalog.feeds, card.FeedID)
 	read, err = service.readCard(ctx, "card")
-	if _, resolved := read["definition"]; err != nil || resolved || read["snapshot"] == nil {
+	if err != nil || read["definitionStatus"] != "pending" || read["content"] == nil {
 		t.Fatalf("An unresolved Source must retain its snapshot without occupying a VM: %v, %s", err, raw(read))
 	}
 	if _, err := service.cardSummaries(ctx, []string{"card"}); err != nil {

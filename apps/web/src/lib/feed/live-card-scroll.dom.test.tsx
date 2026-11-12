@@ -39,11 +39,13 @@ it.each(["refresh", "image"])("fills a newly visible card from cache while aband
     }
     response.setHeader("Content-Type", "application/json")
     response.end(JSON.stringify({ result: {
-      definition: feed,
-      request: { feedId: feed.id, params: {} },
-      checkedAt: 100,
+      cardId,
+      inputKey: JSON.stringify([{ feedId: feed.id, params: {} }]),
+      revision: 100,
+      definitionStatus: "available",
+      feed,
       metadata: { title: [`Saved ${cardId}`] },
-      snapshot: { loadedAt: 100, fetchedAt: 100, fetchProtected: false, params: {}, result: { feed, items: [{ title: [`Cached ${cardId}`], url: `https://example.com/${cardId}` }] } },
+      content: { fetchedAt: 100, feedVersion: 1, params: {}, items: [{ title: [`Cached ${cardId}`], url: `https://example.com/${cardId}` }] },
     } }))
   })
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve))
@@ -80,7 +82,7 @@ it.each(["refresh", "image"])("fills a newly visible card from cache while aband
         <output data-card={props.id}>
           {query.metadata?.title?.join("") ?? card.metadata.title?.join("")}
           {" "}
-          {query.result?.items[0]?.title.join("") ?? "Loading"}
+          {query.items[0]?.title.join("") ?? "Loading"}
         </output>
         {slowRequest === "image" && props.id !== "bottom" && <ProxiedImage src={`https://example.com/${props.id}`} />}
       </FeedImageProvider>

@@ -26,18 +26,17 @@ enum WidgetProjection {
         return references
     }
 
-    static func card(_ reference: WidgetCardReference, summary: WidgetJSON, read: WidgetJSON) -> LiveCardSnapshot {
-        let snapshot = read["snapshot"]
-        let result = snapshot?["result"]
-        let source = summary["feed"]?["source"] ?? reference.card["source"] ?? .null
+    static func card(_ reference: WidgetCardReference, view: WidgetJSON) -> LiveCardSnapshot {
+        let content = view["content"]
+        let source = view["feed"]?["source"] ?? reference.card["source"] ?? .null
         // The daemon resolves automatic metadata; personal overrides stay on
         // the LiveCard, matching the main application's presentation boundary.
-        let metadata = summary["metadata"] ?? .null
+        let metadata = view["metadata"] ?? .null
         let overrides = reference.card["patch"]?["metadata"] ?? .null
         let sourceTitle = source["title"]?.string ?? reference.card["feedId"]?.string ?? "LiveCard"
         let title = (overrides["title"] ?? metadata["title"])?.feedText ?? ""
         let color = source["color"]?.string ?? "blue"
-        let rawItems = result?["items"]?.array ?? []
+        let rawItems = content?["items"]?.array ?? []
         let presentation: LiveCardPresentation
         if let declared = (overrides["type"] ?? metadata["type"])?.string, let type = LiveCardPresentation(rawValue: declared) {
             presentation = type
@@ -55,13 +54,13 @@ enum WidgetProjection {
             id: reference.id, boardID: reference.boardID, boardTitle: reference.boardTitle,
             title: title.isEmpty ? sourceTitle : String(title.prefix(300)), sourceTitle: sourceTitle,
             color: colors.contains(color) ? color : "blue", presentation: presentation, items: items,
-            sourceAvailable: summary["definitionAvailable"] != .bool(false)
+            sourceAvailable: view["definitionStatus"] != .string("missing")
         )
     }
 
-    static func headerImages(_ reference: WidgetCardReference, summary: WidgetJSON, faviconTemplate: String) -> (icon: String?, badge: String?) {
-        let source = summary["feed"]?["source"] ?? reference.card["source"]
-        let metadata = summary["metadata"]
+    static func headerImages(_ reference: WidgetCardReference, view: WidgetJSON, faviconTemplate: String) -> (icon: String?, badge: String?) {
+        let source = view["feed"]?["source"] ?? reference.card["source"]
+        let metadata = view["metadata"]
         let overrides = reference.card["patch"]?["metadata"]
         let home = (overrides?["home"] ?? metadata?["url"])?.string
         // Match resolveFeedIcon and resolveLiveCardMetadata: collection artwork

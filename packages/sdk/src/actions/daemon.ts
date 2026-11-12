@@ -12,16 +12,22 @@ const FeedLoadResponseResult = Type.Unsafe<FeedLoadResponse>(Type.Object({
   result: Type.Object({}, { additionalProperties: true }),
 }, { additionalProperties: false }))
 
-const LiveCardReadResultSchema = Type.Unsafe<LiveCardReadResult>(Type.Object({
-  definition: Type.Optional(Type.Union([Type.Object({}, { additionalProperties: true }), Type.Null()])),
-  snapshot: Type.Union([FeedLoadResponseResult, Type.Null()]),
-  checkedAt: Type.Number(),
-  request: Type.Object({
-    feedId: Identifier,
-    params: RecordValue,
-    initialMetadata: Type.Optional(RecordValue),
-  }, { additionalProperties: false }),
+const LiveCardSummaryFields = {
+  cardId: Identifier,
+  inputKey: Type.String(),
+  revision: Type.Number(),
+  definitionStatus: stringEnum(["pending", "available", "missing"] as const),
+  feed: Type.Union([Type.Object({ id: Identifier, version: Type.Number(), source: RecordValue }, { additionalProperties: false }), Type.Null()]),
   metadata: Type.Optional(RecordValue),
+}
+const LiveCardReadResultSchema = Type.Unsafe<LiveCardReadResult>(Type.Object({
+  ...LiveCardSummaryFields,
+  content: Type.Union([Type.Object({
+    params: RecordValue,
+    feedVersion: Type.Number(),
+    items: Type.Array(RecordValue),
+    fetchedAt: Type.Number(),
+  }, { additionalProperties: false }), Type.Null()]),
 }, { additionalProperties: false }))
 
 const DaemonStatusResult = Type.Unsafe<DaemonStatus>(Type.Object({
@@ -76,7 +82,6 @@ const DeveloperRunFeedResult = Type.Unsafe<RunDeveloperFeedOutput>(Type.Object({
   data: Type.Array(Type.Unknown()),
   execution: Type.Object({
     durationMs: Type.Number(),
-    loadedAt: Type.Number(),
     params: RecordValue,
     sourceId: Type.String(),
     feedId: Type.String(),
@@ -148,7 +153,7 @@ const daemonSetLogLevelAction = defineActionContract({
 const liveCardLoadAction = defineActionContract({
   name: "liveCard.load",
   kind: "query",
-  description: "Refresh a LiveCard and return its current definition and latest snapshot; unavailable definitions retain readable cached content.",
+  description: "Refresh a LiveCard and return its resolved presentation and content; unavailable definitions retain readable cached content.",
   params: Type.Object({ cardId: Identifier }, { additionalProperties: false }),
   result: LiveCardReadResultSchema,
 })
@@ -156,7 +161,7 @@ const liveCardLoadAction = defineActionContract({
 const liveCardReadSnapshotAction = defineActionContract({
   name: "liveCard.readSnapshot",
   kind: "query",
-  description: "Read cached LiveCard presentation without executing its Source. Definition is omitted while unresolved and null when unavailable.",
+  description: "Read cached LiveCard presentation and content without executing its Source. Definition availability is explicit.",
   params: Type.Object({ cardId: Identifier }, { additionalProperties: false }),
   result: LiveCardReadResultSchema,
 })
@@ -166,14 +171,7 @@ const liveCardReadSummariesAction = defineActionContract({
   kind: "query",
   description: "Read presentation summaries for configured LiveCards without loading their Feeds or returning items.",
   params: Type.Object({ cardIds: Type.Array(Identifier, { uniqueItems: true }) }, { additionalProperties: false }),
-  result: Type.Unsafe<LiveCardSummary[]>(Type.Array(Type.Object({
-    cardId: Identifier,
-    checkedAt: Type.Number(),
-    loadedAt: Type.Union([Type.Number(), Type.Null()]),
-    definitionAvailable: Type.Boolean(),
-    feed: Type.Union([Type.Object({}, { additionalProperties: true }), Type.Null()]),
-    metadata: Type.Optional(Type.Object({}, { additionalProperties: true })),
-  }, { additionalProperties: false }))),
+  result: Type.Unsafe<LiveCardSummary[]>(Type.Array(Type.Object(LiveCardSummaryFields, { additionalProperties: false }))),
 })
 
 export const daemonActionContracts = [

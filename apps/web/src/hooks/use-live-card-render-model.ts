@@ -1,11 +1,10 @@
-import type { LiveCardViewModel, NewsItem } from "@/types/feed"
+import type { LiveCardViewModel } from "@/types/feed"
 import { resolveLiveCardMetadata } from "@newsnext/application/feed/live-cards"
 import { createMemo } from "solid-js"
 import { applyFeedDescriptor, applyFeedMetadata } from "@/lib/feed"
 import { useFeedQuery } from "./use-feed-query"
 import { useI18n } from "./use-i18n"
 
-const EMPTY_ITEMS: NewsItem[] = []
 interface UseLiveCardRenderModelOptions {
   cardId?: string
   feed: LiveCardViewModel
@@ -27,18 +26,17 @@ export function useLiveCardRenderModel(options: UseLiveCardRenderModelOptions) {
   })
   const displayFeed = createMemo(() => {
     const feed = options.feed
-    const result = query.result
-    const descriptor = query.definition ?? result?.feed
+    const descriptor = query.descriptor
     if (!descriptor)
       return feed
-    if (options.cardId || !result)
+    if (options.cardId)
       return applyFeedDescriptor(feed, descriptor, query.metadata)
     // Draft Feed loads carry their automatic metadata in the Feed result.
-    const { feedMetadata } = resolveLiveCardMetadata({ defaults: result.feed.metadata, initialMetadata: feed.initialMetadata })
-    return applyFeedMetadata(applyFeedDescriptor(feed, descriptor, feedMetadata), result.metadata)
+    const { feedMetadata } = resolveLiveCardMetadata({ defaults: descriptor.metadata, initialMetadata: feed.initialMetadata })
+    return applyFeedMetadata(applyFeedDescriptor(feed, descriptor, feedMetadata), query.metadata)
   })
   const isDefinitionMissing = createMemo(() => query.isDefinitionMissing)
-  const hasPreviousData = createMemo(() => query.result !== undefined)
+  const hasPreviousData = createMemo(() => query.hasContent)
   const isBrowserUnavailable = createMemo(() => !isDefinitionMissing() && ["BROWSER_DISCONNECTED", "BROWSER_NOT_SELECTED", "BROWSER_CHANGED"].includes(query.errorCode ?? ""))
   const feedErrorMessage = createMemo(() => isDefinitionMissing()
     ? i18n.t("feedDefinitionUnavailable")
@@ -54,7 +52,7 @@ export function useLiveCardRenderModel(options: UseLiveCardRenderModelOptions) {
       return displayFeed()
     },
     get items() {
-      return query.result?.items ?? EMPTY_ITEMS
+      return query.items
     },
     get historyParams() {
       return query.historyParams

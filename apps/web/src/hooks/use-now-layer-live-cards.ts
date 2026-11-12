@@ -5,7 +5,7 @@ import type { LiveCard } from "@/lib/feed"
 import type { FeedDescriptor } from "@/types/feed"
 import { toBoard, toLiveCard } from "@newsnext/application/application/index"
 import { createMemo } from "solid-js"
-import { createFeedPlaceholder } from "@/lib/feed"
+import { resolveCardDescriptor } from "@/lib/feed/live-cards"
 import { applicationData } from "@/store/board"
 import { useLiveCardSummaries } from "./use-live-card-summaries"
 
@@ -23,11 +23,7 @@ interface NowLayerLiveCardsResult {
 export function useNowLayerLiveCards(boardId: Accessor<string>): NowLayerLiveCardsResult {
   const board = createMemo(() => toBoard(applicationData(), boardId()))
   const ids = createMemo(() => applicationData().boards[boardId()]?.nowLayer.liveCards ?? [])
-  const cards = createMemo(() => ids().flatMap((cardId) => {
-    const card = applicationData().liveCards[cardId]
-    return card ? [toLiveCard(cardId, card)] : []
-  }))
-  const summaries = useLiveCardSummaries(cards)
+  const summaries = useLiveCardSummaries()
   const summariesById = createMemo(() => new Map(summaries.data?.map(summary => [summary.cardId, summary])))
   const entries = createMemo(() => Object.fromEntries(ids().flatMap((cardId) => {
     const stored = applicationData().liveCards[cardId]
@@ -37,7 +33,7 @@ export function useNowLayerLiveCards(boardId: Accessor<string>): NowLayerLiveCar
       return boardId()
     }, get descriptor() {
       const card = applicationData().liveCards[cardId]!
-      return summariesById().get(cardId)?.feed ?? createFeedPlaceholder(card.feedId, card.source)
+      return resolveCardDescriptor(toLiveCard(cardId, card), summariesById().get(cardId))
     }, get resolvedMetadata() {
       return summariesById().get(cardId)?.metadata
     }, liveCard: () => toLiveCard(cardId, applicationData().liveCards[cardId]!) }]]

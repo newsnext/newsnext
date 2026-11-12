@@ -317,7 +317,7 @@ func (c *collector) tick() {
 func (c *collector) collect(card scopedCard, key string) {
 	defer c.workers.Done()
 	defer func() { c.mu.Lock(); delete(c.active, key); c.mu.Unlock(); c.wake() }()
-	result, err := c.app.loadCard(c.app.ctx, card.ID, true)
+	load, _, err := c.app.refreshCard(c.app.ctx, card.ID)
 	if c.app.ctx.Err() != nil {
 		return
 	}
@@ -342,11 +342,16 @@ func (c *collector) collect(card scopedCard, key string) {
 		}
 		p.failed(err)
 		c.app.logs.write("warn", "newsnext::collection", fmt.Sprintf("Automatic load failed: %v", err))
-	} else {
-		var load Load
-		if json.Unmarshal(raw(result["snapshot"]), &load) != nil || load.Result.Feed == nil {
-			return
+	} else if load.Result.Feed == nil {
+		// An unresolved or removed definition has no execution result. Delay
+		// the next probe instead of immediately waking an unscheduled group.
+		p := c.policies[key]
+		if p == nil {
+			p = newPolicy()
+			c.policies[key] = p
 		}
+		p.cached()
+	} else {
 		resolved := fingerprint("stream", []any{card.Card.HistoryScopeID, load.Result.Feed["id"], load.Result.Feed["version"], load.Params})
 		c.bindings[requestKey(card.Card.HistoryScopeID, card.Card.FeedID, object(card.Card.Patch["params"]))] = resolved
 		p := c.policies[resolved]

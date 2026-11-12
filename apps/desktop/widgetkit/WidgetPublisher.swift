@@ -21,15 +21,6 @@ actor WidgetPublisher {
             throw WidgetDataError.invalid("Missing NewsNext Feed icon settings")
         }
         let references = try WidgetProjection.references(await client.action("board.list"))
-        let summaries = try await client.action("liveCard.readSummaries", input: ["cardIds": .array(references.map { .string($0.id) })])
-        var summaryByID: [String: WidgetJSON] = [:]
-        for summary in summaries.array {
-            guard let id = summary["cardId"]?.string, summaryByID[id] == nil else {
-                throw WidgetDataError.invalid("Invalid LiveCard summary identity")
-            }
-            summaryByID[id] = summary
-        }
-        guard summaryByID.count == references.count else { throw WidgetDataError.invalid("Incomplete LiveCard summaries") }
         var cards: [String: LiveCardSnapshot] = [:]
         // SDK full reads and image requests stay bounded, independently of the
         // number of installed widgets. Cached reads never execute a Source.
@@ -38,25 +29,10 @@ actor WidgetPublisher {
             let batch = Array(references[offset..<min(offset + 4, references.count)])
             let values = try await withThrowingTaskGroup(of: LiveCardSnapshot.self) { group in
                 for reference in batch {
-                    let summary = summaryByID[reference.id]!
                     group.addTask { [client, images] in
-                        var read = try await client.action("liveCard.readSnapshot", input: ["cardId": .string(reference.id)])
-                        var currentSummary = summary
-                        if summary["loadedAt"]?.number != read["snapshot"]?["loadedAt"]?.number {
-                            let refreshed = try await client.action("liveCard.readSummaries", input: ["cardIds": .array([.string(reference.id)])])
-                            guard let updated = refreshed.array.first, updated["cardId"]?.string == reference.id else {
-                                throw WidgetDataError.invalid("LiveCard disappeared during synchronization")
-                            }
-                            currentSummary = updated
-                            if updated["loadedAt"]?.number != read["snapshot"]?["loadedAt"]?.number {
-                                read = try await client.action("liveCard.readSnapshot", input: ["cardId": .string(reference.id)])
-                                guard updated["loadedAt"]?.number == read["snapshot"]?["loadedAt"]?.number else {
-                                    throw WidgetDataError.invalid("LiveCard changed during synchronization; keeping saved content")
-                                }
-                            }
-                        }
-                        var card = WidgetProjection.card(reference, summary: currentSummary, read: read)
-                        let header = WidgetProjection.headerImages(reference, summary: currentSummary, faviconTemplate: faviconTemplate)
+                        let read = try await client.action("liveCard.readSnapshot", input: ["cardId": .string(reference.id)])
+                        var card = WidgetProjection.card(reference, view: read)
+                        let header = WidgetProjection.headerImages(reference, view: read, faviconTemplate: faviconTemplate)
                         let feedID = reference.card["feedId"]?.string ?? ""
                         card.iconPNG = await images.load(header.icon, feedID: feedID)
                         card.badgePNG = await images.load(header.badge, feedID: feedID)

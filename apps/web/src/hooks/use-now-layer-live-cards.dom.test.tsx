@@ -5,6 +5,7 @@ import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { afterEach, expect, it, vi } from "vitest"
 import { DraggableLiveCard } from "@/components/live-card/draggable-live-card"
+import { getLiveCardInputKey } from "@/lib/feed/live-card-presentation"
 import { useNowLayerLiveCards } from "./use-now-layer-live-cards"
 
 const mocks = vi.hoisted(() => ({ data: undefined as ApplicationData | undefined, summaries: vi.fn(), snapshot: vi.fn(), load: vi.fn() }))
@@ -30,7 +31,7 @@ it("fills Board titles from one summary read before any full card load and prese
     bottom: { feedId: feed.id, source, historyScopeId: "history", patch: {}, createdAt: 2 },
   }
   mocks.data = data
-  mocks.summaries.mockResolvedValue(["first", "bottom"].map(cardId => ({ cardId, definitionAvailable: true, feed, metadata: { title: [`Saved ${cardId}`] }, loadedAt: 100, checkedAt: 100 })))
+  mocks.summaries.mockResolvedValue(["first", "bottom"].map(cardId => ({ cardId, inputKey: getLiveCardInputKey(data.liveCards[cardId]!), definitionStatus: "available", feed, metadata: { title: [`Saved ${cardId}`] }, revision: 100 })))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   function Board() {
     const cards = useNowLayerLiveCards(() => "board")

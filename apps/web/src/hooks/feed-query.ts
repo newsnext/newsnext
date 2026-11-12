@@ -3,11 +3,10 @@ import type { QueryClient } from "@tanstack/solid-query"
 import type { FeedQueryTarget } from "@/lib/feed/query-target"
 import { queryOptions } from "@tanstack/solid-query"
 import { FEED_QUERY_REFETCH_INTERVAL_MS, FEED_QUERY_STALE_TIME_MS, loadFeed } from "@/lib/feed"
-import { isLiveCardDefinitionMissing, loadLiveCardResult, shareLiveCardResult } from "@/lib/feed/live-card-results"
+import { shareLiveCardResult } from "@/lib/feed/live-card-presentation"
+import { isLiveCardDefinitionMissing, loadLiveCardResult } from "@/lib/feed/live-card-results"
 import { getFeedQueryKey } from "@/lib/feed/query-target"
 
-export type { FeedQueryTarget } from "@/lib/feed/query-target"
-export { createFeedQueryTarget, createLiveCardQueryTarget, FEED_QUERY_KEY, getFeedQueryHash, getFeedQueryKey, LIVE_CARD_QUERY_KEY } from "@/lib/feed/query-target"
 export function getFeedQueryOptions(target: FeedQueryTarget, queryClient: QueryClient) {
   return queryOptions<FeedLoadResponse | LiveCardReadResult>({
     queryKey: getFeedQueryKey(target),
@@ -23,6 +22,6 @@ export function getFeedQueryOptions(target: FeedQueryTarget, queryClient: QueryC
     // Never retry source loads: retries would bypass request protection and hammer failing origins.
     retry: false,
     staleTime: FEED_QUERY_STALE_TIME_MS,
-    structuralSharing: "cardId" in target ? shareLiveCardResult : true,
+    structuralSharing: "cardId" in target ? (previous, incoming) => shareLiveCardResult(previous as LiveCardReadResult | undefined, incoming as LiveCardReadResult) : true,
   })
 }

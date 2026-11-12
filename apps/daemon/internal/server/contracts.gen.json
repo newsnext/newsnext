@@ -8047,7 +8047,6 @@
             "type": "object",
             "required": [
               "durationMs",
-              "loadedAt",
               "params",
               "sourceId",
               "feedId",
@@ -8055,9 +8054,6 @@
             ],
             "properties": {
               "durationMs": {
-                "type": "number"
-              },
-              "loadedAt": {
                 "type": "number"
               },
               "params": {
@@ -8457,7 +8453,7 @@
     {
       "name": "liveCard.load",
       "kind": "query",
-      "description": "Refresh a LiveCard and return its current definition and latest snapshot; unavailable definitions retain readable cached content.",
+      "description": "Refresh a LiveCard and return its resolved presentation and content; unavailable definitions retain readable cached content.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -8474,54 +8470,54 @@
       "outputSchema": {
         "type": "object",
         "required": [
-          "snapshot",
-          "checkedAt",
-          "request"
+          "cardId",
+          "inputKey",
+          "revision",
+          "definitionStatus",
+          "feed",
+          "content"
         ],
         "properties": {
-          "definition": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": true
-              },
-              {
-                "type": "null"
-              }
+          "cardId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "inputKey": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "number"
+          },
+          "definitionStatus": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "available",
+              "missing"
             ]
           },
-          "snapshot": {
+          "feed": {
             "anyOf": [
               {
                 "type": "object",
                 "required": [
-                  "fetchProtected",
-                  "fetchedAt",
-                  "loadedAt",
-                  "params",
-                  "result"
+                  "id",
+                  "version",
+                  "source"
                 ],
                 "properties": {
-                  "fetchProtected": {
-                    "type": "boolean"
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
                   },
-                  "fetchedAt": {
+                  "version": {
                     "type": "number"
                   },
-                  "loadedAt": {
-                    "type": "number"
-                  },
-                  "params": {
+                  "source": {
                     "type": "object",
                     "patternProperties": {
                       "^.*$": {}
                     }
-                  },
-                  "result": {
-                    "type": "object",
-                    "properties": {},
-                    "additionalProperties": true
                   }
                 },
                 "additionalProperties": false
@@ -8531,40 +8527,51 @@
               }
             ]
           },
-          "checkedAt": {
-            "type": "number"
-          },
-          "request": {
-            "type": "object",
-            "required": [
-              "feedId",
-              "params"
-            ],
-            "properties": {
-              "feedId": {
-                "type": "string",
-                "minLength": 1
-              },
-              "params": {
-                "type": "object",
-                "patternProperties": {
-                  "^.*$": {}
-                }
-              },
-              "initialMetadata": {
-                "type": "object",
-                "patternProperties": {
-                  "^.*$": {}
-                }
-              }
-            },
-            "additionalProperties": false
-          },
           "metadata": {
             "type": "object",
             "patternProperties": {
               "^.*$": {}
             }
+          },
+          "content": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "params",
+                  "feedVersion",
+                  "items",
+                  "fetchedAt"
+                ],
+                "properties": {
+                  "params": {
+                    "type": "object",
+                    "patternProperties": {
+                      "^.*$": {}
+                    }
+                  },
+                  "feedVersion": {
+                    "type": "number"
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "patternProperties": {
+                        "^.*$": {}
+                      }
+                    }
+                  },
+                  "fetchedAt": {
+                    "type": "number"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -8573,7 +8580,7 @@
     {
       "name": "liveCard.readSnapshot",
       "kind": "query",
-      "description": "Read cached LiveCard presentation without executing its Source. Definition is omitted while unresolved and null when unavailable.",
+      "description": "Read cached LiveCard presentation and content without executing its Source. Definition availability is explicit.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -8590,54 +8597,54 @@
       "outputSchema": {
         "type": "object",
         "required": [
-          "snapshot",
-          "checkedAt",
-          "request"
+          "cardId",
+          "inputKey",
+          "revision",
+          "definitionStatus",
+          "feed",
+          "content"
         ],
         "properties": {
-          "definition": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": true
-              },
-              {
-                "type": "null"
-              }
+          "cardId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "inputKey": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "number"
+          },
+          "definitionStatus": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "available",
+              "missing"
             ]
           },
-          "snapshot": {
+          "feed": {
             "anyOf": [
               {
                 "type": "object",
                 "required": [
-                  "fetchProtected",
-                  "fetchedAt",
-                  "loadedAt",
-                  "params",
-                  "result"
+                  "id",
+                  "version",
+                  "source"
                 ],
                 "properties": {
-                  "fetchProtected": {
-                    "type": "boolean"
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
                   },
-                  "fetchedAt": {
+                  "version": {
                     "type": "number"
                   },
-                  "loadedAt": {
-                    "type": "number"
-                  },
-                  "params": {
+                  "source": {
                     "type": "object",
                     "patternProperties": {
                       "^.*$": {}
                     }
-                  },
-                  "result": {
-                    "type": "object",
-                    "properties": {},
-                    "additionalProperties": true
                   }
                 },
                 "additionalProperties": false
@@ -8647,40 +8654,51 @@
               }
             ]
           },
-          "checkedAt": {
-            "type": "number"
-          },
-          "request": {
-            "type": "object",
-            "required": [
-              "feedId",
-              "params"
-            ],
-            "properties": {
-              "feedId": {
-                "type": "string",
-                "minLength": 1
-              },
-              "params": {
-                "type": "object",
-                "patternProperties": {
-                  "^.*$": {}
-                }
-              },
-              "initialMetadata": {
-                "type": "object",
-                "patternProperties": {
-                  "^.*$": {}
-                }
-              }
-            },
-            "additionalProperties": false
-          },
           "metadata": {
             "type": "object",
             "patternProperties": {
               "^.*$": {}
             }
+          },
+          "content": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "params",
+                  "feedVersion",
+                  "items",
+                  "fetchedAt"
+                ],
+                "properties": {
+                  "params": {
+                    "type": "object",
+                    "patternProperties": {
+                      "^.*$": {}
+                    }
+                  },
+                  "feedVersion": {
+                    "type": "number"
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "patternProperties": {
+                        "^.*$": {}
+                      }
+                    }
+                  },
+                  "fetchedAt": {
+                    "type": "number"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -8713,9 +8731,9 @@
           "type": "object",
           "required": [
             "cardId",
-            "checkedAt",
-            "loadedAt",
-            "definitionAvailable",
+            "inputKey",
+            "revision",
+            "definitionStatus",
             "feed"
           ],
           "properties": {
@@ -8723,28 +8741,45 @@
               "type": "string",
               "minLength": 1
             },
-            "checkedAt": {
+            "inputKey": {
+              "type": "string"
+            },
+            "revision": {
               "type": "number"
             },
-            "loadedAt": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
+            "definitionStatus": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "available",
+                "missing"
               ]
-            },
-            "definitionAvailable": {
-              "type": "boolean"
             },
             "feed": {
               "anyOf": [
                 {
                   "type": "object",
-                  "properties": {},
-                  "additionalProperties": true
+                  "required": [
+                    "id",
+                    "version",
+                    "source"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "version": {
+                      "type": "number"
+                    },
+                    "source": {
+                      "type": "object",
+                      "patternProperties": {
+                        "^.*$": {}
+                      }
+                    }
+                  },
+                  "additionalProperties": false
                 },
                 {
                   "type": "null"
@@ -8753,8 +8788,9 @@
             },
             "metadata": {
               "type": "object",
-              "properties": {},
-              "additionalProperties": true
+              "patternProperties": {
+                "^.*$": {}
+              }
             }
           },
           "additionalProperties": false

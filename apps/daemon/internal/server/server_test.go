@@ -132,28 +132,28 @@ func TestNativeServer(t *testing.T) {
 	}
 	cardID := text(object(created)["cardId"])
 	read, err := service.Action(ctx, "liveCard.readSnapshot", Object{"cardId": cardID})
-	if err != nil || object(read)["snapshot"] != nil || feedText(object(object(read)["metadata"])["title"]) != "Page 2" {
+	if err != nil || object(read)["content"] != nil || feedText(object(object(read)["metadata"])["title"]) != "Page 2" {
 		t.Fatalf("Read resolved metadata without loading the Feed: %s, %v", raw(read), err)
 	}
 	state, err := service.Action(ctx, "liveCard.load", Object{"cardId": cardID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if object(state)["snapshot"] == nil {
+	if object(state)["content"] == nil {
 		t.Fatalf("Missing snapshot: %s", raw(state))
 	}
-	if object(object(object(state)["request"])["params"])["page"] != "02" {
+	if text(object(state)["inputKey"]) != canonical([]any{Object{"feedId": "local:feed", "params": Object{"page": "02"}}}) {
 		t.Fatalf("Load result did not identify the stored request: %s", raw(state))
 	}
 	if _, err := service.Action(ctx, "liveCard.configure", Object{"cardId": cardID, "patch": Object{"params": Object{"page": "2"}}}); err != nil {
 		t.Fatal(err)
 	}
 	read, err = service.Action(ctx, "liveCard.readSnapshot", Object{"cardId": cardID})
-	if err != nil || object(object(object(read)["request"])["params"])["page"] != "2" {
+	if err != nil || text(object(read)["inputKey"]) != canonical([]any{Object{"feedId": "local:feed", "params": Object{"page": "2"}}}) {
 		t.Fatalf("Snapshot read did not identify the current request: %s, %v", raw(read), err)
 	}
 	var saved Load
-	if err := json.Unmarshal(raw(object(read)["snapshot"]), &saved); err != nil || number(saved.Params["page"]) != 2 || feedText(object(object(read)["metadata"])["title"]) != "Page 2" {
+	if err := json.Unmarshal(raw(object(read)["content"]), &saved); err != nil || number(saved.Params["page"]) != 2 || feedText(object(object(read)["metadata"])["title"]) != "Page 2" {
 		t.Fatalf("Equivalent raw params did not retain the normalized snapshot: %s, %v", raw(read), err)
 	}
 	output, err := service.Call(ctx, "javascript.eval", Object{"script": "return (await client.actions.board.list()).length"})

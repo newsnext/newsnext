@@ -1,11 +1,15 @@
-import type { LiveCardViewModel } from "@/types/feed"
-import { hashKey, useQueryClient } from "@tanstack/solid-query"
-import { createEffect, createMemo, deep, snapshot } from "solid-js"
+import type { LiveCardViewModel, NewsItem } from "@/types/feed"
+import { useQueryClient } from "@tanstack/solid-query"
+import { createEffect, createMemo } from "solid-js"
 import { displayQuery } from "@/lib/display-query"
+import { getLiveCardInputKey } from "@/lib/feed/live-card-presentation"
 import { isLiveCardReadResult } from "@/lib/feed/live-card-results"
+import { createFeedQueryTarget, getFeedQueryKey } from "@/lib/feed/query-target"
 import { getFeedErrorCode, getLoginUrlFromError } from "./feed-login-error"
-import { createFeedQueryTarget, createLiveCardQueryTarget, getFeedQueryKey, getFeedQueryOptions } from "./feed-query"
+import { getFeedQueryOptions } from "./feed-query"
 import { findFeedSnapshot } from "./use-feed-snapshot"
+
+const EMPTY_ITEMS: NewsItem[] = []
 
 export interface UseFeedQueryOptions {
   feed: LiveCardViewModel
@@ -19,26 +23,18 @@ export function useFeedQuery(options: UseFeedQueryOptions) {
     : findFeedSnapshot(queryClient, options.feed.feedId, options.feed.paramsValue))
   const snapshotResult = createMemo(() => feedSnapshot()?.data)
   const target = createMemo(() => options.cardId
-    ? createLiveCardQueryTarget(options.cardId)
+    ? { cardId: options.cardId }
     : createFeedQueryTarget(options.feed.feedId, options.feed, options.feed.paramsValue))
-  const liveCardRequestHash = createMemo(() => options.cardId
-    ? hashKey([options.feed.feedId, options.feed.paramsValue ?? {}, options.feed.initialMetadata])
-    : undefined)
-  const previousLiveCardRequestRef = { current: undefined as {
-    hash: string
-    cardId: string
-  } | undefined }
-  createEffect(() => [options.cardId, liveCardRequestHash(), queryClient, snapshot(deep(target()))] as const, ([currentCardId, currentLiveCardRequestHash, currentQueryClient, currentTarget]) => {
-    if (!currentCardId || !currentLiveCardRequestHash) {
-      previousLiveCardRequestRef.current = undefined
-      return
+  let previousInput: { cardId: string, key: string } | undefined
+  createEffect(() => ({
+    cardId: options.cardId,
+    key: getLiveCardInputKey({ feedId: options.feed.feedId, patch: { params: options.feed.paramsValue }, initialMetadata: options.feed.initialMetadata }),
+  }), ({ cardId, key }) => {
+    if (cardId && previousInput?.cardId === cardId && previousInput.key !== key) {
+      const filter = { exact: true, queryKey: getFeedQueryKey({ cardId }) }
+      void queryClient.cancelQueries(filter).then(() => queryClient.invalidateQueries(filter))
     }
-    const previous = previousLiveCardRequestRef.current
-    previousLiveCardRequestRef.current = { hash: currentLiveCardRequestHash, cardId: currentCardId }
-    if (previous?.cardId === currentCardId && previous.hash !== currentLiveCardRequestHash) {
-      const filter = { exact: true, queryKey: getFeedQueryKey(currentTarget) }
-      void currentQueryClient.cancelQueries(filter).then(() => currentQueryClient.invalidateQueries(filter))
-    }
+    previousInput = cardId ? { cardId, key } : undefined
   })
   const query = displayQuery(() => ({
     ...getFeedQueryOptions(target(), queryClient),
@@ -47,32 +43,42 @@ export function useFeedQuery(options: UseFeedQueryOptions) {
     placeholderData: prev => prev,
   }))
   const cardState = createMemo(() => isLiveCardReadResult(query.data) ? query.data : undefined)
-  const response = createMemo(() => isLiveCardReadResult(query.data) ? query.data.snapshot : query.data)
-  const data = createMemo(() => response()?.result ?? snapshotResult())
+  const response = createMemo(() => isLiveCardReadResult(query.data) ? undefined : query.data)
+  const draftResult = createMemo(() => response()?.result ?? snapshotResult())
+  const descriptor = createMemo(() => {
+    const state = cardState()
+    return state?.feed
+      ? { ...options.feed, ...state.feed, metadata: state.metadata ?? {} }
+      : draftResult()?.feed
+  })
   return {
-    get result() {
-      return data()
+    get descriptor() {
+      return descriptor()
     },
-    get definition() {
-      return cardState()?.definition
+    get items() {
+      return cardState()?.content?.items ?? draftResult()?.items ?? EMPTY_ITEMS
+    },
+    get hasContent() {
+      const state = cardState()
+      return state ? state.content !== null : draftResult() !== undefined
     },
     get metadata() {
-      return cardState()?.metadata
+      return cardState()?.metadata ?? draftResult()?.metadata
     },
     get isDefinitionMissing() {
-      return cardState()?.definition === null
+      return cardState()?.definitionStatus === "missing"
     },
     get historyParams() {
-      return response()?.params
+      return cardState()?.content?.params ?? response()?.params
     },
     get historyVersion() {
-      return response()?.result.feed.version
+      return cardState()?.content?.feedVersion ?? response()?.result.feed.version
     },
     get refetch() {
       return query.refetch
     },
     get isLoading() {
-      return (query.isLoading || (query.isFetching && cardState()?.snapshot === null && cardState()!.definition !== null)) && snapshotResult() === undefined
+      return (query.isLoading || (query.isFetching && cardState()?.content === null && cardState()!.definitionStatus !== "missing")) && snapshotResult() === undefined
     },
     get isError() {
       return query.isError
