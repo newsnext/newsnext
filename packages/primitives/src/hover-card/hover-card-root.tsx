@@ -199,6 +199,15 @@ export function HoverCardRoot(props: HoverCardRootProps) {
     }
 
     if (!mergedProps.ignoreSafeArea) {
+      // Virtual triggers do not receive pointer events. Keep their full bounds
+      // safe while the pointer travels toward a flipped or shifted preview.
+      const triggerRect = triggerRef()?.getBoundingClientRect()
+      if (triggerRect
+        && event.clientX >= triggerRect.left && event.clientX <= triggerRect.right
+        && event.clientY >= triggerRect.top && event.clientY <= triggerRect.bottom) {
+        cancelClosing()
+        return
+      }
       const polygon = getPolygonSafeArea(currentPlacement())
 
       // Don't close if the current's event mouse position is inside the polygon safe area.

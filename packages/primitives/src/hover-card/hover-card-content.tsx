@@ -17,8 +17,6 @@ import {
 
 export interface HoverCardContentOptions {}
 
-export interface HoverCardContentOptions {}
-
 export interface HoverCardContentCommonProps<
   T extends HTMLElement = HTMLElement,
 > {
@@ -55,12 +53,7 @@ export function HoverCardContent<T extends ValidComponent = "div">(
             Omit<HoverCardContentRenderProps, keyof DismissableLayerRenderProps>
           >
         >
-          ref={[
-            (el: HTMLElement) => {
-              context.setContentRef(el)
-            },
-            p.ref,
-          ]}
+          ref={[context.setContentRef, p.ref]}
           disableOutsidePointerEvents={false}
           style={combineStyle(
             {

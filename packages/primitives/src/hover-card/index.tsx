@@ -51,9 +51,6 @@ export const HoverCard = Object.assign(Root, {
   Trigger,
 })
 
-/**
- * API will most change
- */
 export {
   type HoverCardContextValue,
   useHoverCardContext,

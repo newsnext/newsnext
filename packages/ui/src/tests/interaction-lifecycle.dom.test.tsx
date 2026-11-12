@@ -305,6 +305,36 @@ describe("shared interaction lifecycle", () => {
     await settle()
     expect(document.querySelector("[data-slot=dropdown-menu-sub-content]")).toBeNull()
   })
+  it.each(["left-start", "right-start"] as const)("keeps virtual triggers safe while travelling to a %s preview", async (placement) => {
+    vi.useFakeTimers()
+    const root = mount(() => (
+      <HoverCard defaultOpen closeDelay={100} placement={placement} flip={false}>
+        <HoverCardTrigger as="span" style={{ "pointer-events": "none" }}>Virtual trigger</HoverCardTrigger>
+        <HoverCardContent>Preview</HoverCardContent>
+      </HoverCard>
+    ))
+    await settle()
+    const trigger = root.querySelector("span")!
+    const content = document.querySelector<HTMLElement>("[data-slot=hover-card-content]")!
+    vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(new DOMRect(300, 300, 100, 40))
+    vi.spyOn(content, "getBoundingClientRect").mockReturnValue(new DOMRect(placement === "left-start" ? 0 : 404, 300, 296, 300))
+    const move = async (clientX: number, clientY = 320) => {
+      // The actual item, rather than the virtual anchor, receives pointer events.
+      document.body.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse", clientX, clientY }))
+      await vi.advanceTimersByTimeAsync(150)
+      await settle()
+    }
+    await move(350)
+    expect(content.hasAttribute("data-expanded")).toBe(true)
+    await move(placement === "left-start" ? 298 : 402)
+    expect(content.hasAttribute("data-expanded")).toBe(true)
+    content.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse", clientX: placement === "left-start" ? 280 : 420, clientY: 320 }))
+    await vi.advanceTimersByTimeAsync(150)
+    await settle()
+    expect(content.hasAttribute("data-expanded")).toBe(true)
+    await move(350, 360)
+    expect(content.hasAttribute("data-expanded")).toBe(false)
+  })
   it("closes the previous hover preview when moving onto adjacent items", async () => {
     const root = mount(() => (
       <>
