@@ -24,20 +24,40 @@ export async function verifyNative(app: string, production = false): Promise<voi
   const release = join(root, "release-source")
   const loading = join(root, "source-loading")
   const unused = join(root, "unused-source-executed")
-  await mkdir(join(root, "sources"))
-  await writeFile(join(root, "sources/startup.mjs"), `
+  const source = join(root, "sources/startup")
+  await mkdir(source, { recursive: true })
+  await writeFile(join(source, "source.json"), JSON.stringify({
+    title: "Startup",
+    color: "slate",
+    feeds: [{ id: "feed", transport: "native", loader: { type: "custom", load: "./loaders.mjs#loadFeed" } }],
+  }))
+  await writeFile(join(source, "loaders.mjs"), `
 import { access, writeFile } from "node:fs/promises";
-await writeFile(${JSON.stringify(loading)}, "loading");
-while (!await access(${JSON.stringify(release)}).then(() => true, () => false))
-  await new Promise(resolve => setTimeout(resolve, 20));
-export default { title: "Startup", color: "slate", feeds: { feed: { loader: { type: "rss", url: "https://example.test/feed" } } } };
+export async function loadFeed(_, {signal}) {
+  await writeFile(${JSON.stringify(loading)}, "loading");
+  while (!await access(${JSON.stringify(release)}).then(() => true, () => false)) {
+    signal.throwIfAborted();
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  return {items: [{title: "Post", url: "https://example.test/post"}]};
+}
 `)
-  await Promise.all(Array.from({ length: 500 }, (_, index) => writeFile(join(root, `sources/unused-${index}.mjs`), `
+  await Promise.all(Array.from({ length: 500 }, async (_, index) => {
+    const directory = join(root, `sources/unused-${index}`)
+    await mkdir(directory)
+    await writeFile(join(directory, "source.json"), JSON.stringify({
+      title: "Unused",
+      color: "slate",
+      feeds: [{ id: "feed", transport: "native", loader: { type: "custom", load: "./loaders.mjs#loadFeed" } }],
+    }))
+    await writeFile(join(directory, "loaders.mjs"), `
 import { writeFile } from "node:fs/promises";
-await writeFile(${JSON.stringify(unused)}, "executed");
-await new Promise(resolve => setTimeout(resolve, 60000));
-export default {};
-`)))
+export async function loadFeed() {
+  await writeFile(${JSON.stringify(unused)}, "executed");
+  throw new Error("Unrequested Feed executed");
+}
+`)
+  }))
   const child = Bun.spawn([resolve(app, "Contents/Resources", manifest.launcher)], {
     cwd: directory,
     env: { ...process.env, NEWSNEXT_CONFIG_DIR: root, NEWSNEXT_WEB_PORT: "0", NEWSNEXT_WEB_HOST: "127.0.0.1" },
@@ -80,7 +100,10 @@ export default {};
     await assert.rejects(() => stat(loading), { code: "ENOENT" })
     await assert.rejects(() => stat(unused), { code: "ENOENT" })
     assert.equal((await rpcCall(endpoint, "status") as { sourceCount: number }).sourceCount, 501)
-    const requested = rpcCall(endpoint, "actions.execute", { name: "feed.get", input: { feedId: "startup:feed" } }, 5000)
+    const descriptor = await rpcCall(endpoint, "actions.execute", { name: "feed.get", input: { feedId: "startup:feed" } }) as { id: string }
+    assert.equal(descriptor.id, "startup:feed")
+    await assert.rejects(() => stat(loading), { code: "ENOENT" })
+    const requested = rpcCall(endpoint, "actions.execute", { name: "feed.load", input: { feedId: "startup:feed" } }, 10000)
     void requested.catch(() => {})
     let resolving = false
     for (let attempt = 0; attempt < 200; attempt++) {
@@ -90,11 +113,11 @@ export default {};
       }
       await Bun.sleep(10)
     }
-    assert.ok(resolving, "The requested Source must initialize on first use")
-    assert.ok(await rpcCall(endpoint, "app.state", {}, 500), "An initializing Source must not block application state")
+    assert.ok(resolving, "The requested Feed must execute on demand")
+    assert.ok(await rpcCall(endpoint, "app.state", {}, 500), "An executing Feed must not block application state")
     assert.equal((await rpcCall(desktopEndpoint(endpoint), "status") as Status).windowVisible, true)
     await writeFile(release, "ready")
-    assert.equal((await requested as { id: string }).id, "startup:feed")
+    assert.equal((await requested as { items: { url: string }[] }).items[0]?.url, "https://example.test/post")
     await assert.rejects(() => stat(unused), { code: "ENOENT" })
     const result = await rpcCall(endpoint, "javascript.eval", { script: "return (await client.status()).pid", timeoutMs: 5000 }) as { stdout: string }
     assert.equal(JSON.parse(result.stdout), daemonPid)
@@ -118,7 +141,7 @@ export default {};
     assert.ok(stopped, `Native shutdown timed out: ${output}`)
     nativePid = undefined
     await assert.rejects(() => rpcCall(endpoint, "status"))
-    console.log("Native macOS desktop opened before 501 Sources initialized, resolved a requested Source independently and shut down its Go server cleanly")
+    console.log("Native macOS desktop opened with 501 static Sources, executed a requested Feed independently and shut down its Go server cleanly")
   } catch (error) {
     console.error(output)
     throw error

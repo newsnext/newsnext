@@ -44,10 +44,10 @@ const sourceIdentityDefinition = strictObject({
 const sourceManifestBase = strictObject({
   ...sourceIdentityDefinition.properties,
   defaults: Type.Optional(schemaRef("feedConfig")),
-  feeds: Type.Record(Type.String({ pattern: "^[^:\\s]+$" }), schemaRef("feedConfig"), {
-    additionalProperties: false,
-    minProperties: 1,
-  }),
+  feeds: Type.Array(strictObject({
+    id: Type.String({ pattern: "^[^:\\s]+$", not: { enum: ["__proto__", "constructor", "prototype"] } }),
+    ...feedConfig.properties,
+  }), { minItems: 1 }),
 })
 
 // JSON Schema expresses whether individual Feeds must provide a loader type
@@ -71,7 +71,7 @@ const sourceManifest = {
       required: ["defaults"],
     },
     else: {
-      properties: { feeds: { type: "object", additionalProperties: {
+      properties: { feeds: { type: "array", items: {
         properties: { loader: { $ref: "#/$defs/resolvedLoader" } },
       } } },
     },
@@ -89,8 +89,8 @@ const sourceManifest = {
   else: {
     properties: {
       feeds: {
-        type: "object",
-        additionalProperties: {
+        type: "array",
+        items: {
           type: "object",
           required: ["loader"],
           properties: { loader: { type: "object", required: ["type"] } },

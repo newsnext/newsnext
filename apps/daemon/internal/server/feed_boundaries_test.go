@@ -61,10 +61,10 @@ func TestFeedExecutionBoundaries(t *testing.T) {
 				if err := json.Unmarshal([]byte(test.loader), &loader); err != nil {
 					t.Fatal(err)
 				}
-				feeds := Object{"feed": Object{"loader": loader}}
+				feeds := []any{Object{"id": "feed", "loader": loader}}
 				for index := 1; index < count; index++ {
 					// Valid manifest, deliberately invalid at unrelated Feed template compilation.
-					feeds[fmt.Sprintf("other_%d", index)] = Object{"metadata": Object{"title": "{{ scope.item }}"}, "loader": Object{"type": "rss", "url": "/other"}}
+					feeds = append(feeds, Object{"id": fmt.Sprintf("other_%d", index), "metadata": Object{"title": "{{ scope.item }}"}, "loader": Object{"type": "rss", "url": "/other"}})
 				}
 				definition := Object{"title": "Example", "color": "blue", "defaults": Object{"baseUrl": "https://example.test/"}, "feeds": feeds}
 				input := Object{"sourceId": "example", "source": definition, "modules": Object{"./loaders.mjs": entry}, "feedKey": "feed"}
@@ -122,7 +122,7 @@ func TestCollectedFeedGetterError(t *testing.T) {
 	if err := os.WriteFile(entry, []byte(code), 0600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := engine.Run(context.Background(), "load", Object{"sourceId": "example", "source": Object{"title": "Example", "color": "blue", "feeds": Object{"feed": Object{"loader": Object{"type": "custom", "load": "./source.mjs#loadFeed"}}}}, "modules": Object{"./source.mjs": entry}, "feedKey": "feed"}, directory, script.Host{}, nil)
+	_, err := engine.Run(context.Background(), "load", Object{"sourceId": "example", "source": Object{"title": "Example", "color": "blue", "feeds": []any{Object{"id": "feed", "loader": Object{"type": "custom", "load": "./source.mjs#loadFeed"}}}}, "modules": Object{"./source.mjs": entry}, "feedKey": "feed"}, directory, script.Host{}, nil)
 	failure, ok := err.(*script.Error)
 	if !ok || failure.Code != "SOURCE_LOGIN_REQUIRED" || failure.Message != "Login required" || failure.LoginURL != "https://example.test/login" {
 		t.Fatalf("Structured capture error lost: %#v", err)

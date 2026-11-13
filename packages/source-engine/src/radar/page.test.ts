@@ -51,15 +51,11 @@ describe("portable Radar parameters", () => {
     const source = {
       title: "Example",
       color: "slate" as const,
-      feeds: { top: {
-        params: { order: { type: "select" as const, title: "Order", values: [{ label: "Latest", value: "latest" }, { label: "Hot", value: "hot" }], default: "latest" } },
-        loader: { type: "json" as const, url: "https://example.com/feed", fields: { title: "title", url: "url" } },
-        radar: [{ id: "tabs", match: { hosts: ["example.com"] }, patch: { params: { order: selected } } }],
-      } },
+      feeds: [{ id: "top", params: { order: { type: "select" as const, title: "Order", values: [{ label: "Latest", value: "latest" }, { label: "Hot", value: "hot" }], default: "latest" } }, loader: { type: "json" as const, url: "https://example.com/feed", fields: { title: "title", url: "url" } }, radar: [{ id: "tabs", match: { hosts: ["example.com"] }, patch: { params: { order: selected } } }] }],
     }
     const feed = resolveSource("example", JSON.parse(JSON.stringify(source))).feeds.top!
     const descriptor = toFeedDescriptor("example:top", feed)
-    expect(descriptor.radar).toEqual(source.feeds.top.radar)
+    expect(descriptor.radar).toEqual(source.feeds[0]!.radar)
     for (const invalid of [
       { ...selected, reveal: { trigger: ".filter", visible: ".panel", waitMs: 1001 } },
       { type: "query", key: "keyword", decode: 3 },
@@ -67,7 +63,7 @@ describe("portable Radar parameters", () => {
     ]) {
       expect(() => resolveSource("example", {
         ...source,
-        feeds: { top: { ...source.feeds.top, radar: [{ id: "invalid", match: { hosts: ["example.com"] }, patch: { params: { order: invalid } } }] } },
+        feeds: [{ ...source.feeds[0]!, radar: [{ id: "invalid", match: { hosts: ["example.com"] }, patch: { params: { order: invalid } } }] }],
       } as never)).toThrow()
     }
   })

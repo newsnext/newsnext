@@ -8,7 +8,7 @@ const custom = {
   title: "Example",
   color: "blue",
   defaults: { baseUrl: "https://example.com/", loader: { type: "custom", load: reference } },
-  feeds: { latest: {}, other: { loader: { load: "./other.js#loadItems" } } },
+  feeds: [{ id: "latest" }, { id: "other", loader: { load: "./other.js#loadItems" } }],
 }
 const context = () => ({ fetch: createFetch(), secrets: {}, signal: new AbortController().signal })
 
@@ -18,6 +18,29 @@ describe("source manifests", () => {
     const source = resolveSourceManifest("example", custom, runtime, importer)
     expect(Object.keys(source.feeds)).toEqual(["latest", "other"])
     expect(importer).not.toHaveBeenCalled()
+  })
+
+  it("merges defaults into array entries without mutating the manifest", () => {
+    const manifest = structuredClone(custom)
+    const source = resolveSourceManifest("example", manifest, runtime)
+    expect(manifest).toEqual(custom)
+    expect(source.feeds.latest?.baseUrl).toBe("https://example.com/")
+    expect(source.feeds.latest).not.toHaveProperty("id")
+  })
+
+  it("rejects duplicate IDs even outside the selected Feed", () => {
+    const feeds = [{ id: "latest" }, { id: "other" }, { id: "other" }]
+    expect(() => resolveSourceManifest("example", { ...custom, feeds }, runtime, undefined, "latest"))
+      .toThrow("Duplicate Feed ID 'example:other'")
+  })
+
+  it.each([undefined, "", "invalid:id", "two words", "__proto__", "constructor", "prototype"])("rejects invalid local Feed ID %j", (id) => {
+    expect(() => resolveSourceManifest("example", { ...custom, feeds: [{ id }] }, runtime)).toThrow()
+  })
+
+  it("rejects object authoring and IDs in defaults", () => {
+    expect(() => resolveSourceManifest("example", { ...custom, feeds: { latest: {} } }, runtime)).toThrow("Source must define feeds")
+    expect(() => resolveSourceManifest("example", { ...custom, defaults: { ...custom.defaults, id: "latest" } }, runtime)).toThrow("defaults.id")
   })
 
   it("loads only the selected callback and preserves its parameters and context", async () => {
@@ -38,7 +61,7 @@ describe("source manifests", () => {
       title: "Example",
       color: "blue",
       defaults: { baseUrl: "https://example.com/", loader: { type: "json", request: "./loaders.ts#requestItems", fields: { title: "title", url: "url" } } },
-      feeds: { latest: { loader: { url: "/items", query: { owner: "{{ scope.params.owner }}" } }, params: { owner: { type: "text", title: "Owner", default: "alice" } } } },
+      feeds: [{ id: "latest", loader: { url: "/items", query: { owner: "{{ scope.params.owner }}" } }, params: { owner: { type: "text", title: "Owner", default: "alice" } } }],
     }, runtime, importer)
     const output = await source.feeds.latest!.loader({ owner: "alice" }, context())
     expect(request.mock.calls[0]?.[0].url).toBe("https://example.com/items?owner=alice")
@@ -49,7 +72,7 @@ describe("source manifests", () => {
     const importer = vi.fn()
     const source = resolveSourceManifest("example", {
       ...custom,
-      feeds: { latest: { loader: { type: "json", url: "/items", fields: { title: "title", url: "url" } } } },
+      feeds: [{ id: "latest", loader: { type: "json", url: "/items", fields: { title: "title", url: "url" } } }],
     }, runtime, importer, "latest")
     const fetch = createFetch({ fetch: async () => new Response(JSON.stringify([{ title: "Post", url: "/post" }]), { headers: { "content-type": "application/json" } }) })
     const output = await source.feeds.latest!.loader({}, { ...context(), fetch })

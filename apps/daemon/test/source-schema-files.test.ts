@@ -66,7 +66,7 @@ describe("modular Source authoring schema", () => {
     [false, { ...feed, radar: [{ id: "page", match: { hosts: ["example.com"] }, patch: { metadata: { title: [{ name: { typo: true } }] } } }] }],
     [false, { ...feed, requestRules: [{ action: { type: "block" }, condition: { requestDomains: ["example.com"], typo: true } }] }],
   ])("preserves validation across file references: %s %j", (valid, definition) => {
-    const source = { title: "Example", color: "blue", feeds: { feed: definition } }
+    const source = { title: "Example", color: "blue", feeds: [{ id: "feed", ...definition }] }
     expect(validate(source)).toBe(valid)
     expect(firstJsonSchemaIssue(sourceManifestSchema, source) === undefined).toBe(valid)
   })

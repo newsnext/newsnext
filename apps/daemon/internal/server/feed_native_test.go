@@ -149,7 +149,7 @@ func TestDeveloperFeedNativeParams(t *testing.T) {
 	if err := os.WriteFile(entry, []byte(`export async function loadFeed(params) {return {items:[{title:typeof params.count+":"+params.count+":"+params.owner,url:"https://example.com/post",content:{html:'<p>Body <a href="/link">link</a></p>'}}],metadata:{description:"Loaded"}}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	definition := Object{"title": "Example", "color": "blue", "feeds": Object{"feed": Object{
+	definition := Object{"title": "Example", "color": "blue", "feeds": []any{Object{"id": "feed",
 		"baseUrl": "https://example.com/", "params": Object{"count": Object{"type": "number", "title": "Count", "default": 2, "min": 1}, "owner": Object{"type": "text", "title": "Owner", "default": "default"}},
 		"metadata": Object{"title": "{{ scope.params.owner }} {{ scope.params.count }}"},
 		"loader":   Object{"type": "custom", "load": "./loaders.mjs#loadFeed"},
@@ -213,7 +213,7 @@ func TestNativeFeedBridgeValues(t *testing.T) {
 			if err := os.WriteFile(entry, []byte(code), 0600); err != nil {
 				t.Fatal(err)
 			}
-			output, err := engine.Run(context.Background(), "load", Object{"sourceId": "example", "source": Object{"title": "Example", "color": "blue", "feeds": Object{"feed": Object{"baseUrl": "https://example.com/", "loader": Object{"type": "custom", "load": "./source.mjs#loadFeed"}}}}, "modules": Object{"./source.mjs": entry}, "feedKey": "feed"}, directory, script.Host{}, nil)
+			output, err := engine.Run(context.Background(), "load", Object{"sourceId": "example", "source": Object{"title": "Example", "color": "blue", "feeds": []any{Object{"id": "feed", "baseUrl": "https://example.com/", "loader": Object{"type": "custom", "load": "./source.mjs#loadFeed"}}}}, "modules": Object{"./source.mjs": entry}, "feedKey": "feed"}, directory, script.Host{}, nil)
 			var load Load
 			if err == nil {
 				load, err = finalizeFeedCollection(context.Background(), output.Collected)
@@ -248,7 +248,7 @@ func TestNativeRSSProcessing(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			fetches := 0
 			output, err := engine.Run(context.Background(), "load", Object{"sourceId": "rss", "feedKey": "feed", "source": Object{
-				"title": "RSS", "color": "blue", "feeds": Object{"feed": Object{"baseUrl": "https://configured.example/root/", "loader": Object{"type": "rss", "url": "https://example.test/feed"}}},
+				"title": "RSS", "color": "blue", "feeds": []any{Object{"id": "feed", "baseUrl": "https://configured.example/root/", "loader": Object{"type": "rss", "url": "https://example.test/feed"}}},
 			}}, t.TempDir(), script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
 				fetches++
 				return testHTTPResponse("https://redirect.example/news/feed", 200, []byte(test.body)), nil
@@ -282,7 +282,7 @@ func TestRSSFetchRetries(t *testing.T) {
 	resources, _ := filepath.Abs("../../dist")
 	engine := script.New(resources)
 	defer engine.Close()
-	input := Object{"sourceId": "rss", "feedKey": "feed", "source": Object{"title": "RSS", "color": "blue", "feeds": Object{"feed": Object{"loader": Object{"type": "rss", "url": "https://example.test/feed"}}}}}
+	input := Object{"sourceId": "rss", "feedKey": "feed", "source": Object{"title": "RSS", "color": "blue", "feeds": []any{Object{"id": "feed", "loader": Object{"type": "rss", "url": "https://example.test/feed"}}}}}
 	for _, status := range []int{503, 204} {
 		t.Run(fmt.Sprint(status), func(t *testing.T) {
 			attempts := 0
@@ -333,7 +333,7 @@ func TestRSSFetchCancellation(t *testing.T) {
 	finished := make(chan error, 1)
 	directory := t.TempDir()
 	go func() {
-		_, err := engine.Run(ctx, "load", Object{"sourceId": "rss", "feedKey": "feed", "source": Object{"title": "RSS", "color": "blue", "feeds": Object{"feed": Object{"loader": Object{"type": "rss", "url": "https://example.test/feed"}}}}}, directory, host, nil)
+		_, err := engine.Run(ctx, "load", Object{"sourceId": "rss", "feedKey": "feed", "source": Object{"title": "RSS", "color": "blue", "feeds": []any{Object{"id": "feed", "loader": Object{"type": "rss", "url": "https://example.test/feed"}}}}}, directory, host, nil)
 		finished <- err
 	}()
 	select {
@@ -409,7 +409,7 @@ func TestSourceNativeTransport(t *testing.T) {
 				loader["items"] = "article"
 				loader["fields"] = Object{"title": "a", "url": Object{"select": "a", "attr": "href"}}
 			}
-			source := Object{"title": "Example", "color": "blue", "defaults": Object{"transport": "native"}, "feeds": Object{"feed": Object{"loader": loader}}}
+			source := Object{"title": "Example", "color": "blue", "defaults": Object{"transport": "native"}, "feeds": []any{Object{"id": "feed", "loader": loader}}}
 			value, err := service.developerRun(context.Background(), Object{"sourceId": "example", "source": source, "feedId": "feed", "debug": true})
 			if err != nil {
 				t.Fatal(err)

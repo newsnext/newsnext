@@ -13,7 +13,7 @@ func sourceModules(definition json.RawMessage, directory string) (map[string]str
 		Defaults struct {
 			Loader map[string]json.RawMessage `json:"loader"`
 		} `json:"defaults"`
-		Feeds map[string]struct {
+		Feeds []struct {
 			Loader map[string]json.RawMessage `json:"loader"`
 		} `json:"feeds"`
 	}

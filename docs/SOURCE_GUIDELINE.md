@@ -27,6 +27,11 @@ exclusive with `fetchOptions`. Source metadata, parameters, capabilities, secret
 declarations and Radar rules stay in JSON. Execution results may supply dynamic
 metadata. Keep callback helpers and their licenses with the Source.
 
+Declare `feeds` as an array, with a unique local `id` on each Feed. IDs contain
+no colons or whitespace and must not be `__proto__`, `constructor` or `prototype`.
+Loading validates all IDs, merges defaults and indexes resolved Feeds by ID for
+runtime access; full Feed IDs remain `<source>:<feed>`.
+
 Use `defaults` only for configuration shared by multiple Feeds. With one Feed,
 put its configuration directly on that Feed. Remove defaults overridden by every
 Feed, and move values inherited by only one Feed onto that Feed. Shared loader
@@ -53,8 +58,9 @@ as a default. Parsing and content normalization reuse the Go processors.
 {
   "title": "Example",
   "color": "blue",
-  "feeds": {
-    "latest": {
+  "feeds": [
+    {
+      "id": "latest",
       "baseUrl": "https://example.com/",
       "metadata": { "title": "Latest" },
       "loader": {
@@ -65,7 +71,7 @@ as a default. Parsing and content normalization reuse the Go processors.
         "fields": { "title": "title", "url": "url" }
       }
     }
-  }
+  ]
 }
 ```
 

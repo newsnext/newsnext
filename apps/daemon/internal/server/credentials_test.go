@@ -49,7 +49,7 @@ export const rejected = async(_,ctx)=>{
 		Object{"type": "cookie", "key": "token", "origin": "https://example.test", "itemKey": "token"},
 		Object{"type": "cookie", "key": "removable", "origin": "https://example.test", "itemKey": "removable", "required": false},
 		Object{"type": "cookie", "key": "uncached", "origin": "https://example.test", "itemKey": "uncached", "cache": false, "required": false},
-	}}, "feeds": Object{"feed": Object{"loader": Object{"load": "./loaders.mjs#feed"}}, "failure": Object{"loader": Object{"load": "./loaders.mjs#failure"}}, "clear": Object{"loader": Object{"load": "./loaders.mjs#clear"}}, "unchanged": Object{"loader": Object{"load": "./loaders.mjs#unchanged"}}, "rejected": Object{"loader": Object{"load": "./loaders.mjs#rejected"}}}}
+	}}, "feeds": []any{Object{"id": "feed", "loader": Object{"load": "./loaders.mjs#feed"}}, Object{"id": "failure", "loader": Object{"load": "./loaders.mjs#failure"}}, Object{"id": "clear", "loader": Object{"load": "./loaders.mjs#clear"}}, Object{"id": "unchanged", "loader": Object{"load": "./loaders.mjs#unchanged"}}, Object{"id": "rejected", "loader": Object{"load": "./loaders.mjs#rejected"}}}}
 	if err := writePrivate(filepath.Join(filepath.Dir(entry), "source.json"), definition); err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestSourceSecretChangesKeepTheirExecutionBrowser(t *testing.T) {
 			if err := os.WriteFile(entry, []byte(code), 0600); err != nil {
 				t.Fatal(err)
 			}
-			if err := writePrivate(filepath.Join(filepath.Dir(entry), "source.json"), Object{"title": "Private", "color": "blue", "feeds": Object{"feed": Object{"secrets": []any{Object{"type": "cookie", "key": "token", "origin": "https://example.test", "itemKey": "token"}}, "loader": Object{"type": "custom", "load": "./loaders.mjs#loadFeed"}}}}); err != nil {
+			if err := writePrivate(filepath.Join(filepath.Dir(entry), "source.json"), Object{"title": "Private", "color": "blue", "feeds": []any{Object{"id": "feed", "secrets": []any{Object{"type": "cookie", "key": "token", "origin": "https://example.test", "itemKey": "token"}}, "loader": Object{"type": "custom", "load": "./loaders.mjs#loadFeed"}}}}); err != nil {
 				t.Fatal(err)
 			}
 

@@ -167,5 +167,5 @@ export type SourceManifestFeedConfig = FeedConfigBase<FeedParamSchemaMap> & {
 /** Static authoring contract; executable callbacks live in referenced modules. */
 export interface SourceManifest extends SourceIdentity {
   defaults?: SourceManifestFeedConfig
-  feeds: Record<string, SourceManifestFeedConfig>
+  feeds: (SourceManifestFeedConfig & { id: string })[]
 }

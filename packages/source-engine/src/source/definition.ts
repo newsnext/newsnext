@@ -25,10 +25,10 @@ export function normalizeSourceManifest(value: unknown): SourceValue {
     }
   }
   const source = visit(value, [])
-  if (!source || Array.isArray(source) || typeof source !== "object" || !source.feeds || Array.isArray(source.feeds) || typeof source.feeds !== "object") {
+  if (!source || Array.isArray(source) || typeof source !== "object" || !Array.isArray(source.feeds)) {
     throw new TypeError("Source must define feeds")
   }
-  const count = Object.keys(source.feeds).length
+  const count = source.feeds.length
   if (!count || count > FEED_LIMITS.maxFeeds) throw new TypeError("Invalid Source feed count")
   if (new TextEncoder().encode(JSON.stringify(source)).length > FEED_LIMITS.maxBytes) throw new TypeError("Source exceeds 2 MiB")
   return source

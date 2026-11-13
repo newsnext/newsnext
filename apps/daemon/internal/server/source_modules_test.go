@@ -18,7 +18,7 @@ func TestSourceManifestCatalogDoesNotEvaluateModulesAndTracksChanges(t *testing.
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		t.Fatal(err)
 	}
-	manifest := `{"title":"Example","color":"blue","defaults":{"baseUrl":"https://example.test/","loader":{"type":"custom","load":"./loaders.ts#loadItems"}},"feeds":{"latest":{"params":{"owner":{"type":"text","title":"Owner","default":"Alice"}}}}}`
+	manifest := `{"title":"Example","color":"blue","defaults":{"baseUrl":"https://example.test/","loader":{"type":"custom","load":"./loaders.ts#loadItems"}},"feeds":[{"id":"latest","params":{"owner":{"default":"Alice","title":"Owner","type":"text"}}}]}`
 	path := filepath.Join(directory, "source.json")
 	module := filepath.Join(directory, "loaders.ts")
 	if err := os.WriteFile(path, []byte(manifest), 0600); err != nil {
@@ -91,7 +91,7 @@ func TestSourceModulesRejectMissingFilesAndEscapingSymlinks(t *testing.T) {
 		t.Skip(err)
 	}
 	for _, module := range []string{"../outside.js", "/absolute.js", "./missing.js", "./escape.js"} {
-		definition, _ := json.Marshal(Object{"feeds": Object{"feed": Object{"loader": Object{"load": module + "#load"}}}})
+		definition, _ := json.Marshal(Object{"feeds": []any{Object{"id": "feed", "loader": Object{"load": module + "#load"}}}})
 		if _, err := sourceModules(definition, root); err == nil {
 			t.Fatalf("accepted invalid module %q", module)
 		}

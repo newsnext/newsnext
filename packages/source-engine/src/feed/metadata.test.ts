@@ -56,23 +56,21 @@ describe("shared Feed metadata", () => {
     expect(() => resolveSource("example", {
       title: "Example",
       color: "blue",
-      feeds: { feed: {
-        metadata: { title: [{ name: `{{ ${path} }}` }] },
-        loader: { type: "custom", load: async () => ({ items: [] }) },
-      } },
+      feeds: [{ id: "feed", metadata: { title: [{ name: `{{ ${path} }}` }] }, loader: { type: "custom", load: async () => ({ items: [] }) } }],
     })).toThrow(/example:feed.metadata.title/)
   })
 })
 
 it("normalizes author title shorthand before exposing descriptors or collected metadata", async () => {
-  const feed = resolveSource("example", { title: "Example", color: "blue", feeds: { feed: {
+  const feed = resolveSource("example", { title: "Example", color: "blue", feeds: [{
+    id: "feed",
     metadata: { title: "{{ scope.params.owner }}" },
     params: { owner: { type: "text", title: "Owner", default: "Alice" } },
     loader: { type: "custom", load: async () => ({
       items: [{ title: "Post", url: "https://example.com/post" }],
       metadata: { title: "Loaded title" },
     }) },
-  } } }).feeds.feed!
+  }] }).feeds.feed!
   expect(feed.metadata.title).toEqual(["{{ scope.params.owner }}"])
   expect(resolveFeedMetadata(feed).title).toEqual(["Alice"])
   const result = await feed.loader({}, { fetch: createFetch(), secrets: {}, signal: new AbortController().signal })

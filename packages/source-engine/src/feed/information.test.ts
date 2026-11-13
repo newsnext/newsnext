@@ -5,41 +5,48 @@ import { resolveSource } from "../../test/runtime"
 
 function feed(type: "json" | "html") {
   const json = type === "json"
-  return resolveSource("example", { title: "Example", color: "blue", feeds: { feed: { baseUrl: "https://example.com/", loader: {
-    type,
-    url: "/feed",
-    items: json ? "items" : "article",
-    metadata: {
-      title: [{ id: json ? "owner.id" : "h1", name: json ? "owner.name" : "h1", icon: json ? "owner.avatar" : { select: "header img", attr: "src" } }],
-      id: json ? "owner.id" : "h1",
-      icon: json ? "owner.avatar" : { select: "header img", attr: "src" },
-    },
-    fields: { title: json ? "title" : "h2", url: json ? "url" : { select: "a", attr: "href" }, info: {
-      author: {
-        id: json ? "author.id" : ".author",
-        name: json ? "author.name" : ".author",
-        icon: json ? "author.avatar" : { select: "img", attr: "src" },
+  return resolveSource("example", { title: "Example", color: "blue", feeds: [{
+    id: "feed",
+    baseUrl: "https://example.com/",
+    loader: {
+      type,
+      url: "/feed",
+      items: json ? "items" : "article",
+      metadata: {
+        title: [{ id: json ? "owner.id" : "h1", name: json ? "owner.name" : "h1", icon: json ? "owner.avatar" : { select: "header img", attr: "src" } }],
+        id: json ? "owner.id" : "h1",
+        icon: json ? "owner.avatar" : { select: "header img", attr: "src" },
       },
-      price: { value: json ? "price" : ".price", text: json ? { select: "price", template: "{{ scope.value }} USD" } : { select: ".price", template: "{{ scope.value }} USD" } },
-      internal: { value: json ? "flag" : ".flag", hidden: true },
-    } },
-  } } } }).feeds.feed!
+      fields: { title: json ? "title" : "h2", url: json ? "url" : { select: "a", attr: "href" }, info: {
+        author: {
+          id: json ? "author.id" : ".author",
+          name: json ? "author.name" : ".author",
+          icon: json ? "author.avatar" : { select: "img", attr: "src" },
+        },
+        price: { value: json ? "price" : ".price", text: json ? { select: "price", template: "{{ scope.value }} USD" } : { select: ".price", template: "{{ scope.value }} USD" } },
+        internal: { value: json ? "flag" : ".flag", hidden: true },
+      } },
+    },
+  }] }).feeds.feed!
 }
 
 describe("source information contract", () => {
   it.each(["json", "html"] as const)("treats field and fields as ordinary info keys in %s", async (type) => {
     const json = type === "json"
-    const config = { title: "Example", color: "blue", feeds: { feed: { loader: {
-      type,
-      url: "https://example.com/feed",
-      items: json ? "items" : "article",
-      metadata: { info: { fields: { name: json ? "name" : "h1" } } },
-      fields: { title: json ? "title" : "h2", url: json ? "url" : { select: "a", attr: "href" }, info: {
-        field: json ? "value" : ".value",
-        fields: { name: json ? "name" : ".name" },
-        related: { items: json ? "related" : ".related", fields: { name: json ? "name" : "" } },
-      } },
-    } } } }
+    const config = { title: "Example", color: "blue", feeds: [{
+      id: "feed",
+      loader: {
+        type,
+        url: "https://example.com/feed",
+        items: json ? "items" : "article",
+        metadata: { info: { fields: { name: json ? "name" : "h1" } } },
+        fields: { title: json ? "title" : "h2", url: json ? "url" : { select: "a", attr: "href" }, info: {
+          field: json ? "value" : ".value",
+          fields: { name: json ? "name" : ".name" },
+          related: { items: json ? "related" : ".related", fields: { name: json ? "name" : "" } },
+        } },
+      },
+    }] }
     const body = json
       ? JSON.stringify({ name: "Feed", items: [{ title: "Post", url: "/post", value: "Value", name: "Entity", related: [{ name: "Related" }] }] })
       : "<h1>Feed</h1><article><h2>Post</h2><a href='/post'></a><span class='value'>Value</span><span class='name'>Entity</span><span class='related'>Related</span></article>"
@@ -49,11 +56,14 @@ describe("source information contract", () => {
     expect(result.items[0]?.info).toEqual({ field: "Value", fields: { name: "Entity" }, related: [{ name: "Related" }] })
   })
   it("validates JSON expressions under an info key named field before loading", () => {
-    expect(() => resolveSource("example", { title: "Example", color: "blue", feeds: { feed: { loader: {
-      type: "json",
-      url: "https://example.com/feed",
-      fields: { title: "title", url: "url", info: { field: "[" } },
-    } } } })).toThrow(/Invalid JMESPath expression.*info.field/)
+    expect(() => resolveSource("example", { title: "Example", color: "blue", feeds: [{
+      id: "feed",
+      loader: {
+        type: "json",
+        url: "https://example.com/feed",
+        fields: { title: "title", url: "url", info: { field: "[" } },
+      },
+    }] })).toThrow(/Invalid JMESPath expression.*info.field/)
   })
   it.each(["json", "html"] as const)("extracts grouped information through the %s pipeline", async (type) => {
     const body = type === "json" ? JSON.stringify({ owner: { id: "owner", name: "Owner", avatar: "/owner" }, items: [{ title: "Post", url: "/post", author: { id: "alice", name: "Alice", avatar: "/alice" }, price: 0, flag: false }] }) : "<header><h1>Owner</h1><img src=\"/owner\"></header><article><h2>Post</h2><a href=\"/post\"></a><span class=\"author\">Alice</span><img src=\"/alice\"><span class=\"price\">0</span><span class=\"flag\">false</span></article>"
@@ -66,13 +76,14 @@ describe("source information contract", () => {
     expect(result).not.toHaveProperty("annotations")
   })
   it("rejects the removed annotation callback instead of retaining two authoring models", () => {
-    expect(() => resolveSource("example", { title: "Example", color: "blue", feeds: { feed: { loader: { type: "custom", load: async () => ({ items: [] }), annotation: () => "Duplicate" } } } })).toThrow()
+    expect(() => resolveSource("example", { title: "Example", color: "blue", feeds: [{ id: "feed", loader: { type: "custom", load: async () => ({ items: [] }), annotation: () => "Duplicate" } }] })).toThrow()
   })
 })
 
 it.each(["json", "html"] as const)("preserves entity arrays and relative links through the %s loader", async (type) => {
   const json = type === "json"
-  const config = { title: "Music", color: "blue", feeds: { playlist: {
+  const config = { title: "Music", color: "blue", feeds: [{
+    id: "playlist",
     baseUrl: "https://music.example/",
     loader: {
       type,
@@ -89,7 +100,7 @@ it.each(["json", "html"] as const)("preserves entity arrays and relative links t
         count: json ? "count" : ".count",
       } },
     },
-  } } }
+  }] }
   const body = json ? JSON.stringify({ name: "Playlist", cover: "/cover", songs: [{ name: "Song", url: "/song", artists: [{ id: "artist:1", name: "Alice", url: "/alice" }, { id: "artist:2", name: "Bob", url: "/bob" }, { id: "artist:3" }], album: { name: "Album", cover: "/cover" }, count: 0 }] }) : "<header><h1>Playlist</h1><img src=\"/cover\"></header><article><h2>Song</h2><a class=\"song\" href=\"/song\"></a><a class=\"artist\" data-id=\"artist:1\" href=\"/alice\">Alice</a><a class=\"artist\" data-id=\"artist:2\" href=\"/bob\">Bob</a><a class=\"artist\" data-id=\"artist:3\"></a><span class=\"album\">Album<img src=\"/cover\"></span><span class=\"count\">0</span></article>"
   const fetch = createFetch().extend({ fetch: async () => new Response(body) })
   const result = await resolveSource("music", config).feeds.playlist!.loader({}, { fetch, secrets: {}, signal: new AbortController().signal })
@@ -101,7 +112,8 @@ it.each(["json", "html"] as const)("preserves entity arrays and relative links t
 
 it.each(["json", "html"] as const)("preserves ordered title entities through the %s pipeline", async (type) => {
   const json = type === "json"
-  const source = resolveSource("example", { title: "Example", color: "blue", feeds: { feed: {
+  const source = resolveSource("example", { title: "Example", color: "blue", feeds: [{
+    id: "feed",
     baseUrl: "https://example.com/",
     loader: {
       type,
@@ -119,7 +131,7 @@ it.each(["json", "html"] as const)("preserves ordered title entities through the
         url: json ? "url" : { select: ".post", attr: "href" },
       },
     },
-  } } }).feeds.feed!
+  }] }).feeds.feed!
   const body = json
     ? JSON.stringify({ items: [{ title: "Post", url: "/post", author: { id: "user:alice", name: "Alice", url: "/alice", icon: "/avatar" } }] })
     : "<article><a class='author' data-id='user:alice' href='/alice'>Alice</a><img src='/avatar'><h2>Post</h2><a class='post' href='/post'></a></article>"

@@ -2,8 +2,9 @@
   "title": "Example JSON",
   "category": "news",
   "color": "blue",
-  "feeds": {
-    "posts": {
+  "feeds": [
+    {
+      "id": "posts",
       "metadata": {
         "title": "Posts"
       },
@@ -48,5 +49,5 @@
         ]
       }
     }
-  }
+  ]
 }

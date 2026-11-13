@@ -51,7 +51,7 @@ func TestEmbeddedJSONUsesNativeHTML(t *testing.T) {
 	defer engine.Close()
 	for _, selector := range []string{"script#data", "script:first"} {
 		body := `<script id="data">{"rows":[{"title":"Post","url":"https://example.test/post"}]}</script>`
-		source := Object{"title": "Example", "color": "blue", "feeds": Object{"feed": Object{"loader": Object{
+		source := Object{"title": "Example", "color": "blue", "feeds": []any{Object{"id": "feed", "loader": Object{
 			"type": "json", "url": "https://example.test/feed", "embeddedJson": Object{"select": selector}, "items": "rows", "fields": Object{"title": "title", "url": "url"},
 		}}}}
 		_, err := engine.Run(t.Context(), "load", Object{"sourceId": "example", "feedKey": "feed", "source": source}, t.TempDir(), Host{Fetch: func(request *http.Request) (*http.Response, error) {

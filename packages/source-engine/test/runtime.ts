@@ -37,7 +37,7 @@ export function resolveSource(sourceId: string, value: unknown) {
     ? {
         ...value,
         defaults: bind(value.defaults),
-        feeds: record(value.feeds) ? Object.fromEntries(Object.entries(value.feeds).map(([key, feed]) => [key, bind(feed)])) : value.feeds,
+        feeds: Array.isArray(value.feeds) ? value.feeds.map(bind) : value.feeds,
       }
     : value
   const resolved = resolveSourceManifest(sourceId, manifest, runtime, async () => callbacks)

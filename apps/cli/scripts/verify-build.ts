@@ -28,7 +28,7 @@ async function cli(command: string[], parseJSON = true) {
 let connection: Awaited<ReturnType<typeof browser>> | undefined
 try {
   await mkdir(join(root, "sources/demo"), { recursive: true })
-  await writeFile(join(root, "sources/demo/source.json"), JSON.stringify({ title: "Demo", color: "slate", defaults: { capabilities: { network: ["example.com"] } }, feeds: { feed: { loader: { type: "custom", load: "./loaders.mjs#loadFeed" } } } }))
+  await writeFile(join(root, "sources/demo/source.json"), JSON.stringify({ title: "Demo", color: "slate", defaults: { capabilities: { network: ["example.com"] } }, feeds: [{ id: "feed", loader: { type: "custom", load: "./loaders.mjs#loadFeed" } }] }))
   await writeFile(join(root, "sources/demo/loaders.mjs"), "export async function loadFeed(_, ctx) { const data = await ctx.fetch.get('https://example.com/feed').json(); return { items: [{ url: 'https://example.com/item', title: data.title }] }; }")
   const opmlPath = join(root, "reading.opml")
   await writeFile(opmlPath, "<opml><head><title>Imported reading</title></head><body><outline text=\"Example\" xmlUrl=\"https://example.com/rss\"/></body></opml>")

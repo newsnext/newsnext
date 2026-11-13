@@ -16,11 +16,11 @@ import {
 describe("portable manifest schemas", () => {
   it("keeps compiled validation consistent with schema diagnostics for callbacks and invalid values", () => {
     const loader = { type: "custom", load: async () => ({ items: [] }) }
-    const source = { title: "Example", color: "slate", feeds: { feed: { loader } } }
+    const source = { title: "Example", color: "slate", feeds: [{ id: "feed", loader }] }
     const cases: [object, unknown][] = [
-      [sourceManifestSchema, { ...source, feeds: { feed: { loader: { type: "custom", load: "./loaders.js#load" } } } }],
+      [sourceManifestSchema, { ...source, feeds: [{ id: "feed", loader: { type: "custom", load: "./loaders.js#load" } }] }],
       [sourceManifestSchema, { ...source, color: "unknown" }],
-      [sourceManifestSchema, { ...source, feeds: { feed: { loader: { ...loader, load: "invalid" } } } }],
+      [sourceManifestSchema, { ...source, feeds: [{ id: "feed", loader: { ...loader, load: "invalid" } }] }],
       [sourceManifestSchema, source],
       [resolvedFeedLoaderSchema, loader],
       [resolvedFeedLoaderSchema, { ...loader, load: "invalid" }],
@@ -65,12 +65,12 @@ describe("portable manifest schemas", () => {
     expect(firstJsonSchemaIssue(sourceManifestSchema, {
       title: "Feed",
       color: "slate",
-      feeds: { latest: { loader: { type: "rss", url: "https://example.com/feed" } } },
+      feeds: [{ id: "latest", loader: { type: "rss", url: "https://example.com/feed" } }],
     })).toBeUndefined()
     expect(firstJsonSchemaIssue(sourceManifestSchema, {
       title: "Feed",
       color: "slate",
-      feeds: { latest: {} },
+      feeds: [{ id: "latest" }],
     })).toBeDefined()
 
     expect(firstJsonSchemaIssue(paramsSchema, {
@@ -82,7 +82,7 @@ describe("portable manifest schemas", () => {
   })
 
   it("accepts complete info entries and rejects detached annotation declarations", () => {
-    const source = (extra: object) => ({ title: "Feed", color: "slate", feeds: { feed: { loader: { type: "rss", url: "https://example.com/feed" }, ...extra } } })
+    const source = (extra: object) => ({ title: "Feed", color: "slate", feeds: [{ id: "feed", loader: { type: "rss", url: "https://example.com/feed" }, ...extra }] })
     expect(firstJsonSchemaIssue(sourceManifestSchema, source({ metadata: { title: [{ id: "test:playlist:1", name: "Playlist", icon: "/cover" }], id: "test:playlist:1", icon: "/cover", info: { artists: [{ name: "Alice" }], available: false } } }))).toBeUndefined()
     expect(firstJsonSchemaIssue(sourceManifestSchema, source({ metadata: { title: "Hottest" } }))).toBeUndefined()
     for (const extra of [
@@ -99,7 +99,7 @@ describe("portable manifest schemas", () => {
     const source = (fields: object) => ({
       title: "Feed",
       color: "slate",
-      feeds: { latest: { loader: { type: "json", url: "https://example.com", fields } } },
+      feeds: [{ id: "latest", loader: { type: "json", url: "https://example.com", fields } }],
     })
     expect(firstJsonSchemaIssue(sourceManifestSchema, source({
       title: { select: "title", transform: ["strip_html", { op: "truncate", length: 80 }] },
@@ -128,7 +128,7 @@ describe("portable manifest schemas", () => {
     expect(firstJsonSchemaIssue(sourceManifestSchema, {
       title: "Feed",
       color: "blue",
-      feeds: { feed: { loader } },
+      feeds: [{ id: "feed", loader }],
     })).toBeDefined()
   })
 
@@ -136,7 +136,7 @@ describe("portable manifest schemas", () => {
     const source = (extra: object) => ({
       title: "Feed",
       color: "blue",
-      feeds: { feed: { loader: { type: "rss", url: "https://example.com" }, ...extra } },
+      feeds: [{ id: "feed", loader: { type: "rss", url: "https://example.com" }, ...extra }],
     })
     const secret = { type: "cookie", key: "session", origin: "https://example.com", itemKey: "session" }
     const rule = { action: { type: "modifyHeaders", requestHeaders: [{ header: "Referer", operation: "set", value: "https://example.com" }] }, condition: { requestDomains: ["example.com"] } }

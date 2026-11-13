@@ -18,11 +18,7 @@ function source(patch: Record<string, string>, inherited = false): SourceManifes
     title: "Example",
     color: "blue",
     defaults: inherited ? { params } : undefined,
-    feeds: { latest: {
-      params: inherited ? undefined : params,
-      loader: { type: "rss", url: "https://example.com/feed" },
-      radar: [{ id: "latest", match: { hosts: ["example.com"] }, patch: { params: patch } }],
-    } },
+    feeds: [{ id: "latest", params: inherited ? undefined : params, loader: { type: "rss", url: "https://example.com/feed" }, radar: [{ id: "latest", match: { hosts: ["example.com"] }, patch: { params: patch } }] }],
   }
 }
 
@@ -32,7 +28,7 @@ describe("radar parameter validation", () => {
       expect(() => resolveSource("example", source({ srot: value }))).toThrow("example:latest.radar.0.patch.params.srot references an undeclared Feed parameter")
     }
     const manifest = source({ sort: "hot" })
-    delete manifest.feeds.latest!.params
+    delete manifest.feeds[0]!.params
     expect(() => resolveSource("example", manifest)).toThrow("undeclared Feed parameter")
   })
 
@@ -49,7 +45,7 @@ describe("radar parameter validation", () => {
     expect(() => resolveSource("example", source({ sort: "hots" }, true))).toThrow("patch.params.sort")
     expect(() => resolveSource("example", source({ sort: "{{ scope.path.sort }}" }))).not.toThrow()
     const manifest = source({})
-    const feed = manifest.feeds.latest!
+    const feed = manifest.feeds[0]!
     feed.radar![0]!.patch!.params = { sort: { type: "query", key: "sort" } }
     expect(() => resolveSource("example", manifest)).not.toThrow()
   })

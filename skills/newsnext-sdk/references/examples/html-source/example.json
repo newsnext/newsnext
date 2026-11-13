@@ -2,8 +2,9 @@
   "title": "Example HTML",
   "category": "forum",
   "color": "orange",
-  "feeds": {
-    "frontpage": {
+  "feeds": [
+    {
+      "id": "frontpage",
       "baseUrl": "https://news.ycombinator.com/",
       "metadata": { "type": "ranking", "title": "Front Page" },
       "loader": {
@@ -14,5 +15,5 @@
       },
       "capabilities": { "network": ["news.ycombinator.com"] }
     }
-  }
+  ]
 }

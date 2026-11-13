@@ -44,9 +44,14 @@ export function resolveSourceManifest(sourceId: string, value: unknown, runtime:
     icon: manifest.icon,
     color: manifest.color,
   }
-  const feeds = Object.fromEntries(Object.entries(manifest.feeds).filter(([key]) => feedKey === undefined || key === feedKey).map(([key, feed]) => {
+  const ids = new Set<string>()
+  for (const feed of manifest.feeds) {
+    parseQualifiedFeedId(`${sourceId}:${feed.id}`)
+    if (ids.has(feed.id)) throw new TypeError(`Duplicate Feed ID '${sourceId}:${feed.id}'`)
+    ids.add(feed.id)
+  }
+  const feeds = Object.fromEntries(manifest.feeds.filter(feed => feedKey === undefined || feed.id === feedKey).map(({ id: key, ...feed }) => {
     const id = `${sourceId}:${key}`
-    parseQualifiedFeedId(id)
     const config = bind(assignFeedDefaults(feed, manifest.defaults ?? {}))
     const loaderIssue = firstJsonSchemaIssue(resolvedFeedLoaderSchema, config.loader)
     if (loaderIssue) throw new TypeError(`Invalid Feed '${id}'.loader${loaderIssue.instancePath.replaceAll("/", ".")}: ${loaderIssue.message}`)

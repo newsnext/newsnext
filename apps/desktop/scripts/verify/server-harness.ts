@@ -100,37 +100,48 @@ export function verificationHost(resources: string, root: string) {
   }
 }
 
-export async function verifySourceShutdown(resources: string, root: string): Promise<void> {
+export async function verifyFeedShutdown(resources: string, root: string): Promise<void> {
   const started = join(root, "sources/starting")
   const resume = join(root, "sources/resume")
-  await mkdir(join(root, "sources"), { recursive: true })
-  await writeFile(join(root, "sources/slow.mjs"), `
+  const source = join(root, "sources/slow")
+  await mkdir(source, { recursive: true })
+  await writeFile(join(source, "source.json"), JSON.stringify({
+    title: "Slow",
+    color: "slate",
+    feeds: [{ id: "feed", transport: "native", loader: { type: "custom", load: "./loaders.mjs#loadFeed" } }],
+  }))
+  await writeFile(join(source, "loaders.mjs"), `
     import { writeFile, access } from "node:fs/promises";
-    await writeFile(${JSON.stringify(started)}, "starting");
-    while (!await access(${JSON.stringify(resume)}).then(()=>true,()=>false)) await new Promise(resolve=>setTimeout(resolve,10));
-    export default { title: "Slow", color: "slate", feeds: { feed: { loader: { type: "rss", url: "https://example.com/feed" } } } };
+    export async function loadFeed(_, {signal}) {
+      await writeFile(${JSON.stringify(started)}, "starting");
+      while (!await access(${JSON.stringify(resume)}).then(()=>true,()=>false)) {
+        signal.throwIfAborted();
+        await new Promise(resolve=>setTimeout(resolve,10));
+      }
+      return {items: [{title: "Post", url: "https://example.com/post"}]};
+    }
   `)
   const host = verificationHost(resources, root)
   let replacement: ReturnType<typeof verificationHost> | undefined
   try {
     const connection = await host.ready()
-    const requested = rpcCall(connection.endpoint, "actions.execute", { name: "feed.get", input: { feedId: "slow:feed" } }, 20000).then(() => true, () => false)
+    const requested = rpcCall(connection.endpoint, "actions.execute", { name: "feed.load", input: { feedId: "slow:feed" } }, 20000).then(() => true, () => false)
     const deadline = Date.now() + 15000
     while (!await Bun.file(started).exists()) {
-      assert.ok(Date.now() < deadline && host.child.exitCode === null, "The Source must begin initialization")
+      assert.ok(Date.now() < deadline && host.child.exitCode === null, "The Feed loader must begin execution")
       await Bun.sleep(20)
     }
     replacement = verificationHost(resources, root)
     const ready = replacement.ready()
-    assert.equal(await Promise.race([ready.then(() => true), Bun.sleep(150).then(() => false)]), false, "Source initialization must retain daemon ownership")
+    assert.equal(await Promise.race([ready.then(() => true), Bun.sleep(150).then(() => false)]), false, "Feed execution must retain daemon ownership")
     await host.call("quit")
-    assert.equal(await requested, false, "Interrupted Source initialization must not return a descriptor")
-    assert.ok(await ready, "Ownership must become available after Source shutdown drains")
+    assert.equal(await requested, false, "Interrupted Feed execution must not return a result")
+    assert.ok(await ready, "Ownership must become available after Feed shutdown drains")
   } finally {
     await writeFile(resume, "resume")
     await replacement?.close(true)
     await host.close(true)
   }
   assert.equal(host.child.exitCode, 0)
-  console.log("Shutdown cancels on-demand Source initialization before releasing ownership")
+  console.log("Shutdown cancels on-demand Feed execution before releasing ownership")
 }

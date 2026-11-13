@@ -78,12 +78,12 @@ func TestSourceFetchTransports(t *testing.T) {
   return {items:[{url:"https://example.test/item",title:error.name}]};
  }
 }`, web.URL)
-	feeds := Object{}
+	feeds := []any{}
 	for _, transport := range []string{"browser", "native"} {
 		for _, operation := range []string{"allowed", "blocked", "abort"} {
 			name := transport + "_" + operation
 			code += fmt.Sprintf("\nexport const %s=(_,ctx)=>loadFeed(%q,%q,ctx);", name, transport, operation)
-			feeds[transport+"-"+operation] = Object{"loader": Object{"load": "./loaders.mjs#" + name}}
+			feeds = append(feeds, Object{"id": transport + "-" + operation, "loader": Object{"load": "./loaders.mjs#" + name}})
 		}
 	}
 	if err := os.WriteFile(filepath.Join(directory, "loaders.mjs"), []byte(code), 0600); err != nil {

@@ -12,13 +12,7 @@ const source: SourceManifest = {
     vars: { endpoint: { origin: "https://example.com", version: "v1" } },
     loader: { type: "rss", url: "/default.xml" },
   },
-  feeds: {
-    feed: {
-      vars: { endpoint: { version: "v2" } },
-      loader: { url: "{{ source.vars.endpoint.origin }}/feed.xml" },
-      params: { limit: { type: "number", title: "Limit", default: 10 } },
-    },
-  },
+  feeds: [{ id: "feed", vars: { endpoint: { version: "v2" } }, loader: { url: "{{ source.vars.endpoint.origin }}/feed.xml" }, params: { limit: { type: "number", title: "Limit", default: 10 } } }],
 }
 
 describe("source manifest resolution", () => {
@@ -32,7 +26,7 @@ describe("source manifest resolution", () => {
   })
 
   it("inherits and overrides the loader HTTP transport", () => {
-    const definition = { ...source, defaults: { ...source.defaults, transport: "native" as const }, feeds: { feed: {}, browser: { transport: "browser" as const } } }
+    const definition = { ...source, defaults: { ...source.defaults, transport: "native" as const }, feeds: [{ id: "feed" }, { id: "browser", transport: "browser" as const }] }
     const resolved = resolveSource("example", definition)
     expect(toFeedDescriptor("example:feed", resolved.feeds.feed!).transport).toBe("native")
     expect(resolved.feeds.browser?.transport).toBe("browser")
@@ -45,7 +39,7 @@ describe("source manifest resolution", () => {
       calls++
       return { items: [] }
     }
-    const custom = { ...source, defaults: { loader: { type: "custom" as const, load } }, feeds: { feed: {} } }
+    const custom = { ...source, defaults: { loader: { type: "custom" as const, load } }, feeds: [{ id: "feed" }] }
     expect(resolveSource("example", custom).feeds.feed?.loader).toBeTypeOf("function")
     expect(calls).toBe(0)
     expect(() => resolveSource("example", {
@@ -61,7 +55,7 @@ describe("source manifest resolution", () => {
       { capabilities: { network: "example.com" } },
       { loader: { sortByTimestamp: "yes" } },
     ]) {
-      const invalid = { ...source, feeds: { feed: { ...source.feeds.feed, ...patch } } }
+      const invalid = { ...source, feeds: [{ ...source.feeds[0], ...patch }] }
       for (const input of [invalid, JSON.parse(JSON.stringify(invalid))]) {
         expect(() => resolveSource("example", input)).toThrow()
       }
@@ -81,7 +75,7 @@ describe("loader defaults and complete validation", () => {
     title: "Example",
     color: "blue",
     defaults: { baseUrl: "https://example.com", ...defaults },
-    feeds: { feed },
+    feeds: [{ id: "feed", ...feed }],
   })
 
   it("inherits same-kind fields and replaces arrays without mutating definitions", async () => {
@@ -138,7 +132,7 @@ describe("loader defaults and complete validation", () => {
       title: "Example",
       color: "blue",
       defaults: { loader: { url: "https://example.com/api", fields: { title: "title" } } },
-      feeds: { feed: { loader: { type: "json", fields: { url: "url" } } } },
+      feeds: [{ id: "feed", loader: { type: "json", fields: { url: "url" } } }],
     }
     expect(() => resolveSource("example", config)).not.toThrow()
   })

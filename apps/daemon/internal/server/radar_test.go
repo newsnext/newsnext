@@ -43,7 +43,7 @@ func TestRadarPlanInvalidation(t *testing.T) {
 	path := filepath.Join(config.Sources, "example.json")
 	write := func(radar string) {
 		t.Helper()
-		body := `{"title":"Example","color":"blue","feeds":{"feed":{"metadata":{"url":"https://example.test/"},"loader":{"type":"rss","url":"https://example.test/feed"}` + radar + `}}}`
+		body := `{"title":"Example","color":"blue","feeds":[{"id":"feed","metadata":{"url":"https://example.test/"},"loader":{"type":"rss","url":"https://example.test/feed"}` + radar + `}]}`
 		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
 			t.Fatal(err)
 		}

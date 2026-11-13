@@ -29,12 +29,12 @@ const feed: FeedConfig<typeof params> = { params, metadata: { title: "{{ scope.p
 const metadata: FeedMetadata = { title: ["Playlist"], id: "test:playlist:1", icon: "/cover" }
 const song: NewsItem = { title: ["Song"], url: "/song", info: { artists: [{ id: "test:artist:1", name: "Alice" }, { name: "Bob" }], album: { name: "Album", icon: "/cover" }, price: { value: 0, text: "$0" }, available: false } }
 const jsonFeed: FeedConfig = { metadata, loader: { type: "json", url: "https://example.com/playlist", items: "tracks", fields: { title: "name", url: "url", info: { artists: { items: "artists", fields: { name: "name", url: "url" } } } } } }
-const source: SourceManifest = { title: "Test", color: "slate", feeds: { feed: { params, loader: { type: "custom", load: "./loaders.js#loadFeed" } } } }
+const source: SourceManifest = { title: "Test", color: "slate", feeds: [{ id: "feed", params, loader: { type: "custom", load: "./loaders.js#loadFeed" } }] }
 const inheritedSource: SourceManifest = {
   title: "Inherited",
   color: "blue",
   defaults: { loader: { type: "json", url: "https://example.com", fields: { title: "title" } } },
-  feeds: { latest: { loader: { fields: { url: "url" } } } },
+  feeds: [{ id: "latest", loader: { fields: { url: "url" } } }],
 }
 // @ts-expect-error Custom requests and fetch options are mutually exclusive.
 const conflictingRequest: FeedConfig = { loader: { type: "json", url: "https://example.com", fields: { title: "title", url: "url" }, request: async () => new Response(), fetchOptions: {} } }

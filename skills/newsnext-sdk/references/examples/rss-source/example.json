@@ -2,8 +2,9 @@
   "title": "Example",
   "category": "news",
   "color": "orange",
-  "feeds": {
-    "feed": {
+  "feeds": [
+    {
+      "id": "feed",
       "params": {
         "url": {
           "type": "url",
@@ -21,5 +22,5 @@
         ]
       }
     }
-  }
+  ]
 }
