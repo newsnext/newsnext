@@ -48,7 +48,7 @@ it("installs its complete skill for agent loading after relocation", async ({ on
   expect(installed.stdout).toContain(`Installed newsnext-sdk to ${join(await realpath(skills), "newsnext-sdk")}`)
   expect((await lstat(join(skills, "newsnext-sdk"))).isSymbolicLink()).toBe(true)
   expect(await realpath(join(skills, "newsnext-sdk"))).toBe(await realpath(join(dirname(binary), "skills/newsnext-sdk")))
-  for (const reference of ["SKILL.md", "references/sdk.md", "references/history.md", "references/plugins.md", "references/schemas/source/feed.json", "references/examples/custom-html-widget/index.html"]) {
+  for (const reference of ["SKILL.md", "references/sdk.md", "references/history.md", "references/plugins.md", "references/schemas/feed.json", "references/examples/custom-html-widget/index.html"]) {
     expect(await readFile(join(skills, "newsnext-sdk", reference), "utf8")).toBe(await readFile(new URL(`../../../skills/newsnext-sdk/${reference}`, import.meta.url), "utf8"))
   }
   const repeated = await run("install-skill", skills)

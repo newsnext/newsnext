@@ -4,9 +4,8 @@ import { portableJsonSchemas } from "../src/schemas/definitions"
 /** Keep SDK schemas self-contained; generated authoring files use relative references. */
 export function createPortableSchemaFiles(): Map<string, object> {
   const files = new Map<string, object>(Object.entries(portableJsonSchemas).map(([name, schema]) => [`${name}.json`, schema]))
-  const { $defs, ...source } = portableJsonSchemas.source as typeof portableJsonSchemas.source & { $defs: Record<string, object> }
+  const { $defs, ...feed } = portableJsonSchemas.feed as typeof portableJsonSchemas.feed & { $defs: Record<string, object> }
   const modules: Record<string, string[]> = {
-    "source/feed.json": ["feedConfig"],
     "source/fields.json": ["jsonField", "htmlField", "jsonFields", "htmlFields"],
     "source/transforms.json": ["fieldTransforms"],
     "source/loaders.json": ["jsonLoader", "htmlLoader", "rssLoader", "customLoader"],
@@ -33,11 +32,11 @@ export function createPortableSchemaFiles(): Map<string, object> {
     }))
   }
 
-  files.set("source.json", rewrite(source, "source.json") as object)
+  files.set("feed.json", rewrite(feed, "feed.json") as object)
   for (const [file, names] of Object.entries(modules)) {
     files.set(file, rewrite({
-      $schema: source.$schema,
-      $comment: source.$comment,
+      $schema: feed.$schema,
+      $comment: feed.$comment,
       $defs: Object.fromEntries(names.map(name => [name, $defs[name]])),
     }, file) as object)
   }

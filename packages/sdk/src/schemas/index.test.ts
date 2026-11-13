@@ -3,28 +3,27 @@ import { readFile } from "node:fs/promises"
 import Value from "typebox/value"
 import { describe, expect, it } from "vitest"
 import {
-
   actionManifestSchema,
+  feedConfigSchema,
   firstJsonSchemaIssue,
   paramsSchema,
   pluginManifestSchema,
-  resolvedFeedLoaderSchema,
   sourceManifestSchema,
   widgetManifestSchema,
 } from "./index"
 
 describe("portable manifest schemas", () => {
   it("keeps compiled validation consistent with schema diagnostics for callbacks and invalid values", () => {
-    const loader = { type: "custom", load: async () => ({ items: [] }) }
+    const loader = { type: "custom", load: "./loaders.js#load" }
     const source = { title: "Example", color: "slate", feeds: [{ id: "feed", loader }] }
     const cases: [object, unknown][] = [
       [sourceManifestSchema, { ...source, feeds: [{ id: "feed", loader: { type: "custom", load: "./loaders.js#load" } }] }],
       [sourceManifestSchema, { ...source, color: "unknown" }],
       [sourceManifestSchema, { ...source, feeds: [{ id: "feed", loader: { ...loader, load: "invalid" } }] }],
       [sourceManifestSchema, source],
-      [resolvedFeedLoaderSchema, loader],
-      [resolvedFeedLoaderSchema, { ...loader, load: "invalid" }],
-      [resolvedFeedLoaderSchema, { type: "rss", url: "https://example.test", fields: {} }],
+      [feedConfigSchema, { loader }],
+      [feedConfigSchema, { loader: { ...loader, load: "invalid" } }],
+      [feedConfigSchema, { loader: { type: "rss", url: "https://example.test", fields: {} } }],
       [paramsSchema, { limit: { type: "number", title: "Limit", default: Number.NaN } }],
       [pluginManifestSchema, { name: "   " }],
       [{ type: "string", minLength: 2 }, "ok"],
@@ -82,9 +81,9 @@ describe("portable manifest schemas", () => {
   })
 
   it("accepts complete info entries and rejects detached annotation declarations", () => {
-    const source = (extra: object) => ({ title: "Feed", color: "slate", feeds: [{ id: "feed", loader: { type: "rss", url: "https://example.com/feed" }, ...extra }] })
-    expect(firstJsonSchemaIssue(sourceManifestSchema, source({ metadata: { title: [{ id: "test:playlist:1", name: "Playlist", icon: "/cover" }], id: "test:playlist:1", icon: "/cover", info: { artists: [{ name: "Alice" }], available: false } } }))).toBeUndefined()
-    expect(firstJsonSchemaIssue(sourceManifestSchema, source({ metadata: { title: "Hottest" } }))).toBeUndefined()
+    const feed = (extra: object) => ({ loader: { type: "rss", url: "https://example.com/feed" }, ...extra })
+    expect(firstJsonSchemaIssue(feedConfigSchema, feed({ metadata: { title: [{ id: "test:playlist:1", name: "Playlist", icon: "/cover" }], id: "test:playlist:1", icon: "/cover", info: { artists: [{ name: "Alice" }], available: false } } }))).toBeUndefined()
+    expect(firstJsonSchemaIssue(feedConfigSchema, feed({ metadata: { title: "Hottest" } }))).toBeUndefined()
     for (const extra of [
       { metadata: { name: "Legacy name" } },
       { metadata: { label: "Legacy label" } },
@@ -92,16 +91,14 @@ describe("portable manifest schemas", () => {
       { metadata: { info: { author: { value: "Alice", icon: "/avatar" } } } },
       { loader: { type: "rss", url: "https://example.com/feed", annotation: "Duplicate" } },
       { loader: { type: "json", url: "https://example.com/feed", fields: { info: { author: { icon: "avatar" } } } } },
-    ]) expect(firstJsonSchemaIssue(sourceManifestSchema, source(extra))).toBeDefined()
+    ]) expect(firstJsonSchemaIssue(feedConfigSchema, feed(extra))).toBeDefined()
   })
 
   it("validates transforms in scalar and grouped fields", () => {
-    const source = (fields: object) => ({
-      title: "Feed",
-      color: "slate",
-      feeds: [{ id: "latest", loader: { type: "json", url: "https://example.com", fields } }],
+    const feed = (fields: object) => ({
+      loader: { type: "json", url: "https://example.com", fields },
     })
-    expect(firstJsonSchemaIssue(sourceManifestSchema, source({
+    expect(firstJsonSchemaIssue(feedConfigSchema, feed({
       title: { select: "title", transform: ["strip_html", { op: "truncate", length: 80 }] },
       url: "url",
       stats: { views: { select: "views", transform: "parse_compact_number" } },
@@ -110,7 +107,7 @@ describe("portable manifest schemas", () => {
       { title: { transform: "unknown" } },
       { stats: { views: { transform: { op: "truncate", length: -1 } } } },
     ]) {
-      expect(firstJsonSchemaIssue(sourceManifestSchema, source(fields))).toBeDefined()
+      expect(firstJsonSchemaIssue(feedConfigSchema, feed(fields))).toBeDefined()
     }
   })
 
@@ -125,18 +122,17 @@ describe("portable manifest schemas", () => {
     { type: "rss", url: "https://example.com", fields: { title: "h1" } },
     { type: "rss", url: "https://example.com", decoding: "gb2312" },
   ])("rejects incomplete loaders and fields from other loader kinds: %j", (loader) => {
-    expect(firstJsonSchemaIssue(resolvedFeedLoaderSchema, loader)).toBeDefined()
+    expect(firstJsonSchemaIssue(feedConfigSchema, { loader })).toBeDefined()
   })
 
   it("validates secrets and request rule structures", () => {
-    const source = (extra: object) => ({
-      title: "Feed",
-      color: "blue",
-      feeds: [{ id: "feed", loader: { type: "rss", url: "https://example.com" }, ...extra }],
+    const feed = (extra: object) => ({
+      loader: { type: "rss", url: "https://example.com" },
+      ...extra,
     })
     const secret = { type: "cookie", key: "session", origin: "https://example.com", itemKey: "session" }
     const rule = { action: { type: "modifyHeaders", requestHeaders: [{ header: "Referer", operation: "set", value: "https://example.com" }] }, condition: { requestDomains: ["example.com"] } }
-    expect(firstJsonSchemaIssue(sourceManifestSchema, source({ secrets: [secret], requestRules: [rule] }))).toBeUndefined()
+    expect(firstJsonSchemaIssue(feedConfigSchema, feed({ secrets: [secret], requestRules: [rule] }))).toBeUndefined()
     for (const extra of [
       { secrets: [{ ...secret, typo: true }] },
       { secrets: [{ ...secret, type: "unknown" }] },
@@ -147,7 +143,7 @@ describe("portable manifest schemas", () => {
       { requestRules: [{ ...rule, condition: { ...rule.condition, resouceTypes: ["image"] } }] },
       { requestRules: [{ ...rule, action: { type: "modifyHeaders", requestHeaders: [{ header: "Referer", operation: "set" }] } }] },
       { requestRules: [{ ...rule, action: { type: "block", requestHeaders: rule.action.requestHeaders } }] },
-    ]) expect(firstJsonSchemaIssue(sourceManifestSchema, source(extra))).toBeDefined()
+    ]) expect(firstJsonSchemaIssue(feedConfigSchema, feed(extra))).toBeDefined()
   })
 
   it("keeps skill examples compatible with their published schemas", async () => {

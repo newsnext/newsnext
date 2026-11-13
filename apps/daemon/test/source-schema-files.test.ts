@@ -1,6 +1,6 @@
 import type { ValidateFunction } from "ajv"
 import { readFile } from "node:fs/promises"
-import { firstJsonSchemaIssue, sourceManifestSchema } from "@newsnext/sdk/schemas"
+import { feedConfigSchema, firstJsonSchemaIssue, sourceManifestSchema } from "@newsnext/sdk/schemas"
 import { Ajv2020 } from "ajv/dist/2020.js"
 import { beforeAll, describe, expect, it } from "vitest"
 
@@ -8,8 +8,9 @@ const schemas = new URL("../../../skills/newsnext-sdk/references/schemas/", impo
 const examples = new URL("../examples/", schemas)
 const readJson = async (url: URL) => JSON.parse(await readFile(url, "utf8"))
 
-describe("modular Source authoring schema", () => {
+describe("source envelope and complete Feed schemas", () => {
   let validate: ValidateFunction
+  let validateFeed: ValidateFunction
   const loaded = new Set<string>()
 
   beforeAll(async () => {
@@ -23,12 +24,13 @@ describe("modular Source authoring schema", () => {
     })
     const entry = new URL("source.json", schemas)
     validate = await ajv.compileAsync({ ...await readJson(entry), $id: entry.href })
+    const feedEntry = new URL("feed.json", schemas)
+    validateFeed = await ajv.compileAsync({ ...await readJson(feedEntry), $id: feedEntry.href })
   })
 
-  it("resolves all modules and the shared parameter schema locally", () => {
+  it("resolves Feed modules and the shared parameter schema locally", () => {
     expect([...loaded].sort()).toEqual([
       "params.json",
-      "source/feed.json",
       "source/fields.json",
       "source/loaders.json",
       "source/metadata.json",
@@ -39,11 +41,15 @@ describe("modular Source authoring schema", () => {
   })
 
   it.each(["rss", "json", "html"])("validates the published %s example", async (kind) => {
-    expect(validate(await readJson(new URL(`${kind}-source/example.json`, examples)))).toBe(true)
+    const source = await readJson(new URL(`${kind}-source/example.json`, examples))
+    expect(validate(source)).toBe(true)
+    for (const { id, ...feed } of source.feeds) expect(validateFeed(feed), id).toBe(true)
   })
 
   it("validates the custom callback example", async () => {
-    expect(validate(await readJson(new URL("custom-source/source.json", examples)))).toBe(true)
+    const source = await readJson(new URL("custom-source/source.json", examples))
+    expect(validate(source)).toBe(true)
+    for (const { id, ...feed } of source.feeds) expect(validateFeed(feed), id).toBe(true)
   })
 
   it("validates explicit snippets and rejects recursive fragments and implicit defaults", () => {
@@ -76,10 +82,10 @@ describe("modular Source authoring schema", () => {
     [true, { loader: { ...loader, request: "./request.js#requestItems" } }],
     [false, { loader: { type: "custom", load: "../outside.js#loadItems" } }],
     [false, { loader: { type: "custom", load: "./loaders.js" } }],
-    [true, { loader: { ...loader, request: "./request.js#requestItems", fetchOptions: {} } }],
+    [false, { loader: { ...loader, request: "./request.js#requestItems", fetchOptions: {} } }],
     [true, { ...feed, metadata: { title: [{ name: "Collection" }], info: { author: { name: "Alice" } } } }],
     [true, { ...feed, radar: [{ id: "page", match: { hosts: ["example.com"] }, patch: { metadata: { title: [{ name: { select: "h1", transform: "normalize_whitespace" } }] } } }] }],
-    [true, { loader: { ...loader, fields: { title: "title" } } }],
+    [false, { loader: { ...loader, fields: { title: "title" } } }],
     [false, { loader: { ...loader, fields: { ...loader.fields, title: { attr: "href" } } } }],
     [false, { loader: { ...loader, fields: { ...loader.fields, title: { transform: "unknown" } } } }],
     [false, { ...feed, metadata: { info: { author: { icon: "avatar" } } } }],
@@ -88,7 +94,9 @@ describe("modular Source authoring schema", () => {
     [false, { ...feed, requestRules: [{ action: { type: "block" }, condition: { requestDomains: ["example.com"], typo: true } }] }],
   ])("preserves validation across file references: %s %j", (valid, definition) => {
     const source = { title: "Example", color: "blue", feeds: [{ id: "feed", ...definition }] }
-    expect(validate(source)).toBe(valid)
-    expect(firstJsonSchemaIssue(sourceManifestSchema, source) === undefined).toBe(valid)
+    expect(validate(source)).toBe(true)
+    expect(firstJsonSchemaIssue(sourceManifestSchema, source)).toBeUndefined()
+    expect(validateFeed(definition)).toBe(valid)
+    expect(firstJsonSchemaIssue(feedConfigSchema, definition) === undefined).toBe(valid)
   })
 })

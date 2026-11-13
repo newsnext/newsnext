@@ -51,7 +51,10 @@ and array elements are not traversed. Remove an entire array by naming its field
 Deletion does not remove empty parent objects. Removing a required field causes
 validation to fail. `omit` applies only to that Feed and never mutates snippets.
 
-Parameter definitions must remain complete wherever declared. Do not broaden
+Source schema validates only identity, Feed IDs and authoring directives. Feed
+configuration fragments are opaque: loader, parameter, metadata and other field
+validation runs against the complete Feed after expansion and omission, using
+`feed.json`. Parameter definitions must be complete in that expanded Feed. Do not broaden
 network or cookie permissions to shorten configuration.
 
 ```json

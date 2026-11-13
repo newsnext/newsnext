@@ -1,7 +1,7 @@
 import type { SourceIdentity } from "@newsnext/sdk/models"
 import type { FeedConfig, SourceManifestFeedConfig } from "@newsnext/sdk/source"
 import type { SourceRuntime } from "@newsnext/source-engine/types"
-import { firstJsonSchemaIssue, resolvedFeedLoaderSchema } from "@newsnext/sdk/schemas"
+import { feedConfigSchema, firstJsonSchemaIssue } from "@newsnext/sdk/schemas"
 import { normalizeRequestRules } from "../feed/request-rules"
 import { resolveRuntimeFeed } from "../feed/resolver"
 import { parseSourceManifest } from "./definition"
@@ -13,24 +13,18 @@ export type SourceModuleImporter = (module: string) => Promise<Record<string, un
 export function resolveSourceManifest(sourceId: string, value: unknown, runtime: SourceRuntime, importModule?: SourceModuleImporter, feedKey?: string) {
   const manifest = parseSourceManifest(sourceId, value)
   function bind(config: SourceManifestFeedConfig) {
-    const loader = { ...config.loader }
-    const references = {
-      load: "load" in loader ? loader.load : undefined,
-      request: "request" in loader ? loader.request : undefined,
-    }
+    const loader: Record<string, unknown> = { ...config.loader }
     for (const kind of ["load", "request"] as const) {
-      const reference = references[kind]
+      const reference = loader[kind]
       if (typeof reference !== "string") continue
       const [module, exportName] = reference.split("#") as [string, string]
-      Object.assign(loader, {
-        [kind]: async (...args: unknown[]) => {
-          if (!importModule) throw new Error("Source callbacks cannot run during catalog resolution")
-          const exports = await importModule(module)
-          const callback = exports[exportName]
-          if (typeof callback !== "function") throw new TypeError(`Source module '${module}' must export function '${exportName}'`)
-          return callback(...args)
-        },
-      })
+      loader[kind] = async (...args: unknown[]) => {
+        if (!importModule) throw new Error("Source callbacks cannot run during catalog resolution")
+        const exports = await importModule(module)
+        const callback = exports[exportName]
+        if (typeof callback !== "function") throw new TypeError(`Source module '${module}' must export function '${exportName}'`)
+        return callback(...args)
+      }
     }
     return { ...config, loader } as FeedConfig
   }
@@ -42,9 +36,10 @@ export function resolveSourceManifest(sourceId: string, value: unknown, runtime:
   }
   const feeds = Object.fromEntries(manifest.feeds.filter(feed => feedKey === undefined || feed.id === feedKey).map(({ id: key, ...feed }) => {
     const id = `${sourceId}:${key}`
-    const config = bind(expandFeedConfig(feed, manifest.snippets ?? {}))
-    const loaderIssue = firstJsonSchemaIssue(resolvedFeedLoaderSchema, config.loader)
-    if (loaderIssue) throw new TypeError(`Invalid Feed '${id}'.loader${loaderIssue.instancePath.replaceAll("/", ".")}: ${loaderIssue.message}`)
+    const expanded = expandFeedConfig(feed, manifest.snippets ?? {})
+    const issue = firstJsonSchemaIssue(feedConfigSchema, expanded)
+    if (issue) throw new TypeError(`Invalid Feed '${id}'${issue.instancePath.replaceAll("/", ".")}: ${issue.message}`)
+    const config = bind(expanded)
     return [key, resolveRuntimeFeed(id, config, identity, runtime)]
   }))
   normalizeRequestRules(Object.values(feeds).flatMap(feed => feed.requestRules ?? []))

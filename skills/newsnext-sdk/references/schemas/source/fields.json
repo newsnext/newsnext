@@ -272,6 +272,10 @@
     },
     "jsonFields": {
       "type": "object",
+      "required": [
+        "title",
+        "url"
+      ],
       "properties": {
         "title": {
           "anyOf": [
@@ -433,6 +437,9 @@
         },
         "mark": {
           "type": "object",
+          "required": [
+            "src"
+          ],
           "properties": {
             "src": {
               "$ref": "#/$defs/jsonField"
@@ -469,6 +476,10 @@
     },
     "htmlFields": {
       "type": "object",
+      "required": [
+        "title",
+        "url"
+      ],
       "properties": {
         "title": {
           "anyOf": [
@@ -630,6 +641,9 @@
         },
         "mark": {
           "type": "object",
+          "required": [
+            "src"
+          ],
           "properties": {
             "src": {
               "$ref": "#/$defs/htmlField"

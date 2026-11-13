@@ -4,6 +4,11 @@
   "$defs": {
     "jsonLoader": {
       "type": "object",
+      "required": [
+        "url",
+        "type",
+        "fields"
+      ],
       "properties": {
         "url": {
           "type": "string",
@@ -73,10 +78,21 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "not": {
+        "required": [
+          "request",
+          "fetchOptions"
+        ]
+      }
     },
     "htmlLoader": {
       "type": "object",
+      "required": [
+        "url",
+        "type",
+        "fields"
+      ],
       "properties": {
         "url": {
           "type": "string",
@@ -133,10 +149,20 @@
           "pattern": "\\S"
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "not": {
+        "required": [
+          "request",
+          "fetchOptions"
+        ]
+      }
     },
     "rssLoader": {
       "type": "object",
+      "required": [
+        "url",
+        "type"
+      ],
       "properties": {
         "url": {
           "type": "string",
@@ -172,6 +198,10 @@
     },
     "customLoader": {
       "type": "object",
+      "required": [
+        "type",
+        "load"
+      ],
       "properties": {
         "type": {
           "type": "string",

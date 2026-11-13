@@ -437,7 +437,7 @@ describe("source templates", () => {
         badge: "source-icon",
       },
     } as unknown as FeedConfig)).toThrow(
-      "feeds.0.metadata.badge",
+      ".metadata.badge",
     )
 
     expect(() => resolveTestFeed({
@@ -447,7 +447,7 @@ describe("source templates", () => {
         color: "red",
       },
     } as unknown as FeedConfig)).toThrow(
-      "feeds.0.metadata.color",
+      ".metadata.color",
     )
   })
 
@@ -512,7 +512,7 @@ describe("source templates", () => {
         },
       },
     ] as unknown as FeedRadarRule[]))).toThrow(
-      "feeds.0.radar.0.patch.metadata.title",
+      ".radar.0.patch.metadata.title",
     )
 
     expect(() => resolveTestFeed(createFeedConfig([
@@ -591,7 +591,7 @@ describe("source templates", () => {
         type: "timeline",
       },
     } as unknown as FeedConfig)).toThrow(
-      "feeds.0.metadata.type",
+      ".metadata.type",
     )
 
     expect(() => resolveTestFeed(createFeedConfig([{
@@ -613,7 +613,7 @@ describe("source templates", () => {
         category: "social",
       },
     } as unknown as FeedConfig)).toThrow(
-      "feeds.0.metadata.category",
+      ".metadata.category",
     )
 
     expect(() => resolveTestFeed(createFeedConfig([
@@ -744,7 +744,7 @@ describe("source Source validation", () => {
     }
 
     expect(() => resolveSource("test", source)).toThrow(
-      "feeds.0.metadata.badge",
+      ".metadata.badge",
     )
   })
 
@@ -776,6 +776,6 @@ describe("source Source validation", () => {
           url: "https://example.com/feed.xml",
         },
       }],
-    })).toThrow("feeds.0.unknown")
+    })).toThrow(".unknown")
   })
 })

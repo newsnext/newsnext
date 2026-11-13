@@ -1,69 +1,23 @@
 import Type from "typebox"
 import { COLORS } from "../models/color.js"
 import { CATEGORY_IDS } from "../models/source.js"
-import { nonBlank, schemaRef, strictObject } from "./common"
-import { paramsDefinition } from "./params"
-import { feedRequestRuleDefinition } from "./request-rules"
-import { extractionDefs } from "./source-fields"
-import { feedLoader, loaderDefs } from "./source-loaders"
-import { feedMetadataInputDefinition } from "./source-metadata"
-import { radarMetadataFields, radarRule } from "./source-radar"
+import { nonBlank, strictObject } from "./common"
 
-const feedSecret = strictObject({
-  type: Type.Union([Type.Literal("cookie"), Type.Literal("localStorage")]),
-  key: nonBlank(),
-  origin: Type.String({ pattern: "^https?://[^/\\s?#]+/?$" }),
-  itemKey: nonBlank(),
-  cache: Type.Optional(Type.Boolean()),
-  required: Type.Optional(Type.Boolean()),
+// Fragments are opaque to Source validation; validate the expanded Feed separately.
+const snippet = Type.Object({}, {
+  additionalProperties: true,
+  not: { anyOf: ["id", "use", "omit"].map(key => ({ required: [key] })) },
 })
-const stringArray = () => Type.Array(Type.String())
-const feedConfig = strictObject({
-  transport: Type.Optional(Type.Union([Type.Literal("browser"), Type.Literal("native")])),
-  metadata: Type.Optional({ ...schemaRef("feedMetadata"), description: "Shared collection defaults. String leaves may interpolate scope.params and scope.paramLabels; page and response extraction belongs to Radar and the loader." }),
-  params: Type.Optional(schemaRef("params")),
-  loader: Type.Optional(feedLoader),
-  capabilities: Type.Optional(strictObject({
-    network: Type.Optional(stringArray()),
-    cookies: Type.Optional(stringArray()),
-  })),
-  radar: Type.Optional(Type.Array(schemaRef("radarRule"))),
-  requestRules: Type.Optional(Type.Array(schemaRef("requestRule"), { maxItems: 10 })),
-  secrets: Type.Optional(Type.Array(feedSecret)),
-  version: Type.Optional(Type.Integer({ minimum: 1 })),
-  baseUrl: Type.Optional(Type.String()),
-})
-const sourceIdentityDefinition = strictObject({
+export const sourceManifestDefinition = strictObject({
   title: nonBlank(),
   color: Type.Union(COLORS.map(color => Type.Literal(color))),
   category: Type.Optional(Type.Union(CATEGORY_IDS.map(category => Type.Literal(category)))),
   icon: Type.Optional(Type.String()),
-})
 
-const sourceManifestBase = strictObject({
-  ...sourceIdentityDefinition.properties,
-  snippets: Type.Optional(Type.Record(nonBlank(), schemaRef("feedConfig"))),
-  feeds: Type.Array(strictObject({
+  snippets: Type.Optional(Type.Record(nonBlank(), snippet)),
+  feeds: Type.Array(Type.Object({
     id: Type.String({ pattern: "^[^:\\s]+$", not: { enum: ["__proto__", "constructor", "prototype"] } }),
     use: Type.Optional(Type.Array(nonBlank())),
     omit: Type.Optional(Type.Array(Type.String({ pattern: "^[^.\\s\\[\\]]+(?:\\.[^.\\s\\[\\]]+)*$" }))),
-    ...feedConfig.properties,
-  }), { minItems: 1 }),
+  }, { additionalProperties: true }), { minItems: 1 }),
 })
-
-// Authoring permits partial fragments; complete loaders are validated after expansion.
-const sourceManifest = {
-  ...sourceManifestBase,
-  $defs: {
-    feedConfig,
-    ...extractionDefs,
-    ...loaderDefs,
-    params: paramsDefinition,
-    feedMetadata: feedMetadataInputDefinition,
-    radarRule,
-    radarMetadataFields,
-    requestRule: feedRequestRuleDefinition,
-  },
-}
-
-export const sourceManifestDefinition = Type.Unsafe(sourceManifest)

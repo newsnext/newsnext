@@ -1,7 +1,7 @@
 import type { TSchema } from "typebox"
 import Value from "typebox/value"
 import { compiledChecks } from "./compiled/index.gen"
-import { portableJsonSchemas, schemaDefinitions } from "./definitions"
+import { portableJsonSchemas } from "./definitions"
 
 export { portableJsonSchemas } from "./definitions"
 
@@ -10,10 +10,9 @@ export const {
   params: paramsSchema,
   plugin: pluginManifestSchema,
   source: sourceManifestSchema,
+  feed: feedConfigSchema,
   widget: widgetManifestSchema,
 } = portableJsonSchemas
-
-export const resolvedFeedLoaderSchema = schemaDefinitions["resolved-feed-loader"]
 
 /** Validate a schema without changing the input value. */
 export function firstJsonSchemaIssue(

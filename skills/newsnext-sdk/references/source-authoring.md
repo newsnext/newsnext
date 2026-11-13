@@ -160,12 +160,17 @@ Start from one matching example:
 - [HTML](examples/html-source/example.json): CSS selectors and ranking metadata
 - [Custom callback](examples/custom-source/source.json): static manifest and named module export
 
+Source schema checks the authoring envelope (identity, Feed IDs, `use`, `omit`
+and snippet objects), without validating Feed field contents. Expand fragments
+and apply omissions first, then validate each complete configuration with the
+Feed schema. Loader, params, metadata and capability checks belong to that stage.
+
 Read only the relevant generated schema; keep its directory intact for `$ref`:
 
 | Need | Schema |
 | --- | --- |
 | Source root and snippets | [Source](schemas/source.json) |
-| Feed options and capabilities | [Feed](schemas/source/feed.json) |
+| Feed options and capabilities | [Feed](schemas/feed.json) |
 | Loader and request options | [Loaders](schemas/source/loaders.json) |
 | Extraction | [Fields](schemas/source/fields.json) |
 | Collection identity and annotations | [Metadata](schemas/source/metadata.json) |

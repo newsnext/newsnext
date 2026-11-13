@@ -1,6 +1,7 @@
 import { createFetch } from "@newsnext/sdk/fetch"
 import { describe, expect, it, vi } from "vitest"
 import { runtime } from "../../test/runtime"
+import { parseSourceManifest } from "./definition"
 import { resolveSourceManifest } from "./manifest"
 
 const reference = "./loaders.ts#loadItems"
@@ -13,6 +14,34 @@ const custom = {
 const context = () => ({ fetch: createFetch(), secrets: {}, signal: new AbortController().signal })
 
 describe("source manifests", () => {
+  it("validates Feed fields only after expansion and omission", () => {
+    const source = {
+      title: "Example",
+      color: "blue",
+      snippets: {
+        _: { params: { limit: { type: "number", default: "invalid" } }, temporary: true },
+        unused: { loader: { type: "unknown" } },
+      },
+      feeds: [{
+        id: "latest",
+        params: { limit: { title: "Limit", default: 10 } },
+        loader: { type: "rss", url: "https://example.com/feed" },
+        omit: ["temporary"],
+      }],
+    }
+    expect(() => parseSourceManifest("example", source)).not.toThrow()
+    expect(resolveSourceManifest("example", source, runtime).feeds.latest).toBeDefined()
+    const invalid = { ...source, feeds: [{ ...source.feeds[0], params: { limit: { default: "invalid" } } }] }
+    expect(() => parseSourceManifest("example", invalid)).not.toThrow()
+    expect(() => resolveSourceManifest("example", invalid, runtime)).toThrow("Invalid Feed 'example:latest'.params")
+  })
+
+  it("defers unselected Feed content validation until that Feed is resolved", () => {
+    const source = { ...custom, feeds: [...custom.feeds, { id: "broken", loader: 42 }] }
+    expect(() => resolveSourceManifest("example", source, runtime, undefined, "latest")).not.toThrow()
+    expect(() => resolveSourceManifest("example", source, runtime, undefined, "broken")).toThrow("Invalid Feed 'example:broken'.loader")
+  })
+
   it("resolves all catalog metadata without importing author modules", () => {
     const importer = vi.fn()
     const source = resolveSourceManifest("example", custom, runtime, importer)
@@ -40,7 +69,7 @@ describe("source manifests", () => {
 
   it("rejects object authoring and IDs in snippets", () => {
     expect(() => resolveSourceManifest("example", { ...custom, feeds: { latest: {} } }, runtime)).toThrow("Source must define feeds")
-    expect(() => resolveSourceManifest("example", { ...custom, snippets: { common: { ...custom.snippets.common, id: "latest" } } }, runtime)).toThrow("snippets.common.id")
+    expect(() => resolveSourceManifest("example", { ...custom, snippets: { common: { ...custom.snippets.common, id: "latest" } } }, runtime)).toThrow("snippets.common")
   })
 
   it("loads only the selected callback and preserves its parameters and context", async () => {
@@ -87,11 +116,11 @@ describe("source manifests", () => {
   })
 
   it.each(["../outside.js", "/absolute.js", "./../outside.js", "https://example.com/code.js", "./code.json", "./loaders.js#extra"])("rejects invalid module reference %s", (module) => {
-    expect(() => resolveSourceManifest("example", { ...custom, snippets: { common: { loader: { type: "custom", load: `${module}#loadItems` } } } }, runtime)).toThrow("Invalid Source")
+    expect(() => resolveSourceManifest("example", { ...custom, snippets: { common: { loader: { type: "custom", load: `${module}#loadItems` } } } }, runtime)).toThrow("Invalid Feed")
   })
 
   it.each(["./loaders.js", "./loaders.js#", "./loaders.js#bad.name", { module: "./loaders.js", export: "loadItems" }])("rejects malformed or object callback references %j", (load) => {
-    expect(() => resolveSourceManifest("example", { ...custom, snippets: { common: { loader: { type: "custom", load } } } }, runtime)).toThrow("Invalid Source")
+    expect(() => resolveSourceManifest("example", { ...custom, snippets: { common: { loader: { type: "custom", load } } } }, runtime)).toThrow("Invalid Feed")
   })
 
   it("rejects executable callbacks in a manifest", () => {
@@ -115,7 +144,7 @@ describe("source manifests", () => {
   })
 
   it("requires a complete loader after expansion and never applies unused snippets", () => {
-    expect(() => resolveSourceManifest("example", { ...custom, feeds: [{ id: "latest" }] }, runtime)).toThrow("Invalid Feed 'example:latest'.loader")
+    expect(() => resolveSourceManifest("example", { ...custom, feeds: [{ id: "latest" }] }, runtime)).toThrow("Invalid Feed 'example:latest': must have required properties loader")
     const source = resolveSourceManifest("example", {
       ...custom,
       feeds: [{ id: "latest", loader: { type: "rss", url: "https://other.test/feed" } }],
