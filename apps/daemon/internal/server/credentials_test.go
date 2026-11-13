@@ -45,11 +45,11 @@ export const rejected = async(_,ctx)=>{
     ctx.secrets.token = 'temporary-rejected-token';
     return {items:[{title:'Business data',url:'https://example.test/post'}]};
    };`
-	definition := Object{"title": "Private", "color": "blue", "defaults": Object{"loader": Object{"type": "custom"}, "secrets": []any{
+	definition := Object{"title": "Private", "color": "blue", "snippets": Object{"common": Object{"loader": Object{"type": "custom"}, "secrets": []any{
 		Object{"type": "cookie", "key": "token", "origin": "https://example.test", "itemKey": "token"},
 		Object{"type": "cookie", "key": "removable", "origin": "https://example.test", "itemKey": "removable", "required": false},
 		Object{"type": "cookie", "key": "uncached", "origin": "https://example.test", "itemKey": "uncached", "cache": false, "required": false},
-	}}, "feeds": []any{Object{"id": "feed", "loader": Object{"load": "./loaders.mjs#feed"}}, Object{"id": "failure", "loader": Object{"load": "./loaders.mjs#failure"}}, Object{"id": "clear", "loader": Object{"load": "./loaders.mjs#clear"}}, Object{"id": "unchanged", "loader": Object{"load": "./loaders.mjs#unchanged"}}, Object{"id": "rejected", "loader": Object{"load": "./loaders.mjs#rejected"}}}}
+	}}}, "feeds": []any{Object{"use": []string{"common"}, "id": "feed", "loader": Object{"load": "./loaders.mjs#feed"}}, Object{"use": []string{"common"}, "id": "failure", "loader": Object{"load": "./loaders.mjs#failure"}}, Object{"use": []string{"common"}, "id": "clear", "loader": Object{"load": "./loaders.mjs#clear"}}, Object{"use": []string{"common"}, "id": "unchanged", "loader": Object{"load": "./loaders.mjs#unchanged"}}, Object{"use": []string{"common"}, "id": "rejected", "loader": Object{"load": "./loaders.mjs#rejected"}}}}
 	if err := writePrivate(filepath.Join(filepath.Dir(entry), "source.json"), definition); err != nil {
 		t.Fatal(err)
 	}

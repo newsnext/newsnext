@@ -38,8 +38,8 @@ const source: SourceManifest = { title: "Test", color: "slate", feeds: [{ id: "f
 const inheritedSource: SourceManifest = {
   title: "Inherited",
   color: "blue",
-  defaults: { loader: { type: "json", url: "https://example.com", fields: { title: "title" } } },
-  feeds: [{ id: "latest", loader: { fields: { url: "url" } } }],
+  snippets: { json: { loader: { type: "json", url: "https://example.com", fields: { title: "title" } } } },
+  feeds: [{ use: ["json"], omit: ["loader.fields.publishedAt"], id: "latest", loader: { fields: { url: "url" } } }],
 }
 // @ts-expect-error Custom requests and fetch options are mutually exclusive.
 const conflictingRequest: FeedConfig = { loader: { type: "json", url: "https://example.com", fields: { title: "title", url: "url" }, request: async () => new Response(), fetchOptions: {} } }
@@ -74,7 +74,11 @@ const loginUrl: string | undefined = error.loginUrl
 // @ts-expect-error Embedded clients do not accept subprocess configuration.
 createClientWithTransport(async function* () {}, { command: ["newsnext"] })
 const exportedModels = null as unknown as [BrowserConnection, WidgetCatalogEntry, NewsItem, FeedMetadata, FeedRequestRule]
-void [feed, generatedUuid, generatedHex, generatedId, htmlNodes, htmlText, htmlAttribute, inheritedSource, conflictingRequest, metadata, song, jsonFeed, source, client, hostClient, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceManifestSchema, parseHtml, digest, sha, lowercase, importOpml, loadCard, filteredActions, configDirectory, groupCount, fetchJson, postJson, sharedFetch, HTTPError]
+const inspection = client.actions.developer.inspectFeed({ feedId: "example:feed" })
+const suppliedInspection = client.actions.developer.inspectFeed({ sourceId: "example", source, feedId: "feed" })
+// @ts-expect-error A supplied Source requires its sourceId.
+client.actions.developer.inspectFeed({ source, feedId: "feed" })
+void [inspection, suppliedInspection, feed, generatedUuid, generatedHex, generatedId, htmlNodes, htmlText, htmlAttribute, inheritedSource, conflictingRequest, metadata, song, jsonFeed, source, client, hostClient, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceManifestSchema, parseHtml, digest, sha, lowercase, importOpml, loadCard, filteredActions, configDirectory, groupCount, fetchJson, postJson, sharedFetch, HTTPError]
 
 // @ts-expect-error SDK clients are always hosted by NewsNext.
 createClient({ command: ["newsnext"] })

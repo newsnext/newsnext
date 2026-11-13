@@ -83,13 +83,13 @@ func TestSourceFetchTransports(t *testing.T) {
 		for _, operation := range []string{"allowed", "blocked", "abort"} {
 			name := transport + "_" + operation
 			code += fmt.Sprintf("\nexport const %s=(_,ctx)=>loadFeed(%q,%q,ctx);", name, transport, operation)
-			feeds = append(feeds, Object{"id": transport + "-" + operation, "loader": Object{"load": "./loaders.mjs#" + name}})
+			feeds = append(feeds, Object{"use": []string{"common"}, "id": transport + "-" + operation, "loader": Object{"load": "./loaders.mjs#" + name}})
 		}
 	}
 	if err := os.WriteFile(filepath.Join(directory, "loaders.mjs"), []byte(code), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := writePrivate(filepath.Join(directory, "source.json"), Object{"title": "Network", "color": "blue", "defaults": Object{"capabilities": Object{"network": []string{"127.0.0.1"}}, "loader": Object{"type": "custom"}}, "feeds": feeds}); err != nil {
+	if err := writePrivate(filepath.Join(directory, "source.json"), Object{"title": "Network", "color": "blue", "snippets": Object{"common": Object{"capabilities": Object{"network": []string{"127.0.0.1"}}, "loader": Object{"type": "custom"}}}, "feeds": feeds}); err != nil {
 		t.Fatal(err)
 	}
 	app, err := Start(Options{Root: root, Resources: resources, Create: true})

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises"
 import { resolveFeedMetadata } from "@newsnext/source-engine/feed/metadata"
-import { assignFeedDefaults } from "@newsnext/source-engine/feed/resolver"
 import { parseFeedParams } from "@newsnext/source-engine/params"
+import { expandFeedConfig } from "@newsnext/source-engine/source"
 import { compileFeedRequest } from "@newsnext/source-engine/templates/request"
 
 type Input = Record<string, any>
@@ -16,11 +16,11 @@ for (const fixture of fixtures) {
     const inputKey = stable([{ feedId: card.feedId, params: card.patch?.params ?? {}, ...(card.initialMetadata === undefined ? {} : { initialMetadata: card.initialMetadata }) }])
     if ((fixture.expected as Input).inputKey !== inputKey) throw new Error(`Card input identity differs from JavaScript: ${fixture.name}`)
   }
-  if (!["params", "metadata", "defaults", "request"].includes(operation)) continue
+  if (!["params", "metadata", "snippets", "request"].includes(operation)) continue
   let result: unknown
   let failure: unknown
   try {
-    if (operation === "defaults") result = assignFeedDefaults(input.feed, input.defaults)
+    if (operation === "snippets") result = expandFeedConfig(input.feed, input.snippets)
     else if (operation === "request") result = compileFeedRequest(input.config, "example:feed.loader").renderRequestUrl(input.scope, input.baseUrl)
     else if (operation === "params") result = parseFeedParams(input.feed.params, input.params)
     else result = resolveFeedMetadata(input.feed, input.params)

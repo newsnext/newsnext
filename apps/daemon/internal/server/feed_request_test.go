@@ -22,13 +22,13 @@ func TestNativeDeclarativeRequests(t *testing.T) {
 	for _, customRequest := range []bool{false, true} {
 		t.Run(fmt.Sprintf("customRequest=%t", customRequest), func(t *testing.T) {
 			directory := t.TempDir()
-			definition := Object{"title": "Example", "color": "blue", "defaults": Object{
+			definition := Object{"title": "Example", "color": "blue", "snippets": Object{"common": Object{
 				"baseUrl": "https://example.com/news/",
 				"params":  Object{"id": Object{"type": "text", "title": "ID", "default": "default"}},
 				"loader": Object{"type": "json", "url": "/api?keep=%20~&old=1&old=2", "items": "rows", "fields": Object{
 					"title": "title", "url": "url", "stats": Object{"views": "views"}, "content": Object{"html": "body"},
 				}, "fetchOptions": Object{"method": "POST", "headers": Object{"x-id": "{{ scope.params.id | url_query }}"}, "json": Object{"enabled": "{{ false }}", "count": "{{ 0 }}"}}},
-			}, "feeds": []any{Object{"id": "feed", "loader": Object{
+			}}, "feeds": []any{Object{"use": []string{"common"}, "id": "feed", "loader": Object{
 				"query":  Object{"old": "{{ scope.params.id }}", "2": "two", "zebra": "last"},
 				"fields": Object{"title": Object{"select": "title", "transform": "lowercase"}},
 			}}}}
@@ -39,8 +39,8 @@ func TestNativeDeclarativeRequests(t *testing.T) {
 				if err := os.WriteFile(entry, []byte(code), 0600); err != nil {
 					t.Fatal(err)
 				}
-				loader := object(object(definition["defaults"])["loader"])
-				delete(loader, "fetchOptions")
+				loader := object(object(object(definition["snippets"])["common"])["loader"])
+				object(array(definition["feeds"])[0])["omit"] = []string{"loader.fetchOptions"}
 				loader["request"] = "./source.mjs#requestFeed"
 				input["modules"] = Object{"./source.mjs": entry}
 			}

@@ -5,7 +5,7 @@ import { nonBlank, schemaRef, strictObject } from "./common"
 import { paramsDefinition } from "./params"
 import { feedRequestRuleDefinition } from "./request-rules"
 import { extractionDefs } from "./source-fields"
-import { completePortableLoader, feedLoader, loaderDefs } from "./source-loaders"
+import { feedLoader, loaderDefs } from "./source-loaders"
 import { feedMetadataInputDefinition } from "./source-metadata"
 import { radarMetadataFields, radarRule } from "./source-radar"
 
@@ -42,60 +42,27 @@ const sourceIdentityDefinition = strictObject({
 
 const sourceManifestBase = strictObject({
   ...sourceIdentityDefinition.properties,
-  defaults: Type.Optional(schemaRef("feedConfig")),
+  snippets: Type.Optional(Type.Record(nonBlank(), schemaRef("feedConfig"))),
   feeds: Type.Array(strictObject({
     id: Type.String({ pattern: "^[^:\\s]+$", not: { enum: ["__proto__", "constructor", "prototype"] } }),
+    use: Type.Optional(Type.Array(nonBlank())),
+    omit: Type.Optional(Type.Array(Type.String({ pattern: "^[^.\\s\\[\\]]+(?:\\.[^.\\s\\[\\]]+)*$" }))),
     ...feedConfig.properties,
   }), { minItems: 1 }),
 })
 
-// JSON Schema expresses whether individual Feeds must provide a loader type
-// when the source defaults do not provide one.
+// Authoring permits partial fragments; complete loaders are validated after expansion.
 const sourceManifest = {
   ...sourceManifestBase,
   $defs: {
     feedConfig,
     ...extractionDefs,
     ...loaderDefs,
-    resolvedLoader: completePortableLoader,
     params: paramsDefinition,
     feedMetadata: feedMetadataInputDefinition,
     radarRule,
     radarMetadataFields,
     requestRule: feedRequestRuleDefinition,
-  },
-  allOf: [{
-    if: {
-      properties: { defaults: { type: "object", required: ["loader"] } },
-      required: ["defaults"],
-    },
-    else: {
-      properties: { feeds: { type: "array", items: {
-        properties: { loader: { $ref: "#/$defs/resolvedLoader" } },
-      } } },
-    },
-  }],
-  if: {
-    properties: {
-      defaults: {
-        type: "object",
-        properties: { loader: { type: "object", required: ["type"] } },
-        required: ["loader"],
-      },
-    },
-    required: ["defaults"],
-  },
-  else: {
-    properties: {
-      feeds: {
-        type: "array",
-        items: {
-          type: "object",
-          required: ["loader"],
-          properties: { loader: { type: "object", required: ["type"] } },
-        },
-      },
-    },
   },
 }
 

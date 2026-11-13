@@ -4,15 +4,15 @@ import { describe, expect, it } from "vitest"
 import { resolveSource } from "../../test/runtime"
 import { toFeedDescriptor } from "../request"
 
-const source: SourceManifest = {
+const source = {
   title: "Example",
   color: "slate",
-  defaults: {
+  snippets: { common: {
     baseUrl: "https://example.com/",
     loader: { type: "rss", url: "/default.xml" },
-  },
-  feeds: [{ id: "feed", loader: { url: "https://example.com/feed.xml" }, params: { limit: { type: "number", title: "Limit", default: 10 } } }],
-}
+  } },
+  feeds: [{ use: ["common"], id: "feed", loader: { url: "https://example.com/feed.xml" }, params: { limit: { type: "number", title: "Limit", default: 10 } } }],
+} satisfies SourceManifest
 
 describe("source manifest resolution", () => {
   it("resolves inherited static definitions without changing the input", () => {
@@ -24,11 +24,11 @@ describe("source manifest resolution", () => {
   })
 
   it("inherits and overrides the loader HTTP transport", () => {
-    const definition = { ...source, defaults: { ...source.defaults, transport: "native" as const }, feeds: [{ id: "feed" }, { id: "browser", transport: "browser" as const }] }
+    const definition = { ...source, snippets: { common: { ...source.snippets.common, transport: "native" as const } }, feeds: [{ use: ["common"], id: "feed" }, { use: ["common"], id: "browser", transport: "browser" as const }] }
     const resolved = resolveSource("example", definition)
     expect(toFeedDescriptor("example:feed", resolved.feeds.feed!).transport).toBe("native")
     expect(resolved.feeds.browser?.transport).toBe("browser")
-    expect(() => resolveSource("example", { ...source, defaults: { ...source.defaults, transport: "auto" } })).toThrow()
+    expect(() => resolveSource("example", { ...source, snippets: { common: { ...source.snippets.common, transport: "auto" } } })).toThrow()
   })
 
   it("allows callbacks only in loader slots without calling them during resolution", () => {
@@ -37,12 +37,12 @@ describe("source manifest resolution", () => {
       calls++
       return { items: [] }
     }
-    const custom = { ...source, defaults: { loader: { type: "custom" as const, load } }, feeds: [{ id: "feed" }] }
+    const custom = { ...source, snippets: { common: { loader: { type: "custom" as const, load } } }, feeds: [{ use: ["common"], id: "feed" }] }
     expect(resolveSource("example", custom).feeds.feed?.loader).toBeTypeOf("function")
     expect(calls).toBe(0)
     expect(() => resolveSource("example", {
       ...source,
-      defaults: { metadata: { title: load } },
+      snippets: { common: { metadata: { title: load } } },
     })).toThrow()
   })
 
@@ -62,7 +62,7 @@ describe("source manifest resolution", () => {
   })
 })
 
-describe("loader defaults and complete validation", () => {
+describe("loader snippet expansion and complete validation", () => {
   const html = {
     type: "html",
     url: "/articles",
@@ -70,11 +70,11 @@ describe("loader defaults and complete validation", () => {
     items: "article",
     fields: { title: "h2", url: { select: "a", attr: "href" } },
   }
-  const definition = (defaults: object, feed: object) => ({
+  const definition = (snippet: object, feed: object) => ({
     title: "Example",
     color: "blue",
-    defaults: { baseUrl: "https://example.com", ...defaults },
-    feeds: [{ id: "feed", ...feed }],
+    snippets: { common: { baseUrl: "https://example.com", ...snippet } },
+    feeds: [{ use: ["common"], id: "feed", ...feed }],
   })
 
   it("inherits same-kind fields and replaces arrays without mutating definitions", async () => {
@@ -119,21 +119,21 @@ describe("loader defaults and complete validation", () => {
     { type: "json", url: "/api", fields: { title: "title", url: "url" } },
     { type: "rss", url: "/feed.xml" },
     { type: "custom", load: async () => ({ items: [] }) },
-  ])("replaces the whole loader when switching to $type", (loader) => {
-    expect(() => resolveSource("example", definition({ loader: html }, { loader }))).not.toThrow()
+  ])("rejects incompatible inherited fields when switching to $type", (loader) => {
+    expect(() => resolveSource("example", definition({ loader: html }, { loader }))).toThrow()
   })
 
-  it("inherits untyped defaults when the Feed declares a loader kind", () => {
+  it("inherits untyped snippets when the Feed declares a loader kind", () => {
     const config: SourceManifest = {
       title: "Example",
       color: "blue",
-      defaults: { loader: { url: "https://example.com/api", fields: { title: "title" } } },
-      feeds: [{ id: "feed", loader: { type: "json", fields: { url: "url" } } }],
+      snippets: { common: { loader: { url: "https://example.com/api", fields: { title: "title" } } } },
+      feeds: [{ use: ["common"], id: "feed", loader: { type: "json", fields: { url: "url" } } }],
     }
     expect(() => resolveSource("example", config)).not.toThrow()
   })
 
-  it("does not inherit a URL or fields across loader kinds", () => {
+  it("rejects invalid merged loaders across loader kinds", () => {
     for (const loader of [{ type: "rss" }, { type: "json", url: "/api" }]) {
       expect(() => resolveSource("example", definition({ loader: html }, { loader }))).toThrow()
     }
@@ -154,15 +154,21 @@ describe("loader defaults and complete validation", () => {
     }, { loader: { fields: { title: { select: "title", attr: "href" } } } }))).toThrow()
   })
 
-  it("rejects conflicting request methods after merging defaults", () => {
+  it("rejects conflicting request methods after expanding snippets", () => {
     expect(() => resolveSource("example", definition({
       loader: { ...html, fetchOptions: { method: "GET" } },
     }, { loader: { request: async () => new Response("") } }))).toThrow()
   })
 
-  it("replaces custom callbacks when switching to a declarative loader", () => {
+  it("rejects inherited custom callbacks on a declarative loader", () => {
     expect(() => resolveSource("example", definition({
       loader: { type: "custom", load: async () => ({ items: [] }) },
-    }, { loader: { type: "rss", url: "/feed" } }))).not.toThrow()
+    }, { loader: { type: "rss", url: "/feed" } }))).toThrow()
+  })
+
+  it("inherits compatible fields across loader kinds", () => {
+    expect(() => resolveSource("example", definition({
+      loader: { type: "rss", url: "/api" },
+    }, { loader: { type: "json", fields: { title: "title", url: "url" } } }))).not.toThrow()
   })
 })

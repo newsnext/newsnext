@@ -61,12 +61,12 @@ func TestFeedExecutionBoundaries(t *testing.T) {
 				if err := json.Unmarshal([]byte(test.loader), &loader); err != nil {
 					t.Fatal(err)
 				}
-				feeds := []any{Object{"id": "feed", "loader": loader}}
+				feeds := []any{Object{"use": []string{"common"}, "id": "feed", "loader": loader}}
 				for index := 1; index < count; index++ {
 					// Valid manifest, deliberately invalid at unrelated Feed template compilation.
-					feeds = append(feeds, Object{"id": fmt.Sprintf("other_%d", index), "metadata": Object{"title": "{{ scope.item }}"}, "loader": Object{"type": "rss", "url": "/other"}})
+					feeds = append(feeds, Object{"use": []string{"common"}, "id": fmt.Sprintf("other_%d", index), "metadata": Object{"title": "{{ scope.item }}"}, "loader": Object{"type": "rss", "url": "/other"}})
 				}
-				definition := Object{"title": "Example", "color": "blue", "defaults": Object{"baseUrl": "https://example.test/"}, "feeds": feeds}
+				definition := Object{"title": "Example", "color": "blue", "snippets": Object{"common": Object{"baseUrl": "https://example.test/"}}, "feeds": feeds}
 				input := Object{"sourceId": "example", "source": definition, "modules": Object{"./loaders.mjs": entry}, "feedKey": "feed"}
 				fetches := 0
 				host := script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {

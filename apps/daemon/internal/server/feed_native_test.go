@@ -409,7 +409,7 @@ func TestSourceNativeTransport(t *testing.T) {
 				loader["items"] = "article"
 				loader["fields"] = Object{"title": "a", "url": Object{"select": "a", "attr": "href"}}
 			}
-			source := Object{"title": "Example", "color": "blue", "defaults": Object{"transport": "native"}, "feeds": []any{Object{"id": "feed", "loader": loader}}}
+			source := Object{"title": "Example", "color": "blue", "snippets": Object{"common": Object{"transport": "native"}}, "feeds": []any{Object{"use": []string{"common"}, "id": "feed", "loader": loader}}}
 			value, err := service.developerRun(context.Background(), Object{"sourceId": "example", "source": source, "feedId": "feed", "debug": true})
 			if err != nil {
 				t.Fatal(err)
@@ -419,7 +419,7 @@ func TestSourceNativeTransport(t *testing.T) {
 			if len(array(result["data"])) != 1 || len(fetches) != 1 || object(fetches[0])["transport"] != "native" || object(fetches[0])["browserId"] != nil || object(fetches[0])["complete"] != true {
 				t.Fatalf("Native Source did not complete without a browser: %s", raw(result))
 			}
-			source["defaults"] = Object{"transport": "browser"}
+			source["snippets"] = Object{"common": Object{"transport": "browser"}}
 			if _, err := service.developerRun(context.Background(), Object{"sourceId": "example", "source": source, "feedId": "feed"}); err == nil {
 				t.Fatal("Browser transport unexpectedly succeeded without a browser")
 			}

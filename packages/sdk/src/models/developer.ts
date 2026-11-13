@@ -45,3 +45,16 @@ export interface RunDeveloperFeedOutput extends Omit<FeedLoaderResult, "items"> 
   }
   fetches?: FeedFetchResult[]
 }
+
+/** Expanded authoring configuration; origin keys and omissions use JSON Pointer paths. */
+export interface FeedInspection {
+  feedId: string
+  config: Record<string, unknown>
+  origins: Record<string, string>
+  omitted: string[]
+}
+
+export type InspectDeveloperFeedInput = { feedId: string } & (
+  | { sourceId?: never, source?: never }
+  | { sourceId: string, source: unknown }
+)

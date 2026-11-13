@@ -532,6 +532,8 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 		var result any
 		err = json.Unmarshal(data, &result)
 		return result, err
+	case "developer.inspectFeed":
+		return s.developerInspect(ctx, input)
 	case "developer.runFeed":
 		return s.developerRun(ctx, input)
 	case "board.importOpml":

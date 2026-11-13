@@ -19,6 +19,15 @@ import (
 )
 
 func main() {
+	// go -C changes the child process directory; restore the development caller's
+	// directory so file arguments behave like the installed CLI.
+	if directory := os.Getenv("NEWSNEXT_CLI_CWD"); directory != "" {
+		os.Unsetenv("NEWSNEXT_CLI_CWD")
+		if err := os.Chdir(directory); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	}
 	if filepath.Base(os.Args[0]) == nativeHostExecutable() {
 		config, err := nativeApplication("")
 		if err != nil {

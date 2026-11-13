@@ -9,7 +9,7 @@ export function createPortableSchemaFiles(): Map<string, object> {
     "source/feed.json": ["feedConfig"],
     "source/fields.json": ["jsonField", "htmlField", "jsonFields", "htmlFields"],
     "source/transforms.json": ["fieldTransforms"],
-    "source/loaders.json": ["jsonLoader", "htmlLoader", "rssLoader", "customLoader", "resolvedLoader"],
+    "source/loaders.json": ["jsonLoader", "htmlLoader", "rssLoader", "customLoader"],
     "source/metadata.json": ["feedMetadata", "jsonMetadataFields", "htmlMetadataFields", "radarMetadataFields"],
     "source/radar.json": ["radarRule"],
     "source/request-rules.json": ["requestRule"],

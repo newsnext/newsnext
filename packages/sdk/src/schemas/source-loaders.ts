@@ -68,7 +68,6 @@ function completeLoaderVariants(types: LoaderType[]) {
     })),
   }
 }
-export const completePortableLoader = completeLoaderVariants(manifestLoaderTypes)
 const request = Type.Optional(Type.Function([], Type.Unknown()))
 export const runtimeLoaderDefs = {
   ...loaderDefs,
@@ -76,10 +75,9 @@ export const runtimeLoaderDefs = {
   htmlLoader: strictObject({ ...loaderDefinitions.html.properties, request }),
   customLoader: strictObject({ type: Type.Optional(Type.Literal("custom")), load: Type.Optional(Type.Function([], Type.Unknown())) }),
 }
-const runtimeLoaderTypes: LoaderType[] = [...loaderTypes, "custom"]
-const completeRuntimeLoader = completeLoaderVariants(runtimeLoaderTypes)
+const completeRuntimeLoader = completeLoaderVariants(manifestLoaderTypes)
 
-/** Validate a complete loader after Source defaults have been applied. */
+/** Validate a complete loader after Source snippets have been expanded. */
 export const resolvedFeedLoaderDefinition = Type.Unsafe({
   ...completeRuntimeLoader,
   $defs: { ...extractionDefs, ...runtimeLoaderDefs },

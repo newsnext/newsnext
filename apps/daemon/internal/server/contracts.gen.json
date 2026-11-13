@@ -8082,6 +8082,89 @@
       }
     },
     {
+      "name": "developer.inspectFeed",
+      "kind": "query",
+      "description": "Inspect expanded Feed authoring configuration, field origins and omissions without executing loaders.",
+      "inputSchema": {
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "feedId"
+            ],
+            "properties": {
+              "feedId": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "source",
+              "feedId"
+            ],
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "source": {
+                "type": "object",
+                "patternProperties": {
+                  "^.*$": {}
+                }
+              },
+              "feedId": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "feedId",
+          "config",
+          "origins",
+          "omitted"
+        ],
+        "properties": {
+          "feedId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "config": {
+            "type": "object",
+            "patternProperties": {
+              "^.*$": {}
+            }
+          },
+          "origins": {
+            "type": "object",
+            "patternProperties": {
+              "^.*$": {
+                "type": "string"
+              }
+            }
+          },
+          "omitted": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "feed.load",
       "kind": "command",
       "description": "Load one configured Feed through the daemon Feed runtime.",
@@ -9361,8 +9444,13 @@
         "icon": {
           "type": "string"
         },
-        "defaults": {
-          "$ref": "#/$defs/feedConfig"
+        "snippets": {
+          "type": "object",
+          "patternProperties": {
+            "\\S": {
+              "$ref": "#/$defs/feedConfig"
+            }
+          }
         },
         "feeds": {
           "type": "array",
@@ -9381,6 +9469,20 @@
                     "constructor",
                     "prototype"
                   ]
+                }
+              },
+              "use": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              },
+              "omit": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[^.\\s\\[\\]]+(?:\\.[^.\\s\\[\\]]+)*$"
                 }
               },
               "transport": {
@@ -11286,176 +11388,6 @@
           },
           "additionalProperties": false
         },
-        "resolvedLoader": {
-          "type": "object",
-          "required": [
-            "type"
-          ],
-          "properties": {
-            "type": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "const": "json"
-                },
-                {
-                  "type": "string",
-                  "const": "html"
-                },
-                {
-                  "type": "string",
-                  "const": "rss"
-                },
-                {
-                  "type": "string",
-                  "const": "custom"
-                }
-              ]
-            }
-          },
-          "allOf": [
-            {
-              "if": {
-                "properties": {
-                  "type": {
-                    "const": "json"
-                  }
-                },
-                "required": [
-                  "type"
-                ]
-              },
-              "then": {
-                "allOf": [
-                  {
-                    "$ref": "#/$defs/jsonLoader"
-                  },
-                  {
-                    "required": [
-                      "url",
-                      "fields"
-                    ],
-                    "properties": {
-                      "fields": {
-                        "required": [
-                          "title",
-                          "url"
-                        ],
-                        "properties": {
-                          "mark": {
-                            "required": [
-                              "src"
-                            ]
-                          }
-                        }
-                      }
-                    },
-                    "not": {
-                      "required": [
-                        "request",
-                        "fetchOptions"
-                      ]
-                    }
-                  }
-                ]
-              }
-            },
-            {
-              "if": {
-                "properties": {
-                  "type": {
-                    "const": "html"
-                  }
-                },
-                "required": [
-                  "type"
-                ]
-              },
-              "then": {
-                "allOf": [
-                  {
-                    "$ref": "#/$defs/htmlLoader"
-                  },
-                  {
-                    "required": [
-                      "url",
-                      "fields"
-                    ],
-                    "properties": {
-                      "fields": {
-                        "required": [
-                          "title",
-                          "url"
-                        ],
-                        "properties": {
-                          "mark": {
-                            "required": [
-                              "src"
-                            ]
-                          }
-                        }
-                      }
-                    },
-                    "not": {
-                      "required": [
-                        "request",
-                        "fetchOptions"
-                      ]
-                    }
-                  }
-                ]
-              }
-            },
-            {
-              "if": {
-                "properties": {
-                  "type": {
-                    "const": "rss"
-                  }
-                },
-                "required": [
-                  "type"
-                ]
-              },
-              "then": {
-                "allOf": [
-                  {
-                    "$ref": "#/$defs/rssLoader"
-                  },
-                  {
-                    "required": [
-                      "url"
-                    ]
-                  }
-                ]
-              }
-            },
-            {
-              "if": {
-                "properties": {
-                  "type": {
-                    "const": "custom"
-                  }
-                },
-                "required": [
-                  "type"
-                ]
-              },
-              "then": {
-                "allOf": [
-                  {
-                    "$ref": "#/$defs/customLoader"
-                  },
-                  {
-                    "required": [
-                      "load"
-                    ]
-                  }
-                ]
-              }
-            }
-          ]
-        },
         "params": {
           "type": "object",
           "patternProperties": {
@@ -12901,79 +12833,6 @@
             }
           },
           "additionalProperties": false
-        }
-      },
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "defaults": {
-                "type": "object",
-                "required": [
-                  "loader"
-                ]
-              }
-            },
-            "required": [
-              "defaults"
-            ]
-          },
-          "else": {
-            "properties": {
-              "feeds": {
-                "type": "array",
-                "items": {
-                  "properties": {
-                    "loader": {
-                      "$ref": "#/$defs/resolvedLoader"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      ],
-      "if": {
-        "properties": {
-          "defaults": {
-            "type": "object",
-            "properties": {
-              "loader": {
-                "type": "object",
-                "required": [
-                  "type"
-                ]
-              }
-            },
-            "required": [
-              "loader"
-            ]
-          }
-        },
-        "required": [
-          "defaults"
-        ]
-      },
-      "else": {
-        "properties": {
-          "feeds": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "required": [
-                "loader"
-              ],
-              "properties": {
-                "loader": {
-                  "type": "object",
-                  "required": [
-                    "type"
-                  ]
-                }
-              }
-            }
-          }
         }
       }
     },

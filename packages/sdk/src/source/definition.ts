@@ -163,8 +163,18 @@ export type SourceManifestFeedConfig = FeedConfigBase<FeedParamSchemaMap> & {
   loader?: ManifestLoader<FeedLoaderConfig<FeedParamSchemaMap>>
 }
 
+/** A Feed's authoring configuration and expansion directives. */
+export interface SourceManifestFeed extends SourceManifestFeedConfig {
+  id: string
+  use?: string[]
+  /** Remove dot-separated object paths after merging. Missing paths are ignored. */
+  omit?: string[]
+}
+
 /** Static authoring contract; executable callbacks live in referenced modules. */
 export interface SourceManifest extends SourceIdentity {
-  defaults?: SourceManifestFeedConfig
-  feeds: (SourceManifestFeedConfig & { id: string })[]
+  /** Named authoring fragments; _ applies to every Feed, others require use. */
+  snippets?: Record<string, SourceManifestFeedConfig>
+  /** Merge snippets._, then use in order, then the Feed's own configuration; apply omit last. */
+  feeds: SourceManifestFeed[]
 }

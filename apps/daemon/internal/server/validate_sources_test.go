@@ -14,7 +14,7 @@ func TestValidateSourcesReportsCombinedRuleConflicts(t *testing.T) {
 	resources, _ := filepath.Abs("../../dist")
 	write := func(name, referer string, priority int) {
 		t.Helper()
-		body := fmt.Sprintf(`{"title":"Images","color":"blue","defaults":{"requestRules":[{"priority":%d,"action":{"type":"modifyHeaders","requestHeaders":[{"header":"Referer","operation":"set","value":%q}]},"condition":{"requestDomains":["example.test"]}}]},"feeds":[{"id":"feed","loader":{"type":"rss","url":"https://example.test/feed"}}]}`, priority, referer)
+		body := fmt.Sprintf(`{"title":"Images","color":"blue","snippets":{"common":{"requestRules":[{"priority":%d,"action":{"type":"modifyHeaders","requestHeaders":[{"header":"Referer","operation":"set","value":%q}]},"condition":{"requestDomains":["example.test"]}}]}},"feeds":[{"use":["common"],"id":"feed","loader":{"type":"rss","url":"https://example.test/feed"}}]}`, priority, referer)
 		if err := os.WriteFile(filepath.Join(root, name+".json"), []byte(body), 0600); err != nil {
 			t.Fatal(err)
 		}

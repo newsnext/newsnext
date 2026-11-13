@@ -39,7 +39,7 @@ func TestFeedParity(t *testing.T) {
 			var result any
 			var err error
 			switch fixture.Operation {
-			case "defaults", "request":
+			case "snippets", "request":
 				t.Skip("VM-local configuration is checked by verify-feed-parity.ts")
 			case "params":
 				result, err = normalizeFeedParams(ctx, object(input["feed"]), object(input["params"]))

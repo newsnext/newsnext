@@ -46,6 +46,27 @@ describe("modular Source authoring schema", () => {
     expect(validate(await readJson(new URL("custom-source/source.json", examples)))).toBe(true)
   })
 
+  it("validates explicit snippets and rejects recursive fragments and implicit defaults", () => {
+    const source = {
+      title: "Example",
+      color: "blue",
+      snippets: { json: { loader: { type: "json", fields: { title: "title" } } } },
+      feeds: [{ id: "latest", use: ["json"], omit: ["loader.fields.publishedAt"], loader: { url: "https://example.com", fields: { url: "url" } } }],
+    }
+    expect(validate(source)).toBe(true)
+    for (const patch of [
+      { defaults: {} },
+      { snippets: { nested: { use: ["json"] } } },
+      { snippets: { nested: { id: "feed" } } },
+      { snippets: { nested: { omit: ["loader.fields.title"] } } },
+      { feeds: [{ id: "latest", use: "json" }] },
+      { feeds: [{ id: "latest", omit: "loader" }] },
+      { feeds: [{ id: "latest", omit: ["loader..fields"] }] },
+    ]) {
+      expect(validate({ ...source, ...patch })).toBe(false)
+    }
+  })
+
   const loader = { type: "json", url: "https://example.com", fields: { title: "title", url: "url" } }
   const feed = { loader }
   it.each([
@@ -55,10 +76,10 @@ describe("modular Source authoring schema", () => {
     [true, { loader: { ...loader, request: "./request.js#requestItems" } }],
     [false, { loader: { type: "custom", load: "../outside.js#loadItems" } }],
     [false, { loader: { type: "custom", load: "./loaders.js" } }],
-    [false, { loader: { ...loader, request: "./request.js#requestItems", fetchOptions: {} } }],
+    [true, { loader: { ...loader, request: "./request.js#requestItems", fetchOptions: {} } }],
     [true, { ...feed, metadata: { title: [{ name: "Collection" }], info: { author: { name: "Alice" } } } }],
     [true, { ...feed, radar: [{ id: "page", match: { hosts: ["example.com"] }, patch: { metadata: { title: [{ name: { select: "h1", transform: "normalize_whitespace" } }] } } }] }],
-    [false, { loader: { ...loader, fields: { title: "title" } } }],
+    [true, { loader: { ...loader, fields: { title: "title" } } }],
     [false, { loader: { ...loader, fields: { ...loader.fields, title: { attr: "href" } } } }],
     [false, { loader: { ...loader, fields: { ...loader.fields, title: { transform: "unknown" } } } }],
     [false, { ...feed, metadata: { info: { author: { icon: "avatar" } } } }],

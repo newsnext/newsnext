@@ -4,7 +4,7 @@ import { browserFetch, createFetch } from "@newsnext/sdk/fetch"
 import { callHost } from "@newsnext/sdk/internal/host"
 import { normalizeRequestRules } from "@newsnext/source-engine/feed/request-rules"
 import { toFeedDescriptor } from "@newsnext/source-engine/request"
-import { resolveSourceManifest } from "@newsnext/source-engine/source"
+import { inspectSourceFeed, resolveSourceManifest } from "@newsnext/source-engine/source"
 
 declare const __newsnextProcessing: Pick<SourceRuntime, "decodeText" | "extractHtml" | "htmlToMarkdown">
 
@@ -35,6 +35,9 @@ async function definition(input: { sourceId: string, source: unknown, modules?: 
       if (!path) throw new Error(`Unresolved Source module '${module}'`)
       return import(path)
     }, feedKey)
+}
+export function inspect(input: { sourceId: string, source: unknown, feedKey: string }) {
+  return inspectSourceFeed(input.sourceId, input.source, input.feedKey)
 }
 export async function catalog(input: Parameters<typeof definition>[0]) {
   const source = await definition(input)

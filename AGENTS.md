@@ -50,7 +50,7 @@ Read the relevant guide before changing its area:
 | `bun install --frozen-lockfile` | Install this checkout's dependencies |
 | `bun run runtime:check` | Check the pinned development Bun version |
 | `bun task <tasks> [options]` | Run Turbo tasks with the pinned local CLI under Bun |
-| `bun run cli <args>` | Checkout CLI (`go -C apps/cli run ./src`); never use the global wrapper |
+| `bun run cli <args>` | Checkout CLI; preserves the invocation directory across `go -C`; never use the global wrapper |
 | `bun run dev` | Desktop development with Vite and a readiness dependency |
 | `bun run dev:web`, `dev:daemon`, `dev:extension`, `dev:landing` | Focused development |
 | `bun run verify` | Asset freshness, lint, type checks and tests |

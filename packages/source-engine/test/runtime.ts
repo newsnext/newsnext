@@ -33,7 +33,7 @@ export function resolveSource(sourceId: string, value: unknown) {
   const manifest = record(value)
     ? {
         ...value,
-        defaults: bind(value.defaults),
+        snippets: record(value.snippets) ? Object.fromEntries(Object.entries(value.snippets).map(([name, config]) => [name, bind(config)])) : value.snippets,
         feeds: Array.isArray(value.feeds) ? value.feeds.map(bind) : value.feeds,
       }
     : value

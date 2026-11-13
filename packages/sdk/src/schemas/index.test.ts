@@ -70,7 +70,7 @@ describe("portable manifest schemas", () => {
     expect(firstJsonSchemaIssue(sourceManifestSchema, {
       title: "Feed",
       color: "slate",
-      feeds: [{ id: "latest" }],
+      feeds: [{ id: "latest", use: "common" }],
     })).toBeDefined()
 
     expect(firstJsonSchemaIssue(paramsSchema, {
@@ -125,11 +125,7 @@ describe("portable manifest schemas", () => {
     { type: "rss", url: "https://example.com", fields: { title: "h1" } },
     { type: "rss", url: "https://example.com", decoding: "gb2312" },
   ])("rejects incomplete loaders and fields from other loader kinds: %j", (loader) => {
-    expect(firstJsonSchemaIssue(sourceManifestSchema, {
-      title: "Feed",
-      color: "blue",
-      feeds: [{ id: "feed", loader }],
-    })).toBeDefined()
+    expect(firstJsonSchemaIssue(resolvedFeedLoaderSchema, loader)).toBeDefined()
   })
 
   it("validates secrets and request rule structures", () => {

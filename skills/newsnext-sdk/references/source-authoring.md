@@ -39,7 +39,7 @@ never hard-code cookies, access tokens, signatures, or transient build/DevTools 
 
 ### HTTP transport
 
-Set `defaults.transport: "native"` to send loader requests directly through the
+Set `transport: "native"` on a Feed, `snippets._`, or a selected snippet to send loader requests directly through the
 Go daemon. A Feed can override `transport` with `"native"` or `"browser"`;
 omission uses the selected browser. This covers JSON, HTML, RSS and custom
 loaders using `ctx.fetch`, retaining network capabilities and hostname limits.
@@ -72,7 +72,7 @@ Declare that custom loader's network capabilities in the manifest. For JSON/HTML
 extraction with a custom request, use the same reference shape in `loader.request`
 and keep `url`, `query`, `items`, `fields` and `metadata` in JSON. Request callbacks
 receive `{ url, fetch, signal }` and return a Response; `fetchOptions` and `request`
-are mutually exclusive. References also work in defaults. Paths must start with
+are mutually exclusive. References also work in snippets. Paths must start with
 `./`, stay inside the Source directory (including symlinks), and name a real module.
 Validation checks definitions and file existence without evaluating author code;
 named exports are checked when called. A module may export multiple callbacks.
@@ -116,15 +116,42 @@ for metadata, Radar metadata and extraction templates. They reflect validated va
 request and Radar parameter templates use values only. Other parameter kinds have no
 label entry. Catalog and Radar resolution never evaluate Source modules.
 
-Use `defaults` only for configuration shared by multiple Feeds. A single Feed
-keeps its configuration directly on the Feed. Remove defaults overridden by all
-Feeds, and move values used by only one Feed onto that Feed. Shared loader types,
-callback references, request options, fields, metadata and capabilities belong in
-defaults; each Feed supplies its differences. Objects
-inherit missing keys and arrays replace arrays. An explicit loader type change
-replaces the complete loader. Parameters must have complete definitions wherever
-declared; put parameters and secrets in defaults only when all Feeds need them.
+`snippets` defines configuration fragments. The optional `_` fragment applies to
+every Feed automatically. A Feed selects additional fragments with `use: ["json"]`.
+Merge order is `_`, then `use` in list order, then the Feed's own configuration.
+Objects merge recursively; arrays and other explicit values replace earlier
+values. The same rule applies at every field, including loaders, without
+type-specific behavior.
+Unknown snippet names are errors. Snippets cannot contain `id`, `use` or `omit`,
+so they cannot reference other snippets. Complete configurations are validated after
+expansion. `snippets`, `use` and `omit` are absent from runtime Feed configuration;
+writing equivalent complete Feed configurations has the same behavior.
+For different loader kinds, select different fragments explicitly.
+
+A Feed may declare `omit: ["loader.fields.publishedAt"]` to remove fields after
+all merging, including its own overrides, and before complete validation.
+Paths use dot-separated object keys. Missing paths are ignored; scalar values
+and array elements are not traversed. Remove an entire array by naming its field.
+Deletion does not remove empty parent objects. Removing a required field causes
+validation to fail. `omit` applies only to that Feed and never mutates snippets.
+
+Parameters must have complete definitions wherever declared.
 Keep network/cookie permissions unchanged when factoring configuration.
+
+```json
+{
+  "title": "Example",
+  "color": "blue",
+  "snippets": {
+    "_": { "baseUrl": "https://example.com" },
+    "json": { "loader": { "type": "json", "fields": { "title": "title", "url": "url" } } }
+  },
+  "feeds": [
+    { "id": "hot", "use": ["json"], "loader": { "url": "/hot" } },
+    { "id": "special", "loader": { "type": "custom", "load": "./loaders.js#loadSpecial" } }
+  ]
+}
+```
 
 Start from one matching example:
 
@@ -137,7 +164,7 @@ Read only the relevant generated schema; keep its directory intact for `$ref`:
 
 | Need | Schema |
 | --- | --- |
-| Source root and defaults | [Source](schemas/source.json) |
+| Source root and snippets | [Source](schemas/source.json) |
 | Feed options and capabilities | [Feed](schemas/source/feed.json) |
 | Loader and request options | [Loaders](schemas/source/loaders.json) |
 | Extraction | [Fields](schemas/source/fields.json) |
@@ -159,7 +186,7 @@ a request nonce or signature requires hexadecimal output.
 requires UUID format, version and variant bits.
 Algorithms are `MD5`, `SHA-1`, `SHA-256`, `SHA-384`, and `SHA-512`.
 Configuration must be JSON-serializable. `loader.load` and `loader.request`
-contain module#export references, including in defaults; executable functions
+contain module#export references, including in snippets; executable functions
 live only in modules. Put non-JSON request options inside those callbacks. Radar uses portable `query`, `date-range`,
 or `selected` rules, not page-executed functions.
 
@@ -202,7 +229,7 @@ or `selected` rules, not page-executed functions.
   hostname and avoid metadata-only requests. Increase `version` when behavior
   or result shape must invalidate stored results.
 
-## Templates and defaults
+## Templates and snippets
 
 JSON extraction uses bounded JMESPath; HTML uses CSS/traversal selectors.
 Field `transform` accepts one operation or an ordered list and runs before
@@ -217,12 +244,23 @@ values. Both short-circuit. Missing inputs render as empty text while preserving
 surrounding text. Templates produce strings except a whole-expression value in
 `loader.fetchOptions.json`, which retains its JSON type.
 
-Objects inherit missing keys; arrays and explicit nulls replace defaults. Same-type
-loaders inherit missing fields; a different declared loader type replaces the entire
-loader. Untyped defaults
-remain shared. After inheritance, JSON/HTML loaders require `fields.title` and
+Snippet expansion recursively merges objects; arrays and other explicit values
+replace earlier values. This applies to loaders too, without type-specific rules.
+After expansion, JSON/HTML loaders require `fields.title` and
 `fields.url`. Use either `request` or `fetchOptions`, never both. Unknown keys in
 stats, mark, content, secrets, and request rules are rejected.
+
+## Inspecting expansion
+
+Use `client.actions.developer.inspectFeed({ feedId: "github:issues" })` to read a
+registered Feed's expanded authoring configuration without running its loader.
+For a supplied manifest, pass `{ sourceId, source, feedId }`, with the local Feed
+key. The result includes `config`, `origins` and `omitted`; origins and actual
+omissions use JSON Pointer paths. Origins name `snippets._`, a selected snippet,
+or `feed`. Arrays have one origin. Callback references remain strings, and no
+Source module, request or browser credential is evaluated. Supplied inspection
+permits incomplete expanded configurations for diagnosis; run `sources:validate`
+for full validation. Registered inspection requires an available authored Source.
 
 ## Test requests
 

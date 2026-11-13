@@ -95,8 +95,13 @@
     "icon": {
       "type": "string"
     },
-    "defaults": {
-      "$ref": "source/feed.json#/$defs/feedConfig"
+    "snippets": {
+      "type": "object",
+      "patternProperties": {
+        "\\S": {
+          "$ref": "source/feed.json#/$defs/feedConfig"
+        }
+      }
     },
     "feeds": {
       "type": "array",
@@ -115,6 +120,20 @@
                 "constructor",
                 "prototype"
               ]
+            }
+          },
+          "use": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "omit": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[^.\\s\\[\\]]+(?:\\.[^.\\s\\[\\]]+)*$"
             }
           },
           "transport": {
@@ -241,78 +260,5 @@
       "minItems": 1
     }
   },
-  "additionalProperties": false,
-  "allOf": [
-    {
-      "if": {
-        "properties": {
-          "defaults": {
-            "type": "object",
-            "required": [
-              "loader"
-            ]
-          }
-        },
-        "required": [
-          "defaults"
-        ]
-      },
-      "else": {
-        "properties": {
-          "feeds": {
-            "type": "array",
-            "items": {
-              "properties": {
-                "loader": {
-                  "$ref": "source/loaders.json#/$defs/resolvedLoader"
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  ],
-  "if": {
-    "properties": {
-      "defaults": {
-        "type": "object",
-        "properties": {
-          "loader": {
-            "type": "object",
-            "required": [
-              "type"
-            ]
-          }
-        },
-        "required": [
-          "loader"
-        ]
-      }
-    },
-    "required": [
-      "defaults"
-    ]
-  },
-  "else": {
-    "properties": {
-      "feeds": {
-        "type": "array",
-        "items": {
-          "type": "object",
-          "required": [
-            "loader"
-          ],
-          "properties": {
-            "loader": {
-              "type": "object",
-              "required": [
-                "type"
-              ]
-            }
-          }
-        }
-      }
-    }
-  }
+  "additionalProperties": false
 }

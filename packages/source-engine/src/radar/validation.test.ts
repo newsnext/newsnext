@@ -17,8 +17,8 @@ function source(patch: Record<string, string>, inherited = false): SourceManifes
   return {
     title: "Example",
     color: "blue",
-    defaults: inherited ? { params } : undefined,
-    feeds: [{ id: "latest", params: inherited ? undefined : params, loader: { type: "rss", url: "https://example.com/feed" }, radar: [{ id: "latest", match: { hosts: ["example.com"] }, patch: { params: patch } }] }],
+    snippets: { common: { params } },
+    feeds: [{ use: inherited ? ["common"] : [], id: "latest", params: inherited ? undefined : params, loader: { type: "rss", url: "https://example.com/feed" }, radar: [{ id: "latest", match: { hosts: ["example.com"] }, patch: { params: patch } }] }],
   }
 }
 

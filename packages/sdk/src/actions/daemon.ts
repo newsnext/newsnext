@@ -1,4 +1,4 @@
-import type { DaemonStatus, FeedLoadResponse, LiveCardReadResult, LiveCardSummary, RunDeveloperFeedInput, RunDeveloperFeedOutput } from "../models/index.js"
+import type { DaemonStatus, FeedInspection, FeedLoadResponse, InspectDeveloperFeedInput, LiveCardReadResult, LiveCardSummary, RunDeveloperFeedInput, RunDeveloperFeedOutput } from "../models/index.js"
 import Type from "typebox"
 import { logEntrySchema, logsSetLevelParamsSchema, widgetCatalogEntrySchema } from "../models/service"
 import { defineActionContract } from "./definition.js"
@@ -98,6 +98,22 @@ const developerRunFeedAction = defineActionContract({
   result: DeveloperRunFeedResult,
 })
 
+const developerInspectFeedAction = defineActionContract({
+  name: "developer.inspectFeed",
+  kind: "query",
+  description: "Inspect expanded Feed authoring configuration, field origins and omissions without executing loaders.",
+  params: Type.Unsafe<InspectDeveloperFeedInput>(Type.Union([
+    Type.Object({ feedId: Identifier }, { additionalProperties: false }),
+    Type.Object({ sourceId: Identifier, source: RecordValue, feedId: Identifier }, { additionalProperties: false }),
+  ])),
+  result: Type.Unsafe<FeedInspection>(Type.Object({
+    feedId: Identifier,
+    config: RecordValue,
+    origins: Type.Record(Type.String(), Type.String()),
+    omitted: Type.Array(Type.String()),
+  }, { additionalProperties: false })),
+})
+
 const feedLoadAction = defineActionContract({
   name: "feed.load",
   kind: "command",
@@ -178,6 +194,7 @@ export const daemonActionContracts = [
   browserOpenLoginAction,
   browserReadPageAction,
   developerRunFeedAction,
+  developerInspectFeedAction,
   feedLoadAction,
   feedCancelAction,
   daemonGetStatusAction,

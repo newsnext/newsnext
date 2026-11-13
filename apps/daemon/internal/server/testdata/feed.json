@@ -10608,30 +10608,35 @@
     "expected": "https://example.com/?missing=default&zero=0&enabled=disabled"
   },
   {
-    "name": "defaults/inherit",
-    "operation": "defaults",
+    "name": "snippets/inherit",
+    "operation": "snippets",
     "input": {
-      "defaults": {
-        "loader": {
-          "type": "json",
-          "url": "https://example.com/",
-          "fields": {
-            "title": "title",
-            "url": "url"
-          }
-        },
-        "metadata": {
-          "title": [
-            "Default"
-          ],
-          "icon": "/icon"
-        }
-      },
       "feed": {
         "metadata": {
           "title": [
             "Feed"
           ]
+        },
+        "use": [
+          "common"
+        ]
+      },
+      "snippets": {
+        "common": {
+          "loader": {
+            "type": "json",
+            "url": "https://example.com/",
+            "fields": {
+              "title": "title",
+              "url": "url"
+            }
+          },
+          "metadata": {
+            "title": [
+              "Default"
+            ],
+            "icon": "/icon"
+          }
         }
       }
     },
@@ -10653,54 +10658,71 @@
     }
   },
   {
-    "name": "defaults/replace-loader",
-    "operation": "defaults",
+    "name": "snippets/merge-across-loader-types",
+    "operation": "snippets",
     "input": {
-      "defaults": {
-        "loader": {
-          "type": "json",
-          "url": "https://example.com/",
-          "fields": {
-            "title": "title",
-            "url": "url"
-          },
-          "query": {
-            "old": "value"
-          }
-        }
-      },
       "feed": {
         "loader": {
           "type": "rss",
           "url": "https://example.com/feed"
+        },
+        "use": [
+          "common"
+        ]
+      },
+      "snippets": {
+        "common": {
+          "loader": {
+            "type": "json",
+            "url": "https://example.com/",
+            "fields": {
+              "title": "title",
+              "url": "url"
+            },
+            "query": {
+              "old": "value"
+            }
+          }
         }
       }
     },
     "expected": {
       "loader": {
         "type": "rss",
-        "url": "https://example.com/feed"
+        "url": "https://example.com/feed",
+        "fields": {
+          "title": "title",
+          "url": "url"
+        },
+        "query": {
+          "old": "value"
+        }
       }
     }
   },
   {
-    "name": "defaults/merge-loader",
-    "operation": "defaults",
+    "name": "snippets/merge-loader",
+    "operation": "snippets",
     "input": {
-      "defaults": {
-        "loader": {
-          "type": "json",
-          "url": "https://example.com/",
-          "fields": {
-            "title": "title",
-            "url": "url"
-          }
-        }
-      },
       "feed": {
         "loader": {
           "fields": {
             "title": "name"
+          }
+        },
+        "use": [
+          "common"
+        ]
+      },
+      "snippets": {
+        "common": {
+          "loader": {
+            "type": "json",
+            "url": "https://example.com/",
+            "fields": {
+              "title": "title",
+              "url": "url"
+            }
           }
         }
       }
@@ -10717,22 +10739,27 @@
     }
   },
   {
-    "name": "defaults/replace-array",
-    "operation": "defaults",
+    "name": "snippets/replace-array",
+    "operation": "snippets",
     "input": {
-      "defaults": {
-        "capabilities": {
-          "network": [
-            "old.com"
-          ],
-          "cookies": [
-            "cookie.com"
-          ]
-        }
-      },
       "feed": {
         "capabilities": {
           "network": []
+        },
+        "use": [
+          "common"
+        ]
+      },
+      "snippets": {
+        "common": {
+          "capabilities": {
+            "network": [
+              "old.com"
+            ],
+            "cookies": [
+              "cookie.com"
+            ]
+          }
         }
       }
     },
@@ -10746,19 +10773,24 @@
     }
   },
   {
-    "name": "defaults/explicit-null",
-    "operation": "defaults",
+    "name": "snippets/explicit-null",
+    "operation": "snippets",
     "input": {
-      "defaults": {
-        "metadata": {
-          "info": {
-            "author": "Default"
-          }
-        }
-      },
       "feed": {
         "metadata": {
           "info": null
+        },
+        "use": [
+          "common"
+        ]
+      },
+      "snippets": {
+        "common": {
+          "metadata": {
+            "info": {
+              "author": "Default"
+            }
+          }
         }
       }
     },
@@ -10769,11 +10801,17 @@
     }
   },
   {
-    "name": "defaults/empty",
-    "operation": "defaults",
+    "name": "snippets/empty",
+    "operation": "snippets",
     "input": {
-      "defaults": {},
-      "feed": {}
+      "feed": {
+        "use": [
+          "common"
+        ]
+      },
+      "snippets": {
+        "common": {}
+      }
     },
     "expected": {}
   }

@@ -93,7 +93,7 @@ func imageTestSource(t *testing.T, app *Server, referer string) {
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		t.Fatal(err)
 	}
-	definition := Object{"title": "Images", "color": "blue", "defaults": Object{"capabilities": Object{"network": []string{"example.test"}}, "requestRules": []any{Object{"action": Object{"type": "modifyHeaders", "requestHeaders": []any{Object{"header": "Referer", "operation": "set", "value": referer}}}, "condition": Object{"requestDomains": []string{"example.test"}}}}}, "feeds": []any{Object{"id": "cached", "loader": Object{"type": "custom", "load": "./loaders.js#loadFeed"}}}}
+	definition := Object{"title": "Images", "color": "blue", "snippets": Object{"common": Object{"capabilities": Object{"network": []string{"example.test"}}, "requestRules": []any{Object{"action": Object{"type": "modifyHeaders", "requestHeaders": []any{Object{"header": "Referer", "operation": "set", "value": referer}}}, "condition": Object{"requestDomains": []string{"example.test"}}}}}}, "feeds": []any{Object{"use": []string{"common"}, "id": "cached", "loader": Object{"type": "custom", "load": "./loaders.js#loadFeed"}}}}
 	if err := writePrivate(filepath.Join(directory, "source.json"), definition); err != nil {
 		t.Fatal(err)
 	}

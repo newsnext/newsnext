@@ -10,9 +10,9 @@ import (
 // dependencies are recorded by the execution's existing module loader.
 func sourceModules(definition json.RawMessage, directory string) (map[string]string, error) {
 	var manifest struct {
-		Defaults struct {
+		Snippets map[string]struct {
 			Loader map[string]json.RawMessage `json:"loader"`
-		} `json:"defaults"`
+		} `json:"snippets"`
 		Feeds []struct {
 			Loader map[string]json.RawMessage `json:"loader"`
 		} `json:"feeds"`
@@ -21,7 +21,10 @@ func sourceModules(definition json.RawMessage, directory string) (map[string]str
 		return nil, err
 	}
 	modules := map[string]string{}
-	loaders := []map[string]json.RawMessage{manifest.Defaults.Loader}
+	loaders := []map[string]json.RawMessage{}
+	for _, snippet := range manifest.Snippets {
+		loaders = append(loaders, snippet.Loader)
+	}
 	for _, feed := range manifest.Feeds {
 		loaders = append(loaders, feed.Loader)
 	}
