@@ -1,5 +1,6 @@
 // Source author API; execution and host adapters belong to the Go daemon.
 export type * from "./definition"
+export { loadHtml, loadJson, loadRss } from "./loaders"
 export { FeedLoginRequiredError } from "./source-error"
 export type * from "./types"
 export * from "./utils/jwt"

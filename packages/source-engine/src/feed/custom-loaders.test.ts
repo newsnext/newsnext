@@ -1,0 +1,127 @@
+import type { FeedLoaderContext } from "@newsnext/sdk/source"
+import { createFetch } from "@newsnext/sdk/fetch"
+import { loadHtml, loadJson, loadRss } from "@newsnext/sdk/source"
+import { describe, expect, it, vi } from "vitest"
+import { resolveSource } from "../../test/runtime"
+
+function source(load: (params: Record<string, unknown>, context: FeedLoaderContext) => Promise<import("@newsnext/sdk/models").FeedLoaderOutput>) {
+  return resolveSource("example", {
+    title: "Example",
+    color: "blue",
+    feeds: [{
+      id: "feed",
+      baseUrl: "https://example.test/",
+      capabilities: { network: ["example.test"] },
+      params: { category: { type: "text", title: "Category", default: "News" } },
+      loader: { type: "custom", load },
+    }],
+  }).feeds.feed!
+}
+
+function context(fetch: typeof globalThis.fetch, signal = new AbortController().signal): FeedLoaderContext {
+  return { fetch: createFetch({ fetch, signal, retry: 0 }), secrets: {}, signal }
+}
+
+describe("custom loader composition", () => {
+  it("combines JSON, HTML and RSS in one execution with shared params, signal and credentials", async () => {
+    const requests: string[] = []
+    const execution = context(vi.fn(async (input) => {
+      const request = new Request(input)
+      requests.push(request.url)
+      if (request.url.endsWith("/json")) return Response.json([{ title: "JSON", url: "/json-post" }])
+      if (request.url.endsWith("/html")) return new Response("<article><a href=\"/html-post\">HTML</a></article>")
+      return new Response("<rss><channel><item><title>RSS</title><link>https://example.test/rss-post</link></item></channel></rss>")
+    }))
+    const feed = source(async (params, ctx) => {
+      expect(ctx.fetch).toBe(execution.fetch)
+      expect(ctx.signal).toBe(execution.signal)
+      expect(ctx.secrets).toBe(execution.secrets)
+      ctx.secrets.token = "updated"
+      const json = await loadJson({
+        url: "/json",
+        fields: { title: { select: "title", template: "{{ scope.params.category }}: {{ scope.value }}" }, url: "url" },
+      }, ctx)
+      const html = await loadHtml({ url: "/html", items: "article", fields: { title: "a", url: { select: "a", attr: "href" } } }, ctx)
+      const rss = await loadRss("/rss", ctx)
+      return { items: [...json.items, ...html.items, ...rss.items], metadata: { title: String(params.category) } }
+    })
+    const output = await feed.loader({ category: "News" }, execution)
+    expect(output.items.map(item => item.title)).toEqual([["News: JSON"], ["HTML"], ["RSS"]])
+    expect(output.items.map(item => item.url)).toEqual(["https://example.test/json-post", "https://example.test/html-post", "https://example.test/rss-post"])
+    expect(requests).toEqual(["https://example.test/json", "https://example.test/html", "https://example.test/rss"])
+    expect(execution.secrets.token).toBe("updated")
+  })
+
+  it("keeps concurrent executions isolated when callers reuse an input context", async () => {
+    const execution = context(vi.fn(async () => Response.json([{ title: "Post", url: "/post" }])))
+    const feed = source(async (_params, ctx) => {
+      expect(Object.keys(ctx).sort()).toEqual(["fetch", "secrets", "signal"])
+      return loadJson({ url: "/json", fields: { title: { template: "{{ scope.params.category }}" }, url: "url" } }, ctx)
+    })
+    const outputs = await Promise.all([
+      feed.loader({ category: "First" }, execution),
+      feed.loader({ category: "Second" }, execution),
+    ])
+    expect(outputs.map(output => output.items[0]?.title)).toEqual([["First"], ["Second"]])
+  })
+
+  it.each([false, true])("releases the loader runtime after completion (failure=%s)", async (fail) => {
+    let captured: FeedLoaderContext | undefined
+    const fetch = vi.fn()
+    const feed = source(async (_params, ctx) => {
+      captured = ctx
+      if (fail) throw new Error("Failed")
+      return { items: [{ title: "Post", url: "/post" }] }
+    })
+    const pending = feed.loader({}, context(fetch))
+    if (fail) await expect(pending).rejects.toThrow("Failed")
+    else await pending
+    await expect(loadJson({ url: "/json", fields: { title: "title", url: "url" } }, captured!)).rejects.toThrow("active Source execution context")
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it("passes the bound fetch and signal to custom requests", async () => {
+    const execution = context(vi.fn())
+    const feed = source(async (_params, ctx) => loadJson({
+      url: "/json",
+      fields: { title: "title", url: "url" },
+      request: async ({ fetch, signal, url }) => {
+        expect(fetch).toBe(execution.fetch)
+        expect(signal).toBe(execution.signal)
+        expect(url).toBe("https://example.test/json")
+        return Response.json([{ title: "Post", url: "/post" }])
+      },
+    }, ctx))
+    expect((await feed.loader({}, execution)).items[0]?.url).toBe("https://example.test/post")
+  })
+
+  it("validates extraction before a dynamically configured loader performs I/O", async () => {
+    const fetch = vi.fn()
+    const feed = source(async (_params, ctx) => loadJson({
+      url: "/json",
+      fields: { title: "constructor", url: "url" },
+    }, ctx))
+    await expect(feed.loader({}, context(fetch))).rejects.toThrow("not allowed")
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it.each(["loadJson", "loadHtml", "loadRss"] as const)("rejects undeclared hosts before %s performs I/O", async (method) => {
+    const fetch = vi.fn()
+    const feed = source(async (_params, ctx) => method === "loadRss"
+      ? loadRss("https://other.test/feed", ctx)
+      : ({ loadJson, loadHtml })[method]({ url: "https://other.test/feed", fields: { title: "title", url: "url" } }, ctx))
+    await expect(feed.loader({}, context(fetch))).rejects.toThrow("undeclared host")
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it.each(["loadJson", "loadHtml", "loadRss"] as const)("rejects cancellation before %s performs I/O", async (method) => {
+    const fetch = vi.fn()
+    const controller = new AbortController()
+    controller.abort(new Error("Stopped"))
+    const feed = source(async (_params, ctx) => method === "loadRss"
+      ? loadRss("/feed", ctx)
+      : ({ loadJson, loadHtml })[method]({ url: "/feed", fields: { title: "title", url: "url" } }, ctx))
+    await expect(feed.loader({}, context(fetch, controller.signal))).rejects.toThrow("Stopped")
+    expect(fetch).not.toHaveBeenCalled()
+  })
+})

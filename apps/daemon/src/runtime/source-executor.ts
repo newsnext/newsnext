@@ -1,6 +1,6 @@
 import type { FeedLoaderOutput, FeedRequestRule, FeedSecrets } from "@newsnext/sdk/models"
 import type { SourceRuntime } from "@newsnext/source-engine/types"
-import { browserFetch, createFetch, rssFetch } from "@newsnext/sdk/fetch"
+import { browserFetch, createFetch } from "@newsnext/sdk/fetch"
 import { callHost } from "@newsnext/sdk/internal/host"
 import { normalizeRequestRules } from "@newsnext/source-engine/feed/request-rules"
 import { toFeedDescriptor } from "@newsnext/source-engine/request"
@@ -13,9 +13,11 @@ const runtime: SourceRuntime = {
   extractHtml: (html, options) => __newsnextProcessing.extractHtml(html, options),
   htmlToMarkdown: (html, baseUrl) => __newsnextProcessing.htmlToMarkdown(html, baseUrl),
   async fetchRss(url, context) {
-    const fetch = createFetch({ signal: context.signal, fetch: rssFetch })
+    const fetch = context.fetch.extend({ headers: { "x-newsnext-format": "rss" } })
     const response = await fetch(url)
-    const result = await response.json().catch(() => undefined) as FeedLoaderOutput | undefined
+    const result = response.status === 204 || response.status === 205
+      ? null
+      : await response.json() as FeedLoaderOutput | null
     return { result, baseUrl: response.url || url }
   },
 }

@@ -4,6 +4,7 @@ import type { CollectedFeed, FeedCollector, LoaderContext, RuntimeFeed, SourceRu
 
 import type { CompiledFeedRequest } from "../templates/request"
 
+import { withFeedLoaderRuntime } from "@newsnext/sdk/internal/source-loaders"
 import { collectFeedOutput } from "../loaders/content"
 import {
   compileHtmlLoaderTemplates,
@@ -21,6 +22,7 @@ import { createFeedTemplateScope } from "../templates/index"
 import { compileFeedRequest } from "../templates/request"
 import {
   parseFeedBaseUrl,
+  resolveFeedUrl,
 } from "./base-url"
 import { assertNetworkCapability, validateFeedRequestRules } from "./capabilities"
 import { normalizeInformation } from "./information"
@@ -41,26 +43,30 @@ function compileFeedTemplates(
     ? undefined
     : compileFeedRequest(loader, `${feedId}.loader`)
 
+  compileLoaderExtraction(loader, `${feedId}.loader`)
+
+  return { request }
+}
+
+function compileLoaderExtraction(loader: FeedConfig["loader"], location: string): void {
   if (loader.type === "json") {
     validateSortByTimestamp(
       loader.sortByTimestamp,
-      `${feedId}.loader.sortByTimestamp`,
+      `${location}.sortByTimestamp`,
     )
     if (typeof loader.items === "string") {
-      validateJsonExpressionAt(loader.items, `${feedId}.loader.items`)
+      validateJsonExpressionAt(loader.items, `${location}.items`)
     }
-    validateJsonFieldExpressions(loader.fields, `${feedId}.loader.fields`)
-    validateJsonFieldExpressions(loader.metadata, `${feedId}.loader.metadata`)
-    compileJsonLoaderTemplates(loader, `${feedId}.loader`)
+    validateJsonFieldExpressions(loader.fields, `${location}.fields`)
+    validateJsonFieldExpressions(loader.metadata, `${location}.metadata`)
+    compileJsonLoaderTemplates(loader, location)
   } else if (loader.type === "html") {
     validateSortByTimestamp(
       loader.sortByTimestamp,
-      `${feedId}.loader.sortByTimestamp`,
+      `${location}.sortByTimestamp`,
     )
-    compileHtmlLoaderTemplates(loader, `${feedId}.loader`)
+    compileHtmlLoaderTemplates(loader, location)
   }
-
-  return { request }
 }
 
 function validateJsonFieldExpressions(value: unknown, location: string): void {
@@ -139,7 +145,33 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
   const version = resolveFeedVersion(versionInput, `${feedId}.version`)
   let resolvedLoader: FeedCollector<TParams>
   if (loader.type === "custom") {
-    resolvedLoader = async (params, context) => collectFeedOutput(await loader.load(params, context), runtime.htmlToMarkdown, baseUrl)
+    resolvedLoader = async (params, execution) => {
+      const context = { ...execution }
+      const executionContext = (): LoaderContext => ({ fetch: context.fetch, signal: context.signal, params })
+      const requestUrl = (url: string): string => {
+        context.signal.throwIfAborted()
+        const resolved = resolveFeedUrl(url, baseUrl)
+        assertNetworkCapability(feedId, resolved, capabilities.network)
+        return resolved
+      }
+      return collectFeedOutput(await withFeedLoaderRuntime(context, {
+        async loadJson(options) {
+          const resolved = { ...options, url: requestUrl(options.url) }
+          compileLoaderExtraction({ ...resolved, type: "json" }, `${feedId}.loadJson`)
+          return loadJson(resolved, executionContext(), runtime.extractHtml)
+        },
+        async loadHtml(options) {
+          const resolved = { ...options, url: requestUrl(options.url) }
+          compileLoaderExtraction({ ...resolved, type: "html" }, `${feedId}.loadHtml`)
+          return loadHtml(resolved, executionContext(), runtime)
+        },
+        async loadRss(url) {
+          const { result } = await runtime.fetchRss(requestUrl(url), executionContext())
+          if (!result?.items.length) throw new Error("Cannot fetch RSS data")
+          return result
+        },
+      }, () => loader.load(params, context)), runtime.htmlToMarkdown, baseUrl)
+    }
   } else {
     const requestTemplates = templates.request
     if (!requestTemplates) throw new Error(`Missing compiled request for ${feedId}`)

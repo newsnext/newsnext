@@ -77,6 +77,45 @@ are mutually exclusive. References also work in defaults. Paths must start with
 Validation checks definitions and file existence without evaluating author code;
 named exports are checked when called. A module may export multiple callbacks.
 
+## Composing loaders in JavaScript
+
+Import `loadJson`, `loadHtml` and `loadRss` from `@newsnext/sdk/source` and call
+`loadJson(options, ctx)`, `loadHtml(options, ctx)` or `loadRss(url, ctx)` inside a
+custom loader. They reuse the current execution, declared network capabilities,
+selected transport and cancellation. JSON/HTML use the current `ctx.fetch`, including
+its retries and timeout; RSS uses the same client with Go RSS/Atom/JSON Feed parsing.
+No nested Feed request, catalog lookup or VM is created. Results are ordinary
+`FeedLoaderOutput` values, so JavaScript can combine items and set metadata before
+returning. Final output validation and relative output URL resolution still happen
+at the enclosing Feed boundary, using that Feed's `baseUrl`.
+
+```js
+import { loadJson } from "@newsnext/sdk/source"
+
+export async function loadLatest(params, ctx) {
+  const marketType = { cn: 12, hk: 13, us: 11 }[params.market]
+  const result = await loadJson({
+    url: "https://example.com/stocks",
+    fetchOptions: { searchParams: { type: marketType } },
+    items: "data.items",
+    fields: { title: "name", url: "url" },
+  }, ctx)
+  return result
+}
+```
+
+Options supplied by JavaScript are concrete values: URLs and request options are
+not interpolated again. Relative request URLs resolve against the Feed's `baseUrl`.
+Field templates retain `scope.params` and their normal response/item scope; these
+helpers do not inherit `source.vars`. JSON/HTML also accept the usual `request`
+callback for custom authentication or response handling.
+
+Keep request mappings, conditional logic and module constants in JavaScript.
+Do not add `vars` tables to represent those operations. Existing declarative `vars`
+remain available for static template data, including metadata resolved without
+executing a loader. Catalog and Radar resolution must continue to avoid evaluating
+Source modules.
+
 Use `defaults` only for configuration shared by multiple Feeds. A single Feed
 keeps its configuration directly on the Feed. Remove defaults overridden by all
 Feeds, and move values used by only one Feed onto that Feed. Shared loader types,

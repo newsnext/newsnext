@@ -14,7 +14,7 @@ export interface SourceDefinition {
   feeds: Record<string, RuntimeFeed<any>>
 }
 
-export interface LoaderContext extends Partial<LoaderFetchContext> {
+export interface LoaderContext extends LoaderFetchContext {
   vars?: FeedTemplateVars
   params?: Record<string, unknown>
 }
@@ -23,7 +23,7 @@ export interface SourceRuntime {
   decodeText: (data: Uint8Array, encoding: string) => string
   htmlToMarkdown: (html: string, baseUrl?: string) => string
   extractHtml: (html: string, options: HtmlExtraction) => HtmlExtracted
-  fetchRss: (url: string, context: LoaderContext) => Promise<{ result: FeedLoaderOutput | undefined, baseUrl: string }>
+  fetchRss: (url: string, context: LoaderContext) => Promise<{ result: FeedLoaderOutput | null, baseUrl: string }>
 }
 
 export type HtmlExtractionField = Omit<HtmlFieldConfig, "transform" | "template"> & {

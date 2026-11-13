@@ -11,10 +11,7 @@ export const runtime: SourceRuntime = {
   extractHtml: (html, options) => callNative("extractHtml", html, options),
   async fetchRss(url, context) {
     const response = await requestLoaderResponse({ url }, context)
-    let result
-    try {
-      result = callNative("parseRss", new Uint8Array(await response.arrayBuffer()))
-    } catch { /* Match malformed Feed handling in the native fetch path. */ }
+    const result = callNative("parseRss", new Uint8Array(await response.arrayBuffer()))
     return { result, baseUrl: response.url || url }
   },
 }

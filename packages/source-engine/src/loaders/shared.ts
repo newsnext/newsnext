@@ -3,15 +3,13 @@ import type { FeedMetadata, NewsItem } from "@newsnext/sdk/models"
 import type { LoaderRequestOptions } from "@newsnext/sdk/source"
 import type { LoaderContext } from "@newsnext/source-engine/types"
 
-import { createFetch } from "@newsnext/sdk/fetch"
-
 export function requestLoaderResponse(
   options: { url: string } & LoaderRequestOptions,
   context: LoaderContext,
 ): Promise<Response> {
-  const fetch = context.fetch ?? createFetch({ signal: context.signal })
+  const { fetch, signal } = context
   return options.request
-    ? options.request({ fetch, signal: context.signal, url: options.url })
+    ? options.request({ fetch, signal, url: options.url })
     : fetch(options.url, options.fetchOptions)
 }
 

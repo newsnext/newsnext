@@ -16,9 +16,3 @@ export async function browserFetch(input: RequestInfo | URL, init?: RequestInit)
   }
   return response
 }
-
-export async function rssFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  const request = new Request(input, init)
-  request.headers.set("x-newsnext-format", "rss")
-  return browserFetch(request)
-}

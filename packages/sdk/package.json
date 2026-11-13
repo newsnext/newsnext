@@ -8,6 +8,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./internal/source-loaders": "./src/source/loader-runtime.ts",
     "./internal/host": "./src/client/transports/host.ts",
     "./runtime": "./src/runtime.ts",
     "./fetch": "./src/fetch.ts",

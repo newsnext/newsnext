@@ -204,7 +204,7 @@ function resolveJsonTitle(item: unknown, context: JsonFieldContext, fields: Load
 
 export async function loadJson(
   options: JsonLoaderOptions,
-  loaderContext: LoaderContext = {},
+  loaderContext: LoaderContext,
   extractHtml: SourceRuntime["extractHtml"],
 ): Promise<FeedLoaderOutput> {
   const { url, items: itemsSelect, fields, metadata } = options

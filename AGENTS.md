@@ -239,6 +239,11 @@ Read the relevant guide before changing its area:
 - Sources use a static `source.json` manifest with optional named `load`/`request`
   module references. Catalog resolution must not evaluate those modules; resolve
   references inside the Source directory and track execution dependencies.
+- Custom loaders import `loadJson`, `loadHtml` and `loadRss` from
+  `@newsnext/sdk/source`, passing the execution context as the second argument.
+  Require the current fetch client and reuse transport, cancellation and capabilities.
+  Never dispatch nested Feed executions. Keep request mappings and conditional logic
+  in JS modules rather than expanding `vars` tables.
 - One uncached authored Feed load enters the VM once for its selected Feed. Go owns params,
   metadata resolution, RSS parsing, HTML parsing/extraction (including embedded
   JSON payloads), HTML-to-Markdown, `strip_html`, output validation and summaries;
@@ -256,9 +261,10 @@ Read the relevant guide before changing its area:
   they are not an independently runnable package or Cloudflare Worker SDK.
   Backend contracts and binding helpers live inside `packages/sdk`; Go registers
   the host before module evaluation. Keep application transport in
-  `client/transports/host.ts` and browser/RSS fetch selection in
-  `client/transports/host-fetch.ts`. Runtime executors import those SDK modules
-  directly; script import entries only define the supported authored API.
+  `client/transports/host.ts` and browser fetch selection in
+  `client/transports/host-fetch.ts`. RSS requests extend the execution client and
+  select Go parsing through the internal format header. Runtime executors import
+  those SDK modules directly; script import entries only define the supported authored API.
   Browser/Widget clients retain their application-owned message transports;
   models and schema helpers remain usable by the Web UI.
   Run the shared HTML fixtures in moejs. Native DOM handles and budgets are

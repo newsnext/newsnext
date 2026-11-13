@@ -283,7 +283,7 @@ func TestRSSFetchRetries(t *testing.T) {
 	engine := script.New(resources)
 	defer engine.Close()
 	input := Object{"sourceId": "rss", "feedKey": "feed", "source": Object{"title": "RSS", "color": "blue", "feeds": []any{Object{"id": "feed", "loader": Object{"type": "rss", "url": "https://example.test/feed"}}}}}
-	for _, status := range []int{503, 204} {
+	for _, status := range []int{503, 204, 205} {
 		t.Run(fmt.Sprint(status), func(t *testing.T) {
 			attempts := 0
 			host := script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
@@ -300,7 +300,7 @@ func TestRSSFetchRetries(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			output, err := engine.Run(ctx, "load", input, t.TempDir(), host, nil)
-			if status == 204 {
+			if status == 204 || status == 205 {
 				if err == nil || !strings.Contains(err.Error(), "Cannot fetch RSS data") || attempts != 1 {
 					t.Fatalf("Empty response: attempts=%d, err=%v", attempts, err)
 				}
