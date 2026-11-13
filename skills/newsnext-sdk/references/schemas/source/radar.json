@@ -73,7 +73,8 @@
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "description": "Query keys whose final value must be nonblank."
             }
           },
           "additionalProperties": false

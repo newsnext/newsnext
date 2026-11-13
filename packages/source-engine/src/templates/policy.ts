@@ -6,35 +6,15 @@ export type FeedTemplateSlot
     | "request"
     | "metadata"
 
+const feedPaths = ["feed.params", "feed.paramLabels"] as const
+const fieldPaths = [...feedPaths, "request.url", "field.value"] as const
+const radarPaths = ["radar.path", "radar.query"] as const
+
 export const feedTemplatePaths = {
-  field: [
-    "scope.index",
-    "scope.item",
-    "scope.params",
-    "scope.paramLabels",
-    "scope.request.url",
-    "scope.value",
-  ],
-  jsonField: [
-    "scope.index",
-    "scope.item",
-    "scope.params",
-    "scope.paramLabels",
-    "scope.request.url",
-    "scope.response.json",
-    "scope.value",
-  ],
-  radarMetadata: [
-    "scope.params",
-    "scope.paramLabels",
-    "scope.page",
-    "scope.path",
-    "scope.query",
-  ],
-  radarParams: [
-    "scope.path",
-    "scope.query",
-  ],
-  request: ["scope.params"],
-  metadata: ["scope.params", "scope.paramLabels"],
+  field: fieldPaths,
+  jsonField: ["item", ...fieldPaths],
+  radarMetadata: [...feedPaths, "radar.page", ...radarPaths],
+  radarParams: radarPaths,
+  request: ["feed.params"],
+  metadata: feedPaths,
 } as const satisfies Record<FeedTemplateSlot, readonly string[]>

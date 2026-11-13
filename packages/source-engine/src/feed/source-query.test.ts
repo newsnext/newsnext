@@ -24,11 +24,11 @@ describe("source query parameters", () => {
 
   it("omits missing query values and preserves false and zero", () => {
     const query = compileFeedTemplateValue({
-      author: "{{ scope.params.author }}",
-      enabled: "{{ scope.params.enabled ?? true }}",
-      count: "{{ scope.params.count ?? 10 }}",
+      author: "{{ feed.params.author }}",
+      enabled: "{{ feed.params.enabled ?? true }}",
+      count: "{{ feed.params.count ?? 10 }}",
     }, { location: "test.loader.query", slot: "request" })
-    const rendered = query.render({ scope: { params: { enabled: false, count: 0 } } })
+    const rendered = query.render({ feed: { params: { enabled: false, count: 0 } } })
     const url = new URL(resolveFeedQuery("https://example.com/path?author=old", rendered))
     expect(url.searchParams.has("author")).toBe(false)
     expect(url.searchParams.get("enabled")).toBe("false")

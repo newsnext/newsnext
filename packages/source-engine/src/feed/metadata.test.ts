@@ -12,9 +12,9 @@ const definition = {
     sort: { type: "select", title: "Sort", default: "latest", values: [{ label: "Latest", value: "latest" }, { label: "Popular", value: "popular" }] },
   },
   metadata: {
-    title: [{ id: "example:user:{{ scope.params.owner }}", name: "{{ scope.params.owner }}", url: "/users/{{ scope.params.owner | url_path }}" }, "{{ scope.paramLabels.sort }}"],
-    id: "example:user:{{ scope.params.owner }}",
-    url: "/users/{{ scope.params.owner | url_path }}",
+    title: [{ id: "example:user:{{ feed.params.owner }}", name: "{{ feed.params.owner }}", url: "/users/{{ feed.params.owner | url_path }}" }, "{{ feed.paramLabels.sort }}"],
+    id: "example:user:{{ feed.params.owner }}",
+    url: "/users/{{ feed.params.owner | url_path }}",
   },
 } as const
 
@@ -27,7 +27,7 @@ describe("shared Feed metadata", () => {
       url: "https://example.com/users/Alice%20%2F%20Bob",
     })
     expect(feedText(template.render().title)).toBe("default · Latest")
-    expect(definition.metadata.title[0].name).toBe("{{ scope.params.owner }}")
+    expect(definition.metadata.title[0].name).toBe("{{ feed.params.owner }}")
   })
 
   it("keeps incomplete draft parameters renderable while execution still rejects them", () => {
@@ -36,22 +36,22 @@ describe("shared Feed metadata", () => {
   })
 
   it("does not interpret interpolation syntax supplied by a parameter", () => {
-    expect(feedText(resolveFeedMetadata(definition, { owner: "Literal {{ scope.params.sort }}" }).title))
-      .toBe("Literal {{ scope.params.sort }} · Latest")
+    expect(feedText(resolveFeedMetadata(definition, { owner: "Literal {{ feed.params.sort }}" }).title))
+      .toBe("Literal {{ feed.params.sort }} · Latest")
   })
 
   it("omits empty entities and preserves zero, false and intentionally empty formatted text", () => {
-    const value = resolveFeedMetadata({ metadata: { info: {
-      missing: { name: "{{ scope.params.missing }}", icon: "/icon" },
+    const value = resolveFeedMetadata({ params: { missing: { type: "text", title: "Missing", default: "" } }, metadata: { info: {
+      missing: { name: "{{ feed.params.missing }}", icon: "/icon" },
       count: 0,
       enabled: false,
       price: { value: 0, text: "" },
-      artists: [{ name: "{{ scope.params.missing }}" }, { name: "Alice" }],
+      artists: [{ name: "{{ feed.params.missing }}" }, { name: "Alice" }],
     } } })
     expect(value.info).toEqual({ count: 0, enabled: false, price: { value: 0, text: "" }, artists: [{ name: "Alice" }] })
   })
 
-  it.each(["scope.page.title", "scope.query.name", "scope.path.name", "scope.item.title", "scope.request.url", "scope.response.json.name"])("rejects extraction scope %s in shared metadata", (path) => {
+  it.each(["page.title", "query.name", "path.name", "item.title", "request.url", "response.json.name"])("rejects extraction scope %s in shared metadata", (path) => {
     expect(() => resolveSource("example", {
       title: "Example",
       color: "blue",
@@ -63,14 +63,14 @@ describe("shared Feed metadata", () => {
 it("normalizes author title shorthand before exposing descriptors or collected metadata", async () => {
   const feed = resolveSource("example", { title: "Example", color: "blue", feeds: [{
     id: "feed",
-    metadata: { title: "{{ scope.params.owner }}" },
+    metadata: { title: "{{ feed.params.owner }}" },
     params: { owner: { type: "text", title: "Owner", default: "Alice" } },
     loader: { type: "custom", load: async () => ({
       items: [{ title: "Post", url: "https://example.com/post" }],
       metadata: { title: "Loaded title" },
     }) },
   }] }).feeds.feed!
-  expect(feed.metadata.title).toEqual(["{{ scope.params.owner }}"])
+  expect(feed.metadata.title).toEqual(["{{ feed.params.owner }}"])
   expect(resolveFeedMetadata(feed).title).toEqual(["Alice"])
   const result = await feed.loader({}, { fetch: createFetch(), secrets: {}, signal: new AbortController().signal })
   expect(result.metadata?.title).toEqual(["Loaded title"])

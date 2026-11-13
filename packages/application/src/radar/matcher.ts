@@ -221,10 +221,12 @@ function createTemplateVariables(
   context: RadarMatchContext,
 ): Record<string, unknown> {
   return {
-    scope: {
+    feed: {
       paramLabels: resolveFeedParamLabels(context.source.params, context.params),
-      page: context.page,
       params: createTemplateRecord(Object.entries(context.params)),
+    },
+    radar: {
+      page: context.page,
       path: createTemplateRecord(Object.entries(context.pathParams)),
       query: context.queryParams,
     },
@@ -250,7 +252,7 @@ function hasRequiredQueryKeys(
   keys: string[],
   values: URLSearchParams,
 ): boolean {
-  return keys.every(key => values.has(key))
+  return keys.every(key => Boolean(values.getAll(key).at(-1)?.trim()))
 }
 
 function getLocationPatterns(
@@ -492,31 +494,26 @@ function resolveParamsPatch(
 }
 
 function resolveMetaPatchValue(
-  key: string,
-  metadata: CompiledRadarField | undefined,
+  metadata: CompiledRadarField,
   context: RadarMatchContext,
-  extractedItem: Record<string, string>,
+  input: RadarContext,
 ): unknown {
-  if (!metadata) {
-    return undefined
-  }
   if (metadata.kind === "template") {
     return metadata.template.render(createTemplateVariables(context))
   }
 
-  const value = applyFieldTransforms(extractedItem[key] ?? "", metadata.transform, context.url.toString())
+  const selected = input.pageSelections?.[getRadarPageQueryKey(metadata.query)] ?? ""
+  const value = applyFieldTransforms(selected, metadata.transform, context.url.toString())
   return metadata.template
     ? metadata.template.render({
-        scope: {
-          index: 0,
-          item: extractedItem,
+        feed: {
           params: context.params,
           paramLabels: resolveFeedParamLabels(context.source.params, context.params),
-          request: {
-            url: context.url.toString(),
-          },
-          value,
         },
+        request: {
+          url: context.url.toString(),
+        },
+        field: { value },
       })
     : value
 }
@@ -529,16 +526,8 @@ function resolveMetaPatch(
   const metadata: FeedMetadata = {
     url: context.url.toString(),
   }
-  const extractedItem = Object.fromEntries(
-    Object.entries(rule.metadata)
-      .filter((entry): entry is [string, Extract<CompiledRadarField, { kind: "field" }>] => entry[1].kind === "field")
-      .map(([fieldKey, field]) => [
-        fieldKey,
-        input.pageSelections?.[getRadarPageQueryKey(field.query)] ?? "",
-      ]),
-  )
   for (const [key, definition] of Object.entries(rule.metadata)) {
-    let value = resolveMetaPatchValue(key, definition, context, extractedItem)
+    let value = resolveMetaPatchValue(definition, context, input)
     if (!isPresent(value)) continue
     if (key === "icon" || key === "url" || key.endsWith(".icon") || key.endsWith(".url")) value = resolveFeedUrl(String(value), context.source.baseUrl)
     const path = key.split(".")

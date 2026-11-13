@@ -119,7 +119,7 @@ as separate segments, such as `["排行榜", label === "全部" ? "" : label]`;
 normalization omits empty segments.
 
 Feed `metadata` is the shared collection default. String leaves may interpolate
-`scope.params` and `scope.paramLabels`; fixed values must hold for every parameter value.
+`feed.params` and `feed.paramLabels`; fixed values must hold for every parameter value.
 Title segments and canonical URLs derived only from parameters belong here once.
 Radar supplies page facts and the loader supplies response facts as information
 becomes available. Neither needs to repeat the shared defaults.
@@ -134,8 +134,8 @@ For example, repository identity and the feed variant can be shared:
 
 ```js
 metadata: {
-  title: ["{{ scope.params.owner }}/{{ scope.params.repo }}", "Issues"],
-  url: "/{{ scope.params.owner | url_path }}/{{ scope.params.repo | url_path }}/issues",
+  title: ["{{ feed.params.owner }}/{{ feed.params.repo }}", "Issues"],
+  url: "/{{ feed.params.owner | url_path }}/{{ feed.params.repo | url_path }}/issues",
 },
 ```
 
@@ -219,7 +219,7 @@ For several related entities, project each upstream member with `items/fields`:
       "artists": {
         "items": "artists",
         "fields": {
-          "id": { "select": "id", "template": "example:artist:{{ scope.value }}" },
+          "id": { "select": "id", "template": "example:artist:{{ field.value }}" },
           "name": "name",
           "url": "url"
         }
@@ -240,6 +240,35 @@ Templates support path/literal interpolation, `??`/`||` fallback and a trailing
 parameters, `transform` for conversions, and JavaScript for conditional logic.
 Numeric formatting can use `number_format`, including percent formatting.
 Opaque numeric identifiers should be text parameters with string defaults.
+
+Template variables are supplied by the engine according to the field location:
+
+| Location | Available variables |
+| --- | --- |
+| Feed `metadata` | `feed.params`, `feed.paramLabels` |
+| Loader `url`, `query`, `fetchOptions` | `feed.params` |
+| HTML extraction `.template` | `feed.params`, `feed.paramLabels`, `field.value`, `request.url` |
+| JSON item extraction `.template` | HTML variables plus `item` |
+| JSON loader metadata `.template` | HTML extraction variables; nested `items/fields` additionally provides `item` |
+| Radar `patch.params` | `radar.path`, `radar.query` |
+| Radar metadata strings | `feed.params`, `feed.paramLabels`, `radar.page`, `radar.path`, `radar.query` |
+| Radar metadata extraction `.template` | HTML extraction variables |
+
+Write `{{ feed.params.user }}` or `{{ field.value }}` directly. There is no `scope` wrapper.
+Unavailable variables fail Feed template validation. Variable names are not
+looked up from parent JSON objects, and interpolated values are not evaluated again.
+Static names under `feed.params` must be declared by the Feed. Names under
+`feed.paramLabels` must refer to select parameters. These checks also apply to
+fallback operands and references inside computed keys.
+
+`feed` and `request` always describe the enclosing Feed execution. `radar` always
+describes the matched page. `field.value` is the value after selection and
+transforms, before interpolation. JSON `item` is the original current collection
+element; nested `items/fields` switches only `item`, retaining the same Feed and
+request. Rendering one field never changes the input seen by another field.
+HTML elements are read through CSS selection into `field.value`; HTML templates
+cannot access other extracted fields through `item`. Complete-response JSON
+extraction belongs in `select`, including loader metadata.
 
 ## Composing loaders in JavaScript
 
@@ -270,12 +299,12 @@ export async function loadLatest(params, ctx) {
 
 Options supplied by JavaScript are concrete values: URLs and request options are
 not interpolated again. Relative request URLs resolve against the Feed's `baseUrl`.
-Field templates retain `scope.params` and their normal response/item scope; these
+Field templates retain `feed.params` and their field context; these
 helpers expose the same derived select parameter labels. JSON/HTML also accept the
 usual `request` callback for custom authentication or response handling.
 
 Keep request mappings, conditional logic and module constants in JavaScript.
-Select parameter labels are derived from `params.values` as `scope.paramLabels.<key>`
+Select parameter labels are derived from `params.values` as `feed.paramLabels.<key>`
 for metadata, Radar metadata and extraction templates. They reflect validated values;
 request and Radar parameter templates use values only. Other parameter kinds have no
 label entry. Catalog and Radar resolution never evaluate Source modules.
@@ -378,6 +407,9 @@ Inspection does not import Source modules, execute requests or read browser secr
 - Radar `patch.params` keys must reference parameters declared on the resolved Feed,
   including inherited definitions. Literal string values must satisfy the parameter
   constraints; template and page-derived values are validated during matching.
+- Radar `match.query` lists required query keys. Each must have a nonblank value (the final value for repeated keys);
+  missing, empty and whitespace-only values do not match. It does not constrain
+  the actual value, so it cannot distinguish two routes by a query value alone.
 - `requestRules` use browser DNR conditions/actions with required `requestDomains`
   covered by the Feed's network capabilities. The host supplies the extension
   initiator and `xmlhttprequest` resource type; authors configure request domains

@@ -64,7 +64,7 @@ func TestFeedExecutionBoundaries(t *testing.T) {
 				feeds := []any{Object{"use": []string{"common"}, "id": "feed", "loader": loader}}
 				for index := 1; index < count; index++ {
 					// Valid manifest, deliberately invalid at unrelated Feed template compilation.
-					feeds = append(feeds, Object{"use": []string{"common"}, "id": fmt.Sprintf("other_%d", index), "metadata": Object{"title": "{{ scope.item }}"}, "loader": Object{"type": "rss", "url": "/other"}})
+					feeds = append(feeds, Object{"use": []string{"common"}, "id": fmt.Sprintf("other_%d", index), "metadata": Object{"title": "{{ item }}"}, "loader": Object{"type": "rss", "url": "/other"}})
 				}
 				definition := Object{"title": "Example", "color": "blue", "snippets": Object{"common": Object{"baseUrl": "https://example.test/"}}, "feeds": feeds}
 				input := Object{"sourceId": "example", "source": definition, "modules": Object{"./loaders.mjs": entry}, "feedKey": "feed"}
@@ -96,7 +96,7 @@ func TestFeedExecutionBoundaries(t *testing.T) {
 				}
 				if count > 1 {
 					_, err := engine.Run(context.Background(), "catalog", Object{"sourceId": "example", "source": definition}, directory, host, nil)
-					if err == nil || !strings.Contains(err.Error(), "scope.item") {
+					if err == nil || !strings.Contains(err.Error(), "item") {
 						t.Fatalf("Catalog skipped validation of other Feeds: %v", err)
 					}
 				}

@@ -156,7 +156,7 @@ func (p *feedTemplateParser) value(depth int) (feedTemplateValue, error) {
 	switch root {
 	case "true", "false":
 		return feedTemplateValue{literal: root == "true"}, nil
-	case "nil", "null":
+	case "null":
 		return feedTemplateValue{}, nil
 	}
 	value := feedTemplateValue{root: root}
@@ -191,8 +191,8 @@ func (p *feedTemplateParser) value(depth int) (feedTemplateValue, error) {
 		}
 		prefix = append(prefix, name)
 	}
-	if len(prefix) < 2 || !(prefix[0] == "scope" && (prefix[1] == "params" || prefix[1] == "paramLabels")) {
-		return feedTemplateValue{}, fmt.Errorf("Template path %q is not available; expected one of: scope.params, scope.paramLabels", strings.Join(prefix, "."))
+	if len(prefix) < 2 || prefix[0] != "feed" || (prefix[1] != "params" && prefix[1] != "paramLabels") {
+		return feedTemplateValue{}, fmt.Errorf("Template path %q is not available; expected one of: feed.params, feed.paramLabels", strings.Join(prefix, "."))
 	}
 	return value, nil
 }
@@ -366,10 +366,43 @@ func compileNativeFeedTemplate(template string) ([]feedTemplatePart, error) {
 	return parts, nil
 }
 
-func renderFeedTemplate(template string, scope Object, location string) (string, error) {
+func (v feedTemplateValue) validateParams(params Object) error {
+	for _, key := range v.keys {
+		if err := key.validateParams(params); err != nil {
+			return err
+		}
+	}
+	if v.root != "feed" || len(v.keys) < 2 || v.keys[1].root != "" {
+		return nil
+	}
+	name, err := feedTemplateKey(v.keys[1].literal)
+	if err != nil {
+		return err
+	}
+	param := object(params[name])
+	if len(param) == 0 {
+		return fmt.Errorf("Feed parameter %q is not declared", name)
+	}
+	if v.keys[0].literal == "paramLabels" && param["type"] != "select" {
+		return fmt.Errorf("Feed parameter %q has no select label", name)
+	}
+	return nil
+}
+
+func renderFeedTemplate(template string, scope, params Object, location string) (string, error) {
 	parts, err := compileNativeFeedTemplate(template)
 	if err != nil {
 		return "", fmt.Errorf("Invalid source template at %s: %w", location, err)
+	}
+	for _, part := range parts {
+		if part.expression == nil {
+			continue
+		}
+		for _, value := range part.expression.values {
+			if err := value.validateParams(params); err != nil {
+				return "", fmt.Errorf("Invalid source template at %s: %w", location, err)
+			}
+		}
 	}
 	var output strings.Builder
 	length := 0
@@ -396,19 +429,19 @@ func renderFeedTemplate(template string, scope Object, location string) (string,
 	return output.String(), nil
 }
 
-func renderFeedMetadataValue(ctx context.Context, value any, scope Object, location string) (any, error) {
+func renderFeedMetadataValue(ctx context.Context, value any, scope, params Object, location string) (any, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	switch value := value.(type) {
 	case string:
 		if strings.Contains(value, "{{") || strings.Contains(value, "{%") {
-			return renderFeedTemplate(value, scope, location)
+			return renderFeedTemplate(value, scope, params, location)
 		}
 	case []any:
 		result := make([]any, len(value))
 		for index, child := range value {
-			rendered, err := renderFeedMetadataValue(ctx, child, scope, fmt.Sprintf("%s.%d", location, index))
+			rendered, err := renderFeedMetadataValue(ctx, child, scope, params, fmt.Sprintf("%s.%d", location, index))
 			if err != nil {
 				return nil, err
 			}
@@ -418,7 +451,7 @@ func renderFeedMetadataValue(ctx context.Context, value any, scope Object, locat
 	case map[string]any:
 		result := Object{}
 		for key, child := range value {
-			rendered, err := renderFeedMetadataValue(ctx, child, scope, location+"."+key)
+			rendered, err := renderFeedMetadataValue(ctx, child, scope, params, location+"."+key)
 			if err != nil {
 				return nil, err
 			}

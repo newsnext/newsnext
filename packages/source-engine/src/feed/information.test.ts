@@ -23,7 +23,7 @@ function feed(type: "json" | "html") {
           name: json ? "author.name" : ".author",
           icon: json ? "author.avatar" : { select: "img", attr: "src" },
         },
-        price: { value: json ? "price" : ".price", text: json ? { select: "price", template: "{{ scope.value }} USD" } : { select: ".price", template: "{{ scope.value }} USD" } },
+        price: { value: json ? "price" : ".price", text: json ? { select: "price", template: "{{ field.value }} USD" } : { select: ".price", template: "{{ field.value }} USD" } },
         internal: { value: json ? "flag" : ".flag", hidden: true },
       } },
     },
@@ -31,6 +31,57 @@ function feed(type: "json" | "html") {
 }
 
 describe("source information contract", () => {
+  it("keeps JSON item inputs original and switches only item in nested collections", async () => {
+    const config = { title: "Example", color: "blue", feeds: [{
+      id: "feed",
+      params: { owner: { type: "text", title: "Owner", default: "Owner" } },
+      loader: {
+        type: "json",
+        url: "https://example.com/feed",
+        items: "items",
+        fields: {
+          title: { select: "title", template: "Rendered {{ field.value }}" },
+          url: "url",
+          info: {
+            original: { template: "{{ item.title }}" },
+            artists: { items: "artists", fields: {
+              name: { select: "name", transform: "normalize_whitespace", template: "{{ item.id }}:{{ field.value }}:{{ feed.params.owner }}" },
+              url: { template: "{{ request.url }}#{{ item.id }}" },
+            } },
+          },
+        },
+      },
+    }] }
+    const fetch = createFetch().extend({ fetch: async () => Response.json({ items: [{
+      title: "Original",
+      url: "https://example.com/post",
+      artists: [{ id: "alice", name: "  Alice   Smith  " }],
+    }] }) })
+    const result = await resolveSource("example", config).feeds.feed!.loader({ owner: "Owner" }, { fetch, secrets: {}, signal: new AbortController().signal })
+    expect(result.items[0]?.title).toEqual(["Rendered Original"])
+    expect(result.items[0]?.info).toEqual({ original: "Original", artists: [{ name: "alice:Alice Smith:Owner", url: "https://example.com/feed#alice" }] })
+  })
+
+  it("uses HTML selection fallbacks before rendering the current field", async () => {
+    const source = resolveSource("example", { title: "Example", color: "blue", feeds: [{
+      id: "feed",
+      loader: { type: "html", url: "https://example.com/feed", items: "article", fields: {
+        title: { select: [".body", ".author"], transform: "normalize_whitespace", template: "{{ field.value || 'Comment' }}" },
+        url: { select: "a", attr: "href" },
+      } },
+    }] })
+    const fetch = createFetch().extend({ fetch: async () => new Response("<article><p class='body'> Hello   world </p><b class='author'>Alice</b><a href='/one'></a></article><article><b class='author'>Bob</b><a href='/two'></a></article><article><a href='/three'></a></article>") })
+    const result = await source.feeds.feed!.loader({}, { fetch, secrets: {}, signal: new AbortController().signal })
+    expect(result.items.map(item => item.title)).toEqual([["Hello world"], ["Bob"], ["Comment"]])
+  })
+
+  it("rejects JSON metadata access to an item outside a collection", () => {
+    expect(() => resolveSource("example", { title: "Example", color: "blue", feeds: [{
+      id: "feed",
+      loader: { type: "json", url: "https://example.com/feed", metadata: { title: { template: "{{ item.title }}" } }, fields: { title: "title", url: "url" } },
+    }] })).toThrow("Template path \"item.title\" is not available")
+  })
+
   it.each(["json", "html"] as const)("treats field and fields as ordinary info keys in %s", async (type) => {
     const json = type === "json"
     const config = { title: "Example", color: "blue", feeds: [{
@@ -126,7 +177,7 @@ it.each(["json", "html"] as const)("preserves ordered title entities through the
       fields: {
         title: [
           { id: json ? "author.id" : { select: ".author", attr: "data-id" }, name: json ? "author.name" : ".author", url: json ? "author.url" : { select: ".author", attr: "href" }, icon: json ? "author.icon" : { select: "img", attr: "src" } },
-          json ? { select: "title", template: "{{ scope.value }}!" } : { select: "h2", template: "{{ scope.value }}!" },
+          json ? { select: "title", template: "{{ field.value }}!" } : { select: "h2", template: "{{ field.value }}!" },
         ],
         url: json ? "url" : { select: ".post", attr: "href" },
       },

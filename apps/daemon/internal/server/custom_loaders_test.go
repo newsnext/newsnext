@@ -20,8 +20,8 @@ func TestCustomLoaderComposition(t *testing.T) {
 	code := `import {loadJson,loadHtml,loadRss} from '@newsnext/sdk/source';
  import type {FeedLoaderContext} from '@newsnext/sdk/source';
  export async function loadFeed(params: {category: string}, ctx: FeedLoaderContext) {
-   const json = await loadJson({url:'/json', fields:{title:{select:'title',template:'{{ scope.paramLabels.category }}: {{ scope.value }}'},url:'url'}}, ctx);
-   const html = await loadHtml({url:'/html',items:'article',fields:{title:{select:'a',template:'{{ scope.paramLabels.category }}: {{ scope.value }}'},url:{select:'a',attr:'href'}}}, ctx);
+   const json = await loadJson({url:'/json', fields:{title:{select:'title',template:'{{ feed.paramLabels.category }}: {{ field.value }}'},url:'url'}}, ctx);
+   const html = await loadHtml({url:'/html',items:'article',fields:{title:{select:'a',template:'{{ feed.paramLabels.category }}: {{ field.value }}'},url:{select:'a',attr:'href'}}}, ctx);
    const rss = await loadRss('/rss', ctx);
    return {items:[...json.items,...html.items,...rss.items],metadata:{title:params.category}};
  }`

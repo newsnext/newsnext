@@ -23,6 +23,9 @@ Run development commands from this checkout.
   cancellation and data-integrity protections.
 - Shared ESLint defaults and semantic-name rule registration belong to
   `scripts/eslint-base.mjs`; area configurations own their import boundaries.
+- JSON uses two-space indentation. Small objects and short arrays may stay on
+  one line; objects with four or more properties or multiline contents expand.
+  Keep array elements consistently inline or on separate lines.
 - Use descriptive names: kebab-case for TypeScript files/directories, snake_case
   and platform suffixes for Go. Keep framework-generated names and use `index`
   for directory entrypoints. Numbered placeholder bindings are forbidden by ESLint.
@@ -244,7 +247,7 @@ Read the relevant guide before changing its area:
   Require the current fetch client and reuse transport, cancellation and capabilities.
   Never dispatch nested Feed executions. Keep request mappings and conditional logic
   in JS modules. Display templates derive select labels from `params.values` via
-  `scope.paramLabels`; request templates and Radar parameter patches use values only.
+  `feed.paramLabels`; request templates and Radar parameter patches use values only.
 - One uncached authored Feed load enters the VM once for its selected Feed. Go owns params,
   metadata resolution, RSS parsing, HTML parsing/extraction (including embedded
   JSON payloads), HTML-to-Markdown, `strip_html`, output validation and summaries;

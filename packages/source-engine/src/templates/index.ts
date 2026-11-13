@@ -1,3 +1,4 @@
+import type { FeedParamSchemaMap } from "@newsnext/sdk/models"
 import type { CompiledInterpolation } from "./interpolation"
 import type { FeedTemplateSlot } from "./policy"
 import type { CompiledTemplateValue } from "./tree"
@@ -29,6 +30,7 @@ export interface FeedTemplateCompileOptions {
   location: string
   output?: TemplateOutput
   slot: FeedTemplateSlot
+  params?: FeedParamSchemaMap
 }
 
 const CACHE_LIMIT = 256
@@ -80,10 +82,9 @@ export function compileFeedTemplate(
   const { location, slot, output = "plain" } = options
   const programKey = `${slot}\0${output}\0${template}`
   const bindingKey = `${programKey}\0${location}`
+  const program = getFeedTemplateProgram(template, options)
   const cachedBinding = feedTemplateBindings.get(bindingKey)
   if (cachedBinding) return cachedBinding
-
-  const program = getFeedTemplateProgram(template, options)
 
   const compiled = Object.freeze({
     location,
@@ -112,11 +113,20 @@ export function compileFeedTemplateValue<T>(
 export function getFeedTemplateProgram(template: string, options: FeedTemplateCompileOptions): CompiledInterpolation {
   const { slot, output = "plain", location } = options
   const key = `${slot}\0${output}\0${template}`
-  const cached = feedTemplatePrograms.get(key)
-  if (cached) return cached
   try {
-    const program = compileInterpolation(template, output === "html", feedTemplatePaths[slot])
-    feedTemplatePrograms.set(key, program)
+    let program = feedTemplatePrograms.get(key)
+    if (!program) {
+      program = compileInterpolation(template, output === "html", feedTemplatePaths[slot])
+      feedTemplatePrograms.set(key, program)
+    }
+    if (options.params !== undefined) {
+      for (const [root, group, name] of program.paths) {
+        if (root !== "feed" || name === undefined || (group !== "params" && group !== "paramLabels")) continue
+        const param = Object.hasOwn(options.params, name) ? options.params[name] : undefined
+        if (!param) throw new Error(`Feed parameter "${name}" is not declared`)
+        if (group === "paramLabels" && param.type !== "select") throw new Error(`Feed parameter "${name}" has no select label`)
+      }
+    }
     return program
   } catch (error) {
     throw new TemplateValidationError(location, error)

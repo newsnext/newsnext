@@ -90,7 +90,7 @@ describe("source manifests", () => {
       title: "Example",
       color: "blue",
       snippets: { common: { baseUrl: "https://example.com/", loader: { type: "json", request: "./loaders.ts#requestItems", fields: { title: "title", url: "url" } } } },
-      feeds: [{ use: ["common"], id: "latest", loader: { url: "/items", query: { owner: "{{ scope.params.owner }}" } }, params: { owner: { type: "text", title: "Owner", default: "alice" } } }],
+      feeds: [{ use: ["common"], id: "latest", loader: { url: "/items", query: { owner: "{{ feed.params.owner }}" } }, params: { owner: { type: "text", title: "Owner", default: "alice" } } }],
     }, runtime, importer)
     const output = await source.feeds.latest!.loader({ owner: "alice" }, context())
     expect(request.mock.calls[0]?.[0].url).toBe("https://example.com/items?owner=alice")

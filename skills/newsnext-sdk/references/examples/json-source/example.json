@@ -21,14 +21,14 @@
         "type": "json",
         "url": "https://jsonplaceholder.typicode.com/posts",
         "query": {
-          "userId": "{{ scope.params.userId }}"
+          "userId": "{{ feed.params.userId }}"
         },
         "items": "[*]",
         "fields": {
           "title": "title",
           "url": {
             "select": "id",
-            "template": "https://jsonplaceholder.typicode.com/posts/{{ scope.value }}"
+            "template": "https://jsonplaceholder.typicode.com/posts/{{ field.value }}"
           },
           "content": {
             "text": "body"
@@ -37,7 +37,7 @@
             "author": {
               "name": {
                 "select": "userId",
-                "template": "User {{ scope.value }}"
+                "template": "User {{ field.value }}"
               }
             }
           }

@@ -4,14 +4,14 @@ import { compileFeedFetchOptions, compileFeedRequest } from "./request"
 describe("source request templates", () => {
   it("resolves request URLs once per scope while capability inference only reads the URL", () => {
     const request = compileFeedRequest({
-      url: "/search/{{ scope.params.category | url_path }}",
-      query: { q: "{{ scope.params.q }}", optional: "{{ scope.params.optional }}", enabled: false, count: 0 },
-      fetchOptions: { json: { q: "{{ scope.params.q }}" } },
+      url: "/search/{{ feed.params.category | url_path }}",
+      query: { q: "{{ feed.params.q }}", optional: "{{ feed.params.optional }}", enabled: false, count: 0 },
+      fetchOptions: { json: { q: "{{ feed.params.q }}" } },
     }, "test.loader")
-    const initialScope = { scope: { params: { category: "news" } } }
+    const initialScope = { feed: { params: { category: "news" } } }
     expect(request.renderUrl(initialScope, "https://example.com/")).toBe("https://example.com/search/news")
     expect(request.renderRequestUrl(initialScope, "https://example.com/")).toBe("https://example.com/search/news?enabled=false&count=0")
-    const scope = { scope: { params: { category: "a/b", q: "A&B 中文" } } }
+    const scope = { feed: { params: { category: "a/b", q: "A&B 中文" } } }
     const url = new URL(request.renderRequestUrl(scope, "https://example.com/"))
     expect(url.pathname).toBe("/search/a%2Fb")
     expect(Object.fromEntries(url.searchParams)).toEqual({ q: "A&B 中文", enabled: "false", count: "0" })
@@ -19,29 +19,29 @@ describe("source request templates", () => {
     expect(first).toEqual({ json: { q: "A&B 中文" } })
     if (first) first.json = null
     expect(request.renderFetchOptions(scope)).toEqual({ json: { q: "A&B 中文" } })
-    const secondScope = { scope: { params: { category: "other", q: "next" } } }
+    const secondScope = { feed: { params: { category: "other", q: "next" } } }
     expect(request.renderFetchOptions(secondScope)).toEqual({ json: { q: "next" } })
   })
 
   it("preserves JSON types while keeping headers and mixed text as strings", () => {
     const options = compileFeedFetchOptions({
       method: "POST",
-      headers: { "x-count": "{{ scope.params.count }}", "x-enabled": "{{ scope.params.enabled }}" },
+      headers: { "x-count": "{{ feed.params.count }}", "x-enabled": "{{ feed.params.enabled }}" },
       json: {
-        count: "{{ scope.params.count }}",
-        enabled: "{{ scope.params.enabled ?? true }}",
-        absent: "{{ scope.params.absent ?? null }}",
-        empty: "{{ scope.params.empty }}",
-        id: "{{ scope.params.id }}",
-        label: "Count: {{ scope.params.count }}",
-        padded: " {{ scope.params.count }} ",
-        encoded: "{{ scope.params.count | url_query }}",
-        payload: "{{ scope.params.payload }}",
-        items: ["{{ scope.params.enabled }}", "{{ scope.params.count }}"],
+        count: "{{ feed.params.count }}",
+        enabled: "{{ feed.params.enabled ?? true }}",
+        absent: "{{ feed.params.absent ?? null }}",
+        empty: "{{ feed.params.empty }}",
+        id: "{{ feed.params.id }}",
+        label: "Count: {{ feed.params.count }}",
+        padded: " {{ feed.params.count }} ",
+        encoded: "{{ feed.params.count | url_query }}",
+        payload: "{{ feed.params.payload }}",
+        items: ["{{ feed.params.enabled }}", "{{ feed.params.count }}"],
       },
     }, "test.loader.fetchOptions")
-    const payload = { tags: ["News"], deleted: null, text: "{{ scope.params.secret }}" }
-    const scope = { scope: { params: { payload, count: 0, enabled: false, empty: "", id: "1983553349228987887" } } }
+    const payload = { tags: ["News"], deleted: null, text: "{{ feed.params.secret }}" }
+    const scope = { feed: { params: { payload, count: 0, enabled: false, empty: "", id: "1983553349228987887" } } }
     const result = options.render(scope)
     expect(result).toEqual({
       method: "POST",
@@ -51,41 +51,41 @@ describe("source request templates", () => {
   })
 
   it("validates missing JSON values at the request boundary with their field location", () => {
-    const options = compileFeedFetchOptions({ json: { nested: { id: "{{ scope.params.id }}" } } }, "test.loader.fetchOptions")
-    expect(() => options.render({ scope: { params: {} } }))
+    const options = compileFeedFetchOptions({ json: { nested: { id: "{{ feed.params.id }}" } } }, "test.loader.fetchOptions")
+    expect(() => options.render({ feed: { params: {} } }))
       .toThrow("test.loader.fetchOptions.json.nested.id: JSON request value is missing")
   })
 
   it("rejects empty request URLs and renders missing request text as empty strings", () => {
-    const scope = { scope: { params: {} } }
-    for (const url of ["{{ scope.params.url }}", " "]) {
+    const scope = { feed: { params: {} } }
+    for (const url of ["{{ feed.params.url }}", " "]) {
       const request = compileFeedRequest({ url }, "test.loader")
       expect(() => request.renderUrl(scope, "https://example.com/"))
         .toThrow("test.loader.url: Request URL is missing")
     }
-    const headers = compileFeedFetchOptions({ headers: { authorization: "Bearer {{ scope.params.token }}" } }, "test.loader.fetchOptions")
+    const headers = compileFeedFetchOptions({ headers: { authorization: "Bearer {{ feed.params.token }}" } }, "test.loader.fetchOptions")
     expect(headers.render(scope)).toEqual({ headers: { authorization: "Bearer " } })
-    const body = compileFeedFetchOptions({ body: "{{ scope.params.body }}" }, "test.loader.fetchOptions")
+    const body = compileFeedFetchOptions({ body: "{{ feed.params.body }}" }, "test.loader.fetchOptions")
     expect(body.render(scope)).toEqual({ body: "" })
-    expect(body.render({ scope: { params: { body: "" } } }))
+    expect(body.render({ feed: { params: { body: "" } } }))
       .toEqual({ body: "" })
   })
 
   it("rejects values JSON.stringify would silently discard or coerce", () => {
     for (const invalid of [undefined, NaN, Infinity, () => "News", new Date(), 1n]) {
-      const options = compileFeedFetchOptions({ json: { value: "{{ scope.params.value }}" } }, "test.loader.fetchOptions")
-      expect(() => options.render({ scope: { params: { value: invalid } } })).toThrow()
+      const options = compileFeedFetchOptions({ json: { field: { value: "{{ feed.params.value }}" } } }, "test.loader.fetchOptions")
+      expect(() => options.render({ feed: { params: { value: invalid } } })).toThrow()
     }
-    expect(() => compileFeedFetchOptions({ json: { value: undefined } }, "test.loader.fetchOptions")).toThrow("Invalid source template")
+    expect(() => compileFeedFetchOptions({ json: { field: { value: undefined } } }, "test.loader.fetchOptions")).toThrow("Invalid source template")
   })
 
   it("bounds static and interpolated JSON nesting, size, and cycles", () => {
     const cyclic: Record<string, unknown> = {}
     cyclic.self = cyclic
     expect(() => compileFeedFetchOptions({ json: cyclic }, "test.loader.fetchOptions")).toThrow("limits")
-    const options = compileFeedFetchOptions({ json: "{{ scope.params.payload }}" }, "test.loader.fetchOptions")
+    const options = compileFeedFetchOptions({ json: "{{ feed.params.payload }}" }, "test.loader.fetchOptions")
     for (const payload of [cyclic, Array.from({ length: 10_001 }).fill(0), "x".repeat(100_001), Array.from({ length: 100 }, () => "x".repeat(1001))]) {
-      expect(() => options.render({ scope: { params: { payload } } })).toThrow()
+      expect(() => options.render({ feed: { params: { payload } } })).toThrow()
     }
   })
 })

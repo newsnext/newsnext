@@ -348,7 +348,7 @@ describe("source templates", () => {
         match: { hosts: ["example.com"] },
         patch: {
           params: {
-            value: "{{ scope.params.value }}",
+            value: "{{ feed.params.value }}",
           },
           metadata: {
             description: {
@@ -358,7 +358,7 @@ describe("source templates", () => {
           },
         },
       },
-    ]))).toThrow("Template path \"scope.params.value\" is not available")
+    ]))).toThrow("Template path \"feed.params.value\" is not available")
   })
 
   it("rejects unsupported Radar match fields", () => {
@@ -458,13 +458,13 @@ describe("source templates", () => {
         match: { hosts: ["example.com"] },
         patch: {
           params: {
-            value: "{{ scope.query.value ?? scope.path.value }}",
+            value: "{{ radar.query.value ?? radar.path.value }}",
           },
           metadata: {
-            title: [{ name: "{{ scope.page.title ?? scope.params.value }}" }],
+            title: [{ name: "{{ radar.page.title ?? feed.params.value }}" }],
             description: {
               select: ".bio",
-              template: "{{ scope.value }}",
+              template: "{{ field.value }}",
             },
           },
         },
@@ -482,7 +482,7 @@ describe("source templates", () => {
         },
         patch: {
           params: {
-            value: "{{ scope.path.value }}",
+            value: "{{ radar.path.value }}",
           },
         },
       },

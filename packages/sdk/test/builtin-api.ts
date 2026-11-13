@@ -14,7 +14,7 @@ import { fieldTransforms } from "@newsnext/sdk/source/transforms"
 import { createClient as createWidgetClient } from "@newsnext/sdk/widget"
 
 const params = { user: { type: "text", title: "User", default: "" } } as const
-const feed: FeedConfig<typeof params> = { params, metadata: { title: "{{ scope.params.user }}" }, loader: { type: "custom", load: async (params, context) => {
+const feed: FeedConfig<typeof params> = { params, metadata: { title: "{{ feed.params.user }}" }, loader: { type: "custom", load: async (params, context) => {
   const user: string = params.user.toLowerCase()
   const json = await loadJson({ url: "https://example.com/json", fields: { title: "title", url: "url" } }, context)
   const html = await loadHtml({ url: "https://example.com/html", fields: { title: "h2", url: { select: "a", attr: "href" } } }, context)

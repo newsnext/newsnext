@@ -79,7 +79,7 @@ interface JsonLoaderBaseOptions extends TimestampSortableLoaderOptions {
   url: string
   /**
    * Fetch HTML and parse its selected JSON element once, then use the usual
-   * JMESPath items/fields/metadata and scope.response.json. Only strict JSON is
+   * JMESPath items/fields/metadata extraction. Only strict JSON is
    * accepted; script assignments and JavaScript expressions are never evaluated.
    */
   embeddedJson?: EmbeddedJsonOptions
@@ -100,7 +100,7 @@ interface FeedConfigBase<TParams extends FeedParamSchemaMap> {
   transport?: FeedTransport
   capabilities?: Partial<FeedCapabilities>
   baseUrl?: string
-  /** Shared collection defaults; string leaves may interpolate scope.params and scope.paramLabels. */
+  /** Shared collection defaults; string leaves may interpolate feed.params and feed.paramLabels. */
   metadata?: FeedMetadataInput
   params?: TParams
   radar?: FeedRadarRule[]

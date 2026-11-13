@@ -59,7 +59,7 @@ func TestCardReadsWithOccupiedScriptSlots(t *testing.T) {
 	feed := Object{
 		"id": "example:feed", "version": 2,
 		"params":   Object{"owner": Object{"type": "text", "title": "Owner", "default": "default"}},
-		"metadata": Object{"title": []any{"{{ scope.params.owner }}"}},
+		"metadata": Object{"title": []any{"{{ feed.params.owner }}"}},
 	}
 	card := Card{FeedID: "example:feed", Patch: Object{"params": Object{"owner": " Alice "}}, InitialMetadata: Object{"description": "Initial"}}
 	result, err := resolveFeedResult(ctx, feed, card.FeedID, Object{"owner": "Alice"}, FeedResult{Items: []json.RawMessage{}, Metadata: Object{"title": []any{"Loaded"}}})
@@ -151,7 +151,7 @@ func TestDeveloperFeedNativeParams(t *testing.T) {
 	}
 	definition := Object{"title": "Example", "color": "blue", "feeds": []any{Object{"id": "feed",
 		"baseUrl": "https://example.com/", "params": Object{"count": Object{"type": "number", "title": "Count", "default": 2, "min": 1}, "owner": Object{"type": "text", "title": "Owner", "default": "default"}},
-		"metadata": Object{"title": "{{ scope.params.owner }} {{ scope.params.count }}"},
+		"metadata": Object{"title": "{{ feed.params.owner }} {{ feed.params.count }}"},
 		"loader":   Object{"type": "custom", "load": "./loaders.mjs#loadFeed"},
 	}}}
 	ctx := context.Background()

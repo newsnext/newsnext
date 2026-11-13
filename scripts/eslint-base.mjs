@@ -14,5 +14,13 @@ export function createLintConfig(options = {}, ...configs) {
       "unused-imports/no-unused-vars": "warn",
       ...options.rules,
     },
+  }, {
+    files: ["**/*.json", "**/*.jsonc", "**/*.json5"],
+    rules: {
+      "jsonc/object-curly-newline": ["error", { multiline: true, minProperties: 4, consistent: true }],
+      "jsonc/object-property-newline": ["error", { allowAllPropertiesOnSameLine: true }],
+      "jsonc/array-bracket-newline": ["error", "consistent"],
+      "jsonc/array-element-newline": ["error", "consistent"],
+    },
   }, ...configs, semanticNames)
 }

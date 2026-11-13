@@ -13,6 +13,7 @@ const MAX_PATH_DEPTH = 16
 const forbiddenKeys = new Set(["__proto__", "prototype", "constructor"])
 
 export interface CompiledInterpolation {
+  readonly paths: readonly (readonly string[])[]
   render: (context: object) => string
   /** A whole-expression template keeps its value type; mixed text stays text. */
   renderValue: (context: object) => unknown
@@ -23,6 +24,7 @@ export function compileInterpolation(template: string, html = false, allowedPath
   if (template.length > MAX_TEMPLATE_LENGTH) throw new Error("Template cannot exceed 10000 characters")
   if (template.includes("{%")) throw new Error("Template tags are not allowed; use interpolation or TypeScript")
   const tokens: Token[] = []
+  const paths: string[][] = []
   let cursor = 0
   while (cursor < template.length) {
     const start = template.indexOf("{{", cursor)
@@ -31,7 +33,7 @@ export function compileInterpolation(template: string, html = false, allowedPath
       break
     }
     if (start > cursor) tokens.push(template.slice(cursor, start))
-    const parser = new ExpressionParser(template, start + 2, allowedPaths)
+    const parser = new ExpressionParser(template, start + 2, allowedPaths, paths)
     tokens.push(parser.parse())
     cursor = parser.position
   }
@@ -55,6 +57,7 @@ export function compileInterpolation(template: string, html = false, allowedPath
   }
   const expression = tokens.length === 1 && typeof tokens[0] !== "string" ? tokens[0] : undefined
   return {
+    paths,
     render,
     renderValue: expression
       ? context => renderExpression(expression, () => evaluate(expression, context))
@@ -84,12 +87,14 @@ function renderExpression<T>(expression: Expression, render: () => T): T {
 class ExpressionParser {
   private readonly template: string
   private readonly allowedPaths?: readonly string[]
+  private readonly paths: string[][]
   position: number
 
-  constructor(template: string, position: number, allowedPaths?: readonly string[]) {
+  constructor(template: string, position: number, allowedPaths: readonly string[] | undefined, paths: string[][]) {
     this.template = template
     this.position = position
     this.allowedPaths = allowedPaths
+    this.paths = paths
   }
 
   parse(): Expression {
@@ -129,7 +134,7 @@ class ExpressionParser {
     }
     const root = this.identifier()
     if (root === "true" || root === "false") return { kind: "literal", value: root === "true" }
-    if (root === "null" || root === "nil") return { kind: "literal", value: null }
+    if (root === "null") return { kind: "literal", value: null }
     const path: Path = { kind: "path", root, keys: [] }
     while (true) {
       if (this.consume(".")) {
@@ -157,6 +162,7 @@ class ExpressionParser {
     if (this.allowedPaths && !this.allowedPaths.some(allowed => allowed.split(".").every((key, index) => key === prefix[index]))) {
       throw new Error(`Template path "${prefix.join(".")}" is not available; expected one of: ${this.allowedPaths.join(", ")}`)
     }
+    this.paths.push(prefix)
   }
 
   private identifier(): string {

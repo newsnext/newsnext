@@ -1,4 +1,4 @@
-import type { FeedLoaderOutput, FeedMetadata, HtmlField, HtmlFieldConfig, NewsItem } from "@newsnext/sdk/models"
+import type { FeedLoaderOutput, FeedMetadata, FeedParamSchemaMap, HtmlField, HtmlFieldConfig, NewsItem } from "@newsnext/sdk/models"
 import type { HtmlLoaderOptions } from "@newsnext/sdk/source"
 import type { HtmlExtractedValues, HtmlExtractionFields, LoaderContext, SourceRuntime } from "@newsnext/source-engine/types"
 import { informationFieldEntries } from "../feed/information-fields"
@@ -18,7 +18,6 @@ import {
 const fieldTemplates = new WeakMap<HtmlFieldConfig, ReturnType<typeof compileFeedTemplate>>()
 
 interface HtmlFieldContext {
-  index: number
   paramLabels?: Record<string, string>
   params: Record<string, unknown>
   requestUrl: string
@@ -43,14 +42,16 @@ interface FieldEntry {
 export function compileHtmlLoaderTemplates(
   options: Pick<HtmlLoaderOptions, "fields" | "metadata">,
   location: string,
+  params?: FeedParamSchemaMap,
 ): void {
-  compileHtmlTemplates(collectFieldEntries(options.fields), `${location}.fields`)
-  compileHtmlTemplates(collectMetadataEntries(options.metadata), `${location}.metadata`)
+  compileHtmlTemplates(collectFieldEntries(options.fields), `${location}.fields`, params)
+  compileHtmlTemplates(collectMetadataEntries(options.metadata), `${location}.metadata`, params)
 }
 
 function compileHtmlTemplates(
   entries: readonly FieldEntry[],
   location: string,
+  params?: FeedParamSchemaMap,
 ): void {
   for (const entry of entries) {
     validateFieldTransforms(entry.config.transform, `${location}.${entry.path.join(".")}.transform`)
@@ -59,6 +60,7 @@ function compileHtmlTemplates(
       location: `${location}.${entry.path.join(".")}.template`,
       output: entry.htmlOutput ? "html" : "plain",
       slot: "field",
+      params,
     }))
   }
 }
@@ -121,24 +123,22 @@ function extractionFields(entries: readonly FieldEntry[], info: HtmlLoaderOption
 
 function resolveField(
   entry: FieldEntry,
-  extractedFields: Record<string, unknown>,
+  value: unknown,
   context: HtmlFieldContext,
 ): unknown {
-  const value = applyFieldTransforms(getPath(extractedFields, entry.path), entry.config.transform, context.requestUrl)
-  if (!entry.config.template) return value
+  const transformed = applyFieldTransforms(value, entry.config.transform, context.requestUrl)
+  if (!entry.config.template) return transformed
 
   return getHtmlFieldTemplate(entry).render(
     {
-      scope: {
-        index: context.index,
-        item: extractedFields,
+      feed: {
         params: context.params,
         paramLabels: context.paramLabels,
-        request: {
-          url: context.requestUrl,
-        },
-        value: value ?? null,
       },
+      request: {
+        url: context.requestUrl,
+      },
+      field: { value: transformed ?? null },
     },
   )
 }
@@ -147,11 +147,12 @@ function getHtmlFieldTemplate(
   entry: FieldEntry,
 ): ReturnType<typeof compileFeedTemplate> {
   const cached = fieldTemplates.get(entry.config)
-  if (cached) return cached
+  const output = entry.htmlOutput ? "html" : "plain"
+  if (cached?.output === output) return cached
 
   const compiled = compileFeedTemplate(entry.config.template ?? "", {
     location: `HTML field ${entry.path.join(".")}.template`,
-    output: entry.htmlOutput ? "html" : "plain",
+    output,
     slot: "field",
   })
   fieldTemplates.set(entry.config, compiled)
@@ -188,10 +189,9 @@ export async function loadHtml(
   })
   const news: NewsItem[] = []
 
-  extracted.items.forEach((raw, index) => {
+  extracted.items.forEach((raw) => {
     const fieldContext: HtmlFieldContext = {
       paramLabels: loaderContext.paramLabels,
-      index,
       params: loaderContext.params ?? {},
       requestUrl: url,
     }
@@ -239,7 +239,6 @@ export async function loadHtml(
     metadata: metadata
       ? resolveHtmlMetadata(extracted.metadata ?? {}, metadata, {
           paramLabels: loaderContext.paramLabels,
-          index: 0,
           params: loaderContext.params ?? {},
           requestUrl: url,
         })
@@ -263,27 +262,12 @@ function extractAndResolveFields(
   entries: readonly FieldEntry[],
   context: HtmlFieldContext,
 ): Record<string, unknown> {
-  const extracted: Record<string, unknown> = {}
   const directEntries = entries.filter(entry => entry.path[0] !== "info" || entry.path[2] !== "fields")
-  // WHY: extract every field before resolving any template, so scope.item is complete and output is independent of field order.
-  for (const entry of directEntries) {
-    setPath(extracted, entry.path, raw[fieldKey(entry.path)])
-  }
-
   const resolved: Record<string, unknown> = {}
   for (const entry of directEntries) {
-    setPath(resolved, entry.path, resolveField(entry, extracted, context))
+    setPath(resolved, entry.path, resolveField(entry, raw[fieldKey(entry.path)], context))
   }
   return resolved
-}
-
-function getPath(value: Record<string, unknown>, path: readonly string[]): unknown {
-  let current: unknown = value
-  for (const key of path) {
-    if (!current || typeof current !== "object") return undefined
-    current = (current as Record<string, unknown>)[key]
-  }
-  return current
 }
 
 function setPath(

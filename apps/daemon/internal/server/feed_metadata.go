@@ -125,8 +125,8 @@ func resolveFeedMetadata(ctx context.Context, feed, params Object) (Object, erro
 			}
 		}
 	}
-	scope := Object{"scope": Object{"params": values, "paramLabels": labels}}
-	rendered, err := renderFeedMetadataValue(ctx, object(feed["metadata"]), scope, "feed.metadata")
+	scope := Object{"feed": Object{"params": values, "paramLabels": labels}}
+	rendered, err := renderFeedMetadataValue(ctx, object(feed["metadata"]), scope, object(feed["params"]), "feed.metadata")
 	if err != nil {
 		return nil, err
 	}

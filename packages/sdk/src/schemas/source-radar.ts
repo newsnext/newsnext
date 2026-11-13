@@ -14,7 +14,7 @@ const radarMatch = strictObject({
     stringArray(),
     strictObject({ include: Type.Optional(stringArray()), exclude: Type.Optional(stringArray()) }),
   ])),
-  query: Type.Optional(stringArray()),
+  query: Type.Optional({ ...stringArray(), description: "Query keys whose final value must be nonblank." }),
 })
 export const radarPageParamDefinition = Type.Union([
   strictObject({

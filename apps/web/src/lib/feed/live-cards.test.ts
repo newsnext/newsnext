@@ -70,14 +70,14 @@ describe("buildLiveCards", () => {
     const second = createCustomLiveCard({ cardId: "second", createdAt: 2 })
     const [firstCard, secondCard] = buildLiveCards({
       summaries: [
-        { ...testSummaries[0]!, metadata: { title: ["Literal {{ scope.params.name }}"] } },
+        { ...testSummaries[0]!, metadata: { title: ["Literal {{ feed.params.name }}"] } },
         { ...testSummaries[0]!, cardId: second.cardId, metadata: { title: ["Second collection"] } },
       ],
       boardId: null,
       liveCards: [first, second],
     })
 
-    expect(firstCard?.metadata.title).toEqual(["Literal {{ scope.params.name }}"])
+    expect(firstCard?.metadata.title).toEqual(["Literal {{ feed.params.name }}"])
     expect(secondCard?.metadata.title).toEqual(["Second collection"])
   })
 

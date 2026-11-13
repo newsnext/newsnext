@@ -40,14 +40,14 @@ function compileFeedTemplates(
   const { loader } = config
   const request = loader.type === "custom"
     ? undefined
-    : compileFeedRequest(loader, `${feedId}.loader`)
+    : compileFeedRequest(loader, `${feedId}.loader`, config.params ?? {})
 
-  compileLoaderExtraction(loader, `${feedId}.loader`)
+  compileLoaderExtraction(loader, `${feedId}.loader`, config.params ?? {})
 
   return { request }
 }
 
-function compileLoaderExtraction(loader: FeedConfig["loader"], location: string): void {
+function compileLoaderExtraction(loader: FeedConfig["loader"], location: string, params: FeedParamSchemaMap): void {
   if (loader.type === "json") {
     validateSortByTimestamp(
       loader.sortByTimestamp,
@@ -58,13 +58,13 @@ function compileLoaderExtraction(loader: FeedConfig["loader"], location: string)
     }
     validateJsonFieldExpressions(loader.fields, `${location}.fields`)
     validateJsonFieldExpressions(loader.metadata, `${location}.metadata`)
-    compileJsonLoaderTemplates(loader, location)
+    compileJsonLoaderTemplates(loader, location, params)
   } else if (loader.type === "html") {
     validateSortByTimestamp(
       loader.sortByTimestamp,
       `${location}.sortByTimestamp`,
     )
-    compileHtmlLoaderTemplates(loader, location)
+    compileHtmlLoaderTemplates(loader, location, params)
   }
 }
 
@@ -154,12 +154,12 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
       return collectFeedOutput(await withFeedLoaderRuntime(context, {
         async loadJson(options) {
           const resolved = { ...options, url: requestUrl(options.url) }
-          compileLoaderExtraction({ ...resolved, type: "json" }, `${feedId}.loadJson`)
+          compileLoaderExtraction({ ...resolved, type: "json" }, `${feedId}.loadJson`, config.params ?? {})
           return loadJson(resolved, executionContext(), runtime.extractHtml)
         },
         async loadHtml(options) {
           const resolved = { ...options, url: requestUrl(options.url) }
-          compileLoaderExtraction({ ...resolved, type: "html" }, `${feedId}.loadHtml`)
+          compileLoaderExtraction({ ...resolved, type: "html" }, `${feedId}.loadHtml`, config.params ?? {})
           return loadHtml(resolved, executionContext(), runtime)
         },
         async loadRss(url) {
@@ -176,7 +176,7 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
     const withRequest = (
       load: (options: { url: string } & LoaderRequestOptions, context: LoaderContext) => Promise<CollectedFeed>,
     ): FeedCollector<TParams> => async (loaderParams, context) => {
-      const scope = { scope: { params: loaderParams } }
+      const scope = { feed: { params: loaderParams } }
       const url = requestTemplates.renderRequestUrl(scope, baseUrl)
       assertNetworkCapability(feedId, url, capabilities.network)
       const requestOptions = customRequest
@@ -284,7 +284,7 @@ function resolveFeedCapabilities<TParams extends FeedParamSchemaMap>(
 
   if (request) {
     const defaultParams = resolveDefaultParams(params)
-    const requestUrl = request.renderUrl({ scope: { params: defaultParams } }, baseUrl)
+    const requestUrl = request.renderUrl({ feed: { params: defaultParams } }, baseUrl)
 
     inferredNetworkHosts.push(new URL(requestUrl).hostname)
   }

@@ -23,6 +23,23 @@ function context(fetch: typeof globalThis.fetch, signal = new AbortController().
 }
 
 describe("custom loader composition", () => {
+  it.each(["json", "html"] as const)("keeps plain and HTML output modes distinct when %s fields reuse a template object", async (type) => {
+    const execution = context(async () => type === "json"
+      ? Response.json([{ text: "<em>literal</em>", url: "/post" }])
+      : new Response("<article><p>&lt;em&gt;literal&lt;/em&gt;</p><a href='/post'></a></article>"))
+    const feed = source(async (_params, ctx) => {
+      if (type === "json") {
+        const shared = { select: "text", template: "<b>{{ field.value }}</b>" }
+        return loadJson({ url: "/json", fields: { title: shared, url: "url", content: { html: shared } } }, ctx)
+      }
+      const shared = { select: "p", template: "<b>{{ field.value }}</b>" }
+      return loadHtml({ url: "/html", items: "article", fields: { title: shared, url: { select: "a", attr: "href" }, content: { html: shared } } }, ctx)
+    })
+    const output = await feed.loader({}, execution)
+    expect(output.items[0]?.title).toEqual(["<b><em>literal</em></b>"])
+    expect(output.items[0]?.content?.markdown).toBe("**&lt;em&gt;literal&lt;/em&gt;**")
+  })
+
   it("combines JSON, HTML and RSS in one execution with shared params, signal and credentials", async () => {
     const requests: string[] = []
     const execution = context(vi.fn(async (input) => {
@@ -39,7 +56,7 @@ describe("custom loader composition", () => {
       ctx.secrets.token = "updated"
       const json = await loadJson({
         url: "/json",
-        fields: { title: { select: "title", template: "{{ scope.params.category }}: {{ scope.value }}" }, url: "url" },
+        fields: { title: { select: "title", template: "{{ feed.params.category }}: {{ field.value }}" }, url: "url" },
       }, ctx)
       const html = await loadHtml({ url: "/html", items: "article", fields: { title: "a", url: { select: "a", attr: "href" } } }, ctx)
       const rss = await loadRss("/rss", ctx)
@@ -56,7 +73,7 @@ describe("custom loader composition", () => {
     const execution = context(vi.fn(async () => Response.json([{ title: "Post", url: "/post" }])))
     const feed = source(async (_params, ctx) => {
       expect(Object.keys(ctx).sort()).toEqual(["fetch", "secrets", "signal"])
-      return loadJson({ url: "/json", fields: { title: { template: "{{ scope.params.category }}" }, url: "url" } }, ctx)
+      return loadJson({ url: "/json", fields: { title: { template: "{{ feed.params.category }}" }, url: "url" } }, ctx)
     })
     const outputs = await Promise.all([
       feed.loader({ category: "First" }, execution),

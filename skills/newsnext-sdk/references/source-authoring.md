@@ -106,12 +106,12 @@ export async function loadLatest(params, ctx) {
 
 Options supplied by JavaScript are concrete values: URLs and request options are
 not interpolated again. Relative request URLs resolve against the Feed's `baseUrl`.
-Field templates retain `scope.params` and their normal response/item scope; these
+Field templates retain `feed.params` and their field context; these
 helpers expose the same derived select parameter labels. JSON/HTML also accept the
 usual `request` callback for custom authentication or response handling.
 
 Keep request mappings, conditional logic and module constants in JavaScript.
-Select parameter labels are derived from `params.values` as `scope.paramLabels.<key>`
+Select parameter labels are derived from `params.values` as `feed.paramLabels.<key>`
 for metadata, Radar metadata and extraction templates. They reflect validated values;
 request and Radar parameter templates use values only. Other parameter kinds have no
 label entry. Catalog and Radar resolution never evaluate Source modules.
@@ -135,7 +135,7 @@ and array elements are not traversed. Remove an entire array by naming its field
 Deletion does not remove empty parent objects. Removing a required field causes
 validation to fail. `omit` applies only to that Feed and never mutates snippets.
 
-Parameters must have complete definitions wherever declared.
+Parameter definitions must be complete after snippets have been expanded.
 Keep network/cookie permissions unchanged when factoring configuration.
 
 ```json
@@ -201,7 +201,7 @@ or `selected` rules, not page-executed functions.
   `metadata` describes the account, playlist, repository, topic, or collection.
   Use `baseUrl` for a shared URL base.
 - Put shared parameter-derived titles and canonical URLs in Feed metadata once;
-  strings may interpolate `scope.params` and `scope.paramLabels`. Fixed defaults must
+  strings may interpolate `feed.params` and `feed.paramLabels`. Fixed defaults must
   hold for every parameter value. Radar extracts page facts and loaders extract
   response facts; neither should repeat shared defaults or infer a collection
   from the first item's author. Shared defaults are not copied into Radar
@@ -234,6 +234,10 @@ or `selected` rules, not page-executed functions.
   hostname and avoid metadata-only requests. Increase `version` when behavior
   or result shape must invalidate stored results.
 
+Radar `match.query` lists query keys whose values must be nonblank. Repeated keys
+use their final value. This checks required values, without matching specific
+values such as `ctype=21`.
+
 ## Templates and snippets
 
 JSON extraction uses bounded JMESPath; HTML uses CSS/traversal selectors.
@@ -248,6 +252,29 @@ trailing `url_path` / `url_query` encoder. `{% ... %}`, parentheses, and mixed
 values. Both short-circuit. Missing inputs render as empty text while preserving
 surrounding text. Templates produce strings except a whole-expression value in
 `loader.fetchOptions.json`, which retains its JSON type.
+
+Variables are supplied directly by the engine; there is no `scope` wrapper.
+For example, write `{{ feed.params.user }}` and `{{ field.value }}`. Available variables
+depend on the template location; unavailable paths fail validation:
+
+| Location | Variables |
+| --- | --- |
+| Feed `metadata` | `feed.params`, `feed.paramLabels` |
+| Loader `url`, `query`, `fetchOptions` | `feed.params` |
+| HTML extraction `.template` | `feed.params`, `feed.paramLabels`, `field.value`, `request.url` |
+| JSON item extraction `.template` | HTML variables plus `item` |
+| JSON loader metadata `.template` | HTML extraction variables; nested `items/fields` additionally provides `item` |
+| Radar `patch.params` | `radar.path`, `radar.query` |
+| Radar metadata strings | `feed.params`, `feed.paramLabels`, `radar.page`, `radar.path`, `radar.query` |
+| Radar metadata extraction `.template` | HTML extraction variables |
+
+`field.value` is the selected value after transforms. JSON `item` is the original
+current collection element; nested `items/fields` switches `item` while `feed`
+and `request` stay fixed. HTML uses CSS selection into `field.value` and exposes
+no extracted-field `item` object. Use `select` to read the complete JSON response
+for loader metadata. Templates never inherit variables from parent JSON objects.
+Static `feed.params` names must be declared. `feed.paramLabels` names must refer
+to select parameters. Fallbacks do not suppress invalid parameter references.
 
 Snippet expansion recursively merges objects; arrays and other explicit values
 replace earlier values. This applies to loaders too, without type-specific rules.

@@ -61,12 +61,12 @@ describe("shared collection metadata across Radar and loading", () => {
       source: { title: "Example", color: "blue" },
       capabilities: { network: [], cookies: [] },
       baseUrl: "https://example.com/",
-      metadata: { title: [{ name: "{{ scope.params.owner }}/{{ scope.params.repo }}", url: "/{{ scope.params.owner | url_path }}/{{ scope.params.repo | url_path }}/issues" }, "Issues"], url: "/{{ scope.params.owner | url_path }}/{{ scope.params.repo | url_path }}/issues" },
+      metadata: { title: [{ name: "{{ feed.params.owner }}/{{ feed.params.repo }}", url: "/{{ feed.params.owner | url_path }}/{{ feed.params.repo | url_path }}/issues" }, "Issues"], url: "/{{ feed.params.owner | url_path }}/{{ feed.params.repo | url_path }}/issues" },
       params: {
         owner: { type: "text", title: "Owner", default: "default" },
         repo: { type: "text", title: "Repository", default: "repo" },
       },
-      radar: [{ id: "issues", match: { hosts: ["example.com"], paths: ["/:owner/:repo/issues"] }, patch: { params: { owner: "{{ scope.path.owner }}", repo: "{{ scope.path.repo }}" } } }],
+      radar: [{ id: "issues", match: { hosts: ["example.com"], paths: ["/:owner/:repo/issues"] }, patch: { params: { owner: "{{ radar.path.owner }}", repo: "{{ radar.path.repo }}" } } }],
     }
     const suggestion = createRadarMatcher([feed]).getSuggestions({ url: "https://example.com/openai/codex/issues" })[0]!
     return { suggestion: { ...suggestion, feed } }
@@ -115,7 +115,7 @@ describe("shared collection metadata across Radar and loading", () => {
   it("does not interpolate already resolved snapshot facts a second time", () => {
     const { suggestion } = fixture()
     const card = createRadarLiveCard(suggestion)
-    const metadata = { title: [{ name: "Literal {{ scope.params.owner }}" }, "Issues"] }
+    const metadata = { title: [{ name: "Literal {{ feed.params.owner }}" }, "Issues"] }
     expect(applyFeedDescriptor(card, suggestion.feed, metadata).feedMetadata.title).toEqual(metadata.title)
   })
 })

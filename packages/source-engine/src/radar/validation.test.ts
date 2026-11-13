@@ -24,7 +24,7 @@ function source(patch: Record<string, string>, inherited = false): SourceManifes
 
 describe("radar parameter validation", () => {
   it("rejects undeclared names even for dynamic values or a Feed without params", () => {
-    for (const value of ["hot", "{{ scope.path.sort }}"]) {
+    for (const value of ["hot", "{{ radar.path.sort }}"]) {
       expect(() => resolveSource("example", source({ srot: value }))).toThrow("example:latest.radar.0.patch.params.srot references an undeclared Feed parameter")
     }
     const manifest = source({ sort: "hot" })
@@ -43,7 +43,7 @@ describe("radar parameter validation", () => {
   it("uses inherited parameter definitions and defers dynamic values to matching", () => {
     expect(() => resolveSource("example", source({ sort: "new" }, true))).not.toThrow()
     expect(() => resolveSource("example", source({ sort: "hots" }, true))).toThrow("patch.params.sort")
-    expect(() => resolveSource("example", source({ sort: "{{ scope.path.sort }}" }))).not.toThrow()
+    expect(() => resolveSource("example", source({ sort: "{{ radar.path.sort }}" }))).not.toThrow()
     const manifest = source({})
     const feed = manifest.feeds[0]!
     feed.radar![0]!.patch!.params = { sort: { type: "query", key: "sort" } }

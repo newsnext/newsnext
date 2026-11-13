@@ -79,7 +79,7 @@ describe("feed loader result", () => {
   it("rejects loader configuration in execution output", () => {
     expect(() => validateFeedLoaderOutput({
       items: [{ title: ["Example"], url: "https://example.com" }],
-      annotation: "{{ scope.item.author.name }}",
+      annotation: "{{ item.author.name }}",
     })).toThrow("Feed loader output.annotation is not supported")
   })
   it("rejects invalid news items", () => {

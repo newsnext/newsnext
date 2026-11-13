@@ -3,6 +3,21 @@ import { getRadarPageQueryKey } from "@newsnext/application/radar/page-query"
 import { describe, expect, it, vi } from "vitest"
 
 describe("getRadarSuggestions", () => {
+  it.each(["", "?q", "?q=", "?q=%20", "?q=Agent&q=", "?other=value"])("rejects missing or blank required query values: %s", (query) => {
+    expect(getRadarSuggestions({ url: `https://example.com/search${query}` }, [{
+      id: "test:search",
+      params: { keyword: { type: "text", title: "Keyword", default: "Unrelated default", required: true } },
+      radar: [{ id: "search", match: { hosts: ["example.com"], paths: ["/search"], query: ["q"] }, patch: { params: { keyword: "{{ radar.query.q }}" } } }],
+    }])).toEqual([])
+  })
+
+  it("uses the final value when a required query key is repeated", () => {
+    expect(getRadarSuggestions({ url: "https://example.com/search?q=&q=Agent" }, [{
+      id: "test:search",
+      radar: [{ id: "search", match: { hosts: ["example.com"], paths: ["/search"], query: ["q"] } }],
+    }])).toHaveLength(1)
+  })
+
   it("renders Radar parameters from URL interpolation values", () => {
     expect(getRadarSuggestions(
       { url: "https://example.com/#/topics/path-value?value=hash-value" },
@@ -26,7 +41,7 @@ describe("getRadarSuggestions", () => {
               },
               patch: {
                 params: {
-                  value: "{{ scope.query.value ?? scope.path.topic }}",
+                  value: "{{ radar.query.value ?? radar.path.topic }}",
                 },
               },
             },
@@ -53,7 +68,7 @@ describe("getRadarSuggestions", () => {
           location: "hash",
           query: ["a"],
         },
-        patch: { params: { value: "{{ scope.query.a }}" } },
+        patch: { params: { value: "{{ radar.query.a }}" } },
       }],
     }]
 
@@ -130,10 +145,10 @@ describe("getRadarSuggestions", () => {
               },
               patch: {
                 params: {
-                  value: "topic-{{ scope.path.topic }}",
+                  value: "topic-{{ radar.path.topic }}",
                 },
                 metadata: {
-                  title: [{ name: "{{ scope.paramLabels.value }}: {{ scope.params.value }}" }],
+                  title: [{ name: "{{ feed.paramLabels.value }}: {{ feed.params.value }}" }],
                 },
               },
             },
@@ -177,7 +192,7 @@ describe("getRadarSuggestions", () => {
                 },
                 description: {
                   select: [".profile .bio", ".bio"],
-                  template: "{{ scope.value }} · {{ scope.item.icon }}",
+                  template: "{{ field.value }} · {{ request.url }}",
                 },
               },
             },
@@ -202,7 +217,7 @@ describe("getRadarSuggestions", () => {
           metadata: {
             title: [{ name: "Feed", icon: "https://example.com/avatar.png" }],
             icon: "https://example.com/avatar.png",
-            description: "A personalized news reader · /avatar.png",
+            description: "A personalized news reader · https://example.com/users/newsnext",
           },
         },
       },
@@ -232,13 +247,13 @@ describe("getRadarSuggestions", () => {
               },
               patch: {
                 params: {
-                  user: "{{ scope.path.user }}",
+                  user: "{{ radar.path.user }}",
                 },
                 metadata: {
-                  title: [{ name: "Feed", icon: "/users/{{ scope.params.user }}.png", url: "/users/{{ scope.params.user }}" }, "User {{ scope.params.user }}"],
-                  icon: "/users/{{ scope.params.user }}.png",
+                  title: [{ name: "Feed", icon: "/users/{{ feed.params.user }}.png", url: "/users/{{ feed.params.user }}" }, "User {{ feed.params.user }}"],
+                  icon: "/users/{{ feed.params.user }}.png",
                   description: "Dynamic profile",
-                  url: "/users/{{ scope.params.user }}",
+                  url: "/users/{{ feed.params.user }}",
                 },
               },
             },
@@ -488,8 +503,8 @@ describe("getRadarSuggestions", () => {
           },
           patch: {
             params: {
-              album: "{{ scope.path.album }}",
-              item: "{{ scope.query.item }}",
+              album: "{{ radar.path.album }}",
+              item: "{{ radar.query.item }}",
             },
           },
         }],
@@ -515,7 +530,7 @@ describe("getRadarSuggestions", () => {
             location: "hash",
             paths: ["/library/:album"],
           },
-          patch: { params: { album: "{{ scope.path.album }}" } },
+          patch: { params: { album: "{{ radar.path.album }}" } },
         }],
       }],
     )).toEqual([])
@@ -541,7 +556,7 @@ describe("getRadarSuggestions", () => {
           },
           patch: {
             params: {
-              value: "{{ scope.path.topic ?? 'exact' }}",
+              value: "{{ radar.path.topic ?? 'exact' }}",
             },
           },
         }],
@@ -634,7 +649,7 @@ describe("getRadarSuggestions", () => {
               },
               patch: {
                 params: {
-                  username: "{{ scope.path.username }}",
+                  username: "{{ radar.path.username }}",
                 },
               },
             },
@@ -735,7 +750,7 @@ it("extracts ordered automatic title entities from Radar", () => {
     baseUrl: "https://example.com/",
     radar: [{ id: "user", match: { hosts: ["example.com"], paths: ["/:user"] }, patch: { metadata: {
       title: [
-        { id: "user:{{ scope.path.user }}", name: "{{ scope.path.user }}", url: "/{{ scope.path.user }}" },
+        { id: "user:{{ radar.path.user }}", name: "{{ radar.path.user }}", url: "/{{ radar.path.user }}" },
         { template: "Latest" },
       ],
     } } }],

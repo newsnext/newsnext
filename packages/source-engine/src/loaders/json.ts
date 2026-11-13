@@ -1,4 +1,4 @@
-import type { FeedLoaderOutput, FeedMetadata, NewsItem } from "@newsnext/sdk/models"
+import type { FeedLoaderOutput, FeedMetadata, FeedParamSchemaMap, NewsItem } from "@newsnext/sdk/models"
 import type { JsonField, JsonFieldConfig, JsonLoaderOptions, LoaderFields } from "@newsnext/sdk/source"
 import type { LoaderContext, SourceRuntime } from "@newsnext/source-engine/types"
 import { compile, search } from "@jmespath-community/jmespath"
@@ -24,11 +24,13 @@ const blockedExpressionNames = new Set(["__proto__", "constructor", "prototype"]
 const fieldTemplates = new WeakMap<JsonFieldConfig, ReturnType<typeof compileFeedTemplate>>()
 
 interface JsonFieldContext {
-  json: unknown
-  index: number
   paramLabels?: Record<string, string>
   params: Record<string, unknown>
   requestUrl: string
+}
+
+interface JsonTemplateContext extends JsonFieldContext {
+  slot: "field" | "jsonField"
 }
 
 interface JsonFieldEntry {
@@ -40,12 +42,13 @@ interface JsonFieldEntry {
 export function compileJsonLoaderTemplates(
   options: Pick<JsonLoaderOptions, "fields" | "metadata">,
   location: string,
+  params?: FeedParamSchemaMap,
 ): void {
-  compileJsonTemplates(collectJsonFields(options.fields), `${location}.fields`)
-  compileJsonTemplates(collectJsonMetadata(options.metadata), `${location}.metadata`)
+  compileJsonTemplates(collectJsonFields(options.fields), `${location}.fields`, "jsonField", params)
+  compileJsonTemplates(collectJsonMetadata(options.metadata), `${location}.metadata`, "field", params)
 }
 
-function compileJsonTemplates(entries: readonly JsonFieldEntry[], location: string): void {
+function compileJsonTemplates(entries: readonly JsonFieldEntry[], location: string, slot: "field" | "jsonField", params?: FeedParamSchemaMap): void {
   for (const { field, htmlOutput, path } of entries) {
     if (typeof field === "string") continue
     validateFieldTransforms(field.transform, `${location}.${path.join(".")}.transform`)
@@ -53,7 +56,8 @@ function compileJsonTemplates(entries: readonly JsonFieldEntry[], location: stri
     fieldTemplates.set(field, compileFeedTemplate(field.template, {
       location: `${location}.${path.join(".")}.template`,
       output: htmlOutput ? "html" : "plain",
-      slot: "jsonField",
+      slot: path[0] === "info" && path[2] === "fields" ? "jsonField" : slot,
+      params,
     }))
   }
 }
@@ -96,7 +100,7 @@ function assertSafeExpression(value: unknown): void {
 
 function resolveValue(
   item: unknown,
-  context: JsonFieldContext,
+  context: JsonTemplateContext,
   field: JsonField,
   escapeTemplateValues = false,
 ): unknown {
@@ -113,21 +117,18 @@ function resolveValue(
     return selected
   }
 
-  return getJsonFieldTemplate(field, escapeTemplateValues).render(
+  const { slot } = context
+  return getJsonFieldTemplate(field, escapeTemplateValues, slot).render(
     {
-      scope: {
-        index: context.index,
-        item,
+      ...(slot === "jsonField" ? { item } : {}),
+      feed: {
         params: context.params,
         paramLabels: context.paramLabels,
-        request: {
-          url: context.requestUrl,
-        },
-        response: {
-          json: context.json,
-        },
-        value: selected ?? null,
       },
+      request: {
+        url: context.requestUrl,
+      },
+      field: { value: selected ?? null },
     },
   )
 }
@@ -162,14 +163,16 @@ function collectNestedJsonFields(
 function getJsonFieldTemplate(
   field: JsonFieldConfig,
   htmlOutput: boolean,
+  slot: "field" | "jsonField",
 ): ReturnType<typeof compileFeedTemplate> {
   const cached = fieldTemplates.get(field)
-  if (cached) return cached
+  const output = htmlOutput ? "html" : "plain"
+  if (cached?.slot === slot && cached.output === output) return cached
 
   const compiled = compileFeedTemplate(field.template ?? "", {
     location: "JSON field template",
-    output: htmlOutput ? "html" : "plain",
-    slot: "jsonField",
+    output,
+    slot,
   })
   fieldTemplates.set(field, compiled)
   return compiled
@@ -180,18 +183,19 @@ export function resolveJsonMetadata(
   metadata: JsonLoaderOptions["metadata"],
   context: JsonFieldContext,
 ): FeedMetadata | undefined {
+  const metadataContext: JsonTemplateContext = { ...context, slot: "field" }
   return normalizeLoaderMetadata(Object.fromEntries(
     Object.entries(metadata ?? {}).flatMap(([key, field]) => (
       field === undefined
         ? []
         : [[key, key === "info"
-            ? resolveJsonInfo(json, context, field as NonNullable<LoaderFields<JsonField>["info"]>)
-            : key === "title" ? resolveJsonTitle(json, context, field as LoaderFields<JsonField>["title"]) : resolveValue(json, context, field as JsonField)]]
+            ? resolveJsonInfo(json, metadataContext, field as NonNullable<LoaderFields<JsonField>["info"]>)
+            : key === "title" ? resolveJsonTitle(json, metadataContext, field as LoaderFields<JsonField>["title"]) : resolveValue(json, metadataContext, field as JsonField)]]
     )),
   ))
 }
 
-function resolveJsonTitle(item: unknown, context: JsonFieldContext, fields: LoaderFields<JsonField>["title"]): unknown {
+function resolveJsonTitle(item: unknown, context: JsonTemplateContext, fields: LoaderFields<JsonField>["title"]): unknown {
   return Array.isArray(fields)
     ? fields.flatMap<unknown>((part) => {
         if (typeof part === "object" && "name" in part) {
@@ -217,8 +221,6 @@ export async function loadJson(
 
   const metadataContext: JsonFieldContext = {
     paramLabels: loaderContext.paramLabels,
-    json,
-    index: 0,
     params: loaderContext.params ?? {},
     requestUrl: url,
   }
@@ -234,14 +236,8 @@ export async function loadJson(
     }
   }
 
-  const news: NewsItem[] = selectedItems.map((item, index) => {
-    const fieldContext: JsonFieldContext = {
-      paramLabels: loaderContext.paramLabels,
-      json,
-      index,
-      params: loaderContext.params ?? {},
-      requestUrl: url,
-    }
+  const fieldContext: JsonTemplateContext = { ...metadataContext, slot: "jsonField" }
+  const news: NewsItem[] = selectedItems.map((item) => {
     const titleValue = resolveJsonTitle(item, fieldContext, fields.title)
     const itemUrlValue = resolveValue(item, fieldContext, fields.url)
 
@@ -269,7 +265,7 @@ function assignResolvedJsonFields(
   newsItem: NewsItem,
   fields: LoaderFields<JsonField>,
   input: unknown,
-  context: JsonFieldContext,
+  context: JsonTemplateContext,
 ): void {
   if (fields.publishedAt) {
     const value = resolveValue(input, context, fields.publishedAt)
@@ -284,11 +280,12 @@ function assignResolvedJsonFields(
   }
 }
 
-function resolveJsonInfo(input: unknown, context: JsonFieldContext, fields: NonNullable<LoaderFields<JsonField>["info"]>): Record<string, unknown> {
+function resolveJsonInfo(input: unknown, context: JsonTemplateContext, fields: NonNullable<LoaderFields<JsonField>["info"]>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(fields).map(([key, field]) => {
     if (typeof field === "object" && "items" in field && "fields" in field) {
       const items = selectJson(input, field.items)
-      return [key, Array.isArray(items) ? items.slice(0, 200).map(item => Object.fromEntries(Object.entries(field.fields).map(([part, leaf]) => [part, resolveEntityField(part, item, context, leaf)]))) : []]
+      const itemContext: JsonTemplateContext = { ...context, slot: "jsonField" }
+      return [key, Array.isArray(items) ? items.slice(0, 200).map(item => Object.fromEntries(Object.entries(field.fields).map(([part, leaf]) => [part, resolveEntityField(part, item, itemContext, leaf)]))) : []]
     }
     if (typeof field === "object" && ("name" in field || "value" in field)) {
       return [key, Object.fromEntries(Object.entries(field).map(([part, leaf]) => [part, part === "hidden" ? leaf : resolveEntityField(part, input, context, leaf as JsonField)]))]
@@ -297,7 +294,7 @@ function resolveJsonInfo(input: unknown, context: JsonFieldContext, fields: NonN
   }))
 }
 
-function resolveEntityField(part: string, input: unknown, context: JsonFieldContext, field: JsonField): unknown {
+function resolveEntityField(part: string, input: unknown, context: JsonTemplateContext, field: JsonField): unknown {
   // Missing upstream IDs must not become a shared "platform:entity:" identity.
   if (["id", "url", "icon"].includes(part) && typeof field === "object" && field.select !== undefined) {
     const selected = selectJson(input, field.select)

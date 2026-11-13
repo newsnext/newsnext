@@ -29,8 +29,8 @@ describe("bounded interpolation", () => {
   })
 
   it("looks up nested dictionaries and arrays without evaluating code", () => {
-    const render = compileInterpolation("{{ scope.item.labels[scope.params.period][scope.params.market] }}: {{ scope.item.names[0] }}", false, ["scope.params", "scope.item"]).render
-    expect(render({ scope: { params: { period: "day", market: "cn" }, item: { labels: { day: { cn: "China" } }, names: ["News"] } } })).toBe("China: News")
+    const render = compileInterpolation("{{ item.labels[params.period][params.market] }}: {{ item.names[0] }}", false, ["params", "item"]).render
+    expect(render({ params: { period: "day", market: "cn" }, item: { labels: { day: { cn: "China" } }, names: ["News"] } })).toBe("China: News")
   })
 
   it("keeps delimiters inside quoted strings and handles string escapes", () => {
@@ -60,10 +60,10 @@ describe("bounded interpolation", () => {
   })
 
   it("reports complete paths and expression offsets without exposing computed keys", () => {
-    const program = compileInterpolation("Title: {{ scope.item.author.name }}")
-    expect(program.render({ scope: { item: {} } })).toBe("Title: ")
-    expect(() => program.render({ scope: { item: { author: { name: {} } } } }))
-      .toThrow("in {{ scope.item.author.name }} at offset 7")
+    const program = compileInterpolation("Title: {{ item.author.name }}")
+    expect(program.render({ item: {} })).toBe("Title: ")
+    expect(() => program.render({ item: { author: { name: {} } } }))
+      .toThrow("in {{ item.author.name }} at offset 7")
     try {
       compileInterpolation("{{ labels[key] }}").render({ labels: { "private-token": {} }, key: "private-token" })
       expect.fail("Expected output type error")
@@ -90,7 +90,7 @@ describe("bounded interpolation", () => {
     expect(compileInterpolation("{{ value||'a&b' | url_query }}").render({ value: "" })).toBe("a%26b")
     expect(compileInterpolation("{{ value || '<b>' }}", true).render({})).toBe("&lt;b&gt;")
     expect(compileInterpolation("{{ value || 'a || b ?? c' }}").render({})).toBe("a || b ?? c")
-    expect(() => compileInterpolation("{{ scope.params.value || scope.item.value }}", false, ["scope.params"]))
+    expect(() => compileInterpolation("{{ params.value || item.value }}", false, ["params"]))
       .toThrow("not available")
   })
 
@@ -116,8 +116,8 @@ describe("bounded interpolation", () => {
   })
 
   it("validates dynamic keys and filter arguments against the slot", () => {
-    for (const template of ["{{ scope.paramLabels[scope.item.id] }}", "{{ scope.params.id ?? scope.item.id }}", "{{ scope }}", "{{ source }}", "{{ scope[scope.params.key] }}", "{{ scope['params.secret'] }}"]) {
-      expect(() => compileInterpolation(template, false, ["scope.params", "scope.paramLabels"])).toThrow("not available")
+    for (const template of ["{{ paramLabels[item.id] }}", "{{ params.id ?? item.id }}", "{{ scope }}", "{{ source }}", "{{ scope[params.key] }}", "{{ scope['params.secret'] }}"]) {
+      expect(() => compileInterpolation(template, false, ["params", "paramLabels"])).toThrow("not available")
     }
   })
 

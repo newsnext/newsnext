@@ -38,6 +38,7 @@ export interface FeedRadarMatch {
   hosts: string[]
   location?: "url" | "hash"
   paths?: string[] | FeedRadarPaths
+  /** Query keys whose final value must be nonblank. */
   query?: string[]
 }
 
@@ -183,7 +184,7 @@ export interface FeedDescriptor<TParams extends FeedParamSchemaMap = FeedParamSc
   /** Resolved HTTP transport for loader requests. */
   transport?: FeedTransport
   baseUrl?: string
-  /** Collection defaults; string leaves may interpolate scope.params and scope.paramLabels. */
+  /** Collection defaults; string leaves may interpolate feed.params and feed.paramLabels. */
   metadata: FeedMetadata
   params?: TParams
   capabilities: FeedCapabilities

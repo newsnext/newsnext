@@ -14,7 +14,7 @@
       },
       "loader": {
         "type": "rss",
-        "url": "{{ scope.params.url }}"
+        "url": "{{ feed.params.url }}"
       },
       "capabilities": {
         "network": [

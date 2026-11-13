@@ -3432,19 +3432,19 @@
         "metadata": {
           "title": [
             {
-              "id": "user:{{ scope.params.owner }}",
-              "name": "{{ scope.params.owner }}",
-              "url": "/users/{{ scope.params.owner | url_path }}"
+              "id": "user:{{ feed.params.owner }}",
+              "name": "{{ feed.params.owner }}",
+              "url": "/users/{{ feed.params.owner | url_path }}"
             },
-            "{{ scope.paramLabels.sort }}"
+            "{{ feed.paramLabels.sort }}"
           ],
-          "id": "user:{{ scope.params.owner }}",
-          "url": "/users/{{ scope.params.owner | url_path }}",
+          "id": "user:{{ feed.params.owner }}",
+          "url": "/users/{{ feed.params.owner | url_path }}",
           "icon": "../badge.png",
           "info": {
             "author": [
               {
-                "name": "{{ scope.params.owner }}",
+                "name": "{{ feed.params.owner }}",
                 "url": "./author",
                 "icon": "./avatar.png"
               }
@@ -3520,19 +3520,19 @@
         "metadata": {
           "title": [
             {
-              "id": "user:{{ scope.params.owner }}",
-              "name": "{{ scope.params.owner }}",
-              "url": "/users/{{ scope.params.owner | url_path }}"
+              "id": "user:{{ feed.params.owner }}",
+              "name": "{{ feed.params.owner }}",
+              "url": "/users/{{ feed.params.owner | url_path }}"
             },
-            "{{ scope.paramLabels.sort }}"
+            "{{ feed.paramLabels.sort }}"
           ],
-          "id": "user:{{ scope.params.owner }}",
-          "url": "/users/{{ scope.params.owner | url_path }}",
+          "id": "user:{{ feed.params.owner }}",
+          "url": "/users/{{ feed.params.owner | url_path }}",
           "icon": "../badge.png",
           "info": {
             "author": [
               {
-                "name": "{{ scope.params.owner }}",
+                "name": "{{ feed.params.owner }}",
                 "url": "./author",
                 "icon": "./avatar.png"
               }
@@ -3611,19 +3611,19 @@
         "metadata": {
           "title": [
             {
-              "id": "user:{{ scope.params.owner }}",
-              "name": "{{ scope.params.owner }}",
-              "url": "/users/{{ scope.params.owner | url_path }}"
+              "id": "user:{{ feed.params.owner }}",
+              "name": "{{ feed.params.owner }}",
+              "url": "/users/{{ feed.params.owner | url_path }}"
             },
-            "{{ scope.paramLabels.sort }}"
+            "{{ feed.paramLabels.sort }}"
           ],
-          "id": "user:{{ scope.params.owner }}",
-          "url": "/users/{{ scope.params.owner | url_path }}",
+          "id": "user:{{ feed.params.owner }}",
+          "url": "/users/{{ feed.params.owner | url_path }}",
           "icon": "../badge.png",
           "info": {
             "author": [
               {
-                "name": "{{ scope.params.owner }}",
+                "name": "{{ feed.params.owner }}",
                 "url": "./author",
                 "icon": "./avatar.png"
               }
@@ -3701,19 +3701,19 @@
         "metadata": {
           "title": [
             {
-              "id": "user:{{ scope.params.owner }}",
-              "name": "{{ scope.params.owner }}",
-              "url": "/users/{{ scope.params.owner | url_path }}"
+              "id": "user:{{ feed.params.owner }}",
+              "name": "{{ feed.params.owner }}",
+              "url": "/users/{{ feed.params.owner | url_path }}"
             },
-            "{{ scope.paramLabels.sort }}"
+            "{{ feed.paramLabels.sort }}"
           ],
-          "id": "user:{{ scope.params.owner }}",
-          "url": "/users/{{ scope.params.owner | url_path }}",
+          "id": "user:{{ feed.params.owner }}",
+          "url": "/users/{{ feed.params.owner | url_path }}",
           "icon": "../badge.png",
           "info": {
             "author": [
               {
-                "name": "{{ scope.params.owner }}",
+                "name": "{{ feed.params.owner }}",
                 "url": "./author",
                 "icon": "./avatar.png"
               }
@@ -3722,25 +3722,25 @@
         }
       },
       "params": {
-        "owner": "Literal {{ scope.params.sort }}"
+        "owner": "Literal {{ feed.params.sort }}"
       }
     },
     "expected": {
       "title": [
         {
-          "id": "user:Literal {{ scope.params.sort }}",
-          "name": "Literal {{ scope.params.sort }}",
-          "url": "https://example.com/users/Literal%20%7B%7B%20scope.params.sort%20%7D%7D"
+          "id": "user:Literal {{ feed.params.sort }}",
+          "name": "Literal {{ feed.params.sort }}",
+          "url": "https://example.com/users/Literal%20%7B%7B%20feed.params.sort%20%7D%7D"
         },
         "Latest"
       ],
-      "id": "user:Literal {{ scope.params.sort }}",
-      "url": "https://example.com/users/Literal%20%7B%7B%20scope.params.sort%20%7D%7D",
+      "id": "user:Literal {{ feed.params.sort }}",
+      "url": "https://example.com/users/Literal%20%7B%7B%20feed.params.sort%20%7D%7D",
       "icon": "https://example.com/badge.png",
       "info": {
         "author": [
           {
-            "name": "Literal {{ scope.params.sort }}",
+            "name": "Literal {{ feed.params.sort }}",
             "url": "https://example.com/news/author",
             "icon": "https://example.com/news/avatar.png"
           }
@@ -3791,19 +3791,19 @@
         "metadata": {
           "title": [
             {
-              "id": "user:{{ scope.params.owner }}",
-              "name": "{{ scope.params.owner }}",
-              "url": "/users/{{ scope.params.owner | url_path }}"
+              "id": "user:{{ feed.params.owner }}",
+              "name": "{{ feed.params.owner }}",
+              "url": "/users/{{ feed.params.owner | url_path }}"
             },
-            "{{ scope.paramLabels.sort }}"
+            "{{ feed.paramLabels.sort }}"
           ],
-          "id": "user:{{ scope.params.owner }}",
-          "url": "/users/{{ scope.params.owner | url_path }}",
+          "id": "user:{{ feed.params.owner }}",
+          "url": "/users/{{ feed.params.owner | url_path }}",
           "icon": "../badge.png",
           "info": {
             "author": [
               {
-                "name": "{{ scope.params.owner }}",
+                "name": "{{ feed.params.owner }}",
                 "url": "./author",
                 "icon": "./avatar.png"
               }
@@ -3839,7 +3839,7 @@
     }
   },
   {
-    "name": "metadata/expression/{{ scope.params.zero ?? 'fallback' }}",
+    "name": "metadata/expression/{{ feed.params.zero ?? 'fallback' }}",
     "operation": "metadata",
     "input": {
       "feed": {
@@ -3884,7 +3884,7 @@
           }
         },
         "metadata": {
-          "title": "{{ scope.params.zero ?? 'fallback' }}"
+          "title": "{{ feed.params.zero ?? 'fallback' }}"
         }
       },
       "params": {}
@@ -3896,7 +3896,7 @@
     }
   },
   {
-    "name": "metadata/expression/{{ scope.params.zero || 'fallback' }}",
+    "name": "metadata/expression/{{ feed.params.zero || 'fallback' }}",
     "operation": "metadata",
     "input": {
       "feed": {
@@ -3941,7 +3941,7 @@
           }
         },
         "metadata": {
-          "title": "{{ scope.params.zero || 'fallback' }}"
+          "title": "{{ feed.params.zero || 'fallback' }}"
         }
       },
       "params": {}
@@ -3953,7 +3953,7 @@
     }
   },
   {
-    "name": "metadata/expression/{{ scope.params.enabled ?? true }}",
+    "name": "metadata/expression/{{ feed.params.enabled ?? true }}",
     "operation": "metadata",
     "input": {
       "feed": {
@@ -3998,7 +3998,7 @@
           }
         },
         "metadata": {
-          "title": "{{ scope.params.enabled ?? true }}"
+          "title": "{{ feed.params.enabled ?? true }}"
         }
       },
       "params": {}
@@ -4010,7 +4010,7 @@
     }
   },
   {
-    "name": "metadata/expression/{{ scope.params.missing ?? nil ?? 'fallback' }}",
+    "name": "metadata/expression/{{ feed.params.missing ?? null ?? 'fallback' }}",
     "operation": "metadata",
     "input": {
       "feed": {
@@ -4050,19 +4050,15 @@
           }
         },
         "metadata": {
-          "title": "{{ scope.params.missing ?? nil ?? 'fallback' }}"
+          "title": "{{ feed.params.missing ?? null ?? 'fallback' }}"
         }
       },
       "params": {}
     },
-    "expected": {
-      "title": [
-        "fallback"
-      ]
-    }
+    "error": "Invalid source template at feed.metadata.title: Feed parameter \"missing\" is not declared"
   },
   {
-    "name": "metadata/expression/{{ scope.params.values[1] }}",
+    "name": "metadata/expression/{{ feed.params.values[1] }}",
     "operation": "metadata",
     "input": {
       "feed": {
@@ -4120,7 +4116,7 @@
           }
         },
         "metadata": {
-          "title": "{{ scope.params.values[1] }}"
+          "title": "{{ feed.params.values[1] }}"
         }
       },
       "params": {}
@@ -4132,7 +4128,7 @@
     }
   },
   {
-    "name": "metadata/expression/{{ scope.params.values.length }}",
+    "name": "metadata/expression/{{ feed.params.values.length }}",
     "operation": "metadata",
     "input": {
       "feed": {
@@ -4190,7 +4186,7 @@
           }
         },
         "metadata": {
-          "title": "{{ scope.params.values.length }}"
+          "title": "{{ feed.params.values.length }}"
         }
       },
       "params": {}
@@ -4202,7 +4198,7 @@
     }
   },
   {
-    "name": "metadata/expression/{{ scope.paramLabels.sort }}",
+    "name": "metadata/expression/{{ feed.paramLabels.sort }}",
     "operation": "metadata",
     "input": {
       "feed": {
@@ -4242,7 +4238,7 @@
           }
         },
         "metadata": {
-          "title": "{{ scope.paramLabels.sort }}"
+          "title": "{{ feed.paramLabels.sort }}"
         }
       },
       "params": {}
@@ -4254,7 +4250,7 @@
     }
   },
   {
-    "name": "metadata/expression/{{ scope.params.missing }}",
+    "name": "metadata/expression/{{ feed.params.missing }}",
     "operation": "metadata",
     "input": {
       "feed": {
@@ -4294,15 +4290,15 @@
           }
         },
         "metadata": {
-          "title": "{{ scope.params.missing }}"
+          "title": "{{ feed.params.missing }}"
         }
       },
       "params": {}
     },
-    "expected": {}
+    "error": "Invalid source template at feed.metadata.title: Feed parameter \"missing\" is not declared"
   },
   {
-    "name": "metadata/expression/{{ scope.params }}",
+    "name": "metadata/expression/{{ feed.params }}",
     "operation": "metadata",
     "input": {
       "feed": {
@@ -4342,15 +4338,15 @@
           }
         },
         "metadata": {
-          "title": "{{ scope.params }}"
+          "title": "{{ feed.params }}"
         }
       },
       "params": {}
     },
-    "error": "Failed to render source template at feed.metadata.title: Template output must be a string, number, or boolean in {{ scope.params }} at offset 0"
+    "error": "Failed to render source template at feed.metadata.title: Template output must be a string, number, or boolean in {{ feed.params }} at offset 0"
   },
   {
-    "name": "metadata/expression/{{ scope.params.zero.value ?? 'missing' }}",
+    "name": "metadata/expression/{{ feed.params.zero.value ?? 'missing' }}",
     "operation": "metadata",
     "input": {
       "feed": {
@@ -4395,7 +4391,7 @@
           }
         },
         "metadata": {
-          "title": "{{ scope.params.zero.value ?? 'missing' }}"
+          "title": "{{ feed.params.zero.value ?? 'missing' }}"
         }
       },
       "params": {}
@@ -4407,7 +4403,7 @@
     }
   },
   {
-    "name": "metadata/expression/{{ scope.paramLabels['sort'] }}",
+    "name": "metadata/expression/{{ feed.paramLabels['sort'] }}",
     "operation": "metadata",
     "input": {
       "feed": {
@@ -4447,7 +4443,7 @@
           }
         },
         "metadata": {
-          "title": "{{ scope.paramLabels['sort'] }}"
+          "title": "{{ feed.paramLabels['sort'] }}"
         }
       },
       "params": {}
@@ -4611,7 +4607,7 @@
     "error": "Invalid source template at feed.metadata.title: Unsafe template integer; quote opaque IDs as strings"
   },
   {
-    "name": "metadata/expression/{{ scope.params.owner | raw }}",
+    "name": "metadata/expression/{{ feed.params.owner | raw }}",
     "operation": "metadata",
     "input": {
       "feed": {
@@ -4651,7 +4647,7 @@
           }
         },
         "metadata": {
-          "title": "{{ scope.params.owner | raw }}"
+          "title": "{{ feed.params.owner | raw }}"
         }
       },
       "params": {}
@@ -4659,7 +4655,7 @@
     "error": "Invalid source template at feed.metadata.title: The raw filter is not allowed"
   },
   {
-    "name": "metadata/expression/{{ scope.params.owner | unknown }}",
+    "name": "metadata/expression/{{ feed.params.owner | unknown }}",
     "operation": "metadata",
     "input": {
       "feed": {
@@ -4699,7 +4695,7 @@
           }
         },
         "metadata": {
-          "title": "{{ scope.params.owner | unknown }}"
+          "title": "{{ feed.params.owner | unknown }}"
         }
       },
       "params": {}
@@ -4707,7 +4703,7 @@
     "error": "Invalid source template at feed.metadata.title: Unknown template filter \"unknown\""
   },
   {
-    "name": "metadata/expression/{{ scope.params.owner ?? 'a' || 'b' }}",
+    "name": "metadata/expression/{{ feed.params.owner ?? 'a' || 'b' }}",
     "operation": "metadata",
     "input": {
       "feed": {
@@ -4747,7 +4743,7 @@
           }
         },
         "metadata": {
-          "title": "{{ scope.params.owner ?? 'a' || 'b' }}"
+          "title": "{{ feed.params.owner ?? 'a' || 'b' }}"
         }
       },
       "params": {}
@@ -4755,7 +4751,7 @@
     "error": "Invalid source template at feed.metadata.title: Cannot mix ?? and || in one template expression"
   },
   {
-    "name": "metadata/expression/{{ scope.params.constructor }}",
+    "name": "metadata/expression/{{ feed.params.constructor }}",
     "operation": "metadata",
     "input": {
       "feed": {
@@ -4795,7 +4791,7 @@
           }
         },
         "metadata": {
-          "title": "{{ scope.params.constructor }}"
+          "title": "{{ feed.params.constructor }}"
         }
       },
       "params": {}
@@ -4803,7 +4799,7 @@
     "error": "Invalid source template at feed.metadata.title: Template property \"constructor\" is not allowed"
   },
   {
-    "name": "metadata/expression/{{ scope.params[scope.params.owner] }}",
+    "name": "metadata/expression/{{ feed.params[feed.params.owner] }}",
     "operation": "metadata",
     "input": {
       "feed": {
@@ -4843,7 +4839,7 @@
           }
         },
         "metadata": {
-          "title": "{{ scope.params[scope.params.owner] }}"
+          "title": "{{ feed.params[feed.params.owner] }}"
         }
       },
       "params": {}
@@ -4851,7 +4847,7 @@
     "expected": {}
   },
   {
-    "name": "metadata/expression/{{ scope.params[true] }}",
+    "name": "metadata/expression/{{ feed.params[true] }}",
     "operation": "metadata",
     "input": {
       "feed": {
@@ -4891,7 +4887,7 @@
           }
         },
         "metadata": {
-          "title": "{{ scope.params[true] }}"
+          "title": "{{ feed.params[true] }}"
         }
       },
       "params": {}
@@ -4899,7 +4895,7 @@
     "error": "Invalid source template at feed.metadata.title: Template property keys must be strings or numbers"
   },
   {
-    "name": "metadata/expression/{{ scope.params['__proto__'] }}",
+    "name": "metadata/expression/{{ feed.params['__proto__'] }}",
     "operation": "metadata",
     "input": {
       "feed": {
@@ -4939,7 +4935,7 @@
           }
         },
         "metadata": {
-          "title": "{{ scope.params['__proto__'] }}"
+          "title": "{{ feed.params['__proto__'] }}"
         }
       },
       "params": {}
@@ -4947,7 +4943,7 @@
     "error": "Invalid source template at feed.metadata.title: Template property \"__proto__\" is not allowed"
   },
   {
-    "name": "metadata/expression/{{ scope.page.title }}",
+    "name": "metadata/expression/{{ radar.page.title }}",
     "operation": "metadata",
     "input": {
       "feed": {
@@ -4987,15 +4983,15 @@
           }
         },
         "metadata": {
-          "title": "{{ scope.page.title }}"
+          "title": "{{ radar.page.title }}"
         }
       },
       "params": {}
     },
-    "error": "Invalid source template at feed.metadata.title: Template path \"scope.page.title\" is not available; expected one of: scope.params, scope.paramLabels"
+    "error": "Invalid source template at feed.metadata.title: Template path \"radar.page.title\" is not available; expected one of: feed.params, feed.paramLabels"
   },
   {
-    "name": "metadata/expression/{{ scope.params.labels.new",
+    "name": "metadata/expression/{{ feed.params.labels.new",
     "operation": "metadata",
     "input": {
       "feed": {
@@ -5012,7 +5008,7 @@
           "cookies": []
         },
         "baseUrl": "https://example.com/news/",
-        "params": {
+        "feed.params": {
           "owner": {
             "type": "text",
             "title": "Owner",
@@ -5024,23 +5020,23 @@
             "default": "new",
             "values": [
               {
-                "value": "new",
+                "field.value": "new",
                 "label": "Latest"
               },
               {
-                "value": "hot",
+                "field.value": "hot",
                 "label": "Popular"
               }
             ]
           }
         },
         "metadata": {
-          "title": "{{ scope.params.labels.new"
+          "title": "{{ feed.params.labels.new"
         }
       },
-      "params": {}
+      "feed.params": {}
     },
-    "error": "Invalid source template at feed.metadata.title: Expected \"}}\" at 26"
+    "error": "Invalid source template at feed.metadata.title: Expected \"}}\" at 25"
   },
   {
     "name": "metadata/expression/{{ 'bad\\u0000' }}",
@@ -5091,7 +5087,7 @@
     "error": "Invalid source template at feed.metadata.title: Invalid template string escape"
   },
   {
-    "name": "metadata/expression/{% if scope.params.owner %}yes{% endif %}",
+    "name": "metadata/expression/{% if params.owner %}yes{% endif %}",
     "operation": "metadata",
     "input": {
       "feed": {
@@ -5131,7 +5127,7 @@
           }
         },
         "metadata": {
-          "title": "{% if scope.params.owner %}yes{% endif %}"
+          "title": "{% if params.owner %}yes{% endif %}"
         }
       },
       "params": {}
@@ -5139,7 +5135,7 @@
     "error": "Invalid source template at feed.metadata.title: Template tags are not allowed; use interpolation or TypeScript"
   },
   {
-    "name": "metadata/expression/静态 {{ scope.params.owner }} / {{ true }} / {{ null }}",
+    "name": "metadata/expression/静态 {{ feed.params.owner }} / {{ true }} / {{ null }}",
     "operation": "metadata",
     "input": {
       "feed": {
@@ -5179,7 +5175,7 @@
           }
         },
         "metadata": {
-          "title": "静态 {{ scope.params.owner }} / {{ true }} / {{ null }}"
+          "title": "静态 {{ feed.params.owner }} / {{ true }} / {{ null }}"
         }
       },
       "params": {}
@@ -5283,14 +5279,14 @@
           }
         },
         "metadata": {
-          "title": "{{ scope.params[scope.params.owner] }}"
+          "title": "{{ feed.params[feed.params.owner] }}"
         }
       },
       "params": {
         "owner": "__proto__"
       }
     },
-    "error": "Failed to render source template at feed.metadata.title: Template property \"__proto__\" is not allowed in {{ scope.params[scope.params.owner] }} at offset 0"
+    "error": "Failed to render source template at feed.metadata.title: Template property \"__proto__\" is not allowed in {{ feed.params[feed.params.owner] }} at offset 0"
   },
   {
     "name": "metadata/template-limit",
@@ -5311,7 +5307,7 @@
     "input": {
       "feed": {
         "metadata": {
-          "title": "{{ scope.params.text }}{{ scope.params.text }}"
+          "title": "{{ feed.params.text }}{{ feed.params.text }}"
         },
         "params": {
           "text": {
@@ -5341,7 +5337,7 @@
           ],
           "info": {
             "missing": {
-              "name": "{{ scope.params.missing }}",
+              "name": "{{ feed.params.missing }}",
               "icon": "/missing"
             },
             "count": 0,
@@ -5352,7 +5348,7 @@
             },
             "artists": [
               {
-                "name": "{{ scope.params.missing }}"
+                "name": "{{ feed.params.missing }}"
               },
               {
                 "name": "Alice"
@@ -5361,6 +5357,13 @@
             "empty": [],
             "null": null,
             "text": ""
+          }
+        },
+        "params": {
+          "missing": {
+            "type": "text",
+            "title": "Missing",
+            "default": ""
           }
         }
       },
@@ -5560,19 +5563,19 @@
         "metadata": {
           "title": [
             {
-              "id": "user:{{ scope.params.owner }}",
-              "name": "{{ scope.params.owner }}",
-              "url": "/users/{{ scope.params.owner | url_path }}"
+              "id": "user:{{ feed.params.owner }}",
+              "name": "{{ feed.params.owner }}",
+              "url": "/users/{{ feed.params.owner | url_path }}"
             },
-            "{{ scope.paramLabels.sort }}"
+            "{{ feed.paramLabels.sort }}"
           ],
-          "id": "user:{{ scope.params.owner }}",
-          "url": "/users/{{ scope.params.owner | url_path }}",
+          "id": "user:{{ feed.params.owner }}",
+          "url": "/users/{{ feed.params.owner | url_path }}",
           "icon": "../badge.png",
           "info": {
             "author": [
               {
-                "name": "{{ scope.params.owner }}",
+                "name": "{{ feed.params.owner }}",
                 "url": "./author",
                 "icon": "./avatar.png"
               }
@@ -5747,19 +5750,19 @@
         "metadata": {
           "title": [
             {
-              "id": "user:{{ scope.params.owner }}",
-              "name": "{{ scope.params.owner }}",
-              "url": "/users/{{ scope.params.owner | url_path }}"
+              "id": "user:{{ feed.params.owner }}",
+              "name": "{{ feed.params.owner }}",
+              "url": "/users/{{ feed.params.owner | url_path }}"
             },
-            "{{ scope.paramLabels.sort }}"
+            "{{ feed.paramLabels.sort }}"
           ],
-          "id": "user:{{ scope.params.owner }}",
-          "url": "/users/{{ scope.params.owner | url_path }}",
+          "id": "user:{{ feed.params.owner }}",
+          "url": "/users/{{ feed.params.owner | url_path }}",
           "icon": "../badge.png",
           "info": {
             "author": [
               {
-                "name": "{{ scope.params.owner }}",
+                "name": "{{ feed.params.owner }}",
                 "url": "./author",
                 "icon": "./avatar.png"
               }
@@ -6033,19 +6036,19 @@
         "metadata": {
           "title": [
             {
-              "id": "user:{{ scope.params.owner }}",
-              "name": "{{ scope.params.owner }}",
-              "url": "/users/{{ scope.params.owner | url_path }}"
+              "id": "user:{{ feed.params.owner }}",
+              "name": "{{ feed.params.owner }}",
+              "url": "/users/{{ feed.params.owner | url_path }}"
             },
-            "{{ scope.paramLabels.sort }}"
+            "{{ feed.paramLabels.sort }}"
           ],
-          "id": "user:{{ scope.params.owner }}",
-          "url": "/users/{{ scope.params.owner | url_path }}",
+          "id": "user:{{ feed.params.owner }}",
+          "url": "/users/{{ feed.params.owner | url_path }}",
           "icon": "../badge.png",
           "info": {
             "author": [
               {
-                "name": "{{ scope.params.owner }}",
+                "name": "{{ feed.params.owner }}",
                 "url": "./author",
                 "icon": "./avatar.png"
               }
@@ -6220,19 +6223,19 @@
         "metadata": {
           "title": [
             {
-              "id": "user:{{ scope.params.owner }}",
-              "name": "{{ scope.params.owner }}",
-              "url": "/users/{{ scope.params.owner | url_path }}"
+              "id": "user:{{ feed.params.owner }}",
+              "name": "{{ feed.params.owner }}",
+              "url": "/users/{{ feed.params.owner | url_path }}"
             },
-            "{{ scope.paramLabels.sort }}"
+            "{{ feed.paramLabels.sort }}"
           ],
-          "id": "user:{{ scope.params.owner }}",
-          "url": "/users/{{ scope.params.owner | url_path }}",
+          "id": "user:{{ feed.params.owner }}",
+          "url": "/users/{{ feed.params.owner | url_path }}",
           "icon": "../badge.png",
           "info": {
             "author": [
               {
-                "name": "{{ scope.params.owner }}",
+                "name": "{{ feed.params.owner }}",
                 "url": "./author",
                 "icon": "./avatar.png"
               }
@@ -6407,19 +6410,19 @@
         "metadata": {
           "title": [
             {
-              "id": "user:{{ scope.params.owner }}",
-              "name": "{{ scope.params.owner }}",
-              "url": "/users/{{ scope.params.owner | url_path }}"
+              "id": "user:{{ feed.params.owner }}",
+              "name": "{{ feed.params.owner }}",
+              "url": "/users/{{ feed.params.owner | url_path }}"
             },
-            "{{ scope.paramLabels.sort }}"
+            "{{ feed.paramLabels.sort }}"
           ],
-          "id": "user:{{ scope.params.owner }}",
-          "url": "/users/{{ scope.params.owner | url_path }}",
+          "id": "user:{{ feed.params.owner }}",
+          "url": "/users/{{ feed.params.owner | url_path }}",
           "icon": "../badge.png",
           "info": {
             "author": [
               {
-                "name": "{{ scope.params.owner }}",
+                "name": "{{ feed.params.owner }}",
                 "url": "./author",
                 "icon": "./avatar.png"
               }
@@ -6600,19 +6603,19 @@
         "metadata": {
           "title": [
             {
-              "id": "user:{{ scope.params.owner }}",
-              "name": "{{ scope.params.owner }}",
-              "url": "/users/{{ scope.params.owner | url_path }}"
+              "id": "user:{{ feed.params.owner }}",
+              "name": "{{ feed.params.owner }}",
+              "url": "/users/{{ feed.params.owner | url_path }}"
             },
-            "{{ scope.paramLabels.sort }}"
+            "{{ feed.paramLabels.sort }}"
           ],
-          "id": "user:{{ scope.params.owner }}",
-          "url": "/users/{{ scope.params.owner | url_path }}",
+          "id": "user:{{ feed.params.owner }}",
+          "url": "/users/{{ feed.params.owner | url_path }}",
           "icon": "../badge.png",
           "info": {
             "author": [
               {
-                "name": "{{ scope.params.owner }}",
+                "name": "{{ feed.params.owner }}",
                 "url": "./author",
                 "icon": "./avatar.png"
               }
@@ -6897,19 +6900,19 @@
         "metadata": {
           "title": [
             {
-              "id": "user:{{ scope.params.owner }}",
-              "name": "{{ scope.params.owner }}",
-              "url": "/users/{{ scope.params.owner | url_path }}"
+              "id": "user:{{ feed.params.owner }}",
+              "name": "{{ feed.params.owner }}",
+              "url": "/users/{{ feed.params.owner | url_path }}"
             },
-            "{{ scope.paramLabels.sort }}"
+            "{{ feed.paramLabels.sort }}"
           ],
-          "id": "user:{{ scope.params.owner }}",
-          "url": "/users/{{ scope.params.owner | url_path }}",
+          "id": "user:{{ feed.params.owner }}",
+          "url": "/users/{{ feed.params.owner | url_path }}",
           "icon": "../badge.png",
           "info": {
             "author": [
               {
-                "name": "{{ scope.params.owner }}",
+                "name": "{{ feed.params.owner }}",
                 "url": "./author",
                 "icon": "./avatar.png"
               }
@@ -7087,19 +7090,19 @@
         "metadata": {
           "title": [
             {
-              "id": "user:{{ scope.params.owner }}",
-              "name": "{{ scope.params.owner }}",
-              "url": "/users/{{ scope.params.owner | url_path }}"
+              "id": "user:{{ feed.params.owner }}",
+              "name": "{{ feed.params.owner }}",
+              "url": "/users/{{ feed.params.owner | url_path }}"
             },
-            "{{ scope.paramLabels.sort }}"
+            "{{ feed.paramLabels.sort }}"
           ],
-          "id": "user:{{ scope.params.owner }}",
-          "url": "/users/{{ scope.params.owner | url_path }}",
+          "id": "user:{{ feed.params.owner }}",
+          "url": "/users/{{ feed.params.owner | url_path }}",
           "icon": "../badge.png",
           "info": {
             "author": [
               {
-                "name": "{{ scope.params.owner }}",
+                "name": "{{ feed.params.owner }}",
                 "url": "./author",
                 "icon": "./avatar.png"
               }
@@ -7253,19 +7256,19 @@
         "metadata": {
           "title": [
             {
-              "id": "user:{{ scope.params.owner }}",
-              "name": "{{ scope.params.owner }}",
-              "url": "/users/{{ scope.params.owner | url_path }}"
+              "id": "user:{{ feed.params.owner }}",
+              "name": "{{ feed.params.owner }}",
+              "url": "/users/{{ feed.params.owner | url_path }}"
             },
-            "{{ scope.paramLabels.sort }}"
+            "{{ feed.paramLabels.sort }}"
           ],
-          "id": "user:{{ scope.params.owner }}",
-          "url": "/users/{{ scope.params.owner | url_path }}",
+          "id": "user:{{ feed.params.owner }}",
+          "url": "/users/{{ feed.params.owner | url_path }}",
           "icon": "../badge.png",
           "info": {
             "author": [
               {
-                "name": "{{ scope.params.owner }}",
+                "name": "{{ feed.params.owner }}",
                 "url": "./author",
                 "icon": "./avatar.png"
               }
@@ -10105,7 +10108,7 @@
         "url": "https://example.com/feed"
       },
       "scope": {
-        "scope": {
+        "feed": {
           "params": {
             "id": "a/b ?中",
             "page": 0,
@@ -10128,7 +10131,7 @@
         "url": "../feed"
       },
       "scope": {
-        "scope": {
+        "feed": {
           "params": {
             "id": "a/b ?中",
             "page": 0,
@@ -10152,7 +10155,7 @@
         "url": "../feed"
       },
       "scope": {
-        "scope": {
+        "feed": {
           "params": {
             "id": "a/b ?中",
             "page": 0,
@@ -10172,10 +10175,10 @@
     "operation": "request",
     "input": {
       "config": {
-        "url": "https://{{ scope.params.host }}{{ scope.params.prefix }}/feed"
+        "url": "https://{{ feed.params.host }}{{ feed.params.prefix }}/feed"
       },
       "scope": {
-        "scope": {
+        "feed": {
           "params": {
             "id": "a/b ?中",
             "page": 0,
@@ -10195,10 +10198,10 @@
     "operation": "request",
     "input": {
       "config": {
-        "url": "https://example.com/{{ scope.params.id | url_path }}"
+        "url": "https://example.com/{{ feed.params.id | url_path }}"
       },
       "scope": {
-        "scope": {
+        "feed": {
           "params": {
             "id": "a/b ?中",
             "page": 0,
@@ -10223,12 +10226,12 @@
           "old": null,
           "zero": 0,
           "flag": false,
-          "id": "{{ scope.params.id }}",
-          "empty": "{{ scope.params.empty }}"
+          "id": "{{ feed.params.id }}",
+          "empty": "{{ feed.params.empty }}"
         }
       },
       "scope": {
-        "scope": {
+        "feed": {
           "params": {
             "id": "a/b ?中",
             "page": 0,
@@ -10263,7 +10266,7 @@
         }
       },
       "scope": {
-        "scope": {
+        "feed": {
           "params": {
             "id": "a/b ?中",
             "page": 0,
@@ -10295,7 +10298,7 @@
         }
       },
       "scope": {
-        "scope": {
+        "feed": {
           "params": {
             "id": "a/b ?中",
             "page": 0,
@@ -10322,7 +10325,7 @@
         "query": {}
       },
       "scope": {
-        "scope": {
+        "feed": {
           "params": {
             "id": "a/b ?中",
             "page": 0,
@@ -10349,7 +10352,7 @@
         }
       },
       "scope": {
-        "scope": {
+        "feed": {
           "params": {
             "id": "a/b ?中",
             "page": 0,
@@ -10378,7 +10381,7 @@
         }
       },
       "scope": {
-        "scope": {
+        "feed": {
           "params": {
             "id": "a/b ?中",
             "page": 0,
@@ -10404,7 +10407,7 @@
         "query": {}
       },
       "scope": {
-        "scope": {
+        "feed": {
           "params": {
             "id": "a/b ?中",
             "page": 0,
@@ -10425,10 +10428,10 @@
     "operation": "request",
     "input": {
       "config": {
-        "url": "{{ scope.params.missing }}"
+        "url": "{{ feed.params.missing }}"
       },
       "scope": {
-        "scope": {
+        "feed": {
           "params": {
             "id": "a/b ?中",
             "page": 0,
@@ -10451,7 +10454,7 @@
         "url": "  "
       },
       "scope": {
-        "scope": {
+        "feed": {
           "params": {
             "id": "a/b ?中",
             "page": 0,
@@ -10475,7 +10478,7 @@
         "query": {}
       },
       "scope": {
-        "scope": {
+        "feed": {
           "params": {
             "id": "a/b ?中",
             "page": 0,
@@ -10498,11 +10501,11 @@
       "config": {
         "url": "https://example.com/",
         "query": {
-          "data": "{{ scope.params.id | raw }}"
+          "data": "{{ feed.params.id | raw }}"
         }
       },
       "scope": {
-        "scope": {
+        "feed": {
           "params": {
             "id": "a/b ?中",
             "page": 0,
@@ -10526,11 +10529,11 @@
       "config": {
         "url": "https://example.com/",
         "query": {
-          "data": "{{ scope.item }}"
+          "data": "{{ item }}"
         }
       },
       "scope": {
-        "scope": {
+        "feed": {
           "params": {
             "id": "a/b ?中",
             "page": 0,
@@ -10545,7 +10548,7 @@
         "data"
       ]
     },
-    "error": "Invalid source template at example:feed.loader.query.data: Template path \"scope.item\" is not available; expected one of: scope.params"
+    "error": "Invalid source template at example:feed.loader.query.data: Template path \"item\" is not available; expected one of: feed.params"
   },
   {
     "name": "request/query-object-output",
@@ -10554,11 +10557,11 @@
       "config": {
         "url": "https://example.com/",
         "query": {
-          "data": "{{ scope.params }}"
+          "data": "{{ feed.params }}"
         }
       },
       "scope": {
-        "scope": {
+        "feed": {
           "params": {
             "id": "a/b ?中",
             "page": 0,
@@ -10573,7 +10576,7 @@
         "data"
       ]
     },
-    "error": "Failed to render source template at example:feed.loader.query.data: Template output must be a string, number, or boolean in {{ scope.params }} at offset 0"
+    "error": "Failed to render source template at example:feed.loader.query.data: Template output must be a string, number, or boolean in {{ feed.params }} at offset 0"
   },
   {
     "name": "request/query-fallback",
@@ -10582,13 +10585,13 @@
       "config": {
         "url": "https://example.com/",
         "query": {
-          "missing": "{{ scope.params.missing ?? 'default' }}",
-          "zero": "{{ scope.params.page ?? 7 }}",
-          "enabled": "{{ scope.params.enabled || 'disabled' }}"
+          "missing": "{{ feed.params.missing ?? 'default' }}",
+          "zero": "{{ feed.params.page ?? 7 }}",
+          "enabled": "{{ feed.params.enabled || 'disabled' }}"
         }
       },
       "scope": {
-        "scope": {
+        "feed": {
           "params": {
             "id": "a/b ?中",
             "page": 0,
@@ -10814,5 +10817,79 @@
       }
     },
     "expected": {}
+  },
+  {
+    "name": "metadata/reject-scope-wrapper",
+    "operation": "metadata",
+    "input": {
+      "feed": {
+        "metadata": {
+          "title": "{{ scope.params.user }}"
+        }
+      },
+      "params": {}
+    },
+    "error": "Invalid source template at feed.metadata.title: Template path \"scope.params.user\" is not available; expected one of: feed.params, feed.paramLabels"
+  },
+  {
+    "name": "metadata/undeclared-parameter",
+    "operation": "metadata",
+    "input": {
+      "feed": {
+        "params": {},
+        "metadata": {
+          "title": "{{ feed.params.owner }}"
+        }
+      },
+      "params": {}
+    },
+    "error": "Invalid source template at feed.metadata.title: Feed parameter \"owner\" is not declared"
+  },
+  {
+    "name": "metadata/non-select-label",
+    "operation": "metadata",
+    "input": {
+      "feed": {
+        "params": {
+          "owner": {
+            "type": "text",
+            "title": "Owner",
+            "default": "Alice"
+          }
+        },
+        "metadata": {
+          "title": "{{ feed.paramLabels.owner }}"
+        }
+      },
+      "params": {}
+    },
+    "error": "Invalid source template at feed.metadata.title: Feed parameter \"owner\" has no select label"
+  },
+  {
+    "name": "metadata/reject-unqualified-parameter",
+    "operation": "metadata",
+    "input": {
+      "feed": {
+        "params": {},
+        "metadata": {
+          "title": "{{ params.owner }}"
+        }
+      },
+      "params": {}
+    },
+    "error": "Invalid source template at feed.metadata.title: Template path \"params.owner\" is not available; expected one of: feed.params, feed.paramLabels"
+  },
+  {
+    "name": "metadata/reject-nil-literal",
+    "operation": "metadata",
+    "input": {
+      "feed": {
+        "metadata": {
+          "title": "{{ nil }}"
+        }
+      },
+      "params": {}
+    },
+    "error": "Invalid source template at feed.metadata.title: Template path \"nil\" is not available; expected one of: feed.params, feed.paramLabels"
   }
 ]

@@ -25,7 +25,7 @@ export function validateRadarRules(
         throw new TypeError(`${paramLocation} references an undeclared Feed parameter`)
       }
       if (typeof template === "string") {
-        compileFeedTemplate(template, { location: paramLocation, slot: "radarParams" })
+        compileFeedTemplate(template, { location: paramLocation, slot: "radarParams", params: params ?? {} })
         if (!isTemplate(template)) {
           const result = validateFeedParamValue(param, template)
           if (!result.valid) throw new TypeError(`${paramLocation}: ${result.error}`)
@@ -43,8 +43,8 @@ export function validateRadarRules(
       const fieldLocation = `${patchLocation}.metadata.${key}`
       if (key === "info" || key === "title") {
         for (const entry of informationFieldEntries<unknown>(key, field)) {
-          if (typeof entry.field === "string") compileFeedTemplate(entry.field, { location: `${patchLocation}.metadata.${entry.path.join(".")}`, slot: "radarMetadata" })
-          else validateRadarHtmlField(entry.field, `${patchLocation}.metadata.${entry.path.join(".")}`)
+          if (typeof entry.field === "string") compileFeedTemplate(entry.field, { location: `${patchLocation}.metadata.${entry.path.join(".")}`, slot: "radarMetadata", params: params ?? {} })
+          else validateRadarHtmlField(entry.field, `${patchLocation}.metadata.${entry.path.join(".")}`, params)
         }
         continue
       }
@@ -55,9 +55,10 @@ export function validateRadarRules(
         compileFeedTemplate(field, {
           location: fieldLocation,
           slot: "radarMetadata",
+          params: params ?? {},
         })
       } else {
-        validateRadarHtmlField(field, fieldLocation)
+        validateRadarHtmlField(field, fieldLocation, params)
       }
     }
   })
@@ -136,6 +137,7 @@ function validateRadarQueryKeys(
 function validateRadarHtmlField(
   value: unknown,
   location: string,
+  params: FeedParamSchemaMap | undefined,
 ): void {
   const allowedProperties = [
     "select",
@@ -211,6 +213,7 @@ function validateRadarHtmlField(
     compileFeedTemplate(field.template, {
       location: `${location}.template`,
       slot: "field",
+      params: params ?? {},
     })
   }
 }

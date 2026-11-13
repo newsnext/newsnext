@@ -5,8 +5,7 @@ describe("resolveJsonMetadata", () => {
   it("decodes escaped backslashes in a JMESPath raw string", () => {
     const json = {}
     expect(resolveJsonMetadata(json, { description: String.raw`'\\'` }, {
-      json,
-      index: 0,
+
       params: {},
       requestUrl: "https://example.com/",
     })?.description).toBe("\\")
@@ -16,8 +15,7 @@ describe("resolveJsonMetadata", () => {
     const json = {}
     for (const description of ["'Existing label'", "`\"Existing label\"`"]) {
       expect(resolveJsonMetadata(json, { description }, {
-        json,
-        index: 0,
+
         params: {},
         requestUrl: "https://example.com/",
       })?.description).toBe("Existing label")
@@ -44,8 +42,7 @@ describe("resolveJsonMetadata", () => {
         },
       },
     }, {
-      json,
-      index: 0,
+
       params: {},
       requestUrl: "https://example.com/playlist",
     })).toEqual({
