@@ -1,4 +1,4 @@
-import type { FeedCapabilities, FeedMetadata, FeedParamSchemaMap, FeedTemplateVars, InferFeedParams, SourceIdentity } from "@newsnext/sdk/models"
+import type { FeedCapabilities, FeedMetadata, FeedParamSchemaMap, InferFeedParams, SourceIdentity } from "@newsnext/sdk/models"
 import type { FeedConfig, LoaderRequestOptions, SourceManifestFeedConfig } from "@newsnext/sdk/source"
 import type { CollectedFeed, FeedCollector, LoaderContext, RuntimeFeed, SourceRuntime } from "@newsnext/source-engine/types"
 
@@ -16,9 +16,8 @@ import {
   validateJsonExpression,
 } from "../loaders/json"
 import { validateSortByTimestamp } from "../loaders/shared"
-import { parseFeedParamValue, validateFeedParamDefinitions } from "../params/index"
+import { parseFeedParamValue, resolveFeedParamLabels, validateFeedParamDefinitions } from "../params/index"
 import { validateRadarRules } from "../radar/validation"
-import { createFeedTemplateScope } from "../templates/index"
 import { compileFeedRequest } from "../templates/request"
 import {
   parseFeedBaseUrl,
@@ -120,7 +119,6 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
   const {
     version: versionInput,
     baseUrl: baseUrlInput,
-    vars,
     params,
     radar,
     requestRules,
@@ -137,7 +135,6 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
   const capabilities = resolveFeedCapabilities(
     templates.request,
     params,
-    vars,
     baseUrl,
     capabilityOverrides,
   )
@@ -147,7 +144,7 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
   if (loader.type === "custom") {
     resolvedLoader = async (params, execution) => {
       const context = { ...execution }
-      const executionContext = (): LoaderContext => ({ fetch: context.fetch, signal: context.signal, params })
+      const executionContext = (): LoaderContext => ({ fetch: context.fetch, signal: context.signal, params, paramLabels: resolveFeedParamLabels(config.params, params) })
       const requestUrl = (url: string): string => {
         context.signal.throwIfAborted()
         const resolved = resolveFeedUrl(url, baseUrl)
@@ -179,7 +176,7 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
     const withRequest = (
       load: (options: { url: string } & LoaderRequestOptions, context: LoaderContext) => Promise<CollectedFeed>,
     ): FeedCollector<TParams> => async (loaderParams, context) => {
-      const scope = createFeedTemplateScope(vars, { params: loaderParams })
+      const scope = { scope: { params: loaderParams } }
       const url = requestTemplates.renderRequestUrl(scope, baseUrl)
       assertNetworkCapability(feedId, url, capabilities.network)
       const requestOptions = customRequest
@@ -187,8 +184,8 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
         : { url, fetchOptions: requestTemplates.renderFetchOptions(scope) }
       return load(requestOptions, {
         fetch: context.fetch,
-        vars,
         params: loaderParams,
+        paramLabels: resolveFeedParamLabels(params, loaderParams),
         signal: context.signal,
       })
     }
@@ -221,7 +218,6 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
     transport: config.transport ?? "browser",
     metadata: normalizeInformation(metadata) as FeedMetadata,
     baseUrl,
-    vars,
     params,
     radar,
     requestRules,
@@ -294,7 +290,6 @@ function resolveDefaultParams<TParams extends FeedParamSchemaMap>(
 function resolveFeedCapabilities<TParams extends FeedParamSchemaMap>(
   request: CompiledFeedRequest | undefined,
   params: TParams | undefined,
-  vars: FeedTemplateVars | undefined,
   baseUrl: string | undefined,
   overrides: Partial<FeedCapabilities> | undefined,
 ): FeedCapabilities {
@@ -302,7 +297,7 @@ function resolveFeedCapabilities<TParams extends FeedParamSchemaMap>(
 
   if (request) {
     const defaultParams = resolveDefaultParams(params)
-    const requestUrl = request.renderUrl(createFeedTemplateScope(vars, { params: defaultParams }), baseUrl)
+    const requestUrl = request.renderUrl({ scope: { params: defaultParams } }, baseUrl)
 
     inferredNetworkHosts.push(new URL(requestUrl).hostname)
   }

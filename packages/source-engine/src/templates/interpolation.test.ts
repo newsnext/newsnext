@@ -29,8 +29,8 @@ describe("bounded interpolation", () => {
   })
 
   it("looks up nested dictionaries and arrays without evaluating code", () => {
-    const render = compileInterpolation("{{ source.vars.labels[scope.params.period][scope.params.market] }}: {{ scope.item.names[0] }}", false, ["source.vars", "scope.params", "scope.item"]).render
-    expect(render({ source: { vars: { labels: { day: { cn: "China" } } } }, scope: { params: { period: "day", market: "cn" }, item: { names: ["News"] } } })).toBe("China: News")
+    const render = compileInterpolation("{{ scope.item.labels[scope.params.period][scope.params.market] }}: {{ scope.item.names[0] }}", false, ["scope.params", "scope.item"]).render
+    expect(render({ scope: { params: { period: "day", market: "cn" }, item: { labels: { day: { cn: "China" } }, names: ["News"] } } })).toBe("China: News")
   })
 
   it("keeps delimiters inside quoted strings and handles string escapes", () => {
@@ -116,8 +116,8 @@ describe("bounded interpolation", () => {
   })
 
   it("validates dynamic keys and filter arguments against the slot", () => {
-    for (const template of ["{{ source.vars.map[scope.item.id] }}", "{{ scope.params.id ?? scope.item.id }}", "{{ scope }}", "{{ source }}", "{{ scope[scope.params.key] }}", "{{ scope['params.secret'] }}"]) {
-      expect(() => compileInterpolation(template, false, ["scope.params", "source.vars"])).toThrow("not available")
+    for (const template of ["{{ scope.paramLabels[scope.item.id] }}", "{{ scope.params.id ?? scope.item.id }}", "{{ scope }}", "{{ source }}", "{{ scope[scope.params.key] }}", "{{ scope['params.secret'] }}"]) {
+      expect(() => compileInterpolation(template, false, ["scope.params", "scope.paramLabels"])).toThrow("not available")
     }
   })
 

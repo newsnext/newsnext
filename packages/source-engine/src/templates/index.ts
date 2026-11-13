@@ -1,4 +1,3 @@
-import type { FeedTemplateVars } from "@newsnext/sdk/models"
 import type { CompiledInterpolation } from "./interpolation"
 import type { FeedTemplateSlot } from "./policy"
 import type { CompiledTemplateValue } from "./tree"
@@ -121,17 +120,5 @@ export function getFeedTemplateProgram(template: string, options: FeedTemplateCo
     return program
   } catch (error) {
     throw new TemplateValidationError(location, error)
-  }
-}
-
-export function createFeedTemplateScope(
-  vars: FeedTemplateVars | undefined,
-  scope: object,
-): object {
-  return {
-    scope,
-    source: {
-      vars: vars ?? {},
-    },
   }
 }

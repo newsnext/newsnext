@@ -191,8 +191,8 @@ func (p *feedTemplateParser) value(depth int) (feedTemplateValue, error) {
 		}
 		prefix = append(prefix, name)
 	}
-	if len(prefix) < 2 || !((prefix[0] == "scope" && prefix[1] == "params") || (prefix[0] == "source" && prefix[1] == "vars")) {
-		return feedTemplateValue{}, fmt.Errorf("Template path %q is not available; expected one of: scope.params, source.vars", strings.Join(prefix, "."))
+	if len(prefix) < 2 || !(prefix[0] == "scope" && (prefix[1] == "params" || prefix[1] == "paramLabels")) {
+		return feedTemplateValue{}, fmt.Errorf("Template path %q is not available; expected one of: scope.params, scope.paramLabels", strings.Join(prefix, "."))
 	}
 	return value, nil
 }

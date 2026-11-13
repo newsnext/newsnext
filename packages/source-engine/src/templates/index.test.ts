@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 import {
   compileFeedTemplate,
   compileFeedTemplateValue,
-  createFeedTemplateScope,
   isTemplate,
 } from "./index"
 
@@ -18,9 +17,11 @@ describe("source templates", () => {
       slot: "request",
     })
 
-    expect(templates.render(createFeedTemplateScope(undefined, {
-      params: { tag: "news", token: "secret" },
-    }))).toEqual({
+    expect(templates.render({
+      scope: {
+        params: { tag: "news", token: "secret" },
+      },
+    })).toEqual({
       headers: {
         authorization: "Bearer secret",
       },
@@ -30,15 +31,15 @@ describe("source templates", () => {
 
   it("binds shared source templates to their source locations", () => {
     const first = compileFeedTemplate(
-      "{{ source.vars.origin }}/{{ scope.params.path }}",
+      "https://example.com/{{ scope.params.path }}",
       { location: "first.loader.url", slot: "request" },
     )
     const second = compileFeedTemplate(
-      "{{ source.vars.origin }}/{{ scope.params.path }}",
+      "https://example.com/{{ scope.params.path }}",
       { location: "second.loader.url", slot: "request" },
     )
     const repeated = compileFeedTemplate(
-      "{{ source.vars.origin }}/{{ scope.params.path }}",
+      "https://example.com/{{ scope.params.path }}",
       { location: "first.loader.url", slot: "request" },
     )
 
@@ -46,12 +47,11 @@ describe("source templates", () => {
     expect(repeated).toBe(first)
     expect(first.location).toBe("first.loader.url")
     expect(second.location).toBe("second.loader.url")
-    expect(first.render(createFeedTemplateScope(
-      { origin: "https://example.com" },
-      {
+    expect(first.render({
+      scope: {
         params: { path: "news" },
       },
-    ))).toBe("https://example.com/news")
+    })).toBe("https://example.com/news")
   })
 
   it("validates paths against the source template slot", () => {
@@ -59,6 +59,12 @@ describe("source templates", () => {
       "{{ scope.params.value }}",
       { location: "test.radar.patch.params.value", slot: "radarParams" },
     )).toThrow("Template path \"scope.params.value\" is not available")
+    for (const slot of ["request", "radarParams"] as const) {
+      expect(() => compileFeedTemplate("{{ scope.paramLabels.sort }}", {
+        location: "test",
+        slot,
+      })).toThrow("not available")
+    }
   })
 
   it("renders missing values as empty text and reports actual render failures", () => {
@@ -67,16 +73,16 @@ describe("source templates", () => {
       { location: "test.loader.fields.title.template", slot: "field" },
     )
 
-    expect(template.render(createFeedTemplateScope(undefined, {}))).toBe("")
-    expect(() => template.render(createFeedTemplateScope(undefined, { value: {} })))
+    expect(template.render({ scope: {} })).toBe("")
+    expect(() => template.render({ scope: { value: {} } }))
       .toThrow("Failed to render source template at test.loader.fields.title.template")
   })
 
   it("renders empty text for sparse Radar parameters and honors explicit fallbacks", () => {
     const template = compileFeedTemplate("{{ scope.query.optional }}", { location: "test.radar.patch.params.value", slot: "radarParams" })
-    expect(template.render(createFeedTemplateScope(undefined, { query: {} }))).toBe("")
+    expect(template.render({ scope: { query: {} } })).toBe("")
     const fallback = compileFeedTemplate("{{ scope.query.optional ?? 'News' }}", { location: "test.radar.patch.params.value", slot: "radarParams" })
-    expect(fallback.render(createFeedTemplateScope(undefined, { query: {} }))).toBe("News")
+    expect(fallback.render({ scope: { query: {} } })).toBe("News")
   })
 
   it("preserves mixed text with missing inputs and honors explicit fallbacks", () => {
@@ -84,10 +90,10 @@ describe("source templates", () => {
       location: "test.loader.fields.info",
       slot: "field",
     })
-    expect(template.render(createFeedTemplateScope(undefined, { item: { author: { name: "Author" } } }))).toBe("By Author · ")
-    expect(template.render(createFeedTemplateScope(undefined, { item: { author: { name: "Author" }, attributes: { topic: "News" } } }))).toBe("By Author · News")
+    expect(template.render({ scope: { item: { author: { name: "Author" } } } })).toBe("By Author · ")
+    expect(template.render({ scope: { item: { author: { name: "Author" }, attributes: { topic: "News" } } } })).toBe("By Author · News")
     const fallback = compileFeedTemplate("{{ scope.item.author.name ?? 'Anonymous' }}", { location: "test.loader.fields.info", slot: "field" })
-    expect(fallback.render(createFeedTemplateScope(undefined, { item: {} }))).toBe("Anonymous")
+    expect(fallback.render({ scope: { item: {} } })).toBe("Anonymous")
   })
 
   it("only identifies strings containing template expressions", () => {
@@ -129,9 +135,11 @@ describe("source templates", () => {
       },
     )
 
-    expect(template.render(createFeedTemplateScope(undefined, {
-      value: "<em>unsafe</em>",
-    })))
+    expect(template.render({
+      scope: {
+        value: "<em>unsafe</em>",
+      },
+    }))
       .toBe("<strong>&lt;em&gt;unsafe&lt;/em&gt;</strong>")
   })
 

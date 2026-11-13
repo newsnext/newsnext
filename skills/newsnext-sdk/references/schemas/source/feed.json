@@ -19,7 +19,7 @@
         },
         "metadata": {
           "$ref": "metadata.json#/$defs/feedMetadata",
-          "description": "Shared collection defaults. String leaves may interpolate scope.params and source.vars; page and response extraction belongs to Radar and the loader."
+          "description": "Shared collection defaults. String leaves may interpolate scope.params and scope.paramLabels; page and response extraction belongs to Radar and the loader."
         },
         "params": {
           "$ref": "../params.json"
@@ -122,11 +122,6 @@
         },
         "baseUrl": {
           "type": "string"
-        },
-        "vars": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": true
         }
       },
       "additionalProperties": false

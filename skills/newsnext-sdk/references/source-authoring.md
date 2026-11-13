@@ -107,14 +107,14 @@ export async function loadLatest(params, ctx) {
 Options supplied by JavaScript are concrete values: URLs and request options are
 not interpolated again. Relative request URLs resolve against the Feed's `baseUrl`.
 Field templates retain `scope.params` and their normal response/item scope; these
-helpers do not inherit `source.vars`. JSON/HTML also accept the usual `request`
-callback for custom authentication or response handling.
+helpers expose the same derived select parameter labels. JSON/HTML also accept the
+usual `request` callback for custom authentication or response handling.
 
 Keep request mappings, conditional logic and module constants in JavaScript.
-Do not add `vars` tables to represent those operations. Existing declarative `vars`
-remain available for static template data, including metadata resolved without
-executing a loader. Catalog and Radar resolution must continue to avoid evaluating
-Source modules.
+Select parameter labels are derived from `params.values` as `scope.paramLabels.<key>`
+for metadata, Radar metadata and extraction templates. They reflect validated values;
+request and Radar parameter templates use values only. Other parameter kinds have no
+label entry. Catalog and Radar resolution never evaluate Source modules.
 
 Use `defaults` only for configuration shared by multiple Feeds. A single Feed
 keeps its configuration directly on the Feed. Remove defaults overridden by all
@@ -169,7 +169,7 @@ or `selected` rules, not page-executed functions.
   `metadata` describes the account, playlist, repository, topic, or collection.
   Use `baseUrl` for a shared URL base.
 - Put shared parameter-derived titles and canonical URLs in Feed metadata once;
-  strings may interpolate `scope.params` and `source.vars`. Fixed defaults must
+  strings may interpolate `scope.params` and `scope.paramLabels`. Fixed defaults must
   hold for every parameter value. Radar extracts page facts and loaders extract
   response facts; neither should repeat shared defaults or infer a collection
   from the first item's author. Shared defaults are not copied into Radar
@@ -217,9 +217,9 @@ values. Both short-circuit. Missing inputs render as empty text while preserving
 surrounding text. Templates produce strings except a whole-expression value in
 `loader.fetchOptions.json`, which retains its JSON type.
 
-Objects inherit missing keys; arrays replace inherited arrays. Explicit nulls
-in `vars` replace inherited values. Same-type loaders inherit missing fields;
-a different declared loader type replaces the entire loader. Untyped defaults
+Objects inherit missing keys; arrays and explicit nulls replace defaults. Same-type
+loaders inherit missing fields; a different declared loader type replaces the entire
+loader. Untyped defaults
 remain shared. After inheritance, JSON/HTML loaders require `fields.title` and
 `fields.url`. Use either `request` or `fetchOptions`, never both. Unknown keys in
 stats, mark, content, secrets, and request rules are rejected.

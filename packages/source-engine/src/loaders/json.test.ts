@@ -5,7 +5,6 @@ describe("resolveJsonMetadata", () => {
   it("decodes escaped backslashes in a JMESPath raw string", () => {
     const json = {}
     expect(resolveJsonMetadata(json, { description: String.raw`'\\'` }, {
-      vars: {},
       json,
       index: 0,
       params: {},
@@ -17,7 +16,6 @@ describe("resolveJsonMetadata", () => {
     const json = {}
     for (const description of ["'Existing label'", "`\"Existing label\"`"]) {
       expect(resolveJsonMetadata(json, { description }, {
-        vars: {},
         json,
         index: 0,
         params: {},
@@ -46,7 +44,6 @@ describe("resolveJsonMetadata", () => {
         },
       },
     }, {
-      vars: {},
       json,
       index: 0,
       params: {},

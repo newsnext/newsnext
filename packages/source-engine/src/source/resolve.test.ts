@@ -9,10 +9,9 @@ const source: SourceManifest = {
   color: "slate",
   defaults: {
     baseUrl: "https://example.com/",
-    vars: { endpoint: { origin: "https://example.com", version: "v1" } },
     loader: { type: "rss", url: "/default.xml" },
   },
-  feeds: [{ id: "feed", vars: { endpoint: { version: "v2" } }, loader: { url: "{{ source.vars.endpoint.origin }}/feed.xml" }, params: { limit: { type: "number", title: "Limit", default: 10 } } }],
+  feeds: [{ id: "feed", loader: { url: "https://example.com/feed.xml" }, params: { limit: { type: "number", title: "Limit", default: 10 } } }],
 }
 
 describe("source manifest resolution", () => {
@@ -20,7 +19,6 @@ describe("source manifest resolution", () => {
     const json = resolveSource("example", JSON.parse(JSON.stringify(source))).feeds.feed!
     const resolved = resolveSource("example", source).feeds.feed!
     expect(toFeedDescriptor("example:feed", json)).toEqual(toFeedDescriptor("example:feed", resolved))
-    expect(resolved.vars).toEqual({ endpoint: { origin: "https://example.com", version: "v2" } })
     expect(resolved.source).toEqual({ title: "Example", color: "slate" })
     expect(resolved.transport).toBe("browser")
   })
@@ -44,13 +42,14 @@ describe("source manifest resolution", () => {
     expect(calls).toBe(0)
     expect(() => resolveSource("example", {
       ...source,
-      defaults: { vars: { value: load } },
+      defaults: { metadata: { title: load } },
     })).toThrow()
   })
 
   it("rejects invalid manifest fields", () => {
     for (const patch of [
       { unexpected: true },
+      { vars: { labels: { all: "All" } } },
       { params: { limit: { type: "number", title: "Limit", default: "ten" } } },
       { capabilities: { network: "example.com" } },
       { loader: { sortByTimestamp: "yes" } },
@@ -81,16 +80,13 @@ describe("loader defaults and complete validation", () => {
   it("inherits same-kind fields and replaces arrays without mutating definitions", async () => {
     const input = definition({
       loader: html,
-      vars: { nested: { keep: 1, clear: "default" }, list: [1, 2] },
       capabilities: { network: ["extra.example.com"] },
     }, {
       loader: { type: "html", fields: { title: "h3" } },
-      vars: { nested: { clear: null }, list: [] },
       capabilities: { network: [] },
     })
     const original = structuredClone(input)
     const feed = resolveSource("example", input).feeds.feed!
-    expect(feed.vars).toEqual({ nested: { keep: 1, clear: null }, list: [] })
     expect(feed.capabilities.network).toEqual(["example.com"])
     const result = await feed.loader({}, {
       fetch: createFetch().extend({ fetch: async () => new Response("<article><h2>Old</h2><h3>New</h3><a href=\"/item\">Link</a></article>") }),

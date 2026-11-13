@@ -107,21 +107,18 @@ describe("getRadarSuggestions", () => {
     ])
   })
 
-  it("exposes source vars to Radar parameter and metadata templates", () => {
+  it("derives selected parameter labels after Radar parameter extraction", () => {
     expect(getRadarSuggestions(
       { url: "https://example.com/topics/news" },
       [
         {
           id: "test:radar-context",
-          vars: {
-            prefix: "topic-",
-            title: "Context title",
-          },
           params: {
             value: {
-              type: "text",
+              type: "select",
               title: "Value",
-              default: "",
+              default: "topic-default",
+              values: [{ value: "topic-default", label: "Default label" }, { value: "topic-news", label: "News label" }],
             },
           },
           radar: [
@@ -133,10 +130,10 @@ describe("getRadarSuggestions", () => {
               },
               patch: {
                 params: {
-                  value: "{{ source.vars.prefix }}{{ scope.path.topic }}",
+                  value: "topic-{{ scope.path.topic }}",
                 },
                 metadata: {
-                  title: [{ name: "{{ source.vars.title }}: {{ scope.params.value }}" }],
+                  title: [{ name: "{{ scope.paramLabels.value }}: {{ scope.params.value }}" }],
                 },
               },
             },
@@ -148,7 +145,7 @@ describe("getRadarSuggestions", () => {
         patch: {
           params: { value: "topic-news" },
           metadata: {
-            title: [{ name: "Context title: topic-news" }],
+            title: [{ name: "News label: topic-news" }],
           },
         },
       },

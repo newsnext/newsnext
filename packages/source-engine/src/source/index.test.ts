@@ -50,7 +50,7 @@ function resolveTestFeed(config: FeedConfig): void {
   })
 }
 
-describe("source template vars", () => {
+describe("source templates", () => {
   it("inherits a base URL and resolves relative source URLs", async () => {
     const source = resolveSource("test", {
       title: "Source",
@@ -354,57 +354,17 @@ describe("source template vars", () => {
     expect(() => resolveRules([{ action: { type: "modifyHeaders", requestHeaders: headers, responseHeaders: headers.slice(0, 2) }, condition: { requestDomains: ["example.com"] } }])).not.toThrow()
   })
 
-  it("inherits source vars and allows source overrides", () => {
-    const source = resolveSource("test", {
-      title: "Source",
-      category: "social",
-      color: "blue",
-      defaults: {
-        vars: {
-          endpoint: {
-            origin: "https://source.example",
-            version: "v1",
-          },
-        },
-      },
-      feeds: [{
-        id: "inherited",
-        loader: {
-          type: "rss",
-          url: "{{ source.vars.endpoint.origin }}/feed.xml",
-        },
-      }, {
-        id: "overridden",
-        vars: {
-          endpoint: {
-            version: "v2",
-            optional: null,
-          },
-        },
-        loader: {
-          type: "rss",
-          url: "{{ source.vars.endpoint.origin }}/{{ source.vars.endpoint.version }}/feed.xml",
-        },
-      }],
-    })
-    const inherited = requireFeed(source.feeds.inherited, "inherited")
-    const overridden = requireFeed(source.feeds.overridden, "overridden")
-
-    expect(inherited.capabilities.network).toEqual(["source.example"])
-    expect(overridden.capabilities.network).toEqual(["source.example"])
-    expect(inherited.vars).toEqual({
-      endpoint: {
-        origin: "https://source.example",
-        version: "v1",
-      },
-    })
-    expect(overridden.vars).toEqual({
-      endpoint: {
-        origin: "https://source.example",
-        version: "v2",
-        optional: null,
-      },
-    })
+  it("rejects removed vars and source template paths", () => {
+    for (const patch of [
+      { vars: { endpoint: "https://example.com" } },
+      { loader: { type: "rss", url: "{{ source.vars.endpoint }}/feed.xml" } },
+    ]) {
+      expect(() => resolveSource("test", {
+        title: "Source",
+        color: "blue",
+        feeds: [{ id: "feed", loader: { type: "rss", url: "https://example.com/feed.xml" }, ...patch }],
+      })).toThrow()
+    }
   })
 
   it("restricts Radar parameter templates to URL variables", () => {

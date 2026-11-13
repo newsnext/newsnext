@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { compileFeedTemplateValue, createFeedTemplateScope } from "../templates/index"
+import { compileFeedTemplateValue } from "../templates/index"
 import { resolveFeedQuery } from "./base-url"
 
 describe("source query parameters", () => {
@@ -28,7 +28,7 @@ describe("source query parameters", () => {
       enabled: "{{ scope.params.enabled ?? true }}",
       count: "{{ scope.params.count ?? 10 }}",
     }, { location: "test.loader.query", slot: "request" })
-    const rendered = query.render(createFeedTemplateScope(undefined, { params: { enabled: false, count: 0 } }))
+    const rendered = query.render({ scope: { params: { enabled: false, count: 0 } } })
     const url = new URL(resolveFeedQuery("https://example.com/path?author=old", rendered))
     expect(url.searchParams.has("author")).toBe(false)
     expect(url.searchParams.get("enabled")).toBe("false")

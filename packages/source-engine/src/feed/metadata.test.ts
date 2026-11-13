@@ -7,13 +7,12 @@ import { compileFeedMetadata, resolveFeedMetadata } from "./metadata"
 
 const definition = {
   baseUrl: "https://example.com/",
-  vars: { labels: { latest: "Latest", popular: "Popular" } },
   params: {
     owner: { type: "text", title: "Owner", default: "default" },
     sort: { type: "select", title: "Sort", default: "latest", values: [{ label: "Latest", value: "latest" }, { label: "Popular", value: "popular" }] },
   },
   metadata: {
-    title: [{ id: "example:user:{{ scope.params.owner }}", name: "{{ scope.params.owner }}", url: "/users/{{ scope.params.owner | url_path }}" }, "{{ source.vars.labels[scope.params.sort] }}"],
+    title: [{ id: "example:user:{{ scope.params.owner }}", name: "{{ scope.params.owner }}", url: "/users/{{ scope.params.owner | url_path }}" }, "{{ scope.paramLabels.sort }}"],
     id: "example:user:{{ scope.params.owner }}",
     url: "/users/{{ scope.params.owner | url_path }}",
   },

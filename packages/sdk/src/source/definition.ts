@@ -1,5 +1,5 @@
 import type { Options } from "ky"
-import type { EmbeddedJsonOptions, FeedCapabilities, FeedLoaderOutput, FeedMetadata, FeedMetadataInput, FeedParamSchemaMap, FeedRadarRule, FeedRequestRule, FeedSecretDefinition, FeedTemplateVars, FeedTransport, FieldTransforms, HtmlField, SourceIdentity } from "../models/index.js"
+import type { EmbeddedJsonOptions, FeedCapabilities, FeedLoaderOutput, FeedMetadata, FeedMetadataInput, FeedParamSchemaMap, FeedRadarRule, FeedRequestRule, FeedSecretDefinition, FeedTransport, FieldTransforms, HtmlField, SourceIdentity } from "../models/index.js"
 import type { FeedEntityFields, FeedInfoFields, NewsItemStats, SemanticPicture } from "../models/items.js"
 import type { FeedFetch, FeedLoaderDefinition } from "./types"
 
@@ -100,9 +100,8 @@ interface FeedConfigBase<TParams extends FeedParamSchemaMap> {
   transport?: FeedTransport
   capabilities?: Partial<FeedCapabilities>
   baseUrl?: string
-  /** Shared collection defaults; string leaves may interpolate scope.params and source.vars. */
+  /** Shared collection defaults; string leaves may interpolate scope.params and scope.paramLabels. */
   metadata?: FeedMetadataInput
-  vars?: FeedTemplateVars
   params?: TParams
   radar?: FeedRadarRule[]
   requestRules?: readonly FeedRequestRule[]

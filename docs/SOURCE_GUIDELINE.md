@@ -89,7 +89,7 @@ as separate segments, such as `["排行榜", label === "全部" ? "" : label]`;
 normalization omits empty segments.
 
 Feed `metadata` is the shared collection default. String leaves may interpolate
-`scope.params` and `source.vars`; fixed values must hold for every parameter value.
+`scope.params` and `scope.paramLabels`; fixed values must hold for every parameter value.
 Title segments and canonical URLs derived only from parameters belong here once.
 Radar supplies page facts and the loader supplies response facts as information
 becomes available. Neither needs to repeat the shared defaults.
@@ -241,14 +241,14 @@ export async function loadLatest(params, ctx) {
 Options supplied by JavaScript are concrete values: URLs and request options are
 not interpolated again. Relative request URLs resolve against the Feed's `baseUrl`.
 Field templates retain `scope.params` and their normal response/item scope; these
-helpers do not inherit `source.vars`. JSON/HTML also accept the usual `request`
-callback for custom authentication or response handling.
+helpers expose the same derived select parameter labels. JSON/HTML also accept the
+usual `request` callback for custom authentication or response handling.
 
 Keep request mappings, conditional logic and module constants in JavaScript.
-Do not add `vars` tables to represent those operations. Existing declarative `vars`
-remain available for static template data, including metadata resolved without
-executing a loader. Catalog and Radar resolution must continue to avoid evaluating
-Source modules.
+Select parameter labels are derived from `params.values` as `scope.paramLabels.<key>`
+for metadata, Radar metadata and extraction templates. They reflect validated values;
+request and Radar parameter templates use values only. Other parameter kinds have no
+label entry. Catalog and Radar resolution never evaluate Source modules.
 
 ## Presentation and persistence
 
@@ -264,9 +264,8 @@ intact; resetting them restores automatic values.
 
 ## Execution and verification
 
-- Source defaults deep-fill objects; Feed arrays replace default arrays, and
-  explicit `null` values in `vars` replace inherited values. A Feed loader with
-  the same type (or an omitted type) inherits missing loader fields. Explicitly
+- Source defaults deep-fill objects; Feed arrays and explicit `null` replace
+  defaults. A Feed loader with the same type (or an omitted type) inherits missing loader fields. Explicitly
   switching from a declared default loader type replaces the entire loader,
   including its URL, fields and request options. Untyped loader defaults remain
   shared. The resolved loader must have its complete required configuration.

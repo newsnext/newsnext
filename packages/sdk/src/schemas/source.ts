@@ -20,7 +20,7 @@ const feedSecret = strictObject({
 const stringArray = () => Type.Array(Type.String())
 const feedConfig = strictObject({
   transport: Type.Optional(Type.Union([Type.Literal("browser"), Type.Literal("native")])),
-  metadata: Type.Optional({ ...schemaRef("feedMetadata"), description: "Shared collection defaults. String leaves may interpolate scope.params and source.vars; page and response extraction belongs to Radar and the loader." }),
+  metadata: Type.Optional({ ...schemaRef("feedMetadata"), description: "Shared collection defaults. String leaves may interpolate scope.params and scope.paramLabels; page and response extraction belongs to Radar and the loader." }),
   params: Type.Optional(schemaRef("params")),
   loader: Type.Optional(feedLoader),
   capabilities: Type.Optional(strictObject({
@@ -32,7 +32,6 @@ const feedConfig = strictObject({
   secrets: Type.Optional(Type.Array(feedSecret)),
   version: Type.Optional(Type.Integer({ minimum: 1 })),
   baseUrl: Type.Optional(Type.String()),
-  vars: Type.Optional(Type.Object({}, { additionalProperties: true })),
 })
 const sourceIdentityDefinition = strictObject({
   title: nonBlank(),

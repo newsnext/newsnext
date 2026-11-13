@@ -169,16 +169,6 @@ export interface FeedCapabilities {
   cookies: readonly string[]
 }
 
-export type FeedTemplateVarValue
-  = | boolean
-    | null
-    | number
-    | string
-    | readonly FeedTemplateVarValue[]
-    | { readonly [key: string]: FeedTemplateVarValue }
-
-export type FeedTemplateVars = Readonly<Record<string, FeedTemplateVarValue>>
-
 /** Rules apply to extension fetches; the host supplies initiator and resource type. */
 export type FeedRequestRule = Omit<Browser.declarativeNetRequest.Rule, "id" | "condition" | "action"> & {
   action: Browser.declarativeNetRequest.Rule["action"] & { type: Exclude<Browser.declarativeNetRequest.Rule["action"]["type"], "allowAllRequests"> }
@@ -193,9 +183,8 @@ export interface FeedDescriptor<TParams extends FeedParamSchemaMap = FeedParamSc
   /** Resolved HTTP transport for loader requests. */
   transport?: FeedTransport
   baseUrl?: string
-  /** Collection defaults; string leaves may interpolate scope.params and source.vars. */
+  /** Collection defaults; string leaves may interpolate scope.params and scope.paramLabels. */
   metadata: FeedMetadata
-  vars?: FeedTemplateVars
   params?: TParams
   capabilities: FeedCapabilities
   secrets?: FeedSecretDefinition[]

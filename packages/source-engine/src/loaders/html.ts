@@ -1,10 +1,9 @@
-import type { FeedLoaderOutput, FeedMetadata, FeedTemplateVars, HtmlField, HtmlFieldConfig, NewsItem } from "@newsnext/sdk/models"
+import type { FeedLoaderOutput, FeedMetadata, HtmlField, HtmlFieldConfig, NewsItem } from "@newsnext/sdk/models"
 import type { HtmlLoaderOptions } from "@newsnext/sdk/source"
 import type { HtmlExtractedValues, HtmlExtractionFields, LoaderContext, SourceRuntime } from "@newsnext/source-engine/types"
 import { informationFieldEntries } from "../feed/information-fields"
 import {
   compileFeedTemplate,
-  createFeedTemplateScope,
 } from "../templates/index"
 import { applyFieldTransforms, validateFieldTransforms } from "./field-transforms"
 import {
@@ -19,8 +18,8 @@ import {
 const fieldTemplates = new WeakMap<HtmlFieldConfig, ReturnType<typeof compileFeedTemplate>>()
 
 interface HtmlFieldContext {
-  vars: FeedTemplateVars
   index: number
+  paramLabels?: Record<string, string>
   params: Record<string, unknown>
   requestUrl: string
 }
@@ -129,15 +128,18 @@ function resolveField(
   if (!entry.config.template) return value
 
   return getHtmlFieldTemplate(entry).render(
-    createFeedTemplateScope(context.vars, {
-      index: context.index,
-      item: extractedFields,
-      params: context.params,
-      request: {
-        url: context.requestUrl,
+    {
+      scope: {
+        index: context.index,
+        item: extractedFields,
+        params: context.params,
+        paramLabels: context.paramLabels,
+        request: {
+          url: context.requestUrl,
+        },
+        value: value ?? null,
       },
-      value: value ?? null,
-    }),
+    },
   )
 }
 
@@ -188,7 +190,7 @@ export async function loadHtml(
 
   extracted.items.forEach((raw, index) => {
     const fieldContext: HtmlFieldContext = {
-      vars: loaderContext.vars ?? {},
+      paramLabels: loaderContext.paramLabels,
       index,
       params: loaderContext.params ?? {},
       requestUrl: url,
@@ -236,7 +238,7 @@ export async function loadHtml(
     items: sortedNews,
     metadata: metadata
       ? resolveHtmlMetadata(extracted.metadata ?? {}, metadata, {
-          vars: loaderContext.vars ?? {},
+          paramLabels: loaderContext.paramLabels,
           index: 0,
           params: loaderContext.params ?? {},
           requestUrl: url,

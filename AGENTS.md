@@ -243,7 +243,8 @@ Read the relevant guide before changing its area:
   `@newsnext/sdk/source`, passing the execution context as the second argument.
   Require the current fetch client and reuse transport, cancellation and capabilities.
   Never dispatch nested Feed executions. Keep request mappings and conditional logic
-  in JS modules rather than expanding `vars` tables.
+  in JS modules. Display templates derive select labels from `params.values` via
+  `scope.paramLabels`; request templates and Radar parameter patches use values only.
 - One uncached authored Feed load enters the VM once for its selected Feed. Go owns params,
   metadata resolution, RSS parsing, HTML parsing/extraction (including embedded
   JSON payloads), HTML-to-Markdown, `strip_html`, output validation and summaries;

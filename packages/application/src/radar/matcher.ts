@@ -5,8 +5,8 @@ import { resolveFeedUrl } from "@newsnext/source-engine/feed/base-url"
 import { informationFieldEntries } from "@newsnext/source-engine/feed/information-fields"
 import { resolveFeedMetadata } from "@newsnext/source-engine/feed/metadata"
 import { applyFieldTransforms } from "@newsnext/source-engine/loaders/field-transforms"
-import { parseFeedParams, validateFeedParamPatch } from "@newsnext/source-engine/params"
-import { compileFeedTemplate, createFeedTemplateScope, reportTemplateError, TemplateRenderError } from "@newsnext/source-engine/templates"
+import { parseFeedParams, resolveFeedParamLabels, validateFeedParamPatch } from "@newsnext/source-engine/params"
+import { compileFeedTemplate, reportTemplateError, TemplateRenderError } from "@newsnext/source-engine/templates"
 import { match } from "path-to-regexp"
 import {
   createRadarPageQuery,
@@ -29,7 +29,7 @@ export type { RadarSuggestion, ResolvedRadarSuggestion } from "@newsnext/sdk/mod
 
 export type RadarFeedMetadata = Pick<
   FeedDescriptor,
-  "id" | "baseUrl" | "vars" | "params" | "radar"
+  "id" | "baseUrl" | "params" | "radar"
 > & {
   metadata?: FeedMetadata
 }
@@ -220,12 +220,15 @@ function isPresent(value: unknown): boolean {
 function createTemplateVariables(
   context: RadarMatchContext,
 ): Record<string, unknown> {
-  return createFeedTemplateScope(context.source.vars, {
-    page: context.page,
-    params: createTemplateRecord(Object.entries(context.params)),
-    path: createTemplateRecord(Object.entries(context.pathParams)),
-    query: context.queryParams,
-  }) as Record<string, unknown>
+  return {
+    scope: {
+      paramLabels: resolveFeedParamLabels(context.source.params, context.params),
+      page: context.page,
+      params: createTemplateRecord(Object.entries(context.params)),
+      path: createTemplateRecord(Object.entries(context.pathParams)),
+      query: context.queryParams,
+    },
+  }
 }
 
 function resolveRadarLocation(
@@ -503,15 +506,18 @@ function resolveMetaPatchValue(
 
   const value = applyFieldTransforms(extractedItem[key] ?? "", metadata.transform, context.url.toString())
   return metadata.template
-    ? metadata.template.render(createFeedTemplateScope(context.source.vars, {
-        index: 0,
-        item: extractedItem,
-        params: context.params,
-        request: {
-          url: context.url.toString(),
+    ? metadata.template.render({
+        scope: {
+          index: 0,
+          item: extractedItem,
+          params: context.params,
+          paramLabels: resolveFeedParamLabels(context.source.params, context.params),
+          request: {
+            url: context.url.toString(),
+          },
+          value,
         },
-        value,
-      }))
+      })
     : value
 }
 

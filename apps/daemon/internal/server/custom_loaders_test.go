@@ -20,8 +20,8 @@ func TestCustomLoaderComposition(t *testing.T) {
 	code := `import {loadJson,loadHtml,loadRss} from '@newsnext/sdk/source';
  import type {FeedLoaderContext} from '@newsnext/sdk/source';
  export async function loadFeed(params: {category: string}, ctx: FeedLoaderContext) {
-   const json = await loadJson({url:'/json', fields:{title:{select:'title',template:'{{ scope.params.category }}: {{ scope.value }}'},url:'url'}}, ctx);
-   const html = await loadHtml({url:'/html',items:'article',fields:{title:'a',url:{select:'a',attr:'href'}}}, ctx);
+   const json = await loadJson({url:'/json', fields:{title:{select:'title',template:'{{ scope.paramLabels.category }}: {{ scope.value }}'},url:'url'}}, ctx);
+   const html = await loadHtml({url:'/html',items:'article',fields:{title:{select:'a',template:'{{ scope.paramLabels.category }}: {{ scope.value }}'},url:{select:'a',attr:'href'}}}, ctx);
    const rss = await loadRss('/rss', ctx);
    return {items:[...json.items,...html.items,...rss.items],metadata:{title:params.category}};
  }`
@@ -30,9 +30,9 @@ func TestCustomLoaderComposition(t *testing.T) {
 	}
 	input := Object{"sourceId": "example", "feedKey": "feed", "source": Object{"title": "Example", "color": "blue", "feeds": []any{Object{
 		"id": "feed", "baseUrl": "https://example.test/", "capabilities": Object{"network": []any{"example.test"}},
-		"params": Object{"category": Object{"type": "text", "title": "Category", "default": "News"}},
+		"params": Object{"category": Object{"type": "select", "title": "Category", "default": "news", "values": []any{Object{"value": "news", "label": "News"}}}},
 		"loader": Object{"type": "custom", "load": "./loaders.ts#loadFeed"},
-	}}}, "modules": Object{"./loaders.ts": entry}, "params": Object{"category": "News"}}
+	}}}, "modules": Object{"./loaders.ts": entry}, "params": Object{"category": "news"}}
 	requests := []string{}
 	host := script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
 		requests = append(requests, request.URL.Path)
@@ -60,7 +60,7 @@ func TestCustomLoaderComposition(t *testing.T) {
 	if len(load.Result.Items) != 3 || strings.Join(requests, ",") != "/json,/html,/rss" {
 		t.Fatalf("Lost composed result or repeated execution: %s, requests=%v", raw(load.Result), requests)
 	}
-	for index, want := range []string{"News: JSON", "HTML", "RSS"} {
+	for index, want := range []string{"News: JSON", "News: HTML", "RSS"} {
 		item := object(load.Result.Items[index])
 		if feedText(item["title"]) != want || !strings.HasPrefix(text(item["url"]), "https://example.test/") {
 			t.Fatalf("Invalid composed item: %s", raw(item))

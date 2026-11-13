@@ -1,4 +1,4 @@
-import type { FeedDescriptor, FeedLoaderOutput, FeedParamSchemaMap, FeedTemplateVars, HtmlFieldConfig, InferFeedParams } from "@newsnext/sdk/models"
+import type { FeedDescriptor, FeedLoaderOutput, FeedParamSchemaMap, HtmlFieldConfig, InferFeedParams } from "@newsnext/sdk/models"
 import type { FeedLoaderContext, LoaderFetchContext } from "@newsnext/sdk/source"
 
 export interface CollectedFeed {
@@ -15,7 +15,7 @@ export interface SourceDefinition {
 }
 
 export interface LoaderContext extends LoaderFetchContext {
-  vars?: FeedTemplateVars
+  paramLabels?: Record<string, string>
   params?: Record<string, unknown>
 }
 

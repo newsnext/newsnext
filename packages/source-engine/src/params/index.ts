@@ -232,3 +232,15 @@ export function parseFeedParams<TParams extends FeedParamSchemaMap>(
     ]),
   ) as InferFeedParams<TParams>
 }
+
+/** Display labels for validated select values; other parameter kinds have no option label. */
+export function resolveFeedParamLabels(
+  definitions: FeedParamSchemaMap | undefined,
+  values: Record<string, unknown>,
+): Record<string, string> {
+  return Object.fromEntries(Object.entries(definitions ?? {}).flatMap(([key, param]) => {
+    if (param.type !== "select") return []
+    const option = param.values.find(option => option.value === values[key])
+    return option ? [[key, option.label]] : []
+  }))
+}

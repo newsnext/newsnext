@@ -1,4 +1,4 @@
-import type { FeedLoaderOutput, FeedMetadata, FeedTemplateVars, NewsItem } from "@newsnext/sdk/models"
+import type { FeedLoaderOutput, FeedMetadata, NewsItem } from "@newsnext/sdk/models"
 import type { JsonField, JsonFieldConfig, JsonLoaderOptions, LoaderFields } from "@newsnext/sdk/source"
 import type { LoaderContext, SourceRuntime } from "@newsnext/source-engine/types"
 import { compile, search } from "@jmespath-community/jmespath"
@@ -6,7 +6,6 @@ import { LRUCache } from "@newsnext/shared/memory-cache"
 import { informationFieldEntries } from "../feed/information-fields"
 import {
   compileFeedTemplate,
-  createFeedTemplateScope,
 } from "../templates/index"
 import { parseEmbeddedJson } from "./embedded-json"
 import { applyFieldTransforms, validateFieldTransforms } from "./field-transforms"
@@ -25,9 +24,9 @@ const blockedExpressionNames = new Set(["__proto__", "constructor", "prototype"]
 const fieldTemplates = new WeakMap<JsonFieldConfig, ReturnType<typeof compileFeedTemplate>>()
 
 interface JsonFieldContext {
-  vars: FeedTemplateVars
   json: unknown
   index: number
+  paramLabels?: Record<string, string>
   params: Record<string, unknown>
   requestUrl: string
 }
@@ -115,18 +114,21 @@ function resolveValue(
   }
 
   return getJsonFieldTemplate(field, escapeTemplateValues).render(
-    createFeedTemplateScope(context.vars, {
-      index: context.index,
-      item,
-      params: context.params,
-      request: {
-        url: context.requestUrl,
+    {
+      scope: {
+        index: context.index,
+        item,
+        params: context.params,
+        paramLabels: context.paramLabels,
+        request: {
+          url: context.requestUrl,
+        },
+        response: {
+          json: context.json,
+        },
+        value: selected ?? null,
       },
-      response: {
-        json: context.json,
-      },
-      value: selected ?? null,
-    }),
+    },
   )
 }
 
@@ -214,7 +216,7 @@ export async function loadJson(
     : await response.json()
 
   const metadataContext: JsonFieldContext = {
-    vars: loaderContext.vars ?? {},
+    paramLabels: loaderContext.paramLabels,
     json,
     index: 0,
     params: loaderContext.params ?? {},
@@ -234,7 +236,7 @@ export async function loadJson(
 
   const news: NewsItem[] = selectedItems.map((item, index) => {
     const fieldContext: JsonFieldContext = {
-      vars: loaderContext.vars ?? {},
+      paramLabels: loaderContext.paramLabels,
       json,
       index,
       params: loaderContext.params ?? {},
