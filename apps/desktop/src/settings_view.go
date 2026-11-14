@@ -15,10 +15,6 @@ import (
 const settingsBaseFontSize float32 = 14
 
 func settingsText(key string) string { return locales.Catalog.Format(i18n.Locale(), key, nil) }
-func settingsInk(c *ui.Context, alpha float32) ui.Color {
-	return settingsInkForTheme(c.Theme(), alpha)
-}
-
 func settingsTextSize(c *ui.Context, size float32) float32 {
 	return c.Theme().Rem(size / settingsBaseFontSize)
 }
@@ -40,9 +36,14 @@ var settingsTabs = [...]settingsTab{
 func (s *nativeSettings) view(c *ui.Context) {
 	theme := s.app.settingsTheme(c.Theme().Dark)
 	c.SetTheme(theme)
+	background := theme.Background
+	if c.Vibrancy() && !c.Preferences().ReduceTransparency {
+		c.Root().Background(ui.Transparent)
+		background = background.Alpha(.5)
+	}
 	tab := max(0, slices.IndexFunc(settingsTabs[:], func(tab settingsTab) bool { return tab.id == s.app.settingsTab }))
-	ui.Row(c.Key("settings")).Fill().Background(theme.Background).Children(func() {
-		ui.Column(c.Key("settings-sidebar")).Width(200).Shrink(0).FillHeight().Background(settingsInk(c, .018)).Children(func() {
+	ui.Row(c.Key("settings")).Fill().Background(background).Children(func() {
+		ui.Column(c.Key("settings-sidebar")).Width(200).Shrink(0).FillHeight().Background(settingsInk(c, settingsInkGroup)).Children(func() {
 			ui.Box(c).FillWidth().Height(max(48, c.TitleBar().Height)).DragWindow()
 			navigation := ui.TabsBase(c, &tab, len(settingsTabs))
 			navigation.List.FillWidth().Grow(1).MinHeight(0).FocusGroup(ui.Vertical).Label(settingsText("settingsTitle")).Children(func() {
@@ -53,7 +54,7 @@ func (s *nativeSettings) view(c *ui.Context) {
 					for i, entry := range settingsTabs {
 						b := navigation.Tab(i).FillWidth().Height(rowHeight).Padding(0, 10).Radius(10).Border(0, ui.Transparent).Background(ui.Transparent).FocusRing(false).Label(settingsText(entry.id))
 						coverage := settingsSelectionCoverage(float32(i)*(rowHeight+rowGap), rowHeight, offset, rowHeight)
-						ink := settingsInk(c, .58).Mix(theme.AccentText, coverage)
+						ink := settingsInk(c, settingsInkTextBody).Mix(theme.AccentText, coverage)
 						b.TextColor(ink).DrawOver(func(p *ui.Painter, r ui.Rect) {
 							if b.FocusVisible() {
 								settingsControlFocus(p, r, 10)
@@ -61,7 +62,7 @@ func (s *nativeSettings) view(c *ui.Context) {
 						}).Children(func() {
 							ui.Row(c).Fill().Gap(9).Children(func() {
 								ui.Icon(c, entry.icon).Size(14, 14).Shrink(0)
-								ui.Text(c, settingsText(entry.id)).FontSize(settingsTextSize(c, 13)).FontWeight(500).SingleLine().Grow(1).MinWidth(0)
+								settingsLabel(c, settingsText(entry.id)).TextColor(ink).SingleLine().Grow(1).MinWidth(0)
 							})
 						})
 					}
@@ -73,10 +74,10 @@ func (s *nativeSettings) view(c *ui.Context) {
 				})
 			})
 		})
-		ui.Box(c).Width(1).FillHeight().Background(settingsInk(c, .055))
+		ui.Box(c).Width(1).FillHeight().Background(settingsInk(c, settingsInkEdge))
 		ui.Column(c.Key("settings-detail")).Grow(1).MinWidth(0).FillHeight().Children(func() {
 			ui.Row(c).FillWidth().Height(max(64, c.TitleBar().Height)).Padding(0, max(20, c.TitleBar().Right+8), 0, 20).DragWindow().Children(func() {
-				ui.Text(c, settingsText(settingsTabs[tab].id)).FontSize(settingsTextSize(c, 20)).FontWeight(600).TextColor(settingsInk(c, .9)).Grow(1).SingleLine()
+				ui.Text(c, settingsText(settingsTabs[tab].id)).FontSize(settingsTextSize(c, 20)).FontWeight(600).TextColor(settingsInk(c, settingsInkTextPrimary)).Grow(1).SingleLine()
 			})
 			ui.Scroll(c.Key(settingsTabs[tab].id)).FillWidth().Grow(1).MinHeight(0).Padding(8, 20, 20).TrackScroll(&s.scroll[tab]).Children(func() {
 				if settingsTabs[tab].id == "about" {
@@ -94,7 +95,7 @@ func (s *nativeSettings) view(c *ui.Context) {
 					}
 				}
 				if !s.loaded {
-					ui.Text(c, settingsText("loadingSettings")).FontSize(settingsTextSize(c, 13)).TextColor(settingsInk(c, .4))
+					ui.Text(c, settingsText("loadingSettings")).FontSize(settingsTextSize(c, 13)).TextColor(settingsInk(c, settingsInkTextFaint))
 					return
 				}
 				ui.Column(c).FillWidth().Disabled(s.busy || s.rpc.backend == "").DimDisabled(s.rpc.backend == "").Children(func() {
@@ -131,17 +132,11 @@ func (s *nativeSettings) view(c *ui.Context) {
 		}
 	}
 }
-func settingsInkForTheme(t *ui.Theme, alpha float32) ui.Color {
-	if t.Dark {
-		return ui.RGBA(255, 255, 255, alpha)
-	}
-	return t.Text.Alpha(alpha)
-}
 func settingsHeading(c *ui.Context, key string) {
-	ui.Text(c, settingsText(key)).FontSize(settingsTextSize(c, 12)).FontWeight(500).TextColor(settingsInk(c, .4)).Padding(14, 10, 6)
+	ui.Text(c, settingsText(key)).FontSize(settingsTextSize(c, 12)).FontWeight(500).TextColor(settingsInk(c, settingsInkTextFaint)).Padding(14, 10, 6)
 }
 func settingsGroup(c *ui.Context, body func()) {
-	ui.Column(c).FillWidth().Radius(14).Background(settingsInk(c, .025)).Children(body)
+	ui.Column(c).FillWidth().Radius(14).Background(settingsInk(c, settingsInkGroup)).Children(body)
 }
 
 var settingsHelpIcon = settingsIcon(`<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>`)
@@ -161,7 +156,7 @@ func settingsHelp(c *ui.Context, description string) {
 	}
 	text := settingsText(description)
 	anchor.Description(text).Children(func() {
-		ui.Icon(c, settingsHelpIcon).Size(iconSize, iconSize).TextColor(settingsInk(c, .4))
+		ui.Icon(c, settingsHelpIcon).Size(iconSize, iconSize).TextColor(settingsInk(c, settingsInkTextFaint))
 	})
 	ui.TooltipBase(c, anchor, func(panel ui.Element) {
 		fill, shadowAlpha := c.Theme().Background, float32(.04)
@@ -186,8 +181,8 @@ func settingsHelp(c *ui.Context, description string) {
 				row.Reverse()
 			}
 			row.Children(func() {
-				ui.Icon(c, settingsHelpIcon).Size(iconSize, iconSize).Shrink(0).TextColor(settingsInk(c, .4))
-				ui.Text(c, text).Grow(1).MinWidth(0).Wrap().FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .78))
+				ui.Icon(c, settingsHelpIcon).Size(iconSize, iconSize).Shrink(0).TextColor(settingsInk(c, settingsInkTextFaint))
+				ui.Text(c, text).Grow(1).MinWidth(0).Wrap().FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextBody))
 			})
 		})
 	})
@@ -195,7 +190,7 @@ func settingsHelp(c *ui.Context, description string) {
 
 func settingsRow(c *ui.Context, key, description string, control func()) {
 	ui.Row(c.Key(key)).FillWidth().MinHeight(52).Padding(10, 12).Gap(10).Children(func() {
-		ui.Text(c, settingsText(key)).FontSize(settingsTextSize(c, 14)).FontWeight(500).TextColor(settingsInk(c, .88)).SingleLine().Grow(1).MinWidth(0)
+		settingsLabel(c, settingsText(key)).SingleLine().Grow(1).MinWidth(0)
 		settingsHelp(c, description)
 		control()
 	})
@@ -205,7 +200,7 @@ func settingsAction(c *ui.Context, label string) ui.Element {
 	return settingsButtonSurface(c, b, true)
 }
 func settingsSegments(c *ui.Context, key string, values, labels []string, selected string, change func(string)) {
-	group := ui.Row(c.Key(key)).Padding(3).Radius(15).Background(settingsInk(c, .035)).Role(ui.RoleRadioGroup)
+	group := ui.Row(c.Key(key)).Padding(3).Radius(15).Background(settingsInk(c, settingsInkControl)).Role(ui.RoleRadioGroup)
 	var targetX, targetWidth, nextX float32
 	widths := make([]float32, len(values))
 	for i, value := range values {
@@ -224,7 +219,7 @@ func settingsSegments(c *ui.Context, key string, values, labels []string, select
 			coverage := settingsSelectionCoverage(nextX, widths[i], x, width)
 			nextX += widths[i]
 			b := ui.Button(c.Key(value), labels[i]).Width(widths[i]).Height(24).Padding(0, 8).FontSize(settingsTextSize(c, 12)).FontWeight(500).Radius(12).Border(0, ui.Transparent).Background(ui.Transparent).FocusRing(false).Role(ui.RoleRadio).Checked(value == selected).Label(labels[i])
-			ink := settingsInk(c, .46).Mix(c.Theme().AccentText, coverage)
+			ink := settingsInk(c, settingsInkTextMuted).Mix(c.Theme().AccentText, coverage)
 			b.TextColor(ink).DrawOver(func(p *ui.Painter, r ui.Rect) {
 				if b.FocusVisible() {
 					settingsControlFocus(p, r, r.H/2)
@@ -236,6 +231,7 @@ func settingsSegments(c *ui.Context, key string, values, labels []string, select
 		}
 	})
 	group.Draw(func(p *ui.Painter, r ui.Rect) {
+		settingsGlassSurface(p, r, 15, .045)
 		if width <= 0 {
 			return
 		}
@@ -249,7 +245,7 @@ func settingsToggle(c *ui.Context, key, description string, value bool, disabled
 	settingsRow(c, key, description, func() {
 		b := ui.Button(c, "").Size(40, 28).Shrink(0).Background(ui.Transparent).Border(0, ui.Transparent).Radius(14).FocusRing(false).Disabled(disabled).Role(ui.RoleSwitch).Label(settingsText(key)).Checked(value)
 		target := float32(0)
-		fill := settingsInk(c, .09)
+		fill := settingsInk(c, settingsInkHover)
 		if value {
 			target = 1
 			fill = c.Theme().Accent.Alpha(.85)
@@ -259,12 +255,9 @@ func settingsToggle(c *ui.Context, key, description string, value bool, disabled
 		b.Draw(func(p *ui.Painter, r ui.Rect) {
 			track := ui.Rect{X: r.X + (r.W-32)/2, Y: r.Y + (r.H-18)/2, W: 32, H: 18}
 			p.Fill(track, fill, 9)
-			p.Stroke(track, settingsInk(c, .1), 9, .75)
+			settingsGlassRim(p, track, 9, .06)
 			thumb := ui.Rect{X: track.X + 2 + 14*x, Y: track.Y + 2, W: 14, H: 14}
-			p.Fill(thumb, ui.RGBA(255, 255, 255, .96), 7)
-			if !p.Theme().Dark {
-				settingsGlassSurface(p, thumb, 7, .09)
-			}
+			settingsControlThumb(p, thumb)
 			if b.FocusVisible() {
 				settingsControlFocus(p, r, 14)
 			}
@@ -275,8 +268,10 @@ func settingsToggle(c *ui.Context, key, description string, value bool, disabled
 	})
 }
 func settingsField(c *ui.Context, key string, value *string) ui.Element {
-	field := ui.TextInputBase(c.Key(key), value).Height(28).Padding(4, 10).Radius(14).Background(settingsInk(c, .045)).Border(0, ui.Transparent).FontSize(settingsTextSize(c, 13)).TextColor(settingsInk(c, .8)).FocusRing(false).Label(settingsText(key))
-	return field.DrawOver(func(p *ui.Painter, r ui.Rect) {
+	field := ui.TextInputBase(c.Key(key), value).Height(28).Padding(4, 10).Radius(14).Border(0, ui.Transparent).FontSize(settingsTextSize(c, 13)).TextColor(settingsInk(c, settingsInkTextBody)).FocusRing(false).Label(settingsText(key))
+	return field.Background(settingsControlFill(c, field, true)).Draw(func(p *ui.Painter, r ui.Rect) {
+		settingsGlassSurface(p, r, 14, .09)
+	}).DrawOver(func(p *ui.Painter, r ui.Rect) {
 		if field.Focused() {
 			settingsControlFocus(p, r, 14)
 		}
@@ -335,12 +330,12 @@ func (s *nativeSettings) generalView(c *ui.Context) {
 	})
 }
 func (s *nativeSettings) shortcutsView(c *ui.Context) {
-	ui.Text(c, settingsText("keyboardShortcutsDescription")).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .42)).FillWidth().Wrap().Padding(0, 12, 10)
+	ui.Text(c, settingsText("keyboardShortcutsDescription")).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextFaint)).FillWidth().Wrap().Padding(0, 12, 10)
 	settingsGroup(c, func() {
 		for _, shortcut := range []struct{ id, defaultValue string }{{"search", "Mod+K"}, {"toggleNextLayer", "Space"}} {
 			id := shortcut.id
 			ui.Row(c.Key(id)).Height(38).FillWidth().Padding(0, 12).Gap(8).Children(func() {
-				ui.Text(c, settingsText(id)).FontSize(settingsTextSize(c, 13)).TextColor(settingsInk(c, .78)).Grow(1).MinWidth(0)
+				ui.Text(c, settingsText(id)).FontSize(settingsTextSize(c, 13)).TextColor(settingsInk(c, settingsInkTextBody)).Grow(1).MinWidth(0)
 				value := s.snapshot.Settings.Shortcuts[id]
 				label := settingsText("notSet")
 				if value != nil {
@@ -471,12 +466,10 @@ func (a *desktopApp) settingsTheme(dark bool) *ui.Theme {
 	theme := ui.LightTheme()
 	if dark {
 		theme = ui.DarkTheme()
-		theme.Warning = ui.Hex("#efad82")
 		theme.Danger = ui.Hex("#fecaca")
 		theme.Background = ui.Hex("#14171b")
 	} else {
 		theme.Text = ui.Hex("#18242b")
-		theme.Warning = ui.Hex("#8c5700")
 		theme.Background = ui.Hex("#f5f7f8")
 	}
 	theme.Accent = ui.Hex(appIcon(a.selectedIconColor()).Hex)
@@ -491,9 +484,9 @@ func (a *desktopApp) settingsTheme(dark bool) *ui.Theme {
 	}
 	theme.Radius = 12
 	theme.Spacing = 4
-	theme.Surface = settingsInkForTheme(theme, .05)
-	theme.SurfaceHover = settingsInkForTheme(theme, .07)
-	theme.SurfacePressed = settingsInkForTheme(theme, .12)
+	theme.Surface = settingsInkForTheme(theme, settingsInkControl)
+	theme.SurfaceHover = settingsInkForTheme(theme, settingsInkHover)
+	theme.SurfacePressed = settingsInkForTheme(theme, settingsInkPressed)
 	theme.AccentHover = theme.Accent
 	theme.AccentPressed = theme.Accent
 	theme.Focus = theme.Accent.Alpha(.6)

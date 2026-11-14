@@ -66,6 +66,7 @@ func (a *desktopApp) showSettings() {
 			Title: locales.SettingsTitle(), Width: 760, Height: 560, UseContentSize: true,
 			MinWidth: 720, MinHeight: 420, DisableMaximize: true, DisableFullScreen: true,
 			TitleBarStyle: titlebar, StateKey: "settings", Hidden: true, Parent: a.window,
+			Vibrancy:        mygo.VibrancySidebar,
 			BackgroundColor: "light-dark(#f5f7f8, #14171b)", Content: ui.View(a.settings.view),
 		})
 		a.settingsWindow = win

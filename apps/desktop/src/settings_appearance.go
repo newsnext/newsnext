@@ -43,7 +43,7 @@ func settingsFontSizeSlider(c *ui.Context, current int, change func(int)) {
 			label = settingsText("defaultFontSize")
 		}
 		slider.Value(label)
-		ui.Text(c, label).MinWidth(74).Shrink(0).FontSize(settingsTextSize(c, 12)).SingleLine().TextAlign(ui.End).TextColor(settingsInk(c, .7))
+		ui.Text(c, label).MinWidth(74).Shrink(0).FontSize(settingsTextSize(c, 12)).SingleLine().TextAlign(ui.End).TextColor(settingsInk(c, settingsInkTextSecondary))
 	})
 }
 
@@ -83,7 +83,7 @@ func (s *nativeSettings) appearanceView(c *ui.Context) {
 						ui.Column(c.Key(icon.ID)).Grow(1).Center().Gap(4).Children(func() {
 							b := ui.ButtonBase(c).Size(38, 38).Padding(2).Radius(10).Background(ui.Transparent).Role(ui.RoleRadio).Checked(iconColor == icon.ID).Label(settingsText(icon.ID))
 							if b.Hovered() {
-								b.Background(settingsInk(c, .065))
+								b.Background(settingsInk(c, settingsInkHover))
 							}
 							if b.FocusVisible() {
 								b.Border(1, c.Theme().Accent.Alpha(.6))
@@ -118,7 +118,7 @@ func (s *nativeSettings) appearanceView(c *ui.Context) {
 		if s.snapshot.Settings.General.FeedIcon.Source == "custom" {
 			ui.Column(c).FillWidth().Padding(0, 12, 12).Gap(6).Children(func() {
 				ui.Text(c, settingsText("urlTemplate")).FontSize(settingsTextSize(c, 13))
-				ui.Text(c, locales.NativeIconTemplateHint("{hostname}", "{origin}", "{url}")).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .4)).Wrap().FillWidth()
+				ui.Text(c, locales.NativeIconTemplateHint("{hostname}", "{origin}", "{url}")).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextFaint)).Wrap().FillWidth()
 				field := settingsField(c, "urlTemplate", &s.template).FillWidth()
 				if field.Submitted() {
 					s.patch("general", "feedIcon", settingsObject{"template": strings.TrimSpace(s.template)})
@@ -151,7 +151,7 @@ func (s *nativeSettings) sourcesView(c *ui.Context) {
 			matches = append(matches, feed)
 		}
 	}
-	ui.Text(c, fmt.Sprintf("%d / %d", len(matches), len(s.feeds))).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .4)).Padding(10, 12, 6)
+	ui.Text(c, fmt.Sprintf("%d / %d", len(matches), len(s.feeds))).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextFaint)).Padding(10, 12, 6)
 	if len(matches) == 0 && s.feedsLoaded {
 		ui.Text(c, settingsText("noFeedsFound")).FontSize(settingsTextSize(c, 13)).Padding(12)
 	}
@@ -162,14 +162,14 @@ func (s *nativeSettings) sourcesView(c *ui.Context) {
 				if title == "" {
 					title = feed.Source.Title
 				}
-				ui.Text(c, title).FontSize(settingsTextSize(c, 14)).FontWeight(500).TextColor(settingsInk(c, .88)).FillWidth().Wrap()
+				ui.Text(c, title).FontSize(settingsTextSize(c, 14)).FontWeight(500).TextColor(settingsInk(c, settingsInkTextPrimary)).FillWidth().Wrap()
 				if title != feed.Source.Title {
-					ui.Text(c, feed.Source.Title).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .4))
+					ui.Text(c, feed.Source.Title).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextFaint))
 				}
 				if feed.Metadata.Description != "" {
-					ui.Text(c, feed.Metadata.Description).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .4)).FillWidth().Wrap()
+					ui.Text(c, feed.Metadata.Description).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextFaint)).FillWidth().Wrap()
 				}
-				ui.Text(c, feed.ID).Font("monospace").FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .4)).FillWidth().Wrap()
+				ui.Text(c, feed.ID).Font("monospace").FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextFaint)).FillWidth().Wrap()
 			})
 		}
 	})

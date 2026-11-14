@@ -6,6 +6,42 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+func TestSettingsWindowMaterialOpacity(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		name := "light"
+		if dark {
+			name = "dark"
+		}
+		t.Run(name, func(t *testing.T) {
+			a := settingsTest(t)
+			s := &nativeSettings{app: a}
+			a.settings = s
+			tester := ui.NewTester(s.view, 760, 560)
+			tester.SetDark(dark)
+			for _, state := range []struct {
+				name               string
+				material           bool
+				reduceTransparency bool
+				alpha              uint8
+			}{
+				{"unsupported", false, false, 255},
+				{"material", true, false, 128},
+				{"reduce-transparency", true, true, 255},
+				{"unsupported-with-reduce-transparency", false, true, 255},
+				{"restored-material", true, false, 128},
+				{"material-removed", false, false, 255},
+			} {
+				tester.SetVibrancy(state.material)
+				tester.SetPreferences(ui.Preferences{ReduceTransparency: state.reduceTransparency})
+				// This point is in the detail panel's blank bottom-right inset.
+				if pixel := tester.Image().RGBAAt(750, 550); pixel.A != state.alpha {
+					t.Errorf("%s: background alpha = %d, want %d", state.name, pixel.A, state.alpha)
+				}
+			}
+		})
+	}
+}
+
 func TestSettingsFontSizeSlider(t *testing.T) {
 	current := 16
 	var changes []int

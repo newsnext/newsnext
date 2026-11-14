@@ -16,7 +16,7 @@ func settingsPickerChevron(p *ui.Painter, r ui.Rect) {
 	x, y := r.X+(r.W-size)/2, r.Y+(r.H-size)/2
 	var path ui.Path
 	path.MoveTo(x+size*.1, y+size*.3).LineTo(x+size*.5, y+size*.7).LineTo(x+size*.9, y+size*.3)
-	p.StrokePath(&path, 1.5, settingsInkForTheme(p.Theme(), .55))
+	p.StrokePath(&path, 1.5, settingsInkForTheme(p.Theme(), settingsInkTextMuted))
 }
 
 func settingsPickerCheck(c *ui.Context, checked bool) {
@@ -24,7 +24,7 @@ func settingsPickerCheck(c *ui.Context, checked bool) {
 		if checked {
 			var check ui.Path
 			check.MoveTo(r.X+r.W*.2, r.Y+r.H*.52).LineTo(r.X+r.W*.42, r.Y+r.H*.74).LineTo(r.X+r.W*.82, r.Y+r.H*.26)
-			p.StrokePath(&check, 1.6, settingsInkForTheme(p.Theme(), .7))
+			p.StrokePath(&check, 1.6, settingsInkForTheme(p.Theme(), settingsInkTextSecondary))
 		}
 	})
 }
@@ -36,8 +36,7 @@ type settingsChoice struct {
 
 func settingsPicker(c *ui.Context, key, current string, options []settingsChoice, change func(string)) {
 	theme := c.Theme()
-	pickerFill := settingsInk(c, .075).Over(theme.Background)
-	pickerInk := settingsInk(c, .86)
+	pickerInk := settingsInk(c, settingsInkTextBody)
 	selected := current
 	pick := ui.SelectBase(c.Key(key), &selected)
 	label := current
@@ -46,13 +45,13 @@ func settingsPicker(c *ui.Context, key, current string, options []settingsChoice
 			label = option.label
 		}
 	}
-	pick.Trigger.Width(180).Height(26).Padding(0, 10).Gap(10).Radius(settingsPickerRadius).Border(0, ui.Transparent).Background(pickerFill).TextColor(pickerInk).FocusRing(false).Label(settingsText(key))
+	pick.Trigger.Width(180).Height(26).Padding(0, 10).Gap(10).Radius(settingsPickerRadius).Border(0, ui.Transparent).Background(settingsControlFill(c, pick.Trigger, true)).TextColor(pickerInk).FocusRing(false).Label(settingsText(key))
 	if pick.Open() {
 		pick.Trigger.Background(ui.Transparent)
 	}
 	pick.Trigger.Draw(func(p *ui.Painter, r ui.Rect) {
 		if !pick.Open() {
-			settingsGlassRim(p, r, settingsPickerRadius, .045)
+			settingsGlassSurface(p, r, settingsPickerRadius, .09)
 		}
 	}).DrawOver(func(p *ui.Painter, r ui.Rect) {
 		if pick.Trigger.FocusVisible() && !pick.Open() {
@@ -62,7 +61,7 @@ func settingsPicker(c *ui.Context, key, current string, options []settingsChoice
 		if pick.Open() {
 			return
 		}
-		ui.Text(c, label).FontSize(settingsTextSize(c, 13)).FontWeight(400).SingleLine().Grow(1).MinWidth(0)
+		settingsLabel(c, label).SingleLine().Grow(1).MinWidth(0)
 		ui.Box(c).Size(14, 14).Shrink(0).Draw(settingsPickerChevron)
 	})
 	wasOpen := ui.Local(pick.Trigger, "was-open", func() bool { return false })
@@ -97,7 +96,7 @@ func settingsPicker(c *ui.Context, key, current string, options []settingsChoice
 				item := pick.Item(option.value).Height(26).Padding(0, 10).Gap(10).Radius(settingsPickerRadius).TextColor(pickerInk).Disabled(option.disabled)
 				checked := option.value == current
 				if item.Hovered() || (item.Highlighted() && pick.Trigger.FocusVisible()) {
-					item.Background(settingsInk(c, .065))
+					item.Background(settingsInk(c, settingsInkHover))
 				}
 				item.DrawOver(func(p *ui.Painter, r ui.Rect) {
 					if item.Highlighted() && pick.Trigger.FocusVisible() {
@@ -105,7 +104,7 @@ func settingsPicker(c *ui.Context, key, current string, options []settingsChoice
 					}
 				})
 				item.Children(func() {
-					ui.Text(c, option.label).FontSize(settingsTextSize(c, 13)).FontWeight(400).SingleLine().Grow(1).MinWidth(0)
+					settingsLabel(c, option.label).SingleLine().Grow(1).MinWidth(0)
 					settingsPickerCheck(c, checked)
 				})
 			}

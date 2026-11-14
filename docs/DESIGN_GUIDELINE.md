@@ -204,7 +204,7 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   Widget docs use `scrollbar-hidden` — never custom instances there. Keep
   keyboard scroll, scroll refs, virtual lists. Widget docs never scroll; host
   panel owns scrolling (`WIDGET_GUIDELINE.md`).
-- Tracks sit on the surface's outer edge. Settings/Board dialogs: move shell's
+- Tracks sit on the surface's outer edge. Board dialogs: move shell's
   10px right padding into the scroller so text keeps inset, scrollbar reaches
   edge.
 
@@ -414,17 +414,14 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 
 ### Keyboard shortcut settings
 
-- General settings rows show purpose, platform-aware binding and reset.
+- The native Shortcuts tab shows purpose, platform-aware binding and reset;
+  use the control layout in [Settings](#settings).
   Recording starts from binding, preserves current, theme-ring capture state.
   Cancellation/clearing instructions stay in section description. Portable
   storage renders native modifier labels per platform. Cleared = disabled, kept
   in editor. Outside text entry, single-action commands own their key over
   focused buttons; single-key defers to text entry, modified globals (Search)
   stay active there. Users may remap/clear for native behavior.
-- Rows size from panel container: narrow stacks details above controls;
-  binding buttons equal width, centered labels; reset = compact labeled icon.
-  Binding + reset 40px tall (reset 40px square). `island-pill` on both. `kbd`
-  quiet text, never monospace.
 - Hints read from saved bindings, never duplicated defaults; cleared bindings
   hide their hints. Prev/next board wrap the ordered list; default arrows work
   from page + focused tabs, directional keys preserved inside other controls.
@@ -452,8 +449,8 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 
 ### Shared modal foundation
 
-- Create/Edit Board + Settings: `min(70vh, 640px)`; Search: 516px. Max widths:
-  board dialogs 520px, Settings `2xl`, Search 816px. 16px horizontal viewport
+- Create/Edit Board: `min(70vh, 640px)`; Search: 516px. Max widths:
+  board dialogs 520px, Search 816px. 16px horizontal viewport
   margins below `sm`. Inner content scrolls; shell + header fixed.
   Confirmations fit content.
 - Compose `ModalOverlay/Popup/Title/Description` from `@newsnext/ui/components/modal`.
@@ -520,8 +517,10 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   dimensions below describe the default scale. Main WebView zoom does not affect
   native settings or its window geometry.
 - Sidebar is 200px plus a 1px divider, without a visible title. Its titlebar is
-  at least 48px. Navigation uses 34px rows, 14px icons, 13px text, 10px corners
-  and 3px gaps. Selected rows use a solid accent background with white labels
+  at least 48px. Navigation uses 34px rows, 14px icons, 10px corners and 3px gaps.
+  Sidebar and main row labels share `settingsLabel`: 13px/400 and body ink,
+  following the restrained typography of System Settings.
+  Selected rows use a solid accent background with white labels
   and icons, retaining the curved upper reflection without a white surface wash.
   One shared background and reflection slide between tabs with a 280ms smooth
   spring, continuing from their current position when interrupted. Reduced motion
@@ -531,11 +530,14 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   labels. The detail header is 64px with a 20px/600 text-only title aligned to
   the content's left edge. Content insets are 8px top and 20px sides/bottom.
 - Use Foursmith's neutral backgrounds (#f5f7f8 light, #14171b dark),
-  faint ink surfaces and capsule controls. The accent follows the selected App
+  with a 50% fill over the system's blurred window material where available.
+  Keep text and controls fully opaque; use the solid background when the material
+  is unavailable or Reduce Transparency is enabled. Use faint ink surfaces and
+  capsule controls. The accent follows the selected App
   icon color immediately, including navigation, switches and focus highlights.
   Groups use a 2.5% ink fill and 14px corners, with no top rule or highlight. Rows
   have a 52px minimum and 10px/12px insets. Titles are
-  14px/500 and stay on one line with their controls. Optional descriptions use a
+  13px/400 and stay on one line with their controls. Optional descriptions use a
   quiet 14px information icon in a 24px slot before the control. Keep that slot
   empty for rows without descriptions so controls align. Hover shows a wrapping,
   theme-matched tooltip enclosing the original icon; there is no click action.
@@ -544,13 +546,19 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   the window boundary. The tooltip uses an opaque neutral fill, the shared glass
   surface's soft upper reflection, a faint close shadow and no outline. Use 12px
   corners and 8px/10px insets. Inside, a muted 14px information icon sits beside
-  wrapping 12px regular text at 78% ink with a 6px gap.
+  wrapping 12px regular text at 80% ink with a 6px gap.
   Descriptions, buttons and section headings are 12px. Fields, picker
   options and shortcut labels are 13px. Segmented options are
   24px high, with a shared solid accent pill, white selected labels and a curved
   upper reflection. The pill's position and width use the same smooth spring as
   sidebar selection; label colors follow its coverage and hover leaves options
   unchanged.
+- Neutral colors use the shared levels in `settings_palette.go`: text is 40%
+  faint, 58% muted, 70% secondary, 80% body/control labels and 90% primary.
+  Group fills use 2.5%, controls 4.5%, edges 6%, hover 8.5%, pressed 12% and
+  slider tracks 18%. Full ink is reserved for interaction emphasis. Reuse these
+  roles instead of adding nearby per-control values. Window, glass, reflection,
+  shadow and accent opacity remain separate material settings.
 - Language, silent startup, startup Board, icon source and browser selection use
   the shared native picker. Closed triggers are 180×26px with neutral surfaces,
   regular 13px labels and 13px corners. Opening replaces the trigger with its
@@ -571,13 +579,18 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   26px key buttons and 24px quiet resets.
 - Controls follow Player's glass treatment: filled capsule buttons and selected
   segments have a faint curved upper reflection that fades at the sides; quiet
-  resets have no reflection. Light controls use a uniform translucent white
-  surface, a diffuse low-opacity shadow and a thin white upper reflection,
+  resets have no reflection. Closed pickers, font fields and text inputs share
+  action buttons' translucent neutral fill, hover/press feedback and reflection;
+  never precompose their fill over the opaque window color. Expanded menus and
+  their joined input header stay opaque for legibility. Light controls use a
+  uniform translucent white surface, a diffuse low-opacity shadow and a thin
+  white upper reflection,
   following the Header capsule's light glass. Preserve the accent beneath the
   white surface and paint it before labels. Hover, press and selection colors
   transition over 150ms. Keep focus strokes inside the control. Fields use neutral
   capsule fills.
-  Sliders use a 4.48px neutral track and a 16px glass thumb, with 8px horizontal
+  Sliders use a 4.48px neutral track with accent progress and a 16px white thumb,
+  sharing switches' soft contact shadow and upper reflection. Use 8px horizontal
   padding so the thumb stays inside the hit area. Export checkboxes use compact
   16px accent checks and clickable labels.
 - Categories are General, Appearance, Shortcuts, Sources, Connections, Data and

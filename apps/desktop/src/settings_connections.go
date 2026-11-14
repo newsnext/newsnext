@@ -50,7 +50,7 @@ func (s *nativeSettings) connectionsView(c *ui.Context) {
 				}
 			})
 			if s.portStatus != "" {
-				ui.Text(c, settingsText(s.portStatus)).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .5)).Padding(0, 12, 10)
+				ui.Text(c, settingsText(s.portStatus)).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextMuted)).Padding(0, 12, 10)
 			}
 		})
 	})
@@ -61,9 +61,9 @@ func (s *nativeSettings) connectionsView(c *ui.Context) {
 	settingsGroup(c, func() {
 		session := s.app.connections
 		if session == nil || !session.browserLoaded {
-			ui.Text(c, s.app.browserStatus()).FontSize(settingsTextSize(c, 13)).TextColor(settingsInk(c, .4)).FillWidth().Padding(12)
+			ui.Text(c, s.app.browserStatus()).FontSize(settingsTextSize(c, 13)).TextColor(settingsInk(c, settingsInkTextFaint)).FillWidth().Padding(12)
 		} else if len(session.browsers.Browsers) == 0 {
-			ui.Text(c, settingsText("noConnectedBrowsers")).FontSize(settingsTextSize(c, 13)).TextColor(settingsInk(c, .4)).FillWidth().Padding(12)
+			ui.Text(c, settingsText("noConnectedBrowsers")).FontSize(settingsTextSize(c, 13)).TextColor(settingsInk(c, settingsInkTextFaint)).FillWidth().Padding(12)
 		} else {
 			settingsRow(c, "usingBrowser", "", func() {
 				options := []settingsChoice{}
@@ -95,7 +95,7 @@ func (s *nativeSettings) connectionsView(c *ui.Context) {
 			}
 		})
 		if s.app.settingsInstallPath != "" {
-			ui.Text(c, locales.Installed(s.app.settingsInstallPath)).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .5)).Wrap().FillWidth().Padding(0, 12, 12)
+			ui.Text(c, locales.Installed(s.app.settingsInstallPath)).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextMuted)).Wrap().FillWidth().Padding(0, 12, 12)
 		}
 		if s.app.settingsMessage != "" {
 			ui.Text(c, s.app.settingsMessage).FontSize(settingsTextSize(c, 12)).TextColor(c.Theme().Danger).Wrap().FillWidth().Padding(0, 12, 12)
@@ -112,7 +112,7 @@ func (s *nativeSettings) address(c *ui.Context, address string) {
 			*copiedUntil = c.Now().Add(2 * time.Second)
 		}
 		if remaining := copiedUntil.Sub(c.Now()); remaining > 0 {
-			ui.Text(c, settingsText("webAddressCopied")).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .5)).Shrink(0).Role(ui.RoleStatus)
+			ui.Text(c, settingsText("webAddressCopied")).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextMuted)).Shrink(0).Role(ui.RoleStatus)
 			c.After(remaining)
 		}
 	})

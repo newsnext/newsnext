@@ -10,24 +10,24 @@ func (s *nativeSettings) aboutView(c *ui.Context) {
 		ui.Row(c).FillWidth().Padding(14, 12).Gap(12).Children(func() {
 			ui.Image(c, settingsIconBitmaps[s.app.selectedIconColor()]).Size(40, 40).Shrink(0).Label("NewsNext")
 			ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-				ui.Text(c, "NewsNext").FontSize(settingsTextSize(c, 14)).FontWeight(600).TextColor(settingsInk(c, .88)).SingleLine()
-				ui.Text(c, settingsText("appTagline")).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .4)).FillWidth().Wrap()
+				ui.Text(c, "NewsNext").FontSize(settingsTextSize(c, 14)).FontWeight(600).TextColor(settingsInk(c, settingsInkTextPrimary)).SingleLine()
+				ui.Text(c, settingsText("appTagline")).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextFaint)).FillWidth().Wrap()
 			})
 			version := settingsText("developmentBuild")
 			if value := mygo.App.Version(); value != "" {
 				version = "v" + value
 			}
-			ui.Text(c, version).FontSize(settingsTextSize(c, 11)).TextColor(settingsInk(c, .45)).Background(settingsInk(c, .04)).Padding(3, 6).Radius(8).Shrink(0).Label(settingsText("appVersion") + ": " + version)
+			ui.Text(c, version).FontSize(settingsTextSize(c, 11)).TextColor(settingsInk(c, settingsInkTextFaint)).Background(settingsInk(c, settingsInkControl)).Padding(3, 6).Radius(8).Shrink(0).Label(settingsText("appVersion") + ": " + version)
 		})
-		ui.Divider(c).Background(settingsInk(c, .045))
+		ui.Divider(c).Background(settingsInk(c, settingsInkControl))
 		ui.Row(c).FillWidth().Padding(10, 12).Gap(4).Children(func() {
-			ui.Text(c, settingsText("developedBy")).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .42))
-			ui.Text(c, "ourongxing").FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .68))
+			ui.Text(c, settingsText("developedBy")).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextFaint))
+			ui.Text(c, "ourongxing").FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextSecondary))
 		})
-		ui.Divider(c).Background(settingsInk(c, .045))
+		ui.Divider(c).Background(settingsInk(c, settingsInkControl))
 		ui.Column(c).FillWidth().Padding(12).Gap(8).Children(func() {
-			ui.Text(c, "Copyright © 2026 ourongxing").FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .68))
-			ui.Text(c, settingsText("licenseNotice")).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .5)).FillWidth().Wrap()
+			ui.Text(c, "Copyright © 2026 ourongxing").FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextSecondary))
+			ui.Text(c, settingsText("licenseNotice")).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextFaint)).FillWidth().Wrap()
 			ui.Row(c).Gap(8).Children(func() {
 				for _, link := range []struct{ label, url string }{
 					{settingsText("website"), "https://newsnext.app/"},
