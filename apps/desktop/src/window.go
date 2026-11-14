@@ -71,7 +71,7 @@ func (a *desktopApp) showWindow() {
 			titlebar = mygo.TitleBarHiddenInset
 		}
 		pageOptions := a.applicationPageOptions()
-		win := mygo.NewWindow(mygo.WindowOptions{Title: "NewsNext", Width: 1280, Height: 820, MinWidth: 720, MinHeight: 480, Hidden: true, TitleBarStyle: titlebar, StateKey: "main", Page: pageOptions})
+		win := mygo.NewWindow(mygo.WindowOptions{Title: "NewsNext", Width: 1300, Height: 840, MinWidth: 720, MinHeight: 480, Hidden: true, TitleBarStyle: titlebar, StateKey: "main", Page: pageOptions})
 		a.window = win
 		win.OnFocus(a.syncPeekMenu)
 		win.Page().OnContextMenu(func(event *mygo.ContextMenuEvent) {
