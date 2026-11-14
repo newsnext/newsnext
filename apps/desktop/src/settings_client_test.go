@@ -43,6 +43,46 @@ func TestNativeSettingsHTTPContract(t *testing.T) {
 		t.Fatal("closed settings session kept sending requests")
 	}
 }
+
+func TestNativeSettingsShareShellSnapshotAndPreserveDrafts(t *testing.T) {
+	previous := applySettingsAppearance
+	defer func() { applySettingsAppearance = previous }()
+	applySettingsAppearance = func(settingsSnapshot) {}
+	a := settingsTest(t)
+	a.connections = &nativeConnectionsSession{rpc: nativeRPC{"http://127.0.0.1", "desktop"}}
+	a.settings = &nativeSettings{app: a, ctx: context.Background()}
+	var initial settingsSnapshot
+	initial.Revision = 4
+	initial.Data.BoardOrder = []string{"first"}
+	initial.Settings.Desktop.Zoom = 1
+	initial.Settings.Appearance.IconColor = "purple"
+	initial.Settings.General.FeedIcon.Template = "original"
+	if !a.receiveNativeSettings(initial, false) || !a.settings.loaded || a.settings.rpc != a.connections.rpc {
+		t.Fatal("window did not consume the shell's confirmed state and session")
+	}
+	a.settings.template = "unsaved template"
+	delta := initial
+	delta.Revision = 5
+	delta.Data.BoardOrder = nil
+	delta.Settings.Desktop.Zoom = 1.2
+	if !a.receiveNativeSettings(delta, true) || a.zoom != 1.2 || len(a.settings.snapshot.Data.BoardOrder) != 1 || a.settings.template != "unsaved template" {
+		t.Fatal("settings delta lost Board data, shared preferences or the window draft")
+	}
+	gap := delta
+	gap.Revision = 7
+	gap.Settings.Desktop.Zoom = 2
+	if a.receiveNativeSettings(gap, true) || a.zoom != 1.2 || a.connections.snapshot.Revision != 5 {
+		t.Fatal("delta advanced across a missed Board revision")
+	}
+	gap.Data.BoardOrder = []string{"second"}
+	if !a.receiveNativeSettings(gap, false) || a.settings.snapshot.Data.BoardOrder[0] != "second" || a.zoom != 2 {
+		t.Fatal("full recovery snapshot did not update the shared owner and window")
+	}
+	a.receiveNativeSettings(initial, false)
+	if a.connections.snapshot.Revision != 7 || a.settings.snapshot.Revision != 7 {
+		t.Fatal("an older read replaced the confirmed snapshot")
+	}
+}
 func TestNativeShortcutEncoding(t *testing.T) {
 	for _, test := range []struct {
 		key  ui.Key

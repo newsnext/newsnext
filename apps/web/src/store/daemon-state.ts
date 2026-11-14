@@ -1,9 +1,10 @@
-import type { ApplicationSettingsUpdate, ApplicationState } from "@newsnext/application/transport"
+import type { ApplicationState } from "@newsnext/application/transport"
 import { createStore, reconcile } from "solid-js"
 import { syncAppIcon } from "@/lib/appearance/app-icon"
 import { handleThemeModeSwitch, THEME_MODE_KEY } from "@/lib/appearance/theme"
 import { ApplicationStateStore } from "@/lib/application-state"
-import { connectDaemonEvents, daemonCall, daemonEvents } from "@/lib/daemon"
+import { connectDaemonEvents, daemonCall } from "@/lib/daemon"
+import { subscribeDaemonEvent } from "@/lib/daemon-events"
 
 export const daemonState = new ApplicationStateStore({
   read: () => daemonCall<ApplicationState>("app.state"),
@@ -35,12 +36,12 @@ let initialization: Promise<void> | undefined
 export function initializeDaemonState(): Promise<void> {
   if (!initialized) {
     initialized = true
-    daemonEvents.addEventListener("state", event => daemonState.receive((event as CustomEvent<ApplicationState>).detail))
-    daemonEvents.addEventListener("settings.changed", (event) => {
-      if (!daemonState.receiveSettings((event as CustomEvent<ApplicationSettingsUpdate>).detail))
+    subscribeDaemonEvent("state", state => daemonState.receive(state))
+    subscribeDaemonEvent("settings.changed", (update) => {
+      if (!daemonState.receiveSettings(update))
         void daemonState.refreshAfterReconnect().catch(console.error)
     })
-    daemonEvents.addEventListener("reconnected", () => {
+    subscribeDaemonEvent("reconnected", () => {
       void daemonState.refreshAfterReconnect().catch(console.error)
     })
     connectDaemonEvents()

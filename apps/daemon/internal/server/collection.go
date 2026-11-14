@@ -142,6 +142,10 @@ type collector struct {
 	persistenceError any
 	dirty            bool
 	nextSave         int64
+	cards            []scopedCard
+	cardsRevision    uint64
+	cardsLoaded      bool
+	nextMaintenance  int64
 }
 
 func newCollector(app *Server) *collector {
@@ -256,11 +260,35 @@ func (c *collector) key(card Card) string {
 	return request
 }
 func (c *collector) groups() map[string][]scopedCard {
-	cards, _ := scopedCards(c.app.workspace.Read().Data, nil, nil)
+	if !c.cardsLoaded || c.cardsRevision != c.app.workspace.revision() {
+		data, revision := c.app.workspace.readDataRevision()
+		c.cards, _ = scopedCards(data, nil, nil)
+		c.cardsRevision, c.cardsLoaded = revision, true
+	}
 	groups := map[string][]scopedCard{}
-	for _, card := range cards {
+	requests, streams, cards := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	for _, card := range c.cards {
 		key := c.key(card.Card)
+		requests[requestKey(card.Card.HistoryScopeID, card.Card.FeedID, object(card.Card.Patch["params"]))] = true
+		streams[key], cards[card.ID] = true, true
 		groups[key] = append(groups[key], card)
+	}
+	for request := range c.bindings {
+		if !requests[request] {
+			delete(c.bindings, request)
+			c.dirty = true
+		}
+	}
+	for key := range c.policies {
+		if !streams[key] && !c.active[key] {
+			delete(c.policies, key)
+			c.dirty = true
+		}
+	}
+	for id := range c.probes {
+		if !cards[id] {
+			delete(c.probes, id)
+		}
 	}
 	return groups
 }
@@ -296,9 +324,7 @@ func (c *collector) tick() {
 		cards := groups[key]
 		sort.Slice(cards, func(a, b int) bool { return c.probes[cards[a].ID] < c.probes[cards[b].ID] })
 		for _, card := range cards {
-			sourceID, _, _ := strings.Cut(card.Card.FeedID, ":")
-			source := c.app.catalog.Source(sourceID)
-			if source == nil || (source.Feeds != nil && source.Feeds[card.Card.FeedID] == nil) {
+			if !c.app.hasFeed(card.Card.FeedID) {
 				continue
 			}
 			c.probes[card.ID] = now()
@@ -309,9 +335,18 @@ func (c *collector) tick() {
 		}
 	}
 	save := c.dirty && c.nextSave <= now()
+	maintain := c.nextMaintenance <= now()
+	if maintain {
+		c.nextMaintenance = now() + 60000
+	}
 	c.mu.Unlock()
 	if save {
 		c.save()
+	}
+	if maintain {
+		if err := c.app.maintainCache(c.app.ctx); err != nil && c.app.ctx.Err() == nil && c.app.logs != nil {
+			c.app.logs.write("warn", "newsnext::cache", err.Error())
+		}
 	}
 }
 func (c *collector) collect(card scopedCard, key string) {
@@ -321,7 +356,7 @@ func (c *collector) collect(card scopedCard, key string) {
 	if c.app.ctx.Err() != nil {
 		return
 	}
-	current, ok := c.app.workspace.Read().Data.LiveCards[card.ID]
+	current, ok := c.app.workspace.readCard(card.ID)
 	if !ok || canonical(current) != canonical(card.Card) {
 		return
 	}
@@ -371,6 +406,12 @@ func (c *collector) save() {
 		return
 	}
 	err := c.app.database.transaction(func(tx *sql.Tx) error {
+		if _, err := tx.Exec("DELETE FROM collection_policies"); err != nil {
+			return err
+		}
+		if _, err := tx.Exec("DELETE FROM collection_bindings"); err != nil {
+			return err
+		}
 		for key, p := range c.policies {
 			if _, err := tx.Exec("INSERT INTO collection_policies VALUES(?,?) ON CONFLICT(stream_key) DO UPDATE SET state_json=excluded.state_json", key, string(raw(p))); err != nil {
 				return err

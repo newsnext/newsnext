@@ -26,6 +26,9 @@ type Source struct {
 	Definition                        json.RawMessage
 	Feeds                             map[string]Object
 	Dependencies                      map[string]string
+	baseDependencies                  map[string]string
+	feedDependencies                  map[string]map[string]string
+	dependencyOrder                   []string
 	Paths                             []string
 	loading                           chan struct{}
 }
@@ -178,7 +181,7 @@ func (c *catalog) Refresh(ctx context.Context) error {
 	for id, entries := range paths {
 		previous := c.Source(id)
 		if previous != nil && slices.Equal(previous.Paths, entries) {
-			if previous.Feeds == nil || unchanged(previous.Dependencies) {
+			if previous.Feeds == nil || len(previous.Feeds) > 0 && dependenciesUnchanged(previous.Dependencies) {
 				sources[id] = previous
 				continue
 			}
@@ -204,12 +207,11 @@ func (c *catalog) Refresh(ctx context.Context) error {
 		}
 		if current != nil && current != next && current.Revision == next.Revision && next.Feeds != nil {
 			copy := *next
-			copy.Dependencies = clone(next.Dependencies)
-			for path, hash := range current.Dependencies {
-				if _, ok := copy.Dependencies[path]; !ok {
-					copy.Dependencies[path] = hash
-				}
-			}
+			// The current snapshot owns replacements and evictions performed
+			// while discovery was scanning this same code generation.
+			copy.feedDependencies = clone(current.feedDependencies)
+			copy.dependencyOrder = append([]string{}, current.dependencyOrder...)
+			copy.rebuildDependencies()
 			sources[id] = &copy
 		}
 	}
@@ -325,26 +327,35 @@ func (c *catalog) Actions(plugin bool) []localAction {
 
 func (c *catalog) SourceCount() int { c.mu.RLock(); defer c.mu.RUnlock(); return len(c.sources) }
 
-func (c *catalog) RecordDependencies(id, revision string, dependencies map[string]string) bool {
+func (c *catalog) RecordDependencies(id, revision, feedKey, inputKey string, dependencies map[string]string) (bool, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	current := c.sources[id]
 	if current == nil || current.Revision != revision {
-		return false
+		return false, false
 	}
 	copy := *current
-	copy.Dependencies = clone(current.Dependencies)
-	changed := false
+	var evicted bool
+	copy.feedDependencies, copy.dependencyOrder, evicted = recordDependencyGraph(current.feedDependencies, current.dependencyOrder, feedKey+":"+inputKey, dependencies)
+	copy.rebuildDependencies()
+	changed := canonical(copy.Dependencies) != canonical(current.Dependencies)
+	c.sources[id] = &copy
+	return changed, evicted
+}
+
+func (s *Source) rebuildDependencies() {
+	s.Dependencies = combineDependencyGraphs(s.baseDependencies, s.feedDependencies)
+}
+
+// A removed dependency invalidates its last observed hash once. Keeping an
+// absent path stable lets the next successful execution replace its graph.
+func dependenciesUnchanged(dependencies map[string]string) bool {
 	for path, hash := range dependencies {
-		if _, ok := copy.Dependencies[path]; !ok {
-			copy.Dependencies[path] = hash
-			changed = true
+		if fileHash(path) != hash {
+			return false
 		}
 	}
-	if changed {
-		c.sources[id] = &copy
-	}
-	return changed
+	return true
 }
 
 // ReadFeed distinguishes an unresolved Source from a conclusively missing Feed.

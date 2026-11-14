@@ -98,6 +98,9 @@ func waitBrowser(t *testing.T, a *desktopApp, condition func(*nativeConnectionsS
 }
 
 func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t *testing.T) {
+	previousAppearance := applySettingsAppearance
+	defer func() { applySettingsAppearance = previousAppearance }()
+	applySettingsAppearance = func(settingsSnapshot) {}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var mu sync.Mutex
@@ -224,6 +227,17 @@ func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t 
 		t.Fatal("native startup duplicated the shared settings read")
 	}
 	appMain(func() {
+		a.settings = &nativeSettings{app: a}
+		a.startSettingsSession()
+		a.settings.template = "unsaved icon template"
+		if !a.settings.loaded || a.settings.rpc != s.rpc {
+			t.Error("settings window did not reuse the shell's confirmed session")
+		}
+	})
+	if streams.Load() != 1 || stateReads.Load() != 1 {
+		t.Fatal("opening native settings created another subscription or state read")
+	}
+	appMain(func() {
 		menu := a.browserMenuItem()
 		menu.Submenu[1].Click(nil, nil)
 		a.selectBrowser("two")
@@ -281,6 +295,12 @@ func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t 
 	if streams.Load() < 2 || a.window != nil || a.settingsWindow != nil {
 		t.Fatal("browser updates required a window or failed to reconnect")
 	}
+	appMain(func() {
+		if a.settings.rpc.backend != replacement.URL || a.settings.template != "unsaved icon template" {
+			t.Error("renewing the shell session lost the window draft or connection")
+		}
+		a.stopSettingsSession()
+	})
 	// The same subscription mirrors Web settings while all native windows stay closed.
 	appMain(func() {
 		a.settings = &nativeSettings{app: a, port: "7332"}

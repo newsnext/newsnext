@@ -43,6 +43,8 @@ type nativeConnectionsSession struct {
 	ctx                        context.Context
 	cancel                     context.CancelFunc
 	rpc                        nativeRPC
+	snapshot                   settingsSnapshot
+	settingsLoaded             bool
 	browsers                   browserConnections
 	browserLoaded, browserBusy bool
 	browserError               string
@@ -50,6 +52,33 @@ type nativeConnectionsSession struct {
 	webLoaded                  bool
 	webBusy                    bool
 	webError                   string
+}
+
+// One revisioned snapshot feeds the shell and every native window. A settings
+// delta cannot advance past a Board change that has not arrived yet.
+func (a *desktopApp) receiveNativeSettings(next settingsSnapshot, delta bool) bool {
+	s := a.connections
+	if s == nil || s.settingsLoaded && next.Revision < s.snapshot.Revision {
+		return true
+	}
+	if delta {
+		if s.settingsLoaded && next.Revision == s.snapshot.Revision {
+			return true
+		}
+		if !s.settingsLoaded || next.Revision != s.snapshot.Revision+1 {
+			return false
+		}
+		next.Data = s.snapshot.Data
+	}
+	s.snapshot, s.settingsLoaded = next, true
+	if err := a.receiveSharedSettings(next); err != nil {
+		a.report(err)
+	}
+	if a.settings != nil && a.settings.ctx != nil && a.settings.ctx.Err() == nil {
+		a.settings.rpc, a.settings.error = s.rpc, ""
+		a.settings.receive(next)
+	}
+	return true
 }
 
 func (a *desktopApp) startConnectionsSession() {
@@ -65,6 +94,9 @@ func (a *desktopApp) stopConnectionsSession() {
 	if a.connections != nil {
 		a.connections.cancel()
 		a.connections = nil
+		if a.settings != nil {
+			a.settings.rpc = nativeRPC{}
+		}
 		a.invalidateSettings()
 	}
 }
@@ -112,30 +144,26 @@ func (a *desktopApp) connectionEvents(s *nativeConnectionsSession, b *backend) {
 		})
 		return err
 	}
-	var feedIconTemplate string
-	receiveSettings := func(snapshot settingsSnapshot) {
-		feedIconTemplate = snapshot.Settings.General.FeedIcon.Template
-		appMain(func() {
-			if ctx.Err() != nil || a.connections != s {
-				return
-			}
-			if err := a.receiveSharedSettings(snapshot); err != nil {
-				a.report(err)
-			}
-		})
-	}
 	refreshSettings := func(rpc nativeRPC) error {
 		var snapshot settingsSnapshot
 		if err := rpc.call(ctx, "app.state", settingsObject{}, &snapshot); err != nil {
 			return err
 		}
-		receiveSettings(snapshot)
+		appMain(func() {
+			if ctx.Err() == nil && a.connections == s {
+				a.receiveNativeSettings(snapshot, false)
+			}
+		})
 		return nil
 	}
 	s.rpc.watch(ctx, b, func(rpc nativeRPC) error {
 		appMain(func() {
 			if ctx.Err() == nil && a.connections == s {
 				s.rpc = rpc
+				if a.settings != nil {
+					a.settings.feedsLoaded = false
+					a.settings.feedsSequence++
+				}
 				connectWidgets(a.resources, rpc)
 			}
 		})
@@ -147,16 +175,39 @@ func (a *desktopApp) connectionEvents(s *nativeConnectionsSession, b *backend) {
 			if err := json.Unmarshal(event.Payload, &snapshot); err != nil {
 				return err
 			}
-			previousTemplate := feedIconTemplate
-			receiveSettings(snapshot)
-			if event.Name == "settings.changed" && previousTemplate == feedIconTemplate {
+			accepted, templateChanged := true, false
+			appMain(func() {
+				if ctx.Err() != nil || a.connections != s {
+					return
+				}
+				previousTemplate := s.snapshot.Settings.General.FeedIcon.Template
+				accepted = a.receiveNativeSettings(snapshot, event.Name == "settings.changed")
+				templateChanged = previousTemplate != s.snapshot.Settings.General.FeedIcon.Template
+			})
+			if !accepted {
+				return refreshSettings(rpc)
+			}
+			if event.Name == "settings.changed" && !templateChanged {
 				return nil
 			}
 			fallthrough
-		case "liveCard.changed", "collection.changed", "source.catalogChanged":
+		case "liveCard.changed", "source.catalogChanged":
+			var payload struct {
+				CardID string `json:"cardId"`
+			}
+			if event.Name == "liveCard.changed" {
+				if err := json.Unmarshal(event.Payload, &payload); err != nil {
+					return err
+				}
+			}
 			appMain(func() {
 				if ctx.Err() == nil && a.connections == s {
-					refreshWidgets()
+					if event.Name == "source.catalogChanged" && a.settings != nil {
+						a.settings.feedsLoaded, a.settings.feedsError = false, ""
+						a.settings.feedsSequence++
+						a.invalidateSettings()
+					}
+					refreshWidgets(event.Name, payload.CardID)
 				}
 			})
 			return nil
@@ -172,6 +223,13 @@ func (a *desktopApp) connectionEvents(s *nativeConnectionsSession, b *backend) {
 				return
 			}
 			stopWidgets()
+			s.rpc = nativeRPC{}
+			if a.settings != nil {
+				a.settings.rpc = nativeRPC{}
+				if err != nil {
+					a.settings.error = err.Error()
+				}
+			}
 			s.browserLoaded, s.webLoaded = false, false
 			if err != nil {
 				s.browserError, s.webError = err.Error(), err.Error()

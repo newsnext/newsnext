@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/solid-query"
 import { createEffect } from "solid-js"
 import { useDaemonEvent } from "@/hooks/use-daemon-event"
 import { actions } from "@/lib/actions"
-import { daemonEvents } from "@/lib/daemon"
+import { subscribeDaemonEvent } from "@/lib/daemon-events"
 import { displayQuery } from "@/lib/display-query"
 
 export const DAEMON_STATUS_QUERY_KEY = ["daemon-status"] as const
@@ -22,12 +22,10 @@ export function useDaemonStatus(enabled: Accessor<boolean> = () => true): QueryO
   createEffect(() => [enabled(), queryClient] as const, ([currentEnabled, currentQueryClient]) => {
     if (!currentEnabled)
       return
-    const disconnected = () => {
+    return subscribeDaemonEvent("disconnected", () => {
       void currentQueryClient.cancelQueries({ queryKey: DAEMON_STATUS_QUERY_KEY })
       currentQueryClient.setQueryData<DaemonStatus>(DAEMON_STATUS_QUERY_KEY, previous => previous ? { ...previous, ready: false, state: "serviceNotRunning" } : undefined)
-    }
-    daemonEvents.addEventListener("disconnected", disconnected)
-    return () => daemonEvents.removeEventListener("disconnected", disconnected)
+    })
   })
   return displayQuery(() => ({
     queryKey: DAEMON_STATUS_QUERY_KEY,

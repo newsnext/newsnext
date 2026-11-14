@@ -63,7 +63,7 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 	case "history.query":
 		return s.database.QueryHistory(ctx, input)
 	case "history.search":
-		cards, err := scopedCards(s.workspace.Read().Data, stringArray(input["boardIds"]), stringArray(input["cardIds"]))
+		cards, err := scopedCards(s.workspace.readData(), stringArray(input["boardIds"]), stringArray(input["cardIds"]))
 		if err != nil {
 			return nil, err
 		}
@@ -384,8 +384,6 @@ func jsonValueForSchema(value any) any {
 }
 func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input Object) (any, error) {
 	name := descriptor.Name
-	state := s.workspace.Read()
-	data := state.Data
 	boardID, cardID, widgetID := text(input["boardId"]), text(input["cardId"]), text(input["liveWidgetId"])
 	switch name {
 	case "daemon.getStatus":
@@ -400,12 +398,14 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 		s.logs.mu.Unlock()
 		return Object{}, nil
 	case "board.list":
+		data := s.workspace.readData()
 		result := []any{}
 		for _, id := range data.BoardOrder {
 			result = append(result, boardValue(data, id))
 		}
 		return result, nil
 	case "board.get", "board.listLiveCards", "board.listLiveWidgets", "nowLayer.getLiveCards":
+		data := s.workspace.readData()
 		if _, err := requireBoard(data, boardID); err != nil {
 			return nil, err
 		}
@@ -425,19 +425,20 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 		}
 		return result, nil
 	case "liveCard.list":
-		cards, _ := scopedCards(data, nil, nil)
+		cards, _ := scopedCards(s.workspace.readData(), nil, nil)
 		result := []any{}
 		for _, card := range cards {
 			result = append(result, cardValue(card.ID, card.Card))
 		}
 		return result, nil
 	case "liveCard.get":
-		card, ok := data.LiveCards[cardID]
+		card, ok := s.workspace.readCard(cardID)
 		if !ok {
 			return nil, fail("LIVE_CARD_FAILED", "LiveCard is unavailable")
 		}
 		return cardValue(cardID, card), nil
 	case "liveWidget.list":
+		data := s.workspace.readData()
 		result := []any{}
 		for _, boardID := range data.BoardOrder {
 			for _, id := range data.Boards[boardID].Next.LiveWidgets {
@@ -446,6 +447,7 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 		}
 		return result, nil
 	case "liveWidget.get":
+		data := s.workspace.readData()
 		boardID := findWidgetBoard(data, widgetID)
 		if boardID == "" {
 			return nil, invalid("Widget is unavailable")

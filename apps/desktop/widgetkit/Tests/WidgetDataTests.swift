@@ -28,6 +28,44 @@ final class WidgetDataTests: XCTestCase {
         XCTAssertFalse(String(decoding: try JSONEncoder().encode(card), as: UTF8.self).contains("never-export-this-parameter"))
     }
 
+    func testWorkspaceReferencesUseOneConsistentStateSnapshot() throws {
+        let state = try json(#"{"data":{"boardOrder":["second","first"],"boards":{"first":{"name":"First","nowLayer":{"liveCards":["one"]}},"second":{"name":"Second","nowLayer":{"liveCards":["two"]}}},"liveCards":{"one":{"feedId":"source:one"},"two":{"feedId":"source:two"}}}}"#)
+        let references = try WidgetProjection.references(state: state)
+        XCTAssertEqual(references.map(\.id), ["two", "one"])
+        XCTAssertEqual(references.map(\.boardTitle), ["Second", "First"])
+        XCTAssertEqual(references[0].card["feedId"]?.string, "source:two")
+        XCTAssertThrowsError(try WidgetProjection.references(state: json(#"{"data":{"boardOrder":["missing"],"boards":{},"liveCards":{}}}"#)))
+    }
+
+    func testSnapshotInputsRejectConcurrentParameterChangesButKeepPersonalPresentation() throws {
+        let reference = try reference()
+        let inputs = WidgetProjection.inputs(reference)
+        let key = String(decoding: try JSONEncoder().encode(WidgetJSON.array([inputs])), as: UTF8.self)
+        let view = WidgetJSON.object(["inputKey": .string(key)])
+        XCTAssertTrue(WidgetProjection.matchesInputs(view, inputs: inputs))
+        let changed = try json(#"{"cardId":"card","feedId":"source:feed","patch":{"params":{"token":"changed"}}}"#)
+        XCTAssertFalse(WidgetProjection.matchesInputs(view, inputs: WidgetProjection.inputs(WidgetCardReference(card: changed, boardID: "board", boardTitle: "Board"))))
+        let renamed = try json(#"{"cardId":"card","feedId":"source:feed","patch":{"params":{"token":"never-export-this-parameter"},"metadata":{"title":["Personal"]}}}"#)
+        XCTAssertTrue(WidgetProjection.matchesInputs(view, inputs: WidgetProjection.inputs(WidgetCardReference(card: renamed, boardID: "board", boardTitle: "Renamed"))))
+    }
+
+    func testRetainedProjectionKeepsPresentationWithoutArticleBodies() throws {
+        var items = (0..<12).map { index in
+            WidgetJSON.object(["title": .string("Item \(index)"), "url": .string("https://example.com/\(index)"),
+                               "publishedAt": .number(Double(100 - index)), "content": .string(String(repeating: "body", count: 1000))])
+        }
+        // A late untimestamped item makes the full Feed a list. Trimming the
+        // native cache must not turn its first twelve rows into a timeline.
+        items.append(.object(["title": .string("Last"), "url": .string("https://example.com/last")]))
+        let view = WidgetJSON.object(["content": .object(["items": .array(items)])])
+        let retained = WidgetProjection.retainedView(view)
+        let reference = try reference()
+        XCTAssertEqual(WidgetProjection.card(reference, view: retained), WidgetProjection.card(reference, view: view))
+        XCTAssertEqual(retained["content"]?["items"]?.array.count, 12)
+        XCTAssertNil(retained["content"]?["items"]?.array.first?["content"])
+        XCTAssertNil(retained["feed"])
+    }
+
     func testPersonalTitleAndPresentationOverrideAutomaticMetadata() throws {
         let card = try json(#"{"cardId":"card","feedId":"source:feed","patch":{"metadata":{"title":["Personal title"],"type":"list"}}}"#)
         let reference = WidgetCardReference(card: card, boardID: "board", boardTitle: "Board")

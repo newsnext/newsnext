@@ -1,6 +1,7 @@
 import type { Accessor } from "solid-js"
 import { createContext, createEffect, createSignal, useContext } from "solid-js"
-import { daemonCall, daemonEvents } from "@/lib/daemon"
+import { daemonCall } from "@/lib/daemon"
+import { subscribeDaemonEvent } from "@/lib/daemon-events"
 import { ItemReadState } from "@/lib/read-items"
 
 const readItems = new ItemReadState({
@@ -8,8 +9,8 @@ const readItems = new ItemReadState({
   mark: url => daemonCall<void>("app.markItemRead", { url }, AbortSignal.timeout(15000)),
   reportError: console.error,
 })
-daemonEvents.addEventListener("itemsRead", event => readItems.receive((event as CustomEvent<string[]>).detail))
-daemonEvents.addEventListener("reconnected", () => readItems.refresh())
+subscribeDaemonEvent("itemsRead", urls => readItems.receive(urls))
+subscribeDaemonEvent("reconnected", () => readItems.refresh())
 
 export const ItemReadStateContext = createContext(readItems)
 

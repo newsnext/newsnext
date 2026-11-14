@@ -112,7 +112,9 @@ Read the relevant guide before changing its area:
 - `dev` starts Vite with `with` while Turbo prepares desktop artifacts in parallel.
   The desktop task depends on both `artifacts` and `dev:ready`; its initial resource
   preparation consumes those completed artifacts without invoking Turbo again.
-  Resource changes during development rerun the artifact graph before publication.
+  Resource changes during development rerun their owning artifact tasks before
+  publication; shared build inputs use the complete artifact graph. Ordinary
+  documentation changes do not rebuild resources; shipped SDK skill files do.
   All platforms use `mygo dev` for Go watching, private bundle
   builds and native restart. Resource preparation uses content-aware watchers and
   serialized rebuilds. Readiness probes do not start services and must never be cached.
@@ -184,6 +186,11 @@ Read the relevant guide before changing its area:
   catalog listing and global Radar matching may resolve every Source explicitly.
 - Generate contracts with `bun run --cwd apps/cli generate` and
   `bun apps/daemon/scripts/generate-contracts.ts`.
+- RPC input schemas and wire event payloads belong to `packages/internal-contracts`;
+  the daemon generator consumes them alongside SDK Action schemas. Do not infer
+  input types from field names or maintain separate method field lists in Go.
+  Web subscriptions use the typed `lib/daemon-events` adapter; connection lifecycle
+  signals remain local and are not daemon wire events.
 - SDK schema definitions and the validator registry live in `packages/sdk/src/schemas/definitions.ts`
   and its domain modules. After changing them, run `bun run schemas:generate` to update
   authoring JSON schemas, compiled validators and their lookup together. Keep generated
@@ -327,6 +334,10 @@ Read the relevant guide before changing its area:
 - Bound caches explicitly (`@newsnext/shared/memory-cache` in TS). Keep Feed request
   reuse separate from persistent snapshots/history. `app.invalidateFeedRequests`
   invalidates reuse only. Preserve Feed parity fixtures and host-call-count checks.
+  Reclaim expired request caches and orphaned snapshots without deleting the last
+  offline snapshot of a live card or Widget scope. Track observed import branches
+  by code generation and bounded input identity; retire obsolete generations
+  without losing conditional imports used by another input or execution branch.
   Shared Feed/Widget executions retain remaining callers when one request leaves;
   cancel upstream when the final caller leaves and drain workers before database close.
 - Preserve resource path/size/sandbox checks and cache invalidation. RSS is limited
@@ -351,6 +362,8 @@ Read the relevant guide before changing its area:
   Web settings entries launch the native App through its runtime-scoped deep link;
   Web has no settings editor. Native settings use the daemon HTTP/SSE
   API for shared state; native bindings handle only OS actions and presentation.
+  The shell's connection session owns shared settings snapshots and SSE recovery;
+  the settings window subscribes to it and owns only its editing/loading state.
   App icon color belongs to shared Workspace appearance; native surfaces and Web
   favicons follow the same confirmed value independently of Board themes.
   Keep lifecycle IPC free of business calls. Never add a settings WebView or HTML entry.
@@ -427,10 +440,12 @@ Read the relevant guide before changing its area:
   the host's native synchronization library. The normal NewsNext App embeds the
   extension in `Contents/PlugIns`.
 - The shell supplies its existing owned HTTP session in memory. Synchronize on
-  connection, state/collection/LiveCard/Source changes (coalesced), and every 60
+  connection, state/LiveCard/Source changes (coalesced), and every 60
   seconds while the shell runs. Closing windows keeps synchronization alive;
   daemon failure, connection renewal and Quit cancel the old publisher. Never
   launch a service, spawn a CLI, execute Feeds, or persist session credentials.
+  Use card events for bounded incremental reads; keep the periodic full read as
+  recovery for persisted changes whose notification could not be published.
 - Read Board definitions, cached snapshots and daemon-resolved summaries only.
   Export bounded titles, original URLs, publication times and decoded small PNGs.
   Match the main card header: a 32-point circular Source icon with the Feed's

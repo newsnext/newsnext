@@ -98,7 +98,8 @@ func TestCardReadsWithOccupiedScriptSlots(t *testing.T) {
 	}
 	service.catalog.sources["example"], service.catalog.feeds[card.FeedID] = source, feed
 	cacheKey := fingerprint("feed-result", []any{card.FeedID, feed["version"], source.Revision, snapshot.Params, "", "", uint64(0)})
-	if err := database.PutCache(ctx, "app-feed", map[string]json.RawMessage{cacheKey: raw(sharedLoad{Load: snapshot})}, 0); err != nil {
+	dependency := filepath.Join(resources, "source-executor.js")
+	if err := database.PutCache(ctx, "app-feed", map[string]json.RawMessage{cacheKey: raw(sharedLoad{Load: snapshot, Dependencies: map[string]string{dependency: fileHash(dependency)}})}, 0); err != nil {
 		t.Fatal(err)
 	}
 	load, err := service.loadFeed(ctx, card.FeedID, object(card.Patch["params"]), "", &BrowserLease{})

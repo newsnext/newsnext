@@ -16,19 +16,28 @@ import (
 )
 
 type widgets struct {
-	app          *Server
-	mu           sync.RWMutex
-	refreshMu    sync.Mutex
-	entries      []Object
-	locations    map[string]string
-	dependencies map[string]map[string]string
-	running      sharedWork[any]
-	definitions  map[string]Object
-	scheduler    *widgetScheduler
+	app             *Server
+	mu              sync.RWMutex
+	refreshMu       sync.Mutex
+	entries         []Object
+	locations       map[string]string
+	dependencies    map[string]map[string]string
+	inputGraphs     map[string]map[string]map[string]string
+	inputOrder      map[string][]string
+	inputGeneration map[string]string
+	running         sharedWork[any]
+	definitions     map[string]Object
+	scheduler       *widgetScheduler
+	revision        uint64
+	targetMu        sync.Mutex
+	targetsCache    []widgetTarget
+	targetsReady    bool
+	targetsState    uint64
+	targetsFiles    uint64
 }
 
 func newWidgets(app *Server) *widgets {
-	return &widgets{app: app, entries: []Object{}, locations: map[string]string{}, dependencies: map[string]map[string]string{}}
+	return &widgets{app: app, entries: []Object{}, locations: map[string]string{}, dependencies: map[string]map[string]string{}, inputGraphs: map[string]map[string]map[string]string{}, inputOrder: map[string][]string{}, inputGeneration: map[string]string{}}
 }
 func (i *widgets) allLocations() map[string]string {
 	result := map[string]string{}
@@ -209,6 +218,9 @@ func (i *widgets) Refresh(ctx context.Context) error {
 	}
 	i.mu.Lock()
 	changed := canonical(i.entries) != canonical(entries)
+	if changed || canonical(i.definitions) != canonical(definitions) {
+		i.revision++
+	}
 	i.entries, i.locations, i.definitions = entries, locations, definitions
 	for directory := range i.dependencies {
 		found := false
@@ -219,6 +231,9 @@ func (i *widgets) Refresh(ctx context.Context) error {
 		}
 		if !found {
 			delete(i.dependencies, directory)
+			delete(i.inputGraphs, directory)
+			delete(i.inputOrder, directory)
+			delete(i.inputGeneration, directory)
 		}
 	}
 	i.mu.Unlock()
@@ -373,6 +388,48 @@ func materializeWidgetItems(value any) (Object, error) {
 	result["items"] = wrapped
 	return result, nil
 }
+
+type widgetCacheScope struct {
+	CardIDs []string `json:"cardIds"`
+	Params  Object   `json:"params"`
+}
+
+func widgetCacheKey(data ApplicationData, id string, manifest Object, cardIDs []string, params Object) (string, map[string][]scopedCard, error) {
+	cardIDs = append([]string{}, cardIDs...)
+	slices.Sort(cardIDs)
+	cardIDs = slices.Compact(cardIDs)
+	cards := []scopedCard{}
+	for _, id := range cardIDs {
+		card, ok := data.LiveCards[id]
+		if !ok {
+			return "", nil, invalid("Unknown LiveCard scope")
+		}
+		cards = append(cards, scopedCard{id, card})
+	}
+	scopes := map[string][]scopedCard{}
+	scopeValues := Object{}
+	for name, value := range object(object(manifest["data"])["queries"]) {
+		query := object(value)
+		if query["type"] == "file" {
+			continue
+		}
+		scopes[name] = cards
+		if query["type"] == "search" && (len(stringArray(query["boardIds"])) > 0 || len(stringArray(query["cardIds"])) > 0) {
+			var err error
+			scopes[name], err = scopedCards(data, stringArray(query["boardIds"]), stringArray(query["cardIds"]))
+			if err != nil {
+				return "", nil, err
+			}
+		}
+		values := []any{}
+		for _, card := range scopes[name] {
+			values = append(values, cardValue(card.ID, card.Card))
+		}
+		scopeValues[name] = values
+	}
+	key := id + ":" + fingerprint("widget-data", []any{manifest["data"], manifest["params"]}) + ":" + fingerprint("widget-scope", []any{scopeValues, cardIDs, params})
+	return key, scopes, nil
+}
 func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, overrides Object, snapshot bool, trigger string) (any, error) {
 	if !identifier.MatchString(id) {
 		return nil, invalid("Invalid Widget ID")
@@ -398,36 +455,10 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 	cardIDs = append([]string{}, cardIDs...)
 	slices.Sort(cardIDs)
 	cardIDs = slices.Compact(cardIDs)
-	data := i.app.workspace.Read().Data
-	cards := []scopedCard{}
-	for _, id := range cardIDs {
-		card, ok := data.LiveCards[id]
-		if !ok {
-			return nil, invalid("Unknown LiveCard scope")
-		}
-		cards = append(cards, scopedCard{id, card})
+	key, scopes, err := widgetCacheKey(i.app.workspace.readData(), id, manifest, cardIDs, params)
+	if err != nil {
+		return nil, err
 	}
-	scopes := map[string][]scopedCard{}
-	scopeValues := Object{}
-	for name, value := range object(object(manifest["data"])["queries"]) {
-		q := object(value)
-		if q["type"] == "file" {
-			continue
-		}
-		scopes[name] = cards
-		if q["type"] == "search" && (len(stringArray(q["boardIds"])) > 0 || len(stringArray(q["cardIds"])) > 0) {
-			scopes[name], err = scopedCards(data, stringArray(q["boardIds"]), stringArray(q["cardIds"]))
-			if err != nil {
-				return nil, err
-			}
-		}
-		values := []any{}
-		for _, card := range scopes[name] {
-			values = append(values, cardValue(card.ID, card.Card))
-		}
-		scopeValues[name] = values
-	}
-	key := id + ":" + fingerprint("widget-data", []any{manifest["data"], manifest["params"]}) + ":" + fingerprint("widget-scope", []any{scopeValues, cardIDs, params})
 	cache, err := i.app.database.GetCache(ctx, "widget-snapshot:", []string{key, key + ":inputs"}, true)
 	if err != nil {
 		return nil, err
@@ -457,6 +488,19 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 		return Object{"queries": cached.Value, "errors": []any{}, "refreshedAt": cached.CreatedAt}, nil
 	}
 	return i.running.do(ctx, i.app.ctx, key+":"+fingerprint("widget-inputs", inputs), func(ctx context.Context) (any, error) {
+		// A code change starts a fresh graph; unchanged code may select another
+		// dynamic branch through params, secrets, network data or time.
+		inputs, err := i.inputs(directory, manifest, nil)
+		if err != nil {
+			return nil, err
+		}
+		generation := fingerprint("widget-input-generation", []any{manifest["data"], manifest["params"], inputs})
+		keepBranches := unchanged(previous)
+		if keepBranches {
+			for path, hash := range previous {
+				inputs[path] = hash
+			}
+		}
 		queries := Object{}
 		for name, value := range object(object(manifest["data"])["queries"]) {
 			q := object(value)
@@ -532,11 +576,22 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 		refreshedAt := now()
 		if unchanged(inputs) {
 			i.mu.Lock()
-			i.dependencies[directory] = clone(inputs)
+			if i.inputGeneration[directory] != generation {
+				i.inputGraphs[directory] = nil
+				i.inputOrder[directory] = nil
+				i.inputGeneration[directory] = generation
+			}
+			graphs := i.inputGraphs[directory]
+			if !keepBranches {
+				graphs = clone(graphs)
+				delete(graphs, key)
+			}
+			i.inputGraphs[directory], i.inputOrder[directory], _ = recordDependencyGraph(graphs, i.inputOrder[directory], key, inputs)
+			i.dependencies[directory] = combineDependencyGraphs(nil, i.inputGraphs[directory])
 			i.mu.Unlock()
 			i.app.noteDependencies()
 			if !i.app.Config.Readonly {
-				if err := i.app.database.PutCache(ctx, "widget-snapshot:", map[string]json.RawMessage{key: raw(output), key + ":inputs": raw(inputs)}, 60000, refreshedAt); err != nil {
+				if err := i.app.database.PutCache(ctx, "widget-snapshot:", map[string]json.RawMessage{key: raw(output), key + ":inputs": raw(inputs), key + ":scope": raw(widgetCacheScope{cardIDs, params})}, 60000, refreshedAt); err != nil {
 					return nil, err
 				}
 			}

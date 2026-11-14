@@ -1,7 +1,7 @@
 import type { Stats } from "node:fs"
 import { createHash } from "node:crypto"
 import { lstatSync, readdirSync, readFileSync, readlinkSync, statSync, watch } from "node:fs"
-import { basename, dirname, join, resolve } from "node:path"
+import { basename, dirname, join, relative, resolve } from "node:path"
 
 export const desktopInputRoots = [
   "src/native",
@@ -22,7 +22,26 @@ export const desktopInputRoots = [
   ...["application", "date-parser", "internal-contracts", "sdk", "shared", "source-engine"].map(name => `../../packages/${name}/src`),
 ]
 
-export function watchDesktopInput(directory: string, root: string, onChange: () => void) {
+export function desktopArtifactTasks(root: string, paths: string[]): string[] {
+  if (root === "src/native") return ["@newsnext/desktop#build:native"]
+  if (root === "src/reader") return ["@newsnext/desktop#build:reader"]
+  if (root === "src/assets/tray.svg" || root === "../../packages/ui/src/assets/brand") return ["@newsnext/desktop#build:assets"]
+  if (root === "../web/public/widgets") return []
+  if (root === "../cli" || root === "../../skills/newsnext-sdk") return ["@newsnext/cli#build"]
+  if (root === "../daemon" || /^\.\.\/\.\.\/packages\/(?:application|date-parser|sdk|shared|source-engine)\/src$/.test(root)) return ["@newsnext/daemon#build"]
+  if (root === "../../packages/internal-contracts/src") return ["@newsnext/daemon#build", "@newsnext/cli#build"]
+  if (root === "scripts") {
+    const owners: Record<string, string> = {
+      "build/reader-bundle.ts": "@newsnext/desktop#build:reader",
+      "build/native-library.ts": "@newsnext/desktop#build:native",
+      "build/app-icons.ts": "@newsnext/desktop#build:assets",
+    }
+    if (paths.length && paths.every(path => owners[path])) return [...new Set(paths.map(path => owners[path]!))]
+  }
+  return ["@newsnext/desktop#artifacts"]
+}
+
+export function watchDesktopInput(directory: string, root: string, onChange: (paths: string[]) => void) {
   const watchedPath = resolve(directory, root)
   const watchesDirectory = statSync(watchedPath).isDirectory()
   function fileSignature(path: string): string | undefined {
@@ -86,12 +105,16 @@ export function watchDesktopInput(directory: string, root: string, onChange: () 
     if (!current?.isDirectory() && !inputs.directories.has(input) && inputs.files.get(input) === fileSignature(input)) return
     const previous = inputs.files
     inputs = snapshot()
-    if (previous.size !== inputs.files.size || [...previous].some(([path, signature]) => inputs.files.get(path) !== signature)) onChange()
+    const changed = [...new Set([...previous.keys(), ...inputs.files.keys()])]
+      .filter(path => previous.get(path) !== inputs.files.get(path))
+    if (changed.length) onChange(changed.map(path => watchesDirectory ? relative(watchedPath, path).replaceAll("\\", "/") : ""))
   })
 }
 
 export function isDesktopInput(root: string, filename: string): boolean {
   const path = filename.replaceAll("\\", "/")
+  // SDK skill Markdown is shipped with the CLI; ordinary documentation is not.
+  if (root !== "../../skills/newsnext-sdk" && /\.md$/i.test(path)) return false
   if ((root === "scripts" && (path === "verify" || path.startsWith("verify/") || path === "widgetkit" || path.startsWith("widgetkit/") || path === "build/widget-library.ts"))
     || ((root === "../daemon" || root === "../cli") && /^(?:dev|build)(?:\/|$)/.test(path))) {
     return false

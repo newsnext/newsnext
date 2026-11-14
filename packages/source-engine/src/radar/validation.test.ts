@@ -23,6 +23,22 @@ function source(patch: Record<string, string>, inherited = false): SourceManifes
 }
 
 describe("radar parameter validation", () => {
+  it.each([
+    [["/users/:id("], "paths.0"],
+    [{ include: ["/users/:id("] }, "paths.include.0"],
+    [{ exclude: ["/users/:id("] }, "paths.exclude.0"],
+  ])("rejects invalid Radar path syntax during Source resolution", (paths, location) => {
+    const manifest = source({})
+    manifest.feeds[0]!.radar![0]!.match.paths = paths
+    expect(() => resolveSource("example", manifest)).toThrow(`example:latest.radar.0.match.${location} has an invalid Radar path`)
+  })
+
+  it("accepts named parameters, wildcard segments and optional paths", () => {
+    const manifest = source({})
+    manifest.feeds[0]!.radar![0]!.match.paths = { include: ["/users/:id", "/files/*parts", "/users{/:id}"], exclude: ["/users/private"] }
+    expect(() => resolveSource("example", manifest)).not.toThrow()
+  })
+
   it("rejects undeclared names even for dynamic values or a Feed without params", () => {
     for (const value of ["hot", "{{ radar.path.sort }}"]) {
       expect(() => resolveSource("example", source({ srot: value }))).toThrow("example:latest.radar.0.patch.params.srot references an undeclared Feed parameter")

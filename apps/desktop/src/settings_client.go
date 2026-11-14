@@ -2,14 +2,11 @@ package main
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-	"newsnext/desktop/src/internal/protocol"
 )
 
 type settingsObject = map[string]any
@@ -48,6 +45,15 @@ func (a *desktopApp) receiveSharedSettings(state settingsSnapshot) error {
 	return a.syncIconColor(state.Settings.Appearance.IconColor, state.Revision)
 }
 
+var applySettingsAppearance = func(state settingsSnapshot) {
+	locale := state.Settings.Appearance.Locale
+	if locale == "system" {
+		locale = ""
+	}
+	mygo.App.SetLocale(locale)
+	mygo.Theme.SetSource(mygo.ThemeSource(state.Settings.Appearance.Mode))
+}
+
 type settingsFeed struct {
 	ID     string `json:"id"`
 	Source struct {
@@ -82,44 +88,41 @@ type nativeSettings struct {
 	exportSettings, exportBoards      bool
 }
 
+// The window owns its drafts and operations; the shell owns the shared HTTP session.
 func (a *desktopApp) startSettingsSession() {
 	if a.settings == nil || a.backend == nil || a.backendState != "ready" {
 		return
 	}
 	a.stopSettingsSession()
-	s, b := a.settings, a.backend
-	s.ctx, s.cancel = context.WithCancel(a.ctx)
+	s := a.settings
+	parent := a.ctx
+	if session := a.connections; session != nil {
+		parent = session.ctx
+	}
+	s.ctx, s.cancel = context.WithCancel(parent)
 	ctx := s.ctx
-	s.busy = false
-	s.feedsLoading = false
-	s.feedsError = ""
-	s.loaded = false
-	s.error = ""
+	s.busy, s.feedsLoading, s.feedsLoaded = false, false, false
+	s.feedsSequence++
+	s.feedsError, s.error = "", ""
+	s.rpc = nativeRPC{}
+	if session := a.connections; session != nil {
+		if session.settingsLoaded {
+			s.rpc = session.rpc
+			s.receive(session.snapshot)
+		}
+		if session.webLoaded {
+			s.port = fmt.Sprint(session.web.Port)
+		}
+	}
 	a.invalidateSettings()
 	go func() {
-		response, err := b.call(ctx, protocol.Message{Method: "connect"})
-		if err == nil && response.Connection == nil {
-			err = errors.New("Desktop connection is unavailable")
-		}
-		var rpc nativeRPC
-		if err == nil {
-			rpc = nativeRPC{response.Connection.Backend, response.Connection.Token}
-		}
 		fonts := systemFontFamilies()
 		settingsMain(func() {
-			if ctx.Err() != nil || a.settings != s || a.backend != b || a.quitting {
+			if ctx.Err() != nil || a.settings != s || a.quitting {
 				return
 			}
-			if err != nil {
-				s.error = err.Error()
-				a.invalidateSettings()
-				return
-			}
-			s.rpc, s.fonts = rpc, fonts
-			if a.connections != nil && a.connections.webLoaded {
-				s.port = fmt.Sprint(a.connections.web.Port)
-			}
-			go s.events(ctx, rpc, b)
+			s.fonts = fonts
+			a.invalidateSettings()
 		})
 	}()
 }
@@ -131,83 +134,12 @@ func (s *nativeSettings) receive(state settingsSnapshot) {
 		s.template = state.Settings.General.FeedIcon.Template
 	}
 	s.snapshot, s.loaded = state, true
-	locale := state.Settings.Appearance.Locale
-	if locale == "system" {
-		locale = ""
-	}
-	mygo.App.SetLocale(locale)
-	mygo.Theme.SetSource(mygo.ThemeSource(state.Settings.Appearance.Mode))
-	if err := s.app.receiveSharedSettings(state); err != nil {
-		s.error = err.Error()
-	}
+	applySettingsAppearance(state)
 	s.app.invalidateSettings()
 }
 
 func (s *nativeSettings) receiveSettings(state settingsSnapshot) {
-	// The stream is ordered after the initial snapshot. A mutation response can
-	// arrive ahead of a Board event, so adopt it only against the matching base.
-	if !s.loaded || state.Revision != s.snapshot.Revision+1 {
-		return
-	}
-	state.Data = s.snapshot.Data
-	s.receive(state)
-}
-
-func (s *nativeSettings) events(ctx context.Context, rpc nativeRPC, b *backend) {
-	rpc.watch(ctx, b, func(current nativeRPC) error {
-		var snapshot settingsSnapshot
-		if err := current.call(ctx, "app.state", settingsObject{}, &snapshot); err != nil {
-			return err
-		}
-		settingsMain(func() {
-			if ctx.Err() != nil {
-				return
-			}
-			s.rpc, s.error = current, ""
-			s.feedsLoaded = false
-			s.feedsSequence++
-			s.receive(snapshot)
-		})
-		return nil
-	}, func(_ nativeRPC, event nativeEvent) error {
-		switch event.Name {
-		case "state", "settings.changed":
-			var next settingsSnapshot
-			if err := json.Unmarshal(event.Payload, &next); err != nil {
-				return err
-			}
-			settingsMain(func() {
-				if ctx.Err() != nil {
-					return
-				}
-				if event.Name == "settings.changed" {
-					s.receiveSettings(next)
-				} else {
-					s.receive(next)
-				}
-			})
-		case "source.catalogChanged":
-			settingsMain(func() {
-				if ctx.Err() == nil {
-					s.feedsLoaded = false
-					s.feedsError = ""
-					s.feedsSequence++
-					s.app.invalidateSettings()
-				}
-			})
-		}
-		return nil
-	}, func(err error) {
-		settingsMain(func() {
-			if ctx.Err() == nil {
-				s.rpc = nativeRPC{}
-				if err != nil {
-					s.error = err.Error()
-				}
-				s.app.invalidateSettings()
-			}
-		})
-	})
+	s.app.receiveNativeSettings(state, true)
 }
 
 // Operations have no optimistic durable state. Only revisioned daemon snapshots are adopted.

@@ -51,6 +51,52 @@ func TestCollectorSchedulesFromInternalLoad(t *testing.T) {
 	}
 }
 
+func TestCollectorSchedulesBuiltinRSSFromTick(t *testing.T) {
+	app := builtinRSSTestServer(t)
+	var requests atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		fmt.Fprint(w, `<rss><channel><item><title>Post</title><link>https://example.test/post</link></item></channel></rss>`)
+	}))
+	defer upstream.Close()
+	boardID := app.workspace.Read().Data.BoardOrder[0]
+	created, err := app.action(t.Context(), ActionDescriptor{Name: "liveCard.create", Kind: "mutation"}, Object{"boardId": boardID, "feedId": rssFeedID, "patch": Object{"params": Object{"url": upstream.URL}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	collector := newCollector(app)
+	collector.tick()
+	collector.workers.Wait()
+	if requests.Load() != 1 {
+		t.Fatalf("RSS tick performed %d upstream requests", requests.Load())
+	}
+	view, err := app.readCard(t.Context(), text(object(created)["cardId"]))
+	if err != nil || view["content"] == nil {
+		t.Fatalf("Scheduled RSS has no saved content: %v %s", err, raw(view))
+	}
+}
+
+func TestCollectorPrunesOrphanPoliciesAndBindings(t *testing.T) {
+	app := builtinRSSTestServer(t)
+	collector := newCollector(app)
+	collector.bindings["deleted-request"] = "deleted-stream"
+	collector.policies["deleted-stream"] = newPolicy()
+	collector.probes["deleted-card"] = now()
+	collector.dirty = true
+	collector.save()
+	collector.groups()
+	collector.save()
+	if len(collector.bindings) != 0 || len(collector.policies) != 0 || len(collector.probes) != 0 {
+		t.Fatal("Orphan collection state was retained")
+	}
+	for _, table := range []string{"collection_policies", "collection_bindings"} {
+		var count int
+		if err := app.database.history.QueryRow("SELECT count(*) FROM " + table).Scan(&count); err != nil || count != 0 {
+			t.Fatalf("Orphans remain in %s: %d %v", table, count, err)
+		}
+	}
+}
+
 func TestCollectorDelaysMissingDefinition(t *testing.T) {
 	app := builtinRSSTestServer(t)
 	card := Card{FeedID: "missing:feed", HistoryScopeID: "history", Source: Object{"title": "Missing", "color": "blue"}, Patch: Object{}, CreatedAt: now()}

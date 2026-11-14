@@ -1,11 +1,11 @@
 import type { ApplicationState } from "@newsnext/application/transport"
-import { createInitialApplicationData } from "@newsnext/application/application/index"
 import { createDefaultPersistedSettings } from "@newsnext/application/settings/persisted-settings"
 import { expect, it, vi } from "vitest"
+import { createApplicationDataFixture } from "@/test/application-data"
 import { ApplicationStateStore } from "./application-state"
 
 function state(revision = 0): ApplicationState {
-  return { revision, data: createInitialApplicationData({ boardId: "board", createdAt: 1 }), settings: createDefaultPersistedSettings() }
+  return { revision, data: createApplicationDataFixture({ boardId: "board", createdAt: 1 }), settings: createDefaultPersistedSettings() }
 }
 
 it("shares initial and reconnect reads and rejects a response older than an SSE update", async () => {

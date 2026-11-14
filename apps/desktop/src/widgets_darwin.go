@@ -12,7 +12,7 @@ import (
 var nativeWidgets struct {
 	once    sync.Once
 	connect func(string, string)
-	refresh func()
+	refresh func(string, string)
 	stop    func()
 }
 
@@ -46,9 +46,9 @@ func connectWidgets(resources string, rpc nativeRPC) {
 	}
 }
 
-func refreshWidgets() {
+func refreshWidgets(event, cardID string) {
 	if nativeWidgets.refresh != nil {
-		nativeWidgets.refresh()
+		nativeWidgets.refresh(event, cardID)
 	}
 }
 

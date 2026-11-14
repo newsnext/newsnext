@@ -127,7 +127,7 @@ func (s *nativeSettings) transfer(importing bool) {
 		if applied && state.Data.BoardOrder == nil {
 			s.receiveSettings(state)
 		} else if applied {
-			s.receive(state)
+			s.app.receiveNativeSettings(state, false)
 		}
 	})
 }
@@ -151,7 +151,7 @@ func (s *nativeSettings) clearData() {
 		return err
 	}, func() {
 		if applied {
-			s.receive(state)
+			s.app.receiveNativeSettings(state, false)
 		}
 	})
 }

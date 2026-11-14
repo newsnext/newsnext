@@ -1,4 +1,3 @@
-import type { LiveCardReadResult } from "@newsnext/sdk/models"
 import type { QueryClient } from "@tanstack/solid-query"
 import type { ParentProps } from "solid-js"
 import { ImageProxyContext, ImageRequestContext } from "@newsnext/ui/hooks/use-proxied-image"
@@ -10,7 +9,7 @@ import { getFeedErrorCode } from "@/hooks/feed-login-error"
 import { useDaemonEvent } from "@/hooks/use-daemon-event"
 import { useTypography } from "@/hooks/use-typography"
 import { handleThemeModeSwitch, THEME_MODE_KEY } from "@/lib/appearance/theme"
-import { daemonEvents } from "@/lib/daemon"
+import { subscribeDaemonEvent } from "@/lib/daemon-events"
 import { feedCatalogQueryFilter } from "@/lib/feed/catalog-queries"
 import { getLiveCardInputKey, LIVE_CARD_SUMMARIES_QUERY_KEY } from "@/lib/feed/live-card-presentation"
 import { applyLiveCardResult } from "@/lib/feed/live-card-results"
@@ -63,25 +62,19 @@ export function AppProvider(props: ParentProps<AppProviderProps>) {
     previousCardInputs = inputs
   })
   createEffect(() => [props.queryClient] as const, ([currentQueryClient]) => {
-    const updated = (event: Event): void => {
-      const cardUpdate = (event as CustomEvent<{
-        cardId: string
-        state: LiveCardReadResult
-      }>).detail
+    const unsubscribeUpdated = subscribeDaemonEvent("liveCard.changed", (cardUpdate) => {
       const card = storeApplicationData().liveCards[cardUpdate.cardId]
       if (!card || cardUpdate.cardId !== cardUpdate.state.cardId)
         return
       applyLiveCardResult(currentQueryClient, card, cardUpdate.state)
-    }
-    const reconnected = (): void => {
+    })
+    const unsubscribeReconnected = subscribeDaemonEvent("reconnected", () => {
       invalidateImages()
       void currentQueryClient.invalidateQueries()
-    }
-    daemonEvents.addEventListener("liveCard.changed", updated)
-    daemonEvents.addEventListener("reconnected", reconnected)
+    })
     return () => {
-      daemonEvents.removeEventListener("liveCard.changed", updated)
-      daemonEvents.removeEventListener("reconnected", reconnected)
+      unsubscribeUpdated()
+      unsubscribeReconnected()
     }
   })
   return (

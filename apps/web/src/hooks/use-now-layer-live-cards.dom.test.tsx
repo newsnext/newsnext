@@ -1,11 +1,11 @@
 import type { ApplicationData, FeedDescriptor } from "@newsnext/sdk/models"
 import type { LiveCardViewModel } from "@/types/feed"
-import { createInitialApplicationData } from "@newsnext/application/application/index"
 import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { afterEach, expect, it, vi } from "vitest"
 import { DraggableLiveCard } from "@/components/live-card/draggable-live-card"
 import { getLiveCardInputKey } from "@/lib/feed/live-card-presentation"
+import { createApplicationDataFixture } from "@/test/application-data"
 import { useNowLayerLiveCards } from "./use-now-layer-live-cards"
 
 const mocks = vi.hoisted(() => ({ data: undefined as ApplicationData | undefined, summaries: vi.fn(), snapshot: vi.fn(), load: vi.fn() }))
@@ -24,7 +24,7 @@ afterEach(() => {
 it("fills Board titles from one summary read before any full card load and preserves personal titles", async () => {
   const source = { title: "Example", color: "blue" as const }
   const feed: FeedDescriptor = { id: "example:feed", version: 1, source, metadata: { title: ["Default"] }, capabilities: { network: [], cookies: [] } }
-  const data = createInitialApplicationData({ boardId: "board" })
+  const data = createApplicationDataFixture({ boardId: "board" })
   data.boards.board!.nowLayer.liveCards = ["first", "bottom"]
   data.liveCards = {
     first: { feedId: feed.id, source, historyScopeId: "history", patch: { metadata: { title: ["Personal"] } }, createdAt: 1 },

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"newsnext/server/internal/script"
@@ -64,7 +65,7 @@ func TestSourceManifestCatalogDoesNotEvaluateModulesAndTracksChanges(t *testing.
 	if !strings.Contains(string(raw(output.Collected)), "Hello Alice") || output.Dependencies[resolvedHelper] == "" {
 		t.Fatal("callback or transitive dependency missing", string(raw(output.Collected)), output.Dependencies)
 	}
-	if !cat.RecordDependencies(source.ID, source.Revision, output.Dependencies) {
+	if changed, _ := cat.RecordDependencies(source.ID, source.Revision, "latest", "input", output.Dependencies); !changed {
 		t.Fatal("execution dependencies were not recorded")
 	}
 	service := &Server{Config: cat.config, engine: cat.engine, catalog: cat, workspace: &Workspace{}, browsers: &browsers{}, httpClient: &http.Client{Transport: http.DefaultTransport}}
@@ -95,5 +96,213 @@ func TestSourceModulesRejectMissingFilesAndEscapingSymlinks(t *testing.T) {
 		if _, err := sourceModules(definition, root); err == nil {
 			t.Fatalf("accepted invalid module %q", module)
 		}
+	}
+}
+
+func TestSourceReplacesRemovedFeedDependencies(t *testing.T) {
+	cat := testCatalog(t)
+	directory := filepath.Join(cat.config.Sources, "example")
+	if err := os.MkdirAll(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	manifest := `{"title":"Example","color":"blue","baseUrl":"https://example.test/","feeds":[{"id":"latest","loader":{"type":"custom","load":"./loaders.js#loadItems"}}]}`
+	module, helper := filepath.Join(directory, "loaders.js"), filepath.Join(directory, "helper.js")
+	for path, body := range map[string]string{
+		filepath.Join(directory, "source.json"): manifest,
+		helper:                                  `export const title="First"`,
+		module:                                  `import {title} from "./helper.js"; export function loadItems(){return {items:[{title,url:"https://example.test/post"}]}}`,
+	} {
+		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := cat.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	service := &Server{Config: cat.config, engine: cat.engine, catalog: cat, workspace: &Workspace{}, browsers: &browsers{}, httpClient: &http.Client{Transport: http.DefaultTransport}}
+	if _, err := service.developerRun(t.Context(), Object{"feedId": "example:latest"}); err != nil {
+		t.Fatal(err)
+	}
+	resolvedHelper, _ := filepath.EvalSymlinks(helper)
+	if cat.Source("example").Dependencies[resolvedHelper] == "" {
+		t.Fatal("Initial helper dependency was not recorded")
+	}
+	if err := os.WriteFile(module, []byte(`export function loadItems(){return {items:[{title:"Second",url:"https://example.test/post"}]}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(helper); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.developerRun(t.Context(), Object{"feedId": "example:latest"}); err != nil {
+		t.Fatal(err)
+	}
+	current := cat.Source("example")
+	if _, ok := current.Dependencies[resolvedHelper]; ok {
+		t.Fatal("Successful execution retained a removed import")
+	}
+	again, err := cat.Resolve(t.Context(), "example")
+	if err != nil || again != current {
+		t.Fatal("Unchanged Source was resolved again", err)
+	}
+}
+
+func TestSourceDependencyGraphsPreserveOtherFeedsAndBranches(t *testing.T) {
+	cat := &catalog{sources: map[string]*Source{"example": {ID: "example", Revision: "revision", baseDependencies: map[string]string{"manifest": "base"}, Dependencies: map[string]string{"manifest": "base"}}}}
+	cat.RecordDependencies("example", "revision", "first", "input", map[string]string{"old": "first"})
+	cat.RecordDependencies("example", "revision", "second", "input", map[string]string{"other": "second"})
+	cat.RecordDependencies("example", "revision", "first", "input", map[string]string{"new": "replacement"})
+	dependencies := cat.Source("example").Dependencies
+	if dependencies["manifest"] != "base" || dependencies["other"] != "second" || dependencies["new"] != "replacement" {
+		t.Fatal("Replacement lost another Feed's dependencies", dependencies)
+	}
+	if dependencies["old"] != "first" {
+		t.Fatal("Another dynamic branch in the same code generation was lost")
+	}
+}
+
+func TestSourceDependencyRecordingDuringRefresh(t *testing.T) {
+	cat := testCatalog(t)
+	path := filepath.Join(cat.config.Sources, "example.json")
+	definition := `{"title":"Example","color":"blue","feeds":[{"id":"first","loader":{"type":"rss","url":"https://example.test/rss"}},{"id":"second","loader":{"type":"rss","url":"https://example.test/rss"}}]}`
+	if err := os.WriteFile(path, []byte(definition), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := cat.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	source, err := cat.Resolve(t.Context(), "example")
+	if err != nil || source == nil {
+		t.Fatal(err)
+	}
+	var workers sync.WaitGroup
+	for _, key := range []string{"first", "second"} {
+		dependency := filepath.Join(cat.config.Sources, key+".js")
+		if err := os.WriteFile(dependency, []byte(key), 0600); err != nil {
+			t.Fatal(err)
+		}
+		workers.Go(func() {
+			for range 20 {
+				cat.RecordDependencies("example", source.Revision, key, "input", map[string]string{dependency: fileHash(dependency)})
+			}
+		})
+	}
+	for range 20 {
+		if err := cat.Refresh(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	workers.Wait()
+	current := cat.Source("example")
+	for _, key := range []string{"first", "second"} {
+		dependency := filepath.Join(cat.config.Sources, key+".js")
+		if current.Dependencies[dependency] != fileHash(dependency) {
+			t.Fatalf("Refresh lost Feed %s's recorded dependency", key)
+		}
+	}
+}
+
+func TestSourceTracksConditionalImportsAcrossInputs(t *testing.T) {
+	cat := testCatalog(t)
+	directory := filepath.Join(cat.config.Sources, "example")
+	if err := os.MkdirAll(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for path, body := range map[string]string{
+		"source.json": `{"title":"Example","color":"blue","baseUrl":"https://example.test/","feeds":[{"id":"latest","params":{"mode":{"type":"text","title":"Mode","default":"a"}},"loader":{"type":"custom","load":"./loaders.js#loadItems"}}]}`,
+		"loaders.js":  `export async function loadItems(params){const {title}=await import(params.mode==="a"?"./a.js":"./b.js"); return {items:[{title,url:"https://example.test/post"}]}}`,
+		"a.js":        `export const title="A"`,
+		"b.js":        `export const title="B"`,
+	} {
+		if err := os.WriteFile(filepath.Join(directory, path), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := cat.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	service := builtinRSSTestServer(t)
+	service.Config, service.catalog, service.engine, service.browsers = cat.config, cat, cat.engine, &browsers{}
+	service.httpClient = &http.Client{Transport: http.DefaultTransport}
+	for _, mode := range []string{"a", "b"} {
+		if _, err := service.loadFeed(t.Context(), "example:latest", Object{"mode": mode}, "", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := cat.Source("example")
+	for _, name := range []string{"a.js", "b.js"} {
+		path, _ := filepath.EvalSymlinks(filepath.Join(directory, name))
+		if before.Dependencies[path] == "" {
+			t.Fatalf("Conditional input lost %s", name)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(directory, "a.js"), []byte(`export const title="Updated A"`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	load, err := service.loadFeed(t.Context(), "example:latest", Object{"mode": "a"}, "", nil)
+	if err != nil || !strings.Contains(string(raw(load)), "Updated A") || cat.Source("example").Revision == before.Revision {
+		t.Fatalf("Conditional dependency change reused stale content: %v %s", err, raw(load))
+	}
+}
+
+func TestSourceRecoversRestoredCallbackAfterFailedRefresh(t *testing.T) {
+	cat := testCatalog(t)
+	directory := filepath.Join(cat.config.Sources, "example")
+	if err := os.MkdirAll(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	manifest := `{"title":"Example","color":"blue","feeds":[{"id":"latest","loader":{"type":"custom","load":"./loaders.js#loadItems"}}]}`
+	module := filepath.Join(directory, "loaders.js")
+	if err := os.WriteFile(filepath.Join(directory, "source.json"), []byte(manifest), 0600); err != nil {
+		t.Fatal(err)
+	}
+	code := []byte(`export function loadItems(){return {items:[]}}`)
+	if err := os.WriteFile(module, code, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := cat.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if source, err := cat.Resolve(t.Context(), "example"); err != nil || source == nil {
+		t.Fatal("Initial Source is unavailable", err)
+	}
+	if err := os.Remove(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := cat.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if source, err := cat.Resolve(t.Context(), "example"); err != nil || source != nil {
+		t.Fatal("Missing callback was not rejected", err)
+	}
+	if err := os.WriteFile(module, code, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := cat.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if source, err := cat.Resolve(t.Context(), "example"); err != nil || source == nil || source.Feeds["example:latest"] == nil {
+		t.Fatal("Restored callback did not recover", err)
+	}
+	cold := filepath.Join(cat.config.Sources, "cold")
+	if err := os.MkdirAll(cold, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cold, "source.json"), []byte(manifest), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := cat.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if source, err := cat.Resolve(t.Context(), "cold"); err != nil || source != nil {
+		t.Fatal("Initial missing callback was not rejected", err)
+	}
+	if err := os.WriteFile(filepath.Join(cold, "loaders.js"), code, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := cat.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if source, err := cat.Resolve(t.Context(), "cold"); err != nil || source == nil || source.Feeds["cold:latest"] == nil {
+		t.Fatal("First callback creation did not recover without a manifest edit", err)
 	}
 }

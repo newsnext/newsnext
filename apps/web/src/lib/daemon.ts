@@ -1,3 +1,4 @@
+import type { RPCMethod } from "@newsnext/internal-contracts/rpc"
 import { isDesktop } from "./desktop/index"
 
 interface DaemonEvent {
@@ -52,7 +53,7 @@ export async function daemonFetch(path: string, init: RequestInit = {}): Promise
   headers.set("X-NewsNext-Client", "web")
   return fetch(backend ? new URL(path, backend).href : path, { ...init, headers, credentials: "omit" })
 }
-export async function daemonCall<T = unknown>(method: string, params: unknown = {}, signal?: AbortSignal): Promise<T> {
+export async function daemonCall<T = unknown>(method: RPCMethod, params: unknown = {}, signal?: AbortSignal): Promise<T> {
   return daemonRequest<T>("/api/rpc", { method, params }, signal)
 }
 export async function daemonWidget(input: Record<string, unknown>, signal?: AbortSignal): Promise<unknown[]> {

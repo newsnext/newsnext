@@ -13,8 +13,9 @@ import (
 
 type loadController struct{ cancel context.CancelFunc }
 type sharedLoad struct {
-	Load        Load `json:"load"`
-	BrowserUsed bool `json:"browserUsed,omitempty"`
+	Load         Load              `json:"load"`
+	BrowserUsed  bool              `json:"browserUsed,omitempty"`
+	Dependencies map[string]string `json:"dependencies,omitempty"`
 }
 
 func (s *Server) loadFeed(ctx context.Context, feedID string, requested Object, requestID string, lease *BrowserLease) (Load, error) {
@@ -54,7 +55,7 @@ func (s *Server) loadResolvedFeed(ctx context.Context, execution *feedExecution,
 	}
 	if entry, ok := cache[cacheKey]; ok {
 		var cached sharedLoad
-		if json.Unmarshal(entry.Value, &cached) == nil && now()-cached.Load.FetchedAt < 70000 && (!cached.BrowserUsed || lease != nil) {
+		if json.Unmarshal(entry.Value, &cached) == nil && now()-cached.Load.FetchedAt < 70000 && (!cached.BrowserUsed || lease != nil) && (execution.source == nil || len(cached.Dependencies) > 0 && unchanged(cached.Dependencies)) {
 			if lease != nil {
 				lease.Used.Store(cached.BrowserUsed)
 			}
@@ -98,8 +99,13 @@ func (s *Server) loadResolvedFeed(ctx context.Context, execution *feedExecution,
 			}
 		}
 		shared := sharedLoad{Load: load, BrowserUsed: used}
+		if execution.source != nil {
+			if current := s.catalog.Source(execution.source.ID); current != nil && current.Revision == execution.revision {
+				shared.Dependencies = current.Dependencies
+			}
+		}
 		if !s.Config.Readonly {
-			if err := s.database.PutCache(ctx, "app-feed", map[string]json.RawMessage{cacheKey: raw(shared)}, 30*86400000); err != nil {
+			if err := s.database.PutCache(ctx, "app-feed", map[string]json.RawMessage{cacheKey: raw(shared)}, 70000); err != nil {
 				return sharedLoad{}, err
 			}
 		}
@@ -234,8 +240,14 @@ func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key stri
 	if !unchanged(output.Dependencies) {
 		return Load{}, fail("ABORTED", "Source dependencies changed while loading")
 	}
-	if s.catalog.RecordDependencies(source.ID, source.Revision, output.Dependencies) {
+	changed, evicted := s.catalog.RecordDependencies(source.ID, source.Revision, key, fingerprint("feed-input", params), output.Dependencies)
+	if changed {
 		s.noteDependencies()
+	}
+	if evicted {
+		s.loadMu.Lock()
+		s.generation++
+		s.loadMu.Unlock()
 	}
 	for path, hash := range source.Dependencies {
 		if fileHash(path) != hash {
@@ -294,7 +306,7 @@ func (t sourceTransport) RoundTrip(request *http.Request) (*http.Response, error
 func (s *Server) readCard(ctx context.Context, cardID string) (Object, error) {
 	s.cardMu.Lock()
 	defer s.cardMu.Unlock()
-	card, ok := s.workspace.Read().Data.LiveCards[cardID]
+	card, ok := s.workspace.readCard(cardID)
 	if !ok {
 		return nil, fail("LIVE_CARD_FAILED", "LiveCard is unavailable")
 	}
@@ -333,7 +345,7 @@ func (s *Server) loadCard(ctx context.Context, cardID string) (Object, error) {
 
 // Collection consumes the execution result directly; HTTP/SSE use its presentation.
 func (s *Server) refreshCard(ctx context.Context, cardID string) (Load, Object, error) {
-	card, ok := s.workspace.Read().Data.LiveCards[cardID]
+	card, ok := s.workspace.readCard(cardID)
 	if !ok {
 		return Load{}, nil, fail("LIVE_CARD_FAILED", "LiveCard is unavailable")
 	}
@@ -375,7 +387,7 @@ func (s *Server) refreshCard(ctx context.Context, cardID string) (Load, Object, 
 func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, execution *feedExecution, lease *BrowserLease, load Load) (Load, Object, error) {
 	s.cardMu.Lock()
 	defer s.cardMu.Unlock()
-	current, ok := s.workspace.Read().Data.LiveCards[cardID]
+	current, ok := s.workspace.readCard(cardID)
 	if !ok || current.HistoryScopeID != card.HistoryScopeID || current.FeedID != card.FeedID || current.CreatedAt != card.CreatedAt || cardInputKey(current) != cardInputKey(card) || !execution.current(s.catalog) {
 		return Load{}, nil, fail("ABORTED", "The LiveCard or Feed changed while loading")
 	}

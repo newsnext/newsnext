@@ -22,7 +22,7 @@ func (c *catalog) Resolve(ctx context.Context, id string) (*Source, error) {
 		if source == nil {
 			return nil, nil
 		}
-		if source.Feeds != nil && unchanged(source.Dependencies) {
+		if source.Feeds != nil && dependenciesUnchanged(source.Dependencies) {
 			if len(source.Feeds) == 0 {
 				return nil, nil
 			}
@@ -117,9 +117,6 @@ func (c *catalog) ResolveAll(ctx context.Context) error {
 
 func (c *catalog) loadSource(ctx context.Context, previous *Source) (*Source, error) {
 	source := &Source{ID: previous.ID, Paths: previous.Paths, loading: previous.loading, Feeds: map[string]Object{}, Dependencies: map[string]string{}}
-	for path := range previous.Dependencies {
-		source.Dependencies[path] = fileHash(path)
-	}
 	for _, path := range source.Paths {
 		source.Dependencies[path] = fileHash(path)
 	}
@@ -160,6 +157,19 @@ func (c *catalog) loadSource(ctx context.Context, previous *Source) (*Source, er
 		}
 		break
 	}
-	source.Revision = fingerprint("source-module", source.Dependencies)
+	observed := map[string]string{}
+	for path := range previous.Dependencies {
+		observed[path] = fileHash(path)
+	}
+	if len(source.Feeds) == 0 {
+		// Failed edits must keep their previous watch paths so restoring a
+		// callback can recover without changing the manifest again.
+		for path, hash := range observed {
+			source.Dependencies[path] = hash
+		}
+	}
+	source.baseDependencies = clone(source.Dependencies)
+	source.feedDependencies = map[string]map[string]string{}
+	source.Revision = fingerprint("source-module", []any{source.Dependencies, previous.Revision, observed})
 	return source, nil
 }

@@ -12,7 +12,7 @@ func (s *Server) cardSummaries(ctx context.Context, ids []string) (any, error) {
 	s.cardMu.Lock()
 	defer s.cardMu.Unlock()
 	revision := s.nextCardRevision()
-	data := s.workspace.Read().Data
+	data := s.workspace.readData()
 	result := []any{}
 	appendSummary := func(id string, snapshot *Load) error {
 		card, ok := data.LiveCards[id]
@@ -234,7 +234,7 @@ func summarizeCard(ctx context.Context, id string, card Card, definition Object,
 }
 
 func (s *Server) ranking(ctx context.Context, input Object) (any, error) {
-	card, ok := s.workspace.Read().Data.LiveCards[text(input["cardId"])]
+	card, ok := s.workspace.readCard(text(input["cardId"]))
 	if !ok {
 		return nil, invalid("LiveCard is unavailable")
 	}

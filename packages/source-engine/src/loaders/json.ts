@@ -41,26 +41,47 @@ interface JsonFieldEntry {
   path: readonly string[]
 }
 
-export function compileJsonLoaderTemplates(
-  options: Pick<JsonLoaderOptions, "fields" | "metadata">,
+export function compileJsonLoader(
+  options: Pick<JsonLoaderOptions, "items" | "fields" | "metadata">,
   location: string,
   params?: FeedParamSchemaMap,
 ): void {
-  compileJsonTemplates(collectJsonFields(options.fields), `${location}.fields`, "jsonField", params)
-  compileJsonTemplates(collectJsonMetadata(options.metadata), `${location}.metadata`, "field", params)
+  if (options.items !== undefined) validateJsonExpressionAt(options.items, `${location}.items`)
+  for (const group of ["fields", "metadata"] as const) {
+    for (const [key, field] of Object.entries(options[group]?.info ?? {})) {
+      if (typeof field === "object" && "items" in field && "fields" in field)
+        validateJsonExpressionAt(field.items, `${location}.${group}.info.${key}.items`)
+    }
+  }
+  compileJsonFields(collectJsonFields(options.fields), `${location}.fields`, "jsonField", params)
+  compileJsonFields(collectJsonMetadata(options.metadata), `${location}.metadata`, "field", params)
 }
 
-function compileJsonTemplates(entries: readonly JsonFieldEntry[], location: string, slot: "field" | "jsonField", params?: FeedParamSchemaMap): void {
+function compileJsonFields(entries: readonly JsonFieldEntry[], location: string, slot: "field" | "jsonField", params?: FeedParamSchemaMap): void {
   for (const { field, htmlOutput, path } of entries) {
-    if (typeof field === "string") continue
-    validateFieldTransforms(field.transform, `${location}.${path.join(".")}.transform`)
+    const fieldLocation = `${location}.${path.join(".")}`
+    if (typeof field === "string") {
+      validateJsonExpressionAt(field, fieldLocation)
+      continue
+    }
+    if (field.select !== undefined) validateJsonExpressionAt(field.select, `${fieldLocation}.select`)
+    validateFieldTransforms(field.transform, `${fieldLocation}.transform`)
     if (!field.template) continue
     fieldTemplates.set(field, compileFeedTemplate(field.template, {
-      location: `${location}.${path.join(".")}.template`,
+      location: `${fieldLocation}.template`,
       output: htmlOutput ? "html" : "plain",
       slot: path[0] === "info" && path[2] === "fields" ? "jsonField" : slot,
       params,
     }))
+  }
+}
+
+function validateJsonExpressionAt(expression: string, location: string): void {
+  try {
+    validateJsonExpression(expression)
+  } catch (error) {
+    const detail = error instanceof Error ? `: ${error.message}` : ""
+    throw new Error(`Invalid JMESPath expression at ${location}${detail}`, { cause: error })
   }
 }
 

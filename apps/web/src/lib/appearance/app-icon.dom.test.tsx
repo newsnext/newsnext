@@ -1,7 +1,7 @@
 import type { ApplicationState } from "@newsnext/application/transport"
-import { createInitialApplicationData } from "@newsnext/application/application/index"
 import { createDefaultPersistedSettings } from "@newsnext/application/settings/persisted-settings"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { createApplicationDataFixture } from "@/test/application-data"
 import { ApplicationStateStore } from "../application-state"
 
 const native = vi.hoisted(() => ({ desktop: false, icon: vi.fn(), appearance: vi.fn() }))
@@ -57,7 +57,7 @@ it("uses the shared App icon in browsers while Board themes leave it unchanged",
 })
 
 it("keeps the newest shared icon and refreshes it after reconnecting", async () => {
-  const state: ApplicationState = { revision: 1, data: createInitialApplicationData(), settings: createDefaultPersistedSettings() }
+  const state: ApplicationState = { revision: 1, data: createApplicationDataFixture(), settings: createDefaultPersistedSettings() }
   const read = vi.fn().mockResolvedValue(state)
   const store = new ApplicationStateStore({ read })
   store.subscribe(() => syncAppIcon(store.snapshot.settings.appearance.appIconColor, store.snapshot.revision))

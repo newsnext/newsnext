@@ -2,7 +2,7 @@ import { cp, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { expect, it, vi } from "vitest"
-import { desktopInputRoots, isDesktopInput, watchDesktopInput } from "./watched-inputs"
+import { desktopArtifactTasks, desktopInputRoots, isDesktopInput, watchDesktopInput } from "./watched-inputs"
 
 it.each([
   "internal/server/contracts.gen.json",
@@ -28,6 +28,8 @@ it.each([
   "internal/server/.feeds.go.swp",
   "internal/server/feeds.go.tmp",
   "debug.log",
+  "README.md",
+  "docs/design.md",
 ])("ignores generated and test changes: %s", (path) => {
   expect(isDesktopInput("../daemon", path)).toBe(false)
 })
@@ -80,6 +82,20 @@ it.each([
 ])("watches copied runtime resources in %s", (root, path) => {
   expect(desktopInputRoots).toContain(root)
   expect(isDesktopInput(root, path)).toBe(true)
+})
+
+it.each([
+  ["src/native", ["macos/webview.mm"], ["@newsnext/desktop#build:native"]],
+  ["src/reader", ["index.ts"], ["@newsnext/desktop#build:reader"]],
+  ["../daemon", ["internal/server/feeds.go"], ["@newsnext/daemon#build"]],
+  ["../cli", ["src/main.go"], ["@newsnext/cli#build"]],
+  ["../web/public/widgets", ["newsnext.js"], []],
+  ["../../skills/newsnext-sdk", ["references/sdk.md"], ["@newsnext/cli#build"]],
+  ["../../packages/internal-contracts/src", ["environment.ts"], ["@newsnext/daemon#build", "@newsnext/cli#build"]],
+  ["scripts", ["build/reader-bundle.ts"], ["@newsnext/desktop#build:reader"]],
+  ["../../turbo.json", [""], ["@newsnext/desktop#artifacts"]],
+])("rebuilds only the producers owning %s", (root, paths, tasks) => {
+  expect(desktopArtifactTasks(root, paths)).toEqual(tasks)
 })
 
 it("ignores asset-copy directory notifications and still rebuilds for file changes", async () => {

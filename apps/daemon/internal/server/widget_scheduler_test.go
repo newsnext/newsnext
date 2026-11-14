@@ -181,6 +181,36 @@ func TestWidgetBackgroundScheduleAndChangeCoalescing(t *testing.T) {
 	}
 }
 
+func TestWidgetTargetsFollowWorkspaceAndDefinitionRevisions(t *testing.T) {
+	app, directory := widgetTestServer(t, dataWidget(Object{"data_changed": Object{}}))
+	if targets := app.widgets.targets(); len(targets) != 1 || len(targets[0].cards) != 0 {
+		t.Fatal("Unexpected initial background target", targets)
+	}
+	app.workspace.mu.Lock()
+	data := &app.workspace.state.Data
+	data.LiveCards["card"] = Card{FeedID: "example:feed", HistoryScopeID: "scope"}
+	boardID := data.BoardOrder[0]
+	board := data.Boards[boardID]
+	board.Now.LiveCards = []string{"card"}
+	board.Next.LiveWidgets = []string{"instance"}
+	data.Boards[boardID] = board
+	data.LiveWidgets["instance"] = Widget{WidgetID: "example"}
+	app.workspace.state.Revision++
+	app.workspace.mu.Unlock()
+	if targets := app.widgets.targets(); len(targets) != 1 || len(targets[0].cards) != 1 || targets[0].cards[0] != "card" {
+		t.Fatal("Workspace change did not update the Widget scope", targets)
+	}
+	if err := writePrivate(filepath.Join(directory, "widget.json"), dataWidget(Object{"manual": Object{}})); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.widgets.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if targets := app.widgets.targets(); len(targets) != 0 {
+		t.Fatal("Definition change retained a background job", targets)
+	}
+}
+
 func TestWidgetDataChangesIgnoreIdenticalObservations(t *testing.T) {
 	app := sdkCacheServer(t)
 	load := Load{Params: Object{}, FetchedAt: 1000, Result: FeedResult{Feed: Object{"id": "example:feed", "version": 1, "metadata": Object{"type": "ranking"}}, Items: []json.RawMessage{raw(Object{"url": "https://example.test/1", "title": "First", "stats": Object{"score": 1}})}}}

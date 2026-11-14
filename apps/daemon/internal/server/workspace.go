@@ -92,6 +92,26 @@ func writePrivateBytes(path string, b []byte) error {
 	return os.Rename(temporary, path)
 }
 func (w *Workspace) Read() State { w.mu.RLock(); defer w.mu.RUnlock(); return clone(w.state.State) }
+func (w *Workspace) revision() uint64 {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	return w.state.Revision
+}
+func (w *Workspace) readCard(id string) (Card, bool) {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	card, ok := w.state.Data.LiveCards[id]
+	return clone(card), ok
+}
+func (w *Workspace) readData() ApplicationData {
+	data, _ := w.readDataRevision()
+	return data
+}
+func (w *Workspace) readDataRevision() (ApplicationData, uint64) {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	return clone(w.state.Data), w.state.Revision
+}
 func (w *Workspace) readSettings() settingsState {
 	w.mu.RLock()
 	defer w.mu.RUnlock()

@@ -116,6 +116,19 @@ describe("source information contract", () => {
       },
     }] })).toThrow(/Invalid JMESPath expression.*info.field/)
   })
+  it.each([
+    [{ fields: { title: ["["], url: "url" } }, "fields.title.0"],
+    [{ fields: { title: ["title", { name: "[" }], url: "url" } }, "fields.title.1.name"],
+    [{ metadata: { title: ["["] } }, "metadata.title.0"],
+    [{ fields: { title: "title", url: "url", info: { artists: { items: "[", fields: { name: "name" } } } } }, "fields.info.artists.items"],
+    [{ metadata: { info: { artists: { items: "[", fields: { name: "name" } } } } }, "metadata.info.artists.items"],
+    [{ fields: { title: "title", url: "url", info: { artists: { items: "artists", fields: { name: { select: "[" } } } } } }, "fields.info.artists.fields.name.select"],
+  ])("rejects invalid JSON extraction before loading (%#)", (configuration, location) => {
+    expect(() => resolveSource("example", { title: "Example", color: "blue", feeds: [{
+      id: "feed",
+      loader: { type: "json", url: "https://example.com/feed", fields: { title: "title", url: "url" }, ...configuration },
+    }] })).toThrow(`Invalid JMESPath expression at example:feed.loader.${location}`)
+  })
   it.each(["json", "html"] as const)("extracts grouped information through the %s pipeline", async (type) => {
     const body = type === "json" ? JSON.stringify({ owner: { id: "owner", name: "Owner", avatar: "/owner" }, items: [{ title: "Post", url: "/post", author: { id: "alice", name: "Alice", avatar: "/alice" }, price: 0, flag: false }] }) : "<header><h1>Owner</h1><img src=\"/owner\"></header><article><h2>Post</h2><a href=\"/post\"></a><span class=\"author\">Alice</span><img src=\"/alice\"><span class=\"price\">0</span><span class=\"flag\">false</span></article>"
     const fetch = createFetch().extend({ fetch: async () => new Response(body) })

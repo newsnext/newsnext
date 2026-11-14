@@ -6,6 +6,7 @@ import { FEED_LIMITS } from "../limits"
 import { validateFieldTransforms } from "../loaders/field-transforms"
 import { validateFeedParamValue } from "../params/index"
 import { compileFeedTemplate, isTemplate } from "../templates/index"
+import { compileRadarPath } from "./path"
 
 export function validateRadarRules(
   rules: FeedRadarRule[] | undefined,
@@ -115,6 +116,12 @@ function validateRadarPathPatternList(
   patterns.forEach((pattern, index) => {
     if (typeof pattern !== "string" || !pattern) {
       throw new TypeError(`${location}.${index} must be a Radar path`)
+    }
+    try {
+      compileRadarPath(pattern)
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      throw new TypeError(`${location}.${index} has an invalid Radar path: ${detail}`, { cause: error })
     }
   })
 }

@@ -13712,6 +13712,1097 @@
         }
       },
       "additionalProperties": false
+    },
+    "rpc.app.info": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "rpc.app.state": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "rpc.app.markItemRead": {
+      "type": "object",
+      "required": [
+        "url"
+      ],
+      "properties": {
+        "url": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.app.readItems": {
+      "type": "object",
+      "required": [
+        "urls"
+      ],
+      "properties": {
+        "urls": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.app.feedCatalog": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "rpc.app.exportData": {
+      "type": "object",
+      "required": [
+        "slices"
+      ],
+      "properties": {
+        "slices": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "settings"
+              },
+              {
+                "type": "string",
+                "const": "boards"
+              }
+            ]
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.app.importData": {
+      "type": "object",
+      "required": [
+        "slices",
+        "file"
+      ],
+      "properties": {
+        "slices": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "settings"
+              },
+              {
+                "type": "string",
+                "const": "boards"
+              }
+            ]
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "file": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {}
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.app.resetData": {
+      "type": "object",
+      "required": [
+        "boardName"
+      ],
+      "properties": {
+        "boardName": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.app.connection": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "rpc.app.webAccess": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "rpc.app.invalidateFeedRequests": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "rpc.app.action": {
+      "type": "object",
+      "required": [
+        "name",
+        "input"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "input": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {}
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.app.patchSettings": {
+      "type": "object",
+      "required": [
+        "patch"
+      ],
+      "properties": {
+        "patch": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {}
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.app.selectBrowser": {
+      "type": "object",
+      "required": [
+        "browserId"
+      ],
+      "properties": {
+        "browserId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.app.identifyBrowser": {
+      "type": "object",
+      "required": [
+        "origin",
+        "challenge"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string"
+        },
+        "challenge": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.app.checkWebPort": {
+      "type": "object",
+      "required": [
+        "port"
+      ],
+      "properties": {
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.app.updateWebAccess": {
+      "type": "object",
+      "required": [
+        "lanAccess"
+      ],
+      "properties": {
+        "lanAccess": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.app.ranking": {
+      "type": "object",
+      "required": [
+        "cardId",
+        "url",
+        "feedVersion",
+        "params"
+      ],
+      "properties": {
+        "cardId": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "feedVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "params": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {}
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.status": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "rpc.stop": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "rpc.catalog.reload": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "rpc.actions.list": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "prefix": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.actions.execute": {
+      "type": "object",
+      "required": [
+        "name",
+        "input"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "input": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {}
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.actions.runDirectory": {
+      "type": "object",
+      "required": [
+        "directory",
+        "input"
+      ],
+      "properties": {
+        "directory": {
+          "type": "string"
+        },
+        "input": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {}
+          }
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600000
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.plugins.list": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "rpc.plugins.actions": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "rpc.plugins.execute": {
+      "type": "object",
+      "required": [
+        "name",
+        "input"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "input": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {}
+          }
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600000
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.localActions.list": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "rpc.localActions.execute": {
+      "type": "object",
+      "required": [
+        "name",
+        "input"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "input": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {}
+          }
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600000
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.javascript.eval": {
+      "type": "object",
+      "required": [
+        "script"
+      ],
+      "properties": {
+        "script": {
+          "type": "string"
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600000
+        },
+        "pretty": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.widgets.list": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "rpc.widgets.data": {
+      "type": "object",
+      "required": [
+        "widgetId"
+      ],
+      "properties": {
+        "widgetId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cardIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "params": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {}
+          }
+        },
+        "trigger": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "visible"
+            },
+            {
+              "type": "string",
+              "const": "manual"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.widgets.readSnapshot": {
+      "type": "object",
+      "required": [
+        "widgetId"
+      ],
+      "properties": {
+        "widgetId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cardIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "params": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {}
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.widgets.validate": {
+      "type": "object",
+      "properties": {
+        "widgetId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.widgets.create": {
+      "type": "object",
+      "required": [
+        "widgetId"
+      ],
+      "properties": {
+        "widgetId": {
+          "type": "string"
+        },
+        "preset": {
+          "type": "string"
+        },
+        "force": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.history.search": {
+      "type": "object",
+      "properties": {
+        "boardIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cardIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "keyword": {
+          "type": "string"
+        },
+        "searchIn": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "title"
+            },
+            {
+              "type": "string",
+              "const": "fullText"
+            }
+          ]
+        },
+        "direction": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "asc"
+            },
+            {
+              "type": "string",
+              "const": "desc"
+            }
+          ]
+        },
+        "deduplicateBy": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 250
+        },
+        "cursor": {
+          "type": "string"
+        },
+        "from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.history.query": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "datasets"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 250
+            },
+            "cursor": {
+              "type": "string"
+            },
+            "historyScopeId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sourceId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "feedId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "feedVersion": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "datasetId"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "observations"
+            },
+            "datasetId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "cursor": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 250
+            },
+            "from": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "to": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "datasetId",
+            "observedAt"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "get"
+            },
+            "datasetId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "observedAt": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "datasetId",
+            "before",
+            "after"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "compare"
+            },
+            "datasetId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "before": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "after": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "rpc.cache.getMany": {
+      "type": "object",
+      "required": [
+        "namespace",
+        "keys"
+      ],
+      "properties": {
+        "namespace": {
+          "type": "string"
+        },
+        "keys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 100
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.cache.putMany": {
+      "type": "object",
+      "required": [
+        "namespace",
+        "entries"
+      ],
+      "properties": {
+        "namespace": {
+          "type": "string"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "key",
+              "value"
+            ],
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "value": {}
+            },
+            "additionalProperties": false
+          },
+          "maxItems": 100
+        },
+        "ttlMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 315360000000
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.collection.status": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "event.state": {
+      "type": "object",
+      "required": [
+        "revision",
+        "settings",
+        "data"
+      ],
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "settings": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {}
+          }
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "boardOrder",
+            "boards",
+            "liveCards",
+            "liveWidgets",
+            "version"
+          ],
+          "properties": {
+            "boardOrder": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "uniqueItems": true
+            },
+            "boards": {
+              "type": "object",
+              "patternProperties": {
+                "^.*$": {}
+              }
+            },
+            "liveCards": {
+              "type": "object",
+              "patternProperties": {
+                "^.*$": {}
+              }
+            },
+            "liveWidgets": {
+              "type": "object",
+              "patternProperties": {
+                "^.*$": {}
+              }
+            },
+            "version": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "event.settings.changed": {
+      "type": "object",
+      "required": [
+        "revision",
+        "settings"
+      ],
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "settings": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {}
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "event.liveCard.changed": {
+      "type": "object",
+      "required": [
+        "cardId",
+        "state"
+      ],
+      "properties": {
+        "cardId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "type": "object",
+          "required": [
+            "cardId",
+            "inputKey",
+            "revision",
+            "definitionStatus",
+            "feed",
+            "content"
+          ],
+          "properties": {
+            "cardId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "inputKey": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            },
+            "definitionStatus": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "available",
+                "missing"
+              ]
+            },
+            "feed": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "version",
+                    "source"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "version": {
+                      "type": "number"
+                    },
+                    "source": {
+                      "type": "object",
+                      "patternProperties": {
+                        "^.*$": {}
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "metadata": {
+              "type": "object",
+              "patternProperties": {
+                "^.*$": {}
+              }
+            },
+            "content": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "required": [
+                    "params",
+                    "feedVersion",
+                    "items",
+                    "fetchedAt"
+                  ],
+                  "properties": {
+                    "params": {
+                      "type": "object",
+                      "patternProperties": {
+                        "^.*$": {}
+                      }
+                    },
+                    "feedVersion": {
+                      "type": "number"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "patternProperties": {
+                          "^.*$": {}
+                        }
+                      }
+                    },
+                    "fetchedAt": {
+                      "type": "number"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "event.itemsRead": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "event.collection.changed": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "event.daemon.webServerChanged": {
+      "type": "object",
+      "required": [
+        "port"
+      ],
+      "properties": {
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        }
+      },
+      "additionalProperties": false
+    },
+    "event.logsChanged": {
+      "type": "object",
+      "required": [
+        "entries"
+      ],
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "timestamp",
+              "level",
+              "target",
+              "message"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "timestamp": {
+                "type": "string"
+              },
+              "level": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "error"
+                  },
+                  {
+                    "type": "string",
+                    "const": "warn"
+                  },
+                  {
+                    "type": "string",
+                    "const": "info"
+                  }
+                ]
+              },
+              "target": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": true
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "event.browser.selectionChanged": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "event.browser.changed": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "event.daemon.statusChanged": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "event.source.catalogChanged": {
+      "type": "object",
+      "required": [
+        "feedIds"
+      ],
+      "properties": {
+        "feedIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "event.widget.changed": {
+      "type": "object",
+      "required": [
+        "widgetId"
+      ],
+      "properties": {
+        "widgetId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
     }
   }
 }

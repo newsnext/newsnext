@@ -21,6 +21,11 @@ func (s *Server) readFeed(id string) (Object, bool) {
 	return s.catalog.ReadFeed(id)
 }
 
+func (s *Server) hasFeed(id string) bool {
+	feed, pending := s.readFeed(id)
+	return feed != nil || pending
+}
+
 func (s *Server) feedDefinitions() map[string]Object {
 	feeds := s.catalog.Feeds()
 	if feeds == nil {

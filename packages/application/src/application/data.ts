@@ -1,48 +1,14 @@
 import type { ApplicationData, Board, LiveCard, LiveWidget, StoredBoard, StoredLiveCard, StoredLiveWidget } from "@newsnext/sdk/models"
 import { APPLICATION_DATA_VERSION } from "@newsnext/sdk/models"
-import { DEFAULT_BOARD_COLOR, DEFAULT_BOARD_LAYER, INITIAL_BOARD_NAME } from "../board/board"
-import { createId } from "../id"
 
 export type { ApplicationData } from "@newsnext/sdk/models"
 
 // Durable entities are keyed by ID. Arrays are assembled only at query/transport boundaries.
-export interface InitialApplicationDataOptions {
-  boardId?: string
-  boardName?: string
-  createdAt?: number
-}
-
 export function createEmptyApplicationData(): ApplicationData {
   return {
     version: APPLICATION_DATA_VERSION,
     boardOrder: [],
     boards: {},
-    liveCards: {},
-    liveWidgets: {},
-  }
-}
-
-export function createInitialApplicationData(
-  options: InitialApplicationDataOptions = {},
-): ApplicationData {
-  const {
-    boardId = createId(),
-    boardName = INITIAL_BOARD_NAME,
-    createdAt = Date.now(),
-  } = options
-  return {
-    version: APPLICATION_DATA_VERSION,
-    boardOrder: [boardId],
-    boards: {
-      [boardId]: {
-        color: DEFAULT_BOARD_COLOR,
-        createdAt,
-        layer: DEFAULT_BOARD_LAYER,
-        name: boardName,
-        nowLayer: { liveCards: [] },
-        nextLayer: { liveWidgets: [] },
-      },
-    },
     liveCards: {},
     liveWidgets: {},
   }

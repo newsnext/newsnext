@@ -110,10 +110,18 @@ func (s *widgetScheduler) dataChanged(cardID string) {
 	s.mu.Unlock()
 }
 func (i *widgets) targets() []widgetTarget {
+	i.targetMu.Lock()
+	defer i.targetMu.Unlock()
+	stateRevision := i.app.workspace.revision()
 	i.mu.RLock()
+	filesRevision := i.revision
+	if i.targetsReady && i.targetsState == stateRevision && i.targetsFiles == filesRevision {
+		i.mu.RUnlock()
+		return i.targetsCache
+	}
 	definitions := clone(i.definitions)
 	i.mu.RUnlock()
-	data := i.app.workspace.Read().Data
+	data, stateRevision := i.app.workspace.readDataRevision()
 	targets := map[string]widgetTarget{}
 	add := func(id string, manifest Object, cards []string, overrides Object) {
 		on := object(manifest["on"])
@@ -167,6 +175,8 @@ func (i *widgets) targets() []widgetTarget {
 		result = append(result, target)
 	}
 	slices.SortFunc(result, func(a, b widgetTarget) int { return strings.Compare(a.key, b.key) })
+	i.targetsCache, i.targetsReady = result, true
+	i.targetsState, i.targetsFiles = stateRevision, filesRevision
 	return result
 }
 func (s *widgetScheduler) tick(at time.Time) {

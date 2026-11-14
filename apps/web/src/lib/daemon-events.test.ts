@@ -1,0 +1,58 @@
+import type { ApplicationState } from "@newsnext/application/transport"
+import type { LiveCardReadResult } from "@newsnext/sdk/models"
+import type { DaemonEventName } from "./daemon-events"
+import { expect, expectTypeOf, it, vi } from "vitest"
+import { daemonEvents } from "./daemon"
+import { subscribeDaemonEvent } from "./daemon-events"
+
+vi.mock("./daemon", () => ({ daemonEvents: new EventTarget() }))
+
+it("delivers only the subscribed payload and removes that subscriber independently", () => {
+  const first = vi.fn()
+  const second = vi.fn()
+  const removeFirst = subscribeDaemonEvent("itemsRead", (urls) => {
+    expectTypeOf(urls).toEqualTypeOf<string[]>()
+    first(urls)
+  })
+  const removeSecond = subscribeDaemonEvent("itemsRead", second)
+  try {
+    daemonEvents.dispatchEvent(new CustomEvent("itemsRead", { detail: ["https://example.com/first"] }))
+    daemonEvents.dispatchEvent(new CustomEvent("widget.changed", { detail: { widgetId: "widget" } }))
+    expect(first).toHaveBeenCalledExactlyOnceWith(["https://example.com/first"])
+    expect(second).toHaveBeenCalledOnce()
+    removeFirst()
+    daemonEvents.dispatchEvent(new CustomEvent("itemsRead", { detail: ["https://example.com/second"] }))
+    expect(first).toHaveBeenCalledOnce()
+    expect(second).toHaveBeenLastCalledWith(["https://example.com/second"])
+  } finally {
+    removeFirst()
+    removeSecond()
+  }
+})
+
+it("keeps connection signals local and infers domain payloads from wire contracts", () => {
+  const reconnected = vi.fn()
+  const removeReconnected = subscribeDaemonEvent("reconnected", (payload) => {
+    expectTypeOf(payload).toBeUndefined()
+    reconnected()
+  })
+  const removeState = subscribeDaemonEvent("state", (payload) => {
+    expectTypeOf(payload.settings).toEqualTypeOf<ApplicationState["settings"]>()
+    expectTypeOf(payload.data).toEqualTypeOf<ApplicationState["data"]>()
+  })
+  const removeCard = subscribeDaemonEvent("liveCard.changed", (payload) => {
+    expectTypeOf(payload.state).toEqualTypeOf<LiveCardReadResult>()
+  })
+  expectTypeOf<Extract<DaemonEventName, "unknown.event">>().toBeNever()
+  try {
+    daemonEvents.dispatchEvent(new Event("reconnected"))
+    expect(reconnected).toHaveBeenCalledOnce()
+    removeReconnected()
+    daemonEvents.dispatchEvent(new Event("reconnected"))
+    expect(reconnected).toHaveBeenCalledOnce()
+  } finally {
+    removeReconnected()
+    removeState()
+    removeCard()
+  }
+})

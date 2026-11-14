@@ -1,11 +1,11 @@
 import type { ApplicationState } from "@newsnext/application/transport"
-import { createInitialApplicationData } from "@newsnext/application/application/index"
 import { createDefaultPersistedSettings } from "@newsnext/application/settings/persisted-settings"
 import { flush, snapshot } from "solid-js"
 import { expect, it, vi } from "vitest"
 import { syncAppIcon } from "@/lib/appearance/app-icon"
 import { handleThemeModeSwitch } from "@/lib/appearance/theme"
 import { daemonCall, daemonEvents } from "@/lib/daemon"
+import { createApplicationDataFixture } from "@/test/application-data"
 import { applicationState, daemonState, initializeDaemonState } from "./daemon-state"
 
 vi.mock("@/lib/daemon", () => ({ daemonCall: vi.fn(), daemonEvents: new EventTarget(), connectDaemonEvents: vi.fn() }))
@@ -15,7 +15,7 @@ it("adopts native settings changes from revisioned events without a mounted owne
   const local = new Map<string, string>()
   vi.stubGlobal("localStorage", { getItem: (key: string) => local.get(key) ?? null, setItem: (key: string, value: string) => local.set(key, value) })
   try {
-    const state: ApplicationState = { revision: 0, data: createInitialApplicationData(), settings: createDefaultPersistedSettings() }
+    const state: ApplicationState = { revision: 0, data: createApplicationDataFixture(), settings: createDefaultPersistedSettings() }
     expect(applicationState().revision).toBe(-1)
     vi.mocked(daemonCall).mockResolvedValueOnce(state)
     await Promise.all([initializeDaemonState(), initializeDaemonState()])
@@ -40,7 +40,7 @@ it("adopts native settings changes from revisioned events without a mounted owne
     expect(handleThemeModeSwitch).toHaveBeenLastCalledWith("dark")
     expect(syncAppIcon).toHaveBeenLastCalledWith("purple", 1)
 
-    const missed = { revision: 3, data: createInitialApplicationData({ boardId: "other" }), settings: next.settings }
+    const missed = { revision: 3, data: createApplicationDataFixture({ boardId: "other" }), settings: next.settings }
     vi.mocked(daemonCall).mockResolvedValueOnce(missed)
     daemonEvents.dispatchEvent(new CustomEvent("settings.changed", { detail: { revision: 3, settings: missed.settings } }))
     expect(daemonState.snapshot.revision).toBe(1)

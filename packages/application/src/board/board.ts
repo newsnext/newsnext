@@ -1,7 +1,6 @@
 import type { Board, BoardLayer } from "@newsnext/sdk/models"
 import type { Color } from "@newsnext/shared/theme"
 
-export const INITIAL_BOARD_NAME = "My Board"
 export const DEFAULT_BOARD_COLOR: Color = "red"
 
 export type { BoardLayer } from "@newsnext/sdk/models"
@@ -14,28 +13,6 @@ export interface BoardCreateInput {
   color: Color
   layer: BoardLayer
   name: string
-}
-
-export function createBoard(
-  id: string,
-  name: string,
-  createdAt: number,
-  color: Color = DEFAULT_BOARD_COLOR,
-  layer: BoardLayer = DEFAULT_BOARD_LAYER,
-): Board {
-  return {
-    color,
-    createdAt,
-    layer,
-    id,
-    name,
-    nowLayer: { liveCards: [] },
-    nextLayer: { liveWidgets: [] },
-  }
-}
-
-export function normalizeBoardLayer(value: unknown): BoardLayer {
-  return value === "next" ? "next" : DEFAULT_BOARD_LAYER
 }
 
 export function getAdjacentBoardId(

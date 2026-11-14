@@ -5,6 +5,7 @@ import Foundation
 struct DaemonClient: Sendable {
     let origin: URL
     let token: String?
+    private let connection: DaemonSession
 
     init(backend: String, token: String? = nil) throws {
         guard let url = URL(string: backend), url.scheme == "http",
@@ -15,6 +16,7 @@ struct DaemonClient: Sendable {
         }
         origin = url
         self.token = token
+        connection = DaemonSession()
     }
 
     func action(_ name: String, input: [String: WidgetJSON] = [:]) async throws -> WidgetJSON {
@@ -41,12 +43,7 @@ struct DaemonClient: Sendable {
         request.setValue("web", forHTTPHeaderField: "X-NewsNext-Client")
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         request.timeoutInterval = 15
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.httpCookieStorage = nil
-        configuration.urlCache = nil
-        let session = URLSession(configuration: configuration)
-        defer { session.invalidateAndCancel() }
-        let (bytes, response) = try await session.bytes(for: request)
+        let (bytes, response) = try await connection.session.bytes(for: request)
         guard let response = response as? HTTPURLResponse, response.statusCode == 200,
               response.url?.host == origin.host,
               response.expectedContentLength <= 16 * 1024 * 1024 else {
@@ -60,4 +57,19 @@ struct DaemonClient: Sendable {
         try Task.checkCancellation()
         return data
     }
+}
+
+// Copies of the client share one ephemeral connection pool. Its lifetime is
+// bounded by the publisher/owned desktop session, including reconnect and Quit.
+private final class DaemonSession: Sendable {
+    let session: URLSession
+
+    init() {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieStorage = nil
+        configuration.urlCache = nil
+        session = URLSession(configuration: configuration)
+    }
+
+    deinit { session.invalidateAndCancel() }
 }

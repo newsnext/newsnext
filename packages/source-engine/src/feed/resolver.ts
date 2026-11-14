@@ -10,9 +10,8 @@ import {
   loadHtml,
 } from "../loaders/html"
 import {
-  compileJsonLoaderTemplates,
+  compileJsonLoader,
   loadJson,
-  validateJsonExpression,
 } from "../loaders/json"
 import { loadRss } from "../loaders/rss"
 import { validateSortByTimestamp } from "../loaders/shared"
@@ -47,55 +46,13 @@ function compileLoaderExtraction(loader: FeedConfig["loader"], location: string,
       loader.sortByTimestamp,
       `${location}.sortByTimestamp`,
     )
-    if (typeof loader.items === "string") {
-      validateJsonExpressionAt(loader.items, `${location}.items`)
-    }
-    validateJsonFieldExpressions(loader.fields, `${location}.fields`)
-    validateJsonFieldExpressions(loader.metadata, `${location}.metadata`)
-    compileJsonLoaderTemplates(loader, location, params)
+    compileJsonLoader(loader, location, params)
   } else if (loader.type === "html") {
     validateSortByTimestamp(
       loader.sortByTimestamp,
       `${location}.sortByTimestamp`,
     )
     compileHtmlLoaderTemplates(loader, location, params)
-  }
-}
-
-function validateJsonFieldExpressions(value: unknown, location: string): void {
-  if (Array.isArray(value)) {
-    value.forEach((part, index) => {
-      if (typeof part !== "string") validateJsonFieldExpressions(part, `${location}.${index}`)
-    })
-    return
-  }
-  if (typeof value === "string") {
-    validateJsonExpressionAt(value, location)
-    return
-  }
-  if (!value || typeof value !== "object") {
-    return
-  }
-
-  if ("select" in value || "template" in value || "transform" in value) {
-    const select = (value as { select?: unknown }).select
-    if (typeof select === "string") {
-      validateJsonExpressionAt(select, `${location}.select`)
-    }
-    return
-  }
-
-  for (const [key, child] of Object.entries(value)) {
-    validateJsonFieldExpressions(child, `${location}.${key}`)
-  }
-}
-
-function validateJsonExpressionAt(expression: string, location: string): void {
-  try {
-    validateJsonExpression(expression)
-  } catch (error) {
-    const detail = error instanceof Error ? `: ${error.message}` : ""
-    throw new Error(`Invalid JMESPath expression at ${location}${detail}`, { cause: error })
   }
 }
 

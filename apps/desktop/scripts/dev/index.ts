@@ -2,12 +2,13 @@ import { resolve } from "node:path"
 import process from "node:process"
 import { binaryPath } from "mygo-cli"
 import { createRebuildQueue } from "./rebuild-queue.ts"
-import { desktopInputRoots, watchDesktopInput } from "./watched-inputs.ts"
+import { desktopArtifactTasks, desktopInputRoots, watchDesktopInput } from "./watched-inputs.ts"
 
 const root = resolve(import.meta.dirname, "../..")
-async function tasks(task: string) {
-  const child = Bun.spawn([process.execPath, "task", task, "--filter=@newsnext/desktop"], { cwd: resolve(root, "../.."), env: process.env, stdout: "inherit", stderr: "inherit" })
-  if (await child.exited !== 0) throw new Error(`Desktop build task failed: ${task}`)
+async function tasks(names: string[]) {
+  if (!names.length) return
+  const child = Bun.spawn([process.execPath, "task", ...names], { cwd: resolve(root, "../.."), env: process.env, stdout: "inherit", stderr: "inherit" })
+  if (await child.exited !== 0) throw new Error(`Desktop build tasks failed: ${names.join(", ")}`)
 }
 
 const env = { ...process.env, NEWSNEXT_DESKTOP_MODE: "native", NEWSNEXT_DEV_WEB_URL: "http://127.0.0.1:3012" }
@@ -16,13 +17,26 @@ async function prepareResources(clean = false): Promise<void> {
   if (await child.exited !== 0) throw new Error("Desktop runtime preparation failed")
 }
 await prepareResources(true)
+const pendingTasks = new Set<string>()
 const rebuilds = createRebuildQueue(async () => {
-  await tasks("artifacts")
-  await prepareResources()
+  const selected = [...pendingTasks]
+  pendingTasks.clear()
+  try {
+    await tasks(selected.includes("@newsnext/desktop#artifacts") ? ["@newsnext/desktop#artifacts"] : selected)
+    await prepareResources()
+  } catch (error) {
+    for (const task of selected) pendingTasks.add(task)
+    throw error
+  }
 }, console.error)
 const watchers: ReturnType<typeof watchDesktopInput>[] = []
 try {
-  for (const path of desktopInputRoots) watchers.push(watchDesktopInput(root, path, rebuilds.schedule))
+  for (const path of desktopInputRoots) {
+    watchers.push(watchDesktopInput(root, path, (changes) => {
+      for (const task of desktopArtifactTasks(path, changes)) pendingTasks.add(task)
+      rebuilds.schedule()
+    }))
+  }
   const child = Bun.spawn([binaryPath(), "dev", "-skip-dev-command"], { cwd: root, env, stdin: "inherit", stdout: "inherit", stderr: "inherit" })
   const interrupt = () => {
     void rebuilds.close()

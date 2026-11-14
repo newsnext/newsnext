@@ -5,9 +5,9 @@ import { informationFieldEntries } from "@newsnext/source-engine/feed/informatio
 import { resolveFeedMetadata } from "@newsnext/source-engine/feed/metadata"
 import { applyFieldTransforms } from "@newsnext/source-engine/loaders/field-transforms"
 import { parseFeedParams, resolveFeedParamLabels, validateFeedParamPatch } from "@newsnext/source-engine/params"
+import { compileRadarPath } from "@newsnext/source-engine/radar/path"
 import { resolveSourceMetadata } from "@newsnext/source-engine/source"
 import { compileFeedTemplate, reportTemplateError, TemplateRenderError } from "@newsnext/source-engine/templates"
-import { match } from "path-to-regexp"
 import {
   createRadarPageQuery,
   getRadarPageQueryKey,
@@ -269,16 +269,12 @@ function getLocationPatterns(
 }
 
 function compilePathMatcher(pattern: string): PathMatcher {
-  const pathMatcher = match<Record<string, string | string[]>>(pattern)
+  const pathMatcher = compileRadarPath(pattern)
   const specificity = getPathSpecificity(pattern)
   return (pathname) => {
     const result = pathMatcher(pathname)
     if (!result) return null
-    const params = Object.fromEntries(
-      Object.entries(result.params)
-        .map(([key, value]) => [key, Array.isArray(value) ? value.join("/") : value]),
-    )
-    return { params, specificity }
+    return { params: result, specificity }
   }
 }
 

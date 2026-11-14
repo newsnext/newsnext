@@ -1,8 +1,57 @@
 import type { Static } from "typebox"
+import { actionContracts } from "@newsnext/sdk/actions"
+import { logEntrySchema } from "@newsnext/sdk/models"
 import Type from "typebox"
 import { createEventCatalog, defineEventContract } from "./event-definition"
 
 const EmptyObject = Type.Object({}, { additionalProperties: false })
+const Revision = Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })
+const SettingsFields = {
+  revision: Revision,
+  settings: Type.Record(Type.String(), Type.Unknown()),
+}
+
+const stateEvent = defineEventContract({
+  description: "Authoritative application state after a committed mutation.",
+  name: "state",
+  payload: Type.Object({ ...SettingsFields, data: actionContracts["application.replace"].params }, { additionalProperties: false }),
+})
+
+const settingsChangedEvent = defineEventContract({
+  description: "Revisioned settings update; re-read app.state after a missed revision.",
+  name: "settings.changed",
+  payload: Type.Object(SettingsFields, { additionalProperties: false }),
+})
+
+const liveCardChangedEvent = defineEventContract({
+  description: "Daemon-ordered LiveCard content and presentation update.",
+  name: "liveCard.changed",
+  payload: Type.Object({ cardId: Type.String({ minLength: 1 }), state: actionContracts["liveCard.readSnapshot"].result }, { additionalProperties: false }),
+})
+
+const itemsReadEvent = defineEventContract({
+  description: "Exact item URLs newly marked as read.",
+  name: "itemsRead",
+  payload: Type.Array(Type.String()),
+})
+
+const collectionChangedEvent = defineEventContract({
+  description: "Collection status changed; re-read collection.status.",
+  name: "collection.changed",
+  payload: EmptyObject,
+})
+
+const webServerChangedEvent = defineEventContract({
+  description: "Reconnect to the Web server's new port.",
+  name: "daemon.webServerChanged",
+  payload: Type.Object({ port: Type.Integer({ minimum: 1, maximum: 65535 }) }, { additionalProperties: false }),
+})
+
+const logsChangedEvent = defineEventContract({
+  description: "New diagnostic log entries on the IPC log stream.",
+  name: "logsChanged",
+  payload: Type.Object({ entries: Type.Array(logEntrySchema) }, { additionalProperties: false }),
+})
 
 // Daemon-to-UI invalidation signals. Catalog changes identify affected Feeds;
 // receivers re-pull authoritative state rather than executable definitions.
@@ -37,6 +86,13 @@ const widgetChangedEvent = defineEventContract({
 })
 
 export const eventContracts = createEventCatalog([
+  stateEvent,
+  settingsChangedEvent,
+  liveCardChangedEvent,
+  itemsReadEvent,
+  collectionChangedEvent,
+  webServerChangedEvent,
+  logsChangedEvent,
   browserSelectionChangedEvent,
   browserChangedEvent,
   daemonStatusChangedEvent,
@@ -45,3 +101,11 @@ export const eventContracts = createEventCatalog([
 ])
 export type AllEventName = keyof typeof eventContracts
 export type EventPayload<Name extends AllEventName> = Static<typeof eventContracts[Name]["payload"]>
+export type EventEnvelope<Name extends AllEventName = AllEventName> = {
+  [EventName in Name]: { name: EventName, payload: EventPayload<EventName> }
+}[Name]
+
+/** Generated Go contracts consume the same payload schemas as TypeScript subscribers. */
+export const eventPayloadSchemas = Object.fromEntries(Object.values(eventContracts).map(event => [event.name, event.payload])) as {
+  [Name in AllEventName]: typeof eventContracts[Name]["payload"]
+}

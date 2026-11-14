@@ -6,6 +6,7 @@
   "exports": {
     "./native-protocol": "./src/native-protocol.ts",
     "./events": "./src/events.ts",
+    "./rpc": "./src/rpc.ts",
     "./environment": "./src/environment.ts",
     "./protocol-version": "./src/protocol-version.ts"
   },

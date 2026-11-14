@@ -10,8 +10,9 @@ public func newsnextWidgetsConnect(_ backend: UnsafePointer<CChar>, _ token: Uns
 }
 
 @_cdecl("newsnextWidgetsRefresh")
-public func newsnextWidgetsRefresh() {
-    DispatchQueue.main.async { WidgetSyncController.shared.refresh() }
+public func newsnextWidgetsRefresh(_ event: UnsafePointer<CChar>, _ cardID: UnsafePointer<CChar>) {
+    let event = String(cString: event), cardID = String(cString: cardID)
+    DispatchQueue.main.async { WidgetSyncController.shared.refresh(event: event, cardID: cardID) }
 }
 
 @_cdecl("newsnextWidgetsStop")
@@ -28,6 +29,8 @@ public func newsnextWidgetsStop() {
     private var worker: Task<Void, Never>?
     private var timer: Task<Void, Never>?
     private var dirty = false
+    private var fullRead = false
+    private var changedCardIDs: Set<String> = []
 
     func connect(backend: String, token: String) {
         if self.backend == backend, self.token == token, publisher != nil { refresh(); return }
@@ -49,17 +52,29 @@ public func newsnextWidgetsStop() {
         } catch { NSLog("NewsNext widgets: %@", error.localizedDescription) }
     }
 
-    func refresh() {
+    func refresh(event: String = "full", cardID: String = "") {
         guard let publisher else { return }
         dirty = true
+        if event == "liveCard.changed", !cardID.isEmpty {
+            changedCardIDs.insert(cardID)
+            if changedCardIDs.count > 256 { fullRead = true; changedCardIDs = [] }
+        } else if event != "state", event != "settings.changed" { fullRead = true }
         guard worker == nil else { return }
         let current = generation
         worker = Task { [weak self] in
             while let self, self.generation == current, self.dirty, !Task.isCancelled {
-                self.dirty = false
                 do {
                     try await Task.sleep(for: .seconds(1))
-                    _ = try await publisher.sync()
+                    self.dirty = false
+                    let changed = self.fullRead ? nil : self.changedCardIDs
+                    self.fullRead = false
+                    self.changedCardIDs = []
+                    do { _ = try await publisher.sync(changedCardIDs: changed) }
+                    catch {
+                        if let changed { self.changedCardIDs.formUnion(changed) }
+                        else { self.fullRead = true }
+                        throw error
+                    }
                 } catch is CancellationError { break }
                 catch { NSLog("NewsNext widgets: %@. Keeping saved content.", error.localizedDescription) }
             }
@@ -77,5 +92,7 @@ public func newsnextWidgetsStop() {
         backend = ""
         token = ""
         dirty = false
+        fullRead = false
+        changedCardIDs = []
     }
 }
