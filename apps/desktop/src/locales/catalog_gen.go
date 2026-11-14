@@ -756,6 +756,16 @@ func (msgs Messages) SystemFont() string {
 	return Catalog.Format(msgs.locale, "systemFont", nil)
 }
 
+// NoMatchingFonts says "No matching fonts"
+// in the language the app shows.
+func NoMatchingFonts() string { return In(i18n.Locale()).NoMatchingFonts() }
+
+// NoMatchingFonts says "No matching fonts"
+// in the language of msgs.
+func (msgs Messages) NoMatchingFonts() string {
+	return Catalog.Format(msgs.locale, "noMatchingFonts", nil)
+}
+
 // FontSize says "Font size"
 // in the language the app shows.
 func FontSize() string { return In(i18n.Locale()).FontSize() }

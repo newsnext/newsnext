@@ -71,6 +71,7 @@
   "typography": "文字",
   "font": "字体",
   "systemFont": "系统默认",
+  "noMatchingFonts": "没有匹配的字体",
   "fontSize": "字体大小",
   "defaultFontSize": "16px（默认）",
   "liveCardIcons": "实时卡片图标",

@@ -46,27 +46,15 @@ func (s *nativeSettings) view(c *ui.Context) {
 			ui.Box(c).FillWidth().Height(max(48, c.TitleBar().Height)).DragWindow()
 			navigation := ui.TabsBase(c, &tab, len(settingsTabs))
 			navigation.List.FillWidth().Grow(1).MinHeight(0).FocusGroup(ui.Vertical).Label(settingsText("settingsTitle")).Children(func() {
-				ui.Column(c).Fill().Padding(2, 10, 16).Gap(3).Children(func() {
-					ui.Text(c, settingsText("settingsTitle")).FontSize(settingsTextSize(c, 12)).FontWeight(500).TextColor(settingsInk(c, .4)).Padding(10, 8, 8)
+				const rowHeight, rowGap float32 = 34, 3
+				list := ui.Column(c).Fill().Padding(2, 10, 16).Gap(rowGap)
+				offset := list.AnimateTo("selection-y", float32(tab)*(rowHeight+rowGap), settingsSelectionTransition)
+				list.Children(func() {
 					for i, entry := range settingsTabs {
-						b := navigation.Tab(i).FillWidth().Height(34).Padding(0, 10).Radius(10).Border(0, ui.Transparent).Background(ui.Transparent).FocusRing(false).Label(settingsText(entry.id))
-						fill, ink := settingsInk(c, 0), settingsInk(c, .58)
-						if i == tab {
-							fill, ink = theme.Accent.Alpha(.1), theme.Accent
-						}
-						if b.Hovered() || b.FocusVisible() {
-							fill, ink = settingsInk(c, .065), settingsInk(c, .95)
-							if i == tab {
-								fill = theme.Accent.Alpha(.15)
-							}
-						}
-						fill = b.AnimateColor("background", fill, settingsControlTransition)
-						ink = b.AnimateColor("foreground", ink, settingsControlTransition)
-						b.Background(fill).TextColor(ink).Draw(func(p *ui.Painter, r ui.Rect) {
-							if i == tab {
-								settingsGlassSurface(p, r, 10, .075)
-							}
-						}).DrawOver(func(p *ui.Painter, r ui.Rect) {
+						b := navigation.Tab(i).FillWidth().Height(rowHeight).Padding(0, 10).Radius(10).Border(0, ui.Transparent).Background(ui.Transparent).FocusRing(false).Label(settingsText(entry.id))
+						coverage := settingsSelectionCoverage(float32(i)*(rowHeight+rowGap), rowHeight, offset, rowHeight)
+						ink := settingsInk(c, .58).Mix(theme.AccentText, coverage)
+						b.TextColor(ink).DrawOver(func(p *ui.Painter, r ui.Rect) {
 							if b.FocusVisible() {
 								settingsControlFocus(p, r, 10)
 							}
@@ -77,6 +65,11 @@ func (s *nativeSettings) view(c *ui.Context) {
 							})
 						})
 					}
+				})
+				list.Draw(func(p *ui.Painter, r ui.Rect) {
+					selection := ui.Rect{X: r.X + 10, Y: r.Y + 2 + offset, W: r.W - 20, H: rowHeight}
+					p.Fill(selection, theme.Accent, 10)
+					settingsGlassRim(p, selection, 10, .075)
 				})
 			})
 		})
@@ -212,26 +205,27 @@ func settingsAction(c *ui.Context, label string) ui.Element {
 	return settingsButtonSurface(c, b, true)
 }
 func settingsSegments(c *ui.Context, key string, values, labels []string, selected string, change func(string)) {
-	ui.Row(c.Key(key)).Padding(3).Radius(15).Background(settingsInk(c, .035)).Role(ui.RoleRadioGroup).Children(func() {
+	group := ui.Row(c.Key(key)).Padding(3).Radius(15).Background(settingsInk(c, .035)).Role(ui.RoleRadioGroup)
+	var targetX, targetWidth, nextX float32
+	widths := make([]float32, len(values))
+	for i, value := range values {
+		textWidth, _ := c.MeasureText(0, ui.Span{Text: labels[i], Font: c.Theme().Font, Size: settingsTextSize(c, 12), Weight: 500})
+		widths[i] = max(26, textWidth+16)
+		if value == selected {
+			targetX, targetWidth = nextX, widths[i]
+		}
+		nextX += widths[i]
+	}
+	x := group.AnimateTo("selection-x", targetX, settingsSelectionTransition)
+	width := group.AnimateTo("selection-width", targetWidth, settingsSelectionTransition)
+	nextX = 0
+	group.Children(func() {
 		for i, value := range values {
-			b := ui.Button(c.Key(value), labels[i]).Height(24).MinWidth(26).Padding(0, 8).FontSize(settingsTextSize(c, 12)).Radius(12).Border(0, ui.Transparent).Background(ui.Transparent).FocusRing(false).Role(ui.RoleRadio).Checked(value == selected).Label(labels[i])
-			fill, ink := settingsInk(c, 0), settingsInk(c, .46)
-			if value == selected {
-				fill, ink = c.Theme().Accent.Alpha(.14), c.Theme().Accent
-			}
-			if b.Hovered() || b.FocusVisible() {
-				if value != selected {
-					fill = settingsInk(c, .06)
-				}
-				ink = settingsInk(c, .95)
-			}
-			fill = b.AnimateColor("background", fill, settingsControlTransition)
-			ink = b.AnimateColor("foreground", ink, settingsControlTransition)
-			b.Background(fill).TextColor(ink).Draw(func(p *ui.Painter, r ui.Rect) {
-				if value == selected {
-					settingsGlassSurface(p, r, r.H/2, .09)
-				}
-			}).DrawOver(func(p *ui.Painter, r ui.Rect) {
+			coverage := settingsSelectionCoverage(nextX, widths[i], x, width)
+			nextX += widths[i]
+			b := ui.Button(c.Key(value), labels[i]).Width(widths[i]).Height(24).Padding(0, 8).FontSize(settingsTextSize(c, 12)).FontWeight(500).Radius(12).Border(0, ui.Transparent).Background(ui.Transparent).FocusRing(false).Role(ui.RoleRadio).Checked(value == selected).Label(labels[i])
+			ink := settingsInk(c, .46).Mix(c.Theme().AccentText, coverage)
+			b.TextColor(ink).DrawOver(func(p *ui.Painter, r ui.Rect) {
 				if b.FocusVisible() {
 					settingsControlFocus(p, r, r.H/2)
 				}
@@ -241,51 +235,16 @@ func settingsSegments(c *ui.Context, key string, values, labels []string, select
 			}
 		}
 	})
+	group.Draw(func(p *ui.Painter, r ui.Rect) {
+		if width <= 0 {
+			return
+		}
+		selection := ui.Rect{X: r.X + 3 + x, Y: r.Y + 3, W: width, H: 24}
+		p.Fill(selection, c.Theme().Accent, 12)
+		settingsGlassRim(p, selection, 12, .09)
+	})
 }
 
-type settingsChoice struct {
-	value, label string
-	disabled     bool
-}
-
-func settingsPicker(c *ui.Context, key, current string, options []settingsChoice, change func(string)) {
-	theme := c.Theme()
-	selected := current
-	pick := ui.SelectBase(c.Key(key), &selected)
-	label := current
-	for _, option := range options {
-		if option.value == current {
-			label = option.label
-		}
-	}
-	pick.Trigger.Width(180).Height(26).Padding(0, 10).Gap(6).Radius(13).Border(0, ui.Transparent).FocusRing(false).Label(settingsText(key))
-	settingsButtonSurface(c, pick.Trigger, true).Children(func() {
-		ui.Text(c, label).FontSize(settingsTextSize(c, 12)).SingleLine().Grow(1).MinWidth(0)
-		ui.Box(c).Size(theme.Space(2.5), theme.Space(2.5)).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) {
-			var path ui.Path
-			path.MoveTo(r.X+r.W*.1, r.Y+r.H*.3).LineTo(r.X+r.W*.5, r.Y+r.H*.7).LineTo(r.X+r.W*.9, r.Y+r.H*.3)
-			p.StrokePath(&path, 1.5, settingsInk(c, .46))
-		})
-	})
-	pick.Popup(func(panel ui.Element) {
-		panel.MaxHeight(260).Padding(4).Radius(12).Background(c.Theme().Background).Border(1, settingsInk(c, .08))
-		for _, option := range options {
-			item := pick.Item(option.value).Height(28).Padding(0, 8).Radius(8).Disabled(option.disabled)
-			if item.Highlighted() {
-				item.Background(settingsInk(c, .065))
-			}
-			item.Children(func() {
-				ui.Text(c, option.label).FontSize(settingsTextSize(c, 13)).SingleLine().Grow(1).MinWidth(0)
-				if option.value == current {
-					ui.Text(c, "✓").FontSize(settingsTextSize(c, 12)).TextColor(c.Theme().Accent)
-				}
-			})
-		}
-	})
-	if pick.Trigger.Changed() {
-		change(selected)
-	}
-}
 func settingsToggle(c *ui.Context, key, description string, value bool, disabled bool, change func(bool)) {
 	settingsRow(c, key, description, func() {
 		b := ui.Button(c, "").Size(40, 28).Shrink(0).Background(ui.Transparent).Border(0, ui.Transparent).Radius(14).FocusRing(false).Disabled(disabled).Role(ui.RoleSwitch).Label(settingsText(key)).Checked(value)

@@ -71,6 +71,7 @@
   "typography": "Text",
   "font": "Font",
   "systemFont": "System default",
+  "noMatchingFonts": "No matching fonts",
   "fontSize": "Font size",
   "defaultFontSize": "16px (default)",
   "liveCardIcons": "LiveCard icons",

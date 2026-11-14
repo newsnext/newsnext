@@ -63,18 +63,12 @@ func (s *nativeSettings) appearanceView(c *ui.Context) {
 				current = settingsText("systemFont")
 			}
 			fonts := append([]string{settingsText("systemFont")}, s.fonts...)
-			input := ui.Combobox(c, &current, fonts).Width(180).Height(26).Padding(0, 10).Radius(13).FontSize(settingsTextSize(c, 12)).Background(settingsInk(c, .045)).Border(0, ui.Transparent).Label(settingsText("font"))
-			input.FocusRing(false).DrawOver(func(p *ui.Painter, r ui.Rect) {
-				if input.FocusWithin() {
-					settingsControlFocus(p, r, 13)
+			settingsFontPicker(c, current, fonts, func(font string) {
+				if font == settingsText("systemFont") {
+					font = ""
 				}
+				s.patch("appearance", "fontFamily", font)
 			})
-			if input.Changed() {
-				if current == settingsText("systemFont") {
-					current = ""
-				}
-				s.patch("appearance", "fontFamily", current)
-			}
 		})
 		settingsRow(c, "fontSize", "", func() {
 			settingsFontSizeSlider(c, appearance.FontSize, func(size int) { s.patch("appearance", "fontSize", size) })

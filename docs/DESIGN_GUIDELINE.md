@@ -519,9 +519,15 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   the shared font size relative to 16px. Keep the existing text hierarchy; the
   dimensions below describe the default scale. Main WebView zoom does not affect
   native settings or its window geometry.
-- Sidebar is 200px plus a 1px divider. Its titlebar is at least 48px. Navigation
-  uses 34px rows, 14px icons, 13px text, 10px corners and 3px gaps. Selected rows
-  use a 10% accent wash. Keep vertical tab keyboard navigation and accessible
+- Sidebar is 200px plus a 1px divider, without a visible title. Its titlebar is
+  at least 48px. Navigation uses 34px rows, 14px icons, 13px text, 10px corners
+  and 3px gaps. Selected rows use a solid accent background with white labels
+  and icons, retaining the curved upper reflection without a white surface wash.
+  One shared background and reflection slide between tabs with a 280ms smooth
+  spring, continuing from their current position when interrupted. Reduced motion
+  switches immediately. Label and icon colors follow the moving background's
+  coverage, rather than changing ahead of it. Hover leaves tabs unchanged.
+  Keep vertical tab keyboard navigation, visible focus and accessible
   labels. The detail header is 64px with a 20px/600 text-only title aligned to
   the content's left edge. Content insets are 8px top and 20px sides/bottom.
 - Use Foursmith's neutral backgrounds (#f5f7f8 light, #14171b dark),
@@ -541,9 +547,28 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   wrapping 12px regular text at 78% ink with a 6px gap.
   Descriptions, buttons and section headings are 12px. Fields, picker
   options and shortcut labels are 13px. Segmented options are
-  24px high. Language uses the shared dropdown picker with a 180×26px trigger.
-  Switches have a 32×18px track and
-  14px thumb. Shortcuts use 38px rows, 26px key buttons and 24px quiet resets.
+  24px high, with a shared solid accent pill, white selected labels and a curved
+  upper reflection. The pill's position and width use the same smooth spring as
+  sidebar selection; label colors follow its coverage and hover leaves options
+  unchanged.
+- Language, silent startup, startup Board, icon source and browser selection use
+  the shared native picker. Closed triggers are 180×26px with neutral surfaces,
+  regular 13px labels and 13px corners. Opening replaces the trigger with its
+  selected option inside a 188px panel with 4px insets and 17px corners; do not
+  duplicate the label or leave an empty trigger behind. Keep the selected option
+  aligned with the trigger by limiting the viewport to available space above and
+  below it, up to 260px total, and scrolling overflow with a visible scrollbar.
+  Options are 26px high with 13px corners, a neutral hover/keyboard highlight and
+  only a check for selection. Scrolling browses without changing the saved value.
+  Theme color appears only for keyboard focus. Share 14px chevrons and check slots
+  with the font picker.
+- The font picker keeps its own editable search field and joined 180px options
+  panel, with regular 13px labels, 26px rows, neutral highlights and a check for
+  the saved font. Limit its scrolling list to 208px. Typing filters without
+  saving; Enter or clicking commits, Escape restores the saved font, and empty
+  searches show localized feedback. Keyboard highlights scroll into view.
+- Switches have a 32×18px track and 14px thumb. Shortcuts use 38px rows,
+  26px key buttons and 24px quiet resets.
 - Controls follow Player's glass treatment: filled capsule buttons and selected
   segments have a faint curved upper reflection that fades at the sides; quiet
   resets have no reflection. Light controls use a uniform translucent white

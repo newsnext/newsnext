@@ -292,6 +292,10 @@ export interface Messages {
    */
   systemFont(): string;
   /**
+   * `No matching fonts`
+   */
+  noMatchingFonts(): string;
+  /**
    * `Font size`
    */
   fontSize(): string;
@@ -762,6 +766,7 @@ const catalog = createCatalog<Messages>({
     "typography": [],
     "font": [],
     "systemFont": [],
+    "noMatchingFonts": [],
     "fontSize": [],
     "defaultFontSize": [],
     "liveCardIcons": [],
@@ -934,6 +939,7 @@ const catalog = createCatalog<Messages>({
       "typography": "Text",
       "font": "Font",
       "systemFont": "System default",
+      "noMatchingFonts": "No matching fonts",
       "fontSize": "Font size",
       "defaultFontSize": "16px (default)",
       "liveCardIcons": "LiveCard icons",
@@ -1105,6 +1111,7 @@ const catalog = createCatalog<Messages>({
       "typography": "文字",
       "font": "字体",
       "systemFont": "系统默认",
+      "noMatchingFonts": "没有匹配的字体",
       "fontSize": "字体大小",
       "defaultFontSize": "16px（默认）",
       "liveCardIcons": "实时卡片图标",
@@ -1276,6 +1283,7 @@ const catalog = createCatalog<Messages>({
       "typography": "文字",
       "font": "字體",
       "systemFont": "系統預設",
+      "noMatchingFonts": "沒有符合的字型",
       "fontSize": "字體大小",
       "defaultFontSize": "16px（預設）",
       "liveCardIcons": "即時卡片圖示",

@@ -7,6 +7,11 @@ import (
 )
 
 var settingsControlTransition = ui.Animation{Duration: 150 * time.Millisecond, Ease: ui.EaseInOut}
+var settingsSelectionTransition = ui.Animation{Spring: ui.SpringOptions{Duration: 280 * time.Millisecond}}
+
+func settingsSelectionCoverage(start, size, selectionStart, selectionSize float32) float32 {
+	return max(0, min(start+size, selectionStart+selectionSize)-max(start, selectionStart)) / size
+}
 
 // The reflection follows the upper curve and fades before reaching the sides.
 func settingsGlassRim(p *ui.Painter, r ui.Rect, radius, alpha float32) {
