@@ -402,15 +402,18 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 	if err != nil {
 		return Load{}, nil, err
 	}
+	var previous *Load
+	initialized := false
 	if entry, ok := entries[cardID]; ok {
-		var saved Load
+		var saved cardSnapshot
 		if json.Unmarshal(entry.Value, &saved) == nil {
 			matches, matchErr := matchesCardSnapshot(ctx, current, execution.feed, saved.Result.Feed, saved.Params)
 			if matchErr != nil {
 				return Load{}, nil, matchErr
 			}
-			if matches && (saved.LoadedAt > load.LoadedAt || saved.LoadedAt == load.LoadedAt && saved.FetchedAt > load.FetchedAt) {
-				load = saved
+			if matches {
+				previous = &saved.Load
+				initialized = saved.TimelineInitialized
 			}
 		}
 	}
@@ -418,11 +421,28 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 	if err != nil {
 		return Load{}, nil, err
 	}
-	if retained != nil && (retained.LoadedAt > load.LoadedAt || retained.LoadedAt == load.LoadedAt && retained.FetchedAt > load.FetchedAt) {
-		load = *retained
+	if retained != nil && (previous == nil || retained.LoadedAt > previous.LoadedAt || retained.LoadedAt == previous.LoadedAt && retained.FetchedAt > previous.FetchedAt) {
+		previous = retained
+		initialized = s.readonlyCardLoads[cardID].TimelineInitialized
 	}
+	if previous != nil && (previous.LoadedAt > load.LoadedAt || previous.LoadedAt == load.LoadedAt && previous.FetchedAt > load.FetchedAt) {
+		load = *previous
+	}
+	// Accumulate display items separately so history retains the actual collection.
+	display := mergeTimelineLoad(load, previous)
+	kind, err := historyKind(display)
+	if err != nil {
+		return Load{}, nil, err
+	}
+	if kind == "timeline" && !initialized {
+		display, err = s.database.initializeTimelineLoad(ctx, current.HistoryScopeID, display)
+		if err != nil {
+			return Load{}, nil, err
+		}
+	}
+	snapshot := cardSnapshot{Load: display, TimelineInitialized: kind == "timeline"}
 	if !s.Config.Readonly {
-		if err := s.database.PutCache(ctx, "app-card", map[string]json.RawMessage{cardID: raw(load)}, 30*86400000); err != nil {
+		if err := s.database.PutCache(ctx, "app-card", map[string]json.RawMessage{cardID: raw(snapshot)}, 30*86400000); err != nil {
 			return Load{}, nil, err
 		}
 		if lease != nil && lease.Used.Load() {
@@ -432,11 +452,11 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 		}
 	} else {
 		if s.readonlyCardLoads == nil {
-			s.readonlyCardLoads = map[string]Load{}
+			s.readonlyCardLoads = map[string]cardSnapshot{}
 		}
-		s.readonlyCardLoads[cardID] = load
+		s.readonlyCardLoads[cardID] = snapshot
 	}
-	state, err := cardReadState(ctx, cardID, current, clone(execution.feed), false, &load, s.nextCardRevision())
+	state, err := cardReadState(ctx, cardID, current, clone(execution.feed), false, &display, s.nextCardRevision())
 	if err != nil {
 		return Load{}, nil, err
 	}

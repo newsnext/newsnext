@@ -160,7 +160,7 @@ func (s *Server) readonlyCardLoad(ctx context.Context, id string, card Card, def
 	if err != nil || !matches {
 		return nil, err
 	}
-	return &load, nil
+	return &load.Load, nil
 }
 
 func cardInputKey(card Card) string {

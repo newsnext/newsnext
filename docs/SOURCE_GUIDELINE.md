@@ -331,6 +331,16 @@ label entry. Catalog and Radar resolution never evaluate Source modules.
 
 ## Presentation and persistence
 
+Automatic timeline LiveCards maintain a bounded display snapshot when collecting data,
+deduplicate by URL with the latest collection winning, and keep the newest 50
+items ordered by publication time. Fewer available items remain fewer than 50.
+Feed version or parameter changes start a new snapshot. List and ranking feeds
+replace their items on refresh. History retains each actual collection rather
+than the accumulated display snapshot. Reads return this prepared snapshot without
+querying history. A compatible legacy snapshot initializes from its exact history
+dataset on its first refresh; initialization persists even with fewer than 50 items.
+Subsequent refreshes merge at most 50 new and 50 saved items without scanning history.
+
 Presentation preserves collected facts and readable entity names through image
 loading/failure. It deduplicates entities by ID or URL and pictures by URL.
 See [Feed information allocation](DESIGN_GUIDELINE.md#feed-information-allocation)

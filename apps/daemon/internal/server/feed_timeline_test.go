@@ -1,0 +1,103 @@
+package server
+
+import (
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"testing"
+)
+
+func timelineItems(first, last int) []json.RawMessage {
+	items := []json.RawMessage{}
+	for index := first; index >= last; index-- {
+		items = append(items, raw(Object{"url": fmt.Sprintf("https://example.com/%d", index), "title": []any{fmt.Sprint(index)}, "publishedAt": index}))
+	}
+	return items
+}
+
+func TestTimelineCardAccumulation(t *testing.T) {
+	for _, readonly := range []bool{false, true} {
+		t.Run(fmt.Sprint("readonly=", readonly), func(t *testing.T) {
+			database, err := openDatabase(filepath.Join(t.TempDir(), "history.db"), false, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { database.Close() })
+			history := database.history
+			t.Cleanup(func() { database.history = history })
+			feed := Object{"id": "example:feed", "version": 1, "metadata": Object{}}
+			card := Card{FeedID: "example:feed", HistoryScopeID: "daemon", Patch: Object{}}
+			service := &Server{Config: Config{Readonly: readonly}, database: database, catalog: &catalog{feeds: map[string]Object{card.FeedID: feed}, sources: map[string]*Source{}}, workspace: &Workspace{state: workspaceFile{State: State{Data: ApplicationData{LiveCards: map[string]Card{"card": card}}}}}}
+			execution := &feedExecution{feed: feed}
+			seed := Load{Params: Object{}, FetchedAt: 1, LoadedAt: 1, Result: FeedResult{Feed: clone(feed), Items: timelineItems(40, 1)}}
+			if _, err := database.RetainContext(t.Context(), card.HistoryScopeID, seed); err != nil {
+				t.Fatal(err)
+			}
+			for index, batch := range [][]json.RawMessage{timelineItems(42, 41), timelineItems(60, 35), timelineItems(70, 61)} {
+				load := Load{Params: Object{}, FetchedAt: int64(index + 2), LoadedAt: int64(index + 2), Result: FeedResult{Feed: clone(feed), Items: batch}}
+				collected, _, err := service.commitCardLoad(t.Context(), "card", card, execution, nil, load)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(collected.Result.Items) != len(batch) {
+					t.Fatal("Display accumulation changed the actual collection")
+				}
+				if index == 0 {
+					// Once initialized below 50 items, both reads and later commits
+					// must work without access to the historical database.
+					database.history = nil
+					read, err := service.readCard(t.Context(), "card")
+					if err != nil || len(array(object(jsonValue(read)["content"])["items"])) != 42 {
+						t.Fatalf("Existing history did not backfill the small snapshot: %v, %s", err, raw(read))
+					}
+				}
+			}
+			read, err := service.readCard(t.Context(), "card")
+			if err != nil {
+				t.Fatal(err)
+			}
+			items := array(object(jsonValue(read)["content"])["items"])
+			if len(items) != 50 || number(object(items[0])["publishedAt"]) != 70 || number(object(items[49])["publishedAt"]) != 21 {
+				t.Fatalf("Timeline did not retain the newest 50 items: %s", raw(read))
+			}
+			// A new Feed version must not inherit the old version's items.
+			database.history = history
+			feed["version"] = 2
+			load := Load{Params: Object{}, LoadedAt: 4, FetchedAt: 4, Result: FeedResult{Feed: feed, Items: timelineItems(80, 80)}}
+			_, _, err = service.commitCardLoad(t.Context(), "card", card, execution, nil, load)
+			if err != nil {
+				t.Fatal(err)
+			}
+			read, err = service.readCard(t.Context(), "card")
+			if err != nil || len(array(object(jsonValue(read)["content"])["items"])) != 1 {
+				t.Fatalf("Incompatible snapshot was merged: %v, %s", err, raw(read))
+			}
+		})
+	}
+}
+
+func TestMergeTimelineLoad(t *testing.T) {
+	previous := Load{Result: FeedResult{Items: timelineItems(3, 1)}}
+	for _, kind := range []string{"list", "ranking"} {
+		load := Load{Result: FeedResult{Metadata: Object{"type": kind}, Items: timelineItems(4, 4)}}
+		if len(mergeTimelineLoad(load, &previous).Result.Items) != 1 {
+			t.Fatalf("%s accumulated old items", kind)
+		}
+	}
+	load := Load{Result: FeedResult{Items: timelineItems(4, 3)}}
+	load.Result.Items[1] = raw(Object{"url": "https://example.com/3", "title": []any{"Updated"}, "publishedAt": 3, "stats": Object{"likes": 10}})
+	merged := mergeTimelineLoad(load, &previous)
+	if len(merged.Result.Items) != 4 || feedText(object(merged.Result.Items[1])["title"]) != "Updated" {
+		t.Fatal("New item did not win URL deduplication")
+	}
+	if len(previous.Result.Items) != 3 || len(load.Result.Items) != 2 {
+		t.Fatal("Merge mutated the original loads")
+	}
+	if len(mergeTimelineLoad(Load{}, &previous).Result.Items) != 3 {
+		t.Fatal("Empty refresh discarded timeline")
+	}
+	load.Result.Items = []json.RawMessage{raw(Object{"url": "/post", "title": []any{"Undated"}})}
+	if len(mergeTimelineLoad(load, &previous).Result.Items) != 1 {
+		t.Fatal("Undated list became a timeline")
+	}
+}
