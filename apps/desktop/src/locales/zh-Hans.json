@@ -160,5 +160,12 @@
   "webAccessEnabledDescription": "关闭后，本机和局域网浏览器均无法访问，可在桌面 App 中重新开启。",
   "lanAccessDescription": "允许同一网络的其他设备访问 NewsNext。",
   "languageDescription": "选择应用界面的显示语言。",
-  "linkOpeningShiftHint": "按住 Shift 点击链接，可临时切换打开方式。"
+  "linkOpeningShiftHint": "按住 Shift 点击链接，可临时切换打开方式。",
+  "startup": "启动",
+  "openAtLogin": "开机自启动",
+  "silentStart": "静默启动",
+  "silentStartDescription": "启动后不显示窗口，仅在托盘和后台运行。",
+  "silentStartOff": "关闭",
+  "silentStartAtLogin": "自启动时静默",
+  "silentStartAlways": "启动时静默"
 }

@@ -289,6 +289,22 @@ func (s *nativeSettings) generalView(c *ui.Context) {
 			}, func(v string) { s.patch("appearance", "localePreference", v) })
 		})
 	})
+	settingsHeading(c, "startup")
+	settingsGroup(c, func() {
+		settingsToggle(c, "openAtLogin", "", s.app.openAtLogin, false, func(enabled bool) {
+			s.startupResult(s.app.setOpenAtLogin(enabled))
+		})
+		settingsRow(c, "silentStart", "silentStartDescription", func() {
+			settingsPicker(c, "silentStart", s.app.startup.SilentStart, []settingsChoice{
+				{"off", settingsText("silentStartOff"), false},
+				{"login", settingsText("silentStartAtLogin"), false},
+				{"always", settingsText("silentStartAlways"), false},
+			}, func(value string) { s.startupResult(s.app.setSilentStart(value)) })
+		})
+		if s.startupError != "" {
+			ui.Text(c, s.startupError).FillWidth().Wrap().FontSize(settingsTextSize(c, 12)).TextColor(c.Theme().Danger).Padding(0, 12, 10).Role(ui.RoleStatus)
+		}
+	})
 	settingsHeading(c, "applicationBehavior")
 	settingsGroup(c, func() {
 		settingsRow(c, "linkOpening", "linkOpeningShiftHint", func() {

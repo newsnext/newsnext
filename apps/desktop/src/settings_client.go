@@ -72,6 +72,7 @@ type nativeSettings struct {
 	snapshot                          settingsSnapshot
 	loaded, busy                      bool
 	error                             string
+	startupError                      string
 	scroll                            [len(settingsTabs)]ui.ScrollState
 	fonts                             []string
 	search, template, port, recording string

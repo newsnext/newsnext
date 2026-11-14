@@ -60,6 +60,9 @@ func main() {
 	})
 	mygo.App.OnQuit(a.waitForShutdown)
 	mygo.App.WhenReady(func() {
+		if err := a.initializeStartup(); err != nil {
+			log.Print(err)
+		}
 		if err := mygo.Protocol.Handle("mygo", mygo.FileServer(os.DirFS(filepath.Join(a.resources, "app", "daemon", "web")))); err != nil {
 			log.Print(err)
 			a.quit(false)

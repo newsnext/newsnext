@@ -651,6 +651,34 @@ export interface Messages {
    * `Hold Shift while clicking a link to use the other option.`
    */
   linkOpeningShiftHint(): string;
+  /**
+   * `Startup`
+   */
+  startup(): string;
+  /**
+   * `Launch at login`
+   */
+  openAtLogin(): string;
+  /**
+   * `Silent startup`
+   */
+  silentStart(): string;
+  /**
+   * `Keep running in the tray without opening a window.`
+   */
+  silentStartDescription(): string;
+  /**
+   * `Off`
+   */
+  silentStartOff(): string;
+  /**
+   * `When launched at login`
+   */
+  silentStartAtLogin(): string;
+  /**
+   * `On every launch`
+   */
+  silentStartAlways(): string;
 }
 
 const catalog = createCatalog<Messages>({
@@ -824,6 +852,13 @@ const catalog = createCatalog<Messages>({
     "lanAccessDescription": [],
     "languageDescription": [],
     "linkOpeningShiftHint": [],
+    "startup": [],
+    "openAtLogin": [],
+    "silentStart": [],
+    "silentStartDescription": [],
+    "silentStartOff": [],
+    "silentStartAtLogin": [],
+    "silentStartAlways": [],
   },
   messages: {
     "en": {
@@ -989,6 +1024,13 @@ const catalog = createCatalog<Messages>({
       "lanAccessDescription": "Allow other devices on the same network to open NewsNext.",
       "languageDescription": "Choose the app's display language.",
       "linkOpeningShiftHint": "Hold Shift while clicking a link to use the other option.",
+      "startup": "Startup",
+      "openAtLogin": "Launch at login",
+      "silentStart": "Silent startup",
+      "silentStartDescription": "Keep running in the tray without opening a window.",
+      "silentStartOff": "Off",
+      "silentStartAtLogin": "When launched at login",
+      "silentStartAlways": "On every launch",
     },
     "zh-Hans": {
       "commandLineTool": "命令行工具",
@@ -1153,6 +1195,13 @@ const catalog = createCatalog<Messages>({
       "lanAccessDescription": "允许同一网络的其他设备访问 NewsNext。",
       "languageDescription": "选择应用界面的显示语言。",
       "linkOpeningShiftHint": "按住 Shift 点击链接，可临时切换打开方式。",
+      "startup": "启动",
+      "openAtLogin": "开机自启动",
+      "silentStart": "静默启动",
+      "silentStartDescription": "启动后不显示窗口，仅在托盘和后台运行。",
+      "silentStartOff": "关闭",
+      "silentStartAtLogin": "自启动时静默",
+      "silentStartAlways": "启动时静默",
     },
     "zh-Hant": {
       "commandLineTool": "命令列工具",
@@ -1317,6 +1366,13 @@ const catalog = createCatalog<Messages>({
       "lanAccessDescription": "允許同一網路的其他裝置存取 NewsNext。",
       "languageDescription": "選擇應用程式介面的顯示語言。",
       "linkOpeningShiftHint": "按住 Shift 點擊連結，可暫時切換開啟方式。",
+      "startup": "啟動",
+      "openAtLogin": "開機自動啟動",
+      "silentStart": "靜默啟動",
+      "silentStartDescription": "啟動後不顯示視窗，僅在系統匣和背景執行。",
+      "silentStartOff": "關閉",
+      "silentStartAtLogin": "自動啟動時靜默",
+      "silentStartAlways": "啟動時靜默",
     },
   },
 });

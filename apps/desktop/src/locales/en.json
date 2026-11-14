@@ -160,5 +160,12 @@
   "webAccessEnabledDescription": "Turning this off blocks browser access on this computer and the local network. Re-enable it in the desktop app.",
   "lanAccessDescription": "Allow other devices on the same network to open NewsNext.",
   "languageDescription": "Choose the app's display language.",
-  "linkOpeningShiftHint": "Hold Shift while clicking a link to use the other option."
+  "linkOpeningShiftHint": "Hold Shift while clicking a link to use the other option.",
+  "startup": "Startup",
+  "openAtLogin": "Launch at login",
+  "silentStart": "Silent startup",
+  "silentStartDescription": "Keep running in the tray without opening a window.",
+  "silentStartOff": "Off",
+  "silentStartAtLogin": "When launched at login",
+  "silentStartAlways": "On every launch"
 }

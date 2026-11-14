@@ -77,7 +77,11 @@ func (a *desktopApp) showSettings() {
 				a.settingsRequested = false
 			}
 		})
-		win.OnFocus(func() { a.syncPeekMenu(); win.Invalidate() })
+		win.OnFocus(func() {
+			a.openAtLogin = getOpenAtLogin()
+			a.syncPeekMenu()
+			win.Invalidate()
+		})
 		win.OnBlur(func() {
 			if a.settings != nil {
 				a.settings.recording = ""

@@ -546,8 +546,12 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   padding so the thumb stays inside the hit area. Export checkboxes use compact
   16px accent checks and clickable labels.
 - Categories are General, Appearance, Shortcuts, Sources, Connections, Data and
-  About. General includes language, link opening and startup Board. Shortcuts has
-  its own tab for recording, clearing and resetting key bindings.
+  About. General includes language, login startup, silent startup, link opening
+  and startup Board. Login startup uses an OS-backed switch. Silent startup uses
+  a picker with Off, When launched at login and On every launch, defaulting to Off.
+  Silent startup retains the tray and backend without creating a main window;
+  opening a route or activating the tray/Dock reveals the requested window.
+  Shortcuts has its own tab for recording, clearing and resetting key bindings.
   Appearance includes system/dark/light mode, installed font family, 12–24px
   content font size using a slider with 1px steps and a current-value label
   (16px marked as default), the canonical twelve app icons and Feed icon provider.

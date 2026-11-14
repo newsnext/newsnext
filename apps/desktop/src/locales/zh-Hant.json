@@ -160,5 +160,12 @@
   "webAccessEnabledDescription": "關閉後，本機及區域網路瀏覽器均無法存取，可在桌面 App 中重新開啟。",
   "lanAccessDescription": "允許同一網路的其他裝置存取 NewsNext。",
   "languageDescription": "選擇應用程式介面的顯示語言。",
-  "linkOpeningShiftHint": "按住 Shift 點擊連結，可暫時切換開啟方式。"
+  "linkOpeningShiftHint": "按住 Shift 點擊連結，可暫時切換開啟方式。",
+  "startup": "啟動",
+  "openAtLogin": "開機自動啟動",
+  "silentStart": "靜默啟動",
+  "silentStartDescription": "啟動後不顯示視窗，僅在系統匣和背景執行。",
+  "silentStartOff": "關閉",
+  "silentStartAtLogin": "自動啟動時靜默",
+  "silentStartAlways": "啟動時靜默"
 }

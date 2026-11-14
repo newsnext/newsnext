@@ -354,6 +354,12 @@ Read the relevant guide before changing its area:
   recovery path. Background browser/SDK requests report child failure without
   retry loops; browser connections never launch/foreground the App. Closing windows
   keeps it running; explicit Quit/stop pauses automatic startup.
+- Startup preferences belong to the native shell: the OS owns login registration;
+  `<config-root>/startup.json` owns `silentStart` (`off`, `login`, `always`, default
+  `off`). Keep it outside portable Workspace exports and ephemeral runtime data.
+  Login launches resume after a previous explicit Quit. Silent launches keep the
+  tray and daemon without creating the main window; explicit routes, tray/Dock
+  activation and control-endpoint Open still reveal their requested window.
 - Runtime ownership uses two OS file locks directly under `runtime/`: `shell.lock`
   for the native App and `daemon.lock` for every server using the configuration
   root, including standalone development servers. The server retains its lock

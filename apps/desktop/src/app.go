@@ -61,6 +61,8 @@ type desktopApp struct {
 	resources            string
 	deepLinkScheme       string
 	startupDeepLinks     []string
+	startup              startupPreferences
+	openAtLogin          bool
 	navigation           DesktopNavigationRequest
 	cancel               context.CancelFunc
 	started              chan struct{}

@@ -1661,3 +1661,73 @@ func LinkOpeningShiftHint() string { return In(i18n.Locale()).LinkOpeningShiftHi
 func (msgs Messages) LinkOpeningShiftHint() string {
 	return Catalog.Format(msgs.locale, "linkOpeningShiftHint", nil)
 }
+
+// Startup says "Startup"
+// in the language the app shows.
+func Startup() string { return In(i18n.Locale()).Startup() }
+
+// Startup says "Startup"
+// in the language of msgs.
+func (msgs Messages) Startup() string {
+	return Catalog.Format(msgs.locale, "startup", nil)
+}
+
+// OpenAtLogin says "Launch at login"
+// in the language the app shows.
+func OpenAtLogin() string { return In(i18n.Locale()).OpenAtLogin() }
+
+// OpenAtLogin says "Launch at login"
+// in the language of msgs.
+func (msgs Messages) OpenAtLogin() string {
+	return Catalog.Format(msgs.locale, "openAtLogin", nil)
+}
+
+// SilentStart says "Silent startup"
+// in the language the app shows.
+func SilentStart() string { return In(i18n.Locale()).SilentStart() }
+
+// SilentStart says "Silent startup"
+// in the language of msgs.
+func (msgs Messages) SilentStart() string {
+	return Catalog.Format(msgs.locale, "silentStart", nil)
+}
+
+// SilentStartDescription says "Keep running in the tray without opening a window."
+// in the language the app shows.
+func SilentStartDescription() string { return In(i18n.Locale()).SilentStartDescription() }
+
+// SilentStartDescription says "Keep running in the tray without opening a window."
+// in the language of msgs.
+func (msgs Messages) SilentStartDescription() string {
+	return Catalog.Format(msgs.locale, "silentStartDescription", nil)
+}
+
+// SilentStartOff says "Off"
+// in the language the app shows.
+func SilentStartOff() string { return In(i18n.Locale()).SilentStartOff() }
+
+// SilentStartOff says "Off"
+// in the language of msgs.
+func (msgs Messages) SilentStartOff() string {
+	return Catalog.Format(msgs.locale, "silentStartOff", nil)
+}
+
+// SilentStartAtLogin says "When launched at login"
+// in the language the app shows.
+func SilentStartAtLogin() string { return In(i18n.Locale()).SilentStartAtLogin() }
+
+// SilentStartAtLogin says "When launched at login"
+// in the language of msgs.
+func (msgs Messages) SilentStartAtLogin() string {
+	return Catalog.Format(msgs.locale, "silentStartAtLogin", nil)
+}
+
+// SilentStartAlways says "On every launch"
+// in the language the app shows.
+func SilentStartAlways() string { return In(i18n.Locale()).SilentStartAlways() }
+
+// SilentStartAlways says "On every launch"
+// in the language of msgs.
+func (msgs Messages) SilentStartAlways() string {
+	return Catalog.Format(msgs.locale, "silentStartAlways", nil)
+}
