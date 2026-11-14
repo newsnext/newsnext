@@ -63,7 +63,7 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 ### Desktop shell
 
 - General → Open links offers In NewsNext (default Peek) and In default browser.
-  A hint below the title explains temporary Shift-click switching. Modified or
+  An information icon before the control explains temporary Shift-click switching. Modified or
   middle clicks, mail links and Feed login retain OS handling; LAN Web uses normal
   browser navigation. Failures use the header notification.
 - Peek uses an independent WebView over a 75% black backdrop without blur.
@@ -529,7 +529,17 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   icon color immediately, including navigation, switches and focus highlights.
   Groups use a 2.5% ink fill and 14px corners, with no top rule or highlight. Rows
   have a 52px minimum and 10px/12px insets. Titles are
-  14px/500; descriptions, buttons and section headings are 12px. Fields, picker
+  14px/500 and stay on one line with their controls. Optional descriptions use a
+  quiet 14px information icon in a 24px slot before the control. Keep that slot
+  empty for rows without descriptions so controls align. Hover shows a wrapping,
+  theme-matched tooltip enclosing the original icon; there is no click action.
+  Keep the tooltip's icon exactly aligned with the trigger's position and size.
+  Expand right when space allows, or left with the icon at the right edge near
+  the window boundary. The tooltip uses an opaque neutral fill, the shared glass
+  surface's soft upper reflection, a faint close shadow and no outline. Use 12px
+  corners and 8px/10px insets. Inside, a muted 14px information icon sits beside
+  wrapping 12px regular text at 78% ink with a 6px gap.
+  Descriptions, buttons and section headings are 12px. Fields, picker
   options and shortcut labels are 13px. Segmented options are
   24px high. Language uses the shared dropdown picker with a 180×26px trigger.
   Switches have a 32×18px track and
@@ -580,6 +590,8 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   reconnect, and obtain a fresh desktop session after listener/backend recovery.
   Show failures beside the affected operation and retain retry paths. App icon
   color is shared; update and CLI preferences stay with the native shell.
+  Pending saves lock editing without dimming the content; unavailable backend
+  connections retain the disabled appearance.
 
 ### Search dialog
 

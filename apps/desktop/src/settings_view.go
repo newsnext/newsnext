@@ -34,7 +34,7 @@ var settingsTabs = [...]settingsTab{
 	{id: "sources", icon: settingsIcon(`<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>`)},
 	{id: "connections", icon: settingsIcon(`<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/>`)},
 	{id: "data", icon: settingsIcon(`<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 4 18 4 18 0V5M3 12c0 4 18 4 18 0"/>`)},
-	{id: "about", icon: settingsIcon(`<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>`)},
+	{id: "about", icon: settingsHelpIcon},
 }
 
 func (s *nativeSettings) view(c *ui.Context) {
@@ -104,7 +104,7 @@ func (s *nativeSettings) view(c *ui.Context) {
 					ui.Text(c, settingsText("loadingSettings")).FontSize(settingsTextSize(c, 13)).TextColor(settingsInk(c, .4))
 					return
 				}
-				ui.Column(c).FillWidth().Disabled(s.busy || s.rpc.backend == "").Children(func() {
+				ui.Column(c).FillWidth().Disabled(s.busy || s.rpc.backend == "").DimDisabled(s.rpc.backend == "").Children(func() {
 					switch settingsTabs[tab].id {
 					case "general":
 						s.generalView(c)
@@ -150,14 +150,60 @@ func settingsHeading(c *ui.Context, key string) {
 func settingsGroup(c *ui.Context, body func()) {
 	ui.Column(c).FillWidth().Radius(14).Background(settingsInk(c, .025)).Children(body)
 }
+
+var settingsHelpIcon = settingsIcon(`<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>`)
+var settingsResetIcon = settingsIcon(`<path d="M3 12a9 9 0 1 0 9-9c-2.52 0-4.93 1-6.74 2.74L3 8M3 3v5h5"/>`)
+
+func settingsHelp(c *ui.Context, description string) {
+	const (
+		iconSize     = 14
+		triggerSize  = 24
+		panelWidth   = 288
+		panelInset   = 10
+		overlapInset = panelInset + iconSize/2 - triggerSize/2
+	)
+	anchor := ui.Box(c.Key("help")).Size(triggerSize, triggerSize).Shrink(0).Center()
+	if description == "" {
+		return
+	}
+	text := settingsText(description)
+	anchor.Description(text).Children(func() {
+		ui.Icon(c, settingsHelpIcon).Size(iconSize, iconSize).TextColor(settingsInk(c, .4))
+	})
+	ui.TooltipBase(c, anchor, func(panel ui.Element) {
+		fill, shadowAlpha := c.Theme().Background, float32(.04)
+		if c.Theme().Dark {
+			fill = fill.Mix(c.Theme().Text, .055)
+			shadowAlpha = .1
+		}
+		windowWidth, _ := c.Size()
+		// Keep the panel's icon centered on the trigger, including at window edges.
+		expandLeft := anchor.Bounds().X-overlapInset+panelWidth > windowWidth-4
+		if expandLeft {
+			panel.AttachTo(anchor, ui.AnchorEnd, ui.AnchorEnd).MarginStart(overlapInset)
+		} else {
+			panel.AttachTo(anchor, ui.AnchorStart, ui.AnchorStart).MarginStart(-overlapInset)
+		}
+		panel.Width(panelWidth).Padding(8, panelInset).Radius(12).Background(fill).
+			Shadow(0, 1, 6, 0, ui.RGBA(0, 0, 0, shadowAlpha)).Draw(func(p *ui.Painter, r ui.Rect) {
+			settingsGlassSurface(p, r, 12, .09)
+		}).Children(func() {
+			row := ui.Row(c).FillWidth().Gap(6)
+			if expandLeft {
+				row.Reverse()
+			}
+			row.Children(func() {
+				ui.Icon(c, settingsHelpIcon).Size(iconSize, iconSize).Shrink(0).TextColor(settingsInk(c, .4))
+				ui.Text(c, text).Grow(1).MinWidth(0).Wrap().FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .78))
+			})
+		})
+	})
+}
+
 func settingsRow(c *ui.Context, key, description string, control func()) {
 	ui.Row(c.Key(key)).FillWidth().MinHeight(52).Padding(10, 12).Gap(10).Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, settingsText(key)).FontSize(settingsTextSize(c, 14)).FontWeight(500).TextColor(settingsInk(c, .88))
-			if description != "" {
-				ui.Text(c, settingsText(description)).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .4)).FillWidth().Wrap()
-			}
-		})
+		ui.Text(c, settingsText(key)).FontSize(settingsTextSize(c, 14)).FontWeight(500).TextColor(settingsInk(c, .88)).SingleLine().Grow(1).MinWidth(0)
+		settingsHelp(c, description)
 		control()
 	})
 }
@@ -332,7 +378,8 @@ func (s *nativeSettings) generalView(c *ui.Context) {
 func (s *nativeSettings) shortcutsView(c *ui.Context) {
 	ui.Text(c, settingsText("keyboardShortcutsDescription")).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, .42)).FillWidth().Wrap().Padding(0, 12, 10)
 	settingsGroup(c, func() {
-		for i, id := range []string{"search", "toggleNextLayer"} {
+		for _, shortcut := range []struct{ id, defaultValue string }{{"search", "Mod+K"}, {"toggleNextLayer", "Space"}} {
+			id := shortcut.id
 			ui.Row(c.Key(id)).Height(38).FillWidth().Padding(0, 12).Gap(8).Children(func() {
 				ui.Text(c, settingsText(id)).FontSize(settingsTextSize(c, 13)).TextColor(settingsInk(c, .78)).Grow(1).MinWidth(0)
 				value := s.snapshot.Settings.Shortcuts[id]
@@ -355,10 +402,13 @@ func (s *nativeSettings) shortcutsView(c *ui.Context) {
 					s.recording = id
 					b.Focus()
 				}
-				defaults := []string{"Mod+K", "Space"}
-				reset := ui.Button(c, "↶").Size(24, 24).Padding(0).FontSize(settingsTextSize(c, 14)).Radius(12).Border(0, ui.Transparent).FocusRing(false).Label(settingsText("resetShortcutLabel"))
-				if settingsButtonSurface(c, reset, false).Disabled(value != nil && *value == defaults[i]).Clicked() {
-					s.patch("shortcuts", id, defaults[i])
+				reset := ui.ButtonBase(c).Size(24, 24).Padding(0).Radius(12).Border(0, ui.Transparent).FocusRing(false).
+					Label(settingsText("resetShortcutLabel")).Tooltip(settingsText("resetShortcutLabel")).Disabled(value != nil && *value == shortcut.defaultValue)
+				settingsButtonSurface(c, reset, false).Children(func() {
+					ui.Icon(c, settingsResetIcon).Size(14, 14)
+				})
+				if reset.Clicked() {
+					s.patch("shortcuts", id, shortcut.defaultValue)
 				}
 			})
 		}
