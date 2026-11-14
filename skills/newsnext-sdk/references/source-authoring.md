@@ -86,8 +86,10 @@ selected transport and cancellation. JSON/HTML use the current `ctx.fetch`, incl
 its retries and timeout; RSS uses the same client with Go RSS/Atom/JSON Feed parsing.
 No nested Feed request, catalog lookup or VM is created. Results are ordinary
 `FeedLoaderOutput` values, so JavaScript can combine items and set metadata before
-returning. Final output validation and relative output URL resolution still happen
-at the enclosing Feed boundary, using that Feed's `baseUrl`.
+returning. Each declarative helper completes its URL fields after selection,
+transforms and interpolation. HTML bodies become Markdown at this Source output
+boundary, resolving root-relative links and images. Final custom-loader return
+values are validated without URL rewriting.
 
 ```js
 import { loadJson } from "@newsnext/sdk/source"
@@ -105,7 +107,10 @@ export async function loadLatest(params, ctx) {
 ```
 
 Options supplied by JavaScript are concrete values: URLs and request options are
-not interpolated again. Relative request URLs resolve against the Feed's `baseUrl`.
+not interpolated again. Concrete helper request URLs beginning with `/` use
+Source `baseUrl` before network capability checks. Use `ctx.resolveUrl(value)`
+for custom result URLs or direct `ctx.fetch` calls, for example
+`ctx.fetch(ctx.resolveUrl("/api/items"))`. This function does not interpolate text.
 Field templates retain `feed.params` and their field context; these
 helpers expose the same derived select parameter labels. JSON/HTML also accept the
 usual `request` callback for custom authentication or response handling.
@@ -142,8 +147,8 @@ Keep network/cookie permissions unchanged when factoring configuration.
 {
   "title": "Example",
   "color": "blue",
+  "baseUrl": "https://example.com/",
   "snippets": {
-    "_": { "baseUrl": "https://example.com" },
     "json": { "loader": { "type": "json", "fields": { "title": "title", "url": "url" } } }
   },
   "feeds": [
@@ -199,7 +204,8 @@ or `selected` rules, not page-executed functions.
 
 - Source `title`, `icon`, `color`, and `category` describe the platform. Feed
   `metadata` describes the account, playlist, repository, topic, or collection.
-  Use `baseUrl` for a shared URL base.
+  Source `baseUrl` completes only root-relative URLs after their final templates
+  and extraction. Custom-loader return values stay literal; use `ctx.resolveUrl`.
 - Put shared parameter-derived titles and canonical URLs in Feed metadata once;
   strings may interpolate `feed.params` and `feed.paramLabels`. Fixed defaults must
   hold for every parameter value. Radar extracts page facts and loaders extract

@@ -1,11 +1,11 @@
 import type { FeedDescriptor, FeedMetadata, FeedRadarMatch, FeedRadarPageParam, FeedRadarRule, FieldTransforms, HtmlField, RadarSuggestion } from "@newsnext/sdk/models"
 import type { CompiledFeedTemplate } from "@newsnext/source-engine/templates"
 import type { RadarPageQuery } from "./page-query"
-import { resolveFeedUrl } from "@newsnext/source-engine/feed/base-url"
 import { informationFieldEntries } from "@newsnext/source-engine/feed/information-fields"
 import { resolveFeedMetadata } from "@newsnext/source-engine/feed/metadata"
 import { applyFieldTransforms } from "@newsnext/source-engine/loaders/field-transforms"
 import { parseFeedParams, resolveFeedParamLabels, validateFeedParamPatch } from "@newsnext/source-engine/params"
+import { resolveSourceMetadata } from "@newsnext/source-engine/source"
 import { compileFeedTemplate, reportTemplateError, TemplateRenderError } from "@newsnext/source-engine/templates"
 import { match } from "path-to-regexp"
 import {
@@ -29,9 +29,10 @@ export type { RadarSuggestion, ResolvedRadarSuggestion } from "@newsnext/sdk/mod
 
 export type RadarFeedMetadata = Pick<
   FeedDescriptor,
-  "id" | "baseUrl" | "params" | "radar"
+  "id" | "params" | "radar"
 > & {
   metadata?: FeedMetadata
+  source?: Pick<FeedDescriptor["source"], "baseUrl">
 }
 
 interface RadarMatchContext {
@@ -527,9 +528,8 @@ function resolveMetaPatch(
     url: context.url.toString(),
   }
   for (const [key, definition] of Object.entries(rule.metadata)) {
-    let value = resolveMetaPatchValue(definition, context, input)
+    const value = resolveMetaPatchValue(definition, context, input)
     if (!isPresent(value)) continue
-    if (key === "icon" || key === "url" || key.endsWith(".icon") || key.endsWith(".url")) value = resolveFeedUrl(String(value), context.source.baseUrl)
     const path = key.split(".")
     let target = metadata as Record<string, unknown>
     for (const [index, part] of path.slice(0, -1).entries()) target = (target[part] ??= index === 0 && part === "title" ? [] : {}) as Record<string, unknown>
@@ -546,7 +546,7 @@ function resolveMetaPatch(
       Object.assign(entry, { hidden: field.hidden })
     }
   }
-  return metadata
+  return context.source.source ? resolveSourceMetadata(metadata, context.source.source.baseUrl) : metadata
 }
 
 function matchCompiledRule(

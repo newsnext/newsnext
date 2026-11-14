@@ -272,7 +272,7 @@ func normalizeFeedItem(value any) any {
 	return item
 }
 
-func normalizeFeedOutput(ctx context.Context, value any, baseURL *string) (Object, error) {
+func normalizeFeedOutput(ctx context.Context, value any) (Object, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -328,11 +328,6 @@ func normalizeFeedOutput(ctx context.Context, value any, baseURL *string) (Objec
 			}
 		}
 		result["metadata"] = metadata
-	}
-	if baseURL != nil {
-		if err := resolveFeedOutputURLs(ctx, result, *baseURL); err != nil {
-			return nil, err
-		}
 	}
 	return result, ctx.Err()
 }

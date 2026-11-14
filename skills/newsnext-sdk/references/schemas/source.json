@@ -95,6 +95,9 @@
     "icon": {
       "type": "string"
     },
+    "baseUrl": {
+      "type": "string"
+    },
     "snippets": {
       "type": "object",
       "patternProperties": {

@@ -183,7 +183,6 @@ export interface FeedDescriptor<TParams extends FeedParamSchemaMap = FeedParamSc
   version: number
   /** Resolved HTTP transport for loader requests. */
   transport?: FeedTransport
-  baseUrl?: string
   /** Collection defaults; string leaves may interpolate feed.params and feed.paramLabels. */
   metadata: FeedMetadata
   params?: TParams

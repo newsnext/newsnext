@@ -10,6 +10,8 @@ import {
 import { parseEmbeddedJson } from "./embedded-json"
 import { applyFieldTransforms, validateFieldTransforms } from "./field-transforms"
 import {
+  completeLoaderInformation,
+  completeLoaderItem,
   isCompleteLoaderFieldGroup,
   normalizeLoaderMetadata,
   requestLoaderResponse,
@@ -231,7 +233,7 @@ export async function loadJson(
     return {
       items: [],
       metadata: metadata
-        ? resolveJsonMetadata(json, metadata, metadataContext)
+        ? completeLoaderInformation(resolveJsonMetadata(json, metadata, metadataContext), loaderContext.resolveField)
         : undefined,
     }
   }
@@ -256,8 +258,8 @@ export async function loadJson(
 
   const sortedNews = sortLoaderItemsByTimestamp(news, options.sortByTimestamp)
   return {
-    items: sortedNews,
-    metadata: metadata ? resolveJsonMetadata(json, metadata, metadataContext) : undefined,
+    items: sortedNews.map(item => completeLoaderItem(item, loaderContext.resolveField)),
+    metadata: metadata ? completeLoaderInformation(resolveJsonMetadata(json, metadata, metadataContext), loaderContext.resolveField) : undefined,
   }
 }
 

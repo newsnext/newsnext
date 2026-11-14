@@ -99,7 +99,6 @@ interface FeedConfigBase<TParams extends FeedParamSchemaMap> {
   /** HTTP transport for loader requests; defaults to the selected browser. */
   transport?: FeedTransport
   capabilities?: Partial<FeedCapabilities>
-  baseUrl?: string
   /** Shared collection defaults; string leaves may interpolate feed.params and feed.paramLabels. */
   metadata?: FeedMetadataInput
   params?: TParams

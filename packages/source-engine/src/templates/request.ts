@@ -1,9 +1,10 @@
 import type { FeedParamSchemaMap } from "@newsnext/sdk/models"
 import type { Options } from "ky"
 import type { CompiledFeedTemplateValue } from "./index"
-import { resolveFeedQuery, resolveFeedUrl } from "../feed/base-url"
+import { resolveSourceUrl } from "../source/base-url"
 import { compileFeedTemplate, compileFeedTemplateValue, TemplateRenderError } from "./index"
 import { compileFeedJsonTemplate } from "./json"
+import { resolveFeedQuery } from "./query"
 import { compileTemplateTree } from "./tree"
 
 /** Headers/body text stay strings. Only fetchOptions.json preserves whole-expression types. */
@@ -30,25 +31,32 @@ interface FeedRequestConfig {
 
 export interface CompiledFeedRequest {
   /** Capability inference needs only the URL, without optional query/body values. */
-  readonly renderUrl: (context: object, baseUrl: string | undefined) => string
-  readonly renderRequestUrl: (context: object, baseUrl: string | undefined) => string
+  readonly renderUrl: (context: object) => string
+  readonly renderRequestUrl: (context: object) => string
   readonly renderFetchOptions: (context: object) => Options | undefined
 }
 
 /** Compile once when resolving a Feed; execution only supplies its parameter scope. */
-export function compileFeedRequest(config: FeedRequestConfig, location: string, params?: FeedParamSchemaMap): CompiledFeedRequest {
+export function compileFeedRequest(config: FeedRequestConfig, location: string, params?: FeedParamSchemaMap, baseUrl?: string): CompiledFeedRequest {
   validateFeedQuery(config.query, `${location}.query`)
   const url = compileFeedTemplate(config.url, { location: `${location}.url`, slot: "request", params })
   const query = compileFeedTemplateValue(config.query, { location: `${location}.query`, slot: "request", params })
   const fetchOptions = compileFeedFetchOptions(config.fetchOptions, `${location}.fetchOptions`, params)
-  const renderUrl = (context: object, baseUrl: string | undefined): string => {
+  const renderRawUrl = (context: object): string => {
     const value = url.render(context)
     if (value.trim() === "") throw new TemplateRenderError(`${location}.url`, "request", new Error("Request URL is missing"))
-    return resolveFeedUrl(value, baseUrl)
+    return value
+  }
+  const completeUrl = (value: string): string => {
+    try {
+      return new URL(resolveSourceUrl(value, baseUrl)).href
+    } catch (error) {
+      throw new TemplateRenderError(`${location}.url`, "request", error)
+    }
   }
   return {
-    renderUrl,
-    renderRequestUrl: (context, baseUrl) => resolveFeedQuery(renderUrl(context, baseUrl), query.render(context)),
+    renderUrl: context => completeUrl(renderRawUrl(context)),
+    renderRequestUrl: context => completeUrl(resolveFeedQuery(renderRawUrl(context), query.render(context))),
     renderFetchOptions: context => fetchOptions.render(context),
   }
 }

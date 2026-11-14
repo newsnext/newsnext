@@ -1,28 +1,39 @@
 import type { FeedLoaderContext } from "@newsnext/sdk/source"
+import type { FeedExecutionContext } from "../types"
 import { createFetch } from "@newsnext/sdk/fetch"
 import { loadHtml, loadJson, loadRss } from "@newsnext/sdk/source"
 import { describe, expect, it, vi } from "vitest"
 import { resolveSource } from "../../test/runtime"
 
 function source(load: (params: Record<string, unknown>, context: FeedLoaderContext) => Promise<import("@newsnext/sdk/models").FeedLoaderOutput>) {
-  return resolveSource("example", {
-    title: "Example",
-    color: "blue",
-    feeds: [{
-      id: "feed",
-      baseUrl: "https://example.test/",
-      capabilities: { network: ["example.test"] },
-      params: { category: { type: "text", title: "Category", default: "News" } },
-      loader: { type: "custom", load },
-    }],
-  }).feeds.feed!
+  return resolveSource("example", { baseUrl: "https://example.test/", title: "Example", color: "blue", feeds: [{
+    id: "feed",
+
+    capabilities: { network: ["example.test"] },
+    params: { category: { type: "text", title: "Category", default: "News" } },
+    loader: { type: "custom", load },
+  }] }).feeds.feed!
 }
 
-function context(fetch: typeof globalThis.fetch, signal = new AbortController().signal): FeedLoaderContext {
+function context(fetch: typeof globalThis.fetch, signal = new AbortController().signal): FeedExecutionContext {
   return { fetch: createFetch({ fetch, signal, retry: 0 }), secrets: {}, signal }
 }
 
 describe("custom loader composition", () => {
+  it("resolves concrete helper requests and supports explicit custom result URLs", async () => {
+    const requests: string[] = []
+    const feed = source(async (_params, ctx) => {
+      const result = await loadJson({ url: "/json", fields: { title: "title", url: "url" } }, ctx)
+      return { items: [...result.items, { title: "Explicit", url: ctx.resolveUrl("/explicit") }, { title: "Literal", url: "/literal" }] }
+    })
+    const output = await feed.loader({}, context(async (input) => {
+      requests.push(new Request(input).url)
+      return Response.json([{ title: "Declared", url: "/declared" }])
+    }))
+    expect(requests).toEqual(["https://example.test/json"])
+    expect(output.items.map(item => item.url)).toEqual(["https://example.test/declared", "https://example.test/explicit", "/literal"])
+  })
+
   it.each(["json", "html"] as const)("keeps plain and HTML output modes distinct when %s fields reuse a template object", async (type) => {
     const execution = context(async () => type === "json"
       ? Response.json([{ text: "<em>literal</em>", url: "/post" }])
@@ -30,10 +41,10 @@ describe("custom loader composition", () => {
     const feed = source(async (_params, ctx) => {
       if (type === "json") {
         const shared = { select: "text", template: "<b>{{ field.value }}</b>" }
-        return loadJson({ url: "/json", fields: { title: shared, url: "url", content: { html: shared } } }, ctx)
+        return loadJson({ url: "https://example.test/json", fields: { title: shared, url: "url", content: { html: shared } } }, ctx)
       }
       const shared = { select: "p", template: "<b>{{ field.value }}</b>" }
-      return loadHtml({ url: "/html", items: "article", fields: { title: shared, url: { select: "a", attr: "href" }, content: { html: shared } } }, ctx)
+      return loadHtml({ url: "https://example.test/html", items: "article", fields: { title: shared, url: { select: "a", attr: "href" }, content: { html: shared } } }, ctx)
     })
     const output = await feed.loader({}, execution)
     expect(output.items[0]?.title).toEqual(["<b><em>literal</em></b>"])
@@ -55,11 +66,11 @@ describe("custom loader composition", () => {
       expect(ctx.secrets).toBe(execution.secrets)
       ctx.secrets.token = "updated"
       const json = await loadJson({
-        url: "/json",
+        url: "https://example.test/json",
         fields: { title: { select: "title", template: "{{ feed.params.category }}: {{ field.value }}" }, url: "url" },
       }, ctx)
-      const html = await loadHtml({ url: "/html", items: "article", fields: { title: "a", url: { select: "a", attr: "href" } } }, ctx)
-      const rss = await loadRss("/rss", ctx)
+      const html = await loadHtml({ url: "https://example.test/html", items: "article", fields: { title: "a", url: { select: "a", attr: "href" } } }, ctx)
+      const rss = await loadRss("https://example.test/rss", ctx)
       return { items: [...json.items, ...html.items, ...rss.items], metadata: { title: String(params.category) } }
     })
     const output = await feed.loader({ category: "News" }, execution)
@@ -72,8 +83,8 @@ describe("custom loader composition", () => {
   it("keeps concurrent executions isolated when callers reuse an input context", async () => {
     const execution = context(vi.fn(async () => Response.json([{ title: "Post", url: "/post" }])))
     const feed = source(async (_params, ctx) => {
-      expect(Object.keys(ctx).sort()).toEqual(["fetch", "secrets", "signal"])
-      return loadJson({ url: "/json", fields: { title: { template: "{{ feed.params.category }}" }, url: "url" } }, ctx)
+      expect(Object.keys(ctx).sort()).toEqual(["fetch", "resolveUrl", "secrets", "signal"])
+      return loadJson({ url: "https://example.test/json", fields: { title: { template: "{{ feed.params.category }}" }, url: "url" } }, ctx)
     })
     const outputs = await Promise.all([
       feed.loader({ category: "First" }, execution),
@@ -93,14 +104,14 @@ describe("custom loader composition", () => {
     const pending = feed.loader({}, context(fetch))
     if (fail) await expect(pending).rejects.toThrow("Failed")
     else await pending
-    await expect(loadJson({ url: "/json", fields: { title: "title", url: "url" } }, captured!)).rejects.toThrow("active Source execution context")
+    await expect(loadJson({ url: "https://example.test/json", fields: { title: "title", url: "url" } }, captured!)).rejects.toThrow("active Source execution context")
     expect(fetch).not.toHaveBeenCalled()
   })
 
   it("passes the bound fetch and signal to custom requests", async () => {
     const execution = context(vi.fn())
     const feed = source(async (_params, ctx) => loadJson({
-      url: "/json",
+      url: "https://example.test/json",
       fields: { title: "title", url: "url" },
       request: async ({ fetch, signal, url }) => {
         expect(fetch).toBe(execution.fetch)
@@ -115,7 +126,7 @@ describe("custom loader composition", () => {
   it("validates extraction before a dynamically configured loader performs I/O", async () => {
     const fetch = vi.fn()
     const feed = source(async (_params, ctx) => loadJson({
-      url: "/json",
+      url: "https://example.test/json",
       fields: { title: "constructor", url: "url" },
     }, ctx))
     await expect(feed.loader({}, context(fetch))).rejects.toThrow("not allowed")
@@ -136,8 +147,8 @@ describe("custom loader composition", () => {
     const controller = new AbortController()
     controller.abort(new Error("Stopped"))
     const feed = source(async (_params, ctx) => method === "loadRss"
-      ? loadRss("/feed", ctx)
-      : ({ loadJson, loadHtml })[method]({ url: "/feed", fields: { title: "title", url: "url" } }, ctx))
+      ? loadRss("https://example.test/feed", ctx)
+      : ({ loadJson, loadHtml })[method]({ url: "https://example.test/feed", fields: { title: "title", url: "url" } }, ctx))
     await expect(feed.loader({}, context(fetch, controller.signal))).rejects.toThrow("Stopped")
     expect(fetch).not.toHaveBeenCalled()
   })

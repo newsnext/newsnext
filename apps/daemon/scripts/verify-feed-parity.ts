@@ -21,7 +21,7 @@ for (const fixture of fixtures) {
   let failure: unknown
   try {
     if (operation === "snippets") result = expandFeedConfig(input.feed, input.snippets)
-    else if (operation === "request") result = compileFeedRequest(input.config, "example:feed.loader").renderRequestUrl(input.scope, input.baseUrl)
+    else if (operation === "request") result = compileFeedRequest(input.config, "example:feed.loader").renderRequestUrl(input.scope)
     else if (operation === "params") result = parseFeedParams(input.feed.params, input.params)
     else result = resolveFeedMetadata(input.feed, input.params)
   } catch (error) {

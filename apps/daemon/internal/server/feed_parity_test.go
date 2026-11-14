@@ -66,11 +66,7 @@ func TestFeedParity(t *testing.T) {
 				}
 				result, err = resolveFeedResult(ctx, object(input["feed"]), text(object(input["feed"])["id"]), object(input["params"]), collected)
 			case "output":
-				var baseURL *string
-				if base, present := input["baseUrl"].(string); present {
-					baseURL = &base
-				}
-				result, err = normalizeFeedOutput(ctx, input["value"], baseURL)
+				result, err = normalizeFeedOutput(ctx, input["value"])
 			case "rss":
 				body := text(input["body"])
 				data := []byte(body)

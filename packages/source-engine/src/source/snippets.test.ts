@@ -3,13 +3,13 @@ import { expandFeedConfig } from "./snippets"
 
 describe("source snippets", () => {
   const snippets = {
-    common: { baseUrl: "https://example.com", metadata: { title: ["Common"], icon: "/icon" } },
+    common: { version: 1, metadata: { title: ["Common"], icon: "/icon" } },
     json: { loader: { type: "json" as const, url: "/api", fields: { title: "title", url: "url" }, query: { page: 1 } } },
     custom: { loader: { type: "custom" as const, load: "./loaders.js#load" as const } },
   }
 
   it("applies named snippets only when selected and removes use", () => {
-    expect(expandFeedConfig({ baseUrl: "https://other.test" }, snippets)).toEqual({ baseUrl: "https://other.test" })
+    expect(expandFeedConfig({ version: 2 }, snippets)).toEqual({ version: 2 })
     expect(expandFeedConfig({ use: [] }, snippets)).toEqual({})
     expect(expandFeedConfig({ use: ["common", "custom"] }, snippets)).toEqual({ ...snippets.common, ...snippets.custom })
   })
@@ -19,28 +19,28 @@ describe("source snippets", () => {
     const feed = { use: ["common", "json"], loader: { query: { page: null }, fields: { title: "name" } }, metadata: { title: [] } }
     const before = structuredClone(feed)
     expect(expandFeedConfig(feed, snippets)).toEqual({
-      baseUrl: "https://example.com",
+      version: 1,
       metadata: { title: [], icon: "/icon" },
       loader: { type: "json", url: "/api", fields: { title: "name", url: "url" }, query: { page: null } },
     })
     expect(feed).toEqual(before)
     expect(snippets).toEqual(original)
-    const overlays = { first: { baseUrl: "https://first.test" }, last: { baseUrl: "https://last.test" } }
-    expect(expandFeedConfig({ use: ["first", "last"] }, overlays).baseUrl).toBe("https://last.test")
-    expect(expandFeedConfig({ use: ["last", "first"] }, overlays).baseUrl).toBe("https://first.test")
-    expect(expandFeedConfig({ use: ["first", "last"], baseUrl: "https://feed.test" }, overlays).baseUrl).toBe("https://feed.test")
+    const overlays = { first: { version: 3 }, last: { version: 4 } }
+    expect(expandFeedConfig({ use: ["first", "last"] }, overlays).version).toBe(4)
+    expect(expandFeedConfig({ use: ["last", "first"] }, overlays).version).toBe(3)
+    expect(expandFeedConfig({ use: ["first", "last"], version: 5 }, overlays).version).toBe(5)
   })
 
   it("applies _ before named snippets and Feed overrides, even without use", () => {
-    const fragments = { _: snippets.common, override: { baseUrl: "https://override.test", metadata: { title: ["Override"] } } }
+    const fragments = { _: snippets.common, override: { version: 6, metadata: { title: ["Override"] } } }
     const before = structuredClone(fragments)
     expect(expandFeedConfig({}, fragments)).toEqual(snippets.common)
     expect(expandFeedConfig({ use: [] }, fragments)).toEqual(snippets.common)
     expect(expandFeedConfig({ use: ["override"] }, fragments)).toEqual({
-      baseUrl: "https://override.test",
+      version: 6,
       metadata: { title: ["Override"], icon: "/icon" },
     })
-    expect(expandFeedConfig({ use: ["override"], baseUrl: "https://feed.test" }, fragments).baseUrl).toBe("https://feed.test")
+    expect(expandFeedConfig({ use: ["override"], version: 5 }, fragments).version).toBe(5)
     expect(fragments).toEqual(before)
   })
 
@@ -58,7 +58,7 @@ describe("source snippets", () => {
     }
     const original = structuredClone(feed)
     expect(expandFeedConfig(feed, fragments)).toEqual({
-      baseUrl: "https://example.com",
+      version: 1,
       metadata: { icon: "/icon" },
       loader: { type: "json", url: "/api", fields: { url: "url" }, query: {} },
     })

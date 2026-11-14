@@ -11,8 +11,7 @@ export const runtime: SourceRuntime = {
   extractHtml: (html, options) => callNative("extractHtml", html, options),
   async fetchRss(url, context) {
     const response = await requestLoaderResponse({ url }, context)
-    const result = callNative("parseRss", new Uint8Array(await response.arrayBuffer()))
-    return { result, baseUrl: response.url || url }
+    return callNative("parseRss", new Uint8Array(await response.arrayBuffer()))
   },
 }
 
@@ -41,14 +40,13 @@ export function resolveSource(sourceId: string, value: unknown) {
   return { feeds: Object.fromEntries(Object.entries(resolved.feeds).map(([key, feed]) => [key, {
     ...feed,
     loader: async (...args: Parameters<typeof feed.loader>): Promise<FeedLoaderResult> => {
-      const collected = await feed.loader(...args)
-      return callNative("normalizeOutput", collected.result, collected.baseUrl)
+      return callNative("normalizeOutput", await feed.loader(...args))
     },
   }])) }
 }
 export const htmlToMarkdown = runtime.htmlToMarkdown
 export const stripHtml = (html: string): string => callNative("stripHtml", html)
-export const validateFeedLoaderOutput = (value: unknown, baseUrl?: string): FeedLoaderResult => callNative("normalizeOutput", prepareFeedLoaderHtml(value, runtime.htmlToMarkdown, baseUrl), baseUrl)
+export const validateFeedLoaderOutput = (value: unknown): FeedLoaderResult => callNative("normalizeOutput", prepareFeedLoaderHtml(value, runtime.htmlToMarkdown))
 export function parseRss(data: string | Uint8Array): FeedLoaderResult | undefined {
   try {
     const parsed = callNative("parseRss", data)

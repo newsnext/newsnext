@@ -22,9 +22,9 @@ func TestNativeDeclarativeRequests(t *testing.T) {
 	for _, customRequest := range []bool{false, true} {
 		t.Run(fmt.Sprintf("customRequest=%t", customRequest), func(t *testing.T) {
 			directory := t.TempDir()
-			definition := Object{"title": "Example", "color": "blue", "snippets": Object{"common": Object{
-				"baseUrl": "https://example.com/news/",
-				"params":  Object{"id": Object{"type": "text", "title": "ID", "default": "default"}},
+			definition := Object{"baseUrl": "https://example.com/news/", "title": "Example", "color": "blue", "snippets": Object{"common": Object{
+
+				"params": Object{"id": Object{"type": "text", "title": "ID", "default": "default"}},
 				"loader": Object{"type": "json", "url": "/api?keep=%20~&old=1&old=2", "items": "rows", "fields": Object{
 					"title": "title", "url": "url", "stats": Object{"views": "views"}, "content": Object{"html": "body"},
 				}, "fetchOptions": Object{"method": "POST", "headers": Object{"x-id": "{{ feed.params.id | url_query }}"}, "json": Object{"enabled": "{{ false }}", "count": "{{ 0 }}"}}},

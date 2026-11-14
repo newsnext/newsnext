@@ -131,12 +131,10 @@ func resolveFeedMetadata(ctx context.Context, feed, params Object) (Object, erro
 		return nil, err
 	}
 	metadata := normalizeFeedInformation(object(rendered))
-	base, ok := feed["baseUrl"].(string)
-	if !ok {
-		return metadata, nil
-	}
-	if err := resolveFeedInformationURLs(metadata, base); err != nil {
-		return nil, err
+	if source, ok := feed["source"].(map[string]any); ok {
+		if err := resolveSourceMetadataURLs(metadata, source); err != nil {
+			return nil, err
+		}
 	}
 	return metadata, nil
 }

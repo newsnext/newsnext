@@ -9444,6 +9444,9 @@
         "icon": {
           "type": "string"
         },
+        "baseUrl": {
+          "type": "string"
+        },
         "snippets": {
           "type": "object",
           "patternProperties": {
@@ -9636,9 +9639,6 @@
         "version": {
           "type": "integer",
           "minimum": 1
-        },
-        "baseUrl": {
-          "type": "string"
         }
       },
       "additionalProperties": false,

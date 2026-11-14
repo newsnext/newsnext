@@ -30,7 +30,6 @@ export const feedDefinition = Type.Unsafe({
     requestRules: Type.Optional(Type.Array(schemaRef("requestRule"), { maxItems: 10 })),
     secrets: Type.Optional(Type.Array(feedSecret)),
     version: Type.Optional(Type.Integer({ minimum: 1 })),
-    baseUrl: Type.Optional(Type.String()),
   }),
   $defs: {
     ...extractionDefs,

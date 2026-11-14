@@ -31,11 +31,10 @@ func builtinRSSFeed() Object {
 // It never loads a Source definition or enters the script runtime.
 func (s *Server) executeBuiltinRSS(ctx context.Context, params Object, traces *fetchDiagnostics) (Load, error) {
 	var result Object
-	var baseURL string
 	for attempt := 0; ; attempt++ {
 		fetched, err := s.fetchBuiltinRSS(ctx, text(params["url"]), traces)
 		if err == nil {
-			result, baseURL = fetched.result, fetched.baseURL
+			result = fetched.result
 			break
 		}
 		if ctx.Err() != nil {
@@ -73,7 +72,7 @@ func (s *Server) executeBuiltinRSS(ctx context.Context, params Object, traces *f
 		}
 	}
 	timestamp := now()
-	load, err := finalizeFeedCollection(ctx, Object{"params": params, "result": result, "baseUrl": baseURL, "fetchedAt": timestamp, "loadedAt": timestamp})
+	load, err := finalizeFeedCollection(ctx, Object{"params": params, "result": result, "fetchedAt": timestamp, "loadedAt": timestamp})
 	if err != nil {
 		return Load{}, err
 	}
@@ -82,10 +81,9 @@ func (s *Server) executeBuiltinRSS(ctx context.Context, params Object, traces *f
 }
 
 type rssFetchAttempt struct {
-	result  Object
-	baseURL string
-	retry   bool
-	delay   time.Duration
+	result Object
+	retry  bool
+	delay  time.Duration
 }
 
 func (s *Server) fetchBuiltinRSS(ctx context.Context, address string, traces *fetchDiagnostics) (rssFetchAttempt, error) {
@@ -130,5 +128,5 @@ func (s *Server) fetchBuiltinRSS(ctx context.Context, address string, traces *fe
 	if len(array(result["items"])) == 0 {
 		return rssFetchAttempt{}, errors.New("Cannot fetch RSS data")
 	}
-	return rssFetchAttempt{result: result, baseURL: response.Request.URL.String()}, nil
+	return rssFetchAttempt{result: result}, nil
 }

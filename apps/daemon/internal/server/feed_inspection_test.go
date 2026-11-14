@@ -14,10 +14,10 @@ func TestDeveloperInspectFeedDoesNotExecuteCallbacks(t *testing.T) {
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		t.Fatal(err)
 	}
-	source := Object{
+	source := Object{"baseUrl": "https://example.test",
 		"title": "Example", "color": "blue",
 		"snippets": Object{
-			"_":      Object{"baseUrl": "https://example.test", "metadata": Object{"title": []string{"Common"}, "icon": "/icon"}},
+			"_":      Object{"metadata": Object{"title": []string{"Common"}, "icon": "/icon"}},
 			"custom": Object{"loader": Object{"type": "custom", "load": "./never.mjs#load"}},
 		},
 		"feeds": []any{Object{"id": "feed", "use": []string{"custom"}, "omit": []string{"metadata.icon"}, "metadata": Object{"title": []string{"Own"}}}},

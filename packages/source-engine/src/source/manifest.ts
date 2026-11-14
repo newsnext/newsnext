@@ -4,6 +4,7 @@ import type { SourceRuntime } from "@newsnext/source-engine/types"
 import { feedConfigSchema, firstJsonSchemaIssue } from "@newsnext/sdk/schemas"
 import { normalizeRequestRules } from "../feed/request-rules"
 import { resolveRuntimeFeed } from "../feed/resolver"
+import { resolveSourceUrl } from "./base-url"
 import { parseSourceManifest } from "./definition"
 import { expandFeedConfig } from "./snippets"
 
@@ -12,6 +13,7 @@ export type SourceModuleImporter = (module: string) => Promise<Record<string, un
 /** Catalog resolution validates references without evaluating author modules. */
 export function resolveSourceManifest(sourceId: string, value: unknown, runtime: SourceRuntime, importModule?: SourceModuleImporter, feedKey?: string) {
   const manifest = parseSourceManifest(sourceId, value)
+  const baseUrl = manifest.baseUrl
   function bind(config: SourceManifestFeedConfig) {
     const loader: Record<string, unknown> = { ...config.loader }
     for (const kind of ["load", "request"] as const) {
@@ -29,9 +31,10 @@ export function resolveSourceManifest(sourceId: string, value: unknown, runtime:
     return { ...config, loader } as FeedConfig
   }
   const identity: SourceIdentity = {
+    ...(baseUrl === undefined ? {} : { baseUrl }),
     title: manifest.title,
     category: manifest.category,
-    icon: manifest.icon,
+    icon: manifest.icon ? resolveSourceUrl(manifest.icon, baseUrl) : manifest.icon,
     color: manifest.color,
   }
   const feeds = Object.fromEntries(manifest.feeds.filter(feed => feedKey === undefined || feed.id === feedKey).map(({ id: key, ...feed }) => {

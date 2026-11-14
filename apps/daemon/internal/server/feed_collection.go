@@ -7,11 +7,7 @@ import (
 )
 
 func finalizeFeedCollection(ctx context.Context, collected Object) (Load, error) {
-	var baseURL *string
-	if value, ok := collected["baseUrl"].(string); ok {
-		baseURL = &value
-	}
-	output, err := normalizeFeedOutput(ctx, collected["result"], baseURL)
+	output, err := normalizeFeedOutput(ctx, collected["result"])
 	if err != nil {
 		return Load{}, err
 	}

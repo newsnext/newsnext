@@ -60,8 +60,8 @@ func TestFeedRuntimeBridge(t *testing.T) {
 	case "htmlToMarkdown":
 		var baseURL *string
 		if len(request.Args) > 1 {
-			if value, ok := decode(request.Args[1]).(string); ok {
-				baseURL = &value
+			if address, ok := decode(request.Args[1]).(string); ok {
+				baseURL = &address
 			}
 		}
 		result, err = htmlprocessing.Markdown(ctx, text(request.Args[0]), baseURL)
@@ -79,13 +79,7 @@ func TestFeedRuntimeBridge(t *testing.T) {
 			delete(value, "metadata")
 		}
 		value := decode(request.Args[0])
-		var baseURL *string
-		if len(request.Args) > 1 {
-			if value, ok := decode(request.Args[1]).(string); ok {
-				baseURL = &value
-			}
-		}
-		result, err = normalizeFeedOutput(ctx, value, baseURL)
+		result, err = normalizeFeedOutput(ctx, value)
 	case "parseRss":
 		var data []byte
 		switch value := request.Args[0].(type) {

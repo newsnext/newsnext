@@ -4,11 +4,11 @@ import { validateNewsItems } from "./result"
 
 describe("collected body normalization", () => {
   it("preserves headings, links, images, lists and fenced code", () => {
-    const markdown = htmlToMarkdown("<h2>Title</h2><p>Hello <strong>world</strong> <a href=\"/story\">read</a></p><img src=\"/image.png\" alt=\"Image\"><ul><li>One</li><li>Two</li></ul><pre><code class=\"language-js\">const a = 1;</code></pre>", "https://example.com/feed")
+    const markdown = htmlToMarkdown("<h2>Title</h2><p>Hello <strong>world</strong> <a href=\"/story\">read</a></p><img src=\"/image.png\" alt=\"Image\"><ul><li>One</li><li>Two</li></ul><pre><code class=\"language-js\">const a = 1;</code></pre>")
     expect(markdown).toContain("## Title")
     expect(markdown).toContain("**world**")
-    expect(markdown).toContain("[read](https://example.com/story)")
-    expect(markdown).toContain("![Image](https://example.com/image.png)")
+    expect(markdown).toContain("[read](/story)")
+    expect(markdown).toContain("![Image](/image.png)")
     expect(markdown).toMatch(/\* +One\n\* +Two/)
     expect(markdown).toContain("```js\nconst a = 1;\n```")
   })
@@ -49,8 +49,8 @@ describe("collected body normalization", () => {
     const result = validateFeedLoaderOutput({ items: [
       { title: "HTML", url: "/story", content: { html: "<p><a href=\"/link\">Link</a></p>" } },
       { title: "Text", url: "/text", content: { text: "*literal*" } },
-    ] }, "https://example.com/")
-    expect(result.items[0]?.content).toEqual({ markdown: "[Link](https://example.com/link)" })
+    ] })
+    expect(result.items[0]?.content).toEqual({ markdown: "[Link](/link)" })
     expect(result.items[1]?.content).toEqual({ text: "*literal*" })
   })
 

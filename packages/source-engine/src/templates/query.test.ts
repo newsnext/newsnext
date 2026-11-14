@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { compileFeedTemplateValue } from "../templates/index"
-import { resolveFeedQuery } from "./base-url"
+import { compileFeedTemplateValue } from "./index"
+import { resolveFeedQuery } from "./query"
 
 describe("source query parameters", () => {
   it("encodes values once and preserves unrelated query parameters and fragments", () => {

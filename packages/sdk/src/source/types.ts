@@ -4,6 +4,8 @@ import type { FeedLoaderOutput, FeedLoaderResult, FeedParamSchemaMap, FeedSecret
 export type FeedFetch = KyInstance
 
 export interface FeedLoaderContext {
+  /** Resolve a completed root-relative URL using this Source; returned results stay literal. */
+  resolveUrl: (url: string) => string
   /**
    * Ky client using the selected browser's fetch implementation and execution signal.
    * Browser and native fetch share declared network capabilities and the daemon's hostname queue.

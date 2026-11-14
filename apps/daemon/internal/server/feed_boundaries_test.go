@@ -66,7 +66,7 @@ func TestFeedExecutionBoundaries(t *testing.T) {
 					// Valid manifest, deliberately invalid at unrelated Feed template compilation.
 					feeds = append(feeds, Object{"use": []string{"common"}, "id": fmt.Sprintf("other_%d", index), "metadata": Object{"title": "{{ item }}"}, "loader": Object{"type": "rss", "url": "/other"}})
 				}
-				definition := Object{"title": "Example", "color": "blue", "snippets": Object{"common": Object{"baseUrl": "https://example.test/"}}, "feeds": feeds}
+				definition := Object{"baseUrl": "https://example.test/", "title": "Example", "color": "blue", "snippets": Object{"common": Object{}}, "feeds": feeds}
 				input := Object{"sourceId": "example", "source": definition, "modules": Object{"./loaders.mjs": entry}, "feedKey": "feed"}
 				fetches := 0
 				host := script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
@@ -81,7 +81,11 @@ func TestFeedExecutionBoundaries(t *testing.T) {
 				if err != nil || len(load.Result.Items) != 1 {
 					t.Fatalf("Invalid collection: %v", err)
 				}
-				if item := object(load.Result.Items[0]); feedText(item["title"]) != "Post" || item["url"] != "https://example.test/post" {
+				expectedURL := "https://example.test/post"
+				if test.kind == "custom" {
+					expectedURL = "/post"
+				}
+				if item := object(load.Result.Items[0]); feedText(item["title"]) != "Post" || item["url"] != expectedURL {
 					t.Fatalf("Collection fields changed: %s", raw(item))
 				}
 				if fetches != test.fetches {

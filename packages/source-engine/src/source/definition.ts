@@ -1,6 +1,7 @@
 import type { SourceManifest } from "@newsnext/sdk/source"
 import { firstJsonSchemaIssue, sourceManifestSchema } from "@newsnext/sdk/schemas"
 import { FEED_LIMITS } from "../limits"
+import { parseSourceBaseUrl } from "./base-url"
 import { isValidIdSegment, parseQualifiedFeedId } from "./validation"
 
 type SourceValue = null | boolean | number | string | SourceValue[] | { [key: string]: SourceValue }
@@ -44,6 +45,7 @@ export function parseSourceManifest(sourceId: string, value: unknown): SourceMan
   const issue = firstJsonSchemaIssue(sourceManifestSchema, normalized)
   if (issue) throw new TypeError(`Invalid Source '${sourceId}'${issue.instancePath.replaceAll("/", ".")}: ${issue.message}`)
   const manifest = normalized as unknown as SourceManifest
+  if (manifest.baseUrl !== undefined) manifest.baseUrl = parseSourceBaseUrl(manifest.baseUrl, `${sourceId}.baseUrl`)
   const ids = new Set<string>()
   const snippets = manifest.snippets ?? {}
   for (const feed of manifest.feeds) {

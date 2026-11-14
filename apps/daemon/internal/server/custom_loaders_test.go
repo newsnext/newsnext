@@ -20,16 +20,16 @@ func TestCustomLoaderComposition(t *testing.T) {
 	code := `import {loadJson,loadHtml,loadRss} from '@newsnext/sdk/source';
  import type {FeedLoaderContext} from '@newsnext/sdk/source';
  export async function loadFeed(params: {category: string}, ctx: FeedLoaderContext) {
-   const json = await loadJson({url:'/json', fields:{title:{select:'title',template:'{{ feed.paramLabels.category }}: {{ field.value }}'},url:'url'}}, ctx);
-   const html = await loadHtml({url:'/html',items:'article',fields:{title:{select:'a',template:'{{ feed.paramLabels.category }}: {{ field.value }}'},url:{select:'a',attr:'href'}}}, ctx);
-   const rss = await loadRss('/rss', ctx);
+   const json = await loadJson({url:'https://example.test/json', fields:{title:{select:'title',template:'{{ feed.paramLabels.category }}: {{ field.value }}'},url:'url'}}, ctx);
+   const html = await loadHtml({url:'https://example.test/html',items:'article',fields:{title:{select:'a',template:'{{ feed.paramLabels.category }}: {{ field.value }}'},url:{select:'a',attr:'href'}}}, ctx);
+   const rss = await loadRss('https://example.test/rss', ctx);
    return {items:[...json.items,...html.items,...rss.items],metadata:{title:params.category}};
  }`
 	if err := os.WriteFile(entry, []byte(code), 0600); err != nil {
 		t.Fatal(err)
 	}
-	input := Object{"sourceId": "example", "feedKey": "feed", "source": Object{"title": "Example", "color": "blue", "feeds": []any{Object{
-		"id": "feed", "baseUrl": "https://example.test/", "capabilities": Object{"network": []any{"example.test"}},
+	input := Object{"sourceId": "example", "feedKey": "feed", "source": Object{"baseUrl": "https://example.test/", "title": "Example", "color": "blue", "feeds": []any{Object{
+		"id": "feed", "capabilities": Object{"network": []any{"example.test"}},
 		"params": Object{"category": Object{"type": "select", "title": "Category", "default": "news", "values": []any{Object{"value": "news", "label": "News"}}}},
 		"loader": Object{"type": "custom", "load": "./loaders.ts#loadFeed"},
 	}}}, "modules": Object{"./loaders.ts": entry}, "params": Object{"category": "news"}}
@@ -62,7 +62,7 @@ func TestCustomLoaderComposition(t *testing.T) {
 	}
 	for index, want := range []string{"News: JSON", "News: HTML", "RSS"} {
 		item := object(load.Result.Items[index])
-		if feedText(item["title"]) != want || !strings.HasPrefix(text(item["url"]), "https://example.test/") {
+		if feedText(item["title"]) != want || text(item["url"]) != []string{"https://example.test/json-post", "https://example.test/html-post", "https://example.test/rss-post"}[index] {
 			t.Fatalf("Invalid composed item: %s", raw(item))
 		}
 	}

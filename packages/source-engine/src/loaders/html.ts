@@ -8,6 +8,8 @@ import {
 import { applyFieldTransforms, validateFieldTransforms } from "./field-transforms"
 import {
   applyInfoVisibility,
+  completeLoaderInformation,
+  completeLoaderItem,
   isCompleteLoaderFieldGroup,
   normalizeLoaderMetadata,
   normalizeLoaderNestedValue,
@@ -235,13 +237,13 @@ export async function loadHtml(
 
   const sortedNews = sortLoaderItemsByTimestamp(news, options.sortByTimestamp)
   return {
-    items: sortedNews,
+    items: sortedNews.map(item => completeLoaderItem(item, loaderContext.resolveField)),
     metadata: metadata
-      ? resolveHtmlMetadata(extracted.metadata ?? {}, metadata, {
+      ? completeLoaderInformation(resolveHtmlMetadata(extracted.metadata ?? {}, metadata, {
           paramLabels: loaderContext.paramLabels,
           params: loaderContext.params ?? {},
           requestUrl: url,
-        })
+        }), loaderContext.resolveField)
       : undefined,
   }
 }

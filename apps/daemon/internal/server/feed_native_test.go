@@ -125,7 +125,7 @@ func TestNativeFeedCancellation(t *testing.T) {
 	if _, err := summarizeCard(ctx, "card", Card{}, feed, nil, 0); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Summary cancellation lost: %v", err)
 	}
-	if _, err := normalizeFeedOutput(ctx, Object{}, nil); !errors.Is(err, context.Canceled) {
+	if _, err := normalizeFeedOutput(ctx, Object{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Output cancellation lost: %v", err)
 	}
 	if _, err := finalizeFeedCollection(ctx, Object{}); !errors.Is(err, context.Canceled) {
@@ -149,8 +149,8 @@ func TestDeveloperFeedNativeParams(t *testing.T) {
 	if err := os.WriteFile(entry, []byte(`export async function loadFeed(params) {return {items:[{title:typeof params.count+":"+params.count+":"+params.owner,url:"https://example.com/post",content:{html:'<p>Body <a href="/link">link</a></p>'}}],metadata:{description:"Loaded"}}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	definition := Object{"title": "Example", "color": "blue", "feeds": []any{Object{"id": "feed",
-		"baseUrl": "https://example.com/", "params": Object{"count": Object{"type": "number", "title": "Count", "default": 2, "min": 1}, "owner": Object{"type": "text", "title": "Owner", "default": "default"}},
+	definition := Object{"baseUrl": "https://example.com/", "title": "Example", "color": "blue", "feeds": []any{Object{"id": "feed",
+		"params":   Object{"count": Object{"type": "number", "title": "Count", "default": 2, "min": 1}, "owner": Object{"type": "text", "title": "Owner", "default": "default"}},
 		"metadata": Object{"title": "{{ feed.params.owner }} {{ feed.params.count }}"},
 		"loader":   Object{"type": "custom", "load": "./loaders.mjs#loadFeed"},
 	}}}
@@ -184,7 +184,7 @@ func TestDeveloperFeedNativeParams(t *testing.T) {
 		if canonical(object(result["execution"])["params"]) != canonical(test.expected) || canonical(object(array(result["data"])[0])["title"]) != canonical([]any{test.title}) || canonical(result["metadata"]) != canonical(Object{"title": []any{test.metadata}, "description": "Loaded"}) {
 			t.Fatalf("Developer Feed parameters or metadata changed: %s", raw(result))
 		}
-		if canonical(object(array(result["data"])[0])["content"]) != canonical(Object{"markdown": "Body [link](https://example.com/link)"}) {
+		if canonical(object(array(result["data"])[0])["content"]) != canonical(Object{"markdown": "Body [link](/link)"}) {
 			t.Fatalf("Collected HTML normalization changed: %s", raw(result))
 		}
 	}
@@ -213,7 +213,7 @@ func TestNativeFeedBridgeValues(t *testing.T) {
 			if err := os.WriteFile(entry, []byte(code), 0600); err != nil {
 				t.Fatal(err)
 			}
-			output, err := engine.Run(context.Background(), "load", Object{"sourceId": "example", "source": Object{"title": "Example", "color": "blue", "feeds": []any{Object{"id": "feed", "baseUrl": "https://example.com/", "loader": Object{"type": "custom", "load": "./source.mjs#loadFeed"}}}}, "modules": Object{"./source.mjs": entry}, "feedKey": "feed"}, directory, script.Host{}, nil)
+			output, err := engine.Run(context.Background(), "load", Object{"sourceId": "example", "source": Object{"baseUrl": "https://example.com/", "title": "Example", "color": "blue", "feeds": []any{Object{"id": "feed", "loader": Object{"type": "custom", "load": "./source.mjs#loadFeed"}}}}, "modules": Object{"./source.mjs": entry}, "feedKey": "feed"}, directory, script.Host{}, nil)
 			var load Load
 			if err == nil {
 				load, err = finalizeFeedCollection(context.Background(), output.Collected)
@@ -227,7 +227,7 @@ func TestNativeFeedBridgeValues(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(load.Result.Items) != 1 || canonical(load.Result.Items[0]) != canonical(Object{"title": []any{"Post"}, "url": "https://example.com/post"}) {
+			if len(load.Result.Items) != 1 || canonical(load.Result.Items[0]) != canonical(Object{"title": []any{"Post"}, "url": "/post"}) {
 				t.Fatalf("Optional script values changed: %s", raw(load))
 			}
 
@@ -240,15 +240,15 @@ func TestNativeRSSProcessing(t *testing.T) {
 	engine := script.New(resources)
 	defer engine.Close()
 	for _, test := range []struct{ name, body, url, markdown, failure string }{
-		{"atom", `<feed><title>Feed</title><link href="/home"/><entry><title>Post</title><link href="/post"/><content><![CDATA[<p><a href="/link">Link</a></p>]]></content></entry></feed>`, "https://redirect.example/post", "Link", ""},
-		{"json", `{"version":"https://jsonfeed.org/version/1.1","title":"Feed","home_page_url":"/home","items":[{"title":"Post","url":"https://example.test/post","content_html":"<p><a href='/link'>Link</a></p>"}]}`, "https://example.test/post", "[Link](https://example.test/link)", ""},
+		{"atom", `<feed><title>Feed</title><link href="/home"/><entry><title>Post</title><link href="/post"/><content><![CDATA[<p><a href="/link">Link</a></p>]]></content></entry></feed>`, "https://configured.example/post", "[Link](https://configured.example/link)", ""},
+		{"json", `{"version":"https://jsonfeed.org/version/1.1","title":"Feed","home_page_url":"/home","items":[{"title":"Post","url":"https://example.test/post","content_html":"<p><a href='/link'>Link</a></p>"}]}`, "https://example.test/post", "[Link](https://configured.example/link)", ""},
 		{"malformed", `<rss><channel><item></channel></rss>`, "", "", "Cannot fetch RSS data"},
-		{"bad-url", `<feed><entry><title>Post</title><link href="https://"/></entry></feed>`, "", "", "Invalid URL"},
+		{"literal-url", `<feed><entry><title>Post</title><link href="https://"/></entry></feed>`, "https://", "", ""},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			fetches := 0
-			output, err := engine.Run(context.Background(), "load", Object{"sourceId": "rss", "feedKey": "feed", "source": Object{
-				"title": "RSS", "color": "blue", "feeds": []any{Object{"id": "feed", "baseUrl": "https://configured.example/root/", "loader": Object{"type": "rss", "url": "https://example.test/feed"}}},
+			output, err := engine.Run(context.Background(), "load", Object{"sourceId": "rss", "feedKey": "feed", "source": Object{"baseUrl": "https://configured.example/root/",
+				"title": "RSS", "color": "blue", "feeds": []any{Object{"id": "feed", "loader": Object{"type": "rss", "url": "https://example.test/feed"}}},
 			}}, t.TempDir(), script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
 				fetches++
 				return testHTTPResponse("https://redirect.example/news/feed", 200, []byte(test.body)), nil
@@ -270,7 +270,7 @@ func TestNativeRSSProcessing(t *testing.T) {
 				t.Fatal(err)
 			}
 			item := object(load.Result.Items[0])
-			if item["url"] != test.url || object(item["content"])["markdown"] != test.markdown || load.Result.Metadata["url"] != "https://redirect.example/home" {
+			if item["url"] != test.url || text(object(item["content"])["markdown"]) != test.markdown || (strings.Contains(test.body, "/home") && load.Result.Metadata["url"] != "https://configured.example/home") {
 				t.Fatalf("RSS response URL or body normalization changed: %s", raw(load))
 			}
 
@@ -282,7 +282,7 @@ func TestRSSFetchRetries(t *testing.T) {
 	resources, _ := filepath.Abs("../../dist")
 	engine := script.New(resources)
 	defer engine.Close()
-	input := Object{"sourceId": "rss", "feedKey": "feed", "source": Object{"title": "RSS", "color": "blue", "feeds": []any{Object{"id": "feed", "loader": Object{"type": "rss", "url": "https://example.test/feed"}}}}}
+	input := Object{"sourceId": "rss", "feedKey": "feed", "source": Object{"baseUrl": "https://example.test/", "title": "RSS", "color": "blue", "feeds": []any{Object{"id": "feed", "loader": Object{"type": "rss", "url": "https://example.test/feed"}}}}}
 	for _, status := range []int{503, 204, 205} {
 		t.Run(fmt.Sprint(status), func(t *testing.T) {
 			attempts := 0

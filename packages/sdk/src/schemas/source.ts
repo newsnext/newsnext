@@ -13,6 +13,7 @@ export const sourceManifestDefinition = strictObject({
   color: Type.Union(COLORS.map(color => Type.Literal(color))),
   category: Type.Optional(Type.Union(CATEGORY_IDS.map(category => Type.Literal(category)))),
   icon: Type.Optional(Type.String()),
+  baseUrl: Type.Optional(Type.String()),
 
   snippets: Type.Optional(Type.Record(nonBlank(), snippet)),
   feeds: Type.Array(Type.Object({

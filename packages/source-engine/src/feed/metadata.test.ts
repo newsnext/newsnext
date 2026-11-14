@@ -6,7 +6,7 @@ import { parseFeedParams } from "../params/index"
 import { compileFeedMetadata, resolveFeedMetadata } from "./metadata"
 
 const definition = {
-  baseUrl: "https://example.com/",
+
   params: {
     owner: { type: "text", title: "Owner", default: "default" },
     sort: { type: "select", title: "Sort", default: "latest", values: [{ label: "Latest", value: "latest" }, { label: "Popular", value: "popular" }] },
@@ -19,12 +19,12 @@ const definition = {
 } as const
 
 describe("shared Feed metadata", () => {
-  it("uses normalized actual parameters and resolves URLs after interpolation", () => {
+  it("uses normalized actual parameters without rewriting interpolated URLs", () => {
     const template = compileFeedMetadata(definition)
     expect(template.render({ owner: " Alice / Bob ", sort: "popular" })).toEqual({
       id: "example:user:Alice / Bob",
-      title: [{ id: "example:user:Alice / Bob", name: "Alice / Bob", url: "https://example.com/users/Alice%20%2F%20Bob" }, "Popular"],
-      url: "https://example.com/users/Alice%20%2F%20Bob",
+      title: [{ id: "example:user:Alice / Bob", name: "Alice / Bob", url: "/users/Alice%20%2F%20Bob" }, "Popular"],
+      url: "/users/Alice%20%2F%20Bob",
     })
     expect(feedText(template.render().title)).toBe("default · Latest")
     expect(definition.metadata.title[0].name).toBe("{{ feed.params.owner }}")

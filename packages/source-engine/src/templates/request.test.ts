@@ -4,15 +4,15 @@ import { compileFeedFetchOptions, compileFeedRequest } from "./request"
 describe("source request templates", () => {
   it("resolves request URLs once per scope while capability inference only reads the URL", () => {
     const request = compileFeedRequest({
-      url: "/search/{{ feed.params.category | url_path }}",
+      url: "https://example.com/search/{{ feed.params.category | url_path }}",
       query: { q: "{{ feed.params.q }}", optional: "{{ feed.params.optional }}", enabled: false, count: 0 },
       fetchOptions: { json: { q: "{{ feed.params.q }}" } },
     }, "test.loader")
     const initialScope = { feed: { params: { category: "news" } } }
-    expect(request.renderUrl(initialScope, "https://example.com/")).toBe("https://example.com/search/news")
-    expect(request.renderRequestUrl(initialScope, "https://example.com/")).toBe("https://example.com/search/news?enabled=false&count=0")
+    expect(request.renderUrl(initialScope)).toBe("https://example.com/search/news")
+    expect(request.renderRequestUrl(initialScope)).toBe("https://example.com/search/news?enabled=false&count=0")
     const scope = { feed: { params: { category: "a/b", q: "A&B 中文" } } }
-    const url = new URL(request.renderRequestUrl(scope, "https://example.com/"))
+    const url = new URL(request.renderRequestUrl(scope))
     expect(url.pathname).toBe("/search/a%2Fb")
     expect(Object.fromEntries(url.searchParams)).toEqual({ q: "A&B 中文", enabled: "false", count: "0" })
     const first = request.renderFetchOptions(scope)
@@ -60,7 +60,7 @@ describe("source request templates", () => {
     const scope = { feed: { params: {} } }
     for (const url of ["{{ feed.params.url }}", " "]) {
       const request = compileFeedRequest({ url }, "test.loader")
-      expect(() => request.renderUrl(scope, "https://example.com/"))
+      expect(() => request.renderUrl(scope))
         .toThrow("test.loader.url: Request URL is missing")
     }
     const headers = compileFeedFetchOptions({ headers: { authorization: "Bearer {{ feed.params.token }}" } }, "test.loader.fetchOptions")

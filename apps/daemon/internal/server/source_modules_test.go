@@ -18,7 +18,7 @@ func TestSourceManifestCatalogDoesNotEvaluateModulesAndTracksChanges(t *testing.
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		t.Fatal(err)
 	}
-	manifest := `{"title":"Example","color":"blue","snippets":{"_":{"baseUrl":"https://example.test/"},"custom":{"loader":{"type":"custom","load":"./loaders.ts#loadItems"}}},"feeds":[{"use":["custom"],"id":"latest","params":{"owner":{"default":"Alice","title":"Owner","type":"text"}}}]}`
+	manifest := `{"title":"Example","color":"blue","baseUrl":"https://example.test/","snippets":{"custom":{"loader":{"type":"custom","load":"./loaders.ts#loadItems"}}},"feeds":[{"use":["custom"],"id":"latest","params":{"owner":{"default":"Alice","title":"Owner","type":"text"}}}]}`
 	path := filepath.Join(directory, "source.json")
 	module := filepath.Join(directory, "loaders.ts")
 	if err := os.WriteFile(path, []byte(manifest), 0600); err != nil {

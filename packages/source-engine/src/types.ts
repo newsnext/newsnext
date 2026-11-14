@@ -1,11 +1,9 @@
 import type { FeedDescriptor, FeedLoaderOutput, FeedParamSchemaMap, HtmlFieldConfig, InferFeedParams } from "@newsnext/sdk/models"
 import type { FeedLoaderContext, LoaderFetchContext } from "@newsnext/sdk/source"
 
-export interface CollectedFeed {
-  result: unknown
-  baseUrl?: string
-}
-export type FeedCollector<TParams extends FeedParamSchemaMap = FeedParamSchemaMap> = (params: InferFeedParams<TParams>, context: FeedLoaderContext) => Promise<CollectedFeed>
+export type FeedExecutionContext = Omit<FeedLoaderContext, "resolveUrl">
+
+export type FeedCollector<TParams extends FeedParamSchemaMap = FeedParamSchemaMap> = (params: InferFeedParams<TParams>, context: FeedExecutionContext) => Promise<unknown>
 
 export interface RuntimeFeed<TParams extends FeedParamSchemaMap = FeedParamSchemaMap> extends Omit<FeedDescriptor<TParams>, "id"> {
   loader: FeedCollector<TParams>
@@ -17,13 +15,14 @@ export interface SourceDefinition {
 export interface LoaderContext extends LoaderFetchContext {
   paramLabels?: Record<string, string>
   params?: Record<string, unknown>
+  resolveField?: (value: unknown, path: readonly string[]) => unknown
 }
 
 export interface SourceRuntime {
   decodeText: (data: Uint8Array, encoding: string) => string
   htmlToMarkdown: (html: string, baseUrl?: string) => string
   extractHtml: (html: string, options: HtmlExtraction) => HtmlExtracted
-  fetchRss: (url: string, context: LoaderContext) => Promise<{ result: FeedLoaderOutput | null, baseUrl: string }>
+  fetchRss: (url: string, context: LoaderContext) => Promise<FeedLoaderOutput | null>
 }
 
 export type HtmlExtractionField = Omit<HtmlFieldConfig, "transform" | "template"> & {

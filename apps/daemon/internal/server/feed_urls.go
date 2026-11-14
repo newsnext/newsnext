@@ -1,8 +1,7 @@
 package server
 
 import (
-	"context"
-	"fmt"
+	"errors"
 	"net/url"
 	"strings"
 
@@ -13,100 +12,50 @@ func encodeFeedURLComponent(value string) string {
 	return strings.NewReplacer("+", "%20", "%21", "!", "%27", "'", "%28", "(", "%29", ")", "%2A", "*").Replace(url.QueryEscape(value))
 }
 
-func resolveFeedURL(value, base string) (string, error) {
-	parsed, err := whatwg.ParseRef(base, value)
-	if err != nil {
-		return "", fmt.Errorf("Invalid URL")
-	}
-	return parsed.Href(false), nil
-}
-
-func resolveFeedEntityURLs(entity Object, base string, keys ...string) error {
-	for _, key := range keys {
-		if value, ok := entity[key].(string); ok && value != "" {
-			resolved, err := resolveFeedURL(value, base)
-			if err != nil {
-				return err
+// Only declared Source metadata uses this conversion. Collected/custom results stay literal.
+func resolveSourceMetadataURLs(metadata, source Object) error {
+	base, _ := source["baseUrl"].(string)
+	resolve := func(entity Object) error {
+		for _, key := range []string{"url", "icon"} {
+			value, ok := entity[key].(string)
+			if !ok || !strings.HasPrefix(value, "/") {
+				continue
 			}
-			entity[key] = resolved
+			if base == "" {
+				return errors.New("A URL beginning with '/' requires source.baseUrl")
+			}
+			parsed, err := whatwg.ParseRef(base, value)
+			if err != nil {
+				return errors.New("Invalid Source URL")
+			}
+			entity[key] = parsed.Href(false)
 		}
+		return nil
 	}
-	return nil
-}
-
-func resolveFeedInformationURLs(value Object, base string) error {
-	if err := resolveFeedEntityURLs(value, base, "url", "icon"); err != nil {
+	if err := resolve(metadata); err != nil {
 		return err
 	}
-	for _, part := range array(value["title"]) {
-		if entity, ok := part.(map[string]any); ok {
-			if err := resolveFeedEntityURLs(entity, base, "url", "icon"); err != nil {
-				return err
-			}
-		}
-	}
-	var resolveInfo func(any) error
-	resolveInfo = func(entry any) error {
-		if entries, ok := entry.([]any); ok {
-			for _, entry := range entries {
-				if err := resolveInfo(entry); err != nil {
+	var entity func(any) error
+	entity = func(value any) error {
+		if values, ok := value.([]any); ok {
+			for _, value := range values {
+				if err := entity(value); err != nil {
 					return err
 				}
 			}
-		} else if entity, ok := entry.(map[string]any); ok {
-			if _, named := entity["name"]; named {
-				return resolveFeedEntityURLs(entity, base, "url", "icon")
+		} else if value, ok := value.(map[string]any); ok {
+			if _, named := value["name"]; named {
+				return resolve(value)
 			}
 		}
 		return nil
 	}
-	for _, entry := range object(value["info"]) {
-		if err := resolveInfo(entry); err != nil {
-			return err
-		}
+	if err := entity(metadata["title"]); err != nil {
+		return err
 	}
-	return nil
-}
-
-func resolveFeedOutputURLs(ctx context.Context, output Object, base string) error {
-	if metadata, present := output["metadata"].(map[string]any); present {
-		if err := resolveFeedInformationURLs(metadata, base); err != nil {
+	for _, value := range object(metadata["info"]) {
+		if err := entity(value); err != nil {
 			return err
-		}
-	}
-	for _, value := range array(output["items"]) {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		item := object(value)
-		if err := resolveFeedInformationURLs(item, base); err != nil {
-			return err
-		}
-		if err := resolveFeedEntityURLs(object(item["mark"]), base, "src"); err != nil {
-			return err
-		}
-		content := object(item["content"])
-		if err := resolveFeedEntityURLs(content, base, "thumbnail"); err != nil {
-			return err
-		}
-		if pictures, present := content["pictures"]; present {
-			if values, list := pictures.([]any); list {
-				resolved := make([]any, len(values))
-				for index, value := range values {
-					url, err := resolveFeedURL(text(value), base)
-					if err != nil {
-						return err
-					}
-					resolved[index] = url
-				}
-				content["pictures"] = resolved
-			} else {
-				url, err := resolveFeedURL(text(pictures), base)
-				if err != nil {
-					return err
-				}
-				content["pictures"] = url
-			}
 		}
 	}
 	return nil

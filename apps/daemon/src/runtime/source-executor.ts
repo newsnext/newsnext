@@ -15,10 +15,9 @@ const runtime: SourceRuntime = {
   async fetchRss(url, context) {
     const fetch = context.fetch.extend({ headers: { "x-newsnext-format": "rss" } })
     const response = await fetch(url)
-    const result = response.status === 204 || response.status === 205
+    return response.status === 204 || response.status === 205
       ? null
       : await response.json() as FeedLoaderOutput | null
-    return { result, baseUrl: response.url || url }
   },
 }
 
@@ -73,9 +72,9 @@ export async function load(input: Parameters<typeof definition>[0] & { feedKey: 
       return true
     },
   })
-  let collected: Awaited<ReturnType<typeof feed.loader>>
+  let result: Awaited<ReturnType<typeof feed.loader>>
   try {
-    collected = await feed.loader(params, {
+    result = await feed.loader(params, {
       fetch,
       signal,
       get secrets() {
@@ -88,7 +87,7 @@ export async function load(input: Parameters<typeof definition>[0] & { feedKey: 
     if (Object.keys(updates).length) await callHost("source.secrets", { updates, values: [...values] })
   }
   const fetchedAt = Date.now()
-  return { params, ...collected, fetchedAt, loadedAt: fetchedAt, fetchProtected: false }
+  return { params, result, fetchedAt, loadedAt: fetchedAt, fetchProtected: false }
 }
 export async function radar(input: { feeds: any[], context: any, inspect?: boolean }) {
   const { createRadarMatcher } = await import("@newsnext/application/radar/matcher")

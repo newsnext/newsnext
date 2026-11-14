@@ -58,18 +58,21 @@ func unwrap(node *html.Node) {
 }
 
 func markdownURL(value string, baseURL *string, image bool) (string, bool) {
-	var parsed *whatwg.Url
-	var err error
-	if baseURL == nil {
-		parsed, err = whatwg.Parse(value)
-	} else {
-		parsed, err = whatwg.ParseRef(*baseURL, value)
+	// Validate relative references without assigning them a content origin.
+	base := "https://relative.invalid/"
+	resolve := baseURL != nil && strings.HasPrefix(value, "/")
+	if resolve {
+		base = *baseURL
 	}
+	parsed, err := whatwg.ParseRef(base, value)
 	if err != nil {
 		return "", false
 	}
 	address := parsed.Href(false)
 	scheme, _, _ := strings.Cut(address, ":")
+	if !resolve {
+		address = value
+	}
 	return address, scheme == "http" || scheme == "https" || (!image && (scheme == "mailto" || scheme == "tel"))
 }
 

@@ -3398,7 +3398,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -3406,7 +3407,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -3465,13 +3465,13 @@
       ],
       "id": "user:default",
       "url": "https://example.com/users/default",
-      "icon": "https://example.com/badge.png",
+      "icon": "../badge.png",
       "info": {
         "author": [
           {
             "name": "default",
-            "url": "https://example.com/news/author",
-            "icon": "https://example.com/news/avatar.png"
+            "url": "./author",
+            "icon": "./avatar.png"
           }
         ]
       }
@@ -3486,7 +3486,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -3494,7 +3495,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -3556,13 +3556,13 @@
       ],
       "id": "user:Alice / Bob",
       "url": "https://example.com/users/Alice%20%2F%20Bob",
-      "icon": "https://example.com/badge.png",
+      "icon": "../badge.png",
       "info": {
         "author": [
           {
             "name": "Alice / Bob",
-            "url": "https://example.com/news/author",
-            "icon": "https://example.com/news/avatar.png"
+            "url": "./author",
+            "icon": "./avatar.png"
           }
         ]
       }
@@ -3577,7 +3577,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -3585,7 +3586,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -3646,13 +3646,13 @@
       ],
       "id": "user:default",
       "url": "https://example.com/users/default",
-      "icon": "https://example.com/badge.png",
+      "icon": "../badge.png",
       "info": {
         "author": [
           {
             "name": "default",
-            "url": "https://example.com/news/author",
-            "icon": "https://example.com/news/avatar.png"
+            "url": "./author",
+            "icon": "./avatar.png"
           }
         ]
       }
@@ -3667,7 +3667,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -3675,7 +3676,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -3736,13 +3736,13 @@
       ],
       "id": "user:Literal {{ feed.params.sort }}",
       "url": "https://example.com/users/Literal%20%7B%7B%20feed.params.sort%20%7D%7D",
-      "icon": "https://example.com/badge.png",
+      "icon": "../badge.png",
       "info": {
         "author": [
           {
             "name": "Literal {{ feed.params.sort }}",
-            "url": "https://example.com/news/author",
-            "icon": "https://example.com/news/avatar.png"
+            "url": "./author",
+            "icon": "./avatar.png"
           }
         ]
       }
@@ -3757,7 +3757,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -3765,7 +3766,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -3826,13 +3826,13 @@
       ],
       "id": "user:!'()*~ /新闻",
       "url": "https://example.com/users/!'()*~%20%2F%E6%96%B0%E9%97%BB",
-      "icon": "https://example.com/badge.png",
+      "icon": "../badge.png",
       "info": {
         "author": [
           {
             "name": "!'()*~ /新闻",
-            "url": "https://example.com/news/author",
-            "icon": "https://example.com/news/avatar.png"
+            "url": "./author",
+            "icon": "./avatar.png"
           }
         ]
       }
@@ -3847,7 +3847,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -3855,7 +3856,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -3904,7 +3904,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -3912,7 +3913,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -3961,7 +3961,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -3969,7 +3970,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -4018,7 +4018,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -4026,7 +4027,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -4066,7 +4066,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -4074,7 +4075,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -4136,7 +4136,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -4144,7 +4145,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -4206,7 +4206,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -4214,7 +4215,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -4258,7 +4258,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -4266,7 +4267,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -4306,7 +4306,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -4314,7 +4315,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -4354,7 +4354,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -4362,7 +4363,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -4411,7 +4411,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -4419,7 +4420,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -4463,7 +4463,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -4471,7 +4472,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -4515,7 +4515,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -4523,7 +4524,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -4567,7 +4567,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -4575,7 +4576,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -4615,7 +4615,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -4623,7 +4624,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -4663,7 +4663,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -4671,7 +4672,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -4711,7 +4711,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -4719,7 +4720,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -4759,7 +4759,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -4767,7 +4768,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -4807,7 +4807,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -4815,7 +4816,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -4855,7 +4855,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -4863,7 +4864,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -4903,7 +4903,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -4911,7 +4912,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -4951,7 +4951,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -4959,7 +4960,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -4999,7 +4999,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -5007,7 +5008,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "feed.params": {
           "owner": {
             "type": "text",
@@ -5047,7 +5047,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -5055,7 +5056,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -5095,7 +5095,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -5103,7 +5104,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -5143,7 +5143,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -5151,7 +5152,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -5195,7 +5195,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -5203,7 +5204,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -5247,7 +5247,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -5255,7 +5256,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -5393,9 +5393,11 @@
     "operation": "metadata",
     "input": {
       "feed": {
-        "baseUrl": "https://example.com/news/",
         "metadata": {
           "url": "//cdn.example.com/icon"
+        },
+        "source": {
+          "baseUrl": "https://example.com/news/"
         }
       },
       "params": {}
@@ -5409,15 +5411,17 @@
     "operation": "metadata",
     "input": {
       "feed": {
-        "baseUrl": "https://example.com/news/",
         "metadata": {
           "url": "../新闻?q=a b"
+        },
+        "source": {
+          "baseUrl": "https://example.com/news/"
         }
       },
       "params": {}
     },
     "expected": {
-      "url": "https://example.com/%E6%96%B0%E9%97%BB?q=a%20b"
+      "url": "../新闻?q=a b"
     }
   },
   {
@@ -5425,15 +5429,17 @@
     "operation": "metadata",
     "input": {
       "feed": {
-        "baseUrl": "https://example.com/news/",
         "metadata": {
           "url": "https:\\EXAMPLE.com:443\\path"
+        },
+        "source": {
+          "baseUrl": "https://example.com/news/"
         }
       },
       "params": {}
     },
     "expected": {
-      "url": "https://example.com/EXAMPLE.com:443/path"
+      "url": "https:\\EXAMPLE.com:443\\path"
     }
   },
   {
@@ -5441,15 +5447,17 @@
     "operation": "metadata",
     "input": {
       "feed": {
-        "baseUrl": "https://example.com/news/",
         "metadata": {
           "url": "https://例子.测试/图标"
+        },
+        "source": {
+          "baseUrl": "https://example.com/news/"
         }
       },
       "params": {}
     },
     "expected": {
-      "url": "https://xn--fsqu00a.xn--0zwm56d/%E5%9B%BE%E6%A0%87"
+      "url": "https://例子.测试/图标"
     }
   },
   {
@@ -5457,15 +5465,17 @@
     "operation": "metadata",
     "input": {
       "feed": {
-        "baseUrl": "https://example.com/news/",
         "metadata": {
           "url": "http://0x7f000001/"
+        },
+        "source": {
+          "baseUrl": "https://example.com/news/"
         }
       },
       "params": {}
     },
     "expected": {
-      "url": "http://127.0.0.1/"
+      "url": "http://0x7f000001/"
     }
   },
   {
@@ -5473,9 +5483,11 @@
     "operation": "metadata",
     "input": {
       "feed": {
-        "baseUrl": "https://example.com/news/",
         "metadata": {
           "url": "mailto:user@example.com"
+        },
+        "source": {
+          "baseUrl": "https://example.com/news/"
         }
       },
       "params": {}
@@ -5489,15 +5501,18 @@
     "operation": "metadata",
     "input": {
       "feed": {
-        "baseUrl": "https://example.com/news/",
         "metadata": {
           "url": "https://"
+        },
+        "source": {
+          "baseUrl": "https://example.com/news/"
         }
       },
       "params": {}
     },
-    "error": "Invalid URL",
-    "typeError": true
+    "expected": {
+      "url": "https://"
+    }
   },
   {
     "name": "summary/current",
@@ -5529,7 +5544,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -5537,7 +5553,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -5666,7 +5681,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         }
       },
       "metadata": {
@@ -5716,7 +5732,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -5724,7 +5741,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -5780,7 +5796,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         }
       },
       "metadata": {
@@ -5789,13 +5806,13 @@
         ],
         "id": "user:Alice",
         "url": "https://example.com/users/Alice",
-        "icon": "https://example.com/badge.png",
+        "icon": "../badge.png",
         "info": {
           "author": [
             {
               "name": "Alice",
-              "url": "https://example.com/news/author",
-              "icon": "https://example.com/news/avatar.png"
+              "url": "./author",
+              "icon": "./avatar.png"
             }
           ]
         },
@@ -6002,7 +6019,8 @@
         "version": 3,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -6010,7 +6028,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -6139,7 +6156,8 @@
         "version": 3,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         }
       },
       "metadata": {
@@ -6148,13 +6166,13 @@
         ],
         "id": "user:Alice",
         "url": "https://example.com/users/Alice",
-        "icon": "https://example.com/badge.png",
+        "icon": "../badge.png",
         "info": {
           "author": [
             {
               "name": "Alice",
-              "url": "https://example.com/news/author",
-              "icon": "https://example.com/news/avatar.png"
+              "url": "./author",
+              "icon": "./avatar.png"
             }
           ]
         },
@@ -6189,7 +6207,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -6197,7 +6216,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -6326,7 +6344,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         }
       },
       "metadata": {
@@ -6335,13 +6354,13 @@
         ],
         "id": "user:Bob",
         "url": "https://example.com/users/Bob",
-        "icon": "https://example.com/badge.png",
+        "icon": "../badge.png",
         "info": {
           "author": [
             {
               "name": "Bob",
-              "url": "https://example.com/news/author",
-              "icon": "https://example.com/news/avatar.png"
+              "url": "./author",
+              "icon": "./avatar.png"
             }
           ]
         },
@@ -6376,7 +6395,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -6384,7 +6404,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -6513,7 +6532,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         }
       },
       "metadata": {
@@ -6522,13 +6542,13 @@
         ],
         "id": "user:default",
         "url": "https://example.com/users/default",
-        "icon": "https://example.com/badge.png",
+        "icon": "../badge.png",
         "info": {
           "author": [
             {
               "name": "default",
-              "url": "https://example.com/news/author",
-              "icon": "https://example.com/news/avatar.png"
+              "url": "./author",
+              "icon": "./avatar.png"
             }
           ]
         },
@@ -6569,7 +6589,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -6577,7 +6598,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -6706,7 +6726,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         }
       },
       "metadata": {
@@ -6715,13 +6736,13 @@
         ],
         "id": "user:Alice",
         "url": "https://example.com/users/Alice",
-        "icon": "https://example.com/badge.png",
+        "icon": "../badge.png",
         "info": {
           "author": [
             {
               "name": "Alice",
-              "url": "https://example.com/news/author",
-              "icon": "https://example.com/news/avatar.png"
+              "url": "./author",
+              "icon": "./avatar.png"
             }
           ]
         },
@@ -6866,7 +6887,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -6874,7 +6896,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -7000,7 +7021,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         }
       },
       "metadata": {
@@ -7009,13 +7031,13 @@
         ],
         "id": "user:Alice",
         "url": "https://example.com/users/Alice",
-        "icon": "https://example.com/badge.png",
+        "icon": "../badge.png",
         "info": {
           "author": [
             {
               "name": "Alice",
-              "url": "https://example.com/news/author",
-              "icon": "https://example.com/news/avatar.png"
+              "url": "./author",
+              "icon": "./avatar.png"
             }
           ]
         },
@@ -7056,7 +7078,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -7064,7 +7087,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -7193,7 +7215,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         }
       },
       "metadata": {
@@ -7222,7 +7245,8 @@
         "version": 2,
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
           "network": [
@@ -7230,7 +7254,6 @@
           ],
           "cookies": []
         },
-        "baseUrl": "https://example.com/news/",
         "params": {
           "owner": {
             "type": "text",
@@ -7314,7 +7337,7 @@
         ],
         "id": "user:Alice",
         "url": "https://example.com/users/Alice",
-        "icon": "https://example.com/badge.png",
+        "icon": "../badge.png",
         "info": {
           "count": 0
         }
@@ -7338,13 +7361,13 @@
           ],
           "id": "user:Alice",
           "url": "https://example.com/users/Alice",
-          "icon": "https://example.com/badge.png",
+          "icon": "../badge.png",
           "info": {
             "author": [
               {
                 "name": "Alice",
-                "url": "https://example.com/news/author",
-                "icon": "https://example.com/news/avatar.png"
+                "url": "./author",
+                "icon": "./avatar.png"
               }
             ]
           }
@@ -7373,7 +7396,8 @@
         },
         "source": {
           "title": "Example",
-          "color": "blue"
+          "color": "blue",
+          "baseUrl": "https://example.com/news/"
         },
         "version": 2
       }
@@ -7390,8 +7414,7 @@
             "url": "/post"
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "expected": {
       "items": [
@@ -7399,7 +7422,7 @@
           "title": [
             "Post"
           ],
-          "url": "https://example.com/post"
+          "url": "/post"
         }
       ]
     }
@@ -7464,8 +7487,7 @@
             }
           }
         }
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "expected": {
       "items": [
@@ -7473,7 +7495,7 @@
           "title": [
             "Post"
           ],
-          "url": "https://example.com/post",
+          "url": "/post",
           "info": {
             "count": 0,
             "enabled": false,
@@ -7485,8 +7507,8 @@
             "authors": [
               {
                 "name": "Alice",
-                "url": "https://example.com/alice",
-                "icon": "https://example.com/alice.png"
+                "url": "/alice",
+                "icon": "/alice.png"
               }
             ]
           },
@@ -7495,15 +7517,15 @@
             "likes": 0
           },
           "mark": {
-            "src": "https://example.com/mark",
+            "src": "/mark",
             "label": "Hot"
           },
           "content": {
             "pictures": [
-              "https://example.com/one",
-              "https://example.com/news/two"
+              "/one",
+              "two"
             ],
-            "thumbnail": "https://example.com/news/thumb"
+            "thumbnail": "./thumb"
           }
         }
       ],
@@ -7511,12 +7533,12 @@
         "title": [
           "Collection"
         ],
-        "url": "https://example.com/collection",
+        "url": "/collection",
         "type": "ranking",
         "info": {
           "author": {
             "name": "Alice",
-            "url": "https://example.com/alice"
+            "url": "/alice"
           }
         }
       }
@@ -7559,8 +7581,7 @@
           }
         ],
         "metadata": {}
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "expected": {
       "items": [
@@ -7568,7 +7589,7 @@
           "title": [
             "Post"
           ],
-          "url": "https://example.com/post"
+          "url": "/post"
         }
       ],
       "metadata": {}
@@ -7588,8 +7609,7 @@
             }
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "expected": {
       "items": [
@@ -7597,7 +7617,7 @@
           "title": [
             "Post"
           ],
-          "url": "https://example.com/post",
+          "url": "/post",
           "content": {
             "markdown": "Hello **world** [link](https://example.com/link)"
           }
@@ -7609,8 +7629,7 @@
     "name": "output/missing-items",
     "operation": "output",
     "input": {
-      "value": {},
-      "baseUrl": "https://example.com/news/"
+      "value": {}
     },
     "error": "Invalid Feed loader result: expected an object containing an items array"
   },
@@ -7620,8 +7639,7 @@
     "input": {
       "value": {
         "items": {}
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: expected an object containing an items array"
   },
@@ -7631,8 +7649,7 @@
     "input": {
       "value": {
         "items": []
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: No Feed items. Refresh to try again."
   },
@@ -7648,8 +7665,7 @@
           }
         ],
         "extra": true
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: Feed loader output.extra is not supported"
   },
@@ -7661,8 +7677,7 @@
         "items": [
           null
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0] must be an object"
   },
@@ -7678,8 +7693,7 @@
             "extra": true
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].extra is not supported"
   },
@@ -7694,8 +7708,7 @@
             "url": "/post"
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].title must be a non-empty title array"
   },
@@ -7710,8 +7723,7 @@
             "url": "/post"
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].title[0] must be a non-empty string"
   },
@@ -7726,8 +7738,7 @@
             "url": "/post"
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].title must be a non-empty title array"
   },
@@ -7747,8 +7758,7 @@
             "url": "/post"
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].title[0].extra is not supported"
   },
@@ -7768,8 +7778,7 @@
             "url": "/post"
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].title[0].url must be a string"
   },
@@ -7783,8 +7792,7 @@
             "title": "Post"
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].url must be a non-empty string"
   },
@@ -7799,8 +7807,7 @@
             "url": " "
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].url must be a non-empty string"
   },
@@ -7816,8 +7823,7 @@
             "publishedAt": "1"
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].publishedAt must be a finite number"
   },
@@ -7833,8 +7839,7 @@
             "stats": []
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].stats must be an object"
   },
@@ -7852,8 +7857,7 @@
             }
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].stats.unknown is not supported"
   },
@@ -7871,8 +7875,7 @@
             }
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].stats.likes must be a finite number"
   },
@@ -7890,8 +7893,7 @@
             }
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].stats.likes must not be negative"
   },
@@ -7907,8 +7909,7 @@
             "info": []
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].info must be an object"
   },
@@ -7926,8 +7927,7 @@
             }
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].info contains an invalid key"
   },
@@ -7947,8 +7947,7 @@
             }
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].info.author[0] must be an entity"
   },
@@ -7968,8 +7967,7 @@
             }
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].info.price.value must be a finite scalar"
   },
@@ -7990,8 +7988,7 @@
             }
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].info.price.text must be a string"
   },
@@ -8012,8 +8009,7 @@
             }
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].info.price.hidden must be boolean"
   },
@@ -8029,8 +8025,7 @@
             "content": "body"
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].content must be an object"
   },
@@ -8048,8 +8043,7 @@
             }
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].content.unknown is not supported"
   },
@@ -8069,8 +8063,7 @@
             }
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].content.pictures[0] must be a non-empty string"
   },
@@ -8090,8 +8083,7 @@
             }
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].content.pictures[0] must be a non-empty string"
   },
@@ -8107,8 +8099,7 @@
             "mark": "/icon"
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].mark must be a picture object"
   },
@@ -8127,8 +8118,7 @@
             }
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].mark.extra is not supported"
   },
@@ -8147,8 +8137,7 @@
             }
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[0].mark.label must be a string"
   },
@@ -8164,8 +8153,7 @@
           }
         ],
         "metadata": null
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: metadata must be an object"
   },
@@ -8183,8 +8171,7 @@
         "metadata": {
           "color": "red"
         }
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: metadata.color is not supported"
   },
@@ -8202,8 +8189,7 @@
         "metadata": {
           "type": "other"
         }
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: metadata.type must be \"list\" or \"ranking\""
   },
@@ -8221,8 +8207,7 @@
         "metadata": {
           "title": []
         }
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: metadata.title must be a non-empty title array"
   },
@@ -8240,8 +8225,7 @@
         "metadata": {
           "url": 1
         }
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: metadata.url must be a non-empty string"
   },
@@ -8472,8 +8456,7 @@
             "url": "/post/54"
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "expected": {
       "items": [
@@ -8481,301 +8464,301 @@
           "title": [
             "Post 0"
           ],
-          "url": "https://example.com/post/0"
+          "url": "/post/0"
         },
         {
           "title": [
             "Post 1"
           ],
-          "url": "https://example.com/post/1"
+          "url": "/post/1"
         },
         {
           "title": [
             "Post 2"
           ],
-          "url": "https://example.com/post/2"
+          "url": "/post/2"
         },
         {
           "title": [
             "Post 3"
           ],
-          "url": "https://example.com/post/3"
+          "url": "/post/3"
         },
         {
           "title": [
             "Post 4"
           ],
-          "url": "https://example.com/post/4"
+          "url": "/post/4"
         },
         {
           "title": [
             "Post 5"
           ],
-          "url": "https://example.com/post/5"
+          "url": "/post/5"
         },
         {
           "title": [
             "Post 6"
           ],
-          "url": "https://example.com/post/6"
+          "url": "/post/6"
         },
         {
           "title": [
             "Post 7"
           ],
-          "url": "https://example.com/post/7"
+          "url": "/post/7"
         },
         {
           "title": [
             "Post 8"
           ],
-          "url": "https://example.com/post/8"
+          "url": "/post/8"
         },
         {
           "title": [
             "Post 9"
           ],
-          "url": "https://example.com/post/9"
+          "url": "/post/9"
         },
         {
           "title": [
             "Post 10"
           ],
-          "url": "https://example.com/post/10"
+          "url": "/post/10"
         },
         {
           "title": [
             "Post 11"
           ],
-          "url": "https://example.com/post/11"
+          "url": "/post/11"
         },
         {
           "title": [
             "Post 12"
           ],
-          "url": "https://example.com/post/12"
+          "url": "/post/12"
         },
         {
           "title": [
             "Post 13"
           ],
-          "url": "https://example.com/post/13"
+          "url": "/post/13"
         },
         {
           "title": [
             "Post 14"
           ],
-          "url": "https://example.com/post/14"
+          "url": "/post/14"
         },
         {
           "title": [
             "Post 15"
           ],
-          "url": "https://example.com/post/15"
+          "url": "/post/15"
         },
         {
           "title": [
             "Post 16"
           ],
-          "url": "https://example.com/post/16"
+          "url": "/post/16"
         },
         {
           "title": [
             "Post 17"
           ],
-          "url": "https://example.com/post/17"
+          "url": "/post/17"
         },
         {
           "title": [
             "Post 18"
           ],
-          "url": "https://example.com/post/18"
+          "url": "/post/18"
         },
         {
           "title": [
             "Post 19"
           ],
-          "url": "https://example.com/post/19"
+          "url": "/post/19"
         },
         {
           "title": [
             "Post 20"
           ],
-          "url": "https://example.com/post/20"
+          "url": "/post/20"
         },
         {
           "title": [
             "Post 21"
           ],
-          "url": "https://example.com/post/21"
+          "url": "/post/21"
         },
         {
           "title": [
             "Post 22"
           ],
-          "url": "https://example.com/post/22"
+          "url": "/post/22"
         },
         {
           "title": [
             "Post 23"
           ],
-          "url": "https://example.com/post/23"
+          "url": "/post/23"
         },
         {
           "title": [
             "Post 24"
           ],
-          "url": "https://example.com/post/24"
+          "url": "/post/24"
         },
         {
           "title": [
             "Post 25"
           ],
-          "url": "https://example.com/post/25"
+          "url": "/post/25"
         },
         {
           "title": [
             "Post 26"
           ],
-          "url": "https://example.com/post/26"
+          "url": "/post/26"
         },
         {
           "title": [
             "Post 27"
           ],
-          "url": "https://example.com/post/27"
+          "url": "/post/27"
         },
         {
           "title": [
             "Post 28"
           ],
-          "url": "https://example.com/post/28"
+          "url": "/post/28"
         },
         {
           "title": [
             "Post 29"
           ],
-          "url": "https://example.com/post/29"
+          "url": "/post/29"
         },
         {
           "title": [
             "Post 30"
           ],
-          "url": "https://example.com/post/30"
+          "url": "/post/30"
         },
         {
           "title": [
             "Post 31"
           ],
-          "url": "https://example.com/post/31"
+          "url": "/post/31"
         },
         {
           "title": [
             "Post 32"
           ],
-          "url": "https://example.com/post/32"
+          "url": "/post/32"
         },
         {
           "title": [
             "Post 33"
           ],
-          "url": "https://example.com/post/33"
+          "url": "/post/33"
         },
         {
           "title": [
             "Post 34"
           ],
-          "url": "https://example.com/post/34"
+          "url": "/post/34"
         },
         {
           "title": [
             "Post 35"
           ],
-          "url": "https://example.com/post/35"
+          "url": "/post/35"
         },
         {
           "title": [
             "Post 36"
           ],
-          "url": "https://example.com/post/36"
+          "url": "/post/36"
         },
         {
           "title": [
             "Post 37"
           ],
-          "url": "https://example.com/post/37"
+          "url": "/post/37"
         },
         {
           "title": [
             "Post 38"
           ],
-          "url": "https://example.com/post/38"
+          "url": "/post/38"
         },
         {
           "title": [
             "Post 39"
           ],
-          "url": "https://example.com/post/39"
+          "url": "/post/39"
         },
         {
           "title": [
             "Post 40"
           ],
-          "url": "https://example.com/post/40"
+          "url": "/post/40"
         },
         {
           "title": [
             "Post 41"
           ],
-          "url": "https://example.com/post/41"
+          "url": "/post/41"
         },
         {
           "title": [
             "Post 42"
           ],
-          "url": "https://example.com/post/42"
+          "url": "/post/42"
         },
         {
           "title": [
             "Post 43"
           ],
-          "url": "https://example.com/post/43"
+          "url": "/post/43"
         },
         {
           "title": [
             "Post 44"
           ],
-          "url": "https://example.com/post/44"
+          "url": "/post/44"
         },
         {
           "title": [
             "Post 45"
           ],
-          "url": "https://example.com/post/45"
+          "url": "/post/45"
         },
         {
           "title": [
             "Post 46"
           ],
-          "url": "https://example.com/post/46"
+          "url": "/post/46"
         },
         {
           "title": [
             "Post 47"
           ],
-          "url": "https://example.com/post/47"
+          "url": "/post/47"
         },
         {
           "title": [
             "Post 48"
           ],
-          "url": "https://example.com/post/48"
+          "url": "/post/48"
         },
         {
           "title": [
             "Post 49"
           ],
-          "url": "https://example.com/post/49"
+          "url": "/post/49"
         }
       ]
     }
@@ -8994,8 +8977,7 @@
             }
           }
         ]
-      },
-      "baseUrl": "https://example.com/news/"
+      }
     },
     "error": "Invalid Feed loader result: items[50].stats.likes must not be negative"
   },
@@ -10128,7 +10110,7 @@
     "operation": "request",
     "input": {
       "config": {
-        "url": "../feed"
+        "url": "https://example.com/feed"
       },
       "scope": {
         "feed": {
@@ -10142,7 +10124,6 @@
           }
         }
       },
-      "baseUrl": "https://example.com/news/",
       "queryKeys": []
     },
     "expected": "https://example.com/feed"
@@ -10168,7 +10149,7 @@
       },
       "queryKeys": []
     },
-    "expected": "../feed"
+    "error": "Failed to render source template at example:feed.loader.url: Invalid URL"
   },
   {
     "name": "request/inferred-host",
@@ -10420,8 +10401,7 @@
       },
       "queryKeys": []
     },
-    "error": "Invalid URL",
-    "typeError": true
+    "error": "Failed to render source template at example:feed.loader.url: Invalid URL"
   },
   {
     "name": "request/url-missing",
@@ -10491,8 +10471,7 @@
       },
       "queryKeys": []
     },
-    "error": "Invalid URL",
-    "typeError": true
+    "error": "Failed to render source template at example:feed.loader.url: Invalid URL"
   },
   {
     "name": "request/query-raw",

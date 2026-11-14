@@ -1,11 +1,11 @@
-import type { FeedCapabilities, FeedMetadata, FeedParamSchemaMap, InferFeedParams, SourceIdentity } from "@newsnext/sdk/models"
+import type { FeedCapabilities, FeedLoaderOutput, FeedMetadata, FeedParamSchemaMap, InferFeedParams, SourceIdentity } from "@newsnext/sdk/models"
 import type { FeedConfig, LoaderRequestOptions } from "@newsnext/sdk/source"
-import type { CollectedFeed, FeedCollector, LoaderContext, RuntimeFeed, SourceRuntime } from "@newsnext/source-engine/types"
+import type { FeedCollector, LoaderContext, RuntimeFeed, SourceRuntime } from "@newsnext/source-engine/types"
 
 import type { CompiledFeedRequest } from "../templates/request"
 
 import { withFeedLoaderRuntime } from "@newsnext/sdk/internal/source-loaders"
-import { collectFeedOutput } from "../loaders/content"
+import { prepareFeedLoaderHtml } from "../loaders/content"
 import {
   compileHtmlLoaderTemplates,
   loadHtml,
@@ -15,36 +15,31 @@ import {
   loadJson,
   validateJsonExpression,
 } from "../loaders/json"
+import { loadRss } from "../loaders/rss"
 import { validateSortByTimestamp } from "../loaders/shared"
 import { parseFeedParamValue, resolveFeedParamLabels, validateFeedParamDefinitions } from "../params/index"
 import { validateRadarRules } from "../radar/validation"
+import { resolveSourceField, resolveSourceUrl } from "../source/base-url"
 import { compileFeedRequest } from "../templates/request"
-import {
-  parseFeedBaseUrl,
-  resolveFeedUrl,
-} from "./base-url"
 import { assertNetworkCapability, validateFeedRequestRules } from "./capabilities"
 import { normalizeInformation } from "./information"
 import { compileFeedMetadata } from "./metadata"
 
-interface CompiledFeedTemplates {
-  request: CompiledFeedRequest | undefined
-}
-
 function compileFeedTemplates(
   feedId: string,
   config: FeedConfig,
-): CompiledFeedTemplates {
+  source: SourceIdentity,
+): CompiledFeedRequest | undefined {
   compileFeedMetadata(config, `${feedId}.metadata`)
 
   const { loader } = config
   const request = loader.type === "custom"
     ? undefined
-    : compileFeedRequest(loader, `${feedId}.loader`, config.params ?? {})
+    : compileFeedRequest(loader, `${feedId}.loader`, config.params ?? {}, source.baseUrl)
 
   compileLoaderExtraction(loader, `${feedId}.loader`, config.params ?? {})
 
-  return { request }
+  return request
 }
 
 function compileLoaderExtraction(loader: FeedConfig["loader"], location: string, params: FeedParamSchemaMap): void {
@@ -113,12 +108,12 @@ type ResolvedFeed<TParams extends FeedParamSchemaMap> = Omit<
 function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, never>>(
   feedId: string,
   config: FeedConfig<TParams>,
-  templates: CompiledFeedTemplates,
+  request: CompiledFeedRequest | undefined,
   runtime: SourceRuntime,
+  source: SourceIdentity,
 ): ResolvedFeed<TParams> {
   const {
     version: versionInput,
-    baseUrl: baseUrlInput,
     params,
     radar,
     requestRules,
@@ -129,83 +124,76 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
   } = config
   validateFeedParamDefinitions(params, `${feedId}.params`)
   validateRadarRules(radar, `${feedId}.radar`, params)
-  const baseUrl = baseUrlInput === undefined
-    ? undefined
-    : parseFeedBaseUrl(baseUrlInput, `${feedId}.baseUrl`)
   const capabilities = resolveFeedCapabilities(
-    templates.request,
+    request,
     params,
-    baseUrl,
     capabilityOverrides,
   )
   validateFeedRequestRules(feedId, requestRules, capabilities.network)
   const version = resolveFeedVersion(versionInput, `${feedId}.version`)
+  const resolveUrl = (url: string) => resolveSourceUrl(url, source.baseUrl)
+  const resolveField = (value: unknown, path: readonly string[]) => resolveSourceField(value, path, source.baseUrl)
+  const prepareDeclaredHtml = (value: FeedLoaderOutput): FeedLoaderOutput => prepareFeedLoaderHtml(value, html => runtime.htmlToMarkdown(html, source.baseUrl)) as FeedLoaderOutput
   let resolvedLoader: FeedCollector<TParams>
   if (loader.type === "custom") {
     resolvedLoader = async (params, execution) => {
-      const context = { ...execution }
-      const executionContext = (): LoaderContext => ({ fetch: context.fetch, signal: context.signal, params, paramLabels: resolveFeedParamLabels(config.params, params) })
+      const context = { ...execution, resolveUrl }
+      const executionContext = (): LoaderContext => ({ fetch: context.fetch, signal: context.signal, params, paramLabels: resolveFeedParamLabels(config.params, params), resolveField })
       const requestUrl = (url: string): string => {
         context.signal.throwIfAborted()
-        const resolved = resolveFeedUrl(url, baseUrl)
+        const resolved = resolveUrl(url)
         assertNetworkCapability(feedId, resolved, capabilities.network)
         return resolved
       }
-      return collectFeedOutput(await withFeedLoaderRuntime(context, {
+      return withFeedLoaderRuntime(context, {
         async loadJson(options) {
           const resolved = { ...options, url: requestUrl(options.url) }
           compileLoaderExtraction({ ...resolved, type: "json" }, `${feedId}.loadJson`, config.params ?? {})
-          return loadJson(resolved, executionContext(), runtime.extractHtml)
+          return prepareDeclaredHtml(await loadJson(resolved, executionContext(), runtime.extractHtml))
         },
         async loadHtml(options) {
           const resolved = { ...options, url: requestUrl(options.url) }
           compileLoaderExtraction({ ...resolved, type: "html" }, `${feedId}.loadHtml`, config.params ?? {})
-          return loadHtml(resolved, executionContext(), runtime)
+          return prepareDeclaredHtml(await loadHtml(resolved, executionContext(), runtime))
         },
         async loadRss(url) {
-          const { result } = await runtime.fetchRss(requestUrl(url), executionContext())
-          if (!result?.items.length) throw new Error("Cannot fetch RSS data")
-          return result
+          return prepareDeclaredHtml(await loadRss(requestUrl(url), executionContext(), runtime))
         },
-      }, () => loader.load(params, context)), runtime.htmlToMarkdown, baseUrl)
+      }, () => loader.load(params, context))
     }
   } else {
-    const requestTemplates = templates.request
-    if (!requestTemplates) throw new Error(`Missing compiled request for ${feedId}`)
+    if (!request) throw new Error(`Missing compiled request for ${feedId}`)
     const customRequest = "request" in loader ? loader.request : undefined
     const withRequest = (
-      load: (options: { url: string } & LoaderRequestOptions, context: LoaderContext) => Promise<CollectedFeed>,
+      load: (options: { url: string } & LoaderRequestOptions, context: LoaderContext) => Promise<FeedLoaderOutput>,
     ): FeedCollector<TParams> => async (loaderParams, context) => {
       const scope = { feed: { params: loaderParams } }
-      const url = requestTemplates.renderRequestUrl(scope, baseUrl)
+      const url = request.renderRequestUrl(scope)
       assertNetworkCapability(feedId, url, capabilities.network)
       const requestOptions = customRequest
         ? { url, request: customRequest }
-        : { url, fetchOptions: requestTemplates.renderFetchOptions(scope) }
-      return load(requestOptions, {
+        : { url, fetchOptions: request.renderFetchOptions(scope) }
+      return prepareDeclaredHtml(await load(requestOptions, {
         fetch: context.fetch,
         params: loaderParams,
         paramLabels: resolveFeedParamLabels(params, loaderParams),
         signal: context.signal,
-      })
+        resolveField,
+      }))
     }
     switch (loader.type) {
       case "json": {
         const { type: _type, url: _url, query: _query, fetchOptions: _fetchOptions, request: _request, ...options } = loader
-        resolvedLoader = withRequest(async (requestOptions, context) => collectFeedOutput(await loadJson({ ...options, ...requestOptions }, context, runtime.extractHtml), runtime.htmlToMarkdown, baseUrl))
+        resolvedLoader = withRequest((requestOptions, context) => loadJson({ ...options, ...requestOptions }, context, runtime.extractHtml))
         break
       }
       case "html": {
         const { type: _type, url: _url, query: _query, fetchOptions: _fetchOptions, request: _request, ...options } = loader
-        resolvedLoader = withRequest(async (requestOptions, context) => collectFeedOutput(await loadHtml({ ...options, ...requestOptions }, context, runtime), runtime.htmlToMarkdown, baseUrl))
+        resolvedLoader = withRequest((requestOptions, context) => loadHtml({ ...options, ...requestOptions }, context, runtime))
         break
       }
       case "rss": {
-        resolvedLoader = withRequest(async ({ url }, context) => {
-          const { result, baseUrl } = await runtime.fetchRss(url, context)
-          if (!result?.items.length) throw new Error("Cannot fetch RSS data")
-          return collectFeedOutput(result, runtime.htmlToMarkdown, baseUrl, null)
-        })
+        resolvedLoader = withRequest(({ url }, context) => loadRss(url, context, runtime))
         break
       }
       default:
@@ -217,13 +205,14 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
     version,
     transport: config.transport ?? "browser",
     metadata: normalizeInformation(metadata) as FeedMetadata,
-    baseUrl,
     params,
     radar,
     requestRules,
     secrets,
     capabilities,
-    loader: resolvedLoader,
+    loader: loader.type === "custom"
+      ? async (params, context) => prepareFeedLoaderHtml(await resolvedLoader(params, context), runtime.htmlToMarkdown)
+      : resolvedLoader,
   }
 }
 
@@ -244,18 +233,16 @@ export function resolveRuntimeFeed(
   source: SourceIdentity,
   runtime: SourceRuntime,
 ): RuntimeFeed {
-  const templates = compileFeedTemplates(feedId, config)
-  const feed = resolveFeed(feedId, config, templates, runtime)
+  const request = compileFeedTemplates(feedId, config, source)
+  const feed = resolveFeed(feedId, config, request, runtime, source)
 
-  const secrets = feed.secrets
-  const cookieHosts = (secrets ?? [])
+  const cookieHosts = (feed.secrets ?? [])
     .filter(secret => secret.type === "cookie")
     .map(secret => new URL(secret.origin).hostname)
 
   return {
     ...feed,
     source,
-    secrets,
     capabilities: {
       ...feed.capabilities,
       cookies: [...new Set([...feed.capabilities.cookies, ...cookieHosts])],
@@ -277,14 +264,13 @@ function resolveDefaultParams<TParams extends FeedParamSchemaMap>(
 function resolveFeedCapabilities<TParams extends FeedParamSchemaMap>(
   request: CompiledFeedRequest | undefined,
   params: TParams | undefined,
-  baseUrl: string | undefined,
   overrides: Partial<FeedCapabilities> | undefined,
 ): FeedCapabilities {
   const inferredNetworkHosts: string[] = []
 
   if (request) {
     const defaultParams = resolveDefaultParams(params)
-    const requestUrl = request.renderUrl({ feed: { params: defaultParams } }, baseUrl)
+    const requestUrl = request.renderUrl({ feed: { params: defaultParams } })
 
     inferredNetworkHosts.push(new URL(requestUrl).hostname)
   }

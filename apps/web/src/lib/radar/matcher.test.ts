@@ -230,7 +230,7 @@ describe("getRadarSuggestions", () => {
       [
         {
           id: "test:user",
-          baseUrl: "https://example.com/",
+
           params: {
             user: {
               type: "text",
@@ -250,10 +250,10 @@ describe("getRadarSuggestions", () => {
                   user: "{{ radar.path.user }}",
                 },
                 metadata: {
-                  title: [{ name: "Feed", icon: "/users/{{ feed.params.user }}.png", url: "/users/{{ feed.params.user }}" }, "User {{ feed.params.user }}"],
-                  icon: "/users/{{ feed.params.user }}.png",
+                  title: [{ name: "Feed", icon: "https://example.com/users/{{ feed.params.user }}.png", url: "https://example.com/users/{{ feed.params.user }}" }, "User {{ feed.params.user }}"],
+                  icon: "https://example.com/users/{{ feed.params.user }}.png",
                   description: "Dynamic profile",
-                  url: "/users/{{ feed.params.user }}",
+                  url: "https://example.com/users/{{ feed.params.user }}",
                 },
               },
             },
@@ -747,10 +747,10 @@ it("rejects Radar title parts without a generated value", () => {
 it("extracts ordered automatic title entities from Radar", () => {
   const [suggestion] = getRadarSuggestions({ url: "https://example.com/alice" }, [{
     id: "example:user",
-    baseUrl: "https://example.com/",
+
     radar: [{ id: "user", match: { hosts: ["example.com"], paths: ["/:user"] }, patch: { metadata: {
       title: [
-        { id: "user:{{ radar.path.user }}", name: "{{ radar.path.user }}", url: "/{{ radar.path.user }}" },
+        { id: "user:{{ radar.path.user }}", name: "{{ radar.path.user }}", url: "https://example.com/{{ radar.path.user }}" },
         { template: "Latest" },
       ],
     } } }],

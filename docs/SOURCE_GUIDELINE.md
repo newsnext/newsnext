@@ -11,6 +11,12 @@ manifest. Optional JavaScript or TypeScript modules provide named `load` or
 `request` callbacks. A Feed ID is `<source>:<feed>`. Pure declarative manifests
 may also use the standalone `<source-id>.json` shorthand.
 
+`baseUrl` belongs to the Source root and is carried as `feed.source.baseUrl`,
+never as a Feed or snippet property. Templates and extraction remain literal
+until the Source produces a complete request or declared URL field. Only values
+beginning with `/` use the base; `//host/path` follows standard URL resolution.
+Other addresses, including `path` and `../path`, are not implicitly completed.
+
 Catalog resolution and validation read the manifest without evaluating author
 modules. Callback references use `"./loaders.js#loadLatest"`.
 Paths are relative to the manifest, must remain inside its directory (including
@@ -61,8 +67,8 @@ network or cookie permissions to shorten configuration.
 {
   "title": "Example",
   "color": "blue",
+  "baseUrl": "https://example.com/",
   "snippets": {
-    "_": { "baseUrl": "https://example.com/" },
     "json": { "loader": { "type": "json", "fields": { "title": "title", "url": "url" } } }
   },
   "feeds": [
@@ -88,10 +94,10 @@ as a default. Parsing and content normalization reuse the Go processors.
 {
   "title": "Example",
   "color": "blue",
+  "baseUrl": "https://example.com/",
   "feeds": [
     {
       "id": "latest",
-      "baseUrl": "https://example.com/",
       "metadata": { "title": "Latest" },
       "loader": {
         "type": "json",
@@ -135,7 +141,7 @@ For example, repository identity and the feed variant can be shared:
 ```js
 metadata: {
   title: ["{{ feed.params.owner }}/{{ feed.params.repo }}", "Issues"],
-  url: "/{{ feed.params.owner | url_path }}/{{ feed.params.repo | url_path }}/issues",
+  url: "https://github.com/{{ feed.params.owner | url_path }}/{{ feed.params.repo | url_path }}/issues",
 },
 ```
 
@@ -279,8 +285,10 @@ selected transport and cancellation. JSON/HTML use the current `ctx.fetch`, incl
 its retries and timeout; RSS uses the same client with Go RSS/Atom/JSON Feed parsing.
 No nested Feed request, catalog lookup or VM is created. Results are ordinary
 `FeedLoaderOutput` values, so JavaScript can combine items and set metadata before
-returning. Final output validation and relative output URL resolution still happen
-at the enclosing Feed boundary, using that Feed's `baseUrl`.
+returning. Each declarative helper completes its URL fields after selection,
+transforms and interpolation. HTML bodies become Markdown at this Source output
+boundary, resolving root-relative links and images. Final custom-loader return
+values are validated without URL rewriting.
 
 ```js
 import { loadJson } from "@newsnext/sdk/source"
@@ -298,7 +306,10 @@ export async function loadLatest(params, ctx) {
 ```
 
 Options supplied by JavaScript are concrete values: URLs and request options are
-not interpolated again. Relative request URLs resolve against the Feed's `baseUrl`.
+not interpolated again. Concrete helper request URLs beginning with `/` use
+Source `baseUrl` before network capability checks. Use `ctx.resolveUrl(value)`
+for custom result URLs or direct `ctx.fetch` calls, for example
+`ctx.fetch(ctx.resolveUrl("/api/items"))`. This function does not interpolate text.
 Field templates retain `feed.params` and their field context; these
 helpers expose the same derived select parameter labels. JSON/HTML also accept the
 usual `request` callback for custom authentication or response handling.
@@ -383,8 +394,14 @@ Inspection does not import Source modules, execute requests or read browser secr
   matching element's text or decoded attribute. JSON parsing stays in JavaScript,
   preserving JSON root values and errors. Native DOM handles are local to each
   execution, with bounds on input, nodes, depth and cumulative allocation.
-- `baseUrl` is an absolute HTTP(S) URL without credentials. It resolves request,
-  entity and content URLs; HTML links resolve during Markdown conversion.
+- Source-level `baseUrl` is an absolute HTTP(S) URL without credentials. Request
+  templates and query composition finish before URL resolution and capability
+  checks. Declared item, metadata and Radar URL fields finish selection, transforms,
+  interpolation and valid-entity assembly before root-relative URL completion.
+  Text, match paths, query values and arbitrary custom-loader return objects are
+  not traversed or rewritten. Feed storage and presentation consume the results.
+  Page-relative addresses without `/` need an explicit `absolute_url` transform
+  or author-provided absolute URL.
 - Custom loaders return `{ metadata?, items }`; results retain at most 50 items.
   Empty results are errors. Item order is preserved unless `sortByTimestamp` is set.
 - `ctx.secrets` is a mutable record of temporary values from the selected browser.

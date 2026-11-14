@@ -4,22 +4,17 @@ import { describe, expect, it } from "vitest"
 import { resolveSource } from "../../test/runtime"
 import { toFeedDescriptor } from "../request"
 
-const source = {
-  title: "Example",
-  color: "slate",
-  snippets: { common: {
-    baseUrl: "https://example.com/",
-    loader: { type: "rss", url: "/default.xml" },
-  } },
-  feeds: [{ use: ["common"], id: "feed", loader: { url: "https://example.com/feed.xml" }, params: { limit: { type: "number", title: "Limit", default: 10 } } }],
-} satisfies SourceManifest
+const source = { baseUrl: "https://example.com/", title: "Example", color: "slate", snippets: { common: {
+
+  loader: { type: "rss", url: "/default.xml" },
+} }, feeds: [{ use: ["common"], id: "feed", loader: { url: "https://example.com/feed.xml" }, params: { limit: { type: "number", title: "Limit", default: 10 } } }] } satisfies SourceManifest
 
 describe("source manifest resolution", () => {
   it("resolves inherited static definitions without changing the input", () => {
     const json = resolveSource("example", JSON.parse(JSON.stringify(source))).feeds.feed!
     const resolved = resolveSource("example", source).feeds.feed!
     expect(toFeedDescriptor("example:feed", json)).toEqual(toFeedDescriptor("example:feed", resolved))
-    expect(resolved.source).toEqual({ title: "Example", color: "slate" })
+    expect(resolved.source).toEqual({ title: "Example", color: "slate", baseUrl: "https://example.com/" })
     expect(resolved.transport).toBe("browser")
   })
 
@@ -70,12 +65,7 @@ describe("loader snippet expansion and complete validation", () => {
     items: "article",
     fields: { title: "h2", url: { select: "a", attr: "href" } },
   }
-  const definition = (snippet: object, feed: object) => ({
-    title: "Example",
-    color: "blue",
-    snippets: { common: { baseUrl: "https://example.com", ...snippet } },
-    feeds: [{ use: ["common"], id: "feed", ...feed }],
-  })
+  const definition = (snippet: object, feed: object) => ({ baseUrl: "https://example.com", title: "Example", color: "blue", snippets: { common: { ...snippet } }, feeds: [{ use: ["common"], id: "feed", ...feed }] })
 
   it("inherits same-kind fields and replaces arrays without mutating definitions", async () => {
     const input = definition({

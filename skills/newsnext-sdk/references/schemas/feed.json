@@ -120,9 +120,6 @@
     "version": {
       "type": "integer",
       "minimum": 1
-    },
-    "baseUrl": {
-      "type": "string"
     }
   },
   "additionalProperties": false

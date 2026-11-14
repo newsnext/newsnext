@@ -1,12 +1,13 @@
 import type { FeedRadarRule, FeedRequestRule } from "@newsnext/sdk/models"
-import type { FeedConfig, FeedLoaderContext } from "@newsnext/sdk/source"
+import type { FeedConfig } from "@newsnext/sdk/source"
+import type { FeedExecutionContext } from "../types"
 
 import { createFetch } from "@newsnext/sdk/fetch"
 import { describe, expect, it } from "vitest"
 import { resolveSource } from "../../test/runtime"
 import { resolveFeedMetadata } from "../feed/metadata"
 
-function createLoaderContext(): FeedLoaderContext {
+function createLoaderContext(): FeedExecutionContext {
   const signal = new AbortController().signal
   return {
     fetch: createFetch({ signal }),
@@ -51,33 +52,29 @@ function resolveTestFeed(config: FeedConfig): void {
 }
 
 describe("source templates", () => {
-  it("inherits a base URL and resolves relative source URLs", async () => {
-    const source = resolveSource("test", {
-      title: "Source",
-      color: "blue",
-      snippets: { common: {
-        baseUrl: "https://example.com/",
-        capabilities: {
-          network: [],
-        },
-      } },
-      feeds: [{ use: ["common"], id: "latest", metadata: {
-        title: [{ name: "Feed", icon: "/badge.png", url: "/latest" }],
-        icon: "/badge.png",
-        url: "/latest",
-      }, loader: {
-        type: "custom",
-        load: async () => ({
-          items: [{
-            title: "Item",
-            url: "/items/1",
-          }],
-        }),
-      } }],
-    })
+  it("resolves Source metadata definitions without retaining the base or rewriting output URLs", async () => {
+    const source = resolveSource("test", { baseUrl: "https://example.com/", title: "Source", color: "blue", snippets: { common: {
+
+      capabilities: {
+        network: [],
+      },
+    } }, feeds: [{ use: ["common"], id: "latest", metadata: {
+      title: [{ name: "Feed", icon: "/badge.png", url: "/latest" }],
+      icon: "/badge.png",
+      url: "/latest",
+    }, loader: {
+      type: "custom",
+      load: async () => ({
+        items: [{
+          title: "Item",
+          url: "/items/1",
+          content: { html: "<a href=\"../story\">Story</a><img src=\"/image.png\" alt=\"Image\">" },
+        }],
+      }),
+    } }] })
     const latest = requireFeed(source.feeds.latest, "latest")
 
-    expect(latest.baseUrl).toBe("https://example.com/")
+    expect(latest).not.toHaveProperty("baseUrl")
     expect(resolveFeedMetadata(latest)).toMatchObject({
       title: [{ name: "Feed" }],
       icon: "https://example.com/badge.png",
@@ -86,24 +83,20 @@ describe("source templates", () => {
     await expect(latest.loader({}, createLoaderContext())).resolves.toEqual({
       items: [{
         title: ["Item"],
-        url: "https://example.com/items/1",
+        url: "/items/1",
+        content: { markdown: "[Story](../story)![Image](/image.png)" },
       }],
     })
   })
 
-  it("validates loader output before resolving relative URLs", async () => {
-    const source = resolveSource("test", {
-      title: "Source",
-      color: "blue",
-      snippets: { common: {
-        baseUrl: "https://example.com/",
-        capabilities: { network: [] },
-      } },
-      feeds: [{ use: ["common"], id: "latest", loader: {
-        type: "custom",
-        load: async () => ({ items: [{ title: "Item", url: "" }] }),
-      } }],
-    })
+  it("validates loader output with a configured request base URL", async () => {
+    const source = resolveSource("test", { baseUrl: "https://example.com/", title: "Source", color: "blue", snippets: { common: {
+
+      capabilities: { network: [] },
+    } }, feeds: [{ use: ["common"], id: "latest", loader: {
+      type: "custom",
+      load: async () => ({ items: [{ title: "Item", url: "" }] }),
+    } }] })
     const latest = requireFeed(source.feeds.latest, "latest")
 
     await expect(latest.loader({}, createLoaderContext())).rejects.toThrow(
@@ -112,21 +105,16 @@ describe("source templates", () => {
   })
 
   it("infers structured loader capabilities from a relative request URL", () => {
-    const source = resolveSource("test", {
-      title: "Source",
-      color: "blue",
-      snippets: { common: {
-        baseUrl: "https://api.example.com/v1/",
-      } },
-      feeds: [{ use: ["common"], id: "latest", loader: {
-        type: "json",
-        url: "items",
-        fields: {
-          title: "title",
-          url: "url",
-        },
-      } }],
-    })
+    const source = resolveSource("test", { baseUrl: "https://api.example.com/v1/", title: "Source", color: "blue", snippets: { common: {
+
+    } }, feeds: [{ use: ["common"], id: "latest", loader: {
+      type: "json",
+      url: "/items",
+      fields: {
+        title: "title",
+        url: "url",
+      },
+    } }] })
 
     const latest = requireFeed(source.feeds.latest, "latest")
     expect(latest.capabilities.network).toEqual(["api.example.com"])

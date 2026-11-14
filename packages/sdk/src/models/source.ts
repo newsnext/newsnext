@@ -22,6 +22,8 @@ export type CategoryId = typeof CATEGORY_IDS[number]
  * metadata — a card's palette always comes from its source.
  */
 export interface SourceIdentity {
+  /** Base for completed root-relative Source URLs; never a Feed-level setting. */
+  baseUrl?: string
   title: string
   category?: CategoryId
   icon?: string

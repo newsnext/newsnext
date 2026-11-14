@@ -1,4 +1,4 @@
-import type { FeedMetadata, NewsItem } from "@newsnext/sdk/models"
+import type { FeedMetadata, NewsItem, NewsItemInput } from "@newsnext/sdk/models"
 
 import type { LoaderRequestOptions } from "@newsnext/sdk/source"
 import type { LoaderContext } from "@newsnext/source-engine/types"
@@ -87,4 +87,21 @@ export function applyInfoVisibility(result: Record<string, unknown>, fields: { i
     const field = fields.info?.[key]
     if (field && typeof field === "object" && "hidden" in field && entry && typeof entry === "object") Object.assign(entry, { hidden: field.hidden })
   }
+}
+
+/** Only declared extraction output reaches these field-completion helpers. */
+export function completeLoaderInformation<T extends object | undefined>(value: T, resolveField: LoaderContext["resolveField"]): T {
+  if (!value || !resolveField) return value
+  return Object.fromEntries(Object.entries(value).map(([key, value]) => [key, key === "info" && value && typeof value === "object"
+    ? Object.fromEntries(Object.entries(value).map(([name, value]) => [name, resolveField(value, ["info", name])]))
+    : resolveField(value, [key])])) as T
+}
+
+export function completeLoaderItem<T extends NewsItemInput>(item: T, resolveField: LoaderContext["resolveField"]): T {
+  if (!resolveField) return item
+  return {
+    ...completeLoaderInformation(item, resolveField),
+    ...(item.mark ? { mark: Object.fromEntries(Object.entries(item.mark).map(([key, value]) => [key, resolveField(value, ["mark", key])])) } : {}),
+    ...(item.content ? { content: Object.fromEntries(Object.entries(item.content).map(([key, value]) => [key, resolveField(value, ["content", key])])) } : {}),
+  } as T
 }

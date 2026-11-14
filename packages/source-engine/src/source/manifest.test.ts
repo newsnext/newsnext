@@ -5,12 +5,7 @@ import { parseSourceManifest } from "./definition"
 import { resolveSourceManifest } from "./manifest"
 
 const reference = "./loaders.ts#loadItems"
-const custom = {
-  title: "Example",
-  color: "blue",
-  snippets: { common: { baseUrl: "https://example.com/", loader: { type: "custom", load: reference } } },
-  feeds: [{ use: ["common"], id: "latest" }, { use: ["common"], id: "other", loader: { load: "./other.js#loadItems" } }],
-}
+const custom = { baseUrl: "https://example.com/", title: "Example", color: "blue", snippets: { common: { loader: { type: "custom", load: reference } } }, feeds: [{ use: ["common"], id: "latest" }, { use: ["common"], id: "other", loader: { load: "./other.js#loadItems" } }] }
 const context = () => ({ fetch: createFetch(), secrets: {}, signal: new AbortController().signal })
 
 describe("source manifests", () => {
@@ -53,7 +48,7 @@ describe("source manifests", () => {
     const manifest = structuredClone(custom)
     const source = resolveSourceManifest("example", manifest, runtime)
     expect(manifest).toEqual(custom)
-    expect(source.feeds.latest?.baseUrl).toBe("https://example.com/")
+    expect(source.feeds.latest).not.toHaveProperty("baseUrl")
     expect(source.feeds.latest).not.toHaveProperty("id")
   })
 
@@ -80,33 +75,28 @@ describe("source manifests", () => {
     const execution = context()
     await source.feeds.latest!.loader(params, execution)
     expect(importer.mock.calls).toEqual([["./loaders.ts"]])
-    expect(callback).toHaveBeenCalledWith(params, execution)
+    expect(callback).toHaveBeenCalledWith(params, { ...execution, resolveUrl: expect.any(Function) })
   })
 
   it("supports inherited declarative extraction with a request reference", async () => {
     const request = vi.fn(async ({ url }) => new Response(JSON.stringify([{ title: "Post", url }]), { headers: { "content-type": "application/json" } }))
     const importer = vi.fn(async () => ({ requestItems: request }))
-    const source = resolveSourceManifest("example", {
-      title: "Example",
-      color: "blue",
-      snippets: { common: { baseUrl: "https://example.com/", loader: { type: "json", request: "./loaders.ts#requestItems", fields: { title: "title", url: "url" } } } },
-      feeds: [{ use: ["common"], id: "latest", loader: { url: "/items", query: { owner: "{{ feed.params.owner }}" } }, params: { owner: { type: "text", title: "Owner", default: "alice" } } }],
-    }, runtime, importer)
+    const source = resolveSourceManifest("example", { baseUrl: "https://example.com/", title: "Example", color: "blue", snippets: { common: { loader: { type: "json", request: "./loaders.ts#requestItems", fields: { title: "title", url: "url" } } } }, feeds: [{ use: ["common"], id: "latest", loader: { url: "/items", query: { owner: "{{ feed.params.owner }}" } }, params: { owner: { type: "text", title: "Owner", default: "alice" } } }] }, runtime, importer)
     const output = await source.feeds.latest!.loader({ owner: "alice" }, context())
     expect(request.mock.calls[0]?.[0].url).toBe("https://example.com/items?owner=alice")
-    expect(output.result).toMatchObject({ items: [{ title: ["Post"] }] })
+    expect(output).toMatchObject({ items: [{ title: ["Post"] }] })
   })
 
   it("supports Feed-specific loader kinds with shared non-loader snippets", async () => {
     const importer = vi.fn()
     const source = resolveSourceManifest("example", {
       ...custom,
-      snippets: { common: { baseUrl: custom.snippets.common.baseUrl } },
+      snippets: { common: { } },
       feeds: [{ use: ["common"], id: "latest", loader: { type: "json", url: "/items", fields: { title: "title", url: "url" } } }],
     }, runtime, importer, "latest")
     const fetch = createFetch({ fetch: async () => new Response(JSON.stringify([{ title: "Post", url: "/post" }]), { headers: { "content-type": "application/json" } }) })
     const output = await source.feeds.latest!.loader({}, { ...context(), fetch })
-    expect(output.result).toMatchObject({ items: [{ title: ["Post"] }] })
+    expect(output).toMatchObject({ items: [{ title: ["Post"] }] })
     expect(importer).not.toHaveBeenCalled()
   })
 
@@ -149,7 +139,7 @@ describe("source manifests", () => {
       ...custom,
       feeds: [{ id: "latest", loader: { type: "rss", url: "https://other.test/feed" } }],
     }, runtime)
-    expect(source.feeds.latest?.baseUrl).toBeUndefined()
+    expect(source.feeds.latest).not.toHaveProperty("baseUrl")
     expect(source.feeds.latest).not.toHaveProperty("use")
     expect(source).not.toHaveProperty("snippets")
   })
@@ -167,44 +157,34 @@ describe("source manifests", () => {
   })
 
   it("applies the common _ snippet without a use declaration", () => {
-    const source = resolveSourceManifest("example", {
-      title: "Example",
-      color: "blue",
-      snippets: {
-        _: { baseUrl: "https://example.com", transport: "native" },
-        rss: { loader: { type: "rss", url: "/feed" } },
-      },
-      feeds: [
-        { id: "named", use: ["rss"] },
-        { id: "direct", loader: { type: "rss", url: "/other" }, transport: "browser" },
-      ],
-    }, runtime)
-    expect(source.feeds.named?.baseUrl).toBe("https://example.com/")
+    const source = resolveSourceManifest("example", { baseUrl: "https://example.com", title: "Example", color: "blue", snippets: {
+      _: { transport: "native" },
+      rss: { loader: { type: "rss", url: "/feed" } },
+    }, feeds: [
+      { id: "named", use: ["rss"] },
+      { id: "direct", loader: { type: "rss", url: "/other" }, transport: "browser" },
+    ] }, runtime)
+    expect(source.feeds.named).not.toHaveProperty("baseUrl")
     expect(source.feeds.named?.transport).toBe("native")
-    expect(source.feeds.direct?.baseUrl).toBe("https://example.com/")
+    expect(source.feeds.direct).not.toHaveProperty("baseUrl")
     expect(source.feeds.direct?.transport).toBe("browser")
   })
 
   it("omits extraction fields for one Feed without affecting another", async () => {
-    const source = resolveSourceManifest("example", {
-      title: "Example",
-      color: "blue",
-      snippets: {
-        _: { baseUrl: "https://example.com" },
-        json: { loader: { type: "json", url: "/api", fields: { title: "title", url: "url", publishedAt: "timestamp" } } },
-      },
-      feeds: [
-        { id: "without-date", use: ["json"], omit: ["loader.fields.publishedAt"] },
-        { id: "with-date", use: ["json"] },
-      ],
-    }, runtime)
+    const source = resolveSourceManifest("example", { baseUrl: "https://example.com", title: "Example", color: "blue", snippets: {
+      _: { },
+      json: { loader: { type: "json", url: "/api", fields: { title: "title", url: "url", publishedAt: "timestamp" } } },
+    }, feeds: [
+      { id: "without-date", use: ["json"], omit: ["loader.fields.publishedAt"] },
+      { id: "with-date", use: ["json"] },
+    ] }, runtime)
     const fetch = createFetch({ fetch: async () => new Response(JSON.stringify([{ title: "Post", url: "/post", timestamp: 1700000000000 }])) })
     const execution = { ...context(), fetch }
     const without = await source.feeds["without-date"]!.loader({}, execution)
     const withDate = await source.feeds["with-date"]!.loader({}, execution)
-    expect(without.result).toMatchObject({ items: [{ title: ["Post"] }] })
-    expect(without.result).not.toMatchObject({ items: [{ publishedAt: expect.anything() }] })
-    expect(withDate.result).toMatchObject({ items: [{ publishedAt: 1700000000000 }] })
+    expect(without).toMatchObject({ items: [{ title: ["Post"] }] })
+    expect(without).not.toMatchObject({ items: [{ publishedAt: expect.anything() }] })
+    expect(withDate).toMatchObject({ items: [{ publishedAt: 1700000000000 }] })
     expect(source.feeds["without-date"]).not.toHaveProperty("omit")
   })
 
@@ -217,7 +197,7 @@ describe("source manifests", () => {
       ...custom,
       feeds: [{ id: "latest", use: ["common"], omit: ["loader.load"], loader: { type: "rss", url: "/feed" } }],
     }, runtime)
-    expect(source.feeds.latest?.baseUrl).toBe("https://example.com/")
+    expect(source.feeds.latest).not.toHaveProperty("baseUrl")
   })
 
   it.each(["", ".loader", "loader.", "loader..fields", "loader[0]", "loader fields"])("rejects malformed omit path %j", (path) => {

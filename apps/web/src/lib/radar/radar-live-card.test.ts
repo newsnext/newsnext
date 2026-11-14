@@ -60,8 +60,8 @@ describe("shared collection metadata across Radar and loading", () => {
       version: 2,
       source: { title: "Example", color: "blue" },
       capabilities: { network: [], cookies: [] },
-      baseUrl: "https://example.com/",
-      metadata: { title: [{ name: "{{ feed.params.owner }}/{{ feed.params.repo }}", url: "/{{ feed.params.owner | url_path }}/{{ feed.params.repo | url_path }}/issues" }, "Issues"], url: "/{{ feed.params.owner | url_path }}/{{ feed.params.repo | url_path }}/issues" },
+
+      metadata: { title: [{ name: "{{ feed.params.owner }}/{{ feed.params.repo }}", url: "https://example.com/{{ feed.params.owner | url_path }}/{{ feed.params.repo | url_path }}/issues" }, "Issues"], url: "https://example.com/{{ feed.params.owner | url_path }}/{{ feed.params.repo | url_path }}/issues" },
       params: {
         owner: { type: "text", title: "Owner", default: "default" },
         repo: { type: "text", title: "Repository", default: "repo" },

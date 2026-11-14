@@ -25,9 +25,9 @@ func TestHTMLLegacyEncoding(t *testing.T) {
 			defer cancel()
 			input := Object{
 				"sourceId": "legacy", "feedKey": "feed",
-				"source": Object{
+				"source": Object{"baseUrl": "https://example.test/",
 					"title": "Legacy", "color": "slate",
-					"snippets": Object{"common": Object{"baseUrl": "https://example.test/"}},
+					"snippets": Object{"common": Object{}},
 					"feeds": []any{Object{"use": []string{"common"}, "id": "feed", "loader": Object{
 						"type": "html", "url": "https://example.test/articles", "decoding": encoding,
 						"items": "article", "fields": Object{"title": "h2", "url": Object{"select": "a", "attr": "href"}},

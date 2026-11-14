@@ -3,15 +3,10 @@ import { inspectSourceFeed } from "./inspection"
 import { expandFeedConfig } from "./snippets"
 
 describe("feed expansion inspection", () => {
-  const source = {
-    title: "Example",
-    color: "blue",
-    snippets: {
-      _: { baseUrl: "https://example.com", metadata: { title: ["Default"], icon: "/icon" } },
-      json: { loader: { type: "json" as const, url: "/api", fields: { title: "title", url: "url", publishedAt: "createdAt" } } },
-    },
-    feeds: [{ id: "latest", use: ["json"], omit: ["loader.fields.publishedAt", "metadata.missing"], loader: { fields: { title: "name" } }, metadata: { title: ["Latest"] } }],
-  }
+  const source = { baseUrl: "https://example.com", title: "Example", color: "blue", snippets: {
+    _: { metadata: { title: ["Default"], icon: "/icon" } },
+    json: { loader: { type: "json" as const, url: "/api", fields: { title: "title", url: "url", publishedAt: "createdAt" } } },
+  }, feeds: [{ id: "latest", use: ["json"], omit: ["loader.fields.publishedAt", "metadata.missing"], loader: { fields: { title: "name" } }, metadata: { title: ["Latest"] } }] }
 
   it("reports final field origins and actual omissions using the canonical expansion", () => {
     const before = structuredClone(source)
@@ -19,7 +14,6 @@ describe("feed expansion inspection", () => {
     const { id: _id, ...feed } = source.feeds[0]!
     expect(result.config).toEqual(expandFeedConfig(feed, source.snippets))
     expect(result.origins).toEqual({
-      "/baseUrl": "snippets._",
       "/metadata/title": "feed",
       "/metadata/icon": "snippets._",
       "/loader/type": "snippets.json",

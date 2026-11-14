@@ -41,8 +41,8 @@ func markdownHTMLHost(ctx context.Context) moejs.NativeFunc {
 			if !value.IsString() {
 				return moejs.Undefined(), fmt.Errorf("HTML base URL must be a string")
 			}
-			text := value.String()
-			baseURL = &text
+			address := value.String()
+			baseURL = &address
 		}
 		result, err := htmlprocessing.Markdown(ctx, input, baseURL)
 		if err != nil {
