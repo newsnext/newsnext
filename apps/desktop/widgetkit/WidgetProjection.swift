@@ -62,16 +62,15 @@ enum WidgetProjection {
         let source = view["feed"]?["source"] ?? reference.card["source"]
         let metadata = view["metadata"]
         let overrides = reference.card["patch"]?["metadata"]
-        let home = (overrides?["home"] ?? metadata?["url"])?.string
         // Match resolveFeedIcon and resolveLiveCardMetadata: collection artwork
         // belongs in the badge; the Source uses its icon or the shared favicon service.
-        let icon = source?["icon"]?.string.flatMap { $0.isEmpty ? nil : $0 } ?? favicon(home, template: faviconTemplate)
+        let icon = source?["icon"]?.string.flatMap { $0.isEmpty ? nil : $0 } ?? favicon(source?["baseUrl"]?.string, template: faviconTemplate)
         let badge = (overrides?["badge"] ?? metadata?["icon"])?.string
         return (icon: icon, badge: badge == icon ? nil : badge)
     }
 
-    private static func favicon(_ home: String?, template: String) -> String? {
-        guard let home, let url = httpURL(home), let host = url.host,
+    private static func favicon(_ baseUrl: String?, template: String) -> String? {
+        guard let baseUrl, let url = httpURL(baseUrl), let host = url.host,
               !template.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
         components.path = ""

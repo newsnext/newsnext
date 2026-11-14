@@ -111,8 +111,12 @@ as a default. Parsing and content normalization reuse the Go processors.
 }
 ```
 
-Source `title/icon/color/category` describe the platform. `metadata`
-describes the actual account, playlist, repository, topic or feed. It owns
+Source `title/icon/color/category` describe the platform. When `icon` is omitted,
+the UI derives the platform favicon from Source `baseUrl` using the configured
+icon service template. Feed metadata URLs do not affect the Source icon.
+Source icons without a usable URL, or whose image fails to load, use the default avatar.
+
+`metadata` describes the actual account, playlist, repository, topic or feed. It owns
 `id/icon/url`, an ordered `title` array, optional `description`, supplementary
 `info`, and `type: "list" | "ranking"`. Titles contain plain text and entities
 `{ id?, name, icon?, url? }`. A variant such as "Issues" or "Latest" is another

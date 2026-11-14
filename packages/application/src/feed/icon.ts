@@ -17,16 +17,16 @@ export const DEFAULT_FEED_ICON_SETTINGS: FeedIconSettings = {
 
 export function resolveFeedIcon(
   sourceIcon: string | undefined,
-  feedHome: string | undefined,
+  sourceBaseUrl: string | undefined,
   template = DEFAULT_FEED_ICON_SETTINGS.template,
 ): string | undefined {
   if (sourceIcon) {
     return sourceIcon
   }
 
-  if (!feedHome || !template.trim()) {
+  if (!sourceBaseUrl) {
     return undefined
   }
 
-  return getFavicon(feedHome, template) || undefined
+  return getFavicon(sourceBaseUrl, template) || undefined
 }

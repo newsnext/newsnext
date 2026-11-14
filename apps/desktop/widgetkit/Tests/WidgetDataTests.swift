@@ -66,7 +66,7 @@ final class WidgetDataTests: XCTestCase {
     }
 
     func testMissingSourceIconUsesSharedFaviconSettingsAndCollectionArtworkStaysInBadge() throws {
-        let view = try json(#"{"metadata":{"icon":"https://example.com/ai.png","url":"https://app.folo.is/timeline/list"}}"#)
+        let view = try json(#"{"feed":{"source":{"baseUrl":"https://app.folo.is/timeline/list"}},"metadata":{"icon":"https://example.com/ai.png","url":"https://collection.example/feed"}}"#)
         let reference = try reference()
         let header = WidgetProjection.headerImages(reference, view: view, faviconTemplate: "https://favicon.example/{hostname}?larger=true")
         XCTAssertEqual(header.icon, "https://favicon.example/app.folo.is?larger=true")
@@ -76,7 +76,9 @@ final class WidgetDataTests: XCTestCase {
         XCTAssertNil(WidgetProjection.headerImages(reference, view: view, faviconTemplate: "").icon)
         let card = try json(#"{"cardId":"card","patch":{"metadata":{"home":"https://personal.example/feed"}}}"#)
         let personal = WidgetCardReference(card: card, boardID: "board", boardTitle: "Board")
-        XCTAssertEqual(WidgetProjection.headerImages(personal, view: view, faviconTemplate: "https://favicon.example/{hostname}").icon, "https://favicon.example/personal.example")
+        XCTAssertEqual(WidgetProjection.headerImages(personal, view: view, faviconTemplate: "https://favicon.example/{hostname}").icon, "https://favicon.example/app.folo.is")
+        let noBaseUrl = try json(#"{"metadata":{"url":"https://collection.example/feed"}}"#)
+        XCTAssertNil(WidgetProjection.headerImages(personal, view: noBaseUrl, faviconTemplate: "https://favicon.example/{hostname}").icon)
     }
 
     func testTimelineInferenceRequiresEveryItemInDescendingOrder() throws {

@@ -9,7 +9,7 @@ describe("resolveFeedIcon", () => {
     )).toBe("data:image/svg+xml,icon")
   })
 
-  it("derives a favicon URL from the source home", () => {
+  it("derives a favicon URL from the source base URL", () => {
     expect(resolveFeedIcon(undefined, "https://google.com/search"))
       .toBe("https://favicon.im/google.com?larger=true")
   })

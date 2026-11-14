@@ -86,14 +86,7 @@ function LiveCardBackForm(props: LiveCardBackProps & { definitionReady?: boolean
   const previewBadge = createMemo(() => previewMetadata()?.badge ?? metadata().badge)
   const previewDesc = createMemo(() => previewMetadata()?.desc ?? metadata().desc)
   const previewHome = createMemo(() => previewMetadata()?.home ?? metadata().home)
-  const icon = useFeedIcon(() => ({
-    get source() {
-      return feed().source
-    },
-    get metadata() {
-      return { home: previewHome() }
-    },
-  }))
+  const icon = useFeedIcon(feed)
   return (
     <CardShell header={(
       <CardHeader
