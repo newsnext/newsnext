@@ -11,7 +11,7 @@ import (
 	"newsnext/desktop/src/locales"
 )
 
-func (a *desktopApp) serverMenuItems() (*mygo.MenuItem, *mygo.MenuItem) {
+func (a *desktopApp) serverMenuItem() *mygo.MenuItem {
 	status := locales.BackendStopped()
 	switch a.backendState {
 	case "ready":
@@ -24,7 +24,7 @@ func (a *desktopApp) serverMenuItems() (*mygo.MenuItem, *mygo.MenuItem) {
 	// This replaces the owned Go server process, including while it is healthy.
 	restart := item(locales.RestartServer(), "", a.startBackend)
 	restart.Disabled = a.backendBusy()
-	return &mygo.MenuItem{Label: locales.ServerStatus(status), Disabled: true}, restart
+	return &mygo.MenuItem{Label: locales.ServerStatus(status), Submenu: []*mygo.MenuItem{restart}}
 }
 
 func (a *desktopApp) browserStatus() string {
@@ -169,17 +169,18 @@ func (a *desktopApp) makeTray() {
 
 func (a *desktopApp) trayMenu() (*mygo.Menu, string) {
 	name := mygo.App.Name()
-	header := item(name, "", a.showWindow)
+	header := item(locales.OpenApp(), "", a.showWindow)
 	icon, err := mygo.NewMenuIcon(appIcon(a.selectedIconColor()).PNG, false)
 	header.Icon = icon
 	a.appIconMenuItem = header
 	if err != nil {
 		a.report(err)
 	}
-	status, restart := a.serverMenuItems()
+	server := a.serverMenuItem()
 	items := []*mygo.MenuItem{
-		header, status, restart,
+		header,
 		mygo.Separator(),
+		server,
 		a.browserMenuItem(),
 		a.webAccessMenuItem(),
 		mygo.Separator(),
@@ -188,7 +189,7 @@ func (a *desktopApp) trayMenu() (*mygo.Menu, string) {
 		mygo.Separator(),
 		item(locales.QuitMenu(), "CmdOrCtrl+Q", func() { a.quit(true) }),
 	}
-	tooltip := name + "\n" + status.Label + "\n" + a.browserStatus()
+	tooltip := name + "\n" + server.Label + "\n" + a.browserStatus()
 	if a.backendError != "" {
 		tooltip += "\n" + a.backendError
 	}

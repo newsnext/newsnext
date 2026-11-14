@@ -104,6 +104,10 @@ export interface Messages {
    */
   showMain(): string;
   /**
+   * `Open NewsNext`
+   */
+  openApp(): string;
+  /**
    * `Running`
    */
   running(): string;
@@ -683,6 +687,7 @@ const catalog = createCatalog<Messages>({
     "zoomIn": [],
     "zoomOut": [],
     "showMain": [],
+    "openApp": [],
     "running": [],
     "couldNotOpen": [],
     "localFiles": [],
@@ -847,6 +852,7 @@ const catalog = createCatalog<Messages>({
       "zoomIn": "Zoom In",
       "zoomOut": "Zoom Out",
       "showMain": "Show Main Window",
+      "openApp": "Open NewsNext",
       "running": "Running",
       "couldNotOpen": "Could not open NewsNext",
       "localFiles": "Local files",
@@ -1010,6 +1016,7 @@ const catalog = createCatalog<Messages>({
       "zoomIn": "放大",
       "zoomOut": "缩小",
       "showMain": "显示主窗口",
+      "openApp": "打开 NewsNext",
       "running": "运行中",
       "couldNotOpen": "无法打开 NewsNext",
       "localFiles": "本机文件",
@@ -1173,6 +1180,7 @@ const catalog = createCatalog<Messages>({
       "zoomIn": "放大",
       "zoomOut": "縮小",
       "showMain": "顯示主視窗",
+      "openApp": "開啟 NewsNext",
       "running": "執行中",
       "couldNotOpen": "無法開啟 NewsNext",
       "localFiles": "本機檔案",

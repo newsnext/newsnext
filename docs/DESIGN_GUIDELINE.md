@@ -90,7 +90,8 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   uses native inset controls without page title/menu text; Alt/F10 opens native
   menus. Linux retains its system title bar. Restore normal geometry and zoom,
   clamped to a connected display; maximized/full-screen frames never replace it.
-- Use a native mygo tray menu: app header, Server status and Restart Server;
+- Use a native mygo tray menu: Open NewsNext with the app icon; a separator;
+  background-service status with Restart Server in its submenu;
   browser-extension connection status with a checked browser-selection submenu;
   a Web access submenu whose title includes the current port, ordered as Allow
   Web Access, local address, Allow Local Network Access, LAN address, then a
@@ -102,7 +103,7 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   Settings and About; Quit. Keep version and update controls in About.
   Status is Starting, Running, Restarting or Stopped; Restart Server stays visible
   but disabled during startup/restart. Backend failure preserves the tray and
-  last error tooltip until recovery. Opening the app/header shows window and Dock;
+  last error tooltip until recovery. Open NewsNext shows the window and Dock;
   closing the window keeps the app running, Command-Q quits.
   Keep browser status current while all windows are closed. Identify duplicate
   browser installations by a short ID; disconnected entries and read-only

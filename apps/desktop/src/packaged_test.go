@@ -71,7 +71,7 @@ func TestPackagedBackendRecovery(t *testing.T) {
 		t.Fatalf("packaged frontend %s must directly serve the application page, got HTTP %d with Location %q", initial.Frontend, page.Code, page.Header().Get("Location"))
 	}
 	appMain(func() {
-		_, restart := a.serverMenuItems()
+		restart := a.serverMenuItem().Submenu[0]
 		restart.Click(nil, nil)
 	})
 	waitBackendState(t, a, "ready")

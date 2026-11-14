@@ -84,12 +84,12 @@ func TestTrayRestartReplacesHealthyServerAndCoalescesClicks(t *testing.T) {
 	var connection protocol.Connection
 	appMain(func() {
 		previous, connection = a.backend, a.connection
-		_, restart := a.serverMenuItems()
+		restart := a.serverMenuItem().Submenu[0]
 		if restart.Disabled {
 			t.Fatal("healthy server has no restart action")
 		}
 		restart.Click(nil, nil)
-		_, busy := a.serverMenuItems()
+		busy := a.serverMenuItem().Submenu[0]
 		if a.backendState != "restarting" || !busy.Disabled {
 			t.Fatal("server restart did not disable its menu action")
 		}
@@ -102,7 +102,7 @@ func TestTrayRestartReplacesHealthyServerAndCoalescesClicks(t *testing.T) {
 	})
 	waitBackendState(t, a, "ready")
 	appMain(func() {
-		_, restart := a.serverMenuItems()
+		restart := a.serverMenuItem().Submenu[0]
 		if restart.Disabled || a.connection.PID == connection.PID || a.connection.Token == connection.Token {
 			t.Error("tray restart did not replace the running Go server process and session")
 		}

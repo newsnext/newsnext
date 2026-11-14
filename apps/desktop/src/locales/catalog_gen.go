@@ -286,6 +286,16 @@ func (msgs Messages) ShowMain() string {
 	return Catalog.Format(msgs.locale, "showMain", nil)
 }
 
+// OpenApp says "Open NewsNext"
+// in the language the app shows.
+func OpenApp() string { return In(i18n.Locale()).OpenApp() }
+
+// OpenApp says "Open NewsNext"
+// in the language of msgs.
+func (msgs Messages) OpenApp() string {
+	return Catalog.Format(msgs.locale, "openApp", nil)
+}
+
 // Running says "Running"
 // in the language the app shows.
 func Running() string { return In(i18n.Locale()).Running() }
