@@ -121,6 +121,10 @@ func TestCacheMaintenanceRetainsWidgetSnapshotWhileDefinitionIsInvalid(t *testin
 	if _, err := app.widgets.execute(t.Context(), "example", nil, Object{}, false, "manual"); err != nil {
 		t.Fatal(err)
 	}
+	// Test definition changes independently of the same-pass publication guard.
+	if _, err := app.database.cache.Exec("UPDATE cache_entries SET created_at=? WHERE namespace='widget-snapshot:'", now()-1000); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(directory, "widget.json"), []byte("{"), 0600); err != nil {
 		t.Fatal(err)
 	}
