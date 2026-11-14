@@ -5,7 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+
+	"github.com/egoist/mygo"
 )
+
+var keepBackgroundRunning = mygo.Power.KeepRunning
 
 type browserConnection struct {
 	ID        string `json:"id"`
@@ -42,6 +46,7 @@ func (s browserConnections) label(browser browserConnection) string {
 type nativeConnectionsSession struct {
 	ctx                        context.Context
 	cancel                     context.CancelFunc
+	releaseBackground          func()
 	rpc                        nativeRPC
 	snapshot                   settingsSnapshot
 	settingsLoaded             bool
@@ -84,7 +89,10 @@ func (a *desktopApp) receiveNativeSettings(next settingsSnapshot, delta bool) bo
 func (a *desktopApp) startConnectionsSession() {
 	a.stopConnectionsSession()
 	ctx, cancel := context.WithCancel(a.ctx)
-	s := &nativeConnectionsSession{ctx: ctx, cancel: cancel, rpc: nativeRPC{a.connection.Backend, a.connection.Token}}
+	s := &nativeConnectionsSession{
+		ctx: ctx, cancel: cancel, rpc: nativeRPC{a.connection.Backend, a.connection.Token},
+		releaseBackground: keepBackgroundRunning("NewsNext background synchronization"),
+	}
 	a.connections = s
 	go a.connectionEvents(s, a.backend)
 }
@@ -93,6 +101,9 @@ func (a *desktopApp) stopConnectionsSession() {
 	stopWidgets()
 	if a.connections != nil {
 		a.connections.cancel()
+		if a.connections.releaseBackground != nil {
+			a.connections.releaseBackground()
+		}
 		a.connections = nil
 		if a.settings != nil {
 			a.settings.rpc = nativeRPC{}

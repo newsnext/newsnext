@@ -353,7 +353,9 @@ Read the relevant guide before changing its area:
   retains the shell/tray. Explicit Open/Restart/CLI start or restart shares one
   recovery path. Background browser/SDK requests report child failure without
   retry loops; browser connections never launch/foreground the App. Closing windows
-  keeps it running; explicit Quit/stop pauses automatic startup.
+  keeps it running; explicit Quit/stop pauses automatic startup. OS logout or
+  shutdown drains the owned child without pausing automatic startup; use
+  `QuitEvent.SessionEnding` to distinguish it from an explicit Quit.
 - Startup preferences belong to the native shell: the OS owns login registration;
   `<config-root>/startup.json` owns `silentStart` (`off`, `login`, `always`, default
   `off`). Keep it outside portable Workspace exports and ephemeral runtime data.
@@ -372,6 +374,9 @@ Read the relevant guide before changing its area:
   API for shared state; native bindings handle only OS actions and presentation.
   The shell's connection session owns shared settings snapshots and SSE recovery;
   the settings window subscribes to it and owns only its editing/loading state.
+  The connection session holds `Power.KeepRunning` while background synchronization
+  is active, releasing it on replacement, failure or shutdown. This prevents
+  macOS App Nap from delaying shell work while still allowing system sleep.
   App icon color belongs to shared Workspace appearance; native surfaces and Web
   favicons follow the same confirmed value independently of Board themes.
   Keep lifecycle IPC free of business calls. Never add a settings WebView or HTML entry.
@@ -471,9 +476,11 @@ Read the relevant guide before changing its area:
   One available identity is selected automatically; select explicitly with
   `NEWSNEXT_MACOS_SIGNING_IDENTITY` when several exist. Xcode manages provisioning.
 - Daily `bun run dev` uses MyGo's ordinary development loop and Vite HMR, including
-  on macOS. It performs no Xcode/WidgetKit packaging or installation in Applications;
-  MyGo applies its normal ad hoc development signature on macOS. WidgetKit publishing
-  is disabled when `mygo.IsDev()` is true. Use that public API for runtime mode;
+  on macOS. It performs no Xcode/WidgetKit packaging or installation in Applications.
+  On macOS, MyGo uses an available Apple Development signing identity to preserve
+  permissions and Keychain access across rebuilds, falling back to ad hoc signing
+  when none is available. WidgetKit publishing is disabled when `mygo.IsDev()`
+  is true. Use that public API for runtime mode;
   MyGo consumes and clears its internal `MYGO_DEV` launch marker during initialization.
   Packaged development/production/verification builds
   retain the complete WidgetKit, provisioning and signing pipeline.
@@ -511,7 +518,7 @@ Read the relevant guide before changing its area:
 
 - Development uses the exact Bun version in root `package.json`,
   Go 1.27.3+, daemon moejs `v0.1.0`, mygo Go
-  `v0.8.3`, and mygo npm tooling/runtime `0.8.3`.
+  `v0.9.0`, and mygo npm tooling/runtime `0.9.0`.
   Installed Apps need no Bun. Ship Go server/CLI in `Resources/bin` and Web/script
   resources in `Resources/app/daemon`; strip Go binaries before signing.
 - Prepare resources privately. Development atomically publishes changed files and

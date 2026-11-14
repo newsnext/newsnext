@@ -176,10 +176,11 @@ func (a *desktopApp) quit(explicit bool) {
 	quitApp()
 }
 
-func (a *desktopApp) beforeQuit(*mygo.QuitEvent) {
+func (a *desktopApp) beforeQuit(event *mygo.QuitEvent) {
 	// Clear background mode for update relaunch.
 	_ = os.Unsetenv("NEWSNEXT_DESKTOP_BACKGROUND")
-	a.shutdown(true)
+	// Ending the OS session must not pause future browser/SDK startup.
+	a.shutdown(!event.SessionEnding)
 }
 
 func (a *desktopApp) waitForShutdown() {
