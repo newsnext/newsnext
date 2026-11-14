@@ -280,43 +280,48 @@ HTML elements are read through CSS selection into `field.value`; HTML templates
 cannot access other extracted fields through `item`. Complete-response JSON
 extraction belongs in `select`, including loader metadata.
 
-## Composing loaders in JavaScript
+## Custom loader processing
 
-Import `loadJson`, `loadHtml` and `loadRss` from `@newsnext/sdk/source` and call
-`loadJson(options, ctx)`, `loadHtml(options, ctx)` or `loadRss(url, ctx)` inside a
-custom loader. They reuse the current execution, declared network capabilities,
-selected transport and cancellation. JSON/HTML use the current `ctx.fetch`, including
-its retries and timeout; RSS uses the same client with Go RSS/Atom/JSON Feed parsing.
-No nested Feed request, catalog lookup or VM is created. Results are ordinary
-`FeedLoaderOutput` values, so JavaScript can combine items and set metadata before
-returning. Each declarative helper completes its URL fields after selection,
-transforms and interpolation. HTML bodies become Markdown at this Source output
-boundary, resolving root-relative links and images. Final custom-loader return
-values are validated without URL rewriting.
+Custom loaders use ordinary JavaScript for requests, field mapping, filtering,
+sorting and metadata. Use `ctx.fetch` for the current transport, retries, timeout,
+network capabilities and cancellation. Parse JSON with `response.json()` and HTML
+with `parseHtml(html)`. The SDK does not expose declarative loaders as callable
+helpers.
+
+Import `parseHtml`, `htmlToMarkdown`, `parseRss` and `fieldTransforms` from
+`@newsnext/sdk/source` for reusable processing. These functions process supplied
+data without network requests, field configuration or template interpolation.
+HTML and RSS parsing and HTML-to-Markdown reuse the execution-local Go processors.
+`parseRss(stringOrUint8Array)` accepts RSS, Atom and JSON Feed, returns
+`{ items, metadata? }` with source URLs and HTML bodies intact, and throws on
+invalid input. Custom loader output converts `content.html` to Markdown at the
+Source boundary. Use `htmlToMarkdown(html, baseUrl)` to convert earlier or supply
+an explicit base for links and images. These functions also work in `eval`; no
+Feed context is required. Parser limits and execution cancellation still apply.
 
 ```js
-import { loadJson } from "@newsnext/sdk/source"
+import { fieldTransforms } from "@newsnext/sdk/source"
 
 export async function loadLatest(params, ctx) {
   const marketType = { cn: 12, hk: 13, us: 11 }[params.market]
-  const result = await loadJson({
-    url: "https://example.com/stocks",
-    fetchOptions: { searchParams: { type: marketType } },
-    items: "data.items",
-    fields: { title: "name", url: "url" },
-  }, ctx)
-  return result
+  const response = await ctx.fetch.get(ctx.resolveUrl("/stocks"), {
+    searchParams: { type: marketType },
+  }).json()
+  return {
+    items: response.data.items.map(item => ({
+      title: fieldTransforms.strip_html(item.name),
+      url: ctx.resolveUrl(item.url),
+    })),
+  }
 }
 ```
 
-Options supplied by JavaScript are concrete values: URLs and request options are
-not interpolated again. Concrete helper request URLs beginning with `/` use
-Source `baseUrl` before network capability checks. Use `ctx.resolveUrl(value)`
-for custom result URLs or direct `ctx.fetch` calls, for example
-`ctx.fetch(ctx.resolveUrl("/api/items"))`. This function does not interpolate text.
-Field templates retain `feed.params` and their field context; these
-helpers expose the same derived select parameter labels. JSON/HTML also accept the
-usual `request` callback for custom authentication or response handling.
+Custom return values are literal and receive final output validation without URL
+rewriting. Use `ctx.resolveUrl(value)` for root-relative requests and results;
+use `new URL(value, baseUrl).href` for page-relative links or a different origin.
+The resolver does not interpolate text. Custom code fails normally when a
+request, parser or transformation fails; there is no declarative options
+prevalidation during execution.
 
 Keep request mappings, conditional logic and module constants in JavaScript.
 Select parameter labels are derived from `params.values` as `feed.paramLabels.<key>`

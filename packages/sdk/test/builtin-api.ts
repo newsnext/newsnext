@@ -9,18 +9,19 @@ import { groupCount } from "@newsnext/sdk/analytics"
 import { createFetch, HTTPError } from "@newsnext/sdk/fetch"
 import { createClientWithTransport, NewsNextClient as RuntimeClient } from "@newsnext/sdk/runtime"
 import { firstJsonSchemaIssue, sourceManifestSchema } from "@newsnext/sdk/schemas"
-import { hash, loadHtml, loadJson, loadRss, nanoid, parseHtml, uuid } from "@newsnext/sdk/source"
+import { hash, htmlToMarkdown, nanoid, parseHtml, parseRss, uuid } from "@newsnext/sdk/source"
 import { fieldTransforms } from "@newsnext/sdk/source/transforms"
 import { createClient as createWidgetClient } from "@newsnext/sdk/widget"
 
 const params = { user: { type: "text", title: "User", default: "" } } as const
 const feed: FeedConfig<typeof params> = { params, metadata: { title: "{{ feed.params.user }}" }, loader: { type: "custom", load: async (params, context) => {
   const user: string = params.user.toLowerCase()
-  const json = await loadJson({ url: "https://example.com/json", fields: { title: "title", url: "url" } }, context)
-  const html = await loadHtml({ url: "https://example.com/html", fields: { title: "h2", url: { select: "a", attr: "href" } } }, context)
-  const rss = await loadRss("https://example.com/rss", context)
-  const combined: import("@newsnext/sdk/models").FeedLoaderOutput = { items: [...json.items, ...html.items, ...rss.items] }
-  void combined
+  const json = await context.fetch.get("https://example.com/json").json<{ items: NewsItem[] }>()
+  const html = parseHtml(await context.fetch.get("https://example.com/html").text())
+  const markdown: string = htmlToMarkdown(html("article").html() ?? "", "https://example.com/")
+  const rss = parseRss(new Uint8Array(await context.fetch.get("https://example.com/rss").arrayBuffer()))
+  const combined: import("@newsnext/sdk/models").FeedLoaderOutput = { items: [...json.items, ...rss.items] }
+  void [combined, markdown]
   const signal: AbortSignal = context.signal
   const token: string | undefined = context.secrets.accessToken
   context.secrets.accessToken = token ?? "refreshed-token"

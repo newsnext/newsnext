@@ -11,19 +11,23 @@ import (
 	"newsnext/server/internal/script"
 )
 
-func TestCustomLoaderComposition(t *testing.T) {
+func TestCustomLoaderProcessing(t *testing.T) {
 	resources, _ := filepath.Abs("../../dist")
 	engine := script.New(resources)
 	defer engine.Close()
 	directory := t.TempDir()
 	entry := filepath.Join(directory, "loaders.ts")
-	code := `import {loadJson,loadHtml,loadRss} from '@newsnext/sdk/source';
+	code := `import {parseHtml,parseRss,htmlToMarkdown} from '@newsnext/sdk/source';
  import type {FeedLoaderContext} from '@newsnext/sdk/source';
  export async function loadFeed(params: {category: string}, ctx: FeedLoaderContext) {
-   const json = await loadJson({url:'https://example.test/json', fields:{title:{select:'title',template:'{{ feed.paramLabels.category }}: {{ field.value }}'},url:'url'}}, ctx);
-   const html = await loadHtml({url:'https://example.test/html',items:'article',fields:{title:{select:'a',template:'{{ feed.paramLabels.category }}: {{ field.value }}'},url:{select:'a',attr:'href'}}}, ctx);
-   const rss = await loadRss('https://example.test/rss', ctx);
-   return {items:[...json.items,...html.items,...rss.items],metadata:{title:params.category}};
+   const json = await ctx.fetch(ctx.resolveUrl('/json')).json<{title:string,url:string}[]>();
+   const $ = parseHtml(await ctx.fetch(ctx.resolveUrl('/html')).text());
+   const rss = parseRss(new Uint8Array(await ctx.fetch(ctx.resolveUrl('/rss')).arrayBuffer()));
+   return {items:[
+     ...json.map(item=>({title:params.category+': '+item.title,url:ctx.resolveUrl(item.url)})),
+     ...$('article').map((_,node)=>({title:params.category+': '+$(node).find('a').text(),url:ctx.resolveUrl($(node).find('a').attr('href')!),content:{markdown:htmlToMarkdown($(node).html()!, 'https://example.test/')}})).get(),
+     ...rss.items,
+   ],metadata:{title:params.category}};
  }`
 	if err := os.WriteFile(entry, []byte(code), 0600); err != nil {
 		t.Fatal(err)
@@ -58,18 +62,12 @@ func TestCustomLoaderComposition(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(load.Result.Items) != 3 || strings.Join(requests, ",") != "/json,/html,/rss" {
-		t.Fatalf("Lost composed result or repeated execution: %s, requests=%v", raw(load.Result), requests)
+		t.Fatalf("Lost custom result or repeated execution: %s, requests=%v", raw(load.Result), requests)
 	}
-	for index, want := range []string{"News: JSON", "News: HTML", "RSS"} {
+	for index, want := range []string{"news: JSON", "news: HTML", "RSS"} {
 		item := object(load.Result.Items[index])
 		if feedText(item["title"]) != want || text(item["url"]) != []string{"https://example.test/json-post", "https://example.test/html-post", "https://example.test/rss-post"}[index] {
-			t.Fatalf("Invalid composed item: %s", raw(item))
+			t.Fatalf("Invalid custom item: %s", raw(item))
 		}
-	}
-	// A helper must reject undeclared destinations before entering the host.
-	input["source"].(Object)["feeds"].([]any)[0].(Object)["capabilities"] = Object{"network": []any{}}
-	requests = nil
-	if _, err := engine.Run(context.Background(), "load", input, directory, host, nil); err == nil || !strings.Contains(err.Error(), "undeclared host") || len(requests) != 0 {
-		t.Fatalf("Lost helper network boundary: %v, requests=%v", err, requests)
 	}
 }

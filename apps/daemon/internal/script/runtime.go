@@ -89,7 +89,7 @@ func (e *Engine) Run(ctx context.Context, method string, input any, directory st
 		return Result{}, err
 	}
 	defer environment.Close()
-	if err := installProcessingHost(ctx, rt); err != nil {
+	if err := installProcessingHost(ctx, rt, host); err != nil {
 		return Result{}, err
 	}
 	if err := installApplicationTransport(ctx, loop, host); err != nil {

@@ -242,12 +242,14 @@ Read the relevant guide before changing its area:
 - Sources use a static `source.json` manifest with optional named `load`/`request`
   module references. Catalog resolution must not evaluate those modules; resolve
   references inside the Source directory and track execution dependencies.
-- Custom loaders import `loadJson`, `loadHtml` and `loadRss` from
-  `@newsnext/sdk/source`, passing the execution context as the second argument.
-  Require the current fetch client and reuse transport, cancellation and capabilities.
-  Never dispatch nested Feed executions. Keep request mappings and conditional logic
-  in JS modules. Display templates derive select labels from `params.values` via
-  `feed.paramLabels`; request templates and Radar parameter patches use values only.
+- Custom loaders use `ctx.fetch`, response JSON parsing, `parseHtml`, `parseRss`,
+  `htmlToMarkdown` and ordinary JS transformations; never interpret declarative
+  loader configuration inside custom code or dispatch nested Feed executions.
+  Processing helpers operate on supplied data without fetching or requiring a
+  Feed context. Reuse Go parsing/conversion and retain execution cancellation.
+  Keep request mappings and conditional logic in JS modules. Display templates
+  derive select labels from `params.values` via `feed.paramLabels`; request
+  templates and Radar parameter patches use values only.
 - One uncached authored Feed load enters the VM once for its selected Feed. Go owns params,
   metadata resolution, RSS parsing, HTML parsing/extraction (including embedded
   JSON payloads), HTML-to-Markdown, `strip_html`, output validation and summaries;
@@ -274,8 +276,9 @@ Read the relevant guide before changing its area:
   Run the shared HTML fixtures in moejs. Native DOM handles and budgets are
   execution-local. Preserve undefined and non-finite terminal values for Go
   validation; do not round-trip normalized output.
-- RSS parses XML directly in Go with the request context; do not install an unused
-  XML callback in moejs. Text decoding matches TextDecoder's default BOM handling.
+- RSS parses XML directly in Go with the request context. The SDK `parseRss`
+  helper reuses that parser for supplied strings or bytes without fetching.
+  Text decoding matches TextDecoder's default BOM handling.
   SDK `nanoid(size, alphabet?)` uses `sixafter/nanoid` with its default secure
   random source
   and URL-safe characters (21 by default, 0–256 characters). Keep application entity

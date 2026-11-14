@@ -1,3 +1,4 @@
+import type { FeedLoaderOutput } from "../models/feed"
 import type { HtmlRequest } from "./html"
 import type { HashAlgorithm } from "./utils/hash"
 
@@ -6,6 +7,8 @@ interface ProcessingHost {
   nanoid: (size?: number, alphabet?: string) => string
   hash: (text: string, algorithm: HashAlgorithm) => string
   stripHtml: (html: string) => string
+  htmlToMarkdown: (html: string, baseUrl?: string) => string
+  parseRss: (data: string | Uint8Array) => FeedLoaderOutput
   htmlDom: (request: HtmlRequest) => unknown
 }
 
