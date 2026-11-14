@@ -121,13 +121,15 @@ Read the relevant guide before changing its area:
   Daily development runs from `.mygo/dev/<os>-<arch>` with `.generated/dev`
   resources; it does not install into Applications or build the WidgetKit extension.
 - Checks validate checked-in generated contracts; they do not repair stale files.
-  Run `generate` after changing schemas or native bindings. Web builds first check
-  native bindings and Go/TS locale accessors against a private source snapshot.
-  The check cannot repair tracked files. Packaging generates to
-  its private staging directory and checks the same contract before publication;
-  it never rewrites the frontend source after bundling. Integration test tasks
-  depend on completed daemon/CLI builds and consume those artifacts without
-  rebuilding them. Keep fixture data isolated so the suites can run concurrently.
+  Run `generate` after changing schemas or native bindings. Web builds consume the
+  checked-in bindings and locale modules without invoking Go or MyGo generation.
+  Full verification and desktop packaging first check native bindings and Go/TS
+  locale accessors against a private source snapshot; this check cannot repair
+  tracked files. Packaging also compares its privately generated Web contracts
+  before publication; it never rewrites frontend source after bundling.
+  Integration test tasks depend on completed daemon/CLI builds and consume those
+  artifacts without rebuilding them. Keep fixture data isolated so the suites can
+  run concurrently.
 
 - For code changes, run lint, type checks, relevant existing tests and builds.
   SDK API changes require embedded-runtime integration tests and SDK type checks.

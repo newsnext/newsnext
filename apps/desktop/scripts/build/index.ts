@@ -7,7 +7,7 @@ import { buildDirectory } from "@newsnext/build-tools/directory"
 import { binaryPath } from "mygo-cli"
 import config from "../../mygo.config.ts"
 import { packageWidgets } from "../widgetkit/build"
-import { checkWebBindings } from "./bindings"
+import { checkNativeBindings, checkWebBindings } from "./bindings"
 import { generatedDirectory, packaged } from "./build-context"
 import { customizeDmg } from "./dmg-installer"
 import { writeMacUpdate } from "./macos-update"
@@ -18,6 +18,9 @@ if (!packaged) throw new Error("Select a desktop packaging mode; daily developme
 const root = resolve(import.meta.dirname, "../..")
 const mygo = binaryPath()
 const { out, name, slug, version } = config
+// MyGo writes Go locale accessors before it builds. Reject stale checked-in
+// contracts before preparing resources or allowing that generation to run.
+await checkNativeBindings()
 await $`bun scripts/build/prepare-resources.ts`.cwd(root)
 if (!out || !name || !slug || !version) throw new Error("Desktop packaging requires explicit output, name, slug and version")
 if (process.platform !== "darwin") {

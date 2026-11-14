@@ -230,8 +230,7 @@
     "@newsnext/web#build": {
       "dependsOn": [
         "//#runtime:check",
-        "source-inputs",
-        "@newsnext/desktop#bindings:check"
+        "source-inputs"
       ],
       "inputs": [
         "$TURBO_DEFAULT$",
