@@ -121,10 +121,13 @@ it("cancels a swipe without changing selection and cycles completed swipes", asy
   document.body.append(root)
   const dispose = render(() => <RadarDeck suggestions={[suggestion, { ...suggestion, id: "second" }]} onCreated={() => {}} />, root)
   const swipe = async (start: number, end: number, event: "pointerup" | "pointercancel") => {
-    root.querySelector("[data-radar-active]")!.firstElementChild!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: start }))
-    window.dispatchEvent(new PointerEvent("pointermove", { clientX: end }))
-    window.dispatchEvent(new PointerEvent(event))
+    const handle = root.querySelector("[data-radar-active]")!.firstElementChild as HTMLElement
+    handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 1, button: 0, clientX: start }))
+    expect(handle.hasPointerCapture(1)).toBe(true)
+    handle.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: end }))
+    handle.dispatchEvent(new PointerEvent(event, { bubbles: true, pointerId: 1 }))
     await settle()
+    expect(handle.hasPointerCapture(1)).toBe(false)
   }
   const selected = () => root.querySelector<HTMLElement>("[data-radar-active]")?.dataset.radarCard
   try {
@@ -139,6 +142,94 @@ it("cancels a swipe without changing selection and cycles completed swipes", asy
     expect(selected()).toBe("second")
   } finally {
     dispose()
+    root.remove()
+  }
+})
+
+it("keeps a captured swipe isolated from other pointers", async () => {
+  const root = document.createElement("div")
+  document.body.append(root)
+  const dispose = render(() => <RadarDeck suggestions={[suggestion, { ...suggestion, id: "second" }]} onCreated={() => {}} />, root)
+  try {
+    await settle()
+    const card = root.querySelector<HTMLElement>("[data-radar-active]")!
+    const handle = card.firstElementChild as HTMLElement
+    handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 1, button: 0, clientX: 200 }))
+    handle.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: 160 }))
+    await settle()
+    expect(card.style.transform).toContain("translate3d(-40px,")
+    handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 2, button: 0, clientX: 300 }))
+    handle.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 2, clientX: 0 }))
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
+      handle.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 2 }))
+    await settle()
+    expect(root.querySelector("[data-radar-active]")).toBe(card)
+    expect(card.style.transform).toContain("translate3d(-40px,")
+    expect(handle.hasPointerCapture(1)).toBe(true)
+    expect(handle.hasPointerCapture(2)).toBe(false)
+    handle.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: 50 }))
+    handle.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1 }))
+    await settle()
+    expect(root.querySelector<HTMLElement>("[data-radar-active]")?.dataset.radarCard).toBe("second")
+    expect(handle.hasPointerCapture(1)).toBe(false)
+  } finally {
+    dispose()
+    root.remove()
+  }
+})
+
+it("resets captured swipes on capture loss and selection changes", async () => {
+  const root = document.createElement("div")
+  document.body.append(root)
+  const dispose = render(() => <RadarDeck suggestions={[suggestion, { ...suggestion, id: "second" }]} onCreated={() => {}} />, root)
+  try {
+    await settle()
+    const card = root.querySelector<HTMLElement>("[data-radar-active]")!
+    const handle = card.firstElementChild as HTMLElement
+    const startSwipe = () => {
+      handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 1, button: 0, clientX: 200 }))
+      handle.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: 50 }))
+    }
+    startSwipe()
+    handle.dispatchEvent(new PointerEvent("lostpointercapture", { bubbles: true, pointerId: 1 }))
+    await settle()
+    expect(root.querySelector("[data-radar-active]")).toBe(card)
+    expect(card.style.transform).toContain("translate3d(0px,")
+    expect(handle.hasPointerCapture(1)).toBe(false)
+    startSwipe()
+    expect(handle.hasPointerCapture(1)).toBe(true)
+    root.querySelector<HTMLButtonElement>("button[aria-label='nextRadarSuggestion']")!.click()
+    await settle()
+    const selected = root.querySelector<HTMLElement>("[data-radar-active]")!
+    expect(selected.dataset.radarCard).toBe("second")
+    expect(selected.style.transform).toContain("translate3d(0px,")
+    expect(handle.hasPointerCapture(1)).toBe(false)
+  } finally {
+    dispose()
+    root.remove()
+  }
+})
+
+it("leaves interactive descendants alone and releases capture on disposal", async () => {
+  const root = document.createElement("div")
+  document.body.append(root)
+  const dispose = render(() => <RadarDeck suggestions={[suggestion, { ...suggestion, id: "second" }]} onCreated={() => {}} />, root)
+  let disposed = false
+  try {
+    await settle()
+    const handle = root.querySelector("[data-radar-active]")!.firstElementChild as HTMLElement
+    const button = document.createElement("button")
+    handle.append(button)
+    button.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 1, button: 0, clientX: 200 }))
+    expect(handle.hasPointerCapture(1)).toBe(false)
+    handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 1, button: 0, clientX: 200 }))
+    expect(handle.hasPointerCapture(1)).toBe(true)
+    dispose()
+    disposed = true
+    expect(handle.hasPointerCapture(1)).toBe(false)
+  } finally {
+    if (!disposed)
+      dispose()
     root.remove()
   }
 })

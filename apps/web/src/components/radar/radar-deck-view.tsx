@@ -22,6 +22,7 @@ interface RadarActionStyle extends JSX.CSSProperties {
   "--radar-action-card-bg-hover": string
   "--radar-action-chip-text": string
 }
+type RadarDragHandlers = Pick<JSX.HTMLAttributes<HTMLDivElement>, "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onLostPointerCapture">
 function getRadarActionStyle(color: LiveCardViewModel["source"]["color"]): RadarActionStyle {
   return {
     "--radar-action-card-bg": `color-mix(in oklab, var(--color-${color}-400) 40%, transparent)`,
@@ -39,7 +40,7 @@ interface RadarStackCardProps {
   dragging: boolean
   Card: RadarDeckViewProps["Card"]
   onSelect: () => void
-  onDragHandlePointerDown: JSX.EventHandler<HTMLDivElement, PointerEvent>
+  dragHandlers: RadarDragHandlers
   onPatchChange: (patch: LiveCardPatch) => void
 }
 function RadarStackCard(props: RadarStackCardProps) {
@@ -66,7 +67,7 @@ function RadarStackCard(props: RadarStackCardProps) {
         "transition-duration": active() && props.dragging ? "0ms" : undefined,
       }}
     >
-      <div inert={!active()} class="h-full w-full" style={{ "touch-action": "pan-y" }} onPointerDown={event => props.onDragHandlePointerDown(event)}>
+      <div inert={!active()} class="h-full w-full" style={{ "touch-action": "pan-y" }} {...props.dragHandlers}>
         <Card feed={props.liveCard} onPatchChange={props.onPatchChange} class="h-full w-full overflow-hidden rounded-3xl bg-background shadow-xl shadow-black/20" />
       </div>
       {!active() && <button type="button" tabindex={-1} class="absolute inset-0 rounded-3xl outline-none" onClick={props.onSelect} />}
@@ -105,8 +106,14 @@ function RadarDeckContent(props: RadarDeckViewProps) {
   const [isCreated, setIsCreated] = createSignal(false)
   const createAction = useAsyncAction(() => i18n.t("createLiveCardFailed"))
   const [deck, setDeck] = createSignal<HTMLDivElement | null>(null, { ownedWrite: true })
-  let stopDrag: (() => void) | undefined
-  onCleanup(() => stopDrag?.())
+  let drag: { element: HTMLDivElement, pointerId: number, start: number, started: number, last: number } | undefined
+  const releaseDrag = () => {
+    const current = drag
+    drag = undefined
+    if (current?.element.hasPointerCapture(current.pointerId))
+      current.element.releasePointerCapture(current.pointerId)
+  }
+  onCleanup(releaseDrag)
   const radarLiveCards = createMemo(() => {
     return props.suggestions.map(suggestion => ({
       suggestion,
@@ -118,45 +125,40 @@ function RadarDeckContent(props: RadarDeckViewProps) {
   const activeLiveCard = createMemo(() => radarLiveCards()[activeIndex()]?.liveCard ?? null)
   const canDragDeck = createMemo(() => props.suggestions.length > 1)
   const selectCard = (index: number) => {
-    stopDrag?.()
+    releaseDrag()
     setDragging(false)
     setDragOffset(0)
     setActiveIndex(index)
   }
   const moveDeck = (direction: number) => selectCard((activeIndex() + direction + props.suggestions.length) % props.suggestions.length)
-  const handleDragHandlePointerDown: JSX.EventHandler<HTMLDivElement, PointerEvent> = (event) => {
-    if (!canDragDeck()) {
-      return
-    }
-    if (event.button !== 0 || (event.target instanceof Element && event.target.closest("input,textarea,select,button,a,[role=button]")))
-      return
-    stopDrag?.()
-    event.preventDefault()
-    setDragging(true)
-    const start = event.clientX
-    const started = performance.now()
-    let last = start
-    const move = (next: PointerEvent) => {
-      last = next.clientX
-      const offset = last - start
-      setDragOffset(offset)
-    }
-    const finish = () => {
-      const offset = last - start
-      const velocity = offset / Math.max(performance.now() - started, 1) * 1000
+  const ownsDrag = (event: PointerEvent & { currentTarget: HTMLDivElement }) => drag?.pointerId === event.pointerId && drag.element === event.currentTarget
+  const cancelDrag: JSX.EventHandler<HTMLDivElement, PointerEvent> = (event) => {
+    if (ownsDrag(event))
+      selectCard(activeIndex())
+  }
+  const dragHandlers: RadarDragHandlers = {
+    onPointerDown: (event) => {
+      if (drag || !canDragDeck() || event.button !== 0 || (event.target instanceof Element && event.target.closest("input,textarea,select,button,a,[role=button]")))
+        return
+      event.currentTarget.setPointerCapture(event.pointerId)
+      drag = { element: event.currentTarget, pointerId: event.pointerId, start: event.clientX, started: performance.now(), last: event.clientX }
+      event.preventDefault()
+      setDragging(true)
+    },
+    onPointerMove: (event) => {
+      if (!ownsDrag(event)) return
+      drag!.last = event.clientX
+      setDragOffset(drag!.last - drag!.start)
+    },
+    onPointerUp: (event) => {
+      if (!ownsDrag(event)) return
+      const offset = drag!.last - drag!.start
+      const velocity = offset / Math.max(performance.now() - drag!.started, 1) * 1000
       const shouldMove = Math.abs(offset) > RADAR_SWIPE_THRESHOLD || Math.abs(velocity) > RADAR_SWIPE_VELOCITY_THRESHOLD
       moveDeck(shouldMove ? -Math.sign(offset) : 0)
-    }
-    const cancel = () => selectCard(activeIndex())
-    window.addEventListener("pointermove", move)
-    window.addEventListener("pointerup", finish, { once: true })
-    window.addEventListener("pointercancel", cancel, { once: true })
-    stopDrag = () => {
-      window.removeEventListener("pointermove", move)
-      window.removeEventListener("pointerup", finish)
-      window.removeEventListener("pointercancel", cancel)
-      stopDrag = undefined
-    }
+    },
+    onPointerCancel: cancelDrag,
+    onLostPointerCapture: cancelDrag,
   }
   const handleCreate = async () => {
     const suggestion = activeSuggestion()
@@ -233,7 +235,7 @@ function RadarDeckContent(props: RadarDeckViewProps) {
         <section class="relative mx-auto min-w-0 w-full max-w-100 space-y-4" aria-label={i18n.t("radarSuggestions")} inert={createAction.isPending || isCreated()} aria-busy={createAction.isPending ? "true" : "false"}>
           <div class="flex min-w-0 justify-center">
             <div ref={setDeck} class={cn("relative isolate min-w-0 w-full overflow-visible", canDragDeck() && "cursor-grab active:cursor-grabbing")} style={{ height: "min(31.25rem, calc(100dvh - 8rem))" }}>
-              <For each={radarLiveCards()} keyed={card => card.suggestion.id}>{(card, index) => <RadarStackCard index={index()} activeIndex={activeIndex()} count={props.suggestions.length} suggestionId={card().suggestion.id} liveCard={card().liveCard} Card={props.Card} dragOffset={dragOffset()} dragging={dragging()} onSelect={() => selectCard(index())} onDragHandlePointerDown={handleDragHandlePointerDown} onPatchChange={patch => handleDraftFeedChange(card().suggestion.id, patch)} />}</For>
+              <For each={radarLiveCards()} keyed={card => card.suggestion.id}>{(card, index) => <RadarStackCard index={index()} activeIndex={activeIndex()} count={props.suggestions.length} suggestionId={card().suggestion.id} liveCard={card().liveCard} Card={props.Card} dragOffset={dragOffset()} dragging={dragging()} onSelect={() => selectCard(index())} dragHandlers={dragHandlers} onPatchChange={patch => handleDraftFeedChange(card().suggestion.id, patch)} />}</For>
             </div>
           </div>
           <Controls />
