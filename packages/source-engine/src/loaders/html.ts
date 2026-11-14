@@ -28,6 +28,7 @@ interface HtmlFieldContext {
 interface HtmlExtractedItem {
   title?: unknown
   url?: unknown
+  id?: unknown
   publishedAt?: unknown
   info?: Record<string, unknown>
   stats?: Record<string, unknown>
@@ -79,6 +80,7 @@ function collectFieldEntries(fields: HtmlLoaderOptions["fields"]): FieldEntry[] 
     createFieldEntry(["url"], fields.url),
   ]
 
+  if (fields.id) entries.push(createFieldEntry(["id"], fields.id))
   if (fields.publishedAt) {
     entries.push(createFieldEntry(["publishedAt"], fields.publishedAt))
   }
@@ -214,6 +216,7 @@ export async function loadHtml(
       url: String(itemUrl),
     }
 
+    if (hasValue(resolvedItem.id)) item.id = String(resolvedItem.id)
     const rawTimestamp = resolvedItem.publishedAt
     const timestamp = rawTimestamp === undefined || rawTimestamp === null || rawTimestamp === ""
       ? undefined

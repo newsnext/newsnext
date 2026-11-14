@@ -8992,6 +8992,7 @@
         {
           "title": "A & B &notit;",
           "url": "https://example.com/home#guid=news%3A1",
+          "id": "news:1",
           "publishedAt": 1784851936000,
           "info": {
             "author": [
@@ -9864,6 +9865,7 @@
         {
           "title": "Text body",
           "url": "https://example.com/#guid=urn%3Apost%3A1",
+          "id": "urn:post:1",
           "publishedAt": 1784851936000,
           "info": {
             "author": [
@@ -9886,6 +9888,7 @@
         {
           "title": "Hello world",
           "url": "https://example.com/post",
+          "id": "https://example.com/post",
           "info": {
             "author": []
           },

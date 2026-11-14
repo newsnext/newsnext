@@ -39,7 +39,8 @@ function normalizeNewsItem(value: unknown): unknown {
 function assertNewsItem(value: unknown, index: number): asserts value is NewsItem {
   const location = `items[${index}]`
   if (!isRecord(value)) throwInvalidLoaderResult(`${location} must be an object`)
-  assertOnlyKeys(value, ["title", "url", "publishedAt", "info", "stats", "mark", "content"], location)
+  assertOnlyKeys(value, ["id", "title", "url", "publishedAt", "info", "stats", "mark", "content"], location)
+  if (value.id !== undefined) assertNonEmptyString(value.id, `${location}.id`)
   assertTitle(value.title, `${location}.title`)
   assertNonEmptyString(value.url, `${location}.url`)
   assertOptionalTimestamp(value.publishedAt, `${location}.publishedAt`)

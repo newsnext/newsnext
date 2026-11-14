@@ -1,4 +1,5 @@
 import type { NewsItem } from "@/types/feed"
+import { getNewsItemKey } from "@newsnext/sdk/models"
 import { VirtualList } from "@newsnext/ui/components/virtual-list"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo } from "solid-js"
@@ -12,7 +13,7 @@ interface Props {
 export function UnorderedList(props: Props) {
   return (
     <VirtualList
-      getItemKey={item => item.url}
+      getItemKey={getNewsItemKey}
       items={props.items}
       scrollElement={props.scrollElement}
       estimateSize={60}

@@ -157,7 +157,13 @@ returned by Radar, loaders or users are literal facts and are never interpolated
 
 ## Item information
 
-Every normalized item has a non-empty `title` array and `url`. `publishedAt` uses milliseconds;
+Every normalized item has a non-empty `title` array and `url`. Optional `id` is a
+non-empty opaque stable string within the Feed stream. Atom IDs, RSS GUIDs and
+JSON Feed IDs are preserved automatically. Declarative loaders may extract `fields.id`;
+custom loaders may return `id`. Identity uses this ID when supplied and otherwise
+falls back to the exact URL, including fragments. IDs never undergo URL resolution.
+Changing a link with the same ID updates one item rather than creating a new one.
+Historical observations preserve the URL that was collected at that time. `publishedAt` uses milliseconds;
 `stats`, exceptional `mark`, and `content` keep their domain-specific fields.
 Supplementary `info` keys belong to the Feed, with entry order determining
 presentation priority. No relationship name has special rendering behavior.
@@ -332,13 +338,13 @@ label entry. Catalog and Radar resolution never evaluate Source modules.
 ## Presentation and persistence
 
 Automatic timeline LiveCards maintain a bounded display snapshot when collecting data,
-deduplicate by URL with the latest collection winning, and keep the newest 50
+deduplicate by explicit ID (falling back to URL) with the latest collection winning, and keep the newest 50
 items ordered by publication time. Fewer available items remain fewer than 50.
 Feed version or parameter changes start a new snapshot. List and ranking feeds
 replace their items on refresh. History retains each actual collection rather
 than the accumulated display snapshot. Reads return this prepared snapshot without
-querying history. A compatible legacy snapshot initializes from its exact history
-dataset on its first refresh; initialization persists even with fewer than 50 items.
+querying history. A missing timeline snapshot initializes from its exact history dataset on refresh;
+initialization persists even with fewer than 50 items.
 Subsequent refreshes merge at most 50 new and 50 saved items without scanning history.
 
 Presentation preserves collected facts and readable entity names through image

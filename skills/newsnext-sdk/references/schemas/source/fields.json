@@ -277,6 +277,9 @@
         "url"
       ],
       "properties": {
+        "id": {
+          "$ref": "#/$defs/jsonField"
+        },
         "title": {
           "anyOf": [
             {
@@ -481,6 +484,9 @@
         "url"
       ],
       "properties": {
+        "id": {
+          "$ref": "#/$defs/htmlField"
+        },
         "title": {
           "anyOf": [
             {

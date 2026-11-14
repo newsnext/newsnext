@@ -197,19 +197,17 @@ func (d *Database) observation(ctx context.Context, datasetID string, at int64) 
 		if err := rows.Scan(&position, &source, &url, &content, &stats); err != nil {
 			return nil, err
 		}
-		if !json.Valid([]byte(content)) {
-			return nil, fmt.Errorf("Invalid stored content")
+		value, err := restoreRetainedItem(content, url, stats)
+		if err != nil {
+			return nil, err
 		}
-		suffix := ",\"url\":" + string(raw(url))
-		if content == "{}" {
-			suffix = "\"url\":" + string(raw(url))
+		item := object(value)
+		identity := Object{"sourceId": source, "url": item["url"]}
+		if id := text(item["id"]); id != "" {
+			identity["id"] = id
 		}
-		if stats.Valid {
-			suffix += ",\"stats\":" + stats.String
-		}
-		value := json.RawMessage(strings.TrimSuffix(content, "}") + suffix + "}")
 
-		items = append(items, Object{"position": position, "identity": Object{"sourceId": source, "url": url}, "value": value})
+		items = append(items, Object{"position": position, "identity": identity, "value": value})
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -253,7 +251,7 @@ func (d *Database) compare(ctx context.Context, datasetID string, before, after 
 		result := map[string]Object{}
 		for _, item := range array(observation["items"]) {
 			entry := object(item)
-			result[canonical(entry["identity"])] = entry
+			result[historyIdentityKey(object(entry["identity"]))] = entry
 		}
 		return result
 	}
@@ -261,7 +259,7 @@ func (d *Database) compare(ctx context.Context, datasetID string, before, after 
 	added, removed, moved, updated := []any{}, []any{}, []any{}, []any{}
 	for _, item := range array(object(current["observation"])["items"]) {
 		entry := object(item)
-		key := canonical(entry["identity"])
+		key := historyIdentityKey(object(entry["identity"]))
 		was, ok := previous[key]
 		if !ok {
 			added = append(added, entry)
@@ -292,7 +290,7 @@ func (d *Database) compare(ctx context.Context, datasetID string, before, after 
 	}
 	for _, item := range array(object(old["observation"])["items"]) {
 		entry := object(item)
-		if next[canonical(entry["identity"])] == nil {
+		if next[historyIdentityKey(object(entry["identity"]))] == nil {
 			removed = append(removed, entry)
 		}
 	}
@@ -327,9 +325,10 @@ func contentValue(value json.RawMessage) (json.RawMessage, []string, error) {
 	}
 	parts := []string{}
 	info := []string{}
+	hasID := text(object(value)["id"]) != ""
 	for _, field := range fields {
 		key := field.name
-		if key == "url" || key == "stats" {
+		if key == "stats" || key == "url" && !hasID {
 			continue
 		}
 		parts = append(parts, string(raw(key))+":"+string(field.value))
@@ -342,6 +341,30 @@ func contentValue(value json.RawMessage) (json.RawMessage, []string, error) {
 	}
 	return json.RawMessage("{" + strings.Join(parts, ",") + "}"), info, nil
 }
+
+// URL-only items store their link in the identity row. Explicit-ID items keep
+// each observed link in the content version so link changes remain analyzable.
+func restoreRetainedItem(content, url string, stats sql.NullString) (json.RawMessage, error) {
+	if !json.Valid([]byte(content)) {
+		return nil, fmt.Errorf("Invalid stored content")
+	}
+	fields := []string{}
+	if text(object(json.RawMessage(content))["id"]) == "" {
+		fields = append(fields, "\"url\":"+string(raw(url)))
+	}
+	if stats.Valid {
+		fields = append(fields, "\"stats\":"+stats.String)
+	}
+	if len(fields) == 0 {
+		return json.RawMessage(content), nil
+	}
+	prefix := strings.TrimSuffix(content, "}")
+	if len(prefix) > 1 {
+		prefix += ","
+	}
+	return json.RawMessage(prefix + strings.Join(fields, ",") + "}"), nil
+}
+
 func publicationTime(value any) any {
 	if s, ok := value.(string); ok {
 		if n, err := strconv.ParseFloat(s, 64); err == nil {

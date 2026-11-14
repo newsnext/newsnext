@@ -1,4 +1,4 @@
--- Schema-v21 baseline for initializing new databases; maintained by this CLI.
+-- Schema-v22 baseline for initializing new databases; maintained by this CLI.
 CREATE TABLE schema_metadata (id INTEGER PRIMARY KEY NOT NULL CHECK(id = 1), version INTEGER NOT NULL, created_at INTEGER NOT NULL);
 
     CREATE TABLE history_datasets (
@@ -35,7 +35,8 @@ CREATE TABLE history_items (
     id INTEGER PRIMARY KEY,
     source_id TEXT NOT NULL,
     url TEXT NOT NULL,
-    UNIQUE (source_id, url)
+    identity_key TEXT NOT NULL,
+    UNIQUE (source_id, identity_key)
 );
 
 CREATE TABLE history_contents (
@@ -91,13 +92,14 @@ CREATE TABLE history_observations (
 
 CREATE TABLE history_search_items (
     logical_stream_key TEXT NOT NULL,
+    item_key TEXT NOT NULL,
     url TEXT NOT NULL,
     title_folded TEXT NOT NULL,
     text_folded TEXT NOT NULL,
     published_at INTEGER,
     observed_at INTEGER NOT NULL,
     value_json TEXT NOT NULL,
-    PRIMARY KEY (logical_stream_key, url)
+    PRIMARY KEY (logical_stream_key, item_key)
 );
 CREATE INDEX history_search_time ON history_search_items(logical_stream_key, published_at DESC, observed_at DESC, url);
 CREATE INDEX history_search_scan ON history_search_items(logical_stream_key, title_folded, published_at, observed_at, url);

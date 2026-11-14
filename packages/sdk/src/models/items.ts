@@ -44,10 +44,12 @@ export interface NewsItemContent {
 }
 
 export interface NewsItem {
+  /** Stable opaque identity within this Feed stream; falls back to URL when omitted. */
+  id?: string
   info?: FeedInfo
   /** Title of the news item. */
   title: FeedTitle
-  /** URL of the news item, used as its unique identifier. */
+  /** URL used to open the news item. */
   url: string
   /** Original publication time in milliseconds. */
   publishedAt?: number
@@ -58,6 +60,11 @@ export interface NewsItem {
   content?: NewsItemContent
 }
 
+/** Stable key for items within one Feed stream. */
+export function getNewsItemKey(item: Pick<NewsItem, "id" | "url">): string {
+  return item.id ? `id:${item.id}` : `url:${item.url}`
+}
+
 type OptionalValue<T> = T | null | undefined
 
 export type FeedEntityInput = { [K in keyof FeedEntity]?: OptionalValue<FeedEntity[K]> }
@@ -66,6 +73,7 @@ export type FeedInfoInput = Record<string, FeedInfoValue | FeedEntityInput | Fee
   | null | undefined>
 
 export interface NewsItemInput {
+  id?: OptionalValue<string>
   /** Plain-text collector shorthand is normalized to a one-segment title. */
   title: FeedTitle | string
   url: string

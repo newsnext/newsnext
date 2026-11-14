@@ -1,6 +1,7 @@
 import type { Accessor } from "solid-js"
 import type { RankingHistoryFeed } from "@/lib/feed/ranking-history"
 import type { NewsItem } from "@/types/feed"
+import { getNewsItemKey } from "@newsnext/sdk/models"
 import { VirtualList } from "@newsnext/ui/components/virtual-list"
 import { motionDuration } from "@newsnext/ui/lib/animate"
 import { cn } from "@newsnext/ui/lib/utils"
@@ -13,32 +14,32 @@ interface Props {
   scrollElement: HTMLDivElement | null
 }
 const RANK_CHANGE_VISIBLE_MS = 3000
-function getRankChanges(previousItems: Pick<NewsItem, "url">[], items: Pick<NewsItem, "url">[]): Record<string, number> {
+function getRankChanges(previousItems: Pick<NewsItem, "id" | "url">[], items: Pick<NewsItem, "id" | "url">[]): Record<string, number> {
   if (!previousItems.length || !items.length) {
     return {}
   }
-  const previousIndexByUrl = new Map(previousItems.map((item, index) => [item.url, index]))
+  const previousIndexByKey = new Map(previousItems.map((item, index) => [getNewsItemKey(item), index]))
   const rankChanges: Record<string, number> = {}
   items.forEach((item, index) => {
-    const previousIndex = previousIndexByUrl.get(item.url)
+    const previousIndex = previousIndexByKey.get(getNewsItemKey(item))
     // New arrivals have no previous rank; avoid a burst of artificial climbs on refresh.
     if (previousIndex === undefined) {
       return
     }
     const diff = previousIndex - index
     if (diff !== 0) {
-      rankChanges[item.url] = diff
+      rankChanges[getNewsItemKey(item)] = diff
     }
   })
   return rankChanges
 }
 function useRankChanges(items: Accessor<NewsItem[]>) {
   interface State {
-    items: Pick<NewsItem, "url">[]
+    items: Pick<NewsItem, "id" | "url">[]
     changes: Record<string, number>
   }
   const [state, setState] = createSignal<State>((previous) => {
-    const current = items().map(item => ({ url: item.url }))
+    const current = items().map(item => ({ id: item.id, url: item.url }))
     return { items: current, changes: getRankChanges(previous?.items ?? [], current) }
   })
   createEffect(() => state().changes, (changes) => {
@@ -65,7 +66,7 @@ export function Ranking(props: Props) {
   const rankChanges = useRankChanges(() => props.items)
   return (
     <VirtualList
-      getItemKey={item => item.url}
+      getItemKey={getNewsItemKey}
       items={props.items}
       scrollElement={props.scrollElement}
       estimateSize={60}
@@ -75,7 +76,7 @@ export function Ranking(props: Props) {
             <span class="flex min-h-6 w-6 shrink-0 self-stretch items-center justify-center rounded-full bg-muted text-sm opacity-80">
               {index() + 1}
             </span>
-            <RankChangeBadge diff={rankChanges()[item().url]} />
+            <RankChangeBadge diff={rankChanges()[getNewsItemKey(item())]} />
             <NewsItemSummary item={item()} />
           </NewsItemLink>
         </div>

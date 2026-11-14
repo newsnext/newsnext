@@ -84,7 +84,7 @@ export interface ObservationSummary {
   feedVersion: number
 }
 
-export interface ItemIdentity { sourceId: string, url: string }
+export interface ItemIdentity { sourceId: string, id?: string, url: string }
 export interface ObservedItem { identity: ItemIdentity, position: number, value: JsonObject }
 export interface Observation extends Omit<ObservationSummary, "itemCount"> { items: ObservedItem[] }
 export interface ObservationResult { completeness: Completeness, dataset?: Dataset, observation?: Observation }

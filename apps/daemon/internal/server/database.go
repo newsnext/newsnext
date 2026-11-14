@@ -108,7 +108,7 @@ func openDatabase(path string, readonly, create bool) (result *Database, err err
 			return nil, txErr
 		}
 		if _, err = tx.Exec(historySchema); err == nil {
-			_, err = tx.Exec("INSERT INTO schema_metadata(id,version,created_at) VALUES(1,21,?)", now())
+			_, err = tx.Exec("INSERT INTO schema_metadata(id,version,created_at) VALUES(1,22,?)", now())
 		}
 		if err != nil {
 			tx.Rollback()
@@ -122,8 +122,8 @@ func openDatabase(path string, readonly, create bool) (result *Database, err err
 	if err = d.history.QueryRow("SELECT version FROM schema_metadata WHERE id=1").Scan(&version); err != nil {
 		return nil, err
 	}
-	if version != 21 {
-		return nil, fmt.Errorf("Unsupported history schema version %d; expected 21", version)
+	if version != 22 {
+		return nil, fmt.Errorf("Unsupported history schema version %d; expected 22", version)
 	}
 	if existing && !readonly {
 		d.history.Close()

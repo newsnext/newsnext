@@ -164,6 +164,7 @@ function collectJsonFields(
     { field: fields.url, htmlOutput: false, path: ["url"] },
   ]
 
+  if (fields.id) entries.push({ field: fields.id, htmlOutput: false, path: ["id"] })
   if (fields.publishedAt) {
     entries.push({ field: fields.publishedAt, htmlOutput: false, path: ["publishedAt"] })
   }
@@ -272,6 +273,10 @@ export async function loadJson(
       url: String(itemUrlValue),
     }
 
+    if (fields.id) {
+      const id = resolveValue(item, fieldContext, fields.id)
+      if (id !== undefined && id !== null && id !== "") newsItem.id = String(id)
+    }
     assignResolvedJsonFields(newsItem, fields, item, fieldContext)
 
     return newsItem

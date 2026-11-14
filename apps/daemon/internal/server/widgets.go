@@ -522,7 +522,7 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 				search["descending"] = q["direction"] != "asc"
 				search["fullText"] = q["searchIn"] == "fullText"
 				if q["type"] == "search" && search["deduplicateBy"] == nil {
-					search["deduplicateBy"] = "url"
+					search["deduplicateBy"] = "identity"
 				}
 				if window := text(q["window"]); window != "" {
 					duration, err := windowMilliseconds(window)

@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"sort"
-	"strings"
 )
 
 // A card snapshot is a bounded display projection, distinct from both the shared
@@ -24,7 +23,7 @@ func (d *Database) initializeTimelineLoad(ctx context.Context, scope string, loa
 	// Search projections span Feed versions; use the exact retained dataset here.
 	rows, err := d.history.QueryContext(ctx, `WITH candidates AS (
 		SELECT i.url,c.value_json,o.metric_snapshot_id,si.position,
-		ROW_NUMBER() OVER (PARTITION BY i.url ORDER BY o.observed_at DESC,o.id DESC,si.position) AS occurrence
+		ROW_NUMBER() OVER (PARTITION BY i.id ORDER BY o.observed_at DESC,o.id DESC,si.position) AS occurrence
 		FROM history_datasets d JOIN history_observations o ON o.dataset_id=d.id
 		JOIN history_snapshot_items si ON si.snapshot_id=o.snapshot_id
 		JOIN history_contents c ON c.id=si.content_id JOIN history_items i ON i.id=c.item_id
@@ -49,11 +48,11 @@ func (d *Database) initializeTimelineLoad(ctx context.Context, scope string, loa
 		if err := rows.Scan(&url, &content, &stats); err != nil {
 			return Load{}, err
 		}
-		suffix := ",\"url\":" + string(raw(url))
-		if stats.Valid {
-			suffix += ",\"stats\":" + stats.String
+		item, err := restoreRetainedItem(content, url, stats)
+		if err != nil {
+			return Load{}, err
 		}
-		history.Result.Items = append(history.Result.Items, json.RawMessage(strings.TrimSuffix(content, "}")+suffix+"}"))
+		history.Result.Items = append(history.Result.Items, item)
 	}
 	if err := rows.Err(); err != nil {
 		return Load{}, err
@@ -65,8 +64,7 @@ func (d *Database) initializeTimelineLoad(ctx context.Context, scope string, loa
 // describe a complete collection whose missing entries must disappear.
 func mergeTimelineLoad(load Load, previous *Load) Load {
 	kind, err := historyKind(load)
-	empty := len(load.Result.Items) == 0 && load.Result.Metadata["type"] == nil && object(load.Result.Feed["metadata"])["type"] == nil
-	if err != nil || (kind != "timeline" && !empty) || previous == nil {
+	if err != nil || kind != "timeline" || previous == nil {
 		return load
 	}
 	previousKind, err := historyKind(*previous)
@@ -82,11 +80,11 @@ func mergeTimelineLoad(load Load, previous *Load) Load {
 	for _, batch := range [][]json.RawMessage{load.Result.Items, previous.Result.Items} {
 		for _, value := range batch {
 			item := object(value)
-			url := text(item["url"])
-			if seen[url] {
+			key := feedItemKey(item)
+			if seen[key] {
 				continue
 			}
-			seen[url] = true
+			seen[key] = true
 			items = append(items, entry{value: value, publishedAt: number(item["publishedAt"])})
 		}
 	}

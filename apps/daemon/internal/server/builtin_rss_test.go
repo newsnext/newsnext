@@ -27,7 +27,7 @@ func TestBuiltinRSSIsAvailableWithoutConfigurationAndHiddenFromCatalogs(t *testi
 	if err != nil || feed == nil {
 		t.Fatalf("built-in RSS did not resolve: %v", err)
 	}
-	if text(object(feed["source"])["title"]) != "RSS" || number(feed["version"]) != 1 {
+	if text(object(feed["source"])["title"]) != "RSS" || number(feed["version"]) != 2 {
 		t.Fatalf("unexpected RSS descriptor: %s", raw(feed))
 	}
 	if cat.SourceCount() != 0 || len(cat.Feeds()) != 0 {

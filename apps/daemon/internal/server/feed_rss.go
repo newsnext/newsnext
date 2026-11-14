@@ -39,6 +39,15 @@ func rssXMLText(value any) string {
 	return strings.TrimFunc(rssDecodeHTML(text(value)), feedWhitespace)
 }
 
+// IDs are opaque XML text, not HTML titles or bodies. Do not decode embedded
+// HTML-looking entity strings a second time.
+func rssXMLIdentifier(value any) string {
+	if record, ok := value.(map[string]any); ok {
+		value = record["#text"]
+	}
+	return rssString(value)
+}
+
 func rssXMLLink(value any) string {
 	values, list := value.([]any)
 	if !list {
@@ -148,6 +157,9 @@ func parseXMLRSS(ctx context.Context, source string) (Object, error) {
 		}
 		updated := rssTimestamp(entry["updated"])
 		item := Object{"title": title, "url": url}
+		if id := rssXMLIdentifier(rssFirst(entry["id"], entry["guid"])); id != "" {
+			item["id"] = id
+		}
 		published := rssTimestamp(rssFirst(entry["published"], entry["pubDate"], entry["created"]))
 		if published == nil {
 			published = updated
@@ -314,6 +326,9 @@ func parseJSONRSS(ctx context.Context, source []byte) (Object, error) {
 			continue
 		}
 		item := Object{"title": title, "url": url}
+		if id := text(entry["id"]); rssString(id) != "" {
+			item["id"] = id
+		}
 		updated := rssTimestamp(entry["date_modified"])
 		published := rssTimestamp(entry["date_published"])
 		if published == nil {

@@ -33,7 +33,7 @@ all textual values, including summary and body fields.
 `boardIds` selects the Boards' current Now Layer LiveCards; `cardIds` adds
 explicit cards. The union is deduplicated. Omit both to search every configured
 LiveCard. Bounds filter publication time and exclude undated items. Results
-default to newest first and URL deduplication, using each URL's latest retained
+default to newest first and item identity deduplication (explicit ID within a Feed stream, otherwise URL), using each item's latest retained
 value even if absent from the newest observation.
 
 The page is `{ items, hasMore, nextCursor? }`. Items contain
@@ -85,7 +85,7 @@ with the result.
 Narrow discovery to the requested Feed, parameters, or history scope when the
 user names one. Preserve separate datasets across Feed versions. Export yields
 complete observations in ascending order; items have
-`{ identity: { sourceId, url }, position, value }`. Titles are ordered
+`{ identity: { sourceId, id?, url }, position, value }`. Titles are ordered
 `(string | FeedEntity)[]` segments, not strings. Positions represent list order,
 not numeric heat scores. Ranking durations describe observed sample spans;
 disclose collection gaps and interval boundaries when reporting occupancy.

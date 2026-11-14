@@ -238,7 +238,7 @@ Read the relevant guide before changing its area:
   bounded and invalidate refreshed overrides when their website value changes.
 - Preserve database transactions and writer leases through cleanup. Never remove
   `.writer-lock` files while a writer is running or rewrite unsupported data.
-  Current versions are storage 1, application data 15, export 11, SQLite 21
+  Current versions are storage 1, application data 15, export 11, SQLite 22
   and Native Messaging 49.
 - Each script execution gets a fresh cancellable moejs VM with 256 MiB and four
   baseline concurrent slots. Each execution running longer than one second lends

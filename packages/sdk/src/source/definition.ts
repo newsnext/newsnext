@@ -36,6 +36,7 @@ export type LoaderMetadataFields<TField> = {
 type LoaderPictureFields<TField> = { [K in keyof SemanticPicture]: TField }
 
 export interface LoaderFields<TField> {
+  id?: TField
   info?: FeedInfoFields<TField>
   title: TField | (TField | FeedEntityFields<TField>)[]
   url: TField

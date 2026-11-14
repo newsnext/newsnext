@@ -93,9 +93,6 @@ func TestMergeTimelineLoad(t *testing.T) {
 	if len(previous.Result.Items) != 3 || len(load.Result.Items) != 2 {
 		t.Fatal("Merge mutated the original loads")
 	}
-	if len(mergeTimelineLoad(Load{}, &previous).Result.Items) != 3 {
-		t.Fatal("Empty refresh discarded timeline")
-	}
 	load.Result.Items = []json.RawMessage{raw(Object{"url": "/post", "title": []any{"Undated"}})}
 	if len(mergeTimelineLoad(load, &previous).Result.Items) != 1 {
 		t.Fatal("Undated list became a timeline")

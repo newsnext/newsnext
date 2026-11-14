@@ -10429,6 +10429,9 @@
             "url"
           ],
           "properties": {
+            "id": {
+              "$ref": "#/$defs/jsonField"
+            },
             "title": {
               "anyOf": [
                 {
@@ -10633,6 +10636,9 @@
             "url"
           ],
           "properties": {
+            "id": {
+              "$ref": "#/$defs/htmlField"
+            },
             "title": {
               "anyOf": [
                 {
@@ -13948,6 +13954,10 @@
       "properties": {
         "cardId": {
           "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
         },
         "url": {
           "type": "string"

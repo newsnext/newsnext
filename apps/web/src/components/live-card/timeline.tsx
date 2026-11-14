@@ -1,5 +1,6 @@
 import type { Accessor } from "solid-js"
 import type { NewsItem } from "@/types/feed"
+import { getNewsItemKey } from "@newsnext/sdk/models"
 import { VirtualList } from "@newsnext/ui/components/virtual-list"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo } from "solid-js"
@@ -13,7 +14,7 @@ interface Props {
   times: readonly number[]
 }
 function getItemKey(item: NewsItem): string {
-  return item.url
+  return getNewsItemKey(item)
 }
 export function Timeline(props: Props) {
   const timeLabels = useRelativeTimes(() => props.times)

@@ -86,7 +86,7 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 		query["fullText"] = input["searchIn"] == "fullText"
 		query["descending"] = input["direction"] != "asc"
 		if input["deduplicateBy"] == nil {
-			query["deduplicateBy"] = "url"
+			query["deduplicateBy"] = "identity"
 		}
 		result, err := s.database.Search(ctx, cards, query)
 		if err != nil {

@@ -188,8 +188,13 @@ func validateFeedItem(value any, index int) error {
 	if !ok {
 		return invalidFeedOutput(location + " must be an object")
 	}
-	if err := feedOutputKeys(item, []string{"title", "url", "publishedAt", "info", "stats", "mark", "content"}, location); err != nil {
+	if err := feedOutputKeys(item, []string{"id", "title", "url", "publishedAt", "info", "stats", "mark", "content"}, location); err != nil {
 		return err
+	}
+	if id, present := item["id"]; present {
+		if err := feedOutputString(id, location+".id", true); err != nil {
+			return err
+		}
 	}
 	if err := validateFeedTitle(item["title"], location+".title"); err != nil {
 		return err

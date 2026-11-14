@@ -37,7 +37,7 @@ export const rpcInputSchemas = {
   "app.identifyBrowser": object({ origin: text, challenge: text }),
   "app.checkWebPort": object({ port }),
   "app.updateWebAccess": object({ lanAccess: Type.Boolean(), enabled: Type.Optional(Type.Boolean()), port: Type.Optional(port) }),
-  "app.ranking": object({ cardId: text, url: text, feedVersion: version, params: record }),
+  "app.ranking": object({ cardId: text, id: Type.Optional(id), url: text, feedVersion: version, params: record }),
   "status": empty,
   "stop": empty,
   "catalog.reload": empty,

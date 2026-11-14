@@ -136,10 +136,12 @@ func (d *Database) Search(ctx context.Context, cards []scopedCard, input Object)
 		args = append(args, input["to"])
 	}
 	dedup, present := input["deduplicateBy"]
-	partition := "scope_index,url"
+	partition := "scope_index,item_key"
 	dedupSQL := "NULL"
 	if present && dedup != nil {
-		if dedup == "url" {
+		if dedup == "identity" {
+			partition = "CASE WHEN substr(item_key,1,3)='id:' THEN logical_stream_key ELSE '' END,item_key"
+		} else if dedup == "url" {
 			partition = "url"
 		} else {
 			dedupSQL = "CASE WHEN json_type(i.value_json,?) IS NULL THEN NULL ELSE json_quote(json_extract(i.value_json,?)) END"
@@ -161,7 +163,7 @@ func (d *Database) Search(ctx context.Context, cards []scopedCard, input Object)
 		direction = "ASC"
 	}
 	ordering := "published_at " + direction + " NULLS LAST,observed_at DESC,scope_index,url"
-	query := "WITH scope(logical_stream_key,scope_index) AS (VALUES " + strings.Join(scope, ",") + "), candidates AS (SELECT i.rowid search_id,i.url,i.published_at,i.observed_at,s.scope_index," + dedupSQL + " dedup_value FROM history_search_items i JOIN scope s ON s.logical_stream_key=i.logical_stream_key WHERE " + strings.Join(conditions, " AND ") + "), ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY " + partition + " ORDER BY " + ordering + ") duplicate_rank FROM candidates), page AS (SELECT * FROM ranked WHERE duplicate_rank=1 ORDER BY " + ordering + " LIMIT ? OFFSET ?) SELECT p.scope_index,i.value_json FROM page p JOIN history_search_items i ON i.rowid=p.search_id ORDER BY p." + strings.ReplaceAll(ordering, ",", ",p.")
+	query := "WITH scope(logical_stream_key,scope_index) AS (VALUES " + strings.Join(scope, ",") + "), candidates AS (SELECT i.rowid search_id,i.logical_stream_key,i.url,i.item_key,i.published_at,i.observed_at,s.scope_index," + dedupSQL + " dedup_value FROM history_search_items i JOIN scope s ON s.logical_stream_key=i.logical_stream_key WHERE " + strings.Join(conditions, " AND ") + "), ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY " + partition + " ORDER BY " + ordering + ") duplicate_rank FROM candidates), page AS (SELECT * FROM ranked WHERE duplicate_rank=1 ORDER BY " + ordering + " LIMIT ? OFFSET ?) SELECT p.scope_index,i.value_json FROM page p JOIN history_search_items i ON i.rowid=p.search_id ORDER BY p." + strings.ReplaceAll(ordering, ",", ",p.")
 	args = append(args, limit, offset)
 	rows, err := d.history.QueryContext(ctx, query, args...)
 	if err != nil {

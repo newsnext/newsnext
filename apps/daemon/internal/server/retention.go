@@ -107,18 +107,23 @@ func (d *Database) retainContext(ctx context.Context, scope string, load Load) (
 			}
 			var parsed Object
 			json.Unmarshal(content, &parsed)
-			identity := []any{source, url, parsed}
+			itemKey := feedItemKey(value)
+			identityKey := itemKey
+			if text(value["id"]) != "" {
+				identityKey = fingerprint("history-item-id", []any{scope, feedID, load.Params, text(value["id"])})
+			}
+			identity := []any{source, identityKey, parsed}
 			if parsed["info"] != nil {
 				identity = append(identity, infoOrder)
 			}
 			hash := fingerprint("history-content", identity)
 			contentID, err := sqlID(ctx, tx, "history_contents", hash)
 			if errors.Is(err, sql.ErrNoRows) {
-				if _, err = tx.ExecContext(ctx, "INSERT OR IGNORE INTO history_items(source_id,url) VALUES(?,?)", source, url); err != nil {
+				if _, err = tx.ExecContext(ctx, "INSERT OR IGNORE INTO history_items(source_id,url,identity_key) VALUES(?,?,?)", source, url, identityKey); err != nil {
 					return err
 				}
 				var itemID int64
-				if err = tx.QueryRowContext(ctx, "SELECT id FROM history_items WHERE source_id=? AND url=?", source, url).Scan(&itemID); err != nil {
+				if err = tx.QueryRowContext(ctx, "SELECT id FROM history_items WHERE source_id=? AND identity_key=?", source, identityKey).Scan(&itemID); err != nil {
 					return err
 				}
 				result, err := tx.ExecContext(ctx, "INSERT INTO history_contents(item_id,fingerprint,value_json) VALUES(?,?,?)", itemID, hash, string(content))
@@ -150,7 +155,7 @@ func (d *Database) retainContext(ctx context.Context, scope string, load Load) (
 				}
 				metricIDs = append(metricIDs, [2]int64{int64(index + 1), metricID})
 			}
-			if _, err := tx.ExecContext(ctx, "INSERT INTO history_search_items(logical_stream_key,url,title_folded,text_folded,published_at,observed_at,value_json) VALUES(?,?,?,?,?,?,?) ON CONFLICT(logical_stream_key,url) DO UPDATE SET title_folded=excluded.title_folded,text_folded=excluded.text_folded,published_at=excluded.published_at,observed_at=excluded.observed_at,value_json=excluded.value_json WHERE excluded.observed_at>history_search_items.observed_at", requestKey(scope, feedID, load.Params), url, strings.ToLower(feedText(value["title"])), foldText(value), publicationTime(value["publishedAt"]), load.FetchedAt, string(entry)); err != nil {
+			if _, err := tx.ExecContext(ctx, "INSERT INTO history_search_items(logical_stream_key,item_key,url,title_folded,text_folded,published_at,observed_at,value_json) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(logical_stream_key,item_key) DO UPDATE SET url=excluded.url,title_folded=excluded.title_folded,text_folded=excluded.text_folded,published_at=excluded.published_at,observed_at=excluded.observed_at,value_json=excluded.value_json WHERE excluded.observed_at>history_search_items.observed_at", requestKey(scope, feedID, load.Params), itemKey, url, strings.ToLower(feedText(value["title"])), foldText(value), publicationTime(value["publishedAt"]), load.FetchedAt, string(entry)); err != nil {
 				return err
 			}
 		}

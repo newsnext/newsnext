@@ -321,6 +321,7 @@ describe("parseRss", () => {
       </rss>
     `)?.items).toEqual([
       {
+        id: "flash:index:123",
         title: ["Linkless flash"],
         url: "https://example.com/news#guid=flash%3Aindex%3A123",
       },
@@ -352,6 +353,7 @@ describe("parseRss", () => {
       }],
     }))).toEqual({
       items: [{
+        id: "1",
         title: ["Newer item"],
         url: "https://example.com/newer",
         publishedAt: 1784851200000,
@@ -362,6 +364,7 @@ describe("parseRss", () => {
           }],
         },
       }, {
+        id: "2",
         title: ["Older item"],
         url: "https://example.com/older",
         publishedAt: 1784764800000,
@@ -382,10 +385,12 @@ describe("parseRss", () => {
         content_html: "<p>Hello <strong>from HTML</strong></p>",
       }],
     }))?.items).toEqual([{
+      id: "https://example.com/text",
       title: [`${"word ".repeat(39)}word…`],
       url: "https://example.com/text",
       content: { text: "word ".repeat(60).trim() },
     }, {
+      id: "2",
       title: ["Hello from HTML"],
       url: "https://example.com/html",
       content: { markdown: "Hello **from HTML**" },
@@ -407,10 +412,12 @@ describe("parseRss", () => {
       ],
     }))?.items).toEqual([
       {
+        id: "urn:uuid:1",
         title: ["No item URL"],
         url: "https://example.com/#guid=urn%3Auuid%3A1",
       },
       {
+        id: "2",
         title: ["Valid item"],
         url: "https://example.com/valid",
         content: { text: "Valid item" },

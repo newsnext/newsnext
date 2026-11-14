@@ -186,11 +186,11 @@ export function ItemPreviewProvider(props: ParentProps) {
   }
   createEffect(() => {
     const ranking = displayedSelection()?.request.rankingHistory
-    return [open() || expanded() ? item().url : undefined, ranking?.cardId, ranking?.feedVersion, ranking?.params === undefined ? undefined : deep(ranking.params)] as const
-  }, ([url, cardId, feedVersion, params]) => {
+    return [open() || expanded() ? item().url : undefined, ranking?.cardId, ranking?.feedVersion, ranking?.params === undefined ? undefined : deep(ranking.params), item().id] as const
+  }, ([url, cardId, feedVersion, params, id]) => {
     if (!url || !cardId || feedVersion === undefined || !params) return
     const controller = new AbortController()
-    void fetchRankingHistory({ url, cardId, feedVersion, params }, controller.signal).then((positions) => {
+    void fetchRankingHistory({ url, cardId, feedVersion, params, ...(id ? { id } : {}) }, controller.signal).then((positions) => {
       if (!controller.signal.aborted) setHistory({ url, positions, queriedAt: Date.now() })
     }).catch(() => undefined)
     return () => {

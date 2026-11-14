@@ -56,6 +56,7 @@ function extractionDefinitions(field: TSchema) {
   ])
   const info = Type.Record(identifier(), Type.Union([infoField, strictObject({ items: Type.String(), fields: entity })]))
   const fields = strictObject({
+    id: Type.Optional(field),
     title: Type.Union([field, Type.Array(Type.Union([field, entity]), { minItems: 1 })]),
     url: field,
     publishedAt: Type.Optional(field),

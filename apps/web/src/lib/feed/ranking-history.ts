@@ -14,6 +14,7 @@ export interface RankingHistoryFeed {
   params: Record<string, unknown>
 }
 export interface RankingHistoryQuery extends RankingHistoryFeed {
+  id?: string
   url: string
 }
 export function fetchRankingHistory(input: RankingHistoryQuery, signal?: AbortSignal): Promise<RankingPosition[]> {

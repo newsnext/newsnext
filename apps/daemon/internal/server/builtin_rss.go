@@ -19,7 +19,7 @@ const rssFeedID = "rss:feed"
 
 func builtinRSSFeed() Object {
 	return Object{
-		"id": rssFeedID, "version": 1, "transport": "native",
+		"id": rssFeedID, "version": 2, "transport": "native",
 		"source":       Object{"title": "RSS", "category": "news", "color": "orange", "icon": "https://s3.newsnext.app/icons/rss.png"},
 		"metadata":     Object{"title": []any{"RSS Feed"}},
 		"params":       Object{"url": Object{"type": "url", "default": "", "required": true, "title": "Feed URL", "description": "The HTTP or HTTPS URL of an RSS, Atom, or JSON Feed."}},
