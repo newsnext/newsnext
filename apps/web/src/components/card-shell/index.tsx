@@ -10,8 +10,8 @@ export function CardShell(props: {
 }): JSX.Element {
   return (
     <div class={cn("relative h-full min-h-0 [text-autospace:normal] **:scrollbar-hidden", props.class)}>
-      <CardSurface class="transition-colors duration-300" />
-      <div class="relative flex h-full min-h-0 flex-col p-2 transition-colors duration-300">
+      <CardSurface />
+      <div class="relative flex h-full min-h-0 flex-col p-2">
         {props.header}
         {props.children}
       </div>
