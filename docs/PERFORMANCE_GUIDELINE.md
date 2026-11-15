@@ -119,8 +119,13 @@ entry and anchor to that host. The host owns one hover surface, one expanded
 dialog, image activation, carousel/navigation state, read marking and ranking
 requests. It also owns one Widget message dispatcher and one set of document
 dismissal listeners. Entry normalization is shared and weakly cached; selecting a
-link does not enumerate queries or load article data. Replacing a pending trigger
-retains the closing surface's content until the next hover actually opens.
+link does not enumerate queries or load article data. Open previews switch entries
+and anchor geometry in place, retaining their DOM without replaying presence.
+Replacing a pending trigger while closed retains the exiting surface's content
+until the next hover actually opens.
+The host retains a 300ms instant-reopen deadline after normal hover closure,
+without a timer or another owner. Explicit dismissal and lifecycle invalidation
+clear it, including while the hover is already closed.
 Switching sources aborts ranking work and invalidates late results. Source
 disposal releases its geometry, callbacks and item references. Preserve focus
 restoration, source theme, IME handling and explicit-open read semantics.

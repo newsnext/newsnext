@@ -42,6 +42,7 @@ interface ItemPreviewController {
   registerFrame: (frame: HTMLIFrameElement, listener: (event: MessageEvent<unknown>) => void) => () => void
 }
 const ItemPreviewContext = createContext<ItemPreviewController | null>(null)
+const QUICK_REOPEN_MS = 300
 export function useItemPreview(): ItemPreviewController {
   const preview = useContext(ItemPreviewContext)
   if (!preview) throw new Error("ItemPreviewProvider is missing")
@@ -63,9 +64,12 @@ export function ItemPreviewProvider(props: ParentProps) {
   // Pending intent is imperative: Solid 2 signal writes commit after the event.
   // Opening in the same event must use the exact selection just submitted.
   let selection: Selection | undefined
+  let hoverVisible = false
+  let quickReopenUntil = 0
   const [displayedSelection, setDisplayedSelection] = createSignal<Selection>()
   const [record, setRecord] = createSignal<PreviewRecord>()
   const [open, setOpen] = createSignal(false)
+  const [hoverRect, setHoverRect] = createSignal<PreviewRect>()
   const [expanded, setExpanded] = createSignal(false)
   const [hasHovered, setHasHovered] = createSignal(false)
   const [hasExpanded, setHasExpanded] = createSignal(false)
@@ -75,6 +79,13 @@ export function ItemPreviewProvider(props: ParentProps) {
   const frameListeners = new Map<Window, (event: MessageEvent<unknown>) => void>()
   let context: HoverCardContextValue | undefined
   let anchor: HTMLElement | undefined
+  let hoverContent: HTMLDivElement | undefined
+  // Changing the callback invalidates Popper's positioning even when adjacent
+  // triggers have equal sizes and ResizeObserver would see no change.
+  const getAnchorRect = createMemo(() => {
+    const rect = hoverRect()
+    return () => rect
+  })
   const item = createMemo<NewsItem>(() => record()?.item ?? { title: [""], url: "" })
   const identity = {
     get title() {
@@ -95,29 +106,40 @@ export function ItemPreviewProvider(props: ParentProps) {
   }
   const closeHover = () => {
     context?.close()
+    hoverVisible = false
+    quickReopenUntil = 0
     setOpen(false)
   }
   const select = (owner: object, request: ItemPreviewRequest) => {
     const previous = selection
     const changed = previous?.owner !== owner || previous.request.record !== request.record
-    if (changed) {
-      closeHover()
-    }
     selection = { owner, request }
     return changed
   }
-  // Keep the closing surface's content until the next hover intent actually
-  // opens. Selecting an adjacent trigger must not replace a fading preview.
+  // Closed surfaces retain their content through exit. An open surface switches
+  // entries in place without replaying the hover delay or presence animation.
   const activate = (resetPictures = false) => {
     const current = selection
     if (!current) return
     if (record() !== current.request.record || resetPictures) {
       setPictureIndex(0)
       setHistory(undefined)
+      if (hoverContent) hoverContent.scrollTop = 0
     }
     setDisplayedSelection(current)
     setRecord(current.request.record)
     setIndex(current.request.index ?? 0)
+  }
+  const changeHoverOpen = (value: boolean) => {
+    if (value) {
+      activate()
+      setHasHovered(true)
+      quickReopenUntil = 0
+    } else if (hoverVisible) {
+      quickReopenUntil = performance.now() + QUICK_REOPEN_MS
+    }
+    hoverVisible = value
+    setOpen(value)
   }
   const expand = () => {
     const current = selection
@@ -147,9 +169,18 @@ export function ItemPreviewProvider(props: ParentProps) {
     hover(owner, request, rect) {
       if (expanded() || !anchor || !context) return
       const changed = select(owner, request)
+      setHoverRect(rect)
       Object.assign(anchor.style, { left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.width}px`, height: `${rect.height}px` })
       context.cancelClosing()
-      if (changed || !context.isOpen()) context.openWithDelay()
+      if (context.isOpen()) {
+        if (changed) activate()
+      } else if (performance.now() < quickReopenUntil) {
+        context.cancelOpening()
+        changeHoverOpen(true)
+      } else {
+        if (changed) context.cancelOpening()
+        context.openWithDelay()
+      }
     },
     open(owner, request) {
       select(owner, request)
@@ -157,9 +188,15 @@ export function ItemPreviewProvider(props: ParentProps) {
     },
     leave(owner) {
       if (selection?.owner !== owner || expanded()) return
+      // Cancel unopened intent without extending or erasing the grace window.
       context?.cancelOpening()
+      // A sandbox focusout message can arrive after pointerdown focused the
+      // preview. Do not remove its click target while the button is held.
+      if (context?.isTargetOnHoverCard(document.activeElement)) {
+        context.cancelClosing()
+        return
+      }
       if (context?.isOpen()) context.closeWithDelay()
-      else closeHover()
     },
     closeHover(owner) {
       if (selection?.owner === owner) closeHover()
@@ -213,11 +250,15 @@ export function ItemPreviewProvider(props: ParentProps) {
     const onHidden = () => {
       if (document.hidden) closeHover()
     }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.isComposing && event.keyCode !== 229) quickReopenUntil = 0
+    }
     window.addEventListener("message", receive)
     window.addEventListener("scroll", onScroll, true)
     window.addEventListener("resize", closeHover)
     window.addEventListener("blur", closeHover)
     document.addEventListener("visibilitychange", onHidden)
+    document.addEventListener("keydown", onKeyDown, true)
     document.documentElement.addEventListener("pointerleave", closeHover)
     return () => {
       window.removeEventListener("message", receive)
@@ -225,6 +266,7 @@ export function ItemPreviewProvider(props: ParentProps) {
       window.removeEventListener("resize", closeHover)
       window.removeEventListener("blur", closeHover)
       document.removeEventListener("visibilitychange", onHidden)
+      document.removeEventListener("keydown", onKeyDown, true)
       document.documentElement.removeEventListener("pointerleave", closeHover)
       frameListeners.clear()
     }
@@ -235,17 +277,12 @@ export function ItemPreviewProvider(props: ParentProps) {
       <FeedImageProvider feedId={record()?.feedId} active={open() || expanded()}>
         <LiveCardIdentityContext value={identity}>
           <HoverCard
+            getAnchorRect={getAnchorRect()}
             overlap
             fitViewport
             overflowPadding={16}
             open={open()}
-            onOpenChange={(value) => {
-              if (value) {
-                activate()
-                setHasHovered(true)
-              }
-              setOpen(value)
-            }}
+            onOpenChange={changeHoverOpen}
           >
             <PreviewAnchor onReady={(value, element) => {
               context = value
@@ -253,7 +290,7 @@ export function ItemPreviewProvider(props: ParentProps) {
             }}
             />
             {hasHovered() && record() && (
-              <HoverCardContent ref={overlayScrollbarsRef()} class={`max-h-[min(24rem,var(--kb-popper-content-available-height,24rem))] max-w-[min(calc(100dvw-2rem),var(--kb-popper-content-available-width,18rem))] gap-2 overflow-y-auto ${identity.color}`}>
+              <HoverCardContent ref={[overlayScrollbarsRef(), element => hoverContent = element]} onDismiss={closeHover} class={`max-h-[min(24rem,var(--kb-popper-content-available-height,24rem))] max-w-[min(calc(100dvw-2rem),var(--kb-popper-content-available-width,18rem))] gap-2 overflow-y-auto ${identity.color}`}>
                 <ItemPreview item={item()} rankingHistory={history()?.url === item().url ? history() : undefined} currentPosition={displayedSelection()?.request.index === undefined ? undefined : index() + 1} pictureIndex={pictureIndex()} onPictureIndexChange={setPictureIndex} onOpen={expand} />
               </HoverCardContent>
             )}

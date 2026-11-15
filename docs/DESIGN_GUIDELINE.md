@@ -301,6 +301,12 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   items without extended content. The full row remains a link; press never opens
   the popover. Pointer-safe gaps must not cover neighboring items. Changing items,
   disabling the trigger or losing pointer/window visibility cancels pending opens.
+  Once the preview is open, switching directly between items updates its content
+  and anchor immediately without another delay or exit/entrance animation. Reset
+  the picture index and content scroll for the new item. Normal pointer departure
+  closes after 100ms and preserves instant reopening for another 300ms. Expiry,
+  explicit dismissal, scroll, window/visibility loss and source disposal restore
+  the initial delay; canceled unopened intent never extends the grace window.
 - Keep a 16px viewport margin, including inside Radar. Constrain and scroll content;
   allow trigger overlap when neither side fits. Text, Markdown and pictures share
   one composition. Pictures use a stable carousel whose active index carries into

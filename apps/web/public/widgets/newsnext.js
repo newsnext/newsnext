@@ -102,7 +102,8 @@ export function bindLinkPreviews(root, getRevision) {
   root.addEventListener("focusin", enter)
   root.addEventListener("focusout", leave)
   root.addEventListener("keydown", keydown)
-  window.addEventListener("blur", dismiss)
+  // Clicking the host preview blurs this frame before click. The shared host
+  // owns window/visibility dismissal; frame blur is an internal focus transfer.
   window.addEventListener("pagehide", dismiss)
   window.addEventListener("scroll", dismiss, true)
   return {
@@ -114,7 +115,6 @@ export function bindLinkPreviews(root, getRevision) {
       root.removeEventListener("focusin", enter)
       root.removeEventListener("focusout", leave)
       root.removeEventListener("keydown", keydown)
-      window.removeEventListener("blur", dismiss)
       window.removeEventListener("pagehide", dismiss)
       window.removeEventListener("scroll", dismiss, true)
     },

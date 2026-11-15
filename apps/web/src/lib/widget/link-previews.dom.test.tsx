@@ -141,3 +141,22 @@ it("supports keyboard focus, Escape dismissal and listener cleanup without inter
   anchor.dispatchEvent(new FocusEvent("focusin", { bubbles: true }))
   expect(post).not.toHaveBeenCalled()
 })
+
+it("keeps the host preview available when clicking it blurs the iframe", () => {
+  const post = vi.spyOn(window, "postMessage").mockImplementation(() => {})
+  const root = document.createElement("div")
+  const anchor = createPreviewLink("feed", 0, { value: { url: "https://example.com/article", title: ["Article"] } })
+  root.append(anchor)
+  document.body.append(root)
+  const binding = bindLinkPreviews(root, () => 1000)
+  disposers.push(() => binding.dispose())
+  anchor.dispatchEvent(new FocusEvent("focusin", { bubbles: true }))
+  anchor.dispatchEvent(new PointerEvent("pointerout", { bubbles: true, pointerType: "mouse" }))
+  post.mockClear()
+  // Focus transfers from the sandboxed document to the host on pointerdown,
+  // before the preview receives the click that expands it.
+  window.dispatchEvent(new Event("blur"))
+  expect(post).not.toHaveBeenCalled()
+  window.dispatchEvent(new Event("pagehide"))
+  expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ action: "dismiss" }), "*")
+})

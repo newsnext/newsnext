@@ -188,4 +188,7 @@ title or loading indicator. Replacing the data snapshot dismisses pending and op
 previews, preventing old indices from displaying another article. Hover does not
 mark read; opening the expanded dialog does. Leaving a link cancels pending intent;
 scroll, frame reload, visibility changes and unmount dismiss the host preview.
+Frame blur alone does not dismiss it: clicking the host preview transfers focus
+out of the iframe before the expansion click. The shared host handles window
+blur and document visibility; late link-leave messages preserve a focused preview.
 Frames never receive native capabilities.

@@ -15,7 +15,10 @@ import {
   useHoverCardContext,
 } from "./hover-card-context.tsx"
 
-export interface HoverCardContentOptions {}
+export interface HoverCardContentOptions {
+  /** Handler called for explicit dismissal, separate from hover-leave closing. */
+  onDismiss?: () => void
+}
 
 export interface HoverCardContentCommonProps<
   T extends HTMLElement = HTMLElement,

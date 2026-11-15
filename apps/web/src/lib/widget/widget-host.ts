@@ -69,7 +69,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export type WidgetPreviewMessage = {
   type: "newsnext.widget.preview"
   version: 1
-} & ({ action: "enter", query: string, index: number, revision: number, url: string, rect: { x: number, y: number, width: number, height: number } } | { action: "leave" | "dismiss" })
+} & (
+  | { action: "enter", query: string, index: number, revision: number, url: string, rect: { x: number, y: number, width: number, height: number } }
+  | { action: "leave" }
+  | { action: "dismiss" }
+)
 
 export function isWidgetPreviewMessage(value: unknown): value is WidgetPreviewMessage {
   if (!isRecord(value) || value.type !== "newsnext.widget.preview" || value.version !== 1) return false

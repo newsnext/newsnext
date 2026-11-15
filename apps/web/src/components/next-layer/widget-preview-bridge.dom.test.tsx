@@ -25,10 +25,10 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.clearAllMocks()
 })
-function frame() {
+function frame(width = 600, height = 300) {
   const iframe = document.createElement("iframe")
   Object.defineProperty(iframe, "contentWindow", { value: { postMessage: vi.fn() } })
-  Object.defineProperties(iframe, { clientWidth: { value: 600 }, clientHeight: { value: 300 } })
+  Object.defineProperties(iframe, { clientWidth: { value: width }, clientHeight: { value: height } })
   vi.spyOn(iframe, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 80, 600, 300))
   return iframe
 }
@@ -54,6 +54,11 @@ it("translates clipped iframe coordinates to the host viewport", () => {
   const iframe = frame()
   expect(widgetPreviewRect(iframe, { x: -10, y: 20, width: 40, height: 20 })).toEqual({ x: 100, y: 100, width: 30, height: 20 })
   expect(widgetPreviewRect(iframe, { x: 800, y: 20, width: 40, height: 20 })).toBeUndefined()
+  vi.mocked(iframe.getBoundingClientRect).mockReturnValue(new DOMRect(100, 80, 300, 150))
+  expect(widgetPreviewRect(iframe, { x: -10, y: 20, width: 40, height: 20 })).toEqual({ x: 100, y: 90, width: 15, height: 10 })
+})
+it.each([[0, 300], [600, 0]])("rejects a frame without a measurable %s x %s viewport", (width, height) => {
+  expect(widgetPreviewRect(frame(width, height), target.rect)).toBeUndefined()
 })
 it("reuses complete snapshot data on first and repeated hovers without any data client", async () => {
   const { iframe } = mount()
@@ -89,6 +94,20 @@ it("allows pointer travel into the preview and marks read only on expansion", as
   flush()
   await vi.waitFor(() => expect(document.querySelector("[data-expanded-preview]:not([hidden])")).toBeNull())
 })
+it("switches links within one iframe immediately while retaining the open surface", async () => {
+  const { iframe, setQueries } = mount()
+  const nextItem = { ...item, url: "https://example.com/b", content: { text: "Next article body" } }
+  setQueries({ feed: { items: [{ value: item }, { value: nextItem }] } })
+  flush()
+  send(iframe)
+  await waitForPreview()
+  const content = document.querySelector("[data-slot=hover-card-content]")
+  send(iframe, { type: target.type, version: 1, action: "leave" })
+  send(iframe, { ...target, index: 1, url: nextItem.url, rect: { ...target.rect, y: 45 } })
+  expect(visiblePreview()?.textContent).toBe(nextItem.content.text)
+  expect(document.querySelector("[data-slot=hover-card-content]")).toBe(content)
+  expect(mocks.mark).not.toHaveBeenCalled()
+})
 it.each(["leave", "blur", "refresh"])("cancels pending hover intent on %s", async (action) => {
   const { iframe, setQueries } = mount()
   send(iframe)
@@ -98,6 +117,36 @@ it.each(["leave", "blur", "refresh"])("cancels pending hover intent on %s", asyn
   flush()
   await new Promise(resolve => setTimeout(resolve, 350))
   expect(visiblePreview()).toBeNull()
+})
+it("keeps a focused preview clickable after a late iframe focusout message", async () => {
+  const { iframe } = mount()
+  send(iframe)
+  await waitForPreview()
+  const button = visiblePreview() as HTMLButtonElement
+  button.dispatchEvent(new PointerEvent("pointermove", { bubbles: true }))
+  button.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))
+  button.focus()
+  send(iframe, { type: target.type, version: 1, action: "leave" })
+  await new Promise(resolve => setTimeout(resolve, 150))
+  flush()
+  expect(visiblePreview()).toBe(button)
+  button.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }))
+  button.click()
+  flush()
+  expect(document.querySelector("[data-expanded-preview]:not([hidden])")?.textContent).toBe(item.content.text)
+  expect(mocks.mark).toHaveBeenCalledWith(target.url)
+})
+it.each(["blur", "scroll", "dismiss"])("still dismisses a focused hover on %s", async (action) => {
+  const { iframe } = mount()
+  send(iframe)
+  await waitForPreview()
+  ;(visiblePreview() as HTMLButtonElement).focus()
+  send(iframe, { type: target.type, version: 1, action: "leave" })
+  if (action === "dismiss") send(iframe, { type: target.type, version: 1, action })
+  else window.dispatchEvent(new Event(action))
+  flush()
+  expect(visiblePreview()).toBeNull()
+  expect(mocks.mark).not.toHaveBeenCalled()
 })
 it("rejects stale URLs and missing references without falling back to a title", async () => {
   const { iframe } = mount()

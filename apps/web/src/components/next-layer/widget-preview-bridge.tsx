@@ -8,13 +8,15 @@ import { isWidgetPreviewMessage } from "@/lib/widget/widget-host"
 type LinkTarget = Extract<WidgetPreviewMessage, { action: "enter" }>
 export function widgetPreviewRect(iframe: HTMLIFrameElement, rect: LinkTarget["rect"]) {
   const frame = iframe.getBoundingClientRect()
-  const scaleX = frame.width / (iframe.clientWidth || frame.width)
-  const scaleY = frame.height / (iframe.clientHeight || frame.height)
+  const { clientWidth, clientHeight } = iframe
+  if (!frame.width || !frame.height || !clientWidth || !clientHeight) return undefined
+  const scaleX = frame.width / clientWidth
+  const scaleY = frame.height / clientHeight
   const left = Math.max(0, rect.x)
   const top = Math.max(0, rect.y)
-  const right = Math.min(iframe.clientWidth || frame.width, rect.x + rect.width)
-  const bottom = Math.min(iframe.clientHeight || frame.height, rect.y + rect.height)
-  if (right <= left || bottom <= top || !frame.width || !frame.height) return undefined
+  const right = Math.min(clientWidth, rect.x + rect.width)
+  const bottom = Math.min(clientHeight, rect.y + rect.height)
+  if (right <= left || bottom <= top) return undefined
   return { x: frame.left + left * scaleX, y: frame.top + top * scaleY, width: (right - left) * scaleX, height: (bottom - top) * scaleY }
 }
 interface PreviewProps {
@@ -46,7 +48,6 @@ export function WidgetPreviewBridge(props: PreviewProps) {
         preview.leave(owner)
         return
       }
-      if (message.action !== "enter") return
       if (message.revision !== revision) {
         preview.closeHover(owner)
         return
