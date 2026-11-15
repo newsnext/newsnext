@@ -153,7 +153,13 @@ func (a *desktopApp) applicationPageOptions() mygo.PageOptions {
 	if u, err := url.Parse(a.connection.Frontend); err == nil && u.Scheme == "http" {
 		trusted = append(trusted, u.Scheme+"://"+u.Host)
 	}
-	return mygo.PageOptions{ZoomFactor: a.zoom, TrustedOrigins: trusted, PreloadScript: "window.__NEWSNEXT_DESKTOP_HOST__ = true;"}
+	return mygo.PageOptions{
+		ZoomFactor:     a.zoom,
+		TrustedOrigins: trusted,
+		// Follow macOS keyboard navigation instead of forcing every control into Tab order.
+		SafariTabFocus: true,
+		PreloadScript:  "window.__NEWSNEXT_DESKTOP_HOST__ = true;",
+	}
 }
 func (a *desktopApp) isApplicationPage(page *mygo.Page) bool {
 	return page != nil && a.window != nil && page == a.window.Page()

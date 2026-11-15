@@ -125,7 +125,14 @@ func (a *desktopApp) openPeek(value string) error {
 		}
 	})
 	view, err := p.window.NewWebView(mygo.WebViewOptions{
-		Page:            mygo.PageOptions{Untrusted: true, Session: mygo.NewSession("peek"), SwipeNavigation: true, PinchZoom: true, UserAgentSuffix: peekUserAgentSuffix(a.resources)},
+		Page: mygo.PageOptions{
+			Untrusted:       true,
+			Session:         mygo.NewSession("peek"),
+			SafariTabFocus:  true,
+			SwipeNavigation: true,
+			PinchZoom:       true,
+			UserAgentSuffix: peekUserAgentSuffix(a.resources),
+		},
 		BackgroundColor: "light-dark(#f7f7f7, #171717)",
 	})
 	if err != nil {
