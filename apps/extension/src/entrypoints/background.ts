@@ -12,7 +12,7 @@ import { BrowserHttpConnection } from "../browser/http-connection"
 import { identifyBrowserPage } from "../browser/page-identity"
 import { openLogin, readPage } from "../browser/page-reader"
 import { configureRequestRules } from "../browser/request-rules"
-import { accessSessionSecrets } from "../browser/session-secrets"
+import { accessSourceSecrets } from "../browser/source-secrets"
 import { ToolbarAppearance } from "../browser/toolbar-appearance"
 import { readRadarPageParamValues, readRadarPageSelections } from "../radar/page-inspection"
 
@@ -149,7 +149,7 @@ async function execute(name: string, input: Record<string, unknown>, signal: Abo
     return null
   }
   if (name === "browser.secrets")
-    return accessSessionSecrets({ scope: String(input.scope), definitions: input.definitions as FeedSecretDefinition[], updates: input.updates as Record<string, string> | undefined }, signal)
+    return accessSourceSecrets({ scope: String(input.scope), definitions: input.definitions as FeedSecretDefinition[], updates: input.updates as Record<string, string> | undefined }, signal)
   if (name === "browser.radar") {
     const [pageSelections, pageParamValues] = await Promise.all([
       readRadarPageSelections(Number(input.tabId), input.pageQueries as RadarPageQuery[]),

@@ -237,6 +237,9 @@ Read the relevant guide before changing its area:
   cacheable changes to that same captured browser when the loader settles. Never
   cache credentials in Workspace, daemon files or SQLite; keep browser caches
   bounded and invalidate refreshed overrides when their website value changes.
+  Read same-origin localStorage keys together and verify the document origin and
+  readiness. Failed reads retain cached values. Read credentials only on demand;
+  do not synchronize on page-load events or poll login tabs.
 - Preserve database transactions and writer leases through cleanup. Never remove
   `.writer-lock` files while a writer is running or rewrite unsupported data.
   Current versions are storage 1, application data 15, export 11, SQLite 22

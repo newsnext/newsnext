@@ -1,21 +1,50 @@
 import type { FeedSecretDefinition } from "@newsnext/sdk/models"
 import { browser } from "@wxt-dev/browser"
 
-async function readSessionSecrets(definitions: FeedSecretDefinition[], signal: AbortSignal): Promise<Record<string, string | null>> {
+async function readWebsiteSecrets(definitions: FeedSecretDefinition[], signal: AbortSignal): Promise<Record<string, string | null>> {
   const secrets: Record<string, string | null> = Object.create(null)
+  const origins = new Map<string, FeedSecretDefinition[]>()
   for (const definition of definitions) {
     signal.throwIfAborted()
     if (definition.type === "cookie") {
-      const cookie = await browser.cookies.get({ url: definition.origin, name: definition.itemKey })
-      secrets[definition.key] = cookie?.value || null
+      try {
+        const cookie = await browser.cookies.get({ url: definition.origin, name: definition.itemKey })
+        secrets[definition.key] = cookie?.value || null
+      } catch {
+        signal.throwIfAborted()
+      }
     } else {
-      const [tab] = await browser.tabs.query({ url: `${definition.origin.replace(/\/$/, "")}/*` })
-      if (tab?.id === undefined)
-        continue
-      const [result] = await browser.scripting.executeScript({ target: { tabId: tab.id }, args: [definition.itemKey], func: key => localStorage.getItem(key) })
-      secrets[definition.key] = typeof result?.result === "string" ? result.result.trim() || null : null
+      const origin = new URL(definition.origin).origin
+      const group = origins.get(origin) ?? []
+      group.push(definition)
+      origins.set(origin, group)
     }
   }
+  for (const [origin, group] of origins) {
+    signal.throwIfAborted()
+    try {
+      const [tab] = await browser.tabs.query({ url: `${origin}/*` })
+      if (tab?.id === undefined) continue
+      const [execution] = await browser.scripting.executeScript({
+        target: { tabId: tab.id },
+        args: [origin, group.map(definition => definition.itemKey)],
+        func: (expectedOrigin: string, keys: string[]) => {
+          // Navigations and unavailable storage are not evidence of logout.
+          if (location.origin !== expectedOrigin || document.readyState !== "complete") return null
+          return keys.map(key => localStorage.getItem(key))
+        },
+      })
+      const values = execution?.result
+      if (!Array.isArray(values) || values.length !== group.length || values.some(value => value !== null && typeof value !== "string")) continue
+      for (const [index, definition] of group.entries()) {
+        const value = values[index]
+        secrets[definition.key] = typeof value === "string" ? value.trim() || null : null
+      }
+    } catch {
+      signal.throwIfAborted()
+    }
+  }
+  signal.throwIfAborted()
   return secrets
 }
 
@@ -30,15 +59,15 @@ let pending: Promise<unknown> = Promise.resolve()
  * Browser storage is the only credential cache. The daemon receives temporary
  * values for an execution and sends refreshed values back to extension storage.
  */
-export async function accessSessionSecrets(input: {
+export async function accessSourceSecrets(input: {
   scope: string
   definitions: FeedSecretDefinition[]
   updates?: Record<string, string>
 }, signal: AbortSignal): Promise<Record<string, string> | null> {
   if (typeof input.scope !== "string" || !input.scope || input.scope.length > 1000 || !Array.isArray(input.definitions)) throw new Error("Invalid browser credential scope")
-  const original = await readSessionSecrets(input.definitions, signal)
   const run = pending.then(async () => {
     signal.throwIfAborted()
+    const original = await readWebsiteSecrets(input.definitions, signal)
     await browser.storage.local.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" })
     const saved = await browser.storage.local.get(STORAGE_KEY)
     const scopes = Object.assign(Object.create(null) as Record<string, CachedScope>, saved[STORAGE_KEY])
@@ -52,8 +81,8 @@ export async function accessSessionSecrets(input: {
       const entry = Object.hasOwn(previous, key) ? previous[key] : undefined
       const cached = entry?.locator === locator ? entry : undefined
       delete values[key]
-      // A changed website value invalidates a refreshed override. Closing its
-      // tab does not discard a still-valid extension cache, including across browser restarts.
+      // Keep refreshed tokens until the website value changes; missing tabs
+      // leave the persistent extension cache intact.
       const value = definition.cache !== false && cached && (current === undefined || current === cached.original) ? cached.value : current
       const update = input.updates && Object.hasOwn(input.updates, key) ? input.updates[key] : undefined
       const resolved = definition.cache !== false && typeof update === "string" ? update : value
