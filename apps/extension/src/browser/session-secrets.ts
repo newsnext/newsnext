@@ -28,7 +28,7 @@ let pending: Promise<unknown> = Promise.resolve()
 
 /**
  * Browser storage is the only credential cache. The daemon receives temporary
- * values for an execution and sends refreshed values back here, never to disk.
+ * values for an execution and sends refreshed values back to extension storage.
  */
 export async function accessSessionSecrets(input: {
   scope: string
@@ -39,7 +39,8 @@ export async function accessSessionSecrets(input: {
   const original = await readSessionSecrets(input.definitions, signal)
   const run = pending.then(async () => {
     signal.throwIfAborted()
-    const saved = await browser.storage.session.get(STORAGE_KEY)
+    await browser.storage.local.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" })
+    const saved = await browser.storage.local.get(STORAGE_KEY)
     const scopes = Object.assign(Object.create(null) as Record<string, CachedScope>, saved[STORAGE_KEY])
     const previous = scopes[input.scope]?.values ?? {}
     const values: Record<string, CachedSecret> = Object.assign(Object.create(null), previous)
@@ -52,7 +53,7 @@ export async function accessSessionSecrets(input: {
       const cached = entry?.locator === locator ? entry : undefined
       delete values[key]
       // A changed website value invalidates a refreshed override. Closing its
-      // tab does not discard a still-valid browser-session cache.
+      // tab does not discard a still-valid extension cache, including across browser restarts.
       const value = definition.cache !== false && cached && (current === undefined || current === cached.original) ? cached.value : current
       const update = input.updates && Object.hasOwn(input.updates, key) ? input.updates[key] : undefined
       const resolved = definition.cache !== false && typeof update === "string" ? update : value
@@ -69,7 +70,7 @@ export async function accessSessionSecrets(input: {
     while ((Object.keys(scopes).length > MAX_SCOPES || size() > MAX_BYTES) && oldest.length) delete scopes[oldest.shift()!]
     if (size() > MAX_BYTES) throw new Error("Browser credential cache exceeds 1 MiB")
     signal.throwIfAborted()
-    await browser.storage.session.set({ [STORAGE_KEY]: scopes })
+    await browser.storage.local.set({ [STORAGE_KEY]: scopes })
     return input.updates ? null : secrets
   })
   pending = run.catch(() => {})

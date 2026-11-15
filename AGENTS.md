@@ -231,7 +231,8 @@ Read the relevant guide before changing its area:
   only the current storage layout and reject incomplete or unsupported files.
   SQLite history and cache live in `data/`. Process, session and WebView files
   live in `runtime/`.
-- Source credentials are persisted only in browser session storage. `ctx.secrets`
+- Source credentials are persisted only in extension-local browser storage,
+  restricted to trusted extension contexts where supported, and survive browser restarts. `ctx.secrets`
   is a mutable execution-local record; property writes/deletes return declared,
   cacheable changes to that same captured browser when the loader settles. Never
   cache credentials in Workspace, daemon files or SQLite; keep browser caches

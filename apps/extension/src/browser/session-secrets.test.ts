@@ -1,12 +1,12 @@
 import type { FeedSecretDefinition } from "@newsnext/sdk/models"
 import { beforeEach, expect, it, vi } from "vitest"
 
-const mocks = vi.hoisted(() => ({ cookie: vi.fn(), tabs: vi.fn(), execute: vi.fn(), get: vi.fn(), set: vi.fn() }))
+const mocks = vi.hoisted(() => ({ cookie: vi.fn(), tabs: vi.fn(), execute: vi.fn(), get: vi.fn(), set: vi.fn(), setAccessLevel: vi.fn() }))
 vi.mock("@wxt-dev/browser", () => ({ browser: {
   cookies: { get: mocks.cookie },
   tabs: { query: mocks.tabs },
   scripting: { executeScript: mocks.execute },
-  storage: { session: { get: mocks.get, set: mocks.set } },
+  storage: { local: { get: mocks.get, set: mocks.set, setAccessLevel: mocks.setAccessLevel } },
 } }))
 const { accessSessionSecrets } = await import("./session-secrets")
 const definition: FeedSecretDefinition = { type: "localStorage", key: "accessToken", origin: "https://example.test", itemKey: "token" }
@@ -23,7 +23,7 @@ beforeEach(() => {
   mocks.execute.mockResolvedValue([{ result: "website-token" }])
 })
 
-it("keeps refreshed values in browser-session storage and invalidates changed logins", async () => {
+it("keeps refreshed values in persistent extension storage and invalidates changed logins", async () => {
   const input = { scope: "source", definitions: [definition] }
   expect(await accessSessionSecrets(input, signal())).toEqual({ accessToken: "website-token" })
   expect(await accessSessionSecrets({ ...input, updates: { accessToken: "refreshed-token", undeclared: "ignored" } }, signal())).toBeNull()
@@ -78,4 +78,15 @@ it("shares declared values across Feeds without reusing a different credential l
   mocks.tabs.mockResolvedValue([])
   expect(await accessSessionSecrets({ scope: "source", definitions: [definition, refresh] }, signal())).toEqual({ accessToken: "access", refreshToken: "refresh" })
   expect(await accessSessionSecrets({ scope: "source", definitions: [{ ...definition, origin: "https://other.test" }] }, signal())).toEqual({})
+})
+
+it("restores credentials after a background restart without an open website tab", async () => {
+  const input = { scope: "source", definitions: [definition] }
+  await accessSessionSecrets(input, signal())
+  await accessSessionSecrets({ ...input, updates: { accessToken: "refreshed-token" } }, signal())
+  mocks.tabs.mockResolvedValue([])
+  vi.resetModules()
+  const restarted = await import("./session-secrets")
+  expect(await restarted.accessSessionSecrets(input, signal())).toEqual({ accessToken: "refreshed-token" })
+  expect(mocks.setAccessLevel).toHaveBeenCalledWith({ accessLevel: "TRUSTED_CONTEXTS" })
 })
