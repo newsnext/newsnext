@@ -21,6 +21,9 @@ Run development commands from this checkout.
   native GUI launches also require an explicit request.
 - Keep one canonical implementation and contract per feature, with validation,
   cancellation and data-integrity protections.
+- After deleting or moving files, remove any directories left empty, including
+  empty parent directories up to the owning source root. Do not leave obsolete
+  directory scaffolding behind.
 - Shared ESLint defaults and semantic-name rule registration belong to
   `scripts/eslint-base.mjs`; area configurations own their import boundaries.
 - JSON uses two-space indentation. Small objects and short arrays may stay on
