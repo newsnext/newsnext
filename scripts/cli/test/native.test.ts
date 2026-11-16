@@ -1,12 +1,12 @@
 import { Buffer } from "node:buffer"
 import { basename } from "node:path"
 import process from "node:process"
-import { encodeFrame, FrameDecoder } from "@newsnext/daemon/dev/ipc-framing"
-import { fixture, rpcCall } from "@newsnext/daemon/dev/test-fixtures"
 import { PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
+import { encodeFrame, FrameDecoder } from "@newsnext/tooling/daemon/dev/ipc-framing"
+import { fixture, rpcCall } from "@newsnext/tooling/daemon/dev/test-fixtures"
 import { expect, it } from "vitest"
 
-const executable = new URL(`../dist/newsnext${process.platform === "win32" ? ".exe" : ""}`, import.meta.url).pathname
+const executable = new URL(`../../../apps/cli/dist/newsnext${process.platform === "win32" ? ".exe" : ""}`, import.meta.url).pathname
 it("native host authenticates HTTP and rejects Native business traffic", async () => {
   await fixture(async ({ root, path, endpoint }) => {
     const child = Bun.spawn([executable, "native-host", "--config-dir", root, "--db", path, "--ipc-name", basename(endpoint)], { stdin: "pipe", stdout: "pipe", stderr: "pipe" })

@@ -1,4 +1,12 @@
 {
   "extends": "@newsnext/tsconfigs/server.json",
-  "include": ["*.ts"]
+  "compilerOptions": {
+    "lib": [
+      "ES2024",
+      "DOM"
+    ]
+  },
+  "include": [
+    "**/*.ts"
+  ]
 }

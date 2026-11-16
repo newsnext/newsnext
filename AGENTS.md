@@ -57,6 +57,10 @@ Read the relevant guide before changing its area:
 | `bun run dev` | Desktop development with built Web resources and source watching |
 | `bun run dev:daemon`, `dev:extension`, `dev:landing` | Focused development |
 | `bun run verify` | Asset freshness, lint, type checks and tests |
+| `bun run lint:go`, `test:go` | Go vet and Go tests across native applications |
+| `bun run lint:js`, `test:js` | JavaScript/TypeScript lint and tests, including build tooling and runtime bridges |
+| `bun run test:integration` | CLI/Native Messaging tests against built CLI and daemon binaries with isolated data |
+| `bun run contracts:check` | Generated CLI/daemon contracts, Feed parity and native/Web binding freshness |
 | `bun run build [--filter=@newsnext/web]` | Build all components or a selected package and its dependencies |
 | `bun run package:desktop` | Production native App/installer for the current OS/CPU |
 | `bun run package:desktop:dev` | Signed development App/installer with static Web resources |
@@ -159,6 +163,21 @@ Read the relevant guide before changing its area:
   run concurrently.
 
 - For code changes, run lint, type checks, relevant existing tests and builds.
+  Native applications use `lint:go` (`go vet`) and `test:go` (`go test`);
+  their `typecheck` tasks check TypeScript only. Keep generated-contract checks
+  in `contracts:check`, separate from language checks. ESLint and Vitest apply
+  to actual JS/TS sources, scripts and tests, not Go code. Root `lint:workspace`
+  and `test:workspace` own JS/TS coverage, including daemon development clients,
+  SDK schemas, desktop tooling and Reader. `@newsnext/tooling#test:integration`
+  owns CLI/Native Messaging integration tests and consumes built CLI/daemon
+  artifacts. Go tests do not depend on binary builds. Root `lint`, `typecheck`,
+  `test` and `verify` aggregate
+  the relevant tasks so language-specific entrypoints do not reduce full coverage.
+  JS unit/DOM tests use the root Vitest configuration and standard package
+  exports. Run focused tests from this checkout with
+  `bun run --bun vitest run packages/date-parser` (or another owner path);
+  do not add duplicate package-local test configurations or resolver shims.
+  The root manifest and runtime check own the development Bun version.
   SDK API changes require embedded-runtime integration tests and SDK type checks.
   Desktop action/preference changes require `go -C apps/desktop test ./... -count=5`.
 - `dev:daemon` builds the Web bundle before starting its privately built server.
@@ -188,9 +207,9 @@ Read the relevant guide before changing its area:
 
 | Owner | Responsibility and source locations |
 | --- | --- |
-| `apps/daemon` | Authoritative state, SQLite, collection, Sources, IPC and HTTP/SSE. Go entries in `cmd`, service/SQL/contracts/fixtures in `internal/server`, moejs in `internal/script`, wire contracts in `protocol`, IPC client in `client`, discovery/resource snapshots/detached launcher in `runtime`. JS bridges in `src/runtime`, development clients in `dev`, build/generators in `scripts`. |
+| `apps/daemon` | Authoritative state, SQLite, collection, Sources, IPC and HTTP/SSE. Go entries in `cmd`, service/SQL/contracts/fixtures in `internal/server`, moejs in `internal/script`, wire contracts in `protocol`, IPC client in `client`, discovery/resource snapshots/detached launcher in `runtime`. Runtime JS bridges remain in `src/runtime`; development clients and build/generators belong to `scripts/daemon` in the tooling workspace. |
 | `apps/desktop` | mygo client, windows, menus and tray. Entry in `cmd/newsnext-desktop`; native App, platform helpers, locales and embedded assets in `internal/app`; tooling control DTOs in `internal/control`. Reader injection in `reader`, native interop in `native`, generators in `tools`, orchestration in `scripts`; mygo `main` is `./cmd/newsnext-desktop`. |
-| `apps/cli` | Go CLI and Native Messaging host. Entry in `cmd/newsnext`; command handlers/unit tests in `internal/cli`, browser authentication in `internal/nativehost`, shared IPC transport/client in `internal/ipc`, generated contracts in `internal/contracts`, command scripts in `scripts`, integration tests in `test`. No daemon business logic or runtime assembly. |
+| `apps/cli` | Go CLI and Native Messaging host. Entry in `cmd/newsnext`; command handlers/unit tests in `internal/cli`, browser authentication in `internal/nativehost`, shared IPC transport/client in `internal/ipc`, generated contracts in `internal/contracts`. Its package manifest is a task adapter to the tooling workspace; it owns no JS/TS sources, test configuration or JS tool dependencies. No daemon business logic or runtime assembly. |
 | `apps/web` | Solid UI. Desktop integration in `src/lib/desktop`, Feed helpers in `src/lib/feed`, appearance in `src/lib/appearance`, internal types in `src/types`. Layer directories use `now-layer` and `next-layer`. |
 | `apps/extension` | Browser transport/session capabilities in `src/browser`, Radar inspection in `src/radar`, Native authentication and WXT entries in `src/entrypoints`. |
 | `apps/landing` | Independent marketing/privacy/support website with framework-owned routes/components. |
@@ -200,8 +219,13 @@ Read the relevant guide before changing its area:
 | `packages/internal-contracts` | Runtime identities, Native Messaging and internal events. |
 | `packages/shared` | Browser-safe theme palette/types, favicon URLs and bounded memory caches. No domain models, host contracts or dependencies on other NewsNext packages. |
 | `packages/primitives`, `ui`, `cmdk` | Accessible primitives, styled controls/presence, and command UI respectively. |
-| `packages/build-tools` | Private, domain-independent artifact publication utilities. No runtime imports or task orchestration. |
-| `scripts` (`@newsnext/tooling`) | Runtime version checks, asset tooling, Source validation and shared test fixtures. |
+| `scripts` (`@newsnext/tooling`) | Runtime version checks, asset tooling, Source validation and shared test fixtures. `build/` owns shared artifact publication; `cli/` owns CLI build/contract generation, binary verification and CLI/Native Messaging integration tests in `cli/test`; `daemon/` owns daemon builds, contract generation and development clients in `daemon/dev`. |
+
+- The tooling workspace must not depend on application workspaces. Applications
+  consume tooling exports for builds and verification; tooling resolves native
+  source/artifact paths explicitly. Keep Go module dependencies represented by
+  workspace edges (CLI/desktop to daemon) for source watching and rebuilds.
+  Runtime modules must never import tooling.
 
 - Go executables use thin `cmd/<name>` entrypoints and keep application
   implementation private under `internal`. Tests stay beside their owner.
@@ -217,7 +241,8 @@ Read the relevant guide before changing its area:
   public daemon packages rather than importing server internals.
 
 - Cross-application imports use public package exports, including
-  `@newsnext/daemon/build` and `@newsnext/daemon/dev/*`; never reach into another
+  `@newsnext/tooling/directory`, `@newsnext/tooling/daemon/build`,
+  `@newsnext/tooling/daemon/dev/*` and `@newsnext/tooling/cli/build`; never reach into another
   application's source/scripts/tests. SDK modules own their host contracts and must not import application implementations.
 - Generate entity and request IDs through `@newsnext/application/id`, preserving
   the 16-character alphanumeric contract. Widget IDs remain manifest-authored.
@@ -234,7 +259,7 @@ Read the relevant guide before changing its area:
   snapshot `definition` means unresolved, while `null` means unavailable. Full
   catalog listing and global Radar matching may resolve every Source explicitly.
 - Generate contracts with `bun run --cwd apps/cli generate` and
-  `bun apps/daemon/scripts/generate-contracts.ts`.
+  `bun run --cwd apps/daemon generate`.
 - RPC input schemas and wire event payloads belong to `packages/internal-contracts`;
   the daemon generator consumes them alongside SDK Action schemas. Do not infer
   input types from field names or maintain separate method field lists in Go.

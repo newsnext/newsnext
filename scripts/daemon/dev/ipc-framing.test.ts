@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer"
 import { describe, expect, it } from "vitest"
-import { encodeFrame, FrameDecoder } from "../dev/ipc-framing.ts"
+import { encodeFrame, FrameDecoder } from "./ipc-framing.ts"
 
 describe("native framing", () => {
   const values = [{ title: "新闻🌍" }, { done: true }]

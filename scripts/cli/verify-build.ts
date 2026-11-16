@@ -4,21 +4,21 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import process from "node:process"
-import { endpointPath, rpcCall } from "@newsnext/daemon/dev/ipc-client"
-import { configFor } from "@newsnext/daemon/dev/server-config"
-import { ensureDaemon } from "@newsnext/daemon/dev/server-process"
-import { browser, eventually } from "@newsnext/daemon/dev/test-fixtures"
+import { endpointPath, rpcCall } from "@newsnext/tooling/daemon/dev/ipc-client"
+import { configFor } from "@newsnext/tooling/daemon/dev/server-config"
+import { ensureDaemon } from "@newsnext/tooling/daemon/dev/server-process"
+import { browser, eventually } from "@newsnext/tooling/daemon/dev/test-fixtures"
 
 process.env.NEWSNEXT_WEB_PORT = "0"
 // The daemon bundle owns backend assets; Web assets are built independently.
-process.env.NEWSNEXT_WEB_DIST = resolve("../web/dist")
+process.env.NEWSNEXT_WEB_DIST = resolve(import.meta.dirname, "../../apps/web/dist")
 
 const root = await mkdtemp(join(tmpdir(), "newsnext-built-"))
 const name = `newsnext-built-${randomUUID()}`
 const endpoint = endpointPath(name)
 const database = join(root, "data", "newsnext.history.db")
 const args = ["--db", database, "--config-dir", root, "--ipc-name", name]
-const entrypoint = resolve(`dist/newsnext${process.platform === "win32" ? ".exe" : ""}`)
+const entrypoint = resolve(import.meta.dirname, `../../apps/cli/dist/newsnext${process.platform === "win32" ? ".exe" : ""}`)
 async function cli(command: string[], parseJSON = true) {
   const child = Bun.spawn([entrypoint, ...args, ...command], { stdin: "ignore", stdout: "pipe", stderr: "pipe" })
   const [code, stdout, stderr] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()])

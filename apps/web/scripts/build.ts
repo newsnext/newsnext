@@ -1,6 +1,6 @@
 import { resolve } from "node:path"
 import process from "node:process"
-import { buildDirectory } from "@newsnext/build-tools/directory"
+import { buildDirectory } from "@newsnext/tooling/directory"
 
 const root = resolve(import.meta.dirname, "..")
 const mode = process.argv[2] ?? "production"

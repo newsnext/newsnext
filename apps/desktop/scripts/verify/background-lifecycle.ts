@@ -6,10 +6,10 @@ import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import process from "node:process"
-import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/daemon/dev/ipc-client"
-import { encodeFrame, FrameDecoder } from "@newsnext/daemon/dev/ipc-framing"
-import { stopDaemon } from "@newsnext/daemon/dev/server-process"
 import { PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
+import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/tooling/daemon/dev/ipc-client"
+import { encodeFrame, FrameDecoder } from "@newsnext/tooling/daemon/dev/ipc-framing"
+import { stopDaemon } from "@newsnext/tooling/daemon/dev/server-process"
 import { desktopEndpoint, serverPausePath } from "./desktop-paths.ts"
 
 export async function verifyBackground(app: string, production = false): Promise<void> {

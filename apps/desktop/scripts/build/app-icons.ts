@@ -1,7 +1,7 @@
 import { join } from "node:path"
 import process from "node:process"
 import { fileURLToPath } from "node:url"
-import { buildDirectory } from "@newsnext/build-tools/directory"
+import { buildDirectory } from "@newsnext/tooling/directory"
 import sharp from "sharp"
 import { artifactDirectory } from "./artifacts.ts"
 

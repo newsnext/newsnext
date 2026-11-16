@@ -23,13 +23,8 @@
       "name": "@newsnext/cli",
       "version": "1.0.0-alpha.2",
       "devDependencies": {
-        "@newsnext/build-tools": "workspace:*",
         "@newsnext/daemon": "workspace:*",
-        "@newsnext/internal-contracts": "workspace:*",
-        "@types/bun": "^1.4.4",
-        "eslint": "^10.14.0",
-        "typescript": "6.0.3",
-        "vitest": "^5.1.0",
+        "@newsnext/tooling": "workspace:*",
       },
     },
     "apps/daemon": {
@@ -43,12 +38,8 @@
         "@newsnext/source-engine": "workspace:*",
       },
       "devDependencies": {
-        "@newsnext/build-tools": "workspace:*",
+        "@newsnext/tooling": "workspace:*",
         "@types/bun": "^1.4.4",
-        "ajv": "8.20.0",
-        "eslint": "^10.14.0",
-        "typescript": "6.0.3",
-        "vitest": "^5.1.0",
       },
     },
     "apps/desktop": {
@@ -62,8 +53,7 @@
         "dompurify": "3.4.17",
       },
       "devDependencies": {
-        "@newsnext/build-tools": "workspace:*",
-        "@newsnext/cli": "workspace:*",
+        "@newsnext/tooling": "workspace:*",
         "@types/bun": "^1.4.4",
         "mygo-cli": "0.9.0",
         "sharp": "0.35.5",
@@ -135,7 +125,7 @@
         "solid-js": "catalog:",
       },
       "devDependencies": {
-        "@newsnext/build-tools": "workspace:*",
+        "@newsnext/tooling": "workspace:*",
         "@newsnext/tsconfigs": "workspace:*",
         "@solidjs/vite-plugin": "catalog:",
         "@tailwindcss/vite": "catalog:",
@@ -162,14 +152,6 @@
       },
       "devDependencies": {
         "@newsnext/tsconfigs": "workspace:*",
-        "vitest": "catalog:",
-      },
-    },
-    "packages/build-tools": {
-      "name": "@newsnext/build-tools",
-      "devDependencies": {
-        "@newsnext/tsconfigs": "workspace:*",
-        "@types/bun": "^1.4.4",
         "vitest": "catalog:",
       },
     },
@@ -247,6 +229,7 @@
       "devDependencies": {
         "@newsnext/tsconfigs": "workspace:*",
         "@types/bun": "^1.4.4",
+        "ajv": "8.20.0",
         "vitest": "catalog:",
       },
     },
@@ -304,8 +287,11 @@
     "scripts": {
       "name": "@newsnext/tooling",
       "devDependencies": {
-        "@newsnext/daemon": "workspace:*",
+        "@newsnext/application": "workspace:*",
+        "@newsnext/internal-contracts": "workspace:*",
+        "@newsnext/sdk": "workspace:*",
         "@newsnext/shared": "workspace:*",
+        "@newsnext/source-engine": "workspace:*",
         "@newsnext/tsconfigs": "workspace:*",
         "@types/bun": "^1.4.4",
         "sharp": "0.35.5",
@@ -621,8 +607,6 @@
     "@napi-rs/wasm-runtime": ["@napi-rs/wasm-runtime@1.2.6", "", { "dependencies": { "@tybys/wasm-util": "^0.10.3" }, "peerDependencies": { "@emnapi/core": "^1.7.1 || 2.0.0-beta.2", "@emnapi/runtime": "^1.7.1 || 2.0.0-beta.2" } }, "sha512-mRyDmEw9/fCDXCGfL1sbgIw/GUK0PVxRW4YwgPN61F3LQ+fSyoBFarJVzgGyhF6kRzEQZ0FejDqm4WLXSeqQmw=="],
 
     "@newsnext/application": ["@newsnext/application@workspace:packages/application"],
-
-    "@newsnext/build-tools": ["@newsnext/build-tools@workspace:packages/build-tools"],
 
     "@newsnext/cli": ["@newsnext/cli@workspace:apps/cli"],
 

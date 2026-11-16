@@ -9,9 +9,9 @@ import { rpcInputSchemas } from "@newsnext/internal-contracts/rpc"
 import { actionContracts } from "@newsnext/sdk/actions"
 import { portableJsonSchemas } from "@newsnext/sdk/schemas"
 import { COLORS } from "@newsnext/shared/theme"
-import metadata from "../package.json"
+import metadata from "../../apps/daemon/package.json"
 
-const directory = resolve(import.meta.dirname, "../internal/server")
+const directory = resolve(import.meta.dirname, "../../apps/daemon/internal/server")
 await mkdir(directory, { recursive: true })
 const contracts = {
   version: metadata.version,
@@ -31,7 +31,7 @@ const contracts = {
 const path = resolve(directory, "contracts.gen.json")
 const contents = `${JSON.stringify(contracts, null, 2)}\n`
 if (process.argv.includes("--check")) {
-  if (await readFile(path, "utf8").catch(() => "") !== contents) throw new Error("Go contracts are stale; run bun apps/daemon/scripts/generate-contracts.ts")
+  if (await readFile(path, "utf8").catch(() => "") !== contents) throw new Error("Go contracts are stale; run bun run --cwd apps/daemon generate")
 } else if (await readFile(path, "utf8").catch(() => "") !== contents) {
   await writeFile(path, contents)
 }

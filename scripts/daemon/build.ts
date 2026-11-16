@@ -1,14 +1,14 @@
 import { cp } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import process from "node:process"
-import { buildDirectory } from "@newsnext/build-tools/directory"
+import { buildDirectory } from "@newsnext/tooling/directory"
 
-const root = resolve(import.meta.dirname, "..")
+const root = resolve(import.meta.dirname, "../../apps/daemon")
 export const daemonBuildDirectory = join(root, "dist")
 export async function buildDaemon(outdir = daemonBuildDirectory, options: { librariesOnly?: boolean } = {}) {
   return buildDirectory(outdir, async (directory) => {
     for (const script of ["generate-contracts.ts", "verify-feed-parity.ts"]) {
-      const generated = Bun.spawn([process.execPath, join(root, "scripts", script), "--check"], { stdout: "inherit", stderr: "inherit" })
+      const generated = Bun.spawn([process.execPath, join(import.meta.dirname, script), "--check"], { stdout: "inherit", stderr: "inherit" })
       if (await generated.exited !== 0) throw new Error("Go contracts are stale; run bun run generate")
     }
     const result = await Bun.build({

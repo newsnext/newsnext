@@ -1,13 +1,13 @@
 import { copyFile, cp, symlink } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import process from "node:process"
-import { buildDirectory } from "@newsnext/build-tools/directory"
+import { buildDirectory } from "@newsnext/tooling/directory"
 
-const root = resolve(import.meta.dirname, "..")
+const root = resolve(import.meta.dirname, "../../apps/cli")
 export const cliBuildDirectory = join(root, "dist")
 
 if (import.meta.main) {
-  const generate = Bun.spawn([process.execPath, "scripts/generate.ts", "--check"], { cwd: root, stdout: "inherit", stderr: "inherit" })
+  const generate = Bun.spawn([process.execPath, join(import.meta.dirname, "generate.ts"), "--check"], { cwd: root, stdout: "inherit", stderr: "inherit" })
   if (await generate.exited !== 0) throw new Error("CLI contract generation failed")
   await buildDirectory(process.argv[2] ?? cliBuildDirectory, async (output) => {
     const name = process.platform === "win32" ? "newsnext.exe" : "newsnext"

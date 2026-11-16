@@ -3,8 +3,8 @@ import assert from "node:assert/strict"
 import { mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import process from "node:process"
-import { rpcCall } from "@newsnext/daemon/dev/ipc-client"
-import { RpcPeer } from "@newsnext/daemon/dev/rpc-peer"
+import { rpcCall } from "@newsnext/tooling/daemon/dev/ipc-client"
+import { RpcPeer } from "@newsnext/tooling/daemon/dev/rpc-peer"
 
 /** Exercise the packaged server and independent desktop session without GUI. */
 export function verificationHost(resources: string, root: string) {

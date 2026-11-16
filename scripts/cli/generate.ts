@@ -4,9 +4,9 @@ import { resolve } from "node:path"
 import process from "node:process"
 import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import { nativeHelloSchema, PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
-import cliPackage from "../package.json"
+import cliPackage from "../../apps/cli/package.json"
 
-const root = resolve(import.meta.dirname, "../internal/contracts")
+const root = resolve(import.meta.dirname, "../../apps/cli/internal/contracts")
 async function generated(name: string, contents: string): Promise<void> {
   if (name.endsWith(".go")) {
     const format = Bun.spawn(["gofmt"], { stdin: new TextEncoder().encode(contents), stdout: "pipe", stderr: "inherit" })
@@ -53,4 +53,4 @@ function object(name: string, schema: Record<string, any>): string {
   return name
 }
 object("Hello", nativeHelloSchema)
-await generated("hello.gen.go", `// Code generated from nativeHelloSchema by scripts/generate.ts. DO NOT EDIT.\npackage contracts\nimport ("errors"; "unicode/utf8")\n${definitions.join("\n\n")}\n`)
+await generated("hello.gen.go", `// Code generated from nativeHelloSchema by scripts/cli/generate.ts. DO NOT EDIT.\npackage contracts\nimport ("errors"; "unicode/utf8")\n${definitions.join("\n\n")}\n`)

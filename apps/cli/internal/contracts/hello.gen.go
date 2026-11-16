@@ -1,4 +1,4 @@
-// Code generated from nativeHelloSchema by scripts/generate.ts. DO NOT EDIT.
+// Code generated from nativeHelloSchema by scripts/cli/generate.ts. DO NOT EDIT.
 package contracts
 
 import (

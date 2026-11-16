@@ -3,7 +3,7 @@ import { mkdir, open } from "node:fs/promises"
 import { createConnection } from "node:net"
 import { join, resolve } from "node:path"
 import process from "node:process"
-import { daemonBuildDirectory } from "../scripts/build.ts"
+import { daemonBuildDirectory } from "../build.ts"
 import { rpcCall } from "./ipc-client.ts"
 
 export const DAEMON_BUSY_EXIT_CODE = 75

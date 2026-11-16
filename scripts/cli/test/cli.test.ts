@@ -5,13 +5,13 @@ import { tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
 import process from "node:process"
 import { fileURLToPath } from "node:url"
-import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/daemon/dev/ipc-client"
-import { configFor } from "@newsnext/daemon/dev/server-config"
-import { ensureDaemon } from "@newsnext/daemon/dev/server-process"
-import { eventually, fixture, write } from "@newsnext/daemon/dev/test-fixtures"
+import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/tooling/daemon/dev/ipc-client"
+import { configFor } from "@newsnext/tooling/daemon/dev/server-config"
+import { ensureDaemon } from "@newsnext/tooling/daemon/dev/server-process"
+import { eventually, fixture, write } from "@newsnext/tooling/daemon/dev/test-fixtures"
 import { expect, it } from "vitest"
 
-const entrypoint = fileURLToPath(new URL(`../dist/newsnext${process.platform === "win32" ? ".exe" : ""}`, import.meta.url))
+const entrypoint = fileURLToPath(new URL(`../../../apps/cli/dist/newsnext${process.platform === "win32" ? ".exe" : ""}`, import.meta.url))
 
 it("installs its complete skill for agent loading after relocation", async ({ onTestFinished }) => {
   const temporary = await mkdtemp(join(tmpdir(), "newsnext-cli-skill-"))

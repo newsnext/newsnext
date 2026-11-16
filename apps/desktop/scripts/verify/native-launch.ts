@@ -4,8 +4,8 @@ import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import process from "node:process"
-import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/daemon/dev/ipc-client"
-import { stopDaemon } from "@newsnext/daemon/dev/server-process"
+import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/tooling/daemon/dev/ipc-client"
+import { stopDaemon } from "@newsnext/tooling/daemon/dev/server-process"
 import { desktopEndpoint } from "./desktop-paths.ts"
 
 function terminate(pid: number): void {

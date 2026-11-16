@@ -209,13 +209,7 @@
       ],
       "cache": false
     },
-    "lint": {
-      "cache": false
-    },
     "typecheck": {
-      "cache": false
-    },
-    "test": {
       "cache": false
     },
     "schemas:check": {
@@ -231,22 +225,6 @@
       "dependsOn": [
         "@newsnext/daemon#build"
       ],
-      "cache": false
-    },
-    "@newsnext/cli#test": {
-      "dependsOn": [
-        "build",
-        "@newsnext/daemon#build"
-      ],
-      "cache": false
-    },
-    "@newsnext/daemon#test": {
-      "dependsOn": [
-        "build"
-      ],
-      "cache": false
-    },
-    "@newsnext/desktop#test": {
       "cache": false
     },
     "@newsnext/web#build": {
@@ -273,7 +251,7 @@
         "NEWSNEXT_UI_PERFORMANCE_TRACKS"
       ]
     },
-    "@newsnext/desktop#bindings:check": {
+    "@newsnext/desktop#contracts:check": {
       "cache": false,
       "inputs": [
         "cmd/**/*.go",
@@ -296,7 +274,7 @@
     "@newsnext/desktop#build:assets": {
       "dependsOn": [
         "//#runtime:check",
-        "@newsnext/build-tools#source-inputs"
+        "@newsnext/tooling#source-inputs"
       ],
       "inputs": [
         "scripts/build/app-icons.ts",
@@ -311,7 +289,7 @@
     "@newsnext/desktop#build:reader": {
       "dependsOn": [
         "//#runtime:check",
-        "@newsnext/build-tools#source-inputs"
+        "@newsnext/tooling#source-inputs"
       ],
       "inputs": [
         "scripts/build/reader-bundle.ts",
@@ -328,7 +306,7 @@
     "@newsnext/desktop#build:native": {
       "dependsOn": [
         "//#runtime:check",
-        "@newsnext/build-tools#source-inputs"
+        "@newsnext/tooling#source-inputs"
       ],
       "inputs": [
         "scripts/build/native-library.ts",
@@ -352,7 +330,7 @@
     },
     "@newsnext/desktop#build:widgets": {
       "dependsOn": [
-        "@newsnext/build-tools#source-inputs"
+        "@newsnext/tooling#source-inputs"
       ],
       "inputs": [
         "scripts/build/widget-library.ts",
@@ -478,6 +456,25 @@
       ],
       "inputs": [
         "scripts/dev/publish.ts"
+      ],
+      "cache": false
+    },
+    "lint:go": {
+      "cache": false
+    },
+    "test:go": {
+      "cache": false
+    },
+    "test:integration": {
+      "cache": false
+    },
+    "contracts:check": {
+      "cache": false
+    },
+    "@newsnext/tooling#test:integration": {
+      "dependsOn": [
+        "@newsnext/cli#build",
+        "@newsnext/daemon#build"
       ],
       "cache": false
     }

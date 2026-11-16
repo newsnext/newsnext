@@ -4,7 +4,7 @@ import { join, resolve } from "node:path"
 import process from "node:process"
 import { buildDaemon } from "./build.ts"
 
-const root = resolve(import.meta.dirname, "..")
+const root = resolve(import.meta.dirname, "../../apps/daemon")
 const output = await mkdtemp(join(tmpdir(), "newsnext-daemon-dev-"))
 try {
   const libraries = join(output, "app/daemon")

@@ -1,8 +1,8 @@
 import { readFile, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import process from "node:process"
-import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/daemon/dev/ipc-client"
-import { defaultConfigRoot } from "@newsnext/daemon/dev/server-config"
+import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/tooling/daemon/dev/ipc-client"
+import { defaultConfigRoot } from "@newsnext/tooling/daemon/dev/server-config"
 import { desktopResourceInputs, prepareDesktopResources, resourceParts } from "../build/prepare-resources"
 
 // CLI-only changes must not restart the server. Commit the applied pointer only

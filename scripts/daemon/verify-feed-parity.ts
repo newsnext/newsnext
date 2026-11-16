@@ -8,7 +8,7 @@ type Input = Record<string, any>
 const stable = (value: unknown): string => JSON.stringify(value, (_key, value) => value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value)
 
 // Fixed semantic fixtures also check helpers used by Source authoring and Radar.
-const fixtures: { name: string, operation: string, input: Input, expected?: unknown, error?: string, typeError?: boolean }[] = JSON.parse(await readFile(new URL("../internal/server/testdata/feed.json", import.meta.url), "utf8"))
+const fixtures: { name: string, operation: string, input: Input, expected?: unknown, error?: string, typeError?: boolean }[] = JSON.parse(await readFile(new URL("../../apps/daemon/internal/server/testdata/feed.json", import.meta.url), "utf8"))
 for (const fixture of fixtures) {
   const { input, operation } = fixture
   if (operation === "summary" && !fixture.error) {

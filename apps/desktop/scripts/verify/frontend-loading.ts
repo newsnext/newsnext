@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { constants } from "node:fs"
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { buildDirectory } from "@newsnext/build-tools/directory"
+import { buildDirectory } from "@newsnext/tooling/directory"
 import { verificationHost } from "./server-harness.ts"
 
 /** Development and production both load the bundled page without a dev server. */

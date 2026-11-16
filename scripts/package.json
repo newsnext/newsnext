@@ -2,12 +2,22 @@
   "name": "@newsnext/tooling",
   "type": "module",
   "private": true,
+  "exports": {
+    "./cli/build": "./cli/build.ts",
+    "./directory": "./build/directory.ts",
+    "./daemon/build": "./daemon/build.ts",
+    "./daemon/dev/*": "./daemon/dev/*.ts"
+  },
   "scripts": {
-    "typecheck": "bun check"
+    "typecheck": "bun check",
+    "test:integration": "bun run --bun vitest run --config cli/vitest.config.ts"
   },
   "devDependencies": {
-    "@newsnext/daemon": "workspace:*",
+    "@newsnext/application": "workspace:*",
+    "@newsnext/internal-contracts": "workspace:*",
+    "@newsnext/sdk": "workspace:*",
     "@newsnext/shared": "workspace:*",
+    "@newsnext/source-engine": "workspace:*",
     "@newsnext/tsconfigs": "workspace:*",
     "@types/bun": "^1.4.4",
     "sharp": "0.35.5",

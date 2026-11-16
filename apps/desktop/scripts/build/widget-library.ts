@@ -1,7 +1,7 @@
 import { $ } from "bun"
 import { join, resolve } from "node:path"
 import process from "node:process"
-import { buildDirectory } from "@newsnext/build-tools/directory"
+import { buildDirectory } from "@newsnext/tooling/directory"
 import { artifactDirectory } from "./artifacts.ts"
 
 const root = resolve(import.meta.dirname, "../..")

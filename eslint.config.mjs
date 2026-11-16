@@ -14,8 +14,7 @@ export default createLintConfig(
       "apps/web/src/lib/locales.ts",
       "apps/desktop/build/**",
       "apps/desktop/artifacts/**",
-      "apps/cli/**",
-      "apps/daemon/**",
+      "apps/cli/internal/contracts/*.gen.json",
       "apps/extension/.wxt/**",
       "apps/landing/src/routeTree.gen.ts",
       "packages/sdk/src/schemas/compiled/*.gen.ts",
@@ -41,6 +40,18 @@ export default createLintConfig(
     ],
     rules: {
       "antfu/no-top-level-await": "off",
+    },
+  },
+  {
+    name: "newsnext/daemon-runtime-boundaries",
+    files: ["apps/daemon/src/runtime/**/*.ts"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{
+          regex: "(?:^|/)packages/|^@newsnext/tooling(/|$)|(?:^|/)(dev|scripts)/",
+          message: "Runtime bridges use public package exports and must not import development tooling.",
+        }],
+      }],
     },
   },
   {
