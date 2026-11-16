@@ -57,6 +57,7 @@ func TestBuiltinRSSIsAvailableWithoutConfigurationAndHiddenFromCatalogs(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { workspace.Close() })
 	app.workspace = workspace
 	if _, err := app.importOPML(ctx, `<opml version="2.0"><body><outline title="Example" xmlUrl="https://example.test/feed"/><outline xmlUrl="https://example.test/untitled"/></body></opml>`); err != nil {
 		t.Fatalf("OPML import without configured Sources failed: %v", err)

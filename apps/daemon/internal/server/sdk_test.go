@@ -58,6 +58,7 @@ func TestSDKMutationOwnsNestedInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { workspace.Close() })
 	app.workspace = workspace
 	app.catalog = &catalog{feeds: map[string]Object{}}
 	boardID := workspace.Read().Data.BoardOrder[0]

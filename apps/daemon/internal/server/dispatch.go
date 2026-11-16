@@ -275,14 +275,14 @@ func (s *Server) applicationCall(ctx context.Context, method string, input Objec
 	case "app.state":
 		return s.workspace.Read(), nil
 	case "app.markItemRead":
-		url := text(input["url"])
-		err := s.database.markItemRead(ctx, url)
+		feedID, itemID := text(input["feedId"]), text(input["itemId"])
+		err := s.database.markItemRead(ctx, feedID, itemID)
 		if err == nil {
-			s.events.publish(Event{Name: "itemsRead", Payload: []string{url}})
+			s.events.publish(Event{Name: "itemsRead", Payload: Object{"feedId": feedID, "itemIds": []string{itemID}}})
 		}
 		return Object{}, err
 	case "app.readItems":
-		return s.database.queryReadItems(ctx, stringArray(input["urls"]))
+		return s.database.queryReadItems(ctx, text(input["feedId"]), stringArray(input["itemIds"]))
 	case "app.action":
 		return s.Action(ctx, text(input["name"]), object(input["input"]))
 	case "app.feedCatalog":

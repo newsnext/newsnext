@@ -216,21 +216,32 @@ Read the relevant guide before changing its area:
   `app.state` for initial reads and recovery from missed revisions. Settings
   writes stay in the native UI. Do not create a second authoritative Workspace
   or replay writes with unknown outcomes.
-- Item read status belongs to the app, keyed by exact item URL across cards and
-  clients, never browser `:visited`. Opening an original or expanded preview
+- Item read status belongs to the app, keyed by `(feedId, itemId)` across cards
+  and clients, never browser `:visited`. Prefer the authored item ID; fall back to
+  its URL only when the item has no ID. Entries without Feed identity do not
+  participate in read status. Opening an original or expanded preview
   (including preview navigation) marks it read; hovering does not. Persist it in
-  the separate, lazily opened `data/newsnext.read.db`. Query mounted URLs in
-  batches and sync only read-status deltas; keep it out of Workspace, exports,
+  the `read_items` table of `data/newsnext.cache.db`, using the existing cache
+  connection. Query mounted IDs in batches of at most 200 for one Feed and sync
+  only Feed-scoped read-status deltas; keep it out of Workspace, exports,
   Feed responses and collection. Its UI subscriptions follow mounted rows and
-  never block content rendering or invalidate Feed queries.
+  never block content rendering or invalidate Feed queries. Read status is
+  disposable cache state with no automatic expiration; clearing the cache resets
+  it. No separate read database or URL-only identity compatibility is supported.
 - The daemon owns `config.json` (shared settings, desktop preferences, Web access
-  and browser selection) and `workspace.json` (revisioned application data).
-  Each versioned file can be replaced atomically on its own. Restore the public
-  revision from the newer file. Use `data/.state-transaction.json` for writes
-  spanning both files and recover committed transactions on startup. Accept
-  only the current storage layout and reject incomplete or unsupported files.
-  SQLite history and cache live in `data/`. Process, session and WebView files
-  live in `runtime/`.
+  and browser selection) and `data/newsnext.workspace.db` (revisioned application
+  data). SQLite stores Boards, LiveCards and LiveWidgets as separate records;
+  mutations update only changed records in one transaction. Restore the public
+  revision from the newer configuration/database revision. Writes spanning both
+  stores commit pending configuration in the same SQLite transaction, then
+  atomically checkpoint `config.json`; recover pending configuration on startup
+  and finish checkpointing before accepting another write. Read-only access must
+  not create storage. Validate existing files before enabling writes;
+  reject incomplete or unsupported data without rewriting it.
+  Support only the current layout; do not import former JSON Workspaces or
+  transaction journals. Missing or obsolete state must fail without replacing it.
+  SQLite history, cache and read status also live in `data/`. Process, session
+  and WebView files live in `runtime/`.
 - Source credentials are persisted only in extension-local browser storage,
   restricted to trusted extension contexts where supported, and survive browser restarts. `ctx.secrets`
   is a mutable execution-local record; property writes/deletes return declared,

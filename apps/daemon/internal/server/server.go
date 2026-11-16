@@ -206,6 +206,9 @@ func (s *Server) Close(ctx context.Context) error {
 		s.widgets.running.wait()
 	}
 	s.events.close()
+	if s.workspace != nil {
+		s.workspace.Close()
+	}
 	if s.database != nil {
 		s.database.Close()
 	}

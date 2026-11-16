@@ -22,8 +22,8 @@ const historyRange = { from: Type.Optional(timestamp), to: Type.Optional(timesta
 export const rpcInputSchemas = {
   "app.info": empty,
   "app.state": empty,
-  "app.markItemRead": object({ url: text }),
-  "app.readItems": object({ urls: strings }),
+  "app.markItemRead": object({ feedId: id, itemId: id }),
+  "app.readItems": object({ feedId: id, itemIds: Type.Array(id, { maxItems: 200 }) }),
   "app.feedCatalog": empty,
   "app.exportData": object({ slices }),
   "app.importData": object({ slices, file: record }),

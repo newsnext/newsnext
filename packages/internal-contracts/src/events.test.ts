@@ -40,9 +40,9 @@ describe("event catalog", () => {
     expect(Value.Check(eventPayloadSchemas.state, { revision: 1, data: {}, settings: {} })).toBe(false)
   })
 
-  it("validates URL deltas, collection signals and Web listener ports", () => {
-    expect(Value.Check(eventPayloadSchemas.itemsRead, ["https://example.com/item"])).toBe(true)
-    expect(Value.Check(eventPayloadSchemas.itemsRead, [1])).toBe(false)
+  it("validates Feed-scoped item deltas, collection signals and Web listener ports", () => {
+    expect(Value.Check(eventPayloadSchemas.itemsRead, { feedId: "feed", itemIds: ["item"] })).toBe(true)
+    expect(Value.Check(eventPayloadSchemas.itemsRead, { feedId: "feed", itemIds: [1] })).toBe(false)
     expect(Value.Check(eventPayloadSchemas["collection.changed"], {})).toBe(true)
     expect(Value.Check(eventPayloadSchemas["collection.changed"], { cards: [] })).toBe(false)
     expect(Value.Check(eventPayloadSchemas["daemon.webServerChanged"], { port: 2333 })).toBe(true)

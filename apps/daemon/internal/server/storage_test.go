@@ -8,37 +8,48 @@ import (
 	"testing"
 )
 
-func TestStorageSeparatesConfigurationAndWorkspace(t *testing.T) {
+func storageWorkspace(t *testing.T, root string, readonly bool) *Workspace {
+	t.Helper()
 	if err := initializeContracts(); err != nil {
 		t.Fatal(err)
 	}
-	root := t.TempDir()
-	w, err := openWorkspace(root, false, nil)
+	w, err := openWorkspace(root, readonly, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { w.Close() })
+	return w
+}
+
+func TestStorageSeparatesConfigurationAndWorkspace(t *testing.T) {
+	root := t.TempDir()
+	w := storageWorkspace(t, root, false)
 	config, err := readJSON(w.configPath())
 	if err != nil || len(config) != 5 || number(config["version"]) != storageVersion || config["settings"] == nil || config["web"] == nil || config["browser"] == nil {
-		t.Fatal("configuration has an unexpected shape", err)
+		t.Fatal("unexpected configuration", err)
 	}
-	data, err := readJSON(w.path)
-	if err != nil || len(data) != 3 || number(data["version"]) != storageVersion || data["data"] == nil || data["revision"] != config["revision"] {
-		t.Fatal("workspace has an unexpected shape or revision", err)
+	var boards int
+	if err := w.db.QueryRow("SELECT count(*) FROM boards").Scan(&boards); err != nil || boards != 1 {
+		t.Fatal("missing Board records", err)
 	}
 	for _, path := range []string{w.configPath(), w.path} {
 		before, err := os.Stat(path)
 		if err != nil || before.Mode().Perm() != 0600 {
-			t.Fatal("storage file is not private", err)
+			t.Fatal("storage is not private", err)
 		}
 		for _, readonly := range []bool{true, false} {
-			if _, err := openWorkspace(root, readonly, nil); err != nil {
-				t.Fatal(err)
+			reopened := storageWorkspace(t, root, readonly)
+			if canonical(reopened.Read()) != canonical(w.Read()) {
+				t.Fatal("reopened state differs")
 			}
 			after, err := os.Stat(path)
 			if err != nil || !os.SameFile(before, after) {
-				t.Fatal("opening unchanged storage rewrote a file", err)
+				t.Fatal("opening storage replaced a file", err)
 			}
 		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "workspace.json")); !os.IsNotExist(err) {
+		t.Fatal("new storage created legacy JSON", err)
 	}
 }
 
@@ -47,16 +58,15 @@ func TestStorageCommitsIndependentChanges(t *testing.T) {
 	w := s.workspace
 	var names []string
 	w.changed = func(event Event) { names = append(names, event.Name) }
-	workspace, err := os.Stat(w.path)
-	if err != nil {
+	var before uint64
+	if err := w.db.QueryRow("SELECT revision FROM workspace_metadata").Scan(&before); err != nil {
 		t.Fatal(err)
 	}
-	patch := Object{"appearance": Object{"fontSize": 20}}
 	for i := 0; i < 2; i++ {
-		result, err := s.patchSettings(patch)
+		result, err := s.patchSettings(Object{"appearance": Object{"fontSize": 20}})
 		state, ok := result.(settingsState)
 		if err != nil || !ok || state.Revision != 1 {
-			t.Fatal("settings patch did not return only the committed settings", err)
+			t.Fatal("settings patch revision", err)
 		}
 	}
 	if state, err := w.updateConfig(func(config *persistedConfig, _ ApplicationData) error {
@@ -64,16 +74,17 @@ func TestStorageCommitsIndependentChanges(t *testing.T) {
 		config.Browser = browserSelection{Browser: Object{"id": "browser"}, Revision: "browser-revision"}
 		return nil
 	}); err != nil || state.Revision != 1 {
-		t.Fatal("private configuration changed the public revision", err)
+		t.Fatal("private configuration changed revision", err)
 	}
-	if after, err := os.Stat(w.path); err != nil || !os.SameFile(workspace, after) {
-		t.Fatal("configuration changes replaced the Workspace file", err)
+	var after uint64
+	if err := w.db.QueryRow("SELECT revision FROM workspace_metadata").Scan(&after); err != nil || before != after {
+		t.Fatal("configuration wrote Workspace", err)
 	}
 	checkReopen := func() {
 		t.Helper()
-		reopened, err := openWorkspace(filepath.Dir(w.path), false, nil)
-		if err != nil || canonical(reopened.Read()) != canonical(w.Read()) || reopened.webConfig() != w.webConfig() || canonical(reopened.browserSelection()) != canonical(w.browserSelection()) {
-			t.Fatal("independently committed state did not survive reopening", err)
+		reopened := storageWorkspace(t, w.root, true)
+		if canonical(reopened.Read()) != canonical(w.Read()) || reopened.webConfig() != w.webConfig() || canonical(reopened.browserSelection()) != canonical(w.browserSelection()) {
+			t.Fatal("committed state did not survive reopening")
 		}
 	}
 	checkReopen()
@@ -81,7 +92,7 @@ func TestStorageCommitsIndependentChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.Mutate(func(state *State) (any, error) {
+	if _, err = w.Mutate(func(state *State) (any, error) {
 		boardID := state.Data.BoardOrder[0]
 		board := state.Data.Boards[boardID]
 		board.Name = "New name"
@@ -91,63 +102,24 @@ func TestStorageCommitsIndependentChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	if after, err := os.Stat(w.configPath()); err != nil || !os.SameFile(config, after) {
-		t.Fatal("Board rename replaced the configuration file", err)
+		t.Fatal("Board rename replaced configuration", err)
 	}
 	if !slices.Equal(names, []string{"settings.changed", "state"}) || w.Read().Revision != 2 {
-		t.Fatalf("unexpected events or revision: %v, %d", names, w.Read().Revision)
-	}
-	if _, err := os.Stat(w.journalPath()); !os.IsNotExist(err) {
-		t.Fatal("independent changes left a journal", err)
+		t.Fatal("unexpected events/revision", names)
 	}
 	checkReopen()
 }
 
-func TestStorageRejectsUnknownCurrentConfigurationFields(t *testing.T) {
-	if err := initializeContracts(); err != nil {
-		t.Fatal(err)
-	}
-	root := t.TempDir()
-	w, err := openWorkspace(root, false, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	config, err := readJSON(w.configPath())
-	if err != nil {
-		t.Fatal(err)
-	}
-	object(config["web"])["unexpected"] = true
-	if err := writePrivate(w.configPath(), config); err != nil {
-		t.Fatal(err)
-	}
-	before, err := os.ReadFile(w.configPath())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := openWorkspace(root, false, nil); err == nil {
-		t.Fatal("current configuration accepted an unknown field")
-	}
-	after, err := os.ReadFile(w.configPath())
-	if err != nil || string(before) != string(after) {
-		t.Fatal("rejected configuration was rewritten", err)
-	}
-}
-
 func TestStorageRecoversCommittedConfigurationAndWorkspaceTogether(t *testing.T) {
-	if err := initializeContracts(); err != nil {
-		t.Fatal(err)
-	}
 	root := t.TempDir()
-	w, err := openWorkspace(root, false, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	w := storageWorkspace(t, root, false)
 	if err := os.Remove(w.configPath()); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Mkdir(w.configPath(), 0700); err != nil {
 		t.Fatal(err)
 	}
-	_, err = w.Mutate(func(state *State) (any, error) {
+	_, err := w.Mutate(func(state *State) (any, error) {
 		object(state.Settings["appearance"])["appIconColor"] = "purple"
 		boardID := state.Data.BoardOrder[0]
 		board := state.Data.Boards[boardID]
@@ -156,23 +128,29 @@ func TestStorageRecoversCommittedConfigurationAndWorkspaceTogether(t *testing.T)
 		return nil, nil
 	})
 	if err != nil || !w.pending {
-		t.Fatal("journal did not retain committed transaction", err)
+		t.Fatal("database did not retain committed configuration", err)
+	}
+	// A pending checkpoint must block subsequent writes if config.json still fails.
+	before := canonical(w.Read())
+	if _, err := w.Mutate(func(state *State) (any, error) { return nil, nil }); err == nil || canonical(w.Read()) != before {
+		t.Fatal("failed checkpoint allowed another write")
 	}
 	if err := os.Remove(w.configPath()); err != nil {
 		t.Fatal(err)
 	}
-	recovered, err := openWorkspace(root, false, nil)
-	if err != nil {
-		t.Fatal(err)
+	readonly := storageWorkspace(t, root, true)
+	if canonical(readonly.Read()) != before {
+		t.Fatal("read-only recovery lost committed state")
 	}
-	state := recovered.Read()
-	if state.Revision != 1 || state.Data.Boards[state.Data.BoardOrder[0]].Name != "Committed together" || object(state.Settings["appearance"])["appIconColor"] != "purple" {
-		t.Fatal("recovery mixed committed revisions")
+	if _, err := os.Stat(w.configPath()); !os.IsNotExist(err) {
+		t.Fatal("read-only recovery wrote configuration", err)
 	}
-	if _, err := os.Stat(recovered.journalPath()); !os.IsNotExist(err) {
-		t.Fatal("recovered journal was retained")
+	recovered := storageWorkspace(t, root, false)
+	if canonical(recovered.Read()) != before || recovered.pending {
+		t.Fatal("recovery mixed revisions")
 	}
-	if err := os.Mkdir(recovered.journalPath(), 0700); err != nil {
+	// Abort after record writes to exercise SQLite rollback and in-memory isolation.
+	if _, err := recovered.db.Exec(`CREATE TRIGGER fail_commit BEFORE UPDATE ON workspace_metadata BEGIN SELECT RAISE(ABORT,'test write failure'); END`); err != nil {
 		t.Fatal(err)
 	}
 	_, err = recovered.Mutate(func(state *State) (any, error) {
@@ -183,57 +161,124 @@ func TestStorageRecoversCommittedConfigurationAndWorkspaceTogether(t *testing.T)
 		object(state.Settings["appearance"])["appIconColor"] = "blue"
 		return nil, nil
 	})
-	if err == nil || recovered.Read().Revision != 1 {
+	if err == nil || canonical(recovered.Read()) != before {
 		t.Fatal("failed commit changed authoritative state")
+	}
+	reopened := storageWorkspace(t, root, true)
+	if canonical(reopened.Read()) != before {
+		t.Fatal("failed commit changed persisted records")
 	}
 }
 
-func TestStorageRejectsIncompleteOrUnsupportedFiles(t *testing.T) {
-	if err := initializeContracts(); err != nil {
+func TestStorageOnlyWritesChangedRecords(t *testing.T) {
+	w := transferServer(t).workspace
+	if _, err := w.Mutate(func(state *State) (any, error) {
+		return mutateData(&state.Data, "board.create", Object{"name": "Second"}, nil)
+	}); err != nil {
 		t.Fatal(err)
 	}
-	for _, scenario := range []string{"missing-config", "missing-workspace", "future-config", "unversioned-pair", "obsolete-widget-data", "obsolete-widget-field", "credentials-in-workspace"} {
+	first := w.Read().Data.BoardOrder[0]
+	if _, err := w.db.Exec(`CREATE TABLE touched(id TEXT); CREATE TRIGGER record_update AFTER UPDATE ON boards BEGIN INSERT INTO touched VALUES(new.id); END; CREATE TRIGGER record_delete AFTER DELETE ON boards BEGIN INSERT INTO touched VALUES(old.id); END; CREATE TRIGGER record_insert AFTER INSERT ON boards BEGIN INSERT INTO touched VALUES(new.id); END;`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Mutate(func(state *State) (any, error) {
+		board := state.Data.Boards[first]
+		board.Name = "Changed"
+		state.Data.Boards[first] = board
+		return nil, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	var id string
+	if err := w.db.QueryRow("SELECT count(*),min(id) FROM touched").Scan(&count, &id); err != nil || count != 1 || id != first {
+		t.Fatal("unchanged Board was rewritten", count, id, err)
+	}
+}
+
+func TestStorageRecordsSurviveReopeningAndDeletion(t *testing.T) {
+	w := transferServer(t).workspace
+	if _, err := w.Mutate(func(state *State) (any, error) {
+		if _, err := mutateData(&state.Data, "board.create", Object{"name": "Saved Board"}, nil); err != nil {
+			return nil, err
+		}
+		slices.Reverse(state.Data.BoardOrder)
+		boardID := state.Data.BoardOrder[0]
+		board := state.Data.Boards[boardID]
+		board.Now.LiveCards = []string{"saved-card"}
+		state.Data.Boards[boardID] = board
+		state.Data.LiveCards["saved-card"] = Card{CreatedAt: now(), FeedID: "rss:feed", HistoryScopeID: "saved-history", Source: Object{"title": "RSS", "color": "orange"}, Patch: Object{"params": Object{"url": "https://example.com/feed"}}, InitialMetadata: Object{"description": "Saved metadata"}}
+		return mutateData(&state.Data, "liveWidget.create", Object{"boardId": boardID, "widgetId": "example", "dataScope": Object{"type": "board"}, "size": Object{"width": 2, "height": 1}}, nil)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	reopened := storageWorkspace(t, w.root, true)
+	if canonical(reopened.Read()) != canonical(w.Read()) {
+		t.Fatal("persisted records or order changed")
+	}
+	if _, err := w.Mutate(func(state *State) (any, error) {
+		return mutateData(&state.Data, "board.delete", Object{"boardId": state.Data.BoardOrder[0], "deleteLiveCards": true}, nil)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	deleted := storageWorkspace(t, w.root, true)
+	data := deleted.Read().Data
+	if canonical(deleted.Read()) != canonical(w.Read()) || len(data.LiveCards) != 0 || len(data.LiveWidgets) != 0 {
+		t.Fatal("deleted records survived reopening")
+	}
+}
+
+func TestStorageRejectsInvalidFilesWithoutChangingThem(t *testing.T) {
+	for _, scenario := range []string{"missing-config", "missing-workspace", "future-config", "unknown-config", "future-workspace", "obsolete-data", "obsolete-widget", "invalid-record", "corrupt-database"} {
 		t.Run(scenario, func(t *testing.T) {
 			root := t.TempDir()
-			w, err := openWorkspace(root, false, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
+			w := storageWorkspace(t, root, false)
 			switch scenario {
 			case "missing-config":
-				err = os.Remove(w.configPath())
+				if err := os.Remove(w.configPath()); err != nil {
+					t.Fatal(err)
+				}
 			case "missing-workspace":
-				err = os.Remove(w.path)
-			case "future-config":
-				config := w.state.configFile()
-				config.Version++
-				err = writePrivate(w.configPath(), config)
-			case "unversioned-pair":
-				config, data := jsonValue(w.state.configFile()), jsonValue(w.state.workspaceRecord())
-				delete(config, "version")
-				delete(data, "version")
-				if err = writePrivate(w.configPath(), config); err == nil {
-					err = writePrivate(w.path, data)
+				w.Close()
+				if err := os.Remove(w.path); err != nil {
+					t.Fatal(err)
 				}
-			case "obsolete-widget-data":
-				data := w.state.workspaceRecord()
-				data.Data.Version = 14
-				err = writePrivate(w.path, data)
-			case "obsolete-widget-field":
-				data := jsonValue(w.state.workspaceRecord())
-				object(data["data"])["liveWidgets"] = Object{"placement": Object{"insightId": "example"}}
-				err = writePrivate(w.path, data)
-			case "credentials-in-workspace":
-				var data Object
-				data, err = readJSON(w.path)
-				if err == nil {
-					data["secrets"] = Object{}
-					err = writePrivate(w.path, data)
+			case "future-config", "unknown-config":
+				config, err := readJSON(w.configPath())
+				if err != nil {
+					t.Fatal(err)
+				}
+				if scenario == "future-config" {
+					config["version"] = storageVersion + 1
+				} else {
+					object(config["web"])["unexpected"] = true
+				}
+				if err := writePrivate(w.configPath(), config); err != nil {
+					t.Fatal(err)
+				}
+			case "future-workspace":
+				if _, err := w.db.Exec("UPDATE workspace_metadata SET version=99"); err != nil {
+					t.Fatal(err)
+				}
+			case "obsolete-data":
+				if _, err := w.db.Exec("UPDATE workspace_metadata SET application_version=14"); err != nil {
+					t.Fatal(err)
+				}
+			case "obsolete-widget":
+				if _, err := w.db.Exec(`INSERT INTO live_widgets VALUES('placement','{"insightId":"example"}')`); err != nil {
+					t.Fatal(err)
+				}
+			case "invalid-record":
+				if _, err := w.db.Exec(`UPDATE boards SET value_json='{}'`); err != nil {
+					t.Fatal(err)
+				}
+			case "corrupt-database":
+				w.Close()
+				if err := os.WriteFile(w.path, []byte("invalid"), 0600); err != nil {
+					t.Fatal(err)
 				}
 			}
-			if err != nil {
-				t.Fatal(err)
-			}
+			w.Close()
 			before := map[string][]byte{}
 			for _, path := range []string{w.configPath(), w.path} {
 				data, err := os.ReadFile(path)
@@ -242,22 +287,59 @@ func TestStorageRejectsIncompleteOrUnsupportedFiles(t *testing.T) {
 				}
 				before[path] = data
 			}
-			if _, err := openWorkspace(root, false, nil); err == nil {
-				t.Fatal("incomplete or unsupported storage was accepted")
+			rejected, err := openWorkspace(root, false, nil)
+			if err == nil {
+				rejected.Close()
+				t.Fatal("invalid storage accepted")
 			}
 			for path, data := range before {
 				after, err := os.ReadFile(path)
 				if data == nil {
 					if !os.IsNotExist(err) {
-						t.Fatal("rejected storage recreated a missing file", err)
+						t.Fatal("recreated rejected storage", err)
 					}
 				} else if err != nil || !bytes.Equal(data, after) {
-					t.Fatal("rejected storage was changed", err)
+					t.Fatal("rejected storage changed", err)
 				}
 			}
-			if _, err := os.Stat(w.journalPath()); !os.IsNotExist(err) {
-				t.Fatal("rejected storage created a transaction")
+		})
+	}
+}
+
+func TestStorageRejectsObsoleteLayoutsWithoutInitializing(t *testing.T) {
+	for _, name := range []string{"workspace.json", "data/.state-transaction.json"} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			path := filepath.Join(root, name)
+			original := []byte(`{"obsolete":true}`)
+			if err := writePrivateBytes(path, original); err != nil {
+				t.Fatal(err)
+			}
+			if w, err := openWorkspace(root, false, nil); err == nil {
+				w.Close()
+				t.Fatal("obsolete layout initialized replacement state")
+			}
+			after, err := os.ReadFile(path)
+			if err != nil || !bytes.Equal(original, after) {
+				t.Fatal("rejected layout changed", err)
+			}
+			for _, current := range []string{"config.json", "data/newsnext.workspace.db"} {
+				if _, err := os.Stat(filepath.Join(root, current)); !os.IsNotExist(err) {
+					t.Fatal("rejected layout created current state", err)
+				}
 			}
 		})
+	}
+}
+
+func TestStorageReadonlyDoesNotInitialize(t *testing.T) {
+	root := t.TempDir()
+	w := storageWorkspace(t, root, true)
+	if w.db != nil {
+		t.Fatal("read-only opening initialized SQLite")
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil || len(entries) != 0 {
+		t.Fatal("read-only opening created files", err)
 	}
 }

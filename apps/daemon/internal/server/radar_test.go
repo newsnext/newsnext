@@ -118,6 +118,7 @@ func TestRadarReadsFreshPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { workspace.Close() })
 	app.workspace = workspace
 	app.browsers = newBrowsers(app.Config, &app.events, nil, newRequestQueue(context.Background(), defaultRequestPolicy), app.workspace)
 	app.browsers.app = app

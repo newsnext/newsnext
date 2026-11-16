@@ -1,4 +1,5 @@
 import type { NewsItem } from "@/types/feed"
+import { ImageRequestContext } from "@newsnext/ui/hooks/use-proxied-image"
 import { render } from "@solidjs/web"
 import { flush, resolve } from "solid-js"
 import { afterEach, expect, it, vi } from "vitest"
@@ -28,10 +29,10 @@ async function settle() {
   flush()
 }
 async function mountItem() {
-  const items: NewsItem[] = [{ url: "https://example.com/one", title: [{ name: "One" }] }, { url: "https://example.com/two", title: [{ name: "Two" }] }]
+  const items: NewsItem[] = [{ id: "article-one", url: "https://example.com/one", title: [{ name: "One" }] }, { id: "article-two", url: "https://example.com/two", title: [{ name: "Two" }] }]
   const root = document.createElement("div")
   document.body.append(root)
-  dispose = render(() => <ItemPreviewProvider><LiveCardIdentityContext value={{ title: ["Feed"], color: "blue" }}><NewsItemLink item={items[0]!} previewItems={items} previewIndex={0}>One</NewsItemLink></LiveCardIdentityContext></ItemPreviewProvider>, root)
+  dispose = render(() => <ItemPreviewProvider><ImageRequestContext value={{ feedId: "test:feed" }}><LiveCardIdentityContext value={{ title: ["Feed"], color: "blue" }}><NewsItemLink item={items[0]!} previewItems={items} previewIndex={0}>One</NewsItemLink></LiveCardIdentityContext></ImageRequestContext></ItemPreviewProvider>, root)
   await settle()
   return { root, link: root.querySelector("a")!, items }
 }
@@ -46,7 +47,7 @@ it("marks original-link activations including modified and middle clicks", async
   canceled.preventDefault()
   link.dispatchEvent(canceled)
   expect(markItemRead).toHaveBeenCalledTimes(5)
-  expect(markItemRead).toHaveBeenLastCalledWith(items[0]!.url)
+  expect(markItemRead).toHaveBeenLastCalledWith({ feedId: "test:feed", itemId: items[0]!.id || items[0]!.url })
 })
 
 it("leaves hover unread and marks expanded previews and each navigated item", async () => {
@@ -56,12 +57,12 @@ it("leaves hover unread and marks expanded previews and each navigated item", as
   expect(markItemRead).not.toHaveBeenCalled()
   document.querySelector<HTMLButtonElement>("[data-expand]")!.click()
   await settle()
-  expect(markItemRead).toHaveBeenLastCalledWith(items[0]!.url)
+  expect(markItemRead).toHaveBeenLastCalledWith({ feedId: "test:feed", itemId: items[0]!.id || items[0]!.url })
   document.querySelector<HTMLButtonElement>("[data-next]")!.click()
   await settle()
   expect(document.querySelector("[data-dialog]")!.getAttribute("data-url")).toBe(items[1]!.url)
-  expect(markItemRead).toHaveBeenLastCalledWith(items[1]!.url)
+  expect(markItemRead).toHaveBeenLastCalledWith({ feedId: "test:feed", itemId: items[1]!.id || items[1]!.url })
   link.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true }))
   await settle()
-  expect(markItemRead).toHaveBeenLastCalledWith(items[0]!.url)
+  expect(markItemRead).toHaveBeenLastCalledWith({ feedId: "test:feed", itemId: items[0]!.id || items[0]!.url })
 })

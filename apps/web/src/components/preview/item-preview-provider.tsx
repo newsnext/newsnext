@@ -15,6 +15,7 @@ import { ItemPreview, ItemPreviewDialog } from "@/components/preview/item-previe
 import { RelativeTime } from "@/hooks/use-relative-time"
 import { fetchRankingHistory } from "@/lib/feed/ranking-history"
 import { createPreviewEntryResolver } from "@/lib/preview/preview-entry"
+import { itemReadIdentity } from "@/lib/read-items"
 import { useMarkItemRead } from "@/store/read-items"
 
 export interface PreviewRect { x: number, y: number, width: number, height: number }
@@ -150,7 +151,7 @@ export function ItemPreviewProvider(props: ParentProps) {
     setHasExpanded(true)
     current.request.source.focus({ preventScroll: true })
     setExpanded(true)
-    markRead(current.request.record.item.url)
+    markRead(itemReadIdentity(current.request.record.feedId, current.request.record.item))
   }
   const navigate = (nextIndex: number) => {
     const current = displayedSelection()
@@ -162,7 +163,7 @@ export function ItemPreviewProvider(props: ParentProps) {
     setIndex(nextIndex)
     setPictureIndex(0)
     setHistory(undefined)
-    markRead(resolved.item.url)
+    markRead(itemReadIdentity(resolved.feedId, resolved.item))
   }
   const controller: ItemPreviewController = {
     resolve: resolveEntry,

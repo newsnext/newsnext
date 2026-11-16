@@ -17,6 +17,7 @@ func transferServer(t *testing.T) *Server {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { w.Close() })
 	return &Server{workspace: w}
 }
 func transferInput(slices ...string) Object {

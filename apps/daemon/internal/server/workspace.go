@@ -1,6 +1,7 @@
 package server
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 	"os"
@@ -17,13 +18,21 @@ type Workspace struct {
 	mu       sync.RWMutex
 	state    workspaceFile
 	path     string
+	root     string
+	db       *sql.DB
 	readonly bool
 	changed  func(Event)
 	pending  bool
 }
 
 func openWorkspace(root string, readonly bool, changed func(Event)) (*Workspace, error) {
-	w := &Workspace{path: filepath.Join(root, "workspace.json"), readonly: readonly, changed: changed}
+	w := &Workspace{root: root, path: filepath.Join(root, "data", "newsnext.workspace.db"), readonly: readonly, changed: changed}
+	success := false
+	defer func() {
+		if !success {
+			w.Close()
+		}
+	}()
 	created, err := w.load()
 	if err != nil {
 		return nil, err
@@ -47,15 +56,25 @@ func openWorkspace(root string, readonly bool, changed func(Event)) (*Workspace,
 	}
 	if !readonly {
 		if created {
-			err = w.persistPair(w.state)
+			err = w.createStorage()
 		} else {
-			err = w.flushPending()
+			err = w.enableStorageWrites()
 		}
 		if err != nil {
 			return nil, err
 		}
+		if err := w.flushPending(); err != nil {
+			return nil, err
+		}
 	}
+	success = true
 	return w, nil
+}
+func (w *Workspace) Close() error {
+	if w.db != nil {
+		return w.db.Close()
+	}
+	return nil
 }
 func writePrivate(path string, value any) error {
 	b, err := marshal(value)
@@ -141,7 +160,7 @@ func (w *Workspace) Mutate(operation func(*State) (any, error)) (any, error) {
 		if err := w.flushPending(); err != nil {
 			return nil, err
 		}
-		err = writePrivate(w.path, next.workspaceRecord())
+		err = w.persistData(w.state.Data, next, false)
 	} else {
 		err = w.persistPair(next)
 	}

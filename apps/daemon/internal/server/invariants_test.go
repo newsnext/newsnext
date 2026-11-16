@@ -84,20 +84,26 @@ func TestWorkspaceAtomicMutations(t *testing.T) {
 		})
 	}
 	workers.Wait()
+	defer workspace.Close()
 	if state := workspace.Read(); state.Revision != 20 || len(state.Data.BoardOrder) != 21 {
 		t.Fatal("Concurrent mutation was lost")
 	}
-	before, _ := os.ReadFile(filepath.Join(root, "workspace.json"))
+	before, _ := os.ReadFile(workspace.path)
 	_, err = workspace.Mutate(func(state *State) (any, error) { state.Data.BoardOrder = []string{boardID}; return nil, nil })
 	if err == nil {
 		t.Fatal("Invalid Workspace accepted")
 	}
-	after, _ := os.ReadFile(filepath.Join(root, "workspace.json"))
+	after, _ := os.ReadFile(workspace.path)
 	if string(before) != string(after) {
 		t.Fatal("Failed mutation changed disk state")
 	}
-	if _, err := openWorkspace(root, true, nil); err != nil {
+	reopened, err := openWorkspace(root, true, nil)
+	if err != nil {
 		t.Fatal(err)
+	}
+	defer reopened.Close()
+	if canonical(reopened.Read()) != canonical(workspace.Read()) {
+		t.Fatal("failed mutation changed persisted state")
 	}
 }
 func TestHistorySearchAndExport(t *testing.T) {

@@ -89,7 +89,7 @@ it("allows pointer travel into the preview and marks read only on expansion", as
   ;(visiblePreview() as HTMLButtonElement).click()
   flush()
   expect(document.querySelector("[data-expanded-preview]")?.textContent).toBe(item.content.text)
-  expect(mocks.mark).toHaveBeenCalledWith(target.url)
+  expect(mocks.mark).toHaveBeenCalledWith({ feedId: "rss:feed", itemId: target.url })
   setActive(false)
   flush()
   await vi.waitFor(() => expect(document.querySelector("[data-expanded-preview]:not([hidden])")).toBeNull())
@@ -134,7 +134,7 @@ it("keeps a focused preview clickable after a late iframe focusout message", asy
   button.click()
   flush()
   expect(document.querySelector("[data-expanded-preview]:not([hidden])")?.textContent).toBe(item.content.text)
-  expect(mocks.mark).toHaveBeenCalledWith(target.url)
+  expect(mocks.mark).toHaveBeenCalledWith({ feedId: "rss:feed", itemId: target.url })
 })
 it.each(["blur", "scroll", "dismiss"])("still dismisses a focused hover on %s", async (action) => {
   const { iframe } = mount()

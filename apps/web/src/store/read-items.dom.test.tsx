@@ -9,14 +9,14 @@ vi.mock("@/lib/daemon", () => ({ daemonCall: vi.fn(), daemonEvents: new EventTar
 
 it("renders content while read lookup is pending and retains row DOM on read updates", async () => {
   let complete!: (urls: string[]) => void
-  const read = vi.fn((_urls: string[], _signal: AbortSignal) => new Promise<string[]>((resolve) => {
+  const read = vi.fn((_feedId: string, _urls: string[], _signal: AbortSignal) => new Promise<string[]>((resolve) => {
     complete = resolve
   }))
   const mark = vi.fn(async () => {})
   const state = new ItemReadState({ read, mark, reportError: vi.fn() })
   const mounted = vi.fn()
   function Row(props: { url: string }) {
-    const item = useItemRead(() => props.url)
+    const item = useItemRead(() => ({ feedId: "feed", itemId: props.url }))
     mounted()
     return <a href={props.url} data-read={item.read() ? "true" : undefined}><span>Readable immediately</span></a>
   }
@@ -37,7 +37,7 @@ it("renders content while read lookup is pending and retains row DOM on read upd
     expect(links).toHaveLength(2)
     expect(root.textContent).toBe("Readable immediatelyReadable immediately")
     expect(read).toHaveBeenCalledOnce()
-    state.receive(["https://example.com/one"])
+    state.receive({ feedId: "feed", itemIds: ["https://example.com/one"] })
     flush()
     expect(links[0]!.getAttribute("data-read")).toBe("true")
     expect(links[1]!.hasAttribute("data-read")).toBe(false)

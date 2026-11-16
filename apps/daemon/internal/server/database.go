@@ -21,8 +21,6 @@ var historySchema string
 
 type Database struct {
 	history, cache, lease *sql.DB
-	readItems             *sql.DB
-	readMu                sync.Mutex
 	leaseConn             *sql.Conn
 	writeMu               sync.Mutex
 	readonly              bool
@@ -147,7 +145,7 @@ func openDatabase(path string, readonly, create bool) (result *Database, err err
 			return nil, err
 		}
 		if !readonly {
-			_, err = d.cache.Exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS cache_entries(namespace TEXT NOT NULL,key TEXT NOT NULL,created_at INTEGER NOT NULL,expires_at INTEGER,value_json TEXT NOT NULL,PRIMARY KEY(namespace,key));CREATE INDEX IF NOT EXISTS cache_expiration ON cache_entries(expires_at)")
+			_, err = d.cache.Exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS cache_entries(namespace TEXT NOT NULL,key TEXT NOT NULL,created_at INTEGER NOT NULL,expires_at INTEGER,value_json TEXT NOT NULL,PRIMARY KEY(namespace,key));CREATE INDEX IF NOT EXISTS cache_expiration ON cache_entries(expires_at); CREATE TABLE IF NOT EXISTS read_items(feed_id TEXT NOT NULL,item_id TEXT NOT NULL,read_at INTEGER NOT NULL,PRIMARY KEY(feed_id,item_id))")
 			if err != nil {
 				return nil, err
 			}
@@ -156,11 +154,6 @@ func openDatabase(path string, readonly, create bool) (result *Database, err err
 	return d, nil
 }
 func (d *Database) Close() error {
-	d.readMu.Lock()
-	if d.readItems != nil {
-		d.readItems.Close()
-	}
-	d.readMu.Unlock()
 	if d.history != nil {
 		d.history.Close()
 	}

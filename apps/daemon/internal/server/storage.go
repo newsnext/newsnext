@@ -24,23 +24,10 @@ type persistedConfig struct {
 	Web      webConfig        `json:"web"`
 	Browser  browserSelection `json:"browser"`
 }
-type persistedWorkspace struct {
-	Version  int             `json:"version"`
-	Revision uint64          `json:"revision"`
-	Data     ApplicationData `json:"data"`
-}
-type stateTransaction struct {
-	Version int `json:"version"`
-	workspaceFile
-}
 
 func (s workspaceFile) configFile() persistedConfig {
 	return persistedConfig{Version: storageVersion, Revision: s.Revision, Settings: s.Settings, Web: s.Web, Browser: s.Browser}
 }
-func (s workspaceFile) workspaceRecord() persistedWorkspace {
-	return persistedWorkspace{Version: storageVersion, Revision: s.Revision, Data: s.Data}
-}
-
 func readStrict(path string, value any) error {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -60,48 +47,29 @@ func decodeStrict(b []byte, value any) error {
 	}
 	return nil
 }
-func (w *Workspace) configPath() string { return filepath.Join(filepath.Dir(w.path), "config.json") }
-func (w *Workspace) journalPath() string {
-	return filepath.Join(filepath.Dir(w.path), "data", ".state-transaction.json")
-}
+func (w *Workspace) configPath() string { return filepath.Join(w.root, "config.json") }
 
-// New state needs a journaled commit; pending means an existing committed
-// journal still needs checkpointing.
+// Only the current layout is supported. Missing one half of existing state
+// must never silently initialize a replacement Workspace.
 func (w *Workspace) load() (created bool, err error) {
-	var journal stateTransaction
-	if err := readStrict(w.journalPath(), &journal); err == nil {
-		if journal.Version != storageVersion {
-			return false, fail("WORKSPACE_INVALID_DATA", "Unsupported state transaction version")
-		}
-		w.state = journal.workspaceFile
-		w.pending = true
-		return false, nil
+	if _, err := os.Stat(w.path); err == nil {
+		return false, w.loadStorage()
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return false, err
 	}
-	var config persistedConfig
-	var data persistedWorkspace
-	configErr := readStrict(w.configPath(), &config)
-	dataErr := readStrict(w.path, &data)
-	if errors.Is(configErr, os.ErrNotExist) && errors.Is(dataErr, os.ErrNotExist) {
-		w.state = workspaceFile{
-			State:   State{Data: newApplicationData("My Board"), Settings: clone(contracts.Defaults)},
-			Web:     webConfig{Enabled: true, Host: "127.0.0.1"},
-			Browser: browserSelection{Revision: id()},
+	for _, path := range []string{w.configPath(), filepath.Join(w.root, "workspace.json"), filepath.Join(w.root, "data", ".state-transaction.json")} {
+		if _, err := os.Stat(path); err == nil {
+			return false, fail("WORKSPACE_INVALID_DATA", "Missing Workspace database or unsupported storage layout")
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return false, err
 		}
-		return true, nil
 	}
-	if configErr != nil {
-		return false, configErr
+	w.state = workspaceFile{
+		State:   State{Data: newApplicationData("My Board"), Settings: clone(contracts.Defaults)},
+		Web:     webConfig{Enabled: true, Host: "127.0.0.1"},
+		Browser: browserSelection{Revision: id()},
 	}
-	if dataErr != nil {
-		return false, dataErr
-	}
-	if data.Version != storageVersion || config.Version != storageVersion {
-		return false, fail("WORKSPACE_INVALID_DATA", "Unsupported storage version")
-	}
-	w.state = workspaceFile{State: State{Revision: max(data.Revision, config.Revision), Data: data.Data, Settings: config.Settings}, Web: config.Web, Browser: config.Browser}
-	return false, nil
+	return true, nil
 }
 
 func validateWebConfig(config webConfig) error {
@@ -111,13 +79,13 @@ func validateWebConfig(config webConfig) error {
 	return nil
 }
 
-// The synced journal is the commit point. A failed checkpoint is retried before
-// accepting another mutation; readers can always recover the committed snapshot.
+// SQLite commits the application records and pending configuration together.
+// A failed JSON checkpoint is recovered before accepting another mutation.
 func (w *Workspace) persistPair(next workspaceFile) error {
 	if err := w.flushPending(); err != nil {
 		return err
 	}
-	if err := writePrivate(w.journalPath(), stateTransaction{Version: storageVersion, workspaceFile: next}); err != nil {
+	if err := w.persistData(w.state.Data, next, true); err != nil {
 		return err
 	}
 	w.pending = true
@@ -131,13 +99,10 @@ func (w *Workspace) flushPending() error {
 	return nil
 }
 func (w *Workspace) checkpoint(state workspaceFile) error {
-	if err := writePrivate(w.path, state.workspaceRecord()); err != nil {
-		return err
-	}
 	if err := writePrivate(w.configPath(), state.configFile()); err != nil {
 		return err
 	}
-	if err := os.Remove(w.journalPath()); err != nil {
+	if _, err := w.db.Exec("UPDATE workspace_metadata SET pending_config=NULL WHERE id=1"); err != nil {
 		return err
 	}
 	w.pending = false

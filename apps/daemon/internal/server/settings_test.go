@@ -7,7 +7,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -19,7 +18,7 @@ func TestIncompleteAppearanceSettingsAreRejectedWithoutChangingData(t *testing.T
 	for _, key := range []string{"appIconColor", "layoutDensity"} {
 		t.Run(key, func(t *testing.T) {
 			s := transferServer(t)
-			root := filepath.Dir(s.workspace.path)
+			root := s.workspace.root
 			state := clone(s.workspace.state)
 			delete(object(state.Settings["appearance"]), key)
 			if err := writePrivate(s.workspace.configPath(), state.configFile()); err != nil {
@@ -57,10 +56,11 @@ func TestSharedAppIconPersistsAndRejectsInvalidChanges(t *testing.T) {
 	if event.Name != "settings.changed" || !ok || text(object(published.Settings["appearance"])["appIconColor"]) != "purple" {
 		t.Fatal("shared state did not publish the App icon change")
 	}
-	reopened, err := openWorkspace(filepath.Dir(s.workspace.path), false, nil)
+	reopened, err := openWorkspace(s.workspace.root, false, nil)
 	if err != nil || !reflect.DeepEqual(reopened.Read(), s.workspace.Read()) {
 		t.Fatal("shared App icon did not survive reopening", err)
 	}
+	defer reopened.Close()
 	before := s.workspace.Read()
 	disk, _ := os.ReadFile(s.workspace.path)
 	for _, color := range []any{nil, "invalid", "../../icon", "#ad46ff", 3, Object{}} {
@@ -142,10 +142,11 @@ func TestLayoutDensitySettings(t *testing.T) {
 		if _, err := s.patchSettings(Object{"appearance": Object{"layoutDensity": density}}); err != nil {
 			t.Fatal(err)
 		}
-		reopened, err := openWorkspace(filepath.Dir(s.workspace.path), false, nil)
+		reopened, err := openWorkspace(s.workspace.root, false, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
+		t.Cleanup(func() { reopened.Close() })
 		if got := object(reopened.Read().Settings["appearance"])["layoutDensity"]; got != density {
 			t.Fatalf("layout density did not survive reopening: %v", got)
 		}

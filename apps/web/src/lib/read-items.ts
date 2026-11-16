@@ -1,13 +1,26 @@
+import type { RPCInput } from "@newsnext/internal-contracts/rpc"
 import { LRUCache } from "@newsnext/shared/memory-cache"
 
+export type ItemReadIdentity = RPCInput<"app.markItemRead">
+export type ReadItemsBatch = RPCInput<"app.readItems">
+
+export function itemReadIdentity(feedId: string | undefined, item: { id?: string, url: string }): ItemReadIdentity | undefined {
+  const itemId = item.id || item.url
+  return feedId && itemId ? { feedId, itemId } : undefined
+}
+
+const identityKey = (identity: ItemReadIdentity) => JSON.stringify([identity.feedId, identity.itemId])
+
 interface ReadItemsTransport {
-  read: (urls: string[], signal: AbortSignal) => Promise<string[]>
-  mark: (url: string) => Promise<void>
+  read: (feedId: string, itemIds: string[], signal: AbortSignal) => Promise<string[]>
+  mark: (identity: ItemReadIdentity) => Promise<void>
   reportError: (error: unknown) => void
 }
 
 interface Entry {
+  identity: ItemReadIdentity
   read: boolean
+  revision: number
   listeners: Set<(read: boolean) => void>
 }
 
@@ -25,13 +38,14 @@ export class ItemReadState {
     this.transport = transport
   }
 
-  observe(url: string, listener: (read: boolean) => void): () => void {
-    let entry = this.entries.get(url)
+  observe(identity: ItemReadIdentity, listener: (read: boolean) => void): () => void {
+    const key = identityKey(identity)
+    let entry = this.entries.get(key)
     if (!entry) {
-      entry = { read: this.knownRead.get(url) ?? false, listeners: new Set() }
-      this.entries.set(url, entry)
+      entry = { identity, revision: 0, read: this.knownRead.get(key) ?? false, listeners: new Set() }
+      this.entries.set(key, entry)
       if (!entry.read) {
-        this.queued.add(url)
+        this.queued.add(key)
         this.schedule()
       }
     }
@@ -40,20 +54,22 @@ export class ItemReadState {
     return () => {
       entry.listeners.delete(listener)
       if (!entry.listeners.size) {
-        this.entries.delete(url)
-        this.queued.delete(url)
+        this.entries.delete(key)
+        this.queued.delete(key)
         if (!this.entries.size)
           this.controller?.abort()
       }
     }
   }
 
-  receive(urls: string[]): void {
-    // Read status is monotonic; a late unread query cannot overwrite a read event.
-    for (const url of urls) {
-      this.knownRead.set(url, true)
-      this.queued.delete(url)
-      const entry = this.entries.get(url)
+  receive({ feedId, itemIds }: ReadItemsBatch): void {
+    // A committed read event supersedes any lookup already in flight.
+    for (const itemId of itemIds) {
+      const key = identityKey({ feedId, itemId })
+      this.knownRead.set(key, true)
+      this.queued.delete(key)
+      const entry = this.entries.get(key)
+      if (entry) entry.revision++
       if (entry && !entry.read) {
         entry.read = true
         for (const listener of entry.listeners)
@@ -62,22 +78,22 @@ export class ItemReadState {
     }
   }
 
-  mark(url: string): Promise<void> {
-    if (this.entries.get(url)?.read || this.knownRead.get(url))
+  mark(identity: ItemReadIdentity): Promise<void> {
+    const key = identityKey(identity)
+    if (this.entries.get(key)?.read || this.knownRead.get(key))
       return Promise.resolve()
-    const pending = this.marks.get(url)
+    const pending = this.marks.get(key)
     if (pending)
       return pending
-    const request = this.transport.mark(url).then(() => this.receive([url])).finally(() => this.marks.delete(url))
-    this.marks.set(url, request)
+    const request = this.transport.mark(identity).then(() => this.receive({ feedId: identity.feedId, itemIds: [identity.itemId] })).finally(() => this.marks.delete(key))
+    this.marks.set(key, request)
     return request
   }
 
   refresh(): void {
-    for (const [url, entry] of this.entries) {
-      if (!entry.read)
-        this.queued.add(url)
-    }
+    this.controller?.abort()
+    this.knownRead.clear()
+    for (const key of this.entries.keys()) this.queued.add(key)
     this.schedule()
   }
 
@@ -91,18 +107,38 @@ export class ItemReadState {
   private async drain(): Promise<void> {
     try {
       while (this.queued.size) {
-        const urls: string[] = []
-        for (const url of this.queued) {
-          urls.push(url)
-          this.queued.delete(url)
-          if (urls.length === 200)
-            break
+        const firstKey = this.queued.values().next().value!
+        const feedId = this.entries.get(firstKey)!.identity.feedId
+        const itemIds: string[] = []
+        for (const key of this.queued) {
+          const identity = this.entries.get(key)!.identity
+          if (identity.feedId !== feedId) continue
+          itemIds.push(identity.itemId)
+          this.queued.delete(key)
+          if (itemIds.length === 200) break
         }
+        const captured = itemIds.map((itemId) => {
+          const key = identityKey({ feedId, itemId })
+          const entry = this.entries.get(key)!
+          return { key, itemId, entry, revision: entry.revision }
+        })
         const controller = this.controller = new AbortController()
         try {
-          const result = await this.transport.read(urls, AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]))
-          if (!controller.signal.aborted)
-            this.receive(result)
+          const result = await this.transport.read(feedId, itemIds, AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]))
+          if (!controller.signal.aborted) {
+            const read = new Set(result)
+            for (const capturedEntry of captured) {
+              const { key, itemId, entry, revision } = capturedEntry
+              if (this.entries.get(key) !== entry || entry.revision !== revision) continue
+              const next = read.has(itemId)
+              if (next) this.knownRead.set(key, true)
+              else this.knownRead.delete(key)
+              if (entry.read !== next) {
+                entry.read = next
+                for (const listener of entry.listeners) listener(next)
+              }
+            }
+          }
         } catch (error) {
           if (!controller.signal.aborted)
             this.transport.reportError(error)

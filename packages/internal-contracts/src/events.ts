@@ -30,9 +30,9 @@ const liveCardChangedEvent = defineEventContract({
 })
 
 const itemsReadEvent = defineEventContract({
-  description: "Exact item URLs newly marked as read.",
+  description: "Item IDs marked as read within one Feed.",
   name: "itemsRead",
-  payload: Type.Array(Type.String()),
+  payload: Type.Object({ feedId: Type.String({ minLength: 1 }), itemIds: Type.Array(Type.String({ minLength: 1 }), { maxItems: 200 }) }, { additionalProperties: false }),
 })
 
 const collectionChangedEvent = defineEventContract({

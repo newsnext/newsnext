@@ -7,6 +7,7 @@ import { createEffect, createMemo, onSettled, useContext } from "solid-js"
 import { useItemPreview } from "@/components/preview/item-preview-provider"
 import { useI18n } from "@/hooks/use-i18n"
 import { createCardPresentation } from "@/lib/feed/card-presentation"
+import { itemReadIdentity } from "@/lib/read-items"
 import { useItemRead } from "@/store/read-items"
 import { shortcutSettings as storeShortcutSettings } from "@/store/settings"
 import { useLiveCardIdentity } from "./live-card-identity-context"
@@ -25,10 +26,11 @@ interface NewsItemLinkProps {
 }
 export function NewsItemLink(props: NewsItemLinkProps): JSX.Element {
   const i18n = useI18n()
-  const itemRead = useItemRead(() => props.item.url)
   const preview = useItemPreview()
   const identity = useLiveCardIdentity()
   const images = useContext(ImageRequestContext)
+  const readIdentity = createMemo(() => itemReadIdentity(images.feedId, props.item))
+  const itemRead = useItemRead(readIdentity)
   const owner = {}
   const spacePreviewAvailable = createMemo(() => storeShortcutSettings().toggleNextLayer !== "Space")
   const entry = createMemo(() => ({ value: props.item, feedId: images.feedId }))
@@ -81,10 +83,10 @@ export function NewsItemLink(props: NewsItemLinkProps): JSX.Element {
       rel="noreferrer"
       data-read={itemRead.read() ? "true" : undefined}
       onClick={(event) => {
-        if (!event.defaultPrevented && event.button === 0) itemRead.mark(props.item.url)
+        if (!event.defaultPrevented && event.button === 0) itemRead.mark(readIdentity())
       }}
       onAuxClick={(event) => {
-        if (!event.defaultPrevented && event.button === 1) itemRead.mark(props.item.url)
+        if (!event.defaultPrevented && event.button === 1) itemRead.mark(readIdentity())
       }}
       aria-keyshortcuts={spacePreviewAvailable() ? "Space" : undefined}
       title={spacePreviewAvailable() ? `${i18n.t("newsItemPreviewTitle")} (Space)` : undefined}

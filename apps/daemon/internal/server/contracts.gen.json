@@ -13733,11 +13733,17 @@
     "rpc.app.markItemRead": {
       "type": "object",
       "required": [
-        "url"
+        "feedId",
+        "itemId"
       ],
       "properties": {
-        "url": {
-          "type": "string"
+        "feedId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "itemId": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": false
@@ -13745,14 +13751,21 @@
     "rpc.app.readItems": {
       "type": "object",
       "required": [
-        "urls"
+        "feedId",
+        "itemIds"
       ],
       "properties": {
-        "urls": {
+        "feedId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "itemIds": {
           "type": "array",
           "items": {
-            "type": "string"
-          }
+            "type": "string",
+            "minLength": 1
+          },
+          "maxItems": 200
         }
       },
       "additionalProperties": false
@@ -14693,10 +14706,26 @@
       "additionalProperties": false
     },
     "event.itemsRead": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
+      "type": "object",
+      "required": [
+        "feedId",
+        "itemIds"
+      ],
+      "properties": {
+        "feedId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "itemIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "maxItems": 200
+        }
+      },
+      "additionalProperties": false
     },
     "event.collection.changed": {
       "type": "object",

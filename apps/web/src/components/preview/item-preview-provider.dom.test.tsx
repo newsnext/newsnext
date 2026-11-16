@@ -33,8 +33,8 @@ vi.mock("@/components/preview/item-preview", () => ({
     </section>
   ),
 }))
-const first: NewsItem = { url: "https://example.com/one", title: ["First"], content: { text: "LiveCard body" } }
-const second: NewsItem = { url: "https://example.com/two", title: ["Second"], content: { text: "Next item body" } }
+const first: NewsItem = { id: "article-one", url: "https://example.com/one", title: ["First"], content: { text: "LiveCard body" } }
+const second: NewsItem = { id: "article-two", url: "https://example.com/two", title: ["Second"], content: { text: "Next item body" } }
 const widgetItem: NewsItem = { url: "https://example.com/widget", title: ["Widget article"], content: { text: "Widget body" } }
 const target = { type: "newsnext.widget.preview", version: 1, action: "enter", query: "originals", index: 0, revision: 1000, url: widgetItem.url, rect: { x: 5, y: 10, width: 100, height: 20 } }
 const disposers: Array<() => void> = []
@@ -59,10 +59,12 @@ function mount() {
   disposers.push(render(() => (
     <ItemPreviewProvider>
       <input data-draft />
-      <LiveCardIdentityContext value={{ title: ["Feed"], color: "blue" }}>
-        <Show when={showRow()}><NewsItemLink item={rowItem()} previewItems={[rowItem(), second]} previewIndex={0} rankingHistory={{ cardId: "card", feedVersion: 1, params: {} }}>First</NewsItemLink></Show>
-        <NewsItemLink item={second}>Second</NewsItemLink>
-      </LiveCardIdentityContext>
+      <ImageRequestContext value={{ feedId: "test:feed" }}>
+        <LiveCardIdentityContext value={{ title: ["Feed"], color: "blue" }}>
+          <Show when={showRow()}><NewsItemLink item={rowItem()} previewItems={[rowItem(), second]} previewIndex={0} rankingHistory={{ cardId: "card", feedVersion: 1, params: {} }}>First</NewsItemLink></Show>
+          <NewsItemLink item={second}>Second</NewsItemLink>
+        </LiveCardIdentityContext>
+      </ImageRequestContext>
       <WidgetPreviewBridge iframe={iframe} active={widgetActive()} revision={1000} queries={{ originals: { items: [{ value: widgetItem, feedId: "widget:feed", metadata: { title: ["Original feed"] } }] } }} title="Widget" color="purple" />
       <WidgetPreviewBridge iframe={otherFrame} active revision={2000} queries={{}} title="Other Widget" color="green" />
     </ItemPreviewProvider>
@@ -241,12 +243,12 @@ it("opens directly with Space, navigates and resets the picture for each destina
   link.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true }))
   flush()
   expect(visibleModal()?.dataset.url).toBe(first.url)
-  expect(mocks.mark).toHaveBeenLastCalledWith(first.url)
+  expect(mocks.mark).toHaveBeenLastCalledWith({ feedId: "test:feed", itemId: first.id || first.url })
   document.querySelector<HTMLButtonElement>("[data-next]")!.click()
   flush()
   expect(visibleModal()?.dataset.url).toBe(second.url)
   expect(visibleModal()?.dataset.picture).toBe("0")
-  expect(mocks.mark).toHaveBeenLastCalledWith(second.url)
+  expect(mocks.mark).toHaveBeenLastCalledWith({ feedId: "test:feed", itemId: second.id || second.url })
 })
 
 it("reuses the modal across sources and ignores iframe dismissal after expansion", async () => {
@@ -271,7 +273,7 @@ it("reuses the modal across sources and ignores iframe dismissal after expansion
   expect(visibleModal()?.dataset.url).toBe(widgetItem.url)
   send(iframe, { type: target.type, version: 1, action: "dismiss" })
   expect(visibleModal()?.dataset.url).toBe(widgetItem.url)
-  expect(mocks.mark).toHaveBeenLastCalledWith(widgetItem.url)
+  expect(mocks.mark).toHaveBeenLastCalledWith({ feedId: "widget:feed", itemId: widgetItem.url })
   setWidgetActive(false)
   flush()
   expect(visibleModal()).toBeNull()
