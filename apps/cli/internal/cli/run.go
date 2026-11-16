@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	daemonruntime "newsnext/server/runtime"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -17,6 +16,9 @@ import (
 	"time"
 
 	"newsnext/cli/internal/contracts"
+	"newsnext/cli/internal/ipc"
+	"newsnext/cli/internal/nativehost"
+	daemonruntime "newsnext/server/runtime"
 )
 
 func Run() {
@@ -32,12 +34,12 @@ func Run() {
 	if filepath.Base(os.Args[0]) == nativeHostExecutable() {
 		config, err := nativeApplication("")
 		if err != nil {
-			_ = nativeWrite(os.Stdout, map[string]any{"type": "error", "code": "SDK_REQUEST_FAILED", "message": err.Error()})
+			_ = nativehost.Write(os.Stdout, map[string]any{"type": "error", "code": "SDK_REQUEST_FAILED", "message": err.Error()})
 			return
 		}
 		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer cancel()
-		_ = nativeHost(ctx, config, os.Stdin, os.Stdout)
+		_ = nativehost.Run(ctx, config.Endpoint, os.Stdin, os.Stdout)
 		return
 	}
 	args, err := parseArguments(os.Args[1:])
@@ -88,7 +90,7 @@ func limitedInput(input io.Reader, limit int) ([]byte, error) {
 	return data, err
 }
 func printJSON(output io.Writer, value any, pretty bool) error {
-	data, err := encode(value)
+	data, err := ipc.Encode(value)
 	if err != nil {
 		return err
 	}
@@ -99,11 +101,11 @@ func printJSON(output io.Writer, value any, pretty bool) error {
 		}
 		data = formatted.Bytes()
 	}
-	return writeAll(output, append(data, '\n'))
+	return ipc.WriteAll(output, append(data, '\n'))
 }
 func run(parent context.Context, a arguments, c configuration, input io.Reader, output, diagnostics io.Writer) (int, error) {
 	if a.Command == "native-host" {
-		return 0, nativeHost(parent, c, input, output)
+		return 0, nativehost.Run(parent, c.Endpoint, input, output)
 	}
 	if a.Command == "log" {
 		return 0, runLogs(parent, a, c, output)
@@ -125,7 +127,7 @@ func run(parent context.Context, a arguments, c configuration, input io.Reader, 
 		if err := ensureDesktop(startup, c); err != nil {
 			return 0, err
 		}
-		value, err := waitDaemon(startup, c)
+		value, err := ipc.Wait(startup, c.Endpoint)
 		if err != nil {
 			return 0, err
 		}
@@ -136,7 +138,7 @@ func run(parent context.Context, a arguments, c configuration, input io.Reader, 
 			return 0, err
 		}
 		client.Close()
-		value, err := rpc(ctx, c.Endpoint, "status", map[string]any{}, nil)
+		value, err := ipc.Call(ctx, c.Endpoint, "status", map[string]any{})
 		if err != nil {
 			return 0, err
 		}
@@ -145,12 +147,12 @@ func run(parent context.Context, a arguments, c configuration, input io.Reader, 
 		if err := daemonruntime.Pause(c.Root); err != nil {
 			return 0, err
 		}
-		_, err := rpc(ctx, c.Endpoint, "stop", map[string]any{}, nil)
-		if err != nil && !unavailable(err) {
+		_, err := ipc.Call(ctx, c.Endpoint, "stop", map[string]any{})
+		if err != nil && !ipc.Unavailable(err) {
 			return 0, err
 		}
 		for {
-			connection, err := dial(ctx, c.Endpoint)
+			connection, err := ipc.Dial(ctx, c.Endpoint)
 			if err != nil {
 				break
 			}
@@ -163,7 +165,7 @@ func run(parent context.Context, a arguments, c configuration, input io.Reader, 
 		}
 		return 0, print(nil)
 	case "status":
-		value, err := rpc(ctx, c.Endpoint, "status", map[string]any{}, nil)
+		value, err := ipc.Call(ctx, c.Endpoint, "status", map[string]any{})
 		if err != nil {
 			return 0, err
 		}
@@ -195,10 +197,10 @@ func run(parent context.Context, a arguments, c configuration, input io.Reader, 
 		if err := json.Unmarshal(value, &result); err != nil {
 			return 0, err
 		}
-		if err := writeAll(output, []byte(result.Stdout)); err != nil {
+		if err := ipc.WriteAll(output, []byte(result.Stdout)); err != nil {
 			return 0, err
 		}
-		return 0, writeAll(diagnostics, []byte(result.Stderr))
+		return 0, ipc.WriteAll(diagnostics, []byte(result.Stderr))
 	case "widget.list", "widget.create", "widget.validate":
 		method := strings.Replace(a.Command, "widget.", "widgets.", 1)
 		params := map[string]any{}
@@ -241,7 +243,7 @@ func run(parent context.Context, a arguments, c configuration, input io.Reader, 
 		}
 		return 0, print(value)
 	case "doctor":
-		status, err := rpc(ctx, c.Endpoint, "status", map[string]any{}, nil)
+		status, err := ipc.Call(ctx, c.Endpoint, "status", map[string]any{})
 		var daemon any = status
 		if err != nil {
 			daemon = map[string]any{"connected": false, "error": err.Error()}

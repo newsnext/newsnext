@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/gofrs/flock"
+
+	"newsnext/cli/internal/ipc"
 )
 
 // The fake App is a separate process speaking the real framing protocol; no GUI runs.
@@ -58,16 +60,16 @@ func TestMain(m *testing.M) {
 				}
 				go func() {
 					defer connection.Close()
-					data, err := readFrame(connection, maxFrame)
+					data, err := ipc.ReadFrame(connection, ipc.MaxFrame)
 					if err != nil {
 						return
 					}
-					var request envelope
+					var request ipc.Envelope
 					if json.Unmarshal(data, &request) != nil {
 						return
 					}
-					result, _ := encode(map[string]any{"pid": os.Getpid(), "backend": "http://127.0.0.1:1", "trayVisible": true, "resources": os.Getenv("NEWSNEXT_TEST_RESOURCES")})
-					_ = writeFrame(connection, envelope{Type: "rpc", Message: rpcMessage{JSONRPC: "2.0", ID: request.Message.ID, Result: result}}, maxFrame)
+					result, _ := ipc.Encode(map[string]any{"pid": os.Getpid(), "backend": "http://127.0.0.1:1", "trayVisible": true, "resources": os.Getenv("NEWSNEXT_TEST_RESOURCES")})
+					_ = ipc.WriteFrame(connection, ipc.Envelope{Type: "rpc", Message: ipc.Message{JSONRPC: "2.0", ID: request.Message.ID, Result: result}}, ipc.MaxFrame)
 					if request.Message.Method == "stop" {
 						daemon.Close()
 						desktop.Close()
@@ -113,14 +115,14 @@ func TestConcurrentDesktopLaunch(t *testing.T) {
 	if err := os.WriteFile(native, []byte("native App client"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	ipcName := "newsnext-go-launch-" + newID()
+	ipcName := "newsnext-go-launch-" + ipc.NewID()
 	c := configuration{Root: root, Database: filepath.Join(root, "db"), IPCName: ipcName, Endpoint: "/tmp/" + ipcName, Resources: resources, Logs: filepath.Join(root, "logs"), Build: buildManifest{Framework: "mygo", Launcher: "fake-app"}}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	defer func() {
 		stop, done := context.WithTimeout(context.Background(), time.Second)
 		defer done()
-		_, _ = rpc(stop, c.Endpoint, "stop", map[string]any{}, nil)
+		_, _ = ipc.Call(stop, c.Endpoint, "stop", map[string]any{})
 	}()
 	var group sync.WaitGroup
 	failures := make(chan error, 8)
@@ -134,7 +136,7 @@ func TestConcurrentDesktopLaunch(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	result, err := waitDaemon(ctx, c)
+	result, err := ipc.Wait(ctx, c.Endpoint)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +197,7 @@ func TestConcurrentDesktopLaunch(t *testing.T) {
 }
 func TestAppIdentityCannotChangeAtLaunch(t *testing.T) {
 	root := t.TempDir()
-	c := configuration{Root: root, Endpoint: "/tmp/newsnext-go-identity-" + newID(), Resources: root, Build: buildManifest{Framework: "mygo", Production: true, Launcher: "missing"}}
+	c := configuration{Root: root, Endpoint: "/tmp/newsnext-go-identity-" + ipc.NewID(), Resources: root, Build: buildManifest{Framework: "mygo", Production: true, Launcher: "missing"}}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	if err := ensureDesktop(ctx, c); err == nil || !strings.Contains(err.Error(), "matching the requested") {

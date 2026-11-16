@@ -18,10 +18,11 @@ import (
 	"time"
 
 	"newsnext/cli/internal/contracts"
+	"newsnext/cli/internal/ipc"
 )
 
 func TestStrictArguments(t *testing.T) {
-	for _, argv := range [][]string{{"widget.create", "demo"}, {"--preset", "custom", "widget", "create", "demo"}, {"widget", "--preset", "custom", "create", "demo"}, {"log", "--pretty", "--follow"}, {"log", "--limit", "-1"}, {"log", "--limit", "501"}, {"status", "--input", "{}"}, {"widget", "validate", "--run"}, {"widget", "validate", "--param", "a=1"}, {"--typo", "status"}, {"widget", "--typo", "list"}, {"eval", "return 1", "ignored"}, {"widget", "create"}, {"widget", "create", "demo", "--preset", "invalid"}, {"native-host", "--create"}, {"native-host", "--readonly"}, {"unknown"}, {"status", "--timeout", "NaN"}, {"install-native-host", "chrome", "--config-dir", "/custom"}, {"install-native-host", "chrome", "--db", "/custom/db"}, {"install-native-host", "chrome", "--ipc-name", "custom"}, {"install-native-host", "chrome", "--host-name", "app.newsnext.host.custom"}, {"doctor", "--host-name", "app.newsnext.host.custom"}} {
+	for _, argv := range [][]string{{"widget.create", "demo"}, {"--preset", "custom", "widget", "create", "demo"}, {"widget", "--preset", "custom", "create", "demo"}, {"log", "--pretty", "--follow"}, {"log", "--limit", "-1"}, {"log", "--limit", "501"}, {"status", "--input", "{}"}, {"widget", "validate", "--run"}, {"widget", "validate", "--param", "a=1"}, {"--typo", "status"}, {"widget", "--typo", "list"}, {"eval", "return 1", "ignored"}, {"widget", "create"}, {"widget", "create", "demo", "--preset", "invalid"}, {"native-host", "unused-origin"}, {"native-host", "--create"}, {"native-host", "--readonly"}, {"unknown"}, {"status", "--timeout", "NaN"}, {"install-native-host", "chrome", "--config-dir", "/custom"}, {"install-native-host", "chrome", "--db", "/custom/db"}, {"install-native-host", "chrome", "--ipc-name", "custom"}, {"install-native-host", "chrome", "--host-name", "app.newsnext.host.custom"}, {"doctor", "--host-name", "app.newsnext.host.custom"}} {
 		if _, err := parseArguments(argv); err == nil {
 			t.Errorf("accepted invalid command: %v", argv)
 		}
@@ -118,50 +119,6 @@ func TestBundledNativeDefaults(t *testing.T) {
 	}
 }
 
-func TestNativeHelloValidation(t *testing.T) {
-	for _, input := range []string{`{}`, fmt.Sprintf(`{"type":"hello","protocolVersion":%d,"browser":{"id":"","browser":"Test","extensionVersion":"1"}}`, contracts.Data.ProtocolVersion), fmt.Sprintf(`{"type":"hello","protocolVersion":%d,"browser":{"id":"one","browser":"Test","extensionVersion":"1","extra":1}}`, contracts.Data.ProtocolVersion), fmt.Sprintf(`{"type":"hello","protocolVersion":%d.5,"browser":{"id":"one","browser":"Test","extensionVersion":"1"}}`, contracts.Data.ProtocolVersion)} {
-		if _, err := parseHello([]byte(input)); err == nil {
-			t.Errorf("accepted invalid hello: %s", input)
-		}
-	}
-	value, err := parseHello([]byte(fmt.Sprintf(`{"type":"hello","protocolVersion":%d,"browser":{"id":"one","browser":"Test","extensionVersion":"1"}}`, contracts.Data.ProtocolVersion)))
-	if err != nil || *value.ProtocolVersion != contracts.Data.ProtocolVersion {
-		t.Fatal(value, err)
-	}
-}
-func TestNativeHandshakeFrameBounds(t *testing.T) {
-	var output bytes.Buffer
-	message := map[string]any{"type": "error", "message": "新闻🌍"}
-	if err := nativeWrite(&output, message); err != nil {
-		t.Fatal(err)
-	}
-	data, err := readFrame(&output, 1024*1024)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var decoded map[string]any
-	if json.Unmarshal(data, &decoded) != nil || decoded["message"] != "新闻🌍" {
-		t.Fatal("Unicode changed")
-	}
-	if err := nativeWrite(&output, map[string]any{"message": strings.Repeat("x", 1024*1024)}); err == nil {
-		t.Fatal("Large Native frame accepted")
-	}
-}
-func TestFrameBoundsAndTruncation(t *testing.T) {
-	var frame bytes.Buffer
-	if err := writeFrame(&frame, map[string]any{"type": "test"}, maxFrame); err != nil {
-		t.Fatal(err)
-	}
-	data := append([]byte(nil), frame.Bytes()...)
-	for _, cut := range []int{1, 3, len(data) - 1} {
-		if _, err := readFrame(bytes.NewReader(data[:cut]), maxFrame); err == nil || err == io.EOF {
-			t.Errorf("truncation not detected at %d: %v", cut, err)
-		}
-	}
-	if _, err := readFrame(bytes.NewReader([]byte{0xff, 0xff, 0xff, 0x7f}), maxFrame); err == nil {
-		t.Fatal("oversized frame accepted")
-	}
-}
 func TestNativeManifestIdentity(t *testing.T) {
 	dev := nativeManifest("/host", false, false)
 	prod := nativeManifest("/host", true, true)
@@ -180,23 +137,23 @@ func TestNativeHostNeverLaunchesApp(t *testing.T) {
 	for _, production := range []bool{false, true} {
 		t.Run(fmt.Sprintf("production=%t", production), func(t *testing.T) {
 			root := t.TempDir()
-			endpoint := "/tmp/newsnext-native-" + newID()
+			endpoint := "/tmp/newsnext-native-" + ipc.NewID()
 			if runtime.GOOS == "windows" {
-				endpoint = `\\.\pipe\newsnext-native-` + newID()
+				endpoint = `\\.\pipe\newsnext-native-` + ipc.NewID()
 			}
 			c := configuration{Root: root, Endpoint: endpoint, Resources: root, Logs: filepath.Join(root, "logs"), Production: production, Build: buildManifest{Framework: "mygo", Production: production, Launcher: "must-not-launch"}}
 			var input, output bytes.Buffer
-			if err := writeFrame(&input, map[string]any{"type": "hello", "protocolVersion": contracts.Data.ProtocolVersion, "browser": map[string]any{"id": "offline", "browser": "Test", "extensionVersion": "1"}}, maxFrame); err != nil {
+			if err := ipc.WriteFrame(&input, map[string]any{"type": "hello", "protocolVersion": contracts.Data.ProtocolVersion, "browser": map[string]any{"id": "offline", "browser": "Test", "extensionVersion": "1"}}, ipc.MaxFrame); err != nil {
 				t.Fatal(err)
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 80*time.Millisecond)
 			defer cancel()
-			if err := nativeHost(ctx, c, &input, &output); err != nil {
+			if _, err := run(ctx, arguments{Command: "native-host"}, c, &input, &output, io.Discard); err != nil {
 				t.Fatal(err)
 			}
 			var messages []map[string]any
 			for output.Len() > 0 {
-				data, err := readFrame(&output, maxFrame)
+				data, err := ipc.ReadFrame(&output, ipc.MaxFrame)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -220,11 +177,11 @@ func TestNativeHostNeverLaunchesApp(t *testing.T) {
 
 func TestUnavailableConnectionErrors(t *testing.T) {
 	wrapped := &net.OpError{Op: "dial", Net: "unix", Err: &os.SyscallError{Syscall: "connect", Err: syscall.ENOENT}}
-	if !unavailable(wrapped) {
+	if !ipc.Unavailable(wrapped) {
 		t.Fatal("missing IPC endpoint must permit App startup")
 	}
 	for _, err := range []error{io.EOF, context.Canceled, context.DeadlineExceeded, errors.New("request failed")} {
-		if unavailable(err) {
+		if ipc.Unavailable(err) {
 			t.Fatalf("a request with an unknown outcome must not be retried: %v", err)
 		}
 	}

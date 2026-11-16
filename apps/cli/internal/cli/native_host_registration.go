@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"newsnext/cli/internal/contracts"
+	"newsnext/cli/internal/ipc"
 )
 
 var browsers = []string{"chrome", "chromium", "edge", "firefox", "ego-lite", "dia", "arc", "quark"}
@@ -173,7 +174,7 @@ func installNative(c configuration, a arguments) (map[string]any, error) {
 	// A source-checkout client discovers the matching running App without starting it.
 	if c.Resources == "" {
 		probe, cancel := context.WithTimeout(context.Background(), time.Second)
-		data, err := rpc(probe, c.Endpoint+".desktop", "status", map[string]any{}, nil)
+		data, err := ipc.Call(probe, c.Endpoint+".desktop", "status", map[string]any{})
 		cancel()
 		if err == nil {
 			var desktop struct {

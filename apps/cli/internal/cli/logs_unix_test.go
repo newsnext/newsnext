@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"newsnext/cli/internal/ipc"
 )
 
 type cancelingLogWriter struct {
@@ -28,7 +30,7 @@ func (writer *cancelingLogWriter) Write(data []byte) (int, error) {
 }
 
 func TestLogFollowReconnectsWithoutReplayingEntries(t *testing.T) {
-	endpoint := "/tmp/newsnext-log-" + newID()
+	endpoint := "/tmp/newsnext-log-" + ipc.NewID()
 	listener, err := net.Listen("unix", endpoint)
 	if err != nil {
 		t.Fatal(err)
@@ -50,13 +52,13 @@ func TestLogFollowReconnectsWithoutReplayingEntries(t *testing.T) {
 				return
 			}
 			_ = connection.SetDeadline(time.Now().Add(4 * time.Second))
-			data, err := readFrame(connection, maxFrame)
+			data, err := ipc.ReadFrame(connection, ipc.MaxFrame)
 			if err != nil {
 				connection.Close()
 				finished <- err
 				return
 			}
-			var request envelope
+			var request ipc.Envelope
 			if err := json.Unmarshal(data, &request); err != nil {
 				connection.Close()
 				finished <- err
@@ -64,12 +66,12 @@ func TestLogFollowReconnectsWithoutReplayingEntries(t *testing.T) {
 			}
 			if session == 0 {
 				// A notification arriving before the snapshot must be buffered.
-				params, _ := encode(logBatch{Entries: []logEntry{{ID: 3, Message: "three"}}})
-				err = writeFrame(connection, envelope{Type: "rpc", Message: rpcMessage{JSONRPC: "2.0", Method: "logsChanged", Params: params}}, maxFrame)
+				params, _ := ipc.Encode(logBatch{Entries: []logEntry{{ID: 3, Message: "three"}}})
+				err = ipc.WriteFrame(connection, ipc.Envelope{Type: "rpc", Message: ipc.Message{JSONRPC: "2.0", Method: "logsChanged", Params: params}}, ipc.MaxFrame)
 			}
 			if err == nil {
-				result, _ := encode(snapshot)
-				err = writeFrame(connection, envelope{Type: "rpc", Message: rpcMessage{JSONRPC: "2.0", ID: request.Message.ID, Result: result}}, maxFrame)
+				result, _ := ipc.Encode(snapshot)
+				err = ipc.WriteFrame(connection, ipc.Envelope{Type: "rpc", Message: ipc.Message{JSONRPC: "2.0", ID: request.Message.ID, Result: result}}, ipc.MaxFrame)
 			}
 			if session == 2 && err == nil {
 				_, _ = io.Copy(io.Discard, connection)
@@ -106,14 +108,14 @@ func TestLogFollowReconnectsWithoutReplayingEntries(t *testing.T) {
 }
 
 func TestLogFollowReturnsOutputAndInitialConnectionFailures(t *testing.T) {
-	endpoint := "/tmp/newsnext-log-" + newID()
+	endpoint := "/tmp/newsnext-log-" + ipc.NewID()
 	args, err := parseArguments([]string{"log", "--follow", "--json"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	if err := runLogs(ctx, args, configuration{Endpoint: endpoint}, io.Discard); !unavailable(err) {
+	if err := runLogs(ctx, args, configuration{Endpoint: endpoint}, io.Discard); !ipc.Unavailable(err) {
 		t.Fatalf("initial connection failure was hidden: %v", err)
 	}
 	listener, err := net.Listen("unix", endpoint)
@@ -129,18 +131,18 @@ func TestLogFollowReturnsOutputAndInitialConnectionFailures(t *testing.T) {
 			return
 		}
 		defer connection.Close()
-		data, err := readFrame(connection, maxFrame)
+		data, err := ipc.ReadFrame(connection, ipc.MaxFrame)
 		if err != nil {
 			finished <- err
 			return
 		}
-		var request envelope
+		var request ipc.Envelope
 		if err := json.Unmarshal(data, &request); err != nil {
 			finished <- err
 			return
 		}
-		result, _ := encode(logBatch{PID: 10, Entries: []logEntry{{ID: 1, Message: "one"}}})
-		finished <- writeFrame(connection, envelope{Type: "rpc", Message: rpcMessage{JSONRPC: "2.0", ID: request.Message.ID, Result: result}}, maxFrame)
+		result, _ := ipc.Encode(logBatch{PID: 10, Entries: []logEntry{{ID: 1, Message: "one"}}})
+		finished <- ipc.WriteFrame(connection, ipc.Envelope{Type: "rpc", Message: ipc.Message{JSONRPC: "2.0", ID: request.Message.ID, Result: result}}, ipc.MaxFrame)
 	}()
 	if err := runLogs(ctx, args, configuration{Endpoint: endpoint}, failedOutput{}); !errors.Is(err, io.ErrClosedPipe) {
 		t.Fatalf("output failure was retried: %v", err)

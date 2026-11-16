@@ -10,17 +10,19 @@ import (
 	"os/exec"
 	"path/filepath"
 	"time"
+
+	"newsnext/cli/internal/ipc"
 )
 
 func openDesktop(ctx context.Context, c configuration) (bool, error) {
-	_, err := rpc(ctx, c.Endpoint+".desktop", "open", map[string]any{}, nil)
+	_, err := ipc.Call(ctx, c.Endpoint+".desktop", "open", map[string]any{})
 	if err == nil {
 		return true, nil
 	}
-	if unavailable(err) || errors.Is(err, io.EOF) || errors.Is(err, net.ErrClosed) {
+	if ipc.Unavailable(err) || errors.Is(err, io.EOF) || errors.Is(err, net.ErrClosed) {
 		return false, nil
 	}
-	var remote *rpcError
+	var remote *ipc.RemoteError
 	if errors.As(err, &remote) && remote.Data["code"] == "RPC_DISCONNECTED" {
 		return false, nil
 	}

@@ -7,6 +7,8 @@ import (
 	"os"
 	"strings"
 	"text/tabwriter"
+
+	"newsnext/cli/internal/ipc"
 )
 
 func terminalOutput(output io.Writer) bool {
@@ -107,7 +109,7 @@ func statusSummary(output io.Writer, status statusReport, config configuration) 
 }
 
 func printSummary(output io.Writer, command string, value any, config configuration) error {
-	data, err := encode(value)
+	data, err := ipc.Encode(value)
 	if err != nil {
 		return err
 	}
@@ -251,7 +253,7 @@ func printSummary(output io.Writer, command string, value any, config configurat
 	if err := rows.Flush(); err != nil {
 		return err
 	}
-	return writeAll(output, []byte(result.String()))
+	return ipc.WriteAll(output, []byte(result.String()))
 }
 
 func commandError(err error, args arguments, config configuration) error {
@@ -259,10 +261,10 @@ func commandError(err error, args arguments, config configuration) error {
 	if config.Production && !config.Build.Production {
 		command += " --production"
 	}
-	if unavailable(err) {
+	if ipc.Unavailable(err) {
 		return fmt.Errorf("Cannot connect to the NewsNext Server.\nConfig: %s\nOpen the matching App or run '%s start'.\nRun '%s doctor' with the same connection options for details.\n\n%w", config.Root, command, command, err)
 	}
-	if errorInfo(err)["code"] == "TIMEOUT" {
+	if ipc.ErrorInfo(err)["code"] == "TIMEOUT" {
 		if args.Command == "start" {
 			return fmt.Errorf("The App did not respond within the startup deadline.\nRun '%s doctor' with the same connection options for details.\n\n%w", command, err)
 		}

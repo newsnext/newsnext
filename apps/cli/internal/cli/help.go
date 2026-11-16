@@ -59,7 +59,7 @@ func commandTree(development bool) *cobra.Command {
 	install := add(root, "install-native-host [browser ...]", "Set up browser connections", "Open NewsNext first. Choose browsers or use --current-dir.\nBrowsers: "+strings.Join(browsers, ", ")+".", "newsnext install-native-host chrome firefox\nnewsnext install-native-host ego-lite", cobra.ArbitraryArgs)
 	install.Flags().String("current-dir", "", "Write a host manifest here for `family`: chromium-based or firefox-based")
 	install.Flags().Bool("registered", false, "Refresh existing NewsNext browser registrations")
-	native := add(root, "native-host [origin ...]", "", "", "", cobra.ArbitraryArgs)
+	native := add(root, "native-host", "", "", "", cobra.NoArgs)
 	native.Hidden = true
 	for _, command := range []*cobra.Command{status, doctor, widget, list, validate} {
 		resultFlags(command, true, true, true)

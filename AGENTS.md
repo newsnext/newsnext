@@ -190,7 +190,7 @@ Read the relevant guide before changing its area:
 | --- | --- |
 | `apps/daemon` | Authoritative state, SQLite, collection, Sources, IPC and HTTP/SSE. Go entries in `cmd`, service/SQL/contracts/fixtures in `internal/server`, moejs in `internal/script`, wire contracts in `protocol`, IPC client in `client`, discovery/resource snapshots/detached launcher in `runtime`. JS bridges in `src/runtime`, development clients in `dev`, build/generators in `scripts`. |
 | `apps/desktop` | mygo client, windows, menus and tray. Entry in `cmd/newsnext-desktop`; native App, platform helpers, locales and embedded assets in `internal/app`; tooling control DTOs in `internal/control`. Reader injection in `reader`, native interop in `native`, generators in `tools`, orchestration in `scripts`; mygo `main` is `./cmd/newsnext-desktop`. |
-| `apps/cli` | Go CLI and Native Messaging host. Entry in `cmd/newsnext`; handlers/unit tests in `internal/cli`, generated contracts in `internal/contracts`, command scripts in `scripts`, integration tests in `test`. No daemon business logic or runtime assembly. |
+| `apps/cli` | Go CLI and Native Messaging host. Entry in `cmd/newsnext`; command handlers/unit tests in `internal/cli`, browser authentication in `internal/nativehost`, shared IPC transport/client in `internal/ipc`, generated contracts in `internal/contracts`, command scripts in `scripts`, integration tests in `test`. No daemon business logic or runtime assembly. |
 | `apps/web` | Solid UI. Desktop integration in `src/lib/desktop`, Feed helpers in `src/lib/feed`, appearance in `src/lib/appearance`, internal types in `src/types`. Layer directories use `now-layer` and `next-layer`. |
 | `apps/extension` | Browser transport/session capabilities in `src/browser`, Radar inspection in `src/radar`, Native authentication and WXT entries in `src/entrypoints`. |
 | `apps/landing` | Independent marketing/privacy/support website with framework-owned routes/components. |
@@ -415,8 +415,9 @@ Read the relevant guide before changing its area:
 
 - The desktop and Go server have independent lifetimes. Closing or updating the
   desktop disconnects its session and leaves collection, IPC and LAN Web running.
-  Desktop, CLI and Native Messaging use the same `runtime.Ensure` launcher;
-  browser/SDK requests start only the background server, without opening the App.
+  Desktop and CLI use the same `runtime.Ensure` launcher;
+  SDK requests start only the background server, without opening the App.
+  Native Messaging waits for an existing server and never launches services.
   `newsnext stop` stops the server and suppresses background restart;
   `newsnext start`, `restart`, intentional App launch or OS login resumes it.
   Server Stop/crash retains the desktop and tray. The desktop waits for the

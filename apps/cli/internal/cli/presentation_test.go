@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+
+	"newsnext/cli/internal/ipc"
 )
 
 func TestHelpRouting(t *testing.T) {
@@ -164,7 +166,7 @@ func TestArgumentErrorHasRelevantHelpAndSuggestion(t *testing.T) {
 	if message := commandError(context.DeadlineExceeded, arguments{Command: "start"}, configuration{Production: true}).Error(); !strings.Contains(message, "startup deadline") || !strings.Contains(message, "--production doctor") {
 		t.Fatalf("startup timeout gave the wrong recovery: %s", message)
 	}
-	remote := &rpcError{Message: "JavaScript execution timed out", Data: map[string]any{"code": "TIMEOUT"}}
+	remote := &ipc.RemoteError{Message: "JavaScript execution timed out", Data: map[string]any{"code": "TIMEOUT"}}
 	if err := commandError(remote, arguments{Command: "eval"}, configuration{}); !errors.Is(err, remote) || !strings.Contains(err.Error(), "--timeout") {
 		t.Fatalf("remote timeout lost its cause or recovery: %v", err)
 	}

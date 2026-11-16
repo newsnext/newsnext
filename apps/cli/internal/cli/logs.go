@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"newsnext/cli/internal/ipc"
 )
 
 type logEntry struct {
@@ -54,7 +56,7 @@ func runLogs(ctx context.Context, args arguments, config configuration, output i
 	if !args.Flags["follow"] {
 		request, cancel := context.WithTimeout(ctx, args.Timeout)
 		defer cancel()
-		result, err := rpc(request, config.Endpoint, "logsFollow", params, nil)
+		result, err := ipc.Call(request, config.Endpoint, "logsFollow", params)
 		if err != nil {
 			return err
 		}
@@ -90,7 +92,7 @@ func runLogs(ctx context.Context, args arguments, config configuration, output i
 		// Transport interruptions may reconnect after the first snapshot. Output,
 		// protocol and server errors must reach the caller instead of retrying.
 		retry, err := func() (bool, error) {
-			connection, err := dial(ctx, config.Endpoint)
+			connection, err := ipc.Dial(ctx, config.Endpoint)
 			if err != nil {
 				return true, err
 			}
@@ -98,20 +100,20 @@ func runLogs(ctx context.Context, args arguments, config configuration, output i
 			stop := context.AfterFunc(ctx, func() { connection.Close() })
 			defer stop()
 			_ = connection.SetDeadline(time.Now().Add(args.Timeout))
-			data, _ := encode(params)
-			id := newID()
-			if err := writeFrame(connection, envelope{Type: "rpc", Message: rpcMessage{JSONRPC: "2.0", ID: id, Method: "logsFollow", Params: data}}, maxFrame); err != nil {
+			data, _ := ipc.Encode(params)
+			id := ipc.NewID()
+			if err := ipc.WriteFrame(connection, ipc.Envelope{Type: "rpc", Message: ipc.Message{JSONRPC: "2.0", ID: id, Method: "logsFollow", Params: data}}, ipc.MaxFrame); err != nil {
 				return true, err
 			}
 			ready := false
 			var pending []json.RawMessage
 			for {
-				data, err := readFrame(connection, maxFrame)
+				data, err := ipc.ReadFrame(connection, ipc.MaxFrame)
 				if err != nil {
 					var network net.Error
 					return errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.As(err, &network), err
 				}
-				var frame envelope
+				var frame ipc.Envelope
 				if err := json.Unmarshal(data, &frame); err != nil {
 					return false, err
 				}
