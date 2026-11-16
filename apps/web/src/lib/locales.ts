@@ -703,6 +703,42 @@ export interface Messages {
    * `Applies to Now Layer.`
    */
   layoutDensityDescription(): string;
+  /**
+   * `Notifications`
+   */
+  notifications(): string;
+  /**
+   * `Automatic collection failed`
+   */
+  collectionFailedTitle(): string;
+  /**
+   * `NewsNext could not refresh {feed}. It will retry automatically.`
+   */
+  collectionFailedBody(feed: string): string;
+  /**
+   * `Keep NewsNext running to receive notifications.`
+   */
+  notificationDescription(): string;
+  /**
+   * `Notify when automatic collection fails. Repeated failures are suppressed until recovery.`
+   */
+  collectionFailedDescription(): string;
+  /**
+   * `Notification test`
+   */
+  notificationTest(): string;
+  /**
+   * `Send`
+   */
+  sendNotificationTest(): string;
+  /**
+   * `This is a test notification from NewsNext.`
+   */
+  notificationTestBody(): string;
+  /**
+   * `Notifications are disabled. Allow NewsNext notifications in System Settings.`
+   */
+  notificationPermissionDenied(): string;
 }
 
 const catalog = createCatalog<Messages>({
@@ -889,6 +925,15 @@ const catalog = createCatalog<Messages>({
     "layoutStandard": [],
     "layoutCompact": [],
     "layoutDensityDescription": [],
+    "notifications": [],
+    "collectionFailedTitle": [],
+    "collectionFailedBody": ["feed"],
+    "notificationDescription": [],
+    "collectionFailedDescription": [],
+    "notificationTest": [],
+    "sendNotificationTest": [],
+    "notificationTestBody": [],
+    "notificationPermissionDenied": [],
   },
   messages: {
     "en": {
@@ -1067,6 +1112,15 @@ const catalog = createCatalog<Messages>({
       "layoutStandard": "Standard",
       "layoutCompact": "Compact",
       "layoutDensityDescription": "Applies to Now Layer.",
+      "notifications": "Notifications",
+      "collectionFailedTitle": "Automatic collection failed",
+      "collectionFailedBody": "NewsNext could not refresh {feed}. It will retry automatically.",
+      "notificationDescription": "Keep NewsNext running to receive notifications.",
+      "collectionFailedDescription": "Notify when automatic collection fails. Repeated failures are suppressed until recovery.",
+      "notificationTest": "Notification test",
+      "sendNotificationTest": "Send",
+      "notificationTestBody": "This is a test notification from NewsNext.",
+      "notificationPermissionDenied": "Notifications are disabled. Allow NewsNext notifications in System Settings.",
     },
     "zh-Hans": {
       "commandLineTool": "命令行工具",
@@ -1244,6 +1298,15 @@ const catalog = createCatalog<Messages>({
       "layoutStandard": "标准",
       "layoutCompact": "紧凑",
       "layoutDensityDescription": "适用于 Now Layer",
+      "notifications": "通知",
+      "collectionFailedTitle": "自动采集失败",
+      "collectionFailedBody": "NewsNext 无法刷新 {feed}，稍后会自动重试。",
+      "notificationDescription": "请保持 NewsNext 运行以接收通知。",
+      "collectionFailedDescription": "自动采集失败时提醒，连续失败只提醒一次，恢复后重新提醒。",
+      "notificationTest": "通知测试",
+      "sendNotificationTest": "发送",
+      "notificationTestBody": "这是一条来自 NewsNext 的测试通知。",
+      "notificationPermissionDenied": "通知权限已被拒绝，请在系统设置中允许 NewsNext 发送通知。",
     },
     "zh-Hant": {
       "commandLineTool": "命令列工具",
@@ -1421,6 +1484,15 @@ const catalog = createCatalog<Messages>({
       "layoutStandard": "標準",
       "layoutCompact": "緊湊",
       "layoutDensityDescription": "適用於 Now Layer",
+      "notifications": "通知",
+      "collectionFailedTitle": "自動採集失敗",
+      "collectionFailedBody": "NewsNext 無法重新整理 {feed}，稍後會自動重試。",
+      "notificationDescription": "請保持 NewsNext 執行以接收通知。",
+      "collectionFailedDescription": "自動採集失敗時提醒，連續失敗只提醒一次，恢復後重新提醒。",
+      "notificationTest": "通知測試",
+      "sendNotificationTest": "傳送",
+      "notificationTestBody": "這是一則來自 NewsNext 的測試通知。",
+      "notificationPermissionDenied": "通知權限已被拒絕，請在系統設定中允許 NewsNext 傳送通知。",
     },
   },
 });

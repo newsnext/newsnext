@@ -22,6 +22,9 @@ var setOpenAtLogin = mygo.App.SetOpenAtLogin
 var wasOpenedAtLogin = mygo.App.WasOpenedAtLogin
 
 func (a *desktopApp) initializeStartup() error {
+	if err := a.loadNotificationPreferences(); err != nil {
+		return fmt.Errorf("read notification settings: %w", err)
+	}
 	a.openAtLogin = getOpenAtLogin()
 	a.startup.SilentStart = "off"
 	data, err := os.ReadFile(filepath.Join(a.root, "startup.json"))

@@ -27,7 +27,7 @@ it("opens native App settings directly from the Web entry", () => {
   expect(host.open).not.toHaveBeenCalled()
   expect(document.querySelector("[role=dialog]")).toBeNull()
 })
-it.each(["shortcuts", "about"])("opens %s from the desktop category menu without mounting a settings editor", async (destination) => {
+it.each(["notifications", "shortcuts", "about"])("opens %s from the desktop category menu without mounting a settings editor", async (destination) => {
   host.desktop = true
   const root = document.createElement("div")
   document.body.append(root)

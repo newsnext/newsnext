@@ -173,5 +173,14 @@
   "layoutComfortable": "寬鬆",
   "layoutStandard": "標準",
   "layoutCompact": "緊湊",
-  "layoutDensityDescription": "適用於 Now Layer"
+  "layoutDensityDescription": "適用於 Now Layer",
+  "notifications": "通知",
+  "collectionFailedTitle": "自動採集失敗",
+  "collectionFailedBody": "NewsNext 無法重新整理 {feed}，稍後會自動重試。",
+  "notificationDescription": "請保持 NewsNext 執行以接收通知。",
+  "collectionFailedDescription": "自動採集失敗時提醒，連續失敗只提醒一次，恢復後重新提醒。",
+  "notificationTest": "通知測試",
+  "sendNotificationTest": "傳送",
+  "notificationTestBody": "這是一則來自 NewsNext 的測試通知。",
+  "notificationPermissionDenied": "通知權限已被拒絕，請在系統設定中允許 NewsNext 傳送通知。"
 }

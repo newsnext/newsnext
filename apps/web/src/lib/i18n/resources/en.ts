@@ -22,6 +22,7 @@ export const en = {
   destinationBoard: "Destination board",
   sources: "Sources",
   retry: "Retry",
+  notifications: "Notifications",
   general: "General",
   integration: "Connections",
   liveCardCount: "{{count}} liveCards",

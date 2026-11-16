@@ -74,6 +74,8 @@ type nativeSettings struct {
 	loaded, busy                      bool
 	error                             string
 	startupError                      string
+	notificationError                 string
+	notificationTestCancel            context.CancelFunc
 	scroll                            [len(settingsTabs)]ui.ScrollState
 	fonts                             []string
 	search, template, port, recording string

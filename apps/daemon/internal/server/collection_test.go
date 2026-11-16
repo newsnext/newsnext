@@ -120,3 +120,62 @@ func TestCollectorDelaysMissingDefinition(t *testing.T) {
 		t.Fatalf("Missing definition would immediately rerun: %+v", policy)
 	}
 }
+
+func TestCollectorNotifiesOnceUntilRecovery(t *testing.T) {
+	app := builtinRSSTestServer(t)
+	app.logs = &logger{level: "off"}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "Unavailable", http.StatusServiceUnavailable)
+	}))
+	defer upstream.Close()
+	boardID := app.workspace.Read().Data.BoardOrder[0]
+	created, err := app.action(t.Context(), ActionDescriptor{Name: "liveCard.create", Kind: "mutation"}, Object{"boardId": boardID, "feedId": rssFeedID, "patch": Object{"params": Object{"url": upstream.URL}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := text(object(created)["cardId"])
+	card := app.workspace.Read().Data.LiveCards[id]
+	events, cancel := app.Subscribe()
+	defer cancel()
+	failures := func() int {
+		count := 0
+		for {
+			select {
+			case event := <-events:
+				if event.Name == "collection.failed" {
+					count++
+					if text(object(event.Payload)["cardId"]) != id {
+						t.Fatal("Failure lost card identity")
+					}
+				}
+			default:
+				return count
+			}
+		}
+	}
+	// Explicit refreshes must never send automatic-failure events.
+	app.refreshCard(t.Context(), id)
+	if failures() != 0 {
+		t.Fatal("Manual refresh emitted automatic failure")
+	}
+	collector := newCollector(app)
+	key := collector.key(card)
+	collect := func() {
+		collector.workers.Add(1)
+		collector.collect(scopedCard{ID: id, Card: card}, key)
+	}
+	collect()
+	if failures() != 1 {
+		t.Fatal("First automatic failure did not notify")
+	}
+	collect()
+	if failures() != 0 {
+		t.Fatal("Retry repeated the failure notification")
+	}
+	// A successful/cached observation resets the failure episode.
+	collector.policies[key].cached()
+	collect()
+	if failures() != 1 {
+		t.Fatal("Failure after recovery did not notify")
+	}
+}

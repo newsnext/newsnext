@@ -26,6 +26,7 @@ func settingsIcon(path string) *ui.SVG {
 var settingsTabs = [...]settingsTab{
 	{id: "general", icon: settingsIcon(`<path d="m9 3-.8 2.4-2.5.5-2 3.4 1.7 1.9-.1 2.8L3.7 16l2 3.4 2.5.5L9 22h4l.8-2.1 2.5-.5 2-3.4-1.6-2 .1-2.8 1.7-1.9-2-3.4-2.5-.5L13 3Z" transform="translate(1 -1)"/><circle cx="12" cy="11.5" r="3"/>`)},
 	{id: "appearance", icon: settingsIcon(`<circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18Z" fill="currentColor"/>`)},
+	{id: "notifications", icon: settingsIcon(`<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>`)},
 	{id: "shortcuts", icon: settingsIcon(`<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9h.01M12 9h.01M17 9h.01M7 12h.01M12 12h.01M17 12h.01M8 15h8"/>`)},
 	{id: "sources", icon: settingsIcon(`<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>`)},
 	{id: "connections", icon: settingsIcon(`<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/>`)},
@@ -82,6 +83,10 @@ func (s *nativeSettings) view(c *ui.Context) {
 			ui.Scroll(c.Key(settingsTabs[tab].id)).FillWidth().Grow(1).MinHeight(0).Padding(8, 20, 20).TrackScroll(&s.scroll[tab]).Children(func() {
 				if settingsTabs[tab].id == "about" {
 					s.aboutView(c)
+					return
+				}
+				if settingsTabs[tab].id == "notifications" {
+					s.notificationsView(c)
 					return
 				}
 				if s.error != "" {

@@ -41,6 +41,15 @@ const collectionChangedEvent = defineEventContract({
   payload: EmptyObject,
 })
 
+const collectionFailedEvent = defineEventContract({
+  description: "An automatic collection attempt failed; repeated failures are suppressed until recovery.",
+  name: "collection.failed",
+  payload: Type.Object({
+    cardId: Type.String({ minLength: 1 }),
+    feedId: Type.String({ minLength: 1 }),
+  }, { additionalProperties: false }),
+})
+
 const webServerChangedEvent = defineEventContract({
   description: "Reconnect to the Web server's new port.",
   name: "daemon.webServerChanged",
@@ -91,6 +100,7 @@ export const eventContracts = createEventCatalog([
   liveCardChangedEvent,
   itemsReadEvent,
   collectionChangedEvent,
+  collectionFailedEvent,
   webServerChangedEvent,
   logsChangedEvent,
   browserSelectionChangedEvent,

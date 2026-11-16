@@ -24,6 +24,7 @@ export const zhTW = {
   destinationBoard: "目標看板",
   sources: "資料來源",
   retry: "重試",
+  notifications: "通知",
   general: "一般",
   integration: "連線",
   liveCardCount: "{{count}} 個即時卡片",

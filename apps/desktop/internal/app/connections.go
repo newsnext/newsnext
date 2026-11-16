@@ -180,6 +180,11 @@ func (a *desktopApp) connectionEvents(s *nativeConnectionsSession, b *backend) {
 		})
 		return errors.Join(refresh(rpc), refreshWeb(rpc), refreshSettings(rpc))
 	}, func(rpc nativeRPC, event nativeEvent) error {
+		for _, definition := range notificationCatalog {
+			if event.Name == definition.event {
+				go a.notifyEvent(s, definition, event.Payload)
+			}
+		}
 		switch event.Name {
 		case "state", "settings.changed":
 			var snapshot settingsSnapshot

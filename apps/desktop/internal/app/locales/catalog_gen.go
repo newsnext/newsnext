@@ -1791,3 +1791,93 @@ func LayoutDensityDescription() string { return In(i18n.Locale()).LayoutDensityD
 func (msgs Messages) LayoutDensityDescription() string {
 	return Catalog.Format(msgs.locale, "layoutDensityDescription", nil)
 }
+
+// Notifications says "Notifications"
+// in the language the app shows.
+func Notifications() string { return In(i18n.Locale()).Notifications() }
+
+// Notifications says "Notifications"
+// in the language of msgs.
+func (msgs Messages) Notifications() string {
+	return Catalog.Format(msgs.locale, "notifications", nil)
+}
+
+// CollectionFailedTitle says "Automatic collection failed"
+// in the language the app shows.
+func CollectionFailedTitle() string { return In(i18n.Locale()).CollectionFailedTitle() }
+
+// CollectionFailedTitle says "Automatic collection failed"
+// in the language of msgs.
+func (msgs Messages) CollectionFailedTitle() string {
+	return Catalog.Format(msgs.locale, "collectionFailedTitle", nil)
+}
+
+// CollectionFailedBody says "NewsNext could not refresh {feed}. It will retry automatically."
+// in the language the app shows.
+func CollectionFailedBody(feed string) string { return In(i18n.Locale()).CollectionFailedBody(feed) }
+
+// CollectionFailedBody says "NewsNext could not refresh {feed}. It will retry automatically."
+// in the language of msgs.
+func (msgs Messages) CollectionFailedBody(feed string) string {
+	return Catalog.Format(msgs.locale, "collectionFailedBody", map[string]any{"feed": feed})
+}
+
+// NotificationDescription says "Keep NewsNext running to receive notifications."
+// in the language the app shows.
+func NotificationDescription() string { return In(i18n.Locale()).NotificationDescription() }
+
+// NotificationDescription says "Keep NewsNext running to receive notifications."
+// in the language of msgs.
+func (msgs Messages) NotificationDescription() string {
+	return Catalog.Format(msgs.locale, "notificationDescription", nil)
+}
+
+// CollectionFailedDescription says "Notify when automatic collection fails. Repeated failures are suppressed until recovery."
+// in the language the app shows.
+func CollectionFailedDescription() string { return In(i18n.Locale()).CollectionFailedDescription() }
+
+// CollectionFailedDescription says "Notify when automatic collection fails. Repeated failures are suppressed until recovery."
+// in the language of msgs.
+func (msgs Messages) CollectionFailedDescription() string {
+	return Catalog.Format(msgs.locale, "collectionFailedDescription", nil)
+}
+
+// NotificationTest says "Notification test"
+// in the language the app shows.
+func NotificationTest() string { return In(i18n.Locale()).NotificationTest() }
+
+// NotificationTest says "Notification test"
+// in the language of msgs.
+func (msgs Messages) NotificationTest() string {
+	return Catalog.Format(msgs.locale, "notificationTest", nil)
+}
+
+// SendNotificationTest says "Send"
+// in the language the app shows.
+func SendNotificationTest() string { return In(i18n.Locale()).SendNotificationTest() }
+
+// SendNotificationTest says "Send"
+// in the language of msgs.
+func (msgs Messages) SendNotificationTest() string {
+	return Catalog.Format(msgs.locale, "sendNotificationTest", nil)
+}
+
+// NotificationTestBody says "This is a test notification from NewsNext."
+// in the language the app shows.
+func NotificationTestBody() string { return In(i18n.Locale()).NotificationTestBody() }
+
+// NotificationTestBody says "This is a test notification from NewsNext."
+// in the language of msgs.
+func (msgs Messages) NotificationTestBody() string {
+	return Catalog.Format(msgs.locale, "notificationTestBody", nil)
+}
+
+// NotificationPermissionDenied says "Notifications are disabled. Allow NewsNext notifications in System Settings."
+// in the language the app shows.
+func NotificationPermissionDenied() string { return In(i18n.Locale()).NotificationPermissionDenied() }
+
+// NotificationPermissionDenied says "Notifications are disabled. Allow NewsNext notifications in System Settings."
+// in the language of msgs.
+func (msgs Messages) NotificationPermissionDenied() string {
+	return Catalog.Format(msgs.locale, "notificationPermissionDenied", nil)
+}

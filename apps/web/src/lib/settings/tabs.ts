@@ -4,6 +4,7 @@ import type { StaticMessageKey } from "@/lib/i18n"
 export const SETTINGS_TABS = [
   { id: "general", labelKey: "general" },
   { id: "appearance", labelKey: "appearance" },
+  { id: "notifications", labelKey: "notifications" },
   { id: "shortcuts", labelKey: "shortcuts" },
   { id: "sources", labelKey: "sources" },
   { id: "connections", labelKey: "integration" },

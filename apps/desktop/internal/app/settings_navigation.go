@@ -89,6 +89,7 @@ func (a *desktopApp) showSettings() {
 			}
 		})
 		win.OnClosed(func() {
+			a.settings.stopNotificationTest()
 			a.stopSettingsSession()
 			a.settingsWindow, a.settings = nil, nil
 			a.settingsRequested = false

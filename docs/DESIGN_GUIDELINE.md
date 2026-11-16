@@ -599,12 +599,21 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   sharing switches' soft contact shadow and upper reflection. Use 8px horizontal
   padding so the thumb stays inside the hit area. Export checkboxes use compact
   16px accent checks and clickable labels.
-- Categories are General, Appearance, Shortcuts, Sources, Connections, Data and
-  About. General includes language, login startup, silent startup, link opening
+- Categories are General, Appearance, Notifications, Shortcuts, Sources,
+  Connections, Data and About. General includes language, login startup, silent startup, link opening
   and startup Board. Login startup uses an OS-backed switch. Silent startup uses
   a picker with Off, When launched at login and On every launch, defaulting to Off.
   Silent startup retains the tray and backend without creating a main window;
   opening a route or activating the tray/Dock reveals the requested window.
+  Notifications lists switches generated from the native notification catalog;
+  the same declarations drive event delivery. MyGo requests system permission
+  automatically on the first delivery. A test button sends a sample notification
+  independently of type switches and backend availability; prevent duplicate
+  requests while authorization is pending and show delivery failures inline.
+  Closing Settings cancels pending test delivery. Store per-device overrides in
+  `notifications.json` outside portable Workspace exports; default choices come
+  from each declaration. While the shell runs, notify once when an automatic
+  collection stream enters failure; allow a new notification after recovery. Manual loads and cancellation do not notify.
   Shortcuts has its own tab for recording, clearing and resetting key bindings.
   Appearance includes system/dark/light mode and shared Layout choices ordered
   Comfortable, Standard, Compact. Compact is the default and retains the current

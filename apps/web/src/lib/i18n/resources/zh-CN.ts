@@ -24,6 +24,7 @@ export const zhCN = {
   destinationBoard: "目标看板",
   sources: "数据源",
   retry: "重试",
+  notifications: "通知",
   general: "通用",
   integration: "连接",
   liveCardCount: "{{count}} 个实时卡片",

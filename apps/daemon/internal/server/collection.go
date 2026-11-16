@@ -375,7 +375,11 @@ func (c *collector) collect(card scopedCard, key string) {
 			p = newPolicy()
 			c.policies[key] = p
 		}
+		firstFailure := p.Outcome == nil || *p.Outcome != "error"
 		p.failed(err)
+		if firstFailure {
+			c.app.events.publish(Event{Name: "collection.failed", Payload: Object{"cardId": card.ID, "feedId": card.Card.FeedID}})
+		}
 		c.app.logs.write("warn", "newsnext::collection", fmt.Sprintf("Automatic load failed: %v", err))
 	} else if load.Result.Feed == nil {
 		// An unresolved or removed definition has no execution result. Delay

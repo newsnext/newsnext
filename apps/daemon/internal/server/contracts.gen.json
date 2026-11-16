@@ -14732,6 +14732,24 @@
       "properties": {},
       "additionalProperties": false
     },
+    "event.collection.failed": {
+      "type": "object",
+      "required": [
+        "cardId",
+        "feedId"
+      ],
+      "properties": {
+        "cardId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "feedId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
     "event.daemon.webServerChanged": {
       "type": "object",
       "required": [

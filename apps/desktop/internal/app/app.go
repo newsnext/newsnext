@@ -66,6 +66,8 @@ type desktopApp struct {
 	navigation           DesktopNavigationRequest
 	cancel               context.CancelFunc
 	started              chan struct{}
+
+	notificationPreferences map[string]bool
 }
 
 func (a *desktopApp) report(err error) {

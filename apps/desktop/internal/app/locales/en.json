@@ -173,5 +173,14 @@
   "layoutComfortable": "Comfortable",
   "layoutStandard": "Standard",
   "layoutCompact": "Compact",
-  "layoutDensityDescription": "Applies to Now Layer."
+  "layoutDensityDescription": "Applies to Now Layer.",
+  "notifications": "Notifications",
+  "collectionFailedTitle": "Automatic collection failed",
+  "collectionFailedBody": "NewsNext could not refresh {feed}. It will retry automatically.",
+  "notificationDescription": "Keep NewsNext running to receive notifications.",
+  "collectionFailedDescription": "Notify when automatic collection fails. Repeated failures are suppressed until recovery.",
+  "notificationTest": "Notification test",
+  "sendNotificationTest": "Send",
+  "notificationTestBody": "This is a test notification from NewsNext.",
+  "notificationPermissionDenied": "Notifications are disabled. Allow NewsNext notifications in System Settings."
 }
