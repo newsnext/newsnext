@@ -5,7 +5,6 @@ import (
 	"log"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"syscall"
 
 	"github.com/egoist/mygo"
@@ -18,18 +17,19 @@ func main() {
 	a.useUpdater()
 	mygo.Bind(&Desktop{a})
 	if os.Getenv("MYGO_GENERATE") == "" {
-		resources, root, scheme, err := configurePaths()
+		paths, err := configurePaths()
 		if err != nil {
 			log.Fatal(err)
 		}
-		a.resources, a.root, a.connection.Root, a.deepLinkScheme = resources, root, root, scheme
-		a.instance, err = claimDesktop(root)
+		a.resources, a.root = paths.resources, paths.root
+		a.connection.Root, a.deepLinkScheme, a.webDirectory = paths.root, paths.scheme, paths.web
+		a.instance, err = claimDesktop(paths.root)
 		if err != nil {
 			log.Fatal(err)
 		}
 		defer a.instance.close()
 		a.prepareDeepLinks(os.Args[1:])
-		if err := mygo.App.RegisterURLScheme(scheme); err != nil {
+		if err := mygo.App.RegisterURLScheme(paths.scheme); err != nil {
 			log.Print(err)
 		}
 	}
@@ -63,7 +63,7 @@ func main() {
 		if err := a.initializeStartup(); err != nil {
 			log.Print(err)
 		}
-		if err := mygo.Protocol.Handle("mygo", mygo.FileServer(os.DirFS(filepath.Join(a.resources, "app", "daemon", "web")))); err != nil {
+		if err := mygo.Protocol.Handle("mygo", mygo.FileServer(os.DirFS(a.webDirectory))); err != nil {
 			log.Print(err)
 			a.quit(false)
 			return

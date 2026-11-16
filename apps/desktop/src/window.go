@@ -91,7 +91,7 @@ func (a *desktopApp) showWindow() {
 			a.syncDock()
 		})
 		win.Page().OnWillNavigate(func(e *mygo.NavigateEvent) {
-			if !allowedNavigation(e.URL, a.connection.Frontend) {
+			if !allowedNavigation(e.URL) {
 				e.PreventDefault()
 				a.openLink(e.URL)
 			}
@@ -112,20 +112,16 @@ func (a *desktopApp) showWindow() {
 	a.reveal()
 }
 
-func allowedNavigation(value, frontend string) bool {
+func allowedNavigation(value string) bool {
 	u, err := url.Parse(value)
-	base, baseErr := url.Parse(frontend)
 	if err == nil && runtime.GOOS == "windows" && u.Scheme == "http" && u.Host == "mygo.localhost" {
 		u.Scheme = "mygo"
 		u.Host = "localhost"
 	}
-	if err != nil || baseErr != nil || u.User != nil {
+	if err != nil || u.User != nil {
 		return false
 	}
-	if u.Scheme != base.Scheme || u.Host != base.Host {
-		return false
-	}
-	return u.Path == "" || u.Path == "/"
+	return u.Scheme == "mygo" && u.Host == "localhost" && (u.Path == "" || u.Path == "/")
 }
 
 func (a *desktopApp) reveal() {
@@ -149,13 +145,8 @@ func (a *desktopApp) syncDock() {
 }
 
 func (a *desktopApp) applicationPageOptions() mygo.PageOptions {
-	trusted := []string{}
-	if u, err := url.Parse(a.connection.Frontend); err == nil && u.Scheme == "http" {
-		trusted = append(trusted, u.Scheme+"://"+u.Host)
-	}
 	return mygo.PageOptions{
-		ZoomFactor:     a.zoom,
-		TrustedOrigins: trusted,
+		ZoomFactor: a.zoom,
 		// Follow macOS keyboard navigation instead of forcing every control into Tab order.
 		SafariTabFocus: true,
 		PreloadScript:  "window.__NEWSNEXT_DESKTOP_HOST__ = true;",

@@ -124,32 +124,28 @@
     "package": {
       "dependsOn": [
         "artifacts",
-        "@newsnext/desktop#build:widgets",
-        "@newsnext/web#build"
+        "@newsnext/desktop#build:widgets"
       ],
       "cache": false
     },
     "package:development": {
       "dependsOn": [
         "artifacts",
-        "@newsnext/desktop#build:widgets",
-        "@newsnext/web#build"
+        "@newsnext/desktop#build:widgets"
       ],
       "cache": false
     },
     "package:verification": {
       "dependsOn": [
         "artifacts",
-        "@newsnext/desktop#build:widgets",
-        "@newsnext/web#build"
+        "@newsnext/desktop#build:widgets"
       ],
       "cache": false
     },
     "release": {
       "dependsOn": [
         "artifacts",
-        "@newsnext/desktop#build:widgets",
-        "@newsnext/web#build"
+        "@newsnext/desktop#build:widgets"
       ],
       "cache": false
     },
@@ -169,16 +165,9 @@
     "@newsnext/desktop#dev": {
       "dependsOn": [
         "//#runtime:check",
-        "artifacts",
-        "@newsnext/web#dev:ready"
-      ],
-      "with": [
-        "@newsnext/web#dev"
+        "artifacts"
       ],
       "persistent": true,
-      "cache": false
-    },
-    "dev:ready": {
       "cache": false
     },
     "generate": {
@@ -246,7 +235,8 @@
       ],
       "env": [
         "NODE_ENV",
-        "VITE_*"
+        "VITE_*",
+        "NEWSNEXT_UI_PERFORMANCE_TRACKS"
       ]
     },
     "@newsnext/desktop#bindings:check": {
@@ -261,7 +251,6 @@
         "src/locales/**",
         "mygo.config.ts",
         "scripts/build/build-context.ts",
-        "scripts/build/frontend-origin.ts",
         "scripts/build/updates.ts",
         "$TURBO_ROOT$/apps/web/src/lib/locales.ts"
       ]
@@ -318,7 +307,8 @@
         "build:reader",
         "build:native",
         "@newsnext/daemon#build",
-        "@newsnext/cli#build"
+        "@newsnext/cli#build",
+        "@newsnext/web#build"
       ]
     },
     "@newsnext/desktop#build:widgets": {
@@ -340,6 +330,14 @@
         "scripts/check-runtime.ts",
         "package.json"
       ],
+      "cache": false
+    },
+    "@newsnext/daemon#dev": {
+      "dependsOn": [
+        "//#runtime:check",
+        "@newsnext/web#build"
+      ],
+      "persistent": true,
       "cache": false
     }
   },

@@ -11,7 +11,8 @@ export const desktopInputRoots = [
   "../../packages/ui/src/assets/brand",
   "../daemon",
   "../cli",
-  "../web/public/widgets",
+  "../web",
+  ...["ui", "primitives", "cmdk"].map(name => `../../packages/${name}/src`),
   "../../skills/newsnext-sdk",
   "../../bun.lock",
   "../../package.json",
@@ -26,10 +27,11 @@ export function desktopArtifactTasks(root: string, paths: string[]): string[] {
   if (root === "src/native") return ["@newsnext/desktop#build:native"]
   if (root === "src/reader") return ["@newsnext/desktop#build:reader"]
   if (root === "src/assets/tray.svg" || root === "../../packages/ui/src/assets/brand") return ["@newsnext/desktop#build:assets"]
-  if (root === "../web/public/widgets") return []
+  if (root === "../web" || /^\.\.\/\.\.\/packages\/(?:ui|primitives|cmdk)\/src$/.test(root)) return ["@newsnext/web#build"]
   if (root === "../cli" || root === "../../skills/newsnext-sdk") return ["@newsnext/cli#build"]
-  if (root === "../daemon" || /^\.\.\/\.\.\/packages\/(?:application|date-parser|sdk|shared|source-engine)\/src$/.test(root)) return ["@newsnext/daemon#build"]
-  if (root === "../../packages/internal-contracts/src") return ["@newsnext/daemon#build", "@newsnext/cli#build"]
+  if (root === "../daemon") return ["@newsnext/daemon#build"]
+  if (/^\.\.\/\.\.\/packages\/(?:application|date-parser|sdk|shared|source-engine)\/src$/.test(root)) return ["@newsnext/daemon#build", "@newsnext/web#build"]
+  if (root === "../../packages/internal-contracts/src") return ["@newsnext/daemon#build", "@newsnext/cli#build", "@newsnext/web#build"]
   if (root === "scripts") {
     const owners: Record<string, string> = {
       "build/reader-bundle.ts": "@newsnext/desktop#build:reader",
@@ -113,13 +115,15 @@ export function watchDesktopInput(directory: string, root: string, onChange: (pa
 
 export function isDesktopInput(root: string, filename: string): boolean {
   const path = filename.replaceAll("\\", "/")
+  // Checked-in bindings are frontend build inputs, including MyGo regeneration.
+  if (root === "../web" && path === "src/lib/mygo.gen.ts") return true
   // SDK skill Markdown is shipped with the CLI; ordinary documentation is not.
   if (root !== "../../skills/newsnext-sdk" && /\.md$/i.test(path)) return false
   if ((root === "scripts" && (path === "verify" || path.startsWith("verify/") || path === "widgetkit" || path.startsWith("widgetkit/") || path === "build/widget-library.ts"))
     || ((root === "../daemon" || root === "../cli") && /^(?:dev|build)(?:\/|$)/.test(path))) {
     return false
   }
-  if (/(?:^|\/)(?:Tests|\.build[^/]*|\.swiftpm|dist|artifacts|coverage|node_modules|\.git|\.cache|\.generated|\.mygo|\.DS_Store|test|testdata)(?:\/|$)/.test(path)
+  if (/(?:^|\/)(?:Tests|\.build[^/]*|\.swiftpm|dist[^/]*|artifacts|coverage|node_modules|\.git|\.cache|\.generated|\.mygo|\.DS_Store|test|testdata)(?:\/|$)/.test(path)
     || /\.gen\.|\.tsbuildinfo$|_test\.go$|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:~|\.(?:sw[opx]|tmp|log|bak))$/.test(path)) {
     return false
   }

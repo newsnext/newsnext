@@ -8,12 +8,9 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
-	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
-	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -41,7 +38,6 @@ func run() error {
 	flag.StringVar(&options.Database, "db", "", "History database")
 	flag.StringVar(&options.Endpoint, "endpoint", "", "IPC endpoint")
 	flag.StringVar(&options.Resources, "resources", "", "Runtime resources")
-	flag.StringVar(&options.FrontendOrigin, "frontend-origin", "", "Development frontend origin")
 	flag.BoolVar(&options.Production, "production", false, "Production identity")
 	flag.BoolVar(&options.Create, "create", false, "Initialize storage")
 	flag.BoolVar(&options.Readonly, "readonly", false, "Read-only storage")
@@ -116,15 +112,18 @@ func desktopHost(ctx context.Context, cancel context.CancelFunc, options server.
 		return err
 	}
 	var build struct {
-		Production     bool   `json:"production"`
-		DevelopmentURL string `json:"developmentUrl"`
+		Production   bool   `json:"production"`
+		WebDirectory string `json:"webDirectory"`
 	}
 	if err := json.Unmarshal(body, &build); err != nil {
 		return err
 	}
 	options.Production = build.Production
+	options.WebDirectory, err = lifecycle.WebDirectory(resources, build.WebDirectory)
+	if err != nil {
+		return err
+	}
 	options.Resources = filepath.Join(resources, "app/daemon")
-	options.FrontendOrigin = build.DevelopmentURL
 	options.Readonly = os.Getenv("NEWSNEXT_DESKTOP_READONLY") == "1"
 	options.Create = !options.Readonly
 	config, err := server.ResolveConfig(options)
@@ -138,11 +137,7 @@ func desktopHost(ctx context.Context, cancel context.CancelFunc, options server.
 	}
 	options.DesktopToken = base64.RawURLEncoding.EncodeToString(credential)
 	// FileServer redirects /index.html; custom-scheme WebViews need the directory URL.
-	frontend := "mygo://localhost/"
-	if options.FrontendOrigin != "" {
-		frontend = options.FrontendOrigin
-	}
-	h := &host{connection: lifecycle.Connection{Root: config.Root, Endpoint: config.Endpoint, Token: options.DesktopToken, PID: os.Getpid(), Frontend: frontend}}
+	h := &host{connection: lifecycle.Connection{Root: config.Root, Endpoint: config.Endpoint, Token: options.DesktopToken, PID: os.Getpid(), Frontend: "mygo://localhost/"}}
 	owned := make(chan lifecycle.Message, 1)
 	commands := make(chan lifecycle.Message, 64)
 	go func() {
@@ -252,15 +247,7 @@ func desktopHost(ctx context.Context, cancel context.CancelFunc, options server.
 		return err
 	}
 
-	if options.FrontendOrigin != "" {
-		if err := checkFrontend(ctx, options.FrontendOrigin, config.Endpoint); err != nil {
-			if ctx.Err() != nil {
-				return nil
-			}
-			h.send(lifecycle.Message{Kind: "ready", Error: err.Error()})
-			return err
-		}
-	} else if _, err := os.Stat(filepath.Join(options.Resources, "web/index.html")); err != nil {
+	if _, err := os.Stat(filepath.Join(options.WebDirectory, "index.html")); err != nil {
 		h.send(lifecycle.Message{Kind: "ready", Error: "The bundled NewsNext page is missing. Rebuild the desktop App."})
 		return err
 	}
@@ -306,31 +293,3 @@ func desktopHost(ctx context.Context, cancel context.CancelFunc, options server.
 	}
 }
 func pointer[T any](value T) *T { return &value }
-func checkFrontend(ctx context.Context, origin, endpoint string) error {
-	deadline, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	client := &http.Client{Timeout: time.Second}
-	for {
-		request, err := http.NewRequestWithContext(deadline, "GET", strings.TrimRight(origin, "/")+"/__newsnext_dev", nil)
-		if err != nil {
-			return err
-		}
-		response, err := client.Do(request)
-		if err == nil {
-			var value struct {
-				App      string `json:"app"`
-				Endpoint string `json:"endpoint"`
-			}
-			err = json.NewDecoder(io.LimitReader(response.Body, 65536)).Decode(&value)
-			response.Body.Close()
-			if err == nil && response.StatusCode == 200 && value.App == "newsnext-app" && value.Endpoint == endpoint {
-				return nil
-			}
-		}
-		select {
-		case <-deadline.Done():
-			return errors.New("Web development server unavailable; run bun run dev:web first")
-		case <-time.After(100 * time.Millisecond):
-		}
-	}
-}

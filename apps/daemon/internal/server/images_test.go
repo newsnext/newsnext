@@ -36,7 +36,7 @@ func TestImageExposesTransportToCrossOriginClients(t *testing.T) {
 	resources, _ := filepath.Abs("../../dist")
 	for _, transport := range []string{"daemon", "browser"} {
 		t.Run(transport, func(t *testing.T) {
-			app, err := Start(Options{Root: t.TempDir(), Resources: resources, Create: true, DesktopToken: "image-test-session", FrontendOrigin: "http://127.0.0.1:3012"})
+			app, err := Start(Options{Root: t.TempDir(), Resources: resources, Create: true, DesktopToken: "image-test-session"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -56,7 +56,7 @@ func TestImageExposesTransportToCrossOriginClients(t *testing.T) {
 					return imageResponse(text(input["url"])), nil
 				})
 			}
-			for _, origin := range []string{"mygo://localhost", "http://127.0.0.1:3012", "https://web.newsnext.app"} {
+			for _, origin := range []string{"mygo://localhost", "http://mygo.localhost", "https://web.newsnext.app"} {
 				t.Run(origin, func(t *testing.T) {
 					request := httptest.NewRequest(http.MethodPost, app.URL()+"/api/image", strings.NewReader(`{"url":"https://example.test/mark.png"}`))
 					request.RemoteAddr = "127.0.0.1:1234"

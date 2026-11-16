@@ -135,7 +135,7 @@
         "solid-js": "catalog:",
       },
       "devDependencies": {
-        "@newsnext/daemon": "workspace:*",
+        "@newsnext/build-tools": "workspace:*",
         "@newsnext/tsconfigs": "workspace:*",
         "@solidjs/vite-plugin": "catalog:",
         "@tailwindcss/vite": "catalog:",

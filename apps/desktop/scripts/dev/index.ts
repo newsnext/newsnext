@@ -11,9 +11,9 @@ async function tasks(names: string[]) {
   if (await child.exited !== 0) throw new Error(`Desktop build tasks failed: ${names.join(", ")}`)
 }
 
-const env = { ...process.env, NEWSNEXT_DESKTOP_MODE: "native", NEWSNEXT_DEV_WEB_URL: "http://127.0.0.1:3012" }
-async function prepareResources(clean = false): Promise<void> {
-  const child = Bun.spawn([process.execPath, "scripts/build/prepare-resources.ts", ...(clean ? ["--clean"] : [])], { cwd: root, env, stdout: "inherit", stderr: "inherit" })
+const env = { ...process.env, NEWSNEXT_DESKTOP_MODE: "native" }
+async function prepareResources(clean = false, tasks: string[] = []): Promise<void> {
+  const child = Bun.spawn([process.execPath, "scripts/build/prepare-resources.ts", ...(clean ? ["--clean"] : []), ...tasks], { cwd: root, env, stdout: "inherit", stderr: "inherit" })
   if (await child.exited !== 0) throw new Error("Desktop runtime preparation failed")
 }
 await prepareResources(true)
@@ -23,7 +23,7 @@ const rebuilds = createRebuildQueue(async () => {
   pendingTasks.clear()
   try {
     await tasks(selected.includes("@newsnext/desktop#artifacts") ? ["@newsnext/desktop#artifacts"] : selected)
-    await prepareResources()
+    await prepareResources(false, selected)
   } catch (error) {
     for (const task of selected) pendingTasks.add(task)
     throw error
@@ -37,7 +37,7 @@ try {
       rebuilds.schedule()
     }))
   }
-  const child = Bun.spawn([binaryPath(), "dev", "-skip-dev-command"], { cwd: root, env, stdin: "inherit", stdout: "inherit", stderr: "inherit" })
+  const child = Bun.spawn([binaryPath(), "dev"], { cwd: root, env, stdin: "inherit", stdout: "inherit", stderr: "inherit" })
   const interrupt = () => {
     void rebuilds.close()
     child.kill("SIGINT")

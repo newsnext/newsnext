@@ -1,6 +1,6 @@
 import extensionIdentity from "../../../extension-identity.json" with { type: "json" }
 
-/** Runtime identity is independent of the frontend's Vite/static loading mode. */
+/** Runtime identity is shared by the daemon, desktop shell and browser clients. */
 export function appEnvironment(production = false) {
   return {
     desktopName: production ? "NewsNext" : "NewsNext Dev",

@@ -19,7 +19,6 @@ export default defineConfig({
   urlSchemes: [appEnvironment(production).deepLinkScheme],
   updates: staging ? undefined : desktopUpdates(production, process.env.NEWSNEXT_UPDATE_PUBLIC_KEY),
   icon: `${generatedDirectory}/icon.png`,
-  devUrl: "http://127.0.0.1:3012",
   bindings: process.env.NEWSNEXT_DESKTOP_BINDINGS || "../web/src/lib/mygo.gen.ts",
   out: staging ?? (verification ? "build/verification" : production ? "build" : "build/development"),
   resources: [`${generatedDirectory}/resources/app`, `${generatedDirectory}/resources/bin`, `${generatedDirectory}/resources/build.json`, `${generatedDirectory}/tray.png`, `${generatedDirectory}/native`],

@@ -6,7 +6,6 @@
   "description": "NewsNext embedded daemon, persistence, collection and LAN server",
   "exports": {
     "./build": "./scripts/build.ts",
-    "./dev": "./dev/index.ts",
     "./dev/server-config": "./dev/server-config.ts",
     "./dev/ipc-client": "./dev/ipc-client.ts",
     "./dev/ipc-framing": "./dev/ipc-framing.ts",
@@ -22,7 +21,7 @@
     "test": "go test ./... && bun run --bun vitest run",
     "generate": "bun scripts/generate-contracts.ts",
     "typecheck": "bun scripts/generate-contracts.ts --check && bun scripts/verify-feed-parity.ts && bun check && go vet ./...",
-    "dev": "NEWSNEXT_DEV_WEB_URL=http://127.0.0.1:3012 bun scripts/run-server.ts --create"
+    "dev": "bun scripts/run-server.ts --create"
   },
   "dependencies": {
     "@newsnext/application": "workspace:*",

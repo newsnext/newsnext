@@ -10,7 +10,7 @@ import { validateAppRouteSearch } from "@/lib/app-route-search"
 import { boards as storeBoards } from "@/store/board"
 import { currentBoardId as storeCurrentBoardId } from "@/store/settings"
 
-const QueryDevtools = import.meta.env.DEV ? lazy(() => import("@/components/query-devtools")) : () => null
+const QueryDevtools = import.meta.env.VITE_NEWSNEXT_DEVTOOLS === "1" ? lazy(() => import("@/components/query-devtools")) : () => null
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient
@@ -75,7 +75,7 @@ function RootComponent() {
         </div>
       </div>
       <RadarDialog />
-      {import.meta.env.DEV && <Loading fallback={null}><QueryDevtools /></Loading>}
+      {import.meta.env.VITE_NEWSNEXT_DEVTOOLS === "1" && <Loading fallback={null}><QueryDevtools /></Loading>}
     </ScrollProgressProvider>
   )
 }

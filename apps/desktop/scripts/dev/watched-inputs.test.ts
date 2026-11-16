@@ -11,6 +11,8 @@ it.each([
   "src/runtime/source-executor.test.ts",
   "tsconfig.tsbuildinfo",
   "dist/newsnext-server",
+  "dist-playground/assets/index.js",
+  ".build-dist-staging/prepared/assets/index.js",
   ".build/debug/WidgetData",
   ".build-dist-probe/prepared/script-executor.js",
   ".swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata",
@@ -35,6 +37,8 @@ it.each([
 })
 
 it.each([
+  ["../web", "src/lib/mygo.gen.ts"],
+  ["../web", "src/lib/locales.ts"],
   ["../daemon", "internal/server/feeds.go"],
   ["../daemon", "src/runtime/source-executor.ts"],
   ["../daemon", "go.mod"],
@@ -77,7 +81,7 @@ it.each([
 })
 
 it.each([
-  ["../web/public/widgets", "newsnext.js"],
+  ["../web", "public/widgets/newsnext.js"],
   ["../../skills/newsnext-sdk", "references/sdk.md"],
 ])("watches copied runtime resources in %s", (root, path) => {
   expect(desktopInputRoots).toContain(root)
@@ -85,13 +89,15 @@ it.each([
 })
 
 it.each([
+  ["../../packages/shared/src", ["index.ts"], ["@newsnext/daemon#build", "@newsnext/web#build"]],
+  ["../../packages/ui/src", ["components/button.tsx"], ["@newsnext/web#build"]],
   ["src/native", ["macos/webview.mm"], ["@newsnext/desktop#build:native"]],
   ["src/reader", ["index.ts"], ["@newsnext/desktop#build:reader"]],
   ["../daemon", ["internal/server/feeds.go"], ["@newsnext/daemon#build"]],
   ["../cli", ["src/main.go"], ["@newsnext/cli#build"]],
-  ["../web/public/widgets", ["newsnext.js"], []],
+  ["../web", ["public/widgets/newsnext.js"], ["@newsnext/web#build"]],
   ["../../skills/newsnext-sdk", ["references/sdk.md"], ["@newsnext/cli#build"]],
-  ["../../packages/internal-contracts/src", ["environment.ts"], ["@newsnext/daemon#build", "@newsnext/cli#build"]],
+  ["../../packages/internal-contracts/src", ["environment.ts"], ["@newsnext/daemon#build", "@newsnext/cli#build", "@newsnext/web#build"]],
   ["scripts", ["build/reader-bundle.ts"], ["@newsnext/desktop#build:reader"]],
   ["../../turbo.json", [""], ["@newsnext/desktop#artifacts"]],
 ])("rebuilds only the producers owning %s", (root, paths, tasks) => {

@@ -5,12 +5,11 @@
   "private": true,
   "description": "NewsNext Web UI",
   "scripts": {
-    "dev": "bun run --bun vite",
-    "dev:ready": "bun scripts/wait-for-dev.ts",
-    "build": "bun run --bun vite build",
+    "build": "bun scripts/build.ts",
     "typecheck": "bun check",
-    "build:hosted": "bun run --bun vite build --mode hosted --outDir dist-hosted",
-    "deploy": "bun run build:hosted && bun run --bun wrangler deploy"
+    "build:hosted": "bun scripts/build.ts hosted",
+    "deploy": "bun run build:hosted && bun run --bun wrangler deploy",
+    "build:playground": "bun scripts/build.ts playground"
   },
   "dependencies": {
     "@atlaskit/pragmatic-drag-and-drop": "catalog:",
@@ -37,7 +36,7 @@
     "solid-js": "catalog:"
   },
   "devDependencies": {
-    "@newsnext/daemon": "workspace:*",
+    "@newsnext/build-tools": "workspace:*",
     "@newsnext/tsconfigs": "workspace:*",
     "@solidjs/vite-plugin": "catalog:",
     "@tailwindcss/vite": "catalog:",

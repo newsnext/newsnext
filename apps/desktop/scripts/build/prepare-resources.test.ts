@@ -1,0 +1,99 @@
+import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+import process from "node:process"
+import { expect, it } from "vitest"
+import { prepareDesktopResources } from "./prepare-resources"
+
+async function fixture() {
+  const root = await mkdtemp(join(tmpdir(), "newsnext-resource-preparation-"))
+  const inputs = {
+    output: join(root, "generated"),
+    artifacts: join(root, "artifacts"),
+    daemon: join(root, "daemon"),
+    cli: join(root, "cli"),
+    web: join(root, "web"),
+    packaged: false,
+    production: false,
+  }
+  const write = async (path: string, text: string) => {
+    await mkdir(dirname(path), { recursive: true })
+    await writeFile(path, text)
+  }
+  return { root, inputs, write }
+}
+
+it("publishes Web changes without reading or touching native resource trees", async () => {
+  const { root, inputs, write } = await fixture()
+  const native = join(inputs.output, "resources/bin/server")
+  try {
+    await write(native, "unchanged native binary")
+    await utimes(native, 1, 1)
+    await write(join(inputs.web, "index.html"), "new page")
+    for (const name of ["index.html.gz", "index.html.br", "assets/chunk-old.js"]) await write(join(inputs.output, "web", name), "obsolete")
+    await prepareDesktopResources(inputs, ["@newsnext/web#build"])
+    expect(await readFile(join(inputs.output, "web/index.html"), "utf8")).toBe("new page")
+    for (const name of ["index.html.gz", "index.html.br", "assets/chunk-old.js"]) {
+      expect(await stat(join(inputs.output, "web", name)).catch(() => null)).toBeNull()
+    }
+    await expect(prepareDesktopResources({ ...inputs, web: join(root, "missing") }, ["@newsnext/web#build"])).rejects.toThrow()
+    expect(await readFile(join(inputs.output, "web/index.html"), "utf8")).toBe("new page")
+    expect(await readFile(native, "utf8")).toBe("unchanged native binary")
+    expect((await stat(native)).mtimeMs).toBe(1000)
+    // Other input directories do not exist; Web preparation must not read them.
+    expect(await stat(inputs.cli).catch(() => null)).toBeNull()
+    expect(await stat(join(inputs.output, "resources/app/daemon/web")).catch(() => null)).toBeNull()
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it("updates the daemon independently and copies its binary only to bin", async () => {
+  const { root, inputs, write } = await fixture()
+  const binary = process.platform === "win32" ? "newsnext-server.exe" : "newsnext-server"
+  try {
+    await write(join(inputs.daemon, binary), "new server")
+    await write(join(inputs.daemon, "script.js"), "new script")
+    await write(join(inputs.output, "web/index.html"), "existing page")
+    await prepareDesktopResources(inputs, ["@newsnext/daemon#build"])
+    expect(await readFile(join(inputs.output, "resources/bin", binary), "utf8")).toBe("new server")
+    expect(await readFile(join(inputs.output, "resources/app/daemon/script.js"), "utf8")).toBe("new script")
+    expect(await stat(join(inputs.output, "resources/app/daemon", binary)).catch(() => null)).toBeNull()
+    expect(await readFile(join(inputs.output, "web/index.html"), "utf8")).toBe("existing page")
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it.each([false, true])("assembles a complete runtime with packaged=%s", async (packaged) => {
+  const { root, inputs, write } = await fixture()
+  inputs.packaged = packaged
+  const binary = process.platform === "win32" ? "newsnext-server.exe" : "newsnext-server"
+  try {
+    for (const [path, text] of [
+      [join(inputs.artifacts, "reader/reader.html"), "reader"],
+      [join(inputs.artifacts, "assets/icon.png"), "icon"],
+      [join(inputs.artifacts, "native/native.a"), "native"],
+      [join(inputs.artifacts, "widgets/widgets.a"), "widgets"],
+      [join(inputs.daemon, binary), "server"],
+      [join(inputs.daemon, "script.js"), "script"],
+      [join(inputs.cli, "newsnext"), "cli"],
+      [join(inputs.web, "index.html"), "page"],
+    ]) await write(path!, text!)
+    await prepareDesktopResources(inputs, [], true)
+    const manifest = JSON.parse(await readFile(join(inputs.output, "resources/build.json"), "utf8"))
+    if (packaged) {
+      expect(manifest.webDirectory).toBeUndefined()
+      expect(await readFile(join(inputs.output, "resources/app/daemon/web/index.html"), "utf8")).toBe("page")
+    } else {
+      expect(manifest.webDirectory).toBe(join(inputs.output, "web"))
+      expect(await readFile(join(manifest.webDirectory, "index.html"), "utf8")).toBe("page")
+      expect(await stat(join(inputs.output, "resources/app/daemon/web")).catch(() => null)).toBeNull()
+    }
+    expect(await readFile(join(inputs.output, "resources/app/reader.html"), "utf8")).toBe("reader")
+    expect(await readFile(join(inputs.output, "resources/bin", binary), "utf8")).toBe("server")
+    expect(await readFile(join(inputs.output, "icon.png"), "utf8")).toBe("icon")
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

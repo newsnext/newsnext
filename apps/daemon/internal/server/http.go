@@ -88,13 +88,6 @@ func (w *webServer) start() error {
 	if w.port < 0 || w.port > 65535 || (!validBindHost(w.host)) {
 		return invalid("Invalid Web bind address")
 	}
-	if origin := w.app.Config.FrontendOrigin; origin != "" {
-		parsed, err := url.Parse(origin)
-		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.User != nil || (parsed.Path != "" && parsed.Path != "/") || parsed.RawQuery != "" || parsed.Fragment != "" {
-			return invalid("Frontend address must be an HTTP or HTTPS origin")
-		}
-		w.app.Config.FrontendOrigin = parsed.Scheme + "://" + parsed.Host
-	}
 	server, listener, err := w.bind(w.host, w.port)
 	if err != nil {
 		return err
@@ -211,7 +204,7 @@ func (w *webServer) ServeHTTP(response http.ResponseWriter, request *http.Reques
 }
 func (w *webServer) api(response http.ResponseWriter, request *http.Request, origin string, port int, accessChanged <-chan struct{}) error {
 	requestOrigin := request.Header.Get("Origin")
-	desktopOrigin := w.app.Config.DesktopToken != "" && (requestOrigin == "null" || requestOrigin == "mygo://localhost" || requestOrigin == "http://mygo.localhost" || (w.app.Config.FrontendOrigin != "" && requestOrigin == w.app.Config.FrontendOrigin))
+	desktopOrigin := w.app.Config.DesktopToken != "" && (requestOrigin == "null" || requestOrigin == "mygo://localhost" || requestOrigin == "http://mygo.localhost")
 	hostedOrigin := requestOrigin == "https://web.newsnext.app"
 	if requestOrigin != "" && requestOrigin != origin && !desktopOrigin && !hostedOrigin {
 		w.json(response, 403, Object{"error": Object{"message": "Origin rejected"}})

@@ -45,7 +45,6 @@
     "task": "bun run --bun turbo run",
     "dev": "bun task dev --filter=@newsnext/desktop --log-order=stream",
     "dev:daemon": "bun task dev --filter=@newsnext/daemon",
-    "dev:web": "bun task dev --filter=@newsnext/web",
     "dev:extension": "bun task dev --filter=@newsnext/extension",
     "cli": "NEWSNEXT_CLI_CWD=\"$PWD\" go -C apps/cli run ./src",
     "build": "bun task build",

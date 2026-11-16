@@ -79,7 +79,7 @@ function dispatchDaemonEvent(event: DaemonEvent): void {
     const port = (event.payload as { port?: unknown } | null)?.port
     if (typeof port !== "number" || !Number.isInteger(port) || port < 1 || port > 65535)
       return
-    if (isDesktop() || (import.meta.env.DEV && !backend)) {
+    if (isDesktop()) {
       location.reload()
     } else {
       const next = new URL(getDaemonBackend())

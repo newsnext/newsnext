@@ -20,7 +20,7 @@ async function deadline<T>(promise: Promise<T>, milliseconds: number, message: (
 export function verificationHost(resources: string, root: string) {
   const runtime = join(resources, "bin", process.platform === "win32" ? "newsnext-server.exe" : "newsnext-server")
   const child = Bun.spawn([runtime, "--desktop", "--resources", resources], {
-    env: { ...process.env, BUN_BE_BUN: undefined, NEWSNEXT_CONFIG_DIR: root, NEWSNEXT_DESKTOP_BACKGROUND: "0", NEWSNEXT_DEV_WEB_URL: undefined, NEWSNEXT_WEB_PORT: "0", NEWSNEXT_WEB_HOST: "127.0.0.1" },
+    env: { ...process.env, NEWSNEXT_CONFIG_DIR: root, NEWSNEXT_DESKTOP_BACKGROUND: "0", NEWSNEXT_WEB_PORT: "0", NEWSNEXT_WEB_HOST: "127.0.0.1" },
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",

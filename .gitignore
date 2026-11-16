@@ -39,6 +39,7 @@ note.md
 *.db.*
 
 dist-hosted/
+dist-playground/
 
 # Native desktop build caches and release artifacts.
 .mygo/

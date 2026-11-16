@@ -155,19 +155,24 @@ func TestRejectsOversizedControlFrame(t *testing.T) {
 
 func TestNavigationBoundary(t *testing.T) {
 	for _, value := range []string{"mygo://localhost/", "mygo://localhost/#/board/main"} {
-		if !allowedNavigation(value, "mygo://localhost/") {
+		if !allowedNavigation(value) {
 			t.Errorf("app page blocked: %s", value)
 		}
 	}
 	for _, value := range []string{"https://example.com", "mygo://localhost/index.html", "mygo://other/", "mygo://localhost/widgets/user/index.html", "file:///tmp/index.html", "mygo://user@localhost/"} {
-		if allowedNavigation(value, "mygo://localhost/") {
+		if allowedNavigation(value) {
 			t.Errorf("untrusted page allowed: %s", value)
 		}
 	}
-	if !allowedNavigation("http://127.0.0.1:3012/#/board/main", "http://127.0.0.1:3012/") {
-		t.Fatal("Vite app route blocked")
+	for _, value := range []string{"http://127.0.0.1:2333/", "http://localhost:2333/", "https://localhost/"} {
+		if allowedNavigation(value) {
+			t.Errorf("HTTP page trusted as a native application page: %s", value)
+		}
 	}
-	if allowedNavigation("http://127.0.0.1:3013/", "http://127.0.0.1:3012/") {
-		t.Fatal("other loopback origin trusted")
+	if allowedNavigation("http://mygo.localhost/") != (runtime.GOOS == "windows") {
+		t.Fatal("Windows WebView origin mapping did not match the current platform")
+	}
+	if len((&desktopApp{}).applicationPageOptions().TrustedOrigins) != 0 {
+		t.Fatal("application page must not trust external HTTP origins")
 	}
 }

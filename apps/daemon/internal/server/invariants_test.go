@@ -242,6 +242,7 @@ func TestWebHostAndOriginBoundary(t *testing.T) {
 	}{
 		{"invalid host", "http://evil.test", "", localPeer, "", 403, 403},
 		{"invalid origin", local, "https://evil.test", localPeer, "", 403, 403},
+		{"unrelated loopback origin", local, "http://127.0.0.1:39999", localPeer, "private", 403, 403},
 		{"localhost", local, "", localPeer, "", 200, 403},
 		{"LAN", lan, lan, lanPeer, "", 200, 403},
 		{"hosted Web", lan, "https://web.newsnext.app", lanPeer, "", 200, 403},

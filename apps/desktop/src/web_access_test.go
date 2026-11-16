@@ -23,7 +23,7 @@ func TestWebAccessTrayLANAndDirectLinks(t *testing.T) {
 		Addresses: []string{"http://192.168.2.237:2333", "http://10.0.0.2:2333"},
 	}}
 	a.connections = s
-	a.connection.Frontend = "http://127.0.0.1:3012"
+	a.connection.Frontend = "mygo://localhost/"
 	menu = a.webAccessMenuItem()
 	if menu.Label != locales.WebAccessPort("2333") {
 		t.Fatal("Web access title is missing its current port")

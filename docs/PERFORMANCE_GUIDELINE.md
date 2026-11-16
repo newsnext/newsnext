@@ -17,7 +17,8 @@ Inspect scripting, layout, paint, long tasks and dropped frames; remove temporar
 probes after the audit. Installed `solid-js/skills/reactivity-diagnostics/SKILL.md`
 maps diagnostic codes to repairs.
 
-The development main page exposes Query Devtools at the bottom-right. Inspect the
+An opt-in diagnostic build (`VITE_NEWSNEXT_DEVTOOLS=1 bun run dev`) exposes Query
+Devtools at the bottom-right; normal builds exclude them. Inspect the
 existing QueryClient's card, Widget and summary keys, fetching/disabled states and
 retained data without enabling inactive queries. The tools are lazy-loaded only
 in development and excluded from production. Close the panel before recording

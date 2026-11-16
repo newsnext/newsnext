@@ -89,18 +89,17 @@ it("validates backend origins and keeps credentials scoped to the selected daemo
   expect(headers.get("Authorization")).toBeNull()
 })
 
-it.each(["desktop", "desktop-dev", "web", "web-dev", "hosted"])("reconnects %s clients after a Web port change", async (kind) => {
+it.each(["desktop", "web", "hosted"])("reconnects %s clients after a Web port change", async (kind) => {
   const reload = vi.fn()
   const replace = vi.fn()
   const page = new EventTarget()
-  Object.assign(page, { __NEWSNEXT_DESKTOP_HOST__: kind.startsWith("desktop") })
+  Object.assign(page, { __NEWSNEXT_DESKTOP_HOST__: kind === "desktop" })
   vi.stubGlobal("window", page)
-  vi.stubEnv("DEV", kind.endsWith("-dev"))
   vi.stubGlobal("location", {
     protocol: kind === "desktop" ? "mygo:" : "http:",
     hostname: kind === "desktop" ? "localhost" : kind === "hosted" ? "web.newsnext.app" : "127.0.0.1",
     pathname: "/board/example",
-    origin: kind === "hosted" ? "https://web.newsnext.app" : kind === "web-dev" ? "http://127.0.0.1:3012" : "http://127.0.0.1:7332",
+    origin: kind === "hosted" ? "https://web.newsnext.app" : "http://127.0.0.1:7332",
     href: "http://127.0.0.1:7332/board/example",
     reload,
     replace,
@@ -115,7 +114,7 @@ it.each(["desktop", "desktop-dev", "web", "web-dev", "hosted"])("reconnects %s c
     },
   })))
   vi.stubGlobal("fetch", fetch)
-  setDaemonBackend(kind === "web-dev" ? "" : "http://127.0.0.1:7332")
+  setDaemonBackend(kind === "web" ? "" : "http://127.0.0.1:7332")
   connectDaemonEvents()
   await vi.advanceTimersByTimeAsync(0)
   if (kind !== "web") expect(reload).toHaveBeenCalledOnce()

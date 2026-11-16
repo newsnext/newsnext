@@ -6,7 +6,6 @@ import (
 	"io"
 	"mime"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -154,22 +153,6 @@ func (w *webServer) resource(response http.ResponseWriter, request *http.Request
 		http.Error(response, "Web access is disabled. Enable it in the NewsNext desktop app.", 403)
 		return
 	}
-	if w.app.Config.FrontendOrigin != "" {
-		if !route {
-			http.NotFound(response, request)
-			return
-		}
-		target, _ := url.Parse(w.app.Config.FrontendOrigin)
-		if localRequest("127.0.0.1", target.Host) && !localRequest("127.0.0.1", request.Host) {
-			host, _, _ := strings.Cut(request.Host, ":")
-			target.Host = netHostPort(host, target.Port())
-		}
-		target.Path = path
-		target.RawQuery = request.URL.RawQuery
-		response.Header().Set("Cache-Control", "no-store")
-		http.Redirect(response, request, target.String(), 307)
-		return
-	}
 	name := strings.TrimPrefix(path, "/")
 	if route {
 		name = "index.html"
@@ -188,15 +171,6 @@ func (w *webServer) resource(response http.ResponseWriter, request *http.Request
 	}
 	response.Header().Set("Cache-Control", cache)
 	w.serveResource(response, request, file, true, false, 128<<20)
-}
-func netHostPort(host, port string) string {
-	if strings.Contains(host, ":") {
-		host = "[" + strings.Trim(host, "[]") + "]"
-	}
-	if port != "" {
-		return host + ":" + port
-	}
-	return host
 }
 func (w *webServer) serveResource(response http.ResponseWriter, request *http.Request, path string, compressed, rewrite bool, limit int64) {
 	info, err := os.Stat(path)

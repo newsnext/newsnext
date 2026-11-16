@@ -15,7 +15,7 @@ Run development commands from this checkout.
 - Work on the current branch. Use English in source/comments and Conventional
   Commits. Do not create branches/PRs, commit, push, add remotes or publish unless
   requested. Dispatch GitHub Actions only for explicitly requested npm publishing.
-- The user starts development services. Do not start/restart Vite, the daemon,
+- The user starts development services. Do not start/restart the daemon,
   desktop App or watchers without an explicit request. Reuse existing services;
   report unavailable services with their startup command. Browser automation and
   native GUI launches also require an explicit request.
@@ -54,8 +54,8 @@ Read the relevant guide before changing its area:
 | `bun run runtime:check` | Check the pinned development Bun version |
 | `bun task <tasks> [options]` | Run Turbo tasks with the pinned local CLI under Bun |
 | `bun run cli <args>` | Checkout CLI; preserves the invocation directory across `go -C`; never use the global wrapper |
-| `bun run dev` | Desktop development with Vite and a readiness dependency |
-| `bun run dev:web`, `dev:daemon`, `dev:extension`, `dev:landing` | Focused development |
+| `bun run dev` | Desktop development with built Web resources and source watching |
+| `bun run dev:daemon`, `dev:extension`, `dev:landing` | Focused development |
 | `bun run verify` | Asset freshness, lint, type checks and tests |
 | `bun run build [--filter=@newsnext/web]` | Build all components or a selected package and its dependencies |
 | `bun run package:desktop` | Production native App/installer for the current OS/CPU |
@@ -109,16 +109,30 @@ Read the relevant guide before changing its area:
   track [the RC release PR (#8915)](https://github.com/TanStack/router/pull/8915).
   Upgrade Router/Start and their cores together, without independent core
   overrides. Verify transport regressions and built Worker routes when upgrading.
-- `dev` starts Vite with `with` while Turbo prepares desktop artifacts in parallel.
-  The desktop task depends on both `artifacts` and `dev:ready`; its initial resource
-  preparation consumes those completed artifacts without invoking Turbo again.
-  Resource changes during development rerun their owning artifact tasks before
-  publication; shared build inputs use the complete artifact graph. Ordinary
-  documentation changes do not rebuild resources; shipped SDK skill files do.
-  All platforms use `mygo dev` for Go watching, private bundle
-  builds and native restart. Resource preparation uses content-aware watchers and
-  serialized rebuilds. Readiness probes do not start services and must never be cached.
-  Daily development runs from `.mygo/dev/<os>-<arch>` with `.generated/dev`
+- `dev` waits for `artifacts`, including the Web build, before preparing desktop
+  resources. Both development and packaged Apps load built pages through the
+  desktop protocol; the daemon serves the same files at its configured HTTP port.
+  Daily development publishes Web files to `.generated/dev/web`, outside the
+  resource trees watched by MyGo, so frontend edits do not rebuild/restart the
+  native shell. Its build manifest stores the absolute Web directory for both
+  the shell and daemon, including launches without a development environment.
+  Packaged Apps keep Web files inside their bundled daemon resources. Vite is a
+  build tool for the main app, with no dev server, proxy, frontend-origin override
+  or readiness probe. Normal, hosted and playground builds share the same private
+  staging and directory publication script.
+  Source changes reuse the desktop's content-aware watchers and serialized
+  rebuild queue: each owner builds privately, then publishes only its completed
+  resources. A Web-only edit never copies or scans daemon, CLI or native outputs.
+  Frontend changes rebuild the Web bundle; refresh the page after completion.
+  There is no HMR or automatic browser reload. Failed builds retain the last
+  complete output. Vite builds into a private clean directory; successful Web
+  publication replaces the complete directory, removing obsolete chunks and
+  compression variants together. Refresh existing pages after a rebuild.
+  Shared inputs rebuild all affected owners. Ordinary documentation changes do
+  not rebuild resources; shipped SDK skill files do. Ignore build outputs to avoid
+  rebuild loops.
+  All platforms use `mygo dev` for Go watching, private bundle builds and native
+  restart. Daily development runs from `.mygo/dev/<os>-<arch>` with `.generated/dev`
   resources; it does not install into Applications or build the WidgetKit extension.
 - Checks validate checked-in generated contracts; they do not repair stale files.
   Run `generate` after changing schemas or native bindings. Web builds consume the
@@ -134,18 +148,25 @@ Read the relevant guide before changing its area:
 - For code changes, run lint, type checks, relevant existing tests and builds.
   SDK API changes require embedded-runtime integration tests and SDK type checks.
   Desktop action/preference changes require `go -C apps/desktop test ./... -count=5`.
-- Development desktop/daemon hosts require Vite at `http://127.0.0.1:3012`; they do
-  not fall back to static UI. `dev` starts Vite; standalone `dev:daemon` needs `dev:web`.
-  Restart development commands after dependency/compiler-plugin changes.
-- Vite owns frontend serving/HMR. The daemon serves APIs and Widget resources.
-  Preserve LAN Host/peer checks in the development proxy; forwarded headers must
-  never turn LAN traffic into trusted loopback requests.
+- `dev:daemon` builds the Web bundle before starting its privately built server.
+  It copies the completed Web bundle into its private runtime snapshot; rerun
+  `dev:daemon` after frontend changes. The default desktop `dev` command rebuilds
+  the frontend automatically through its existing queue.
+  Development retains its own data, IPC and browser identities. LAN/Web access,
+  Host/peer checks and changing the Web port use the same daemon path as packaged
+  Apps. Restart development commands after dependency/compiler-plugin changes.
 - Read existing logs through Rex: use `$REX_SESSION`, or `rex whoami --json` and
   `rex ls --json`; inspect with `rex session inspect <session-id> --json`, then
   `rex capture -s <session-id> -b <block-id> --trim --unwrap`.
-- Component previews use the existing server's `/playground.html`, with fixtures
-  in `apps/web/src/playground/fixtures.tsx`. Keep fixture state independent, reuse
-  real controls, and exclude previews from production inputs and daemon persistence.
+- Component previews use an explicit static build: run
+  `bun run --cwd apps/web build:playground`, then start an isolated development
+  daemon with `NEWSNEXT_WEB_DIST="$PWD/apps/web/dist-playground" bun run dev:daemon`
+  only when service startup is explicitly authorized. Set `NEWSNEXT_CONFIG_DIR`
+  to a temporary directory and `NEWSNEXT_WEB_PORT=0` to keep preview data and the
+  listener isolated. Serve `/playground.html`.
+  Fixtures live in `apps/web/src/playground/fixtures.tsx`; keep their state
+  independent, reuse real controls and exclude previews from production inputs
+  and daemon persistence.
 - Static checks, happy-dom and cross-compilation do not prove browser layout or
   another platform's packaged behavior. Native checks use isolated data;
   `bun run --cwd apps/desktop verify <app> --native` requires explicit authorization.
@@ -157,7 +178,7 @@ Read the relevant guide before changing its area:
 | `apps/daemon` | Authoritative state, SQLite, collection, Sources, IPC and HTTP/SSE. Go entries in `cmd`, service/SQL/contracts/fixtures in `internal/server`, moejs in `internal/script`, child protocol in `lifecycle`. JS bridges in `src/runtime`, development clients in `dev`, build/generators in `scripts`. |
 | `apps/desktop` | mygo shell, windows, menus, tray and owned server child. Go main in `src`; platform helpers, protocol, locales, assets and Reader under that directory. Tooling in `scripts/build`, `scripts/dev`, `scripts/verify`; mygo `main` is `./src`. |
 | `apps/cli` | Go CLI and Native Messaging host. Main/unit tests in `src`, generated contracts in `src/internal/contracts`, command scripts in `scripts`, integration tests in `test`. No daemon business logic or runtime assembly. |
-| `apps/web` | Solid UI. Desktop integration in `src/lib/desktop`, Feed helpers in `src/lib/feed`, appearance in `src/lib/appearance`, internal types in `src/types`; Vite-only support in `dev`. Layer directories use `now-layer` and `next-layer`. |
+| `apps/web` | Solid UI. Desktop integration in `src/lib/desktop`, Feed helpers in `src/lib/feed`, appearance in `src/lib/appearance`, internal types in `src/types`. Layer directories use `now-layer` and `next-layer`. |
 | `apps/extension` | Browser transport/session capabilities in `src/browser`, Radar inspection in `src/radar`, Native authentication and WXT entries in `src/entrypoints`. |
 | `apps/landing` | Independent marketing/privacy/support website with framework-owned routes/components. |
 | `packages/sdk` | Built-in NewsNext clients, models, Action contracts, schemas and script helpers. Source helpers run in the daemon’s moejs host; browser/Widget clients use application-owned transports. No standalone SDK or npm distribution. |
@@ -397,7 +418,9 @@ Read the relevant guide before changing its area:
   Keep lifecycle IPC free of business calls. Never add a settings WebView or HTML entry.
 - Web access uses the configured enablement and listener. Enforce external
   access at the network boundary. Desktop sessions/bindings belong only to the
-  owned main page, including when Web access is disabled. Keep desktop/Radar
+  owned main page, including when Web access is disabled. The main window trusts
+  only `mygo://localhost/` and its current Windows WebView mapping; ordinary HTTP
+  pages never receive native bindings. Keep desktop/Radar
   sessions out of URLs and persistent storage, and native credentials/bindings
   out of Widget frames.
   Peek uses an isolated untrusted WebView/session; sanitize Reader content and
@@ -446,9 +469,10 @@ Read the relevant guide before changing its area:
   add a frontend concurrency queue. Keep card/Widget data outside Board readiness
   and reactive reads outside parse-only exception handling. Follow the
   [data lifecycle contracts](docs/PERFORMANCE_GUIDELINE.md#data-and-requests).
-- The main development page lazy-loads Query Devtools at bottom-right against
-  the existing QueryClient, with mounting/cleanup in `onSettled`. Production
-  excludes the tools; opening them must never enable inactive card queries.
+- Query Devtools are opt-in with `VITE_NEWSNEXT_DEVTOOLS=1 bun run dev`. The
+  diagnostic bundle lazy-loads them at bottom-right against the existing
+  QueryClient, with mounting/cleanup in `onSettled`. Normal builds exclude the
+  tools; opening them must never enable inactive card queries.
 - Maintain local Kobalte-derived primitives directly per
   [their provenance](packages/primitives/UPSTREAM.md), without upstream synchronization.
   Use their public subpaths and preserve focus, Escape, pointer and hover regressions.
@@ -458,7 +482,7 @@ Read the relevant guide before changing its area:
   requested native/browser target after scrolling or Board-transition changes.
 - Resolve diagnostics using installed `solid-js/CHEATSHEET.md` and
   `solid-js/skills/reactivity-diagnostics/SKILL.md`; do not suppress warnings. Full performance
-  tracks are opt-in: `NEWSNEXT_UI_PERFORMANCE_TRACKS=1 bun run dev:web`.
+  tracks are opt-in: `NEWSNEXT_UI_PERFORMANCE_TRACKS=1 bun run dev`.
 
 ## Packaging and release
 
@@ -484,13 +508,13 @@ Read the relevant guide before changing its area:
   Bound the catalog to 2 MiB, 256 cards, 12 items per card and four concurrent
   full reads. Layout fits as many rows as the system's large size permits.
 - `package:desktop` packages production; `package:desktop:dev` packages the existing
-  development configuration without Vite or service startup. Production and
+  development configuration without service startup. Production and
   development use distinct bundle IDs, App Groups, widget kinds and deep links.
   Verification builds have a separate bundle ID, App Group and widget kind too.
   On macOS these commands require Xcode and a valid Apple signing identity.
   One available identity is selected automatically; select explicitly with
   `NEWSNEXT_MACOS_SIGNING_IDENTITY` when several exist. Xcode manages provisioning.
-- Daily `bun run dev` uses MyGo's ordinary development loop and Vite HMR, including
+- Daily `bun run dev` uses MyGo's ordinary development loop and built Web assets, including
   on macOS. It performs no Xcode/WidgetKit packaging or installation in Applications.
   On macOS, MyGo uses an available Apple Development signing identity to preserve
   permissions and Keychain access across rebuilds, falling back to ad hoc signing

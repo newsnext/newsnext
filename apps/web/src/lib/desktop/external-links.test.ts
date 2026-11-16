@@ -17,7 +17,7 @@ function linkEvent(href: string, { type = "click", button = 0, download = false,
 
 it.each(["peek", "system"] as const)("resolves ordinary and Shift activation with the %s preference", (preference) => {
   const url = "https://example.com/article"
-  const page = "mygo://localhost/index.html"
+  const page = "mygo://localhost/"
   const ordinary = linkEvent(url)
   const shifted = linkEvent(url, { shiftKey: true })
   expect(resolveDesktopLink(ordinary, preference, page)).toEqual({ url, target: preference })
@@ -28,7 +28,7 @@ it.each(["peek", "system"] as const)("resolves ordinary and Shift activation wit
 
 it.each([false, true])("keeps mail, middle and Cmd/Ctrl/Alt activation external with Shift=%s", (shiftKey) => {
   const url = "https://example.com/article"
-  const page = "http://127.0.0.1:3012/"
+  const page = "mygo://localhost/"
   for (const modifiers of [{ metaKey: true }, { ctrlKey: true }, { altKey: true }, { type: "auxclick", button: 1 }]) {
     expect(resolveDesktopLink(linkEvent(url, { ...modifiers, shiftKey }), "system", page)).toEqual({ url, target: "system" })
     expect(resolveDesktopLink(linkEvent(url, { ...modifiers, shiftKey }), "peek", page)).toEqual({ url, target: "system" })
@@ -40,7 +40,7 @@ it("ignores internal routes, unsafe URLs, downloads, cancelled actions and other
   const cancelled = linkEvent("https://example.com/cancelled")
   cancelled.preventDefault()
   for (const event of [
-    linkEvent("mygo://localhost/index.html#/board/main"),
+    linkEvent("mygo://localhost/#/board/main"),
     linkEvent("blob:mygo://localhost/export", { download: true }),
     linkEvent("https://example.com/export", { download: true }),
     linkEvent("https://example.com/context", { type: "auxclick", button: 2 }),
@@ -51,7 +51,6 @@ it("ignores internal routes, unsafe URLs, downloads, cancelled actions and other
     linkEvent("invalid"),
     cancelled,
   ]) {
-    expect(resolveDesktopLink(event, "peek", "mygo://localhost/index.html")).toBeUndefined()
+    expect(resolveDesktopLink(event, "peek", "mygo://localhost/")).toBeUndefined()
   }
-  expect(resolveDesktopLink(linkEvent("http://127.0.0.1:3012/#/board/main"), "peek", "http://127.0.0.1:3012/")).toBeUndefined()
 })

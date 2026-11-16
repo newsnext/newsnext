@@ -19,7 +19,7 @@
   },
   "include": [
     "src",
-    "dev",
+    "scripts",
     "vite.config.ts"
   ]
 }

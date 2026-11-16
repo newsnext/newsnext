@@ -59,6 +59,7 @@ type desktopApp struct {
 	updatesAutomatic     bool
 	shutdownDone         chan struct{}
 	resources            string
+	webDirectory         string
 	deepLinkScheme       string
 	startupDeepLinks     []string
 	startup              startupPreferences
