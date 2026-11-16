@@ -43,7 +43,7 @@
   },
   "scripts": {
     "task": "bun run --bun turbo run",
-    "dev": "bun task dev --filter=@newsnext/desktop --log-order=stream",
+    "dev": "NEWSNEXT_DESKTOP_MODE=native bun run --bun turbo watch dev --filter=@newsnext/desktop --log-order=stream --experimental-write-cache",
     "dev:daemon": "bun task dev --filter=@newsnext/daemon",
     "dev:extension": "bun task dev --filter=@newsnext/extension",
     "cli": "NEWSNEXT_CLI_CWD=\"$PWD\" go -C apps/cli run ./cmd/newsnext",

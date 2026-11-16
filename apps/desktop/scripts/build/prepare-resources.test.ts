@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import process from "node:process"
 import { expect, it } from "vitest"
-import { prepareDesktopResources } from "./prepare-resources"
+import { prepareDesktopResources, resourceParts } from "./prepare-resources"
 
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "newsnext-resource-preparation-"))
@@ -31,12 +31,12 @@ it("publishes Web changes without reading or touching native resource trees", as
     await utimes(native, 1, 1)
     await write(join(inputs.web, "index.html"), "new page")
     for (const name of ["index.html.gz", "index.html.br", "assets/chunk-old.js"]) await write(join(inputs.output, "web", name), "obsolete")
-    await prepareDesktopResources(inputs, ["@newsnext/web#build"])
+    await prepareDesktopResources(inputs, "web")
     expect(await readFile(join(inputs.output, "web/index.html"), "utf8")).toBe("new page")
     for (const name of ["index.html.gz", "index.html.br", "assets/chunk-old.js"]) {
       expect(await stat(join(inputs.output, "web", name)).catch(() => null)).toBeNull()
     }
-    await expect(prepareDesktopResources({ ...inputs, web: join(root, "missing") }, ["@newsnext/web#build"])).rejects.toThrow()
+    await expect(prepareDesktopResources({ ...inputs, web: join(root, "missing") }, "web")).rejects.toThrow()
     expect(await readFile(join(inputs.output, "web/index.html"), "utf8")).toBe("new page")
     expect(await readFile(native, "utf8")).toBe("unchanged native binary")
     expect((await stat(native)).mtimeMs).toBe(1000)
@@ -55,16 +55,16 @@ it("updates the daemon independently and copies its binary only to bin", async (
     await write(join(inputs.daemon, binary), "new server")
     await write(join(inputs.daemon, "script.js"), "new script")
     await write(join(inputs.output, "web/index.html"), "existing page")
-    await prepareDesktopResources(inputs, ["@newsnext/daemon#build"])
+    await prepareDesktopResources(inputs, "daemon")
     const pointer = JSON.parse(await readFile(join(inputs.output, "daemon/current.json"), "utf8"))
     expect(await readFile(join(pointer.resources, "bin", binary), "utf8")).toBe("new server")
     expect(await readFile(join(pointer.resources, "app/daemon/script.js"), "utf8")).toBe("new script")
     expect(await stat(join(inputs.output, "resources")).catch(() => null)).toBeNull()
     const previous = pointer.resources
     await write(join(inputs.daemon, binary), "replacement server")
-    await prepareDesktopResources(inputs, ["@newsnext/daemon#build"])
+    await prepareDesktopResources(inputs, "daemon")
     const next = JSON.parse(await readFile(join(inputs.output, "daemon/current.json"), "utf8"))
-    await expect(prepareDesktopResources({ ...inputs, daemon: join(root, "missing") }, ["@newsnext/daemon#build"])).rejects.toThrow()
+    await expect(prepareDesktopResources({ ...inputs, daemon: join(root, "missing") }, "daemon")).rejects.toThrow()
     expect(JSON.parse(await readFile(join(inputs.output, "daemon/current.json"), "utf8")).resources).toBe(next.resources)
     expect(next.resources).not.toBe(previous)
     expect(await readFile(join(previous, "bin", binary), "utf8")).toBe("new server")
@@ -90,7 +90,18 @@ it.each([false, true])("assembles a complete runtime with packaged=%s", async (p
       [join(inputs.cli, "newsnext"), "cli"],
       [join(inputs.web, "index.html"), "page"],
     ]) await write(path!, text!)
-    await prepareDesktopResources(inputs, [], true)
+    if (packaged) {
+      await prepareDesktopResources(inputs)
+    } else {
+      // Turbo can publish independent owners in parallel before starting MyGo.
+      await Promise.all(resourceParts.map(part => prepareDesktopResources(inputs, part)))
+      const current = await readFile(join(inputs.output, "daemon/current.json"), "utf8")
+      await write(join(inputs.output, "resources/bin/retired"), "obsolete")
+      // Shell cleanup must not read or republish the independent Web/daemon inputs.
+      await prepareDesktopResources({ ...inputs, web: "missing", daemon: "missing" }, "shell")
+      expect(await stat(join(inputs.output, "resources/bin/retired")).catch(() => null)).toBeNull()
+      expect(await readFile(join(inputs.output, "daemon/current.json"), "utf8")).toBe(current)
+    }
     const manifest = JSON.parse(await readFile(join(inputs.output, "resources/build.json"), "utf8"))
     if (packaged) {
       expect(manifest.webDirectory).toBeUndefined()

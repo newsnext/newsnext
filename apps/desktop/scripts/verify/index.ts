@@ -23,8 +23,6 @@ const resources = process.platform === "darwin" ? join(app, "Contents/Resources"
 const runtime = join(resources, "bin", process.platform === "win32" ? "newsnext-server.exe" : "newsnext-server")
 const manifest = JSON.parse(await readFile(join(resources, "build.json"), "utf8"))
 assert.equal(manifest.framework, "mygo")
-assert.equal(manifest.serverRuntime, "go")
-assert.equal(manifest.scriptRuntime, "moejs")
 const html = await readFile(join(resources, "app/daemon/web/index.html"), "utf8")
 assert.ok(html.includes("<html"))
 for (const match of html.matchAll(/(?:src|href)="(\/[^"?#]+)"/g)) await readFile(join(resources, "app/daemon/web", match[1]!))

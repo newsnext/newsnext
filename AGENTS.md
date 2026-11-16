@@ -110,24 +110,32 @@ Read the relevant guide before changing its area:
   track [the RC release PR (#8915)](https://github.com/TanStack/router/pull/8915).
   Upgrade Router/Start and their cores together, without independent core
   overrides. Verify transport regressions and built Worker routes when upgrading.
-- `dev` waits for `artifacts`, including the Web build, before preparing desktop
-  resources. Both development and packaged Apps load built pages through the
+- `dev` uses `turbo watch` with task-level inputs. Each resource publication
+  task depends on its producer; MyGo starts after all initial publications finish.
+  Both development and packaged Apps load built pages through the
   desktop protocol; the daemon serves the same files at its configured HTTP port.
   Daily development publishes Web files to `.generated/dev/web`, outside the
   resource trees watched by MyGo, so frontend edits do not rebuild/restart the
   native shell. Its build manifest stores the absolute Web directory for both
   the shell and daemon, including launches without a development environment.
   Daemon build snapshots also live outside MyGo's resource trees. A manifest
-  pointer selects a completed build. The watcher restarts a running server
-  through the bundled CLI; the desktop reconnects without recreating its shell,
+  pointer selects a completed build. After daemon and CLI publication,
+  `dev:server` restarts a running server through the bundled CLI only when
+  that pointer changes; the desktop reconnects without recreating its shell,
   windows or tray. Web-only builds leave both processes running.
   Packaged Apps keep Web files inside their bundled daemon resources. Vite is a
   build tool for the main app, with no dev server, proxy, frontend-origin override
   or readiness probe. Normal, hosted and playground builds share the same private
   staging and directory publication script.
-  Source changes reuse the desktop's content-aware watchers and serialized
-  rebuild queue: each owner builds privately, then publishes only its completed
-  resources. A Web-only edit never copies or scans daemon, CLI or native outputs.
+  Turbo owns source watching, dependency propagation and rebuild ordering.
+  `futureFlags.watchUsingTaskInputs` filters changes through task inputs;
+  `--experimental-write-cache` enables watch-mode artifact caching.
+  Resource publication tasks are uncached so a cache hit still refreshes local
+  resources. MyGo owns its Go/source and native-resource watcher and remains
+  a non-interruptible persistent task. Each owner builds privately, then
+  publishes only its completed resources. A Web-only edit never copies or
+  scans daemon, CLI or native outputs. Before starting MyGo, one clean shell
+  assembly removes retired resources without republishing Web or daemon builds.
   Frontend changes rebuild the Web bundle; refresh the page after completion.
   There is no HMR or automatic browser reload. Failed builds retain the last
   complete output. Vite builds into a private clean directory; successful Web
@@ -156,7 +164,7 @@ Read the relevant guide before changing its area:
 - `dev:daemon` builds the Web bundle before starting its privately built server.
   It copies the completed Web bundle into its private runtime snapshot; rerun
   `dev:daemon` after frontend changes. The default desktop `dev` command rebuilds
-  the frontend automatically through its existing queue.
+  the frontend automatically through the Turbo task graph.
   Development retains its own data, IPC and browser identities. LAN/Web access,
   Host/peer checks and changing the Web port use the same daemon path as packaged
   Apps. Restart development commands after dependency/compiler-plugin changes.
@@ -598,11 +606,10 @@ Read the relevant guide before changing its area:
   use a clean tree.
   Separate development, production and verification outputs. Ignore generated/tests
   in watchers, preserve unchanged timestamps, and never rewrite signed App bundles.
-  Treat filesystem events as hints: compare input content before rebuilding,
-  watch single files through their parent for atomic saves, and serialize debounced
-  rebuilds without losing changes on failure. Watch copied runtime resources too;
-  native source changes require native asset preparation. Icons and native libraries
-  follow the same output isolation as daemon/Web resources.
+  Declare build inputs and dependency edges in `turbo.json`; do not duplicate
+  file-to-task routing or rebuild queues in desktop scripts. Include copied runtime
+  resources in task inputs; native source changes require native asset preparation.
+  Icons and native libraries follow the same output isolation as daemon/Web resources.
 - Binding generation must not start services or touch user data; initialize native
   resources in `App.WhenReady`. On Windows, detach the server without allocating
   a console.

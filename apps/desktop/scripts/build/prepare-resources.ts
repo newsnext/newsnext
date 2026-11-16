@@ -19,25 +19,17 @@ interface ResourceInputs {
   production: boolean
 }
 
-const resourceTasks = {
-  assets: "@newsnext/desktop#build:assets",
-  reader: "@newsnext/desktop#build:reader",
-  native: "@newsnext/desktop#build:native",
-  daemon: "@newsnext/daemon#build",
-  cli: "@newsnext/cli#build",
-  web: "@newsnext/web#build",
-}
+export const resourceParts = ["manifest", "assets", "reader", "native", "daemon", "cli", "web"] as const
+type ResourcePart = typeof resourceParts[number]
 
-export async function prepareDesktopResources(inputs: ResourceInputs, tasks: string[] = [], clean = false): Promise<void> {
-  if (tasks.some(task => task !== "@newsnext/desktop#artifacts" && !Object.values(resourceTasks).includes(task))) throw new Error("Unknown desktop resource task")
-  if (tasks.length && (clean || inputs.packaged)) throw new Error("Clean and packaged preparation require all resources")
-  const all = !tasks.length || tasks.includes("@newsnext/desktop#artifacts")
-  const wants = (name: keyof typeof resourceTasks) => all || tasks.includes(resourceTasks[name])
+export async function prepareDesktopResources(inputs: ResourceInputs, part?: ResourcePart | "shell"): Promise<void> {
+  if (inputs.packaged && part) throw new Error("Packaged preparation requires all resources")
+  const wants = (name: ResourcePart) => part === undefined || part === name || (part === "shell" && name !== "web" && name !== "daemon")
   const webDirectory = join(inputs.output, "web")
   const daemonDirectory = join(inputs.output, "daemon")
   const environment = appEnvironment(inputs.production)
   const launcher = process.platform === "darwin" ? `../MacOS/${environment.desktopName}` : process.platform === "win32" ? `${environment.desktopName}.exe` : inputs.production ? "newsnext" : "newsnext-dev"
-  const manifest = { framework: "mygo", production: inputs.production, ...(!inputs.packaged ? { webDirectory, daemonDirectory } : {}), configDirectory: environment.configDirectory, deepLinkScheme: environment.deepLinkScheme, serverRuntime: "go", scriptRuntime: "moejs", launcher }
+  const manifest = { framework: "mygo", production: inputs.production, ...(!inputs.packaged ? { webDirectory, daemonDirectory } : {}), configDirectory: environment.configDirectory, deepLinkScheme: environment.deepLinkScheme, launcher }
   async function copyDaemon(destination: string) {
     const server = process.platform === "win32" ? "newsnext-server.exe" : "newsnext-server"
     const binary = join(inputs.daemon, server)
@@ -66,7 +58,7 @@ export async function prepareDesktopResources(inputs: ResourceInputs, tasks: str
       await rm(pointer, { recursive: true, force: true })
     }
   }
-  if (!all && tasks.every(task => task === resourceTasks.web || task === resourceTasks.daemon)) return
+  if (part === "web" || part === "daemon") return
 
   const resources = join(inputs.output, "resources")
   const staging = await mkdtemp(join(inputs.output, ".prepare-"))
@@ -75,20 +67,20 @@ export async function prepareDesktopResources(inputs: ResourceInputs, tasks: str
     await mkdir(join(prepared, "app"), { recursive: true })
     if (wants("reader")) await cp(join(inputs.artifacts, "reader"), join(prepared, "app"), { recursive: true })
     if (wants("assets")) await cp(join(inputs.artifacts, "assets"), assets, { recursive: true })
-    if (all) await mkdir(join(assets, "native"), { recursive: true })
+    if (part === undefined || part === "shell") await mkdir(join(assets, "native"), { recursive: true })
     if (process.platform === "darwin") {
       if (wants("native")) await cp(join(inputs.artifacts, "native"), join(assets, "native"), { recursive: true })
       if (inputs.packaged) await cp(join(inputs.artifacts, "widgets"), join(assets, "native"), { recursive: true })
     }
     if (wants("cli")) await cp(inputs.cli, join(prepared, "bin"), { recursive: true, verbatimSymlinks: true })
-    if (all) {
+    if (wants("manifest")) {
       await writeFile(join(prepared, "build.json"), `${JSON.stringify(manifest, null, 2)}\n`)
     }
     if (inputs.packaged && wants("daemon")) await copyDaemon(prepared)
     if (inputs.packaged && wants("web")) await cp(inputs.web, join(prepared, "app/daemon/web"), { recursive: true })
   }
   try {
-    if (inputs.packaged || clean) {
+    if (part === undefined || part === "shell") {
       await buildDirectory(resources, prepareTree)
     } else {
       const prepared = join(staging, "resources")
@@ -101,10 +93,9 @@ export async function prepareDesktopResources(inputs: ResourceInputs, tasks: str
   }
 }
 
-if (import.meta.main) {
+export function desktopResourceInputs(): ResourceInputs {
   const root = resolve(import.meta.dirname, "../..")
-  const args = process.argv.slice(2)
-  await prepareDesktopResources({
+  return {
     output: join(root, generatedDirectory),
     artifacts: artifactDirectory,
     daemon: daemonBuildDirectory,
@@ -112,5 +103,10 @@ if (import.meta.main) {
     web: resolve(root, "../web/dist"),
     packaged,
     production,
-  }, args.filter(arg => arg !== "--clean"), args.includes("--clean"))
+  }
+}
+
+if (import.meta.main) {
+  if (process.argv.length !== 2) throw new Error("Unknown resource preparation argument")
+  await prepareDesktopResources(desktopResourceInputs())
 }
