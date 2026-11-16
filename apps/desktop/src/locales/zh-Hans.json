@@ -168,5 +168,10 @@
   "silentStartDescription": "启动后不显示窗口，仅在托盘和后台运行。",
   "silentStartOff": "关闭",
   "silentStartAtLogin": "自启动时静默",
-  "silentStartAlways": "启动时静默"
+  "silentStartAlways": "启动时静默",
+  "layoutDensity": "布局",
+  "layoutComfortable": "宽松",
+  "layoutStandard": "标准",
+  "layoutCompact": "紧凑",
+  "layoutDensityDescription": "适用于 Now Layer"
 }

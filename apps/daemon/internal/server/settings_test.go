@@ -15,30 +15,34 @@ import (
 	"time"
 )
 
-func TestIncompleteIconSettingsAreRejectedWithoutChangingData(t *testing.T) {
-	s := transferServer(t)
-	root := filepath.Dir(s.workspace.path)
-	state := clone(s.workspace.state)
-	delete(object(state.Settings["appearance"]), "appIconColor")
-	if err := writePrivate(s.workspace.configPath(), state.configFile()); err != nil {
-		t.Fatal(err)
-	}
-	saved, _ := os.ReadFile(s.workspace.configPath())
-	if _, err := openWorkspace(root, false, nil); err == nil {
-		t.Fatal("incomplete settings were accepted at startup")
-	}
-	after, _ := os.ReadFile(s.workspace.configPath())
-	if string(saved) != string(after) {
-		t.Fatal("rejected workspace was rewritten")
-	}
-	before := s.workspace.Read()
-	input := transferInput("settings")
-	input["file"] = Object{"kind": portableDataKind, "version": portableDataVersion, "data": Object{"settings": state.Settings}}
-	if _, err := s.importData(input); err == nil {
-		t.Fatal("incomplete settings were accepted on import")
-	}
-	if !reflect.DeepEqual(before, s.workspace.Read()) {
-		t.Fatal("rejected import changed settings")
+func TestIncompleteAppearanceSettingsAreRejectedWithoutChangingData(t *testing.T) {
+	for _, key := range []string{"appIconColor", "layoutDensity"} {
+		t.Run(key, func(t *testing.T) {
+			s := transferServer(t)
+			root := filepath.Dir(s.workspace.path)
+			state := clone(s.workspace.state)
+			delete(object(state.Settings["appearance"]), key)
+			if err := writePrivate(s.workspace.configPath(), state.configFile()); err != nil {
+				t.Fatal(err)
+			}
+			saved, _ := os.ReadFile(s.workspace.configPath())
+			if _, err := openWorkspace(root, false, nil); err == nil {
+				t.Fatal("incomplete settings were accepted at startup")
+			}
+			after, _ := os.ReadFile(s.workspace.configPath())
+			if string(saved) != string(after) {
+				t.Fatal("rejected workspace was rewritten")
+			}
+			before := s.workspace.Read()
+			input := transferInput("settings")
+			input["file"] = Object{"kind": portableDataKind, "version": portableDataVersion, "data": Object{"settings": state.Settings}}
+			if _, err := s.importData(input); err == nil {
+				t.Fatal("incomplete settings were accepted on import")
+			}
+			if !reflect.DeepEqual(before, s.workspace.Read()) {
+				t.Fatal("rejected import changed settings")
+			}
+		})
 	}
 }
 
@@ -129,5 +133,30 @@ func TestApplicationStreamSendsSettingsAndWebPortChanges(t *testing.T) {
 	}
 	if portEvent := readEvent(webServerChanged); number(object(portEvent.Payload)["port"]) != float64(port) {
 		t.Fatal("retired event stream did not report the new port", portEvent.Payload)
+	}
+}
+
+func TestLayoutDensitySettings(t *testing.T) {
+	s := transferServer(t)
+	for _, density := range []string{"comfortable", "standard", "compact"} {
+		if _, err := s.patchSettings(Object{"appearance": Object{"layoutDensity": density}}); err != nil {
+			t.Fatal(err)
+		}
+		reopened, err := openWorkspace(filepath.Dir(s.workspace.path), false, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := object(reopened.Read().Settings["appearance"])["layoutDensity"]; got != density {
+			t.Fatalf("layout density did not survive reopening: %v", got)
+		}
+	}
+	before := canonical(s.workspace.Read())
+	for _, invalidValue := range []any{"", "wide", nil, 1} {
+		if _, err := s.patchSettings(Object{"appearance": Object{"layoutDensity": invalidValue}}); err == nil {
+			t.Fatalf("accepted invalid layout density: %v", invalidValue)
+		}
+		if canonical(s.workspace.Read()) != before {
+			t.Fatal("invalid density changed saved state")
+		}
 	}
 }

@@ -1741,3 +1741,53 @@ func SilentStartAlways() string { return In(i18n.Locale()).SilentStartAlways() }
 func (msgs Messages) SilentStartAlways() string {
 	return Catalog.Format(msgs.locale, "silentStartAlways", nil)
 }
+
+// LayoutDensity says "Layout"
+// in the language the app shows.
+func LayoutDensity() string { return In(i18n.Locale()).LayoutDensity() }
+
+// LayoutDensity says "Layout"
+// in the language of msgs.
+func (msgs Messages) LayoutDensity() string {
+	return Catalog.Format(msgs.locale, "layoutDensity", nil)
+}
+
+// LayoutComfortable says "Comfortable"
+// in the language the app shows.
+func LayoutComfortable() string { return In(i18n.Locale()).LayoutComfortable() }
+
+// LayoutComfortable says "Comfortable"
+// in the language of msgs.
+func (msgs Messages) LayoutComfortable() string {
+	return Catalog.Format(msgs.locale, "layoutComfortable", nil)
+}
+
+// LayoutStandard says "Standard"
+// in the language the app shows.
+func LayoutStandard() string { return In(i18n.Locale()).LayoutStandard() }
+
+// LayoutStandard says "Standard"
+// in the language of msgs.
+func (msgs Messages) LayoutStandard() string {
+	return Catalog.Format(msgs.locale, "layoutStandard", nil)
+}
+
+// LayoutCompact says "Compact"
+// in the language the app shows.
+func LayoutCompact() string { return In(i18n.Locale()).LayoutCompact() }
+
+// LayoutCompact says "Compact"
+// in the language of msgs.
+func (msgs Messages) LayoutCompact() string {
+	return Catalog.Format(msgs.locale, "layoutCompact", nil)
+}
+
+// LayoutDensityDescription says "Applies to Now Layer."
+// in the language the app shows.
+func LayoutDensityDescription() string { return In(i18n.Locale()).LayoutDensityDescription() }
+
+// LayoutDensityDescription says "Applies to Now Layer."
+// in the language of msgs.
+func (msgs Messages) LayoutDensityDescription() string {
+	return Catalog.Format(msgs.locale, "layoutDensityDescription", nil)
+}

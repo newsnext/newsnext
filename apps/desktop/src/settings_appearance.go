@@ -54,6 +54,9 @@ func (s *nativeSettings) appearanceView(c *ui.Context) {
 		settingsRow(c, "themeMode", "themeModeDescription", func() {
 			settingsSegments(c, "theme", []string{"system", "dark", "light"}, []string{settingsText("system"), settingsText("dark"), settingsText("light")}, appearance.Mode, func(v string) { s.patch("appearance", "themeMode", v) })
 		})
+		settingsRow(c, "layoutDensity", "layoutDensityDescription", func() {
+			settingsSegments(c, "layout-density", []string{"comfortable", "standard", "compact"}, []string{settingsText("layoutComfortable"), settingsText("layoutStandard"), settingsText("layoutCompact")}, appearance.LayoutDensity, func(v string) { s.patch("appearance", "layoutDensity", v) })
+		})
 	})
 	settingsHeading(c, "typography")
 	settingsGroup(c, func() {

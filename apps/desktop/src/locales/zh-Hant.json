@@ -168,5 +168,10 @@
   "silentStartDescription": "啟動後不顯示視窗，僅在系統匣和背景執行。",
   "silentStartOff": "關閉",
   "silentStartAtLogin": "自動啟動時靜默",
-  "silentStartAlways": "啟動時靜默"
+  "silentStartAlways": "啟動時靜默",
+  "layoutDensity": "佈局",
+  "layoutComfortable": "寬鬆",
+  "layoutStandard": "標準",
+  "layoutCompact": "緊湊",
+  "layoutDensityDescription": "適用於 Now Layer"
 }

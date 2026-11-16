@@ -8,6 +8,7 @@ import {
 import { DEFAULT_SHORTCUT_SETTINGS } from "./shortcuts"
 
 type ThemeMode = "system" | "light" | "dark"
+export type LayoutDensity = "comfortable" | "standard" | "compact"
 export type LinkOpening = "peek" | "system"
 
 export const PERSISTED_SETTINGS_VERSION = 1
@@ -23,6 +24,7 @@ export interface PersistedSettings {
     themeMode: ThemeMode
     fontFamily: string
     fontSize: number
+    layoutDensity: LayoutDensity
     appIconColor: Color
   }
   general: {
@@ -50,6 +52,7 @@ export function createDefaultPersistedSettings(): PersistedSettings {
       themeMode: "system",
       fontFamily: "",
       fontSize: DEFAULT_FONT_SIZE,
+      layoutDensity: "compact",
       appIconColor: "red",
     },
     general: {

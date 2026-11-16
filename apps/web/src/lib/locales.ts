@@ -683,6 +683,26 @@ export interface Messages {
    * `On every launch`
    */
   silentStartAlways(): string;
+  /**
+   * `Layout`
+   */
+  layoutDensity(): string;
+  /**
+   * `Comfortable`
+   */
+  layoutComfortable(): string;
+  /**
+   * `Standard`
+   */
+  layoutStandard(): string;
+  /**
+   * `Compact`
+   */
+  layoutCompact(): string;
+  /**
+   * `Applies to Now Layer.`
+   */
+  layoutDensityDescription(): string;
 }
 
 const catalog = createCatalog<Messages>({
@@ -864,6 +884,11 @@ const catalog = createCatalog<Messages>({
     "silentStartOff": [],
     "silentStartAtLogin": [],
     "silentStartAlways": [],
+    "layoutDensity": [],
+    "layoutComfortable": [],
+    "layoutStandard": [],
+    "layoutCompact": [],
+    "layoutDensityDescription": [],
   },
   messages: {
     "en": {
@@ -1037,6 +1062,11 @@ const catalog = createCatalog<Messages>({
       "silentStartOff": "Off",
       "silentStartAtLogin": "When launched at login",
       "silentStartAlways": "On every launch",
+      "layoutDensity": "Layout",
+      "layoutComfortable": "Comfortable",
+      "layoutStandard": "Standard",
+      "layoutCompact": "Compact",
+      "layoutDensityDescription": "Applies to Now Layer.",
     },
     "zh-Hans": {
       "commandLineTool": "命令行工具",
@@ -1209,6 +1239,11 @@ const catalog = createCatalog<Messages>({
       "silentStartOff": "关闭",
       "silentStartAtLogin": "自启动时静默",
       "silentStartAlways": "启动时静默",
+      "layoutDensity": "布局",
+      "layoutComfortable": "宽松",
+      "layoutStandard": "标准",
+      "layoutCompact": "紧凑",
+      "layoutDensityDescription": "适用于 Now Layer",
     },
     "zh-Hant": {
       "commandLineTool": "命令列工具",
@@ -1381,6 +1416,11 @@ const catalog = createCatalog<Messages>({
       "silentStartOff": "關閉",
       "silentStartAtLogin": "自動啟動時靜默",
       "silentStartAlways": "啟動時靜默",
+      "layoutDensity": "佈局",
+      "layoutComfortable": "寬鬆",
+      "layoutStandard": "標準",
+      "layoutCompact": "緊湊",
+      "layoutDensityDescription": "適用於 Now Layer",
     },
   },
 });

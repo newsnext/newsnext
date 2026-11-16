@@ -186,9 +186,9 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   modals and nested modal surfaces have no hairline rings.
 - Squircles for major/nested containers. Quiet decoration. Phosphor Bold
   everywhere; LiveCard header actions keep Duotone.
-- Page breathing room 24px top/bottom. `xs` = 30rem; 24px card/board gutter
-  at/above `xs`, 8px below. Name 1–2 animated properties; `transition-all`
-  only for 3+.
+- Page breathing room 24px top/bottom. `xs` = 30rem; Board horizontal insets
+  are 24px at/above `xs`, 8px below. Now Layer card gaps follow the Layout setting.
+  Name 1–2 animated properties; `transition-all` only for 3+.
 
 ### Scrollbars
 
@@ -606,8 +606,15 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   Silent startup retains the tray and backend without creating a main window;
   opening a route or activating the tray/Dock reveals the requested window.
   Shortcuts has its own tab for recording, clearing and resetting key bindings.
-  Appearance includes system/dark/light mode, installed font family, 12–24px
-  content font size using a slider with 1px steps and a current-value label
+  Appearance includes system/dark/light mode and shared Layout choices ordered
+  Comfortable, Standard, Compact. Compact is the default and retains the current
+  Now Layer LiveCard Board gutter of 24px. Standard uses 40px and Comfortable
+  uses 56px, independent of viewport width. Theme mode and Layout share one
+  group; Layout uses the information tooltip "Applies to Now Layer". Change
+  horizontal and vertical card gaps together; card dimensions and internal
+  content spacing stay unchanged. Apply confirmed settings to the existing Board
+  without remounting cards. Appearance also includes installed font family,
+  12–24px content font size using a slider with 1px steps and a current-value label
   (16px marked as default), the canonical twelve app icons and Feed icon provider.
   Keep the font-size draft local while dragging and save on release; keyboard
   adjustments save immediately through the same confirmed settings flow.

@@ -15,6 +15,7 @@ storage.subscribe(deviceStateKey, (next) => {
 })
 export const themeMode = () => persistedSettings().appearance.themeMode
 export const fontFamily = () => persistedSettings().appearance.fontFamily
+export const layoutDensity = () => persistedSettings().appearance.layoutDensity
 export const fontSize = () => persistedSettings().appearance.fontSize
 export const localePreference = () => persistedSettings().appearance.localePreference
 export const defaultBoardId = () => persistedSettings().general.defaultBoardId

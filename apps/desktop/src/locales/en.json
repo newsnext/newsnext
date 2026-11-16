@@ -168,5 +168,10 @@
   "silentStartDescription": "Keep running in the tray without opening a window.",
   "silentStartOff": "Off",
   "silentStartAtLogin": "When launched at login",
-  "silentStartAlways": "On every launch"
+  "silentStartAlways": "On every launch",
+  "layoutDensity": "Layout",
+  "layoutComfortable": "Comfortable",
+  "layoutStandard": "Standard",
+  "layoutCompact": "Compact",
+  "layoutDensityDescription": "Applies to Now Layer."
 }

@@ -7,7 +7,14 @@ import { DndContext } from "@/hooks/use-dnd-context"
 import { useSortableLayoutAnimation } from "@/hooks/use-sortable-layout-animation"
 import { useWrappedSortable } from "@/hooks/use-wrapped-sortable"
 import { isSortableData } from "@/lib/board"
+import { layoutDensity } from "@/store/settings"
 import { DraggableLiveCard } from "../live-card/draggable-live-card"
+
+const layoutGaps = {
+  compact: "gap-6",
+  standard: "gap-10",
+  comfortable: "gap-14",
+} as const
 
 interface LiveCardContainerProps {
   viewReady: boolean
@@ -49,7 +56,7 @@ export function LiveCardContainer(props: LiveCardContainerProps) {
         ref={(node) => {
           sortableOrder.listRef.current = node
         }}
-        class={cn("relative flex flex-wrap justify-center gap-2 xs:gap-6", props.class)}
+        class={cn("relative flex flex-wrap justify-center", layoutGaps[layoutDensity()], props.class)}
       >
         <For each={visibleLiveCards()} keyed={value => value.id}>{liveCard => (<DraggableLiveCard boardId={liveCard().boardId} descriptor={liveCard().descriptor} resolvedMetadata={liveCard().resolvedMetadata} dragging={draggingCardId() === liveCard().id} liveCard={liveCard().liveCard} sortable={props.sortable ?? true} />)}</For>
       </ol>

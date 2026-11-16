@@ -39,6 +39,7 @@
       "themeMode": "system",
       "fontFamily": "",
       "fontSize": 16,
+      "layoutDensity": "compact",
       "appIconColor": "red"
     },
     "general": {
