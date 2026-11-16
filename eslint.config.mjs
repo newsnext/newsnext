@@ -5,7 +5,7 @@ export default createLintConfig(
     react: false,
     jsx: true,
     ignores: [
-      "**/.build-*/**",
+      "**/.cache/**",
       "**/.wrangler/**",
       "**/.mygo/**",
       "apps/desktop/.generated/**",

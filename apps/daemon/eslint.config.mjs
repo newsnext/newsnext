@@ -1,7 +1,7 @@
 import { createLintConfig } from "../../scripts/eslint-base.mjs"
 
 export default createLintConfig({
-  ignores: ["**/.build-*/**"],
+  ignores: ["**/.cache/**"],
   rules: {
     "no-console": "off",
     "antfu/no-top-level-await": "off",

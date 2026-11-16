@@ -6,8 +6,9 @@ import { basename, dirname, join, resolve } from "node:path"
 // ordering between producers and consumers of these complete directories.
 export async function buildDirectory(destination: string, build: (directory: string) => Promise<void>): Promise<string> {
   const output = resolve(destination)
-  await mkdir(dirname(output), { recursive: true })
-  const work = await mkdtemp(join(dirname(output), `.build-${basename(output)}-`))
+  const staging = join(dirname(output), ".cache/build")
+  await mkdir(staging, { recursive: true })
+  const work = await mkdtemp(join(staging, `${basename(output)}-`))
   const prepared = join(work, "prepared")
   const previous = join(work, "previous")
   let retired = false

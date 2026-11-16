@@ -49,5 +49,5 @@ apps/desktop/build/
 apps/desktop/artifacts/
 .generated/
 
-# Private staging directories for finite artifact producers.
-.build-*/
+# Private build caches and staging directories.
+.cache/

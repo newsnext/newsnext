@@ -96,7 +96,8 @@ Read the relevant guide before changing its area:
   Desktop `build:assets`, `build:reader`, `build:native` and `build:widgets` own the unsigned,
   mode-independent `.generated/artifacts` subdirectories. App assembly copies them
   into mode-specific resources; MyGo/Xcode own shell compilation and signed assembly.
-  Producers stage outputs privately and retain the last complete output on failure.
+  Producers stage outputs privately under the destination parent's `.cache/build`
+  and retain the last complete output on failure.
   Turbo dependency edges order artifact consumers after their producers; direct
   package scripts must not race another producer/consumer of the same directory.
   Standalone daemon development and Source validation use private temporary builds.
