@@ -104,10 +104,11 @@ func TestNativeServer(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(directory, "loaders.mjs"), []byte(`export async function loadFeed(){return {items:[{url:"https://example.test/1",title:"Hello"}]}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	service, err := Start(Options{Root: root, Resources: resources, Create: true, DesktopToken: "test-desktop-session"})
+	service, err := Start(Options{Root: root, Resources: resources, Create: true})
 	if err != nil {
 		t.Fatal(err)
 	}
+	authorizeTestDesktop(service, "test-desktop-session")
 	defer service.Close(context.Background())
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()

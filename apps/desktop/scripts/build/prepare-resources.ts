@@ -34,12 +34,39 @@ export async function prepareDesktopResources(inputs: ResourceInputs, tasks: str
   const all = !tasks.length || tasks.includes("@newsnext/desktop#artifacts")
   const wants = (name: keyof typeof resourceTasks) => all || tasks.includes(resourceTasks[name])
   const webDirectory = join(inputs.output, "web")
+  const daemonDirectory = join(inputs.output, "daemon")
+  const environment = appEnvironment(inputs.production)
+  const launcher = process.platform === "darwin" ? `../MacOS/${environment.desktopName}` : process.platform === "win32" ? `${environment.desktopName}.exe` : inputs.production ? "newsnext" : "newsnext-dev"
+  const manifest = { framework: "mygo", production: inputs.production, ...(!inputs.packaged ? { webDirectory, daemonDirectory } : {}), configDirectory: environment.configDirectory, deepLinkScheme: environment.deepLinkScheme, serverRuntime: "go", scriptRuntime: "moejs", launcher }
+  async function copyDaemon(destination: string) {
+    const server = process.platform === "win32" ? "newsnext-server.exe" : "newsnext-server"
+    const binary = join(inputs.daemon, server)
+    await cp(inputs.daemon, join(destination, "app/daemon"), { recursive: true, verbatimSymlinks: true, filter: source => source !== binary })
+    await mkdir(join(destination, "bin"), { recursive: true })
+    await copyFile(binary, join(destination, "bin", server))
+  }
   await mkdir(inputs.output, { recursive: true })
   // The live Web directory is outside every resource tree watched by MyGo.
   if (!inputs.packaged && wants("web")) {
     await buildDirectory(webDirectory, directory => cp(inputs.web, directory, { recursive: true }))
   }
-  if (!all && tasks.every(task => task === resourceTasks.web)) return
+  if (!inputs.packaged && wants("daemon")) {
+    await mkdir(daemonDirectory, { recursive: true })
+    const snapshot = await mkdtemp(join(daemonDirectory, "snapshot-"))
+    const pointer = await mkdtemp(join(inputs.output, ".prepare-daemon-"))
+    try {
+      await copyDaemon(snapshot)
+      await writeFile(join(snapshot, "build.json"), `${JSON.stringify(manifest, null, 2)}\n`)
+      await writeFile(join(pointer, "current.json"), `${JSON.stringify({ resources: snapshot })}\n`)
+      await publishResources(pointer, daemonDirectory)
+    } catch (error) {
+      await rm(snapshot, { recursive: true, force: true })
+      throw error
+    } finally {
+      await rm(pointer, { recursive: true, force: true })
+    }
+  }
+  if (!all && tasks.every(task => task === resourceTasks.web || task === resourceTasks.daemon)) return
 
   const resources = join(inputs.output, "resources")
   const staging = await mkdtemp(join(inputs.output, ".prepare-"))
@@ -55,17 +82,9 @@ export async function prepareDesktopResources(inputs: ResourceInputs, tasks: str
     }
     if (wants("cli")) await cp(inputs.cli, join(prepared, "bin"), { recursive: true, verbatimSymlinks: true })
     if (all) {
-      const environment = appEnvironment(inputs.production)
-      const launcher = process.platform === "darwin" ? `../MacOS/${environment.desktopName}` : process.platform === "win32" ? `${environment.desktopName}.exe` : inputs.production ? "newsnext" : "newsnext-dev"
-      await writeFile(join(prepared, "build.json"), `${JSON.stringify({ framework: "mygo", production: inputs.production, ...(!inputs.packaged ? { webDirectory } : {}), configDirectory: environment.configDirectory, deepLinkScheme: environment.deepLinkScheme, serverRuntime: "go", scriptRuntime: "moejs", launcher }, null, 2)}\n`)
+      await writeFile(join(prepared, "build.json"), `${JSON.stringify(manifest, null, 2)}\n`)
     }
-    if (wants("daemon")) {
-      const server = process.platform === "win32" ? "newsnext-server.exe" : "newsnext-server"
-      const binary = join(inputs.daemon, server)
-      await cp(inputs.daemon, join(prepared, "app/daemon"), { recursive: true, verbatimSymlinks: true, filter: source => source !== binary })
-      await mkdir(join(prepared, "bin"), { recursive: true })
-      await copyFile(binary, join(prepared, "bin", server))
-    }
+    if (inputs.packaged && wants("daemon")) await copyDaemon(prepared)
     if (inputs.packaged && wants("web")) await cp(inputs.web, join(prepared, "app/daemon/web"), { recursive: true })
   }
   try {

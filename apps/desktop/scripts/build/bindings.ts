@@ -24,7 +24,7 @@ export async function checkNativeBindings(projectRoot = root): Promise<void> {
     // MyGo also generates Go/TS locale accessors before compiling bindings.
     // Run its complete generator against a private source snapshot so checks
     // cannot repair tracked files or race the frontend's build inputs.
-    await cp(join(projectRoot, "src"), join(work, "src"), { recursive: true })
+    for (const directory of ["cmd", "internal"]) await cp(join(projectRoot, directory), join(work, directory), { recursive: true })
     for (const file of ["go.mod", "go.sum"]) await cp(join(projectRoot, file), join(work, file))
     await writeFile(join(work, "mygo.json"), JSON.stringify({ ...config, bindings: "mygo.gen.ts" }))
     const module = Bun.spawn(["go", "mod", "edit", "-replace", `newsnext/server=${resolve(root, "../daemon")}`], { cwd: work, env: process.env, stdout: "inherit", stderr: "inherit" })
@@ -32,7 +32,7 @@ export async function checkNativeBindings(projectRoot = root): Promise<void> {
     const generate = Bun.spawn([binaryPath(), "generate", work], { cwd: root, env: process.env, stdout: "inherit", stderr: "inherit" })
     if (await generate.exited !== 0) throw new Error("Native binding check failed")
     await checkWebBindings(work, resolve(projectRoot, "../web/src/lib"))
-    await checkBindings(join(work, "src/locales/catalog_gen.go"), join(projectRoot, "src/locales/catalog_gen.go"))
+    await checkBindings(join(work, "internal/app/locales/catalog_gen.go"), join(projectRoot, "internal/app/locales/catalog_gen.go"))
   } finally {
     await rm(work, { recursive: true, force: true })
   }

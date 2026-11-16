@@ -11,7 +11,7 @@ const identity = appEnvironment(production || !packaged)
 const staging = process.env.NEWSNEXT_DESKTOP_STAGING || undefined
 
 export default defineConfig({
-  main: "./src",
+  main: "./cmd/newsnext-desktop",
   name: identity.desktopName,
   slug: production || !packaged ? "newsnext" : "newsnext-dev",
   identifier: identity.desktopIdentifier + (verification ? ".verification" : ""),
@@ -22,7 +22,7 @@ export default defineConfig({
   bindings: process.env.NEWSNEXT_DESKTOP_BINDINGS || "../web/src/lib/mygo.gen.ts",
   out: staging ?? (verification ? "build/verification" : production ? "build" : "build/development"),
   resources: [`${generatedDirectory}/resources/app`, `${generatedDirectory}/resources/bin`, `${generatedDirectory}/resources/build.json`, `${generatedDirectory}/tray.png`, `${generatedDirectory}/native`],
-  i18n: { dir: "src/locales", source: "en" },
+  i18n: { dir: "internal/app/locales", source: "en" },
   macos: {
     minimumSystemVersion: "14.0",
     signingIdentity: staging ? undefined : process.env.NEWSNEXT_MACOS_SIGNING_IDENTITY,

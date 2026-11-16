@@ -36,11 +36,12 @@ func TestImageExposesTransportToCrossOriginClients(t *testing.T) {
 	resources, _ := filepath.Abs("../../dist")
 	for _, transport := range []string{"daemon", "browser"} {
 		t.Run(transport, func(t *testing.T) {
-			app, err := Start(Options{Root: t.TempDir(), Resources: resources, Create: true, DesktopToken: "image-test-session"})
+			app, err := Start(Options{Root: t.TempDir(), Resources: resources, Create: true})
 			if err != nil {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { app.Close(context.Background()) })
+			authorizeTestDesktop(app, "image-test-session")
 			imageResponse := func(address string) *http.Response {
 				response := testHTTPResponse(address, http.StatusOK, []byte("image"))
 				response.Header.Set("Content-Type", "image/png")

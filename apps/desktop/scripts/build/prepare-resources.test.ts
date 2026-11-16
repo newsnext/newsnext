@@ -56,9 +56,19 @@ it("updates the daemon independently and copies its binary only to bin", async (
     await write(join(inputs.daemon, "script.js"), "new script")
     await write(join(inputs.output, "web/index.html"), "existing page")
     await prepareDesktopResources(inputs, ["@newsnext/daemon#build"])
-    expect(await readFile(join(inputs.output, "resources/bin", binary), "utf8")).toBe("new server")
-    expect(await readFile(join(inputs.output, "resources/app/daemon/script.js"), "utf8")).toBe("new script")
-    expect(await stat(join(inputs.output, "resources/app/daemon", binary)).catch(() => null)).toBeNull()
+    const pointer = JSON.parse(await readFile(join(inputs.output, "daemon/current.json"), "utf8"))
+    expect(await readFile(join(pointer.resources, "bin", binary), "utf8")).toBe("new server")
+    expect(await readFile(join(pointer.resources, "app/daemon/script.js"), "utf8")).toBe("new script")
+    expect(await stat(join(inputs.output, "resources")).catch(() => null)).toBeNull()
+    const previous = pointer.resources
+    await write(join(inputs.daemon, binary), "replacement server")
+    await prepareDesktopResources(inputs, ["@newsnext/daemon#build"])
+    const next = JSON.parse(await readFile(join(inputs.output, "daemon/current.json"), "utf8"))
+    await expect(prepareDesktopResources({ ...inputs, daemon: join(root, "missing") }, ["@newsnext/daemon#build"])).rejects.toThrow()
+    expect(JSON.parse(await readFile(join(inputs.output, "daemon/current.json"), "utf8")).resources).toBe(next.resources)
+    expect(next.resources).not.toBe(previous)
+    expect(await readFile(join(previous, "bin", binary), "utf8")).toBe("new server")
+    expect(await readFile(join(next.resources, "bin", binary), "utf8")).toBe("replacement server")
     expect(await readFile(join(inputs.output, "web/index.html"), "utf8")).toBe("existing page")
   } finally {
     await rm(root, { recursive: true, force: true })
@@ -91,7 +101,8 @@ it.each([false, true])("assembles a complete runtime with packaged=%s", async (p
       expect(await stat(join(inputs.output, "resources/app/daemon/web")).catch(() => null)).toBeNull()
     }
     expect(await readFile(join(inputs.output, "resources/app/reader.html"), "utf8")).toBe("reader")
-    expect(await readFile(join(inputs.output, "resources/bin", binary), "utf8")).toBe("server")
+    const runtime = packaged ? join(inputs.output, "resources") : JSON.parse(await readFile(join(manifest.daemonDirectory, "current.json"), "utf8")).resources
+    expect(await readFile(join(runtime, "bin", binary), "utf8")).toBe("server")
     expect(await readFile(join(inputs.output, "icon.png"), "utf8")).toBe("icon")
   } finally {
     await rm(root, { recursive: true, force: true })

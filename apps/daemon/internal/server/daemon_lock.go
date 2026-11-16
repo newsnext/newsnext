@@ -4,7 +4,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"time"
 
 	"github.com/gofrs/flock"
 )
@@ -20,11 +19,9 @@ func acquireDaemonLock(ctx context.Context, root string) (func(), error) {
 		return nil, err
 	}
 	lock := flock.New(filepath.Join(directory, "daemon.lock"))
-	deadline, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
-	locked, err := lock.TryLockContext(deadline, 50*time.Millisecond)
+	locked, err := lock.TryLock()
 	if err == nil {
-		err = deadline.Err()
+		err = ctx.Err()
 	}
 	if err == nil && !locked {
 		err = fail("ELOCKED", "Configuration directory is already owned by another daemon")

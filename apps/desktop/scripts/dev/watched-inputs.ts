@@ -4,10 +4,10 @@ import { lstatSync, readdirSync, readFileSync, readlinkSync, statSync, watch } f
 import { basename, dirname, join, relative, resolve } from "node:path"
 
 export const desktopInputRoots = [
-  "src/native",
-  "src/reader",
+  "native",
+  "reader",
   "scripts",
-  "src/assets/tray.svg",
+  "internal/app/assets/tray.svg",
   "../../packages/ui/src/assets/brand",
   "../daemon",
   "../cli",
@@ -24,9 +24,9 @@ export const desktopInputRoots = [
 ]
 
 export function desktopArtifactTasks(root: string, paths: string[]): string[] {
-  if (root === "src/native") return ["@newsnext/desktop#build:native"]
-  if (root === "src/reader") return ["@newsnext/desktop#build:reader"]
-  if (root === "src/assets/tray.svg" || root === "../../packages/ui/src/assets/brand") return ["@newsnext/desktop#build:assets"]
+  if (root === "native") return ["@newsnext/desktop#build:native"]
+  if (root === "reader") return ["@newsnext/desktop#build:reader"]
+  if (root === "internal/app/assets/tray.svg" || root === "../../packages/ui/src/assets/brand") return ["@newsnext/desktop#build:assets"]
   if (root === "../web" || /^\.\.\/\.\.\/packages\/(?:ui|primitives|cmdk)\/src$/.test(root)) return ["@newsnext/web#build"]
   if (root === "../cli" || root === "../../skills/newsnext-sdk") return ["@newsnext/cli#build"]
   if (root === "../daemon") return ["@newsnext/daemon#build"]

@@ -60,7 +60,7 @@ for (const { id, hex } of iconColors) {
   toolbar.set(`${id}.png`, await sharp(variant, { density: 384 }).resize(32, 32).png().toBuffer())
   native.set(`${id}.png`, await sharp(variant, { density: 384 }).resize(512, 512).png().toBuffer())
 }
-await writeAssets("apps/desktop/src/assets/icons", native)
+await writeAssets("apps/desktop/internal/app/assets/icons", native)
 await writeAssets("apps/web/public/icon", web)
 await writeAssets("apps/extension/public/icon/colors", toolbar)
 if (stale.length) throw new Error(`Brand assets are stale: ${stale.join(", ")}. Run bun run assets:generate and commit the results.`)

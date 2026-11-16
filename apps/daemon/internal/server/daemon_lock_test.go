@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -16,6 +15,11 @@ func TestDaemonLockScopesCancellationAndRelease(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer release()
+	canceled, stop := context.WithCancel(context.Background())
+	stop()
+	if acquired, err := acquireDaemonLock(canceled, root); err != context.Canceled || acquired != nil {
+		t.Fatal("canceled startup acquired ownership", err)
+	}
 	other, err := acquireDaemonLock(context.Background(), t.TempDir())
 	if err != nil {
 		t.Fatal("independent root was blocked", err)
@@ -23,7 +27,7 @@ func TestDaemonLockScopesCancellationAndRelease(t *testing.T) {
 	other()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
 	defer cancel()
-	if acquired, err := acquireDaemonLock(ctx, root); !errors.Is(err, context.DeadlineExceeded) {
+	if acquired, err := acquireDaemonLock(ctx, root); !lockedError(err) {
 		if acquired != nil {
 			acquired()
 		}
@@ -46,7 +50,7 @@ func TestServerOwnsRootAcrossDatabaseOverrides(t *testing.T) {
 	otherDatabase := filepath.Join(app.Config.Root, "other.history.db")
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
 	defer cancel()
-	if other, err := StartContext(ctx, Options{Root: app.Config.Root, Database: otherDatabase, Resources: app.Config.Resources, Create: true}); !errors.Is(err, context.DeadlineExceeded) {
+	if other, err := StartContext(ctx, Options{Root: app.Config.Root, Database: otherDatabase, Resources: app.Config.Resources, Create: true}); !lockedError(err) {
 		if other != nil {
 			other.Close(context.Background())
 		}
@@ -70,7 +74,7 @@ func TestDaemonOwnershipLastsUntilRequestsDrain(t *testing.T) {
 	if acquired != nil {
 		acquired()
 	}
-	if !errors.Is(err, context.DeadlineExceeded) {
+	if !lockedError(err) {
 		t.Fatal("shutdown released ownership before requests drained", err)
 	}
 	if err := <-done; err != nil {
@@ -97,3 +101,5 @@ func TestFailedServerStartupReleasesOwnership(t *testing.T) {
 	}
 	release()
 }
+
+func lockedError(err error) bool { failure, ok := err.(*Error); return ok && failure.Code == "ELOCKED" }

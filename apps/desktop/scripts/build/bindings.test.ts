@@ -44,15 +44,15 @@ it("rejects a stale Go locale accessor through private generation without repair
   const directory = await mkdtemp(join(tmpdir(), "newsnext-native-contracts-"))
   const projectRoot = join(directory, "desktop")
   const desktopRoot = resolve(import.meta.dirname, "../..")
-  const tracked = [webBindings, join(dirname(webBindings), "locales.ts"), join(desktopRoot, "src/locales/catalog_gen.go")]
+  const tracked = [webBindings, join(dirname(webBindings), "locales.ts"), join(desktopRoot, "internal/app/locales/catalog_gen.go")]
   const original = await Promise.all(tracked.map(path => readFile(path)))
   try {
-    await cp(join(desktopRoot, "src"), join(projectRoot, "src"), { recursive: true })
+    for (const source of ["cmd", "internal"]) await cp(join(desktopRoot, source), join(projectRoot, source), { recursive: true })
     for (const file of ["go.mod", "go.sum"]) await cp(join(desktopRoot, file), join(projectRoot, file))
     const webRoot = resolve(projectRoot, "../web/src/lib")
     await mkdir(webRoot, { recursive: true })
     for (const name of ["mygo.gen.ts", "locales.ts"]) await cp(join(dirname(webBindings), name), join(webRoot, name))
-    const accessor = join(projectRoot, "src/locales/catalog_gen.go")
+    const accessor = join(projectRoot, "internal/app/locales/catalog_gen.go")
     const stale = Buffer.concat([await readFile(accessor), Buffer.from("\n// Stale checked-in accessor.\n")])
     await writeFile(accessor, stale)
     await expect(checkNativeBindings(projectRoot)).rejects.toThrow("catalog_gen.go")

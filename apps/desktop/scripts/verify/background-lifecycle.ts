@@ -1,4 +1,4 @@
-import type { Status } from "../../src/control.gen.ts"
+import type { Status } from "../../internal/control/control.gen.ts"
 import assert from "node:assert/strict"
 import { Buffer } from "node:buffer"
 import { randomUUID } from "node:crypto"
@@ -10,7 +10,7 @@ import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/daemon/dev/ipc-c
 import { encodeFrame, FrameDecoder } from "@newsnext/daemon/dev/ipc-framing"
 import { stopDaemon } from "@newsnext/daemon/dev/server-process"
 import { PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
-import { desktopEndpoint, desktopPausePath } from "./desktop-paths.ts"
+import { desktopEndpoint, serverPausePath } from "./desktop-paths.ts"
 
 export async function verifyBackground(app: string, production = false): Promise<void> {
   const root = await mkdtemp(join(tmpdir(), "newsnext-background-"))
@@ -73,7 +73,7 @@ export async function verifyBackground(app: string, production = false): Promise
     assert.equal(state.windowVisible, false, "The background App must keep its window hidden")
     assert.equal(state.trayVisible, true, "A running daemon must have a menu bar icon")
     const status = await rpcCall(endpoint, "status") as { pid: number, browsers: unknown[] }
-    assert.equal(status.pid, state.daemonPid, "The daemon must be the supervised Go server")
+    assert.equal(status.pid, state.daemonPid, "The desktop must connect to the independent Go server")
     assert.notEqual(status.pid, state.pid)
     assert.equal(status.browsers.length, 2, "Both browser connections must share the same daemon")
     const restarting = Bun.spawn([entrypoint, "restart"], { env: { ...process.env, NEWSNEXT_CONFIG_DIR: root }, stdout: "pipe", stderr: "pipe" })
@@ -99,22 +99,10 @@ export async function verifyBackground(app: string, production = false): Promise
     assert.ok(shown, "Explicit open must show the window after rendering")
     for (const host of hosts) host.stdin.end()
     await stopDaemon(endpoint)
-    let stopped = false
-    for (let attempt = 0; attempt < 100; attempt++) {
-      try {
-        process.kill(desktopPid, 0)
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error
-        stopped = true
-        break
-      }
-      await Bun.sleep(100)
-    }
-    assert.ok(stopped, "Desktop and menu bar must exit after the daemon stops")
-    desktopPid = undefined
+    assert.equal((await rpcCall(desktopEndpoint(endpoint), "status") as Status).pid, desktopPid, "Server Stop must keep the desktop client alive")
     const paused = Bun.spawn([entrypoint, "eval", "return 42"], { env: { ...process.env, NEWSNEXT_CONFIG_DIR: root }, stdout: "pipe", stderr: "pipe" })
     assert.notEqual(await paused.exited, 0)
-    assert.match(await new Response(paused.stderr).text(), /NewsNext was stopped/)
+    assert.match(await new Response(paused.stderr).text(), /server is stopped/)
     await assert.rejects(() => rpcCall(endpoint, "status", {}, 500))
     const starting = Bun.spawn([entrypoint, "start"], { env: { ...process.env, NEWSNEXT_CONFIG_DIR: root }, stdout: "pipe", stderr: "pipe" })
     const [startCode, , startError] = await Promise.all([starting.exited, new Response(starting.stdout).text(), new Response(starting.stderr).text()])
@@ -132,7 +120,7 @@ export async function verifyBackground(app: string, production = false): Promise
       await Bun.sleep(100)
     }
     assert.ok(resumed, "CLI start must show the App window")
-    await assert.rejects(() => readFile(desktopPausePath(root)), { code: "ENOENT" })
+    await assert.rejects(() => readFile(serverPausePath(root)), { code: "ENOENT" })
     process.kill(desktopPid, "SIGKILL")
     for (let attempt = 0; attempt < 100; attempt++) {
       try {
@@ -145,12 +133,9 @@ export async function verifyBackground(app: string, production = false): Promise
     desktopPid = undefined
     const recover = Bun.spawn([entrypoint, "eval", "return 42"], { env: { ...process.env, NEWSNEXT_CONFIG_DIR: root }, stdout: "pipe", stderr: "pipe" })
     assert.equal(await recover.exited, 0, await new Response(recover.stderr).text())
-    const recovered = await rpcCall(desktopEndpoint(endpoint), "status") as Status
-    desktopPid = recovered.pid
-    assert.equal(recovered.windowVisible, false)
-    assert.equal(recovered.trayVisible, true)
-    assert.equal((await rpcCall(endpoint, "status") as { pid: number }).pid, recovered.daemonPid)
-    console.log("Supervised Go server, concurrent background hosts, menu bar, CLI restart, opening windows, explicit-stop suppression, CLI start/resume and crash recovery verified")
+    await assert.rejects(() => rpcCall(desktopEndpoint(endpoint), "status"))
+    assert.ok(await rpcCall(endpoint, "status"), "Killing the desktop client must keep the server running")
+    console.log("Independent server, browser hosts, client reconnect, CLI restart/start/stop and client crash survival verified")
   } catch (error) {
     console.error(await readFile(join(root, "logs/desktop.log"), "utf8").catch(() => "No desktop log"))
     console.error(await readFile(join(root, "logs/startup.log"), "utf8").catch(() => "No daemon startup log"))
@@ -162,6 +147,7 @@ export async function verifyBackground(app: string, production = false): Promise
     }
     await Promise.allSettled([...readers, ...hosts.map(host => host.exited)])
     await stopDaemon(endpoint)
+    if (desktopPid) process.kill(desktopPid, "SIGTERM")
     if (owner && owner.exitCode === null) owner.kill("SIGTERM")
     await owner?.exited
     if (desktopPid) {

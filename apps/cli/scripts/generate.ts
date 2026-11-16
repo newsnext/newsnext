@@ -6,7 +6,7 @@ import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import { nativeHelloSchema, PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
 import cliPackage from "../package.json"
 
-const root = resolve(import.meta.dirname, "../src/internal/contracts")
+const root = resolve(import.meta.dirname, "../internal/contracts")
 async function generated(name: string, contents: string): Promise<void> {
   if (name.endsWith(".go")) {
     const format = Bun.spawn(["gofmt"], { stdin: new TextEncoder().encode(contents), stdout: "pipe", stderr: "inherit" })

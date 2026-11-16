@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "bun scripts/dev/index.ts",
     "package": "NEWSNEXT_DESKTOP_MODE=production bun scripts/build/index.ts",
-    "generate": "go generate ./src/internal/protocol && mygo generate",
+    "generate": "go generate ./internal/control && mygo generate",
     "preview:dmg": "bun scripts/build/dmg-artwork.ts",
     "widgetkit:test": "swift test --package-path widgetkit --scratch-path build/widgetkit/swift-test",
     "widgetkit:verify": "bun scripts/widgetkit/verify.ts",

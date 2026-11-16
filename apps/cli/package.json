@@ -11,7 +11,7 @@
     "bun": ">=1.4.4"
   },
   "scripts": {
-    "dev": "go run ./src",
+    "dev": "go run ./cmd/newsnext",
     "build": "bun scripts/build.ts",
     "generate": "bun scripts/generate.ts",
     "lint": "bun run --bun eslint .",

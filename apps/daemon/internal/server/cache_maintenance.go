@@ -74,7 +74,6 @@ func (s *Server) maintainCache(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	scoped := map[string]bool{}
 	for rows.Next() {
 		var key, value string
 		if err := rows.Scan(&key, &value); err != nil {
@@ -82,7 +81,6 @@ func (s *Server) maintainCache(ctx context.Context) error {
 			return err
 		}
 		id, _, _ := strings.Cut(key, ":")
-		scoped[strings.TrimSuffix(key, ":scope")] = true
 		var scope widgetCacheScope
 		if json.Unmarshal([]byte(value), &scope) == nil {
 			add(id, scope.CardIDs, scope.Params)
@@ -118,8 +116,7 @@ func (s *Server) maintainCache(ctx context.Context) error {
 		} else {
 			key := strings.TrimSuffix(strings.TrimSuffix(entry.key, ":inputs"), ":scope")
 			id, _, _ := strings.Cut(key, ":")
-			legacyScope := !scoped[key] && locations[id] != "" && definitions[id] != nil && definitions[id]["data"] != nil
-			if keep[key] || uncertain[id] || legacyScope {
+			if keep[key] || uncertain[id] {
 				continue
 			}
 		}

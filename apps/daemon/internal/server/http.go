@@ -204,7 +204,7 @@ func (w *webServer) ServeHTTP(response http.ResponseWriter, request *http.Reques
 }
 func (w *webServer) api(response http.ResponseWriter, request *http.Request, origin string, port int, accessChanged <-chan struct{}) error {
 	requestOrigin := request.Header.Get("Origin")
-	desktopOrigin := w.app.Config.DesktopToken != "" && (requestOrigin == "null" || requestOrigin == "mygo://localhost" || requestOrigin == "http://mygo.localhost")
+	desktopOrigin := (requestOrigin == "null" || requestOrigin == "mygo://localhost" || requestOrigin == "http://mygo.localhost")
 	hostedOrigin := requestOrigin == "https://web.newsnext.app"
 	if requestOrigin != "" && requestOrigin != origin && !desktopOrigin && !hostedOrigin {
 		w.json(response, 403, Object{"error": Object{"message": "Origin rejected"}})
@@ -234,7 +234,7 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 		}
 	}
 	authorization := request.Header.Get("Authorization")
-	desktop := w.app.Config.DesktopToken != "" && equal(authorization, "Bearer "+w.app.Config.DesktopToken)
+	desktop := strings.HasPrefix(authorization, "Bearer ") && w.app.desktopAuthorized(strings.TrimPrefix(authorization, "Bearer "))
 	w.mu.RLock()
 	enabled, radar := w.enabled, w.radar
 	w.mu.RUnlock()

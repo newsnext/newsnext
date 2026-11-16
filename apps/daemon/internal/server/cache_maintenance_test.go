@@ -196,21 +196,30 @@ func TestWidgetTracksConditionalImportsAcrossInputs(t *testing.T) {
 	}
 }
 
-func TestCacheMaintenanceRetainsExistingUnrecordedSDKScope(t *testing.T) {
-	app, _ := widgetTestServer(t, dataWidget(Object{"manual": Object{}}))
-	app.workspace.state.Data.LiveCards["card"] = Card{FeedID: "example:feed", HistoryScopeID: "scope"}
-	if _, err := app.widgets.execute(t.Context(), "example", []string{"card"}, Object{}, false, "manual"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := app.database.cache.Exec("DELETE FROM cache_entries WHERE namespace='widget-snapshot:' AND key LIKE '%:scope'"); err != nil {
-		t.Fatal(err)
-	}
-	if err := app.maintainCache(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	snapshot, err := app.widgets.execute(t.Context(), "example", []string{"card"}, Object{}, true, "manual")
-	if err != nil || snapshot == nil {
-		t.Fatal("Existing SDK scope lost its offline snapshot", err)
+func TestCacheMaintenanceRequiresRecordedSDKScope(t *testing.T) {
+	for _, recorded := range []bool{true, false} {
+		t.Run(map[bool]string{true: "current-scope", false: "obsolete-unrecorded-scope"}[recorded], func(t *testing.T) {
+			app, _ := widgetTestServer(t, dataWidget(Object{"manual": Object{}}))
+			app.workspace.state.Data.LiveCards["card"] = Card{FeedID: "example:feed", HistoryScopeID: "scope"}
+			if _, err := app.widgets.execute(t.Context(), "example", []string{"card"}, Object{}, false, "manual"); err != nil {
+				t.Fatal(err)
+			}
+			if !recorded {
+				if _, err := app.database.cache.Exec("DELETE FROM cache_entries WHERE namespace='widget-snapshot:' AND key LIKE '%:scope'"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := app.database.cache.Exec("UPDATE cache_entries SET created_at=?", now()-1000); err != nil {
+				t.Fatal(err)
+			}
+			if err := app.maintainCache(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			snapshot, err := app.widgets.execute(t.Context(), "example", []string{"card"}, Object{}, true, "manual")
+			if err != nil || (snapshot != nil) != recorded {
+				t.Fatalf("snapshot retained=%v, want %v: %v", snapshot != nil, recorded, err)
+			}
+		})
 	}
 }
 

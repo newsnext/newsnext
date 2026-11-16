@@ -11,10 +11,10 @@ import (
 )
 
 type Options struct {
-	Root, Database, Endpoint, Resources, WebDirectory, DesktopToken string
-	Production, Readonly, Create                                    bool
-	OnStop                                                          func()
-	OnOpenRadar                                                     func(RadarConnection) error
+	Root, Database, Endpoint, Resources, WebDirectory, RuntimeDirectory string
+	Production, Readonly, Create                                        bool
+	OnStop                                                              func(bool)
+	OnOpenRadar                                                         func(RadarConnection) error
 }
 type Config struct {
 	Options

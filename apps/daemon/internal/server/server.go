@@ -16,6 +16,7 @@ import (
 )
 
 type Server struct {
+	desktops            map[string]*Peer
 	ready               chan struct{}
 	Config              Config
 	database            *Database
@@ -63,7 +64,7 @@ func StartContext(parent context.Context, options Options) (*Server, error) {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(parent)
-	s := &Server{ready: make(chan struct{}), Config: config, ctx: ctx, cancel: cancel, closed: make(chan struct{}), startedAt: now(), peers: map[*Peer]bool{}, loadControllers: map[string]*loadController{}, dependenciesChanged: make(chan struct{}, 1)}
+	s := &Server{ready: make(chan struct{}), Config: config, ctx: ctx, cancel: cancel, closed: make(chan struct{}), startedAt: now(), peers: map[*Peer]bool{}, desktops: map[string]*Peer{}, loadControllers: map[string]*loadController{}, dependenciesChanged: make(chan struct{}, 1)}
 	if err := s.start(); err != nil {
 		s.Close(context.Background())
 		return nil, err
@@ -142,6 +143,9 @@ func (s *Server) start() error {
 		return err
 	}
 	if err := s.ctx.Err(); err != nil {
+		return err
+	}
+	if err := s.publishServerInfo(); err != nil {
 		return err
 	}
 	close(s.ready)
@@ -262,11 +266,11 @@ func (s *Server) startIPC() error {
 			peer.register = s.browsers.register
 			peer.handler = s.rpc
 			peer.afterResponse = func(method string) {
-				if method == "stop" {
-					s.requestStop()
+				if method == "stop" || method == "server.shutdown" {
+					s.requestStop(method == "stop")
 				}
 			}
-			peer.closedHook = func() { s.mu.Lock(); delete(s.peers, peer); s.mu.Unlock() }
+			peer.closedHook = func() { s.releaseDesktop(peer); s.mu.Lock(); delete(s.peers, peer); s.mu.Unlock() }
 			s.mu.Lock()
 			if s.closing || len(s.peers) >= 128 {
 				s.mu.Unlock()
@@ -280,9 +284,9 @@ func (s *Server) startIPC() error {
 	}()
 	return nil
 }
-func (s *Server) requestStop() {
+func (s *Server) requestStop(explicit bool) {
 	if s.Config.OnStop != nil {
-		s.Config.OnStop()
+		s.Config.OnStop(explicit)
 	} else {
 		go s.Close(context.Background())
 	}
@@ -296,6 +300,16 @@ func (s *Server) rpc(ctx context.Context, method string, input json.RawMessage, 
 		if err := json.Unmarshal(input, &params); err != nil || params == nil {
 			return nil, invalid("Expected object parameters")
 		}
+	}
+	switch method {
+	case "server.info":
+		return s.serverInfo(), nil
+	case "server.shutdown":
+		return Object{}, nil
+	case "desktop.connect":
+		return s.connectDesktop(peer, input)
+	case "desktop.connection":
+		return s.desktopConnection(peer)
 	}
 	if method == "sdk.request" {
 		err := s.SDK(ctx, params, func(value any) error { return peer.Notify("sdk.data", value) })

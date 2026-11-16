@@ -25,7 +25,7 @@ export async function verifyFrontend(resources: string, directory: string): Prom
           assert.match(await page.text(), /id="root"/)
         }
       } finally {
-        await host.close(true)
+        await host.close()
       }
     }
     await rm(join(staged, "app/daemon/web"), { recursive: true })
@@ -42,16 +42,16 @@ export async function verifyFrontend(resources: string, directory: string): Prom
       await writeFile(join(update, "index.html"), "<div id=\"root\">updated page</div>")
       await buildDirectory(external, destination => cp(update, destination, { recursive: true }))
       assert.equal(await (await fetch(connection.backend)).text(), "<div id=\"root\">updated page</div>")
-      assert.equal((await development.call("connect")).connection?.pid, connection.pid, "Web publication must not replace the backend")
+      assert.equal((await development.connection()).pid, connection.pid, "Web publication must not replace the backend")
     } finally {
-      await development.close(true)
+      await development.close()
     }
     await writeFile(manifestPath, JSON.stringify({ ...manifest, webDirectory: undefined }))
     const missingPage = verificationHost(staged, join(directory, "missing-page"))
     try {
-      await assert.rejects(missingPage.ready(), /The bundled NewsNext page is missing/)
+      await assert.rejects(missingPage.ready(), /The NewsNext page is missing/)
     } finally {
-      await missingPage.close(true)
+      await missingPage.close()
     }
     console.log("Bundled and external pages verified; Web updates retain the backend; missing pages fail before window loading")
   } finally {

@@ -242,13 +242,17 @@
     "@newsnext/desktop#bindings:check": {
       "cache": false,
       "inputs": [
-        "src/**/*.go",
+        "cmd/**/*.go",
+        "internal/**/*.go",
+        "tools/**/*.go",
         "go.mod",
         "go.sum",
         "scripts/build/bindings.ts",
-        "$TURBO_ROOT$/apps/daemon/lifecycle/**",
+        "$TURBO_ROOT$/apps/daemon/client/**",
+        "$TURBO_ROOT$/apps/daemon/protocol/**",
+        "$TURBO_ROOT$/apps/daemon/runtime/**",
         "$TURBO_ROOT$/apps/web/src/lib/mygo.gen.ts",
-        "src/locales/**",
+        "internal/app/locales/**",
         "mygo.config.ts",
         "scripts/build/build-context.ts",
         "scripts/build/updates.ts",
@@ -263,7 +267,7 @@
       "inputs": [
         "scripts/build/app-icons.ts",
         "scripts/build/artifacts.ts",
-        "src/assets/tray.svg",
+        "internal/app/assets/tray.svg",
         "$TURBO_ROOT$/packages/ui/src/assets/brand/icon.svg"
       ],
       "outputs": [
@@ -278,7 +282,7 @@
       "inputs": [
         "scripts/build/reader-bundle.ts",
         "scripts/build/artifacts.ts",
-        "src/reader/**"
+        "reader/**"
       ],
       "env": [
         "NODE_ENV"
@@ -294,7 +298,7 @@
       "inputs": [
         "scripts/build/native-library.ts",
         "scripts/build/artifacts.ts",
-        "src/native/**"
+        "native/**"
       ],
       "outputs": [
         ".generated/artifacts/native/**"

@@ -1,101 +1,100 @@
-import type { Connection, Message } from "../../src/control.gen.ts"
+import type { Connection } from "../../internal/control/control.gen.ts"
 import assert from "node:assert/strict"
 import { mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import process from "node:process"
 import { rpcCall } from "@newsnext/daemon/dev/ipc-client"
+import { RpcPeer } from "@newsnext/daemon/dev/rpc-peer"
 
-async function deadline<T>(promise: Promise<T>, milliseconds: number, message: () => string): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  try {
-    return await Promise.race([promise, new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error(message())), milliseconds)
-    })])
-  } finally {
-    clearTimeout(timer)
-  }
-}
-
-/** Exercise the packaged Go server child without starting a native App or user service. */
+/** Exercise the packaged server and independent desktop session without GUI. */
 export function verificationHost(resources: string, root: string) {
   const runtime = join(resources, "bin", process.platform === "win32" ? "newsnext-server.exe" : "newsnext-server")
-  const child = Bun.spawn([runtime, "--desktop", "--resources", resources], {
-    env: { ...process.env, NEWSNEXT_CONFIG_DIR: root, NEWSNEXT_DESKTOP_BACKGROUND: "0", NEWSNEXT_WEB_PORT: "0", NEWSNEXT_WEB_HOST: "127.0.0.1" },
-    stdin: "pipe",
-    stdout: "pipe",
-    stderr: "pipe",
-  })
-  const ready = Promise.withResolvers<Connection>()
-  const pending = new Map<number, ReturnType<typeof Promise.withResolvers<Message>>>()
-  let nextId = 0
+  const manifest = Bun.file(join(resources, "build.json")).json() as Promise<{ production: boolean, webDirectory?: string }>
   let output = ""
-  const send = (message: Message) => {
-    child.stdin.write(`${JSON.stringify(message)}\n`)
-    child.stdin.flush()
+  let peer: RpcPeer | undefined
+  // Resolve the manifest before creating the process; callers await ready().
+  const spawn = () => manifest.then(manifest => Bun.spawn([runtime, "--config-dir", root, "--resources", join(resources, "app/daemon"), "--web-directory", manifest.webDirectory ?? join(resources, "app/daemon/web"), "--runtime-directory", resources, "--create", ...(manifest.production ? ["--production"] : [])], {
+    env: { ...process.env, NEWSNEXT_CONFIG_DIR: root, NEWSNEXT_DESKTOP_ENDPOINT: "", NEWSNEXT_WEB_PORT: "0", NEWSNEXT_WEB_HOST: "127.0.0.1" },
+    stdin: "ignore",
+    stdout: "ignore",
+    stderr: "pipe",
+  }))
+  let child: Awaited<ReturnType<typeof spawn>> | undefined
+  let closed = false
+  const readers: Promise<void>[] = []
+  async function start() {
+    child = await spawn()
+    readers.push((async () => {
+      for await (const chunk of child!.stderr.pipeThrough(new TextDecoderStream())) output = (output + chunk).slice(-64 * 1024)
+    })())
+    return child
   }
-  const diagnostics = (async () => {
-    for await (const chunk of child.stderr.pipeThrough(new TextDecoderStream())) output = (output + chunk).slice(-64 * 1024)
-  })()
-  const reading = (async () => {
-    let buffer = ""
-    for await (const chunk of child.stdout.pipeThrough(new TextDecoderStream())) {
-      buffer += chunk
-      let end: number
-      while (buffer.includes("\n")) {
-        end = buffer.indexOf("\n")
-        const frame = JSON.parse(buffer.slice(0, end)) as Message
-        buffer = buffer.slice(end + 1)
-        if (frame.kind === "ready") {
-          if (frame.error || !frame.connection) {
-            ready.reject(new Error(`${frame.error ?? "Missing desktop connection"}\n${output}`))
-          } else {
-            ready.resolve(frame.connection)
-          }
-        } else if (frame.kind === "forwarded") {
-          ready.reject(new Error("Unexpected forwarding from an isolated Go server child"))
-        } else if (frame.kind === "response") {
-          const waiter = pending.get(frame.id!)
-          pending.delete(frame.id!)
-          if (frame.error) waiter?.reject(new Error(frame.error))
-          else waiter?.resolve(frame)
-        } else if (frame.kind === "request") {
-          if (frame.method !== "claim") throw new Error(`Unexpected native request: ${frame.method}`)
-          send({ kind: "response", id: frame.id, owned: true })
+  const started = start()
+  const ready = (async () => {
+    let child = await started
+    const deadline = Date.now() + 30000
+    while (Date.now() < deadline) {
+      if (closed) throw new Error("Verification host closed")
+      if (child.exitCode === 75) {
+        await Bun.sleep(50)
+        if (closed) throw new Error("Verification host closed")
+        child = await start()
+        continue
+      }
+      if (child.exitCode !== null) throw new Error(`Server exited (${child.exitCode}): ${output}`)
+      try {
+        const info = await Bun.file(join(root, "runtime/server.json")).json() as { endpoint: string, pid: number }
+        if (info.pid !== child.pid) {
+          await Bun.sleep(25)
+          continue
         }
+        peer = await RpcPeer.connect(info.endpoint)
+        return await peer.call("desktop.connect", { version: 1 }) as Connection
+      } catch (error) {
+        peer?.destroy()
+        peer = undefined
+        if ((error as { code?: string }).code === "PAGE_MISSING") throw error
+        await Bun.sleep(25)
       }
     }
+    throw new Error(`Server startup timed out: ${output}`)
   })()
-  void reading.catch(ready.reject)
-  void child.exited.then(() => {
-    const error = new Error(`Packaged Go server child exited (${child.exitCode}): ${output}`)
-    ready.reject(error)
-    for (const waiter of pending.values()) waiter.reject(error)
-    pending.clear()
-  })
+  void ready.catch(() => {})
   return {
-    child,
-    ready: () => deadline(ready.promise, 30000, () => `Desktop child startup timed out: ${output}`),
-    async call(method: string, options: Partial<Message> = {}): Promise<Message> {
-      const id = ++nextId
-      const waiter = Promise.withResolvers<Message>()
-      pending.set(id, waiter)
-      send({ ...options, kind: "request", id, method })
-      try {
-        return await deadline(waiter.promise, 20000, () => `Control timed out: ${method}`)
-      } finally {
-        pending.delete(id)
-      }
+    process: async () => {
+      await started
+      return child!
     },
-    async close(eof = false): Promise<void> {
-      if (child.exitCode === null && !eof) await this.call("quit").catch(() => {})
-      child.stdin.end()
-      const timer = setTimeout(() => child.kill(), 15000)
-      try {
-        await child.exited
-        await Promise.all([reading, diagnostics])
-      } finally {
-        clearTimeout(timer)
+    ready: () => ready,
+    async connection(): Promise<Connection> {
+      await ready
+      return await peer!.call("desktop.connection") as Connection
+    },
+    disconnect() {
+      peer?.destroy()
+      peer = undefined
+    },
+    async shutdown(explicit = false) {
+      const connection = await ready
+      await rpcCall(connection.endpoint, explicit ? "stop" : "server.shutdown")
+      await child!.exited
+    },
+    async close(): Promise<void> {
+      closed = true
+      await started
+      const current = child!
+      if (current.exitCode === null) {
+        const info = await Bun.file(join(root, "runtime/server.json")).json().catch(() => undefined) as { endpoint: string, pid: number } | undefined
+        if (info?.pid === current.pid) await rpcCall(info.endpoint, "server.shutdown", {}, 1000).catch(() => {})
+        const timer = setTimeout(() => current.kill(), 15000)
+        try {
+          await current.exited
+        } finally {
+          clearTimeout(timer)
+        }
       }
+      peer?.destroy()
+      await Promise.all(readers)
     },
   }
 }
@@ -128,20 +127,20 @@ export async function verifyFeedShutdown(resources: string, root: string): Promi
     const requested = rpcCall(connection.endpoint, "actions.execute", { name: "feed.load", input: { feedId: "slow:feed" } }, 20000).then(() => true, () => false)
     const deadline = Date.now() + 15000
     while (!await Bun.file(started).exists()) {
-      assert.ok(Date.now() < deadline && host.child.exitCode === null, "The Feed loader must begin execution")
+      assert.ok(Date.now() < deadline, "The Feed loader must begin execution")
       await Bun.sleep(20)
     }
     replacement = verificationHost(resources, root)
     const ready = replacement.ready()
     assert.equal(await Promise.race([ready.then(() => true), Bun.sleep(150).then(() => false)]), false, "Feed execution must retain daemon ownership")
-    await host.call("quit")
+    await host.shutdown()
     assert.equal(await requested, false, "Interrupted Feed execution must not return a result")
     assert.ok(await ready, "Ownership must become available after Feed shutdown drains")
   } finally {
     await writeFile(resume, "resume")
-    await replacement?.close(true)
-    await host.close(true)
+    await replacement?.close()
+    await host.close()
   }
-  assert.equal(host.child.exitCode, 0)
+  assert.equal(await (await host.process()).exited, 0)
   console.log("Shutdown cancels on-demand Feed execution before releasing ownership")
 }

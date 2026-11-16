@@ -116,6 +116,10 @@ Read the relevant guide before changing its area:
   resource trees watched by MyGo, so frontend edits do not rebuild/restart the
   native shell. Its build manifest stores the absolute Web directory for both
   the shell and daemon, including launches without a development environment.
+  Daemon build snapshots also live outside MyGo's resource trees. A manifest
+  pointer selects a completed build. The watcher restarts a running server
+  through the bundled CLI; the desktop reconnects without recreating its shell,
+  windows or tray. Web-only builds leave both processes running.
   Packaged Apps keep Web files inside their bundled daemon resources. Vite is a
   build tool for the main app, with no dev server, proxy, frontend-origin override
   or readiness probe. Normal, hosted and playground builds share the same private
@@ -175,9 +179,9 @@ Read the relevant guide before changing its area:
 
 | Owner | Responsibility and source locations |
 | --- | --- |
-| `apps/daemon` | Authoritative state, SQLite, collection, Sources, IPC and HTTP/SSE. Go entries in `cmd`, service/SQL/contracts/fixtures in `internal/server`, moejs in `internal/script`, child protocol in `lifecycle`. JS bridges in `src/runtime`, development clients in `dev`, build/generators in `scripts`. |
-| `apps/desktop` | mygo shell, windows, menus, tray and owned server child. Go main in `src`; platform helpers, protocol, locales, assets and Reader under that directory. Tooling in `scripts/build`, `scripts/dev`, `scripts/verify`; mygo `main` is `./src`. |
-| `apps/cli` | Go CLI and Native Messaging host. Main/unit tests in `src`, generated contracts in `src/internal/contracts`, command scripts in `scripts`, integration tests in `test`. No daemon business logic or runtime assembly. |
+| `apps/daemon` | Authoritative state, SQLite, collection, Sources, IPC and HTTP/SSE. Go entries in `cmd`, service/SQL/contracts/fixtures in `internal/server`, moejs in `internal/script`, wire contracts in `protocol`, IPC client in `client`, discovery/resource snapshots/detached launcher in `runtime`. JS bridges in `src/runtime`, development clients in `dev`, build/generators in `scripts`. |
+| `apps/desktop` | mygo client, windows, menus and tray. Entry in `cmd/newsnext-desktop`; native App, platform helpers, locales and embedded assets in `internal/app`; tooling control DTOs in `internal/control`. Reader injection in `reader`, native interop in `native`, generators in `tools`, orchestration in `scripts`; mygo `main` is `./cmd/newsnext-desktop`. |
+| `apps/cli` | Go CLI and Native Messaging host. Entry in `cmd/newsnext`; handlers/unit tests in `internal/cli`, generated contracts in `internal/contracts`, command scripts in `scripts`, integration tests in `test`. No daemon business logic or runtime assembly. |
 | `apps/web` | Solid UI. Desktop integration in `src/lib/desktop`, Feed helpers in `src/lib/feed`, appearance in `src/lib/appearance`, internal types in `src/types`. Layer directories use `now-layer` and `next-layer`. |
 | `apps/extension` | Browser transport/session capabilities in `src/browser`, Radar inspection in `src/radar`, Native authentication and WXT entries in `src/entrypoints`. |
 | `apps/landing` | Independent marketing/privacy/support website with framework-owned routes/components. |
@@ -189,6 +193,19 @@ Read the relevant guide before changing its area:
 | `packages/primitives`, `ui`, `cmdk` | Accessible primitives, styled controls/presence, and command UI respectively. |
 | `packages/build-tools` | Private, domain-independent artifact publication utilities. No runtime imports or task orchestration. |
 | `scripts` (`@newsnext/tooling`) | Runtime version checks, asset tooling, Source validation and shared test fixtures. |
+
+- Go executables use thin `cmd/<name>` entrypoints and keep application
+  implementation private under `internal`. Tests stay beside their owner.
+  Desktop native views share one `internal/app` package because they operate on
+  the same App/window state; do not export UI internals just to create folders.
+  `reader` (injected page JS), `native` (OS interop), and `tools` (generation)
+  remain outside the Go application package.
+- Daemon Go dependencies flow from `runtime` to `client` to `protocol`.
+  `protocol` contains shared wire DTOs/constants and performs no I/O; `client`
+  handles bounded IPC framing/dialing; `runtime` coordinates discovery, startup
+  and resource snapshots. Neither client nor runtime owns business state.
+  Server business logic stays in `internal/server`; CLI and desktop use these
+  public daemon packages rather than importing server internals.
 
 - Cross-application imports use public package exports, including
   `@newsnext/daemon/build` and `@newsnext/daemon/dev/*`; never reach into another
@@ -373,7 +390,10 @@ Read the relevant guide before changing its area:
   reuse separate from persistent snapshots/history. `app.invalidateFeedRequests`
   invalidates reuse only. Preserve Feed parity fixtures and host-call-count checks.
   Reclaim expired request caches and orphaned snapshots without deleting the last
-  offline snapshot of a live card or Widget scope. Track observed import branches
+  offline snapshot of a live card or Widget scope. Widget outputs, dependencies
+  and scope records publish in one cache transaction; maintenance uses current
+  scope records and definitions instead of preserving unrecorded SDK scopes.
+  Track observed import branches
   by code generation and bounded input identity; retire obsolete generations
   without losing conditional imports used by another input or execution branch.
   Shared Feed/Widget executions retain remaining callers when one request leaves;
@@ -384,25 +404,37 @@ Read the relevant guide before changing its area:
 
 ## Desktop, browser and CLI contracts
 
-- The shell owns its lock/control endpoint and one Go child. Parent EOF drains
-  that child; shutdown escalates only against the owned process. Child failure
-  retains the shell/tray. Explicit Open/Restart/CLI start or restart shares one
-  recovery path. Background browser/SDK requests report child failure without
-  retry loops; browser connections never launch/foreground the App. Closing windows
-  keeps it running; explicit Quit/stop pauses automatic startup. OS logout or
-  shutdown drains the owned child without pausing automatic startup; use
-  `QuitEvent.SessionEnding` to distinguish it from an explicit Quit.
+- The desktop and Go server have independent lifetimes. Closing or updating the
+  desktop disconnects its session and leaves collection, IPC and LAN Web running.
+  Desktop, CLI and Native Messaging use the same `runtime.Ensure` launcher;
+  browser/SDK requests start only the background server, without opening the App.
+  `newsnext stop` stops the server and suppresses background restart;
+  `newsnext start`, `restart`, intentional App launch or OS login resumes it.
+  Server Stop/crash retains the desktop and tray. The desktop waits for the
+  server to return and reconnects; it never automatically respawns a stopped
+  server. Explicit tray Restart and CLI restart replace only the server.
+  Server Stop/Restart use daemon IPC. Native-owner IPC handles window opening,
+  silent-launch forwarding, Radar and desktop status.
+- The detached server runs from a private immutable snapshot under
+  `<config-root>/runtime/server`, independent of App replacement. It publishes
+  endpoint, process identity, protocol version and resource path in
+  `runtime/server.json`, without credentials. After acquiring `daemon.lock`, a
+  replacement publishes its metadata and removes only the previous managed
+  snapshot. Protocol mismatches fail explicitly; there is no version fallback.
+  Each desktop IPC connection registers its own HTTP credential, revoked when
+  that IPC connection closes. Listener changes update that connection's address.
 - Startup preferences belong to the native shell: the OS owns login registration;
   `<config-root>/startup.json` owns `silentStart` (`off`, `login`, `always`, default
   `off`). Keep it outside portable Workspace exports and ephemeral runtime data.
-  Login launches resume after a previous explicit Quit. Silent launches keep the
+  Login launches resume after a previous server Stop. Silent launches keep the
   tray and daemon without creating the main window; explicit routes, tray/Dock
   activation and control-endpoint Open still reveal their requested window.
 - Runtime ownership uses two OS file locks directly under `runtime/`: `shell.lock`
   for the native App and `daemon.lock` for every server using the configuration
   root, including standalone development servers. The server retains its lock
-  through request and database shutdown. Concurrent launchers rely on the native
-  singleton; do not add a separate launcher lock or use SQLite as a runtime lock.
+  through request and database shutdown. Concurrent server launchers rely on
+  `daemon.lock` and reconnect to its winner;
+  do not add a separate launcher lock or use SQLite as a runtime lock.
 - Use native `mygo.Menu` menus/tray and generated locale catalogs. Settings use
   one independent MyGo native UI window, following the Foursmith settings design.
   Web settings entries launch the native App through its runtime-scoped deep link;
@@ -571,10 +603,12 @@ Read the relevant guide before changing its area:
   native source changes require native asset preparation. Icons and native libraries
   follow the same output isolation as daemon/Web resources.
 - Binding generation must not start services or touch user data; initialize native
-  resources in `App.WhenReady`. On Windows, spawn the owned server with `CREATE_NO_WINDOW`.
+  resources in `App.WhenReady`. On Windows, detach the server without allocating
+  a console.
 - Updates replace the whole App and preserve external data. Default to manual checks;
-  development/verification builds omit the feed. Let updater Quit drain the owned
-  child through `OnQuit` before relaunching; do not cancel the native quit event.
+  development/verification builds omit the feed. Let updater Quit close the
+  desktop session through `OnQuit` before relaunching;
+  keep the server running and do not cancel the native quit event.
 - Release preparation requires matching versions, nonempty changelog and verified
   signing keys for the `newsnext/app` update repository. Generate the first pair
   with pinned `mygo keygen` and retain it across releases. Use

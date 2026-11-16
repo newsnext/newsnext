@@ -7,6 +7,7 @@
   "exports": {
     "./build": "./scripts/build.ts",
     "./dev/server-config": "./dev/server-config.ts",
+    "./dev/rpc-peer": "./dev/rpc-peer.ts",
     "./dev/ipc-client": "./dev/ipc-client.ts",
     "./dev/ipc-framing": "./dev/ipc-framing.ts",
     "./dev/server-process": "./dev/server-process.ts",

@@ -1,4 +1,4 @@
-import type { Status } from "../../src/control.gen.ts"
+import type { Status } from "../../internal/control/control.gen.ts"
 import assert from "node:assert/strict"
 import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -124,8 +124,8 @@ export async function loadFeed() {
     assert.ok(nativePid)
     assert.notEqual(nativePid, daemonPid, "The shell and server must be separate processes")
     const command = Bun.spawnSync(["ps", "-o", "command=", "-p", String(daemonPid)]).stdout.toString().trim()
-    assert.ok(command.includes("/Resources/bin/newsnext-server"), `Unexpected daemon process: ${command}`)
-    assert.ok(command.includes("--desktop"), `Unexpected backend entrypoint: ${command}`)
+    assert.ok(command.includes("/runtime/server/snapshot-") && command.includes("/bin/newsnext-server"), `Unexpected daemon process: ${command}`)
+    assert.ok(command.includes("--runtime-directory"), `Unexpected backend entrypoint: ${command}`)
     terminate(nativePid)
     let stopped = false
     for (let attempt = 0; attempt < 100; attempt++) {
@@ -140,8 +140,8 @@ export async function loadFeed() {
     }
     assert.ok(stopped, `Native shutdown timed out: ${output}`)
     nativePid = undefined
-    await assert.rejects(() => rpcCall(endpoint, "status"))
-    console.log("Native macOS desktop opened with 501 static Sources, executed a requested Feed independently and shut down its Go server cleanly")
+    assert.equal((await rpcCall(endpoint, "status") as { pid: number }).pid, daemonPid, "Client quit must preserve the server")
+    console.log("Native macOS desktop opened with 501 static Sources, executed a requested Feed independently and kept its Go server running after client shutdown")
   } catch (error) {
     console.error(output)
     throw error

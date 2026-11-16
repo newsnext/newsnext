@@ -6,7 +6,7 @@ import { artifactDirectory } from "./artifacts"
 const root = resolve(import.meta.dirname, "../..")
 await buildDirectory(process.argv[2] ?? join(artifactDirectory, "reader"), async (output) => {
   const result = await Bun.build({
-    entrypoints: [join(root, "src/reader/index.ts")],
+    entrypoints: [join(root, "reader/index.ts")],
     target: "browser",
     format: "iife",
     minify: true,

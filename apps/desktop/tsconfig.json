@@ -13,7 +13,8 @@
     "skipLibCheck": true
   },
   "include": [
-    "src/**/*.ts",
+    "internal/**/*.ts",
+    "reader/**/*.ts",
     "mygo.config.ts",
     "scripts/**/*.ts"
   ]

@@ -38,7 +38,7 @@ try {
   await verifyRuntime(runtime, root)
   const endpoint = connection.endpoint
   const status = await rpcCall(endpoint, "status") as { pid: number }
-  assert.equal(status.pid, host.child.pid)
+  assert.equal(status.pid, (await host.process()).pid)
   const logs = await rpcCall(endpoint, "logsFollow", { limit: 20, follow: false }) as { entries: { target: string, message: string }[] }
   const timings = logs.entries.filter(entry => entry.target === "newsnext::startup").map(entry => entry.message).join("\n")
   assert.match(timings, /database=[\d.]+ms/)
@@ -113,10 +113,12 @@ try {
   const nextPort = reservation.port
   await reservation.stop(true)
   await rpcCall(endpoint, "app.updateWebAccess", { port: nextPort, lanAccess: false })
-  assert.equal((await host.call("connect")).connection?.backend, `http://127.0.0.1:${nextPort}`, "Desktop reconnect must use the changed backend address")
-  await host.close(true)
+  assert.equal((await host.connection()).backend, `http://127.0.0.1:${nextPort}`, "Desktop reconnect must use the changed backend address")
+  host.disconnect()
+  assert.equal((await rpcCall(endpoint, "status") as { pid: number }).pid, (await host.process()).pid, "Closing a desktop session must keep the server running")
+  await host.close()
   await assert.rejects(() => rpcCall(endpoint, "status"))
-  await assert.rejects(() => readFile(join(root, "runtime/desktop/paused")), { code: "ENOENT" })
+  await assert.rejects(() => readFile(join(root, "runtime/server/paused")), { code: "ENOENT" })
   const retiring = verificationHost(resources, root)
   let restarted: ReturnType<typeof verificationHost> | undefined
   try {
@@ -124,27 +126,27 @@ try {
     restarted = verificationHost(resources, root)
     const ready = restarted.ready()
     assert.equal(await Promise.race([ready.then(() => true), Bun.sleep(150).then(() => false)]), false, "A new child must wait for the retiring daemon")
-    await retiring.close(true)
+    await retiring.close()
     assert.ok(await ready, "A new child must acquire ownership after the old daemon drains")
-    await restarted.call("quit", { explicit: true })
+    await restarted.shutdown(true)
   } finally {
-    await retiring.close(true)
-    await restarted?.close(true)
+    await retiring.close()
+    await restarted?.close()
   }
-  assert.ok((await readFile(join(root, "runtime/desktop/paused"), "utf8")).includes("explicitly stopped"))
-  const recovery = Bun.spawn(["go", "test", "./src", "-run", "^TestPackagedBackendRecovery$", "-count=1"], {
+  assert.ok((await readFile(join(root, "runtime/server/paused"), "utf8")).includes("Server stopped"))
+  const recovery = Bun.spawn(["go", "test", "./internal/app", "-run", "^TestPackaged", "-count=1"], {
     cwd: rootPath,
     env: { ...process.env, NEWSNEXT_DESKTOP_TEST_RESOURCES: resources },
     stdout: "inherit",
     stderr: "inherit",
   })
   assert.equal(await recovery.exited, 0, "Packaged native control and backend crash recovery failed")
-  console.log("Packaged CLI, native singleton ownership, authenticated HTTP, moejs SDK, server restart/recovery, retiring-owner takeover, parent EOF cleanup and explicit-stop suppression verified with isolated data")
+  console.log("Packaged CLI, native singleton ownership, authenticated HTTP, moejs SDK, server restart/recovery, retiring-owner takeover, client disconnect survival and explicit-stop suppression verified with isolated data")
   if (process.argv.includes("--native")) {
     await verifyNative(app, manifest.production)
     await verifyBackground(app, manifest.production)
   }
 } finally {
-  await host.close(true)
+  await host.close()
   await rm(root, { recursive: true, force: true })
 }

@@ -42,6 +42,7 @@ type Peer struct {
 	pending       map[string]chan rpcReply
 	inbound       map[string]context.CancelFunc
 	browserID     string
+	desktopToken  string
 	handler       func(context.Context, string, json.RawMessage, *Peer) (any, error)
 	register      func(*Peer, Object) error
 	onClose       func()

@@ -1,0 +1,127 @@
+package app
+
+import (
+	"net/url"
+	"runtime"
+	"strings"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+	"newsnext/desktop/internal/app/locales"
+)
+
+type settingsTab struct {
+	id   string
+	icon *ui.SVG
+}
+
+func validSettingsTab(id string) bool {
+	for _, tab := range settingsTabs {
+		if tab.id == id {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *desktopApp) showAbout() {
+	a.settingsTab = "about"
+	a.showSettings()
+}
+
+// A settings-only link opens the native window without involving the main page.
+func settingsRoute(href string) (string, bool) {
+	u, err := url.Parse(href)
+	if err != nil || !appRoute(href) || u.RawQuery != "" || u.Fragment != "" {
+		return "", false
+	}
+	tab, ok := strings.CutPrefix(u.Path, "/settings/")
+	return tab, ok && validSettingsTab(tab)
+}
+
+// Settings renders entirely in MyGo. It never creates a page or loads Web assets.
+func (a *desktopApp) showSettings() {
+	if a.quitting {
+		return
+	}
+	if !validSettingsTab(a.settingsTab) {
+		a.settingsTab = "general"
+	}
+	a.settingsRequested = true
+	if a.connection.Backend == "" {
+		if a.backendState == "failed" {
+			a.startBackend()
+		}
+		return
+	}
+	mygo.App.Dock.Show()
+	created := a.settingsWindow == nil
+	if created {
+		titlebar := mygo.TitleBarDefault
+		if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+			titlebar = mygo.TitleBarHiddenInset
+		}
+		a.settings = &nativeSettings{app: a, exportSettings: true, exportBoards: true}
+		win := mygo.NewWindow(mygo.WindowOptions{
+			Title: locales.SettingsTitle(), Width: 760, Height: 560, UseContentSize: true,
+			MinWidth: 720, MinHeight: 420, DisableMaximize: true, DisableFullScreen: true,
+			TitleBarStyle: titlebar, StateKey: "settings", Hidden: true, Parent: a.window,
+			Vibrancy:        mygo.VibrancySidebar,
+			BackgroundColor: "light-dark(#f5f7f8, #14171b)", Content: ui.View(a.settings.view),
+		})
+		a.settingsWindow = win
+		win.OnReadyToShow(func() {
+			if a.settingsWindow == win && !a.quitting {
+				win.Show()
+				win.Focus()
+				mygo.App.Focus()
+				a.settingsRequested = false
+			}
+		})
+		win.OnFocus(func() {
+			a.openAtLogin = getOpenAtLogin()
+			a.syncPeekMenu()
+			win.Invalidate()
+		})
+		win.OnBlur(func() {
+			if a.settings != nil {
+				a.settings.recording = ""
+			}
+		})
+		win.OnClosed(func() {
+			a.stopSettingsSession()
+			a.settingsWindow, a.settings = nil, nil
+			a.settingsRequested = false
+			a.syncPeekMenu()
+			a.syncDock()
+		})
+		a.startSettingsSession()
+	}
+	if created {
+		return
+	}
+	a.settingsRequested = false
+	if a.settingsWindow.IsMinimized() {
+		a.settingsWindow.Restore()
+	}
+	a.settingsWindow.Show()
+	a.settingsWindow.Focus()
+	a.settingsWindow.Invalidate()
+	mygo.App.Focus()
+}
+
+func (a *desktopApp) invalidateSettings() {
+	if a.settingsWindow != nil {
+		a.settingsWindow.Invalidate()
+	}
+}
+func (a *desktopApp) stopSettingsSession() {
+	if a.settings != nil && a.settings.cancel != nil {
+		a.settings.cancel()
+		if a.settings.portTimer != nil {
+			a.settings.portTimer.Stop()
+		}
+		a.settings.recording = ""
+		a.settings.cancel = nil
+	}
+}

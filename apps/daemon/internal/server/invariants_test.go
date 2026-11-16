@@ -223,13 +223,14 @@ func TestWebHostAndOriginBoundary(t *testing.T) {
 	resources, _ := filepath.Abs("../../dist")
 	var radar RadarConnection
 	app, err := Start(Options{
-		Root: t.TempDir(), Resources: resources, Create: true, DesktopToken: "private",
+		Root: t.TempDir(), Resources: resources, Create: true,
 		OnOpenRadar: func(connection RadarConnection) error { radar = connection; return nil },
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer app.Close(context.Background())
+	authorizeTestDesktop(app, "private")
 	if err := app.openRadar(Object{"subscription": Object{"feedUrl": "https://example.test/rss"}}); err != nil {
 		t.Fatal(err)
 	}

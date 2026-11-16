@@ -46,7 +46,7 @@
     "dev": "bun task dev --filter=@newsnext/desktop --log-order=stream",
     "dev:daemon": "bun task dev --filter=@newsnext/daemon",
     "dev:extension": "bun task dev --filter=@newsnext/extension",
-    "cli": "NEWSNEXT_CLI_CWD=\"$PWD\" go -C apps/cli run ./src",
+    "cli": "NEWSNEXT_CLI_CWD=\"$PWD\" go -C apps/cli run ./cmd/newsnext",
     "build": "bun task build",
     "lint": "bun task lint lint:workspace",
     "typecheck": "bun task typecheck",

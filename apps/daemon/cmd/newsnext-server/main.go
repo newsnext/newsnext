@@ -1,24 +1,16 @@
 package main
 
 import (
-	"bufio"
+ daemonruntime "newsnext/server/runtime"
 	"context"
-	"crypto/rand"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"newsnext/server/internal/server"
 	"os"
 	"os/signal"
-	"path/filepath"
-	"sync"
 	"syscall"
 	"time"
-
-	"github.com/MoeForge/moego/base64"
-
-	"newsnext/server/internal/server"
-	"newsnext/server/lifecycle"
 )
 
 func main() {
@@ -33,23 +25,39 @@ func main() {
 }
 func run() error {
 	var options server.Options
-	var desktop bool
 	flag.StringVar(&options.Root, "config-dir", "", "Configuration directory")
 	flag.StringVar(&options.Database, "db", "", "History database")
 	flag.StringVar(&options.Endpoint, "endpoint", "", "IPC endpoint")
-	flag.StringVar(&options.Resources, "resources", "", "Runtime resources")
+	flag.StringVar(&options.Resources, "resources", "", "Runtime libraries")
+	flag.StringVar(&options.WebDirectory, "web-directory", "", "Built Web directory")
+	flag.StringVar(&options.RuntimeDirectory, "runtime-directory", "", "Complete runtime snapshot")
 	flag.BoolVar(&options.Production, "production", false, "Production identity")
 	flag.BoolVar(&options.Create, "create", false, "Initialize storage")
 	flag.BoolVar(&options.Readonly, "readonly", false, "Read-only storage")
-	flag.BoolVar(&desktop, "desktop", false, "Desktop supervision channel")
 	flag.Parse()
 	if flag.NArg() != 0 {
-		return errors.New("Unexpected arguments")
+		return errors.New("unexpected arguments")
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	if desktop {
-		return desktopHost(ctx, cancel, options)
+	config, err := server.ResolveConfig(options)
+	if err != nil {
+		return err
+	}
+	options = config.Options
+	options.OnStop = func(explicit bool) {
+		if explicit {
+			if err := daemonruntime.Pause(config.Root); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+			}
+		}
+		cancel()
+	}
+	options.OnOpenRadar = func(connection server.RadarConnection) error {
+		request, stop := context.WithTimeout(ctx, 15*time.Second)
+		defer stop()
+		_, err := server.Call(request, config.Endpoint+".desktop", "radar", map[string]any{"backend": connection.Backend, "token": connection.Token})
+		return err
 	}
 	service, err := server.StartContext(ctx, options)
 	if err != nil {
@@ -61,235 +69,7 @@ func run() error {
 	case <-service.Closed():
 		return nil
 	}
-	closeCtx, stop := context.WithTimeout(context.Background(), 15*time.Second)
+	closing, stop := context.WithTimeout(context.Background(), 15*time.Second)
 	defer stop()
-	return service.Close(closeCtx)
+	return service.Close(closing)
 }
-
-type host struct {
-	writeMu    sync.Mutex
-	mu         sync.RWMutex
-	connection lifecycle.Connection
-	service    *server.Server
-	closing    bool
-	quitID     int
-	explicit   bool
-}
-
-func (h *host) send(message lifecycle.Message) error {
-	body, err := json.Marshal(message)
-	if err != nil {
-		return err
-	}
-	if len(body) >= 1<<20 {
-		return errors.New("Desktop control frame exceeds size limit")
-	}
-	h.writeMu.Lock()
-	defer h.writeMu.Unlock()
-	_, err = os.Stdout.Write(append(body, '\n'))
-	return err
-}
-func (h *host) current() lifecycle.Connection {
-	h.mu.RLock()
-	defer h.mu.RUnlock()
-	connection := h.connection
-	if h.service != nil {
-		connection.Backend = h.service.URL()
-	}
-	return connection
-}
-func desktopHost(ctx context.Context, cancel context.CancelFunc, options server.Options) error {
-	resources := options.Resources
-	if resources == "" {
-		executable, err := os.Executable()
-		if err != nil {
-			return err
-		}
-		resources = filepath.Dir(filepath.Dir(executable))
-	}
-	body, err := os.ReadFile(filepath.Join(resources, "build.json"))
-	if err != nil {
-		return err
-	}
-	var build struct {
-		Production   bool   `json:"production"`
-		WebDirectory string `json:"webDirectory"`
-	}
-	if err := json.Unmarshal(body, &build); err != nil {
-		return err
-	}
-	options.Production = build.Production
-	options.WebDirectory, err = lifecycle.WebDirectory(resources, build.WebDirectory)
-	if err != nil {
-		return err
-	}
-	options.Resources = filepath.Join(resources, "app/daemon")
-	options.Readonly = os.Getenv("NEWSNEXT_DESKTOP_READONLY") == "1"
-	options.Create = !options.Readonly
-	config, err := server.ResolveConfig(options)
-	if err != nil {
-		return err
-	}
-	options = config.Options
-	credential := make([]byte, 32)
-	if _, err := rand.Read(credential); err != nil {
-		return err
-	}
-	options.DesktopToken = base64.RawURLEncoding.EncodeToString(credential)
-	// FileServer redirects /index.html; custom-scheme WebViews need the directory URL.
-	h := &host{connection: lifecycle.Connection{Root: config.Root, Endpoint: config.Endpoint, Token: options.DesktopToken, PID: os.Getpid(), Frontend: "mygo://localhost/"}}
-	owned := make(chan lifecycle.Message, 1)
-	commands := make(chan lifecycle.Message, 64)
-	go func() {
-		defer cancel()
-		scanner := bufio.NewScanner(os.Stdin)
-		scanner.Buffer(make([]byte, 4096), 1<<20)
-		for scanner.Scan() {
-			var frame lifecycle.Message
-			if err := json.Unmarshal(scanner.Bytes(), &frame); err != nil {
-				return
-			}
-			if frame.Kind == "response" && frame.ID == 1 {
-				select {
-				case owned <- frame:
-				default:
-				}
-			} else if frame.Kind == "request" {
-				select {
-				case commands <- frame:
-				case <-ctx.Done():
-					return
-				default:
-					return
-				}
-			}
-		}
-	}()
-	defer func() {
-		h.mu.RLock()
-		id, explicit := h.quitID, h.explicit
-		h.mu.RUnlock()
-		if id != 0 {
-			h.send(lifecycle.Message{Kind: "response", ID: id})
-		}
-		h.send(lifecycle.Message{Kind: "stopped", Explicit: explicit})
-	}()
-	if err := h.send(lifecycle.Message{Kind: "request", ID: 1, Method: "claim", Connection: pointer(h.current())}); err != nil {
-		return err
-	}
-	select {
-	case claim := <-owned:
-		if claim.Error != "" {
-			return errors.New(claim.Error)
-		}
-		if !claim.Owned {
-			h.send(lifecycle.Message{Kind: "forwarded"})
-			return nil
-		}
-	case <-ctx.Done():
-		return nil
-	case <-time.After(20 * time.Second):
-		return errors.New("Desktop ownership claim timed out")
-	}
-	stopped := make(chan struct{})
-	go func() {
-		defer close(stopped)
-		for {
-			select {
-			case command := <-commands:
-				response := lifecycle.Message{Kind: "response", ID: command.ID}
-				h.mu.RLock()
-				closing := h.closing
-				h.mu.RUnlock()
-				switch command.Method {
-				case "quit":
-					if command.Explicit {
-						server.PauseDesktop(config.Root)
-					}
-					h.mu.Lock()
-					h.closing = true
-					h.quitID = command.ID
-					h.explicit = command.Explicit
-					h.mu.Unlock()
-					cancel()
-					return
-				case "connect":
-					if closing {
-						response.Error = "NewsNext is closing"
-					} else {
-						response.Connection = pointer(h.current())
-					}
-				default:
-					response.Error = "Unknown desktop control method"
-				}
-				if h.send(response) != nil {
-					cancel()
-					return
-				}
-			case <-ctx.Done():
-				return
-			}
-		}
-	}()
-	paused := filepath.Join(config.Root, "runtime/desktop/paused")
-	if os.Getenv("NEWSNEXT_DESKTOP_BACKGROUND") == "1" {
-		if _, err := os.Stat(paused); err == nil {
-			return errors.New("NewsNext was stopped. Open the app to resume.")
-		}
-	} else if err := os.Remove(paused); err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	options.OnStop = func() { h.mu.Lock(); h.explicit = true; h.mu.Unlock(); server.PauseDesktop(config.Root); cancel() }
-	options.OnOpenRadar = func(connection server.RadarConnection) error {
-		request, stop := context.WithTimeout(ctx, 15*time.Second)
-		defer stop()
-		_, err := server.Call(request, config.Endpoint+".desktop", "radar", map[string]any{"backend": connection.Backend, "token": connection.Token})
-		return err
-	}
-
-	if _, err := os.Stat(filepath.Join(options.WebDirectory, "index.html")); err != nil {
-		h.send(lifecycle.Message{Kind: "ready", Error: "The bundled NewsNext page is missing. Rebuild the desktop App."})
-		return err
-	}
-	if ctx.Err() != nil {
-		return nil
-	}
-	service, err := server.StartContext(ctx, options)
-	if err != nil {
-		if ctx.Err() != nil {
-			return nil
-		}
-		h.send(lifecycle.Message{Kind: "ready", Error: err.Error()})
-		return err
-	}
-	h.mu.Lock()
-	h.service = service
-	h.mu.Unlock()
-	defer func() {
-		closeCtx, stop := context.WithTimeout(context.Background(), 15*time.Second)
-		defer stop()
-		service.Close(closeCtx)
-	}()
-	if ctx.Err() != nil {
-		return nil
-	}
-	events, unsubscribe := service.Subscribe()
-	defer unsubscribe()
-	h.send(lifecycle.Message{Kind: "ready", Connection: pointer(h.current())})
-	for {
-		select {
-		case event, ok := <-events:
-			if !ok {
-				return nil
-			}
-			if event.Name == "daemon.webServerChanged" {
-				h.send(lifecycle.Message{Kind: "connection", Connection: pointer(h.current())})
-			}
-		case <-ctx.Done():
-			return nil
-		case <-service.Closed():
-			return nil
-		}
-	}
-}
-func pointer[T any](value T) *T { return &value }

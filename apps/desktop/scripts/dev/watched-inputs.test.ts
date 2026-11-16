@@ -42,7 +42,7 @@ it.each([
   ["../daemon", "internal/server/feeds.go"],
   ["../daemon", "src/runtime/source-executor.ts"],
   ["../daemon", "go.mod"],
-  ["../cli", "src/main.go"],
+  ["../cli", "cmd/newsnext/main.go"],
   ["../../packages/source-engine/src", "loaders/html.ts"],
 ])("includes runtime inputs at %s/%s", (root, path) => {
   expect(isDesktopInput(root, path)).toBe(true)
@@ -52,17 +52,17 @@ it.each([
   ["../../turbo.json", ""],
   ["../../scripts/check-runtime.ts", ""],
   ["scripts", "build/prepare.ts"],
-  ["src/native", "macos/webview.mm"],
-  ["src/native", "macos/webview.h"],
-  ["src/native", "macos"],
+  ["native", "macos/webview.mm"],
+  ["native", "macos/webview.h"],
+  ["native", "macos"],
   ["../../packages/ui/src/assets/brand", "icon.svg"],
-  ["src/assets/tray.svg", ""],
+  ["internal/app/assets/tray.svg", ""],
 ])("includes build inputs at %s/%s", (root, path) => {
   expect(isDesktopInput(root, path)).toBe(true)
 })
 
 it("leaves Go watching to MyGo and excludes the WidgetKit packaging project", () => {
-  expect(desktopInputRoots).toEqual(expect.arrayContaining(["src/native", "src/reader", "../daemon", "../cli", "../../turbo.json"]))
+  expect(desktopInputRoots).toEqual(expect.arrayContaining(["native", "reader", "../daemon", "../cli", "../../turbo.json"]))
   expect(desktopInputRoots).not.toContain("src")
   expect(desktopInputRoots).not.toContain("widgetkit")
   expect(new Set(desktopInputRoots).size).toBe(desktopInputRoots.length)
@@ -91,10 +91,10 @@ it.each([
 it.each([
   ["../../packages/shared/src", ["index.ts"], ["@newsnext/daemon#build", "@newsnext/web#build"]],
   ["../../packages/ui/src", ["components/button.tsx"], ["@newsnext/web#build"]],
-  ["src/native", ["macos/webview.mm"], ["@newsnext/desktop#build:native"]],
-  ["src/reader", ["index.ts"], ["@newsnext/desktop#build:reader"]],
+  ["native", ["macos/webview.mm"], ["@newsnext/desktop#build:native"]],
+  ["reader", ["index.ts"], ["@newsnext/desktop#build:reader"]],
   ["../daemon", ["internal/server/feeds.go"], ["@newsnext/daemon#build"]],
-  ["../cli", ["src/main.go"], ["@newsnext/cli#build"]],
+  ["../cli", ["cmd/newsnext/main.go"], ["@newsnext/cli#build"]],
   ["../web", ["public/widgets/newsnext.js"], ["@newsnext/web#build"]],
   ["../../skills/newsnext-sdk", ["references/sdk.md"], ["@newsnext/cli#build"]],
   ["../../packages/internal-contracts/src", ["environment.ts"], ["@newsnext/daemon#build", "@newsnext/cli#build", "@newsnext/web#build"]],
@@ -153,25 +153,25 @@ it("ignores asset-copy directory notifications and still rebuilds for file chang
 it("keeps watching a single native asset through atomic saves and recreation", async () => {
   const directory = await mkdtemp(join(tmpdir(), "newsnext-desktop-inputs-"))
   const changed = vi.fn()
-  await mkdir(join(directory, "src/assets"), { recursive: true })
-  await writeFile(join(directory, "src/assets/tray.svg"), "original")
-  const watcher = watchDesktopInput(directory, "src/assets/tray.svg", changed)
+  await mkdir(join(directory, "internal/app/assets"), { recursive: true })
+  await writeFile(join(directory, "internal/app/assets/tray.svg"), "original")
+  const watcher = watchDesktopInput(directory, "internal/app/assets/tray.svg", changed)
   try {
     await new Promise(resolve => setTimeout(resolve, 100))
-    await writeFile(join(directory, "src/assets/tray.svg"), "updated")
+    await writeFile(join(directory, "internal/app/assets/tray.svg"), "updated")
     await vi.waitFor(() => expect(changed).toHaveBeenCalled())
 
     await new Promise(resolve => setTimeout(resolve, 100))
     changed.mockClear()
-    await writeFile(join(directory, "src/assets/replacement.svg"), "replacement")
+    await writeFile(join(directory, "internal/app/assets/replacement.svg"), "replacement")
     await new Promise(resolve => setTimeout(resolve, 300))
     expect(changed).not.toHaveBeenCalled()
 
     for (const change of [
-      () => rename(join(directory, "src/assets/replacement.svg"), join(directory, "src/assets/tray.svg")),
-      () => writeFile(join(directory, "src/assets/tray.svg"), "edited after replacement"),
-      () => rm(join(directory, "src/assets/tray.svg")),
-      () => writeFile(join(directory, "src/assets/tray.svg"), "recreated"),
+      () => rename(join(directory, "internal/app/assets/replacement.svg"), join(directory, "internal/app/assets/tray.svg")),
+      () => writeFile(join(directory, "internal/app/assets/tray.svg"), "edited after replacement"),
+      () => rm(join(directory, "internal/app/assets/tray.svg")),
+      () => writeFile(join(directory, "internal/app/assets/tray.svg"), "recreated"),
     ]) {
       await new Promise(resolve => setTimeout(resolve, 100))
       changed.mockClear()
