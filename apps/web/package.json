@@ -32,7 +32,7 @@
     "es-toolkit": "catalog:",
     "i18next": "^27.1.1",
     "motion": "catalog:",
-    "mygo-runtime": "0.9.0",
+    "mygo-runtime": "0.9.1",
     "solid-js": "catalog:"
   },
   "devDependencies": {

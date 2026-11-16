@@ -651,7 +651,7 @@ Read the relevant guide before changing its area:
 
 - Development uses the exact Bun version in root `package.json`,
   Go 1.27.3+, daemon moejs `v0.1.0`, mygo Go
-  `v0.9.0`, and mygo npm tooling/runtime `0.9.0`.
+  `v0.9.1`, and mygo npm tooling/runtime `0.9.1`.
   Installed Apps need no Bun. Ship Go server/CLI in `Resources/bin` and Web/script
   resources in `Resources/app/daemon`; strip Go binaries before signing.
 - Prepare resources privately. Development atomically publishes changed files and
