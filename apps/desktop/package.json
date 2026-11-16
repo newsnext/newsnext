@@ -27,9 +27,7 @@
     "dev:reader": "bun scripts/dev/publish.ts reader",
     "dev:native": "bun scripts/dev/publish.ts native",
     "dev:server": "bun scripts/dev/publish.ts server",
-    "test:go": "go test ./...",
-    "lint:go": "go vet ./...",
-    "contracts:check": "bun scripts/build/bindings.ts"
+    "check:bindings": "bun scripts/build/bindings.ts"
   },
   "dependencies": {
     "@newsnext/application": "workspace:*",

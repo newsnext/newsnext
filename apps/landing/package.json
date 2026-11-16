@@ -5,12 +5,12 @@
   "private": true,
   "scripts": {
     "dev": "bun run --bun vite dev",
-    "build": "vite build",
+    "build": "bun run --bun vite build",
     "verify:build": "node scripts/verify-build.mjs",
-    "preview": "vite preview",
-    "deploy": "bun run build && wrangler deploy",
-    "cf-typegen": "wrangler types",
-    "typecheck": "bun check"
+    "preview": "bun run --bun vite preview",
+    "deploy": "bun run --bun wrangler deploy",
+    "typecheck": "bun check",
+    "generate:cloudflare": "bun run --bun wrangler types"
   },
   "dependencies": {
     "@newsnext/ui": "workspace:*",

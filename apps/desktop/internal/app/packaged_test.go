@@ -21,7 +21,7 @@ import (
 	"newsnext/desktop/internal/control"
 )
 
-// Run by verify:build against the shipped Go CLI and Go server, without App.Run.
+// Run by verify:desktop against the shipped Go CLI and Go server, without App.Run.
 func TestPackagedBackendRecovery(t *testing.T) {
 	resources := os.Getenv("NEWSNEXT_DESKTOP_TEST_RESOURCES")
 	if resources == "" {

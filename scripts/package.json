@@ -9,8 +9,18 @@
     "./daemon/dev/*": "./daemon/dev/*.ts"
   },
   "scripts": {
+    "build:cli": "bun cli/build.ts",
+    "build:daemon": "bun daemon/build.ts",
+    "dev:daemon": "bun daemon/run-server.ts --create",
+    "generate": "bun cli/generate.ts && bun daemon/generate-contracts.ts",
+    "check:contracts": "bun cli/generate.ts --check && bun daemon/generate-contracts.ts --check && bun daemon/verify-feed-parity.ts",
     "typecheck": "bun check",
-    "test:integration": "bun run --bun vitest run --config cli/vitest.config.ts"
+    "lint:js": "bun run --cwd .. --bun eslint .",
+    "lint:go": "go -C ../apps/cli vet ./... && go -C ../apps/daemon vet ./... && go -C ../apps/desktop vet ./...",
+    "test:js": "bun run --cwd .. --bun vitest run",
+    "test:go": "go -C ../apps/cli test ./... && go -C ../apps/daemon test ./... && go -C ../apps/desktop test ./...",
+    "test:integration": "bun run --bun vitest run --config cli/vitest.config.ts",
+    "verify:cli": "bun cli/verify-build.ts"
   },
   "devDependencies": {
     "@newsnext/application": "workspace:*",

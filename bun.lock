@@ -24,7 +24,6 @@
       "version": "1.0.0-alpha.2",
       "devDependencies": {
         "@newsnext/daemon": "workspace:*",
-        "@newsnext/tooling": "workspace:*",
       },
     },
     "apps/daemon": {
@@ -38,7 +37,6 @@
         "@newsnext/source-engine": "workspace:*",
       },
       "devDependencies": {
-        "@newsnext/tooling": "workspace:*",
         "@types/bun": "^1.4.4",
       },
     },

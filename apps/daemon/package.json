@@ -5,13 +5,7 @@
   "private": true,
   "description": "NewsNext embedded daemon, persistence, collection and LAN server",
   "scripts": {
-    "build": "bun ../../scripts/daemon/build.ts",
-    "generate": "bun ../../scripts/daemon/generate-contracts.ts",
-    "typecheck": "bun check",
-    "dev": "bun ../../scripts/daemon/run-server.ts --create",
-    "test:go": "go test ./...",
-    "lint:go": "go vet ./...",
-    "contracts:check": "bun ../../scripts/daemon/generate-contracts.ts --check && bun ../../scripts/daemon/verify-feed-parity.ts"
+    "typecheck": "bun check"
   },
   "dependencies": {
     "@newsnext/application": "workspace:*",
@@ -21,7 +15,6 @@
     "@newsnext/source-engine": "workspace:*"
   },
   "devDependencies": {
-    "@newsnext/tooling": "workspace:*",
     "@types/bun": "^1.4.4"
   }
 }

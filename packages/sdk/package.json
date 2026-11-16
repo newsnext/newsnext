@@ -23,9 +23,8 @@
     "./source/html": "./src/source/html/index.ts"
   },
   "scripts": {
-    "generate": "bun run schemas:generate",
-    "schemas:generate": "bun scripts/generate-schemas.ts",
-    "schemas:check": "bun scripts/generate-schemas.ts --check",
+    "generate": "bun scripts/generate-schemas.ts",
+    "check:schemas": "bun scripts/generate-schemas.ts --check",
     "typecheck": "bun check"
   },
   "dependencies": {

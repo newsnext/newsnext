@@ -61,47 +61,33 @@
         "VITE_*"
       ]
     },
-    "@newsnext/daemon#build": {
+    "@newsnext/tooling#build:daemon": {
       "cache": false,
-      "outputs": [
-        "dist/**"
-      ],
+      "outputs": [],
       "dependsOn": [
         "//#runtime:check",
-        "source-inputs"
+        "@newsnext/daemon#source-inputs"
       ],
       "inputs": [
-        "$TURBO_DEFAULT$",
-        "!**/*.test.*",
-        "!**/*.spec.*",
-        "!**/*_test.go",
-        "!test/**",
-        "!testdata/**",
-        "!**/testdata/**",
-        "!**/*.tsbuildinfo",
-        "!**/*.md",
-        "!dev/**"
+        "package.json",
+        "daemon/build.ts",
+        "daemon/generate-contracts.ts",
+        "daemon/verify-feed-parity.ts",
+        "build/directory.ts"
       ]
     },
-    "@newsnext/cli#build": {
+    "@newsnext/tooling#build:cli": {
       "inputs": [
-        "$TURBO_DEFAULT$",
-        "!**/*.test.*",
-        "!**/*.spec.*",
-        "!**/*_test.go",
-        "!test/**",
-        "!testdata/**",
-        "!**/testdata/**",
-        "!**/*.tsbuildinfo",
-        "!**/*.md",
+        "package.json",
+        "cli/build.ts",
+        "cli/generate.ts",
+        "build/directory.ts",
         "$TURBO_ROOT$/skills/newsnext-sdk/**"
       ],
-      "outputs": [
-        "dist/**"
-      ],
+      "outputs": [],
       "dependsOn": [
         "//#runtime:check",
-        "source-inputs"
+        "@newsnext/cli#source-inputs"
       ],
       "cache": false
     },
@@ -212,19 +198,10 @@
     "typecheck": {
       "cache": false
     },
-    "schemas:check": {
-      "cache": false
-    },
-    "//#lint:workspace": {
+    "check:schemas": {
       "cache": false
     },
     "//#assets:check": {
-      "cache": false
-    },
-    "//#test:workspace": {
-      "dependsOn": [
-        "@newsnext/daemon#build"
-      ],
       "cache": false
     },
     "@newsnext/web#build": {
@@ -251,7 +228,7 @@
         "NEWSNEXT_UI_PERFORMANCE_TRACKS"
       ]
     },
-    "@newsnext/desktop#contracts:check": {
+    "@newsnext/desktop#check:bindings": {
       "cache": false,
       "inputs": [
         "cmd/**/*.go",
@@ -323,8 +300,8 @@
         "build:assets",
         "build:reader",
         "build:native",
-        "@newsnext/daemon#build",
-        "@newsnext/cli#build",
+        "@newsnext/tooling#build:daemon",
+        "@newsnext/tooling#build:cli",
         "@newsnext/web#build"
       ]
     },
@@ -349,7 +326,7 @@
       ],
       "cache": false
     },
-    "@newsnext/daemon#dev": {
+    "@newsnext/tooling#dev:daemon": {
       "dependsOn": [
         "//#runtime:check",
         "@newsnext/web#build"
@@ -372,7 +349,7 @@
     },
     "@newsnext/desktop#dev:daemon": {
       "dependsOn": [
-        "@newsnext/daemon#build"
+        "@newsnext/tooling#build:daemon"
       ],
       "inputs": [
         "scripts/dev/publish.ts",
@@ -385,7 +362,7 @@
     },
     "@newsnext/desktop#dev:cli": {
       "dependsOn": [
-        "@newsnext/cli#build",
+        "@newsnext/tooling#build:cli",
         "dev:manifest"
       ],
       "inputs": [
@@ -465,18 +442,108 @@
     "test:go": {
       "cache": false
     },
-    "test:integration": {
-      "cache": false
-    },
-    "contracts:check": {
+    "check:contracts": {
       "cache": false
     },
     "@newsnext/tooling#test:integration": {
       "dependsOn": [
-        "@newsnext/cli#build",
-        "@newsnext/daemon#build"
+        "@newsnext/tooling#build:cli",
+        "@newsnext/tooling#build:daemon"
       ],
       "cache": false
+    },
+    "@newsnext/tooling#build": {
+      "dependsOn": [
+        "build:cli",
+        "build:daemon"
+      ],
+      "cache": false
+    },
+    "lint:js": {
+      "cache": false
+    },
+    "@newsnext/tooling#test:js": {
+      "dependsOn": [
+        "build:daemon"
+      ],
+      "cache": false
+    },
+    "@newsnext/tooling#verify:cli": {
+      "dependsOn": [
+        "build:cli",
+        "build:daemon",
+        "@newsnext/web#build"
+      ],
+      "cache": false
+    },
+    "@newsnext/web#build:hosted": {
+      "dependsOn": [
+        "//#runtime:check",
+        "source-inputs"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.test.*",
+        "!**/*.spec.*",
+        "!**/*_test.go",
+        "!test/**",
+        "!testdata/**",
+        "!**/*.tsbuildinfo",
+        "!**/*.md"
+      ],
+      "outputs": [
+        "dist-hosted/**"
+      ],
+      "env": [
+        "NODE_ENV",
+        "VITE_*",
+        "NEWSNEXT_UI_PERFORMANCE_TRACKS"
+      ]
+    },
+    "@newsnext/web#build:playground": {
+      "dependsOn": [
+        "//#runtime:check",
+        "source-inputs"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.test.*",
+        "!**/*.spec.*",
+        "!**/*_test.go",
+        "!test/**",
+        "!testdata/**",
+        "!**/*.tsbuildinfo",
+        "!**/*.md"
+      ],
+      "outputs": [
+        "dist-playground/**"
+      ],
+      "env": [
+        "NODE_ENV",
+        "VITE_*",
+        "NEWSNEXT_UI_PERFORMANCE_TRACKS"
+      ]
+    },
+    "@newsnext/web#deploy": {
+      "dependsOn": [
+        "build:hosted"
+      ],
+      "cache": false
+    },
+    "@newsnext/landing#deploy": {
+      "dependsOn": [
+        "build"
+      ],
+      "cache": false
+    },
+    "@newsnext/tooling#source-inputs": {
+      "dependsOn": [],
+      "inputs": [
+        "package.json",
+        "build/**",
+        "!**/*.test.*",
+        "!**/*.spec.*"
+      ]
     }
   },
   "remoteCache": {

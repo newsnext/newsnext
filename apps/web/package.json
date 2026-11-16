@@ -8,7 +8,7 @@
     "build": "bun scripts/build.ts",
     "typecheck": "bun check",
     "build:hosted": "bun scripts/build.ts hosted",
-    "deploy": "bun run build:hosted && bun run --bun wrangler deploy",
+    "deploy": "bun run --bun wrangler deploy",
     "build:playground": "bun scripts/build.ts playground"
   },
   "dependencies": {

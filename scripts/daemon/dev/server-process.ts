@@ -14,7 +14,7 @@ export async function ensureDaemon(config: Config, readyTimeoutMs = 15000) {
     if (!["ENOENT", "ECONNREFUSED"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error
   }
   const executable = resolve(daemonBuildDirectory, process.platform === "win32" ? "newsnext-server.exe" : "newsnext-server")
-  if (!await Bun.file(executable).exists()) throw new Error("Daemon build unavailable; run bun run build --filter=@newsnext/daemon")
+  if (!await Bun.file(executable).exists()) throw new Error("Daemon build unavailable; run bun run build:daemon")
   await mkdir(config.logs, { recursive: true })
   const log = await open(join(config.logs, "startup.log"), "a")
   const args = ["--db", config.database, "--config-dir", config.root, "--endpoint", config.endpoint, ...(config.production ? ["--production"] : []), ...(config.create ? ["--create"] : []), ...(config.readonly ? ["--readonly"] : [])]

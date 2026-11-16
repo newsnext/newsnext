@@ -4,17 +4,7 @@
   "version": "1.0.0-alpha.2",
   "private": true,
   "description": "NewsNext command-line client and browser Native Messaging host",
-  "scripts": {
-    "dev": "go run ./cmd/newsnext",
-    "build": "bun ../../scripts/cli/build.ts",
-    "generate": "bun ../../scripts/cli/generate.ts",
-    "verify:build": "bun ../../scripts/cli/verify-build.ts",
-    "test:go": "go test ./...",
-    "lint:go": "go vet ./...",
-    "contracts:check": "bun ../../scripts/cli/generate.ts --check"
-  },
   "devDependencies": {
-    "@newsnext/daemon": "workspace:*",
-    "@newsnext/tooling": "workspace:*"
+    "@newsnext/daemon": "workspace:*"
   }
 }

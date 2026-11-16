@@ -63,8 +63,9 @@ Read the relevant guide before changing its area:
 | `bun run lint:go`, `test:go` | Go vet and Go tests across native applications |
 | `bun run lint:js`, `test:js` | JavaScript/TypeScript lint and tests, including build tooling and runtime bridges |
 | `bun run test:integration` | CLI/Native Messaging tests against built CLI and daemon binaries with isolated data |
-| `bun run contracts:check` | Generated CLI/daemon contracts, Feed parity and native/Web binding freshness |
+| `bun run check:generated` | Check generated contracts, Feed parity, native/Web bindings, SDK schemas and assets |
 | `bun run build [--filter=@newsnext/web]` | Build all components or a selected package and its dependencies |
+| `bun run build:cli`, `build:daemon` | Build the native CLI or daemon through the tooling workspace |
 | `bun run package:desktop` | Production native App/installer for the current OS/CPU |
 | `bun run package:desktop:dev` | Signed development App/installer with static Web resources |
 | `bun run verify:desktop` | Packaged runtime/lifecycle checks with isolated data, without GUI |
@@ -93,6 +94,25 @@ Read the relevant guide before changing its area:
   The private `@newsnext/tooling` workspace owns root scripts and their internal
   dependencies. Do not add internal packages to root dependencies: Turbo includes
   them in every task's global hash, bypassing task-specific input exclusions.
+- Root scripts are user entrypoints; workspace scripts execute work owned by
+  that workspace. Do not add cross-directory script forwarding to application
+  manifests. CLI has no package scripts; daemon only checks its runtime TS.
+  Tooling owns `build:cli`, `build:daemon`, native contract generation/checks,
+  `dev:daemon`, JS lint/tests and Go vet/tests. Go tools target each module
+  directly with `go -C`; JS `typecheck` tasks only check types.
+  `@newsnext/tooling#build` is an orchestration-only Turbo node depending on
+  the two native build tasks. Their source dependencies include the actual Go
+  workspaces, so moving script ownership does not hide native source changes.
+  Tooling `source-inputs` covers only the exported shared build utilities;
+  native build tasks declare their CLI/daemon tooling inputs separately.
+  Editing a native build script must not rebuild Web or unrelated native assets.
+  The `dev:*` and `build:*` desktop tasks are internal producers/publication
+  steps, not alternative user workflows. Use root commands and Turbo for tasks
+  with prerequisites, including `bun task build:playground --filter=@newsnext/web`,
+  `bun task verify:cli --filter=@newsnext/tooling` and
+  `bun task deploy --filter=@newsnext/web` (or `@newsnext/landing`). Deploy tasks
+  depend on the appropriate build; invoking deployment still requires an
+  explicit user request.
 - Cache portable JavaScript bundles and assets. Go CLI/daemon and native-library
   tasks always execute; Go retains its compiler build cache. Signed
   packaging, generation, checks, tests and running services are not cached by
@@ -117,8 +137,12 @@ Read the relevant guide before changing its area:
   track [the RC release PR (#8915)](https://github.com/TanStack/router/pull/8915).
   Upgrade Router/Start and their cores together, without independent core
   overrides. Verify transport regressions and built Worker routes when upgrading.
-- `dev` uses `turbo watch` with task-level inputs. Each resource publication
-  task depends on its producer; MyGo starts after all initial publications finish.
+- `dev` uses `turbo watch` with task-level inputs and
+  `--output-logs=new-only`; cache hits do not replay
+  old build logs. Development daemon restarts print a one-line success message
+  and preserve failure diagnostics.
+  Each resource publication task depends on its producer; MyGo starts after all
+  initial publications finish.
   Both development and packaged Apps load built pages through the
   desktop protocol; the daemon serves the same files at its configured HTTP port.
   Daily development publishes Web files to `.generated/dev/web`, outside the
@@ -166,12 +190,13 @@ Read the relevant guide before changing its area:
   run concurrently.
 
 - For code changes, run lint, type checks, relevant existing tests and builds.
-  Native applications use `lint:go` (`go vet`) and `test:go` (`go test`);
-  their `typecheck` tasks check TypeScript only. Keep generated-contract checks
-  in `contracts:check`, separate from language checks. ESLint and Vitest apply
-  to actual JS/TS sources, scripts and tests, not Go code. Root `lint:workspace`
-  and `test:workspace` own JS/TS coverage, including daemon development clients,
-  SDK schemas, desktop tooling and Reader. `@newsnext/tooling#test:integration`
+  Tooling `lint:go` (`go vet`) and `test:go` (`go test`) target the three native
+  modules. Keep `check:contracts`, `check:bindings`, `check:schemas` and
+  `assets:check` separate from language checks. ESLint and Vitest apply
+  to actual JS/TS sources, scripts and tests, not Go code. Tooling `lint:js`
+  and `test:js` run against the checkout root and own JS/TS coverage, including
+  daemon development clients, SDK schemas, desktop tooling and Reader.
+  `@newsnext/tooling#test:integration`
   owns CLI/Native Messaging integration tests and consumes built CLI/daemon
   artifacts. Go tests do not depend on binary builds. Root `lint`, `typecheck`,
   `test` and `verify` aggregate
@@ -194,7 +219,7 @@ Read the relevant guide before changing its area:
   `rex ls --json`; inspect with `rex session inspect <session-id> --json`, then
   `rex capture -s <session-id> -b <block-id> --trim --unwrap`.
 - Component previews use an explicit static build: run
-  `bun run --cwd apps/web build:playground`, then start an isolated development
+  `bun task build:playground --filter=@newsnext/web`, then start an isolated development
   daemon with `NEWSNEXT_WEB_DIST="$PWD/apps/web/dist-playground" bun run dev:daemon`
   only when service startup is explicitly authorized. Set `NEWSNEXT_CONFIG_DIR`
   to a temporary directory and `NEWSNEXT_WEB_PORT=0` to keep preview data and the
@@ -212,7 +237,7 @@ Read the relevant guide before changing its area:
 | --- | --- |
 | `apps/daemon` | Authoritative state, SQLite, collection, Sources, IPC and HTTP/SSE. Go entries in `cmd`, service/SQL/contracts/fixtures in `internal/server`, moejs in `internal/script`, wire contracts in `protocol`, IPC client in `client`, discovery/resource snapshots/detached launcher in `runtime`. Runtime JS bridges remain in `src/runtime`; development clients and build/generators belong to `scripts/daemon` in the tooling workspace. |
 | `apps/desktop` | mygo client, windows, menus and tray. Entry in `cmd/newsnext-desktop`; native App, platform helpers, locales and embedded assets in `internal/app`; tooling control DTOs in `internal/control`. Reader injection in `reader`, native interop in `native`, generators in `tools`, orchestration in `scripts`; mygo `main` is `./cmd/newsnext-desktop`. |
-| `apps/cli` | Go CLI and Native Messaging host. Entry in `cmd/newsnext`; command handlers/unit tests in `internal/cli`, browser authentication in `internal/nativehost`, shared IPC transport/client in `internal/ipc`, generated contracts in `internal/contracts`. Its package manifest is a task adapter to the tooling workspace; it owns no JS/TS sources, test configuration or JS tool dependencies. No daemon business logic or runtime assembly. |
+| `apps/cli` | Go CLI and Native Messaging host. Entry in `cmd/newsnext`; command handlers/unit tests in `internal/cli`, browser authentication in `internal/nativehost`, shared IPC transport/client in `internal/ipc`, generated contracts in `internal/contracts`. Its manifest only declares workspace identity and dependencies; it owns no package scripts or JS/TS sources. No daemon business logic or runtime assembly. |
 | `apps/web` | Solid UI. Desktop integration in `src/lib/desktop`, Feed helpers in `src/lib/feed`, appearance in `src/lib/appearance`, internal types in `src/types`. Layer directories use `now-layer` and `next-layer`. |
 | `apps/extension` | Browser transport/session capabilities in `src/browser`, Radar inspection in `src/radar`, Native authentication and WXT entries in `src/entrypoints`. |
 | `apps/landing` | Independent marketing/privacy/support website with framework-owned routes/components. |
@@ -261,8 +286,7 @@ Read the relevant guide before changing its area:
   initialization per Source. Snapshot/summary reads must never enter a VM; omitted
   snapshot `definition` means unresolved, while `null` means unavailable. Full
   catalog listing and global Radar matching may resolve every Source explicitly.
-- Generate contracts with `bun run --cwd apps/cli generate` and
-  `bun run --cwd apps/daemon generate`.
+- Generate SDK schemas, native contracts and bindings with `bun run generate`.
 - RPC input schemas and wire event payloads belong to `packages/internal-contracts`;
   the daemon generator consumes them alongside SDK Action schemas. Do not infer
   input types from field names or maintain separate method field lists in Go.

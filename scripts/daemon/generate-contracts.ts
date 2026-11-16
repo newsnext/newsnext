@@ -31,7 +31,7 @@ const contracts = {
 const path = resolve(directory, "contracts.gen.json")
 const contents = `${JSON.stringify(contracts, null, 2)}\n`
 if (process.argv.includes("--check")) {
-  if (await readFile(path, "utf8").catch(() => "") !== contents) throw new Error("Go contracts are stale; run bun run --cwd apps/daemon generate")
+  if (await readFile(path, "utf8").catch(() => "") !== contents) throw new Error("Go contracts are stale; run bun run generate")
 } else if (await readFile(path, "utf8").catch(() => "") !== contents) {
   await writeFile(path, contents)
 }

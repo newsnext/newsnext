@@ -26,10 +26,15 @@ async function restartServer(output: string): Promise<void> {
   if (await rpcCall(endpoint, "status", {}, 1000).then(() => true, () => false)) {
     const cli = join(output, "resources/bin", process.platform === "win32" ? "newsnext.exe" : "newsnext")
     const restart = Bun.spawn([cli, "--config-dir", configRoot, "--db", database, "--ipc-name", endpoint.replace(/^.*[\\/]/, ""), "restart"], {
-      stdout: "inherit",
+      stdout: "pipe",
       stderr: "inherit",
     })
-    if (await restart.exited !== 0) throw new Error("Development server restart failed")
+    const [code, stdout] = await Promise.all([restart.exited, new Response(restart.stdout).text()])
+    if (code !== 0) {
+      process.stderr.write(stdout)
+      throw new Error(`Development server restart failed (${code})`)
+    }
+    console.log("Development server restarted.")
   }
 }
 
