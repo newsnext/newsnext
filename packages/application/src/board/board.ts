@@ -10,6 +10,7 @@ export const DEFAULT_BOARD_LAYER: BoardLayer = "now"
 export type { Board, LiveWidget, LiveWidgetLayout, WidgetDataScope } from "@newsnext/sdk/models"
 
 export interface BoardCreateInput {
+  autoCollection?: Board["autoCollection"]
   color: Color
   layer: BoardLayer
   name: string

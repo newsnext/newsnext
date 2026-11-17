@@ -44,7 +44,15 @@ export interface LiveWidget {
   widgetId: string
 }
 
+/** Board-wide background collection. Omitted configuration enables collection every ten minutes. */
+export interface BoardAutoCollection {
+  enabled: boolean
+  /** Collection interval in milliseconds, from one minute to one day. */
+  intervalMs: number
+}
+
 export interface Board {
+  autoCollection?: BoardAutoCollection
   color: Color
   createdAt: number
   layer: BoardLayer

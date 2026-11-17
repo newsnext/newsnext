@@ -248,12 +248,18 @@ func checkInteger(value any, min, max int64) error {
 	return nil
 }
 
+type BoardAutoCollection struct {
+	Enabled    bool  `json:"enabled"`
+	IntervalMs int64 `json:"intervalMs"`
+}
+
 type Board struct {
-	Color     string `json:"color"`
-	CreatedAt int64  `json:"createdAt"`
-	Layer     string `json:"layer"`
-	Name      string `json:"name"`
-	Now       struct {
+	AutoCollection *BoardAutoCollection `json:"autoCollection,omitempty"`
+	Color          string               `json:"color"`
+	CreatedAt      int64                `json:"createdAt"`
+	Layer          string               `json:"layer"`
+	Name           string               `json:"name"`
+	Now            struct {
 		LiveCards []string `json:"liveCards"`
 	} `json:"nowLayer"`
 	Next struct {

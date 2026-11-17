@@ -301,6 +301,11 @@ Read the relevant guide before changing its area:
 
 ## Runtime and data boundaries
 
+- Board `autoCollection` controls background collection for its Now Layer Feeds:
+  `enabled` and `intervalMs` (60,000–86,400,000 ms). Omission means enabled every
+  ten minutes. Shared streams use the shortest enabled Board interval; disabled
+  Boards retain snapshots/history and allow manual refresh. Frontend Feed loading
+  and Widget triggers remain independent of Board background collection settings.
 - Go owns durable state, transport, scheduling, caches and final validation;
   moejs owns authored JavaScript and continuous JS transformations. Browser UI
   and extension code run independently. Keep per-record loops in one runtime,

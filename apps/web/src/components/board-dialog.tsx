@@ -6,6 +6,7 @@ import { Input } from "@newsnext/ui/components/input"
 import { PillGroup, pillGroupItemClassName } from "@newsnext/ui/components/pill-group"
 import { Select, SelectContent, SelectTrigger, SelectValue } from "@newsnext/ui/components/select"
 import { SquircleBox } from "@newsnext/ui/components/squircle"
+import { Switch } from "@newsnext/ui/components/switch"
 import { ThemeSelector } from "@newsnext/ui/components/theme-selector"
 import { overlayScrollbarsRef } from "@newsnext/ui/hooks/use-overlay-scrollbars"
 import { cn } from "@newsnext/ui/lib/utils"
@@ -54,13 +55,17 @@ function ConfigurableBoardDialog(props: BoardDialogProps) {
   const [name, setName] = createSignal(() => board()?.name ?? "")
   const [color, setColor] = createSignal<Color>(initialColor)
   const [layer, setLayer] = createSignal<BoardLayer>(() => board()?.layer ?? currentBoard()?.layer ?? DEFAULT_BOARD_LAYER)
+  const [autoCollectionEnabled, setAutoCollectionEnabled] = createSignal(() => board()?.autoCollection?.enabled ?? true)
+  const [collectionIntervalMinutes, setCollectionIntervalMinutes] = createSignal(() => (board()?.autoCollection?.intervalMs ?? 600_000) / 60_000)
+  const autoCollection = () => ({ enabled: autoCollectionEnabled(), intervalMs: collectionIntervalMinutes() * 60_000 })
   const transferBoards = createMemo(() => props.boards.filter(candidate => candidate.id !== boardId()))
   const [targetBoardId, setTargetBoardId] = createSignal(() => transferBoards()[0]?.id ?? "")
   const targetBoard = createMemo(() => transferBoards().find(candidate => candidate.id === targetBoardId()))
   const submission = useAsyncAction(() => i18n.t("saveBoardFailed"))
   const normalizedName = createMemo(() => name().trim())
   const canSubmit = createMemo(() => (!isEditing() || board() !== undefined)
-    && normalizedName().length > 0)
+    && normalizedName().length > 0
+    && Number.isInteger(collectionIntervalMinutes() * 60_000) && collectionIntervalMinutes() >= 1 && collectionIntervalMinutes() <= 1440)
   const canDelete = createMemo(() => isEditing() && props.boards.length > 1)
   async function handleSubmit(event: (SubmitEvent & {
     currentTarget: HTMLFormElement
@@ -76,6 +81,7 @@ function ConfigurableBoardDialog(props: BoardDialogProps) {
       const succeeded = await submission.run(async () => {
         const nextBoard: Board = {
           ...board()!,
+          autoCollection: autoCollection(),
           color: color(),
           layer: layer(),
           name: normalizedName(),
@@ -88,6 +94,7 @@ function ConfigurableBoardDialog(props: BoardDialogProps) {
     }
     const succeeded = await submission.run(async () => {
       await props.onCreate({
+        autoCollection: autoCollection(),
         name: normalizedName(),
         color: color(),
         layer: layer(),
@@ -141,6 +148,13 @@ function ConfigurableBoardDialog(props: BoardDialogProps) {
                   </button>
                 ))}
               </PillGroup>
+            </ConfigSection>
+
+            <ConfigSection title={i18n.t("boardAutoCollection")} titleAccessory={<Switch checked={autoCollectionEnabled()} onCheckedChange={setAutoCollectionEnabled} aria-label={i18n.t("boardAutoCollection")} />}>
+              <label for="board-collection-interval" class="flex items-center justify-between gap-4 text-sm">
+                <span>{i18n.t("boardCollectionInterval")}</span>
+                <Input id="board-collection-interval" type="number" min={1} max={1440} step="any" class="w-24" disabled={!autoCollectionEnabled()} value={collectionIntervalMinutes()} onInput={event => setCollectionIntervalMinutes(event.target.valueAsNumber)} />
+              </label>
             </ConfigSection>
 
             <ConfigSection variant="group" title={i18n.t("themeColor")}>

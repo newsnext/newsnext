@@ -78,6 +78,8 @@ export const zhTW = {
   saving: "正在儲存…",
   name: "名稱",
   themeColor: "主題顏色",
+  boardAutoCollection: "背景自動採集",
+  boardCollectionInterval: "採集間隔（分鐘）",
   defaultLayer: "預設層",
   justNow: "剛剛",
   deleteBoardAndContents: "刪除看板及其內容",

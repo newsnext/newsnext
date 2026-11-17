@@ -85,6 +85,24 @@
           "name"
         ],
         "properties": {
+          "autoCollection": {
+            "type": "object",
+            "required": [
+              "enabled",
+              "intervalMs"
+            ],
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "intervalMs": {
+                "type": "integer",
+                "minimum": 60000,
+                "maximum": 86400000
+              }
+            },
+            "additionalProperties": false
+          },
           "color": {
             "type": "string",
             "enum": [
@@ -374,6 +392,24 @@
               "nextLayer"
             ],
             "properties": {
+              "autoCollection": {
+                "type": "object",
+                "required": [
+                  "enabled",
+                  "intervalMs"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "intervalMs": {
+                    "type": "integer",
+                    "minimum": 60000,
+                    "maximum": 86400000
+                  }
+                },
+                "additionalProperties": false
+              },
               "color": {
                 "type": "string",
                 "enum": [
@@ -900,6 +936,24 @@
               "nextLayer"
             ],
             "properties": {
+              "autoCollection": {
+                "type": "object",
+                "required": [
+                  "enabled",
+                  "intervalMs"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "intervalMs": {
+                    "type": "integer",
+                    "minimum": 60000,
+                    "maximum": 86400000
+                  }
+                },
+                "additionalProperties": false
+              },
               "color": {
                 "type": "string",
                 "enum": [
@@ -1400,6 +1454,24 @@
           "boardId"
         ],
         "properties": {
+          "autoCollection": {
+            "type": "object",
+            "required": [
+              "enabled",
+              "intervalMs"
+            ],
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "intervalMs": {
+                "type": "integer",
+                "minimum": 60000,
+                "maximum": 86400000
+              }
+            },
+            "additionalProperties": false
+          },
           "color": {
             "type": "string",
             "enum": [
@@ -1448,6 +1520,24 @@
           "nextLayer"
         ],
         "properties": {
+          "autoCollection": {
+            "type": "object",
+            "required": [
+              "enabled",
+              "intervalMs"
+            ],
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "intervalMs": {
+                "type": "integer",
+                "minimum": 60000,
+                "maximum": 86400000
+              }
+            },
+            "additionalProperties": false
+          },
           "color": {
             "type": "string",
             "enum": [
@@ -5649,6 +5739,24 @@
             "nextLayer"
           ],
           "properties": {
+            "autoCollection": {
+              "type": "object",
+              "required": [
+                "enabled",
+                "intervalMs"
+              ],
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "intervalMs": {
+                  "type": "integer",
+                  "minimum": 60000,
+                  "maximum": 86400000
+                }
+              },
+              "additionalProperties": false
+            },
             "color": {
               "type": "string",
               "enum": [
@@ -6163,6 +6271,24 @@
           "nextLayer"
         ],
         "properties": {
+          "autoCollection": {
+            "type": "object",
+            "required": [
+              "enabled",
+              "intervalMs"
+            ],
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "intervalMs": {
+                "type": "integer",
+                "minimum": 60000,
+                "maximum": 86400000
+              }
+            },
+            "additionalProperties": false
+          },
           "color": {
             "type": "string",
             "enum": [

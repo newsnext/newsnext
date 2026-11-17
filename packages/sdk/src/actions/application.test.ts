@@ -48,3 +48,16 @@ describe("application results", () => {
     }
   })
 })
+
+describe("board automatic collection", () => {
+  const update = applicationActionContracts.find(contract => contract.name === "board.update")!
+  it("allows collection-only updates and validates the interval", () => {
+    const input = { boardId: "board", autoCollection: { enabled: false, intervalMs: 600_000 } }
+    expect(Value.Check(update.params, input)).toBe(true)
+    expect(() => update.validate?.(input)).not.toThrow()
+    expect(Value.Check(getBoard.result, { ...board, autoCollection: input.autoCollection })).toBe(true)
+    for (const intervalMs of [0, 59_999, 86_400_001, 60_000.5]) {
+      expect(Value.Check(update.params, { ...input, autoCollection: { enabled: true, intervalMs } })).toBe(false)
+    }
+  })
+})

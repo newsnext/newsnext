@@ -33,6 +33,7 @@ export const setLiveCardPatch = (input: {
 }) => actions.liveCard.configure(input)
 export const deleteLiveCard = (cardId: string) => (actions.liveCard.delete({ cardId }))
 export const createBoard = (input: BoardCreateInput) => (actions.board.create({
+  autoCollection: input.autoCollection,
   color: input.color,
   layer: input.layer,
   name: input.name,
@@ -41,6 +42,7 @@ export const createBoardFromOpml = (xml: string) => (actions.board.importOpml({ 
 export const updateBoard = async (board: Board) => {
   await actions.board.update({
     boardId: board.id,
+    autoCollection: board.autoCollection,
     color: board.color,
     layer: board.layer,
     name: board.name,

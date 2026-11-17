@@ -10,45 +10,27 @@ import (
 func mutateData(data *ApplicationData, name string, input Object, feeds map[string]Object) (any, error) {
 	boardID, cardID, widgetID := text(input["boardId"]), text(input["cardId"]), text(input["liveWidgetId"])
 	switch name {
-	case "board.create":
-		name := strings.TrimSpace(text(input["name"]))
-		if name == "" {
-			return nil, invalid("Board name is required")
-		}
-		boardID = id()
-		board := Board{Color: text(input["color"]), CreatedAt: now(), Layer: text(input["layer"]), Name: name}
-		if board.Color == "" {
-			board.Color = "red"
-		}
-		if board.Layer == "" {
-			board.Layer = "now"
-		}
-		board.Now.LiveCards = []string{}
-		board.Next.LiveWidgets = []string{}
-		data.Boards[boardID] = board
-		data.BoardOrder = append(data.BoardOrder, boardID)
-		cards := array(input["liveCards"])
-		for i := len(cards) - 1; i >= 0; i-- {
-			card := clone(object(cards[i]))
-			card["boardId"] = boardID
-			if _, err := mutateData(data, "liveCard.create", card, feeds); err != nil {
+	case "board.create", "board.update":
+		var board Board
+		if name == "board.create" {
+			boardID = id()
+			board = Board{Color: "red", CreatedAt: now(), Layer: "now"}
+			board.Now.LiveCards, board.Next.LiveWidgets = []string{}, []string{}
+		} else {
+			var err error
+			board, err = requireBoard(*data, boardID)
+			if err != nil {
 				return nil, err
 			}
-		}
-		return Object{"boardId": boardID}, nil
-	case "board.update":
-		board, err := requireBoard(*data, boardID)
-		if err != nil {
-			return nil, err
-		}
-		if len(input) < 2 {
-			return nil, invalid("Board update requires a change")
+			if len(input) < 2 {
+				return nil, invalid("Board update requires a change")
+			}
 		}
 		if value, ok := input["name"]; ok {
 			board.Name = strings.TrimSpace(text(value))
-			if board.Name == "" {
-				return nil, invalid("Board name is required")
-			}
+		}
+		if board.Name == "" {
+			return nil, invalid("Board name is required")
 		}
 		if value, ok := input["color"]; ok {
 			board.Color = text(value)
@@ -56,7 +38,26 @@ func mutateData(data *ApplicationData, name string, input Object, feeds map[stri
 		if value, ok := input["layer"]; ok {
 			board.Layer = text(value)
 		}
+		if value, ok := input["autoCollection"]; ok {
+			var config BoardAutoCollection
+			if err := decodeStrict(raw(value), &config); err != nil {
+				return nil, err
+			}
+			board.AutoCollection = &config
+		}
 		data.Boards[boardID] = board
+		if name == "board.create" {
+			data.BoardOrder = append(data.BoardOrder, boardID)
+			cards := array(input["liveCards"])
+			for index := len(cards) - 1; index >= 0; index-- {
+				card := clone(object(cards[index]))
+				card["boardId"] = boardID
+				if _, err := mutateData(data, "liveCard.create", card, feeds); err != nil {
+					return nil, err
+				}
+			}
+			return Object{"boardId": boardID}, nil
+		}
 	case "board.delete":
 		board, err := requireBoard(*data, boardID)
 		if err != nil {

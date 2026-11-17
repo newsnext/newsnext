@@ -8,7 +8,13 @@ import { BoardIdParam, CardIdParam, EmptyObject, FeedIdParam, Identifier, LiveWi
 
 const IdentifierArray = Type.Array(Identifier, { uniqueItems: true })
 
+const BoardAutoCollectionSchema = strictObject({
+  enabled: Type.Boolean(),
+  intervalMs: Type.Integer({ minimum: 60_000, maximum: 86_400_000 }),
+})
+
 const BoardConfigurationParams = Type.Object({
+  autoCollection: Type.Optional(BoardAutoCollectionSchema),
   color: Type.Optional(stringEnum(COLORS)),
   layer: Type.Optional(stringEnum(["now", "next"] as const)),
 }, { additionalProperties: false })
@@ -97,6 +103,7 @@ const BoardLiveWidgetResult = Type.Unsafe<ApplicationNextLayerLiveWidget>(strict
 }))
 
 const BoardResult = Type.Unsafe<Board>(strictObject({
+  autoCollection: Type.Optional(BoardAutoCollectionSchema),
   color: stringEnum(COLORS),
   createdAt: Type.Number(),
   layer: stringEnum(["now", "next"] as const),
@@ -164,7 +171,8 @@ const boardUpdateAction = defineActionContract({
   validate(input) {
     if (input.name === undefined
       && input.color === undefined
-      && input.layer === undefined) {
+      && input.layer === undefined
+      && input.autoCollection === undefined) {
       throw new Error("Board update requires at least one change")
     }
   },

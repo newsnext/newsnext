@@ -11,9 +11,11 @@ import (
 	"time"
 )
 
+const defaultCollectionInterval int64 = 10 * 60 * 1000
+
 type collectionPolicy struct {
 	Next      int64                  `json:"next_run_at"`
-	Interval  int64                  `json:"interval_ms"`
+	Interval  int64                  `json:"-"`
 	Retry     int64                  `json:"retry_interval_ms"`
 	Last      *collectionObservation `json:"last"`
 	Changes   Object                 `json:"last_changes"`
@@ -35,12 +37,11 @@ type collectionObservation struct {
 }
 
 func newPolicy() *collectionPolicy {
-	return &collectionPolicy{Next: now(), Interval: 600000, Retry: 60000, Changes: Object{"added": 0, "removed": 0, "edited": 0, "moved": 0}}
+	return &collectionPolicy{Next: now(), Interval: defaultCollectionInterval, Retry: 60000, Changes: Object{"added": 0, "removed": 0, "edited": 0, "moved": 0}}
 }
 func (p *collectionPolicy) restore() {
-	p.Interval = 600000
 	p.Retry = max(int64(60000), min(int64(600000), p.Retry))
-	p.Next = min(p.Next, now()+600000)
+	p.Next = min(p.Next, now()+p.Interval)
 	if p.Changes == nil {
 		p.Changes = newPolicy().Changes
 	}
@@ -120,8 +121,7 @@ func (p *collectionPolicy) observe(load Load) {
 		}
 	}
 	p.Last = observation
-	p.Next = now() + 600000
-	p.Interval = 600000
+	p.Next = now() + p.Interval
 }
 func (p *collectionPolicy) status() Object {
 	result := clone(p.Changes)
@@ -142,6 +142,7 @@ type collector struct {
 	persistenceError any
 	dirty            bool
 	nextSave         int64
+	autoIntervals    map[string]int64
 	cards            []scopedCard
 	cardsRevision    uint64
 	cardsLoaded      bool
@@ -263,6 +264,19 @@ func (c *collector) groups() map[string][]scopedCard {
 	if !c.cardsLoaded || c.cardsRevision != c.app.workspace.revision() {
 		data, revision := c.app.workspace.readDataRevision()
 		c.cards, _ = scopedCards(data, nil, nil)
+		c.autoIntervals = map[string]int64{}
+		for _, board := range data.Boards {
+			interval := defaultCollectionInterval
+			if config := board.AutoCollection; config != nil {
+				interval = config.IntervalMs
+				if !config.Enabled {
+					interval = 0
+				}
+			}
+			for _, cardID := range board.Now.LiveCards {
+				c.autoIntervals[cardID] = interval
+			}
+		}
 		c.cardsRevision, c.cardsLoaded = revision, true
 	}
 	groups := map[string][]scopedCard{}
@@ -292,6 +306,27 @@ func (c *collector) groups() map[string][]scopedCard {
 	}
 	return groups
 }
+
+// Shared streams follow the fastest enabled Board without duplicating collection.
+func (c *collector) interval(cards []scopedCard) int64 {
+	var interval int64
+	for _, card := range cards {
+		value := c.autoIntervals[card.ID]
+		if value > 0 && (interval == 0 || value < interval) {
+			interval = value
+		}
+	}
+	return interval
+}
+func (c *collector) configurePolicy(p *collectionPolicy, interval int64) {
+	if interval > 0 && p.Interval != interval {
+		p.Interval = interval
+		if p.Outcome != nil && *p.Outcome == "fresh" && p.Attempt != nil {
+			p.Next = *p.Attempt + interval
+		}
+		c.dirty = true
+	}
+}
 func (c *collector) tick() {
 	if c.app.Config.Readonly {
 		return
@@ -299,7 +334,14 @@ func (c *collector) tick() {
 	c.mu.Lock()
 	groups := c.groups()
 	keys := []string{}
-	for key := range groups {
+	for key, cards := range groups {
+		interval := c.interval(cards)
+		if interval == 0 {
+			continue
+		}
+		if p := c.policies[key]; p != nil {
+			c.configurePolicy(p, interval)
+		}
 		keys = append(keys, key)
 	}
 	sort.Slice(keys, func(a, b int) bool {
@@ -324,6 +366,9 @@ func (c *collector) tick() {
 		cards := groups[key]
 		sort.Slice(cards, func(a, b int) bool { return c.probes[cards[a].ID] < c.probes[cards[b].ID] })
 		for _, card := range cards {
+			if c.autoIntervals[card.ID] == 0 {
+				continue
+			}
 			if !c.app.hasFeed(card.Card.FeedID) {
 				continue
 			}
@@ -398,6 +443,7 @@ func (c *collector) collect(card scopedCard, key string) {
 			p = newPolicy()
 			c.policies[resolved] = p
 		}
+		c.configurePolicy(p, c.interval(c.groups()[resolved]))
 		p.observe(load)
 	}
 	c.dirty = true
@@ -482,6 +528,9 @@ func (c *collector) Status(ctx context.Context) (any, error) {
 			activity = "backoff"
 		} else if p.Next <= now() {
 			activity = "due"
+		}
+		if c.interval(cards) == 0 && !c.active[key] {
+			activity = "paused"
 		}
 		ids := []string{}
 		for _, card := range cards {

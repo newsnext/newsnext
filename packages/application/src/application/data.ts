@@ -36,6 +36,7 @@ function getStoredBoard(data: ApplicationData, boardId: string): StoredBoard {
 
 export function toBoard(data: ApplicationData, boardId: string, board = getStoredBoard(data, boardId)): Board {
   return {
+    autoCollection: board.autoCollection,
     color: board.color,
     createdAt: board.createdAt,
     id: boardId,

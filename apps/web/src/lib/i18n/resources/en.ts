@@ -74,6 +74,8 @@ export const en = {
   saving: "Saving…",
   name: "Name",
   themeColor: "Theme color",
+  boardAutoCollection: "Background collection",
+  boardCollectionInterval: "Interval (minutes)",
   defaultLayer: "Default layer",
   justNow: "Just now",
   deleteBoardAndContents: "Delete board and contents",

@@ -179,3 +179,110 @@ func TestCollectorNotifiesOnceUntilRecovery(t *testing.T) {
 		t.Fatal("Failure after recovery did not notify")
 	}
 }
+
+func TestBoardCollectionSettings(t *testing.T) {
+	app := builtinRSSTestServer(t)
+	var requests atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		fmt.Fprint(w, `<rss><channel><title>Example</title><item><title>Post</title><link>https://example.com/post</link></item></channel></rss>`)
+	}))
+	defer upstream.Close()
+	boardID := app.workspace.Read().Data.BoardOrder[0]
+	action := func(name string, input Object) Object {
+		t.Helper()
+		result, err := app.action(t.Context(), ActionDescriptor{Name: name, Kind: "mutation"}, input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return object(result)
+	}
+	update := func(boardID string, enabled bool, interval int64) {
+		t.Helper()
+		action("board.update", Object{"boardId": boardID, "autoCollection": Object{"enabled": enabled, "intervalMs": interval}})
+	}
+	createCard := func(boardID string) string {
+		return text(action("liveCard.create", Object{"boardId": boardID, "feedId": rssFeedID, "patch": Object{"params": Object{"url": upstream.URL}}})["cardId"])
+	}
+	cardID := createCard(boardID)
+	update(boardID, false, 1800000)
+	collector := newCollector(app)
+	collector.tick()
+	collector.workers.Wait()
+	if requests.Load() != 0 {
+		t.Fatal("Disabled Board collected automatically")
+	}
+	// Manual loading remains available, including a Board with no saved content.
+	if _, err := app.loadCard(t.Context(), cardID); err != nil {
+		t.Fatal(err)
+	}
+	if requests.Load() != 1 {
+		t.Fatal("Disabled Board prevented manual collection")
+	}
+	update(boardID, true, 1800000)
+	collector.tick()
+	collector.workers.Wait()
+	card := app.workspace.Read().Data.LiveCards[cardID]
+	policy := collector.policies[collector.key(card)]
+	if policy == nil || policy.Interval != 1800000 {
+		t.Fatalf("Board interval was not applied: %+v", policy)
+	}
+	// A second Board shares this stream, but only enabled Boards contribute demand.
+	secondID := text(action("board.create", Object{"name": "Second"})["boardId"])
+	createCard(secondID)
+	update(secondID, true, 120000)
+	collector.tick()
+	collector.workers.Wait()
+	collector.mu.Lock()
+	groups := collector.groups()
+	for _, cards := range groups {
+		if interval := collector.interval(cards); interval != 120000 {
+			t.Fatalf("Shared interval = %d", interval)
+		}
+	}
+	collector.mu.Unlock()
+	update(secondID, false, 120000)
+	collector.mu.Lock()
+	for _, cards := range collector.groups() {
+		if interval := collector.interval(cards); interval != 1800000 {
+			t.Fatalf("Disabled Board affected shared interval: %d", interval)
+		}
+	}
+	collector.mu.Unlock()
+	update(boardID, false, 1800000)
+	status, err := collector.Status(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stream := range array(object(status)["streams"]) {
+		if text(object(stream)["activity"]) != "paused" {
+			t.Fatalf("Disabled stream was not paused: %s", raw(stream))
+		}
+	}
+	data := app.workspace.Read().Data
+	board := data.Boards[boardID]
+	board.AutoCollection = &BoardAutoCollection{Enabled: true, IntervalMs: 1}
+	data.Boards[boardID] = board
+	if err := validateData(data); err == nil {
+		t.Fatal("Application replacement accepted an invalid interval")
+	}
+}
+
+func TestCollectionIntervalChangesRescheduleFreshPolicy(t *testing.T) {
+	c := &collector{}
+	p := newPolicy()
+	p.Attempt = pointer(now())
+	p.Outcome = pointer("fresh")
+	c.configurePolicy(p, 3600000)
+	if p.Next != *p.Attempt+3600000 {
+		t.Fatal("Longer interval did not postpone collection")
+	}
+	c.configurePolicy(p, 60000)
+	if p.Next != *p.Attempt+60000 {
+		t.Fatal("Shorter interval did not advance collection")
+	}
+	p.observe(Load{FetchedAt: now(), Params: Object{}, Result: FeedResult{Feed: Object{"id": "test", "version": 1}}})
+	if p.Next < now()+59000 || p.Next > now()+61000 {
+		t.Fatal("Successful collection reset the Board interval")
+	}
+}

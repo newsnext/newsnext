@@ -78,6 +78,8 @@ export const zhCN = {
   saving: "正在保存…",
   name: "名称",
   themeColor: "主题颜色",
+  boardAutoCollection: "后台自动采集",
+  boardCollectionInterval: "采集间隔（分钟）",
   defaultLayer: "默认层",
   justNow: "刚刚",
   deleteBoardAndContents: "删除看板及其内容",
