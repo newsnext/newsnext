@@ -132,11 +132,12 @@ Read the relevant guide before changing its area:
   metadata rather than the checkout's Git HEAD/dirty state.
   The landing site's Cloudflare build is not cached by Turbo; validate its worker
   toolchain when changing the Bun version.
-- TODO(tanstack): The [GHSA-qx66-fv34-fjm8](https://github.com/TanStack/router/security/advisories/GHSA-qx66-fv34-fjm8)
-  fix is deferred until a compatible Solid 2 RC includes [upstream #8573](https://github.com/TanStack/router/pull/8573);
-  track [the RC release PR (#8915)](https://github.com/TanStack/router/pull/8915).
-  Upgrade Router/Start and their cores together, without independent core
-  overrides. Verify transport regressions and built Worker routes when upgrading.
+- Upgrade TanStack Router/Start and their cores together, without independent
+  core overrides. Verify transport regressions and built Worker routes when
+  upgrading. Solid Start `2.0.0-rc.11` imports `./request-scope` from Start
+  Server Core `1.169.45`. The Bun patch exposes its existing request-scope
+  implementation. Remove the patch once the paired upstream packages resolve
+  that import.
 - `dev` uses `turbo watch` with task-level inputs and
   `--output-logs=new-only`; cache hits do not replay
   old build logs. Development daemon restarts print a one-line success message
@@ -551,7 +552,7 @@ Read the relevant guide before changing its area:
 
 - Core reactivity/stores come from `solid-js`, DOM/types from `@solidjs/web`;
   JSX uses `preserve` and `jsxImportSource: "@solidjs/web"`. Keep core, DOM, compiler
-  and signals aligned at `2.0.0-rc.21`; upgrade together with compatible TanStack
+  and signals aligned at `2.0.1`; upgrade together with compatible TanStack
   prereleases and preserve the asynchronous-mount regression. Use one renderer.
 - Components initialize once. Read reactive inputs in JSX/memos/effect computation,
   pass accessors/getters, and use keyed `For` for persistent identities. Mutate

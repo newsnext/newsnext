@@ -15,22 +15,22 @@
       "@atlaskit/pragmatic-drag-and-drop": "^4.0.0",
       "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "3.2.1",
       "@cloudflare/vite-plugin": "^1.68.0",
-      "@solidjs/compiler": "2.0.0-rc.21",
-      "@solidjs/vite-plugin": "3.0.0-next.57",
-      "@solidjs/web": "2.0.0-rc.21",
+      "@solidjs/compiler": "2.0.1",
+      "@solidjs/vite-plugin": "3.0.1",
+      "@solidjs/web": "2.0.1",
       "@tailwindcss/vite": "^4.3.5",
       "@tanstack/hotkeys": "0.27.1",
       "@tanstack/query-devtools": "5.101.4",
-      "@tanstack/solid-query": "6.0.0-rc.5",
-      "@tanstack/solid-router": "2.0.0-rc.9",
-      "@tanstack/solid-start": "2.0.0-rc.9",
+      "@tanstack/solid-query": "6.0.0-rc.6",
+      "@tanstack/solid-router": "2.0.0-rc.11",
+      "@tanstack/solid-start": "2.0.0-rc.11",
       "@types/node": "^26.6.6",
       "@wxt-dev/browser": "^0.3.7",
       "date-fns": "^4.4.0",
       "es-toolkit": "^1.53.2",
       "ky": "^2.2.0",
       "motion": "^14.12.0",
-      "solid-js": "2.0.0-rc.21",
+      "solid-js": "2.0.1",
       "tailwind-variants": "^4.0.2",
       "tailwindcss": "^4.3.5",
       "vite": "^8.3.7",
@@ -89,7 +89,9 @@
     "vitest": "catalog:"
   },
   "overrides": {
-    "@solidjs/meta": "1.0.0-next.2",
-    "@solidjs/signals": "2.0.0-rc.21"
+    "@solidjs/meta": "2.0.0"
+  },
+  "patchedDependencies": {
+    "@tanstack/start-server-core@1.169.45": "patches/@tanstack%2Fstart-server-core@1.169.45.patch"
   }
 }
