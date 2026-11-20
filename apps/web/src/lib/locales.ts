@@ -728,6 +728,10 @@ export interface Messages {
    */
   browserExtensionOfflineBody(): string;
   /**
+   * `Notify when the last available browser extension disconnects.`
+   */
+  browserExtensionOfflineDescription(): string;
+  /**
    * `Keep NewsNext running to receive notifications.`
    */
   notificationDescription(): string;
@@ -943,6 +947,7 @@ const catalog = createCatalog<Messages>({
     "collectionFailedBody": ["feed"],
     "browserExtensionOfflineTitle": [],
     "browserExtensionOfflineBody": [],
+    "browserExtensionOfflineDescription": [],
     "notificationDescription": [],
     "collectionFailedDescription": [],
     "notificationTest": [],
@@ -1133,6 +1138,7 @@ const catalog = createCatalog<Messages>({
       "collectionFailedBody": "NewsNext could not refresh {feed}. It will retry automatically.",
       "browserExtensionOfflineTitle": "Browser extension offline",
       "browserExtensionOfflineBody": "Operations that require the NewsNext browser extension will fail until it reconnects.",
+      "browserExtensionOfflineDescription": "Notify when the last available browser extension disconnects.",
       "notificationDescription": "Keep NewsNext running to receive notifications.",
       "collectionFailedDescription": "Notify when automatic collection fails. Repeated failures are suppressed until recovery.",
       "notificationTest": "Notification test",
@@ -1322,6 +1328,7 @@ const catalog = createCatalog<Messages>({
       "collectionFailedBody": "NewsNext 无法刷新 {feed}，稍后会自动重试。",
       "browserExtensionOfflineTitle": "浏览器扩展离线",
       "browserExtensionOfflineBody": "扩展重新连接前，所有依赖 NewsNext 浏览器扩展的操作都会失败。",
+      "browserExtensionOfflineDescription": "没有其他可用扩展接替时，扩展一断开就提醒。",
       "notificationDescription": "请保持 NewsNext 运行以接收通知。",
       "collectionFailedDescription": "自动采集失败时提醒，连续失败只提醒一次，恢复后重新提醒。",
       "notificationTest": "通知测试",
@@ -1511,6 +1518,7 @@ const catalog = createCatalog<Messages>({
       "collectionFailedBody": "NewsNext 無法重新整理 {feed}，稍後會自動重試。",
       "browserExtensionOfflineTitle": "瀏覽器擴充功能離線",
       "browserExtensionOfflineBody": "擴充功能重新連線前，所有依賴 NewsNext 瀏覽器擴充功能的操作都會失敗。",
+      "browserExtensionOfflineDescription": "沒有其他可用的擴充功能接替時，擴充功能一中斷連線就提醒。",
       "notificationDescription": "請保持 NewsNext 執行以接收通知。",
       "collectionFailedDescription": "自動採集失敗時提醒，連續失敗只提醒一次，恢復後重新提醒。",
       "notificationTest": "通知測試",

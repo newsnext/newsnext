@@ -245,13 +245,13 @@ func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t 
 	mu.Lock()
 	status.Selected = "two"
 	mu.Unlock()
-	events <- "browser.selectionChanged"
+	events <- "browser.changed"
 	waitBrowser(t, a, func(s *nativeConnectionsSession) bool { return s.browsers.Selected == "two" })
 	// A later external selection must survive the delayed mutation response.
 	mu.Lock()
 	status.Selected = "one"
 	mu.Unlock()
-	events <- "browser.selectionChanged"
+	events <- "browser.changed"
 	waitBrowser(t, a, func(s *nativeConnectionsSession) bool { return s.browsers.Selected == "one" })
 	release <- struct{}{}
 	waitBrowser(t, a, func(s *nativeConnectionsSession) bool { return !s.browserBusy && s.browsers.Selected == "one" })
@@ -279,14 +279,15 @@ func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t 
 	mu.Unlock()
 	events <- "close"
 	waitBrowser(t, a, func(s *nativeConnectionsSession) bool {
-		return s.browserLoaded && s.webLoaded && s.browsers.Selected == "two" && s.rpc.backend == replacement.URL
+		return s.browserLoaded && s.webLoaded && s.browsers.Selected == "two" &&
+			s.rpc.backend == replacement.URL && a.settings.rpc.backend == replacement.URL
 	})
 	if streams.Load() < 2 || a.window != nil || a.settingsWindow != nil {
 		t.Fatal("browser updates required a window or failed to reconnect")
 	}
 	appMain(func() {
-		if a.settings.rpc.backend != replacement.URL || a.settings.template != "unsaved icon template" {
-			t.Error("renewing the shell session lost the window draft or connection")
+		if a.settings.template != "unsaved icon template" {
+			t.Error("renewing the shell session lost the window draft")
 		}
 		a.stopSettingsSession()
 	})

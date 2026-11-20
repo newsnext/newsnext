@@ -1852,6 +1852,18 @@ func (msgs Messages) BrowserExtensionOfflineBody() string {
 	return Catalog.Format(msgs.locale, "browserExtensionOfflineBody", nil)
 }
 
+// BrowserExtensionOfflineDescription says "Notify when the last available browser extension disconnects."
+// in the language the app shows.
+func BrowserExtensionOfflineDescription() string {
+	return In(i18n.Locale()).BrowserExtensionOfflineDescription()
+}
+
+// BrowserExtensionOfflineDescription says "Notify when the last available browser extension disconnects."
+// in the language of msgs.
+func (msgs Messages) BrowserExtensionOfflineDescription() string {
+	return Catalog.Format(msgs.locale, "browserExtensionOfflineDescription", nil)
+}
+
 // NotificationDescription says "Keep NewsNext running to receive notifications."
 // in the language the app shows.
 func NotificationDescription() string { return In(i18n.Locale()).NotificationDescription() }

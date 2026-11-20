@@ -180,6 +180,7 @@
   "collectionFailedBody": "NewsNext 無法重新整理 {feed}，稍後會自動重試。",
   "browserExtensionOfflineTitle": "瀏覽器擴充功能離線",
   "browserExtensionOfflineBody": "擴充功能重新連線前，所有依賴 NewsNext 瀏覽器擴充功能的操作都會失敗。",
+  "browserExtensionOfflineDescription": "沒有其他可用的擴充功能接替時，擴充功能一中斷連線就提醒。",
   "notificationDescription": "請保持 NewsNext 執行以接收通知。",
   "collectionFailedDescription": "自動採集失敗時提醒，連續失敗只提醒一次，恢復後重新提醒。",
   "notificationTest": "通知測試",

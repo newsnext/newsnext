@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"slices"
+	"os"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestCollectorSchedulesFromInternalLoad(t *testing.T) {
@@ -30,7 +32,7 @@ func TestCollectorSchedulesFromInternalLoad(t *testing.T) {
 		key := collector.key(card)
 		collector.active[key] = true
 		collector.workers.Add(1)
-		collector.collect(scopedCard{ID: cardID, Card: card}, key)
+		collector.collect(scopedCard{ID: cardID, Card: card}, key, nil)
 		return collector.policies[collector.key(card)]
 	}
 	fresh := collect()
@@ -78,6 +80,73 @@ func TestCollectorSchedulesBuiltinRSSFromTick(t *testing.T) {
 	}
 }
 
+func TestCollectorPausesAuthoredFeedsUntilBrowserReconnects(t *testing.T) {
+	app := browserTestApp(t)
+	source := filepath.Join(app.Config.Sources, "local")
+	if err := os.MkdirAll(source, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := writePrivate(filepath.Join(source, "source.json"), Object{
+		"title": "Local", "color": "slate", "feeds": []any{
+			Object{"id": "feed", "loader": Object{"type": "custom", "load": "./loaders.mjs#loadFeed"}},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "loaders.mjs"), []byte(`export async function loadFeed() {
+		return {items: [{url: "https://example.test/post", title: "Example"}]};
+	}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.catalog.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	events, cancel := app.Subscribe()
+	defer cancel()
+	boardID := app.workspace.Read().Data.BoardOrder[0]
+	created, err := app.action(t.Context(), ActionDescriptor{Name: "liveCard.create", Kind: "mutation"},
+		Object{"boardId": boardID, "feedId": "local:feed"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cardID := text(object(created)["cardId"])
+	expectPaused := func() {
+		t.Helper()
+		status, err := app.collection.Status(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		streams := array(object(status)["streams"])
+		if len(streams) != 1 || text(object(streams[0])["activity"]) != "paused" {
+			t.Fatalf("Expected the authored stream to be paused: %s", raw(status))
+		}
+	}
+	app.collection.tick()
+	expectPaused()
+	state, err := app.readCard(t.Context(), cardID)
+	if err != nil || state["content"] != nil {
+		t.Fatalf("Offline collection populated the card: %s, %v", raw(state), err)
+	}
+
+	connectTestBrowser(t, app, "collection-browser", func(context.Context, string, Object) (any, error) {
+		return nil, nil
+	})
+	deadline := time.After(3 * time.Second)
+	for {
+		select {
+		case event := <-events:
+			if event.Name != "liveCard.changed" || text(object(event.Payload)["cardId"]) != cardID {
+				continue
+			}
+		case <-deadline:
+			t.Fatal("Collection did not resume after the browser connected")
+		}
+		break
+	}
+	app.browsers.Capture().client.peer.Close()
+	expectPaused()
+}
+
 func TestCollectorPrunesOrphanPoliciesAndBindings(t *testing.T) {
 	app := builtinRSSTestServer(t)
 	collector := newCollector(app)
@@ -116,7 +185,7 @@ func TestCollectorDelaysMissingDefinition(t *testing.T) {
 	key := collector.key(card)
 	collector.active[key] = true
 	collector.workers.Add(1)
-	collector.collect(scopedCard{ID: "card", Card: card}, key)
+	collector.collect(scopedCard{ID: "card", Card: card}, key, nil)
 	policy := collector.policies[key]
 	if policy == nil || policy.Next <= now() {
 		t.Fatalf("Missing definition would immediately rerun: %+v", policy)
@@ -164,7 +233,7 @@ func TestCollectorNotifiesOnceUntilRecovery(t *testing.T) {
 	key := collector.key(card)
 	collect := func() {
 		collector.workers.Add(1)
-		collector.collect(scopedCard{ID: id, Card: card}, key)
+		collector.collect(scopedCard{ID: id, Card: card}, key, nil)
 	}
 	collect()
 	if failures() != 1 {
@@ -180,54 +249,6 @@ func TestCollectorNotifiesOnceUntilRecovery(t *testing.T) {
 	if failures() != 1 {
 		t.Fatal("Failure after recovery did not notify")
 	}
-}
-
-func TestCollectorNotifiesOnceAcrossStreamsWhileBrowserIsOffline(t *testing.T) {
-	app := browserTestApp(t)
-	collector := app.collection
-	events, cancel := app.Subscribe()
-	defer cancel()
-
-	first := scopedCard{ID: "first", Card: Card{FeedID: "source:first"}}
-	second := scopedCard{ID: "second", Card: Card{FeedID: "source:second"}}
-	type notification struct {
-		cardID  string
-		offline bool
-	}
-	expectFailures := func(want ...notification) {
-		t.Helper()
-		var got []notification
-		for {
-			select {
-			case event := <-events:
-				if event.Name == "collection.failed" {
-					payload := object(event.Payload)
-					got = append(got, notification{text(payload["cardId"]), boolean(payload["browserOffline"])})
-				}
-			default:
-				if !slices.Equal(got, want) {
-					t.Fatalf("Failure notifications = %v, want %v", got, want)
-				}
-				return
-			}
-		}
-	}
-	collector.notifyFailure(first, "BROWSER_NOT_SELECTED", true)
-	collector.notifyFailure(second, "BROWSER_DISCONNECTED", true)
-	collector.notifyFailure(first, "BROWSER_NOT_SELECTED", false)
-	expectFailures(notification{first.ID, true})
-
-	browser := connectTestBrowser(t, app, "collector", func(context.Context, string, Object) (any, error) {
-		return nil, nil
-	})
-	collector.notifyFailure(first, "BROWSER_DISCONNECTED", true)
-	expectFailures()
-	app.browsers.disconnect(app.browsers.Capture().client)
-	collector.notifyFailure(second, "BROWSER_DISCONNECTED", false)
-	collector.notifyFailure(first, "BROWSER_DISCONNECTED", true)
-	collector.notifyFailure(first, "BROWSER_REQUEST_FAILED", true)
-	expectFailures(notification{second.ID, true}, notification{first.ID, false})
-	browser.peer.Close()
 }
 
 func TestBoardCollectionSettings(t *testing.T) {

@@ -612,8 +612,11 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   requests while authorization is pending and show delivery failures inline.
   Closing Settings cancels pending test delivery. Store per-device overrides in
   `notifications.json` outside portable Workspace exports; default choices come
-  from each declaration. While the shell runs, notify once when an automatic
-  collection stream enters failure; allow a new notification after recovery. Manual loads and cancellation do not notify.
+  from each declaration. The browser connection emits an offline event when the
+  selected extension disconnects and failover cannot restore availability.
+  The desktop delivers one notification for that transition. Automatic
+  collection pauses authored Feeds while offline and reports Feed failures
+  once per stream until recovery. Built-in RSS keeps its own schedule.
   Shortcuts has its own tab for recording, clearing and resetting key bindings.
   Appearance includes system/dark/light mode and shared Layout choices ordered
   Comfortable, Standard, Compact. Compact is the default and retains the current

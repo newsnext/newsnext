@@ -180,6 +180,7 @@
   "collectionFailedBody": "NewsNext 无法刷新 {feed}，稍后会自动重试。",
   "browserExtensionOfflineTitle": "浏览器扩展离线",
   "browserExtensionOfflineBody": "扩展重新连接前，所有依赖 NewsNext 浏览器扩展的操作都会失败。",
+  "browserExtensionOfflineDescription": "没有其他可用扩展接替时，扩展一断开就提醒。",
   "notificationDescription": "请保持 NewsNext 运行以接收通知。",
   "collectionFailedDescription": "自动采集失败时提醒，连续失败只提醒一次，恢复后重新提醒。",
   "notificationTest": "通知测试",

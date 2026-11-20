@@ -26,6 +26,70 @@ func browserTestApp(t *testing.T) *Server {
 	return app
 }
 
+func TestBrowserOfflineReportsLossOfConnectionWithoutWaitingForCollection(t *testing.T) {
+	app := browserTestApp(t)
+	events, cancel := app.Subscribe()
+	defer cancel()
+
+	connect := func(id string) *Peer {
+		t.Helper()
+		connectTestBrowser(t, app, id, func(context.Context, string, Object) (any, error) {
+			return nil, nil
+		})
+		app.browsers.mu.Lock()
+		defer app.browsers.mu.Unlock()
+		return app.browsers.clients[id].peer
+	}
+	type browserEvents struct {
+		changed, selection, offline int
+	}
+	expectEvents := func(want browserEvents) {
+		t.Helper()
+		var got browserEvents
+		for {
+			select {
+			case event := <-events:
+				switch event.Name {
+				case "browser.changed":
+					got.changed++
+				case "browser.selectionChanged":
+					got.selection++
+				case "browser.offline":
+					got.offline++
+				}
+			default:
+				if got != want {
+					t.Fatalf("Browser events = %+v, want %+v", got, want)
+				}
+				return
+			}
+		}
+	}
+
+	first := connect("first")
+	online := app.browsers.onlineContext()
+	second := connect("second")
+	connect("unselected").Close()
+	expectEvents(browserEvents{changed: 4, selection: 1})
+	first.Close()
+	expectEvents(browserEvents{changed: 1, selection: 1})
+	if app.browsers.onlineContext() != online || online.Err() != nil {
+		t.Fatal("Failover interrupted browser availability")
+	}
+	second.Close()
+	if app.browsers.onlineContext() != nil || online.Err() == nil {
+		t.Fatal("Disconnect did not cancel the browser availability context")
+	}
+	second.Close()
+	expectEvents(browserEvents{changed: 1, offline: 1})
+
+	connect("reconnected").Close()
+	expectEvents(browserEvents{changed: 2, selection: 1, offline: 1})
+	connect("shutdown")
+	app.browsers.close()
+	expectEvents(browserEvents{changed: 1, selection: 1})
+}
+
 func TestBrowserIconsUseSharedSettingsOnConnectChangeAndReconnect(t *testing.T) {
 	app := browserTestApp(t)
 	if _, err := app.patchSettings(Object{"appearance": Object{"appIconColor": "purple"}}); err != nil {

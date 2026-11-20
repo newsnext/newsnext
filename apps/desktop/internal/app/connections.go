@@ -227,7 +227,7 @@ func (a *desktopApp) connectionEvents(s *nativeConnectionsSession, b *backend) {
 				}
 			})
 			return nil
-		case "browser.changed", "browser.selectionChanged":
+		case "browser.changed":
 			return refresh(rpc)
 		case "daemon.statusChanged":
 			return refreshWeb(rpc)

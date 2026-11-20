@@ -48,7 +48,8 @@ type browsers struct {
 	closed    bool
 	workspace *Workspace
 
-	collectionOfflineNotified bool
+	online       context.Context
+	cancelOnline context.CancelFunc
 }
 
 func newBrowsers(config Config, events *eventBus, logs *logger, requests *requestQueue, workspace *Workspace) *browsers {
@@ -89,9 +90,10 @@ func (b *browsers) selectLocked(info Object) error {
 	b.cancel()
 	b.ctx, b.cancel = context.WithCancel(context.Background())
 	b.selection = selection
-	b.collectionOfflineNotified = false
+	if b.online == nil {
+		b.online, b.cancelOnline = context.WithCancel(context.Background())
+	}
 	b.events.publish(Event{Name: "browser.selectionChanged", Payload: Object{}})
-	b.events.publish(Event{Name: "browser.changed", Payload: Object{}})
 	return nil
 }
 func (b *browsers) Select(id string) (Object, error) {
@@ -108,6 +110,7 @@ func (b *browsers) Select(id string) (Object, error) {
 		if err := b.selectLocked(client.info); err != nil {
 			return nil, err
 		}
+		b.events.publish(Event{Name: "browser.changed", Payload: Object{}})
 	}
 	return b.statusLocked(), nil
 }
@@ -198,7 +201,31 @@ func (b *browsers) disconnect(client *browserClient) {
 			}
 		}
 	}
+	// End availability only after attempting failover.
+	selected := b.clients[text(b.selection.Browser["id"])]
+	if (selected == nil || !selected.ready) && b.endAvailabilityLocked() {
+		b.events.publish(Event{Name: "browser.offline", Payload: Object{}})
+	}
 	b.events.publish(Event{Name: "browser.changed", Payload: Object{}})
+}
+
+func (b *browsers) endAvailabilityLocked() bool {
+	if b.online == nil {
+		return false
+	}
+	b.cancelOnline()
+	b.online, b.cancelOnline = nil, nil
+	return true
+}
+
+// onlineContext spans failover between ready browsers and ends when availability is lost.
+func (b *browsers) onlineContext() context.Context {
+	if b == nil {
+		return nil
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.online
 }
 func (b *browsers) Capture() *BrowserLease {
 	b.mu.Lock()
@@ -269,6 +296,7 @@ func (b *browsers) Execute(ctx context.Context, request Object, lease *BrowserLe
 func (b *browsers) close() {
 	b.mu.Lock()
 	b.closed = true
+	b.endAvailabilityLocked()
 	b.cancel()
 	clients := []*Peer{}
 	for _, client := range b.clients {
@@ -290,16 +318,4 @@ func (b *browsers) PublishCurrent(lease *BrowserLease, event Event) error {
 	}
 	b.events.publish(event)
 	return nil
-}
-
-// A selected browser becoming ready starts a new notification episode.
-func (b *browsers) publishCollectionOffline(event Event) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	selected := b.clients[text(b.selection.Browser["id"])]
-	if b.collectionOfflineNotified || (selected != nil && selected.ready) {
-		return
-	}
-	b.collectionOfflineNotified = true
-	b.events.publish(event)
 }

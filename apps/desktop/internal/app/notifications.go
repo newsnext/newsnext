@@ -26,9 +26,7 @@ func (a *desktopApp) notifyEvent(s *nativeConnectionsSession, definition notific
 			return
 		}
 		options, err = definition.message(payload)
-		if options.Title == "" {
-			options.Title = settingsText(definition.title)
-		}
+		options.Title = settingsText(definition.title)
 	})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Notification:", err)

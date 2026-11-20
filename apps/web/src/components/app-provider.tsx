@@ -1,11 +1,11 @@
-import type { QueryClient } from "@tanstack/solid-query"
+import type { QueryClient, QueryKey } from "@tanstack/solid-query"
 import type { ParentProps } from "solid-js"
+import { RSS_FEED_ID } from "@newsnext/application/radar/subscription"
 import { ImageProxyContext, ImageRequestContext } from "@newsnext/ui/hooks/use-proxied-image"
 import { hashKey, QueryClientProvider } from "@tanstack/solid-query"
 import { createEffect, createSignal, onSettled } from "solid-js"
 import { I18nProvider } from "@/components/i18n-provider"
 import { ItemPreviewProvider } from "@/components/preview/item-preview-provider"
-import { getFeedErrorCode } from "@/hooks/feed-login-error"
 import { useDaemonEvent } from "@/hooks/use-daemon-event"
 import { useTypography } from "@/hooks/use-typography"
 import { handleThemeModeSwitch, THEME_MODE_KEY } from "@/lib/appearance/theme"
@@ -34,15 +34,21 @@ export function AppProvider(props: ParentProps<AppProviderProps>) {
     return () => preference.removeEventListener("change", syncSystemTheme)
   })
   useDaemonEvent("browser.changed", () => {
-    invalidateImages()
     void props.queryClient.invalidateQueries({ queryKey: ["app-connection"], exact: true })
-    void props.queryClient.invalidateQueries({ predicate: query => ["card", "feed"].includes(String(query.queryKey[0])) && ["BROWSER_DISCONNECTED", "BROWSER_NOT_SELECTED"].includes(getFeedErrorCode(query.state.error) ?? "") })
   })
+  useDaemonEvent("browser.offline", invalidateImages)
   useDaemonEvent("browser.selectionChanged", () => {
+    invalidateImages()
+    const liveCards = storeApplicationData().liveCards
+    const feeds = {
+      predicate: ({ queryKey }: { queryKey: QueryKey }) => queryKey[0] === "feed" && queryKey[1] !== RSS_FEED_ID,
+    }
+    const cards = {
+      predicate: ({ queryKey }: { queryKey: QueryKey }) => queryKey[0] === "card" && liveCards[String(queryKey[1])]?.feedId !== RSS_FEED_ID,
+    }
     const refresh = async () => {
-      await props.queryClient.cancelQueries({ predicate: query => ["card", "feed"].includes(String(query.queryKey[0])) })
-      await props.queryClient.resetQueries({ queryKey: ["feed"] })
-      await props.queryClient.invalidateQueries({ queryKey: ["card"] })
+      await Promise.all([props.queryClient.cancelQueries(feeds), props.queryClient.cancelQueries(cards)])
+      await Promise.all([props.queryClient.resetQueries(feeds), props.queryClient.invalidateQueries(cards)])
     }
     void refresh()
   })

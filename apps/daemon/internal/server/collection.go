@@ -221,23 +221,19 @@ func (c *collector) start() (failure error) {
 					}
 					cancel()
 					events, cancel = c.app.Subscribe()
-					c.mu.Lock()
-					for _, p := range c.policies {
-						p.Next = now()
-					}
-					c.dirty = true
-					c.mu.Unlock()
+					c.rescheduleAuthored()
 					c.tick()
 					continue
 				}
-				if event.Name == "browser.selectionChanged" || event.Name == "source.catalogChanged" || event.Name == "browser.changed" {
-					c.mu.Lock()
-					for _, p := range c.policies {
-						p.Next = now()
-					}
-					c.dirty = true
-					c.mu.Unlock()
-				} else {
+				switch event.Name {
+				case "browser.selectionChanged":
+					c.rescheduleAuthored()
+					c.app.events.publish(Event{Name: "collection.changed", Payload: Object{}})
+				case "browser.offline":
+					c.app.events.publish(Event{Name: "collection.changed", Payload: Object{}})
+				case "source.catalogChanged":
+					c.rescheduleAuthored()
+				default:
 					continue
 				}
 			case <-c.app.ctx.Done():
@@ -247,6 +243,17 @@ func (c *collector) start() (failure error) {
 		}
 	}()
 	return nil
+}
+func (c *collector) rescheduleAuthored() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	due := now()
+	for key, cards := range c.groups() {
+		if p := c.policies[key]; p != nil && cards[0].Card.FeedID != rssFeedID {
+			p.Next = due
+			c.dirty = true
+		}
+	}
 }
 func (c *collector) wake() {
 	select {
@@ -334,6 +341,7 @@ func (c *collector) tick() {
 	}
 	c.mu.Lock()
 	groups := c.groups()
+	online := c.app.browsers.onlineContext()
 	keys := []string{}
 	for key, cards := range groups {
 		interval := c.interval(cards)
@@ -343,7 +351,9 @@ func (c *collector) tick() {
 		if p := c.policies[key]; p != nil {
 			c.configurePolicy(p, interval)
 		}
-		keys = append(keys, key)
+		if online != nil || cards[0].Card.FeedID == rssFeedID {
+			keys = append(keys, key)
+		}
 	}
 	sort.Slice(keys, func(a, b int) bool {
 		at := func(key string) int64 {
@@ -376,7 +386,11 @@ func (c *collector) tick() {
 			c.probes[card.ID] = now()
 			c.active[key] = true
 			c.workers.Add(1)
-			go c.collect(card, key)
+			var requiredConnection context.Context
+			if card.Card.FeedID != rssFeedID {
+				requiredConnection = online
+			}
+			go c.collect(card, key, requiredConnection)
 			break
 		}
 	}
@@ -395,19 +409,39 @@ func (c *collector) tick() {
 		}
 	}
 }
-func (c *collector) collect(card scopedCard, key string) {
+func (c *collector) collect(card scopedCard, key string, connection context.Context) {
 	defer c.workers.Done()
-	defer func() { c.mu.Lock(); delete(c.active, key); c.mu.Unlock(); c.wake() }()
-	load, _, err := c.app.refreshCard(c.app.ctx, card.ID)
-	if c.app.ctx.Err() != nil {
-		return
+	changed := false
+	defer func() {
+		c.mu.Lock()
+		delete(c.active, key)
+		c.mu.Unlock()
+		if changed {
+			c.app.events.publish(Event{Name: "collection.changed", Payload: Object{}})
+		}
+		c.wake()
+	}()
+	ctx := c.app.ctx
+	if connection != nil {
+		if connection.Err() != nil {
+			return
+		}
+		collection, cancel := context.WithCancel(ctx)
+		defer cancel()
+		stop := context.AfterFunc(connection, cancel)
+		defer stop()
+		ctx = collection
 	}
+	load, _, err := c.app.refreshCard(ctx, card.ID)
 	current, ok := c.app.workspace.readCard(card.ID)
 	if !ok || canonical(current) != canonical(card.Card) {
 		return
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if ctx.Err() != nil || (connection != nil && connection.Err() != nil) {
+		return
+	}
 	if err != nil && errorValue(err).Code == "BROWSER_CHANGED" {
 		if p := c.policies[key]; p != nil {
 			p.Next = now()
@@ -421,9 +455,11 @@ func (c *collector) collect(card scopedCard, key string) {
 			p = newPolicy()
 			c.policies[key] = p
 		}
-		firstFailure := p.Outcome == nil || *p.Outcome != "error"
+		firstFailure := p.Outcome == nil || *p.Outcome != "error" || browserOfflineError(p.ErrorCode)
 		p.failed(err)
-		c.notifyFailure(card, *p.ErrorCode, firstFailure)
+		if firstFailure && !browserOfflineError(p.ErrorCode) {
+			c.app.events.publish(Event{Name: "collection.failed", Payload: Object{"cardId": card.ID, "feedId": card.Card.FeedID}})
+		}
 		c.app.logs.write("warn", "newsnext::collection", fmt.Sprintf("Automatic load failed: %v", err))
 	} else if load.Result.Feed == nil {
 		// An unresolved or removed definition has no execution result. Delay
@@ -446,20 +482,10 @@ func (c *collector) collect(card scopedCard, key string) {
 		p.observe(load)
 	}
 	c.dirty = true
-	c.app.events.publish(Event{Name: "collection.changed", Payload: Object{}})
+	changed = true
 }
-func (c *collector) notifyFailure(card scopedCard, code string, firstFailure bool) {
-	payload := Object{"cardId": card.ID, "feedId": card.Card.FeedID}
-	event := Event{Name: "collection.failed", Payload: payload}
-	switch code {
-	case "BROWSER_DISCONNECTED", "BROWSER_NOT_SELECTED":
-		payload["browserOffline"] = true
-		c.app.browsers.publishCollectionOffline(event)
-	default:
-		if firstFailure {
-			c.app.events.publish(event)
-		}
-	}
+func browserOfflineError(code *string) bool {
+	return code != nil && (*code == "BROWSER_DISCONNECTED" || *code == "BROWSER_NOT_SELECTED")
 }
 func (c *collector) save() {
 	c.mu.Lock()
@@ -526,6 +552,7 @@ func (c *collector) Status(ctx context.Context) (any, error) {
 		return nil, err
 	}
 	streams := []any{}
+	online := c.app.browsers.onlineContext() != nil
 	for _, key := range keys {
 		cards := groups[key]
 		card := cards[0].Card
@@ -541,7 +568,7 @@ func (c *collector) Status(ctx context.Context) (any, error) {
 		} else if p.Next <= now() {
 			activity = "due"
 		}
-		if c.interval(cards) == 0 && !c.active[key] {
+		if (!online && card.FeedID != rssFeedID) || (c.interval(cards) == 0 && !c.active[key]) {
 			activity = "paused"
 		}
 		ids := []string{}

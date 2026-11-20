@@ -194,14 +194,20 @@ func (w *webServer) browserAPI(response http.ResponseWriter, request *http.Reque
 			return
 		}
 		b.mu.Lock()
+		if b.closed || s.ctx.Err() != nil {
+			b.mu.Unlock()
+			w.json(response, 401, Object{"error": Object{"message": "Browser session required"}})
+			return
+		}
 		if client.ready {
 			b.mu.Unlock()
 			response.WriteHeader(409)
 			return
 		}
 		previous := b.clients[text(b.selection.Browser["id"])]
+		needsSelection := previous == nil || !previous.ready
 		client.ready = true
-		if previous == nil || !previous.ready || previous == client {
+		if needsSelection {
 			if err := b.selectLocked(client.info); err != nil {
 				client.ready = false
 				b.mu.Unlock()
@@ -209,6 +215,7 @@ func (w *webServer) browserAPI(response http.ResponseWriter, request *http.Reque
 				return
 			}
 		}
+		b.events.publish(Event{Name: "browser.changed", Payload: Object{}})
 		b.mu.Unlock()
 		defer client.peer.Close()
 		response.Header().Set("Content-Type", "text/event-stream")
@@ -226,7 +233,6 @@ func (w *webServer) browserAPI(response http.ResponseWriter, request *http.Reque
 		if !write(Object{"type": "ready", "appIconColor": iconColor}) {
 			return
 		}
-		b.events.publish(Event{Name: "browser.changed", Payload: Object{}})
 		ticker := time.NewTicker(15 * time.Second)
 		defer ticker.Stop()
 		for {

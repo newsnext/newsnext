@@ -307,6 +307,8 @@ Read the relevant guide before changing its area:
   ten minutes. Shared streams use the shortest enabled Board interval; disabled
   Boards retain snapshots/history and allow manual refresh. Frontend Feed loading
   and Widget triggers remain independent of Board background collection settings.
+  An offline browser pauses automatic collection for authored Feeds until
+  reconnection. Built-in RSS retains its regular schedule.
 - Go owns durable state, transport, scheduling, caches and final validation;
   moejs owns authored JavaScript and continuous JS transformations. Browser UI
   and extension code run independently. Keep per-record loops in one runtime,

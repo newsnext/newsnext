@@ -441,7 +441,8 @@ Inspection does not import Source modules, execute requests or read browser secr
   This applies to JSON, HTML, RSS and custom loaders using `ctx.fetch`. Native
   requests do not carry browser cookies or apply DNR `requestRules`. Declared
   `secrets` and explicit browser SDK calls still require the selected browser;
-  omit them for browser-independent collection.
+  omit them for browser-independent loading. Background collection of authored
+  Feeds pauses while the extension is offline.
 - Declare every possible network hostname. By default, authored Feed requests use the selected browser;
   Radar inspects its issuing extension. Callbacks may choose native fetch explicitly.
   Both transports enforce network capabilities and share the daemon's

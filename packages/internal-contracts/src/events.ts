@@ -42,10 +42,9 @@ const collectionChangedEvent = defineEventContract({
 })
 
 const collectionFailedEvent = defineEventContract({
-  description: "An automatic collection attempt failed. Browser outages are reported once across all Feeds until reconnection.",
+  description: "An automatic collection attempt failed; repeated failures are suppressed until recovery.",
   name: "collection.failed",
   payload: Type.Object({
-    browserOffline: Type.Optional(Type.Literal(true)),
     cardId: Type.String({ minLength: 1 }),
     feedId: Type.String({ minLength: 1 }),
   }, { additionalProperties: false }),
@@ -78,8 +77,14 @@ const feedCatalogChangedEvent = defineEventContract({
 })
 
 const browserChangedEvent = defineEventContract({
-  description: "Browser connections or selection changed; re-read app.connection and retry browser-dependent data.",
+  description: "Browser connections or selection changed; re-read app.connection.",
   name: "browser.changed",
+  payload: EmptyObject,
+})
+
+const browserOfflineEvent = defineEventContract({
+  description: "The selected browser disconnected and no replacement became available.",
+  name: "browser.offline",
   payload: EmptyObject,
 })
 
@@ -106,6 +111,7 @@ export const eventContracts = createEventCatalog([
   logsChangedEvent,
   browserSelectionChangedEvent,
   browserChangedEvent,
+  browserOfflineEvent,
   daemonStatusChangedEvent,
   feedCatalogChangedEvent,
   widgetChangedEvent,
