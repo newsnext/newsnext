@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"net/http"
 	"os"
@@ -59,6 +60,83 @@ func TestHistoryRetentionAndLease(t *testing.T) {
 		t.Fatal("Snapshot items missing")
 	}
 }
+
+func TestSQLitePoolsRetainConnections(t *testing.T) {
+	db, err := openDatabase(filepath.Join(t.TempDir(), "newsnext.history.db"), false, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	for name, pool := range map[string]*sql.DB{"history": db.history, "cache": db.cache} {
+		t.Run(name, func(t *testing.T) {
+			connections := make([]*sql.Conn, 0, historyCacheConnections)
+			for range historyCacheConnections {
+				conn, err := pool.Conn(t.Context())
+				if err != nil {
+					t.Fatal(err)
+				}
+				connections = append(connections, conn)
+				t.Cleanup(func() { _ = conn.Close() })
+
+				var journal string
+				if err := conn.QueryRowContext(t.Context(), "PRAGMA journal_mode").Scan(&journal); err != nil || journal != "wal" {
+					t.Fatalf("journal_mode = %q, error = %v", journal, err)
+				}
+				var synchronous int
+				if err := conn.QueryRowContext(t.Context(), "PRAGMA synchronous").Scan(&synchronous); err != nil || synchronous != 2 {
+					t.Fatalf("synchronous = %d, want FULL (2), error = %v", synchronous, err)
+				}
+			}
+			for _, conn := range connections {
+				if err := conn.Close(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if stats := pool.Stats(); stats.Idle != historyCacheConnections || stats.MaxIdleClosed != 0 {
+				t.Fatalf("expected %d idle connections without churn, got %+v", historyCacheConnections, stats)
+			}
+		})
+	}
+}
+
+func TestPutCacheUpsertsSingleEntriesAndRollsBackBatch(t *testing.T) {
+	db, err := openDatabase(filepath.Join(t.TempDir(), "newsnext.history.db"), false, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := t.Context()
+
+	for _, value := range []string{`"initial"`, `"updated"`} {
+		if err := db.PutCache(ctx, "single", map[string]json.RawMessage{"key": json.RawMessage(value)}, 200, 100); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entries, err := db.GetCache(ctx, "single", []string{"key"}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := entries["key"]
+	if string(entry.Value) != `"updated"` || entry.CreatedAt != 100 || entry.ExpiresAt == nil || *entry.ExpiresAt != 300 {
+		t.Fatalf("unexpected cache entry: %+v", entry)
+	}
+
+	if _, err := db.cache.ExecContext(ctx, `CREATE TRIGGER reject_second_batch_entry BEFORE INSERT ON cache_entries
+		WHEN NEW.namespace='batch' AND EXISTS (SELECT 1 FROM cache_entries WHERE namespace='batch')
+		BEGIN SELECT RAISE(ABORT, 'second entry rejected'); END`); err != nil {
+		t.Fatal(err)
+	}
+	err = db.PutCache(ctx, "batch", map[string]json.RawMessage{"one": raw(1), "two": raw(2)}, 0)
+	if err == nil || !strings.Contains(err.Error(), "second entry rejected") {
+		t.Fatalf("expected the second entry to fail, got %v", err)
+	}
+	entries, err = db.GetCache(ctx, "batch", []string{"one", "two"}, true)
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("failed batch left entries: %v, error: %v", entries, err)
+	}
+}
+
 func TestMoejsSDK(t *testing.T) {
 	directory, err := filepath.Abs("../../dist")
 	if err != nil {

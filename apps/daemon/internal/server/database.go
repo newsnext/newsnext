@@ -19,6 +19,8 @@ import (
 //go:embed schema.sql
 var historySchema string
 
+const historyCacheConnections = 8
+
 type Database struct {
 	history, cache, lease *sql.DB
 	leaseConn             *sql.Conn
@@ -27,26 +29,29 @@ type Database struct {
 	path                  string
 }
 
-func sqliteOpen(path string, readonly bool, busyTimeout ...int) (*sql.DB, error) {
+func sqliteOpen(path string, readonly bool, connections int, busyTimeout ...int) (*sql.DB, error) {
 	u := &url.URL{Scheme: "file", Path: filepath.ToSlash(path)}
 	q := url.Values{}
-	if readonly {
-		q.Set("mode", "ro")
-	} else {
-		q.Set("mode", "rwc")
-	}
-	q.Add("_pragma", "foreign_keys(1)")
 	busy := 5000
 	if len(busyTimeout) > 0 {
 		busy = busyTimeout[0]
 	}
 	q.Add("_pragma", fmt.Sprintf("busy_timeout(%d)", busy))
+	q.Add("_pragma", "foreign_keys(1)")
+	if readonly {
+		q.Set("mode", "ro")
+	} else {
+		q.Set("mode", "rwc")
+		q.Add("_pragma", "synchronous(FULL)")
+	}
 	u.RawQuery = q.Encode()
 	db, err := sql.Open("sqlite", u.String())
 	if err != nil {
 		return nil, err
 	}
-	db.SetMaxOpenConns(8)
+	db.SetMaxOpenConns(connections)
+	// Retain each connection's page and prepared statement caches.
+	db.SetMaxIdleConns(connections)
 	if err := db.Ping(); err != nil {
 		db.Close()
 		return nil, err
@@ -72,7 +77,7 @@ func openDatabase(path string, readonly, create bool) (result *Database, err err
 		if err = os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 			return nil, err
 		}
-		d.lease, err = sqliteOpen(path+".writer-lock", false, 0)
+		d.lease, err = sqliteOpen(path+".writer-lock", false, 1, 0)
 		if err != nil {
 			var locked interface{ Code() int }
 			if errors.As(err, &locked) && (locked.Code() == 5 || locked.Code() == 6) {
@@ -80,7 +85,6 @@ func openDatabase(path string, readonly, create bool) (result *Database, err err
 			}
 			return nil, err
 		}
-		d.lease.SetMaxOpenConns(1)
 		d.leaseConn, err = d.lease.Conn(context.Background())
 		if err != nil {
 			return nil, err
@@ -89,7 +93,7 @@ func openDatabase(path string, readonly, create bool) (result *Database, err err
 			return nil, fail("ELOCKED", "Database is already open for writing in another process")
 		}
 	}
-	d.history, err = sqliteOpen(path, existing || readonly)
+	d.history, err = sqliteOpen(path, existing || readonly, historyCacheConnections)
 	if err != nil {
 		return nil, err
 	}
@@ -125,13 +129,13 @@ func openDatabase(path string, readonly, create bool) (result *Database, err err
 	}
 	if existing && !readonly {
 		d.history.Close()
-		d.history, err = sqliteOpen(path, false)
+		d.history, err = sqliteOpen(path, false, historyCacheConnections)
 		if err != nil {
 			return nil, err
 		}
 	}
 	if !readonly {
-		if _, err = d.history.Exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL"); err != nil {
+		if _, err = d.history.Exec("PRAGMA journal_mode=WAL"); err != nil {
 			return nil, err
 		}
 	}
@@ -140,12 +144,12 @@ func openDatabase(path string, readonly, create bool) (result *Database, err err
 		cacheFile = strings.TrimSuffix(path, ".history.db") + ".cache.db"
 	}
 	if _, cacheErr := os.Stat(cacheFile); cacheErr == nil || !readonly {
-		d.cache, err = sqliteOpen(cacheFile, readonly)
+		d.cache, err = sqliteOpen(cacheFile, readonly, historyCacheConnections)
 		if err != nil {
 			return nil, err
 		}
 		if !readonly {
-			_, err = d.cache.Exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS cache_entries(namespace TEXT NOT NULL,key TEXT NOT NULL,created_at INTEGER NOT NULL,expires_at INTEGER,value_json TEXT NOT NULL,PRIMARY KEY(namespace,key));CREATE INDEX IF NOT EXISTS cache_expiration ON cache_entries(expires_at); CREATE TABLE IF NOT EXISTS read_items(feed_id TEXT NOT NULL,item_id TEXT NOT NULL,read_at INTEGER NOT NULL,PRIMARY KEY(feed_id,item_id))")
+			_, err = d.cache.Exec("PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS cache_entries(namespace TEXT NOT NULL,key TEXT NOT NULL,created_at INTEGER NOT NULL,expires_at INTEGER,value_json TEXT NOT NULL,PRIMARY KEY(namespace,key));CREATE INDEX IF NOT EXISTS cache_expiration ON cache_entries(expires_at); CREATE TABLE IF NOT EXISTS read_items(feed_id TEXT NOT NULL,item_id TEXT NOT NULL,read_at INTEGER NOT NULL,PRIMARY KEY(feed_id,item_id))")
 			if err != nil {
 				return nil, err
 			}
@@ -261,16 +265,26 @@ func (d *Database) PutCache(ctx context.Context, namespace string, entries map[s
 	if ttl > 0 {
 		expiry = created + ttl
 	}
+	for _, value := range entries {
+		if len(value) > 16*1024*1024 || !json.Valid(value) {
+			return invalid("Invalid cache value")
+		}
+	}
+	const upsert = "INSERT INTO cache_entries VALUES(?,?,?,?,?) ON CONFLICT(namespace,key) DO UPDATE SET created_at=excluded.created_at,expires_at=excluded.expires_at,value_json=excluded.value_json"
+	if len(entries) == 1 {
+		// An autocommit write can share a commit with other queued writes.
+		for key, value := range entries {
+			_, err := d.cache.ExecContext(ctx, upsert, namespace, key, created, expiry, string(value))
+			return err
+		}
+	}
 	tx, err := d.cache.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 	for key, value := range entries {
-		if !json.Valid(value) || len(value) > 16*1024*1024 {
-			return invalid("Invalid cache value")
-		}
-		if _, err := tx.ExecContext(ctx, "INSERT INTO cache_entries VALUES(?,?,?,?,?) ON CONFLICT(namespace,key) DO UPDATE SET created_at=excluded.created_at,expires_at=excluded.expires_at,value_json=excluded.value_json", namespace, key, created, expiry, string(value)); err != nil {
+		if _, err := tx.ExecContext(ctx, upsert, namespace, key, created, expiry, string(value)); err != nil {
 			return err
 		}
 	}

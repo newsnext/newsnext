@@ -359,6 +359,12 @@ Read the relevant guide before changing its area:
   do not synchronize on page-load events or poll login tabs.
 - Preserve database transactions and writer leases through cleanup. Never remove
   `.writer-lock` files while a writer is running or rewrite unsupported data.
+  Keep history and cache pools at eight connections with matching idle limits
+  so SQLite can reuse its page and statement caches. Workspace and writer
+  leases use single-connection pools. Set `synchronous=FULL` on each writable
+  connection. Enable WAL when initializing writable history, cache and Workspace databases.
+  Write single cache entries in autocommit mode so the driver can group
+  concurrent commits. Write related cache entries in one explicit transaction.
   Current versions are storage 1, application data 15, export 11, SQLite 22
   and Native Messaging 49.
 - Each script execution gets a fresh cancellable moejs VM with 256 MiB and four

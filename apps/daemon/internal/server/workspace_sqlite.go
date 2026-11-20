@@ -38,11 +38,10 @@ func (w *Workspace) createStorage() (err error) {
 	if err = file.Close(); err != nil {
 		return err
 	}
-	w.db, err = sqliteOpen(temporary, false)
+	w.db, err = sqliteOpen(temporary, false, 1)
 	if err != nil {
 		return err
 	}
-	w.db.SetMaxOpenConns(1)
 	if _, err = w.db.Exec(workspaceSchema); err == nil {
 		err = w.persistData(ApplicationData{}, w.state, true)
 	}
@@ -57,11 +56,10 @@ func (w *Workspace) createStorage() (err error) {
 	if err = os.Rename(temporary, w.path); err != nil {
 		return err
 	}
-	w.db, err = sqliteOpen(w.path, false)
+	w.db, err = sqliteOpen(w.path, false, 1)
 	if err != nil {
 		return err
 	}
-	w.db.SetMaxOpenConns(1)
 	w.pending = true
 	return w.configureStorage()
 }
@@ -70,17 +68,16 @@ func (w *Workspace) configureStorage() error {
 	if w.readonly {
 		return nil
 	}
-	_, err := w.db.Exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL")
+	_, err := w.db.Exec("PRAGMA journal_mode=WAL")
 	return err
 }
 
 func (w *Workspace) loadStorage() (err error) {
 	// Validate existing files with a read-only connection before enabling writes.
-	w.db, err = sqliteOpen(w.path, true)
+	w.db, err = sqliteOpen(w.path, true, 1)
 	if err != nil {
 		return err
 	}
-	w.db.SetMaxOpenConns(1)
 	tx, err := w.db.Begin()
 	if err != nil {
 		return err
@@ -138,11 +135,10 @@ func (w *Workspace) enableStorageWrites() error {
 		return err
 	}
 	var err error
-	w.db, err = sqliteOpen(w.path, false)
+	w.db, err = sqliteOpen(w.path, false, 1)
 	if err != nil {
 		return err
 	}
-	w.db.SetMaxOpenConns(1)
 	return w.configureStorage()
 }
 
