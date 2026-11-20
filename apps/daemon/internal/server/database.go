@@ -13,7 +13,7 @@ import (
 	"sync"
 
 	"github.com/MoeForge/moego/json"
-	_ "modernc.org/sqlite"
+	_ "github.com/liustack/sqlite"
 )
 
 //go:embed schema.sql
