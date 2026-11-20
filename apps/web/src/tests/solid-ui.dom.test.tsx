@@ -100,6 +100,68 @@ describe("solid presentation contracts", () => {
     expect(document.activeElement).toBe(link)
   })
 
+  it("switches and closes the preview while ranking history requests are settling", async ({ onTestFinished }) => {
+    const items = ["first", "second", "third"].map(id => ({ id, url: "https://example.com/article", title: [id] }))
+    const requests = new Map<string, { respond: (position: number) => void, signal: AbortSignal | null | undefined }>()
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation((_input, init) => {
+      const { method, params } = JSON.parse(String(init?.body))
+      expect(method).toBe("app.ranking")
+      const response = Promise.withResolvers<Response>()
+      requests.set(params.id, {
+        respond: position => response.resolve(Response.json({ result: [{ observedAt: Date.now() - 1000, position }] })),
+        signal: init?.signal,
+      })
+      return response.promise
+    })
+    onTestFinished(() => fetch.mockRestore())
+    const rankingHistory = { cardId: "card", feedVersion: 1, params: {} }
+    const root = mount(() => (
+      <Context>
+        <LiveCardIdentityContext value={{ title: ["Feed"], color: "blue" }}>
+          <For each={items}>{(item, index) => <NewsItemLink item={item} previewIndex={index()} rankingHistory={rankingHistory}>{item.title}</NewsItemLink>}</For>
+        </LiveCardIdentityContext>
+      </Context>
+    ))
+    await settle()
+    const triggers = root.querySelectorAll("[data-preview-trigger]")
+    const pointer = (index: number, event: string) => triggers[index]!.dispatchEvent(new PointerEvent(event, { pointerType: "mouse" }))
+    const content = () => document.querySelector("[data-slot=hover-card-content][data-expanded]")
+    const chart = () => content()?.querySelector("[aria-label='Ranking history'] svg")
+    pointer(0, "pointerenter")
+    await vi.waitFor(() => expect(requests.has("first")).toBe(true))
+    requests.get("first")!.respond(9)
+    await vi.waitFor(() => expect(chart()?.getAttribute("aria-label")).toContain("#9"))
+    Object.defineProperty(chart()!, "createSVGPoint", { value: undefined })
+    chart()!.dispatchEvent(new PointerEvent("pointermove", { clientX: 150, bubbles: true }))
+    flush()
+    expect(chart()?.querySelector("g")).not.toBeNull()
+    pointer(0, "pointerleave")
+    pointer(1, "pointerenter")
+    await settle()
+    expect(content()?.textContent).toBe("second")
+    expect(chart()).toBeNull()
+    pointer(1, "pointerleave")
+    pointer(2, "pointerenter")
+    await settle()
+    expect(requests.get("second")?.signal?.aborted).toBe(true)
+    requests.get("second")!.respond(8)
+    requests.get("third")!.respond(7)
+    await vi.waitFor(() => expect(chart()?.getAttribute("aria-label")).toContain("#7"))
+    expect(content()?.textContent).toContain("third")
+    pointer(2, "pointerleave")
+    pointer(1, "pointerenter")
+    await settle()
+    const pending = requests.get("second")!
+    expect(pending.signal?.aborted).toBe(false)
+    expect(content()?.textContent).toBe("second")
+    pointer(1, "pointerleave")
+    await vi.waitFor(() => expect(content()).toBeNull())
+    expect(pending.signal?.aborted).toBe(true)
+    pending.respond(6)
+    await settle()
+    expect(content()).toBeNull()
+  })
+
   it("updates the recovery icon identity when the card title changes", async () => {
     const [title, setTitle] = createSignal("First collection")
     const root = mount(() => (
