@@ -8,13 +8,13 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
 	"sync"
 
 	"github.com/MoeForge/moego/json"
+	"github.com/MoeForge/moego/regexp"
 	"newsnext/server/internal/script"
 )
 

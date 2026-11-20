@@ -6,9 +6,9 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
-	"regexp"
 	"strings"
 
+	"github.com/MoeForge/moego/regexp"
 	"golang.org/x/net/html/charset"
 	"golang.org/x/text/encoding/unicode"
 	"golang.org/x/text/transform"
@@ -26,6 +26,9 @@ func xmlName(name xml.Name) string {
 	}
 	return name.Local
 }
+
+var xmlEncodingAttribute = regexp.MustCompile(`(?i)encoding\s*=\s*["'][^"']+["']`)
+
 func parseXML(ctx context.Context, source string) (any, error) {
 	if len(source) > 16<<20 {
 		return nil, fmt.Errorf("XML document exceeds 16 MiB")
@@ -40,7 +43,7 @@ func parseXML(ctx context.Context, source string) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		source = regexp.MustCompile(`(?i)encoding\s*=\s*["'][^"']+["']`).ReplaceAllString(string(decoded), `encoding="utf-8"`)
+		source = xmlEncodingAttribute.ReplaceAllString(string(decoded), `encoding="utf-8"`)
 	}
 	decoder := xml.NewDecoder(strings.NewReader(source))
 	decoder.CharsetReader = charset.NewReaderLabel

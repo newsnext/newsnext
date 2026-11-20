@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"html"
 	"io"
-	"regexp"
 	"sort"
 	"strings"
 	"unicode/utf16"
 
 	"github.com/MoeForge/moego/json"
+	"github.com/MoeForge/moego/regexp"
 	whatwg "github.com/nlnwa/whatwg-url/url"
 	xhtml "golang.org/x/net/html"
 )

@@ -6,11 +6,12 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"regexp"
 	"sort"
 	"strconv"
 	"syscall"
 	"time"
+
+	"github.com/MoeForge/moego/regexp"
 )
 
 var excludedInterface = regexp.MustCompile(`(?i)^(utun|tun|tap|wg|tailscale|docker|veth)`)

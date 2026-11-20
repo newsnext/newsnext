@@ -7,13 +7,13 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/MoeForge/moego/json"
+	"github.com/MoeForge/moego/regexp"
 	"newsnext/server/internal/script"
 )
 
@@ -318,10 +318,13 @@ func (s *Server) applicationCall(ctx context.Context, method string, input Objec
 		return nil, fail("METHOD_NOT_FOUND", "Unknown application method")
 	}
 }
+
+var browserIdentityChallenge = regexp.MustCompile(`^[a-f0-9]{32}$`)
+
 func (s *Server) identifyBrowser(ctx context.Context, input Object) (any, error) {
 	challenge, origin := text(input["challenge"]), text(input["origin"])
 	parsed, err := url.Parse(origin)
-	if !regexp.MustCompile(`^[a-f0-9]{32}$`).MatchString(challenge) || err != nil || parsed.Host == "" || parsed.User != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || origin != parsed.Scheme+"://"+parsed.Host {
+	if !browserIdentityChallenge.MatchString(challenge) || err != nil || parsed.Host == "" || parsed.User != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || origin != parsed.Scheme+"://"+parsed.Host {
 		return nil, invalid("Invalid browser identity request")
 	}
 	s.browsers.mu.Lock()
