@@ -1,9 +1,11 @@
 package server
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync/atomic"
 	"testing"
 )
@@ -178,6 +180,49 @@ func TestCollectorNotifiesOnceUntilRecovery(t *testing.T) {
 	if failures() != 1 {
 		t.Fatal("Failure after recovery did not notify")
 	}
+}
+
+func TestCollectorNotifiesOnceAcrossStreamsWhileBrowserIsOffline(t *testing.T) {
+	app := browserTestApp(t)
+	collector := app.collection
+	events, cancel := app.Subscribe()
+	defer cancel()
+
+	first := scopedCard{ID: "first", Card: Card{FeedID: "source:first"}}
+	second := scopedCard{ID: "second", Card: Card{FeedID: "source:second"}}
+	expectFailures := func(want ...string) {
+		t.Helper()
+		var got []string
+		for {
+			select {
+			case event := <-events:
+				if event.Name == "collection.failed" {
+					got = append(got, text(object(event.Payload)["cardId"]))
+				}
+			default:
+				if !slices.Equal(got, want) {
+					t.Fatalf("Failure notifications = %v, want %v", got, want)
+				}
+				return
+			}
+		}
+	}
+	collector.notifyFailure(first, "BROWSER_NOT_SELECTED", true)
+	collector.notifyFailure(second, "BROWSER_DISCONNECTED", true)
+	collector.notifyFailure(first, "BROWSER_NOT_SELECTED", false)
+	expectFailures(first.ID)
+
+	browser := connectTestBrowser(t, app, "collector", func(context.Context, string, Object) (any, error) {
+		return nil, nil
+	})
+	collector.notifyFailure(first, "BROWSER_DISCONNECTED", true)
+	expectFailures()
+	app.browsers.disconnect(app.browsers.Capture().client)
+	collector.notifyFailure(second, "BROWSER_DISCONNECTED", false)
+	collector.notifyFailure(first, "BROWSER_DISCONNECTED", true)
+	collector.notifyFailure(first, "BROWSER_REQUEST_FAILED", true)
+	expectFailures(second.ID, first.ID)
+	browser.peer.Close()
 }
 
 func TestBoardCollectionSettings(t *testing.T) {

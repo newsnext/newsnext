@@ -47,6 +47,8 @@ type browsers struct {
 	requests  *requestQueue
 	closed    bool
 	workspace *Workspace
+
+	collectionOfflineNotified bool
 }
 
 func newBrowsers(config Config, events *eventBus, logs *logger, requests *requestQueue, workspace *Workspace) *browsers {
@@ -87,6 +89,7 @@ func (b *browsers) selectLocked(info Object) error {
 	b.cancel()
 	b.ctx, b.cancel = context.WithCancel(context.Background())
 	b.selection = selection
+	b.collectionOfflineNotified = false
 	b.events.publish(Event{Name: "browser.selectionChanged", Payload: Object{}})
 	b.events.publish(Event{Name: "browser.changed", Payload: Object{}})
 	return nil
@@ -287,4 +290,16 @@ func (b *browsers) PublishCurrent(lease *BrowserLease, event Event) error {
 	}
 	b.events.publish(event)
 	return nil
+}
+
+// A selected browser becoming ready starts a new notification episode.
+func (b *browsers) publishCollectionOffline(event Event) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	selected := b.clients[text(b.selection.Browser["id"])]
+	if b.collectionOfflineNotified || (selected != nil && selected.ready) {
+		return
+	}
+	b.collectionOfflineNotified = true
+	b.events.publish(event)
 }

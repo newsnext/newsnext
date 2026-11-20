@@ -423,9 +423,7 @@ func (c *collector) collect(card scopedCard, key string) {
 		}
 		firstFailure := p.Outcome == nil || *p.Outcome != "error"
 		p.failed(err)
-		if firstFailure {
-			c.app.events.publish(Event{Name: "collection.failed", Payload: Object{"cardId": card.ID, "feedId": card.Card.FeedID}})
-		}
+		c.notifyFailure(card, *p.ErrorCode, firstFailure)
 		c.app.logs.write("warn", "newsnext::collection", fmt.Sprintf("Automatic load failed: %v", err))
 	} else if load.Result.Feed == nil {
 		// An unresolved or removed definition has no execution result. Delay
@@ -449,6 +447,17 @@ func (c *collector) collect(card scopedCard, key string) {
 	}
 	c.dirty = true
 	c.app.events.publish(Event{Name: "collection.changed", Payload: Object{}})
+}
+func (c *collector) notifyFailure(card scopedCard, code string, firstFailure bool) {
+	event := Event{Name: "collection.failed", Payload: Object{"cardId": card.ID, "feedId": card.Card.FeedID}}
+	switch code {
+	case "BROWSER_DISCONNECTED", "BROWSER_NOT_SELECTED":
+		c.app.browsers.publishCollectionOffline(event)
+	default:
+		if firstFailure {
+			c.app.events.publish(event)
+		}
+	}
 }
 func (c *collector) save() {
 	c.mu.Lock()
