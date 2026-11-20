@@ -19,11 +19,21 @@ describe("source manifest resolution", () => {
   })
 
   it("inherits and overrides the loader HTTP transport", () => {
-    const definition = { ...source, snippets: { common: { ...source.snippets.common, transport: "native" as const } }, feeds: [{ use: ["common"], id: "feed" }, { use: ["common"], id: "browser", transport: "browser" as const }] }
+    const definition = {
+      ...source,
+      snippets: { common: { loader: { ...source.snippets.common.loader, transport: "native" } } },
+      feeds: [
+        { use: ["common"], id: "feed" },
+        { use: ["common"], id: "browser", loader: { transport: "browser" } },
+      ],
+    } satisfies SourceManifest
     const resolved = resolveSource("example", definition)
     expect(toFeedDescriptor("example:feed", resolved.feeds.feed!).transport).toBe("native")
     expect(resolved.feeds.browser?.transport).toBe("browser")
-    expect(() => resolveSource("example", { ...source, snippets: { common: { ...source.snippets.common, transport: "auto" } } })).toThrow()
+    expect(() => resolveSource("example", {
+      ...source,
+      snippets: { common: { loader: { ...source.snippets.common.loader, transport: "auto" } } },
+    })).toThrow()
   })
 
   it("allows callbacks only in loader slots without calling them during resolution", () => {

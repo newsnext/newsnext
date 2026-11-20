@@ -158,16 +158,33 @@ describe("source manifests", () => {
 
   it("applies the common _ snippet without a use declaration", () => {
     const source = resolveSourceManifest("example", { baseUrl: "https://example.com", title: "Example", color: "blue", snippets: {
-      _: { transport: "native" },
+      _: { loader: { transport: "native" } },
       rss: { loader: { type: "rss", url: "/feed" } },
     }, feeds: [
       { id: "named", use: ["rss"] },
-      { id: "direct", loader: { type: "rss", url: "/other" }, transport: "browser" },
+      { id: "direct", loader: { type: "rss", url: "/other", transport: "browser" } },
     ] }, runtime)
     expect(source.feeds.named).not.toHaveProperty("baseUrl")
     expect(source.feeds.named?.transport).toBe("native")
     expect(source.feeds.direct).not.toHaveProperty("baseUrl")
     expect(source.feeds.direct?.transport).toBe("browser")
+  })
+
+  it("rejects transport outside the loader", () => {
+    const source = {
+      baseUrl: "https://example.com",
+      title: "Example",
+      color: "blue",
+      feeds: [{ id: "latest", loader: { type: "rss", url: "/feed" } }],
+    }
+    expect(() => resolveSourceManifest("example", {
+      ...source,
+      feeds: [{ ...source.feeds[0], transport: "native" }],
+    }, runtime)).toThrow(/transport/)
+    expect(() => resolveSourceManifest("example", {
+      ...source,
+      snippets: { _: { transport: "native" } },
+    }, runtime)).toThrow(/transport/)
   })
 
   it("omits extraction fields for one Feed without affecting another", async () => {

@@ -435,9 +435,9 @@ Inspection does not import Source modules, execute requests or read browser secr
   When the loader settles, declared, cacheable changes are acknowledged by that
   same browser's session storage; daemon configuration, Workspace and SQLite never
   store credentials. A browser write failure fails the execution.
-- Set `transport: "native"` on a Feed, `snippets._`, or a selected snippet
-  to send loader HTTP requests directly through the Go daemon without a browser connection. Individual Feeds may override
-  `transport` with `"native"` or `"browser"`; omission defaults to `"browser"`.
+- Set `loader.transport: "native"` on a Feed or in a snippet to send loader HTTP
+  requests directly through the Go daemon without a browser connection. The Feed
+  can override the snippet's loader transport. Omission defaults to `"browser"`.
   This applies to JSON, HTML, RSS and custom loaders using `ctx.fetch`. Native
   requests do not carry browser cookies or apply DNR `requestRules`. Declared
   `secrets` and explicit browser SDK calls still require the selected browser;

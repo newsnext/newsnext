@@ -39,9 +39,9 @@ never hard-code cookies, access tokens, signatures, or transient build/DevTools 
 
 ### HTTP transport
 
-Set `transport: "native"` on a Feed, `snippets._`, or a selected snippet to send loader requests directly through the
-Go daemon. A Feed can override `transport` with `"native"` or `"browser"`;
-omission uses the selected browser. This covers JSON, HTML, RSS and custom
+Set `loader.transport: "native"` in a Feed or snippet to send loader requests
+directly through the Go daemon. The Feed can override the snippet's loader
+transport. Omission uses the selected browser. This covers JSON, HTML, RSS and custom
 loaders using `ctx.fetch`, retaining network capabilities and hostname limits.
 Native requests do not use browser cookies or DNR request rules. Declared
 `secrets` and explicit browser SDK calls still require a browser connection;
@@ -331,7 +331,8 @@ unqualified and `source` is an object, not a file path. Use
 `useSourceSecrets: true` only when the preview should inherit stored secrets.
 For `FEED_LOGIN_REQUIRED`, open `loginUrl` and rerun. Pass large numeric IDs as strings.
 
-`ctx.fetch` uses the browser selected in Settings → Connections. Radar inspects
+`ctx.fetch` uses the Feed's `loader.transport`. Browser transport uses the
+browser selected in Settings → Connections. Radar inspects
 its issuing browser's page; execution uses the selected browser. Switching
 connections cancels stale work. Local JavaScript callbacks may opt into host
 networking while retaining cancellation:

@@ -18,7 +18,6 @@ const feedSecret = strictObject({
 /** Complete Feed configuration after authoring fragments have been expanded. */
 export const feedDefinition = Type.Unsafe({
   ...strictObject({
-    transport: Type.Optional(Type.Union([Type.Literal("browser"), Type.Literal("native")])),
     metadata: Type.Optional({ ...schemaRef("feedMetadata"), description: "Shared collection defaults. String leaves may interpolate feed.params and feed.paramLabels; page and response extraction belongs to Radar and the loader." }),
     params: Type.Optional(schemaRef("params")),
     loader: feedLoader,

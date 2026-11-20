@@ -172,7 +172,7 @@ func TestNativeServer(t *testing.T) {
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := writePrivate(filepath.Join(directory, "source.json"), Object{"title": "Local", "color": "slate", "feeds": []any{Object{"id": "feed",
+	if err := writePrivate(filepath.Join(directory, "source.json"), Object{"title": "Local", "color": "slate", "baseUrl": "https://example.test/", "feeds": []any{Object{"id": "feed",
 		"params":   Object{"page": Object{"type": "number", "title": "Page", "default": 1}},
 		"metadata": Object{"title": []string{"Page {{ feed.params.page }}"}},
 		"loader":   Object{"type": "custom", "load": "./loaders.mjs#loadFeed"},

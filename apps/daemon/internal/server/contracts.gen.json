@@ -9652,18 +9652,6 @@
         "loader"
       ],
       "properties": {
-        "transport": {
-          "anyOf": [
-            {
-              "type": "string",
-              "const": "browser"
-            },
-            {
-              "type": "string",
-              "const": "native"
-            }
-          ]
-        },
         "metadata": {
           "$ref": "#/$defs/feedMetadata",
           "description": "Shared collection defaults. String leaves may interpolate feed.params and feed.paramLabels; page and response extraction belongs to Radar and the loader."
@@ -11269,6 +11257,18 @@
             "fields"
           ],
           "properties": {
+            "transport": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "browser"
+                },
+                {
+                  "type": "string",
+                  "const": "native"
+                }
+              ]
+            },
             "url": {
               "type": "string",
               "pattern": "\\S"
@@ -11353,6 +11353,18 @@
             "fields"
           ],
           "properties": {
+            "transport": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "browser"
+                },
+                {
+                  "type": "string",
+                  "const": "native"
+                }
+              ]
+            },
             "url": {
               "type": "string",
               "pattern": "\\S"
@@ -11423,6 +11435,18 @@
             "type"
           ],
           "properties": {
+            "transport": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "browser"
+                },
+                {
+                  "type": "string",
+                  "const": "native"
+                }
+              ]
+            },
             "url": {
               "type": "string",
               "pattern": "\\S"
@@ -11465,6 +11489,18 @@
             "type": {
               "type": "string",
               "const": "custom"
+            },
+            "transport": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "browser"
+                },
+                {
+                  "type": "string",
+                  "const": "native"
+                }
+              ]
             },
             "load": {
               "type": "string",

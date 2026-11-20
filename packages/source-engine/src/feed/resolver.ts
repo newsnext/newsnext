@@ -74,7 +74,7 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
     radar,
     requestRules,
     secrets,
-    loader,
+    loader: { transport = "browser", ...loader },
     capabilities: capabilityOverrides,
     metadata = {},
   } = config
@@ -135,7 +135,7 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
 
   return {
     version,
-    transport: config.transport ?? "browser",
+    transport,
     metadata: normalizeInformation(metadata) as FeedMetadata,
     params,
     radar,

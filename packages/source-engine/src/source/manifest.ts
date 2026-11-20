@@ -28,7 +28,8 @@ export function resolveSourceManifest(sourceId: string, value: unknown, runtime:
         return callback(...args)
       }
     }
-    return { ...config, loader } as FeedConfig
+    // The expanded loader passed schema validation before its references were bound.
+    return { ...config, loader: loader as unknown as FeedConfig["loader"] }
   }
   const identity: SourceIdentity = {
     ...(baseUrl === undefined ? {} : { baseUrl }),

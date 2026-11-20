@@ -97,8 +97,6 @@ export type JsonLoaderOptions = JsonLoaderBaseOptions & LoaderRequestOptions
 
 interface FeedConfigBase<TParams extends FeedParamSchemaMap> {
   version?: number
-  /** HTTP transport for loader requests; defaults to the selected browser. */
-  transport?: FeedTransport
   capabilities?: Partial<FeedCapabilities>
   /** Shared collection defaults; string leaves may interpolate feed.params and feed.paramLabels. */
   metadata?: FeedMetadataInput
@@ -106,6 +104,11 @@ interface FeedConfigBase<TParams extends FeedParamSchemaMap> {
   radar?: FeedRadarRule[]
   requestRules?: readonly FeedRequestRule[]
   secrets?: FeedSecretDefinition[]
+}
+
+interface LoaderTransportOptions {
+  /** HTTP transport for loader requests; defaults to the selected browser. */
+  transport?: FeedTransport
 }
 
 type LoaderFieldOverrides<TField> = Omit<Partial<LoaderFields<TField>>, "mark"> & {
@@ -117,10 +120,12 @@ type LoaderOverrides<TOptions, TField> = TOptions extends unknown
   : never
 
 type FeedLoaderConfig<TParams extends FeedParamSchemaMap>
-  = | (LoaderOverrides<JsonLoaderOptions, JsonField> & { type?: "json", query?: StructuredLoaderConfig["query"] })
+  = LoaderTransportOptions & (
+    | (LoaderOverrides<JsonLoaderOptions, JsonField> & { type?: "json", query?: StructuredLoaderConfig["query"] })
     | (LoaderOverrides<HtmlLoaderOptions, HtmlField> & { type?: "html", query?: StructuredLoaderConfig["query"] })
     | { type?: "rss", url?: string, query?: StructuredLoaderConfig["query"] }
     | { type?: "custom", load?: CustomLoaderFunction<TParams> }
+  )
 
 type IsAny<T> = 0 extends (1 & T) ? true : false
 
@@ -147,7 +152,7 @@ type StructuredLoaderConfig
   }
 
 export type FeedConfig<TParams extends FeedParamSchemaMap = any> = FeedConfigBase<TParams> & {
-  loader: StructuredLoaderConfig | { type: "custom", load: CustomLoaderFunction<TParams> }
+  loader: LoaderTransportOptions & (StructuredLoaderConfig | { type: "custom", load: CustomLoaderFunction<TParams> })
 }
 
 /** A local module path and named export, separated by #. */

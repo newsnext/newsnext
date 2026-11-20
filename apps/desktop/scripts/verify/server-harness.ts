@@ -107,7 +107,7 @@ export async function verifyFeedShutdown(resources: string, root: string): Promi
   await writeFile(join(source, "source.json"), JSON.stringify({
     title: "Slow",
     color: "slate",
-    feeds: [{ id: "feed", transport: "native", loader: { type: "custom", load: "./loaders.mjs#loadFeed" } }],
+    feeds: [{ id: "feed", loader: { type: "custom", transport: "native", load: "./loaders.mjs#loadFeed" } }],
   }))
   await writeFile(join(source, "loaders.mjs"), `
     import { writeFile, access } from "node:fs/promises";

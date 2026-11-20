@@ -1,7 +1,9 @@
 import Type from "typebox"
 import { nonBlank, schemaRef, strictObject } from "./common"
 
+const transport = Type.Optional(Type.Union([Type.Literal("browser"), Type.Literal("native")]))
 const loaderCommon = {
+  transport,
   url: nonBlank(),
   query: Type.Optional(Type.Record(Type.String(), Type.Union([Type.String(), Type.Number(), Type.Boolean(), Type.Null()]))),
 }
@@ -34,7 +36,7 @@ export const loaderDefs = {
     decoding: Type.Optional(nonBlank()),
   }, { additionalProperties: false, not: { required: ["request", "fetchOptions"] } }),
   rssLoader: strictObject({ ...loaderCommon, type: Type.Literal("rss") }),
-  customLoader: strictObject({ type: Type.Literal("custom"), load: sourceFunctionReference }),
+  customLoader: strictObject({ type: Type.Literal("custom"), transport, load: sourceFunctionReference }),
 }
 
 /** Complete static loader, including explicit callback module references. */

@@ -119,7 +119,10 @@ func mutateData(data *ApplicationData, name string, input Object, feeds map[stri
 			return nil, errors.New("Unknown Feed '" + feedID + "'")
 		}
 		cardID = id()
-		card := Card{HistoryScopeID: "daemon", FeedID: feedID, Source: clone(object(feed["source"])), Patch: clone(object(input["patch"])), CreatedAt: now()}
+		source := clone(object(feed["source"]))
+		// The Feed retains its execution base URL. Cards persist only display identity.
+		delete(source, "baseUrl")
+		card := Card{HistoryScopeID: "daemon", FeedID: feedID, Source: source, Patch: clone(object(input["patch"])), CreatedAt: now()}
 		if metadata, ok := input["initialMetadata"]; ok {
 			card.InitialMetadata = clone(object(metadata))
 		}

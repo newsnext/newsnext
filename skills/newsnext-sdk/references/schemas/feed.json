@@ -6,18 +6,6 @@
     "loader"
   ],
   "properties": {
-    "transport": {
-      "anyOf": [
-        {
-          "type": "string",
-          "const": "browser"
-        },
-        {
-          "type": "string",
-          "const": "native"
-        }
-      ]
-    },
     "metadata": {
       "$ref": "source/metadata.json#/$defs/feedMetadata",
       "description": "Shared collection defaults. String leaves may interpolate feed.params and feed.paramLabels; page and response extraction belongs to Radar and the loader."
