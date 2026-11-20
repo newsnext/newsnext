@@ -313,8 +313,9 @@ Read the relevant guide before changing its area:
   bypass VMs for cached/script-free paths, and preserve streaming backpressure.
 - Use `github.com/MoeForge/moego/base64` for application Base64 and pin its
   version consistently with moejs across Go modules. Use `moego/ojson` only for
-  ordered raw-field reads. Keep `encoding/json` for validation and typed
-  encoding/decoding, and retain the existing JSON editing implementation.
+  ordered raw-field reads. Use `moego/json` for the daemon's HTTP JSON response
+  encoder. Keep `encoding/json` for validation, decoding, and other encoding,
+  and retain the existing JSON editing implementation.
 - Workspace mutations serialize, validate and persist before publishing in revision
   order. Board changes publish a full `state` and wake collection. Settings-only
   changes publish `settings.changed` with `{ revision, settings }`. Clients use

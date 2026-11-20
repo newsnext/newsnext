@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/MoeForge/moego/base64"
+	moejson "github.com/MoeForge/moego/json"
 )
 
 type radarSession struct {
@@ -153,7 +154,7 @@ func (w *webServer) json(response http.ResponseWriter, status int, value any) {
 	response.Header().Set("Content-Type", "application/json")
 	response.Header().Set("Cache-Control", "no-store")
 	response.WriteHeader(status)
-	json.NewEncoder(response).Encode(value)
+	moejson.NewEncoder(response).Encode(value)
 }
 func (w *webServer) body(response http.ResponseWriter, request *http.Request) (Object, error) {
 	if !strings.HasPrefix(request.Header.Get("Content-Type"), "application/json") {

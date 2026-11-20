@@ -4,9 +4,28 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"testing"
 )
+
+func TestHTTPJSONResponseEncoding(t *testing.T) {
+	value := Object{"result": Object{
+		"raw":    json.RawMessage(` { "title": "<来源 & Feed>" } `),
+		"number": json.Number("9007199254740993"),
+		"name":   "资讯 <Feed>\u2028",
+	}}
+	var want bytes.Buffer
+	if err := json.NewEncoder(&want).Encode(value); err != nil {
+		t.Fatal(err)
+	}
+
+	response := httptest.NewRecorder()
+	(&webServer{}).json(response, http.StatusOK, value)
+	if !bytes.Equal(response.Body.Bytes(), want.Bytes()) {
+		t.Fatalf("HTTP JSON = %q, want %q", response.Body.Bytes(), want.Bytes())
+	}
+}
 
 func TestPortableDataThroughHTTPContract(t *testing.T) {
 	s := transferServer(t)
