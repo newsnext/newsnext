@@ -2,13 +2,13 @@ package app
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
 	"slices"
 	"strings"
 
+	"github.com/MoeForge/moego/json"
 	"github.com/egoist/mygo"
 )
 

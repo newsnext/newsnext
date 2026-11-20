@@ -2,10 +2,10 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 
+	"github.com/MoeForge/moego/json"
 	"github.com/egoist/mygo"
 )
 

@@ -1,10 +1,11 @@
 package server
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"testing"
+
+	"github.com/MoeForge/moego/json"
 )
 
 func TestApplicationMutations(t *testing.T) {

@@ -2,10 +2,11 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/MoeForge/moego/json"
 )
 
 func (s *Server) cardSummaries(ctx context.Context, ids []string) (any, error) {

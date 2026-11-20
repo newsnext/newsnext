@@ -2,12 +2,13 @@ package script
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"path/filepath"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/MoeForge/moego/json"
 )
 
 func TestSlowScriptsAllowQueuedExecution(t *testing.T) {

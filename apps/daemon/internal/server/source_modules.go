@@ -1,9 +1,10 @@
 package server
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/MoeForge/moego/json"
 )
 
 // Resolve manifest references without evaluating any author code. Import-time

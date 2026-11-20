@@ -2,12 +2,13 @@ package script
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/MoeForge/moego/json"
 )
 
 type observedBody struct {

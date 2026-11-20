@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"encoding/binary"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -16,6 +15,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/MoeForge/moego/json"
 )
 
 // This helper implements only the local lifecycle protocol, without GUI or app data.

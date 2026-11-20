@@ -1,11 +1,12 @@
 package runtime
 
 import (
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/MoeForge/moego/json"
 )
 
 // WebDirectory resolves the page shared by the desktop protocol and HTTP server.

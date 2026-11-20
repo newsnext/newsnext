@@ -2,12 +2,13 @@ package runtime
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"newsnext/server/client"
 	"newsnext/server/protocol"
 	"path/filepath"
+
+	"github.com/MoeForge/moego/json"
 )
 
 var ErrProtocol = errors.New("incompatible server protocol")

@@ -1,7 +1,6 @@
 package script
 
 import (
-	"encoding/json"
 	"io"
 	"net/http"
 	"os"
@@ -9,6 +8,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/MoeForge/moego/json"
 )
 
 func TestSharedSDKHTMLContract(t *testing.T) {

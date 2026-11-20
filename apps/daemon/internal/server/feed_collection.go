@@ -2,8 +2,9 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+
+	"github.com/MoeForge/moego/json"
 )
 
 func finalizeFeedCollection(ctx context.Context, collected Object) (Load, error) {

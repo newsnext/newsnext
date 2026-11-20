@@ -2,11 +2,12 @@ package server
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
+
+	"github.com/MoeForge/moego/json"
 )
 
 const storageVersion = 1

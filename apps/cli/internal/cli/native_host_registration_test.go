@@ -3,13 +3,14 @@ package cli
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/MoeForge/moego/json"
 )
 
 func nativeRegistrationFixture(t *testing.T) (string, configuration) {

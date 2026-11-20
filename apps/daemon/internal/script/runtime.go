@@ -2,12 +2,12 @@ package script
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"path/filepath"
 
+	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moejs"
 	"github.com/MoeForge/moejs/eventloop"
 	"github.com/MoeForge/moejs/node"

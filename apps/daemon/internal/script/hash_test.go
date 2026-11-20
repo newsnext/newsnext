@@ -2,9 +2,10 @@ package script
 
 import (
 	"context"
-	"encoding/json"
 	"path/filepath"
 	"testing"
+
+	"github.com/MoeForge/moego/json"
 )
 
 func TestSDKHashesUseGoHost(t *testing.T) {

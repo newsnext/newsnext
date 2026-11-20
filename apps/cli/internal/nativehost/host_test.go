@@ -3,13 +3,13 @@ package nativehost
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"strings"
 	"testing"
 
+	"github.com/MoeForge/moego/json"
 	"newsnext/cli/internal/contracts"
 	"newsnext/cli/internal/ipc"
 )

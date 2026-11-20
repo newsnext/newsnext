@@ -3,7 +3,6 @@ package cli
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -15,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/MoeForge/moego/json"
 	"newsnext/cli/internal/contracts"
 	"newsnext/cli/internal/ipc"
 	"newsnext/cli/internal/nativehost"

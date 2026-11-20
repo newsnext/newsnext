@@ -2,11 +2,12 @@ package script
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/MoeForge/moego/json"
 )
 
 func TestTextDecoderHostMatchesPortableDecoding(t *testing.T) {

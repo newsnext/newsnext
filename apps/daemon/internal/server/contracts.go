@@ -3,10 +3,10 @@ package server
 import (
 	"bytes"
 	_ "embed"
-	"encoding/json"
 	"fmt"
 	"sync"
 
+	"github.com/MoeForge/moego/json"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 

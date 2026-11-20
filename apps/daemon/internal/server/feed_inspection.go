@@ -2,9 +2,9 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 
+	"github.com/MoeForge/moego/json"
 	"newsnext/server/internal/script"
 )
 

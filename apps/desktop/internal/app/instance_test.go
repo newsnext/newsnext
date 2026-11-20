@@ -2,12 +2,12 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
 	"testing"
 	"time"
 
+	"github.com/MoeForge/moego/json"
 	"newsnext/desktop/internal/control"
 )
 

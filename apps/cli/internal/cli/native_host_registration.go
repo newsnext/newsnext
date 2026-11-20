@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -11,6 +10,7 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/MoeForge/moego/json"
 	"newsnext/cli/internal/contracts"
 	"newsnext/cli/internal/ipc"
 )

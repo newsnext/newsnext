@@ -3,10 +3,14 @@ package server
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	stdjson "encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+
+	"github.com/MoeForge/moego/json"
 )
 
 func TestHTTPJSONResponseEncoding(t *testing.T) {
@@ -16,7 +20,7 @@ func TestHTTPJSONResponseEncoding(t *testing.T) {
 		"name":   "资讯 <Feed>\u2028",
 	}}
 	var want bytes.Buffer
-	if err := json.NewEncoder(&want).Encode(value); err != nil {
+	if err := stdjson.NewEncoder(&want).Encode(value); err != nil {
 		t.Fatal(err)
 	}
 
@@ -24,6 +28,44 @@ func TestHTTPJSONResponseEncoding(t *testing.T) {
 	(&webServer{}).json(response, http.StatusOK, value)
 	if !bytes.Equal(response.Body.Bytes(), want.Bytes()) {
 		t.Fatalf("HTTP JSON = %q, want %q", response.Body.Bytes(), want.Bytes())
+	}
+
+	want.Reset()
+	encoder := stdjson.NewEncoder(&want)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(value); err != nil {
+		t.Fatal(err)
+	}
+	got, err := marshal(value)
+	if err != nil || !bytes.Equal(got, bytes.TrimSuffix(want.Bytes(), []byte("\n"))) {
+		t.Fatalf("Shared JSON = %q (%v), want %q without the final newline", got, err, want.Bytes())
+	}
+}
+
+func TestHTTPJSONRequestBodyBoundaries(t *testing.T) {
+	decode := func(path, body string) (Object, error) {
+		t.Helper()
+		request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+		request.Header.Set("Content-Type", "application/json")
+		return (&webServer{}).body(httptest.NewRecorder(), request)
+	}
+	for _, input := range []string{`{}`, "{} \n\t"} {
+		if got, err := decode("/api/rpc", input); err != nil || got == nil {
+			t.Fatalf("Valid body %q was rejected: %v", input, err)
+		}
+	}
+	for _, input := range []string{`null`, `[]`, `{"x":`, `{}{}`, `{} invalid`} {
+		if _, err := decode("/api/rpc", input); err == nil {
+			t.Errorf("Invalid body %q was accepted", input)
+		}
+	}
+	body := `{"value":"` + strings.Repeat("x", 2<<20) + `"}`
+	var limit *http.MaxBytesError
+	if _, err := decode("/api/rpc", body); !errors.As(err, &limit) || limit.Limit != 2<<20 {
+		t.Fatalf("RPC request body limit was not enforced: %v", err)
+	}
+	if value, err := decode("/api/data/import", body); err != nil || len(text(value["value"])) != 2<<20 {
+		t.Fatalf("Import rejected a body within its limit: %v", err)
 	}
 }
 

@@ -1,11 +1,12 @@
 package server
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/MoeForge/moego/json"
 )
 
 type eventBus struct {

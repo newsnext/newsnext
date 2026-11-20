@@ -2,11 +2,12 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"newsnext/desktop/internal/control"
 	"testing"
 	"time"
+
+	"github.com/MoeForge/moego/json"
 )
 
 func settingsTest(t *testing.T) *desktopApp {

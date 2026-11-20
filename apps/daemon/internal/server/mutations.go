@@ -1,10 +1,11 @@
 package server
 
 import (
-	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
+
+	"github.com/MoeForge/moego/json"
 )
 
 func mutateData(data *ApplicationData, name string, input Object, feeds map[string]Object) (any, error) {

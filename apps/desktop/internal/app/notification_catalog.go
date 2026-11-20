@@ -1,9 +1,9 @@
 package app
 
 import (
-	"encoding/json"
 	"errors"
 
+	"github.com/MoeForge/moego/json"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
 	"newsnext/desktop/internal/app/locales"

@@ -2,9 +2,10 @@ package ipc
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"time"
+
+	"github.com/MoeForge/moego/json"
 )
 
 func Wait(ctx context.Context, endpoint string) (json.RawMessage, error) {

@@ -1,12 +1,13 @@
 package app
 
 import (
-	"encoding/json"
 	"errors"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+
+	"github.com/MoeForge/moego/json"
 )
 
 // Notification choices are device preferences alongside OS notification permission.

@@ -311,11 +311,11 @@ Read the relevant guide before changing its area:
   moejs owns authored JavaScript and continuous JS transformations. Browser UI
   and extension code run independently. Keep per-record loops in one runtime,
   bypass VMs for cached/script-free paths, and preserve streaming backpressure.
-- Use `github.com/MoeForge/moego/base64` for application Base64 and pin its
-  version consistently with moejs across Go modules. Use `moego/ojson` only for
-  ordered raw-field reads. Use `moego/json` for the daemon's HTTP JSON response
-  encoder. Keep `encoding/json` for validation, decoding, and other encoding,
-  and retain the existing JSON editing implementation.
+- Use `github.com/MoeForge/moego/base64` for application Base64 and
+  `github.com/MoeForge/moego/json` for Go JSON. Pin moego consistently across
+  the Go modules. Use `moego/ojson` only for ordered raw-field reads and retain
+  the existing JSON editing implementation. Preserve HTTP body limits and
+  trailing-data checks, IPC framing, and strict storage validation.
 - Workspace mutations serialize, validate and persist before publishing in revision
   order. Board changes publish a full `state` and wake collection. Settings-only
   changes publish `settings.changed` with `{ revision, settings }`. Clients use

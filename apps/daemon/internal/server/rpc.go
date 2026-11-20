@@ -3,12 +3,13 @@ package server
 import (
 	"context"
 	"encoding/binary"
-	"encoding/json"
 	"errors"
 	"io"
 	"net"
 	"sync"
 	"time"
+
+	"github.com/MoeForge/moego/json"
 )
 
 const maxIPCBytes = 64 * 1024 * 1024

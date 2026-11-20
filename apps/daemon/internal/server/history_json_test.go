@@ -2,10 +2,11 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/MoeForge/moego/json"
 )
 
 func TestRawFieldsPreserveOrderAndRawValues(t *testing.T) {

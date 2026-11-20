@@ -1,7 +1,7 @@
 package server
 
 import (
-	"encoding/json"
+	"github.com/MoeForge/moego/json"
 )
 
 const portableDataKind = "newsnext-user-data"

@@ -1,10 +1,11 @@
 package server
 
 import (
-	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"testing"
+
+	"github.com/MoeForge/moego/json"
 )
 
 func TestExpiredCardSnapshotsRemainReadable(t *testing.T) {

@@ -3,12 +3,13 @@ package app
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"time"
+
+	"github.com/MoeForge/moego/json"
 )
 
 type nativeRPC struct{ backend, token string }

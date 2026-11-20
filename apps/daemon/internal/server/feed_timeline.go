@@ -3,8 +3,9 @@ package server
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"sort"
+
+	"github.com/MoeForge/moego/json"
 )
 
 // A card snapshot is a bounded display projection, distinct from both the shared

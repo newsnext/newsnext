@@ -3,10 +3,11 @@ package server
 import (
 	"context"
 	"encoding/binary"
-	"encoding/json"
 	"os"
 	"testing"
 	"unicode/utf16"
+
+	"github.com/MoeForge/moego/json"
 )
 
 func TestFeedParity(t *testing.T) {

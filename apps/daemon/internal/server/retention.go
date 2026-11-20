@@ -3,9 +3,10 @@ package server
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"strings"
+
+	"github.com/MoeForge/moego/json"
 )
 
 func historyKind(load Load) (string, error) {

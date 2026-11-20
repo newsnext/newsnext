@@ -2,10 +2,11 @@ package script
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+
+	"github.com/MoeForge/moego/json"
 )
 
 type scriptFetchTransport struct {

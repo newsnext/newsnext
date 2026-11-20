@@ -2,8 +2,8 @@ package cli
 
 import (
 	"context"
-	"encoding/json"
 
+	"github.com/MoeForge/moego/json"
 	"newsnext/cli/internal/ipc"
 	daemonruntime "newsnext/server/runtime"
 )

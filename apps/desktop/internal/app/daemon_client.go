@@ -2,13 +2,14 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"newsnext/desktop/internal/control"
 	daemonprotocol "newsnext/server/protocol"
 	daemonruntime "newsnext/server/runtime"
 	"os"
 	"time"
+
+	"github.com/MoeForge/moego/json"
 )
 
 // backend is a desktop client connection. Closing it never stops the server.

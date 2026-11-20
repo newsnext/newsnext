@@ -1,12 +1,12 @@
 package server
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/MoeForge/moego/json"
 	"newsnext/server/internal/script"
 )
 

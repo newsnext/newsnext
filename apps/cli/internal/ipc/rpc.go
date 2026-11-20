@@ -6,13 +6,14 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"os"
 	"syscall"
+
+	"github.com/MoeForge/moego/json"
 )
 
 const MaxFrame = 64 * 1024 * 1024

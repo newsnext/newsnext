@@ -3,8 +3,9 @@ package server
 import (
 	"container/list"
 	"context"
-	"encoding/json"
 	"sync"
+
+	"github.com/MoeForge/moego/json"
 )
 
 type radarPlanKey struct {

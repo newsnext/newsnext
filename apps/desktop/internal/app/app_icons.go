@@ -3,10 +3,10 @@ package app
 import (
 	"context"
 	"embed"
-	"encoding/json"
 	"errors"
 	"runtime"
 
+	"github.com/MoeForge/moego/json"
 	"github.com/egoist/mygo"
 )
 

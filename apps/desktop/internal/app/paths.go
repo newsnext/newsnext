@@ -1,12 +1,12 @@
 package app
 
 import (
-	"encoding/json"
 	"errors"
 	daemonruntime "newsnext/server/runtime"
 	"os"
 	"path/filepath"
 
+	"github.com/MoeForge/moego/json"
 	"github.com/egoist/mygo"
 )
 

@@ -2,13 +2,13 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"math"
 	"os"
 	"strings"
 	"testing"
 
+	"github.com/MoeForge/moego/json"
 	"newsnext/server/internal/htmlprocessing"
 )
 

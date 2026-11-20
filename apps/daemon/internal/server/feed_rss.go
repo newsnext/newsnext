@@ -3,7 +3,6 @@ package server
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"html"
 	"io"
@@ -12,6 +11,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
+	"github.com/MoeForge/moego/json"
 	whatwg "github.com/nlnwa/whatwg-url/url"
 	xhtml "golang.org/x/net/html"
 )

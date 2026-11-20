@@ -1,13 +1,14 @@
 package server
 
 import (
-	"encoding/json"
 	"errors"
 	daemonprotocol "newsnext/server/protocol"
 	daemonruntime "newsnext/server/runtime"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/MoeForge/moego/json"
 )
 
 func (s *Server) serverInfo() daemonprotocol.Info {

@@ -1,10 +1,11 @@
 package runtime
 
 import (
-	"encoding/json"
 	"newsnext/server/protocol"
 	"os"
 	"path/filepath"
+
+	"github.com/MoeForge/moego/json"
 )
 
 func InfoPath(root string) string  { return filepath.Join(root, "runtime", "server.json") }

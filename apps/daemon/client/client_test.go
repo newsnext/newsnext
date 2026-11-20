@@ -3,12 +3,13 @@ package client
 import (
 	"context"
 	"encoding/binary"
-	"encoding/json"
 	"io"
 	"net"
 	"newsnext/server/protocol"
 	"testing"
 	"time"
+
+	"github.com/MoeForge/moego/json"
 )
 
 func pipeClient(t *testing.T) (*Client, net.Conn) {

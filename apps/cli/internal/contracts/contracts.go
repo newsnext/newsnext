@@ -2,7 +2,8 @@ package contracts
 
 import (
 	_ "embed"
-	"encoding/json"
+
+	"github.com/MoeForge/moego/json"
 )
 
 //go:embed metadata.gen.json
