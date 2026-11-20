@@ -10,8 +10,9 @@ import (
 )
 
 type collectionFailure struct {
-	CardID string `json:"cardId"`
-	FeedID string `json:"feedId"`
+	CardID         string `json:"cardId"`
+	FeedID         string `json:"feedId"`
+	BrowserOffline bool   `json:"browserOffline,omitempty"`
 }
 
 type notificationDefinition struct {
@@ -38,6 +39,13 @@ var notificationCatalog = []notificationDefinition{
 			}
 			if failure.CardID == "" || failure.FeedID == "" {
 				return mygo.NotificationOptions{}, errors.New("Invalid collection failure notification")
+			}
+			if failure.BrowserOffline {
+				return mygo.NotificationOptions{
+					ID:    "browser-extension-offline",
+					Title: locales.BrowserExtensionOfflineTitle(),
+					Body:  locales.BrowserExtensionOfflineBody(),
+				}, nil
 			}
 			return mygo.NotificationOptions{
 				ID:    "collection:" + failure.CardID,

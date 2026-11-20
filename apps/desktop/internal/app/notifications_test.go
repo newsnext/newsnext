@@ -28,9 +28,16 @@ func TestCollectionNotificationsRespectSwitchAndSession(t *testing.T) {
 	if len(delivered) != 1 || delivered[0].ID != "collection:card" || delivered[0].Title == "" || delivered[0].Body == "" {
 		t.Fatalf("Missing notification: %+v", delivered)
 	}
+	offline, _ := json.Marshal(collectionFailure{CardID: "card", FeedID: "rss:feed", BrowserOffline: true})
+	a.notifyEvent(s, definition, offline)
+	if len(delivered) != 2 || delivered[1].ID != "browser-extension-offline" ||
+		delivered[1].Title != settingsText("browserExtensionOfflineTitle") ||
+		delivered[1].Body != settingsText("browserExtensionOfflineBody") {
+		t.Fatalf("Missing browser-offline notification: %+v", delivered)
+	}
 	a.notificationPreferences = map[string]bool{definition.id: false}
-	a.notifyEvent(s, definition, failure)
-	if len(delivered) != 1 {
+	a.notifyEvent(s, definition, offline)
+	if len(delivered) != 2 {
 		t.Fatal("Disabled notification reached the operating system")
 	}
 	a.notificationPreferences[definition.id] = true
@@ -38,8 +45,8 @@ func TestCollectionNotificationsRespectSwitchAndSession(t *testing.T) {
 	a.notifyEvent(s, definition, failure)
 	a.connections = s
 	cancel()
-	a.notifyEvent(s, definition, failure)
-	if len(delivered) != 1 {
+	a.notifyEvent(s, definition, offline)
+	if len(delivered) != 2 {
 		t.Fatal("Stale or canceled session delivered a notification")
 	}
 }

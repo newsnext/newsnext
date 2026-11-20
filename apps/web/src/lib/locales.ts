@@ -16,6 +16,10 @@ export interface Messages {
    */
   installCLI(): string;
   /**
+   * `Installed`
+   */
+  cliInstalled(): string;
+  /**
    * `Configuration folder`
    */
   configurationFolder(): string;
@@ -716,6 +720,14 @@ export interface Messages {
    */
   collectionFailedBody(feed: string): string;
   /**
+   * `Browser extension offline`
+   */
+  browserExtensionOfflineTitle(): string;
+  /**
+   * `Operations that require the NewsNext browser extension will fail until it reconnects.`
+   */
+  browserExtensionOfflineBody(): string;
+  /**
    * `Keep NewsNext running to receive notifications.`
    */
   notificationDescription(): string;
@@ -753,6 +765,7 @@ const catalog = createCatalog<Messages>({
     "commandLineTool": [],
     "commandLineHelp": [],
     "installCLI": [],
+    "cliInstalled": [],
     "configurationFolder": [],
     "logs": [],
     "installing": [],
@@ -928,6 +941,8 @@ const catalog = createCatalog<Messages>({
     "notifications": [],
     "collectionFailedTitle": [],
     "collectionFailedBody": ["feed"],
+    "browserExtensionOfflineTitle": [],
+    "browserExtensionOfflineBody": [],
     "notificationDescription": [],
     "collectionFailedDescription": [],
     "notificationTest": [],
@@ -940,6 +955,7 @@ const catalog = createCatalog<Messages>({
       "commandLineTool": "Command line tool",
       "commandLineHelp": "Control NewsNext from your terminal.",
       "installCLI": "Install newsnext…",
+      "cliInstalled": "Installed",
       "configurationFolder": "Configuration folder",
       "logs": "Logs",
       "installing": "Installing…",
@@ -1115,6 +1131,8 @@ const catalog = createCatalog<Messages>({
       "notifications": "Notifications",
       "collectionFailedTitle": "Automatic collection failed",
       "collectionFailedBody": "NewsNext could not refresh {feed}. It will retry automatically.",
+      "browserExtensionOfflineTitle": "Browser extension offline",
+      "browserExtensionOfflineBody": "Operations that require the NewsNext browser extension will fail until it reconnects.",
       "notificationDescription": "Keep NewsNext running to receive notifications.",
       "collectionFailedDescription": "Notify when automatic collection fails. Repeated failures are suppressed until recovery.",
       "notificationTest": "Notification test",
@@ -1126,6 +1144,7 @@ const catalog = createCatalog<Messages>({
       "commandLineTool": "命令行工具",
       "commandLineHelp": "在终端中操作 NewsNext。",
       "installCLI": "安装 newsnext…",
+      "cliInstalled": "已安装",
       "configurationFolder": "配置目录",
       "logs": "日志",
       "installing": "正在安装…",
@@ -1301,6 +1320,8 @@ const catalog = createCatalog<Messages>({
       "notifications": "通知",
       "collectionFailedTitle": "自动采集失败",
       "collectionFailedBody": "NewsNext 无法刷新 {feed}，稍后会自动重试。",
+      "browserExtensionOfflineTitle": "浏览器扩展离线",
+      "browserExtensionOfflineBody": "扩展重新连接前，所有依赖 NewsNext 浏览器扩展的操作都会失败。",
       "notificationDescription": "请保持 NewsNext 运行以接收通知。",
       "collectionFailedDescription": "自动采集失败时提醒，连续失败只提醒一次，恢复后重新提醒。",
       "notificationTest": "通知测试",
@@ -1312,6 +1333,7 @@ const catalog = createCatalog<Messages>({
       "commandLineTool": "命令列工具",
       "commandLineHelp": "在終端機中操作 NewsNext。",
       "installCLI": "安裝 newsnext…",
+      "cliInstalled": "已安裝",
       "configurationFolder": "設定目錄",
       "logs": "記錄",
       "installing": "正在安裝…",
@@ -1487,6 +1509,8 @@ const catalog = createCatalog<Messages>({
       "notifications": "通知",
       "collectionFailedTitle": "自動採集失敗",
       "collectionFailedBody": "NewsNext 無法重新整理 {feed}，稍後會自動重試。",
+      "browserExtensionOfflineTitle": "瀏覽器擴充功能離線",
+      "browserExtensionOfflineBody": "擴充功能重新連線前，所有依賴 NewsNext 瀏覽器擴充功能的操作都會失敗。",
       "notificationDescription": "請保持 NewsNext 執行以接收通知。",
       "collectionFailedDescription": "自動採集失敗時提醒，連續失敗只提醒一次，恢復後重新提醒。",
       "notificationTest": "通知測試",

@@ -1832,6 +1832,26 @@ func (msgs Messages) CollectionFailedBody(feed string) string {
 	return Catalog.Format(msgs.locale, "collectionFailedBody", map[string]any{"feed": feed})
 }
 
+// BrowserExtensionOfflineTitle says "Browser extension offline"
+// in the language the app shows.
+func BrowserExtensionOfflineTitle() string { return In(i18n.Locale()).BrowserExtensionOfflineTitle() }
+
+// BrowserExtensionOfflineTitle says "Browser extension offline"
+// in the language of msgs.
+func (msgs Messages) BrowserExtensionOfflineTitle() string {
+	return Catalog.Format(msgs.locale, "browserExtensionOfflineTitle", nil)
+}
+
+// BrowserExtensionOfflineBody says "Operations that require the NewsNext browser extension will fail until it reconnects."
+// in the language the app shows.
+func BrowserExtensionOfflineBody() string { return In(i18n.Locale()).BrowserExtensionOfflineBody() }
+
+// BrowserExtensionOfflineBody says "Operations that require the NewsNext browser extension will fail until it reconnects."
+// in the language of msgs.
+func (msgs Messages) BrowserExtensionOfflineBody() string {
+	return Catalog.Format(msgs.locale, "browserExtensionOfflineBody", nil)
+}
+
 // NotificationDescription says "Keep NewsNext running to receive notifications."
 // in the language the app shows.
 func NotificationDescription() string { return In(i18n.Locale()).NotificationDescription() }

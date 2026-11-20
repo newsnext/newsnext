@@ -178,6 +178,8 @@
   "notifications": "Notifications",
   "collectionFailedTitle": "Automatic collection failed",
   "collectionFailedBody": "NewsNext could not refresh {feed}. It will retry automatically.",
+  "browserExtensionOfflineTitle": "Browser extension offline",
+  "browserExtensionOfflineBody": "Operations that require the NewsNext browser extension will fail until it reconnects.",
   "notificationDescription": "Keep NewsNext running to receive notifications.",
   "collectionFailedDescription": "Notify when automatic collection fails. Repeated failures are suppressed until recovery.",
   "notificationTest": "Notification test",

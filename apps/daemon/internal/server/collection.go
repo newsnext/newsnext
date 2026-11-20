@@ -449,9 +449,11 @@ func (c *collector) collect(card scopedCard, key string) {
 	c.app.events.publish(Event{Name: "collection.changed", Payload: Object{}})
 }
 func (c *collector) notifyFailure(card scopedCard, code string, firstFailure bool) {
-	event := Event{Name: "collection.failed", Payload: Object{"cardId": card.ID, "feedId": card.Card.FeedID}}
+	payload := Object{"cardId": card.ID, "feedId": card.Card.FeedID}
+	event := Event{Name: "collection.failed", Payload: payload}
 	switch code {
 	case "BROWSER_DISCONNECTED", "BROWSER_NOT_SELECTED":
+		payload["browserOffline"] = true
 		c.app.browsers.publishCollectionOffline(event)
 	default:
 		if firstFailure {

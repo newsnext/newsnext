@@ -42,9 +42,10 @@ const collectionChangedEvent = defineEventContract({
 })
 
 const collectionFailedEvent = defineEventContract({
-  description: "An automatic collection attempt failed; repeated failures are suppressed until recovery.",
+  description: "An automatic collection attempt failed. Browser outages are reported once across all Feeds until reconnection.",
   name: "collection.failed",
   payload: Type.Object({
+    browserOffline: Type.Optional(Type.Literal(true)),
     cardId: Type.String({ minLength: 1 }),
     feedId: Type.String({ minLength: 1 }),
   }, { additionalProperties: false }),

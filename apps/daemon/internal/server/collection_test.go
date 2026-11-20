@@ -190,14 +190,19 @@ func TestCollectorNotifiesOnceAcrossStreamsWhileBrowserIsOffline(t *testing.T) {
 
 	first := scopedCard{ID: "first", Card: Card{FeedID: "source:first"}}
 	second := scopedCard{ID: "second", Card: Card{FeedID: "source:second"}}
-	expectFailures := func(want ...string) {
+	type notification struct {
+		cardID  string
+		offline bool
+	}
+	expectFailures := func(want ...notification) {
 		t.Helper()
-		var got []string
+		var got []notification
 		for {
 			select {
 			case event := <-events:
 				if event.Name == "collection.failed" {
-					got = append(got, text(object(event.Payload)["cardId"]))
+					payload := object(event.Payload)
+					got = append(got, notification{text(payload["cardId"]), boolean(payload["browserOffline"])})
 				}
 			default:
 				if !slices.Equal(got, want) {
@@ -210,7 +215,7 @@ func TestCollectorNotifiesOnceAcrossStreamsWhileBrowserIsOffline(t *testing.T) {
 	collector.notifyFailure(first, "BROWSER_NOT_SELECTED", true)
 	collector.notifyFailure(second, "BROWSER_DISCONNECTED", true)
 	collector.notifyFailure(first, "BROWSER_NOT_SELECTED", false)
-	expectFailures(first.ID)
+	expectFailures(notification{first.ID, true})
 
 	browser := connectTestBrowser(t, app, "collector", func(context.Context, string, Object) (any, error) {
 		return nil, nil
@@ -221,7 +226,7 @@ func TestCollectorNotifiesOnceAcrossStreamsWhileBrowserIsOffline(t *testing.T) {
 	collector.notifyFailure(second, "BROWSER_DISCONNECTED", false)
 	collector.notifyFailure(first, "BROWSER_DISCONNECTED", true)
 	collector.notifyFailure(first, "BROWSER_REQUEST_FAILED", true)
-	expectFailures(second.ID, first.ID)
+	expectFailures(notification{second.ID, true}, notification{first.ID, false})
 	browser.peer.Close()
 }
 

@@ -14865,6 +14865,10 @@
         "feedId"
       ],
       "properties": {
+        "browserOffline": {
+          "type": "boolean",
+          "const": true
+        },
         "cardId": {
           "type": "string",
           "minLength": 1
