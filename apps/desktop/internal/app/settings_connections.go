@@ -85,7 +85,16 @@ func (s *nativeSettings) connectionsView(c *ui.Context) {
 	})
 	ui.Box(c).FillWidth().Height(14)
 	settingsGroup(c, func() {
-		settingsRow(c, "commandLineTool", "commandLineHelp", func() {
+		help := settingsText("commandLineHelp")
+		path := s.app.settingsInstallPath
+		if path != "" {
+			help = locales.Installed(path)
+		}
+		settingsRowWithHelp(c, "commandLineTool", help, func() {
+			if path != "" {
+				ui.Text(c, locales.CliInstalled()).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextMuted)).Role(ui.RoleStatus)
+				return
+			}
 			label := settingsText("installCLI")
 			if s.app.settingsInstalling {
 				label = settingsText("installing")
@@ -94,9 +103,6 @@ func (s *nativeSettings) connectionsView(c *ui.Context) {
 				s.app.installCLI()
 			}
 		})
-		if s.app.settingsInstallPath != "" {
-			ui.Text(c, locales.Installed(s.app.settingsInstallPath)).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextMuted)).Wrap().FillWidth().Padding(0, 12, 12)
-		}
 		if s.app.settingsMessage != "" {
 			ui.Text(c, s.app.settingsMessage).FontSize(settingsTextSize(c, 12)).TextColor(c.Theme().Danger).Wrap().FillWidth().Padding(0, 12, 12)
 		}

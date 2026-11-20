@@ -55,6 +55,7 @@ func (a *desktopApp) showSettings() {
 		return
 	}
 	mygo.App.Dock.Show()
+	a.refreshCLIInstallation()
 	created := a.settingsWindow == nil
 	if created {
 		titlebar := mygo.TitleBarDefault
@@ -79,6 +80,7 @@ func (a *desktopApp) showSettings() {
 			}
 		})
 		win.OnFocus(func() {
+			a.refreshCLIInstallation()
 			a.openAtLogin = getOpenAtLogin()
 			a.syncPeekMenu()
 			win.Invalidate()

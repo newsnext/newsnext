@@ -147,7 +147,7 @@ func settingsGroup(c *ui.Context, body func()) {
 var settingsHelpIcon = settingsIcon(`<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>`)
 var settingsResetIcon = settingsIcon(`<path d="M3 12a9 9 0 1 0 9-9c-2.52 0-4.93 1-6.74 2.74L3 8M3 3v5h5"/>`)
 
-func settingsHelp(c *ui.Context, description string) {
+func settingsHelp(c *ui.Context, text string) {
 	const (
 		iconSize     = 14
 		triggerSize  = 24
@@ -156,10 +156,9 @@ func settingsHelp(c *ui.Context, description string) {
 		overlapInset = panelInset + iconSize/2 - triggerSize/2
 	)
 	anchor := ui.Box(c.Key("help")).Size(triggerSize, triggerSize).Shrink(0).Center()
-	if description == "" {
+	if text == "" {
 		return
 	}
-	text := settingsText(description)
 	anchor.Description(text).Children(func() {
 		ui.Icon(c, settingsHelpIcon).Size(iconSize, iconSize).TextColor(settingsInk(c, settingsInkTextFaint))
 	})
@@ -194,6 +193,14 @@ func settingsHelp(c *ui.Context, description string) {
 }
 
 func settingsRow(c *ui.Context, key, description string, control func()) {
+	text := ""
+	if description != "" {
+		text = settingsText(description)
+	}
+	settingsRowWithHelp(c, key, text, control)
+}
+
+func settingsRowWithHelp(c *ui.Context, key, description string, control func()) {
 	ui.Row(c.Key(key)).FillWidth().MinHeight(52).Padding(10, 12).Gap(10).Children(func() {
 		settingsLabel(c, settingsText(key)).SingleLine().Grow(1).MinWidth(0)
 		settingsHelp(c, description)

@@ -2,6 +2,7 @@
   "commandLineTool": "命令列工具",
   "commandLineHelp": "在終端機中操作 NewsNext。",
   "installCLI": "安裝 newsnext…",
+  "cliInstalled": "已安裝",
   "configurationFolder": "設定目錄",
   "logs": "記錄",
   "installing": "正在安裝…",

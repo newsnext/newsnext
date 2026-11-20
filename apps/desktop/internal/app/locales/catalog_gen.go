@@ -66,6 +66,16 @@ func (msgs Messages) InstallCLI() string {
 	return Catalog.Format(msgs.locale, "installCLI", nil)
 }
 
+// CliInstalled says "Installed"
+// in the language the app shows.
+func CliInstalled() string { return In(i18n.Locale()).CliInstalled() }
+
+// CliInstalled says "Installed"
+// in the language of msgs.
+func (msgs Messages) CliInstalled() string {
+	return Catalog.Format(msgs.locale, "cliInstalled", nil)
+}
+
 // ConfigurationFolder says "Configuration folder"
 // in the language the app shows.
 func ConfigurationFolder() string { return In(i18n.Locale()).ConfigurationFolder() }

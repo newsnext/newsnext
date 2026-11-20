@@ -2,6 +2,7 @@
   "commandLineTool": "Command line tool",
   "commandLineHelp": "Control NewsNext from your terminal.",
   "installCLI": "Install newsnext…",
+  "cliInstalled": "Installed",
   "configurationFolder": "Configuration folder",
   "logs": "Logs",
   "installing": "Installing…",
