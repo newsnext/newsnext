@@ -74,16 +74,11 @@
     "release:desktop": "bun task release --filter=@newsnext/desktop"
   },
   "devDependencies": {
-    "@e18e/eslint-plugin": "0.8.1",
-    "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
     "@solidjs/compiler": "catalog:",
     "@solidjs/vite-plugin": "catalog:",
     "@solidjs/web": "catalog:",
     "@stylistic/eslint-plugin": "5.10.0",
     "@types/bun": "^1.4.4",
-    "eslint-plugin-antfu": "3.3.1",
-    "eslint-plugin-perfectionist": "5.13.0",
-    "eslint-plugin-regexp": "3.3.1",
     "happy-dom": "21.0.4",
     "solid-js": "catalog:",
     "taze": "^21.3.0",
@@ -91,13 +86,6 @@
     "vitest": "catalog:"
   },
   "packageExtensions": {
-    "@eslint-community/eslint-plugin-eslint-comments@*": {
-      "peerDependenciesMeta": {
-        "eslint": {
-          "optional": true
-        }
-      }
-    },
     "@eslint-community/eslint-utils@*": {
       "peerDependenciesMeta": {
         "eslint": {
@@ -108,58 +96,6 @@
     "@stylistic/eslint-plugin@*": {
       "peerDependenciesMeta": {
         "eslint": {
-          "optional": true
-        }
-      }
-    },
-    "@typescript-eslint/project-service@*": {
-      "peerDependenciesMeta": {
-        "typescript": {
-          "optional": true
-        }
-      }
-    },
-    "@typescript-eslint/tsconfig-utils@*": {
-      "peerDependenciesMeta": {
-        "typescript": {
-          "optional": true
-        }
-      }
-    },
-    "@typescript-eslint/typescript-estree@*": {
-      "peerDependenciesMeta": {
-        "typescript": {
-          "optional": true
-        }
-      }
-    },
-    "@typescript-eslint/utils@*": {
-      "peerDependenciesMeta": {
-        "eslint": {
-          "optional": true
-        },
-        "typescript": {
-          "optional": true
-        }
-      }
-    },
-    "eslint-plugin-antfu@*": {
-      "peerDependenciesMeta": {
-        "eslint": {
-          "optional": true
-        }
-      }
-    },
-    "eslint-plugin-regexp@*": {
-      "peerDependenciesMeta": {
-        "eslint": {
-          "optional": true
-        }
-      }
-    },
-    "ts-api-utils@*": {
-      "peerDependenciesMeta": {
-        "typescript": {
           "optional": true
         }
       }

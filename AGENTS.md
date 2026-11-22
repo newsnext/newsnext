@@ -25,14 +25,13 @@ Run development commands from this checkout.
   empty parent directories up to the owning source root. Do not leave obsolete
   directory scaffolding behind.
 - Use two-space indentation, double quotes and semicolons only where required
-  in JS and TS. Run `bun lint --fix` for formatting, import order and other
-  safe fixes. Generated files follow their generators.
+  in JS and TS. Run `bun lint --fix` for formatting and safe fixes.
+  Generated files follow their generators.
 - JSON uses two-space indentation. Small objects and short arrays may stay on
   one line, and objects with four or more properties or multiline contents
   expand. Keep array elements consistently inline or on separate lines.
-- Formatting, import ordering and per-area import boundaries live in
-  `bunfig.toml`. Bun runs the rule plugins directly. Keep numbered
-  placeholder bindings out of new code.
+- Formatting and per-area import boundaries live in `bunfig.toml`. Use Bun
+  native rules and Stylistic for formatting rules Bun does not provide.
 - Use descriptive names: kebab-case for TypeScript files/directories, snake_case
   and platform suffixes for Go. Keep framework-generated names and use `index`
   for directory entrypoints. Use descriptive binding names.

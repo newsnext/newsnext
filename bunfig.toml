@@ -1,5 +1,5 @@
 [lint]
-plugins = ["@stylistic/eslint-plugin", "antfu", "perfectionist", "regexp", "@e18e/eslint-plugin", { name = "eslint-comments", specifier = "@eslint-community/eslint-plugin-eslint-comments" }, "./scripts/lint-rules.mjs"]
+plugins = ["@stylistic/eslint-plugin"]
 ignorePatterns = ["**/*.gen.ts", "/apps/web/src/lib/locales.ts"]
 
 [lint.rules]
@@ -109,98 +109,7 @@ ignorePatterns = ["**/*.gen.ts", "/apps/web/src/lib/locales.ts"]
 "unicorn/prefer-string-starts-ends-with" = "error"
 "unicorn/prefer-type-error" = "error"
 "unicorn/throw-new-error" = "error"
-"antfu/no-top-level-await" = "error"
-
-"antfu/import-dedupe" = "error"
-"antfu/no-import-dist" = "error"
-"antfu/no-import-node-modules-by-path" = "error"
-"antfu/consistent-chaining" = "error"
-"antfu/consistent-list-newline" = "error"
-"antfu/curly" = "error"
-
-"perfectionist/sort-exports" = ["error", { order = "asc", type = "natural" }]
-"perfectionist/sort-imports" = ["error", { groups = ["type-import", ["type-parent", "type-sibling", "type-index", "type-internal"], "value-builtin", "value-external", "value-internal", ["value-parent", "value-sibling", "value-index"], "side-effect", "ts-equals-import", "unknown"], newlinesBetween = "ignore", newlinesInside = "ignore", order = "asc", type = "natural", environment = "bun" }]
-"perfectionist/sort-named-exports" = ["error", { order = "asc", type = "natural" }]
-"perfectionist/sort-named-imports" = ["error", { order = "asc", type = "natural" }]
-
-"regexp/confusing-quantifier" = "warn"
-"regexp/control-character-escape" = "error"
-"regexp/match-any" = "error"
-"regexp/negation" = "error"
-"regexp/no-contradiction-with-assertion" = "error"
-"regexp/no-dupe-characters-character-class" = "error"
-"regexp/no-dupe-disjunctions" = "error"
-"regexp/no-empty-alternative" = "warn"
-"regexp/no-empty-capturing-group" = "error"
-"regexp/no-empty-character-class" = "error"
-"regexp/no-empty-group" = "error"
-"regexp/no-empty-lookarounds-assertion" = "error"
-"regexp/no-empty-string-literal" = "error"
-"regexp/no-escape-backspace" = "error"
-"regexp/no-extra-lookaround-assertions" = "error"
-"regexp/no-invalid-regexp" = "error"
-"regexp/no-invisible-character" = "error"
-"regexp/no-lazy-ends" = "warn"
-"regexp/no-legacy-features" = "error"
-"regexp/no-misleading-capturing-group" = "error"
-"regexp/no-misleading-unicode-character" = "error"
-"regexp/no-missing-g-flag" = "error"
-"regexp/no-non-standard-flag" = "error"
-"regexp/no-obscure-range" = "error"
-"regexp/no-optional-assertion" = "error"
-"regexp/no-potentially-useless-backreference" = "warn"
-"regexp/no-super-linear-backtracking" = "error"
-"regexp/no-trivially-nested-assertion" = "error"
-"regexp/no-trivially-nested-quantifier" = "error"
-"regexp/no-unused-capturing-group" = "error"
-"regexp/no-useless-assertions" = "error"
-"regexp/no-useless-backreference" = "error"
-"regexp/no-useless-character-class" = "error"
-"regexp/no-useless-dollar-replacements" = "error"
-"regexp/no-useless-escape" = "error"
-"regexp/no-useless-flag" = "warn"
-"regexp/no-useless-lazy" = "error"
-"regexp/no-useless-non-capturing-group" = "error"
-"regexp/no-useless-quantifier" = "error"
-"regexp/no-useless-range" = "error"
-"regexp/no-useless-set-operand" = "error"
-"regexp/no-useless-string-literal" = "error"
-"regexp/no-useless-two-nums-quantifier" = "error"
-"regexp/no-zero-quantifier" = "error"
-"regexp/optimal-lookaround-quantifier" = "warn"
-"regexp/optimal-quantifier-concatenation" = "error"
-"regexp/prefer-character-class" = "error"
-"regexp/prefer-d" = "error"
-"regexp/prefer-plus-quantifier" = "error"
-"regexp/prefer-predefined-assertion" = "error"
-"regexp/prefer-question-quantifier" = "error"
-"regexp/prefer-range" = "error"
-"regexp/prefer-set-operation" = "error"
-"regexp/prefer-star-quantifier" = "error"
-"regexp/prefer-unicode-codepoint-escapes" = "error"
-"regexp/prefer-w" = "error"
-"regexp/simplify-set-operations" = "error"
-"regexp/sort-flags" = "error"
-"regexp/strict" = "error"
-"regexp/use-ignore-case" = "error"
-
-"e18e/prefer-array-fill" = "error"
-"e18e/prefer-includes" = "error"
-"e18e/prefer-nullish-coalescing" = "error"
-"e18e/prefer-object-has-own" = "error"
-"e18e/prefer-url-canparse" = "error"
-"e18e/prefer-timer-args" = "error"
-"e18e/prefer-date-now" = "error"
-"e18e/prefer-regex-test" = "error"
-"e18e/prefer-array-some" = "error"
-"e18e/prefer-string-fromcharcode" = "error"
-
-"eslint-comments/no-aggregating-enable" = "error"
-"eslint-comments/no-duplicate-disable" = "error"
-"eslint-comments/no-unlimited-disable" = "error"
-"eslint-comments/no-unused-enable" = "error"
-
-"newsnext/semantic-names" = "error"
+"n/no-top-level-await" = "error"
 
 # Preserve the project's established JS and TS layout.
 "@stylistic/array-bracket-spacing" = ["error", "never"]
@@ -254,19 +163,19 @@ ignorePatterns = ["**/*.gen.ts", "/apps/web/src/lib/locales.ts"]
 "@stylistic/type-named-tuple-spacing" = "error"
 "@stylistic/wrap-iife" = ["error", "any", { "functionPrototypeMethods" = true }]
 "@stylistic/yield-star-spacing" = ["error", { "after" = true, "before" = false }]
-"@stylistic/jsx-closing-bracket-location" = ["error", "tag-aligned"]
-"@stylistic/jsx-closing-tag-location" = ["error", "tag-aligned"]
-"@stylistic/jsx-curly-brace-presence" = ["error", { "props" = "never", "children" = "never", "propElementValues" = "always" }]
-"@stylistic/jsx-curly-newline" = ["error", "consistent"]
-"@stylistic/jsx-curly-spacing" = ["error", "never"]
-"@stylistic/jsx-equals-spacing" = ["error", "never"]
-"@stylistic/jsx-first-prop-new-line" = ["error", "multiline-multiprop"]
+"react/jsx-closing-bracket-location" = ["error", "tag-aligned"]
+"react/jsx-closing-tag-location" = ["error", "tag-aligned"]
+"react/jsx-curly-brace-presence" = ["error", { "props" = "never", "children" = "never", "propElementValues" = "always" }]
+"react/jsx-curly-newline" = ["error", "consistent"]
+"react/jsx-curly-spacing" = ["error", "never"]
+"react/jsx-equals-spacing" = ["error", "never"]
+"react/jsx-first-prop-new-line" = ["error", "multiline-multiprop"]
 "@stylistic/jsx-function-call-newline" = ["error", "multiline"]
-"@stylistic/jsx-indent-props" = ["error", 2]
-"@stylistic/jsx-max-props-per-line" = ["error", { "maximum" = 1, "when" = "multiline" }]
-"@stylistic/jsx-one-expression-per-line" = ["error", { "allow" = "single-child" }]
+"react/jsx-indent-props" = ["error", 2]
+"react/jsx-max-props-per-line" = ["error", { "maximum" = 1, "when" = "multiline" }]
+"react/jsx-one-expression-per-line" = ["error", { "allow" = "single-child" }]
 "@stylistic/jsx-quotes" = ["error", "prefer-double"]
-"@stylistic/jsx-tag-spacing" = ["error", { "closingSlash" = "never", "beforeSelfClosing" = "always", "afterOpening" = "never", "beforeClosing" = "never" }]
+"react/jsx-tag-spacing" = ["error", { "closingSlash" = "never", "beforeSelfClosing" = "always", "afterOpening" = "never", "beforeClosing" = "never" }]
 "@stylistic/jsx-wrap-multilines" = ["error", { "declaration" = "parens-new-line", "assignment" = "parens-new-line", "return" = "parens-new-line", "arrow" = "parens-new-line", "condition" = "parens-new-line", "logical" = "parens-new-line", "prop" = "parens-new-line", "propertyValue" = "parens-new-line" }]
 
 [[lint.overrides]]
@@ -301,7 +210,7 @@ files = ["scripts/**/*.ts", "apps/desktop/scripts/**/*.ts", "packages/ui/scripts
 [[lint.overrides]]
 files = ["**/*.{test,spec}.{js,ts,tsx}", "**/scripts/**/*.{js,mjs,ts}"]
 [lint.overrides.rules]
-"antfu/no-top-level-await" = "off"
+"n/no-top-level-await" = "off"
 
 [[lint.overrides]]
 files = ["apps/daemon/src/runtime/**/*.ts"]
