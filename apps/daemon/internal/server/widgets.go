@@ -26,7 +26,7 @@ type widgets struct {
 	inputGraphs     map[string]map[string]map[string]string
 	inputOrder      map[string][]string
 	inputGeneration map[string]string
-	running         sharedWork[any]
+	running         sharedWork[*widgetExecution]
 	definitions     map[string]Object
 	scheduler       *widgetScheduler
 	revision        uint64
@@ -391,8 +391,20 @@ func materializeWidgetItems(value any) (Object, error) {
 }
 
 type widgetCacheScope struct {
-	CardIDs []string `json:"cardIds"`
-	Params  Object   `json:"params"`
+	ObservedThrough int64    `json:"observedThrough,omitempty"`
+	CardIDs         []string `json:"cardIds"`
+	Params          Object   `json:"params"`
+}
+
+type widgetExecution struct {
+	value           any
+	observedThrough int64
+}
+
+func (i *widgets) cardChangeRevision(ctx context.Context) (int64, error) {
+	var revision int64
+	err := i.app.database.history.QueryRowContext(ctx, "SELECT COALESCE((SELECT seq FROM sqlite_sequence WHERE name='card_snapshots'),0)").Scan(&revision)
+	return revision, err
 }
 
 func widgetCacheKey(data ApplicationData, id string, manifest Object, cardIDs []string, params Object) (string, map[string][]scopedCard, error) {
@@ -488,7 +500,7 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 	if trigger == "visible" && hasCache && now()-cached.CreatedAt < reuseFor && (cached.ExpiresAt == nil || *cached.ExpiresAt > now()) && len(cache[key+":inputs"].Value) > 0 && canonical(inputs) == canonical(previous) {
 		return Object{"queries": cached.Value, "errors": []any{}, "refreshedAt": cached.CreatedAt}, nil
 	}
-	return i.running.do(ctx, i.app.ctx, key+":"+fingerprint("widget-inputs", inputs), func(ctx context.Context) (any, error) {
+	evaluate := func(ctx context.Context, observedThrough int64) (any, error) {
 		// A code change starts a fresh graph; unchanged code may select another
 		// dynamic branch through params, secrets, network data or time.
 		inputs, err := i.inputs(directory, manifest, nil)
@@ -592,14 +604,45 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 			i.mu.Unlock()
 			i.app.noteDependencies()
 			if !i.app.Config.Readonly {
-				if err := i.app.database.PutCache(ctx, "widget-snapshot:", map[string]json.RawMessage{key: raw(output), key + ":inputs": raw(inputs), key + ":scope": raw(widgetCacheScope{cardIDs, params})}, 60000, refreshedAt); err != nil {
+				if err := i.app.database.PutCache(ctx, "widget-snapshot:", map[string]json.RawMessage{key: raw(output), key + ":inputs": raw(inputs), key + ":scope": raw(widgetCacheScope{CardIDs: cardIDs, Params: params, ObservedThrough: observedThrough})}, 60000, refreshedAt); err != nil {
 					return nil, err
 				}
 			}
 		}
 		i.app.events.publish(Event{Name: "widget.changed", Payload: Object{"widgetId": id}})
 		return Object{"queries": output, "errors": []any{}, "refreshedAt": refreshedAt}, nil
-	})
+	}
+	tracksChanges := object(manifest["on"])["data_changed"] != nil && !i.app.Config.Readonly
+	run := func(ctx context.Context) (*widgetExecution, error) {
+		var observedThrough int64
+		if tracksChanges {
+			revision, err := i.cardChangeRevision(ctx)
+			if err != nil {
+				return nil, err
+			}
+			observedThrough = revision
+		}
+		value, err := evaluate(ctx, observedThrough)
+		return &widgetExecution{value, observedThrough}, err
+	}
+	var requiredThrough int64
+	if tracksChanges && trigger == "data_changed" {
+		requiredThrough, err = i.cardChangeRevision(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
+	workKey := key + ":" + fingerprint("widget-inputs", inputs)
+	result, err := i.running.do(ctx, i.app.ctx, workKey, run)
+	if result != nil && result.observedThrough < requiredThrough {
+		// The joined run started before the change. Once it finishes, any new
+		// run on the same key samples its revision after this notification.
+		result, err = i.running.do(ctx, i.app.ctx, workKey, run)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return result.value, nil
 }
 func validateWidgetOutput(manifest, output Object) error {
 	view := object(manifest["view"])

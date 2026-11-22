@@ -8,7 +8,6 @@ import { desktopUpdates } from "./scripts/build/updates.ts"
 // MyGo appends its own development suffix for `mygo dev`. Packaged builds
 // select their complete runtime identity explicitly.
 const identity = appEnvironment(production || !packaged)
-const staging = process.env.NEWSNEXT_DESKTOP_STAGING || undefined
 
 export default defineConfig({
   main: "./cmd/newsnext-desktop",
@@ -17,15 +16,15 @@ export default defineConfig({
   identifier: identity.desktopIdentifier + (verification ? ".verification" : ""),
   version: packageJson.version,
   urlSchemes: [appEnvironment(production).deepLinkScheme],
-  updates: staging ? undefined : desktopUpdates(production, process.env.NEWSNEXT_UPDATE_PUBLIC_KEY),
+  updates: desktopUpdates(production, process.env.NEWSNEXT_UPDATE_PUBLIC_KEY),
   icon: `${generatedDirectory}/icon.png`,
-  bindings: process.env.NEWSNEXT_DESKTOP_BINDINGS || "../web/src/lib/mygo.gen.ts",
-  out: staging ?? (verification ? "build/verification" : production ? "build" : "build/development"),
-  resources: [`${generatedDirectory}/resources/app`, `${generatedDirectory}/resources/bin`, `${generatedDirectory}/resources/build.json`, `${generatedDirectory}/tray.png`, `${generatedDirectory}/native`],
+  bindings: packaged ? `${generatedDirectory}/mygo.gen.ts` : "../web/src/lib/mygo.gen.ts",
+  out: verification ? "build/verification" : production ? "build" : "build/development",
+  resources: [`${generatedDirectory}/resources/app`, `${generatedDirectory}/resources/bin`, `${generatedDirectory}/resources/build.json`, `${generatedDirectory}/tray.png`, packaged ? `${generatedDirectory}/resources/native` : `${generatedDirectory}/native`],
   i18n: { dir: "internal/app/locales", source: "en" },
   macos: {
     minimumSystemVersion: "14.0",
-    signingIdentity: staging ? undefined : process.env.NEWSNEXT_MACOS_SIGNING_IDENTITY,
-    notarize: !staging && process.env.NEWSNEXT_MACOS_NOTARY_PROFILE ? { keychainProfile: process.env.NEWSNEXT_MACOS_NOTARY_PROFILE } : undefined,
+    signingIdentity: process.env.NEWSNEXT_MACOS_SIGNING_IDENTITY,
+    notarize: process.env.NEWSNEXT_MACOS_NOTARY_PROFILE ? { keychainProfile: process.env.NEWSNEXT_MACOS_NOTARY_PROFILE } : undefined,
   },
 })

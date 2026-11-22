@@ -130,29 +130,25 @@
     },
     "package": {
       "dependsOn": [
-        "artifacts",
-        "@newsnext/desktop#build:widgets"
+        "artifacts"
       ],
       "cache": false
     },
     "package:development": {
       "dependsOn": [
-        "artifacts",
-        "@newsnext/desktop#build:widgets"
+        "artifacts"
       ],
       "cache": false
     },
     "package:verification": {
       "dependsOn": [
-        "artifacts",
-        "@newsnext/desktop#build:widgets"
+        "artifacts"
       ],
       "cache": false
     },
     "release": {
       "dependsOn": [
-        "artifacts",
-        "@newsnext/desktop#build:widgets"
+        "artifacts"
       ],
       "cache": false
     },
@@ -304,20 +300,6 @@
         "@newsnext/tooling#build:cli",
         "@newsnext/web#build"
       ]
-    },
-    "@newsnext/desktop#build:widgets": {
-      "dependsOn": [
-        "@newsnext/tooling#source-inputs"
-      ],
-      "inputs": [
-        "scripts/build/widget-library.ts",
-        "scripts/build/artifacts.ts",
-        "widgetkit/*.swift"
-      ],
-      "outputs": [
-        ".generated/artifacts/widgets/**"
-      ],
-      "cache": false
     },
     "//#runtime:check": {
       "inputs": [

@@ -2293,6 +2293,259 @@
       }
     },
     {
+      "name": "nowLayer.moveCard",
+      "kind": "mutation",
+      "description": "Move one card before another card in the same Board, or to the end with beforeId: null. Applies to the current order and preserves the order of other cards.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "boardId",
+          "cardId",
+          "beforeId"
+        ],
+        "properties": {
+          "boardId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Board identifier. Board names are not unique: resolve with board.list first."
+          },
+          "cardId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "LiveCard identifier."
+          },
+          "beforeId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "description": "LiveCard identifier."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "nextLayer.moveWidget",
+      "kind": "mutation",
+      "description": "Move one Widget before another placement in the same Board, or to the end with beforeId: null. Preserves other placements' order and sizes.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "boardId",
+          "liveWidgetId",
+          "beforeId"
+        ],
+        "properties": {
+          "boardId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Board identifier. Board names are not unique: resolve with board.list first."
+          },
+          "liveWidgetId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "LiveWidget instance identifier, not the Widget definition ID."
+          },
+          "beforeId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "description": "LiveWidget instance identifier, not the Widget definition ID."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "liveWidget.resize",
+      "kind": "mutation",
+      "description": "Resize one placement in its Board. Supply width, height, or both; omitted dimensions and the Board order stay intact.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "boardId",
+          "liveWidgetId"
+        ],
+        "properties": {
+          "boardId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Board identifier. Board names are not unique: resolve with board.list first."
+          },
+          "liveWidgetId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "LiveWidget instance identifier, not the Widget definition ID."
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 12
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false,
+        "minProperties": 3
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "dataScope",
+          "layout",
+          "liveWidgetId",
+          "widgetId",
+          "boardId"
+        ],
+        "properties": {
+          "dataScope": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "board"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "cardIds",
+                  "type"
+                ],
+                "properties": {
+                  "cardIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "uniqueItems": true
+                  },
+                  "type": {
+                    "type": "string",
+                    "const": "cards"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "layout": {
+            "type": "object",
+            "required": [
+              "height",
+              "width"
+            ],
+            "properties": {
+              "height": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 12
+              }
+            },
+            "additionalProperties": false
+          },
+          "liveWidgetId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "patch": {
+            "type": "object",
+            "properties": {
+              "metadata": {
+                "type": "object",
+                "properties": {
+                  "badge": {
+                    "type": "string"
+                  },
+                  "color": {
+                    "type": "string",
+                    "enum": [
+                      "red",
+                      "pink",
+                      "fuchsia",
+                      "purple",
+                      "indigo",
+                      "blue",
+                      "cyan",
+                      "teal",
+                      "green",
+                      "amber",
+                      "orange",
+                      "slate"
+                    ]
+                  },
+                  "desc": {
+                    "type": "string"
+                  },
+                  "home": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "params": {
+                "type": "object",
+                "patternProperties": {
+                  "^.*$": {}
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "widgetId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "boardId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "liveWidget.create",
       "kind": "mutation",
       "description": "Create a configured LiveWidget in one Board's Next Layer. The placement prepends before existing Widgets; omitted size fields default to 2. Returns the created LiveWidget so callers can verify without a follow-up query.",

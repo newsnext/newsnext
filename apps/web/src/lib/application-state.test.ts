@@ -24,14 +24,14 @@ it("shares initial and reconnect reads and rejects a response older than an SSE 
   expect(store.snapshot.settings.appearance.themeMode).toBe("dark")
 })
 
-it("reads again after reconnect if the pending read began before the SSE connection", async () => {
-  const beforeConnection = Promise.withResolvers<ApplicationState>()
-  const read = vi.fn().mockReturnValueOnce(beforeConnection.promise).mockResolvedValue(state(2))
+it("reads again when the pending read may predate a missed revision", async () => {
+  const beforeGap = Promise.withResolvers<ApplicationState>()
+  const read = vi.fn().mockReturnValueOnce(beforeGap.promise).mockResolvedValue(state(2))
   const store = new ApplicationStateStore({ read })
   const initial = store.refresh()
-  const reconnected = store.refreshAfterReconnect()
-  beforeConnection.resolve(state(1))
-  await Promise.all([initial, reconnected])
+  const recovered = store.refreshAfterPendingRead()
+  beforeGap.resolve(state(1))
+  await Promise.all([initial, recovered])
   expect(read).toHaveBeenCalledTimes(2)
   expect(store.snapshot.revision).toBe(2)
 })

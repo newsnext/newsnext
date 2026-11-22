@@ -51,7 +51,9 @@ The flow is **event → data execution → persisted result → view update**.
 - `data_changed: { cards?: ["card-id"] }`: run after retained LiveCard data changes.
   Omitted cards follow the placement's scope and explicit manifest history-query
   scopes. Events are coalesced on the scheduler's one-second tick; changes during
-  a running task result in one subsequent execution.
+  a running task result in one subsequent execution. At daemon startup, a watched
+  card with a committed change newer than the Widget's last successful run
+  schedules a refresh. Multiple missed changes need only one run.
 - `manual: {}` documents manual support. Manual execution is always available,
   including when `on` is `{}`. It bypasses completed-result reuse.
 

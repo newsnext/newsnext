@@ -84,11 +84,21 @@ CREATE TABLE history_observations (
     feed_version INTEGER NOT NULL,
     kind TEXT NOT NULL CHECK (kind IN ('list', 'ranking', 'timeline')),
     metadata_json TEXT,
+    input_hash BLOB NOT NULL,
     snapshot_id INTEGER NOT NULL REFERENCES history_snapshots(id),
     metric_snapshot_id INTEGER NOT NULL REFERENCES history_metric_snapshots(id),
     UNIQUE (dataset_id, observed_at)
 );
 
+
+CREATE TABLE card_snapshots (
+    change_revision INTEGER PRIMARY KEY AUTOINCREMENT,
+    card_id TEXT NOT NULL UNIQUE,
+    scope_id TEXT NOT NULL,
+    card_created_at INTEGER NOT NULL,
+    snapshot_json TEXT NOT NULL,
+    observation_id INTEGER NOT NULL REFERENCES history_observations(id)
+);
 
 CREATE TABLE history_search_items (
     logical_stream_key TEXT NOT NULL,

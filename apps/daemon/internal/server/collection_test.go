@@ -171,7 +171,7 @@ func TestCollectorPrunesOrphanPoliciesAndBindings(t *testing.T) {
 func TestCollectorDelaysMissingDefinition(t *testing.T) {
 	app := builtinRSSTestServer(t)
 	card := Card{FeedID: "missing:feed", HistoryScopeID: "history", Source: Object{"title": "Missing", "color": "blue"}, Patch: Object{}, CreatedAt: now()}
-	if _, err := app.workspace.Mutate(func(state *State) (any, error) {
+	if _, err := app.workspace.Mutate(t.Context(), func(state *State) (any, error) {
 		boardID := state.Data.BoardOrder[0]
 		board := state.Data.Boards[boardID]
 		board.Now.LiveCards = append(board.Now.LiveCards, "card")

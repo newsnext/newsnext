@@ -165,3 +165,55 @@ func TestSDKHistorySearchAppliesTimeRange(t *testing.T) {
 		t.Fatalf("SDK history search: %v, responses=%d", err, responses)
 	}
 }
+
+func TestWorkspaceActionResponsesIncludeCommittedState(t *testing.T) {
+	s := transferServer(t)
+	s.ctx = t.Context()
+	s.ready = make(chan struct{})
+	close(s.ready)
+	s.catalog = &catalog{}
+	w := &webServer{app: s, enabled: true, port: 7332}
+
+	call := func(name string, input Object, status int, commits bool) Object {
+		t.Helper()
+		before := s.workspace.revision()
+		params := Object{"name": name, "input": input}
+		request := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:7332/api/rpc", bytes.NewReader(raw(Object{"method": "app.action", "params": params})))
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("X-NewsNext-Client", "web")
+		response := httptest.NewRecorder()
+		w.ServeHTTP(response, request)
+		if response.Code != status {
+			t.Fatalf("%s: HTTP %d: %s", name, response.Code, response.Body.String())
+		}
+		var frame struct {
+			Result Object `json:"result"`
+			State  *State `json:"state"`
+		}
+		if err := json.Unmarshal(response.Body.Bytes(), &frame); err != nil {
+			t.Fatal(err)
+		}
+		if commits {
+			if frame.State == nil || frame.State.Revision != before+1 || canonical(frame.State) != canonical(s.workspace.Read()) {
+				t.Fatalf("%s: expected the committed Workspace at revision %d", name, before+1)
+			}
+		} else if frame.State != nil || s.workspace.revision() != before {
+			t.Fatalf("%s: unexpectedly committed a Workspace change", name)
+		}
+		return frame.Result
+	}
+
+	boardID := s.workspace.Read().Data.BoardOrder[0]
+	created := call("board.importOpml", Object{"xml": `<opml version="2.0"><body><outline xmlUrl="https://example.test/feed"/></body></opml>`}, 200, true)
+	importedBoardID := text(created["boardId"])
+	cardID := s.workspace.Read().Data.Boards[importedBoardID].Now.LiveCards[0]
+	call("liveCard.move", Object{"boardId": boardID, "cardId": cardID}, 200, true)
+	call("liveCard.delete", Object{"cardId": cardID}, 200, true)
+	call("liveCard.delete", Object{"cardId": cardID}, 400, false)
+	call("board.get", Object{"boardId": boardID}, 200, false)
+	widget := call("liveWidget.create", Object{"boardId": boardID, "widgetId": "fixture", "dataScope": Object{"type": "board"}, "size": Object{}}, 200, true)
+	widgetID := text(widget["liveWidgetId"])
+	call("liveWidget.move", Object{"boardId": importedBoardID, "liveWidgetId": widgetID}, 200, true)
+	call("liveWidget.delete", Object{"liveWidgetId": widgetID}, 200, true)
+	call("board.delete", Object{"boardId": importedBoardID, "deleteLiveCards": true}, 200, true)
+}

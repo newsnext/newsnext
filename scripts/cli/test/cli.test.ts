@@ -182,6 +182,32 @@ it("uses the built-in SDK through eval", async () => {
   })
 })
 
+it("merges placement moves and partial resizes through the embedded SDK", async () => {
+  await fixture(async ({ root, endpoint }) => {
+    await cli(root, ["--ipc-name", basename(endpoint), "widget", "create", "custom", "--preset", "custom"], { text: true })
+    const result = await cli(root, ["--ipc-name", basename(endpoint), "eval", `
+      const { board, liveCard, liveWidget, nowLayer, nextLayer } = client.actions
+      const [{ id: boardId }] = await board.list()
+      const { cardId: firstCard } = await liveCard.create({ boardId, feedId: "rss:feed", patch: {} })
+      const { cardId: secondCard } = await liveCard.create({ boardId, feedId: "rss:feed", patch: {} })
+      await nowLayer.moveCard({ boardId, cardId: firstCard, beforeId: secondCard })
+      const placement = { boardId, widgetId: "custom", dataScope: { type: "board" }, size: { width: 2, height: 2 } }
+      const { liveWidgetId: first } = await liveWidget.create(placement)
+      const { liveWidgetId: second } = await liveWidget.create(placement)
+      await liveWidget.resize({ boardId, liveWidgetId: second, height: 7 })
+      await nextLayer.moveWidget({ boardId, liveWidgetId: first, beforeId: second })
+      await liveWidget.resize({ boardId, liveWidgetId: second, width: 3 })
+      const stored = await board.get({ boardId })
+      return {
+        cards: stored.nowLayer.liveCards.map(card => card.cardId).join() === [firstCard, secondCard].join(),
+        widgets: stored.nextLayer.liveWidgets.map(widget => widget.liveWidgetId).join() === [first, second].join(),
+        size: stored.nextLayer.liveWidgets[1].layout,
+      }
+    `])
+    expect(result).toEqual({ cards: true, widgets: true, size: { width: 3, height: 7 } })
+  })
+})
+
 it("keeps public command results compact and preserves validation failures as data", async () => {
   await fixture(async ({ root, endpoint }) => {
     const result = async (args: string[]) => {

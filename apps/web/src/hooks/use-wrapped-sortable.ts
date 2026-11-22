@@ -1,13 +1,13 @@
 import type { ElementEventBasePayload } from "@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter"
 import type { LiveCardLayoutItem } from "@/lib/board/live-card-reorder"
-import { createSignal } from "solid-js"
+import { createMemo, createSignal } from "solid-js"
 import { isSortableData } from "@/lib/board"
 import { isDropWithin } from "@/lib/board/drop-target"
 import { getLiveCardReorderDestinationIndex, reorderLiveCard } from "@/lib/board/live-card-reorder"
 
 interface UseWrappedSortableOptions {
   cardIds: string[]
-  onCardIdsChange: (cardIds: string[]) => void
+  onMoveCard: (cardId: string, beforeId: string | null) => Promise<void>
 }
 interface WrappedSortableResult {
   listRef: {
@@ -36,64 +36,66 @@ function snapshotLayout(list: HTMLOListElement): LiveCardLayoutItem[] {
     })
 }
 export function useWrappedSortable(options: UseWrappedSortableOptions): WrappedSortableResult {
-  const [orderedCardIds, setOrderedCardIds] = createSignal(() => [...options.cardIds])
-  const initialOrderedCardIdsRef = { current: [] as string[] }
-  const dragLayoutRef = { current: null as (LiveCardLayoutItem[] | null) | null }
-  const destinationIndexRef = { current: null as (number | null) | null }
+  const savedOrder = createMemo(() => [...options.cardIds])
+  const [draft, setDraft] = createSignal<{ source: string[], ids: string[] } | null>(null)
+  const order = () => draft()?.source === savedOrder() ? draft()!.ids : savedOrder()
+  let drag: { source: string[], initial: string[], layout: LiveCardLayoutItem[], destination: number | null } | undefined
   const listRef = { current: null as HTMLOListElement | null }
   const onDragStart = () => {
-    initialOrderedCardIdsRef.current = orderedCardIds()
-    // Snapshot layout once at drag start; live measurements during drag would shift as the preview reorders.
     const list = listRef.current
-    dragLayoutRef.current = list ? snapshotLayout(list) : null
-    destinationIndexRef.current = null
+    if (!list) return
+    // A preview's geometry belongs to the Board order visible at drag start.
+    drag = { source: savedOrder(), initial: order(), layout: snapshotLayout(list), destination: null }
   }
   const onDrag = (event: ElementEventBasePayload) => {
     const list = listRef.current
-    const dragLayout = dragLayoutRef.current
-    if (!list || !dragLayout || !isSortableData(event.source.data))
+    if (!drag || drag.source !== savedOrder() || !list || !isSortableData(event.source.data))
       return
-    const initialCardIds = initialOrderedCardIdsRef.current
+    const initialCardIds = drag.initial
     if (!isDropWithin({ location: event.location }, list)) {
-      if (destinationIndexRef.current !== null) {
-        destinationIndexRef.current = null
-        setOrderedCardIds(initialCardIds)
-      }
+      drag.destination = null
+      setDraft(null)
       return
     }
     const listRect = list.getBoundingClientRect()
     if (!initialCardIds.includes(event.source.data.id))
       return
     const destinationIndex = getLiveCardReorderDestinationIndex({
-      items: dragLayout,
+      items: drag.layout,
       feedId: event.source.data.id,
       pointer: {
         x: event.location.current.input.clientX - listRect.left,
         y: event.location.current.input.clientY - listRect.top,
       },
     })
-    if (destinationIndexRef.current === destinationIndex)
+    if (drag.destination === destinationIndex)
       return
-    destinationIndexRef.current = destinationIndex
+    drag.destination = destinationIndex
     const preview = reorderLiveCard(initialCardIds, event.source.data.id, destinationIndex)
-    setOrderedCardIds(preview)
+    setDraft({ source: drag.source, ids: preview })
   }
   const onDrop = (event: ElementEventBasePayload) => {
     const list = listRef.current
-    dragLayoutRef.current = null
-    const destinationIndex = destinationIndexRef.current
-    destinationIndexRef.current = null
-    const initialCardIds = initialOrderedCardIdsRef.current
-    if (!isDropWithin({ location: event.location }, list) || destinationIndex === null || !isSortableData(event.source.data)) {
-      setOrderedCardIds(initialCardIds)
+    const session = drag
+    drag = undefined
+    if (!session || session.source !== savedOrder() || session.destination === null || !isSortableData(event.source.data) || !isDropWithin(event, list)) {
+      setDraft(null)
       return
     }
+    const destinationIndex = session.destination
+    const initialCardIds = session.initial
     const feedIndex = initialCardIds.indexOf(event.source.data.id)
-    if (feedIndex === -1 || destinationIndex === feedIndex)
+    if (feedIndex === -1 || destinationIndex === feedIndex) {
+      setDraft(null)
       return
+    }
     const finalCardIds = reorderLiveCard(initialCardIds, event.source.data.id, destinationIndex)
-    setOrderedCardIds(finalCardIds)
-    options.onCardIdsChange(finalCardIds)
+    const change = { source: session.source, ids: finalCardIds }
+    setDraft(change)
+    const beforeId = finalCardIds[destinationIndex + 1] ?? null
+    void options.onMoveCard(event.source.data.id, beforeId).finally(() => {
+      setDraft(current => current === change ? null : current)
+    })
   }
   return {
     listRef,
@@ -101,7 +103,7 @@ export function useWrappedSortable(options: UseWrappedSortableOptions): WrappedS
     onDragStart,
     onDrop,
     get orderedCardIds() {
-      return orderedCardIds()
+      return order()
     },
   }
 }

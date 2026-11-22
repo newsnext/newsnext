@@ -12,15 +12,6 @@ export const currentBoard = () => {
   return boards().find(board => board.id === selectedId)
 }
 export const liveCards = () => getApplicationLiveCards(applicationData())
-export const setNowLayerManualOrder = async (input: {
-  boardId: string
-  liveCards: string[]
-}) => {
-  await actions.nowLayer.setManualOrder({
-    boardId: input.boardId,
-    liveCards: input.liveCards,
-  })
-}
 export const createLiveCard = (input: {
   boardId: string
   initialMetadata?: LiveCard["initialMetadata"]

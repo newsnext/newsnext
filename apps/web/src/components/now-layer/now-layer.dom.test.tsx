@@ -1,0 +1,83 @@
+import type { ApplicationState } from "@newsnext/application/transport"
+import { createDefaultPersistedSettings } from "@newsnext/application/settings/persisted-settings"
+import { ScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
+import { render } from "@solidjs/web"
+import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
+import { flush } from "solid-js"
+import { afterEach, expect, it, vi } from "vitest"
+import { daemonEvents } from "@/lib/daemon"
+import { initializeDaemonState } from "@/store/daemon-state"
+import { createApplicationDataFixture } from "@/test/application-data"
+import { NowLayer } from "./index"
+
+vi.mock(import("@/lib/daemon"), async importOriginal => ({ ...await importOriginal(), connectDaemonEvents: vi.fn() }))
+vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock("@/hooks/use-in-view", () => ({ useInView: () => ({ visible: true, retained: true }) }))
+
+afterEach(() => vi.unstubAllGlobals())
+
+it("removes a confirmed LiveCard from the mounted Now layer even when the daemon event has not arrived", async () => {
+  const data = createApplicationDataFixture()
+  const card = { feedId: "example:feed", source: { title: "Example", color: "blue" as const }, historyScopeId: "history", patch: {}, createdAt: 1 }
+  data.liveCards = { removed: card, retained: { ...card, createdAt: 2 } }
+  data.boards.board!.nowLayer.liveCards = ["removed", "retained"]
+  const initial: ApplicationState = { revision: 0, data, settings: createDefaultPersistedSettings() }
+  const updated = structuredClone(initial)
+  updated.revision++
+  updated.data.boards.board!.nowLayer.liveCards = ["retained"]
+  delete updated.data.liveCards.removed
+  const rpc = vi.fn(async (_path: string, init: RequestInit) => {
+    const request = JSON.parse(String(init.body)) as { method: string, params: { name?: string } }
+    if (request.method === "app.state")
+      return Response.json({ result: initial })
+    if (request.params.name === "liveCard.delete")
+      return Response.json({ result: {}, state: updated })
+    if (request.params.name === "liveCard.readSummaries")
+      return Response.json({ result: [] })
+    return Response.json({ error: { message: "Feed unavailable in fixture" } }, { status: 400 })
+  })
+  vi.stubGlobal("fetch", rpc)
+  await initializeDaemonState()
+
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const root = document.createElement("div")
+  document.body.append(root)
+  const dispose = render(() => (
+    <QueryClientProvider client={client}>
+      <ScrollProgressContext value={{ rootScrollContainer: null, rootScrollContainerRef: { current: null } }}>
+        <NowLayer boardId="board" viewReady={false} />
+      </ScrollProgressContext>
+    </QueryClientProvider>
+  ), root)
+  try {
+    const flip = "[data-live-card-id=removed] button[aria-label=showLiveCardDetails]"
+    await vi.waitFor(() => expect(root.querySelector(flip)).toBeTruthy())
+    root.querySelector<HTMLButtonElement>(flip)!.click()
+    const remove = "[data-live-card-id=removed] button[aria-label=deleteLiveCard]"
+    await vi.waitFor(() => expect(root.querySelector(remove)).toBeTruthy())
+    const button = root.querySelector<HTMLButtonElement>(remove)!
+    const retained = root.querySelector("[data-live-card-id=retained]")
+    button.click()
+    await vi.waitFor(() => expect(button.dataset.confirmation).toBe("armed"))
+    button.click()
+    await vi.waitFor(() => expect(root.querySelector("[data-live-card-id=removed]")).toBeNull())
+    daemonEvents.dispatchEvent(new CustomEvent("state", { detail: initial }))
+    flush()
+    expect(root.querySelector("[data-live-card-id=removed]")).toBeNull()
+    expect(root.querySelector("[data-live-card-id=retained]")).toBe(retained)
+    const requests = rpc.mock.calls.map(([, init]) => JSON.parse(String(init.body)) as { method: string, params: unknown })
+    expect(requests.filter(request => request.method === "app.state")).toHaveLength(1)
+    expect(requests).toContainEqual({ method: "app.action", params: { name: "liveCard.delete", input: { cardId: "removed" } } })
+
+    // A Board can disappear before this Now layer is disposed by navigation.
+    const replacement = { ...updated, revision: 2, data: createApplicationDataFixture({ boardId: "other" }) }
+    daemonEvents.dispatchEvent(new CustomEvent("state", { detail: replacement }))
+    flush()
+    expect(root.querySelector("[data-live-card-id=retained]")).toBeNull()
+    expect(root.textContent).toBe("")
+  } finally {
+    dispose()
+    client.clear()
+    root.remove()
+  }
+})

@@ -92,7 +92,7 @@ func TestStorageCommitsIndependentChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = w.Mutate(func(state *State) (any, error) {
+	if _, err = w.Mutate(t.Context(), func(state *State) (any, error) {
 		boardID := state.Data.BoardOrder[0]
 		board := state.Data.Boards[boardID]
 		board.Name = "New name"
@@ -119,7 +119,7 @@ func TestStorageRecoversCommittedConfigurationAndWorkspaceTogether(t *testing.T)
 	if err := os.Mkdir(w.configPath(), 0700); err != nil {
 		t.Fatal(err)
 	}
-	_, err := w.Mutate(func(state *State) (any, error) {
+	_, err := w.Mutate(t.Context(), func(state *State) (any, error) {
 		object(state.Settings["appearance"])["appIconColor"] = "purple"
 		boardID := state.Data.BoardOrder[0]
 		board := state.Data.Boards[boardID]
@@ -132,7 +132,7 @@ func TestStorageRecoversCommittedConfigurationAndWorkspaceTogether(t *testing.T)
 	}
 	// A pending checkpoint must block subsequent writes if config.json still fails.
 	before := canonical(w.Read())
-	if _, err := w.Mutate(func(state *State) (any, error) { return nil, nil }); err == nil || canonical(w.Read()) != before {
+	if _, err := w.Mutate(t.Context(), func(state *State) (any, error) { return nil, nil }); err == nil || canonical(w.Read()) != before {
 		t.Fatal("failed checkpoint allowed another write")
 	}
 	if err := os.Remove(w.configPath()); err != nil {
@@ -153,7 +153,7 @@ func TestStorageRecoversCommittedConfigurationAndWorkspaceTogether(t *testing.T)
 	if _, err := recovered.db.Exec(`CREATE TRIGGER fail_commit BEFORE UPDATE ON workspace_metadata BEGIN SELECT RAISE(ABORT,'test write failure'); END`); err != nil {
 		t.Fatal(err)
 	}
-	_, err = recovered.Mutate(func(state *State) (any, error) {
+	_, err = recovered.Mutate(t.Context(), func(state *State) (any, error) {
 		boardID := state.Data.BoardOrder[0]
 		board := state.Data.Boards[boardID]
 		board.Name = "Failed transaction"
@@ -172,7 +172,7 @@ func TestStorageRecoversCommittedConfigurationAndWorkspaceTogether(t *testing.T)
 
 func TestStorageOnlyWritesChangedRecords(t *testing.T) {
 	w := transferServer(t).workspace
-	if _, err := w.Mutate(func(state *State) (any, error) {
+	if _, err := w.Mutate(t.Context(), func(state *State) (any, error) {
 		return mutateData(&state.Data, "board.create", Object{"name": "Second"}, nil)
 	}); err != nil {
 		t.Fatal(err)
@@ -181,7 +181,7 @@ func TestStorageOnlyWritesChangedRecords(t *testing.T) {
 	if _, err := w.db.Exec(`CREATE TABLE touched(id TEXT); CREATE TRIGGER record_update AFTER UPDATE ON boards BEGIN INSERT INTO touched VALUES(new.id); END; CREATE TRIGGER record_delete AFTER DELETE ON boards BEGIN INSERT INTO touched VALUES(old.id); END; CREATE TRIGGER record_insert AFTER INSERT ON boards BEGIN INSERT INTO touched VALUES(new.id); END;`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.Mutate(func(state *State) (any, error) {
+	if _, err := w.Mutate(t.Context(), func(state *State) (any, error) {
 		board := state.Data.Boards[first]
 		board.Name = "Changed"
 		state.Data.Boards[first] = board
@@ -198,7 +198,7 @@ func TestStorageOnlyWritesChangedRecords(t *testing.T) {
 
 func TestStorageRecordsSurviveReopeningAndDeletion(t *testing.T) {
 	w := transferServer(t).workspace
-	if _, err := w.Mutate(func(state *State) (any, error) {
+	if _, err := w.Mutate(t.Context(), func(state *State) (any, error) {
 		if _, err := mutateData(&state.Data, "board.create", Object{"name": "Saved Board"}, nil); err != nil {
 			return nil, err
 		}
@@ -216,7 +216,7 @@ func TestStorageRecordsSurviveReopeningAndDeletion(t *testing.T) {
 	if canonical(reopened.Read()) != canonical(w.Read()) {
 		t.Fatal("persisted records or order changed")
 	}
-	if _, err := w.Mutate(func(state *State) (any, error) {
+	if _, err := w.Mutate(t.Context(), func(state *State) (any, error) {
 		return mutateData(&state.Data, "board.delete", Object{"boardId": state.Data.BoardOrder[0], "deleteLiveCards": true}, nil)
 	}); err != nil {
 		t.Fatal(err)

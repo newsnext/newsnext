@@ -28,7 +28,7 @@ type collectionPolicy struct {
 	ErrorCode *string                `json:"last_error_code"`
 }
 type collectionItem struct {
-	URL      string `json:"url"`
+	Key      string `json:"key"`
 	Revision string `json:"revision"`
 }
 type collectionObservation struct {
@@ -37,14 +37,17 @@ type collectionObservation struct {
 	Items       []collectionItem `json:"items"`
 }
 
+func emptyCollectionChanges() Object {
+	return Object{"added": 0, "removed": 0, "edited": 0, "moved": 0}
+}
 func newPolicy() *collectionPolicy {
-	return &collectionPolicy{Next: now(), Interval: defaultCollectionInterval, Retry: 60000, Changes: Object{"added": 0, "removed": 0, "edited": 0, "moved": 0}}
+	return &collectionPolicy{Next: now(), Interval: defaultCollectionInterval, Retry: 60000, Changes: emptyCollectionChanges()}
 }
 func (p *collectionPolicy) restore() {
 	p.Retry = max(int64(60000), min(int64(600000), p.Retry))
 	p.Next = min(p.Next, now()+p.Interval)
 	if p.Changes == nil {
-		p.Changes = newPolicy().Changes
+		p.Changes = emptyCollectionChanges()
 	}
 	if p.Last != nil && p.Last.Fetched > now() {
 		p.Last = nil
@@ -66,7 +69,6 @@ func (p *collectionPolicy) failed(err error) {
 	p.Outcome = pointer("error")
 	p.Error = pointer(failure.Message)
 	p.ErrorCode = pointer(failure.Code)
-	p.Last = nil
 	p.Next = now() + p.Retry
 	if systemic {
 		p.Next = now() + 600000
@@ -76,14 +78,15 @@ func (p *collectionPolicy) failed(err error) {
 	}
 }
 func (p *collectionPolicy) observe(load Load) {
-	observation := &collectionObservation{Fetched: load.FetchedAt, Fingerprint: fingerprint("feed-content", []any{load.Params, load.Result.Feed["id"], load.Result.Feed["version"], load.Result.Items, load.Result.Metadata}), Items: []collectionItem{}}
-	for _, raw := range load.Result.Items {
-		item := object(raw)
-		observation.Items = append(observation.Items, collectionItem{text(item["url"]), fingerprint("item-content", item)})
-	}
-	if load.FetchProtected || load.FetchedAt > now() || (p.Last != nil && load.FetchedAt <= p.Last.Fetched) {
+	currentTime := now()
+	if load.FetchProtected || load.FetchedAt > currentTime || (p.Last != nil && load.FetchedAt <= p.Last.Fetched) {
 		p.cached()
 		return
+	}
+	observation := &collectionObservation{Fetched: load.FetchedAt, Fingerprint: fingerprint("feed-content", []any{load.Params, load.Result.Feed["id"], load.Result.Feed["version"], load.Result.Items, load.Result.Metadata}), Items: []collectionItem{}}
+	for _, data := range load.Result.Items {
+		item := object(data)
+		observation.Items = append(observation.Items, collectionItem{Key: feedItemKey(item), Revision: fingerprint("item-content", item)})
 	}
 	p.Attempt = pointer(now())
 	p.Outcome = pointer("fresh")
@@ -91,39 +94,43 @@ func (p *collectionPolicy) observe(load Load) {
 	p.Retry = 60000
 	p.Fetched = pointer(load.FetchedAt)
 	if p.Last != nil {
-		before := map[string]int{}
-		for index, item := range p.Last.Items {
-			before[item.URL] = index
-		}
-		present := map[string]bool{}
-		changes := Object{"added": 0, "removed": 0, "edited": 0, "moved": 0}
-		increment := func(key string) { changes[key] = int(number(changes[key])) + 1 }
-		for index, item := range observation.Items {
-			present[item.URL] = true
-			if old, ok := before[item.URL]; ok {
-				if p.Last.Items[old].Revision != item.Revision {
-					increment("edited")
-				}
-				if old != index {
-					increment("moved")
-				}
-			} else {
-				increment("added")
-			}
-		}
-		for url := range before {
-			if !present[url] {
-				increment("removed")
-			}
-		}
-		p.Changes = changes
+		p.Changes = compareCollectionItems(p.Last.Items, observation.Items)
 		if observation.Fingerprint != p.Last.Fingerprint {
 			p.Changed = pointer(load.FetchedAt)
 		}
+	} else {
+		p.Changes = emptyCollectionChanges()
 	}
 	p.Last = observation
 	p.Next = now() + p.Interval
 }
+func compareCollectionItems(previous, current []collectionItem) Object {
+	positions := func(items []collectionItem) map[string]int {
+		result := make(map[string]int, len(items))
+		for index, item := range items {
+			result[item.Key] = index
+		}
+		return result
+	}
+	before := positions(previous)
+	added, edited, moved := 0, 0, 0
+	for key, index := range positions(current) {
+		old, exists := before[key]
+		if !exists {
+			added++
+			continue
+		}
+		delete(before, key)
+		if previous[old].Revision != current[index].Revision {
+			edited++
+		}
+		if old != index {
+			moved++
+		}
+	}
+	return Object{"added": added, "removed": len(before), "edited": edited, "moved": moved}
+}
+
 func (p *collectionPolicy) status() Object {
 	result := clone(p.Changes)
 	result["intervalMs"], result["nextRunAt"], result["lastFetchedAt"], result["lastAttemptAt"], result["lastChangedAt"], result["lastError"], result["lastOutcome"] = p.Interval, p.Next, p.Fetched, p.Attempt, p.Changed, p.Error, p.Outcome

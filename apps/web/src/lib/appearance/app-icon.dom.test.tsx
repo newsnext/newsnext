@@ -73,7 +73,7 @@ it("keeps the newest shared icon and refreshes it after reconnecting", async () 
   next.revision = 4
   next.settings.appearance.appIconColor = "teal"
   read.mockResolvedValueOnce(next)
-  await store.refreshAfterReconnect()
+  await store.refreshAfterPendingRead()
   expect(link.getAttribute("href")).toBe("/icon/teal.svg")
 })
 

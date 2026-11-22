@@ -34,7 +34,7 @@ import { parseWidgetCatalog } from "./catalog/widget-manifest"
 import { useWidgetData } from "./data/use-live-widget-data"
 import { parseWidgetItems } from "./data/widget-items"
 import { SortableWidgetGrid } from "./grid/sortable-widget-grid"
-import { clampWidgetWidth, getChangedWidgetLayouts, getGridWidgetId } from "./grid/widget-layout"
+import { clampWidgetWidth } from "./grid/widget-layout"
 import { DeleteWidgetButton, WidgetBoardSelect } from "./widget-actions"
 import { WidgetItemListContent } from "./widget-item-list-content"
 import { WidgetPreviewBridge } from "./widget-preview-bridge"
@@ -77,7 +77,7 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
   const articleRef = { current: null as HTMLElement | null }
   const sortable = useSortable({
     get id() {
-      return getGridWidgetId(frame.liveWidgetId)
+      return frame.liveWidgetId
     },
     get kind() {
       return "widget" as const
@@ -494,11 +494,11 @@ export function LiveWidgetGrid(props: LiveWidgetGridProps) {
       return { kind: "widget" as const, layout, manifest, minW, placement } as const
     })
   })
-  const itemsById = createMemo(() => new Map(items().map(item => [getGridWidgetId(item.kind === "widget" ? item.placement.liveWidgetId : item.liveWidgetId), item])))
+  const itemsById = createMemo(() => new Map(items().map(item => [item.kind === "widget" ? item.placement.liveWidgetId : item.liveWidgetId, item])))
   const nodes = createMemo<SortableWidgetNode[]>(() => items().map((item) => {
     if (item.kind === "widget") {
       return {
-        id: getGridWidgetId(item.placement.liveWidgetId),
+        id: item.placement.liveWidgetId,
         w: item.layout.width,
         h: item.layout.height,
         minW: item.minW,
@@ -506,20 +506,13 @@ export function LiveWidgetGrid(props: LiveWidgetGridProps) {
       }
     }
     return {
-      id: getGridWidgetId(item.liveWidgetId),
+      id: item.liveWidgetId,
       w: item.layout.width,
       h: item.layout.height,
       minW: MIN_WIDGET_WIDTH,
       minH: 1,
     }
   }))
-  const saveLayout = async (layout: SortableWidgetNode[]) => {
-    if (!board() || layout.length !== board()!.nextLayer.liveWidgets.length)
-      return
-    const updates = getChangedWidgetLayouts(layout, board()!.nextLayer.liveWidgets)
-    if (updates.length > 0)
-      await actions.liveWidget.setLayouts({ boardId: props.boardId, liveWidgets: updates })
-  }
   const renderItem = (node: Accessor<SortableWidgetNode>) => {
     const item = createMemo<GridItem>(previous => itemsById().get(node().id) ?? previous!)
     const widget = createMemo(() => {
@@ -554,7 +547,7 @@ export function LiveWidgetGrid(props: LiveWidgetGridProps) {
                 ? <NextLayerMessage>{i18n.t("noLocalWidgets")}</NextLayerMessage>
                 : items().length === 0
                   ? <NextLayerMessage>{i18n.t("widgetFilesUnavailable")}</NextLayerMessage>
-                  : <SortableWidgetGrid onReady={props.onReady} nodes={nodes()} enabled={props.viewReady} label={i18n.t("nextLayerWidgets")} onLayoutChange={saveLayout} renderItem={renderItem} />}
+                  : <SortableWidgetGrid onReady={props.onReady} nodes={nodes()} enabled={props.viewReady} label={i18n.t("nextLayerWidgets")} onMove={move => actions.nextLayer.moveWidget({ boardId: props.boardId, ...move })} onResize={size => actions.liveWidget.resize({ boardId: props.boardId, ...size })} renderItem={renderItem} />}
     </>
   )
 }
@@ -567,7 +560,7 @@ function MissingWidgetCard(props: {
   const i18n = useI18n()
   const sortable = useSortable({
     get id() {
-      return getGridWidgetId(props.liveWidgetId)
+      return props.liveWidgetId
     },
     get kind() {
       return "widget" as const

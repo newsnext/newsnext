@@ -195,8 +195,8 @@ func (s *Server) importOPML(ctx context.Context, body string) (any, error) {
 	if root != "opml" || len(feeds) == 0 {
 		return nil, invalid("OPML contains no RSS subscriptions")
 	}
-	return s.workspace.Mutate(func(state *State) (any, error) {
-		definitions := s.feedDefinitions()
+	return s.workspace.Mutate(ctx, func(state *State) (any, error) {
+		definitions := map[string]Object{rssFeedID: builtinRSSFeed()}
 		created, err := mutateData(&state.Data, "board.create", Object{"name": title, "color": "orange"}, definitions)
 		if err != nil {
 			return nil, err

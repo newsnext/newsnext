@@ -10,6 +10,7 @@ import (
 	"time"
 	_ "time/tzdata"
 
+	"github.com/MoeForge/moego/json"
 	"github.com/robfig/cron/v3"
 )
 
@@ -87,22 +88,90 @@ type widgetJob struct {
 	cancel  context.CancelFunc
 }
 type widgetScheduler struct {
-	widgets   *widgets
-	mu        sync.Mutex
-	changed   map[string]bool
-	jobs      map[string]*widgetJob
-	done      chan struct{}
-	workers   sync.WaitGroup
-	completed chan string
+	startupPending map[string]bool
+	widgets        *widgets
+	mu             sync.Mutex
+	changed        map[string]bool
+	jobs           map[string]*widgetJob
+	done           chan struct{}
+	workers        sync.WaitGroup
+	completed      chan string
 }
 
-func (i *widgets) startScheduler() {
+func (i *widgets) startScheduler() error {
 	if i.app.Config.Readonly {
-		return
+		return nil
 	}
-	scheduler := &widgetScheduler{widgets: i, changed: map[string]bool{}, jobs: map[string]*widgetJob{}, done: make(chan struct{}), completed: make(chan string, 4)}
+	pending, err := i.pendingDataChanges(i.app.ctx)
+	if err != nil {
+		return err
+	}
+	scheduler := &widgetScheduler{startupPending: pending, widgets: i, changed: map[string]bool{}, jobs: map[string]*widgetJob{}, done: make(chan struct{}), completed: make(chan string, 4)}
 	i.scheduler = scheduler
 	go scheduler.run()
+	return nil
+}
+
+func (t widgetTarget) watchedCards() []string {
+	if configured := stringArray(object(t.on["data_changed"])["cards"]); len(configured) > 0 {
+		return configured
+	}
+	return t.watch
+}
+
+// A daemon may stop between a committed collection and its in-memory notification.
+// Compare completed Widget runs with the committed observations they could have read.
+func (i *widgets) pendingDataChanges(ctx context.Context) (map[string]bool, error) {
+	pending := map[string]bool{}
+	var data ApplicationData
+	var versions map[string]cardProjectionVersion
+	for _, target := range i.targets() {
+		if target.on["data_changed"] == nil {
+			continue
+		}
+		if versions == nil {
+			data = i.app.workspace.readData()
+			var err error
+			versions, err = i.app.database.cardProjectionVersions(ctx)
+			if err != nil {
+				return nil, err
+			}
+		}
+		var latest int64
+		for _, id := range target.watchedCards() {
+			v, ok := versions[id]
+			if card, exists := data.LiveCards[id]; ok && exists && v.matches(card) {
+				latest = max(latest, v.revision)
+			}
+		}
+		if latest == 0 {
+			continue
+		}
+		i.mu.RLock()
+		manifest := i.definitions[target.id]
+		i.mu.RUnlock()
+		key, _, err := widgetCacheKey(data, target.id, manifest, target.cards, target.params)
+		if err != nil {
+			// The target may reference a removed input. Its normal execution reports that error.
+			pending[target.key] = true
+			continue
+		}
+		entries, err := i.app.database.GetCache(ctx, "widget-snapshot:", []string{key + ":scope"}, true)
+		if err != nil {
+			return nil, err
+		}
+		var scope widgetCacheScope
+		if entry, ok := entries[key+":scope"]; ok {
+			// Earlier or unreadable cache metadata has no proven watermark.
+			if err := json.Unmarshal(entry.Value, &scope); err != nil {
+				scope.ObservedThrough = 0
+			}
+		}
+		if scope.ObservedThrough < latest {
+			pending[target.key] = true
+		}
+	}
+	return pending, nil
 }
 func (s *widgetScheduler) dataChanged(cardID string) {
 	s.mu.Lock()
@@ -204,11 +273,10 @@ func (s *widgetScheduler) tick(at time.Time) {
 			}
 		}
 		if target.on["data_changed"] != nil {
-			selected := stringArray(object(target.on["data_changed"])["cards"])
-			if len(selected) == 0 {
-				selected = target.watch
+			if s.startupPending[target.key] {
+				job.pending = "data_changed"
 			}
-			for _, cardID := range selected {
+			for _, cardID := range target.watchedCards() {
 				if changes[cardID] {
 					job.pending = "data_changed"
 					break
@@ -216,6 +284,7 @@ func (s *widgetScheduler) tick(at time.Time) {
 			}
 		}
 	}
+	s.startupPending = nil
 	active := 0
 	for key, job := range s.jobs {
 		if !current[key] {

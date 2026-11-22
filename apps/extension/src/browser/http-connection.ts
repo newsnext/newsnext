@@ -5,6 +5,9 @@ export type BrowserCommand
     | { type: "execute", id: string, deadline?: number, request: { name: string, input: Record<string, unknown> } }
 
 const MAX_BODY_BYTES = 16 * 1024 * 1024
+const HANDSHAKE_TIMEOUT_MS = 30_000
+// The daemon sends a heartbeat every 15 seconds.
+const STREAM_IDLE_MS = 45_000
 
 /** Native Messaging supplies the one-use ticket; all browser operations use HTTP. */
 export class BrowserHttpConnection {
@@ -24,28 +27,28 @@ export class BrowserHttpConnection {
     this.#controller.abort()
   }
 
-  async start(ticket: string, receive: (message: BrowserCommand) => void, disconnected: (error: unknown) => void): Promise<void> {
-    const response = await fetch(`${this.#url}/api/browser/session`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ticket }),
-      signal: this.#controller.signal,
-      credentials: "omit",
-    })
-    if (!response.ok) throw new Error("Browser authentication failed")
-    const session = await response.json() as { token: string, chunkBytes: number }
-    if (typeof session.token !== "string" || !session.token || !Number.isInteger(session.chunkBytes) || session.chunkBytes < 1 || session.chunkBytes > 1024 * 1024) throw new Error("Invalid browser session")
-    this.#token = session.token
-    this.#chunkBytes = session.chunkBytes
+  start(ticket: string, receive: (message: BrowserCommand) => void, disconnected: (error: unknown) => void): Promise<void> {
     const ready = Promise.withResolvers<void>()
-    void this.#listen((message) => {
-      if (message.type === "ready") ready.resolve()
+    const watchdog = new AbortController()
+    const signal = AbortSignal.any([this.#controller.signal, watchdog.signal])
+    let connected = false
+    const expire = () => watchdog.abort(new Error(connected ? "Browser command stream timed out" : "Browser connection timed out"))
+    let timer = setTimeout(expire, HANDSHAKE_TIMEOUT_MS)
+    void this.#listen(ticket, signal, (message) => {
+      if (message.type === "ready") {
+        connected = true
+        ready.resolve()
+      }
+      if (connected) {
+        clearTimeout(timer)
+        timer = setTimeout(expire, STREAM_IDLE_MS)
+      }
       receive(message)
     }).catch((error: unknown) => {
-      ready.reject(error)
-      if (!this.#controller.signal.aborted) disconnected(error)
-    })
-    await ready.promise
+      if (!connected) ready.reject(error)
+      else if (!this.#controller.signal.aborted) disconnected(error)
+    }).finally(() => clearTimeout(timer))
+    return ready.promise
   }
 
   async #send(path: string, init: RequestInit = {}): Promise<Response> {
@@ -77,8 +80,20 @@ export class BrowserHttpConnection {
     })
   }
 
-  async #listen(receive: (message: BrowserCommand) => void): Promise<void> {
-    const response = await this.#send("/api/browser/events")
+  async #listen(ticket: string, signal: AbortSignal, receive: (message: BrowserCommand) => void): Promise<void> {
+    const bootstrap = await fetch(`${this.#url}/api/browser/session`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ticket }),
+      signal,
+      credentials: "omit",
+    })
+    if (!bootstrap.ok) throw new Error("Browser authentication failed")
+    const session = await bootstrap.json() as { token: string, chunkBytes: number }
+    if (typeof session.token !== "string" || !session.token || !Number.isInteger(session.chunkBytes) || session.chunkBytes < 1 || session.chunkBytes > 1024 * 1024) throw new Error("Invalid browser session")
+    this.#token = session.token
+    this.#chunkBytes = session.chunkBytes
+    const response = await this.#send("/api/browser/events", { signal })
     if (!response.body) throw new Error("Browser event stream is unavailable")
     const reader = response.body.getReader()
     const decoder = new TextDecoder()

@@ -71,6 +71,40 @@ it("reports SSE loss, resumes after reconnect or page restoration, and pauses on
   }
 })
 
+it("reconnects a stalled SSE response and extends its lifetime when a heartbeat arrives", async () => {
+  vi.useFakeTimers()
+  const page = new EventTarget()
+  vi.stubGlobal("window", page)
+  const streams: ReadableStreamDefaultController<Uint8Array>[] = []
+  const fetch = vi.fn(async (_path: unknown, init: RequestInit) => new Response(new ReadableStream<Uint8Array>({
+    start(controller) {
+      streams.push(controller)
+      init.signal?.addEventListener("abort", () => controller.error(init.signal?.reason), { once: true })
+    },
+  })))
+  vi.stubGlobal("fetch", fetch)
+  const disconnected = vi.fn()
+  const reconnected = vi.fn()
+  daemonEvents.addEventListener("disconnected", disconnected)
+  daemonEvents.addEventListener("reconnected", reconnected)
+  try {
+    connectDaemonEvents()
+    await vi.advanceTimersByTimeAsync(40_000)
+    streams[0]!.enqueue(new TextEncoder().encode(": heartbeat\n\n"))
+    await vi.advanceTimersByTimeAsync(59_999)
+    expect(disconnected).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(disconnected).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(reconnected).toHaveBeenCalledTimes(2)
+  } finally {
+    page.dispatchEvent(new Event("pagehide"))
+    daemonEvents.removeEventListener("disconnected", disconnected)
+    daemonEvents.removeEventListener("reconnected", reconnected)
+  }
+})
+
 it("validates backend origins and keeps credentials scoped to the selected daemon", async () => {
   expect(normalizeBackend(" http://192.168.1.10:7332/ ")).toBe("http://192.168.1.10:7332")
   expect(normalizeBackend("https://example.com")).toBe("https://example.com")

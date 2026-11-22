@@ -342,8 +342,10 @@ deduplicate by explicit ID (falling back to URL) with the latest collection winn
 items ordered by publication time. Fewer available items remain fewer than 50.
 Feed version or parameter changes start a new snapshot. List and ranking feeds
 replace their items on refresh. History retains each actual collection rather
-than the accumulated display snapshot. Reads return this prepared snapshot without
-querying history. A missing timeline snapshot initializes from its exact history dataset on refresh;
+than the accumulated display snapshot. Both commit in one history-database transaction.
+Cards sharing the same dataset and collection timestamp can reuse the same result.
+Conflicting content, item order, metrics or metadata at that timestamp aborts the refresh.
+Reads fetch the prepared card projection by ID without scanning observations. A missing timeline snapshot initializes from its exact history dataset on refresh;
 initialization persists even with fewer than 50 items.
 Subsequent refreshes merge at most 50 new and 50 saved items without scanning history.
 

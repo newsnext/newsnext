@@ -1,6 +1,7 @@
 import type { UpdatesConfig } from "mygo-cli"
 import { Buffer } from "node:buffer"
 import { createPrivateKey, createPublicKey, timingSafeEqual } from "node:crypto"
+import process from "node:process"
 
 export const desktopUpdateRepository = "newsnext/app"
 
@@ -14,7 +15,12 @@ function decodeKey(value: string, size: number, label: string): Buffer {
 export function desktopUpdates(production: boolean, publicKey?: string): UpdatesConfig | undefined {
   if (!production || !publicKey?.trim()) return undefined
   decodeKey(publicKey, 32, "public")
-  return { publicKey: publicKey.trim(), github: desktopUpdateRepository, changelog: "../../CHANGELOG.md" }
+  return {
+    publicKey: publicKey.trim(),
+    github: desktopUpdateRepository,
+    changelog: "../../CHANGELOG.md",
+    deltas: process.platform === "darwin" ? 0 : undefined,
+  }
 }
 
 /** Check a release's signing identity without exposing its private key in output. */

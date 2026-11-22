@@ -84,10 +84,18 @@ Chromium; browser results do not establish native playback behavior.
 ## Data and requests
 
 The daemon publishes full snapshots for Board changes and smaller updates for
-settings-only changes. Reconcile only the changed data in the Solid store.
-Apply settings updates in revision order and fetch a full snapshot if a revision
-was missed. After reconnecting, refresh again if a pending read started before
-the stream connected.
+settings-only changes. Successful Web Workspace Actions also carry the committed
+snapshot in their HTTP response so the caller can apply it before continuing.
+Use the same revision checks for responses and events. Reconcile only the
+changed data in the Solid store. Apply settings updates in revision order and
+fetch a full snapshot if a revision was missed. Each event stream starts with a
+snapshot read after subscribing, followed by queued events. An event stream that
+stops delivering heartbeats reconnects and receives a new snapshot.
+
+For a Board drag, send the moved ID and its destination anchor. For a Widget
+resize, send only the dimensions the gesture changed. The daemon applies both
+to the latest Board inside the workspace transaction. Discard a local preview
+when another update changes the order or dimensions used to measure it.
 
 TanStack Solid Query owns remote data. Cache one full result at `["card", cardId]`,
 read the saved snapshot before fresh content, retain it on refresh failure, and

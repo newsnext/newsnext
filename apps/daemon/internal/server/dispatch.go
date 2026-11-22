@@ -290,9 +290,9 @@ func (s *Server) applicationCall(ctx context.Context, method string, input Objec
 	case "app.exportData":
 		return s.exportData(input)
 	case "app.importData":
-		return s.importData(input)
+		return s.importData(ctx, input)
 	case "app.resetData":
-		return s.resetData(input)
+		return s.resetData(ctx, input)
 	case "app.patchSettings":
 		return s.patchSettings(object(input["patch"]))
 	case "app.connection":
@@ -547,15 +547,18 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 	if descriptor.Kind != "mutation" {
 		return nil, fail("ACTION_NOT_AVAILABLE", "Action is unavailable")
 	}
-	if name == "liveCard.create" {
-		if _, err := s.resolveFeed(ctx, text(input["feedId"])); err != nil {
-			return nil, err
+	var feedIDs []string
+	switch name {
+	case "liveCard.create":
+		feedIDs = []string{text(input["feedId"])}
+	case "board.create":
+		for _, card := range array(input["liveCards"]) {
+			feedIDs = append(feedIDs, text(object(card)["feedId"]))
 		}
-	} else if name == "board.create" {
-		for _, value := range array(input["liveCards"]) {
-			if _, err := s.resolveFeed(ctx, text(object(value)["feedId"])); err != nil {
-				return nil, err
-			}
+	}
+	for _, id := range feedIDs {
+		if _, err := s.resolveFeedExecution(ctx, id); err != nil {
+			return nil, err
 		}
 	}
 	if name == "liveWidget.create" && s.widgets != nil {
@@ -567,8 +570,8 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 			return nil, invalid("Data-only Widgets cannot be placed on a Board")
 		}
 	}
-	return s.workspace.Mutate(func(state *State) (any, error) {
-		result, err := mutateData(&state.Data, name, input, s.feedDefinitions())
+	return s.workspace.Mutate(ctx, func(state *State) (any, error) {
+		result, err := mutateData(&state.Data, name, input, s.feedDefinitions(feedIDs))
 		if err != nil {
 			return nil, err
 		}

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -137,7 +138,9 @@ func (w *Workspace) readSettings() settingsState {
 	return clone(w.state.settingsState())
 }
 
-func (w *Workspace) Mutate(operation func(*State) (any, error)) (any, error) {
+type workspaceCommitKey struct{}
+
+func (w *Workspace) Mutate(ctx context.Context, operation func(*State) (any, error)) (any, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.readonly {
@@ -168,8 +171,15 @@ func (w *Workspace) Mutate(operation func(*State) (any, error)) (any, error) {
 		return nil, err
 	}
 	w.state = next
-	if w.changed != nil {
-		w.changed(Event{Name: "state", Payload: clone(next.State)})
+	observeCommit, _ := ctx.Value(workspaceCommitKey{}).(func(State))
+	if w.changed != nil || observeCommit != nil {
+		snapshot := clone(next.State)
+		if w.changed != nil {
+			w.changed(Event{Name: "state", Payload: snapshot})
+		}
+		if observeCommit != nil {
+			observeCommit(snapshot)
+		}
 	}
 	return clone(result), nil
 }
@@ -240,9 +250,6 @@ func validateData(data ApplicationData) error {
 				return fail("WORKSPACE_INVALID_DATA", "Invalid LiveCard placement")
 			}
 			cards[cardID] = true
-			if err := validate("liveCard.get.output", cardValue(cardID, card)); err != nil {
-				return err
-			}
 		}
 		for _, widgetID := range board.Next.LiveWidgets {
 			widget, ok := data.LiveWidgets[widgetID]
@@ -253,10 +260,8 @@ func validateData(data ApplicationData) error {
 			if err := validateWidgetScope(board, widget.DataScope); err != nil {
 				return err
 			}
-			if err := validate("liveWidget.get.output", widgetValue(boardID, widgetID, widget)); err != nil {
-				return err
-			}
 		}
+		// The Board contract validates the board ID and the full ordered Card and Widget payloads.
 		if err := validate("board.get.output", boardValue(data, boardID)); err != nil {
 			return err
 		}
@@ -279,13 +284,13 @@ func boardValue(data ApplicationData, id string) Object {
 	board := data.Boards[id]
 	out := jsonValue(board)
 	out["id"] = id
-	cards := []any{}
-	for _, cardID := range board.Now.LiveCards {
-		cards = append(cards, cardValue(cardID, data.LiveCards[cardID]))
+	cards := make([]any, len(board.Now.LiveCards))
+	for i, cardID := range board.Now.LiveCards {
+		cards[i] = cardValue(cardID, data.LiveCards[cardID])
 	}
-	widgets := []any{}
-	for _, widgetID := range board.Next.LiveWidgets {
-		widgets = append(widgets, widgetValue("", widgetID, data.LiveWidgets[widgetID]))
+	widgets := make([]any, len(board.Next.LiveWidgets))
+	for i, widgetID := range board.Next.LiveWidgets {
+		widgets[i] = widgetValue("", widgetID, data.LiveWidgets[widgetID])
 	}
 	out["nowLayer"] = Object{"liveCards": cards}
 	out["nextLayer"] = Object{"liveWidgets": widgets}

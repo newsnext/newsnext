@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 
 	"github.com/MoeForge/moego/json"
@@ -14,6 +15,35 @@ func (s *Server) maintainCache(ctx context.Context) error {
 		return nil
 	}
 	startedAt := now()
+	// Skip projection payloads and finish this independent read before
+	// acquiring the workspace lock. Deletes recheck the sampled incarnation.
+	projections, err := s.database.cardProjectionVersions(ctx)
+	if err != nil {
+		return err
+	}
+	if err := s.maintainCacheEntries(ctx, startedAt); err != nil || len(projections) == 0 {
+		return err
+	}
+	// Take the workspace read lock after the history writer and keep it through
+	// commit. The card may have been restored while waiting for the writer.
+	s.database.writeMu.Lock()
+	defer s.database.writeMu.Unlock()
+	s.workspace.mu.RLock()
+	defer s.workspace.mu.RUnlock()
+	return s.database.transactionLocked(ctx, func(tx *sql.Tx) error {
+		for id, version := range projections {
+			if card, ok := s.workspace.state.Data.LiveCards[id]; ok && version.matches(card) {
+				continue
+			}
+			if _, err := tx.ExecContext(ctx, "DELETE FROM card_snapshots WHERE card_id=? AND scope_id=? AND card_created_at=? AND change_revision=?", id, version.scope, version.createdAt, version.revision); err != nil {
+				return err
+			}
+		}
+		return nil
+	}, (*sql.Tx).Commit)
+}
+
+func (s *Server) maintainCacheEntries(ctx context.Context, startedAt int64) error {
 	s.workspace.mu.RLock()
 	defer s.workspace.mu.RUnlock()
 	data := s.workspace.state.Data
@@ -66,7 +96,7 @@ func (s *Server) maintainCache(ctx context.Context) error {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, "DELETE FROM cache_entries WHERE namespace NOT IN ('app-card','widget-snapshot:') AND ((expires_at IS NOT NULL AND expires_at<=?) OR (namespace='app-feed' AND created_at<=?))", now(), now()-70000); err != nil {
+	if _, err := tx.ExecContext(ctx, "DELETE FROM cache_entries WHERE namespace != 'widget-snapshot:' AND ((expires_at IS NOT NULL AND expires_at<=?) OR (namespace='app-feed' AND created_at<=?))", now(), now()-70000); err != nil {
 		return err
 	}
 	// Execution records preserve SDK-requested scopes too. Recompute their keys
@@ -92,16 +122,15 @@ func (s *Server) maintainCache(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	rows, err = tx.QueryContext(ctx, "SELECT namespace,key,created_at FROM cache_entries WHERE namespace IN ('app-card','widget-snapshot:')")
+	rows, err = tx.QueryContext(ctx, "SELECT key,created_at FROM cache_entries WHERE namespace='widget-snapshot:'")
 	if err != nil {
 		return err
 	}
-	type cacheKey struct{ namespace, key string }
-	orphans := []cacheKey{}
+	var orphans []string
 	for rows.Next() {
-		var entry cacheKey
+		var entry string
 		var createdAt int64
-		if err := rows.Scan(&entry.namespace, &entry.key, &createdAt); err != nil {
+		if err := rows.Scan(&entry, &createdAt); err != nil {
 			rows.Close()
 			return err
 		}
@@ -110,16 +139,10 @@ func (s *Server) maintainCache(ctx context.Context) error {
 		if createdAt >= startedAt {
 			continue
 		}
-		if entry.namespace == "app-card" {
-			if _, ok := data.LiveCards[entry.key]; ok {
-				continue
-			}
-		} else {
-			key := strings.TrimSuffix(strings.TrimSuffix(entry.key, ":inputs"), ":scope")
-			id, _, _ := strings.Cut(key, ":")
-			if keep[key] || uncertain[id] {
-				continue
-			}
+		key := strings.TrimSuffix(strings.TrimSuffix(entry, ":inputs"), ":scope")
+		id, _, _ := strings.Cut(key, ":")
+		if keep[key] || uncertain[id] {
+			continue
 		}
 		orphans = append(orphans, entry)
 	}
@@ -129,7 +152,7 @@ func (s *Server) maintainCache(ctx context.Context) error {
 		return err
 	}
 	for _, entry := range orphans {
-		if _, err := tx.ExecContext(ctx, "DELETE FROM cache_entries WHERE namespace=? AND key=?", entry.namespace, entry.key); err != nil {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM cache_entries WHERE namespace='widget-snapshot:' AND key=?", entry); err != nil {
 			return err
 		}
 	}

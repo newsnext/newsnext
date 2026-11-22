@@ -67,10 +67,10 @@ export async function prepareDesktopResources(inputs: ResourceInputs, part?: Res
     await mkdir(join(prepared, "app"), { recursive: true })
     if (wants("reader")) await cp(join(inputs.artifacts, "reader"), join(prepared, "app"), { recursive: true })
     if (wants("assets")) await cp(join(inputs.artifacts, "assets"), assets, { recursive: true })
-    if (part === undefined || part === "shell") await mkdir(join(assets, "native"), { recursive: true })
-    if (process.platform === "darwin") {
-      if (wants("native")) await cp(join(inputs.artifacts, "native"), join(assets, "native"), { recursive: true })
-      if (inputs.packaged) await cp(join(inputs.artifacts, "widgets"), join(assets, "native"), { recursive: true })
+    const native = join(inputs.packaged ? prepared : assets, "native")
+    if (part === undefined || part === "shell") await mkdir(native, { recursive: true })
+    if (process.platform === "darwin" && wants("native")) {
+      await cp(join(inputs.artifacts, "native"), native, { recursive: true })
     }
     if (wants("cli")) await cp(inputs.cli, join(prepared, "bin"), { recursive: true, verbatimSymlinks: true })
     if (wants("manifest")) {

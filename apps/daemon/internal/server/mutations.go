@@ -108,6 +108,20 @@ func mutateData(data *ApplicationData, name string, input Object, feeds map[stri
 			board.Next.LiveWidgets = order
 		}
 		data.Boards[boardID] = board
+	case "nowLayer.moveCard", "nextLayer.moveWidget":
+		board, err := requireBoard(*data, boardID)
+		if err != nil {
+			return nil, err
+		}
+		if name == "nowLayer.moveCard" {
+			board.Now.LiveCards, err = moveBefore(board.Now.LiveCards, cardID, text(input["beforeId"]))
+		} else {
+			board.Next.LiveWidgets, err = moveBefore(board.Next.LiveWidgets, widgetID, text(input["beforeId"]))
+		}
+		if err != nil {
+			return nil, err
+		}
+		data.Boards[boardID] = board
 	case "liveCard.create":
 		board, err := requireBoard(*data, boardID)
 		if err != nil {
@@ -292,6 +306,22 @@ func mutateData(data *ApplicationData, name string, input Object, feeds map[stri
 			}
 		}
 		data.LiveWidgets[widgetID] = widget
+	case "liveWidget.resize":
+		board, err := requireBoard(*data, boardID)
+		if err != nil {
+			return nil, err
+		}
+		if !slices.Contains(board.Next.LiveWidgets, widgetID) {
+			return nil, invalid("Widget is no longer in this Board")
+		}
+		widget := data.LiveWidgets[widgetID]
+		if width, ok := input["width"]; ok {
+			widget.Layout.Width = int(number(width))
+		}
+		if height, ok := input["height"]; ok {
+			widget.Layout.Height = int(number(height))
+		}
+		data.LiveWidgets[widgetID] = widget
 	case "liveWidget.setLayouts":
 		board, err := requireBoard(*data, boardID)
 		if err != nil {
@@ -334,6 +364,30 @@ func mutateData(data *ApplicationData, name string, input Object, feeds map[stri
 	}
 	return Object{}, nil
 }
+
+// Resolve the anchor against this transaction's Board. Validate both IDs before
+// changing the slice so a stale drag cannot remove or resurrect a placement.
+func moveBefore(order []string, itemID, beforeID string) ([]string, error) {
+	from := slices.Index(order, itemID)
+	if from < 0 {
+		return nil, invalid("Dragged item is no longer in this Board")
+	}
+	to := len(order)
+	if beforeID != "" {
+		to = slices.Index(order, beforeID)
+		if to < 0 {
+			return nil, invalid("Drop target is no longer in this Board")
+		}
+	}
+	if from < to {
+		to--
+	}
+	if from == to {
+		return order, nil
+	}
+	return slices.Insert(slices.Delete(order, from, from+1), to, itemID), nil
+}
+
 func removeCardScopes(data *ApplicationData, cardID string) {
 	for id, widget := range data.LiveWidgets {
 		if widget.DataScope["type"] == "cards" {

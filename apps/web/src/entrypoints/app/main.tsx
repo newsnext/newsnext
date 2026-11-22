@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/solid-query"
 import { createBrowserHistory, createHashHistory, createRouter, RouterProvider } from "@tanstack/solid-router"
 import { onCleanup } from "solid-js"
 import { AppProvider } from "@/components/app-provider"
-import { isDesktop, notifyDesktopRendered } from "@/lib/desktop/index"
+import { isDesktop } from "@/lib/desktop/index"
 import { subscribeToDesktopRoutes } from "@/lib/desktop/route-requests"
 import { renderPersistentSolidRoot } from "@/lib/solid-root"
 import { initializeDaemonState } from "@/store/daemon-state"
@@ -26,7 +26,7 @@ function App() {
     </AppProvider>
   )
 }
-async function renderApp(): Promise<void> {
+export async function renderApp(): Promise<void> {
   await initializeDaemonState()
   const unsubscribe = await subscribeToDesktopRoutes(href => router.navigate({ href }))
   const rootElement = document.getElementById("root")!
@@ -35,8 +35,3 @@ async function renderApp(): Promise<void> {
     return <App />
   })
 }
-void renderApp().catch((error) => {
-  console.error(error)
-  if (isDesktop())
-    void notifyDesktopRendered(String(error)).catch(console.error)
-})

@@ -22,7 +22,7 @@ interface LiveCardContainerProps {
   liveCardsByCardId: Record<string, NowLayerLiveCard>
   sortable?: boolean
   class?: string
-  onCardIdsChange: (cardIds: string[]) => void
+  onMoveCard: (cardId: string, beforeId: string | null) => Promise<void>
 }
 export function LiveCardContainer(props: LiveCardContainerProps) {
   const scrollProgress = useScrollProgressContext()
@@ -31,8 +31,8 @@ export function LiveCardContainer(props: LiveCardContainerProps) {
     get cardIds() {
       return props.cardIds
     },
-    get onCardIdsChange() {
-      return props.onCardIdsChange
+    get onMoveCard() {
+      return props.onMoveCard
     },
   })
   const visibleLiveCards = createMemo(() => sortableOrder.orderedCardIds.flatMap((id) => {

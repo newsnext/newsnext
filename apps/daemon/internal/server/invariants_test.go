@@ -75,7 +75,7 @@ func TestWorkspaceAtomicMutations(t *testing.T) {
 	var workers sync.WaitGroup
 	for range 20 {
 		workers.Go(func() {
-			_, err := workspace.Mutate(func(state *State) (any, error) {
+			_, err := workspace.Mutate(t.Context(), func(state *State) (any, error) {
 				return mutateData(&state.Data, "board.create", Object{"name": "Concurrent"}, nil)
 			})
 			if err != nil {
@@ -89,7 +89,7 @@ func TestWorkspaceAtomicMutations(t *testing.T) {
 		t.Fatal("Concurrent mutation was lost")
 	}
 	before, _ := os.ReadFile(workspace.path)
-	_, err = workspace.Mutate(func(state *State) (any, error) { state.Data.BoardOrder = []string{boardID}; return nil, nil })
+	_, err = workspace.Mutate(t.Context(), func(state *State) (any, error) { state.Data.BoardOrder = []string{boardID}; return nil, nil })
 	if err == nil {
 		t.Fatal("Invalid Workspace accepted")
 	}

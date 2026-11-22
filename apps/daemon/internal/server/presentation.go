@@ -3,10 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
-
-	"github.com/MoeForge/moego/json"
 )
 
 func (s *Server) cardSummaries(ctx context.Context, ids []string) (any, error) {
@@ -37,50 +34,18 @@ func (s *Server) cardSummaries(ctx context.Context, ids []string) (any, error) {
 		}
 		return err
 	}
-	if s.database.cache == nil {
-		for _, id := range ids {
-			if err := appendSummary(id, nil); err != nil {
-				return nil, err
-			}
-		}
-		return result, ctx.Err()
-	}
 	for offset := 0; offset < len(ids); offset += 100 {
-		end := offset + 100
-		if end > len(ids) {
-			end = len(ids)
-		}
-		batch := ids[offset:end]
-		args := []any{"app-card"}
-		for _, id := range batch {
-			args = append(args, id)
-		}
-		rows, err := s.database.cache.QueryContext(ctx, "SELECT key,json_extract(value_json,'$.params','$.result.feed','$.result.metadata','$.loadedAt') FROM cache_entries WHERE namespace=? AND key IN ("+strings.TrimSuffix(strings.Repeat("?,", len(batch)), ",")+")", args...)
-		if err != nil {
-			return nil, err
-		}
-		snapshots := map[string]*Load{}
-		for rows.Next() {
-			var id, value string
-			if err := rows.Scan(&id, &value); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			var fields []json.RawMessage
-			if json.Unmarshal([]byte(value), &fields) == nil && len(fields) == 4 {
-				var snapshot Load
-				if json.Unmarshal(fields[0], &snapshot.Params) == nil && json.Unmarshal(fields[1], &snapshot.Result.Feed) == nil && json.Unmarshal(fields[2], &snapshot.Result.Metadata) == nil && json.Unmarshal(fields[3], &snapshot.LoadedAt) == nil {
-					snapshots[id] = &snapshot
-				}
-			}
-		}
-		err = rows.Err()
-		rows.Close()
+		batch := ids[offset:min(offset+100, len(ids))]
+		snapshots, err := s.database.cardSnapshots(ctx, batch, data.LiveCards, true)
 		if err != nil {
 			return nil, err
 		}
 		for _, id := range batch {
-			if err := appendSummary(id, snapshots[id]); err != nil {
+			var load *Load
+			if saved, ok := snapshots[id]; ok {
+				load = &saved.Load
+			}
+			if err := appendSummary(id, load); err != nil {
 				return nil, err
 			}
 		}
@@ -139,7 +104,7 @@ func resolveCardMetadata(ctx context.Context, card Card, definition Object, snap
 	return mergeFeedMetadata(defaults, card.InitialMetadata, loaded), nil
 }
 
-// cardMu serializes cached card reads and commits, never Source execution.
+// cardMu orders presentation reads with the moment a committed projection becomes visible.
 // Microseconds keep revisions ordered across normal daemon restarts and within JS's safe integers.
 func (s *Server) nextCardRevision() int64 {
 	revision := time.Now().UnixMicro()

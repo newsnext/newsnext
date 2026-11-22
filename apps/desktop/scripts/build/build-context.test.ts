@@ -7,7 +7,7 @@ function inspect(mode: string) {
   return spawnSync(process.execPath, ["-e", `import config from './mygo.config.ts'; console.log(JSON.stringify({name: config.name, identifier: config.identifier, icon: config.icon, slug: config.slug, out: config.out, devUrl: config.devUrl, resources: config.resources}))`], {
     cwd: resolve(import.meta.dirname, "../.."),
     encoding: "utf8",
-    env: { ...process.env, NEWSNEXT_DESKTOP_MODE: mode, NEWSNEXT_DESKTOP_STAGING: "", NEWSNEXT_UPDATE_PUBLIC_KEY: "" },
+    env: { ...process.env, NEWSNEXT_DESKTOP_MODE: mode, NEWSNEXT_UPDATE_PUBLIC_KEY: "" },
   })
 }
 
@@ -25,7 +25,7 @@ it.each([
     icon: `${directory}/icon.png`,
     slug: mode === "native" || mode === "production" ? "newsnext" : "newsnext-dev",
     out,
-    resources: [`${directory}/resources/app`, `${directory}/resources/bin`, `${directory}/resources/build.json`, `${directory}/tray.png`, `${directory}/native`],
+    resources: [`${directory}/resources/app`, `${directory}/resources/bin`, `${directory}/resources/build.json`, `${directory}/tray.png`, mode === "native" ? `${directory}/native` : `${directory}/resources/native`],
   })
 })
 

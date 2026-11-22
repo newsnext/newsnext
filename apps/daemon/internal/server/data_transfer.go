@@ -1,6 +1,8 @@
 package server
 
 import (
+	"context"
+
 	"github.com/MoeForge/moego/json"
 )
 
@@ -37,7 +39,7 @@ func (s *Server) exportData(input Object) (any, error) {
 	}
 	return Object{"kind": portableDataKind, "version": portableDataVersion, "data": data}, nil
 }
-func (s *Server) importData(input Object) (any, error) {
+func (s *Server) importData(ctx context.Context, input Object) (any, error) {
 	selected, err := portableSlices(input)
 	if err != nil {
 		return nil, err
@@ -77,7 +79,7 @@ func (s *Server) importData(input Object) (any, error) {
 	if err := decodeStrict(encoded, &data); err != nil {
 		return nil, invalid("Invalid application data")
 	}
-	return s.workspace.Mutate(func(state *State) (any, error) {
+	return s.workspace.Mutate(ctx, func(state *State) (any, error) {
 		state.Data = data
 		if settings != nil {
 			next, err := validatedSettings(data, settings)
@@ -95,12 +97,12 @@ func (s *Server) importData(input Object) (any, error) {
 		return State{Revision: state.Revision + 1, Data: state.Data, Settings: state.Settings}, nil
 	})
 }
-func (s *Server) resetData(input Object) (any, error) {
+func (s *Server) resetData(ctx context.Context, input Object) (any, error) {
 	name := text(input["boardName"])
 	if name == "" {
 		return nil, invalid("Board name is required")
 	}
-	return s.workspace.Mutate(func(state *State) (any, error) {
+	return s.workspace.Mutate(ctx, func(state *State) (any, error) {
 		state.Data = newApplicationData(name)
 		state.Settings = clone(contracts.Defaults)
 		return State{Revision: state.Revision + 1, Data: state.Data, Settings: state.Settings}, nil

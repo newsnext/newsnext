@@ -61,13 +61,13 @@ func TestCardReadsWithOccupiedScriptSlots(t *testing.T) {
 		"params":   Object{"owner": Object{"type": "text", "title": "Owner", "default": "default"}},
 		"metadata": Object{"title": []any{"{{ feed.params.owner }}"}},
 	}
-	card := Card{FeedID: "example:feed", Patch: Object{"params": Object{"owner": " Alice "}}, InitialMetadata: Object{"description": "Initial"}}
+	card := Card{FeedID: "example:feed", HistoryScopeID: "scope", Patch: Object{"params": Object{"owner": " Alice "}}, InitialMetadata: Object{"description": "Initial"}}
 	result, err := resolveFeedResult(ctx, feed, card.FeedID, Object{"owner": "Alice"}, FeedResult{Items: []json.RawMessage{}, Metadata: Object{"title": []any{"Loaded"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	snapshot := Load{Params: Object{"owner": "Alice"}, Result: result, FetchedAt: now(), LoadedAt: 1000}
-	if err := database.PutCache(ctx, "app-card", map[string]json.RawMessage{"card": raw(snapshot)}, 0); err != nil {
+	if _, _, err := database.retainContext(ctx, "scope", snapshot, &cardProjection{id: "card", value: raw(cardSnapshot{Load: snapshot})}); err != nil {
 		t.Fatal(err)
 	}
 	source := &Source{ID: "example", Revision: "fixed", Feeds: map[string]Object{card.FeedID: feed}}
@@ -106,7 +106,9 @@ func TestCardReadsWithOccupiedScriptSlots(t *testing.T) {
 	if err != nil || !load.FetchProtected {
 		t.Fatalf("Cached Feed load waited for a script slot: %v, %s", err, raw(load))
 	}
-	service.database = &Database{}
+	if _, err := database.history.ExecContext(ctx, "DELETE FROM card_snapshots WHERE card_id='card'"); err != nil {
+		t.Fatal(err)
+	}
 	summaries, err = service.cardSummaries(ctx, []string{"card"})
 	if err != nil || canonical(object(array(summaries)[0])["metadata"]) != canonical(Object{"title": []any{"Alice"}, "description": "Initial"}) {
 		t.Fatalf("Uncached summary used the script engine: %v, %s", err, raw(summaries))

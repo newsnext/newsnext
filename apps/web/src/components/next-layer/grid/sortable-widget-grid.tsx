@@ -8,7 +8,7 @@ import { DndContext } from "@/hooks/use-dnd-context"
 import { useI18n } from "@/hooks/use-i18n"
 import { isSortableData } from "@/lib/board"
 import { isDropWithin } from "@/lib/board/drop-target"
-import { getClosestWidgetDropTarget, getResizedWidgetFrame, getResizedWidgetSize, getWidgetColumns, getWidgetDropTargets, getWidgetGridHeight, getWidgetGridLayout, getWidgetSlotFrame, WIDGET_COLUMN_WIDTH, WIDGET_GAP, WIDGET_ROW_HEIGHT } from "./widget-layout"
+import { getClosestWidgetDropTarget, getMovedWidget, getResizedWidgetFrame, getResizedWidgetSize, getWidgetColumns, getWidgetDropTargets, getWidgetGridHeight, getWidgetGridLayout, getWidgetSlotFrame, WIDGET_COLUMN_WIDTH, WIDGET_GAP, WIDGET_ROW_HEIGHT } from "./widget-layout"
 
 export interface SortableWidgetNode {
   id: string
@@ -25,9 +25,11 @@ interface SortableWidgetGridProps {
   label: string
   nodes: SortableWidgetNode[]
   onReady?: () => void
-  onLayoutChange: (nodes: SortableWidgetNode[]) => Promise<void>
+  onMove: (move: { liveWidgetId: string, beforeId: string | null }) => Promise<unknown>
+  onResize: (size: { liveWidgetId: string, width?: number, height?: number }) => Promise<unknown>
 }
 interface DragSession {
+  source: string
   original: SortableWidgetNode[]
   preview: SortableWidgetNode[]
   targets: WidgetDropTarget<SortableWidgetNode>[]
@@ -38,6 +40,7 @@ interface DragSession {
   grabY: number
 }
 interface ResizeSession {
+  source: string
   pointerId: number
   original: SortableWidgetNode[]
   node: SortableWidgetNode
@@ -79,6 +82,19 @@ export function SortableWidgetGrid(props: SortableWidgetGridProps) {
   const [resizePreview, setResizePreview] = createSignal<ResizePreview | null>(null)
   const [saveError, setSaveError] = createSignal<string | null>(null)
   const feedVersion = createMemo(() => JSON.stringify(props.nodes))
+  createEffect(feedVersion, (version) => {
+    if (dragRef.current && dragRef.current.source !== version) {
+      dragRef.current = null
+      setDraggingId(null)
+      setDragHeight(0)
+      setDraft(null)
+    }
+    if (resizeRef.current && resizeRef.current.source !== version) {
+      resizeRef.current = null
+      setResizingId(null)
+      setResizePreview(null)
+    }
+  })
   const savedOrder = createMemo(() => [...props.nodes].sort((a, b) => (a.y ?? 0) - (b.y ?? 0) || (a.x ?? 0) - (b.x ?? 0)))
   const ordered = createMemo(() => draft()?.source === feedVersion() ? draft()!.nodes : savedOrder())
   const columns = createMemo(() => getWidgetColumns(availableWidth(), ordered()))
@@ -106,13 +122,14 @@ export function SortableWidgetGrid(props: SortableWidgetGridProps) {
       currentOnReady?.()
     }
   })
-  const commit = (next: SortableWidgetNode[]) => {
+  const commit = (next: SortableWidgetNode[], save: () => Promise<unknown>) => {
     const change = { source: feedVersion(), nodes: next }
     setDraft(change)
     setSaveError(null)
-    void props.onLayoutChange(next).catch((error: unknown) => {
-      setDraft(current => current === change ? null : current)
+    void save().catch((error: unknown) => {
       setSaveError(error instanceof Error ? error.message : i18n.t("saveWidgetLayoutFailed"))
+    }).finally(() => {
+      setDraft(current => current === change ? null : current)
     })
   }
   const onDragStart = (event: ElementEventBasePayload) => {
@@ -121,6 +138,7 @@ export function SortableWidgetGrid(props: SortableWidgetGridProps) {
     const bounds = event.source.element.getBoundingClientRect()
     const targets = getWidgetDropTargets(columns(), layout(), event.source.data.id)
     dragRef.current = {
+      source: feedVersion(),
       original: layout(),
       preview: layout(),
       feedId: event.source.data.id,
@@ -136,13 +154,13 @@ export function SortableWidgetGrid(props: SortableWidgetGridProps) {
   const onDrag = (event: ElementEventBasePayload) => {
     const drag = dragRef.current
     const grid = gridRef.current
-    if (!drag || !grid)
+    if (!drag || !grid || drag.source !== feedVersion())
       return
     if (!isDropWithin(event, grid)) {
       drag.target = undefined
       if (drag.preview !== drag.original) {
         drag.preview = drag.original
-        setDraft({ source: feedVersion(), nodes: drag.original })
+        setDraft({ source: drag.source, nodes: drag.original })
       }
       return
     }
@@ -160,7 +178,7 @@ export function SortableWidgetGrid(props: SortableWidgetGridProps) {
       return
     drag.target = target
     drag.preview = target.layout
-    setDraft({ source: feedVersion(), nodes: drag.preview })
+    setDraft({ source: drag.source, nodes: drag.preview })
   }
   const onDrop = (args: ElementEventBasePayload) => {
     const drag = dragRef.current
@@ -169,19 +187,23 @@ export function SortableWidgetGrid(props: SortableWidgetGridProps) {
     setDragHeight(0)
     if (!drag)
       return
-    if (drag.target && isDropWithin(args, gridRef.current)) {
-      commit(drag.preview)
-    } else {
-      setDraft({ source: feedVersion(), nodes: drag.original })
-    }
+    const move = getMovedWidget(drag.original, drag.preview, drag.feedId)
+    if (move && drag.source === feedVersion() && drag.target && isDropWithin(args, gridRef.current))
+      commit(drag.preview, () => props.onMove(move))
+    else
+      setDraft(null)
   }
   const commitResize = (base: SortableWidgetNode[], node: SortableWidgetNode, delta: {
     x: number
     y: number
   }) => {
     const size = getResizedWidgetSize(node, delta)
+    const width = size.w === node.w ? undefined : size.w
+    const height = size.h === node.h ? undefined : size.h
+    if (width === undefined && height === undefined)
+      return
     const next = base.map(candidate => candidate.id === node.id ? { ...candidate, ...size } : candidate)
-    commit(getWidgetGridLayout(getWidgetColumns(availableWidth(), next), next))
+    commit(getWidgetGridLayout(getWidgetColumns(availableWidth(), next), next), () => props.onResize({ liveWidgetId: node.id, width, height }))
   }
   const startResize = (event: (PointerEvent & {
     currentTarget: HTMLButtonElement
@@ -192,7 +214,7 @@ export function SortableWidgetGrid(props: SortableWidgetGridProps) {
     // Pointer capture owns resizing without moving keyboard focus to the edge handle.
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
-    resizeRef.current = { original: layout(), node, axis, clientX: event.clientX, clientY: event.clientY, pointerId: event.pointerId }
+    resizeRef.current = { source: feedVersion(), original: layout(), node, axis, clientX: event.clientX, clientY: event.clientY, pointerId: event.pointerId }
     setResizingId(node.id)
   }
   const moveResize = (event: (PointerEvent & {
@@ -200,7 +222,7 @@ export function SortableWidgetGrid(props: SortableWidgetGridProps) {
     target: Element
   })) => {
     const resize = resizeRef.current
-    if (!resize)
+    if (!resize || resize.source !== feedVersion())
       return
     // Follow the cursor in pixels; the committed span snaps back to whole cells on release.
     setResizePreview({
@@ -218,8 +240,8 @@ export function SortableWidgetGrid(props: SortableWidgetGridProps) {
     setResizePreview(null)
     if (!resize)
       return
-    if (event.type === "pointercancel") {
-      setDraft({ source: feedVersion(), nodes: resize.original })
+    if (event.type === "pointercancel" || resize.source !== feedVersion()) {
+      setDraft(null)
     } else {
       commitResize(resize.original, resize.node, getResizeDelta(resize, event))
     }
@@ -234,7 +256,7 @@ export function SortableWidgetGrid(props: SortableWidgetGridProps) {
       event.preventDefault()
       event.stopPropagation()
       const activeResize = resizeRef.current
-      setDraft({ source: feedVersion(), nodes: resizeRef.current.original })
+      setDraft(null)
       resizeRef.current = null
       setResizingId(null)
       setResizePreview(null)

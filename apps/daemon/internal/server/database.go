@@ -20,6 +20,7 @@ import (
 var historySchema string
 
 const historyCacheConnections = 8
+const historySchemaVersion = 23
 
 type Database struct {
 	history, cache, lease *sql.DB
@@ -110,7 +111,7 @@ func openDatabase(path string, readonly, create bool) (result *Database, err err
 			return nil, txErr
 		}
 		if _, err = tx.Exec(historySchema); err == nil {
-			_, err = tx.Exec("INSERT INTO schema_metadata(id,version,created_at) VALUES(1,22,?)", now())
+			_, err = tx.Exec("INSERT INTO schema_metadata(id,version,created_at) VALUES(1,?,?)", historySchemaVersion, now())
 		}
 		if err != nil {
 			tx.Rollback()
@@ -124,8 +125,8 @@ func openDatabase(path string, readonly, create bool) (result *Database, err err
 	if err = d.history.QueryRow("SELECT version FROM schema_metadata WHERE id=1").Scan(&version); err != nil {
 		return nil, err
 	}
-	if version != 22 {
-		return nil, fmt.Errorf("Unsupported history schema version %d; expected 22", version)
+	if version != historySchemaVersion {
+		return nil, fmt.Errorf("Unsupported history schema version %d; expected %d", version, historySchemaVersion)
 	}
 	if existing && !readonly {
 		d.history.Close()
@@ -176,11 +177,16 @@ func (d *Database) transaction(operation func(*sql.Tx) error) error {
 	return d.transactionContext(context.Background(), operation)
 }
 func (d *Database) transactionContext(ctx context.Context, operation func(*sql.Tx) error) error {
+	d.writeMu.Lock()
+	defer d.writeMu.Unlock()
+	return d.transactionLocked(ctx, operation, (*sql.Tx).Commit)
+}
+
+// Callers hold writeMu across any reads that determine what this writer should publish.
+func (d *Database) transactionLocked(ctx context.Context, operation, commit func(*sql.Tx) error) error {
 	if d.readonly {
 		return fail("DATABASE_READ_ONLY", "Database is read-only")
 	}
-	d.writeMu.Lock()
-	defer d.writeMu.Unlock()
 	tx, err := d.history.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -189,7 +195,7 @@ func (d *Database) transactionContext(ctx context.Context, operation func(*sql.T
 	if err := operation(tx); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return commit(tx)
 }
 
 type CacheEntry struct {

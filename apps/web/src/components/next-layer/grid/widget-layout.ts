@@ -1,4 +1,3 @@
-import type { LiveWidget } from "@/lib/board"
 import { MIN_WIDGET_WIDTH } from "@newsnext/sdk/models"
 
 export const WIDGET_GAP = 24
@@ -7,13 +6,7 @@ export const WIDGET_COLUMN_WIDTH = (400 + WIDGET_GAP) / 2
 export const WIDGET_ROW_HEIGHT = (500 + WIDGET_GAP) / 2
 export const MAX_WIDGET_WIDTH = 4
 export const MAX_WIDGET_HEIGHT = 100
-const GRID_WIDGET_ID_PREFIX = "widget-"
 export type ResizeAxis = "width" | "height" | "both"
-export interface ChangedWidgetLayout {
-  height: number
-  liveWidgetId: string
-  width: number
-}
 export interface WidgetGridNode {
   h?: number
   id?: string
@@ -167,30 +160,10 @@ export function getClosestWidgetDropTarget<T extends WidgetDropTarget>(targets: 
     return current
   return closest
 }
-export function getGridWidgetId(liveWidgetId: string): string {
-  return `${GRID_WIDGET_ID_PREFIX}${liveWidgetId}`
-}
-export function getChangedWidgetLayouts(nodes: readonly WidgetGridNode[], widgets: readonly LiveWidget[]): ChangedWidgetLayout[] {
-  const widgetsById = new Map(widgets.map(widget => [widget.liveWidgetId, widget]))
-  const ordered = nodes.flatMap((node) => {
-    if (!node.id?.startsWith(GRID_WIDGET_ID_PREFIX)
-      || node.w === undefined
-      || node.h === undefined) {
-      return []
-    }
-    const liveWidgetId = node.id.slice(GRID_WIDGET_ID_PREFIX.length)
-    const widget = widgetsById.get(liveWidgetId)
-    if (!widget)
-      return []
-    return [{ liveWidgetId, width: node.w, height: node.h }]
-  })
-  if (ordered.length !== widgets.length)
-    return []
-  const changed = ordered.some((entry, index) => {
-    const widget = widgets[index]
-    return widget?.liveWidgetId !== entry.liveWidgetId
-      || widget.layout.width !== entry.width
-      || widget.layout.height !== entry.height
-  })
-  return changed ? ordered : []
+export function getMovedWidget(original: readonly { id: string }[], preview: readonly { id: string }[], liveWidgetId: string) {
+  const from = original.findIndex(node => node.id === liveWidgetId)
+  const to = preview.findIndex(node => node.id === liveWidgetId)
+  if (from < 0 || to < 0 || to === from)
+    return
+  return { liveWidgetId, beforeId: preview[to + 1]?.id ?? null }
 }

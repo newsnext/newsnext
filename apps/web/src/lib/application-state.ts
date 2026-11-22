@@ -46,8 +46,8 @@ export class ApplicationStateStore {
     return this.reading
   }
 
-  refreshAfterReconnect(): Promise<void> {
-    // Re-read when an in-flight read predates the SSE connection.
+  refreshAfterPendingRead(): Promise<void> {
+    // An in-flight read may predate the update that revealed the revision gap.
     return this.reading ? this.reading.catch(() => undefined).then(() => this.refresh()) : this.refresh()
   }
 }

@@ -17,7 +17,13 @@ type nativeEvent struct {
 }
 
 func (r nativeRPC) events(ctx context.Context, connected func() error, receive func(nativeEvent) bool) error {
-	res, err := r.request(ctx, "/api/events", http.MethodGet, nil)
+	// Three heartbeat intervals allow for a temporarily busy connection.
+	const idleTimeout = time.Minute
+	stream, cancel := context.WithCancel(ctx)
+	defer cancel()
+	idle := time.AfterFunc(idleTimeout, cancel)
+	defer idle.Stop()
+	res, err := r.request(stream, "/api/events", http.MethodGet, nil)
 	if err != nil {
 		return err
 	}
@@ -25,6 +31,7 @@ func (r nativeRPC) events(ctx context.Context, connected func() error, receive f
 	if res.StatusCode != http.StatusOK {
 		return fmt.Errorf("HTTP %d", res.StatusCode)
 	}
+	idle.Reset(idleTimeout)
 	// Subscribe before reading the snapshot so changes during the read are queued.
 	if err := connected(); err != nil {
 		return err
@@ -32,6 +39,7 @@ func (r nativeRPC) events(ctx context.Context, connected func() error, receive f
 	scanner := bufio.NewScanner(res.Body)
 	scanner.Buffer(make([]byte, 4096), 64<<20)
 	for scanner.Scan() {
+		idle.Reset(idleTimeout)
 		data, ok := strings.CutPrefix(scanner.Text(), "data: ")
 		if !ok {
 			continue

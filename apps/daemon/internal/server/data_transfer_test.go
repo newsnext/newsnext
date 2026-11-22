@@ -29,7 +29,7 @@ func transferInput(slices ...string) Object {
 }
 func TestPortableDataRoundTripAndAtomicFailure(t *testing.T) {
 	source := transferServer(t)
-	if _, err := source.workspace.Mutate(func(state *State) (any, error) {
+	if _, err := source.workspace.Mutate(t.Context(), func(state *State) (any, error) {
 		boardID := state.Data.BoardOrder[0]
 		board := state.Data.Boards[boardID]
 		board.Now.LiveCards = []string{"card"}
@@ -54,7 +54,7 @@ func TestPortableDataRoundTripAndAtomicFailure(t *testing.T) {
 	target := transferServer(t)
 	input := transferInput("settings", "boards")
 	input["file"] = exported
-	if _, err = target.importData(input); err != nil {
+	if _, err = target.importData(t.Context(), input); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(source.workspace.Read().Data, target.workspace.Read().Data) || !reflect.DeepEqual(source.workspace.Read().Settings, target.workspace.Read().Settings) {
@@ -65,7 +65,7 @@ func TestPortableDataRoundTripAndAtomicFailure(t *testing.T) {
 	broken := clone(object(exported))
 	object(object(object(broken["data"])["settings"])["appearance"])["fontSize"] = float64(100)
 	input["file"] = broken
-	if _, err = target.importData(input); err == nil {
+	if _, err = target.importData(t.Context(), input); err == nil {
 		t.Fatal("invalid settings accepted")
 	}
 	diskAfter, _ := os.ReadFile(target.workspace.path)
@@ -91,13 +91,13 @@ func TestPortableDataSelectionsAndReset(t *testing.T) {
 	}
 	input := transferInput("boards")
 	input["file"] = result
-	if _, err = s.importData(input); err == nil {
+	if _, err = s.importData(t.Context(), input); err == nil {
 		t.Fatal("missing selected data accepted")
 	}
 	if !reflect.DeepEqual(before, s.workspace.Read()) {
 		t.Fatal("failed import changed state")
 	}
-	if _, err = s.resetData(Object{"boardName": "New board"}); err != nil {
+	if _, err = s.resetData(t.Context(), Object{"boardName": "New board"}); err != nil {
 		t.Fatal(err)
 	}
 	state := s.workspace.Read()
@@ -105,7 +105,7 @@ func TestPortableDataSelectionsAndReset(t *testing.T) {
 		t.Fatal("reset was not one complete state mutation")
 	}
 	s.workspace.readonly = true
-	if _, err = s.resetData(Object{"boardName": "Denied"}); err == nil {
+	if _, err = s.resetData(t.Context(), Object{"boardName": "Denied"}); err == nil {
 		t.Fatal("read-only reset accepted")
 	}
 }
@@ -138,7 +138,7 @@ func TestImportRejectsIncompleteSettingsWithoutReplacingBoards(t *testing.T) {
 	delete(object(object(object(incomplete["data"])["settings"])["general"])["feedIcon"].(map[string]any), "template")
 	input := transferInput("boards", "settings")
 	input["file"] = incomplete
-	if _, err = target.importData(input); err == nil {
+	if _, err = target.importData(t.Context(), input); err == nil {
 		t.Fatal("incomplete settings were silently repaired")
 	}
 	if !reflect.DeepEqual(before, target.workspace.Read()) {
@@ -148,7 +148,7 @@ func TestImportRejectsIncompleteSettingsWithoutReplacingBoards(t *testing.T) {
 	boardID := source.workspace.Read().Data.BoardOrder[0]
 	object(object(object(unsupported["data"])["boards"])[boardID])["legacy"] = true
 	input["file"] = unsupported
-	if _, err = target.importData(input); err == nil {
+	if _, err = target.importData(t.Context(), input); err == nil {
 		t.Fatal("unsupported fields were silently dropped")
 	}
 	if !reflect.DeepEqual(before, target.workspace.Read()) {

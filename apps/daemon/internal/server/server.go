@@ -123,7 +123,9 @@ func (s *Server) start() error {
 	if err := s.ctx.Err(); err != nil {
 		return err
 	}
-	s.widgets.startScheduler()
+	if err := s.widgets.startScheduler(); err != nil {
+		return err
+	}
 	s.collection = newCollector(s)
 	if err := s.collection.start(); err != nil {
 		return err

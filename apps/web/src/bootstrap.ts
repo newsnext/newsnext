@@ -8,7 +8,8 @@ syncBrowserTheme()
 async function mount(): Promise<void> {
   const { initializeMotionPreferences } = await import("./lib/motion-preferences")
   initializeMotionPreferences()
-  await import("./entrypoints/app/main")
+  const { renderApp } = await import("./entrypoints/app/main")
+  await renderApp()
 }
 async function start(): Promise<void> {
   if (isDesktop()) {

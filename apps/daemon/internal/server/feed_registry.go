@@ -26,12 +26,25 @@ func (s *Server) hasFeed(id string) bool {
 	return feed != nil || pending
 }
 
-func (s *Server) feedDefinitions() map[string]Object {
-	feeds := s.catalog.Feeds()
-	if feeds == nil {
-		feeds = map[string]Object{}
+// Take one catalog view for a batch of new cards. Other workspace mutations
+// do not depend on the catalog or acquire its lock.
+func (s *Server) feedDefinitions(ids []string) map[string]Object {
+	if len(ids) == 0 {
+		return nil
 	}
-	feeds[rssFeedID] = builtinRSSFeed()
+	s.catalog.mu.RLock()
+	defer s.catalog.mu.RUnlock()
+	feeds := make(map[string]Object, len(ids))
+	for _, id := range ids {
+		if _, seen := feeds[id]; seen {
+			continue
+		}
+		if id == rssFeedID {
+			feeds[id] = builtinRSSFeed()
+		} else if feed := s.catalog.feeds[id]; feed != nil {
+			feeds[id] = clone(feed)
+		}
+	}
 	return feeds
 }
 
@@ -63,10 +76,16 @@ func (s *Server) resolveFeedExecution(ctx context.Context, id string) (*feedExec
 
 // Built-in definitions cannot change during a running process.
 func (execution *feedExecution) current(c *catalog) bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return execution.currentLocked(c)
+}
+
+func (execution *feedExecution) currentLocked(c *catalog) bool {
 	if execution.source == nil {
 		return true
 	}
-	source := c.Source(execution.source.ID)
+	source := c.sources[execution.source.ID]
 	return source != nil && source.Revision == execution.revision
 }
 

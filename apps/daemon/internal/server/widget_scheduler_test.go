@@ -2,12 +2,16 @@ package server
 
 import (
 	"context"
+	"net/http"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/MoeForge/moego/json"
+	"newsnext/server/internal/script"
 )
 
 func TestWidgetIntervalsAndCronSchedule(t *testing.T) {
@@ -179,6 +183,106 @@ func TestWidgetBackgroundScheduleAndChangeCoalescing(t *testing.T) {
 		if job.active || job.pending != "" {
 			t.Fatal("Duplicate data event was not coalesced")
 		}
+	}
+}
+
+func TestWidgetDataChangeDuringForegroundRun(t *testing.T) {
+	for _, test := range []struct {
+		name, trigger string
+		change, fail  bool
+	}{
+		{"manual", "manual", true, false},
+		{"visible", "visible", true, false},
+		{"failed manual", "manual", true, true},
+		{"same observation", "manual", false, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := t.Context()
+			manifest := dataWidget(Object{"visible": Object{}, "data_changed": Object{"cards": []any{"card"}}})
+			app, directory := widgetTestServer(t, manifest)
+			card := Card{FeedID: "test:feed", HistoryScopeID: "scope", CreatedAt: 1, Patch: Object{}}
+			app.workspace.state.Data.LiveCards["card"] = card
+			commit := func(at int64, title string) {
+				t.Helper()
+				load := Load{Params: Object{}, FetchedAt: at, LoadedAt: at, Result: FeedResult{Feed: Object{"id": card.FeedID, "version": 1}, Items: []json.RawMessage{raw(Object{"url": "https://example.test/item", "title": []any{title}, "publishedAt": at})}}}
+				if _, _, err := app.database.retainContext(ctx, card.HistoryScopeID, load, &cardProjection{id: "card", createdAt: card.CreatedAt, value: raw(cardSnapshot{Load: load})}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			commit(1, "First")
+			resources, err := filepath.Abs("../../dist")
+			if err != nil {
+				t.Fatal(err)
+			}
+			app.engine = script.New(resources)
+			t.Cleanup(app.engine.Close)
+			if err := writePrivateBytes(filepath.Join(directory, "data.mjs"), []byte(`export default async ({ queries, event }) => {
+				const response = await fetch("https://widget.test/" + event.name);
+				if (!response.ok) throw new Error("failed foreground run");
+				return queries;
+			}`)); err != nil {
+				t.Fatal(err)
+			}
+			manifest["data"] = Object{"queries": Object{"feed": Object{"type": "latest"}}, "run": "data.mjs"}
+			if err := writePrivate(filepath.Join(directory, "widget.json"), manifest); err != nil {
+				t.Fatal(err)
+			}
+			if err := app.widgets.Refresh(ctx); err != nil {
+				t.Fatal(err)
+			}
+			started, release := make(chan struct{}), make(chan struct{})
+			resume := sync.OnceFunc(func() { close(release) })
+			var runs atomic.Int32
+			app.httpClient = &http.Client{Transport: requestRoundTripper(func(r *http.Request) (*http.Response, error) {
+				status := http.StatusOK
+				if runs.Add(1) == 1 {
+					close(started)
+					<-release
+					if test.fail {
+						status = http.StatusServiceUnavailable
+					}
+				}
+				return &http.Response{StatusCode: status, Header: http.Header{}, Body: http.NoBody, Request: r}, nil
+			})}
+			scheduler := &widgetScheduler{widgets: app.widgets, changed: map[string]bool{}, jobs: map[string]*widgetJob{}, completed: make(chan string, 4)}
+			defer func() { resume(); scheduler.workers.Wait(); app.widgets.running.wait() }()
+			finished := make(chan error, 1)
+			go func() {
+				_, err := app.widgets.execute(ctx, "example", []string{"card"}, Object{}, false, test.trigger)
+				finished <- err
+			}()
+			select {
+			case <-started:
+			case err := <-finished:
+				t.Fatalf("Foreground run did not reach the script: %v", err)
+			case <-time.After(5 * time.Second):
+				t.Fatal("Foreground run did not start")
+			}
+			app.widgets.running.mu.Lock()
+			var flight string
+			for flight = range app.widgets.running.pending {
+				break
+			}
+			app.widgets.running.mu.Unlock()
+			wantTitle, wantRuns := "First", int32(1)
+			if test.change {
+				commit(2, "Second")
+				wantTitle, wantRuns = "Second", 2
+			}
+			scheduler.dataChanged("card")
+			scheduler.tick(time.Now())
+			waitForSharedWaiters(t, &app.widgets.running, flight, 2)
+			resume()
+			if err := <-finished; (err != nil) != test.fail {
+				t.Fatalf("Foreground result: %v", err)
+			}
+			scheduler.workers.Wait()
+			snapshot, err := app.widgets.execute(ctx, "example", []string{"card"}, Object{}, true, "manual")
+			pending, pendingErr := app.widgets.pendingDataChanges(ctx)
+			if err != nil || pendingErr != nil || !strings.Contains(string(raw(snapshot)), wantTitle) || len(pending) > 0 || runs.Load() != wantRuns {
+				t.Fatalf("runs=%d want=%d pending=%v err=%v snapshot=%s err=%v", runs.Load(), wantRuns, pending, pendingErr, raw(snapshot), err)
+			}
+		})
 	}
 }
 

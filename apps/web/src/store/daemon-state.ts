@@ -7,7 +7,7 @@ import { connectDaemonEvents, daemonCall } from "@/lib/daemon"
 import { subscribeDaemonEvent } from "@/lib/daemon-events"
 
 export const daemonState = new ApplicationStateStore({
-  read: () => daemonCall<ApplicationState>("app.state"),
+  read: () => daemonCall<ApplicationState>("app.state", {}, AbortSignal.timeout(30_000)),
 })
 const [state, setState] = createStore({ application: structuredClone(daemonState.snapshot) })
 export const applicationState = () => state.application
@@ -31,22 +31,17 @@ daemonState.subscribe(() => {
   handleThemeModeSwitch(themeMode)
   syncAppIcon(state.settings.appearance.appIconColor, state.revision)
 })
-let initialized = false
 let initialization: Promise<void> | undefined
 export function initializeDaemonState(): Promise<void> {
-  if (!initialized) {
-    initialized = true
+  initialization ??= daemonState.refresh().then(() => {
+    // A new event stream starts with the current snapshot, covering writes during startup.
     subscribeDaemonEvent("state", state => daemonState.receive(state))
     subscribeDaemonEvent("settings.changed", (update) => {
       if (!daemonState.receiveSettings(update))
-        void daemonState.refreshAfterReconnect().catch(console.error)
-    })
-    subscribeDaemonEvent("reconnected", () => {
-      void daemonState.refreshAfterReconnect().catch(console.error)
+        void daemonState.refreshAfterPendingRead().catch(console.error)
     })
     connectDaemonEvents()
-  }
-  initialization ??= daemonState.refresh().catch((error) => {
+  }).catch((error) => {
     initialization = undefined
     throw error
   })

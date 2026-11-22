@@ -242,3 +242,24 @@ func TestCatalogRefreshRetainsConcurrentResolutions(t *testing.T) {
 		t.Fatal("refresh discarded concurrent first-use resolution")
 	}
 }
+
+func TestWorkspaceMutationsOnlyReadReferencedFeedDefinitions(t *testing.T) {
+	// Changing an existing Board must work independently of catalog discovery.
+	app := transferServer(t)
+	boardID := app.workspace.Read().Data.BoardOrder[0]
+	if _, err := app.action(t.Context(), ActionDescriptor{Name: "board.update", Kind: "mutation"}, Object{"boardId": boardID, "name": "Renamed"}); err != nil {
+		t.Fatal(err)
+	}
+	app.catalog = &catalog{feeds: map[string]Object{
+		"example:first": {"source": Object{"title": "First"}},
+		"example:other": {"source": Object{"title": "Other"}},
+	}}
+	feeds := app.feedDefinitions([]string{"example:first", rssFeedID, "example:first", "missing"})
+	if len(feeds) != 2 || feeds[rssFeedID] == nil || feeds["example:first"] == nil {
+		t.Fatalf("Unexpected Feed definitions: %v", feeds)
+	}
+	object(feeds["example:first"]["source"])["title"] = "Changed"
+	if object(app.catalog.feeds["example:first"]["source"])["title"] != "First" {
+		t.Fatal("Workspace Feed definitions alias the live catalog")
+	}
+}

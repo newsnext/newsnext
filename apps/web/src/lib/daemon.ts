@@ -1,3 +1,4 @@
+import type { ApplicationState } from "@newsnext/application/transport"
 import type { RPCMethod } from "@newsnext/internal-contracts/rpc"
 import { isDesktop } from "./desktop/index"
 
@@ -40,6 +41,8 @@ export function selectDaemonBackend(): void {
   url.searchParams.set("connect", "1")
   location.assign(url.href)
 }
+// The daemon sends a heartbeat every 20 seconds when no events are queued.
+const EVENT_STREAM_IDLE_MS = 60_000
 let eventsConnected = false
 export function setDesktopSessionToken(value: string): void {
   desktopSessionToken = value
@@ -64,6 +67,7 @@ async function daemonRequest<T>(path: string, body: unknown, signal?: AbortSigna
   const response = await daemonFetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal })
   const frame = await response.json() as {
     result: T
+    state?: ApplicationState
     error?: {
       message: string
       code?: string
@@ -72,6 +76,8 @@ async function daemonRequest<T>(path: string, body: unknown, signal?: AbortSigna
   }
   if (!response.ok || frame.error)
     throw Object.assign(new Error(frame.error?.message ?? `HTTP ${response.status}`), { code: frame.error?.code, loginUrl: frame.error?.loginUrl })
+  if (frame.state)
+    dispatchDaemonEvent({ name: "state", payload: frame.state })
   return frame.result
 }
 function dispatchDaemonEvent(event: DaemonEvent): void {
@@ -106,18 +112,28 @@ export function connectDaemonEvents(): void {
   const controller = new AbortController()
   const run = async (): Promise<void> => {
     while (!controller.signal.aborted) {
+      const attempt = new AbortController()
+      const signal = AbortSignal.any([controller.signal, attempt.signal])
+      let idleTimer: ReturnType<typeof setTimeout> | undefined
+      const resetIdleTimer = () => {
+        clearTimeout(idleTimer)
+        idleTimer = setTimeout(() => attempt.abort(), EVENT_STREAM_IDLE_MS)
+      }
       try {
-        const response = await daemonFetch("/api/events", { signal: controller.signal })
+        resetIdleTimer()
+        const response = await daemonFetch("/api/events", { signal })
+        signal.throwIfAborted()
         if (!response.ok || !response.body)
           throw new Error("Daemon event connection failed")
         daemonEvents.dispatchEvent(new Event("reconnected"))
         const reader = response.body.getReader()
         const decoder = new TextDecoder()
         let buffer = ""
-        while (!controller.signal.aborted) {
+        while (!signal.aborted) {
           const readResult = await reader.read()
-          if (readResult.done)
+          if (readResult.done || signal.aborted)
             break
+          resetIdleTimer()
           buffer += decoder.decode(readResult.value, { stream: true })
           let boundary: number
           while (buffer.includes("\n\n")) {
@@ -130,8 +146,11 @@ export function connectDaemonEvents(): void {
           }
         }
       } catch (error) {
-        if (!controller.signal.aborted)
+        if (!signal.aborted)
           console.error(error)
+      } finally {
+        clearTimeout(idleTimer)
+        attempt.abort()
       }
       if (!controller.signal.aborted) {
         daemonEvents.dispatchEvent(new Event("disconnected"))

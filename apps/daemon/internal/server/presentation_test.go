@@ -39,10 +39,10 @@ func TestExpiredCardSnapshotsRemainReadable(t *testing.T) {
 				Params: Object{"owner": "alice"}, FetchedAt: 100, LoadedAt: 100,
 				Result: FeedResult{Feed: feed, Metadata: Object{"title": []any{"Saved"}}, Items: []json.RawMessage{raw(Object{"title": []any{"Saved item"}, "url": "https://example.com/item"})}},
 			}
-			if err := database.PutCache(ctx, "app-card", map[string]json.RawMessage{"card": raw(saved)}, 1, 1); err != nil {
+			if _, _, err := database.retainContext(ctx, "scope", saved, &cardProjection{id: "card", value: raw(cardSnapshot{Load: saved})}); err != nil {
 				t.Fatal(err)
 			}
-			card := Card{FeedID: "example:feed", Patch: Object{"params": Object{"owner": test.owner}}}
+			card := Card{FeedID: "example:feed", HistoryScopeID: "scope", Patch: Object{"params": Object{"owner": test.owner}}}
 			catalog := &catalog{feeds: map[string]Object{}, sources: map[string]*Source{}}
 			if test.version > 0 {
 				definition := clone(feed)
@@ -102,7 +102,7 @@ func testCardCommits(t *testing.T, readonly bool) {
 	}
 	t.Cleanup(func() { database.Close() })
 	feed := Object{"id": "example:feed", "version": 1, "source": Object{"title": "Example", "color": "blue"}, "metadata": Object{}}
-	card := Card{FeedID: "example:feed", Patch: Object{}}
+	card := Card{FeedID: "example:feed", HistoryScopeID: "test", Patch: Object{}}
 	service := &Server{database: database, catalog: &catalog{feeds: map[string]Object{card.FeedID: feed}, sources: map[string]*Source{}}, workspace: &Workspace{state: workspaceFile{State: State{Data: ApplicationData{LiveCards: map[string]Card{"card": card}}}}}}
 	service.Config.Readonly = readonly
 	execution := &feedExecution{feed: feed}

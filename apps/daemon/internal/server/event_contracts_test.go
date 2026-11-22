@@ -22,7 +22,7 @@ func TestPublishedEventsUseSharedPayloadContracts(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer w.Close()
-	if _, err := w.Mutate(func(state *State) (any, error) {
+	if _, err := w.Mutate(t.Context(), func(state *State) (any, error) {
 		boardID := state.Data.BoardOrder[0]
 		board := state.Data.Boards[boardID]
 		board.Name = "Updated Board"

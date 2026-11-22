@@ -36,7 +36,7 @@ func TestIncompleteAppearanceSettingsAreRejectedWithoutChangingData(t *testing.T
 			before := s.workspace.Read()
 			input := transferInput("settings")
 			input["file"] = Object{"kind": portableDataKind, "version": portableDataVersion, "data": Object{"settings": state.Settings}}
-			if _, err := s.importData(input); err == nil {
+			if _, err := s.importData(t.Context(), input); err == nil {
 				t.Fatal("incomplete settings were accepted on import")
 			}
 			if !reflect.DeepEqual(before, s.workspace.Read()) {
@@ -114,6 +114,9 @@ func TestApplicationStreamSendsSettingsAndWebPortChanges(t *testing.T) {
 		}
 		t.Fatal("expected event missing", names, stream.Err())
 		return Event{}
+	}
+	if initial := readEvent("state"); canonical(initial.Payload) != canonical(s.workspace.Read()) {
+		t.Fatal("event stream did not send the current Workspace before subsequent changes")
 	}
 	result, err := s.Call(ctx, "app.patchSettings", Object{"patch": Object{"appearance": Object{"appIconColor": "purple"}}})
 	if err != nil {

@@ -1,35 +1,8 @@
 import type { WidgetDropTarget } from "./widget-layout"
 import { describe, expect, it } from "vitest"
-import { clampWidgetWidth, getChangedWidgetLayouts, getClosestWidgetDropTarget, getResizedWidgetFrame, getResizedWidgetSize, getWidgetColumns, getWidgetDropTargets, getWidgetGridHeight, getWidgetGridLayout, getWidgetSlotFrame, WIDGET_COLUMN_WIDTH, WIDGET_GAP, WIDGET_ROW_HEIGHT } from "./widget-layout"
+import { clampWidgetWidth, getClosestWidgetDropTarget, getMovedWidget, getResizedWidgetFrame, getResizedWidgetSize, getWidgetColumns, getWidgetDropTargets, getWidgetGridHeight, getWidgetGridLayout, getWidgetSlotFrame, WIDGET_COLUMN_WIDTH, WIDGET_GAP, WIDGET_ROW_HEIGHT } from "./widget-layout"
 
 const cellSize = { width: WIDGET_COLUMN_WIDTH, height: WIDGET_ROW_HEIGHT }
-
-const widget = {
-  widgetId: "headlines-definition",
-  liveWidgetId: "headlines",
-  dataScope: { type: "board" as const },
-  layout: { width: 3, height: 4 },
-}
-
-describe("getChangedWidgetLayouts", () => {
-  it("returns the full ordered sizes when a Widget moved or resized", () => {
-    expect(getChangedWidgetLayouts([
-      { id: "widget-headlines", x: 1, y: 2, w: 3, h: 5 },
-      { id: "widget-missing", x: 0, y: 0, w: 1, h: 1 },
-    ], [widget])).toEqual([{
-      liveWidgetId: "headlines",
-      width: 3,
-      height: 5,
-    }])
-  })
-
-  it("omits unchanged, unknown, and incomplete nodes", () => {
-    expect(getChangedWidgetLayouts([
-      { id: "widget-headlines", x: 0, y: 0, w: 3, h: 4 },
-      { id: "widget-headlines", x: 1 },
-    ], [widget])).toEqual([])
-  })
-})
 
 describe("clampWidgetWidth", () => {
   it("clamps widths to two units while retaining half-card increments", () => {
@@ -66,15 +39,13 @@ describe("getWidgetGridLayout", () => {
   })
 })
 
-it("saves user order independently of viewport positions", () => {
-  const widgets = [widget, { ...widget, liveWidgetId: "second" }]
-  expect(getChangedWidgetLayouts([
-    { id: "widget-second", x: 0, y: 0, w: 3, h: 4 },
-    { id: "widget-headlines", x: 0, y: 4, w: 3, h: 4 },
-  ], widgets)).toEqual([
-    { liveWidgetId: "second", width: 3, height: 4 },
-    { liveWidgetId: "headlines", width: 3, height: 4 },
-  ])
+it("saves only the dragged placement and its anchor, even after repacking", () => {
+  const initial = [{ id: "a" }, { id: "b" }, { id: "c" }] as const
+  const [a, b, c] = initial
+  expect(getMovedWidget(initial, getWidgetGridLayout(4, [b, a, c]), "b")).toEqual({ liveWidgetId: "b", beforeId: "a" })
+  expect(getMovedWidget(initial, [b, c, a], "a")).toEqual({ liveWidgetId: "a", beforeId: null })
+  expect(getMovedWidget(initial, initial, "a")).toBeUndefined()
+  expect(getMovedWidget(initial, [a, c], "b")).toBeUndefined()
 })
 
 describe("widget insertion order", () => {
@@ -89,18 +60,7 @@ describe("widget insertion order", () => {
     const ordered = getClosestWidgetDropTarget(getWidgetDropTargets(8, original, "widget-d"), { x: 2.5, y: 1 }, cellSize)!.layout
     expect(ordered.map(node => node.id)).toEqual(["widget-a", "widget-d", "widget-b", "widget-c"])
     const packed = getWidgetGridLayout(8, ordered)
-    const widgets = original.map(node => ({
-      widgetId: "shared-definition",
-      liveWidgetId: node.id.slice("widget-".length),
-      dataScope: { type: "board" as const },
-      layout: { width: node.w, height: node.h },
-    }))
-    const updates = getChangedWidgetLayouts(packed, widgets)
-    const reloaded = updates.map(update => ({
-      ...widgets.find(widget => widget.liveWidgetId === update.liveWidgetId)!,
-      layout: { width: update.width, height: update.height },
-    }))
-    expect(reloaded.map(widget => widget.liveWidgetId)).toEqual(["a", "d", "b", "c"])
+    expect(getMovedWidget(original, packed, "widget-d")).toEqual({ liveWidgetId: "widget-d", beforeId: "widget-b" })
     expect(original.map(node => node.id)).toEqual(["widget-a", "widget-b", "widget-c", "widget-d"])
   })
 

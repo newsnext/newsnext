@@ -309,11 +309,20 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 		if radar != nil {
 			radarInput = radar.input
 		}
-		result, err := w.app.webCall(request.Context(), text(input["method"]), object(input["params"]), origin, radarInput)
+		frame := Object{}
+		ctx := context.WithValue(request.Context(), workspaceCommitKey{}, func(state State) {
+			frame["state"] = state
+		})
+		result, err := w.app.webCall(ctx, text(input["method"]), object(input["params"]), origin, radarInput)
 		if err != nil {
 			return err
 		}
-		w.json(response, 200, Object{"result": result})
+		// Import and reset already return a full State as their result.
+		if _, isState := result.(State); isState {
+			delete(frame, "state")
+		}
+		frame["result"] = result
+		w.json(response, 200, frame)
 	case "/api/widget":
 		result, err := w.app.widgetCall(request.Context(), input)
 		if err != nil {
@@ -339,6 +348,7 @@ func (w *webServer) eventStream(response http.ResponseWriter, request *http.Requ
 	controller := http.NewResponseController(response)
 	write := func(value string) bool {
 		controller.SetWriteDeadline(time.Now().Add(15 * time.Second))
+		defer controller.SetWriteDeadline(time.Time{})
 		if _, err := io.WriteString(response, value); err != nil {
 			return false
 		}
@@ -347,7 +357,8 @@ func (w *webServer) eventStream(response http.ResponseWriter, request *http.Requ
 	writeEvent := func(event Event) bool {
 		return write("data: " + string(raw(event)) + "\n\n")
 	}
-	if !write(": connected\n\n") {
+	// Subscribe first so changes during the snapshot read remain queued.
+	if !write(": connected\n\n") || !writeEvent(Event{Name: "state", Payload: w.app.workspace.Read()}) {
 		return
 	}
 	ticker := time.NewTicker(20 * time.Second)

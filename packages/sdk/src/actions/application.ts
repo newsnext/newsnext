@@ -219,6 +219,30 @@ const nextLayerSetManualOrderAction = defineActionContract({
   result: Type.Array(BoardLiveWidgetResult),
 })
 
+const nowLayerMoveCardAction = defineActionContract({
+  name: "nowLayer.moveCard",
+  kind: "mutation",
+  description: "Move one card before another card in the same Board, or to the end with beforeId: null. Applies to the current order and preserves the order of other cards.",
+  params: strictObject({
+    boardId: BoardIdParam,
+    cardId: CardIdParam,
+    beforeId: Type.Union([CardIdParam, Type.Null()]),
+  }),
+  result: EmptyObject,
+})
+
+const nextLayerMoveWidgetAction = defineActionContract({
+  name: "nextLayer.moveWidget",
+  kind: "mutation",
+  description: "Move one Widget before another placement in the same Board, or to the end with beforeId: null. Preserves other placements' order and sizes.",
+  params: strictObject({
+    boardId: BoardIdParam,
+    liveWidgetId: LiveWidgetIdParam,
+    beforeId: Type.Union([LiveWidgetIdParam, Type.Null()]),
+  }),
+  result: EmptyObject,
+})
+
 const liveWidgetCreateAction = defineActionContract({
   name: "liveWidget.create",
   kind: "mutation",
@@ -284,6 +308,19 @@ const liveWidgetConfigureAction = defineActionContract({
       dataScope: Type.Optional(Type.Union([Type.Null(), WidgetDataScopeParams])),
     }, { additionalProperties: false }),
   }, { additionalProperties: false }),
+  result: BoardLiveWidgetResult,
+})
+
+const liveWidgetResizeAction = defineActionContract({
+  name: "liveWidget.resize",
+  kind: "mutation",
+  description: "Resize one placement in its Board. Supply width, height, or both; omitted dimensions and the Board order stay intact.",
+  params: Type.Object({
+    boardId: BoardIdParam,
+    liveWidgetId: LiveWidgetIdParam,
+    width: Type.Optional(Type.Integer({ minimum: MIN_WIDGET_WIDTH, maximum: 12 })),
+    height: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 })),
+  }, { additionalProperties: false, minProperties: 3 }),
   result: BoardLiveWidgetResult,
 })
 
@@ -496,6 +533,9 @@ export const applicationActionContracts = [
   boardDeleteAction,
   nowLayerSetManualOrderAction,
   nextLayerSetManualOrderAction,
+  nowLayerMoveCardAction,
+  nextLayerMoveWidgetAction,
+  liveWidgetResizeAction,
   liveWidgetCreateAction,
   boardListLiveWidgetsAction,
   liveWidgetDeleteAction,

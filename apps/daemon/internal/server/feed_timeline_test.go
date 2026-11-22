@@ -24,8 +24,6 @@ func TestTimelineCardAccumulation(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { database.Close() })
-			history := database.history
-			t.Cleanup(func() { database.history = history })
 			feed := Object{"id": "example:feed", "version": 1, "metadata": Object{}}
 			card := Card{FeedID: "example:feed", HistoryScopeID: "daemon", Patch: Object{}}
 			service := &Server{Config: Config{Readonly: readonly}, database: database, catalog: &catalog{feeds: map[string]Object{card.FeedID: feed}, sources: map[string]*Source{}}, workspace: &Workspace{state: workspaceFile{State: State{Data: ApplicationData{LiveCards: map[string]Card{"card": card}}}}}}
@@ -44,9 +42,14 @@ func TestTimelineCardAccumulation(t *testing.T) {
 					t.Fatal("Display accumulation changed the actual collection")
 				}
 				if index == 0 {
-					// Once initialized below 50 items, both reads and later commits
-					// must work without access to the historical database.
-					database.history = nil
+					// A later independent historical observation is not part of this display.
+					// It would win the sort if a subsequent refresh repeated the initial backfill.
+					unrelated := seed
+					unrelated.FetchedAt = 90
+					unrelated.Result.Items = timelineItems(999, 999)
+					if _, err := database.RetainContext(t.Context(), card.HistoryScopeID, unrelated); err != nil {
+						t.Fatal(err)
+					}
 					read, err := service.readCard(t.Context(), "card")
 					if err != nil || len(array(object(jsonValue(read)["content"])["items"])) != 42 {
 						t.Fatalf("Existing history did not backfill the small snapshot: %v, %s", err, raw(read))
@@ -62,7 +65,6 @@ func TestTimelineCardAccumulation(t *testing.T) {
 				t.Fatalf("Timeline did not retain the newest 50 items: %s", raw(read))
 			}
 			// A new Feed version must not inherit the old version's items.
-			database.history = history
 			feed["version"] = 2
 			load := Load{Params: Object{}, LoadedAt: 4, FetchedAt: 4, Result: FeedResult{Feed: feed, Items: timelineItems(80, 80)}}
 			_, _, err = service.commitCardLoad(t.Context(), "card", card, execution, nil, load)

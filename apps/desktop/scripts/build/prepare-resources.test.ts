@@ -84,14 +84,17 @@ it.each([false, true])("assembles a complete runtime with packaged=%s", async (p
       [join(inputs.artifacts, "reader/reader.html"), "reader"],
       [join(inputs.artifacts, "assets/icon.png"), "icon"],
       [join(inputs.artifacts, "native/native.a"), "native"],
-      [join(inputs.artifacts, "widgets/widgets.a"), "widgets"],
       [join(inputs.daemon, binary), "server"],
       [join(inputs.daemon, "script.js"), "script"],
       [join(inputs.cli, "newsnext"), "cli"],
       [join(inputs.web, "index.html"), "page"],
     ]) await write(path!, text!)
     if (packaged) {
+      const retired = join(inputs.output, "resources/native/retired.dylib")
+      await write(retired, "obsolete")
       await prepareDesktopResources(inputs)
+      if (process.platform === "darwin") expect(await readFile(join(inputs.output, "resources/native/native.a"), "utf8")).toBe("native")
+      expect(await stat(retired).catch(() => null)).toBeNull()
     } else {
       // Turbo can publish independent owners in parallel before starting MyGo.
       await Promise.all(resourceParts.map(part => prepareDesktopResources(inputs, part)))

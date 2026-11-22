@@ -34,7 +34,6 @@ func TestCacheMaintenancePreservesOfflineSnapshotsAndPrunesOrphans(t *testing.T)
 	delete(data.LiveCards, "removed")
 	past := now() - 86400000
 	for namespace, entries := range map[string]map[string]json.RawMessage{
-		"app-card": {"card": raw(Object{"saved": true}), "removed": raw(Object{"saved": true})},
 		"app-feed": {"old-result": raw(Object{})},
 		"custom":   {"expired": raw(Object{})},
 	} {
@@ -52,13 +51,13 @@ func TestCacheMaintenancePreservesOfflineSnapshotsAndPrunesOrphans(t *testing.T)
 	if err := app.maintainCache(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	for namespace, key := range map[string]string{"app-feed": "old-result", "custom": "expired", "app-card": "removed", "widget-snapshot:": keys["removed"]} {
+	for namespace, key := range map[string]string{"app-feed": "old-result", "custom": "expired", "widget-snapshot:": keys["removed"]} {
 		entries, err := app.database.GetCache(t.Context(), namespace, []string{key}, true)
 		if err != nil || len(entries) != 0 {
 			t.Fatalf("Orphan/expired %s %s retained: %v", namespace, key, err)
 		}
 	}
-	for namespace, key := range map[string]string{"app-card": "card", "widget-snapshot:": keys["card"]} {
+	for namespace, key := range map[string]string{"widget-snapshot:": keys["card"]} {
 		entries, err := app.database.GetCache(t.Context(), namespace, []string{key}, true)
 		if err != nil || len(entries) != 1 {
 			t.Fatalf("Offline snapshot %s was removed: %v", namespace, err)
@@ -247,13 +246,13 @@ func TestCacheMaintenanceRetainsNewManifestBeforeCatalogRefresh(t *testing.T) {
 
 func TestCacheMaintenanceDefersSnapshotsPublishedDuringPass(t *testing.T) {
 	app := builtinRSSTestServer(t)
-	if err := app.database.PutCache(t.Context(), "app-card", map[string]json.RawMessage{"orphan": raw(Object{"saved": true})}, 0, now()+1000); err != nil {
+	if err := app.database.PutCache(t.Context(), "widget-snapshot:", map[string]json.RawMessage{"orphan": raw(Object{"saved": true})}, 0, now()+1000); err != nil {
 		t.Fatal(err)
 	}
 	if err := app.maintainCache(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	entries, err := app.database.GetCache(t.Context(), "app-card", []string{"orphan"}, true)
+	entries, err := app.database.GetCache(t.Context(), "widget-snapshot:", []string{"orphan"}, true)
 	if err != nil || len(entries) != 1 {
 		t.Fatal("Concurrent snapshot was removed by an older maintenance view", err)
 	}
@@ -263,7 +262,7 @@ func TestCacheMaintenanceDefersSnapshotsPublishedDuringPass(t *testing.T) {
 	if err := app.maintainCache(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	entries, err = app.database.GetCache(t.Context(), "app-card", []string{"orphan"}, true)
+	entries, err = app.database.GetCache(t.Context(), "widget-snapshot:", []string{"orphan"}, true)
 	if err != nil || len(entries) != 0 {
 		t.Fatal("Deferred orphan was never reclaimed", err)
 	}

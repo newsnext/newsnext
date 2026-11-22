@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -312,22 +313,18 @@ func (s *Server) readCard(ctx context.Context, cardID string) (Object, error) {
 		return nil, fail("LIVE_CARD_FAILED", "LiveCard is unavailable")
 	}
 	definition, pending := s.readFeed(card.FeedID)
-	// A compatible saved snapshot remains displayable after its cache TTL.
-	entries, err := s.database.GetCache(ctx, "app-card", []string{cardID}, true)
+	entries, err := s.database.cardSnapshots(ctx, []string{cardID}, map[string]Card{cardID: card}, false)
 	if err != nil {
 		return nil, err
 	}
 	var snapshot *Load
-	if entry, ok := entries[cardID]; ok {
-		var cached Load
-		if json.Unmarshal(entry.Value, &cached) == nil {
-			matches, err := matchesCardSnapshot(ctx, card, definition, cached.Result.Feed, cached.Params)
-			if err != nil {
-				return nil, err
-			}
-			if matches {
-				snapshot = &cached
-			}
+	if saved, ok := entries[cardID]; ok {
+		matches, err := matchesCardSnapshot(ctx, card, definition, saved.Result.Feed, saved.Params)
+		if err != nil {
+			return nil, err
+		}
+		if matches {
+			snapshot = &saved.Load
 		}
 	}
 	retained, err := s.readonlyCardLoad(ctx, cardID, card, definition)
@@ -370,13 +367,6 @@ func (s *Server) refreshCard(ctx context.Context, cardID string) (Load, Object, 
 	if err != nil {
 		return Load{}, nil, err
 	}
-	if !s.Config.Readonly {
-		if changed, err := s.database.RetainChangedContext(ctx, card.HistoryScopeID, load); err != nil {
-			return Load{}, nil, err
-		} else if changed && s.widgets != nil && s.widgets.scheduler != nil {
-			s.widgets.scheduler.dataChanged(cardID)
-		}
-	}
 	event := Event{Name: "liveCard.changed", Payload: Object{"cardId": cardID, "state": state}}
 	if lease == nil {
 		s.events.publish(event)
@@ -386,36 +376,44 @@ func (s *Server) refreshCard(ctx context.Context, cardID string) (Load, Object, 
 	return load, state, nil
 }
 func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, execution *feedExecution, lease *BrowserLease, load Load) (Load, Object, error) {
-	s.cardMu.Lock()
-	defer s.cardMu.Unlock()
-	current, ok := s.workspace.readCard(cardID)
-	if !ok || current.HistoryScopeID != card.HistoryScopeID || current.FeedID != card.FeedID || current.CreatedAt != card.CreatedAt || cardInputKey(current) != cardInputKey(card) || !execution.current(s.catalog) {
-		return Load{}, nil, fail("ABORTED", "The LiveCard or Feed changed while loading")
+	// The history writer serializes competing projections while WAL readers keep
+	// using the last committed one. Read-only refreshes publish only to memory.
+	if s.Config.Readonly {
+		s.cardMu.Lock()
+		defer s.cardMu.Unlock()
+	} else {
+		s.database.writeMu.Lock()
+		defer s.database.writeMu.Unlock()
 	}
-	if lease != nil && lease.Used.Load() {
-		if err := s.browsers.Assert(lease); err != nil {
-			return Load{}, nil, err
+	checkCard := func(current Card, ok bool) error {
+		if !ok || current.HistoryScopeID != card.HistoryScopeID || current.FeedID != card.FeedID || current.CreatedAt != card.CreatedAt || cardInputKey(current) != cardInputKey(card) {
+			return fail("ABORTED", "The LiveCard or Feed changed while loading")
 		}
+		return ctx.Err()
+	}
+	current, ok := s.workspace.readCard(cardID)
+	if err := checkCard(current, ok); err != nil {
+		return Load{}, nil, err
+	}
+	if !execution.current(s.catalog) {
+		return Load{}, nil, fail("ABORTED", "The Feed changed while loading")
 	}
 	// A reused Feed execution can finish after a more recent card load.
 	// Select the newest compatible content before issuing a single view revision.
-	entries, err := s.database.GetCache(ctx, "app-card", []string{cardID}, true)
+	entries, err := s.database.cardSnapshots(ctx, []string{cardID}, map[string]Card{cardID: current}, false)
 	if err != nil {
 		return Load{}, nil, err
 	}
 	var previous *Load
 	initialized := false
-	if entry, ok := entries[cardID]; ok {
-		var saved cardSnapshot
-		if json.Unmarshal(entry.Value, &saved) == nil {
-			matches, matchErr := matchesCardSnapshot(ctx, current, execution.feed, saved.Result.Feed, saved.Params)
-			if matchErr != nil {
-				return Load{}, nil, matchErr
-			}
-			if matches {
-				previous = &saved.Load
-				initialized = saved.TimelineInitialized
-			}
+	if saved, ok := entries[cardID]; ok {
+		matches, err := matchesCardSnapshot(ctx, current, execution.feed, saved.Result.Feed, saved.Params)
+		if err != nil {
+			return Load{}, nil, err
+		}
+		if matches {
+			previous = &saved.Load
+			initialized = saved.TimelineInitialized
 		}
 	}
 	retained, err := s.readonlyCardLoad(ctx, cardID, current, execution.feed)
@@ -426,7 +424,10 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 		previous = retained
 		initialized = s.readonlyCardLoads[cardID].TimelineInitialized
 	}
-	if previous != nil && (previous.LoadedAt > load.LoadedAt || previous.LoadedAt == load.LoadedAt && previous.FetchedAt > load.FetchedAt) {
+	observation := load
+	// A cache hit can update LoadedAt without collecting newer data.
+	superseded := previous != nil && previous.FetchedAt > load.FetchedAt
+	if superseded {
 		load = *previous
 	}
 	// Accumulate display items separately so history retains the actual collection.
@@ -441,25 +442,83 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 			return Load{}, nil, err
 		}
 	}
+	state, err := cardReadState(ctx, cardID, current, clone(execution.feed), false, &display, 0)
+	if err != nil {
+		return Load{}, nil, err
+	}
 	snapshot := cardSnapshot{Load: display, TimelineInitialized: kind == "timeline"}
-	if !s.Config.Readonly {
-		if err := s.database.PutCache(ctx, "app-card", map[string]json.RawMessage{cardID: raw(snapshot)}, 30*86400000); err != nil {
-			return Load{}, nil, err
-		}
+	if s.Config.Readonly {
 		if lease != nil && lease.Used.Load() {
-			if err := s.browsers.Assert(lease); err != nil {
+			s.browsers.mu.Lock()
+			defer s.browsers.mu.Unlock()
+			if err := s.browsers.assertLocked(lease); err != nil {
 				return Load{}, nil, err
 			}
 		}
-	} else {
+		s.catalog.mu.RLock()
+		defer s.catalog.mu.RUnlock()
+		if !execution.currentLocked(s.catalog) {
+			return Load{}, nil, fail("ABORTED", "The Feed changed while loading")
+		}
 		if s.readonlyCardLoads == nil {
 			s.readonlyCardLoads = map[string]cardSnapshot{}
 		}
 		s.readonlyCardLoads[cardID] = snapshot
-	}
-	state, err := cardReadState(ctx, cardID, current, clone(execution.feed), false, &display, s.nextCardRevision())
-	if err != nil {
-		return Load{}, nil, err
+		state["revision"] = s.nextCardRevision()
+	} else {
+		if lease != nil && lease.Used.Load() {
+			loadCtx, cancel := context.WithCancel(ctx)
+			stop := context.AfterFunc(lease.Context, cancel)
+			defer func() { stop(); cancel() }()
+			ctx = loadCtx
+			if err := s.browsers.Assert(lease); err != nil {
+				return Load{}, nil, err
+			}
+		}
+		var projection *cardProjection
+		if !superseded {
+			projection = &cardProjection{id: cardID, createdAt: current.CreatedAt, value: raw(snapshot)}
+		}
+		_, changed, err := s.database.retainLocked(ctx, current.HistoryScopeID, observation, projection, func(tx *sql.Tx) error {
+			// A reader of the old snapshot must finish with a lower revision;
+			// readers of the new snapshot can begin as soon as COMMIT succeeds.
+			s.cardMu.Lock()
+			defer s.cardMu.Unlock()
+			if lease != nil && lease.Used.Load() {
+				s.browsers.mu.Lock()
+				defer s.browsers.mu.Unlock()
+				if err := s.browsers.assertLocked(lease); err != nil {
+					return err
+				}
+			}
+			s.workspace.mu.RLock()
+			defer s.workspace.mu.RUnlock()
+			latest, ok := s.workspace.state.Data.LiveCards[cardID]
+			if err := checkCard(latest, ok); err != nil {
+				return err
+			}
+			s.catalog.mu.RLock()
+			defer s.catalog.mu.RUnlock()
+			if !execution.currentLocked(s.catalog) {
+				return fail("ABORTED", "The Feed changed while loading")
+			}
+			if err := tx.Commit(); err != nil {
+				return err
+			}
+			state["revision"] = s.nextCardRevision()
+			return nil
+		})
+		if err != nil {
+			if lease != nil && lease.Used.Load() {
+				if leaseErr := s.browsers.Assert(lease); leaseErr != nil {
+					return Load{}, nil, leaseErr
+				}
+			}
+			return Load{}, nil, err
+		}
+		if projection != nil && changed && s.widgets != nil && s.widgets.scheduler != nil {
+			s.widgets.scheduler.dataChanged(cardID)
+		}
 	}
 	return load, state, nil
 }
