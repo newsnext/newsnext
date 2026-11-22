@@ -1,5 +1,5 @@
 import { resolveFeedIcon } from "@newsnext/application/feed/icon"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 
 describe("resolveFeedIcon", () => {
   it("preserves an explicit source icon", () => {

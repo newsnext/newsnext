@@ -9,11 +9,11 @@ import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/tooling/daemon/d
 import { configFor } from "@newsnext/tooling/daemon/dev/server-config"
 import { ensureDaemon } from "@newsnext/tooling/daemon/dev/server-process"
 import { eventually, fixture, write } from "@newsnext/tooling/daemon/dev/test-fixtures"
-import { expect, it } from "vitest"
+import { expect, it, onTestFinished } from "bun:test"
 
 const entrypoint = fileURLToPath(new URL(`../../../apps/cli/dist/newsnext${process.platform === "win32" ? ".exe" : ""}`, import.meta.url))
 
-it("installs its complete skill for agent loading after relocation", async ({ onTestFinished }) => {
+it("installs its complete skill for agent loading after relocation", async () => {
   const temporary = await mkdtemp(join(tmpdir(), "newsnext-cli-skill-"))
   onTestFinished(() => rm(temporary, { recursive: true, force: true }))
   const binary = join(temporary, "bin", basename(entrypoint))
@@ -91,7 +91,7 @@ async function developmentDaemon(root: string) {
   const name = scopedIpcName(database, root)
   return ensureDaemon(configFor(database, endpointPath(name), { root, create: true }))
 }
-it("cLI operations connect to explicitly started isolated development daemons", { timeout: 15000 }, async ({ onTestFinished }) => {
+it("CLI operations connect to explicitly started isolated development daemons", async () => {
   const temporary = await mkdtemp(join(tmpdir(), "newsnext-cli-scope-"))
   onTestFinished(() => rm(temporary, { recursive: true, force: true }))
   const one = join(temporary, "one")
@@ -129,7 +129,7 @@ it("cLI operations connect to explicitly started isolated development daemons", 
     await cli(one, ["stop"], { text: true }).catch(() => {})
     await cli(two, ["stop"], { text: true }).catch(() => {})
   }
-})
+}, 15_000)
 it("ignores synchronized registries while preserving local plugins, Actions and Widgets", async () => {
   const temporary = await mkdtemp(join(tmpdir(), "newsnext-registry-cli-"))
   const root = join(temporary, "config")

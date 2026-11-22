@@ -15,7 +15,6 @@
     "lru-cache": "^11.5.3"
   },
   "devDependencies": {
-    "@newsnext/tsconfigs": "workspace:*",
-    "vitest": "catalog:"
+    "@newsnext/tsconfigs": "workspace:*"
   }
 }

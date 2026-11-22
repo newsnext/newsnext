@@ -1,8 +1,9 @@
+/** @jest-environment happy-dom */
 import type { WidgetDataResult } from "@newsnext/sdk/runtime"
 import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { createSignal, flush } from "solid-js"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "bun:test"
 import { daemonEvents } from "@/lib/daemon"
 import { getWidgetDataQueryOptions, useWidgetData } from "./use-live-widget-data"
 
@@ -43,7 +44,7 @@ it("renders a persisted Widget snapshot when activated before its refresh settle
   expect(root.textContent).toBe("1000")
 })
 
-it.each([
+it.each<typeof input>([
   { ...input, params: { currency: "USD" } },
   { ...input, cardIds: ["another-card"] },
   { ...input, dataRevision: "2" },
@@ -265,7 +266,7 @@ it("retains the latest manual result across code revisions and ignores an older 
   expect(root.querySelector("output")?.textContent).toBe("3000")
 })
 
-it.each([
+it.each<typeof input>([
   { ...input, params: { currency: "USD" } },
   { ...input, cardIds: ["another-card"] },
   { ...input, widgetId: "different" },

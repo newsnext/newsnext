@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "bun:test"
 import { animateElement, prefersReducedMotion } from "./animate"
 
 class MotionPreference extends EventTarget {

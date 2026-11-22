@@ -4,7 +4,7 @@ import process from "node:process"
 import { PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
 import { encodeFrame, FrameDecoder } from "@newsnext/tooling/daemon/dev/ipc-framing"
 import { fixture, rpcCall } from "@newsnext/tooling/daemon/dev/test-fixtures"
-import { expect, it } from "vitest"
+import { expect, it, vi } from "bun:test"
 
 const executable = new URL(`../../../apps/cli/dist/newsnext${process.platform === "win32" ? ".exe" : ""}`, import.meta.url).pathname
 it("native host authenticates HTTP and rejects Native business traffic", async () => {
@@ -45,8 +45,11 @@ it("native host authenticates HTTP and rejects Native business traffic", async (
       await reading
       expect(frames.some(frame => frame.type === "error" && /authentication-only/.test(frame.message ?? ""))).toBe(true)
       expect(await child.exited, await errors).toBe(0)
-      await expect.poll(async () => (await fetch(`${bootstrap.url}/api/browser/events`, { headers })).status).toBe(401)
-      await expect.poll(async () => ((await rpcCall(endpoint, "status")) as { browsers: { id: string, connected: boolean }[] }).browsers.some(browser => browser.id === "one" && browser.connected)).toBe(false)
+      await vi.waitFor(async () => expect((await fetch(`${bootstrap.url}/api/browser/events`, { headers })).status).toBe(401))
+      await vi.waitFor(async () => {
+        const status = await rpcCall(endpoint, "status") as { browsers: { id: string, connected: boolean }[] }
+        expect(status.browsers.some(browser => browser.id === "one" && browser.connected)).toBe(false)
+      })
     } finally {
       await stream?.body?.cancel().catch(() => {})
       child.stdin.end()

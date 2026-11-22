@@ -1,7 +1,8 @@
+/** @jest-environment happy-dom */
 import type { WordCloudRow } from "./word-cloud-data"
 import { render } from "@solidjs/web"
 import { createSignal, flush } from "solid-js"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, expect, it, vi } from "bun:test"
 import WidgetWordCloud from "./word-cloud"
 
 const engine = vi.hoisted(() => ({ getSprite: vi.fn(), place: vi.fn(), bounds: vi.fn() }))

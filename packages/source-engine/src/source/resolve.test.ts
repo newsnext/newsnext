@@ -1,6 +1,6 @@
 import type { SourceManifest } from "@newsnext/sdk/source"
 import { createFetch } from "@newsnext/sdk/fetch"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { resolveSource } from "../../test/runtime"
 import { toFeedDescriptor } from "../request"
 

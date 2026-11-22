@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "bun:test"
 import { getSortableData, getSortableTarget, isSortableData } from "./sortable-data"
 
 it("isolates Widget sorting from LiveCard drop targets", () => {

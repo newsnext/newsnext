@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process"
 import { resolve } from "node:path"
 import process from "node:process"
-import { expect, it } from "vitest"
+import { expect, it } from "bun:test"
 
 function inspect(mode: string) {
   return spawnSync(process.execPath, ["-e", `import config from './mygo.config.ts'; console.log(JSON.stringify({name: config.name, identifier: config.identifier, icon: config.icon, slug: config.slug, out: config.out, devUrl: config.devUrl, resources: config.resources}))`], {

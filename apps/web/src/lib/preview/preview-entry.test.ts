@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "bun:test"
 import { createPreviewEntryResolver } from "./preview-entry"
 
 it("normalizes item and source metadata once without changing their snapshot", () => {

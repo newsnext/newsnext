@@ -1,4 +1,5 @@
-import { afterEach, expect, it, vi } from "vitest"
+/** @jest-environment happy-dom */
+import { afterEach, expect, it, vi } from "bun:test"
 
 const native = vi.hoisted(() => ({ appearance: vi.fn().mockResolvedValue(undefined) }))
 vi.mock("../desktop/index", () => ({ isDesktop: () => true, setDesktopAppearance: native.appearance }))

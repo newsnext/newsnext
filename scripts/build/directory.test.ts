@@ -1,7 +1,7 @@
 import { chmod, lstat, mkdir, mkdtemp, readdir, readFile, readlink, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { expect, it } from "vitest"
+import { expect, it } from "bun:test"
 import { buildDirectory } from "./directory"
 
 it("publishes a complete replacement and preserves executable modes and relative symlinks", async () => {

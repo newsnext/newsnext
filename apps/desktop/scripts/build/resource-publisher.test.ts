@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { expect, it } from "vitest"
+import { expect, it } from "bun:test"
 import { publishResources } from "./resource-publisher"
 
 it("keeps unchanged timestamps and retired paths available to the MyGo reader", async () => {

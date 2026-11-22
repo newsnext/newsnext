@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { inspectSourceFeed } from "./inspection"
 import { expandFeedConfig } from "./snippets"
 

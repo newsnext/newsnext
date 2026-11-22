@@ -1,7 +1,8 @@
+/** @jest-environment happy-dom */
 import type { Board, BoardLayer } from "@/lib/board"
 import { render } from "@solidjs/web"
 import { createEffect, createMemo, createSignal, flush, onSettled, resolve, untrack } from "solid-js"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test"
 import { BoardView } from "./index"
 
 const probe = vi.hoisted(() => ({ mounts: [] as string[], ready: (): boolean => true, desktopReady: vi.fn() }))

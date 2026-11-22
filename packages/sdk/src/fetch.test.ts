@@ -1,5 +1,5 @@
 import type { Input } from "ky"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "bun:test"
 import { createFetch, HTTPError, TimeoutError } from "./fetch"
 import { createClientWithTransport } from "./runtime"
 

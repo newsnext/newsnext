@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { compareItems, groupCount, movingAverage, periodChange, timeBuckets, topN } from "./analytics"
 
 describe("producer analytics", () => {

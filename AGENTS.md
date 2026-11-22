@@ -202,7 +202,7 @@ revision.
 - For code changes, run lint, type checks, relevant existing tests and builds.
   Tooling `lint:go` (`go vet`) and `test:go` (`go test`) target the three native
   modules. Keep `check:contracts`, `check:bindings`, `check:schemas` and
-  `assets:check` separate from language checks. Bun lint and Vitest apply
+  `assets:check` separate from language checks. `bun lint` and `bun test` apply
   to actual JS/TS sources, scripts and tests, not Go code. Tooling `lint:js`
   and `test:js` run against the checkout root and own JS/TS coverage, including
   daemon development clients, SDK schemas, desktop tooling and Reader.
@@ -211,10 +211,16 @@ revision.
   owns CLI/Native Messaging integration tests and consumes built CLI/daemon
   artifacts. Go tests do not depend on binary builds. Root `typecheck`,
   `test` and `verify` aggregate the tasks across languages.
-  JS unit/DOM tests use the root Vitest configuration and standard package
-  exports. Run focused tests from this checkout with
-  `bun run --bun vitest run packages/date-parser` (or another owner path);
-  do not add duplicate package-local test configurations or resolver shims.
+  The JS test entrypoint runs `bun test` in isolated workers. It selects the
+  browser exports for Solid and compiles JSX with the pinned Solid compiler.
+  DOM tests select happy-dom in their file headers. The entrypoint builds the
+  Go Feed test bridge once per run in private temporary storage. Run focused
+  tests from this checkout with `bun scripts/test-js.ts packages/date-parser`
+  (or another owner path). CLI and Native Messaging integration tests keep
+  their own working directory and consume the built binaries.
+  The pinned Bun runtime provides test APIs newer than the published Bun
+  types. The `bun-types` patch fills in the test APIs and matcher signatures
+  used by the suite.
   The root manifest and runtime check own the development Bun version.
   SDK API changes require embedded-runtime integration tests and SDK type checks.
   Desktop action/preference changes require `go -C apps/desktop test ./... -count=5`.

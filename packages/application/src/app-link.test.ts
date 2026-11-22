@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "bun:test"
 import { isAppHref, toAppDeepLink } from "./app-link"
 
 it("preserves encoded Router paths, queries and fragments in both App identities", () => {

@@ -1,5 +1,5 @@
 import type { RuntimeFeed } from "@newsnext/source-engine/types"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { parseFeedParams } from "./index"
 
 describe("feed parameter coercion", () => {

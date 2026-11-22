@@ -1,5 +1,5 @@
 import type { LiveCardLayoutItem } from "./live-card-reorder"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import {
   getLiveCardReorderDestinationIndex,
   reorderLiveCard,

@@ -1,9 +1,10 @@
+/** @jest-environment happy-dom */
 import type { ElementEventBasePayload } from "@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter"
 import type { DndContext } from "@/hooks/use-dnd-context"
 import { ScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
 import { render } from "@solidjs/web"
 import { createSignal, flush } from "solid-js"
-import { expect, it, vi } from "vitest"
+import { expect, it, vi, onTestFinished } from "bun:test"
 import { getSortableData } from "@/lib/board/sortable-data"
 import { SortableWidgetGrid } from "./sortable-widget-grid"
 
@@ -15,7 +16,7 @@ vi.mock("@/hooks/use-dnd-context", () => ({ DndContext: (props: DragProps) => {
   return props.children
 } }))
 
-it("abandons the old four-column drag geometry when the widest Widget is removed or narrowed", ({ onTestFinished }) => {
+it("abandons the old four-column drag geometry when the widest Widget is removed or narrowed", () => {
   const root = document.createElement("div")
   const narrow = { id: "narrow", w: 2, h: 2, minW: 2, minH: 1 }
   const wide = { ...narrow, id: "wide", w: 4 }

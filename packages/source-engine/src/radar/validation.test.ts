@@ -1,5 +1,5 @@
 import type { SourceManifest } from "@newsnext/sdk/source"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { resolveSource } from "../../test/runtime"
 
 const params = {

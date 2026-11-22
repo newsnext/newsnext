@@ -1,6 +1,6 @@
 import type { NewsItem } from "@newsnext/sdk/models"
 import { feedText } from "@newsnext/sdk/models"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import {
   isCompleteLoaderFieldGroup,
   normalizeLoaderNestedValue,

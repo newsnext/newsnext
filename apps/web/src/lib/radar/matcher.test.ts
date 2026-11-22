@@ -1,6 +1,6 @@
 import { createRadarMatcher, getRadarSuggestions } from "@newsnext/application/radar/matcher"
 import { getRadarPageQueryKey } from "@newsnext/application/radar/page-query"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "bun:test"
 
 describe("getRadarSuggestions", () => {
   it.each(["", "?q", "?q=", "?q=%20", "?q=Agent&q=", "?other=value"])("rejects missing or blank required query values: %s", (query) => {

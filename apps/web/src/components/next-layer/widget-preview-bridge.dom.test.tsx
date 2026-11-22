@@ -1,7 +1,8 @@
+/** @jest-environment happy-dom */
 import type { NewsItem } from "@/types/feed"
 import { render } from "@solidjs/web"
 import { createSignal, flush } from "solid-js"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "bun:test"
 import { ItemPreviewProvider } from "@/components/preview/item-preview-provider"
 import { WidgetPreviewBridge, widgetPreviewRect } from "./widget-preview-bridge"
 

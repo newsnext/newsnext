@@ -1,6 +1,6 @@
 import type { FeedLoadResponse, LiveCardReadResult, StoredLiveCard } from "@newsnext/sdk/models"
 import { QueryClient } from "@tanstack/solid-query"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "bun:test"
 import { getFeedQueryOptions } from "@/hooks/feed-query"
 import { getLiveCardInputKey, matchesLiveCardResult } from "./live-card-presentation"
 import { isLiveCardDefinitionMissing, setLiveCardResult } from "./live-card-results"

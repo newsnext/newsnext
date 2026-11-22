@@ -37,8 +37,7 @@
   },
   "devDependencies": {
     "@newsnext/tsconfigs": "workspace:*",
-    "@types/bun": "^1.4.4",
-    "ajv": "8.20.0",
-    "vitest": "catalog:"
+    "@types/bun": "catalog:",
+    "ajv": "8.20.0"
   }
 }

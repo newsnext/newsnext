@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "bun:test"
 import { resolveDesktopLink } from "./external-links"
 
 function linkEvent(href: string, { type = "click", button = 0, download = false, metaKey = false, ctrlKey = false, shiftKey = false, altKey = false } = {}): MouseEvent {

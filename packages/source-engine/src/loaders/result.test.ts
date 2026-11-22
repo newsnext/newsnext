@@ -1,5 +1,5 @@
 import type { FeedLoaderResult } from "@newsnext/sdk/models"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { validateFeedLoaderOutput } from "../../test/runtime"
 
 describe("feed loader result", () => {
@@ -172,7 +172,7 @@ describe("feed loader result", () => {
   it.each(["author", "attributes", "icon"])("rejects the removed %s item shape", (field) => {
     expect(() => validateFeedLoaderOutput({ items: [{ title: ["Post"], url: "/post", [field]: {} }] })).toThrow(`${field} is not supported`)
   })
-  it.each([NaN, Infinity, {}, []])("rejects invalid raw info values", (value) => {
+  it.each([NaN, Infinity, {}, []].map(value => ({ value })))("rejects invalid raw info values", ({ value }) => {
     expect(() => validateFeedLoaderOutput({ items: [{ title: ["Post"], url: "/post", info: { price: { value } } }] })).toThrow()
   })
 })

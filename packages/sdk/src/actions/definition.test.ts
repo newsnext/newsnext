@@ -1,5 +1,5 @@
 import Type from "typebox"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { createActionCatalog, defineActionContract } from "./definition.js"
 
 describe("action catalog", () => {

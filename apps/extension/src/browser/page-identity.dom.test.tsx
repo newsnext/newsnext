@@ -1,5 +1,6 @@
+/** @jest-environment happy-dom */
 import { BROWSER_IDENTITY_META_NAME } from "@newsnext/application/browser-identity"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "bun:test"
 import { hasBrowserIdentity, identifyBrowserPage } from "./page-identity"
 
 const mocks = vi.hoisted(() => ({ query: vi.fn(), executeScript: vi.fn() }))

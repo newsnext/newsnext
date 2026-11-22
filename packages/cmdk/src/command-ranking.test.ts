@@ -1,5 +1,5 @@
 import type { CommandItemRegistration } from "./command-ranking"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { rankCommandItems } from "./command-ranking"
 
 const items: CommandItemRegistration[] = [

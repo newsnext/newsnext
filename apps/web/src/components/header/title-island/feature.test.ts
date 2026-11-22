@@ -1,5 +1,5 @@
 import type { TitleIslandFeature } from "./feature"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { resolveTitleIslandFeature } from "./feature"
 
 function createFeature(id: string, priority: number): TitleIslandFeature {

@@ -1,5 +1,5 @@
 import type { EmbeddedJsonOptions } from "@newsnext/sdk/models"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { runtime } from "../../test/runtime"
 import { parseEmbeddedJson } from "./embedded-json"
 

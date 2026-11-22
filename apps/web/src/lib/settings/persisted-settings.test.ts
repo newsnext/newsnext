@@ -1,5 +1,5 @@
 import { createDefaultPersistedDeviceState, normalizePersistedDeviceState } from "@newsnext/application/settings/persisted-settings"
-import { expect, it } from "vitest"
+import { expect, it } from "bun:test"
 
 it("keeps device-local Board selection and rejects malformed storage", () => {
   expect(normalizePersistedDeviceState({ currentBoardId: "board", version: 1 })).toEqual({ currentBoardId: "board", version: 1 })

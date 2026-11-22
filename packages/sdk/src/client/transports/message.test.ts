@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "bun:test"
 import { NewsNextError } from "../protocol"
 import { streamMessages } from "./message"
 

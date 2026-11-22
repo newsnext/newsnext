@@ -351,3 +351,7 @@ excludeFiles = ["**/*.test.ts"]
   "TSExportAssignment",
   { "selector" = "ImportDeclaration[source.value=/^node:/]", "message" = "Browser models and schema helpers must not import Node host capabilities." },
 ]
+
+[test]
+preload = ["./scripts/setup-solid-tests.ts"]
+pathIgnorePatterns = ["**/.*/**", "**/artifacts/**", "**/dist*/**", "apps/*/build/**", "scripts/cli/test/**"]

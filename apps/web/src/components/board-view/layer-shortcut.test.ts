@@ -1,5 +1,5 @@
 import type { HotkeyChord } from "@tanstack/hotkeys"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "bun:test"
 import { createLayerShortcutHandlers } from "./layer-shortcut"
 
 function keyboardEvent(key: string, init: Partial<KeyboardEvent> = {}): KeyboardEvent {

@@ -1,6 +1,7 @@
 {
   "extends": "@newsnext/tsconfigs/web.json",
   "compilerOptions": {
+    "types": ["bun"],
     "paths": {
       "@newsnext/ui/*": ["./src/*"]
     }

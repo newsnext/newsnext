@@ -1,6 +1,7 @@
+/** @jest-environment happy-dom */
 import { resolve } from "node:path"
 import { COLORS } from "@newsnext/shared/theme"
-import { expect, it } from "vitest"
+import { expect, it } from "bun:test"
 
 await import(resolve("apps/web/public/widgets/theme.js"))
 

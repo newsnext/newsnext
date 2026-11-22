@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { parseWidgetCatalog } from "./widget-manifest"
 
 const SERVER_URL = "http://127.0.0.1:43121"

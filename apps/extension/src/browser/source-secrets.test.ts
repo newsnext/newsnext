@@ -1,5 +1,5 @@
 import type { FeedSecretDefinition } from "@newsnext/sdk/models"
-import { beforeEach, expect, it, vi } from "vitest"
+import { beforeEach, expect, it, vi } from "bun:test"
 
 const mocks = vi.hoisted(() => ({ cookie: vi.fn(), tabs: vi.fn(), execute: vi.fn(), get: vi.fn(), set: vi.fn(), setAccessLevel: vi.fn() }))
 vi.mock("@wxt-dev/browser", () => ({ browser: {

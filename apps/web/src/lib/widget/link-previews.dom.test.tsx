@@ -1,5 +1,6 @@
+/** @jest-environment happy-dom */
 import { resolve } from "node:path"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "bun:test"
 
 const { bindLinkPreviews, createPreviewLink, createView } = await import(resolve("apps/web/public/widgets/newsnext.js"))
 const disposers: Array<() => void> = []

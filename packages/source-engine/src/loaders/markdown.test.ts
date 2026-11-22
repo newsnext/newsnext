@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { htmlToMarkdown, validateFeedLoaderOutput } from "../../test/runtime"
 import { validateNewsItems } from "./result"
 

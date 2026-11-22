@@ -1,8 +1,9 @@
+/** @jest-environment happy-dom */
 import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/solid-router"
 import { flush, resolve } from "solid-js"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "bun:test"
 import { routeTree } from "@/entrypoints/app/routes"
 
 const state = vi.hoisted(() => ({ setBoards: undefined as ((ids: string[]) => void) | undefined }))

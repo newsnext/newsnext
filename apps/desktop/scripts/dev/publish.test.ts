@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "bun:test"
 import { applyDaemonBuild } from "./publish"
 
 it("applies only new daemon builds and retries a failed restart", async () => {

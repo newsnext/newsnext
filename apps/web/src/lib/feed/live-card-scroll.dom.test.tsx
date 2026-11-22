@@ -1,3 +1,4 @@
+/** @jest-environment happy-dom */
 import type { AddressInfo } from "node:net"
 import { Buffer } from "node:buffer"
 import { Agent, createServer, request } from "node:http"
@@ -6,7 +7,7 @@ import { ImageProxyContext } from "@newsnext/ui/hooks/use-proxied-image"
 import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { createSignal, flush, For } from "solid-js"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "bun:test"
 import { FeedImageProvider } from "@/components/feed-image-provider"
 import { useFeedQuery } from "@/hooks/use-feed-query"
 import { loadProxyImage } from "@/lib/image"

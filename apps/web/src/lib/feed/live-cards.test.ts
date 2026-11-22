@@ -2,7 +2,7 @@ import type { LiveCardSummary } from "@newsnext/sdk/models"
 import type { LiveCard } from "./live-cards"
 import type { FeedDescriptor } from "@/types/feed"
 import { feedText } from "@newsnext/sdk/models"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { createCardPresentation } from "./card-presentation"
 import {
   applyFeedDescriptor,

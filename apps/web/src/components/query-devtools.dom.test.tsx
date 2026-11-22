@@ -1,6 +1,7 @@
+/** @jest-environment happy-dom */
 import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "bun:test"
 import { displayQuery } from "@/lib/display-query"
 import QueryDevtools from "./query-devtools"
 

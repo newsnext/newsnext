@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test"
 
 const state = vi.hoisted(() => ({ desktop: false, openNative: vi.fn(), openWindow: vi.fn(), assign: vi.fn(), scheme: "newsnext" }))
 vi.mock("../desktop/index", () => ({ isDesktop: () => state.desktop, openDesktopSettings: state.openNative }))

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { browserOperationSchema, nativeHelloSchema, parseHostMessage, parseNativeValue, PROTOCOL_VERSION } from "./native-protocol"
 
 const hello = { type: "hello", protocolVersion: PROTOCOL_VERSION, browser: { id: "worker", browser: "chrome", extensionVersion: "1.0" } }

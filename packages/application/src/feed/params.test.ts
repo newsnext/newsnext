@@ -1,6 +1,6 @@
 import type { FeedParamSchema } from "@newsnext/sdk/models"
 import { mergeFeedParamValues, sanitizeFeedParamPatch } from "@newsnext/application/feed/params"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 
 const params = {
   topic: {

@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "bun:test"
 import { feedText } from "./text"
 
 it("derives readable text from ordered title segments without changing entities", () => {

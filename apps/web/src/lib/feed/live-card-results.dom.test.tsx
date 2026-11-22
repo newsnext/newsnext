@@ -1,8 +1,9 @@
+/** @jest-environment happy-dom */
 import type { LiveCardReadResult } from "@newsnext/sdk/models"
 import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { createSignal, flush } from "solid-js"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "bun:test"
 import { getFeedQueryOptions } from "@/hooks/feed-query"
 import { useDocumentVisible } from "@/hooks/use-document-visible"
 import { useFeedQuery } from "@/hooks/use-feed-query"

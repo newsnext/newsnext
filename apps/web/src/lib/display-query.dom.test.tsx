@@ -1,8 +1,9 @@
+/** @jest-environment happy-dom */
 import type { JSX } from "@solidjs/web"
 import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { createEffect, createSignal, flush, For } from "solid-js"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "bun:test"
 import { displayQuery } from "./display-query"
 
 const disposers: Array<() => void> = []

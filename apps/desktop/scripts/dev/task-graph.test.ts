@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import process from "node:process"
 import { setTimeout } from "node:timers/promises"
-import { expect, it } from "vitest"
+import { expect, it } from "bun:test"
 
 const workspace = resolve(import.meta.dirname, "../../../..")
 

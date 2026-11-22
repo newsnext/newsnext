@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "bun:test"
 import { connectDaemonEvents, daemonCall, daemonEvents, daemonWidget, getDaemonDeepLinkScheme, normalizeBackend, setDaemonBackend, setDaemonDeepLinkScheme, setDesktopSessionToken } from "./daemon"
 
 afterEach(() => {

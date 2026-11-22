@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { compileInterpolation } from "./interpolation"
 
 describe("bounded interpolation", () => {
@@ -66,7 +66,7 @@ describe("bounded interpolation", () => {
       .toThrow("in {{ item.author.name }} at offset 7")
     try {
       compileInterpolation("{{ labels[key] }}").render({ labels: { "private-token": {} }, key: "private-token" })
-      expect.fail("Expected output type error")
+      throw new Error("Expected output type error")
     } catch (error) {
       expect(String(error)).toContain("{{ labels[key] }}")
       expect(String(error)).not.toContain("private-token")

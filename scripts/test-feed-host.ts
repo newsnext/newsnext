@@ -2,8 +2,6 @@ import { spawnSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import process from "node:process"
 import { fileURLToPath } from "node:url"
-import { inject } from "vitest"
-import "./test-feed-context"
 
 export function callNative(method: "parseRss" | "normalizeOutput" | "htmlToMarkdown" | "extractHtml" | "stripHtml", ...args: unknown[]): any {
   const token = `${randomUUID()}:`
@@ -17,7 +15,9 @@ export function callNative(method: "parseRss" | "normalizeOutput" | "htmlToMarkd
     return value
   }
   const input = JSON.stringify({ method, token, args: encode(args) })
-  const result = spawnSync(inject("feedHost"), ["-test.run=^TestFeedRuntimeBridge$"], {
+  const host = process.env.NEWSNEXT_TEST_FEED_HOST
+  if (!host) throw new Error("Run Feed bridge tests with bun scripts/test-js.ts")
+  const result = spawnSync(host, ["-test.run=^TestFeedRuntimeBridge$"], {
     cwd: fileURLToPath(new URL("../apps/daemon/internal/server", import.meta.url)),
     env: { ...process.env, NEWSNEXT_FEED_TEST_BRIDGE: "1" },
     input,

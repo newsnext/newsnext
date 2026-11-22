@@ -1,8 +1,9 @@
+/** @jest-environment happy-dom */
 import type { ApplicationData, FeedDescriptor } from "@newsnext/sdk/models"
 import type { LiveCardViewModel } from "@/types/feed"
 import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "bun:test"
 import { DraggableLiveCard } from "@/components/live-card/draggable-live-card"
 import { getLiveCardInputKey } from "@/lib/feed/live-card-presentation"
 import { createApplicationDataFixture } from "@/test/application-data"

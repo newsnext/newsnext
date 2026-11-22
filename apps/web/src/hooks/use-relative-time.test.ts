@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { formatRelativeTime } from "./use-relative-time"
 
 const now = new Date("2026-08-30T12:00:00Z")

@@ -1,7 +1,8 @@
+/** @jest-environment happy-dom */
 import { toAppDeepLink } from "@newsnext/application/app-link"
 import { QueryClient } from "@tanstack/solid-query"
 import { createMemoryHistory, createRouter } from "@tanstack/solid-router"
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "bun:test"
 import { routeTree } from "./routes"
 
 vi.mock("@/pages/__root", async () => {

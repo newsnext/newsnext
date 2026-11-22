@@ -1,5 +1,6 @@
 import type { FeedLoaderResult } from "@newsnext/sdk/models"
 import type { SourceRuntime } from "../src/types"
+import { onTestFinished, vi } from "bun:test"
 import { callNative } from "../../../scripts/test-feed-host"
 import { prepareFeedLoaderHtml } from "../src/loaders/content"
 import { requestLoaderResponse } from "../src/loaders/shared"
@@ -46,6 +47,11 @@ export function resolveSource(sourceId: string, value: unknown) {
 }
 export const htmlToMarkdown = runtime.htmlToMarkdown
 export const stripHtml = (html: string): string => callNative("stripHtml", html)
+
+export function stubScriptProcessing() {
+  vi.stubGlobal("__newsnextProcessing", { stripHtml })
+  onTestFinished(() => vi.unstubAllGlobals())
+}
 export const validateFeedLoaderOutput = (value: unknown): FeedLoaderResult => callNative("normalizeOutput", prepareFeedLoaderHtml(value, runtime.htmlToMarkdown))
 export function parseRss(data: string | Uint8Array): FeedLoaderResult | undefined {
   try {

@@ -15,7 +15,6 @@
     "solid-js": "catalog:"
   },
   "devDependencies": {
-    "@newsnext/tsconfigs": "workspace:*",
-    "vitest": "catalog:"
+    "@newsnext/tsconfigs": "workspace:*"
   }
 }

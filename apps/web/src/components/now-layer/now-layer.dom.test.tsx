@@ -1,10 +1,11 @@
+/** @jest-environment happy-dom */
 import type { ApplicationState } from "@newsnext/application/transport"
 import { createDefaultPersistedSettings } from "@newsnext/application/settings/persisted-settings"
 import { ScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
 import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { flush } from "solid-js"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "bun:test"
 import { daemonEvents } from "@/lib/daemon"
 import { initializeDaemonState } from "@/store/daemon-state"
 import { createApplicationDataFixture } from "@/test/application-data"

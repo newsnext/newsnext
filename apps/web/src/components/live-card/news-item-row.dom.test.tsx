@@ -1,8 +1,10 @@
+/** @jest-environment happy-dom */
+import type { Window as HappyDOMWindow } from "happy-dom"
 import type { NewsItem } from "@/types/feed"
 import { ImageRequestContext } from "@newsnext/ui/hooks/use-proxied-image"
 import { render } from "@solidjs/web"
 import { flush, resolve } from "solid-js"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "bun:test"
 import { ItemPreviewProvider } from "@/components/preview/item-preview-provider"
 import { LiveCardIdentityContext } from "./live-card-identity-context"
 import { NewsItemLink } from "./news-item-row"
@@ -38,6 +40,8 @@ async function mountItem() {
 }
 
 it("marks original-link activations including modified and middle clicks", async () => {
+  const navigation = (window as unknown as HappyDOMWindow).happyDOM.settings.navigation
+  navigation.disableChildPageNavigation = true
   const { link, items } = await mountItem()
   for (const init of [{}, { ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { button: 1 }]) {
     link.dispatchEvent(new MouseEvent(init.button === 1 ? "auxclick" : "click", { bubbles: true, cancelable: true, ...init }))

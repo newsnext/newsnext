@@ -1,6 +1,7 @@
+/** @jest-environment happy-dom */
 import { render } from "@solidjs/web"
 import { flush, resolve } from "solid-js"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, expect, it, vi } from "bun:test"
 import { I18nRuntimeContext } from "@/lib/i18n"
 import { useDesktopNavigation } from "./use-desktop-navigation"
 

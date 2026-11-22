@@ -1,6 +1,7 @@
+/** @jest-environment happy-dom */
 import type { ElementEventBasePayload } from "@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter"
 import { createRoot, createSignal, flush } from "solid-js"
-import { expect, it, vi } from "vitest"
+import { expect, it, vi, onTestFinished } from "bun:test"
 import { getSortableData } from "@/lib/board/sortable-data"
 import { useWrappedSortable } from "./use-wrapped-sortable"
 
@@ -37,7 +38,7 @@ function dragCard() {
   return { sortable, dispose, event, onMoveCard, setCardIds }
 }
 
-it("sends one card and an anchor, then releases the preview to the latest Board order", async ({ onTestFinished }) => {
+it("sends one card and an anchor, then releases the preview to the latest Board order", async () => {
   const { sortable, dispose, event, onMoveCard, setCardIds } = dragCard()
   onTestFinished(dispose)
   sortable.onDrop(event)
@@ -48,7 +49,7 @@ it("sends one card and an anchor, then releases the preview to the latest Board 
   expect(sortable.orderedCardIds).toEqual(["new", "a", "c", "b"])
 })
 
-it("discards a stale drag if another window adds a card or removes the source or target", ({ onTestFinished }) => {
+it("discards a stale drag if another window adds a card or removes the source or target", () => {
   for (const updated of [["new", "a", "b", "c"], ["a", "c"], ["a", "b"]]) {
     const { sortable, dispose, event, onMoveCard, setCardIds } = dragCard()
     onTestFinished(dispose)

@@ -1,5 +1,5 @@
 import type { FeedRequestRule } from "@newsnext/sdk/models"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "bun:test"
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn() }))
 vi.mock("@wxt-dev/browser", () => ({ browser: { runtime: { id: "extension-id" }, declarativeNetRequest: { getSessionRules: mocks.get, updateSessionRules: mocks.update } } }))

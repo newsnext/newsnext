@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { decodeJwtPayload, getJwtExpiration, isJwtExpired } from "./jwt"
 
 function createJwt(payload: Record<string, unknown>): string {

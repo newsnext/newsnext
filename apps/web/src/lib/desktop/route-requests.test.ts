@@ -1,5 +1,5 @@
 import type { DesktopNavigationRequest } from "../mygo.gen.ts"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "bun:test"
 
 const native = vi.hoisted(() => ({ read: vi.fn(), ack: vi.fn(), subscribe: vi.fn(), off: vi.fn() }))
 vi.mock("./index", () => ({ isDesktop: () => true }))

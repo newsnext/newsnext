@@ -1,6 +1,7 @@
+/** @jest-environment happy-dom */
 import { render } from "@solidjs/web"
 import { flush, resolve } from "solid-js"
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "bun:test"
 import { daemonCall } from "@/lib/daemon"
 import { ItemReadState } from "@/lib/read-items"
 import { ItemReadStateContext, useItemRead } from "./read-items"

@@ -1,5 +1,5 @@
 import type { DesktopRadarRequest } from "@/lib/mygo.gen"
-import { beforeEach, expect, it, vi } from "vitest"
+import { beforeEach, expect, it, vi } from "bun:test"
 import { subscribeToRadarRequests } from "./desktop"
 
 const native = vi.hoisted(() => ({ desktop: vi.fn(() => true), read: vi.fn(), subscribe: vi.fn(), off: vi.fn() }))

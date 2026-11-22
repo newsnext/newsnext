@@ -1,5 +1,6 @@
+/** @jest-environment happy-dom */
 import { animateElement, prefersReducedMotion } from "@newsnext/ui/lib/animate"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "bun:test"
 import { animateRadarCreation } from "./creation-animation"
 
 vi.mock("@newsnext/ui/lib/animate", () => ({ animateElement: vi.fn(), prefersReducedMotion: vi.fn(() => false) }))

@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "bun:test"
 import { itemReadIdentity, ItemReadState } from "./read-items"
 
 const identity = (itemId: string, feedId = "feed") => ({ feedId, itemId })

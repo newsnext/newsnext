@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { historyTime, NewsNextError, parseFrameValue, prepareRequest, timeRange } from "./protocol.js"
 
 describe("history time boundaries", () => {

@@ -3,7 +3,7 @@ import type { FeedDescriptor } from "@newsnext/sdk/models"
 import { createRadarMatcher } from "@newsnext/application/radar/matcher"
 import { feedText } from "@newsnext/sdk/models"
 import { resolveFeedMetadata } from "@newsnext/source-engine/feed/metadata"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { applyFeedDescriptor, applyFeedMetadata } from "@/lib/feed/live-cards"
 import { createRadarLiveCard, createRadarLiveCardInput } from "./radar-live-card"
 

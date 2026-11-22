@@ -1,7 +1,8 @@
+/** @jest-environment happy-dom */
 import type { ResolvedRadarSuggestion } from "@/lib/radar"
 import { render } from "@solidjs/web"
 import { flush, resolve } from "solid-js"
-import { beforeEach, expect, it, vi } from "vitest"
+import { beforeEach, expect, it, vi } from "bun:test"
 import { createLiveCard } from "@/store/board"
 import { RadarDeck } from "./radar-deck"
 

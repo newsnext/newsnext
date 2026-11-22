@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "bun:test"
 import { BrowserHttpConnection } from "./http-connection"
 
 afterEach(() => vi.unstubAllGlobals())

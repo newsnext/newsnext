@@ -1,6 +1,7 @@
+/** @jest-environment happy-dom */
 import { render } from "@solidjs/web"
 import { flush, resolve } from "solid-js"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "bun:test"
 import { ZoomablePicture } from "./zoomable-picture"
 
 const disposers: Array<() => void> = []

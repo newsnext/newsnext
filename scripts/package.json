@@ -18,9 +18,9 @@
     "lint:js": "bun lint --cwd ..",
     "fmt:check": "bun fmt --cwd .. --check",
     "lint:go": "go -C ../apps/cli vet ./... && go -C ../apps/daemon vet ./... && go -C ../apps/desktop vet ./...",
-    "test:js": "bun run --cwd .. --bun vitest run",
+    "test:js": "bun test-js.ts",
     "test:go": "go -C ../apps/cli test ./... && go -C ../apps/daemon test ./... && go -C ../apps/desktop test ./...",
-    "test:integration": "bun run --bun vitest run --config cli/vitest.config.ts",
+    "test:integration": "cd cli && NEWSNEXT_WEB_PORT=0 bun test",
     "verify:cli": "bun cli/verify-build.ts"
   },
   "devDependencies": {
@@ -30,8 +30,8 @@
     "@newsnext/shared": "workspace:*",
     "@newsnext/source-engine": "workspace:*",
     "@newsnext/tsconfigs": "workspace:*",
-    "@types/bun": "^1.4.4",
-    "sharp": "0.35.5",
-    "vitest": "catalog:"
+    "@solidjs/compiler": "catalog:",
+    "@types/bun": "catalog:",
+    "sharp": "0.35.5"
   }
 }

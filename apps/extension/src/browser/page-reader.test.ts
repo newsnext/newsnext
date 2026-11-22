@@ -1,5 +1,5 @@
-// @vitest-environment happy-dom
-import { afterEach, expect, it, vi } from "vitest"
+/** @jest-environment happy-dom */
+import { afterEach, expect, it, vi } from "bun:test"
 
 const mocks = vi.hoisted(() => ({ query: vi.fn(), get: vi.fn(), create: vi.fn(), executeScript: vi.fn() }))
 vi.mock("@wxt-dev/browser", () => ({ browser: { tabs: { query: mocks.query, get: mocks.get, create: mocks.create }, scripting: { executeScript: mocks.executeScript } } }))

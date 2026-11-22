@@ -2,7 +2,7 @@ import { Buffer } from "node:buffer"
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
-import { expect, it } from "vitest"
+import { expect, it } from "bun:test"
 import { checkBindings, checkNativeBindings, checkWebBindings, webBindings } from "./bindings"
 
 it("rejects stale bindings without rewriting the checked-in contract", async () => {

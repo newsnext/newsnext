@@ -1,5 +1,5 @@
 import { QueryClient, QueryObserver } from "@tanstack/solid-query"
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
+import { afterAll, afterEach, describe, expect, it, vi } from "bun:test"
 import { getWidgetDataQueryOptions } from "./use-live-widget-data"
 
 const { load } = vi.hoisted(() => {

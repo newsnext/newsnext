@@ -1,6 +1,7 @@
+/** @jest-environment happy-dom */
 import type { ApplicationState } from "@newsnext/application/transport"
 import { createDefaultPersistedSettings } from "@newsnext/application/settings/persisted-settings"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, expect, it, vi } from "bun:test"
 import { createApplicationDataFixture } from "@/test/application-data"
 import { ApplicationStateStore } from "../application-state"
 

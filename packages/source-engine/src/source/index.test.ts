@@ -3,7 +3,7 @@ import type { FeedConfig } from "@newsnext/sdk/source"
 import type { FeedExecutionContext } from "../types"
 
 import { createFetch } from "@newsnext/sdk/fetch"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { resolveSource } from "../../test/runtime"
 import { resolveFeedMetadata } from "../feed/metadata"
 

@@ -1,8 +1,9 @@
+/** @jest-environment happy-dom */
 import type { DesktopRadarRequest } from "@/lib/mygo.gen"
 import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { flush, resolve } from "solid-js"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, expect, it, vi } from "bun:test"
 import { RadarDialog } from "./radar-dialog"
 
 const mocks = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), acknowledge: vi.fn(async () => {}), subscribe: vi.fn(), fetch: vi.fn(), animate: vi.fn() }))

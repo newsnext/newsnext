@@ -1,7 +1,8 @@
+/** @jest-environment happy-dom */
 import { Root as PrimitiveButton } from "@newsnext/primitives/button"
 import { render } from "@solidjs/web"
 import { createSignal, flush, resolve, Show } from "solid-js"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, onTestFinished, vi } from "bun:test"
 import { Avatar, AvatarImage } from "../components/avatar"
 import { Checkbox } from "../components/checkbox"
 import { Dialog, DialogContent, DialogTitle } from "../components/dialog"
@@ -402,7 +403,8 @@ describe("shared interaction lifecycle", () => {
         images.push(this)
       }
     }
-    vi.spyOn(window, "Image").mockImplementation(TestImage as unknown as typeof Image)
+    vi.stubGlobal("Image", TestImage)
+    onTestFinished(() => vi.unstubAllGlobals())
     const [policy, setPolicy] = createSignal<ReferrerPolicy>("no-referrer")
     const root = mount(() => <Avatar><AvatarImage src="https://example.com/icon.png" crossorigin="anonymous" referrerpolicy={policy()} /></Avatar>)
     await settle()

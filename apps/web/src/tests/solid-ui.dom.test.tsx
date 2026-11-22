@@ -1,3 +1,4 @@
+/** @jest-environment happy-dom */
 import type { Locale } from "@/lib/i18n"
 import { Checkbox } from "@newsnext/ui/components/checkbox"
 import { CommandInput, CommandItem, CommandList, Command as CommandRoot } from "@newsnext/ui/components/command"
@@ -14,7 +15,7 @@ import { render } from "@solidjs/web"
 import { getHotkeyManager } from "@tanstack/hotkeys"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { createMemo, createSignal, createStore, Errored, flush, For, onSettled, resolve } from "solid-js"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi, onTestFinished } from "bun:test"
 import { CardHeader } from "@/components/card-shell/card-header"
 import { FeedIcon } from "@/components/card-shell/feed-icon"
 import { ParamField } from "@/components/card-shell/settings/param-field"
@@ -100,10 +101,10 @@ describe("solid presentation contracts", () => {
     expect(document.activeElement).toBe(link)
   })
 
-  it("switches and closes the preview while ranking history requests are settling", async ({ onTestFinished }) => {
+  it("switches and closes the preview while ranking history requests are settling", async () => {
     const items = ["first", "second", "third"].map(id => ({ id, url: "https://example.com/article", title: [id] }))
     const requests = new Map<string, { respond: (position: number) => void, signal: AbortSignal | null | undefined }>()
-    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation((_input, init) => {
+    const fetchRanking = (...[, init]: Parameters<typeof fetch>) => {
       const { method, params } = JSON.parse(String(init?.body))
       expect(method).toBe("app.ranking")
       const response = Promise.withResolvers<Response>()
@@ -112,8 +113,9 @@ describe("solid presentation contracts", () => {
         signal: init?.signal,
       })
       return response.promise
-    })
-    onTestFinished(() => fetch.mockRestore())
+    }
+    vi.stubGlobal("fetch", fetchRanking)
+    onTestFinished(() => vi.unstubAllGlobals())
     const rankingHistory = { cardId: "card", feedVersion: 1, params: {} }
     const root = mount(() => (
       <Context>
@@ -232,7 +234,9 @@ describe("solid presentation contracts", () => {
     await settle()
     expect(register).toHaveBeenCalledOnce()
     expect(register.mock.calls[0]![2]?.target).toBe(root.firstElementChild)
-    const unregister = vi.spyOn(register.mock.results[0]!.value, "unregister")
+    const registration = register.mock.results[0]!
+    if (registration.type !== "return") throw new Error("Hotkey registration did not return a handle")
+    const unregister = vi.spyOn(registration.value, "unregister")
     setHotkey(null)
     await settle()
     expect(unregister).toHaveBeenCalledOnce()

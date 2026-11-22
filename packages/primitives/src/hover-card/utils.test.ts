@@ -1,6 +1,6 @@
 import type { Placement } from "../popper/utils"
 import type { Point } from "../utils"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { isPointInPolygon } from "../utils"
 import { getHoverCardSafeArea } from "./utils"
 

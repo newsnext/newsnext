@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/solid-query"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "bun:test"
 import {
   createFeedQueryTarget,
   getFeedQueryKey,

@@ -1,7 +1,8 @@
+/** @jest-environment happy-dom */
 import type { ApplicationState } from "@newsnext/application/transport"
 import { createDefaultPersistedSettings } from "@newsnext/application/settings/persisted-settings"
 import { flush, snapshot } from "solid-js"
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "bun:test"
 import { syncAppIcon } from "@/lib/appearance/app-icon"
 import { handleThemeModeSwitch } from "@/lib/appearance/theme"
 import { daemonCall, daemonEvents } from "@/lib/daemon"

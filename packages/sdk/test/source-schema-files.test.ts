@@ -2,7 +2,7 @@ import type { ValidateFunction } from "ajv"
 import { readFile } from "node:fs/promises"
 import { feedConfigSchema, firstJsonSchemaIssue, sourceManifestSchema } from "@newsnext/sdk/schemas"
 import { Ajv2020 } from "ajv/dist/2020.js"
-import { beforeAll, describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it } from "bun:test"
 
 const schemas = new URL("../../../skills/newsnext-sdk/references/schemas/", import.meta.url)
 const examples = new URL("../examples/", schemas)

@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from "node:fs/p
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import process from "node:process"
-import { expect, it } from "vitest"
+import { expect, it } from "bun:test"
 import { prepareDesktopResources, resourceParts } from "./prepare-resources"
 
 async function fixture() {

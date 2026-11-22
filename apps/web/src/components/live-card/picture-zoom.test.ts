@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { constrainPicture, initialPictureTransform, zoomPicture } from "./picture-zoom"
 
 const geometry = { width: 400, height: 300, imageWidth: 400, imageHeight: 200 }

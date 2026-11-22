@@ -1,9 +1,10 @@
+/** @jest-environment happy-dom */
 import type { JSX } from "@solidjs/web"
 import type { ParentProps } from "solid-js"
 import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { For } from "solid-js"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "bun:test"
 import { ItemPreviewProvider } from "@/components/preview/item-preview-provider"
 import { daemonEvents } from "@/lib/daemon"
 import { LiveWidgetGrid } from "./live-widget-grid"

@@ -1,7 +1,7 @@
 import { actionContracts } from "@newsnext/sdk/actions"
 import Type from "typebox"
 import Value from "typebox/value"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { createEventCatalog, defineEventContract } from "./event-definition.js"
 import { eventPayloadSchemas } from "./events"
 

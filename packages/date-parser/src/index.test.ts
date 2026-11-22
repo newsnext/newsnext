@@ -1,5 +1,5 @@
 import { add, sub } from "date-fns"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test"
 import {
   isValidTimeZone,
   parseRelativeDate,

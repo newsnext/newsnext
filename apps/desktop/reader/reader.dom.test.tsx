@@ -1,4 +1,5 @@
-import { afterEach, expect, it, vi } from "vitest"
+/** @jest-environment happy-dom */
+import { afterEach, expect, it, vi } from "bun:test"
 import { createReader } from "./reader"
 
 const options = { enabled: true, dark: false, reduceMotion: true, textScale: 1, label: "Reader Mode" }

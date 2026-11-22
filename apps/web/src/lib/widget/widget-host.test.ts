@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { isWidgetSdkControl, isWidgetSdkRequest, isWidgetSize, isWidgetStatus, sdkErrorFrame } from "./widget-host.js"
 
 describe("widget SDK messages", () => {

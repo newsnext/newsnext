@@ -1,5 +1,5 @@
 import { createFetch } from "@newsnext/sdk/fetch"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { runtime } from "../../test/runtime"
 import { resolveSourceField } from "../source/base-url"
 import { loadHtml } from "./html"

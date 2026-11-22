@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer"
 import { generateKeyPairSync } from "node:crypto"
-import { expect, it } from "vitest"
+import { expect, it } from "bun:test"
 import { desktopUpdates, releaseNotes, validateReleaseKeys } from "./updates.ts"
 
 function keys() {

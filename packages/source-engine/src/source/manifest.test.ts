@@ -1,5 +1,5 @@
 import { createFetch } from "@newsnext/sdk/fetch"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "bun:test"
 import { runtime } from "../../test/runtime"
 import { parseSourceManifest } from "./definition"
 import { resolveSourceManifest } from "./manifest"

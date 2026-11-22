@@ -1,5 +1,5 @@
 import { resolveLocale } from "@newsnext/application/i18n/locale"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { i18next } from "."
 import { en } from "./resources/en"
 import { zhCN } from "./resources/zh-CN"

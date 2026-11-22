@@ -1,6 +1,6 @@
-// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
 
-exports[`native HTML extraction keeps Source field options > preserves HTML serialization for "<article title=\\"a &quot; &apos; &amp; &#160;\\">&quot; &apos; &amp; &nbsp; ©$🌍<br><img alt=\\"x\\"></article>" 1`] = `
+exports[`native HTML extraction keeps Source field options preserves HTML serialization for "<article title=\\"a &quot; &apos; &amp; &#160;\\">&quot; &apos; &amp; &nbsp; ©$🌍<br><img alt=\\"x\\"></article>" 1`] = `
 {
   "items": [
     {
@@ -12,7 +12,7 @@ exports[`native HTML extraction keeps Source field options > preserves HTML seri
 }
 `;
 
-exports[`native HTML extraction keeps Source field options > preserves HTML serialization for "<article><input checked disabled=\\"\\" data-x=\\"a>b\\"><script>const x=\\"/>\\";</script><textarea>&lt;x&gt;</textarea></article>" 1`] = `
+exports[`native HTML extraction keeps Source field options preserves HTML serialization for "<article><input checked disabled=\\"\\" data-x=\\"a>b\\"><script>const x=\\"/>\\";</script><textarea>&lt;x&gt;</textarea></article>" 1`] = `
 {
   "items": [
     {
@@ -24,7 +24,7 @@ exports[`native HTML extraction keeps Source field options > preserves HTML seri
 }
 `;
 
-exports[`native HTML extraction keeps Source field options > preserves HTML tree structure for "<article><select><option>A</option><span>B</span></select></article>" 1`] = `
+exports[`native HTML extraction keeps Source field options preserves HTML tree structure for "<article><select><option>A</option><span>B</span></select></article>" 1`] = `
 {
   "items": [
     {
@@ -35,7 +35,7 @@ exports[`native HTML extraction keeps Source field options > preserves HTML tree
 }
 `;
 
-exports[`native HTML extraction keeps Source field options > preserves HTML tree structure for "<article><svg viewBox=\\"0 0 1 1\\"><path d=\\"M0 0\\"/></svg></article>" 1`] = `
+exports[`native HTML extraction keeps Source field options preserves HTML tree structure for "<article><svg viewBox=\\"0 0 1 1\\"><path d=\\"M0 0\\"/></svg></article>" 1`] = `
 {
   "items": [
     {
@@ -45,7 +45,7 @@ exports[`native HTML extraction keeps Source field options > preserves HTML tree
 }
 `;
 
-exports[`native HTML extraction keeps Source field options > preserves HTML tree structure for "<article><table><tr><td>Cell</td></tr></table></article>" 1`] = `
+exports[`native HTML extraction keeps Source field options preserves HTML tree structure for "<article><table><tr><td>Cell</td></tr></table></article>" 1`] = `
 {
   "items": [
     {
@@ -57,41 +57,7 @@ exports[`native HTML extraction keeps Source field options > preserves HTML tree
 }
 `;
 
-exports[`native HTML extraction keeps Source field options > preserves brSeparator " &amp; " without modifying other fields 1`] = `
-{
-  "items": [
-    {
-      "body": "First & Second",
-      "markup": "First<br>Second",
-    },
-  ],
-}
-`;
-
-exports[`native HTML extraction keeps Source field options > preserves brSeparator "<b> / </b>" without modifying other fields 1`] = `
-{
-  "items": [
-    {
-      "body": "First / Second",
-      "markup": "First<br>Second",
-    },
-  ],
-}
-`;
-
-exports[`native HTML extraction keeps Source field options > preserves brSeparator "\\n" without modifying other fields 1`] = `
-{
-  "items": [
-    {
-      "body": "First
-Second",
-      "markup": "First<br>Second",
-    },
-  ],
-}
-`;
-
-exports[`native HTML extraction keeps Source field options > retains selector article:eq(0) 1`] = `
+exports[`native HTML extraction keeps Source field options retains selector article:eq(0) 1`] = `
 {
   "items": [
     {
@@ -101,7 +67,7 @@ exports[`native HTML extraction keeps Source field options > retains selector ar
 }
 `;
 
-exports[`native HTML extraction keeps Source field options > retains selector article:first 1`] = `
+exports[`native HTML extraction keeps Source field options retains selector article:first 1`] = `
 {
   "items": [
     {
@@ -111,7 +77,7 @@ exports[`native HTML extraction keeps Source field options > retains selector ar
 }
 `;
 
-exports[`native HTML extraction keeps Source field options > retains selector article:has(h2) 1`] = `
+exports[`native HTML extraction keeps Source field options retains selector article:has(h2) 1`] = `
 {
   "items": [
     {

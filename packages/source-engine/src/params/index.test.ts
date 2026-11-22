@@ -1,5 +1,5 @@
 import type { FeedParamSchemaMap } from "@newsnext/sdk/models"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import {
   parseFeedParamValue,
   validateFeedParamDefinitions,

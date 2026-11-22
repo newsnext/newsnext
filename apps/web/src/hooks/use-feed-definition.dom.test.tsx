@@ -1,8 +1,9 @@
+/** @jest-environment happy-dom */
 import type { FeedDescriptor } from "@newsnext/sdk/models"
 import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { createSignal, flush } from "solid-js"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "bun:test"
 import { LiveCardBack } from "@/components/live-card/card-back"
 import { createLiveCard } from "@/lib/feed/live-cards"
 import { I18nRuntimeContext } from "@/lib/i18n"

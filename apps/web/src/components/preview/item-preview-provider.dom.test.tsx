@@ -1,8 +1,9 @@
+/** @jest-environment happy-dom */
 import type { NewsItem } from "@/types/feed"
 import { ImageRequestContext } from "@newsnext/ui/hooks/use-proxied-image"
 import { render } from "@solidjs/web"
 import { createSignal, flush, Show, useContext } from "solid-js"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "bun:test"
 import { LiveCardIdentityContext, useLiveCardIdentity } from "@/components/live-card/live-card-identity-context"
 import { NewsItemLink } from "@/components/live-card/news-item-row"
 import { WidgetPreviewBridge } from "@/components/next-layer/widget-preview-bridge"

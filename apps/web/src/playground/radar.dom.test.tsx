@@ -1,6 +1,7 @@
+/** @jest-environment happy-dom */
 import { render } from "@solidjs/web"
 import { flush, resolve } from "solid-js"
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "bun:test"
 import { I18nRuntimeContext } from "@/lib/i18n"
 import { RadarFixture } from "./radar"
 

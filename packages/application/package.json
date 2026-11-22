@@ -17,7 +17,6 @@
     "nanoid": "^6.0.2"
   },
   "devDependencies": {
-    "@newsnext/tsconfigs": "workspace:*",
-    "vitest": "catalog:"
+    "@newsnext/tsconfigs": "workspace:*"
   }
 }

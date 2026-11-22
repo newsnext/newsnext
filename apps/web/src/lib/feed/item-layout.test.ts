@@ -1,5 +1,5 @@
 import type { NewsItem } from "@/types/feed"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { getNewsItemsPresentation, getTimelineItemTimes } from "./item-layout"
 
 function createItem({ publishedAt }: {

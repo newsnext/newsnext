@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
+import { stubScriptProcessing } from "../../test/runtime"
 import { applyFieldTransforms, validateFieldTransforms } from "./field-transforms"
 
 describe("field transforms", () => {
   it("matches existing text-cleanup pipelines, including malformed markup", () => {
+    stubScriptProcessing()
     const transforms = ["strip_html", "normalize_whitespace", { op: "truncate", length: 12, suffix: "…" }] as const
     const examples = [
       ["<b>Hello</b>\n world and more", "Hello world…"],

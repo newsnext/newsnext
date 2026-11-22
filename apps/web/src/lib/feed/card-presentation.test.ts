@@ -1,5 +1,5 @@
 import type { NewsItem } from "@/types/feed"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { createCardPresentation } from "./card-presentation"
 import { informationText } from "./information"
 

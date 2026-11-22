@@ -1,5 +1,5 @@
 import type { FeedRequestRule } from "@newsnext/sdk/models"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { normalizeRequestRules } from "./request-rules"
 
 function rule(value: string, domain = "sinaimg.cn", priority?: number): FeedRequestRule {

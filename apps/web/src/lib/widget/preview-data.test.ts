@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "bun:test"
 import { createPreviewEntryResolver } from "@/lib/preview/preview-entry"
 import { resolveWidgetPreview } from "./preview-data"
 

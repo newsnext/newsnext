@@ -1,7 +1,7 @@
 import type { HtmlExtraction } from "../types"
 import { fieldTransforms } from "@newsnext/sdk/source/transforms"
-import { describe, expect, it } from "vitest"
-import { runtime, stripHtml } from "../../test/runtime"
+import { describe, expect, it } from "bun:test"
+import { runtime, stripHtml, stubScriptProcessing } from "../../test/runtime"
 
 const html = `<header><h1>Feed &amp; 新闻</h1></header><section><p class="before">Before</p><article data-id="one"><h2> Title </h2><a href="/post">Link</a><div class="body">First<br>Second</div><b>A</b><b>B</b><span class="related"><a data-id="artist">Artist</a></span></article><p class="after">After</p></section>`
 
@@ -33,9 +33,13 @@ describe("native HTML extraction keeps Source field options", () => {
     expect(runtime.extractHtml(html, options)).toEqual({ metadata: { title: "Feed & 新闻" }, items: [{ title: "Title", url: "/post", id: "one", feed: "Feed & 新闻", all: "A,B", missingAll: "", before: "Before", after: "After", parent: "Before", closest: "Before", siblings: "Before|After", body: "First\nSecond", markup: "First<br>Second", outer: "<b>A</b>", related: [{ name: "Artist", id: "artist" }] }] })
   })
 
-  it.each(["\n", " &amp; ", "<b> / </b>"])("preserves brSeparator %j without modifying other fields", (brSeparator) => {
+  it.each([
+    ["\n", "First\nSecond"],
+    [" &amp; ", "First & Second"],
+    ["<b> / </b>", "First / Second"],
+  ])("preserves brSeparator %j without modifying other fields", (brSeparator, body) => {
     const config: HtmlExtraction = { items: "article", fields: { body: { select: ".body", brSeparator }, markup: { select: ".body", content: "html" } } }
-    expect(runtime.extractHtml(html, config)).toMatchSnapshot()
+    expect(runtime.extractHtml(html, config)).toEqual({ items: [{ body, markup: "First<br>Second" }] })
   })
 
   it.each(["article:first", "article:eq(0)", "article:has(h2)"])("retains selector %s", (items) => {
@@ -95,5 +99,6 @@ it.each([
   "<SCRIPT>Case sensitive</SCRIPT>",
   "新闻🌍<br>text",
 ])("routes strip_html to Go for %j", (html) => {
+  stubScriptProcessing()
   expect(stripHtml(html)).toBe(fieldTransforms.strip_html(html))
 })

@@ -1,5 +1,5 @@
 import type { WidgetWordCloudView } from "@newsnext/sdk/models"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { parseWordCloudRows } from "./word-cloud-data"
 
 const view: WidgetWordCloudView = { preset: "word-cloud", query: "observations" }

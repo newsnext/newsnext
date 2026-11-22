@@ -1,5 +1,5 @@
 import Value from "typebox/value"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { applicationActionContracts } from "./application.js"
 
 const getBoard = applicationActionContracts.find(contract => contract.name === "board.get")

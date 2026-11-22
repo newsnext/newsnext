@@ -1,6 +1,6 @@
 import { createFetch } from "@newsnext/sdk/fetch"
 import { feedText } from "@newsnext/sdk/models"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { resolveSource } from "../../test/runtime"
 
 function feed(type: "json" | "html") {

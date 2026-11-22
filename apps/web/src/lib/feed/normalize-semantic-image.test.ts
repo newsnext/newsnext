@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test"
 import { calculateSymmetricImageScale, findSymmetricVerticalInset } from "./normalize-semantic-image"
 
 const loadProxyImage = vi.hoisted(() => vi.fn())

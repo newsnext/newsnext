@@ -1,7 +1,7 @@
 import type { ApplicationState } from "@newsnext/application/transport"
 import type { LiveCardReadResult } from "@newsnext/sdk/models"
 import type { DaemonEventName } from "./daemon-events"
-import { expect, expectTypeOf, it, vi } from "vitest"
+import { expect, expectTypeOf, it, vi } from "bun:test"
 import { daemonEvents } from "./daemon"
 import { subscribeDaemonEvent } from "./daemon-events"
 

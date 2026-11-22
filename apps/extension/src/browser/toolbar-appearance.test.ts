@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest"
+import { beforeEach, expect, it, vi } from "bun:test"
 import { ToolbarAppearance } from "./toolbar-appearance"
 
 const native = vi.hoisted(() => ({ setIcon: vi.fn(), setBadgeBackgroundColor: vi.fn(), setBadgeTextColor: vi.fn() }))

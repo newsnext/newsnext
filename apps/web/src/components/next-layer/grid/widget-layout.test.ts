@@ -1,5 +1,5 @@
 import type { WidgetDropTarget } from "./widget-layout"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { clampWidgetWidth, getClosestWidgetDropTarget, getMovedWidget, getResizedWidgetFrame, getResizedWidgetSize, getWidgetColumns, getWidgetDropTargets, getWidgetGridHeight, getWidgetGridLayout, getWidgetSlotFrame, WIDGET_COLUMN_WIDTH, WIDGET_GAP, WIDGET_ROW_HEIGHT } from "./widget-layout"
 
 const cellSize = { width: WIDGET_COLUMN_WIDTH, height: WIDGET_ROW_HEIGHT }

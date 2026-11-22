@@ -1,6 +1,6 @@
 import type { LiveCard, LiveCardReadResult, LiveCardSummary } from "@newsnext/sdk/models"
 import { QueryClient, QueryObserver } from "@tanstack/solid-query"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "bun:test"
 import { feedCatalogQueryFilter } from "./catalog-queries"
 import { getLiveCardInputKey, shareLiveCardResult } from "./live-card-presentation"
 import { applyLiveCardResult, setLiveCardResult } from "./live-card-results"

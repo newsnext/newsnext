@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest"
+import { beforeEach, expect, it, vi } from "bun:test"
 import { loadProxyImage } from "./image"
 
 const daemonFetch = vi.hoisted(() => vi.fn())
