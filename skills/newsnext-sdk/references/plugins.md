@@ -66,11 +66,11 @@ Its `plugin.json` follows the [Plugin schema](schemas/plugin.json):
 Capabilities are discovered relative to the plugin directory, with no
 per-capability manifest list:
 
-| Directory | Contents |
-| --- | --- |
-| `actions/<action-name>/` | `action.json` and `index.mjs`, as above |
-| `widgets/<widget-id>/` | [Widget files](widget-authoring.md) |
-| `sources/` | [Source manifests and callback modules](source-authoring.md#source-files) |
+| Directory                | Contents                                                                  |
+| ------------------------ | ------------------------------------------------------------------------- |
+| `actions/<action-name>/` | `action.json` and `index.mjs`, as above                                   |
+| `widgets/<widget-id>/`   | [Widget files](widget-authoring.md)                                       |
+| `sources/`               | [Source manifests and callback modules](source-authoring.md#source-files) |
 
 Include at least one capability. Plugin IDs and Action names use letters,
 digits, underscores, and hyphens; names are qualified as `<plugin-id>.<action-name>`.

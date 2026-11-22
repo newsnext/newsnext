@@ -1,3 +1,24 @@
+[fmt]
+# Stylistic handles script files. Generators own their checked-in outputs.
+embeddedLanguageFormatting = "off"
+printWidth = 120
+ignorePatterns = [
+  "*.js",
+  "*.jsx",
+  "*.ts",
+  "*.tsx",
+  "*.mjs",
+  "*.cjs",
+  "*.mts",
+  "*.cts",
+  "/bun.lock",
+  "*.gen.json",
+  "/apps/desktop/internal/app/assets/icons/colors.json",
+  "/apps/extension/src/browser/icon-colors.json",
+  "/apps/web/public/widgets/themes.css",
+  "/skills/newsnext-sdk/references/schemas/",
+]
+
 [lint]
 plugins = ["@stylistic/eslint-plugin"]
 ignorePatterns = ["**/*.gen.ts", "/apps/web/src/lib/locales.ts"]
@@ -5,13 +26,19 @@ ignorePatterns = ["**/*.gen.ts", "/apps/web/src/lib/locales.ts"]
 [lint.rules]
 # Match the existing checks and allow intentional polling loops and error wrapping.
 "no-constant-condition" = ["error", { checkLoops = "none" }]
-"accessor-pairs" = ["error", { "enforceForTSTypes" = false, "enforceForClassMembers" = true, "getWithoutSet" = false, "setWithoutGet" = true }]
+"accessor-pairs" = [
+  "error",
+  { "enforceForTSTypes" = false, "enforceForClassMembers" = true, "getWithoutSet" = false, "setWithoutGet" = true },
+]
 "array-callback-return" = ["error", { "allowImplicit" = false, "checkForEach" = false, "allowVoid" = false }]
 "block-scoped-var" = "error"
 "default-case-last" = "error"
 "dot-notation" = ["error", { "allowKeywords" = true, "allowPattern" = "" }]
 "eqeqeq" = ["error", "smart"]
-"new-cap" = ["error", { "capIsNew" = false, "capIsNewExceptions" = [], "newIsCap" = true, "newIsCapExceptions" = [], "properties" = true }]
+"new-cap" = [
+  "error",
+  { "capIsNew" = false, "capIsNewExceptions" = [], "newIsCap" = true, "newIsCapExceptions" = [], "properties" = true },
+]
 "no-alert" = "error"
 "no-caller" = "error"
 "no-case-declarations" = "error"
@@ -28,7 +55,10 @@ ignorePatterns = ["**/*.gen.ts", "/apps/web/src/lib/locales.ts"]
 "no-extra-boolean-cast" = ["error", {}]
 "no-global-assign" = ["error", { "exceptions" = [] }]
 "no-implied-eval" = "error"
-"no-irregular-whitespace" = ["error", { "skipComments" = false, "skipJSXText" = false, "skipRegExps" = false, "skipStrings" = true, "skipTemplates" = false }]
+"no-irregular-whitespace" = [
+  "error",
+  { "skipComments" = false, "skipJSXText" = false, "skipRegExps" = false, "skipStrings" = true, "skipTemplates" = false },
+]
 "no-iterator" = "error"
 "no-labels" = ["error", { "allowLoop" = false, "allowSwitch" = false }]
 "no-lone-blocks" = "error"
@@ -42,7 +72,11 @@ ignorePatterns = ["**/*.gen.ts", "/apps/web/src/lib/locales.ts"]
 "no-proto" = "error"
 "no-prototype-builtins" = "error"
 "no-regex-spaces" = "error"
-"no-restricted-globals" = ["error", { "message" = "Use `globalThis` instead.", "name" = "global" }, { "message" = "Use `globalThis` instead.", "name" = "self" }]
+"no-restricted-globals" = [
+  "error",
+  { "message" = "Use `globalThis` instead.", "name" = "global" },
+  { "message" = "Use `globalThis` instead.", "name" = "self" },
+]
 "no-restricted-properties" = [
   "error",
   { "message" = "Use `Object.getPrototypeOf` or `Object.setPrototypeOf` instead.", "property" = "__proto__" },
@@ -99,7 +133,10 @@ ignorePatterns = ["**/*.gen.ts", "/apps/web/src/lib/locales.ts"]
 "unicorn/error-message" = "error"
 "unicorn/escape-case" = ["error", "uppercase"]
 "unicorn/new-for-builtins" = "error"
-"unicorn/no-instanceof-builtins" = ["error", { "useErrorIsError" = false, "strategy" = "loose", "include" = [], "exclude" = [] }]
+"unicorn/no-instanceof-builtins" = [
+  "error",
+  { "useErrorIsError" = false, "strategy" = "loose", "include" = [], "exclude" = [] },
+]
 "unicorn/no-new-array" = "error"
 "unicorn/no-new-buffer" = "error"
 "unicorn/prefer-dom-node-text-content" = "error"
@@ -124,48 +161,83 @@ ignorePatterns = ["**/*.gen.ts", "/apps/web/src/lib/locales.ts"]
 "@stylistic/dot-location" = ["error", "property"]
 "@stylistic/eol-last" = ["error", "always"]
 "@stylistic/generator-star-spacing" = ["error", { "before" = false, "after" = true }]
-"@stylistic/indent" = ["error", 2, { "SwitchCase" = 1, "flatTernaryExpressions" = false, "ignoredNodes" = ["TSUnionType", "TSIntersectionType"], "ArrayExpression" = 1, "CallExpression" = { "arguments" = 1 }, "FunctionDeclaration" = { "body" = 1, "parameters" = 1, "returnType" = 1 }, "FunctionExpression" = { "body" = 1, "parameters" = 1, "returnType" = 1 }, "ignoreComments" = false, "ImportDeclaration" = 1, "MemberExpression" = 1, "ObjectExpression" = 1, "offsetTernaryExpressions" = true, "outerIIFEBody" = 1, "tabLength" = 2, "VariableDeclarator" = 1 }]
+"@stylistic/indent" = [
+  "error",
+  2,
+  { "SwitchCase" = 1, "flatTernaryExpressions" = false, "ignoredNodes" = ["TSUnionType", "TSIntersectionType"], "ArrayExpression" = 1, "CallExpression" = { "arguments" = 1 }, "FunctionDeclaration" = { "body" = 1, "parameters" = 1, "returnType" = 1 }, "FunctionExpression" = { "body" = 1, "parameters" = 1, "returnType" = 1 }, "ignoreComments" = false, "ImportDeclaration" = 1, "MemberExpression" = 1, "ObjectExpression" = 1, "offsetTernaryExpressions" = true, "outerIIFEBody" = 1, "tabLength" = 2, "VariableDeclarator" = 1 },
+]
 "@stylistic/indent-binary-ops" = ["error", 2]
 "@stylistic/key-spacing" = ["error", { "afterColon" = true, "beforeColon" = false }]
-"@stylistic/keyword-spacing" = ["error", { "before" = true, "after" = true, "overrides" = {  } }]
-"@stylistic/lines-between-class-members" = ["error", "always", { "exceptAfterOverload" = true, "exceptAfterSingleLine" = true }]
+"@stylistic/keyword-spacing" = ["error", { "before" = true, "after" = true, "overrides" = {} }]
+"@stylistic/lines-between-class-members" = [
+  "error",
+  "always",
+  { "exceptAfterOverload" = true, "exceptAfterSingleLine" = true },
+]
 "@stylistic/max-statements-per-line" = ["error", { "max" = 1 }]
-"@stylistic/member-delimiter-style" = ["error", { "multiline" = { "delimiter" = "none", "requireLast" = false }, "singleline" = { "delimiter" = "comma", "requireLast" = false }, "multilineDetection" = "brackets", "overrides" = { "interface" = { "multiline" = { "delimiter" = "none", "requireLast" = false } } } }]
+"@stylistic/member-delimiter-style" = [
+  "error",
+  { "multiline" = { "delimiter" = "none", "requireLast" = false }, "singleline" = { "delimiter" = "comma", "requireLast" = false }, "multilineDetection" = "brackets", "overrides" = { "interface" = { "multiline" = { "delimiter" = "none", "requireLast" = false } } } },
+]
 "@stylistic/multiline-ternary" = ["error", "always-multiline"]
 "@stylistic/new-parens" = ["error", "always"]
 "@stylistic/no-extra-parens" = ["error", "functions"]
 "@stylistic/no-floating-decimal" = "error"
-"@stylistic/no-mixed-operators" = ["error", { "groups" = [["==", "!=", "===", "!==", ">", ">=", "<", "<="], ["&&", "||"], ["in", "instanceof"]], "allowSamePrecedence" = true }]
+"@stylistic/no-mixed-operators" = [
+  "error",
+  { "groups" = [["==", "!=", "===", "!==", ">", ">=", "<", "<="], ["&&", "||"], ["in", "instanceof"]], "allowSamePrecedence" = true },
+]
 "@stylistic/no-mixed-spaces-and-tabs" = ["error", false]
-"@stylistic/no-multi-spaces" = ["error", { "exceptions" = { "Property" = true, "ImportAttribute" = true }, "ignoreEOLComments" = false, "includeTabs" = true }]
+"@stylistic/no-multi-spaces" = [
+  "error",
+  { "exceptions" = { "Property" = true, "ImportAttribute" = true }, "ignoreEOLComments" = false, "includeTabs" = true },
+]
 "@stylistic/no-multiple-empty-lines" = ["error", { "max" = 1, "maxBOF" = 0, "maxEOF" = 0 }]
 "@stylistic/no-tabs" = ["error", { "allowIndentationTabs" = false }]
 "@stylistic/no-trailing-spaces" = ["error", { "skipBlankLines" = false, "ignoreComments" = false }]
 "@stylistic/no-whitespace-before-property" = "error"
 "@stylistic/object-curly-spacing" = ["error", "always"]
 "@stylistic/operator-linebreak" = ["error", "before"]
-"@stylistic/padded-blocks" = ["error", { "blocks" = "never", "classes" = "never", "switches" = "never" }, { "allowSingleLineBlocks" = false }]
+"@stylistic/padded-blocks" = [
+  "error",
+  { "blocks" = "never", "classes" = "never", "switches" = "never" },
+  { "allowSingleLineBlocks" = false },
+]
 "@stylistic/quote-props" = ["error", "consistent-as-needed"]
-"@stylistic/quotes" = ["error", "double", { "allowTemplateLiterals" = "always", "avoidEscape" = false, "ignoreStringLiterals" = false }]
+"@stylistic/quotes" = [
+  "error",
+  "double",
+  { "allowTemplateLiterals" = "always", "avoidEscape" = false, "ignoreStringLiterals" = false },
+]
 "@stylistic/rest-spread-spacing" = ["error", "never"]
 "@stylistic/semi" = ["error", "never"]
 "@stylistic/semi-spacing" = ["error", { "before" = false, "after" = true }]
 "@stylistic/space-before-blocks" = ["error", "always"]
-"@stylistic/space-before-function-paren" = ["error", { "anonymous" = "always", "asyncArrow" = "always", "named" = "never" }]
+"@stylistic/space-before-function-paren" = [
+  "error",
+  { "anonymous" = "always", "asyncArrow" = "always", "named" = "never" },
+]
 "@stylistic/space-in-parens" = ["error", "never"]
 "@stylistic/space-infix-ops" = ["error", { "int32Hint" = false, "ignoreTypes" = false }]
 "@stylistic/space-unary-ops" = ["error", { "words" = true, "nonwords" = false }]
-"@stylistic/spaced-comment" = ["error", "always", { "block" = { "balanced" = true, "exceptions" = ["*"], "markers" = ["!"] }, "line" = { "exceptions" = ["/", "#"], "markers" = ["/"] } }]
+"@stylistic/spaced-comment" = [
+  "error",
+  "always",
+  { "block" = { "balanced" = true, "exceptions" = ["*"], "markers" = ["!"] }, "line" = { "exceptions" = ["/", "#"], "markers" = ["/"] } },
+]
 "@stylistic/template-curly-spacing" = ["error", "never"]
 "@stylistic/template-tag-spacing" = ["error", "never"]
-"@stylistic/type-annotation-spacing" = ["error", {  }]
+"@stylistic/type-annotation-spacing" = ["error", {}]
 "@stylistic/type-generic-spacing" = "error"
 "@stylistic/type-named-tuple-spacing" = "error"
 "@stylistic/wrap-iife" = ["error", "any", { "functionPrototypeMethods" = true }]
 "@stylistic/yield-star-spacing" = ["error", { "after" = true, "before" = false }]
 "react/jsx-closing-bracket-location" = ["error", "tag-aligned"]
 "react/jsx-closing-tag-location" = ["error", "tag-aligned"]
-"react/jsx-curly-brace-presence" = ["error", { "props" = "never", "children" = "never", "propElementValues" = "always" }]
+"react/jsx-curly-brace-presence" = [
+  "error",
+  { "props" = "never", "children" = "never", "propElementValues" = "always" },
+]
 "react/jsx-curly-newline" = ["error", "consistent"]
 "react/jsx-curly-spacing" = ["error", "never"]
 "react/jsx-equals-spacing" = ["error", "never"]
@@ -175,8 +247,14 @@ ignorePatterns = ["**/*.gen.ts", "/apps/web/src/lib/locales.ts"]
 "react/jsx-max-props-per-line" = ["error", { "maximum" = 1, "when" = "multiline" }]
 "react/jsx-one-expression-per-line" = ["error", { "allow" = "single-child" }]
 "@stylistic/jsx-quotes" = ["error", "prefer-double"]
-"react/jsx-tag-spacing" = ["error", { "closingSlash" = "never", "beforeSelfClosing" = "always", "afterOpening" = "never", "beforeClosing" = "never" }]
-"@stylistic/jsx-wrap-multilines" = ["error", { "declaration" = "parens-new-line", "assignment" = "parens-new-line", "return" = "parens-new-line", "arrow" = "parens-new-line", "condition" = "parens-new-line", "logical" = "parens-new-line", "prop" = "parens-new-line", "propertyValue" = "parens-new-line" }]
+"react/jsx-tag-spacing" = [
+  "error",
+  { "closingSlash" = "never", "beforeSelfClosing" = "always", "afterOpening" = "never", "beforeClosing" = "never" },
+]
+"@stylistic/jsx-wrap-multilines" = [
+  "error",
+  { "declaration" = "parens-new-line", "assignment" = "parens-new-line", "return" = "parens-new-line", "arrow" = "parens-new-line", "condition" = "parens-new-line", "logical" = "parens-new-line", "prop" = "parens-new-line", "propertyValue" = "parens-new-line" },
+]
 
 [[lint.overrides]]
 files = ["**/*.{ts,tsx,mts,cts}"]
@@ -184,12 +262,18 @@ files = ["**/*.{ts,tsx,mts,cts}"]
 # Existing type declarations use empty interfaces and explicit any at interop boundaries.
 "typescript/no-empty-object-type" = ["error", { allowInterfaces = "always" }]
 "typescript/no-explicit-any" = "off"
-"typescript/no-unused-vars" = ["warn", { args = "after-used", argsIgnorePattern = "^_", varsIgnorePattern = "^_", ignoreRestSiblings = true, enableAutofixRemoval = { imports = true } }]
+"typescript/no-unused-vars" = [
+  "warn",
+  { args = "after-used", argsIgnorePattern = "^_", varsIgnorePattern = "^_", ignoreRestSiblings = true, enableAutofixRemoval = { imports = true } },
+]
 "typescript/no-non-null-asserted-nullish-coalescing" = "error"
 "typescript/no-require-imports" = "error"
 "typescript/prefer-literal-enum-member" = "error"
 "typescript/consistent-type-definitions" = ["error", "interface"]
-"typescript/consistent-type-imports" = ["error", { disallowTypeAnnotations = false, fixStyle = "separate-type-imports", prefer = "type-imports" }]
+"typescript/consistent-type-imports" = [
+  "error",
+  { disallowTypeAnnotations = false, fixStyle = "separate-type-imports", prefer = "type-imports" },
+]
 "typescript/method-signature-style" = ["error", "property"]
 "typescript/no-dupe-class-members" = "error"
 "typescript/no-import-type-side-effects" = "error"
@@ -203,7 +287,12 @@ files = ["**/*.tsx"]
 "no-unassigned-vars" = "off"
 
 [[lint.overrides]]
-files = ["scripts/**/*.ts", "apps/desktop/scripts/**/*.ts", "packages/ui/scripts/**/*.ts", "packages/sdk/scripts/**/*.ts"]
+files = [
+  "scripts/**/*.ts",
+  "apps/desktop/scripts/**/*.ts",
+  "packages/ui/scripts/**/*.ts",
+  "packages/sdk/scripts/**/*.ts",
+]
 [lint.overrides.rules]
 "no-console" = "off"
 

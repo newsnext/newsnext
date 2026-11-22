@@ -27,9 +27,8 @@ Run development commands from this checkout.
 - Use two-space indentation, double quotes and semicolons only where required
   in JS and TS. Run `bun lint --fix` for formatting and safe fixes.
   Generated files follow their generators.
-- JSON uses two-space indentation. Small objects and short arrays may stay on
-  one line, and objects with four or more properties or multiline contents
-  expand. Keep array elements consistently inline or on separate lines.
+- Run `bun fmt` for other supported files, including JSON, CSS, HTML and
+  Markdown. Use `bun fmt --check` to verify the formatting.
 - Formatting and per-area import boundaries live in `bunfig.toml`. Use Bun
   native rules and Stylistic for formatting rules Bun does not provide.
 - Use descriptive names: kebab-case for TypeScript files/directories, snake_case
@@ -42,15 +41,15 @@ Run development commands from this checkout.
 
 Read the relevant guide before changing its area:
 
-| Area | Guide |
-| --- | --- |
-| Runtime, state and transport | [Runtime and data boundaries](#runtime-and-data-boundaries) |
-| Lifecycle, browser selection, authentication and CLI | [Desktop, browser and CLI contracts](#desktop-browser-and-cli-contracts) |
-| UI, Peek, settings, motion and accessibility | [Design guideline](docs/DESIGN_GUIDELINE.md) |
-| Solid rendering, queries and performance verification | [Performance guideline](docs/PERFORMANCE_GUIDELINE.md) |
-| Sources, Feed metadata, extraction and validation | [Source guide](docs/SOURCE_GUIDELINE.md) |
-| Widget data, views and sandbox protocol | [Widget guide](docs/WIDGET_GUIDELINE.md) |
-| Installed CLI/SDK workflows and author examples | [SDK skill](skills/newsnext-sdk/SKILL.md) |
+| Area                                                  | Guide                                                                    |
+| ----------------------------------------------------- | ------------------------------------------------------------------------ |
+| Runtime, state and transport                          | [Runtime and data boundaries](#runtime-and-data-boundaries)              |
+| Lifecycle, browser selection, authentication and CLI  | [Desktop, browser and CLI contracts](#desktop-browser-and-cli-contracts) |
+| UI, Peek, settings, motion and accessibility          | [Design guideline](docs/DESIGN_GUIDELINE.md)                             |
+| Solid rendering, queries and performance verification | [Performance guideline](docs/PERFORMANCE_GUIDELINE.md)                   |
+| Sources, Feed metadata, extraction and validation     | [Source guide](docs/SOURCE_GUIDELINE.md)                                 |
+| Widget data, views and sandbox protocol               | [Widget guide](docs/WIDGET_GUIDELINE.md)                                 |
+| Installed CLI/SDK workflows and author examples       | [SDK skill](skills/newsnext-sdk/SKILL.md)                                |
 
 ## Commands and validation
 
@@ -60,32 +59,33 @@ and checks. Install the matching platform binary on your `PATH` and run
 The binary reports Bun 1.4.6, so the runtime check also verifies its exact
 revision.
 
-| Command | Purpose |
-| --- | --- |
-| `bun install --frozen-lockfile` | Install this checkout's dependencies |
-| `bun run runtime:check` | Check the pinned development Bun version |
-| `bun task <tasks> [options]` | Run Turbo tasks with the pinned local CLI under Bun |
-| `bun run cli <args>` | Checkout CLI; preserves the invocation directory across `go -C`; never use the global wrapper |
-| `bun run dev` | Desktop development with built Web resources and source watching |
-| `bun run dev:daemon`, `dev:extension`, `dev:landing` | Focused development |
-| `bun run verify` | Asset freshness, lint, type checks and tests |
-| `bun run lint:go`, `test:go` | Go vet and Go tests across native applications |
-| `bun lint [paths]`, `bun run lint:js` | JavaScript/TypeScript lint, including build tooling and runtime bridges |
-| `bun lint --fix [paths]` | Apply safe Bun lint fixes |
-| `bun run test:js` | JavaScript/TypeScript tests |
-| `bun run test:integration` | CLI/Native Messaging tests against built CLI and daemon binaries with isolated data |
-| `bun run check:generated` | Check generated contracts, Feed parity, native/Web bindings, SDK schemas and assets |
-| `bun run build [--filter=@newsnext/web]` | Build all components or a selected package and its dependencies |
-| `bun run build:cli`, `build:daemon` | Build the native CLI or daemon through the tooling workspace |
-| `bun run package:desktop` | Production native App/installer for the current OS/CPU |
-| `bun run package:desktop:dev` | Signed development App/installer with static Web resources |
-| `bun run verify:desktop` | Packaged runtime/lifecycle checks with isolated data, without GUI |
-| `bun run --cwd apps/landing verify:build` | Built landing routes under workerd with Node; run the landing root build first |
-| `bun run desktop:prepare` | Generate native/Web bindings |
-| `bun run generate` | Explicitly regenerate contracts, schemas and native/Web bindings |
-| `bun run sources:validate [directory]` | Validate development Sources or an explicit directory |
-| `bun run assets:generate` | Regenerate brand assets and the shared Widget theme palette |
-| `bun run release:desktop` | Prepare signed local release artifacts; no upload/publication |
+| Command                                              | Purpose                                                                                       |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `bun install --frozen-lockfile`                      | Install this checkout's dependencies                                                          |
+| `bun run runtime:check`                              | Check the pinned development Bun version                                                      |
+| `bun task <tasks> [options]`                         | Run Turbo tasks with the pinned local CLI under Bun                                           |
+| `bun run cli <args>`                                 | Checkout CLI; preserves the invocation directory across `go -C`; never use the global wrapper |
+| `bun run dev`                                        | Desktop development with built Web resources and source watching                              |
+| `bun run dev:daemon`, `dev:extension`, `dev:landing` | Focused development                                                                           |
+| `bun run verify`                                     | Asset freshness, lint, type checks and tests                                                  |
+| `bun run lint:go`, `test:go`                         | Go vet and Go tests across native applications                                                |
+| `bun lint [paths]`, `bun run lint:js`                | JavaScript/TypeScript lint, including build tooling and runtime bridges                       |
+| `bun lint --fix [paths]`                             | Format JS, TS and JSX and apply safe lint fixes                                               |
+| `bun fmt [paths]`, `bun run fmt:check`               | Format or check supported files outside JS, TS and JSX                                        |
+| `bun run test:js`                                    | JavaScript/TypeScript tests                                                                   |
+| `bun run test:integration`                           | CLI/Native Messaging tests against built CLI and daemon binaries with isolated data           |
+| `bun run check:generated`                            | Check generated contracts, Feed parity, native/Web bindings, SDK schemas and assets           |
+| `bun run build [--filter=@newsnext/web]`             | Build all components or a selected package and its dependencies                               |
+| `bun run build:cli`, `build:daemon`                  | Build the native CLI or daemon through the tooling workspace                                  |
+| `bun run package:desktop`                            | Production native App/installer for the current OS/CPU                                        |
+| `bun run package:desktop:dev`                        | Signed development App/installer with static Web resources                                    |
+| `bun run verify:desktop`                             | Packaged runtime/lifecycle checks with isolated data, without GUI                             |
+| `bun run --cwd apps/landing verify:build`            | Built landing routes under workerd with Node; run the landing root build first                |
+| `bun run desktop:prepare`                            | Generate native/Web bindings                                                                  |
+| `bun run generate`                                   | Explicitly regenerate contracts, schemas and native/Web bindings                              |
+| `bun run sources:validate [directory]`               | Validate development Sources or an explicit directory                                         |
+| `bun run assets:generate`                            | Regenerate brand assets and the shared Widget theme palette                                   |
+| `bun run release:desktop`                            | Prepare signed local release artifacts; no upload/publication                                 |
 
 - `turbo.json` owns task ordering, source-only package dependencies, outputs and
   cache policy. Package-specific build definitions replace the generic build
@@ -107,7 +107,7 @@ revision.
   that workspace. Do not add cross-directory script forwarding to application
   manifests. CLI has no package scripts; daemon only checks its runtime TS.
   Tooling owns `build:cli`, `build:daemon`, native contract generation/checks,
-  `dev:daemon`, JS lint/tests and Go vet/tests. Go tools target
+  `dev:daemon`, JS lint/tests, format checks and Go vet/tests. Go tools target
   each module directly with `go -C`; JS `typecheck` tasks only check types.
   `@newsnext/tooling#build` is an orchestration-only Turbo node depending on
   the two native build tasks. Their source dependencies include the actual Go
@@ -206,7 +206,7 @@ revision.
   to actual JS/TS sources, scripts and tests, not Go code. Tooling `lint:js`
   and `test:js` run against the checkout root and own JS/TS coverage, including
   daemon development clients, SDK schemas, desktop tooling and Reader.
-  The root `verify` runs both lint tasks.
+  The root `verify` runs both lint tasks and `fmt:check`.
   `@newsnext/tooling#test:integration`
   owns CLI/Native Messaging integration tests and consumes built CLI/daemon
   artifacts. Go tests do not depend on binary builds. Root `typecheck`,
@@ -243,21 +243,21 @@ revision.
 
 ## Ownership and layout
 
-| Owner | Responsibility and source locations |
-| --- | --- |
-| `apps/daemon` | Authoritative state, SQLite, collection, Sources, IPC and HTTP/SSE. Go entries in `cmd`, service/SQL/contracts/fixtures in `internal/server`, moejs in `internal/script`, wire contracts in `protocol`, IPC client in `client`, discovery/resource snapshots/detached launcher in `runtime`. Runtime JS bridges remain in `src/runtime`; development clients and build/generators belong to `scripts/daemon` in the tooling workspace. |
-| `apps/desktop` | mygo client, windows, menus and tray. Entry in `cmd/newsnext-desktop`; native App, platform helpers, locales and embedded assets in `internal/app`; tooling control DTOs in `internal/control`. Reader injection in `reader`, native interop in `native`, generators in `tools`, orchestration in `scripts`; mygo `main` is `./cmd/newsnext-desktop`. |
-| `apps/cli` | Go CLI and Native Messaging host. Entry in `cmd/newsnext`; command handlers/unit tests in `internal/cli`, browser authentication in `internal/nativehost`, shared IPC transport/client in `internal/ipc`, generated contracts in `internal/contracts`. Its manifest only declares workspace identity and dependencies; it owns no package scripts or JS/TS sources. No daemon business logic or runtime assembly. |
-| `apps/web` | Solid UI. Desktop integration in `src/lib/desktop`, Feed helpers in `src/lib/feed`, appearance in `src/lib/appearance`, internal types in `src/types`. Layer directories use `now-layer` and `next-layer`. |
-| `apps/extension` | Browser transport/session capabilities in `src/browser`, Radar inspection in `src/radar`, Native authentication and WXT entries in `src/entrypoints`. |
-| `apps/landing` | Independent marketing/privacy/support website with framework-owned routes/components. |
-| `packages/sdk` | Built-in NewsNext clients, models, Action contracts, schemas and script helpers. Source helpers run in the daemon’s moejs host; browser/Widget clients use application-owned transports. No standalone SDK or npm distribution. |
-| `packages/application` | Application projections, settings, Radar matching and UI helpers. |
-| `packages/source-engine` | Source validation/resolution and Feed processing, grouped into `source`, `feed`, `loaders`, `params`, `radar`, `templates`. |
-| `packages/internal-contracts` | Runtime identities, Native Messaging and internal events. |
-| `packages/shared` | Browser-safe theme palette/types, favicon URLs and bounded memory caches. No domain models, host contracts or dependencies on other NewsNext packages. |
-| `packages/primitives`, `ui`, `cmdk` | Accessible primitives, styled controls/presence, and command UI respectively. |
-| `scripts` (`@newsnext/tooling`) | Runtime version checks, asset tooling, Source validation and shared test fixtures. `build/` owns shared artifact publication; `cli/` owns CLI build/contract generation, binary verification and CLI/Native Messaging integration tests in `cli/test`; `daemon/` owns daemon builds, contract generation and development clients in `daemon/dev`. |
+| Owner                               | Responsibility and source locations                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/daemon`                       | Authoritative state, SQLite, collection, Sources, IPC and HTTP/SSE. Go entries in `cmd`, service/SQL/contracts/fixtures in `internal/server`, moejs in `internal/script`, wire contracts in `protocol`, IPC client in `client`, discovery/resource snapshots/detached launcher in `runtime`. Runtime JS bridges remain in `src/runtime`; development clients and build/generators belong to `scripts/daemon` in the tooling workspace. |
+| `apps/desktop`                      | mygo client, windows, menus and tray. Entry in `cmd/newsnext-desktop`; native App, platform helpers, locales and embedded assets in `internal/app`; tooling control DTOs in `internal/control`. Reader injection in `reader`, native interop in `native`, generators in `tools`, orchestration in `scripts`; mygo `main` is `./cmd/newsnext-desktop`.                                                                                  |
+| `apps/cli`                          | Go CLI and Native Messaging host. Entry in `cmd/newsnext`; command handlers/unit tests in `internal/cli`, browser authentication in `internal/nativehost`, shared IPC transport/client in `internal/ipc`, generated contracts in `internal/contracts`. Its manifest only declares workspace identity and dependencies; it owns no package scripts or JS/TS sources. No daemon business logic or runtime assembly.                      |
+| `apps/web`                          | Solid UI. Desktop integration in `src/lib/desktop`, Feed helpers in `src/lib/feed`, appearance in `src/lib/appearance`, internal types in `src/types`. Layer directories use `now-layer` and `next-layer`.                                                                                                                                                                                                                             |
+| `apps/extension`                    | Browser transport/session capabilities in `src/browser`, Radar inspection in `src/radar`, Native authentication and WXT entries in `src/entrypoints`.                                                                                                                                                                                                                                                                                  |
+| `apps/landing`                      | Independent marketing/privacy/support website with framework-owned routes/components.                                                                                                                                                                                                                                                                                                                                                  |
+| `packages/sdk`                      | Built-in NewsNext clients, models, Action contracts, schemas and script helpers. Source helpers run in the daemon’s moejs host; browser/Widget clients use application-owned transports. No standalone SDK or npm distribution.                                                                                                                                                                                                        |
+| `packages/application`              | Application projections, settings, Radar matching and UI helpers.                                                                                                                                                                                                                                                                                                                                                                      |
+| `packages/source-engine`            | Source validation/resolution and Feed processing, grouped into `source`, `feed`, `loaders`, `params`, `radar`, `templates`.                                                                                                                                                                                                                                                                                                            |
+| `packages/internal-contracts`       | Runtime identities, Native Messaging and internal events.                                                                                                                                                                                                                                                                                                                                                                              |
+| `packages/shared`                   | Browser-safe theme palette/types, favicon URLs and bounded memory caches. No domain models, host contracts or dependencies on other NewsNext packages.                                                                                                                                                                                                                                                                                 |
+| `packages/primitives`, `ui`, `cmdk` | Accessible primitives, styled controls/presence, and command UI respectively.                                                                                                                                                                                                                                                                                                                                                          |
+| `scripts` (`@newsnext/tooling`)     | Runtime version checks, asset tooling, Source validation and shared test fixtures. `build/` owns shared artifact publication; `cli/` owns CLI build/contract generation, binary verification and CLI/Native Messaging integration tests in `cli/test`; `daemon/` owns daemon builds, contract generation and development clients in `daemon/dev`.                                                                                      |
 
 - The tooling workspace must not depend on application workspaces. Applications
   consume tooling exports for builds and verification; tooling resolves native

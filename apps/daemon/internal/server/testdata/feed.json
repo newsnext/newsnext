@@ -396,9 +396,7 @@
         }
       },
       "params": {
-        "value": [
-          12
-        ],
+        "value": [12],
         "ignored": "extra"
       }
     },
@@ -420,9 +418,7 @@
         }
       },
       "params": {
-        "value": [
-          null
-        ],
+        "value": [null],
         "ignored": "extra"
       }
     },
@@ -444,9 +440,7 @@
         }
       },
       "params": {
-        "value": [
-          " 2 "
-        ],
+        "value": [" 2 "],
         "ignored": "extra"
       }
     },
@@ -468,10 +462,7 @@
         }
       },
       "params": {
-        "value": [
-          1,
-          2
-        ],
+        "value": [1, 2],
         "ignored": "extra"
       }
     },
@@ -578,12 +569,12 @@
         }
       },
       "params": {
-        "value": 1e+21,
+        "value": 1e21,
         "ignored": "extra"
       }
     },
     "expected": {
-      "value": 1e+21
+      "value": 1e21
     }
   },
   {
@@ -932,7 +923,7 @@
         }
       },
       "params": {
-        "value": 1e+21,
+        "value": 1e21,
         "ignored": "extra"
       }
     },
@@ -998,10 +989,7 @@
         }
       },
       "params": {
-        "value": [
-          " x ",
-          null
-        ],
+        "value": [" x ", null],
         "ignored": "extra"
       }
     },
@@ -1023,13 +1011,7 @@
         }
       },
       "params": {
-        "value": [
-          [],
-          [
-            1,
-            2
-          ]
-        ],
+        "value": [[], [1, 2]],
         "ignored": "extra"
       }
     },
@@ -1675,9 +1657,7 @@
         }
       },
       "params": {
-        "value": [
-          "new"
-        ],
+        "value": ["new"],
         "ignored": "extra"
       }
     },
@@ -1694,9 +1674,7 @@
           "value": {
             "type": "multiselect",
             "title": "Tags",
-            "default": [
-              "a"
-            ],
+            "default": ["a"],
             "values": [
               {
                 "value": "a"
@@ -1711,9 +1689,7 @@
       "params": {}
     },
     "expected": {
-      "value": [
-        "a"
-      ]
+      "value": ["a"]
     }
   },
   {
@@ -1725,9 +1701,7 @@
           "value": {
             "type": "multiselect",
             "title": "Tags",
-            "default": [
-              "a"
-            ],
+            "default": ["a"],
             "values": [
               {
                 "value": "a"
@@ -1745,9 +1719,7 @@
       }
     },
     "expected": {
-      "value": [
-        "a"
-      ]
+      "value": ["a"]
     }
   },
   {
@@ -1759,9 +1731,7 @@
           "value": {
             "type": "multiselect",
             "title": "Tags",
-            "default": [
-              "a"
-            ],
+            "default": ["a"],
             "values": [
               {
                 "value": "a"
@@ -1791,9 +1761,7 @@
           "value": {
             "type": "multiselect",
             "title": "Tags",
-            "default": [
-              "a"
-            ],
+            "default": ["a"],
             "values": [
               {
                 "value": "a"
@@ -1811,11 +1779,7 @@
       }
     },
     "expected": {
-      "value": [
-        "a",
-        "b",
-        "a"
-      ]
+      "value": ["a", "b", "a"]
     }
   },
   {
@@ -1827,9 +1791,7 @@
           "value": {
             "type": "multiselect",
             "title": "Tags",
-            "default": [
-              "a"
-            ],
+            "default": ["a"],
             "values": [
               {
                 "value": "a"
@@ -1842,18 +1804,12 @@
         }
       },
       "params": {
-        "value": [
-          " a ",
-          "b"
-        ],
+        "value": [" a ", "b"],
         "ignored": "extra"
       }
     },
     "expected": {
-      "value": [
-        "a",
-        "b"
-      ]
+      "value": ["a", "b"]
     }
   },
   {
@@ -1865,9 +1821,7 @@
           "value": {
             "type": "multiselect",
             "title": "Tags",
-            "default": [
-              "a"
-            ],
+            "default": ["a"],
             "values": [
               {
                 "value": "a"
@@ -1897,9 +1851,7 @@
           "value": {
             "type": "multiselect",
             "title": "Tags",
-            "default": [
-              "a"
-            ],
+            "default": ["a"],
             "values": [
               {
                 "value": "a"
@@ -1912,9 +1864,7 @@
         }
       },
       "params": {
-        "value": [
-          "unknown"
-        ],
+        "value": ["unknown"],
         "ignored": "extra"
       }
     },
@@ -1929,9 +1879,7 @@
           "value": {
             "type": "multiselect",
             "title": "Tags",
-            "default": [
-              "a"
-            ],
+            "default": ["a"],
             "values": [
               {
                 "value": "a"
@@ -1944,10 +1892,7 @@
         }
       },
       "params": {
-        "value": [
-          "",
-          "unknown"
-        ],
+        "value": ["", "unknown"],
         "ignored": "extra"
       }
     },
@@ -1962,9 +1907,7 @@
           "value": {
             "type": "multiselect",
             "title": "Tags",
-            "default": [
-              "a"
-            ],
+            "default": ["a"],
             "values": [
               {
                 "value": "a"
@@ -1977,9 +1920,7 @@
         }
       },
       "params": {
-        "value": [
-          ""
-        ],
+        "value": [""],
         "ignored": "extra"
       }
     },
@@ -1994,9 +1935,7 @@
           "value": {
             "type": "multiselect",
             "title": "Tags",
-            "default": [
-              "a"
-            ],
+            "default": ["a"],
             "values": [
               {
                 "value": "a"
@@ -2009,10 +1948,7 @@
         }
       },
       "params": {
-        "value": [
-          "b",
-          "unknown"
-        ],
+        "value": ["b", "unknown"],
         "ignored": "extra"
       }
     },
@@ -2027,9 +1963,7 @@
           "value": {
             "type": "multiselect",
             "title": "Tags",
-            "default": [
-              "a"
-            ],
+            "default": ["a"],
             "values": [
               {
                 "value": "a"
@@ -3402,9 +3336,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -3490,9 +3422,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -3581,9 +3511,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -3671,9 +3599,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -3761,9 +3687,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -3851,9 +3775,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -3890,9 +3812,7 @@
       "params": {}
     },
     "expected": {
-      "title": [
-        "0"
-      ]
+      "title": ["0"]
     }
   },
   {
@@ -3908,9 +3828,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -3947,9 +3865,7 @@
       "params": {}
     },
     "expected": {
-      "title": [
-        "fallback"
-      ]
+      "title": ["fallback"]
     }
   },
   {
@@ -3965,9 +3881,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -4004,9 +3918,7 @@
       "params": {}
     },
     "expected": {
-      "title": [
-        "false"
-      ]
+      "title": ["false"]
     }
   },
   {
@@ -4022,9 +3934,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -4070,9 +3980,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -4099,10 +4007,7 @@
           "values": {
             "type": "multiselect",
             "title": "values",
-            "default": [
-              "first",
-              "second"
-            ],
+            "default": ["first", "second"],
             "values": [
               {
                 "value": "first",
@@ -4122,9 +4027,7 @@
       "params": {}
     },
     "expected": {
-      "title": [
-        "second"
-      ]
+      "title": ["second"]
     }
   },
   {
@@ -4140,9 +4043,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -4169,10 +4070,7 @@
           "values": {
             "type": "multiselect",
             "title": "values",
-            "default": [
-              "first",
-              "second"
-            ],
+            "default": ["first", "second"],
             "values": [
               {
                 "value": "first",
@@ -4192,9 +4090,7 @@
       "params": {}
     },
     "expected": {
-      "title": [
-        "2"
-      ]
+      "title": ["2"]
     }
   },
   {
@@ -4210,9 +4106,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -4244,9 +4138,7 @@
       "params": {}
     },
     "expected": {
-      "title": [
-        "Latest"
-      ]
+      "title": ["Latest"]
     }
   },
   {
@@ -4262,9 +4154,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -4310,9 +4200,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -4358,9 +4246,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -4397,9 +4283,7 @@
       "params": {}
     },
     "expected": {
-      "title": [
-        "missing"
-      ]
+      "title": ["missing"]
     }
   },
   {
@@ -4415,9 +4299,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -4449,9 +4331,7 @@
       "params": {}
     },
     "expected": {
-      "title": [
-        "Latest"
-      ]
+      "title": ["Latest"]
     }
   },
   {
@@ -4467,9 +4347,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -4501,9 +4379,7 @@
       "params": {}
     },
     "expected": {
-      "title": [
-        "-12.5"
-      ]
+      "title": ["-12.5"]
     }
   },
   {
@@ -4519,9 +4395,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -4553,9 +4427,7 @@
       "params": {}
     },
     "expected": {
-      "title": [
-        "line\nquote'"
-      ]
+      "title": ["line\nquote'"]
     }
   },
   {
@@ -4571,9 +4443,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -4619,9 +4489,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -4667,9 +4535,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -4715,9 +4581,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -4763,9 +4627,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -4811,9 +4673,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -4859,9 +4719,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -4907,9 +4765,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -4955,9 +4811,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -5003,9 +4857,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "feed.params": {
@@ -5051,9 +4903,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -5099,9 +4949,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -5147,9 +4995,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -5181,9 +5027,7 @@
       "params": {}
     },
     "expected": {
-      "title": [
-        "静态 default / true / "
-      ]
+      "title": ["静态 default / true / "]
     }
   },
   {
@@ -5199,9 +5043,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -5233,9 +5075,7 @@
       "params": {}
     },
     "expected": {
-      "title": [
-        "literal | raw"
-      ]
+      "title": ["literal | raw"]
     }
   },
   {
@@ -5251,9 +5091,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -5370,9 +5208,7 @@
       "params": {}
     },
     "expected": {
-      "title": [
-        "Title"
-      ],
+      "title": ["Title"],
       "info": {
         "count": 0,
         "enabled": false,
@@ -5522,9 +5358,7 @@
         "cardId": "card",
         "feedId": "example:feed",
         "initialMetadata": {
-          "title": [
-            "Initial"
-          ],
+          "title": ["Initial"],
           "description": "Initial description"
         },
         "patch": {
@@ -5533,9 +5367,7 @@
             "sort": "hot"
           },
           "metadata": {
-            "title": [
-              "Personal"
-            ]
+            "title": ["Personal"]
           }
         }
       },
@@ -5548,9 +5380,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -5607,9 +5437,7 @@
         "result": {
           "feed": {
             "capabilities": {
-              "network": [
-                "example.com"
-              ],
+              "network": ["example.com"],
               "cookies": []
             },
             "id": "example:feed",
@@ -5662,9 +5490,7 @@
             "version": 2
           },
           "metadata": {
-            "title": [
-              "Loaded"
-            ],
+            "title": ["Loaded"],
             "icon": "/loaded",
             "info": {
               "count": 0
@@ -5686,9 +5512,7 @@
         }
       },
       "metadata": {
-        "title": [
-          "Loaded"
-        ],
+        "title": ["Loaded"],
         "id": "user:Alice",
         "url": "https://example.com/users/Alice",
         "icon": "/loaded",
@@ -5710,9 +5534,7 @@
         "cardId": "card",
         "feedId": "example:feed",
         "initialMetadata": {
-          "title": [
-            "Initial"
-          ],
+          "title": ["Initial"],
           "description": "Initial description"
         },
         "patch": {
@@ -5721,9 +5543,7 @@
             "sort": "hot"
           },
           "metadata": {
-            "title": [
-              "Personal"
-            ]
+            "title": ["Personal"]
           }
         }
       },
@@ -5736,9 +5556,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -5801,9 +5619,7 @@
         }
       },
       "metadata": {
-        "title": [
-          "Initial"
-        ],
+        "title": ["Initial"],
         "id": "user:Alice",
         "url": "https://example.com/users/Alice",
         "icon": "../badge.png",
@@ -5831,9 +5647,7 @@
         "cardId": "card",
         "feedId": "example:feed",
         "initialMetadata": {
-          "title": [
-            "Initial"
-          ],
+          "title": ["Initial"],
           "description": "Initial description"
         },
         "patch": {
@@ -5842,9 +5656,7 @@
             "sort": "hot"
           },
           "metadata": {
-            "title": [
-              "Personal"
-            ]
+            "title": ["Personal"]
           }
         }
       },
@@ -5858,9 +5670,7 @@
         "result": {
           "feed": {
             "capabilities": {
-              "network": [
-                "example.com"
-              ],
+              "network": ["example.com"],
               "cookies": []
             },
             "id": "example:feed",
@@ -5913,9 +5723,7 @@
             "version": 2
           },
           "metadata": {
-            "title": [
-              "Loaded"
-            ],
+            "title": ["Loaded"],
             "icon": "/loaded",
             "info": {
               "count": 0
@@ -5936,9 +5744,7 @@
         }
       },
       "metadata": {
-        "title": [
-          "Loaded"
-        ],
+        "title": ["Loaded"],
         "id": "user:Alice",
         "url": "https://example.com/users/Alice",
         "icon": "/loaded",
@@ -5960,9 +5766,7 @@
         "cardId": "card",
         "feedId": "example:feed",
         "initialMetadata": {
-          "title": [
-            "Initial"
-          ],
+          "title": ["Initial"],
           "description": "Initial description"
         },
         "patch": {
@@ -5971,9 +5775,7 @@
             "sort": "hot"
           },
           "metadata": {
-            "title": [
-              "Personal"
-            ]
+            "title": ["Personal"]
           }
         }
       },
@@ -5997,9 +5799,7 @@
         "cardId": "card",
         "feedId": "example:feed",
         "initialMetadata": {
-          "title": [
-            "Initial"
-          ],
+          "title": ["Initial"],
           "description": "Initial description"
         },
         "patch": {
@@ -6008,9 +5808,7 @@
             "sort": "hot"
           },
           "metadata": {
-            "title": [
-              "Personal"
-            ]
+            "title": ["Personal"]
           }
         }
       },
@@ -6023,9 +5821,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -6082,9 +5878,7 @@
         "result": {
           "feed": {
             "capabilities": {
-              "network": [
-                "example.com"
-              ],
+              "network": ["example.com"],
               "cookies": []
             },
             "id": "example:feed",
@@ -6137,9 +5931,7 @@
             "version": 2
           },
           "metadata": {
-            "title": [
-              "Loaded"
-            ],
+            "title": ["Loaded"],
             "icon": "/loaded",
             "info": {
               "count": 0
@@ -6161,9 +5953,7 @@
         }
       },
       "metadata": {
-        "title": [
-          "Initial"
-        ],
+        "title": ["Initial"],
         "id": "user:Alice",
         "url": "https://example.com/users/Alice",
         "icon": "../badge.png",
@@ -6191,9 +5981,7 @@
         "cardId": "card",
         "feedId": "example:feed",
         "initialMetadata": {
-          "title": [
-            "Initial"
-          ],
+          "title": ["Initial"],
           "description": "Initial description"
         },
         "patch": {
@@ -6211,9 +5999,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -6270,9 +6056,7 @@
         "result": {
           "feed": {
             "capabilities": {
-              "network": [
-                "example.com"
-              ],
+              "network": ["example.com"],
               "cookies": []
             },
             "id": "example:feed",
@@ -6325,9 +6109,7 @@
             "version": 2
           },
           "metadata": {
-            "title": [
-              "Loaded"
-            ],
+            "title": ["Loaded"],
             "icon": "/loaded",
             "info": {
               "count": 0
@@ -6349,9 +6131,7 @@
         }
       },
       "metadata": {
-        "title": [
-          "Initial"
-        ],
+        "title": ["Initial"],
         "id": "user:Bob",
         "url": "https://example.com/users/Bob",
         "icon": "../badge.png",
@@ -6379,9 +6159,7 @@
         "cardId": "card",
         "feedId": "example:feed",
         "initialMetadata": {
-          "title": [
-            "Initial"
-          ],
+          "title": ["Initial"],
           "description": "Initial description"
         },
         "patch": {
@@ -6399,9 +6177,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -6458,9 +6234,7 @@
         "result": {
           "feed": {
             "capabilities": {
-              "network": [
-                "example.com"
-              ],
+              "network": ["example.com"],
               "cookies": []
             },
             "id": "example:feed",
@@ -6513,9 +6287,7 @@
             "version": 2
           },
           "metadata": {
-            "title": [
-              "Loaded"
-            ],
+            "title": ["Loaded"],
             "icon": "/loaded",
             "info": {
               "count": 0
@@ -6537,9 +6309,7 @@
         }
       },
       "metadata": {
-        "title": [
-          "Initial"
-        ],
+        "title": ["Initial"],
         "id": "user:default",
         "url": "https://example.com/users/default",
         "icon": "../badge.png",
@@ -6567,9 +6337,7 @@
         "cardId": "card",
         "feedId": "example:feed",
         "initialMetadata": {
-          "title": [
-            "Initial"
-          ],
+          "title": ["Initial"],
           "description": "Initial description"
         },
         "patch": {
@@ -6578,9 +6346,7 @@
             "sort": "hot"
           },
           "metadata": {
-            "title": [
-              "Personal"
-            ]
+            "title": ["Personal"]
           }
         }
       },
@@ -6593,9 +6359,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -6652,9 +6416,7 @@
         "result": {
           "feed": {
             "capabilities": {
-              "network": [
-                "example.com"
-              ],
+              "network": ["example.com"],
               "cookies": []
             },
             "id": "other:feed",
@@ -6707,9 +6469,7 @@
             "version": 2
           },
           "metadata": {
-            "title": [
-              "Loaded"
-            ],
+            "title": ["Loaded"],
             "icon": "/loaded",
             "info": {
               "count": 0
@@ -6731,9 +6491,7 @@
         }
       },
       "metadata": {
-        "title": [
-          "Initial"
-        ],
+        "title": ["Initial"],
         "id": "user:Alice",
         "url": "https://example.com/users/Alice",
         "icon": "../badge.png",
@@ -6761,9 +6519,7 @@
         "cardId": "card",
         "feedId": "example:feed",
         "initialMetadata": {
-          "title": [
-            "Initial"
-          ],
+          "title": ["Initial"],
           "description": "Initial description"
         },
         "patch": {
@@ -6782,9 +6538,7 @@
         "result": {
           "feed": {
             "capabilities": {
-              "network": [
-                "example.com"
-              ],
+              "network": ["example.com"],
               "cookies": []
             },
             "id": "example:feed",
@@ -6837,9 +6591,7 @@
             "version": 2
           },
           "metadata": {
-            "title": [
-              "Loaded"
-            ],
+            "title": ["Loaded"],
             "icon": "/loaded",
             "info": {
               "count": 0
@@ -6865,9 +6617,7 @@
         "cardId": "card",
         "feedId": "example:feed",
         "initialMetadata": {
-          "title": [
-            "Initial"
-          ],
+          "title": ["Initial"],
           "description": "Initial description"
         },
         "patch": {
@@ -6876,9 +6626,7 @@
             "sort": "hot"
           },
           "metadata": {
-            "title": [
-              "Personal"
-            ]
+            "title": ["Personal"]
           }
         }
       },
@@ -6891,9 +6639,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -6947,9 +6693,7 @@
         "result": {
           "feed": {
             "capabilities": {
-              "network": [
-                "example.com"
-              ],
+              "network": ["example.com"],
               "cookies": []
             },
             "id": "example:feed",
@@ -7002,9 +6746,7 @@
             "version": 2
           },
           "metadata": {
-            "title": [
-              "Loaded"
-            ],
+            "title": ["Loaded"],
             "icon": "/loaded",
             "info": {
               "count": 0
@@ -7026,9 +6768,7 @@
         }
       },
       "metadata": {
-        "title": [
-          "Initial"
-        ],
+        "title": ["Initial"],
         "id": "user:Alice",
         "url": "https://example.com/users/Alice",
         "icon": "../badge.png",
@@ -7056,9 +6796,7 @@
         "cardId": "card",
         "feedId": "example:feed",
         "initialMetadata": {
-          "title": [
-            "Initial"
-          ],
+          "title": ["Initial"],
           "description": "Initial description"
         },
         "patch": {
@@ -7067,9 +6805,7 @@
             "sort": "hot"
           },
           "metadata": {
-            "title": [
-              "Personal"
-            ]
+            "title": ["Personal"]
           }
         }
       },
@@ -7082,9 +6818,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -7141,9 +6875,7 @@
         "result": {
           "feed": {
             "capabilities": {
-              "network": [
-                "example.com"
-              ],
+              "network": ["example.com"],
               "cookies": []
             },
             "id": "example:feed",
@@ -7196,9 +6928,7 @@
             "version": 2
           },
           "metadata": {
-            "title": [
-              "Loaded"
-            ],
+            "title": ["Loaded"],
             "icon": "/loaded",
             "info": {
               "count": 0
@@ -7220,9 +6950,7 @@
         }
       },
       "metadata": {
-        "title": [
-          "Loaded"
-        ],
+        "title": ["Loaded"],
         "id": "user:Alice",
         "url": "https://example.com/users/Alice",
         "icon": "/loaded",
@@ -7249,9 +6977,7 @@
           "baseUrl": "https://example.com/news/"
         },
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "params": {
@@ -7306,16 +7032,12 @@
       "result": {
         "items": [
           {
-            "title": [
-              "Post"
-            ],
+            "title": ["Post"],
             "url": "https://example.com/post"
           }
         ],
         "metadata": {
-          "title": [
-            "Loaded"
-          ],
+          "title": ["Loaded"],
           "info": {
             "count": 0
           }
@@ -7325,16 +7047,12 @@
     "expected": {
       "items": [
         {
-          "title": [
-            "Post"
-          ],
+          "title": ["Post"],
           "url": "https://example.com/post"
         }
       ],
       "metadata": {
-        "title": [
-          "Loaded"
-        ],
+        "title": ["Loaded"],
         "id": "user:Alice",
         "url": "https://example.com/users/Alice",
         "icon": "../badge.png",
@@ -7344,9 +7062,7 @@
       },
       "feed": {
         "capabilities": {
-          "network": [
-            "example.com"
-          ],
+          "network": ["example.com"],
           "cookies": []
         },
         "id": "example:feed",
@@ -7419,9 +7135,7 @@
     "expected": {
       "items": [
         {
-          "title": [
-            "Post"
-          ],
+          "title": ["Post"],
           "url": "/post"
         }
       ]
@@ -7467,10 +7181,7 @@
               "label": "Hot"
             },
             "content": {
-              "pictures": [
-                "/one",
-                "two"
-              ],
+              "pictures": ["/one", "two"],
               "thumbnail": "./thumb"
             }
           }
@@ -7492,9 +7203,7 @@
     "expected": {
       "items": [
         {
-          "title": [
-            "Post"
-          ],
+          "title": ["Post"],
           "url": "/post",
           "info": {
             "count": 0,
@@ -7521,18 +7230,13 @@
             "label": "Hot"
           },
           "content": {
-            "pictures": [
-              "/one",
-              "two"
-            ],
+            "pictures": ["/one", "two"],
             "thumbnail": "./thumb"
           }
         }
       ],
       "metadata": {
-        "title": [
-          "Collection"
-        ],
+        "title": ["Collection"],
         "url": "/collection",
         "type": "ranking",
         "info": {
@@ -7586,9 +7290,7 @@
     "expected": {
       "items": [
         {
-          "title": [
-            "Post"
-          ],
+          "title": ["Post"],
           "url": "/post"
         }
       ],
@@ -7614,9 +7316,7 @@
     "expected": {
       "items": [
         {
-          "title": [
-            "Post"
-          ],
+          "title": ["Post"],
           "url": "/post",
           "content": {
             "markdown": "Hello **world** [link](https://example.com/link)"
@@ -7674,9 +7374,7 @@
     "operation": "output",
     "input": {
       "value": {
-        "items": [
-          null
-        ]
+        "items": [null]
       }
     },
     "error": "Invalid Feed loader result: items[0] must be an object"
@@ -7941,9 +7639,7 @@
             "title": "Post",
             "url": "/post",
             "info": {
-              "author": [
-                1
-              ]
+              "author": [1]
             }
           }
         ]
@@ -8057,9 +7753,7 @@
             "title": "Post",
             "url": "/post",
             "content": {
-              "pictures": [
-                ""
-              ]
+              "pictures": [""]
             }
           }
         ]
@@ -8077,9 +7771,7 @@
             "title": "Post",
             "url": "/post",
             "content": {
-              "pictures": [
-                1
-              ]
+              "pictures": [1]
             }
           }
         ]
@@ -8461,303 +8153,203 @@
     "expected": {
       "items": [
         {
-          "title": [
-            "Post 0"
-          ],
+          "title": ["Post 0"],
           "url": "/post/0"
         },
         {
-          "title": [
-            "Post 1"
-          ],
+          "title": ["Post 1"],
           "url": "/post/1"
         },
         {
-          "title": [
-            "Post 2"
-          ],
+          "title": ["Post 2"],
           "url": "/post/2"
         },
         {
-          "title": [
-            "Post 3"
-          ],
+          "title": ["Post 3"],
           "url": "/post/3"
         },
         {
-          "title": [
-            "Post 4"
-          ],
+          "title": ["Post 4"],
           "url": "/post/4"
         },
         {
-          "title": [
-            "Post 5"
-          ],
+          "title": ["Post 5"],
           "url": "/post/5"
         },
         {
-          "title": [
-            "Post 6"
-          ],
+          "title": ["Post 6"],
           "url": "/post/6"
         },
         {
-          "title": [
-            "Post 7"
-          ],
+          "title": ["Post 7"],
           "url": "/post/7"
         },
         {
-          "title": [
-            "Post 8"
-          ],
+          "title": ["Post 8"],
           "url": "/post/8"
         },
         {
-          "title": [
-            "Post 9"
-          ],
+          "title": ["Post 9"],
           "url": "/post/9"
         },
         {
-          "title": [
-            "Post 10"
-          ],
+          "title": ["Post 10"],
           "url": "/post/10"
         },
         {
-          "title": [
-            "Post 11"
-          ],
+          "title": ["Post 11"],
           "url": "/post/11"
         },
         {
-          "title": [
-            "Post 12"
-          ],
+          "title": ["Post 12"],
           "url": "/post/12"
         },
         {
-          "title": [
-            "Post 13"
-          ],
+          "title": ["Post 13"],
           "url": "/post/13"
         },
         {
-          "title": [
-            "Post 14"
-          ],
+          "title": ["Post 14"],
           "url": "/post/14"
         },
         {
-          "title": [
-            "Post 15"
-          ],
+          "title": ["Post 15"],
           "url": "/post/15"
         },
         {
-          "title": [
-            "Post 16"
-          ],
+          "title": ["Post 16"],
           "url": "/post/16"
         },
         {
-          "title": [
-            "Post 17"
-          ],
+          "title": ["Post 17"],
           "url": "/post/17"
         },
         {
-          "title": [
-            "Post 18"
-          ],
+          "title": ["Post 18"],
           "url": "/post/18"
         },
         {
-          "title": [
-            "Post 19"
-          ],
+          "title": ["Post 19"],
           "url": "/post/19"
         },
         {
-          "title": [
-            "Post 20"
-          ],
+          "title": ["Post 20"],
           "url": "/post/20"
         },
         {
-          "title": [
-            "Post 21"
-          ],
+          "title": ["Post 21"],
           "url": "/post/21"
         },
         {
-          "title": [
-            "Post 22"
-          ],
+          "title": ["Post 22"],
           "url": "/post/22"
         },
         {
-          "title": [
-            "Post 23"
-          ],
+          "title": ["Post 23"],
           "url": "/post/23"
         },
         {
-          "title": [
-            "Post 24"
-          ],
+          "title": ["Post 24"],
           "url": "/post/24"
         },
         {
-          "title": [
-            "Post 25"
-          ],
+          "title": ["Post 25"],
           "url": "/post/25"
         },
         {
-          "title": [
-            "Post 26"
-          ],
+          "title": ["Post 26"],
           "url": "/post/26"
         },
         {
-          "title": [
-            "Post 27"
-          ],
+          "title": ["Post 27"],
           "url": "/post/27"
         },
         {
-          "title": [
-            "Post 28"
-          ],
+          "title": ["Post 28"],
           "url": "/post/28"
         },
         {
-          "title": [
-            "Post 29"
-          ],
+          "title": ["Post 29"],
           "url": "/post/29"
         },
         {
-          "title": [
-            "Post 30"
-          ],
+          "title": ["Post 30"],
           "url": "/post/30"
         },
         {
-          "title": [
-            "Post 31"
-          ],
+          "title": ["Post 31"],
           "url": "/post/31"
         },
         {
-          "title": [
-            "Post 32"
-          ],
+          "title": ["Post 32"],
           "url": "/post/32"
         },
         {
-          "title": [
-            "Post 33"
-          ],
+          "title": ["Post 33"],
           "url": "/post/33"
         },
         {
-          "title": [
-            "Post 34"
-          ],
+          "title": ["Post 34"],
           "url": "/post/34"
         },
         {
-          "title": [
-            "Post 35"
-          ],
+          "title": ["Post 35"],
           "url": "/post/35"
         },
         {
-          "title": [
-            "Post 36"
-          ],
+          "title": ["Post 36"],
           "url": "/post/36"
         },
         {
-          "title": [
-            "Post 37"
-          ],
+          "title": ["Post 37"],
           "url": "/post/37"
         },
         {
-          "title": [
-            "Post 38"
-          ],
+          "title": ["Post 38"],
           "url": "/post/38"
         },
         {
-          "title": [
-            "Post 39"
-          ],
+          "title": ["Post 39"],
           "url": "/post/39"
         },
         {
-          "title": [
-            "Post 40"
-          ],
+          "title": ["Post 40"],
           "url": "/post/40"
         },
         {
-          "title": [
-            "Post 41"
-          ],
+          "title": ["Post 41"],
           "url": "/post/41"
         },
         {
-          "title": [
-            "Post 42"
-          ],
+          "title": ["Post 42"],
           "url": "/post/42"
         },
         {
-          "title": [
-            "Post 43"
-          ],
+          "title": ["Post 43"],
           "url": "/post/43"
         },
         {
-          "title": [
-            "Post 44"
-          ],
+          "title": ["Post 44"],
           "url": "/post/44"
         },
         {
-          "title": [
-            "Post 45"
-          ],
+          "title": ["Post 45"],
           "url": "/post/45"
         },
         {
-          "title": [
-            "Post 46"
-          ],
+          "title": ["Post 46"],
           "url": "/post/46"
         },
         {
-          "title": [
-            "Post 47"
-          ],
+          "title": ["Post 47"],
           "url": "/post/47"
         },
         {
-          "title": [
-            "Post 48"
-          ],
+          "title": ["Post 48"],
           "url": "/post/48"
         },
         {
-          "title": [
-            "Post 49"
-          ],
+          "title": ["Post 49"],
           "url": "/post/49"
         }
       ]
@@ -10226,13 +9818,7 @@
           }
         }
       },
-      "queryKeys": [
-        "old",
-        "zero",
-        "flag",
-        "id",
-        "empty"
-      ]
+      "queryKeys": ["old", "zero", "flag", "id", "empty"]
     },
     "expected": "https://example.com/?keep=+%7E&zero=0&flag=false&id=a%2Fb+%3F%E4%B8%AD#hash"
   },
@@ -10261,12 +9847,7 @@
           }
         }
       },
-      "queryKeys": [
-        "2",
-        "10",
-        "zebra",
-        "alpha"
-      ]
+      "queryKeys": ["2", "10", "zebra", "alpha"]
     },
     "expected": "https://example.com/?2=two&10=ten&zebra=last&alpha=first"
   },
@@ -10293,10 +9874,7 @@
           }
         }
       },
-      "queryKeys": [
-        "x",
-        "remove"
-      ]
+      "queryKeys": ["x", "remove"]
     },
     "expected": "https://example.com/?x=replacement&y=2"
   },
@@ -10347,10 +9925,7 @@
           }
         }
       },
-      "queryKeys": [
-        "a&b=c+",
-        "flag"
-      ]
+      "queryKeys": ["a&b=c+", "flag"]
     },
     "expected": "https://example.com/?plus=%2B&encoded=%26%3D&malformed=%EF%BF%BD&bad=%EF%BF%BD%EF%BF%BD&percent=%25zz&flag=false&a%26b%3Dc%2B=*%7E%2B%25%2F+%3F%27%E4%B8%AD"
   },
@@ -10376,9 +9951,7 @@
           }
         }
       },
-      "queryKeys": [
-        "last"
-      ]
+      "queryKeys": ["last"]
     },
     "expected": "https://example.com/#hash"
   },
@@ -10498,9 +10071,7 @@
           }
         }
       },
-      "queryKeys": [
-        "data"
-      ]
+      "queryKeys": ["data"]
     },
     "error": "Invalid source template at example:feed.loader.query.data: The raw filter is not allowed"
   },
@@ -10526,9 +10097,7 @@
           }
         }
       },
-      "queryKeys": [
-        "data"
-      ]
+      "queryKeys": ["data"]
     },
     "error": "Invalid source template at example:feed.loader.query.data: Template path \"item\" is not available; expected one of: feed.params"
   },
@@ -10554,9 +10123,7 @@
           }
         }
       },
-      "queryKeys": [
-        "data"
-      ]
+      "queryKeys": ["data"]
     },
     "error": "Failed to render source template at example:feed.loader.query.data: Template output must be a string, number, or boolean in {{ feed.params }} at offset 0"
   },
@@ -10584,11 +10151,7 @@
           }
         }
       },
-      "queryKeys": [
-        "missing",
-        "zero",
-        "enabled"
-      ]
+      "queryKeys": ["missing", "zero", "enabled"]
     },
     "expected": "https://example.com/?missing=default&zero=0&enabled=disabled"
   },
@@ -10598,13 +10161,9 @@
     "input": {
       "feed": {
         "metadata": {
-          "title": [
-            "Feed"
-          ]
+          "title": ["Feed"]
         },
-        "use": [
-          "common"
-        ]
+        "use": ["common"]
       },
       "snippets": {
         "common": {
@@ -10617,9 +10176,7 @@
             }
           },
           "metadata": {
-            "title": [
-              "Default"
-            ],
+            "title": ["Default"],
             "icon": "/icon"
           }
         }
@@ -10635,9 +10192,7 @@
         }
       },
       "metadata": {
-        "title": [
-          "Feed"
-        ],
+        "title": ["Feed"],
         "icon": "/icon"
       }
     }
@@ -10651,9 +10206,7 @@
           "type": "rss",
           "url": "https://example.com/feed"
         },
-        "use": [
-          "common"
-        ]
+        "use": ["common"]
       },
       "snippets": {
         "common": {
@@ -10695,9 +10248,7 @@
             "title": "name"
           }
         },
-        "use": [
-          "common"
-        ]
+        "use": ["common"]
       },
       "snippets": {
         "common": {
@@ -10731,19 +10282,13 @@
         "capabilities": {
           "network": []
         },
-        "use": [
-          "common"
-        ]
+        "use": ["common"]
       },
       "snippets": {
         "common": {
           "capabilities": {
-            "network": [
-              "old.com"
-            ],
-            "cookies": [
-              "cookie.com"
-            ]
+            "network": ["old.com"],
+            "cookies": ["cookie.com"]
           }
         }
       }
@@ -10751,9 +10296,7 @@
     "expected": {
       "capabilities": {
         "network": [],
-        "cookies": [
-          "cookie.com"
-        ]
+        "cookies": ["cookie.com"]
       }
     }
   },
@@ -10765,9 +10308,7 @@
         "metadata": {
           "info": null
         },
-        "use": [
-          "common"
-        ]
+        "use": ["common"]
       },
       "snippets": {
         "common": {
@@ -10790,9 +10331,7 @@
     "operation": "snippets",
     "input": {
       "feed": {
-        "use": [
-          "common"
-        ]
+        "use": ["common"]
       },
       "snippets": {
         "common": {}

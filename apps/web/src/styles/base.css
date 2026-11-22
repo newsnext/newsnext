@@ -19,4 +19,18 @@
   }
 }
 
-@keyframes newsnext-rank-change { 0% {opacity:0;transform:translateY(-12px)} 6.25%,93.75% {opacity:.75;transform:translateY(-6px)} 100% {opacity:0;transform:translateY(-12px)} }
+@keyframes newsnext-rank-change {
+  0% {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  6.25%,
+  93.75% {
+    opacity: 0.75;
+    transform: translateY(-6px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}

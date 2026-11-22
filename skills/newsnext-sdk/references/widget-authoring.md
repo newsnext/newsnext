@@ -10,13 +10,13 @@ configured instance on a Board. Read the [manifest](schemas/widget.json) and
 newsnext widget create keyword-watch --preset data-only
 ```
 
-| Preset | Files and behavior |
-| --- | --- |
+| Preset                | Files and behavior                                        |
+| --------------------- | --------------------------------------------------------- |
 | `live-card` (default) | Manifest with a built-in LiveCard view and `latest` query |
-| `data-only` | Manifest without a view |
-| `word-cloud` | Manifest and sample `data.mjs` |
-| `view-only` | Manifest and `index.html`, no data pipeline |
-| `custom` | Manifest, sample `data.mjs`, and `index.html` |
+| `data-only`           | Manifest without a view                                   |
+| `word-cloud`          | Manifest and sample `data.mjs`                            |
+| `view-only`           | Manifest and `index.html`, no data pipeline               |
+| `custom`              | Manifest, sample `data.mjs`, and `index.html`             |
 
 The command prints the directory, whose name is the `widgetId`. Replacing files
 requires `--force`. Declare scripts with `data.run` and custom views with `view.entry`. Files alone do not enable capabilities.
@@ -268,12 +268,12 @@ import { createView } from "/widgets/newsnext.js"
 It handles host messaging and grid layout, passing payload, measured box, and
 grid span to the view. For manual integration, use protocol version 1:
 
-| Direction | Message |
-| --- | --- |
-| View → host after installing its listener | `{ type: "newsnext.widget.ready", version: 1 }` |
-| Host → view on load, refresh, and resize | `{ type: "newsnext.widget.data", version: 1, status, stale, queries, params, layout }` |
-| View → host content status | `{ type: "newsnext.widget.status", version: 1, message }`; null clears it |
-| View → host measured height | `{ type: "newsnext.widget.size", version: 1, height }` |
+| Direction                                 | Message                                                                                |
+| ----------------------------------------- | -------------------------------------------------------------------------------------- |
+| View → host after installing its listener | `{ type: "newsnext.widget.ready", version: 1 }`                                        |
+| Host → view on load, refresh, and resize  | `{ type: "newsnext.widget.data", version: 1, status, stale, queries, params, layout }` |
+| View → host content status                | `{ type: "newsnext.widget.status", version: 1, message }`; null clears it              |
+| View → host measured height               | `{ type: "newsnext.widget.size", version: 1, height }`                                 |
 
 Check `event.source === window.parent`. `status` is `loading`, `ready`, or
 `error`; required `layout` contains integer width/height in half-LiveCard units

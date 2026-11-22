@@ -1,15 +1,10 @@
 {
   "extends": "./.wxt/tsconfig.json",
   "compilerOptions": {
-    "types": [
-      "vite/client"
-    ],
+    "types": ["vite/client"],
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": [
-    "src",
-    ".wxt/wxt.d.ts"
-  ]
+  "include": ["src", ".wxt/wxt.d.ts"]
 }

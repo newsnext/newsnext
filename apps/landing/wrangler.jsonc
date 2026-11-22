@@ -8,7 +8,7 @@
   "routes": [
     {
       "pattern": "newsnext.app",
-      "custom_domain": true
-    }
-  ]
+      "custom_domain": true,
+    },
+  ],
 }

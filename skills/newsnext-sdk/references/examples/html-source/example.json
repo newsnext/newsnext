@@ -12,7 +12,10 @@
         "type": "html",
         "url": "/",
         "items": ".athing",
-        "fields": { "title": ".titleline>a", "url": { "select": ".titleline>a", "attr": "href", "transform": "absolute_url" } }
+        "fields": {
+          "title": ".titleline>a",
+          "url": { "select": ".titleline>a", "attr": "href", "transform": "absolute_url" }
+        }
       },
       "capabilities": { "network": ["news.ycombinator.com"] }
     }

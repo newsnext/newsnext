@@ -1,10 +1,7 @@
 {
   "initial": {
     "version": 15,
-    "boardOrder": [
-      "reading",
-      "target"
-    ],
+    "boardOrder": ["reading", "target"],
     "boards": {
       "reading": {
         "color": "blue",
@@ -12,16 +9,10 @@
         "layer": "now",
         "name": "Reading",
         "nowLayer": {
-          "liveCards": [
-            "one",
-            "two"
-          ]
+          "liveCards": ["one", "two"]
         },
         "nextLayer": {
-          "liveWidgets": [
-            "first",
-            "second"
-          ]
+          "liveWidgets": ["first", "second"]
         }
       },
       "target": {
@@ -50,9 +41,7 @@
           }
         },
         "initialMetadata": {
-          "title": [
-            "Alice"
-          ]
+          "title": ["Alice"]
         },
         "source": {
           "color": "blue",
@@ -77,10 +66,7 @@
         "widgetId": "test",
         "dataScope": {
           "type": "cards",
-          "cardIds": [
-            "one",
-            "two"
-          ]
+          "cardIds": ["one", "two"]
         },
         "layout": {
           "width": 2,
@@ -117,10 +103,7 @@
       },
       "expected": {
         "version": 15,
-        "boardOrder": [
-          "reading",
-          "target"
-        ],
+        "boardOrder": ["reading", "target"],
         "boards": {
           "reading": {
             "color": "blue",
@@ -128,16 +111,10 @@
             "layer": "next",
             "name": "Renamed",
             "nowLayer": {
-              "liveCards": [
-                "one",
-                "two"
-              ]
+              "liveCards": ["one", "two"]
             },
             "nextLayer": {
-              "liveWidgets": [
-                "first",
-                "second"
-              ]
+              "liveWidgets": ["first", "second"]
             }
           },
           "target": {
@@ -166,9 +143,7 @@
               }
             },
             "initialMetadata": {
-              "title": [
-                "Alice"
-              ]
+              "title": ["Alice"]
             },
             "source": {
               "color": "blue",
@@ -193,10 +168,7 @@
             "widgetId": "test",
             "dataScope": {
               "type": "cards",
-              "cardIds": [
-                "one",
-                "two"
-              ]
+              "cardIds": ["one", "two"]
             },
             "layout": {
               "width": 2,
@@ -240,9 +212,7 @@
       },
       "expected": {
         "version": 15,
-        "boardOrder": [
-          "target"
-        ],
+        "boardOrder": ["target"],
         "boards": {
           "target": {
             "color": "purple",
@@ -250,16 +220,10 @@
             "layer": "next",
             "name": "Target",
             "nowLayer": {
-              "liveCards": [
-                "one",
-                "two"
-              ]
+              "liveCards": ["one", "two"]
             },
             "nextLayer": {
-              "liveWidgets": [
-                "first",
-                "second"
-              ]
+              "liveWidgets": ["first", "second"]
             }
           }
         },
@@ -276,9 +240,7 @@
               }
             },
             "initialMetadata": {
-              "title": [
-                "Alice"
-              ]
+              "title": ["Alice"]
             },
             "source": {
               "color": "blue",
@@ -303,10 +265,7 @@
             "widgetId": "test",
             "dataScope": {
               "type": "cards",
-              "cardIds": [
-                "one",
-                "two"
-              ]
+              "cardIds": ["one", "two"]
             },
             "layout": {
               "width": 2,
@@ -342,9 +301,7 @@
       },
       "expected": {
         "version": 15,
-        "boardOrder": [
-          "target"
-        ],
+        "boardOrder": ["target"],
         "boards": {
           "target": {
             "color": "purple",
@@ -375,17 +332,11 @@
       "name": "nowLayer.setManualOrder",
       "input": {
         "boardId": "reading",
-        "liveCards": [
-          "two",
-          "one"
-        ]
+        "liveCards": ["two", "one"]
       },
       "expected": {
         "version": 15,
-        "boardOrder": [
-          "reading",
-          "target"
-        ],
+        "boardOrder": ["reading", "target"],
         "boards": {
           "reading": {
             "color": "blue",
@@ -393,16 +344,10 @@
             "layer": "now",
             "name": "Reading",
             "nowLayer": {
-              "liveCards": [
-                "two",
-                "one"
-              ]
+              "liveCards": ["two", "one"]
             },
             "nextLayer": {
-              "liveWidgets": [
-                "first",
-                "second"
-              ]
+              "liveWidgets": ["first", "second"]
             }
           },
           "target": {
@@ -431,9 +376,7 @@
               }
             },
             "initialMetadata": {
-              "title": [
-                "Alice"
-              ]
+              "title": ["Alice"]
             },
             "source": {
               "color": "blue",
@@ -458,10 +401,7 @@
             "widgetId": "test",
             "dataScope": {
               "type": "cards",
-              "cardIds": [
-                "one",
-                "two"
-              ]
+              "cardIds": ["one", "two"]
             },
             "layout": {
               "width": 2,
@@ -493,10 +433,7 @@
       "name": "nowLayer.setManualOrder",
       "input": {
         "boardId": "reading",
-        "liveCards": [
-          "one",
-          "one"
-        ]
+        "liveCards": ["one", "one"]
       },
       "invalid": true
     },
@@ -504,17 +441,11 @@
       "name": "nextLayer.setManualOrder",
       "input": {
         "boardId": "reading",
-        "liveWidgetIds": [
-          "second",
-          "first"
-        ]
+        "liveWidgetIds": ["second", "first"]
       },
       "expected": {
         "version": 15,
-        "boardOrder": [
-          "reading",
-          "target"
-        ],
+        "boardOrder": ["reading", "target"],
         "boards": {
           "reading": {
             "color": "blue",
@@ -522,16 +453,10 @@
             "layer": "now",
             "name": "Reading",
             "nowLayer": {
-              "liveCards": [
-                "one",
-                "two"
-              ]
+              "liveCards": ["one", "two"]
             },
             "nextLayer": {
-              "liveWidgets": [
-                "second",
-                "first"
-              ]
+              "liveWidgets": ["second", "first"]
             }
           },
           "target": {
@@ -560,9 +485,7 @@
               }
             },
             "initialMetadata": {
-              "title": [
-                "Alice"
-              ]
+              "title": ["Alice"]
             },
             "source": {
               "color": "blue",
@@ -587,10 +510,7 @@
             "widgetId": "test",
             "dataScope": {
               "type": "cards",
-              "cardIds": [
-                "one",
-                "two"
-              ]
+              "cardIds": ["one", "two"]
             },
             "layout": {
               "width": 2,
@@ -630,10 +550,7 @@
       },
       "expected": {
         "version": 15,
-        "boardOrder": [
-          "reading",
-          "target"
-        ],
+        "boardOrder": ["reading", "target"],
         "boards": {
           "reading": {
             "color": "blue",
@@ -641,16 +558,10 @@
             "layer": "now",
             "name": "Reading",
             "nowLayer": {
-              "liveCards": [
-                "one",
-                "two"
-              ]
+              "liveCards": ["one", "two"]
             },
             "nextLayer": {
-              "liveWidgets": [
-                "first",
-                "second"
-              ]
+              "liveWidgets": ["first", "second"]
             }
           },
           "target": {
@@ -701,10 +612,7 @@
             "widgetId": "test",
             "dataScope": {
               "type": "cards",
-              "cardIds": [
-                "one",
-                "two"
-              ]
+              "cardIds": ["one", "two"]
             },
             "layout": {
               "width": 2,
@@ -744,10 +652,7 @@
       },
       "expected": {
         "version": 15,
-        "boardOrder": [
-          "reading",
-          "target"
-        ],
+        "boardOrder": ["reading", "target"],
         "boards": {
           "reading": {
             "color": "blue",
@@ -755,16 +660,10 @@
             "layer": "now",
             "name": "Reading",
             "nowLayer": {
-              "liveCards": [
-                "one",
-                "two"
-              ]
+              "liveCards": ["one", "two"]
             },
             "nextLayer": {
-              "liveWidgets": [
-                "first",
-                "second"
-              ]
+              "liveWidgets": ["first", "second"]
             }
           },
           "target": {
@@ -793,9 +692,7 @@
               }
             },
             "initialMetadata": {
-              "title": [
-                "Alice"
-              ]
+              "title": ["Alice"]
             },
             "source": {
               "color": "blue",
@@ -820,10 +717,7 @@
             "widgetId": "test",
             "dataScope": {
               "type": "cards",
-              "cardIds": [
-                "one",
-                "two"
-              ]
+              "cardIds": ["one", "two"]
             },
             "layout": {
               "width": 2,
@@ -863,10 +757,7 @@
       },
       "expected": {
         "version": 15,
-        "boardOrder": [
-          "reading",
-          "target"
-        ],
+        "boardOrder": ["reading", "target"],
         "boards": {
           "reading": {
             "color": "blue",
@@ -874,16 +765,10 @@
             "layer": "now",
             "name": "Reading",
             "nowLayer": {
-              "liveCards": [
-                "one",
-                "two"
-              ]
+              "liveCards": ["one", "two"]
             },
             "nextLayer": {
-              "liveWidgets": [
-                "first",
-                "second"
-              ]
+              "liveWidgets": ["first", "second"]
             }
           },
           "target": {
@@ -912,9 +797,7 @@
               }
             },
             "initialMetadata": {
-              "title": [
-                "Alice"
-              ]
+              "title": ["Alice"]
             },
             "source": {
               "color": "blue",
@@ -939,10 +822,7 @@
             "widgetId": "test",
             "dataScope": {
               "type": "cards",
-              "cardIds": [
-                "one",
-                "two"
-              ]
+              "cardIds": ["one", "two"]
             },
             "layout": {
               "width": 2,
@@ -981,10 +861,7 @@
       },
       "expected": {
         "version": 15,
-        "boardOrder": [
-          "reading",
-          "target"
-        ],
+        "boardOrder": ["reading", "target"],
         "boards": {
           "reading": {
             "color": "blue",
@@ -992,16 +869,10 @@
             "layer": "now",
             "name": "Reading",
             "nowLayer": {
-              "liveCards": [
-                "one",
-                "two"
-              ]
+              "liveCards": ["one", "two"]
             },
             "nextLayer": {
-              "liveWidgets": [
-                "first",
-                "second"
-              ]
+              "liveWidgets": ["first", "second"]
             }
           },
           "target": {
@@ -1030,9 +901,7 @@
               }
             },
             "initialMetadata": {
-              "title": [
-                "Alice"
-              ]
+              "title": ["Alice"]
             },
             "source": {
               "color": "blue",
@@ -1057,10 +926,7 @@
             "widgetId": "test",
             "dataScope": {
               "type": "cards",
-              "cardIds": [
-                "one",
-                "two"
-              ]
+              "cardIds": ["one", "two"]
             },
             "layout": {
               "width": 2,
@@ -1095,10 +961,7 @@
       },
       "expected": {
         "version": 15,
-        "boardOrder": [
-          "reading",
-          "target"
-        ],
+        "boardOrder": ["reading", "target"],
         "boards": {
           "reading": {
             "color": "blue",
@@ -1106,16 +969,10 @@
             "layer": "now",
             "name": "Reading",
             "nowLayer": {
-              "liveCards": [
-                "one",
-                "two"
-              ]
+              "liveCards": ["one", "two"]
             },
             "nextLayer": {
-              "liveWidgets": [
-                "first",
-                "second"
-              ]
+              "liveWidgets": ["first", "second"]
             }
           },
           "target": {
@@ -1142,9 +999,7 @@
               "metadata": {}
             },
             "initialMetadata": {
-              "title": [
-                "Alice"
-              ]
+              "title": ["Alice"]
             },
             "source": {
               "color": "blue",
@@ -1169,10 +1024,7 @@
             "widgetId": "test",
             "dataScope": {
               "type": "cards",
-              "cardIds": [
-                "one",
-                "two"
-              ]
+              "cardIds": ["one", "two"]
             },
             "layout": {
               "width": 2,
@@ -1207,10 +1059,7 @@
       },
       "expected": {
         "version": 15,
-        "boardOrder": [
-          "reading",
-          "target"
-        ],
+        "boardOrder": ["reading", "target"],
         "boards": {
           "reading": {
             "color": "blue",
@@ -1218,16 +1067,10 @@
             "layer": "now",
             "name": "Reading",
             "nowLayer": {
-              "liveCards": [
-                "one",
-                "two"
-              ]
+              "liveCards": ["one", "two"]
             },
             "nextLayer": {
-              "liveWidgets": [
-                "first",
-                "second"
-              ]
+              "liveWidgets": ["first", "second"]
             }
           },
           "target": {
@@ -1275,10 +1118,7 @@
             "widgetId": "test",
             "dataScope": {
               "type": "cards",
-              "cardIds": [
-                "one",
-                "two"
-              ]
+              "cardIds": ["one", "two"]
             },
             "layout": {
               "width": 2,
@@ -1314,10 +1154,7 @@
       },
       "expected": {
         "version": 15,
-        "boardOrder": [
-          "reading",
-          "target"
-        ],
+        "boardOrder": ["reading", "target"],
         "boards": {
           "reading": {
             "color": "blue",
@@ -1325,15 +1162,10 @@
             "layer": "now",
             "name": "Reading",
             "nowLayer": {
-              "liveCards": [
-                "two"
-              ]
+              "liveCards": ["two"]
             },
             "nextLayer": {
-              "liveWidgets": [
-                "first",
-                "second"
-              ]
+              "liveWidgets": ["first", "second"]
             }
           },
           "target": {
@@ -1342,9 +1174,7 @@
             "layer": "next",
             "name": "Target",
             "nowLayer": {
-              "liveCards": [
-                "one"
-              ]
+              "liveCards": ["one"]
             },
             "nextLayer": {
               "liveWidgets": []
@@ -1364,9 +1194,7 @@
               }
             },
             "initialMetadata": {
-              "title": [
-                "Alice"
-              ]
+              "title": ["Alice"]
             },
             "source": {
               "color": "blue",
@@ -1391,9 +1219,7 @@
             "widgetId": "test",
             "dataScope": {
               "type": "cards",
-              "cardIds": [
-                "two"
-              ]
+              "cardIds": ["two"]
             },
             "layout": {
               "width": 2,
@@ -1428,10 +1254,7 @@
       },
       "expected": {
         "version": 15,
-        "boardOrder": [
-          "reading",
-          "target"
-        ],
+        "boardOrder": ["reading", "target"],
         "boards": {
           "reading": {
             "color": "blue",
@@ -1439,15 +1262,10 @@
             "layer": "now",
             "name": "Reading",
             "nowLayer": {
-              "liveCards": [
-                "two"
-              ]
+              "liveCards": ["two"]
             },
             "nextLayer": {
-              "liveWidgets": [
-                "first",
-                "second"
-              ]
+              "liveWidgets": ["first", "second"]
             }
           },
           "target": {
@@ -1480,9 +1298,7 @@
             "widgetId": "test",
             "dataScope": {
               "type": "cards",
-              "cardIds": [
-                "two"
-              ]
+              "cardIds": ["two"]
             },
             "layout": {
               "width": 2,
@@ -1525,10 +1341,7 @@
       },
       "expected": {
         "version": 15,
-        "boardOrder": [
-          "reading",
-          "target"
-        ],
+        "boardOrder": ["reading", "target"],
         "boards": {
           "reading": {
             "color": "blue",
@@ -1536,16 +1349,10 @@
             "layer": "now",
             "name": "Reading",
             "nowLayer": {
-              "liveCards": [
-                "one",
-                "two"
-              ]
+              "liveCards": ["one", "two"]
             },
             "nextLayer": {
-              "liveWidgets": [
-                "first",
-                "second"
-              ]
+              "liveWidgets": ["first", "second"]
             }
           },
           "target": {
@@ -1574,9 +1381,7 @@
               }
             },
             "initialMetadata": {
-              "title": [
-                "Alice"
-              ]
+              "title": ["Alice"]
             },
             "source": {
               "color": "blue",
@@ -1601,10 +1406,7 @@
             "widgetId": "test",
             "dataScope": {
               "type": "cards",
-              "cardIds": [
-                "one",
-                "two"
-              ]
+              "cardIds": ["one", "two"]
             },
             "layout": {
               "width": 2,
@@ -1645,10 +1447,7 @@
       },
       "expected": {
         "version": 15,
-        "boardOrder": [
-          "reading",
-          "target"
-        ],
+        "boardOrder": ["reading", "target"],
         "boards": {
           "reading": {
             "color": "blue",
@@ -1656,16 +1455,10 @@
             "layer": "now",
             "name": "Reading",
             "nowLayer": {
-              "liveCards": [
-                "one",
-                "two"
-              ]
+              "liveCards": ["one", "two"]
             },
             "nextLayer": {
-              "liveWidgets": [
-                "first",
-                "second"
-              ]
+              "liveWidgets": ["first", "second"]
             }
           },
           "target": {
@@ -1694,9 +1487,7 @@
               }
             },
             "initialMetadata": {
-              "title": [
-                "Alice"
-              ]
+              "title": ["Alice"]
             },
             "source": {
               "color": "blue",
@@ -1757,10 +1548,7 @@
       },
       "expected": {
         "version": 15,
-        "boardOrder": [
-          "reading",
-          "target"
-        ],
+        "boardOrder": ["reading", "target"],
         "boards": {
           "reading": {
             "color": "blue",
@@ -1768,16 +1556,10 @@
             "layer": "now",
             "name": "Reading",
             "nowLayer": {
-              "liveCards": [
-                "one",
-                "two"
-              ]
+              "liveCards": ["one", "two"]
             },
             "nextLayer": {
-              "liveWidgets": [
-                "first",
-                "second"
-              ]
+              "liveWidgets": ["first", "second"]
             }
           },
           "target": {
@@ -1806,9 +1588,7 @@
               }
             },
             "initialMetadata": {
-              "title": [
-                "Alice"
-              ]
+              "title": ["Alice"]
             },
             "source": {
               "color": "blue",
@@ -1833,10 +1613,7 @@
             "widgetId": "test",
             "dataScope": {
               "type": "cards",
-              "cardIds": [
-                "one",
-                "two"
-              ]
+              "cardIds": ["one", "two"]
             },
             "layout": {
               "width": 2,
@@ -1864,9 +1641,7 @@
         "patch": {
           "dataScope": {
             "type": "cards",
-            "cardIds": [
-              "missing"
-            ]
+            "cardIds": ["missing"]
           }
         }
       },
@@ -1879,10 +1654,7 @@
       },
       "expected": {
         "version": 15,
-        "boardOrder": [
-          "reading",
-          "target"
-        ],
+        "boardOrder": ["reading", "target"],
         "boards": {
           "reading": {
             "color": "blue",
@@ -1890,16 +1662,10 @@
             "layer": "now",
             "name": "Reading",
             "nowLayer": {
-              "liveCards": [
-                "one",
-                "two"
-              ]
+              "liveCards": ["one", "two"]
             },
             "nextLayer": {
-              "liveWidgets": [
-                "first",
-                "second"
-              ]
+              "liveWidgets": ["first", "second"]
             }
           },
           "target": {
@@ -1928,9 +1694,7 @@
               }
             },
             "initialMetadata": {
-              "title": [
-                "Alice"
-              ]
+              "title": ["Alice"]
             },
             "source": {
               "color": "blue",
@@ -1955,10 +1719,7 @@
             "widgetId": "test",
             "dataScope": {
               "type": "cards",
-              "cardIds": [
-                "one",
-                "two"
-              ]
+              "cardIds": ["one", "two"]
             },
             "layout": {
               "width": 2,
@@ -1991,10 +1752,7 @@
       },
       "expected": {
         "version": 15,
-        "boardOrder": [
-          "reading",
-          "target"
-        ],
+        "boardOrder": ["reading", "target"],
         "boards": {
           "reading": {
             "color": "blue",
@@ -2002,16 +1760,10 @@
             "layer": "now",
             "name": "Reading",
             "nowLayer": {
-              "liveCards": [
-                "one",
-                "two"
-              ]
+              "liveCards": ["one", "two"]
             },
             "nextLayer": {
-              "liveWidgets": [
-                "first",
-                "second"
-              ]
+              "liveWidgets": ["first", "second"]
             }
           },
           "target": {
@@ -2040,9 +1792,7 @@
               }
             },
             "initialMetadata": {
-              "title": [
-                "Alice"
-              ]
+              "title": ["Alice"]
             },
             "source": {
               "color": "blue",
@@ -2067,10 +1817,7 @@
             "widgetId": "test",
             "dataScope": {
               "type": "cards",
-              "cardIds": [
-                "one",
-                "two"
-              ]
+              "cardIds": ["one", "two"]
             },
             "layout": {
               "width": 2,
@@ -2104,10 +1851,7 @@
       },
       "expected": {
         "version": 15,
-        "boardOrder": [
-          "reading",
-          "target"
-        ],
+        "boardOrder": ["reading", "target"],
         "boards": {
           "reading": {
             "color": "blue",
@@ -2115,15 +1859,10 @@
             "layer": "now",
             "name": "Reading",
             "nowLayer": {
-              "liveCards": [
-                "one",
-                "two"
-              ]
+              "liveCards": ["one", "two"]
             },
             "nextLayer": {
-              "liveWidgets": [
-                "second"
-              ]
+              "liveWidgets": ["second"]
             }
           },
           "target": {
@@ -2135,9 +1874,7 @@
               "liveCards": []
             },
             "nextLayer": {
-              "liveWidgets": [
-                "first"
-              ]
+              "liveWidgets": ["first"]
             }
           }
         },
@@ -2154,9 +1891,7 @@
               }
             },
             "initialMetadata": {
-              "title": [
-                "Alice"
-              ]
+              "title": ["Alice"]
             },
             "source": {
               "color": "blue",
@@ -2216,10 +1951,7 @@
       },
       "expected": {
         "version": 15,
-        "boardOrder": [
-          "reading",
-          "target"
-        ],
+        "boardOrder": ["reading", "target"],
         "boards": {
           "reading": {
             "color": "blue",
@@ -2227,15 +1959,10 @@
             "layer": "now",
             "name": "Reading",
             "nowLayer": {
-              "liveCards": [
-                "one",
-                "two"
-              ]
+              "liveCards": ["one", "two"]
             },
             "nextLayer": {
-              "liveWidgets": [
-                "second"
-              ]
+              "liveWidgets": ["second"]
             }
           },
           "target": {
@@ -2264,9 +1991,7 @@
               }
             },
             "initialMetadata": {
-              "title": [
-                "Alice"
-              ]
+              "title": ["Alice"]
             },
             "source": {
               "color": "blue",
@@ -2319,10 +2044,7 @@
       },
       "expected": {
         "version": 15,
-        "boardOrder": [
-          "reading",
-          "target"
-        ],
+        "boardOrder": ["reading", "target"],
         "boards": {
           "reading": {
             "color": "blue",
@@ -2330,16 +2052,10 @@
             "layer": "now",
             "name": "Reading",
             "nowLayer": {
-              "liveCards": [
-                "one",
-                "two"
-              ]
+              "liveCards": ["one", "two"]
             },
             "nextLayer": {
-              "liveWidgets": [
-                "second",
-                "first"
-              ]
+              "liveWidgets": ["second", "first"]
             }
           },
           "target": {
@@ -2368,9 +2084,7 @@
               }
             },
             "initialMetadata": {
-              "title": [
-                "Alice"
-              ]
+              "title": ["Alice"]
             },
             "source": {
               "color": "blue",
@@ -2395,10 +2109,7 @@
             "widgetId": "test",
             "dataScope": {
               "type": "cards",
-              "cardIds": [
-                "one",
-                "two"
-              ]
+              "cardIds": ["one", "two"]
             },
             "layout": {
               "height": 2,

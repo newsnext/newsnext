@@ -6,7 +6,9 @@
 
 .flip-animate-face {
   --flip-half-extent: 50cqw;
-  --flip-depth: calc(-1 * var(--flip-half-extent) * max(sin(var(--newsnext-flip-angle)), -1 * sin(var(--newsnext-flip-angle))));
+  --flip-depth: calc(
+    -1 * var(--flip-half-extent) * max(sin(var(--newsnext-flip-angle)), -1 * sin(var(--newsnext-flip-angle)))
+  );
   transform: translateZ(var(--flip-depth)) rotateY(var(--newsnext-flip-angle));
   transition-property: --newsnext-flip-angle;
   transition-duration: inherit;

@@ -259,16 +259,16 @@ Opaque numeric identifiers should be text parameters with string defaults.
 
 Template variables are supplied by the engine according to the field location:
 
-| Location | Available variables |
-| --- | --- |
-| Feed `metadata` | `feed.params`, `feed.paramLabels` |
-| Loader `url`, `query`, `fetchOptions` | `feed.params` |
-| HTML extraction `.template` | `feed.params`, `feed.paramLabels`, `field.value`, `request.url` |
-| JSON item extraction `.template` | HTML variables plus `item` |
-| JSON loader metadata `.template` | HTML extraction variables; nested `items/fields` additionally provides `item` |
-| Radar `patch.params` | `radar.path`, `radar.query` |
-| Radar metadata strings | `feed.params`, `feed.paramLabels`, `radar.page`, `radar.path`, `radar.query` |
-| Radar metadata extraction `.template` | HTML extraction variables |
+| Location                              | Available variables                                                           |
+| ------------------------------------- | ----------------------------------------------------------------------------- |
+| Feed `metadata`                       | `feed.params`, `feed.paramLabels`                                             |
+| Loader `url`, `query`, `fetchOptions` | `feed.params`                                                                 |
+| HTML extraction `.template`           | `feed.params`, `feed.paramLabels`, `field.value`, `request.url`               |
+| JSON item extraction `.template`      | HTML variables plus `item`                                                    |
+| JSON loader metadata `.template`      | HTML extraction variables; nested `items/fields` additionally provides `item` |
+| Radar `patch.params`                  | `radar.path`, `radar.query`                                                   |
+| Radar metadata strings                | `feed.params`, `feed.paramLabels`, `radar.page`, `radar.path`, `radar.query`  |
+| Radar metadata extraction `.template` | HTML extraction variables                                                     |
 
 Write `{{ feed.params.user }}` or `{{ field.value }}` directly. There is no `scope` wrapper.
 Unavailable variables fail Feed template validation. Variable names are not

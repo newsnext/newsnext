@@ -17,9 +17,7 @@
         "url": "{{ feed.params.url }}"
       },
       "capabilities": {
-        "network": [
-          "news.ycombinator.com"
-        ]
+        "network": ["news.ycombinator.com"]
       }
     }
   ]

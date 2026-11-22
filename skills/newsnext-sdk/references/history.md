@@ -1,10 +1,10 @@
 # History
 
-| Question | Read | Time bounds |
-| --- | --- | --- |
-| Latest retained articles or keyword matches | `history.latest` / `history.search` | Item `publishedAt` |
+| Question                                                    | Read                                  | Time bounds              |
+| ----------------------------------------------------------- | ------------------------------------- | ------------------------ |
+| Latest retained articles or keyword matches                 | `history.latest` / `history.search`   | Item `publishedAt`       |
 | What was collected during a period, including undated items | `history.datasets` + `history.export` | Observation `observedAt` |
-| One recorded list or changes between two lists | `history.get` / `history.compare` | Exact observation times |
+| One recorded list or changes between two lists              | `history.get` / `history.compare`     | Exact observation times  |
 
 Use the requested date/timezone and RFC 3339 endpoints with explicit offsets,
 accounting for DST at each bound. Examples use today in the Server's timezone.

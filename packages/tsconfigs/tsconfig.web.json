@@ -5,11 +5,7 @@
     "target": "ES2024",
     "jsx": "preserve",
     "jsxImportSource": "@solidjs/web",
-    "lib": [
-      "ES2024",
-      "DOM",
-      "DOM.Iterable"
-    ],
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "useDefineForClassFields": true
   }
 }

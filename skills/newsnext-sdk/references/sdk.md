@@ -65,12 +65,12 @@ its own native HTTP client without hostname throttling.
 
 Call `client.actions.<domain>.<method>(input, options)`. Common reads:
 
-| Need | Call |
-| --- | --- |
-| List Boards | `client.actions.board.list()` |
-| List a Board's LiveCards | `client.actions.board.listLiveCards({ boardId })` |
-| Read a LiveCard's configuration | `client.actions.liveCard.get({ cardId })` |
-| Find available Feeds | `client.actions.feed.list()` |
+| Need                            | Call                                              |
+| ------------------------------- | ------------------------------------------------- |
+| List Boards                     | `client.actions.board.list()`                     |
+| List a Board's LiveCards        | `client.actions.board.listLiveCards({ boardId })` |
+| Read a LiveCard's configuration | `client.actions.liveCard.get({ cardId })`         |
+| Find available Feeds            | `client.actions.feed.list()`                      |
 
 Known Actions can be called directly. For other operations, filter discovery by
 Action name prefix before returning schemas:
@@ -111,11 +111,11 @@ can also be process or stream errors.
 
 Choose a read that matches the task:
 
-| Need | Call |
-| --- | --- |
-| Saved LiveCard data without a refresh | `client.actions.liveCard.readSnapshot({ cardId })` |
-| Refresh a LiveCard | `client.liveCards.data({ cardId })` |
-| Run a Widget without installing it | `client.widgets.data({ widgetId, cardIds, params })` |
+| Need                                              | Call                                                         |
+| ------------------------------------------------- | ------------------------------------------------------------ |
+| Saved LiveCard data without a refresh             | `client.actions.liveCard.readSnapshot({ cardId })`           |
+| Refresh a LiveCard                                | `client.liveCards.data({ cardId })`                          |
+| Run a Widget without installing it                | `client.widgets.data({ widgetId, cardIds, params })`         |
 | Read a Widget's saved result without executing it | `client.widgets.readSnapshot({ widgetId, cardIds, params })` |
 
 LiveCard data returns the same presentation as `readSummaries`, plus `content`.

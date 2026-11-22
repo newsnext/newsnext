@@ -4,18 +4,11 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
-    "types": [
-      "bun"
-    ],
+    "types": ["bun"],
     "allowImportingTsExtensions": true,
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": [
-    "internal/**/*.ts",
-    "reader/**/*.ts",
-    "mygo.config.ts",
-    "scripts/**/*.ts"
-  ]
+  "include": ["internal/**/*.ts", "reader/**/*.ts", "mygo.config.ts", "scripts/**/*.ts"]
 }

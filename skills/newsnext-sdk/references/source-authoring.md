@@ -24,12 +24,12 @@ A plain HTTP response does not verify a private endpoint or client-rendered UI.
 
 Use the first option that faithfully represents the stream:
 
-| Priority | Transport | Conditions |
-| --- | --- | --- |
-| 1 | RSS, Atom, JSON Feed | Useful titles/URLs and timely updates; reuse `rss:feed` when available |
-| 2 | Public structured API | Stable endpoint without private account state or transient headers |
-| 3 | HTML | Item data exists in the fetched document; use semantic CSS selectors |
-| 4 | Private API | Required login state or no adequate earlier option |
+| Priority | Transport             | Conditions                                                             |
+| -------- | --------------------- | ---------------------------------------------------------------------- |
+| 1        | RSS, Atom, JSON Feed  | Useful titles/URLs and timely updates; reuse `rss:feed` when available |
+| 2        | Public structured API | Stable endpoint without private account state or transient headers     |
+| 3        | HTML                  | Item data exists in the fetched document; use semantic CSS selectors   |
+| 4        | Private API           | Required login state or no adequate earlier option                     |
 
 Explain why higher-priority options are insufficient. A JSON element embedded
 in HTML can use `embeddedJson: { select: "script#__NEXT_DATA__" }` with normal
@@ -177,17 +177,17 @@ Feed schema. Loader, params, metadata and capability checks belong to that stage
 
 Read only the relevant generated schema; keep its directory intact for `$ref`:
 
-| Need | Schema |
-| --- | --- |
-| Source root and snippets | [Source](schemas/source.json) |
-| Feed options and capabilities | [Feed](schemas/feed.json) |
-| Loader and request options | [Loaders](schemas/source/loaders.json) |
-| Extraction | [Fields](schemas/source/fields.json) |
-| Collection identity and annotations | [Metadata](schemas/source/metadata.json) |
-| Page discovery | [Radar](schemas/source/radar.json) |
-| Request rewriting | [Request rules](schemas/source/request-rules.json) |
-| Value conversion | [Transforms](schemas/source/transforms.json) |
-| User choices | [Parameters](schemas/params.json) |
+| Need                                | Schema                                             |
+| ----------------------------------- | -------------------------------------------------- |
+| Source root and snippets            | [Source](schemas/source.json)                      |
+| Feed options and capabilities       | [Feed](schemas/feed.json)                          |
+| Loader and request options          | [Loaders](schemas/source/loaders.json)             |
+| Extraction                          | [Fields](schemas/source/fields.json)               |
+| Collection identity and annotations | [Metadata](schemas/source/metadata.json)           |
+| Page discovery                      | [Radar](schemas/source/radar.json)                 |
+| Request rewriting                   | [Request rules](schemas/source/request-rules.json) |
+| Value conversion                    | [Transforms](schemas/source/transforms.json)       |
+| User choices                        | [Parameters](schemas/params.json)                  |
 
 Source callback modules use ESM and explicit relative extensions. Ship helper files
 with the Source. `@newsnext/sdk/source` provides `parseHtml`,
@@ -268,16 +268,16 @@ Variables are supplied directly by the engine; there is no `scope` wrapper.
 For example, write `{{ feed.params.user }}` and `{{ field.value }}`. Available variables
 depend on the template location; unavailable paths fail validation:
 
-| Location | Variables |
-| --- | --- |
-| Feed `metadata` | `feed.params`, `feed.paramLabels` |
-| Loader `url`, `query`, `fetchOptions` | `feed.params` |
-| HTML extraction `.template` | `feed.params`, `feed.paramLabels`, `field.value`, `request.url` |
-| JSON item extraction `.template` | HTML variables plus `item` |
-| JSON loader metadata `.template` | HTML extraction variables; nested `items/fields` additionally provides `item` |
-| Radar `patch.params` | `radar.path`, `radar.query` |
-| Radar metadata strings | `feed.params`, `feed.paramLabels`, `radar.page`, `radar.path`, `radar.query` |
-| Radar metadata extraction `.template` | HTML extraction variables |
+| Location                              | Variables                                                                     |
+| ------------------------------------- | ----------------------------------------------------------------------------- |
+| Feed `metadata`                       | `feed.params`, `feed.paramLabels`                                             |
+| Loader `url`, `query`, `fetchOptions` | `feed.params`                                                                 |
+| HTML extraction `.template`           | `feed.params`, `feed.paramLabels`, `field.value`, `request.url`               |
+| JSON item extraction `.template`      | HTML variables plus `item`                                                    |
+| JSON loader metadata `.template`      | HTML extraction variables; nested `items/fields` additionally provides `item` |
+| Radar `patch.params`                  | `radar.path`, `radar.query`                                                   |
+| Radar metadata strings                | `feed.params`, `feed.paramLabels`, `radar.page`, `radar.path`, `radar.query`  |
+| Radar metadata extraction `.template` | HTML extraction variables                                                     |
 
 `field.value` is the selected value after transforms. JSON `item` is the original
 current collection element; nested `items/fields` switches `item` while `feed`

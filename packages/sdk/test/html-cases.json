@@ -4,10 +4,7 @@
     "html": "<section><a href=\"/one\">One</a><a href=\"/two\">Two</a></section>",
     "script": "return {titles:$('a').map((_,node)=>$(node).text()).get(),url:$('section').find('a').eq(-1).attr('href'),empty:$('missing').html(),count:$('a')[0] === $('a').get(0),parent:$('a').first().parent().get(0)===$('section').get(0)}",
     "expected": {
-      "titles": [
-        "One",
-        "Two"
-      ],
+      "titles": ["One", "Two"],
       "url": "/two",
       "empty": null,
       "count": true,
@@ -55,10 +52,7 @@
     "script": "return {parent:$('b').parent().get(0)===$('div').get(0),parents:$('b').first().parents().map((_,node)=>node.name).get(),closest:$('b').closest('section').length,next:$('i').next().text(),prev:$('p').prev().text(),siblings:$('div').siblings().text(),children:$('div').children('b').text()}",
     "expected": {
       "parent": true,
-      "parents": [
-        "div",
-        "section"
-      ],
+      "parents": ["div", "section"],
       "closest": 1,
       "next": "BC",
       "prev": "BC",
@@ -126,10 +120,7 @@
     "expected": {
       "text": "A / B",
       "html": "<p>A<br>B</p><h2>C0</h2>",
-      "map": [
-        "C0",
-        "tail"
-      ]
+      "map": ["C0", "tail"]
     }
   },
   {
@@ -137,16 +128,8 @@
     "html": "<div>A<b>B</b><!--C-->D</div>",
     "script": "const list=$('div').contents().get();return {types:list.map(n=>n.type),data:list.filter(n=>n.type==='text').map(n=>n.data),next:list[0].next===list[1],prev:list[2].prev===list[1],parent:list[0].parent===$('div')[0],children:$('div')[0].children.length,contains:$.contains($('div')[0],list[0]),self:$.contains(list[0],list[0])}",
     "expected": {
-      "types": [
-        "text",
-        "tag",
-        "comment",
-        "text"
-      ],
-      "data": [
-        "A",
-        "D"
-      ],
+      "types": ["text", "tag", "comment", "text"],
+      "data": ["A", "D"],
       "next": true,
       "prev": true,
       "parent": true,
@@ -448,12 +431,7 @@
     "name": "parents-order",
     "html": "<main><section id=\"a\"><div><p class=\"x\">Alpha</p><p>Beta</p></div></section><section id=\"b\"><p class=\"x\">A(B)</p><b>B</b></section></main>",
     "script": "return $('p').parents().map((_,n)=>n.name+':'+($(n).attr('id')??'')).get()",
-    "expected": [
-      "section:b",
-      "div:",
-      "section:a",
-      "main:"
-    ]
+    "expected": ["section:b", "div:", "section:a", "main:"]
   },
   {
     "name": "relative-root",
@@ -487,10 +465,7 @@
     "name": "has-mixed",
     "html": "<main><section id=\"a\"><div><p class=\"x\">Alpha</p><p>Beta</p></div></section><section id=\"b\"><p class=\"x\">A(B)</p><b>B</b></section></main>",
     "script": "return $('section:has(>p,>div)').map((_,n)=>$(n).attr('id')).get()",
-    "expected": [
-      "a",
-      "b"
-    ]
+    "expected": ["a", "b"]
   },
   {
     "name": "position-neg",
@@ -542,10 +517,7 @@
     "name": "add-detached",
     "html": "<main><section id=\"a\"><div><p class=\"x\">Alpha</p><p>Beta</p></div></section><section id=\"b\"><p class=\"x\">A(B)</p><b>B</b></section></main>",
     "script": "const c=$('<p>C</p>');return $('p').first().add(c).map((_,n)=>$(n).text()).get()",
-    "expected": [
-      "Alpha",
-      "C"
-    ]
+    "expected": ["Alpha", "C"]
   },
   {
     "name": "repeated-selector",

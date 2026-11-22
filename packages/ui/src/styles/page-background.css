@@ -10,7 +10,8 @@
   /* The visible top center is below the offscreen gradient origin. */
   --zenith-top-color: color-mix(
     in srgb,
-    var(--zenith-start) calc((1 + var(--zenith-center-y) / var(--zenith-radius-y) * 100 / var(--zenith-shoulder-position)) * 100%),
+    var(--zenith-start)
+      calc((1 + var(--zenith-center-y) / var(--zenith-radius-y) * 100 / var(--zenith-shoulder-position)) * 100%),
     var(--zenith-shoulder)
   );
   background-image: radial-gradient(
@@ -63,5 +64,4 @@
   .grid-texture-background {
     isolation: isolate;
   }
-
 }

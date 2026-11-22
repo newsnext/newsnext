@@ -44,9 +44,7 @@
         }
       },
       "capabilities": {
-        "network": [
-          "jsonplaceholder.typicode.com"
-        ]
+        "network": ["jsonplaceholder.typicode.com"]
       }
     }
   ]

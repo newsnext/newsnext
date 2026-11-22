@@ -20,14 +20,14 @@ Logs use `newsnext log --limit 20`; add `--follow` for continuous output.
 Read only the relevant reference or section. Links are relative to this file;
 search schemas for the needed field.
 
-| Task | Reference |
-| --- | --- |
-| Board, LiveCard, or LiveWidget operations | [Common Actions and discovery](references/sdk.md#actions) |
+| Task                                              | Reference                                                                 |
+| ------------------------------------------------- | ------------------------------------------------------------------------- |
+| Board, LiveCard, or LiveWidget operations         | [Common Actions and discovery](references/sdk.md#actions)                 |
 | History search, daily digests, or ranking changes | [History](references/history.md): publication time versus collection time |
-| SDK execution, snapshots, caching, or OPML import | [SDK](references/sdk.md) |
-| Discover a Feed from a website or author a Source | [Feed workflow](references/source-authoring.md) |
-| Create, validate, or install a Widget | [Widget workflow](references/widget-authoring.md) |
-| Run or author local Actions and plugins | [Actions and plugins](references/plugins.md) |
+| SDK execution, snapshots, caching, or OPML import | [SDK](references/sdk.md)                                                  |
+| Discover a Feed from a website or author a Source | [Feed workflow](references/source-authoring.md)                           |
+| Create, validate, or install a Widget             | [Widget workflow](references/widget-authoring.md)                         |
+| Run or author local Actions and plugins           | [Actions and plugins](references/plugins.md)                              |
 
 ## Mutations
 

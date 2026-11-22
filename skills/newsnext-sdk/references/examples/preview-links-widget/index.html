@@ -1,35 +1,35 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Article previews</title>
-  <style>
-    ul { list-style: none; margin: 0; }
-    li { padding: 6px 8px; }
-    a { color: inherit; text-decoration: none; }
-    a:hover { text-decoration: underline; }
-  </style>
-</head>
-<body>
-  <main id="root"></main>
-  <script type="module">
-    import { createView } from "/widgets/newsnext.js"
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Article previews</title>
+    <style>
+      ul { list-style: none; margin: 0; }
+      li { padding: 6px 8px; }
+      a { color: inherit; text-decoration: none; }
+      a:hover { text-decoration: underline; }
+    </style>
+  </head>
+  <body>
+    <main id="root"></main>
+    <script type="module">
+      import { createView } from "/widgets/newsnext.js"
 
-    createView({
-      root: document.getElementById("root"),
-      render({ root, queries, status, reportStatus, previewLink }) {
-        const items = queries.news?.items ?? []
-        const list = document.createElement("ul")
-        for (const [index] of items.entries()) {
-          const row = document.createElement("li")
-          row.append(previewLink("news", index))
-          list.append(row)
-        }
-        root.replaceChildren(list)
-        reportStatus(status === "ready" && items.length === 0 ? "No matching items." : null)
-      },
-    })
-  </script>
-</body>
+      createView({
+        root: document.getElementById("root"),
+        render({ root, queries, status, reportStatus, previewLink }) {
+          const items = queries.news?.items ?? []
+          const list = document.createElement("ul")
+          for (const [index] of items.entries()) {
+            const row = document.createElement("li")
+            row.append(previewLink("news", index))
+            list.append(row)
+          }
+          root.replaceChildren(list)
+          reportStatus(status === "ready" && items.length === 0 ? "No matching items." : null)
+        },
+      })
+    </script>
+  </body>
 </html>

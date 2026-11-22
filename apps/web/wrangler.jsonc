@@ -7,6 +7,6 @@
   "assets": {
     "directory": "./dist-hosted",
     "not_found_handling": "single-page-application",
-    "html_handling": "none"
-  }
+    "html_handling": "none",
+  },
 }
