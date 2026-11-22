@@ -9,7 +9,7 @@ export default defineConfig(({ command, isPreview }) => ({
     tailwindcss(),
     // Miniflare requires Undici APIs that Bun's development runtime lacks.
     (command === "build" || isPreview) && cloudflare({ viteEnvironment: { name: "ssr" } }),
-    tanstackStart(),
+    tanstackStart({ router: { routeTreeFileHeader: ["// @ts-nocheck", "// noinspection JSUnusedGlobalSymbols"] } }),
     solid(),
   ],
 }))

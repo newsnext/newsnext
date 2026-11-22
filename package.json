@@ -3,7 +3,7 @@
   "type": "module",
   "version": "1.0.0-alpha.2",
   "private": true,
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.4.5-canary.20261121.1",
   "license": "MPL-2.0",
   "workspaces": {
     "packages": [
@@ -39,7 +39,7 @@
     }
   },
   "engines": {
-    "bun": "1.4.4"
+    "bun": "1.4.6"
   },
   "scripts": {
     "task": "bun run --bun turbo run",
@@ -59,7 +59,6 @@
     "schemas:check": "bun task check:schemas --filter=@newsnext/sdk",
     "assets:check": "bun scripts/brand-assets.ts --check",
     "runtime:check": "bun scripts/check-runtime.ts",
-    "lint": "bun task lint:js lint:go",
     "lint:js": "bun task lint:js",
     "lint:go": "bun task lint:go",
     "typecheck": "bun task typecheck",
@@ -75,18 +74,96 @@
     "release:desktop": "bun task release --filter=@newsnext/desktop"
   },
   "devDependencies": {
-    "@antfu/eslint-config": "^10.0.0",
+    "@e18e/eslint-plugin": "0.8.1",
+    "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
     "@solidjs/compiler": "catalog:",
     "@solidjs/vite-plugin": "catalog:",
     "@solidjs/web": "catalog:",
+    "@stylistic/eslint-plugin": "5.10.0",
     "@types/bun": "^1.4.4",
-    "eslint": "^10.14.0",
+    "eslint-plugin-antfu": "3.3.1",
+    "eslint-plugin-perfectionist": "5.13.0",
+    "eslint-plugin-regexp": "3.3.1",
     "happy-dom": "21.0.4",
     "solid-js": "catalog:",
     "taze": "^21.3.0",
     "turbo": "2.11.10",
-    "typescript": "6.0.3",
     "vitest": "catalog:"
+  },
+  "packageExtensions": {
+    "@eslint-community/eslint-plugin-eslint-comments@*": {
+      "peerDependenciesMeta": {
+        "eslint": {
+          "optional": true
+        }
+      }
+    },
+    "@eslint-community/eslint-utils@*": {
+      "peerDependenciesMeta": {
+        "eslint": {
+          "optional": true
+        }
+      }
+    },
+    "@stylistic/eslint-plugin@*": {
+      "peerDependenciesMeta": {
+        "eslint": {
+          "optional": true
+        }
+      }
+    },
+    "@typescript-eslint/project-service@*": {
+      "peerDependenciesMeta": {
+        "typescript": {
+          "optional": true
+        }
+      }
+    },
+    "@typescript-eslint/tsconfig-utils@*": {
+      "peerDependenciesMeta": {
+        "typescript": {
+          "optional": true
+        }
+      }
+    },
+    "@typescript-eslint/typescript-estree@*": {
+      "peerDependenciesMeta": {
+        "typescript": {
+          "optional": true
+        }
+      }
+    },
+    "@typescript-eslint/utils@*": {
+      "peerDependenciesMeta": {
+        "eslint": {
+          "optional": true
+        },
+        "typescript": {
+          "optional": true
+        }
+      }
+    },
+    "eslint-plugin-antfu@*": {
+      "peerDependenciesMeta": {
+        "eslint": {
+          "optional": true
+        }
+      }
+    },
+    "eslint-plugin-regexp@*": {
+      "peerDependenciesMeta": {
+        "eslint": {
+          "optional": true
+        }
+      }
+    },
+    "ts-api-utils@*": {
+      "peerDependenciesMeta": {
+        "typescript": {
+          "optional": true
+        }
+      }
+    }
   },
   "overrides": {
     "@solidjs/meta": "2.0.0"

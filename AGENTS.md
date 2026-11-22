@@ -24,14 +24,18 @@ Run development commands from this checkout.
 - After deleting or moving files, remove any directories left empty, including
   empty parent directories up to the owning source root. Do not leave obsolete
   directory scaffolding behind.
-- Shared ESLint defaults and semantic-name rule registration belong to
-  `scripts/eslint-base.mjs`; area configurations own their import boundaries.
+- Use two-space indentation, double quotes and semicolons only where required
+  in JS and TS. Run `bun lint --fix` for formatting, import order and other
+  safe fixes. Generated files follow their generators.
 - JSON uses two-space indentation. Small objects and short arrays may stay on
-  one line; objects with four or more properties or multiline contents expand.
-  Keep array elements consistently inline or on separate lines.
+  one line, and objects with four or more properties or multiline contents
+  expand. Keep array elements consistently inline or on separate lines.
+- Formatting, import ordering and per-area import boundaries live in
+  `bunfig.toml`. Bun runs the rule plugins directly. Keep numbered
+  placeholder bindings out of new code.
 - Use descriptive names: kebab-case for TypeScript files/directories, snake_case
   and platform suffixes for Go. Keep framework-generated names and use `index`
-  for directory entrypoints. Numbered placeholder bindings are forbidden by ESLint.
+  for directory entrypoints. Use descriptive binding names.
 - Keep tests beside implementation; package consumer/example checks belong in
   `test`. Add tests for meaningful logic, with isolated data for integration.
 - Keep development instructions here and README brief: overview, startup commands
@@ -51,6 +55,12 @@ Read the relevant guide before changing its area:
 
 ## Commands and validation
 
+Use the exact Bun canary pinned in root `package.json` for development, builds
+and checks. Install the matching platform binary on your `PATH` and run
+`bun run runtime:check`. The package version identifies the downloadable build.
+The binary reports Bun 1.4.6, so the runtime check also verifies its exact
+revision.
+
 | Command | Purpose |
 | --- | --- |
 | `bun install --frozen-lockfile` | Install this checkout's dependencies |
@@ -61,7 +71,9 @@ Read the relevant guide before changing its area:
 | `bun run dev:daemon`, `dev:extension`, `dev:landing` | Focused development |
 | `bun run verify` | Asset freshness, lint, type checks and tests |
 | `bun run lint:go`, `test:go` | Go vet and Go tests across native applications |
-| `bun run lint:js`, `test:js` | JavaScript/TypeScript lint and tests, including build tooling and runtime bridges |
+| `bun lint [paths]`, `bun run lint:js` | JavaScript/TypeScript lint, including build tooling and runtime bridges |
+| `bun lint --fix [paths]` | Apply safe Bun lint fixes |
+| `bun run test:js` | JavaScript/TypeScript tests |
 | `bun run test:integration` | CLI/Native Messaging tests against built CLI and daemon binaries with isolated data |
 | `bun run check:generated` | Check generated contracts, Feed parity, native/Web bindings, SDK schemas and assets |
 | `bun run build [--filter=@newsnext/web]` | Build all components or a selected package and its dependencies |
@@ -96,8 +108,8 @@ Read the relevant guide before changing its area:
   that workspace. Do not add cross-directory script forwarding to application
   manifests. CLI has no package scripts; daemon only checks its runtime TS.
   Tooling owns `build:cli`, `build:daemon`, native contract generation/checks,
-  `dev:daemon`, JS lint/tests and Go vet/tests. Go tools target each module
-  directly with `go -C`; JS `typecheck` tasks only check types.
+  `dev:daemon`, JS lint/tests and Go vet/tests. Go tools target
+  each module directly with `go -C`; JS `typecheck` tasks only check types.
   `@newsnext/tooling#build` is an orchestration-only Turbo node depending on
   the two native build tasks. Their source dependencies include the actual Go
   workspaces, so moving script ownership does not hide native source changes.
@@ -191,15 +203,15 @@ Read the relevant guide before changing its area:
 - For code changes, run lint, type checks, relevant existing tests and builds.
   Tooling `lint:go` (`go vet`) and `test:go` (`go test`) target the three native
   modules. Keep `check:contracts`, `check:bindings`, `check:schemas` and
-  `assets:check` separate from language checks. ESLint and Vitest apply
+  `assets:check` separate from language checks. Bun lint and Vitest apply
   to actual JS/TS sources, scripts and tests, not Go code. Tooling `lint:js`
   and `test:js` run against the checkout root and own JS/TS coverage, including
   daemon development clients, SDK schemas, desktop tooling and Reader.
+  The root `verify` runs both lint tasks.
   `@newsnext/tooling#test:integration`
   owns CLI/Native Messaging integration tests and consumes built CLI/daemon
-  artifacts. Go tests do not depend on binary builds. Root `lint`, `typecheck`,
-  `test` and `verify` aggregate
-  the relevant tasks so language-specific entrypoints do not reduce full coverage.
+  artifacts. Go tests do not depend on binary builds. Root `typecheck`,
+  `test` and `verify` aggregate the tasks across languages.
   JS unit/DOM tests use the root Vitest configuration and standard package
   exports. Run focused tests from this checkout with
   `bun run --bun vitest run packages/date-parser` (or another owner path);

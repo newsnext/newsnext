@@ -15,7 +15,7 @@
     "generate": "bun cli/generate.ts && bun daemon/generate-contracts.ts",
     "check:contracts": "bun cli/generate.ts --check && bun daemon/generate-contracts.ts --check && bun daemon/verify-feed-parity.ts",
     "typecheck": "bun check",
-    "lint:js": "bun run --cwd .. --bun eslint .",
+    "lint:js": "bun lint --cwd ..",
     "lint:go": "go -C ../apps/cli vet ./... && go -C ../apps/daemon vet ./... && go -C ../apps/desktop vet ./...",
     "test:js": "bun run --cwd .. --bun vitest run",
     "test:go": "go -C ../apps/cli test ./... && go -C ../apps/daemon test ./... && go -C ../apps/desktop test ./...",
