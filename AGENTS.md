@@ -618,8 +618,7 @@ Read the relevant guide before changing its area:
   `v0.9.1`, and mygo npm tooling/runtime `0.9.1`.
   Installed Apps need no Bun. Ship Go server/CLI in `Resources/bin` and Web/script
   resources in `Resources/app/daemon`; strip Go binaries before signing.
-- The daemon's SQLite driver supports macOS and Linux on amd64 and arm64,
-  and Windows on amd64.
+- The daemon's SQLite driver supports macOS, Linux, and Windows on amd64 and arm64.
 - Prepare resources privately. Development atomically publishes changed files and
   retains paths needed by the running process until clean startup; packaged builds
   use a clean tree.

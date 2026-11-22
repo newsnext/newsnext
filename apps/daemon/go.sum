@@ -27,8 +27,8 @@ github.com/gofrs/flock v0.13.2/go.mod h1:OEjpF6MC2Plt1fLXTTgXwnZohWbs/Alxf2i1qTn
 github.com/google/go-cmp v0.6.0/go.mod h1:17dUlkBOakJ0+DkrSSNjCkIjxS6bF9zb3elmeNGIjoY=
 github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=
 github.com/google/uuid v1.6.0/go.mod h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo=
-github.com/liustack/sqlite v0.1.8-0.20261119155858-3a102e247085 h1:XkN+JmnvVUAF7r4H4EHKD5OTX3NdmAZ8kOMrZ9R2SXA=
-github.com/liustack/sqlite v0.1.8-0.20261119155858-3a102e247085/go.mod h1:8qI9IQrk6wgF5x4N/2c68u1Isq94/SvdsktL2gvC+3c=
+github.com/liustack/sqlite v0.1.8 h1:e1x8o76E/bogvm/NhULYjEYLi44njt00IEr3bGm/lBY=
+github.com/liustack/sqlite v0.1.8/go.mod h1:8qI9IQrk6wgF5x4N/2c68u1Isq94/SvdsktL2gvC+3c=
 github.com/nlnwa/whatwg-url v0.6.2 h1:jU61lU2ig4LANydbEJmA2nPrtCGiKdtgT0rmMd2VZ/Q=
 github.com/nlnwa/whatwg-url v0.6.2/go.mod h1:x0FPXJzzOEieQtsBT/AKvbiBbQ46YlL6Xa7m02M1ECk=
 github.com/pmezard/go-difflib v1.0.0 h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZbAQM=
