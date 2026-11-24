@@ -1,4 +1,4 @@
-import { Button } from "@newsnext/ui/components/button"
+import { Button, buttonClassName } from "@newsnext/ui/components/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@newsnext/ui/components/dropdown-menu"
 import { For } from "solid-js"
 import { useI18n } from "@/hooks/use-i18n"
@@ -20,13 +20,13 @@ export function SettingsMenu() {
 function DesktopSettingsMenu() {
   const i18n = useI18n()
   return (
-    <DropdownMenu placement="bottom-end">
-      <DropdownMenuTrigger as={Button} variant="ghost" size="icon" class="island-pill size-10" title={i18n.t("settings")} aria-label={i18n.t("settings")}>
+    <DropdownMenu>
+      <DropdownMenuTrigger class={buttonClassName({ variant: "ghost", size: "icon", class: "island-pill size-10" })} title={i18n.t("settings")} aria-label={i18n.t("settings")}>
         <PhGear class="size-5" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent>
+      <DropdownMenuContent align="end">
         <For each={SETTINGS_TABS}>
-          {tab => <DropdownMenuItem onClick={() => void openSettings(tab.id).catch(console.error)}>{i18n.t(tab.labelKey)}</DropdownMenuItem>}
+          {tab => <DropdownMenuItem onSelect={() => void openSettings(tab.id).catch(console.error)}>{i18n.t(tab.labelKey)}</DropdownMenuItem>}
         </For>
       </DropdownMenuContent>
     </DropdownMenu>

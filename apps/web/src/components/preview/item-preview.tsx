@@ -12,7 +12,6 @@ import { dynamic } from "@solidjs/web"
 import { createMemo, createSignal, For, Show } from "solid-js"
 import { FeedIcon } from "@/components/card-shell/feed-icon"
 import { useLiveCardIdentity } from "@/components/live-card/live-card-identity-context"
-import { getTitleStartRect } from "@/components/live-card/news-item-animation"
 import { NewsItemAnnotation } from "@/components/live-card/news-item-annotation"
 import { RankingHistory } from "@/components/live-card/ranking-history"
 import { ZoomablePicture } from "@/components/live-card/zoomable-picture"
@@ -199,7 +198,7 @@ interface ItemPreviewDialogProps {
   open: boolean
   index: number
   onIndexChange: (index: number) => void
-  onClose: (origin: DOMRect | undefined) => void
+  onClose: () => void
   annotationSuffix?: JSX.Element
   onPreviousItem?: () => void
   onNextItem?: () => void
@@ -208,7 +207,6 @@ export function ItemPreviewDialog(props: ItemPreviewDialogProps): JSX.Element {
   const i18n = useI18n()
   const identity = useLiveCardIdentity()
   const presentation = createMemo(() => createCardPresentation({ item: props.item, card: identity, view: "detail" }))
-  const previewTitleRef = { current: null as HTMLHeadingElement | null }
   const originalLinkRef = { current: null as HTMLAnchorElement | null }
   const [dialogElement, setDialogElement] = createSignal<HTMLDivElement | null>(null)
   const pictures = createMemo(() => getPictures(presentation()))
@@ -255,8 +253,7 @@ export function ItemPreviewDialog(props: ItemPreviewDialogProps): JSX.Element {
     <Dialog
       open={props.open}
       onOpenChange={(open) => {
-        if (!open)
-          props.onClose(previewTitleRef.current ? getTitleStartRect(previewTitleRef.current) : undefined)
+        if (!open) props.onClose()
       }}
     >
       <DialogContent ref={setDialogElement} variant="bare" class={`h-[calc(100dvh-2rem)] w-[calc(100dvw-2rem)] [text-autospace:normal] sm:h-[calc(100dvh-3rem)] sm:w-[calc(100dvw-3rem)] sm:max-w-6xl lg:w-[calc(100dvw-11rem)] ${identity.color}`} surfaceClassName="min-h-0 min-w-0 overflow-hidden bg-background shadow-2xl">
@@ -272,12 +269,7 @@ export function ItemPreviewDialog(props: ItemPreviewDialogProps): JSX.Element {
             </header>
             <article ref={overlayScrollbarsRef()} class="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 pb-6 sm:px-6 sm:pb-10">
               <div class={cn("min-w-0", !hasMedia() && "mx-auto w-full max-w-3xl")}>
-                <DialogTitle
-                  ref={(element) => {
-                    previewTitleRef.current = element
-                  }}
-                  class="wrap-anywhere text-lg leading-snug text-justify"
-                >
+                <DialogTitle class="wrap-anywhere text-lg leading-snug text-justify">
                   {presentation().title}
                 </DialogTitle>
                 {props.currentPosition !== undefined && <RankingHistory history={props.rankingHistory} currentPosition={props.currentPosition} />}

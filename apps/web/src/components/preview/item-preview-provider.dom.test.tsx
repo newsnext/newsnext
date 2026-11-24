@@ -26,11 +26,11 @@ vi.mock("@/components/preview/item-preview", () => ({
       </section>
     )
   },
-  ItemPreviewDialog: (props: { item: NewsItem, open: boolean, index: number, onNextItem?: () => void, onClose: (origin?: DOMRect) => void }) => (
+  ItemPreviewDialog: (props: { item: NewsItem, open: boolean, index: number, onNextItem?: () => void, onClose: () => void }) => (
     <section data-modal hidden={!props.open} data-url={props.item.url} data-picture={props.index}>
       <span>{props.item.content?.text}</span>
       <button data-next onClick={() => props.onNextItem?.()}>Next item</button>
-      <button data-close onClick={() => props.onClose(new DOMRect())}>Close</button>
+      <button data-close onClick={props.onClose}>Close</button>
     </section>
   ),
 }))
@@ -77,7 +77,7 @@ function send(iframe: HTMLIFrameElement, data: object = target) {
   window.dispatchEvent(new MessageEvent("message", { source: iframe.contentWindow, data }))
   flush()
 }
-const visibleHover = () => document.querySelector<HTMLElement>("[data-slot=hover-card-content][data-expanded] [data-preview]")
+const visibleHover = () => document.querySelector<HTMLElement>("[data-slot=hover-card-content][data-open] [data-preview]")
 const visibleModal = () => document.querySelector<HTMLElement>("[data-modal]:not([hidden])")
 const waitForHover = (url: string) => vi.waitFor(() => expect(visibleHover()?.dataset.url).toBe(url))
 function hoverFirst(root: HTMLElement) {
@@ -131,10 +131,26 @@ it("switches open previews immediately without replaying presence or retaining t
   expect(visibleHover()?.dataset.url).toBe(first.url)
   await new Promise(resolve => setTimeout(resolve, 150))
   flush()
-  expect(surface.hasAttribute("data-expanded")).toBe(true)
+  expect(surface.hasAttribute("data-open")).toBe(true)
   expect(mocks.mark).not.toHaveBeenCalled()
 })
 
+it.each(["left", "right"] as const)("keeps the shared preview open across the gap on the %s", async (side) => {
+  const { root } = mount()
+  const trigger = root.querySelector<HTMLElement>("[data-preview-trigger]")!
+  vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(new DOMRect(300, 300, 100, 40))
+  hoverFirst(root)
+  await waitForHover(first.url)
+  const surface = document.querySelector<HTMLElement>("[data-slot=hover-card-content]")!
+  vi.spyOn(surface, "getBoundingClientRect").mockReturnValue(new DOMRect(side === "left" ? 0 : 404, 300, 296, 300))
+  const move = (x: number, y: number) => document.body.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse", clientX: x, clientY: y }))
+  trigger.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }))
+  move(side === "left" ? 298 : 402, 320)
+  await new Promise(resolve => setTimeout(resolve, 120))
+  expect(visibleHover()?.dataset.url).toBe(first.url)
+  move(800, 800)
+  await vi.waitFor(() => expect(visibleHover()).toBeNull())
+})
 it("restarts the initial hover delay for a new pending item and cancels it on leave", async () => {
   const { root } = mount()
   const triggers = root.querySelectorAll("[data-preview-trigger]")

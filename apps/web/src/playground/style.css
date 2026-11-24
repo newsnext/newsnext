@@ -1,7 +1,5 @@
-@import "tailwindcss" source(none);
 @import "../styles/base.css";
 
-@source "../../../../packages/cmdk/src";
 @source "../../../../packages/ui/src";
 @source "../components";
 @source "./";

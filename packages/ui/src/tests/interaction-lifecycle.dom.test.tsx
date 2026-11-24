@@ -1,9 +1,9 @@
 /** @jest-environment happy-dom */
-import { Root as PrimitiveButton } from "@newsnext/primitives/button"
+import { Button as PrimitiveButton } from "@ui-sdk/solid/button"
 import { render } from "@solidjs/web"
 import { createSignal, flush, resolve, Show } from "solid-js"
-import { afterEach, describe, expect, it, onTestFinished, vi } from "bun:test"
-import { Avatar, AvatarImage } from "../components/avatar"
+import { afterEach, describe, expect, it, vi } from "bun:test"
+import { Avatar, AvatarFallback, AvatarImage } from "../components/avatar"
 import { Checkbox } from "../components/checkbox"
 import { Dialog, DialogContent, DialogTitle } from "../components/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "../components/dropdown-menu"
@@ -12,6 +12,7 @@ import { RadioGroup, RadioGroupItem } from "../components/radio-group"
 import { Select, SelectContent, SelectTrigger, SelectValue } from "../components/select"
 import { Switch } from "../components/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/tabs"
+import { ThemeSelector } from "../components/theme-selector"
 import { overlayScrollbarsRef } from "../hooks/use-overlay-scrollbars"
 
 const { initialize, destroy } = vi.hoisted(() => ({ initialize: vi.fn(), destroy: vi.fn() }))
@@ -40,8 +41,8 @@ describe("shared interaction lifecycle", () => {
     vi.useFakeTimers()
     const [disabled, setDisabled] = createSignal(false)
     const root = mount(() => (
-      <HoverCard openDelay={100}>
-        <HoverCardTrigger disabled={disabled()}>Item</HoverCardTrigger>
+      <HoverCard delay={100} disabled={disabled()}>
+        <HoverCardTrigger href="#item">Item</HoverCardTrigger>
         <HoverCardContent>Preview</HoverCardContent>
       </HoverCard>
     ))
@@ -51,14 +52,14 @@ describe("shared interaction lifecycle", () => {
     await settle()
     await vi.advanceTimersByTimeAsync(150)
     await settle()
-    expect(document.querySelector("[data-slot=hover-card-content][data-expanded]")).toBeNull()
+    expect(document.querySelector("[data-slot=hover-card-content][data-open]")).toBeNull()
   })
   it("ignores an old exit animation's completion after its preview reopens", async () => {
     const [open, setOpen] = createSignal(true)
     mount(() => (
       <HoverCard open={open()} onOpenChange={setOpen}>
-        <HoverCardTrigger>Item</HoverCardTrigger>
-        <HoverCardContent style={{ "animation-name": "exit", "animation-duration": "0.08s" }}>Preview</HoverCardContent>
+        <HoverCardTrigger href="#item">Item</HoverCardTrigger>
+        <HoverCardContent style={{ "transition-property": "opacity", "transition-duration": "0.08s" }}>Preview</HoverCardContent>
       </HoverCard>
     ))
     await settle()
@@ -68,6 +69,8 @@ describe("shared interaction lifecycle", () => {
       finishAnimation = resolve
     })
     vi.spyOn(content, "getAnimations").mockReturnValue([{
+      playState: "running",
+      transitionProperty: "opacity",
       effect: { getComputedTiming: () => ({ iterations: 1 }) },
       finished,
     } as unknown as Animation])
@@ -77,9 +80,9 @@ describe("shared interaction lifecycle", () => {
     await settle()
     finishAnimation()
     await settle()
-    expect(document.querySelector("[data-slot=hover-card-content][data-expanded]")).toBe(content)
+    expect(document.querySelector("[data-slot=hover-card-content][data-open]")).toBe(content)
     expect(content.hasAttribute("inert")).toBe(false)
-    expect(content.style.pointerEvents).toBe("auto")
+    expect(content.style.pointerEvents).not.toBe("none")
   })
   it("respects prevented menu close focus restoration", async () => {
     vi.useFakeTimers()
@@ -87,7 +90,7 @@ describe("shared interaction lifecycle", () => {
     const root = mount(() => (
       <DropdownMenu open={open()} onOpenChange={setOpen}>
         <DropdownMenuTrigger>Menu</DropdownMenuTrigger>
-        <DropdownMenuContent onCloseAutoFocus={event => event.preventDefault()}>
+        <DropdownMenuContent finalFocus="none">
           <DropdownMenuItem>Item</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -108,7 +111,7 @@ describe("shared interaction lifecycle", () => {
         <input aria-label="Next field" />
         <Select open={open()} onOpenChange={setOpen} options={[{ value: "one", label: "One" }]}>
           <SelectTrigger><SelectValue /></SelectTrigger>
-          <SelectContent style={{ "animation-name": "exit", "animation-duration": "0.08s" }} />
+          <SelectContent style={{ "transition-property": "opacity", "transition-duration": "0.08s" }} />
         </Select>
       </>
     ))
@@ -131,7 +134,7 @@ describe("shared interaction lifecycle", () => {
         {surface === "dialog"
           ? (
               <Dialog open={open()} onOpenChange={setOpen}>
-                <DialogContent onCloseAutoFocus={restore}>
+                <DialogContent finalFocus={restore}>
                   <DialogTitle>Details</DialogTitle>
                   <input />
                 </DialogContent>
@@ -141,13 +144,13 @@ describe("shared interaction lifecycle", () => {
             ? (
                 <DropdownMenu open={open()} onOpenChange={setOpen}>
                   <DropdownMenuTrigger>Menu</DropdownMenuTrigger>
-                  <DropdownMenuContent onCloseAutoFocus={restore}><DropdownMenuItem>Item</DropdownMenuItem></DropdownMenuContent>
+                  <DropdownMenuContent finalFocus={restore}><DropdownMenuItem>Item</DropdownMenuItem></DropdownMenuContent>
                 </DropdownMenu>
               )
             : (
                 <Select open={open()} onOpenChange={setOpen} options={[{ value: "one", label: "One" }]}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent onCloseAutoFocus={restore} />
+                  <SelectContent />
                 </Select>
               )}
       </>
@@ -167,8 +170,8 @@ describe("shared interaction lifecycle", () => {
   it("cancels every pending hover open after pointer and focus leave the trigger", async () => {
     vi.useFakeTimers()
     const root = mount(() => (
-      <HoverCard openDelay={100} closeDelay={0}>
-        <HoverCardTrigger>Item</HoverCardTrigger>
+      <HoverCard delay={100} closeDelay={0}>
+        <HoverCardTrigger href="#item">Item</HoverCardTrigger>
         <HoverCardContent>Preview</HoverCardContent>
       </HoverCard>
     ))
@@ -182,11 +185,11 @@ describe("shared interaction lifecycle", () => {
     await settle()
     expect(document.querySelector("[data-slot=hover-card-content]")).toBeNull()
   })
-  it.each(["pointerleave", "blur", "visibilitychange"])("closes hover previews when leaving the active page (%s)", async (eventName) => {
+  it("closes hover previews when the window loses focus", async () => {
     vi.useFakeTimers()
     const root = mount(() => (
-      <HoverCard openDelay={0} closeDelay={0}>
-        <HoverCardTrigger>Item</HoverCardTrigger>
+      <HoverCard delay={0} closeDelay={0}>
+        <HoverCardTrigger href="#item">Item</HoverCardTrigger>
         <HoverCardContent>Preview</HoverCardContent>
       </HoverCard>
     ))
@@ -194,36 +197,28 @@ describe("shared interaction lifecycle", () => {
     root.querySelector("a")!.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }))
     await vi.advanceTimersByTimeAsync(1)
     await settle()
-    expect(document.querySelector("[data-slot=hover-card-content][data-expanded]")).not.toBeNull()
-    if (eventName === "pointerleave") {
-      document.documentElement.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }))
-    } else if (eventName === "blur") {
-      window.dispatchEvent(new Event("blur"))
-    } else {
-      vi.spyOn(document, "hidden", "get").mockReturnValue(true)
-      document.dispatchEvent(new Event("visibilitychange"))
-    }
+    expect(document.querySelector("[data-slot=hover-card-content][data-open]")).not.toBeNull()
+    window.dispatchEvent(new Event("blur"))
     await vi.advanceTimersByTimeAsync(1)
     await settle()
-    expect(document.querySelector("[data-slot=hover-card-content][data-expanded]")).toBeNull()
+    expect(document.querySelector("[data-slot=hover-card-content][data-open]")).toBeNull()
   })
   it("releases pointer interception while a dialog and its backdrop finish exiting", async () => {
     const [open, setOpen] = createSignal(true)
     mount(() => (
       <Dialog open={open()} onOpenChange={setOpen}>
-        <DialogContent style={{ "animation-name": "exit", "animation-duration": "0.08s" }}>
+        <DialogContent style={{ "transition-property": "opacity", "transition-duration": "0.08s" }}>
           <DialogTitle>Details</DialogTitle>
         </DialogContent>
       </Dialog>
     ))
     await settle()
     const content = document.querySelector<HTMLElement>("[data-slot=dialog-content]")!
-    const overlay = document.querySelector<HTMLElement>("[data-slot=dialog-overlay]")!
+    const overlay = document.querySelector<HTMLElement>("[data-slot=dialog-backdrop]")!
     setOpen(false)
     await settle()
-    expect(content.isConnected).toBe(true)
-    expect(getComputedStyle(content).pointerEvents).toBe("none")
-    expect(getComputedStyle(overlay).pointerEvents).toBe("none")
+    expect(content.hasAttribute("data-open")).toBe(false)
+    expect(overlay.hasAttribute("data-open")).toBe(false)
     expect(document.body.style.pointerEvents).not.toBe("none")
   })
   it("retires closed floating content even when an animation completion promise never settles", async () => {
@@ -231,13 +226,15 @@ describe("shared interaction lifecycle", () => {
     const [open, setOpen] = createSignal(true)
     mount(() => (
       <HoverCard open={open()} onOpenChange={setOpen}>
-        <HoverCardTrigger>Item</HoverCardTrigger>
-        <HoverCardContent style={{ "animation-name": "exit", "animation-duration": "0.08s" }}>Preview</HoverCardContent>
+        <HoverCardTrigger href="#item">Item</HoverCardTrigger>
+        <HoverCardContent style={{ "transition-property": "opacity", "transition-duration": "0.08s" }}>Preview</HoverCardContent>
       </HoverCard>
     ))
     await settle()
     const content = document.querySelector<HTMLElement>("[data-slot=hover-card-content]")!
     vi.spyOn(content, "getAnimations").mockReturnValue([{
+      playState: "running",
+      transitionProperty: "opacity",
       effect: { getComputedTiming: () => ({ iterations: 1 }) },
       finished: new Promise(() => {}),
     } as unknown as Animation])
@@ -254,7 +251,7 @@ describe("shared interaction lifecycle", () => {
     mount(() => (
       <DropdownMenu open={open()} onOpenChange={setOpen}>
         <DropdownMenuTrigger>Menu</DropdownMenuTrigger>
-        <DropdownMenuContent style={{ "animation-name": "exit", "animation-duration": "0.3s" }}>
+        <DropdownMenuContent style={{ "transition-property": "opacity", "transition-duration": "0.3s" }}>
           <DropdownMenuSub onOpenChange={changed}>
             <DropdownMenuSubTrigger>Submenu</DropdownMenuSubTrigger>
             <DropdownMenuSubContent><DropdownMenuItem>Nested item</DropdownMenuItem></DropdownMenuSubContent>
@@ -263,25 +260,25 @@ describe("shared interaction lifecycle", () => {
       </DropdownMenu>
     ))
     await settle()
-    document.querySelector<HTMLElement>("[data-slot=dropdown-menu-sub-trigger]")!.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse", clientX: 10, clientY: 10 }))
+    document.querySelector<HTMLElement>("[role=menuitem][aria-haspopup=menu]")!.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse", clientX: 10, clientY: 10 }))
     setOpen(false)
     await settle()
     await vi.advanceTimersByTimeAsync(150)
     await settle()
     expect(changed).not.toHaveBeenCalledWith(true)
-    expect(document.querySelector("[data-slot=dropdown-menu-sub-content][data-expanded]")).toBeNull()
+    expect(document.querySelector("[role=menu][data-open]")).toBeNull()
   })
-  it("retains a submenu through its own exit without mounting its unopened siblings", async () => {
+  it("closes one submenu without mounting its unopened siblings", async () => {
     vi.useFakeTimers()
     const [open, setOpen] = createSignal(true)
     const [subOpen, setSubOpen] = createSignal(true)
     mount(() => (
       <DropdownMenu open={open()} onOpenChange={setOpen}>
         <DropdownMenuTrigger>Menu</DropdownMenuTrigger>
-        <DropdownMenuContent style={{ "animation-name": "exit", "animation-duration": "0.08s" }}>
+        <DropdownMenuContent style={{ "transition-property": "opacity", "transition-duration": "0.08s" }}>
           <DropdownMenuSub open={subOpen()} onOpenChange={setSubOpen}>
             <DropdownMenuSubTrigger>Submenu</DropdownMenuSubTrigger>
-            <DropdownMenuSubContent style={{ "animation-name": "exit", "animation-duration": "0.08s" }}>
+            <DropdownMenuSubContent style={{ "transition-property": "opacity", "transition-duration": "0.08s" }}>
               <DropdownMenuItem>Nested item</DropdownMenuItem>
             </DropdownMenuSubContent>
           </DropdownMenuSub>
@@ -293,55 +290,25 @@ describe("shared interaction lifecycle", () => {
       </DropdownMenu>
     ))
     await settle()
-    const submenu = document.querySelector<HTMLElement>("[data-slot=dropdown-menu-sub-content]")!
+    const submenu = [...document.querySelectorAll<HTMLElement>("[role=menu]")].find(menu => menu.textContent === "Nested item")!
     expect(submenu).not.toBeNull()
     setSubOpen(false)
     await settle()
-    await vi.advanceTimersByTimeAsync(1)
-    expect(submenu.isConnected).toBe(true)
-    await vi.advanceTimersByTimeAsync(100)
+    expect(submenu.hasAttribute("data-open")).toBe(false)
+    expect(document.body.textContent).not.toContain("Hidden item")
+    await vi.advanceTimersByTimeAsync(150)
     await settle()
     expect(submenu.isConnected).toBe(false)
     setOpen(false)
     await settle()
-    expect(document.querySelector("[data-slot=dropdown-menu-sub-content]")).toBeNull()
-  })
-  it.each(["left-start", "right-start"] as const)("keeps virtual triggers safe while travelling to a %s preview", async (placement) => {
-    vi.useFakeTimers()
-    const root = mount(() => (
-      <HoverCard defaultOpen closeDelay={100} placement={placement} flip={false}>
-        <HoverCardTrigger as="span" style={{ "pointer-events": "none" }}>Virtual trigger</HoverCardTrigger>
-        <HoverCardContent>Preview</HoverCardContent>
-      </HoverCard>
-    ))
-    await settle()
-    const trigger = root.querySelector("span")!
-    const content = document.querySelector<HTMLElement>("[data-slot=hover-card-content]")!
-    vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(new DOMRect(300, 300, 100, 40))
-    vi.spyOn(content, "getBoundingClientRect").mockReturnValue(new DOMRect(placement === "left-start" ? 0 : 404, 300, 296, 300))
-    const move = async (clientX: number, clientY = 320) => {
-      // The actual item, rather than the virtual anchor, receives pointer events.
-      document.body.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse", clientX, clientY }))
-      await vi.advanceTimersByTimeAsync(150)
-      await settle()
-    }
-    await move(350)
-    expect(content.hasAttribute("data-expanded")).toBe(true)
-    await move(placement === "left-start" ? 298 : 402)
-    expect(content.hasAttribute("data-expanded")).toBe(true)
-    content.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse", clientX: placement === "left-start" ? 280 : 420, clientY: 320 }))
-    await vi.advanceTimersByTimeAsync(150)
-    await settle()
-    expect(content.hasAttribute("data-expanded")).toBe(true)
-    await move(350, 360)
-    expect(content.hasAttribute("data-expanded")).toBe(false)
+    expect(submenu.isConnected).toBe(false)
   })
   it("closes the previous hover preview when moving onto adjacent items", async () => {
     const root = mount(() => (
       <>
         {[0, 1, 2].map(index => (
-          <HoverCard openDelay={0} closeDelay={0} placement="left-start" flip={false}>
-            <HoverCardTrigger as="span" data-preview-trigger={index}>{`Item ${index}`}</HoverCardTrigger>
+          <HoverCard delay={0} closeDelay={0}>
+            <HoverCardTrigger href="#preview" data-preview-trigger={index}>{`Item ${index}`}</HoverCardTrigger>
             <HoverCardContent>{`Preview ${index}`}</HoverCardContent>
           </HoverCard>
         ))}
@@ -359,12 +326,13 @@ describe("shared interaction lifecycle", () => {
       trigger.dispatchEvent(new PointerEvent("pointerenter", pointer))
       await vi.waitFor(() => {
         expect(document.querySelectorAll("[data-slot=hover-card-content]")).toHaveLength(1)
-        expect(document.querySelectorAll("[data-slot=hover-card-content][data-expanded]")).toHaveLength(1)
-        expect(document.querySelector("[data-slot=hover-card-content][data-expanded]")?.textContent).toBe(`Preview ${index}`)
+        expect(document.querySelectorAll("[data-slot=hover-card-content][data-open]")).toHaveLength(1)
+        expect(document.querySelector("[data-slot=hover-card-content][data-open]")?.textContent).toBe(`Preview ${index}`)
       })
-      const content = document.querySelector<HTMLElement>("[data-slot=hover-card-content][data-expanded]")!
+      const content = document.querySelector<HTMLElement>("[data-slot=hover-card-content][data-open]")!
       vi.spyOn(content, "getBoundingClientRect").mockReturnValue(new DOMRect(0, index * 60, 296, 300))
     }
+    triggers.at(-1)?.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse", clientX: 700, clientY: 500, relatedTarget: document.body }))
     document.body.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse", clientX: 700, clientY: 500 }))
     await vi.waitFor(() => expect(document.querySelector("[data-slot=hover-card-content]")).toBeNull())
   })
@@ -372,7 +340,7 @@ describe("shared interaction lifecycle", () => {
     const [tag, setTag] = createSignal<"button" | "a">("button")
     const [label, setLabel] = createSignal("First")
     const refs: HTMLElement[] = []
-    const root = mount(() => <PrimitiveButton as={tag()} ref={node => refs.push(node)} title={label()}>{label()}</PrimitiveButton>)
+    const root = mount(() => <PrimitiveButton render={props => tag() === "button" ? <button {...props} /> : <a {...props} />} ref={node => refs.push(node)} title={label()}>{label()}</PrimitiveButton>)
     await settle()
     const button = root.querySelector("button")!
     expect(refs.at(-1)).toBe(button)
@@ -392,34 +360,30 @@ describe("shared interaction lifecycle", () => {
     expect(root.querySelector("button")).toBeNull()
   })
   it("reloads an image when its request policy changes and ignores the old load", async () => {
-    const images: TestImage[] = []
-    class TestImage {
-      src = ""
-      crossOrigin: string | null = null
-      referrerPolicy = ""
-      onload: (() => void) | null = null
-      onerror: (() => void) | null = null
-      constructor() {
-        images.push(this)
-      }
-    }
-    vi.stubGlobal("Image", TestImage)
-    onTestFinished(() => vi.unstubAllGlobals())
-    const [policy, setPolicy] = createSignal<ReferrerPolicy>("no-referrer")
-    const root = mount(() => <Avatar><AvatarImage src="https://example.com/icon.png" crossorigin="anonymous" referrerpolicy={policy()} /></Avatar>)
+    const [policy, setPolicy] = createSignal<"no-referrer" | "origin">("no-referrer")
+    const root = mount(() => (
+      <Avatar>
+        <AvatarImage src="https://example.com/icon.png" crossorigin="anonymous" referrerpolicy={policy()} />
+        <AvatarFallback>Icon fallback</AvatarFallback>
+      </Avatar>
+    ))
     await settle()
-    expect(images).toHaveLength(1)
-    expect(images[0]!.crossOrigin).toBe("anonymous")
+    const first = root.querySelector("img")!
+    expect(first.getAttribute("crossorigin")).toBe("anonymous")
+    expect(first.getAttribute("referrerpolicy")).toBe("no-referrer")
     setPolicy("origin")
     await settle()
-    expect(images).toHaveLength(2)
-    expect(images[1]!.referrerPolicy).toBe("origin")
-    images[0]!.onload?.()
+    const second = root.querySelector("img")!
+    expect(second).not.toBe(first)
+    expect(second.getAttribute("referrerpolicy")).toBe("origin")
+    first.dispatchEvent(new Event("load"))
     await settle()
-    expect(root.querySelector("img")).toBeNull()
-    images[1]!.onload?.()
+    expect(root.querySelector("[data-slot=avatar]")?.getAttribute("data-loading-status")).not.toBe("loaded")
+    expect(root.textContent).toBe("Icon fallback")
+    second.dispatchEvent(new Event("load"))
     await settle()
-    expect(root.querySelector("img")).not.toBeNull()
+    expect(root.querySelector("[data-slot=avatar]")?.getAttribute("data-loading-status")).toBe("loaded")
+    expect(root.textContent).toBe("")
   })
   it("associates late tab panels and removes their IDs when disposed", async () => {
     const [visible, setVisible] = createSignal(false)
@@ -474,24 +438,24 @@ describe("shared interaction lifecycle", () => {
     const [selectOpen, setSelectOpen] = createSignal(true)
     mount(() => (
       <Dialog open={dialogOpen()} onOpenChange={setDialogOpen}>
-        <DialogContent style={{ "animation-name": "exit", "animation-duration": "0.08s" }}>
+        <DialogContent style={{ "transition-property": "opacity", "transition-duration": "0.08s" }}>
           <DialogTitle>Settings</DialogTitle>
           <Select open={selectOpen()} onOpenChange={setSelectOpen} options={[{ value: "one", label: "One" }]}>
             <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent style={{ "animation-name": "exit", "animation-duration": "0.08s" }} />
+            <SelectContent style={{ "transition-property": "opacity", "transition-duration": "0.08s" }} />
           </Select>
         </DialogContent>
       </Dialog>
     ))
     await settle()
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
-    window.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape", bubbles: true, cancelable: true }))
+    document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
+    document.activeElement?.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape", bubbles: true, cancelable: true }))
     await settle()
     expect(selectOpen()).toBe(false)
     expect(dialogOpen()).toBe(true)
     expect(document.querySelector("[data-slot=select-content][data-closed]")).not.toBeNull()
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
-    window.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape", bubbles: true, cancelable: true }))
+    document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
+    document.activeElement?.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape", bubbles: true, cancelable: true }))
     await settle()
     expect(dialogOpen()).toBe(false)
   })
@@ -516,6 +480,7 @@ describe("shared interaction lifecycle", () => {
     expect(trigger.getAttribute("aria-expanded")).toBe("true")
     option.dispatchEvent(new PointerEvent("pointerdown", pointer))
     option.dispatchEvent(new PointerEvent("pointerup", pointer))
+    option.click()
     await settle()
     expect(value()).toBe("one")
   })
@@ -523,9 +488,9 @@ describe("shared interaction lifecycle", () => {
     const warn = vi.spyOn(console, "warn")
     const [center, setCenter] = createSignal(true)
     const root = mount(() => (
-      <DropdownMenu open placement={center() ? "bottom" : "bottom-end"}>
+      <DropdownMenu open>
         <DropdownMenuTrigger>Choose</DropdownMenuTrigger>
-        <DropdownMenuContent>
+        <DropdownMenuContent align={center() ? "center" : "end"}>
           <DropdownMenuRadioGroup value="one"><DropdownMenuRadioItem value="one">One</DropdownMenuRadioItem></DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -560,7 +525,7 @@ describe("shared interaction lifecycle", () => {
     await settle()
     await vi.waitFor(() => expect(document.activeElement).toBe(opener))
   })
-  it("keeps native control and label IDs aligned when their group ID changes", async () => {
+  it("keeps accessible controls mounted when their group and control IDs change", async () => {
     const warn = vi.spyOn(console, "warn")
     const [id, setId] = createSignal("original")
     const root = mount(() => (
@@ -573,16 +538,23 @@ describe("shared interaction lifecycle", () => {
       </>
     ))
     await settle()
-    const inputs = [...root.querySelectorAll("input")]
-    expect(inputs).toHaveLength(3)
+    const radio = root.querySelector("[role=\"radio\"]")!
+    const toggle = root.querySelector("[role=\"switch\"]")!
+    const checkbox = root.querySelector("[role=\"checkbox\"]")!
     setId("updated")
     await settle()
-    for (const input of inputs)
-      expect(input.id).toMatch(/^updated-/)
-    const label = root.querySelector<HTMLElement>("[for]")!
-    expect(label.getAttribute("for")).toBe(inputs[0]!.id)
-    expect(inputs[0]!.getAttribute("aria-labelledby")).toBe(label.id)
+    expect(root.querySelector("#updated-radio [role=radio]")).toBe(radio)
+    expect(root.querySelector("#updated-switch")).toBe(toggle)
+    expect(root.querySelector("#updated-checkbox")).toBe(checkbox)
+    expect(radio.textContent).toBe("One")
+    expect(radio.getAttribute("aria-checked")).toBe("true")
     expect(warn.mock.calls.filter(args => String(args[0]).includes("STRICT_READ_UNTRACKED"))).toEqual([])
+  })
+  it("locates the theme marker from the selected radio control", async () => {
+    const root = mount(() => <ThemeSelector value="blue" onValueChange={() => {}} />)
+    await settle()
+    expect(root.querySelector("[role=\"radio\"][data-color=\"blue\"]")?.getAttribute("aria-checked")).toBe("true")
+    expect(root.querySelector("[aria-hidden=true][data-ready]")).not.toBeNull()
   })
   it("initializes delayed scroll regions and disposes their custom scrollbars", async () => {
     initialize.mockReset().mockReturnValue(destroy)

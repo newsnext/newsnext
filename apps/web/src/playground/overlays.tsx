@@ -1,7 +1,7 @@
-import { Button } from "@newsnext/ui/components/button"
+import { Button, buttonClassName } from "@newsnext/ui/components/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@newsnext/ui/components/dialog"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@newsnext/ui/components/dropdown-menu"
-import { HoverCard, HoverCardContent, HoverCardTrigger } from "@newsnext/ui/components/hover-card"
+import { HoverCard, HoverCardButton, HoverCardContent } from "@newsnext/ui/components/hover-card"
 import { Input } from "@newsnext/ui/components/input"
 import { createSignal, For } from "solid-js"
 import { initializeState, State, StateGrid } from "./section"
@@ -14,11 +14,8 @@ export function DialogExample(props: { state: "closed" | "empty" | "filled" | "i
   return (
     <div class="space-y-3">
       <Dialog open={open()} onOpenChange={setOpen}>
-        <DialogTrigger as={Button} variant="secondary">Create board</DialogTrigger>
-        <DialogContent onOpenAutoFocus={(event) => {
-          if (props.state !== "closed") event.preventDefault()
-        }}
-        >
+        <DialogTrigger class={buttonClassName({ variant: "secondary" })}>Create board</DialogTrigger>
+        <DialogContent initialFocus={props.state === "closed" ? "auto" : "none"}>
           <form
             class="space-y-5 p-5"
             onSubmit={(event) => {
@@ -37,14 +34,14 @@ export function DialogExample(props: { state: "closed" | "empty" | "filled" | "i
             </label>
             {props.state === "invalid" && <p role="alert" class="text-xs text-destructive">A board name is required.</p>}
             <DropdownMenu>
-              <DropdownMenuTrigger as={Button} variant="ghost" size="sm" disabled={props.state === "saving"}>Use a template</DropdownMenuTrigger>
+              <DropdownMenuTrigger class={buttonClassName({ variant: "ghost", size: "sm" })} disabled={props.state === "saving"}>Use a template</DropdownMenuTrigger>
               <DropdownMenuContent>
                 <DropdownMenuItem onSelect={() => setName("Morning reading")}>Morning reading</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setName("Design notes")}>Design notes</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
             <div class="flex justify-end gap-2">
-              <DialogClose as={Button} variant="ghost" disabled={props.state === "saving"}>Cancel</DialogClose>
+              <DialogClose class={buttonClassName({ variant: "ghost" })} disabled={props.state === "saving"}>Cancel</DialogClose>
               <Button type="submit" disabled={!name().trim() || props.state === "saving"}>{props.state === "saving" ? "Creating…" : "Create"}</Button>
             </div>
           </form>
@@ -70,11 +67,8 @@ export function MenuExample(props: { state: "closed" | "checked" | "unchecked" |
   return (
     <div class={["space-y-4", props.state !== "closed" && "p-4"]}>
       <DropdownMenu open={props.state === "closed" ? undefined : true}>
-        <DropdownMenuTrigger as={Button} variant="secondary">Collection menu</DropdownMenuTrigger>
-        <DropdownMenuContent onOpenAutoFocus={(event) => {
-          if (props.state !== "closed") event.preventDefault()
-        }}
-        >
+        <DropdownMenuTrigger class={buttonClassName({ variant: "secondary" })}>Collection menu</DropdownMenuTrigger>
+        <DropdownMenuContent>
           <DropdownMenuGroup>
             <DropdownMenuLabel>Collection</DropdownMenuLabel>
             <DropdownMenuItem onSelect={() => setAction("Refreshed")}>Refresh</DropdownMenuItem>
@@ -82,7 +76,7 @@ export function MenuExample(props: { state: "closed" | "checked" | "unchecked" |
             <DropdownMenuItem disabled>Unavailable action</DropdownMenuItem>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
-          <DropdownMenuCheckboxItem checked={history()} onCheckedChange={setHistory}>Retain history</DropdownMenuCheckboxItem>
+          <DropdownMenuCheckboxItem value="history" checked={history()} onCheckedChange={setHistory}>Retain history</DropdownMenuCheckboxItem>
           <DropdownMenuSub open={props.state === "submenu" ? true : undefined}>
             <DropdownMenuSubTrigger>Item order</DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
@@ -127,9 +121,9 @@ export function HoverExample(props: { placement: "top" | "right" | "bottom" | "l
   initializeState(() => root, () => setOpen(true))
   return (
     <div ref={root} class={["flex min-h-dvh p-4", props.placement === "top" ? "items-end justify-center" : props.placement === "bottom" ? "items-start justify-center" : props.placement === "right" ? "items-center justify-start" : "items-center justify-end"]}>
-      <HoverCard open={open()} placement={props.placement} gutter={6}>
-        <HoverCardTrigger as={Button} variant="secondary">{props.placement}</HoverCardTrigger>
-        <HoverCardContent>
+      <HoverCard open={open()}>
+        <HoverCardButton class={buttonClassName({ variant: "secondary" })}>{props.placement}</HoverCardButton>
+        <HoverCardContent side={props.placement} sideOffset={6}>
           <h3 class="font-medium">Morning reading</h3>
           <p class="text-muted-foreground">A preview of the sources in your collection.</p>
           <Button size="sm" variant="secondary">Open collection</Button>
@@ -146,9 +140,9 @@ export function HoverPreviews() {
       <State title="Closed · interactive pointer travel">
         <div class="flex flex-wrap items-center gap-3">
           <Button variant="secondary" aria-pressed={open() ? "true" : "false"} onClick={() => setOpen(value => !value)}>Toggle preview</Button>
-          <HoverCard open={open()} onOpenChange={setOpen} placement="bottom-start">
-            <HoverCardTrigger as={Button} variant="ghost">Preview anchor</HoverCardTrigger>
-            <HoverCardContent>
+          <HoverCard open={open()} onOpenChange={setOpen}>
+            <HoverCardButton class={buttonClassName({ variant: "ghost" })}>Preview anchor</HoverCardButton>
+            <HoverCardContent side="bottom">
               <h3 class="font-medium">A retained surface</h3>
               <p class="text-muted-foreground">Close and reopen to inspect interrupted motion.</p>
               <Button size="sm" onClick={() => setOpen(false)}>Close preview</Button>

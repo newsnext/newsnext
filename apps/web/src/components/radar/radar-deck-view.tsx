@@ -216,7 +216,7 @@ function RadarDeckContent(props: RadarDeckViewProps) {
             value={targetBoardId()}
             onValueChange={setTargetBoardId}
             ariaLabel={i18n.t("destinationBoard")}
-            class="max-w-36 bg-foreground/5 text-xs hover:bg-foreground/8 data-expanded:bg-foreground/8"
+            class="max-w-36 bg-foreground/5 text-xs hover:bg-foreground/8 data-open:bg-foreground/8"
           />
           <Button size="sm" onClick={handleCreate} disabled={isCreated() || createAction.isPending || targetBoardId() === undefined} aria-label={i18n.t("createLiveCard")} title={i18n.t("createLiveCard")} class="flex h-8 shrink-0 items-center gap-1 rounded-3xl bg-(--radar-action-card-bg) px-3.5 py-0.5 text-xs font-semibold transition-colors enabled:hover:bg-(--radar-action-card-bg-hover) enabled:hover:text-foreground">
             {createAction.isPending

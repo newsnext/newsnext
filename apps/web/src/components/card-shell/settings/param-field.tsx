@@ -31,9 +31,9 @@ export function ParamField(props: {
         : props.param.type === "select"
           ? props.editable
             ? (
-                <Select alignItemWithTrigger={false} variant="inline" value={String(value())} onValueChange={next => props.onChange(next)} options={options().map(option => ({ value: option.value, label: option.label }))} placement="bottom-end">
+                <Select alignItemWithTrigger={false} variant="inline" value={String(value())} onValueChange={next => props.onChange(next)} options={options().map(option => ({ value: option.value, label: option.label }))}>
                   <SelectTrigger aria-label={props.param.title} onClick={event => event.stopPropagation()}><span class="flex-1 truncate text-left text-sm">{selected()?.label ?? String(value())}</span></SelectTrigger>
-                  <SelectContent />
+                  <SelectContent align="end" />
                 </Select>
               )
             : <SelectLikeValue><span class="truncate text-sm">{selected()?.label ?? String(value())}</span></SelectLikeValue>

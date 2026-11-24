@@ -21,7 +21,7 @@ export function ThemeSelector(props: ThemeSelectorProps): JSX.Element {
       return
     let lastTarget = ""
     const update = () => {
-      const item = container.querySelector<HTMLInputElement>(`input[value="${color}"]`)?.closest<HTMLElement>("[data-slot=radio-group-item]")
+      const item = container.querySelector<HTMLElement>(`[data-color="${color}"]`)
       if (!item || !marker || !container.isConnected)
         return
       // Layout offsets stay stable through panel and hover scale animations.
@@ -59,7 +59,6 @@ export function ThemeSelector(props: ThemeSelectorProps): JSX.Element {
     <RadioGroup
       ref={setRoot}
       variant="icon"
-      data-slot="theme-selector"
       aria-label="Theme color"
       class="relative grid h-full w-full grid-cols-[repeat(6,2rem)] place-content-center gap-2"
       value={props.value}
@@ -75,7 +74,7 @@ export function ThemeSelector(props: ThemeSelectorProps): JSX.Element {
         style={{ visibility: "hidden" }}
       />
       {COLORS.map(color => (
-        <RadioGroupItem data-slot="theme-selector-item" value={color} class={cn("text-theme-500 relative size-8 cursor-default self-center justify-self-center outline-none transition-transform hover:scale-110 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50", color)} title={color} aria-label={`${color} theme`}>
+        <RadioGroupItem data-color={color} value={color} class={cn("text-theme-500 relative size-8 cursor-default self-center justify-self-center outline-none transition-transform hover:scale-110 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50", color)} title={color} aria-label={`${color} theme`}>
           <ThemeIcon class="size-full p-0.5" color={color} />
         </RadioGroupItem>
       ))}

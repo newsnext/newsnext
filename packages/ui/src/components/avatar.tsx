@@ -1,21 +1,27 @@
 import type { ComponentProps } from "@solidjs/web"
-import * as AvatarPrimitive from "@newsnext/primitives/image"
 import { cn } from "@newsnext/ui/lib/utils"
-import { omit } from "solid-js"
+import { Avatar as PrimitiveAvatar, AvatarFallback as PrimitiveFallback, AvatarImage as PrimitiveImage } from "@ui-sdk/solid/avatar"
+import { createMemo, omit, Show } from "solid-js"
 
-function Avatar(props: ComponentProps<typeof AvatarPrimitive.Root> & {
+function Avatar(props: Omit<ComponentProps<typeof PrimitiveAvatar>, "class"> & { class?: string } & {
   size?: "default" | "xs" | "sm" | "lg"
 }) {
   const rest = omit(props, "class", "size")
-  return (<AvatarPrimitive.Root data-slot="avatar" data-size={props.size ?? "default"} class={cn("group/avatar relative flex size-8 shrink-0 rounded-full select-none after:absolute after:inset-0 after:rounded-full after:border after:border-border after:mix-blend-darken data-[size=lg]:size-10 data-[size=sm]:size-5 data-[size=xs]:size-4 dark:after:mix-blend-lighten", props.class)} {...rest} />)
+  return (<PrimitiveAvatar data-size={props.size ?? "default"} class={cn("group/avatar relative flex size-8 shrink-0 rounded-full select-none after:absolute after:inset-0 after:rounded-full after:border after:border-border after:mix-blend-darken data-[size=lg]:size-10 data-[size=sm]:size-5 data-[size=xs]:size-4 dark:after:mix-blend-lighten", props.class)} {...rest} />)
 }
-function AvatarImage(props: ComponentProps<typeof AvatarPrimitive.Img>) {
-  const rest = omit(props, "class")
-  return (<AvatarPrimitive.Img data-slot="avatar-image" class={cn("aspect-square size-full rounded-full object-cover", props.class)} {...rest} />)
+function AvatarImage(props: Omit<ComponentProps<typeof PrimitiveImage>, "class"> & { class?: string }) {
+  const rest = omit(props, "class", "src", "srcset", "sizes", "crossorigin", "referrerpolicy")
+  // Replace the image when request attributes change so an old load cannot reveal it.
+  const request = createMemo(() => [props.src, props.srcset, props.sizes, props.crossorigin, props.referrerpolicy] as const)
+  return (
+    <Show when={request()} keyed>
+      {([src, srcset, sizes, crossorigin, referrerpolicy]) => <PrimitiveImage {...rest} crossorigin={crossorigin} referrerpolicy={referrerpolicy} sizes={sizes} srcset={srcset} src={src} class={cn("aspect-square size-full rounded-full object-cover", props.class)} />}
+    </Show>
+  )
 }
-function AvatarFallback(props: ComponentProps<typeof AvatarPrimitive.Fallback>) {
+function AvatarFallback(props: Omit<ComponentProps<typeof PrimitiveFallback>, "class"> & { class?: string }) {
   const rest = omit(props, "class")
-  return (<AvatarPrimitive.Fallback data-slot="avatar-fallback" class={cn("flex size-full items-center justify-center rounded-full bg-muted text-sm text-muted-foreground group-data-[size=sm]/avatar:text-xs", props.class)} {...rest} />)
+  return (<PrimitiveFallback class={cn("flex size-full items-center justify-center rounded-full bg-muted text-sm text-muted-foreground group-data-[size=sm]/avatar:text-xs", props.class)} {...rest} />)
 }
 function AvatarBadge(props: ComponentProps<"span">) {
   const rest = omit(props, "class")

@@ -1,4 +1,4 @@
-import { Button } from "@newsnext/ui/components/button"
+import { Button, buttonClassName } from "@newsnext/ui/components/button"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@newsnext/ui/components/command"
 import { ContentDialogContent, Dialog, DialogDescription, DialogTitle } from "@newsnext/ui/components/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@newsnext/ui/components/dropdown-menu"
@@ -27,7 +27,7 @@ function SearchPill(props: { state?: PreviewState, open?: boolean }) {
     <>
       <Button variant="ghost" size="icon" class="island-pill size-10" aria-label="Search" data-preview-state={props.state} disabled={props.state === "disabled"} onClick={() => setOpen(true)}><PhMagnifyingGlass class="size-5" /></Button>
       <Dialog open={props.open ?? open()} onOpenChange={setOpen}>
-        <ContentDialogContent class="sm:max-w-md" surfaceClassName="p-0" onOpenAutoFocus={event => props.open && event.preventDefault()}>
+        <ContentDialogContent class="sm:max-w-md" surfaceClassName="p-0" initialFocus={props.open ? "none" : "auto"}>
           <DialogTitle class="sr-only">Search boards</DialogTitle>
           <DialogDescription class="sr-only">Find a sample board.</DialogDescription>
           <Command>
@@ -46,18 +46,15 @@ function SearchPill(props: { state?: PreviewState, open?: boolean }) {
 function SettingsPill(props: { state?: Exclude<PreviewState, "disabled">, open?: boolean }) {
   const i18n = useI18n()
   return (
-    <DropdownMenu placement="bottom-end" open={props.open}>
+    <DropdownMenu open={props.open}>
       <DropdownMenuTrigger
-        as={Button}
-        variant="ghost"
-        size="icon"
-        class="island-pill size-10"
+        class={buttonClassName({ variant: "ghost", size: "icon", class: "island-pill size-10" })}
         aria-label={i18n.t("settings")}
         data-preview-state={props.state}
       >
         <PhGear class="size-5" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent onOpenAutoFocus={event => props.open && event.preventDefault()}>
+      <DropdownMenuContent align="end">
         <For each={SETTINGS_TABS}>{tab => <DropdownMenuItem>{i18n.t(tab.labelKey)}</DropdownMenuItem>}</For>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -73,11 +70,11 @@ function BoardPill(props: { selected?: string, overflow?: boolean, importing?: b
         <PillGroupIndicator />
         <For each={names()}>{name => <BoardNavItem name={name} active={selected() === name} aria-current={selected() === name ? "page" : undefined} onClick={() => setSelected(name)} />}</For>
       </div>
-      <DropdownMenu placement="bottom-end" open={props.open}>
-        <DropdownMenuTrigger as={Button} variant="ghost" size="icon" class="size-8 shrink-0 text-muted-foreground enabled:hover:bg-foreground/5" aria-label="Create board" disabled={props.importing}>
+      <DropdownMenu open={props.open}>
+        <DropdownMenuTrigger class={buttonClassName({ variant: "ghost", size: "icon", class: "size-8 shrink-0 text-muted-foreground enabled:hover:bg-foreground/5" })} aria-label="Create board" disabled={props.importing}>
           {props.importing ? <PhCircleDashed class="animate-spin" /> : <PhPlusCircle />}
         </DropdownMenuTrigger>
-        <DropdownMenuContent class="w-60" onOpenAutoFocus={event => props.open && event.preventDefault()}>
+        <DropdownMenuContent align="end" class="w-60">
           <DropdownMenuItem>
             <PhPlusCircle />
             Create board

@@ -48,7 +48,7 @@ function mount() {
   flush()
   return { iframe, setActive, setQueries, setRevision }
 }
-const visiblePreview = () => document.querySelector("[data-slot=hover-card-content][data-expanded] [data-preview]")
+const visiblePreview = () => document.querySelector("[data-slot=hover-card-content][data-open] [data-preview]")
 const waitForPreview = () => vi.waitFor(() => expect(visiblePreview()?.textContent).toBe(item.content.text))
 
 it("translates clipped iframe coordinates to the host viewport", () => {
@@ -86,7 +86,7 @@ it("allows pointer travel into the preview and marks read only on expansion", as
   content.dispatchEvent(new Event("scroll"))
   await new Promise(resolve => setTimeout(resolve, 150))
   flush()
-  expect(content.hasAttribute("data-expanded")).toBe(true)
+  expect(content.hasAttribute("data-open")).toBe(true)
   ;(visiblePreview() as HTMLButtonElement).click()
   flush()
   expect(document.querySelector("[data-expanded-preview]")?.textContent).toBe(item.content.text)

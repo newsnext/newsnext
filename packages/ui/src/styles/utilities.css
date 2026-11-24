@@ -58,7 +58,3 @@
     display: none;
   }
 }
-
-[data-slot="tabs-content"][inert] {
-  display: none;
-}

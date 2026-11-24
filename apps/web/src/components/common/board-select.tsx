@@ -22,11 +22,11 @@ export function BoardSelect(props: BoardSelectProps): JSX.Element {
   const selectedBoard = createMemo(() => boards().find(board => board.id === props.value))
   const label = createMemo(() => selectedBoard()?.name ?? i18n.t("noBoards"))
   return (
-    <DropdownMenu placement="bottom-end">
+    <DropdownMenu>
       <DropdownMenuTrigger
         class={cn(
           "flex h-8 min-w-0 items-center text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-theme-400 motion-reduce:transition-none",
-          props.variant === "compact" ? "gap-1.5 rounded-lg px-2 hover:bg-foreground/5 data-expanded:bg-foreground/5" : "rounded-3xl px-3",
+          props.variant === "compact" ? "gap-1.5 rounded-lg px-2 hover:bg-foreground/5 data-open:bg-foreground/5" : "rounded-3xl px-3",
           props.class,
         )}
         onClick={event => event.stopPropagation()}
@@ -35,7 +35,7 @@ export function BoardSelect(props: BoardSelectProps): JSX.Element {
         <span class="truncate">{label()}</span>
         {props.variant === "compact" && <PhCaretDown aria-hidden="true" class="size-3 shrink-0 text-muted-foreground" />}
       </DropdownMenuTrigger>
-      <DropdownMenuContent onClick={event => event.stopPropagation()}>
+      <DropdownMenuContent align="end" onClick={event => event.stopPropagation()}>
         {boards().length === 0
           ? <DropdownMenuItem disabled>{i18n.t("noBoardsAvailable")}</DropdownMenuItem>
           : (

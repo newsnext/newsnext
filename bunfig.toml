@@ -312,11 +312,12 @@ files = ["apps/daemon/src/runtime/**/*.ts"]
 ]
 
 [[lint.overrides]]
-files = ["apps/web/src/**/*.{ts,tsx}", "apps/extension/src/**/*.{ts,tsx}"]
+files = ["apps/web/**/*.{ts,tsx}", "apps/extension/src/**/*.{ts,tsx}"]
 [lint.overrides.rules]
 "no-restricted-imports" = [
   "error",
   { "patterns" = [
+    { "regex" = "^@ui-sdk/", "message" = "Use the component and build exports of @newsnext/ui.", "allowTypeImports" = false },
     { "regex" = "^@newsnext/(application/actions(/.*)?|source-engine/(source(/.*)?|types|feed/resolver|loaders/(html|json|shared))|sdk/source)$", "allowTypeImports" = true, "message" = "Feed execution and Action handlers belong to the daemon. Use daemon RPC and portable model/validation helpers in browser code." },
   ] },
 ]

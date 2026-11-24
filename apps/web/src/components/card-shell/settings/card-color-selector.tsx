@@ -50,12 +50,11 @@ export function CardColorSelector(props: CardColorSelectorProps): JSX.Element {
                   props.onValueChange(color)
               }}
               options={options()}
-              placement="bottom-end"
             >
               <SelectTrigger aria-label={`${i18n.t("themeColor")}: ${props.value}`} title={props.value} onClick={event => event.stopPropagation()}>
                 <ColorSwatch color={props.value} />
               </SelectTrigger>
-              <SelectContent class="w-52" listClass="grid grid-cols-6 place-items-center gap-1 p-1" onClick={event => event.stopPropagation()} />
+              <SelectContent align="end" class="w-52" listClass="grid grid-cols-6 place-items-center gap-1 p-1" onClick={event => event.stopPropagation()} />
             </Select>
           )}
     </>

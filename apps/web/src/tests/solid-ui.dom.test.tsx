@@ -1,7 +1,7 @@
 /** @jest-environment happy-dom */
 import type { Locale } from "@/lib/i18n"
 import { Checkbox } from "@newsnext/ui/components/checkbox"
-import { CommandInput, CommandItem, CommandList, Command as CommandRoot } from "@newsnext/ui/components/command"
+import { CommandEmpty, CommandInput, CommandItem, CommandList, Command as CommandRoot } from "@newsnext/ui/components/command"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@newsnext/ui/components/dialog"
 import { FlipAnimate } from "@newsnext/ui/components/flip-animate"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@newsnext/ui/components/hover-card"
@@ -15,7 +15,7 @@ import { render } from "@solidjs/web"
 import { getHotkeyManager } from "@tanstack/hotkeys"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { createMemo, createSignal, createStore, Errored, flush, For, onSettled, resolve } from "solid-js"
-import { afterEach, describe, expect, it, vi, onTestFinished } from "bun:test"
+import { afterAll, afterEach, describe, expect, it, vi, onTestFinished } from "bun:test"
 import { CardHeader } from "@/components/card-shell/card-header"
 import { FeedIcon } from "@/components/card-shell/feed-icon"
 import { ParamField } from "@/components/card-shell/settings/param-field"
@@ -44,6 +44,10 @@ const disposers: Array<() => void> = []
 afterEach(() => {
   disposers.splice(0).forEach(dispose => dispose())
   document.body.replaceChildren()
+})
+afterAll(async () => {
+  // Pending popup focus work can run on the next frame after disposal.
+  await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
 })
 function proxyImage(browserDependent = true) {
   return { blob: new Blob(["image"], { type: "image/png" }), browserDependent }
@@ -88,16 +92,16 @@ describe("solid presentation contracts", () => {
     await settle()
     const link = root.querySelector<HTMLAnchorElement>("[data-news-item]")!
     root.querySelector("[data-preview-trigger]")!.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }))
-    await vi.waitFor(() => expect(document.querySelector("[data-slot=hover-card-content][data-expanded] button")).not.toBeNull())
-    document.querySelector<HTMLButtonElement>("[data-slot=hover-card-content][data-expanded] button")!.click()
+    await vi.waitFor(() => expect(document.querySelector("[data-slot=hover-card-content][data-open] button")).not.toBeNull())
+    document.querySelector<HTMLButtonElement>("[data-slot=hover-card-content][data-open] button")!.click()
     await settle()
-    const modal = document.querySelector("[data-slot=dialog-content][data-expanded]")!
+    const modal = document.querySelector("[data-slot=dialog-content][data-open]")!
     expect(modal.textContent).toContain("Full article body")
     expect(modal.classList.contains("blue")).toBe(true)
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
-    window.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape", bubbles: true, cancelable: true }))
+    document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
+    document.activeElement?.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape", bubbles: true, cancelable: true }))
     await settle()
-    await vi.waitFor(() => expect(document.querySelector("[data-slot=dialog-content][data-expanded]")).toBeNull())
+    await vi.waitFor(() => expect(document.querySelector("[data-slot=dialog-content][data-open]")).toBeNull())
     expect(document.activeElement).toBe(link)
   })
 
@@ -127,7 +131,7 @@ describe("solid presentation contracts", () => {
     await settle()
     const triggers = root.querySelectorAll("[data-preview-trigger]")
     const pointer = (index: number, event: string) => triggers[index]!.dispatchEvent(new PointerEvent(event, { pointerType: "mouse" }))
-    const content = () => document.querySelector("[data-slot=hover-card-content][data-expanded]")
+    const content = () => document.querySelector("[data-slot=hover-card-content][data-open]")
     const chart = () => content()?.querySelector("[aria-label='Ranking history'] svg")
     pointer(0, "pointerenter")
     await vi.waitFor(() => expect(requests.has("first")).toBe(true))
@@ -266,7 +270,7 @@ describe("solid presentation contracts", () => {
         <main>
           <input aria-label="Unrelated draft" />
           <HoverCard open={open()} onOpenChange={setOpen}>
-            <HoverCardTrigger as="span">News item</HoverCardTrigger>
+            <HoverCardTrigger href="#news">News item</HoverCardTrigger>
             <HoverCardContent>News preview</HoverCardContent>
           </HoverCard>
         </main>
@@ -274,7 +278,7 @@ describe("solid presentation contracts", () => {
     }
     const root = mount(() => <Errored fallback={error => <p role="alert">{String(error())}</p>}><Page /></Errored>)
     await settle()
-    const link = root.querySelector("span")!
+    const link = root.querySelector("a")!
     const input = root.querySelector<HTMLInputElement>("input")!
     input.value = "Draft"
     setOpen(true)
@@ -284,15 +288,15 @@ describe("solid presentation contracts", () => {
     setOpen(false)
     await settle()
     expect(mounts).toBe(1)
-    expect(root.querySelector("span")).toBe(link)
+    expect(root.querySelector("a")).toBe(link)
     expect(root.querySelector("input")).toBe(input)
     expect(input.value).toBe("Draft")
   })
-  it("retains dialog content through an interrupted CSS exit", async () => {
+  it("retains a draft when a dialog requests persistent content", async () => {
     const [open, setOpen] = createSignal(true)
-    const root = mount(() => (
+    mount(() => (
       <Dialog open={open()} onOpenChange={setOpen}>
-        <DialogContent style={{ "animation-name": "fade", "animation-duration": "0.08s" }}>
+        <DialogContent keepMounted>
           <DialogTitle>Details</DialogTitle>
           <input aria-label="Draft" />
         </DialogContent>
@@ -303,35 +307,11 @@ describe("solid presentation contracts", () => {
     input.value = "Unfinished edit"
     setOpen(false)
     await settle()
-    expect(document.querySelector("input[aria-label=\"Draft\"]")).toBe(input)
-    expect(document.querySelector("[role=\"dialog\"]")?.getAttribute("aria-hidden")).toBe("true")
+    expect(document.querySelector("[role=dialog]")?.hasAttribute("data-open")).toBe(false)
     setOpen(true)
     await settle()
     expect(document.querySelector("input[aria-label=\"Draft\"]")).toBe(input)
     expect(input.value).toBe("Unfinished edit")
-    setOpen(false)
-    await settle()
-    await vi.waitFor(() => expect(document.querySelector("[role=\"dialog\"]")).toBeNull())
-    expect(root.textContent).toBe("")
-  })
-  it("waits for the browser exit animation before unmounting a floating surface", async () => {
-    const [open, setOpen] = createSignal(true)
-    mount(() => <Dialog open={open()} onOpenChange={setOpen}><DialogContent style={{ "animation-name": "fade", "animation-duration": "0.01s" }}><DialogTitle>Preview</DialogTitle></DialogContent></Dialog>)
-    await settle()
-    const content = document.querySelector<HTMLElement>("[role=dialog]")!
-    const finished = Promise.withResolvers<void>()
-    Object.defineProperty(content, "getAnimations", { value: () => [{ finished: finished.promise, effect: { getComputedTiming: () => ({ iterations: 1 }) } }] })
-    vi.useFakeTimers()
-    try {
-      setOpen(false)
-      await settle()
-      await vi.advanceTimersByTimeAsync(100)
-      expect(document.querySelector("[role=dialog]")).toBe(content)
-      finished.resolve()
-      await vi.waitFor(() => expect(document.querySelector("[role=dialog]")).toBeNull())
-    } finally {
-      vi.useRealTimers()
-    }
   })
   it("keeps loaded images visible when their parent changes without changing the URL", async () => {
     const [model, setModel] = createSignal({ src: "https://example.com/icon.png", title: "First" })
@@ -437,11 +417,11 @@ describe("solid presentation contracts", () => {
     trigger.focus()
     trigger.click()
     await settle()
-    await vi.waitFor(() => expect(document.querySelector("[role=\"dialog\"][data-expanded]")).not.toBeNull())
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
-    window.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape", bubbles: true, cancelable: true }))
+    await vi.waitFor(() => expect(document.querySelector("[role=\"dialog\"][data-open]")).not.toBeNull())
+    document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
+    document.activeElement?.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape", bubbles: true, cancelable: true }))
     await settle()
-    await vi.waitFor(() => expect(document.querySelector("[role=\"dialog\"][data-expanded]")).toBeNull())
+    await vi.waitFor(() => expect(document.querySelector("[role=\"dialog\"][data-open]")).toBeNull())
     expect(document.activeElement).toBe(trigger)
   })
   it("mounts dependent panel queries after an asynchronous catalog resolves", async () => {
@@ -555,12 +535,14 @@ describe("solid presentation contracts", () => {
   })
   it("filters and navigates commands with a signal setter callback", async () => {
     function Commands() {
-      const [value, setValue] = createSignal<string>()
+      const [value, setValue] = createSignal<string | null>()
+      const [active, setActive] = createSignal(false)
       return (
-        <CommandRoot onValueChange={setValue}>
+        <CommandRoot highlightOnHover={false} onValueChange={setValue}>
           <CommandInput />
           <CommandList>
-            <CommandItem value="Alpha">Alpha</CommandItem>
+            <CommandEmpty class="min-h-32">No matching commands</CommandEmpty>
+            <CommandItem value="Alpha" onHighlightChange={(_, highlighted) => setActive(highlighted)}><span data-preview-active={active() ? "" : undefined}>Alpha</span></CommandItem>
             <CommandItem value="Beta">Beta</CommandItem>
             <CommandItem value="Disabled" disabled>Disabled</CommandItem>
           </CommandList>
@@ -570,20 +552,48 @@ describe("solid presentation contracts", () => {
     }
     const root = mount(() => <Commands />)
     await settle()
-    expect(root.querySelector("output")?.textContent).toBe("Alpha")
+    expect(root.querySelector("[role=option][data-highlighted]")?.textContent).toBe("Alpha")
+    expect(root.querySelector("[data-preview-active]")?.textContent).toBe("Alpha")
+    const status = root.querySelector("[data-slot=command-empty]")!
+    expect(status.getAttribute("aria-live")).toBe("polite")
+    expect(status.hasAttribute("data-empty")).toBe(false)
+    expect(status.textContent).toBe("")
     const input = root.querySelector("input")!
+    root.querySelector<HTMLElement>("[data-slot=input-group-addon]")!.click()
+    expect(document.activeElement).toBe(input)
     input.value = "Beta"
     input.dispatchEvent(new Event("input", { bubbles: true }))
     await settle()
     expect(root.querySelector("output")?.textContent).toBe("Beta")
-    expect(root.querySelector("[data-value=\"Beta\"]")?.getAttribute("data-selected")).toBe("true")
+    expect(root.querySelector("[role=option][data-highlighted]")?.textContent).toBe("Beta")
+    expect(root.querySelector("[data-preview-active]")).toBeNull()
     input.value = ""
     input.dispatchEvent(new Event("input", { bubbles: true }))
     await settle()
-    input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }))
+    expect(root.querySelector("[role=option][data-highlighted]")?.textContent).toBe("Alpha")
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }))
+    await settle()
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true }))
     await settle()
     expect(root.querySelector("output")?.textContent).toBe("Alpha")
-    expect(root.querySelector("[data-value=\"Disabled\"]")?.getAttribute("data-disabled")).toBe("true")
+    expect(root.querySelector("[role=option][data-disabled]")?.textContent).toBe("Disabled")
+    const beta = [...root.querySelectorAll<HTMLElement>("[role=option]")].find(item => item.textContent === "Beta")!
+    beta.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" }))
+    await settle()
+    expect(root.querySelector("output")?.textContent).toBe("Alpha")
+    beta.click()
+    await settle()
+    expect(root.querySelector("output")?.textContent).toBe("Beta")
+    input.value = "no-match"
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+    await settle()
+    expect(status.hasAttribute("data-empty")).toBe(true)
+    expect(status.textContent).toBe("No matching commands")
+    input.value = ""
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+    await settle()
+    expect(status.hasAttribute("data-empty")).toBe(false)
+    expect(status.textContent).toBe("")
   })
   it("updates language through a stable context", async () => {
     const [state, setState] = createStore<{
@@ -733,12 +743,13 @@ describe("solid presentation contracts", () => {
     expect(root.querySelector("input")).toBe(input)
     expect(input.value).toBe("draft")
   })
-  it("operates full radio, switch and checkbox surfaces with labeled native inputs", async () => {
+  it("operates the full radio, switch and checkbox surfaces with accessible labels", async () => {
     const [state, setState] = createStore({ choice: "a", enabled: false, checked: false })
     const root = mount(() => (
-      <>
+      <form>
         <RadioGroup
           variant="segmented"
+          name="choice"
           value={state.choice}
           onValueChange={value => setState((d) => {
             d.choice = String(value)
@@ -749,6 +760,8 @@ describe("solid presentation contracts", () => {
         </RadioGroup>
         <Switch
           aria-label="Enable"
+          name="enabled"
+          value="yes"
           checked={state.enabled}
           onCheckedChange={value => setState((d) => {
             d.enabled = value
@@ -756,25 +769,37 @@ describe("solid presentation contracts", () => {
         />
         <Checkbox
           aria-label="Accept"
+          name="checked"
+          value="yes"
           checked={state.checked}
           onCheckedChange={value => setState((d) => {
-            d.checked = value
+            d.checked = value === true
           })}
         />
-      </>
+      </form>
     ))
     await settle()
-    root.querySelector<HTMLElement>("[data-slot=\"radio-group-item\"]:has(input[value=\"b\"]) [data-slot=\"radio-group-control\"]")!.click()
-    root.querySelector<HTMLElement>("[data-slot=\"switch-control\"]")!.click()
-    root.querySelector<HTMLElement>("[data-slot=\"checkbox-control\"]")!.click()
+    const radio = [...root.querySelectorAll<HTMLElement>("[role=radio]")].find(item => item.textContent === "Beta")!
+    const toggle = root.querySelector<HTMLElement>("[role=\"switch\"][aria-label=\"Enable\"]")!
+    const checkbox = root.querySelector<HTMLElement>("[role=\"checkbox\"][aria-label=\"Accept\"]")!
+    radio.click()
+    toggle.querySelector<HTMLElement>("[data-slot=\"switch-control\"]")!.click()
+    checkbox.querySelector<HTMLElement>("[data-slot=\"checkbox-control\"]")!.click()
     await settle()
     expect(state.choice).toBe("b")
     expect(state.enabled).toBe(true)
     expect(state.checked).toBe(true)
-    expect(root.querySelector<HTMLInputElement>("input[aria-label=\"Enable\"]")?.checked).toBe(true)
-    expect(root.querySelector<HTMLInputElement>("input[aria-label=\"Accept\"]")?.checked).toBe(true)
-    const input = root.querySelector<HTMLInputElement>("input[value=\"b\"]")!
-    expect(document.getElementById(input.getAttribute("aria-labelledby")!)?.textContent).toBe("Beta")
+    for (const control of [radio, toggle, checkbox])
+      expect(control.getAttribute("aria-checked")).toBe("true")
+    expect(Object.fromEntries(new FormData(root.querySelector("form")!))).toEqual({
+      choice: "b",
+      enabled: "yes",
+      checked: "yes",
+    })
+    radio.focus()
+    radio.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }))
+    await settle()
+    expect(state.choice).toBe("a")
   })
   it("resets image visibility with its source and falls back to the daemon proxy", async () => {
     const [state, setState] = createStore({ src: "https://example.com/one.png" })

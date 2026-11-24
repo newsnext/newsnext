@@ -90,7 +90,7 @@ export function SelectionControls() {
     <div class="space-y-6">
       <Section title="Checkbox states">
         <div class="grid grid-cols-2 gap-6 sm:grid-cols-3">
-          <For each={["Unchecked", "Checked", "Indeterminate", "Invalid", "Disabled unchecked", "Disabled checked"]}>{state => <State title={state}><Checkbox aria-label={state} defaultChecked={state === "Checked" || state === "Disabled checked"} indeterminate={state === "Indeterminate"} disabled={state.startsWith("Disabled")} aria-invalid={state === "Invalid" ? "true" : undefined} /></State>}</For>
+          <For each={["Unchecked", "Checked", "Indeterminate", "Invalid", "Disabled unchecked", "Disabled checked"]}>{state => <State title={state}><Checkbox aria-label={state} defaultChecked={state === "Indeterminate" ? "indeterminate" : state === "Checked" || state === "Disabled checked"} disabled={state.startsWith("Disabled")} aria-invalid={state === "Invalid" ? "true" : undefined} /></State>}</For>
         </div>
       </Section>
       <Section title="Switch states and sizes">

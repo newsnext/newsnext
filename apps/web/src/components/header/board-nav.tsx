@@ -1,7 +1,7 @@
 import type { BoardDeleteAction, BoardDialogTarget } from "@/components/board-dialog"
 import type { HeaderNotification } from "@/components/header/notification"
 import type { BoardCreateInput, BoardLayer } from "@/lib/board"
-import { Button } from "@newsnext/ui/components/button"
+import { buttonClassName } from "@newsnext/ui/components/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@newsnext/ui/components/dropdown-menu"
 import { PillGroup, PillGroupIndicator } from "@newsnext/ui/components/pill-group"
 import { useNavigate, useParams, useSearch } from "@tanstack/solid-router"
@@ -175,16 +175,16 @@ export function BoardNav(props: BoardNavProps) {
             }}
           </For>
         </div>
-        <DropdownMenu placement="bottom-end">
-          <DropdownMenuTrigger as={Button} type="button" variant="ghost" size="icon" disabled={isImporting()} class="size-8 shrink-0 text-muted-foreground enabled:hover:bg-foreground/5" aria-label={i18n.t("createBoard")} title={i18n.t("createBoard")}>
+        <DropdownMenu>
+          <DropdownMenuTrigger class={buttonClassName({ variant: "ghost", size: "icon", class: "size-8 shrink-0 text-muted-foreground enabled:hover:bg-foreground/5" })} type="button" disabled={isImporting()} aria-label={i18n.t("createBoard")} title={i18n.t("createBoard")}>
             {isImporting() ? <PhCircleDashed class="animate-spin" /> : <PhPlusCircle />}
           </DropdownMenuTrigger>
-          <DropdownMenuContent class="w-60">
-            <DropdownMenuItem onClick={() => setDialogTarget({ mode: "create" })}>
+          <DropdownMenuContent align="end" class="w-60">
+            <DropdownMenuItem onSelect={() => setDialogTarget({ mode: "create" })}>
               <PhPlusCircle />
               {i18n.t("createBoard")}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => opmlInputRef.current?.click()}>
+            <DropdownMenuItem onSelect={() => opmlInputRef.current?.click()}>
               <PhFileArrowUp />
               {i18n.t("createBoardFromOpml")}
             </DropdownMenuItem>

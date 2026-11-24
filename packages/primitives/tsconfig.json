@@ -1,5 +1,0 @@
-{
-  "extends": "@newsnext/tsconfigs/web.json",
-  "compilerOptions": { "types": ["bun"] },
-  "include": ["./src"]
-}

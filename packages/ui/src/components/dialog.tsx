@@ -1,35 +1,28 @@
 import type { ComponentProps } from "@solidjs/web"
 import type { SquircleRadius } from "./squircle"
-import * as Primitive from "@newsnext/primitives/dialog"
 import { cn } from "@newsnext/ui/lib/utils"
+import { DialogBackdrop, DialogContent as PrimitiveContent, DialogDescription as PrimitiveDescription, DialogTitle as PrimitiveTitle } from "@ui-sdk/solid/dialog"
 import { omit } from "solid-js"
-import { createFloatingPresence, FloatingPresenceContext, useFloatingPresence } from "../lib/floating-presence"
 import { SquircleBox } from "./squircle"
 
-export function Dialog(props: ComponentProps<typeof Primitive.Root>) {
-  const presence = createFloatingPresence(props)
-  return <FloatingPresenceContext value={presence}><Primitive.Root {...omit(props, "open", "defaultOpen", "forceMount", "onOpenChange")} open={presence.open()} onOpenChange={presence.changeOpen} forceMount={presence.present()} /></FloatingPresenceContext>
-}
-export const DialogTrigger = Primitive.Trigger
-export const DialogPortal = Primitive.Portal
-export const DialogClose = Primitive.CloseButton
-export function DialogOverlay(props: ComponentProps<typeof Primitive.Overlay>) {
-  const presence = useFloatingPresence()
-  return <Primitive.Overlay {...omit(props, "class", "ref")} ref={[presence?.overlayRef, props.ref]} data-slot="dialog-overlay" class={cn("fixed inset-0 isolate z-50 bg-black/75 transition-opacity duration-150 data-expanded:animate-in data-expanded:fade-in-0 data-closed:pointer-events-none data-closed:animate-out data-closed:fill-mode-forwards data-closed:fade-out-0 motion-reduce:animate-none", props.class)} />
-}
-export function DialogContent(props: ComponentProps<typeof Primitive.Content> & {
+export { Dialog, DialogClose, DialogTrigger } from "@ui-sdk/solid/dialog"
+
+const dialogFade = "data-starting-style:transition-none data-closed:pointer-events-none [&:is([data-starting-style],[data-ending-style],[data-closed])]:opacity-0 motion-reduce:transition-none"
+
+export function DialogContent(props: Omit<ComponentProps<typeof PrimitiveContent>, "class" | "children"> & {
+  class?: string
+  children?: ComponentProps<"div">["children"]
   radius?: SquircleRadius | number
   nativeCorners?: boolean
   overlayClassName?: string
   surfaceClassName?: string
   variant?: "bare" | "default"
 }) {
-  const presence = useFloatingPresence()
   return (
-    <Primitive.Portal>
-      <DialogOverlay class={props.overlayClassName} />
-      <Primitive.Content {...omit(props, "class", "children", "radius", "nativeCorners", "overlayClassName", "surfaceClassName", "variant", "ref")} ref={[presence?.contentRef, props.ref]} inert={presence?.open() === false} aria-hidden={presence?.open() === false ? "true" : props["aria-hidden"]} data-slot="dialog-content" class={cn("fixed top-1/2 left-1/2 z-50 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 text-sm text-foreground outline-none sm:max-w-md duration-100 data-expanded:animate-in data-expanded:fade-in-0 data-expanded:zoom-in-95 data-closed:pointer-events-none data-closed:animate-out data-closed:fill-mode-forwards data-closed:fade-out-0 data-closed:zoom-out-95 motion-reduce:animate-none", props.class)}><SquircleBox nativeCorners={props.nativeCorners} radius={props.radius ?? "3xl"} variant={props.variant === "bare" ? "default" : "modal-shell"} data-dialog-variant={props.variant ?? "default"} class={cn("relative grid size-full", props.surfaceClassName)}>{props.children}</SquircleBox></Primitive.Content>
-    </Primitive.Portal>
+    <>
+      <DialogBackdrop class={cn("pointer-events-auto fixed inset-0 isolate z-50 m-0 size-full bg-black/75 p-0 transition-opacity duration-150", dialogFade, props.overlayClassName)} />
+      <PrimitiveContent {...omit(props, "class", "children", "radius", "nativeCorners", "overlayClassName", "surfaceClassName", "variant")} class={cn("pointer-events-auto fixed inset-auto top-1/2 left-1/2 z-50 m-0 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 bg-transparent p-0 text-sm text-foreground outline-none sm:max-w-md transition-[opacity,scale] duration-100 [&:is([data-starting-style],[data-ending-style],[data-closed])]:scale-95", dialogFade, props.class)}><SquircleBox nativeCorners={props.nativeCorners} radius={props.radius ?? "3xl"} variant={props.variant === "bare" ? "default" : "modal-shell"} class={cn("relative grid size-full", props.surfaceClassName)}>{props.children}</SquircleBox></PrimitiveContent>
+    </>
   )
 }
 export function ContentDialogContent(props: ComponentProps<typeof DialogContent>) {
@@ -41,9 +34,9 @@ export function DialogHeader(props: ComponentProps<"div">) {
 export function DialogFooter(props: ComponentProps<"div">) {
   return <div {...omit(props, "class")} data-slot="dialog-footer" class={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", props.class)} />
 }
-export function DialogTitle(props: Primitive.DialogTitleProps<"h2"> & ComponentProps<"h2">) {
-  return <Primitive.Title {...omit(props, "class")} data-slot="dialog-title" class={cn("text-base leading-none font-medium text-foreground", props.class)} />
+export function DialogTitle(props: Omit<ComponentProps<typeof PrimitiveTitle>, "class"> & { class?: string }) {
+  return <PrimitiveTitle {...omit(props, "class")} class={cn("text-base leading-none font-medium text-foreground", props.class)} />
 }
-export function DialogDescription(props: ComponentProps<typeof Primitive.Description>) {
-  return <Primitive.Description {...omit(props, "class")} data-slot="dialog-description" class={cn("text-sm text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground", props.class)} />
+export function DialogDescription(props: Omit<ComponentProps<typeof PrimitiveDescription>, "class"> & { class?: string }) {
+  return <PrimitiveDescription {...omit(props, "class")} class={cn("text-sm text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground", props.class)} />
 }

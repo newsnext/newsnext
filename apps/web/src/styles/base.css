@@ -1,4 +1,4 @@
-@import "@newsnext/ui/styles/app.css";
+@import "@newsnext/ui/styles/base.css";
 
 @theme {
   --text-xs: calc(0.75rem * var(--app-font-scale, 1));
