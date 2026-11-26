@@ -143,10 +143,7 @@ revision.
   toolchain when changing the Bun version.
 - Upgrade TanStack Router/Start and their cores together, without independent
   core overrides. Verify transport regressions and built Worker routes when
-  upgrading. Solid Start `2.0.0-rc.11` imports `./request-scope` from Start
-  Server Core `1.169.45`. The Bun patch exposes its existing request-scope
-  implementation. Remove the patch once the paired upstream packages resolve
-  that import.
+  upgrading.
 - `dev` uses `turbo watch` with task-level inputs and
   `--output-logs=new-only`; cache hits do not replay
   old build logs. Development daemon restarts print a one-line success message

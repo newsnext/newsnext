@@ -22,8 +22,8 @@
       "@tanstack/hotkeys": "0.27.1",
       "@tanstack/query-devtools": "5.101.4",
       "@tanstack/solid-query": "6.0.0-rc.6",
-      "@tanstack/solid-router": "2.0.0-rc.11",
-      "@tanstack/solid-start": "2.0.0-rc.11",
+      "@tanstack/solid-router": "2.0.0-rc.12",
+      "@tanstack/solid-start": "2.0.0-rc.12",
       "@types/bun": "1.4.5",
       "@types/node": "^26.6.6",
       "@wxt-dev/browser": "^0.3.7",
@@ -103,7 +103,6 @@
     "@solidjs/meta": "2.0.0"
   },
   "patchedDependencies": {
-    "bun-types@1.4.5": "patches/bun-types@1.4.5.patch",
-    "@tanstack/start-server-core@1.169.45": "patches/@tanstack%2Fstart-server-core@1.169.45.patch"
+    "bun-types@1.4.5": "patches/bun-types@1.4.5.patch"
   }
 }
