@@ -295,7 +295,7 @@ func (s *Server) requestStop(explicit bool) {
 	}
 }
 func (s *Server) rpc(ctx context.Context, method string, input json.RawMessage, peer *Peer) (any, error) {
-	if peer.BrowserID() != "" && method != "browser.badge" && method != "browser.openRadar" {
+	if peer.BrowserID() != "" {
 		return nil, fail("FORBIDDEN", "Browser RPC method is not allowed")
 	}
 	params := Object{}
@@ -343,29 +343,6 @@ func (s *Server) rpc(ctx context.Context, method string, input json.RawMessage, 
 			}()
 		}
 		return Object{"pid": os.Getpid(), "entries": s.logs.list(limit)}, nil
-	}
-	if method == "browser.badge" || method == "browser.openRadar" {
-		if err := checkFields(params, requestFields{"tabId url", "title"}); err != nil {
-			return nil, err
-		}
-		if err := checkInteger(params["tabId"], 0, 9007199254740991); err != nil {
-			return nil, err
-		}
-		if _, ok := params["url"].(string); !ok {
-			return nil, invalid("Expected browser URL")
-		}
-		if title, ok := params["title"]; ok {
-			if _, ok := title.(string); !ok {
-				return nil, invalid("Expected browser title")
-			}
-		}
-		if peer.BrowserID() == "" {
-			return nil, fail("BROWSER_DISCONNECTED", "Browser session is unavailable")
-		}
-		if method == "browser.badge" {
-			return s.radarCount(params)
-		}
-		return nil, s.openRadar(Object{"browserId": peer.BrowserID(), "tabId": params["tabId"], "url": params["url"], "title": params["title"]})
 	}
 	return s.Call(ctx, method, params)
 }

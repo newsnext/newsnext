@@ -290,7 +290,7 @@ func (w *webServer) browserAPI(response http.ResponseWriter, request *http.Reque
 				response.WriteHeader(403)
 				return
 			}
-			result, err := w.app.rpc(request.Context(), method, raw(object(input["params"])), client.peer)
+			result, err := w.app.browserRPC(method, text(client.info["id"]), object(input["params"]))
 			if err != nil {
 				w.json(response, 400, Object{"error": errorValue(err)})
 			} else {
@@ -415,6 +415,27 @@ type browserResponseBody struct {
 	io.ReadCloser
 	finish func()
 	once   sync.Once
+}
+
+func (s *Server) browserRPC(method, browserID string, params Object) (any, error) {
+	if err := checkFields(params, requestFields{"tabId url", "title"}); err != nil {
+		return nil, err
+	}
+	if err := checkInteger(params["tabId"], 0, 9007199254740991); err != nil {
+		return nil, err
+	}
+	if _, ok := params["url"].(string); !ok {
+		return nil, invalid("Expected browser URL")
+	}
+	if title, ok := params["title"]; ok {
+		if _, ok := title.(string); !ok {
+			return nil, invalid("Expected browser title")
+		}
+	}
+	if method == "browser.badge" {
+		return s.radarCount(params)
+	}
+	return nil, s.openRadar(Object{"browserId": browserID, "tabId": params["tabId"], "url": params["url"], "title": params["title"]})
 }
 
 func (b *browserResponseBody) Read(p []byte) (int, error) {
