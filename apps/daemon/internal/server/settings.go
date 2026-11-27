@@ -2,7 +2,7 @@ package server
 
 import (
 	"fmt"
-	"slices"
+	"maps"
 	"strconv"
 	"strings"
 	"unicode"
@@ -26,8 +26,11 @@ func validatedSettings(data ApplicationData, settings Object) (Object, error) {
 	delete(patch, "version")
 	// Apply the default to workspaces and exports saved before this setting existed.
 	appearance := object(patch["appearance"])
-	if _, ok := appearance["timelineScrollAnchoring"]; !ok {
-		appearance["timelineScrollAnchoring"] = object(contracts.Defaults["appearance"])["timelineScrollAnchoring"]
+	appearanceDefaults := object(contracts.Defaults["appearance"])
+	for _, key := range contracts.AppearanceDefaultsOnMissing {
+		if _, ok := appearance[key]; !ok {
+			appearance[key] = appearanceDefaults[key]
+		}
 	}
 	for category, defaults := range contracts.Defaults {
 		if category == "version" {
@@ -98,32 +101,26 @@ func applySettings(data ApplicationData, current, patch Object) (Object, error) 
 			return nil, invalid("Settings patch must contain objects")
 		}
 		target := clone(object(settings[category]))
+		if category == "appearance" {
+			if err := validate("settings.appearancePatch", changes); err != nil {
+				return nil, err
+			}
+			maps.Copy(target, changes)
+			if font, ok := changes["fontFamily"].(string); ok {
+				if strings.ContainsFunc(font, unicode.IsControl) {
+					return nil, invalid("Invalid setting appearance.fontFamily")
+				}
+				target["fontFamily"] = strings.TrimSpace(font)
+			}
+			if size, ok := changes["fontSize"]; ok {
+				target["fontSize"] = number(size)
+			}
+			settings[category] = target
+			continue
+		}
 		for key, value := range changes {
 			valid := false
 			switch category + "." + key {
-			case "appearance.localePreference":
-				valid = value == "system" || value == "en" || value == "zh-CN" || value == "zh-TW"
-			case "appearance.themeMode":
-				valid = value == "system" || value == "light" || value == "dark"
-			case "appearance.layoutDensity":
-				valid = value == "comfortable" || value == "standard" || value == "compact"
-			case "appearance.timelineScrollAnchoring":
-				_, valid = value.(bool)
-			case "appearance.appIconColor":
-				color, ok := value.(string)
-				valid = ok && slices.Contains(contracts.Colors, color)
-			case "appearance.fontFamily":
-				v, ok := value.(string)
-				valid = ok && len([]rune(v)) <= 200
-				for _, r := range v {
-					if unicode.IsControl(r) {
-						valid = false
-					}
-				}
-				value = strings.TrimSpace(v)
-			case "appearance.fontSize":
-				valid = checkInteger(value, 12, 24) == nil
-				value = number(value)
 			case "general.defaultBoardId":
 				if value == nil {
 					valid = true

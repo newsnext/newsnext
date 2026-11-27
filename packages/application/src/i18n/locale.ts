@@ -1,8 +1,9 @@
-export type Locale = "en" | "zh-CN" | "zh-TW"
-export type LocalePreference = "system" | Locale
+export const LOCALE_PREFERENCES = ["system", "en", "zh-CN", "zh-TW"] as const
+export type LocalePreference = typeof LOCALE_PREFERENCES[number]
+export type Locale = Exclude<LocalePreference, "system">
 
 export function isLocalePreference(value: unknown): value is LocalePreference {
-  return value === "system" || value === "en" || value === "zh-CN" || value === "zh-TW"
+  return LOCALE_PREFERENCES.some(locale => locale === value)
 }
 
 export function resolveLocale(language: string): Locale {

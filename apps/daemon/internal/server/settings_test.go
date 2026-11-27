@@ -203,3 +203,31 @@ func TestTimelineScrollAnchoringSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestAppearancePatchPreservesValidationAndNormalization(t *testing.T) {
+	s := transferServer(t)
+	font := strings.Repeat("字", 198)
+	if _, err := s.patchSettings(Object{"appearance": Object{"fontFamily": " " + font + " ", "fontSize": 24}}); err != nil {
+		t.Fatal(err)
+	}
+	before := s.workspace.Read()
+	appearance := object(before.Settings["appearance"])
+	if appearance["fontFamily"] != font || appearance["fontSize"] != float64(24) {
+		t.Fatal("valid appearance changes were not normalized")
+	}
+	for _, patch := range []Object{
+		{"fontFamily": strings.Repeat("字", 201)},
+		{"fontFamily": "Arial\u0085"},
+		{"fontSize": 16.5},
+		{"fontSize": "16"},
+		{"unknown": true},
+	} {
+		patch["themeMode"] = "dark"
+		if _, err := s.patchSettings(Object{"appearance": patch}); err == nil {
+			t.Fatalf("accepted invalid appearance patch: %v", patch)
+		}
+		if !reflect.DeepEqual(before, s.workspace.Read()) {
+			t.Fatal("invalid appearance patch changed the workspace")
+		}
+	}
+}

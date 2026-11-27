@@ -49,10 +49,10 @@ func settingsFontSizeSlider(c *ui.Context, current int, change func(int)) {
 
 func (s *nativeSettings) appearanceView(c *ui.Context) {
 	appearance := s.snapshot.Settings.Appearance
-	iconColor := appearance.IconColor
+	iconColor := appearance.AppIconColor
 	settingsGroup(c, func() {
 		settingsRow(c, "themeMode", "themeModeDescription", func() {
-			settingsSegments(c, "theme", []string{"system", "dark", "light"}, []string{settingsText("system"), settingsText("dark"), settingsText("light")}, appearance.Mode, func(v string) { s.patch("appearance", "themeMode", v) })
+			settingsSegments(c, "theme", []string{"system", "dark", "light"}, []string{settingsText("system"), settingsText("dark"), settingsText("light")}, appearance.ThemeMode, func(v string) { s.patch("appearance", "themeMode", v) })
 		})
 		settingsRow(c, "layoutDensity", "layoutDensityDescription", func() {
 			settingsSegments(c, "layout-density", []string{"comfortable", "standard", "compact"}, []string{settingsText("layoutComfortable"), settingsText("layoutStandard"), settingsText("layoutCompact")}, appearance.LayoutDensity, func(v string) { s.patch("appearance", "layoutDensity", v) })
@@ -64,7 +64,7 @@ func (s *nativeSettings) appearanceView(c *ui.Context) {
 	settingsHeading(c, "typography")
 	settingsGroup(c, func() {
 		settingsRow(c, "font", "", func() {
-			current := appearance.Font
+			current := appearance.FontFamily
 			if current == "" {
 				current = settingsText("systemFont")
 			}

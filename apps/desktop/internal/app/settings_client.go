@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	daemonprotocol "newsnext/server/protocol"
 )
 
 type settingsObject = map[string]any
@@ -20,16 +21,8 @@ type settingsSnapshot struct {
 		} `json:"boards"`
 	} `json:"data"`
 	Settings struct {
-		Appearance struct {
-			Locale                  string `json:"localePreference"`
-			Mode                    string `json:"themeMode"`
-			Font                    string `json:"fontFamily"`
-			FontSize                int    `json:"fontSize"`
-			LayoutDensity           string `json:"layoutDensity"`
-			TimelineScrollAnchoring bool   `json:"timelineScrollAnchoring"`
-			IconColor               string `json:"appIconColor"`
-		} `json:"appearance"`
-		General struct {
+		Appearance daemonprotocol.AppearanceSettings `json:"appearance"`
+		General    struct {
 			DefaultBoard *string `json:"defaultBoardId"`
 			LinkOpening  string  `json:"linkOpening"`
 			FeedIcon     struct {
@@ -44,16 +37,16 @@ type settingsSnapshot struct {
 
 func (a *desktopApp) receiveSharedSettings(state settingsSnapshot) error {
 	a.receivePreferences(state)
-	return a.syncIconColor(state.Settings.Appearance.IconColor, state.Revision)
+	return a.syncIconColor(state.Settings.Appearance.AppIconColor, state.Revision)
 }
 
 var applySettingsAppearance = func(state settingsSnapshot) {
-	locale := state.Settings.Appearance.Locale
+	locale := state.Settings.Appearance.LocalePreference
 	if locale == "system" {
 		locale = ""
 	}
 	mygo.App.SetLocale(locale)
-	mygo.Theme.SetSource(mygo.ThemeSource(state.Settings.Appearance.Mode))
+	mygo.Theme.SetSource(mygo.ThemeSource(state.Settings.Appearance.ThemeMode))
 }
 
 type settingsFeed struct {

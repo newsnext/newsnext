@@ -293,7 +293,7 @@ func (s *nativeSettings) generalView(c *ui.Context) {
 	p := s.snapshot.Settings
 	settingsGroup(c, func() {
 		settingsRow(c, "language", "languageDescription", func() {
-			settingsPicker(c, "language", p.Appearance.Locale, []settingsChoice{
+			settingsPicker(c, "language", p.Appearance.LocalePreference, []settingsChoice{
 				{"system", settingsText("system"), false},
 				{"zh-CN", "简体中文", false},
 				{"zh-TW", "繁體中文", false},
@@ -489,7 +489,7 @@ func (a *desktopApp) settingsTheme(dark bool) *ui.Theme {
 	theme.FontSize = settingsBaseFontSize
 	if a.settings != nil {
 		appearance := a.settings.snapshot.Settings.Appearance
-		theme.Font = appearance.Font
+		theme.Font = appearance.FontFamily
 		if appearance.FontSize > 0 {
 			theme.FontSize *= float32(appearance.FontSize) / 16
 		}

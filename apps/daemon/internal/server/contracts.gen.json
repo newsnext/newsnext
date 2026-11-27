@@ -61,19 +61,8 @@
     },
     "version": 1
   },
-  "colors": [
-    "red",
-    "pink",
-    "fuchsia",
-    "purple",
-    "indigo",
-    "blue",
-    "cyan",
-    "teal",
-    "green",
-    "amber",
-    "orange",
-    "slate"
+  "appearanceDefaultsOnMissing": [
+    "timelineScrollAnchoring"
   ],
   "actions": [
     {
@@ -14044,6 +14033,70 @@
           }
         }
       ]
+    },
+    "settings.appearancePatch": {
+      "type": "object",
+      "properties": {
+        "localePreference": {
+          "enum": [
+            "system",
+            "en",
+            "zh-CN",
+            "zh-TW"
+          ],
+          "default": "system"
+        },
+        "themeMode": {
+          "enum": [
+            "system",
+            "light",
+            "dark"
+          ],
+          "default": "system"
+        },
+        "fontFamily": {
+          "type": "string",
+          "default": "",
+          "maxLength": 200
+        },
+        "fontSize": {
+          "type": "integer",
+          "default": 16,
+          "minimum": 12,
+          "maximum": 24
+        },
+        "layoutDensity": {
+          "enum": [
+            "comfortable",
+            "standard",
+            "compact"
+          ],
+          "default": "compact"
+        },
+        "timelineScrollAnchoring": {
+          "type": "boolean",
+          "default": true,
+          "defaultWhenMissing": true
+        },
+        "appIconColor": {
+          "enum": [
+            "red",
+            "pink",
+            "fuchsia",
+            "purple",
+            "indigo",
+            "blue",
+            "cyan",
+            "teal",
+            "green",
+            "amber",
+            "orange",
+            "slate"
+          ],
+          "default": "red"
+        }
+      },
+      "additionalProperties": false
     },
     "browserRegister": {
       "type": "object",

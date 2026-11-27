@@ -100,7 +100,7 @@ func TestSettingsTypographyFollowsApp(t *testing.T) {
 	a := settingsTest(t)
 	s := &nativeSettings{app: a, loaded: true}
 	a.settings = s
-	s.snapshot.Settings.Appearance.Font = "Arial"
+	s.snapshot.Settings.Appearance.FontFamily = "Arial"
 	s.snapshot.Settings.Appearance.FontSize = 16
 	for _, dark := range []bool{false, true} {
 		theme := a.settingsTheme(dark)
@@ -122,12 +122,12 @@ func TestSettingsTypographyFollowsApp(t *testing.T) {
 	if theme := a.settingsTheme(false); theme.FontSize != 21 || theme.Spacing != 4 {
 		t.Fatal("shared font size must scale text without scaling control spacing")
 	}
-	s.snapshot.Settings.Appearance.Font = "Georgia"
+	s.snapshot.Settings.Appearance.FontFamily = "Georgia"
 	tester.Frame()
 	if a.settingsTheme(false).Font != "Georgia" {
 		t.Fatal("the open settings window did not follow the new font family")
 	}
-	s.snapshot.Settings.Appearance.Font = ""
+	s.snapshot.Settings.Appearance.FontFamily = ""
 	s.snapshot.Settings.Appearance.FontSize = 12
 	if theme := a.settingsTheme(false); theme.Font != "" || theme.FontSize != 10.5 {
 		t.Fatal("settings did not return to the system font and shared size")

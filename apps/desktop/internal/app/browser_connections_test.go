@@ -144,7 +144,7 @@ func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t 
 			stateReads.Add(1)
 			var state settingsSnapshot
 			state.Settings.Desktop = preferences{Zoom: 1, ReaderSites: map[string]bool{}}
-			state.Settings.Appearance.IconColor = "purple"
+			state.Settings.Appearance.AppIconColor = "purple"
 			json.NewEncoder(w).Encode(settingsObject{"result": state})
 		case "app.connection":
 			mu.Lock()

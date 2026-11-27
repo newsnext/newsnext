@@ -55,7 +55,7 @@ func TestNativeSettingsShareShellSnapshotAndPreserveDrafts(t *testing.T) {
 	initial.Revision = 4
 	initial.Data.BoardOrder = []string{"first"}
 	initial.Settings.Desktop.Zoom = 1
-	initial.Settings.Appearance.IconColor = "purple"
+	initial.Settings.Appearance.AppIconColor = "purple"
 	initial.Settings.General.FeedIcon.Template = "original"
 	if !a.receiveNativeSettings(initial, false) || !a.settings.loaded || a.settings.rpc != a.connections.rpc {
 		t.Fatal("window did not consume the shell's confirmed state and session")

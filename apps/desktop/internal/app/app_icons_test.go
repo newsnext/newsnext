@@ -108,7 +108,7 @@ func TestNativeIconUsesConfirmedSettingsWithoutMainPage(t *testing.T) {
 	for index, color := range []string{"purple", "red"} {
 		var state settingsSnapshot
 		state.Revision = uint64(index + 4)
-		state.Settings.Appearance.IconColor = color
+		state.Settings.Appearance.AppIconColor = color
 		state.Settings.Desktop.Zoom = 1.4
 		if err := a.receiveSharedSettings(state); err != nil {
 			t.Fatal(err)

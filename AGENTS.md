@@ -303,6 +303,10 @@ revision.
 - RPC input schemas and wire event payloads belong to `packages/internal-contracts`;
   the daemon generator consumes them alongside SDK Action schemas. Do not infer
   input types from field names or maintain separate method field lists in Go.
+  Author Appearance setting fields, defaults and constraints in
+  `packages/application/src/settings/appearance.ts`. The daemon generator
+  produces the patch schema and Go snapshot type. Set `defaultWhenMissing` for
+  an additive field when older workspaces and exports should receive its default.
   Web subscriptions use the typed `lib/daemon-events` adapter; connection lifecycle
   signals remain local and are not daemon wire events.
 - SDK schema definitions and the validator registry live in `packages/sdk/src/schemas/definitions.ts`

@@ -1,33 +1,22 @@
-import type { Color } from "@newsnext/shared/theme"
 import type { FeedIconSettings } from "../feed/icon"
-import type { LocalePreference } from "../i18n/locale"
+import type { AppearanceSettings } from "./appearance"
 import type { ShortcutSettings } from "./shortcuts"
 import {
   DEFAULT_FEED_ICON_SETTINGS,
 } from "../feed/icon"
+import { createDefaultAppearanceSettings } from "./appearance"
 import { DEFAULT_SHORTCUT_SETTINGS } from "./shortcuts"
 
-type ThemeMode = "system" | "light" | "dark"
-export type LayoutDensity = "comfortable" | "standard" | "compact"
+export { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE } from "./appearance"
+export type LayoutDensity = AppearanceSettings["layoutDensity"]
 export type LinkOpening = "peek" | "system"
 
 export const PERSISTED_SETTINGS_VERSION = 1
-export const DEFAULT_FONT_SIZE = 16
-export const MIN_FONT_SIZE = 12
-export const MAX_FONT_SIZE = 24
 
 export type SettingsTabId = "general" | "appearance" | "notifications" | "shortcuts" | "sources" | "connections" | "data" | "about"
 
 export interface PersistedSettings {
-  appearance: {
-    localePreference: LocalePreference
-    themeMode: ThemeMode
-    fontFamily: string
-    fontSize: number
-    layoutDensity: LayoutDensity
-    timelineScrollAnchoring: boolean
-    appIconColor: Color
-  }
+  appearance: AppearanceSettings
   general: {
     defaultBoardId: string | null
     linkOpening: LinkOpening
@@ -48,15 +37,7 @@ export interface PersistedDeviceState {
 
 export function createDefaultPersistedSettings(): PersistedSettings {
   return {
-    appearance: {
-      localePreference: "system",
-      themeMode: "system",
-      fontFamily: "",
-      fontSize: DEFAULT_FONT_SIZE,
-      layoutDensity: "compact",
-      timelineScrollAnchoring: true,
-      appIconColor: "red",
-    },
+    appearance: createDefaultAppearanceSettings(),
     general: {
       defaultBoardId: null,
       linkOpening: "peek",
