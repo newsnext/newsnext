@@ -39,7 +39,7 @@ export function NewsItemStats(props: {
       {stats().likes === undefined && stats().comments === undefined && stats().reposts === undefined && stats().views === undefined && stats().stars === undefined && stats().score === undefined
         ? null
         : (
-            <span class={cn("inline-flex items-center gap-2 leading-none", large() ? "h-5 text-sm leading-5" : "h-3.5 text-xs leading-3.5", props.class)}>
+            <span class={cn("inline-flex items-center gap-x-2", large() ? "min-w-0 max-w-full flex-wrap gap-y-1 text-sm leading-5" : "h-3.5 text-xs leading-3.5", props.class)}>
               {stats().likes !== undefined && <Stat large={large()} label={stats().likes === 1 ? "like" : "likes"} value={stats().likes!}><PhHeart /></Stat>}
               {stats().comments !== undefined && <Stat large={large()} label={stats().comments === 1 ? "comment" : "comments"} value={stats().comments!}><PhChatCircle /></Stat>}
               {stats().reposts !== undefined && <Stat large={large()} label={stats().reposts === 1 ? "repost" : "reposts"} value={stats().reposts!}><PhRepeat /></Stat>}

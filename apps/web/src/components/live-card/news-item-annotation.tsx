@@ -37,11 +37,11 @@ export function NewsItemAnnotation(props: NewsItemAnnotationProps): JSX.Element 
       {!props.icon && !props.mark && !annotationText() && !props.annotationSuffix && !props.stats
         ? null
         : (
-            <span class={cn("inline-flex max-w-full items-center gap-1 align-[-0.125em] leading-none text-neutral-400/80", props.class)}>
+            <span class={cn("inline-flex max-w-full items-center gap-1 align-middle leading-none text-neutral-400/80", props.class)}>
               {props.icon && <SemanticImage picture={props.icon} class="rounded" size={props.size} />}
               {props.mark && <NewsItemMark picture={props.mark} size={props.size} />}
               {(annotationText() || props.annotationSuffix) && (
-                <span class={cn("inline-flex min-w-0 self-center items-center", props.size === "large" ? "h-5 text-sm leading-5" : "h-3.5 text-xs leading-3.5", props.truncate !== false ? "max-w-80 truncate" : "whitespace-normal wrap-break-word")}>
+                <span class={cn("min-w-0", props.size === "large" ? "text-sm leading-5" : "text-xs leading-3.5", props.truncate !== false ? "max-w-80 truncate" : "whitespace-normal wrap-anywhere")}>
                   {annotationText()}
                   {annotationText() && props.annotationSuffix && <span class="mx-1">·</span>}
                   {props.annotationSuffix}
