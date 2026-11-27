@@ -60,7 +60,7 @@ function RankChangeBadge(props: {
     const timeout = setTimeout(setVisibleDiff, motionDuration(0.2) * 1000, undefined)
     return () => clearTimeout(timeout)
   })
-  return <>{visibleDiff() && <span aria-hidden="true" class={cn("absolute left-1 top-0 text-xs font-medium leading-none opacity-75 -translate-y-1.5 animate-[newsnext-rank-change_3.2s_both] motion-reduce:animate-none", visibleDiff()! < 0 ? "text-green-500" : "text-red-500")}>{visibleDiff()! > 0 ? `+${visibleDiff()}` : visibleDiff()}</span>}</>
+  return <>{visibleDiff() && <span aria-hidden="true" class={cn("absolute left-1 top-0 text-xs font-medium leading-none opacity-75 animate-[newsnext-rank-change_3.2s_both] motion-reduce:-translate-y-1.5 motion-reduce:animate-none", visibleDiff()! < 0 ? "text-green-500" : "text-red-500")}>{visibleDiff()! > 0 ? `+${visibleDiff()}` : visibleDiff()}</span>}</>
 }
 export function Ranking(props: Props) {
   const rankChanges = useRankChanges(() => props.items)

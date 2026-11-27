@@ -20,17 +20,14 @@
 }
 
 @keyframes newsnext-rank-change {
-  0% {
+  0%,
+  100% {
     opacity: 0;
-    transform: translateY(-12px);
+    transform: translateY(-8px);
   }
   6.25%,
   93.75% {
     opacity: 0.75;
     transform: translateY(-6px);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-12px);
   }
 }
