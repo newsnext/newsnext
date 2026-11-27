@@ -240,6 +240,8 @@ revision.
   Fixtures live in `apps/web/src/playground/fixtures.tsx`; keep their state
   independent, reuse real controls and exclude previews from production inputs
   and daemon persistence.
+- When browser automation is authorized, use the Ardia skill and CLI for Web UI
+  and extension checks. Use the requested browser for browser-specific checks.
 - Static checks, happy-dom and cross-compilation do not prove browser layout or
   another platform's packaged behavior. Native checks use isolated data;
   `bun run --cwd apps/desktop verify <app> --native` requires explicit authorization.
