@@ -625,7 +625,9 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   group; Layout uses the information tooltip "Applies to Now Layer". Change
   horizontal and vertical card gaps together; card dimensions and internal
   content spacing stay unchanged. Apply confirmed settings to the existing Board
-  without remounting cards. Appearance also includes installed font family,
+  without remounting cards. Keep Timeline Position is enabled by default and
+  controls scroll anchoring when new items arrive in LiveCard timelines.
+  Appearance also includes installed font family,
   12–24px content font size using a slider with 1px steps and a current-value label
   (16px marked as default), the canonical twelve app icons and Feed icon provider.
   Keep the font-size draft local while dragging and save on release; keyboard

@@ -25,6 +25,7 @@ export interface PersistedSettings {
     fontFamily: string
     fontSize: number
     layoutDensity: LayoutDensity
+    timelineScrollAnchoring: boolean
     appIconColor: Color
   }
   general: {
@@ -53,6 +54,7 @@ export function createDefaultPersistedSettings(): PersistedSettings {
       fontFamily: "",
       fontSize: DEFAULT_FONT_SIZE,
       layoutDensity: "compact",
+      timelineScrollAnchoring: true,
       appIconColor: "red",
     },
     general: {

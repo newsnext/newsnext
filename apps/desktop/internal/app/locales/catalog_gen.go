@@ -1792,6 +1792,28 @@ func (msgs Messages) LayoutCompact() string {
 	return Catalog.Format(msgs.locale, "layoutCompact", nil)
 }
 
+// TimelineScrollAnchoring says "Keep Timeline Position"
+// in the language the app shows.
+func TimelineScrollAnchoring() string { return In(i18n.Locale()).TimelineScrollAnchoring() }
+
+// TimelineScrollAnchoring says "Keep Timeline Position"
+// in the language of msgs.
+func (msgs Messages) TimelineScrollAnchoring() string {
+	return Catalog.Format(msgs.locale, "timelineScrollAnchoring", nil)
+}
+
+// TimelineScrollAnchoringDescription says "Keeps the current LiveCard timeline item in place when new items arrive."
+// in the language the app shows.
+func TimelineScrollAnchoringDescription() string {
+	return In(i18n.Locale()).TimelineScrollAnchoringDescription()
+}
+
+// TimelineScrollAnchoringDescription says "Keeps the current LiveCard timeline item in place when new items arrive."
+// in the language of msgs.
+func (msgs Messages) TimelineScrollAnchoringDescription() string {
+	return Catalog.Format(msgs.locale, "timelineScrollAnchoringDescription", nil)
+}
+
 // LayoutDensityDescription says "Applies to Now Layer."
 // in the language the app shows.
 func LayoutDensityDescription() string { return In(i18n.Locale()).LayoutDensityDescription() }

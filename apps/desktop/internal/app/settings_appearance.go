@@ -57,6 +57,9 @@ func (s *nativeSettings) appearanceView(c *ui.Context) {
 		settingsRow(c, "layoutDensity", "layoutDensityDescription", func() {
 			settingsSegments(c, "layout-density", []string{"comfortable", "standard", "compact"}, []string{settingsText("layoutComfortable"), settingsText("layoutStandard"), settingsText("layoutCompact")}, appearance.LayoutDensity, func(v string) { s.patch("appearance", "layoutDensity", v) })
 		})
+		settingsToggle(c, "timelineScrollAnchoring", "timelineScrollAnchoringDescription", appearance.TimelineScrollAnchoring, false, func(enabled bool) {
+			s.patch("appearance", "timelineScrollAnchoring", enabled)
+		})
 	})
 	settingsHeading(c, "typography")
 	settingsGroup(c, func() {

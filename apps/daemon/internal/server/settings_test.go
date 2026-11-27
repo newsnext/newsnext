@@ -165,3 +165,41 @@ func TestLayoutDensitySettings(t *testing.T) {
 		}
 	}
 }
+
+func TestTimelineScrollAnchoringSettings(t *testing.T) {
+	const key = "timelineScrollAnchoring"
+	s := transferServer(t)
+	legacy := clone(s.workspace.state)
+	if got := object(legacy.Settings["appearance"])[key]; got != true {
+		t.Fatalf("expected anchoring by default, got %v", got)
+	}
+	delete(object(legacy.Settings["appearance"]), key)
+	if err := writePrivate(s.workspace.configPath(), legacy.configFile()); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := openWorkspace(s.workspace.root, false, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	if got := object(reopened.Read().Settings["appearance"])[key]; got != true {
+		t.Fatalf("expected anchoring for existing workspaces, got %v", got)
+	}
+
+	if _, err := s.patchSettings(Object{"appearance": Object{key: false}}); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := openWorkspace(s.workspace.root, false, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer saved.Close()
+	if got := object(saved.Read().Settings["appearance"])[key]; got != false {
+		t.Fatalf("expected disabled anchoring to survive reopening, got %v", got)
+	}
+	for _, value := range []any{nil, "false", 0} {
+		if _, err := s.patchSettings(Object{"appearance": Object{key: value}}); err == nil {
+			t.Fatalf("accepted invalid anchoring value: %v", value)
+		}
+	}
+}

@@ -704,6 +704,14 @@ export interface Messages {
    */
   layoutCompact(): string;
   /**
+   * `Keep Timeline Position`
+   */
+  timelineScrollAnchoring(): string;
+  /**
+   * `Keeps the current LiveCard timeline item in place when new items arrive.`
+   */
+  timelineScrollAnchoringDescription(): string;
+  /**
    * `Applies to Now Layer.`
    */
   layoutDensityDescription(): string;
@@ -941,6 +949,8 @@ const catalog = createCatalog<Messages>({
     "layoutComfortable": [],
     "layoutStandard": [],
     "layoutCompact": [],
+    "timelineScrollAnchoring": [],
+    "timelineScrollAnchoringDescription": [],
     "layoutDensityDescription": [],
     "notifications": [],
     "collectionFailedTitle": [],
@@ -1132,6 +1142,8 @@ const catalog = createCatalog<Messages>({
       "layoutComfortable": "Comfortable",
       "layoutStandard": "Standard",
       "layoutCompact": "Compact",
+      "timelineScrollAnchoring": "Keep Timeline Position",
+      "timelineScrollAnchoringDescription": "Keeps the current LiveCard timeline item in place when new items arrive.",
       "layoutDensityDescription": "Applies to Now Layer.",
       "notifications": "Notifications",
       "collectionFailedTitle": "Automatic collection failed",
@@ -1322,6 +1334,8 @@ const catalog = createCatalog<Messages>({
       "layoutComfortable": "宽松",
       "layoutStandard": "标准",
       "layoutCompact": "紧凑",
+      "timelineScrollAnchoring": "保持时间线位置",
+      "timelineScrollAnchoringDescription": "有新条目时，保持 LiveCard 时间线中当前条目的显示位置。",
       "layoutDensityDescription": "适用于 Now Layer",
       "notifications": "通知",
       "collectionFailedTitle": "自动采集失败",
@@ -1512,6 +1526,8 @@ const catalog = createCatalog<Messages>({
       "layoutComfortable": "寬鬆",
       "layoutStandard": "標準",
       "layoutCompact": "緊湊",
+      "timelineScrollAnchoring": "保持時間軸位置",
+      "timelineScrollAnchoringDescription": "有新項目時，保持 LiveCard 時間軸中目前項目的顯示位置。",
       "layoutDensityDescription": "適用於 Now Layer",
       "notifications": "通知",
       "collectionFailedTitle": "自動採集失敗",

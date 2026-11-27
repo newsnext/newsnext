@@ -44,7 +44,7 @@ func TestPortableDataRoundTripAndAtomicFailure(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := source.patchSettings(Object{"appearance": Object{"fontSize": float64(20), "appIconColor": "purple"}}); err != nil {
+	if _, err := source.patchSettings(Object{"appearance": Object{"fontSize": float64(20), "appIconColor": "purple", "timelineScrollAnchoring": false}}); err != nil {
 		t.Fatal(err)
 	}
 	exported, err := source.exportData(transferInput("settings", "boards"))

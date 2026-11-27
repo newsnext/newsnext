@@ -21,12 +21,13 @@ type settingsSnapshot struct {
 	} `json:"data"`
 	Settings struct {
 		Appearance struct {
-			Locale        string `json:"localePreference"`
-			Mode          string `json:"themeMode"`
-			Font          string `json:"fontFamily"`
-			FontSize      int    `json:"fontSize"`
-			LayoutDensity string `json:"layoutDensity"`
-			IconColor     string `json:"appIconColor"`
+			Locale                  string `json:"localePreference"`
+			Mode                    string `json:"themeMode"`
+			Font                    string `json:"fontFamily"`
+			FontSize                int    `json:"fontSize"`
+			LayoutDensity           string `json:"layoutDensity"`
+			TimelineScrollAnchoring bool   `json:"timelineScrollAnchoring"`
+			IconColor               string `json:"appIconColor"`
 		} `json:"appearance"`
 		General struct {
 			DefaultBoard *string `json:"defaultBoardId"`

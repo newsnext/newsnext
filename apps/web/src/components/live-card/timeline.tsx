@@ -5,6 +5,7 @@ import { VirtualList } from "@newsnext/ui/components/virtual-list"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo } from "solid-js"
 import { useRelativeTimes } from "@/hooks/use-relative-time"
+import { persistedSettings } from "@/store/settings"
 import { NewsItemLink, NewsItemSummary } from "./news-item-row"
 import { TimelineRail } from "./timeline-rail"
 
@@ -13,10 +14,8 @@ interface Props {
   scrollElement: HTMLDivElement | null
   times: readonly number[]
 }
-function getItemKey(item: NewsItem): string {
-  return getNewsItemKey(item)
-}
 export function Timeline(props: Props) {
+  const scrollAnchoring = () => persistedSettings().appearance.timelineScrollAnchoring
   const timeLabels = useRelativeTimes(() => props.times)
   const renderItem = (item: Accessor<NewsItem>, index: Accessor<number>) => {
     const timeLabel = createMemo(() => timeLabels()[index()])
@@ -40,5 +39,14 @@ export function Timeline(props: Props) {
       </div>
     )
   }
-  return (<VirtualList items={props.items} getItemKey={getItemKey} preserveScrollPosition scrollElement={props.scrollElement} class="relative z-0" renderItem={renderItem} />)
+  return (
+    <VirtualList
+      items={props.items}
+      getItemKey={getNewsItemKey}
+      preserveScrollPosition={scrollAnchoring()}
+      scrollElement={props.scrollElement}
+      class={cn("relative z-0", !scrollAnchoring() && "[overflow-anchor:none]")}
+      renderItem={renderItem}
+    />
+  )
 }

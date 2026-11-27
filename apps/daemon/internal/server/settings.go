@@ -22,11 +22,18 @@ func validatedSettings(data ApplicationData, settings Object) (Object, error) {
 	if len(settings) != len(contracts.Defaults) {
 		return nil, fail("WORKSPACE_INVALID_DATA", "Incomplete Workspace settings")
 	}
+	patch := clone(settings)
+	delete(patch, "version")
+	// Apply the default to workspaces and exports saved before this setting existed.
+	appearance := object(patch["appearance"])
+	if _, ok := appearance["timelineScrollAnchoring"]; !ok {
+		appearance["timelineScrollAnchoring"] = object(contracts.Defaults["appearance"])["timelineScrollAnchoring"]
+	}
 	for category, defaults := range contracts.Defaults {
 		if category == "version" {
 			continue
 		}
-		current, expected := object(settings[category]), object(defaults)
+		current, expected := object(patch[category]), object(defaults)
 		if len(current) != len(expected) {
 			return nil, fail("WORKSPACE_INVALID_DATA", "Incomplete Workspace settings")
 		}
@@ -40,8 +47,6 @@ func validatedSettings(data ApplicationData, settings Object) (Object, error) {
 	if len(icon) != 2 || icon["source"] == nil || icon["template"] == nil {
 		return nil, fail("WORKSPACE_INVALID_DATA", "Incomplete Feed icon settings")
 	}
-	patch := clone(settings)
-	delete(patch, "version")
 	return applySettings(data, contracts.Defaults, patch)
 }
 
@@ -102,6 +107,8 @@ func applySettings(data ApplicationData, current, patch Object) (Object, error) 
 				valid = value == "system" || value == "light" || value == "dark"
 			case "appearance.layoutDensity":
 				valid = value == "comfortable" || value == "standard" || value == "compact"
+			case "appearance.timelineScrollAnchoring":
+				_, valid = value.(bool)
 			case "appearance.appIconColor":
 				color, ok := value.(string)
 				valid = ok && slices.Contains(contracts.Colors, color)
