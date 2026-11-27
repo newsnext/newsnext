@@ -20,6 +20,7 @@ import (
 type LaunchOptions struct {
 	Root, Database, Endpoint, Resources string
 	Start, Restart, Readonly, Resume    bool
+	CLI                                 bool
 }
 
 func Ensure(ctx context.Context, o LaunchOptions, notify func(string, json.RawMessage)) (*client.Client, protocol.Info, error) {
@@ -40,9 +41,13 @@ func Ensure(ctx context.Context, o LaunchOptions, notify func(string, json.RawMe
 		return nil, protocol.Info{}, err
 	}
 	o.Root = absolute
-	existing, info, err := Connect(ctx, o.Root, notify)
-	if errors.Is(err, ErrProtocol) {
+	existing, info, err := connectLifecycle(ctx, o.Root, notify)
+	if errors.Is(err, ErrProtocol) || errors.Is(err, errServerIdentity) {
 		return nil, info, err
+	}
+	checkProtocol := checkDesktopProtocol
+	if o.CLI {
+		checkProtocol = CheckCLIProtocol
 	}
 	validate := func(info protocol.Info) error {
 		if o.Database != "" {
@@ -57,31 +62,27 @@ func Ensure(ctx context.Context, o LaunchOptions, notify func(string, json.RawMe
 		}
 		return nil
 	}
-	if err == nil {
+	if existing != nil {
+		if err := checkProtocol(info); err != nil && (!o.Restart || !o.Start || o.Resources == "") {
+			existing.Close()
+			return nil, info, err
+		}
 		if e := validate(info); e != nil {
 			existing.Close()
 			return nil, info, e
 		}
-	}
-	if err == nil && !o.Restart {
-		return existing, info, nil
-	}
-	if err == nil {
+		if !o.Restart {
+			return existing, info, nil
+		}
+		defer existing.Close()
 		if o.Resources == "" {
 			o.Resources = info.Resources
 		}
-		if err = existing.Call(ctx, "server.shutdown", map[string]any{}, nil); err != nil {
-			existing.Close()
-			return nil, protocol.Info{}, err
-		}
-		select {
-		case <-existing.Done:
-		case <-ctx.Done():
-			existing.Close()
-			return nil, protocol.Info{}, ctx.Err()
-		}
 	}
 	if !o.Start {
+		if existing != nil {
+			err = errors.New("restarting the server requires startup to be enabled")
+		}
 		return nil, protocol.Info{}, err
 	}
 	if _, paused := os.Stat(PausePath(o.Root)); paused == nil {
@@ -109,21 +110,24 @@ func Ensure(ctx context.Context, o LaunchOptions, notify func(string, json.RawMe
 	if err != nil {
 		return nil, protocol.Info{}, err
 	}
+	keepSnapshot := false
+	defer func() {
+		if !keepSnapshot {
+			_ = os.RemoveAll(snapshot)
+		}
+	}()
 	binary := "newsnext-server"
 	if goruntime.GOOS == "windows" {
 		binary += ".exe"
 	}
 	if err = copyTree(ctx, filepath.Join(source, "app", "daemon"), filepath.Join(snapshot, "app", "daemon")); err != nil {
-		os.RemoveAll(snapshot)
 		return nil, protocol.Info{}, err
 	}
 	if err = copyTree(ctx, filepath.Join(source, "bin", binary), filepath.Join(snapshot, "bin", binary)); err != nil {
-		os.RemoveAll(snapshot)
 		return nil, protocol.Info{}, err
 	}
 	body, err := os.ReadFile(filepath.Join(source, "build.json"))
 	if err != nil {
-		os.RemoveAll(snapshot)
 		return nil, protocol.Info{}, err
 	}
 	var manifest struct {
@@ -131,21 +135,17 @@ func Ensure(ctx context.Context, o LaunchOptions, notify func(string, json.RawMe
 		WebDirectory string `json:"webDirectory"`
 	}
 	if err = json.Unmarshal(body, &manifest); err != nil {
-		os.RemoveAll(snapshot)
 		return nil, protocol.Info{}, err
 	}
 	body, err = json.Marshal(manifest)
 	if err != nil {
-		os.RemoveAll(snapshot)
 		return nil, protocol.Info{}, err
 	}
 	if err = os.WriteFile(filepath.Join(snapshot, "build.json"), body, 0600); err != nil {
-		os.RemoveAll(snapshot)
 		return nil, protocol.Info{}, err
 	}
 	web, err := WebDirectory(snapshot, manifest.WebDirectory)
 	if err != nil {
-		os.RemoveAll(snapshot)
 		return nil, protocol.Info{}, err
 	}
 	args := []string{"--config-dir", o.Root, "--resources", filepath.Join(snapshot, "app", "daemon"), "--web-directory", web, "--runtime-directory", snapshot}
@@ -165,10 +165,19 @@ func Ensure(ctx context.Context, o LaunchOptions, notify func(string, json.RawMe
 	}
 	log, err := os.OpenFile(filepath.Join(directory, "server.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
 	if err != nil {
-		os.RemoveAll(snapshot)
 		return nil, protocol.Info{}, err
 	}
 	defer log.Close()
+	if existing != nil {
+		if err = existing.Call(ctx, protocol.ServerShutdownMethod, map[string]any{}, nil); err != nil {
+			return nil, info, err
+		}
+		select {
+		case <-existing.Done:
+		case <-ctx.Done():
+			return nil, info, ctx.Err()
+		}
+	}
 	launch := func() (*exec.Cmd, error) {
 		cmd := exec.Command(filepath.Join(snapshot, "bin", binary), args...)
 		cmd.Dir = snapshot
@@ -179,7 +188,6 @@ func Ensure(ctx context.Context, o LaunchOptions, notify func(string, json.RawMe
 	}
 	cmd, err := launch()
 	if err != nil {
-		os.RemoveAll(snapshot)
 		return nil, protocol.Info{}, err
 	}
 	exited := make(chan error, 1)
@@ -194,7 +202,6 @@ func Ensure(ctx context.Context, o LaunchOptions, notify func(string, json.RawMe
 			<-exited
 			running = false
 		}
-		_ = os.RemoveAll(snapshot)
 	}
 	ticker := time.NewTicker(100 * time.Millisecond)
 	defer ticker.Stop()
@@ -211,13 +218,18 @@ func Ensure(ctx context.Context, o LaunchOptions, notify func(string, json.RawMe
 				return nil, protocol.Info{}, fmt.Errorf("server exited during startup: %v; see %s", failure, log.Name())
 			}
 		case <-ticker.C:
-			if c, ready, e := Connect(ctx, o.Root, notify); e == nil {
-				if e := validate(ready); e != nil {
+			if c, ready, e := connectLifecycle(ctx, o.Root, notify); e == nil {
+				e = checkProtocol(ready)
+				if e == nil {
+					e = validate(ready)
+				}
+				if e != nil {
 					c.Close()
 					discard()
 					return nil, ready, e
 				}
-				if ready.PID != cmd.Process.Pid {
+				keepSnapshot = ready.PID == cmd.Process.Pid
+				if !keepSnapshot {
 					discard()
 				}
 				return c, ready, nil

@@ -40,7 +40,10 @@ export function inspect(input: { sourceId: string, source: unknown, feedKey: str
 }
 export async function catalog(input: Parameters<typeof definition>[0]) {
   const source = await definition(input)
-  return Object.entries(source.feeds).map(([key, feed]) => toFeedDescriptor(`${input.sourceId}:${key}`, feed))
+  return Object.entries(source.feeds).map(([key, feed]) => ({
+    descriptor: toFeedDescriptor(`${input.sourceId}:${key}`, feed),
+    browserIndependent: source.browserIndependentFeeds.has(key),
+  }))
 }
 export async function load(input: Parameters<typeof definition>[0] & { feedKey: string, params?: Record<string, unknown>, secrets?: Record<string, string> }) {
   const source = await definition(input, input.feedKey)

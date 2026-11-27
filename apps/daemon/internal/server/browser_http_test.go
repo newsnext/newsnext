@@ -116,7 +116,15 @@ func TestBrowserIconsUseSharedSettingsOnConnectChangeAndReconnect(t *testing.T) 
 	if _, err := app.patchSettings(Object{"appearance": Object{"fontSize": 18}}); err != nil {
 		t.Fatal(err)
 	}
-	app.events.publish(Event{Name: "state", Payload: stale})
+	app.events.publish(Event{Name: "state", Payload: workspaceSnapshot{RawMessage: raw(stale), settings: stale.settingsState()}})
+	if _, err := app.workspace.Mutate(t.Context(), func(state *State) (any, error) {
+		object(state.Settings["appearance"])["appIconColor"] = "amber"
+		return nil, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	expect(one, "icon", "amber")
+	expect(two, "icon", "amber")
 	for _, color := range []string{"blue", "teal"} {
 		if _, err := app.patchSettings(Object{"appearance": Object{"appIconColor": color}}); err != nil {
 			t.Fatal(err)

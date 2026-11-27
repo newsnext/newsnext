@@ -1,7 +1,7 @@
 import type { FeedLoaderOutput, FeedMetadata, FeedParamSchemaMap, HtmlField, HtmlFieldConfig, NewsItem } from "@newsnext/sdk/models"
 import type { HtmlLoaderOptions } from "@newsnext/sdk/source"
 import type { HtmlExtractedValues, HtmlExtractionFields, LoaderContext, SourceRuntime } from "@newsnext/source-engine/types"
-import { informationFieldEntries } from "../feed/information-fields"
+import { informationFieldEntries } from "../information"
 import {
   compileFeedTemplate,
 } from "../templates/index"

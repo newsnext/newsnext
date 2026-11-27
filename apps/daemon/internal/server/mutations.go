@@ -9,7 +9,38 @@ import (
 )
 
 func mutateData(data *ApplicationData, name string, input Object, feeds map[string]Object) (any, error) {
-	boardID, cardID, widgetID := text(input["boardId"]), text(input["cardId"]), text(input["liveWidgetId"])
+	namespace, _, _ := strings.Cut(name, ".")
+	switch namespace {
+	case "board":
+		return mutateBoardData(data, name, input, feeds)
+	case "nowLayer", "nextLayer":
+		return mutateLayerPlacement(data, name, input)
+	case "liveCard":
+		return mutateCardData(data, name, input, feeds)
+	case "liveWidget":
+		return mutateWidgetData(data, name, input)
+	}
+	if name != "application.replace" {
+		return nil, unknownMutation(name)
+	}
+	b, _ := json.Marshal(input)
+	var next ApplicationData
+	if err := json.Unmarshal(b, &next); err != nil {
+		return nil, err
+	}
+	if err := validateData(next); err != nil {
+		return nil, err
+	}
+	*data = next
+	return next, nil
+}
+
+func unknownMutation(name string) error {
+	return fail("ACTION_NOT_AVAILABLE", "Unknown mutation '"+name+"'")
+}
+
+func mutateBoardData(data *ApplicationData, name string, input Object, feeds map[string]Object) (any, error) {
+	boardID := text(input["boardId"])
 	switch name {
 	case "board.create", "board.update":
 		var board Board
@@ -53,7 +84,7 @@ func mutateData(data *ApplicationData, name string, input Object, feeds map[stri
 			for index := len(cards) - 1; index >= 0; index-- {
 				card := clone(object(cards[index]))
 				card["boardId"] = boardID
-				if _, err := mutateData(data, "liveCard.create", card, feeds); err != nil {
+				if _, err := mutateCardData(data, "liveCard.create", card, feeds); err != nil {
 					return nil, err
 				}
 			}
@@ -89,6 +120,15 @@ func mutateData(data *ApplicationData, name string, input Object, feeds map[stri
 		}
 		delete(data.Boards, boardID)
 		data.BoardOrder = slices.DeleteFunc(data.BoardOrder, func(id string) bool { return id == boardID })
+	default:
+		return nil, unknownMutation(name)
+	}
+	return Object{}, nil
+}
+
+func mutateLayerPlacement(data *ApplicationData, name string, input Object) (any, error) {
+	boardID, cardID, widgetID := text(input["boardId"]), text(input["cardId"]), text(input["liveWidgetId"])
+	switch name {
 	case "nowLayer.setManualOrder", "nextLayer.setManualOrder":
 		board, err := requireBoard(*data, boardID)
 		if err != nil {
@@ -122,6 +162,15 @@ func mutateData(data *ApplicationData, name string, input Object, feeds map[stri
 			return nil, err
 		}
 		data.Boards[boardID] = board
+	default:
+		return nil, unknownMutation(name)
+	}
+	return Object{}, nil
+}
+
+func mutateCardData(data *ApplicationData, name string, input Object, feeds map[string]Object) (any, error) {
+	boardID, cardID := text(input["boardId"]), text(input["cardId"])
+	switch name {
 	case "liveCard.create":
 		board, err := requireBoard(*data, boardID)
 		if err != nil {
@@ -208,6 +257,15 @@ func mutateData(data *ApplicationData, name string, input Object, feeds map[stri
 			}
 		}
 		data.LiveCards[cardID] = card
+	default:
+		return nil, unknownMutation(name)
+	}
+	return Object{}, nil
+}
+
+func mutateWidgetData(data *ApplicationData, name string, input Object) (any, error) {
+	boardID, widgetID := text(input["boardId"]), text(input["liveWidgetId"])
+	switch name {
 	case "liveWidget.create":
 		board, err := requireBoard(*data, boardID)
 		if err != nil {
@@ -343,24 +401,12 @@ func mutateData(data *ApplicationData, name string, input Object, feeds map[stri
 				return nil, invalid("Widget is not in this Board")
 			}
 			widget := data.LiveWidgets[id]
-			value := entry
-			widget.Layout.Width = int(number(value["width"]))
-			widget.Layout.Height = int(number(value["height"]))
+			widget.Layout.Width = int(number(entry["width"]))
+			widget.Layout.Height = int(number(entry["height"]))
 			data.LiveWidgets[id] = widget
 		}
-	case "application.replace":
-		b, _ := json.Marshal(input)
-		var next ApplicationData
-		if err := json.Unmarshal(b, &next); err != nil {
-			return nil, err
-		}
-		if err := validateData(next); err != nil {
-			return nil, err
-		}
-		*data = next
-		return next, nil
 	default:
-		return nil, fail("ACTION_NOT_AVAILABLE", "Unknown mutation '"+name+"'")
+		return nil, unknownMutation(name)
 	}
 	return Object{}, nil
 }

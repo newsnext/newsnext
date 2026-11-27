@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"newsnext/server/protocol"
+	daemonruntime "newsnext/server/runtime"
 	"os"
 	"syscall"
 
@@ -124,6 +126,31 @@ type Envelope struct {
 }
 
 func Call(ctx context.Context, endpoint, method string, params any) (json.RawMessage, error) {
+	return call(ctx, endpoint, method, params, false)
+}
+
+// CallCLI checks the daemon contract on the same connection as the operation.
+func CallCLI(ctx context.Context, endpoint, method string, params any) (json.RawMessage, error) {
+	return call(ctx, endpoint, method, params, true)
+}
+
+func checkCLIProtocol(ctx context.Context, connection net.Conn) error {
+	body, err := exchange(ctx, connection, protocol.ServerInfoMethod, map[string]any{})
+	if err != nil {
+		var remote *RemoteError
+		if errors.As(err, &remote) {
+			return fmt.Errorf("%w: CLI contract unavailable; restart with matching server resources", daemonruntime.ErrProtocol)
+		}
+		return err
+	}
+	var info protocol.Info
+	if err := json.Unmarshal(body, &info); err != nil {
+		return err
+	}
+	return daemonruntime.CheckCLIProtocol(info)
+}
+
+func call(ctx context.Context, endpoint, method string, params any, versioned bool) (json.RawMessage, error) {
 	connection, err := Dial(ctx, endpoint)
 	if err != nil {
 		return nil, err
@@ -134,6 +161,15 @@ func Call(ctx context.Context, endpoint, method string, params any) (json.RawMes
 	if deadline, ok := ctx.Deadline(); ok {
 		_ = connection.SetDeadline(deadline)
 	}
+	if versioned {
+		if err := checkCLIProtocol(ctx, connection); err != nil {
+			return nil, err
+		}
+	}
+	return exchange(ctx, connection, method, params)
+}
+
+func exchange(ctx context.Context, connection net.Conn, method string, params any) (json.RawMessage, error) {
 	data, err := Encode(params)
 	if err != nil {
 		return nil, err

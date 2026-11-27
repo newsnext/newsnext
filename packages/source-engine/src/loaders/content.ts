@@ -1,5 +1,5 @@
 import type { SourceRuntime } from "../types"
-import { withoutEmptyValues } from "../feed/information"
+import { withoutEmptyValues } from "../information"
 
 export function prepareFeedLoaderHtml(value: unknown, convert: SourceRuntime["htmlToMarkdown"]): unknown {
   if (!isRecord(value) || !Array.isArray(value.items)) return value

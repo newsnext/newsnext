@@ -1,7 +1,7 @@
 import { createFetch } from "@newsnext/sdk/fetch"
 import { describe, expect, it } from "bun:test"
 import { runtime } from "../../test/runtime"
-import { resolveSourceField } from "../source/base-url"
+import { resolveSourceField } from "../source-url"
 import { loadHtml } from "./html"
 import { loadJson } from "./json"
 import { validateNewsItems } from "./result"

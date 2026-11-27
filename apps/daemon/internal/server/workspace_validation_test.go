@@ -27,6 +27,10 @@ func validationWorkspace(cards, widgets int) ApplicationData {
 
 func TestWorkspaceValidationCoversNestedEntities(t *testing.T) {
 	data := validationWorkspace(1, 1)
+	another := newApplicationData("Another")
+	anotherID := another.BoardOrder[0]
+	data.BoardOrder = append(data.BoardOrder, anotherID)
+	data.Boards[anotherID] = another.Boards[anotherID]
 	if err := validateData(data); err != nil {
 		t.Fatal(err)
 	}
@@ -38,6 +42,11 @@ func TestWorkspaceValidationCoversNestedEntities(t *testing.T) {
 			data.LiveWidgets["widget-0"] = widget
 		},
 		"invalid widget scope reference": func(data ApplicationData) { data.LiveWidgets["widget-0"].DataScope["cardIds"] = []string{"missing"} },
+		"duplicate card placement": func(data ApplicationData) {
+			board := data.Boards[anotherID]
+			board.Now.LiveCards = append(board.Now.LiveCards, "card-0")
+			data.Boards[anotherID] = board
+		},
 		"invalid board id": func(data ApplicationData) {
 			boardID := data.BoardOrder[0]
 			data.BoardOrder[0] = ""
@@ -48,8 +57,8 @@ func TestWorkspaceValidationCoversNestedEntities(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			current := clone(data)
 			edit(current)
-			if validateData(current) == nil {
-				t.Fatalf("accepted %s", name)
+			if validateData(current) == nil || validateDataChanges(data, current) == nil {
+				t.Fatalf("accepted %s during load or mutation", name)
 			}
 		})
 	}

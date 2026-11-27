@@ -4,6 +4,9 @@ import type { FeedEntityFields, FeedInfo, FeedInfoField, FeedInfoInput, NewsItem
 import type { FeedParamSchemaMap } from "./params.js"
 import type { SourceIdentity } from "./source.js"
 import type { FeedTitle } from "./text.js"
+import { FEED_PRESENTATION_TYPES } from "../values/feed.js"
+
+export { FEED_PRESENTATION_TYPES } from "../values/feed.js"
 
 /**
  * Secret (cookie/localStorage): origin + itemKey locate it; custom loaders
@@ -121,7 +124,6 @@ export interface FeedMetadata {
 /** Author input accepts a single plain-text title; resolved metadata always uses segments. */
 export type FeedMetadataInput = Omit<FeedMetadata, "title"> & { title?: string | FeedTitle }
 
-export const FEED_PRESENTATION_TYPES = ["list", "ranking"] as const
 export type FeedPresentationType = typeof FEED_PRESENTATION_TYPES[number]
 
 const FEED_PRESENTATION_TYPE_SET: ReadonlySet<string> = new Set(FEED_PRESENTATION_TYPES)

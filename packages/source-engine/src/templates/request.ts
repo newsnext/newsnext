@@ -1,7 +1,7 @@
 import type { FeedParamSchemaMap } from "@newsnext/sdk/models"
 import type { Options } from "ky"
 import type { CompiledFeedTemplateValue } from "./index"
-import { resolveSourceUrl } from "../source/base-url"
+import { resolveSourceUrl } from "../source-url"
 import { compileFeedTemplate, compileFeedTemplateValue, TemplateRenderError } from "./index"
 import { compileFeedJsonTemplate } from "./json"
 import { resolveFeedQuery } from "./query"

@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+
+	"github.com/MoeForge/moego/json"
 )
 
 const maxStateRevision = 9007199254740991
@@ -140,6 +142,13 @@ func (w *Workspace) readSettings() settingsState {
 
 type workspaceCommitKey struct{}
 
+// The committed snapshot is shared by RPC and SSE. Treat its JSON and settings
+// as read-only once published.
+type workspaceSnapshot struct {
+	json.RawMessage
+	settings settingsState
+}
+
 func (w *Workspace) Mutate(ctx context.Context, operation func(*State) (any, error)) (any, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -155,10 +164,19 @@ func (w *Workspace) Mutate(ctx context.Context, operation func(*State) (any, err
 	if err != nil {
 		return nil, err
 	}
-	if err := validateData(next.Data); err != nil {
+	if err := validateDataChanges(w.state.Data, next.Data); err != nil {
 		return nil, err
 	}
 	next.Revision++
+	observeCommit, _ := ctx.Value(workspaceCommitKey{}).(func(json.RawMessage))
+	var snapshot workspaceSnapshot
+	if w.changed != nil || observeCommit != nil {
+		body, err := marshal(next.State)
+		if err != nil {
+			return nil, err
+		}
+		snapshot = workspaceSnapshot{RawMessage: body, settings: clone(next.settingsState())}
+	}
 	if reflect.DeepEqual(w.state.Settings, next.Settings) {
 		if err := w.flushPending(); err != nil {
 			return nil, err
@@ -171,15 +189,11 @@ func (w *Workspace) Mutate(ctx context.Context, operation func(*State) (any, err
 		return nil, err
 	}
 	w.state = next
-	observeCommit, _ := ctx.Value(workspaceCommitKey{}).(func(State))
-	if w.changed != nil || observeCommit != nil {
-		snapshot := clone(next.State)
-		if w.changed != nil {
-			w.changed(Event{Name: "state", Payload: snapshot})
-		}
-		if observeCommit != nil {
-			observeCommit(snapshot)
-		}
+	if w.changed != nil {
+		w.changed(Event{Name: "state", Payload: snapshot})
+	}
+	if observeCommit != nil {
+		observeCommit(snapshot.RawMessage)
 	}
 	return clone(result), nil
 }
@@ -234,6 +248,12 @@ func newApplicationData(name string) ApplicationData {
 }
 
 func validateData(data ApplicationData) error {
+	return validateDataChanges(ApplicationData{}, data)
+}
+
+// previous has already passed validation. Relationships still need a full
+// pass, but an identical Board projection has already passed its schema.
+func validateDataChanges(previous, data ApplicationData) error {
 	if data.Version != applicationDataVersion || len(data.BoardOrder) == 0 || data.Boards == nil || data.LiveCards == nil || data.LiveWidgets == nil {
 		return fail("WORKSPACE_INVALID_DATA", "Invalid Application data format")
 	}
@@ -244,12 +264,14 @@ func validateData(data ApplicationData) error {
 			return fail("WORKSPACE_INVALID_DATA", "Invalid Board order or contents")
 		}
 		boards[boardID] = true
+		changed := len(data.Boards) == 1 || !reflect.DeepEqual(previous.Boards[boardID], board)
 		for _, cardID := range board.Now.LiveCards {
 			card, ok := data.LiveCards[cardID]
 			if !ok || cards[cardID] || card.Patch == nil || card.Source == nil || card.HistoryScopeID == "" {
 				return fail("WORKSPACE_INVALID_DATA", "Invalid LiveCard placement")
 			}
 			cards[cardID] = true
+			changed = changed || !reflect.DeepEqual(previous.LiveCards[cardID], card)
 		}
 		for _, widgetID := range board.Next.LiveWidgets {
 			widget, ok := data.LiveWidgets[widgetID]
@@ -260,10 +282,13 @@ func validateData(data ApplicationData) error {
 			if err := validateWidgetScope(board, widget.DataScope); err != nil {
 				return err
 			}
+			changed = changed || !reflect.DeepEqual(previous.LiveWidgets[widgetID], widget)
 		}
 		// The Board contract validates the board ID and the full ordered Card and Widget payloads.
-		if err := validate("board.get.output", boardValue(data, boardID)); err != nil {
-			return err
+		if changed {
+			if err := validate("board.get.output", boardValue(data, boardID)); err != nil {
+				return err
+			}
 		}
 	}
 	if len(boards) != len(data.Boards) || len(cards) != len(data.LiveCards) || len(widgets) != len(data.LiveWidgets) {

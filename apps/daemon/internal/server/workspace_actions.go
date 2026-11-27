@@ -1,0 +1,59 @@
+package server
+
+import "strings"
+
+func applyWorkspaceAction(state *State, name string, input Object, feeds map[string]Object) (any, error) {
+	boardID, cardID, widgetID := text(input["boardId"]), text(input["cardId"]), text(input["liveWidgetId"])
+	result, err := mutateData(&state.Data, name, input, feeds)
+	if err != nil {
+		return nil, err
+	}
+	general := object(state.Settings["general"])
+	if name == "board.delete" && general["defaultBoardId"] == boardID {
+		target := text(input["targetBoardId"])
+		if target == "" {
+			target = state.Data.BoardOrder[0]
+		}
+		general["defaultBoardId"] = target
+	}
+	if name == "application.replace" {
+		if id := text(general["defaultBoardId"]); id != "" {
+			if _, ok := state.Data.Boards[id]; !ok {
+				general["defaultBoardId"] = state.Data.BoardOrder[0]
+			}
+		}
+		return state.Data, nil
+	}
+	switch name {
+	case "board.create":
+		id := text(object(result)["boardId"])
+		return Object{"boardId": id, "board": boardValue(state.Data, id)}, nil
+	case "board.update":
+		return boardValue(state.Data, boardID), nil
+	case "liveCard.create":
+		id := text(object(result)["cardId"])
+		return Object{"cardId": id, "liveCard": cardValue(id, state.Data.LiveCards[id])}, nil
+	case "liveWidget.create":
+		id := text(object(result)["liveWidgetId"])
+		return Object{"liveWidgetId": id, "liveWidget": widgetValue(boardID, id, state.Data.LiveWidgets[id])}, nil
+	case "nowLayer.setManualOrder":
+		result := []any{}
+		for _, id := range state.Data.Boards[boardID].Now.LiveCards {
+			result = append(result, Object{"boardId": boardID, "cardId": id, "feedId": state.Data.LiveCards[id].FeedID})
+		}
+		return result, nil
+	case "nextLayer.setManualOrder", "liveWidget.setLayouts":
+		result := []any{}
+		for _, id := range state.Data.Boards[boardID].Next.LiveWidgets {
+			result = append(result, widgetValue(boardID, id, state.Data.LiveWidgets[id]))
+		}
+		return result, nil
+	}
+	if strings.HasPrefix(name, "liveCard.") && name != "liveCard.delete" {
+		return cardValue(cardID, state.Data.LiveCards[cardID]), nil
+	}
+	if strings.HasPrefix(name, "liveWidget.") && name != "liveWidget.delete" {
+		return widgetValue(findWidgetBoard(state.Data, widgetID), widgetID, state.Data.LiveWidgets[widgetID]), nil
+	}
+	return Object{}, nil
+}

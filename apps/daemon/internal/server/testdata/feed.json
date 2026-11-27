@@ -10412,5 +10412,55 @@
       "params": {}
     },
     "error": "Invalid source template at feed.metadata.title: Template path \"nil\" is not available; expected one of: feed.params, feed.paramLabels"
+  },
+  {
+    "name": "metadata/invalid-parameter-uses-default",
+    "operation": "metadata",
+    "input": {
+      "feed": {
+        "params": {
+          "count": {
+            "type": "number",
+            "title": "Count",
+            "min": 1,
+            "default": 5
+          }
+        },
+        "metadata": {
+          "title": "{{ feed.params.count }}"
+        }
+      },
+      "params": {
+        "count": 0
+      }
+    },
+    "expected": {
+      "title": ["5"]
+    }
+  },
+  {
+    "name": "metadata/coercion-type-error-does-not-use-default",
+    "operation": "metadata",
+    "input": {
+      "feed": {
+        "params": {
+          "owner": {
+            "type": "text",
+            "title": "Owner",
+            "default": "Alice"
+          }
+        },
+        "metadata": {
+          "title": "{{ feed.params.owner }}"
+        }
+      },
+      "params": {
+        "owner": {
+          "toString": null
+        }
+      }
+    },
+    "error": "Cannot convert object to primitive value",
+    "typeError": true
   }
 ]

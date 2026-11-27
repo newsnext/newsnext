@@ -325,8 +325,9 @@ revision.
   ten minutes. Shared streams use the shortest enabled Board interval; disabled
   Boards retain snapshots/history and allow manual refresh. Frontend Feed loading
   and Widget triggers remain independent of Board background collection settings.
-  An offline browser pauses automatic collection for authored Feeds until
-  reconnection. Built-in RSS retains its regular schedule.
+  Built-in RSS and declarative native Feeds without secrets or custom callbacks
+  collect independently of browser availability. Other authored Feeds pause
+  when the selected browser goes offline.
 - Go owns durable state, transport, scheduling, caches and final validation;
   moejs owns authored JavaScript and continuous JS transformations. Browser UI
   and extension code run independently. Keep per-record loops in one runtime,
@@ -338,8 +339,11 @@ revision.
   raw-field reads and retain the existing JSON editing implementation. Preserve
   HTTP body limits and trailing-data checks, IPC framing, and strict storage validation.
 - Workspace mutations serialize, validate and persist before publishing in revision
-  order. Board changes publish a full `state` and wake collection. Settings-only
-  changes publish `settings.changed` with `{ revision, settings }`. Clients use
+  order. Validate placement and references across the Workspace, and reuse schema
+  validation only for unchanged Board projections. Board changes publish a full
+  `state` and wake collection. Mutation responses and events share the encoded
+  committed snapshot. Settings-only changes publish `settings.changed` with
+  `{ revision, settings }`. Clients use
   `app.state` for initial reads and recovery from missed revisions. Settings
   writes stay in the native UI. Do not create a second authoritative Workspace
   or replay writes with unknown outcomes.
@@ -522,10 +526,18 @@ revision.
   silent-launch forwarding, Radar and desktop status.
 - The detached server runs from a private immutable snapshot under
   `<config-root>/runtime/server`, independent of App replacement. It publishes
-  endpoint, process identity, protocol version and resource path in
-  `runtime/server.json`, without credentials. After acquiring `daemon.lock`, a
-  replacement publishes its metadata and removes only the previous managed
-  snapshot. Protocol mismatches fail explicitly; there is no version fallback.
+  endpoint, process identity, desktop and CLI protocol versions, and resource
+  path in `runtime/server.json`, without credentials. After acquiring
+  `daemon.lock`, a replacement publishes its metadata and removes the previous
+  managed snapshot. Desktop connections and implicit launches require matching
+  protocols. Explicit Restart stages replacement resources and uses the stable
+  local `server.info` and `server.shutdown` calls to replace a verified
+  incompatible server. Keep their IPC framing and identity fields for root,
+  endpoint, and PID compatible.
+  CLI business requests check the independent `server.info.cliVersion` on the
+  connection they use for the request. A missing field identifies the original
+  version 1 contract. Increment `CLIProtocolVersion` for incompatible CLI
+  business changes. Diagnostic and lifecycle calls remain available for recovery.
   Each desktop IPC connection registers its own HTTP credential, revoked when
   that IPC connection closes. Listener changes update that connection's address.
 - Startup preferences belong to the native shell: the OS owns login registration;

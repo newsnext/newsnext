@@ -1,7 +1,7 @@
 import type { FeedParamSchemaMap, FeedRadarRule, HtmlFieldConfig } from "@newsnext/sdk/models"
 import { isFeedMetadataKey, isFeedPresentationType } from "@newsnext/sdk/models"
 import { firstJsonSchemaIssue, radarPageParamDefinition } from "@newsnext/sdk/schemas"
-import { informationFieldEntries } from "../feed/information-fields"
+import { informationFieldEntries } from "../information"
 import { FEED_LIMITS } from "../limits"
 import { validateFieldTransforms } from "../loaders/field-transforms"
 import { validateFeedParamValue } from "../params/index"

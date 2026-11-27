@@ -173,6 +173,9 @@ func TestWorkspaceActionResponsesIncludeCommittedState(t *testing.T) {
 	close(s.ready)
 	s.catalog = &catalog{}
 	w := &webServer{app: s, enabled: true, port: 7332}
+	s.workspace.changed = s.events.publish
+	events, unsubscribe := s.Subscribe()
+	defer unsubscribe()
 
 	call := func(name string, input Object, status int, commits bool) Object {
 		t.Helper()
@@ -196,6 +199,14 @@ func TestWorkspaceActionResponsesIncludeCommittedState(t *testing.T) {
 		if commits {
 			if frame.State == nil || frame.State.Revision != before+1 || canonical(frame.State) != canonical(s.workspace.Read()) {
 				t.Fatalf("%s: expected the committed Workspace at revision %d", name, before+1)
+			}
+			select {
+			case event := <-events:
+				if event.Name != "state" || canonical(event.Payload) != canonical(frame.State) {
+					t.Fatalf("%s: published state differs from the mutation response: %v", name, event.Name)
+				}
+			default:
+				t.Fatalf("%s: no committed state event", name)
 			}
 		} else if frame.State != nil || s.workspace.revision() != before {
 			t.Fatalf("%s: unexpectedly committed a Workspace change", name)

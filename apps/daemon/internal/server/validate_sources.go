@@ -53,12 +53,12 @@ func ValidateSources(ctx context.Context, root, resources string) (int, int, err
 		if err != nil {
 			return 0, 0, fmt.Errorf("Invalid Source '%s': %w", path, err)
 		}
-		var feeds []Object
+		var feeds []catalogFeed
 		if err := json.Unmarshal(result.Value, &feeds); err != nil {
 			return 0, 0, err
 		}
 		for _, feed := range feeds {
-			rules = append(rules, array(feed["requestRules"])...)
+			rules = append(rules, array(feed.Descriptor["requestRules"])...)
 		}
 		feedCount += len(feeds)
 		seen[name] = true

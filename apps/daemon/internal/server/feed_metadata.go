@@ -1,6 +1,9 @@
 package server
 
-import "context"
+import (
+	"context"
+	"errors"
+)
 
 func withoutEmptyFeedValues(value Object) Object {
 	result := Object{}
@@ -105,8 +108,9 @@ func resolveFeedMetadata(ctx context.Context, feed, params Object) (Object, erro
 		param := object(definition)
 		parsed, err := parseFeedParam(ctx, param, params[key])
 		if err != nil {
-			if ctx.Err() != nil {
-				return nil, ctx.Err()
+			var failure *Error
+			if !errors.As(err, &failure) || failure.Code != "INVALID_PARAMS" {
+				return nil, err
 			}
 			parsed, err = parseFeedParam(ctx, param, nil)
 			if err != nil {

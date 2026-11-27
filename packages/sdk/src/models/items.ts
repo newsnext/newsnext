@@ -1,5 +1,8 @@
 import type { FeedTitle } from "./text.js"
 import type { MaybeArray } from "./util.js"
+import type { NEWS_ITEM_STAT_KEYS } from "../values/feed.js"
+
+export { NEWS_ITEM_STAT_KEYS } from "../values/feed.js"
 
 export interface SemanticPicture {
   src: string
@@ -7,7 +10,6 @@ export interface SemanticPicture {
   label?: string
 }
 
-export const NEWS_ITEM_STAT_KEYS = ["likes", "comments", "reposts", "views", "stars", "score"] as const
 export type NewsItemStatKey = (typeof NEWS_ITEM_STAT_KEYS)[number]
 export type NewsItemStats = Partial<Record<NewsItemStatKey, number>>
 

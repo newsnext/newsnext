@@ -1,8 +1,8 @@
 import type { FeedDescriptor, FeedMetadata, FeedMetadataInput, SourceIdentity } from "@newsnext/sdk/models"
 import { parseFeedParamValue, resolveFeedParamLabels, validateFeedParamValue } from "../params/index"
-import { resolveSourceMetadata } from "../source/base-url"
+import { resolveSourceMetadata } from "../source-url"
 import { compileFeedTemplateValue } from "../templates/index"
-import { normalizeInformation } from "./information"
+import { normalizeInformation } from "../information"
 
 type MetadataDefinition = Pick<FeedDescriptor, "params"> & { metadata?: FeedMetadataInput, source?: Pick<SourceIdentity, "baseUrl"> }
 

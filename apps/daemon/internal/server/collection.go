@@ -228,18 +228,18 @@ func (c *collector) start() (failure error) {
 					}
 					cancel()
 					events, cancel = c.app.Subscribe()
-					c.rescheduleAuthored()
+					c.rescheduleAuthored(false)
 					c.tick()
 					continue
 				}
 				switch event.Name {
 				case "browser.selectionChanged":
-					c.rescheduleAuthored()
+					c.rescheduleAuthored(true)
 					c.app.events.publish(Event{Name: "collection.changed", Payload: Object{}})
 				case "browser.offline":
 					c.app.events.publish(Event{Name: "collection.changed", Payload: Object{}})
 				case "source.catalogChanged":
-					c.rescheduleAuthored()
+					c.rescheduleAuthored(false)
 				default:
 					continue
 				}
@@ -251,15 +251,23 @@ func (c *collector) start() (failure error) {
 	}()
 	return nil
 }
-func (c *collector) rescheduleAuthored() {
+func (c *collector) rescheduleAuthored(browserOnly bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	due := now()
 	for key, cards := range c.groups() {
-		if p := c.policies[key]; p != nil && cards[0].Card.FeedID != rssFeedID {
-			p.Next = due
-			c.dirty = true
+		feedID := cards[0].Card.FeedID
+		p := c.policies[key]
+		if p == nil || feedID == rssFeedID {
+			continue
 		}
+		if browserOnly {
+			if _, requiresBrowser := c.app.collectionFeed(feedID); !requiresBrowser {
+				continue
+			}
+		}
+		p.Next = due
+		c.dirty = true
 	}
 }
 func (c *collector) wake() {
@@ -358,7 +366,8 @@ func (c *collector) tick() {
 		if p := c.policies[key]; p != nil {
 			c.configurePolicy(p, interval)
 		}
-		if online != nil || cards[0].Card.FeedID == rssFeedID {
+		available, requiresBrowser := c.app.collectionFeed(cards[0].Card.FeedID)
+		if available && (!requiresBrowser || online != nil) {
 			keys = append(keys, key)
 		}
 	}
@@ -387,17 +396,10 @@ func (c *collector) tick() {
 			if c.autoIntervals[card.ID] == 0 {
 				continue
 			}
-			if !c.app.hasFeed(card.Card.FeedID) {
-				continue
-			}
 			c.probes[card.ID] = now()
 			c.active[key] = true
 			c.workers.Add(1)
-			var requiredConnection context.Context
-			if card.Card.FeedID != rssFeedID {
-				requiredConnection = online
-			}
-			go c.collect(card, key, requiredConnection)
+			go c.collect(card, key, online)
 			break
 		}
 	}
@@ -429,6 +431,12 @@ func (c *collector) collect(card scopedCard, key string, connection context.Cont
 		c.wake()
 	}()
 	ctx := c.app.ctx
+	execution, err := c.app.resolveFeedExecution(ctx, card.Card.FeedID)
+	if execution == nil || !execution.requiresBrowser() {
+		connection = nil
+	} else if connection == nil {
+		return
+	}
 	if connection != nil {
 		if connection.Err() != nil {
 			return
@@ -439,7 +447,10 @@ func (c *collector) collect(card scopedCard, key string, connection context.Cont
 		defer stop()
 		ctx = collection
 	}
-	load, _, err := c.app.refreshCard(ctx, card.ID)
+	var load Load
+	if err == nil && execution != nil {
+		load, _, err = c.app.refreshResolvedCard(ctx, card.ID, card.Card, execution)
+	}
 	current, ok := c.app.workspace.readCard(card.ID)
 	if !ok || canonical(current) != canonical(card.Card) {
 		return
@@ -575,7 +586,8 @@ func (c *collector) Status(ctx context.Context) (any, error) {
 		} else if p.Next <= now() {
 			activity = "due"
 		}
-		if (!online && card.FeedID != rssFeedID) || (c.interval(cards) == 0 && !c.active[key]) {
+		_, requiresBrowser := c.app.collectionFeed(card.FeedID)
+		if !online && requiresBrowser || c.interval(cards) == 0 && !c.active[key] {
 			activity = "paused"
 		}
 		ids := []string{}

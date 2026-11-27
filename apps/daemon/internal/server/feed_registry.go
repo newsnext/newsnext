@@ -21,9 +21,19 @@ func (s *Server) readFeed(id string) (Object, bool) {
 	return s.catalog.ReadFeed(id)
 }
 
-func (s *Server) hasFeed(id string) bool {
-	feed, pending := s.readFeed(id)
-	return feed != nil || pending
+func (s *Server) collectionFeed(id string) (available, requiresBrowser bool) {
+	if id == rssFeedID {
+		return true, false
+	}
+	sourceID, _, _ := strings.Cut(id, ":")
+	source := s.catalog.Source(sourceID)
+	if source == nil {
+		return false, false
+	}
+	if source.Feeds == nil {
+		return true, false // Resolve the descriptor before deciding whether to load.
+	}
+	return source.Feeds[id] != nil, !source.browserIndependentFeeds[id]
 }
 
 // Take one catalog view for a batch of new cards. Other workspace mutations
@@ -53,6 +63,10 @@ type feedExecution struct {
 	revision string
 	source   *Source
 	key      string
+}
+
+func (execution *feedExecution) requiresBrowser() bool {
+	return execution.source != nil && !execution.source.browserIndependentFeeds[text(execution.feed["id"])]
 }
 
 func (s *Server) resolveFeedExecution(ctx context.Context, id string) (*feedExecution, error) {

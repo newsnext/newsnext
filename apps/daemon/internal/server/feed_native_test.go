@@ -162,11 +162,11 @@ func TestDeveloperFeedNativeParams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var feeds []Object
+	var feeds []catalogFeed
 	if err := json.Unmarshal(output.Value, &feeds); err != nil || len(feeds) != 1 {
 		t.Fatalf("Invalid catalog: %s, %v", output.Value, err)
 	}
-	source := &Source{ID: "example", Definition: raw(definition), Directory: directory, Modules: map[string]string{"./loaders.mjs": entry}, Revision: "fixed", Feeds: map[string]Object{"example:feed": feeds[0]}, Dependencies: map[string]string{entry: fileHash(entry)}}
+	source := &Source{ID: "example", Definition: raw(definition), Directory: directory, Modules: map[string]string{"./loaders.mjs": entry}, Revision: "fixed", Feeds: map[string]Object{"example:feed": feeds[0].Descriptor}, Dependencies: map[string]string{entry: fileHash(entry)}}
 	service := &Server{
 		Config: Config{Root: directory}, engine: engine,
 		catalog: &catalog{sources: map[string]*Source{"example": source}}, workspace: &Workspace{},

@@ -3,7 +3,7 @@ import type { JsonField, JsonFieldConfig, JsonLoaderOptions, LoaderFields } from
 import type { LoaderContext, SourceRuntime } from "@newsnext/source-engine/types"
 import { compile, search } from "@jmespath-community/jmespath"
 import { LRUCache } from "@newsnext/shared/memory-cache"
-import { informationFieldEntries } from "../feed/information-fields"
+import { informationFieldEntries } from "../information"
 import {
   compileFeedTemplate,
 } from "../templates/index"

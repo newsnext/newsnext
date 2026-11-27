@@ -1,18 +1,8 @@
 import type { Color } from "./color.js"
 import type { FeedDescriptor } from "./feed.js"
+import type { CATEGORY_IDS } from "../values/feed.js"
 
-/**
- * Source category: the source's primary product experience, not an
- * individual feed, topic, country, or loader type.
- */
-export const CATEGORY_IDS = [
-  "social",
-  "forum",
-  "news",
-  "finance",
-  "developer",
-  "entertainment",
-] as const
+export { CATEGORY_IDS } from "../values/feed.js"
 
 export type CategoryId = typeof CATEGORY_IDS[number]
 

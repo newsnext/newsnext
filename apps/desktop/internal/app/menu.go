@@ -92,7 +92,7 @@ func (a *desktopApp) makeMenu() {
 			item(locales.ActualSize(), "CmdOrCtrl+0", func() { changeZoom(1) }),
 			item(locales.ZoomIn(), "CmdOrCtrl++", func() { changeZoom(a.zoom + .1) }),
 			item(locales.ZoomOut(), "CmdOrCtrl+-", func() { changeZoom(a.zoom - .1) }), mygo.Separator(),
-			{Role: mygo.RoleToggleFullScreen}, mygo.Separator(), item(locales.RestartServer(), "", a.startBackend),
+			{Role: mygo.RoleToggleFullScreen}, mygo.Separator(), item(locales.RestartServer(), "", a.restartBackend),
 		}},
 		{Label: locales.WindowMenu(), Role: mygo.RoleWindowMenu, Submenu: []*mygo.MenuItem{
 			{Role: mygo.RoleMinimize}, {Role: mygo.RoleZoom}, mygo.Separator(), item(locales.ShowMain(), "CmdOrCtrl+1", a.showWindow), {Role: mygo.RoleFront},

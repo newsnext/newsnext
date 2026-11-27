@@ -310,7 +310,7 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 			radarInput = radar.input
 		}
 		frame := Object{}
-		ctx := context.WithValue(request.Context(), workspaceCommitKey{}, func(state State) {
+		ctx := context.WithValue(request.Context(), workspaceCommitKey{}, func(state json.RawMessage) {
 			frame["state"] = state
 		})
 		result, err := w.app.webCall(ctx, text(input["method"]), object(input["params"]), origin, radarInput)

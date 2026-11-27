@@ -13,6 +13,7 @@ import (
 
 	"github.com/MoeForge/moego/json"
 	"newsnext/server/internal/script"
+	daemonprotocol "newsnext/server/protocol"
 )
 
 type Server struct {
@@ -268,7 +269,7 @@ func (s *Server) startIPC() error {
 			peer.register = s.browsers.register
 			peer.handler = s.rpc
 			peer.afterResponse = func(method string) {
-				if method == "stop" || method == "server.shutdown" {
+				if method == "stop" || method == daemonprotocol.ServerShutdownMethod {
 					s.requestStop(method == "stop")
 				}
 			}
@@ -304,9 +305,9 @@ func (s *Server) rpc(ctx context.Context, method string, input json.RawMessage, 
 		}
 	}
 	switch method {
-	case "server.info":
+	case daemonprotocol.ServerInfoMethod:
 		return s.serverInfo(), nil
-	case "server.shutdown":
+	case daemonprotocol.ServerShutdownMethod:
 		return Object{}, nil
 	case "desktop.connect":
 		return s.connectDesktop(peer, input)

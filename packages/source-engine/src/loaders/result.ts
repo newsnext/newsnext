@@ -1,6 +1,6 @@
 import type { NewsItem } from "@newsnext/sdk/models"
 import { NEWS_ITEM_STAT_KEYS } from "@newsnext/sdk/models"
-import { normalizeInformation, withoutEmptyValues } from "../feed/information"
+import { normalizeInformation, withoutEmptyValues } from "../information"
 
 /** Validate shared item data without imposing Feed metadata limits. */
 export function validateNewsItems(value: unknown): NewsItem[] {

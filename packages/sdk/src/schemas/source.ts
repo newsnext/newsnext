@@ -1,6 +1,6 @@
 import Type from "typebox"
-import { COLORS } from "../models/color.js"
-import { CATEGORY_IDS } from "../models/source.js"
+import { COLORS } from "@newsnext/shared/theme"
+import { CATEGORY_IDS } from "../values/feed.js"
 import { nonBlank, strictObject } from "./common"
 
 // Fragments are opaque to Source validation; validate the expanded Feed separately.

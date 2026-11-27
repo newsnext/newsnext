@@ -4,6 +4,7 @@
   "private": true,
   "sideEffects": false,
   "exports": {
+    "./information": "./src/information.ts",
     "./feed/*": "./src/feed/*.ts",
     "./loaders/*": "./src/loaders/*.ts",
     "./params": "./src/params/index.ts",

@@ -1,5 +1,5 @@
 import Type from "typebox"
-import { FEED_PRESENTATION_TYPES } from "../models/feed.js"
+import { FEED_PRESENTATION_TYPES } from "../values/feed.js"
 import { identifier, strictObject } from "./common"
 
 const informationValue = Type.Union([Type.String(), Type.Number(), Type.Boolean()])

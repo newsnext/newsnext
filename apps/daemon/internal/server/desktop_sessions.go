@@ -12,7 +12,7 @@ import (
 )
 
 func (s *Server) serverInfo() daemonprotocol.Info {
-	return daemonprotocol.Info{Version: daemonprotocol.ProtocolVersion, Root: s.Config.Root, Database: s.Config.Database, Endpoint: s.Config.Endpoint, Resources: s.Config.RuntimeDirectory, PID: os.Getpid()}
+	return daemonprotocol.Info{Version: daemonprotocol.ProtocolVersion, CLIVersion: daemonprotocol.CLIProtocolVersion, Root: s.Config.Root, Database: s.Config.Database, Endpoint: s.Config.Endpoint, Resources: s.Config.RuntimeDirectory, PID: os.Getpid()}
 }
 func (s *Server) desktopConnection(peer *Peer) (daemonprotocol.Connection, error) {
 	peer.mu.Lock()

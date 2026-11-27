@@ -12,6 +12,23 @@ import (
 	"newsnext/server/internal/script"
 )
 
+type catalogFeed struct {
+	Descriptor         Object `json:"descriptor"`
+	BrowserIndependent bool   `json:"browserIndependent"`
+}
+
+func (source *Source) setCatalogFeeds(feeds []catalogFeed) {
+	source.Feeds = make(map[string]Object, len(feeds))
+	source.browserIndependentFeeds = map[string]bool{}
+	for _, feed := range feeds {
+		id := text(feed.Descriptor["id"])
+		source.Feeds[id] = feed.Descriptor
+		if feed.BrowserIndependent {
+			source.browserIndependentFeeds[id] = true
+		}
+	}
+}
+
 // Resolve executes only the requested Source. Unrelated entries never hold its lock.
 func (c *catalog) Resolve(ctx context.Context, id string) (*Source, error) {
 	for {
@@ -116,7 +133,7 @@ func (c *catalog) ResolveAll(ctx context.Context) error {
 }
 
 func (c *catalog) loadSource(ctx context.Context, previous *Source) (*Source, error) {
-	source := &Source{ID: previous.ID, Paths: previous.Paths, loading: previous.loading, Feeds: map[string]Object{}, Dependencies: map[string]string{}}
+	source := &Source{ID: previous.ID, Paths: previous.Paths, loading: previous.loading, Dependencies: map[string]string{}}
 	for _, path := range source.Paths {
 		source.Dependencies[path] = fileHash(path)
 	}
@@ -136,9 +153,9 @@ func (c *catalog) loadSource(ctx context.Context, previous *Source) (*Source, er
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		var descriptors []Object
+		var feeds []catalogFeed
 		if err == nil {
-			err = json.Unmarshal(output.Value, &descriptors)
+			err = json.Unmarshal(output.Value, &feeds)
 		}
 		if err != nil {
 			c.logs.write("warn", "newsnext::sources", fmt.Sprintf("Skipping Source %s (%s): %v", source.ID, path, err))
@@ -149,13 +166,14 @@ func (c *catalog) loadSource(ctx context.Context, previous *Source) (*Source, er
 		for _, module := range modules {
 			source.Dependencies[module] = fileHash(module)
 		}
-		for _, feed := range descriptors {
-			source.Feeds[text(feed["id"])] = feed
-		}
+		source.setCatalogFeeds(feeds)
 		for path, hash := range output.Dependencies {
 			source.Dependencies[path] = hash
 		}
 		break
+	}
+	if source.Feeds == nil {
+		source.Feeds = map[string]Object{}
 	}
 	observed := map[string]string{}
 	for path := range previous.Dependencies {

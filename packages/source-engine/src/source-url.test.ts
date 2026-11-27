@@ -1,9 +1,9 @@
 import { createFetch } from "@newsnext/sdk/fetch"
 import { describe, expect, it } from "bun:test"
-import { resolveSource, validateFeedLoaderOutput } from "../../test/runtime"
-import { resolveFeedMetadata } from "../feed/metadata"
-import { toFeedDescriptor } from "../request"
-import { parseSourceBaseUrl, resolveSourceUrl } from "./base-url"
+import { resolveSource, validateFeedLoaderOutput } from "../test/runtime"
+import { resolveFeedMetadata } from "./feed/metadata"
+import { toFeedDescriptor } from "./request"
+import { parseSourceBaseUrl, resolveSourceUrl } from "./source-url"
 
 describe("source base URL", () => {
   it("accepts absolute HTTP(S) URLs and rejects unsafe bases", () => {

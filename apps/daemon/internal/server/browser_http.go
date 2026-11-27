@@ -243,8 +243,8 @@ func (w *webServer) browserAPI(response http.ResponseWriter, request *http.Reque
 				}
 				var settings settingsState
 				switch state := event.Payload.(type) {
-				case State:
-					settings = state.settingsState()
+				case workspaceSnapshot:
+					settings = state.settings
 				case settingsState:
 					settings = state
 				default:

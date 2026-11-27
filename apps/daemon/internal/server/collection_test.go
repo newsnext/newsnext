@@ -147,6 +147,63 @@ func TestCollectorPausesAuthoredFeedsUntilBrowserReconnects(t *testing.T) {
 	expectPaused()
 }
 
+func TestCollectorResolvesNativeFeedAndCollectsWithoutBrowser(t *testing.T) {
+	app := browserTestApp(t)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `<rss><channel><item><title>Post</title><link>https://example.test/post</link></item></channel></rss>`)
+	}))
+	defer upstream.Close()
+	source := filepath.Join(app.Config.Sources, "native")
+	if err := os.MkdirAll(source, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := writePrivate(filepath.Join(source, "source.json"), Object{
+		"title": "Native", "color": "slate",
+		"snippets": Object{"local": Object{"loader": Object{"type": "rss", "transport": "native", "url": upstream.URL}}},
+		"feeds":    []any{Object{"id": "feed", "use": []string{"local"}}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.catalog.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, pending := app.readFeed("native:feed"); !pending {
+		t.Fatal("Expected a Source that has not yet been resolved")
+	}
+	events, cancel := app.Subscribe()
+	defer cancel()
+	// Restore a persisted card without resolving its Feed via the create RPC.
+	if _, err := app.workspace.Mutate(t.Context(), func(state *State) (any, error) {
+		boardID := state.Data.BoardOrder[0]
+		board := state.Data.Boards[boardID]
+		board.Now.LiveCards = append(board.Now.LiveCards, "native-card")
+		state.Data.Boards[boardID] = board
+		state.Data.LiveCards["native-card"] = Card{
+			FeedID: "native:feed", HistoryScopeID: "native-card", Source: Object{"title": "Native", "color": "slate"}, Patch: Object{}, CreatedAt: now(),
+		}
+		return nil, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	app.collection.tick()
+	deadline := time.After(5 * time.Second)
+	for {
+		select {
+		case event := <-events:
+			if event.Name == "liveCard.changed" && text(object(event.Payload)["cardId"]) == "native-card" {
+				view, err := app.readCard(t.Context(), "native-card")
+				if err != nil || view["content"] == nil {
+					t.Fatalf("Native collection did not save content: %v %s", err, raw(view))
+				}
+				return
+			}
+		case <-deadline:
+			status, _ := app.collection.Status(t.Context())
+			t.Fatalf("Offline collection did not complete: %s", raw(status))
+		}
+	}
+}
+
 func TestCollectorPrunesOrphanPoliciesAndBindings(t *testing.T) {
 	app := builtinRSSTestServer(t)
 	collector := newCollector(app)

@@ -34,7 +34,7 @@ func (s *Server) loadFeed(ctx context.Context, feedID string, requested Object, 
 func (s *Server) loadResolvedFeed(ctx context.Context, execution *feedExecution, requested Object, requestID string, lease *BrowserLease) (Load, error) {
 	feed := execution.feed
 	feedID := text(feed["id"])
-	if execution.source == nil {
+	if !execution.requiresBrowser() {
 		lease = nil
 	} else if lease == nil {
 		lease = s.browsers.Capture()
@@ -232,7 +232,7 @@ func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key stri
 	}
 	output, err := s.engine.Run(ctx, "load", input, directory, host, &http.Client{Timeout: 60 * time.Second, Transport: network})
 	if err != nil {
-		if lease.Used.Load() {
+		if lease != nil && lease.Used.Load() {
 			if changed := s.browsers.Assert(lease); changed != nil {
 				return Load{}, changed
 			}
@@ -256,7 +256,7 @@ func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key stri
 			return Load{}, fail("ABORTED", "Source changed while its Feed was loading")
 		}
 	}
-	if lease.Used.Load() {
+	if lease != nil && lease.Used.Load() {
 		if err := s.browsers.Assert(lease); err != nil {
 			return Load{}, err
 		}
@@ -355,8 +355,12 @@ func (s *Server) refreshCard(ctx context.Context, cardID string) (Load, Object, 
 		state, err := s.readCard(ctx, cardID)
 		return Load{}, state, err
 	}
+	return s.refreshResolvedCard(ctx, cardID, card, execution)
+}
+
+func (s *Server) refreshResolvedCard(ctx context.Context, cardID string, card Card, execution *feedExecution) (Load, Object, error) {
 	var lease *BrowserLease
-	if execution.source != nil {
+	if execution.requiresBrowser() {
 		lease = s.browsers.Capture()
 	}
 	load, err := s.loadResolvedFeed(ctx, execution, object(card.Patch["params"]), "", lease)
@@ -535,7 +539,7 @@ func (s *Server) developerRun(ctx context.Context, input Object) (any, error) {
 		if err != nil {
 			return nil, scriptError(err)
 		}
-		var feeds []Object
+		var feeds []catalogFeed
 		if err := json.Unmarshal(output.Value, &feeds); err != nil {
 			return nil, err
 		}
@@ -543,10 +547,8 @@ func (s *Server) developerRun(ctx context.Context, input Object) (any, error) {
 		if !boolean(input["useSourceSecrets"]) {
 			secretID = "developer:" + sourceID
 		}
-		source := &Source{ID: sourceID, SecretID: secretID, Definition: definition, Feeds: map[string]Object{}, Dependencies: map[string]string{}}
-		for _, feed := range feeds {
-			source.Feeds[text(feed["id"])] = feed
-		}
+		source := &Source{ID: sourceID, SecretID: secretID, Definition: definition, Dependencies: map[string]string{}}
+		source.setCatalogFeeds(feeds)
 		feedID = sourceID + ":" + key
 		execution = &feedExecution{feed: source.Feeds[feedID], source: source, key: key}
 	} else {

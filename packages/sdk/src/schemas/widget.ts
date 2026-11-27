@@ -1,5 +1,5 @@
 import Type from "typebox"
-import { COLORS } from "../models/color.js"
+import { COLORS } from "@newsnext/shared/theme"
 import { identifier, nonBlank, strictObject } from "./common"
 import { paramsDefinition } from "./params"
 

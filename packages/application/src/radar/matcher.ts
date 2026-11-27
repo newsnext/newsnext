@@ -1,7 +1,7 @@
 import type { FeedDescriptor, FeedMetadata, FeedRadarMatch, FeedRadarPageParam, FeedRadarRule, FieldTransforms, HtmlField, RadarSuggestion } from "@newsnext/sdk/models"
 import type { CompiledFeedTemplate } from "@newsnext/source-engine/templates"
 import type { RadarPageQuery } from "./page-query"
-import { informationFieldEntries } from "@newsnext/source-engine/feed/information-fields"
+import { informationFieldEntries } from "@newsnext/source-engine/information"
 import { resolveFeedMetadata } from "@newsnext/source-engine/feed/metadata"
 import { applyFieldTransforms } from "@newsnext/source-engine/loaders/field-transforms"
 import { parseFeedParams, resolveFeedParamLabels, validateFeedParamPatch } from "@newsnext/source-engine/params"

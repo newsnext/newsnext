@@ -8,8 +8,11 @@ import (
 	daemonruntime "newsnext/server/runtime"
 )
 
-func ensureDaemon(ctx context.Context, c configuration) error {
-	client, _, err := daemonruntime.Ensure(ctx, daemonruntime.LaunchOptions{Root: c.Root, Database: c.Database, Endpoint: c.Endpoint, Resources: c.Resources, Start: true}, nil)
+func ensureDaemon(ctx context.Context, c configuration, command string) error {
+	client, _, err := daemonruntime.Ensure(ctx, daemonruntime.LaunchOptions{
+		Root: c.Root, Database: c.Database, Endpoint: c.Endpoint, Resources: c.Resources,
+		Start: true, CLI: true, Resume: command != "", Restart: command == "restart",
+	}, nil)
 	if client != nil {
 		client.Close()
 	}
@@ -17,12 +20,12 @@ func ensureDaemon(ctx context.Context, c configuration) error {
 }
 
 func call(ctx context.Context, c configuration, method string, params any) (json.RawMessage, error) {
-	value, err := ipc.Call(ctx, c.Endpoint, method, params)
+	value, err := ipc.CallCLI(ctx, c.Endpoint, method, params)
 	if err == nil || !ipc.Unavailable(err) {
 		return value, err
 	}
-	if err := ensureDaemon(ctx, c); err != nil {
+	if err := ensureDaemon(ctx, c, ""); err != nil {
 		return nil, err
 	}
-	return ipc.Call(ctx, c.Endpoint, method, params)
+	return ipc.CallCLI(ctx, c.Endpoint, method, params)
 }

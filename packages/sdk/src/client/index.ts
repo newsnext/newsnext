@@ -4,7 +4,7 @@ import type { LiveCardReadResult } from "../models/live-card.js"
 import type { ActionDescriptor, ActionInput, ActionName, ActionResult, RunInput, RunResult } from "./actions.js"
 import type { ActionListOptions, CacheEntry, CacheGetQuery, CachePutQuery, CallOptions, CompareQuery, Comparison, Dataset, DatasetPage, DatasetQuery, ExportQuery, HistoryLatestQuery, HistorySearchPage, HistorySearchQuery, HistoryTime, JsonObject, JsonValue, LiveCardDataQuery, Observation, ObservationPage, ObservationQuery, ObservationResult, PluginActionDescriptor, PluginDescriptor, StandaloneActionDescriptor, Status, WidgetDataQuery, WidgetDataResult, WidgetSnapshotResult } from "./types.js"
 import { createActionsClient } from "../actions/client.js"
-import { createFetch } from "../fetch.js"
+import { createFetch } from "./fetch.js"
 import { historyTime, NewsNextError, timeRange } from "./protocol.js"
 
 export type SdkTransport = (request: object, options: CallOptions) => AsyncGenerator<unknown>

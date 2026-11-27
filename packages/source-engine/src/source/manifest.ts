@@ -4,7 +4,7 @@ import type { SourceRuntime } from "@newsnext/source-engine/types"
 import { feedConfigSchema, firstJsonSchemaIssue } from "@newsnext/sdk/schemas"
 import { normalizeRequestRules } from "../feed/request-rules"
 import { resolveRuntimeFeed } from "../feed/resolver"
-import { resolveSourceUrl } from "./base-url"
+import { resolveSourceUrl } from "../source-url"
 import { parseSourceManifest } from "./definition"
 import { expandFeedConfig } from "./snippets"
 
@@ -38,14 +38,19 @@ export function resolveSourceManifest(sourceId: string, value: unknown, runtime:
     icon: manifest.icon ? resolveSourceUrl(manifest.icon, baseUrl) : manifest.icon,
     color: manifest.color,
   }
+  const browserIndependentFeeds = new Set<string>()
   const feeds = Object.fromEntries(manifest.feeds.filter(feed => feedKey === undefined || feed.id === feedKey).map(({ id: key, ...feed }) => {
     const id = `${sourceId}:${key}`
     const expanded = expandFeedConfig(feed, manifest.snippets ?? {})
     const issue = firstJsonSchemaIssue(feedConfigSchema, expanded)
     if (issue) throw new TypeError(`Invalid Feed '${id}'${issue.instancePath.replaceAll("/", ".")}: ${issue.message}`)
     const config = bind(expanded)
+    if (config.loader.transport === "native" && !config.secrets?.length
+      && config.loader.type !== "custom" && !("request" in config.loader && config.loader.request)) {
+      browserIndependentFeeds.add(key)
+    }
     return [key, resolveRuntimeFeed(id, config, identity, runtime)]
   }))
   normalizeRequestRules(Object.values(feeds).flatMap(feed => feed.requestRules ?? []))
-  return { feeds }
+  return { feeds, browserIndependentFeeds }
 }

@@ -119,11 +119,9 @@ func run(parent context.Context, a arguments, c configuration, input io.Reader, 
 	case "start":
 		startup, stop := context.WithTimeout(ctx, 20*time.Second)
 		defer stop()
-		client, _, err := daemonruntime.Ensure(startup, daemonruntime.LaunchOptions{Root: c.Root, Database: c.Database, Endpoint: c.Endpoint, Resources: c.Resources, Start: true, Resume: true}, nil)
-		if err != nil {
+		if err := ensureDaemon(startup, c, a.Command); err != nil {
 			return 0, err
 		}
-		client.Close()
 		if err := ensureDesktop(startup, c); err != nil {
 			return 0, err
 		}
@@ -133,11 +131,9 @@ func run(parent context.Context, a arguments, c configuration, input io.Reader, 
 		}
 		return 0, print(value)
 	case "restart":
-		client, _, err := daemonruntime.Ensure(ctx, daemonruntime.LaunchOptions{Root: c.Root, Database: c.Database, Endpoint: c.Endpoint, Resources: c.Resources, Start: true, Restart: true, Resume: true}, nil)
-		if err != nil {
+		if err := ensureDaemon(ctx, c, a.Command); err != nil {
 			return 0, err
 		}
-		client.Close()
 		value, err := ipc.Call(ctx, c.Endpoint, "status", map[string]any{})
 		if err != nil {
 			return 0, err

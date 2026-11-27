@@ -30,9 +30,10 @@ func (a *desktopApp) backendBusy() bool {
 	return a.backendState == "starting" || a.backendState == "restarting"
 }
 
-func (a *desktopApp) startBackend() { a.connectBackend(false) }
+func (a *desktopApp) startBackend()   { a.connectBackend(false, false) }
+func (a *desktopApp) restartBackend() { a.connectBackend(false, true) }
 
-func (a *desktopApp) connectBackend(connectOnly bool) {
+func (a *desktopApp) connectBackend(connectOnly, restart bool) {
 	if a.quitting || a.backendBusy() {
 		return
 	}
@@ -42,8 +43,8 @@ func (a *desktopApp) connectBackend(connectOnly bool) {
 	var b *backend
 	b = newBackend(func(message control.Connection) { a.control(b, message) })
 	b.background = !a.requested && !a.settingsRequested
-	b.resume = previous != nil && !connectOnly
-	b.root, b.restart, b.connectOnly = a.root, previous != nil && backendAlive(previous) && !connectOnly, connectOnly
+	b.resume = restart || previous != nil && !connectOnly
+	b.root, b.restart, b.connectOnly = a.root, restart, connectOnly
 	a.backend, a.backendState = b, "starting"
 	if previous != nil {
 		a.backendState = "restarting"
@@ -246,7 +247,7 @@ func (a *desktopApp) reconnectServer(previous *backend) {
 			client.Close()
 			appMain(func() {
 				if !a.quitting && a.backend == previous {
-					a.connectBackend(true)
+					a.connectBackend(true, false)
 				}
 			})
 			return

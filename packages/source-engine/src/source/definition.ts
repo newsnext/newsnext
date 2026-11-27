@@ -1,7 +1,7 @@
 import type { SourceManifest } from "@newsnext/sdk/source"
 import { firstJsonSchemaIssue, sourceManifestSchema } from "@newsnext/sdk/schemas"
 import { FEED_LIMITS } from "../limits"
-import { parseSourceBaseUrl } from "./base-url"
+import { parseSourceBaseUrl } from "../source-url"
 import { isValidIdSegment, parseQualifiedFeedId } from "./validation"
 
 type SourceValue = null | boolean | number | string | SourceValue[] | { [key: string]: SourceValue }

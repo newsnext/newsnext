@@ -2,9 +2,11 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	daemonruntime "newsnext/server/runtime"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -27,6 +29,14 @@ func recoveryApp(t *testing.T) *desktopApp {
 	t.Helper()
 	root := t.TempDir()
 	resources := testResources(t, "claimed")
+	a := newRecoveryApp(t, root, resources)
+	appMain(a.startBackend)
+	waitBackendState(t, a, "ready")
+	return a
+}
+
+func newRecoveryApp(t *testing.T, root, resources string) *desktopApp {
+	t.Helper()
 	t.Setenv("NEWSNEXT_BACKEND_TEST_ROOT", root)
 	cleanupServer(t, root)
 	instance, err := claimDesktop(root)
@@ -44,8 +54,6 @@ func recoveryApp(t *testing.T) *desktopApp {
 			t.Error("recovery shutdown did not finish")
 		}
 	})
-	appMain(a.startBackend)
-	waitBackendState(t, a, "ready")
 	return a
 }
 
@@ -119,6 +127,74 @@ func TestTrayRestartReplacesHealthyServerAndCoalescesClicks(t *testing.T) {
 	}
 	if _, err := os.Stat(daemonruntime.PausePath(a.root)); !os.IsNotExist(err) {
 		t.Fatal("server restart paused automatic App startup", err)
+	}
+}
+
+func TestTrayRestartReplacesAnIncompatibleServer(t *testing.T) {
+	root := t.TempDir()
+	resources := testResources(t, "claimed")
+	a := newRecoveryApp(t, root, resources)
+	if err := os.MkdirAll(filepath.Dir(daemonruntime.InfoPath(root)), 0700); err != nil {
+		t.Fatal(err)
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := exec.Command(executable, "--config-dir", root, "--runtime-directory", resources)
+	old.Env = append(os.Environ(), "NEWSNEXT_BACKEND_TEST_LEGACY=1")
+	if err := old.Start(); err != nil {
+		t.Fatal(err)
+	}
+	exited := make(chan error, 1)
+	go func() { exited <- old.Wait() }()
+	defer old.Process.Kill()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	waitForMismatch := func() {
+		t.Helper()
+		for {
+			conn, info, err := daemonruntime.Connect(ctx, root, nil)
+			if conn != nil {
+				conn.Close()
+			}
+			if errors.Is(err, daemonruntime.ErrProtocol) && info.PID == old.Process.Pid {
+				return
+			}
+			select {
+			case <-ticker.C:
+			case <-ctx.Done():
+				t.Fatalf("Expected the old server to reject a business connection: %v", err)
+			}
+		}
+	}
+	waitForMismatch()
+	if _, _, err := daemonruntime.Ensure(ctx, daemonruntime.LaunchOptions{
+		Root: root, Resources: filepath.Join(resources, "missing"), Restart: true, Start: true,
+	}, nil); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("Expected invalid replacement resources: %v", err)
+	}
+	waitForMismatch()
+
+	appMain(a.startBackend)
+	waitBackendState(t, a, "failed")
+	appMain(func() { a.serverMenuItem().Submenu[0].Click(nil, nil) })
+	waitBackendState(t, a, "ready")
+	appMain(func() {
+		if a.connection.PID == old.Process.Pid {
+			t.Error("Tray restart kept the incompatible server")
+		}
+	})
+	select {
+	case err := <-exited:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-ctx.Done():
+		t.Fatal("The incompatible server did not shut down")
 	}
 }
 

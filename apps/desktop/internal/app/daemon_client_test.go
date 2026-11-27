@@ -46,6 +46,9 @@ func runLifecycleHelper() {
 		panic(err)
 	}
 	info := daemonprotocol.Info{Version: daemonprotocol.ProtocolVersion, Root: root, Endpoint: endpoint, Resources: args["--runtime-directory"], PID: os.Getpid()}
+	if os.Getenv("NEWSNEXT_BACKEND_TEST_LEGACY") == "1" {
+		info.Version++
+	}
 	body, _ := json.Marshal(info)
 	if err := os.WriteFile(daemonruntime.InfoPath(root), body, 0600); err != nil {
 		panic(err)

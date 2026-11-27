@@ -17,10 +17,10 @@ import { loadRss } from "../loaders/rss"
 import { validateSortByTimestamp } from "../loaders/shared"
 import { parseFeedParamValue, resolveFeedParamLabels, validateFeedParamDefinitions } from "../params/index"
 import { validateRadarRules } from "../radar/validation"
-import { resolveSourceField, resolveSourceUrl } from "../source/base-url"
+import { resolveSourceField, resolveSourceUrl } from "../source-url"
 import { compileFeedRequest } from "../templates/request"
 import { assertNetworkCapability, validateFeedRequestRules } from "./capabilities"
-import { normalizeInformation } from "./information"
+import { normalizeInformation } from "../information"
 import { compileFeedMetadata } from "./metadata"
 
 function compileFeedTemplates(
