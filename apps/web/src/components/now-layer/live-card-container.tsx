@@ -20,8 +20,6 @@ interface LiveCardContainerProps {
   viewReady: boolean
   cardIds: string[]
   liveCardsByCardId: Record<string, NowLayerLiveCard>
-  sortable?: boolean
-  class?: string
   onMoveCard: (cardId: string, beforeId: string | null) => Promise<void>
 }
 export function LiveCardContainer(props: LiveCardContainerProps) {
@@ -35,11 +33,8 @@ export function LiveCardContainer(props: LiveCardContainerProps) {
       return props.onMoveCard
     },
   })
-  const visibleLiveCards = createMemo(() => sortableOrder.orderedCardIds.flatMap((id) => {
-    const liveCard = props.liveCardsByCardId[id]
-    return liveCard ? [{ id, ...liveCard }] : []
-  }))
-  useSortableLayoutAnimation(sortableOrder.listRef, () => visibleLiveCards().map(card => card.id), () => props.viewReady)
+  const placedCardIds = createMemo(() => sortableOrder.orderedCardIds.filter(id => Object.hasOwn(props.liveCardsByCardId, id)))
+  useSortableLayoutAnimation(sortableOrder.listRef, placedCardIds, () => props.viewReady)
   const handleDragStart = (args: ElementEventBasePayload) => {
     if (isSortableData(args.source.data)) {
       setDraggingCardId(args.source.data.id)
@@ -51,14 +46,19 @@ export function LiveCardContainer(props: LiveCardContainerProps) {
     setDraggingCardId(null)
   }
   return (
-    <DndContext dropTargetRef={sortableOrder.listRef} verticalScrollRef={props.viewReady && (props.sortable ?? true) ? scrollProgress.rootScrollContainerRef : undefined} scrollSpeed="fast" onDragStart={handleDragStart} onDrag={sortableOrder.onDrag} onDrop={handleDrop}>
+    <DndContext dropTargetRef={sortableOrder.listRef} verticalScrollRef={props.viewReady ? scrollProgress.rootScrollContainerRef : undefined} scrollSpeed="fast" onDragStart={handleDragStart} onDrag={sortableOrder.onDrag} onDrop={handleDrop}>
       <ol
         ref={(node) => {
           sortableOrder.listRef.current = node
         }}
-        class={cn("relative flex flex-wrap justify-center", layoutGaps[layoutDensity()], props.class)}
+        class={cn("relative flex flex-wrap justify-center", layoutGaps[layoutDensity()])}
       >
-        <For each={visibleLiveCards()} keyed={value => value.id}>{liveCard => (<DraggableLiveCard boardId={liveCard().boardId} descriptor={liveCard().descriptor} resolvedMetadata={liveCard().resolvedMetadata} dragging={draggingCardId() === liveCard().id} liveCard={liveCard().liveCard} sortable={props.sortable ?? true} />)}</For>
+        <For each={placedCardIds()}>
+          {(id) => {
+            const card = () => props.liveCardsByCardId[id]!
+            return <DraggableLiveCard boardId={card().boardId} descriptor={card().descriptor} resolvedMetadata={card().resolvedMetadata} dragging={draggingCardId() === id} liveCard={() => card().liveCard()} />
+          }}
+        </For>
       </ol>
     </DndContext>
   )

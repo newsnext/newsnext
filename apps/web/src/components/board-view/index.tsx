@@ -195,7 +195,7 @@ export function BoardView(props: {
                       viewReady={keyForView(view()) === renderedViewKey() && viewReady()}
                     />
                   )
-                : <NowLayer boardId={view().boardId} viewReady={keyForView(view()) === renderedViewKey() && enteredViewKey() === renderedViewKey()} />}
+                : <NowLayer boardId={view().boardId} active={keyForView(view()) === renderedViewKey()} viewReady={keyForView(view()) === renderedViewKey() && enteredViewKey() === renderedViewKey()} />}
             </BoardContent>
           </ScatterCardLayer>
         )}

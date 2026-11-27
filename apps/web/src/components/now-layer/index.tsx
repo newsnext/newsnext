@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js"
+import { LiveCardActivityContext } from "@/components/live-card/live-card-activity-context"
 import { useI18n } from "@/hooks/use-i18n"
 import { useNowLayerLiveCards } from "@/hooks/use-now-layer-live-cards"
 import { actions } from "@/lib/actions"
@@ -6,7 +7,7 @@ import { LiveCardContainer } from "./live-card-container"
 
 interface NowLayerProps {
   boardId: string
-  class?: string
+  active: boolean
   viewReady: boolean
 }
 export function NowLayer(props: NowLayerProps) {
@@ -32,7 +33,11 @@ export function NowLayer(props: NowLayerProps) {
               </div>
             )
           )
-        : (<LiveCardContainer cardIds={boardCards.cardIds} liveCardsByCardId={boardCards.liveCardsByCardId} viewReady={props.viewReady} sortable class={props.class} onMoveCard={moveCard} />)}
+        : (
+            <LiveCardActivityContext value={() => props.active}>
+              <LiveCardContainer cardIds={boardCards.cardIds} liveCardsByCardId={boardCards.liveCardsByCardId} viewReady={props.viewReady} onMoveCard={moveCard} />
+            </LiveCardActivityContext>
+          )}
     </>
   )
 }

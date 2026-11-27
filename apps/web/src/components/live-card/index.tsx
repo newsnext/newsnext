@@ -6,7 +6,7 @@ import { Button } from "@newsnext/ui/components/button"
 import { FlipAnimate } from "@newsnext/ui/components/flip-animate"
 import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
 import { cn } from "@newsnext/ui/lib/utils"
-import { createSignal } from "solid-js"
+import { createSignal, useContext } from "solid-js"
 import { FeedImageProvider } from "@/components/feed-image-provider"
 import { useDocumentVisible } from "@/hooks/use-document-visible"
 import { useI18n } from "@/hooks/use-i18n"
@@ -18,6 +18,7 @@ import { openSettings } from "@/lib/settings/navigation"
 import { resetLiveCardParams, setLiveCardPatch } from "@/store/board"
 import { LiveCardBack } from "./card-back"
 import { LiveCardFront } from "./card-front"
+import { LiveCardActivityContext } from "./live-card-activity-context"
 
 export type LiveCardTarget = {
   kind: "card"
@@ -149,6 +150,7 @@ function LiveCardContent(props: Pick<LiveCardProps, "target" | "dragHandleRef"> 
 }
 export function LiveCard(props: LiveCardProps): JSX.Element {
   const scrollProgress = useScrollProgressContext()
+  const layerActive = useContext(LiveCardActivityContext)
   const ref = { current: null as HTMLDivElement | null }
   const setRef = (node: HTMLDivElement | null) => {
     ref.current = node
@@ -166,7 +168,7 @@ export function LiveCard(props: LiveCardProps): JSX.Element {
       {((props.eager ?? false) || visibility.retained) && (
         <LiveCardData
           {...props}
-          active={documentVisible() && ((props.eager ?? false) || visibility.visible)}
+          active={layerActive() && documentVisible() && ((props.eager ?? false) || visibility.visible)}
           deferInitialSnapshot={props.visibilityRef !== undefined && visibility.initiallyVisible === true}
         />
       )}

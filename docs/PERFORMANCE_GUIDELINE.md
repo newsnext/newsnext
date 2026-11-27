@@ -68,6 +68,9 @@ Chromium; browser results do not establish native playback behavior.
   transport on exit; keep completed blobs and calibration. Re-entry resumes
   unfinished requests and the normal freshness policy. Cards and Widgets share
   the native IntersectionObserver hook; `retainForMs` controls DOM retention only.
+  A departing Now layer disables card requests immediately while its mounted
+  content finishes the exit animation. The entering layer can read snapshots
+  before its animation completes.
 - LiveCard and LiveWidget snapshots remain at full opacity during refresh. Board
   entrance already animates the card; do not add a second content fade that
   delays readable news while WebKit is compositing the entrance.

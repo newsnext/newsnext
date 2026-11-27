@@ -40,7 +40,7 @@ export function SortableLiveCard(props: SortableLiveCardProps): JSX.Element {
   })
   return (<LiveCard feed={props.feed} target={{ kind: "card", cardId: id() }} eager={props.eager} visibilityRef={props.visibilityRef} nodeRef={sortable.setNodeRef} dragHandleRef={props.sortable ?? true ? sortable.setHandleRef : undefined} class={cn(props.class, (props.dragging ?? false) && "card-drag-placeholder")} />)
 }
-function DraggableLiveCardComponent(props: DraggableLiveCardProps) {
+export function DraggableLiveCard(props: DraggableLiveCardProps) {
   const visibilityRef = { current: null as HTMLLIElement | null }
   const card = () => props.liveCard()
   const feed = createMemo(() => createLiveCard(props.descriptor, card(), props.boardId, props.resolvedMetadata))
@@ -53,10 +53,8 @@ function DraggableLiveCardComponent(props: DraggableLiveCardProps) {
       class="relative"
     >
       <div data-live-card-transition>
-        <SortableLiveCard feed={feed()} sortable={props.sortable ?? true} dragging={props.dragging} visibilityRef={visibilityRef} />
+        <SortableLiveCard feed={feed()} sortable={props.sortable} dragging={props.dragging} visibilityRef={visibilityRef} />
       </div>
     </li>
   )
 }
-// Board animation/layout renders stop here; LiveCard data subtrees stay untouched.
-export const DraggableLiveCard = DraggableLiveCardComponent

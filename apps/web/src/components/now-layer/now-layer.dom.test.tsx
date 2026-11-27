@@ -4,7 +4,7 @@ import { createDefaultPersistedSettings } from "@newsnext/application/settings/p
 import { ScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
 import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
-import { flush } from "solid-js"
+import { createSignal, flush } from "solid-js"
 import { afterEach, expect, it, vi } from "bun:test"
 import { daemonEvents } from "@/lib/daemon"
 import { getLiveCardInputKey } from "@/lib/feed/live-card-presentation"
@@ -18,7 +18,7 @@ vi.mock("@/hooks/use-in-view", () => ({ useInView: () => ({ visible: true, retai
 
 afterEach(() => vi.unstubAllGlobals())
 
-it("removes a confirmed LiveCard from the mounted Now layer even when the daemon event has not arrived", async () => {
+it("cancels the departing card's refresh and applies confirmed deletion before the daemon event", async () => {
   const data = createApplicationDataFixture()
   const card = { feedId: "example:feed", source: { title: "Example", color: "blue" as const }, historyScopeId: "history", patch: {}, createdAt: 1 }
   data.liveCards = { removed: card, retained: { ...card, createdAt: 2 } }
@@ -30,6 +30,7 @@ it("removes a confirmed LiveCard from the mounted Now layer even when the daemon
   delete updated.data.liveCards.removed
   const snapshotRequested = Promise.withResolvers<void>()
   const pendingSnapshot = Promise.withResolvers<Response>()
+  const refreshRequested = Promise.withResolvers<AbortSignal>()
   const rpc = vi.fn(async (_path: string, init: RequestInit) => {
     const request = JSON.parse(String(init.body)) as { method: string, params: { name?: string, input?: { cardId: string } } }
     if (request.method === "app.state")
@@ -42,18 +43,24 @@ it("removes a confirmed LiveCard from the mounted Now layer even when the daemon
       snapshotRequested.resolve()
       return pendingSnapshot.promise
     }
+    if (request.params.name === "liveCard.load" && request.params.input?.cardId === "removed") {
+      const signal = init.signal!
+      refreshRequested.resolve(signal)
+      return new Promise<Response>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }))
+    }
     return Response.json({ error: { message: "Feed unavailable in fixture" } }, { status: 400 })
   })
   vi.stubGlobal("fetch", rpc)
   await initializeDaemonState()
 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const [active, setActive] = createSignal(true)
   const root = document.createElement("div")
   document.body.append(root)
   const dispose = render(() => (
     <QueryClientProvider client={client}>
       <ScrollProgressContext value={{ rootScrollContainer: null, rootScrollContainerRef: { current: null } }}>
-        <NowLayer boardId="board" viewReady={false} />
+        <NowLayer boardId="board" active={active()} viewReady={false} />
       </ScrollProgressContext>
     </QueryClientProvider>
   ), root)
@@ -63,10 +70,27 @@ it("removes a confirmed LiveCard from the mounted Now layer even when the daemon
     const reservedSlot = root.querySelector("[data-live-card-id=removed]")
     expect(reservedSlot).not.toBeNull()
     expect(root.querySelector(flip)).toBeNull()
-    pendingSnapshot.resolve(Response.json({ result: { cardId: "removed", inputKey: getLiveCardInputKey(card), revision: 1, definitionStatus: "pending", feed: null, content: null } }))
+    pendingSnapshot.resolve(Response.json({ result: {
+      cardId: "removed",
+      inputKey: getLiveCardInputKey(card),
+      revision: 1,
+      definitionStatus: "available",
+      feed: { id: card.feedId, version: 1, source: card.source },
+      metadata: { title: ["Saved card"] },
+      content: { fetchedAt: 1, feedVersion: 1, params: {}, items: [] },
+    } }))
     await vi.waitFor(() => expect(root.querySelector(flip)).toBeTruthy())
     expect(root.querySelector("[data-live-card-id=removed]")).toBe(reservedSlot)
-    root.querySelector<HTMLButtonElement>(flip)!.click()
+    const refreshSignal = await refreshRequested.promise
+    const flipButton = root.querySelector<HTMLButtonElement>(flip)!
+    setActive(false)
+    flush()
+    expect(refreshSignal.aborted).toBe(true)
+    expect(root.querySelector(flip)).toBe(flipButton)
+    expect(reservedSlot?.textContent).toContain("Saved card")
+    setActive(true)
+    flush()
+    flipButton.click()
     const remove = "[data-live-card-id=removed] button[aria-label=deleteLiveCard]"
     await vi.waitFor(() => expect(root.querySelector(remove)).toBeTruthy())
     const button = root.querySelector<HTMLButtonElement>(remove)!

@@ -26,9 +26,9 @@ vi.mock("@/hooks/use-board-scroll-restoration", () => ({
   },
 }))
 vi.mock("@/components/now-layer/index", () => ({
-  NowLayer: (props: { boardId: string, viewReady: boolean }) => {
+  NowLayer: (props: { boardId: string, active: boolean, viewReady: boolean }) => {
     probe.mounts.push(`now:${untrack(() => props.boardId)}`)
-    return <input data-board={props.boardId} data-view-ready={String(props.viewReady)} />
+    return <input data-board={props.boardId} data-active={String(props.active)} data-view-ready={String(props.viewReady)} />
   },
 }))
 vi.mock("@/components/next-layer/index", () => ({
@@ -101,6 +101,8 @@ describe("board navigation ownership", () => {
     setBoardId("b")
     await settle()
     expect(root.querySelector("[data-state=outgoing] input")).toBe(input)
+    expect(input.dataset.active).toBe("false")
+    expect(root.querySelector("[data-state=active] input")?.getAttribute("data-active")).toBe("true")
     expect(input.value).toBe("Unfinished draft")
     expect(probe.mounts).toEqual(["now:a", "now:b"])
     const staleExit = root.querySelector<HTMLButtonElement>("[data-state=outgoing] [data-exit]")!
