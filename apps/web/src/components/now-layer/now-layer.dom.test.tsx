@@ -7,13 +7,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { flush } from "solid-js"
 import { afterEach, expect, it, vi } from "bun:test"
 import { daemonEvents } from "@/lib/daemon"
+import { getLiveCardInputKey } from "@/lib/feed/live-card-presentation"
 import { initializeDaemonState } from "@/store/daemon-state"
 import { createApplicationDataFixture } from "@/test/application-data"
 import { NowLayer } from "./index"
 
 vi.mock(import("@/lib/daemon"), async importOriginal => ({ ...await importOriginal(), connectDaemonEvents: vi.fn() }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
-vi.mock("@/hooks/use-in-view", () => ({ useInView: () => ({ visible: true, retained: true }) }))
+vi.mock("@/hooks/use-in-view", () => ({ useInView: () => ({ visible: true, retained: true, initiallyVisible: true }) }))
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -27,14 +28,20 @@ it("removes a confirmed LiveCard from the mounted Now layer even when the daemon
   updated.revision++
   updated.data.boards.board!.nowLayer.liveCards = ["retained"]
   delete updated.data.liveCards.removed
+  const snapshotRequested = Promise.withResolvers<void>()
+  const pendingSnapshot = Promise.withResolvers<Response>()
   const rpc = vi.fn(async (_path: string, init: RequestInit) => {
-    const request = JSON.parse(String(init.body)) as { method: string, params: { name?: string } }
+    const request = JSON.parse(String(init.body)) as { method: string, params: { name?: string, input?: { cardId: string } } }
     if (request.method === "app.state")
       return Response.json({ result: initial })
     if (request.params.name === "liveCard.delete")
       return Response.json({ result: {}, state: updated })
     if (request.params.name === "liveCard.readSummaries")
       return Response.json({ result: [] })
+    if (request.params.name === "liveCard.readSnapshot" && request.params.input?.cardId === "removed") {
+      snapshotRequested.resolve()
+      return pendingSnapshot.promise
+    }
     return Response.json({ error: { message: "Feed unavailable in fixture" } }, { status: 400 })
   })
   vi.stubGlobal("fetch", rpc)
@@ -52,7 +59,13 @@ it("removes a confirmed LiveCard from the mounted Now layer even when the daemon
   ), root)
   try {
     const flip = "[data-live-card-id=removed] button[aria-label=showLiveCardDetails]"
+    await snapshotRequested.promise
+    const reservedSlot = root.querySelector("[data-live-card-id=removed]")
+    expect(reservedSlot).not.toBeNull()
+    expect(root.querySelector(flip)).toBeNull()
+    pendingSnapshot.resolve(Response.json({ result: { cardId: "removed", inputKey: getLiveCardInputKey(card), revision: 1, definitionStatus: "pending", feed: null, content: null } }))
     await vi.waitFor(() => expect(root.querySelector(flip)).toBeTruthy())
+    expect(root.querySelector("[data-live-card-id=removed]")).toBe(reservedSlot)
     root.querySelector<HTMLButtonElement>(flip)!.click()
     const remove = "[data-live-card-id=removed] button[aria-label=deleteLiveCard]"
     await vi.waitFor(() => expect(root.querySelector(remove)).toBeTruthy())

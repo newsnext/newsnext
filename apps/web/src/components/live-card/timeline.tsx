@@ -43,6 +43,7 @@ export function Timeline(props: Props) {
     <VirtualList
       items={props.items}
       getItemKey={getNewsItemKey}
+      flowRows
       preserveScrollPosition={scrollAnchoring()}
       scrollElement={props.scrollElement}
       class={cn("relative z-0", !scrollAnchoring() && "[overflow-anchor:none]")}

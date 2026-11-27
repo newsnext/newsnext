@@ -6,7 +6,7 @@ import { Button } from "@newsnext/ui/components/button"
 import { FlipAnimate } from "@newsnext/ui/components/flip-animate"
 import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
 import { cn } from "@newsnext/ui/lib/utils"
-import { createMemo, createSignal } from "solid-js"
+import { createSignal } from "solid-js"
 import { FeedImageProvider } from "@/components/feed-image-provider"
 import { useDocumentVisible } from "@/hooks/use-document-visible"
 import { useI18n } from "@/hooks/use-i18n"
@@ -15,7 +15,7 @@ import { useLiveCardRenderModel } from "@/hooks/use-live-card-render-model"
 import { actions } from "@/lib/actions"
 import { FEED_QUERY_OFFSCREEN_RETENTION_MS, FEED_QUERY_PRELOAD_MARGIN } from "@/lib/feed"
 import { openSettings } from "@/lib/settings/navigation"
-import { resetLiveCardParams as storeResetLiveCardParams, setLiveCardPatch as storeSetLiveCardPatch } from "@/store/board"
+import { resetLiveCardParams, setLiveCardPatch } from "@/store/board"
 import { LiveCardBack } from "./card-back"
 import { LiveCardFront } from "./card-front"
 
@@ -42,24 +42,34 @@ export interface LiveCardProps {
   nodeRef?: (node: HTMLElement | null) => void
   dragHandleRef?: CardDragHandleRef
 }
-function LiveCardContent(props: LiveCardProps & { active: boolean }) {
-  const i18n = useI18n()
-  const setLiveCardPatch = storeSetLiveCardPatch
-  const resetLocalParams = storeResetLiveCardParams
-  const [isFlipped, setIsFlipped] = createSignal(false)
-  const [hasOpenedDetails, setHasOpenedDetails] = createSignal(false)
-  const cardId = createMemo(() => props.target.kind === "card" ? props.target.cardId : undefined)
+function LiveCardData(props: Pick<LiveCardProps, "feed" | "target" | "dragHandleRef"> & { active: boolean, deferInitialSnapshot: boolean }) {
   const renderModel = useLiveCardRenderModel({
     get active() {
       return props.active
     },
     get cardId() {
-      return cardId()
+      return props.target.kind === "card" ? props.target.cardId : undefined
     },
     get feed() {
       return props.feed
     },
   })
+  return (
+    <>
+      {(!props.deferInitialSnapshot || !renderModel.isAwaitingSnapshot) && (
+        <LiveCardContent active={props.active} target={props.target} dragHandleRef={props.dragHandleRef} renderModel={renderModel} />
+      )}
+    </>
+  )
+}
+function LiveCardContent(props: Pick<LiveCardProps, "target" | "dragHandleRef"> & {
+  active: boolean
+  renderModel: ReturnType<typeof useLiveCardRenderModel>
+}) {
+  const i18n = useI18n()
+  const [isFlipped, setIsFlipped] = createSignal(false)
+  const [hasOpenedDetails, setHasOpenedDetails] = createSignal(false)
+  const renderModel = props.renderModel
   const handleFlip = () => {
     setHasOpenedDetails(true)
     setIsFlipped(prev => !prev)
@@ -76,7 +86,7 @@ function LiveCardContent(props: LiveCardProps & { active: boolean }) {
       props.target.onPatchChange({ params: {} })
       return
     }
-    await resetLocalParams(props.target.cardId)
+    await resetLiveCardParams(props.target.cardId)
   }
   const handleSaveFeedMeta = async (metadata: LiveCardMetadata) => {
     if (props.target.kind === "draft") {
@@ -86,7 +96,7 @@ function LiveCardContent(props: LiveCardProps & { active: boolean }) {
     await setLiveCardPatch({ cardId: props.target.cardId, patch: { metadata } })
   }
   return (
-    <FeedImageProvider feedId={props.feed.feedId} active={props.active}>
+    <FeedImageProvider feedId={renderModel.feed.feedId} active={props.active}>
       <FlipAnimate
         rotate="y"
         flipped={isFlipped()}
@@ -95,9 +105,9 @@ function LiveCardContent(props: LiveCardProps & { active: boolean }) {
           <LiveCardFront
             feed={renderModel.feed}
             items={renderModel.items}
-            rankingHistory={cardId() && renderModel.historyParams && renderModel.historyVersion !== undefined
+            rankingHistory={props.target.kind === "card" && renderModel.historyParams && renderModel.historyVersion !== undefined
               ? {
-                  cardId: cardId()!,
+                  cardId: props.target.cardId,
                   feedVersion: renderModel.historyVersion,
                   params: renderModel.historyParams,
                 }
@@ -125,9 +135,8 @@ function LiveCardContent(props: LiveCardProps & { active: boolean }) {
             onSaveFeedMeta={handleSaveFeedMeta}
             onResetFeedMeta={props.target.kind === "card"
               ? async () => {
-                const id = cardId()
-                if (id)
-                  await actions.liveCard.resetMetadata({ cardId: id })
+                if (props.target.kind === "card")
+                  await actions.liveCard.resetMetadata({ cardId: props.target.cardId })
               }
               : undefined}
             onFlip={handleFlip}
@@ -154,7 +163,13 @@ export function LiveCard(props: LiveCardProps): JSX.Element {
   // Cards render in Boards and Radar dialogs with different parent typography.
   return (
     <div ref={setRef} class={cn("h-125 w-100 select-none font-sans text-xs font-normal leading-4.5 tracking-normal text-foreground", props.class)}>
-      {((props.eager ?? false) || visibility.retained) && (<LiveCardContent {...props} active={documentVisible() && ((props.eager ?? false) || visibility.visible)} />)}
+      {((props.eager ?? false) || visibility.retained) && (
+        <LiveCardData
+          {...props}
+          active={documentVisible() && ((props.eager ?? false) || visibility.visible)}
+          deferInitialSnapshot={props.visibilityRef !== undefined && visibility.initiallyVisible === true}
+        />
+      )}
     </div>
   )
 }

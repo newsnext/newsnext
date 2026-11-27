@@ -12,6 +12,7 @@ export function useInView(ref: {
 }, options: UseInViewOptions = {}) {
   const [visible, setVisible] = createSignal(false)
   const [retained, setRetained] = createSignal(false)
+  const [initiallyVisible, setInitiallyVisible] = createSignal<boolean>()
   createEffect(() => [options.root, ref, options.margin, options.retainForMs ?? 0] as const, ([currentRoot, currentRef, currentMargin, retainForMs]) => {
     if (!currentRef.current)
       return
@@ -19,7 +20,10 @@ export function useInView(ref: {
     const clearExitTimer = () => window.clearTimeout(exitTimer)
     let intersecting = false
     const observer = new IntersectionObserver(([entry]) => {
-      const visible = entry?.isIntersecting ?? false
+      if (!entry)
+        return
+      const visible = entry.isIntersecting
+      setInitiallyVisible(previous => previous ?? visible)
       if (visible === intersecting)
         return
       intersecting = visible
@@ -45,5 +49,7 @@ export function useInView(ref: {
     return visible()
   }, get retained() {
     return retained()
+  }, get initiallyVisible() {
+    return initiallyVisible()
   } }
 }

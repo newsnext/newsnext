@@ -56,9 +56,12 @@ Chromium; browser results do not establish native playback behavior.
   every timeline.
 - Refs run before insertion. Defer geometry, scrollbar detection and subscriptions
   until the settled/effect phase, and return cleanup for observers and handlers.
-- Board cards observe resting list slots for viewport deferral. Animated entrance
-  positions must not delay content mounting. Hidden details and preview dialogs
-  mount on first use and retain their scope for the content's lifetime.
+- Board cards observe resting list slots for viewport deferral. Cards already
+  in the preload range on the first observation reserve their slot until the
+  snapshot settles. Cards entering the range later mount their frame immediately
+  so fast scrolling keeps the card grid visible. Board readiness and entrance
+  animations remain independent of snapshot reads. Hidden details and preview
+  dialogs mount on first use and retain their scope for the content's lifetime.
 - Keep viewport presence separate from offscreen DOM retention. Retained cards
   keep their content but disable new query work immediately on exit; hidden
   documents disable card refreshes too. Cancel pending image proxy/mark analysis

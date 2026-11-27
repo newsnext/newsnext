@@ -66,6 +66,9 @@ export function useLiveCardRenderModel(options: UseLiveCardRenderModelOptions) {
     get isContentFetching() {
       return !isDefinitionMissing() && query.isLoading
     },
+    get isAwaitingSnapshot() {
+      return query.isAwaitingSnapshot
+    },
     get feedErrorMessage() {
       return feedErrorMessage()
     },

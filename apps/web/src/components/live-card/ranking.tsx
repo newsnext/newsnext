@@ -67,6 +67,7 @@ export function Ranking(props: Props) {
   return (
     <VirtualList
       getItemKey={getNewsItemKey}
+      flowRows
       items={props.items}
       scrollElement={props.scrollElement}
       estimateSize={60}

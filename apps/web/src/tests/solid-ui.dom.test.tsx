@@ -1119,7 +1119,7 @@ describe("solid presentation contracts", () => {
     expect(root.querySelector("a[href=\"https://example.com\"]")).not.toBeNull()
     expect([...root.querySelectorAll("a")].find(a => a.textContent === "Bad")?.hasAttribute("href")).toBe(false)
   })
-  it("retains virtual row nodes and focus through content updates and reordering", async () => {
+  it.each([false, true])("retains virtual row nodes and focus through reordering with flowRows=%s", async (flowRows) => {
     const [state, setState] = createStore({ items: [{ id: "a", title: "Alpha" }, { id: "b", title: "Beta" }, { id: "c", title: "Gamma" }] })
     const scroller = document.createElement("div")
     document.body.append(scroller)
@@ -1130,6 +1130,7 @@ describe("solid presentation contracts", () => {
         items={state.items}
         scrollElement={scroller}
         estimateSize={60}
+        flowRows={flowRows}
         getItemKey={item => item.id}
         renderItem={(item, index) => {
           rows++
@@ -1155,6 +1156,7 @@ describe("solid presentation contracts", () => {
     expect(root.querySelector("[data-id=\"a\"] input")).toBe(alpha)
     expect(document.activeElement).toBe(alpha)
     expect(alpha.selectionStart).toBe(1)
+    expect(Array.from(root.querySelectorAll("[data-id]"), row => row.getAttribute("data-id"))).toEqual(["b", "a", "c"])
     expect(root.querySelector<HTMLInputElement>("[data-id=\"b\"] input")?.value).toBe("Beta changed")
   })
 })

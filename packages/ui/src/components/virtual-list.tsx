@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web"
 import type { VirtualItem, VirtualizerOptions } from "@tanstack/virtual-core"
 import type { Accessor } from "solid-js"
-import { elementScroll, observeElementOffset, observeElementRect, Virtualizer } from "@tanstack/virtual-core"
+import { elementScroll, measureElement, observeElementOffset, observeElementRect, Virtualizer } from "@tanstack/virtual-core"
 import { createEffect, createMemo, createSignal, For, onSettled, untrack } from "solid-js"
 import { cn } from "../lib/utils"
 
@@ -9,6 +9,7 @@ export interface VirtualListProps<T> {
   items: T[]
   scrollElement: HTMLElement | null
   estimateSize?: number
+  flowRows?: boolean
   getItemKey?: (item: T, index: number) => VirtualItem["key"]
   preserveScrollPosition?: boolean
   class?: string
@@ -42,8 +43,8 @@ function VirtualRow<T>(props: {
         element = node
       }}
       data-index={index()}
-      class={cn("absolute top-0 left-0 w-full", props.list.itemClassName)}
-      style={{ transform: `translateY(${props.row.start}px)` }}
+      class={cn(props.list.flowRows ? "relative flow-root w-full" : "absolute top-0 left-0 w-full", props.list.itemClassName)}
+      style={{ transform: props.list.flowRows ? undefined : `translateY(${props.row.start}px)` }}
     >
       {props.list.renderItem(item, index)}
     </div>
@@ -66,6 +67,15 @@ export function VirtualList<T>(props: VirtualListProps<T>) {
       scrollToFn: elementScroll,
       observeElementRect,
       observeElementOffset,
+      measureElement: props.flowRows
+        ? (element, entry, instance) => {
+            if (entry || !instance.targetWindow?.ResizeObserver)
+              return measureElement(element, entry, instance)
+            // Register rows immediately and let ResizeObserver supply their measured sizes.
+            const index = instance.indexFromElement(element)
+            return instance.itemSizeCache.get(instance.options.getItemKey(index)) ?? instance.options.estimateSize(index)
+          }
+        : measureElement,
       // Resize notifications can update row positions and the list height.
       // Apply them on a frame boundary instead of feeding WebKit's resize loop.
       useAnimationFrameWithResizeObserver: true,
@@ -85,5 +95,22 @@ export function VirtualList<T>(props: VirtualListProps<T>) {
     setHeight(virtualizer.getTotalSize())
   })
   onSettled(() => virtualizer._didMount())
-  return <div class={cn("relative w-full", props.class)} style={{ height: `${height()}px` }}><For each={visibleRows()} keyed={row => row.key}>{row => <VirtualRow row={row()} list={props} entries={entries} virtualizer={virtualizer} />}</For></div>
+  const renderRows = () => (
+    <For each={visibleRows()} keyed={row => row.key}>
+      {row => <VirtualRow row={row()} list={props} entries={entries} virtualizer={virtualizer} />}
+    </For>
+  )
+  return (
+    <div class={cn("relative w-full", props.class)} style={{ height: `${height()}px` }}>
+      {props.flowRows
+        ? (
+            // The default virtual range is contiguous. Its rows can use their
+            // natural heights before the observer corrects the virtual offsets.
+            <div class="absolute top-0 left-0 w-full" style={{ transform: `translateY(${visibleRows()[0]?.start ?? 0}px)` }}>
+              {renderRows()}
+            </div>
+          )
+        : renderRows()}
+    </div>
+  )
 }

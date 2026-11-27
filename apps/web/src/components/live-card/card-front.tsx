@@ -30,21 +30,6 @@ interface LiveCardFrontProps {
   actions?: JSX.Element
   dragHandleRef?: CardDragHandleRef
 }
-interface LiveCardFrontContentProps {
-  canRefresh: boolean
-  items: NewsItem[]
-  rankingHistory?: LiveCardFrontProps["rankingHistory"]
-  sourceTitle: string
-  presentationType?: LiveCardViewModel["metadata"]["type"]
-  scrollElement: HTMLDivElement | null
-  feedErrorMessage?: string
-  feedLoginUrl?: string
-  feedRecovery?: JSX.Element
-  onRefresh: () => void
-}
-function LiveCardFrontContent(props: LiveCardFrontContentProps) {
-  return <>{!props.items.length && props.feedRecovery ? <div class="flex min-h-56 items-center justify-center px-4">{props.feedRecovery}</div> : <>{!props.items.length && props.feedLoginUrl ? (<FeedLoginState sourceTitle={props.sourceTitle} loginUrl={props.feedLoginUrl} />) : <>{!props.items.length && props.feedErrorMessage ? (<FeedErrorState onRefresh={props.onRefresh} disabled={!props.canRefresh} />) : (<LiveCardItems items={props.items} rankingHistory={props.rankingHistory} presentationType={props.presentationType} scrollElement={props.scrollElement} />)}</>}</>}</>
-}
 export function LiveCardFront(props: LiveCardFrontProps) {
   const i18n = useI18n()
   const feed = createMemo(() => props.feed)
@@ -94,9 +79,19 @@ export function LiveCardFront(props: LiveCardFrontProps) {
           {/* Saved content is ready to read immediately; Board entrance owns its animation. */}
           <div aria-busy={props.isContentFetching ? "true" : "false"} class="min-h-full">
             <LiveCardIdentityContext value={identity}>
-              <FeedMarkScaleProvider items={props.items} feedKey={props.feed.id}>
-                <LiveCardFrontContent items={props.items} rankingHistory={props.rankingHistory} sourceTitle={feed().source.title} presentationType={props.feed.metadata.type} scrollElement={scrollElement()} feedErrorMessage={props.feedErrorMessage} feedLoginUrl={props.feedLoginUrl} feedRecovery={props.feedRecovery} onRefresh={props.onRefresh} canRefresh={props.canRefresh ?? true} />
-              </FeedMarkScaleProvider>
+              {props.items.length > 0
+                ? (
+                    <FeedMarkScaleProvider items={props.items} feedKey={props.feed.id}>
+                      <LiveCardItems items={props.items} rankingHistory={props.rankingHistory} presentationType={props.feed.metadata.type} scrollElement={scrollElement()} />
+                    </FeedMarkScaleProvider>
+                  )
+                : props.feedRecovery
+                  ? <div class="flex min-h-56 items-center justify-center px-4">{props.feedRecovery}</div>
+                  : props.feedLoginUrl
+                    ? <FeedLoginState sourceTitle={feed().source.title} loginUrl={props.feedLoginUrl} />
+                    : props.feedErrorMessage
+                      ? <FeedErrorState onRefresh={props.onRefresh} disabled={props.canRefresh === false} />
+                      : null}
             </LiveCardIdentityContext>
           </div>
         </div>

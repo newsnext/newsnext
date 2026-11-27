@@ -62,6 +62,9 @@ export function useFeedQuery(options: UseFeedQueryOptions) {
       const state = cardState()
       return state ? state.content !== null : draftResult() !== undefined
     },
+    get isAwaitingSnapshot() {
+      return options.cardId !== undefined && cardState() === undefined && !query.isError
+    },
     get metadata() {
       return cardState()?.metadata ?? draftResult()?.metadata
     },

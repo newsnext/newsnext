@@ -14,7 +14,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it("pauses visibility immediately while retaining mounted content for re-entry", () => {
+it.each([true, false])("retains mounted content for re-entry with initial visibility %s", (initiallyVisible) => {
   vi.useFakeTimers()
   let intersect!: (visible: boolean) => void
   const disconnect = vi.fn()
@@ -29,17 +29,18 @@ it("pauses visibility immediately while retaining mounted content for re-entry",
   function Panel() {
     const ref = { current: null as Element | null }
     const visibility = useInView(ref, { retainForMs: 60000 })
-    return <output ref={element => ref.current = element} data-visible={String(visibility.visible)} data-retained={String(visibility.retained)} />
+    return <output ref={element => ref.current = element} data-visible={String(visibility.visible)} data-retained={String(visibility.retained)} data-initial={String(visibility.initiallyVisible)} />
   }
   const root = document.createElement("div")
   document.body.append(root)
   dispose = render(Panel, root)
   flush()
   const output = root.querySelector("output")!
-  expect(output.dataset).toMatchObject({ visible: "false", retained: "false" })
+  expect(output.dataset).toMatchObject({ visible: "false", retained: "false", initial: "undefined" })
+  intersect(initiallyVisible)
   intersect(true)
   flush()
-  expect(output.dataset).toMatchObject({ visible: "true", retained: "true" })
+  expect(output.dataset).toMatchObject({ visible: "true", retained: "true", initial: String(initiallyVisible) })
   intersect(false)
   flush()
   expect(output.dataset).toMatchObject({ visible: "false", retained: "true" })
