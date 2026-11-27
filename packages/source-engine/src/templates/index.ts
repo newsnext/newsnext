@@ -24,7 +24,7 @@ export type CompiledFeedTemplateValue<T> = CompiledTemplateValue<T>
 export type InterpolatedValue<T>
   = T extends string ? string
     : T extends (...args: never[]) => unknown ? T
-      : T extends object ? { [K in keyof T]: InterpolatedValue<T[K]> } : T
+    : T extends object ? { [K in keyof T]: InterpolatedValue<T[K]> } : T
 
 export interface FeedTemplateCompileOptions {
   location: string

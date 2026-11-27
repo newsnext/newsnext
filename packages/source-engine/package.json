@@ -19,10 +19,10 @@
     "typecheck": "bun check"
   },
   "dependencies": {
-    "@jmespath-community/jmespath": "1.5.0",
+    "@jmespath-community/jmespath": "1.5.1",
     "@newsnext/sdk": "workspace:*",
     "@newsnext/shared": "workspace:*",
-    "entities": "^7.0.1",
+    "entities": "^9.0.0",
     "ky": "catalog:",
     "path-to-regexp": "^9.0.0"
   },

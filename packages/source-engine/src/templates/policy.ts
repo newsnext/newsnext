@@ -1,10 +1,10 @@
-export type FeedTemplateSlot
-  = | "field"
-    | "jsonField"
-    | "radarMetadata"
-    | "radarParams"
-    | "request"
-    | "metadata"
+export type FeedTemplateSlot =
+  | "field"
+  | "jsonField"
+  | "radarMetadata"
+  | "radarParams"
+  | "request"
+  | "metadata"
 
 const feedPaths = ["feed.params", "feed.paramLabels"] as const
 const fieldPaths = [...feedPaths, "request.url", "field.value"] as const

@@ -12,7 +12,7 @@ import (
 
 	"github.com/MoeForge/moejs/engine"
 	"github.com/dlclark/regexp2/v2"
-	whatwg "github.com/nlnwa/whatwg-url/url"
+	whatwg "github.com/nationallibraryofnorway/whatwg-url/url"
 )
 
 type undefinedFeedValue struct{}

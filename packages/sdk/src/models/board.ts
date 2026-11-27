@@ -5,9 +5,9 @@ import type { LiveCard } from "./live-card.js"
 export type BoardLayer = "now" | "next"
 
 /** Snapshot query scope. `board` follows the Board's full LiveCard list; installed views use their placement's scope. */
-export type WidgetDataScope
-  = | { type: "board" }
-    | { type: "cards", cardIds: string[] }
+export type WidgetDataScope =
+  | { type: "board" }
+  | { type: "cards", cardIds: string[] }
 
 // Widget sizes use half-LiveCard units; two units is the smallest placeable width.
 // Placement order is the array order of the Board's Next Layer Widgets.

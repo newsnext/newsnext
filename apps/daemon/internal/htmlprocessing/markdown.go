@@ -11,7 +11,7 @@ import (
 	"github.com/JohannesKaufmann/html-to-markdown/v2/plugin/commonmark"
 	"github.com/JohannesKaufmann/html-to-markdown/v2/plugin/strikethrough"
 	"github.com/JohannesKaufmann/html-to-markdown/v2/plugin/table"
-	whatwg "github.com/nlnwa/whatwg-url/url"
+	whatwg "github.com/nationallibraryofnorway/whatwg-url/url"
 	"golang.org/x/net/html"
 )
 

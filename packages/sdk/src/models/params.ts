@@ -1,9 +1,9 @@
 /**
  * Base properties shared by all parameter types
  */
-export type FeedParamValidation
-  = | { format: "digits" }
-    | { regex: string }
+export type FeedParamValidation =
+  | { format: "digits" }
+  | { regex: string }
 
 interface BaseParameter {
   /**
@@ -127,13 +127,13 @@ export interface SwitchParameter extends BaseParameter {
 /**
  * Union of all parameter types
  */
-export type FeedParamSchema
-  = | SelectParameter<any>
-    | MultiSelectParameter<any>
-    | TextParameter
-    | SwitchParameter
-    | NumberParameter
-    | UrlParameter
+export type FeedParamSchema =
+  | SelectParameter<any>
+  | MultiSelectParameter<any>
+  | TextParameter
+  | SwitchParameter
+  | NumberParameter
+  | UrlParameter
 
 /**
  * Map of parameter keys to parameter definitions

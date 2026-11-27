@@ -4,12 +4,12 @@ import { FeedParamValueError } from "@newsnext/sdk/models"
 import { compileFeedRegex, validateFeedRegexInput } from "@newsnext/sdk/schemas"
 import { assertFeedParamDefinitionsShape } from "./schema"
 
-export type FeedParamValidationResult<TValue>
-  = | { valid: true, value: TValue }
-    | { error: string, valid: false }
+export type FeedParamValidationResult<TValue> =
+  | { valid: true, value: TValue }
+  | { error: string, valid: false }
 
-export type FeedParamsValidationResult<TParams extends FeedParamSchemaMap>
-  = | {
+export type FeedParamsValidationResult<TParams extends FeedParamSchemaMap> =
+  | {
     errors: Partial<Record<keyof TParams, string>>
     valid: true
     values: Partial<InferFeedParams<TParams>>

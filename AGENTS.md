@@ -610,7 +610,8 @@ revision.
   build integration inside `@newsnext/ui`.
 - Core reactivity/stores come from `solid-js`, DOM/types from `@solidjs/web`;
   JSX uses `preserve` and `jsxImportSource: "@solidjs/web"`. Keep core, DOM, compiler
-  and signals aligned at `2.0.1`; upgrade together with compatible TanStack
+  and signals on compatible releases. The runtime and signals share a version,
+  and the compiler follows its own patch releases. Verify compatible TanStack
   prereleases and preserve the asynchronous-mount regression. Use one renderer.
 - Components initialize once. Read reactive inputs in JSX/memos/effect computation,
   pass accessors/getters, and use keyed `For` for persistent identities. Mutate
@@ -651,8 +652,8 @@ revision.
   full update archive from that bundle.
 
 - Development uses the exact Bun version in root `package.json`,
-  Go 1.27.3+, daemon moejs `v0.1.0`, mygo Go
-  `v0.9.1`, and mygo npm tooling/runtime `0.9.1`.
+  Go 1.27.3+, daemon moejs `v0.1.1`, mygo Go
+  `v0.10.0`, and mygo npm tooling/runtime `0.10.0`.
   Installed Apps need no Bun. Ship Go server/CLI in `Resources/bin` and Web/script
   resources in `Resources/app/daemon`; strip Go binaries before signing.
 - The daemon's SQLite driver supports macOS, Linux, and Windows on amd64 and arm64.

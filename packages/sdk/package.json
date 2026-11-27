@@ -33,7 +33,7 @@
     "@wxt-dev/browser": "catalog:",
     "ky": "catalog:",
     "lru-cache": "^11.5.3",
-    "typebox": "^1.4.6"
+    "typebox": "^1.4.7"
   },
   "devDependencies": {
     "@newsnext/tsconfigs": "workspace:*",

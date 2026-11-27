@@ -7,7 +7,7 @@ require (
 	github.com/MoeForge/moego v0.1.0-alpha.5
 	github.com/gofrs/flock v0.13.2
 	github.com/spf13/cobra v1.10.2
-	github.com/spf13/pflag v1.0.9
+	github.com/spf13/pflag v1.1.0
 	newsnext/server v0.0.0
 )
 

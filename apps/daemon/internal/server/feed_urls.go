@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"strings"
 
-	whatwg "github.com/nlnwa/whatwg-url/url"
+	whatwg "github.com/nationallibraryofnorway/whatwg-url/url"
 )
 
 func encodeFeedURLComponent(value string) string {

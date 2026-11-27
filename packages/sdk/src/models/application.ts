@@ -36,6 +36,6 @@ export interface ApplicationNextLayerLiveWidget extends LiveWidget {
   boardId: string
 }
 
-export type BoardDeleteInput
-  = | { boardId: string, deleteLiveCards: true, targetBoardId?: never }
-    | { boardId: string, deleteLiveCards?: never, targetBoardId: string }
+export type BoardDeleteInput =
+  | { boardId: string, deleteLiveCards: true, targetBoardId?: never }
+  | { boardId: string, deleteLiveCards?: never, targetBoardId: string }
