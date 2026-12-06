@@ -15,6 +15,7 @@ interface CardHeaderProps {
   desc?: string
   home?: string
   icon?: string
+  appOwnedIcon?: boolean
   sourceTitle: string
   title?: string | FeedTitle
   actions: JSX.Element
@@ -59,7 +60,7 @@ export function CardHeader(props: CardHeaderProps): JSX.Element {
     >
       <div class="ml-1 flex min-w-0 flex-1 items-center gap-2.5">
         <Button data-card-drag-excluded type="button" variant="ghost" size="icon" class="size-8 shrink-0 cursor-auto rounded-full transition-transform hover:scale-105" title={props.sourceTitle} onClick={props.home ? () => window.open(props.home, "_blank") : undefined}>
-          <FeedIcon avatarSeed={props.avatarSeed ?? props.sourceTitle} badge={presentation().header.badge} icon={presentation().header.icon} loading="eager" size="default" title={presentation().header.name} />
+          <FeedIcon avatarSeed={props.avatarSeed ?? props.sourceTitle} badge={presentation().header.badge} icon={presentation().header.icon} appOwnedIcon={props.appOwnedIcon} loading="eager" size="default" title={presentation().header.name} />
         </Button>
         <span title={props.desc} class="min-w-0 flex-1 truncate text-base font-bold">{presentation().header.name}</span>
       </div>

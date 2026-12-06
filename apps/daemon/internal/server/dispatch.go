@@ -521,7 +521,7 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 	case "liveCard.readSummaries":
 		return s.cardSummaries(ctx, stringArray(input["cardIds"]))
 	case "browser.openLogin", "browser.readPage":
-		if err := (sourceTransport{hosts: []string{"*"}}).checkURL(text(input["url"])); err != nil {
+		if _, err := parseNetworkURL(text(input["url"])); err != nil {
 			return nil, err
 		}
 		lease, _ := ctx.Value(browserLeaseKey{}).(*BrowserLease)

@@ -5,7 +5,7 @@ import type {
 
 export type LoadedFeedDescriptor = Pick<
   FeedDescriptor,
-  "capabilities" | "id" | "metadata" | "params" | "source" | "version"
+  "id" | "metadata" | "network" | "params" | "source" | "version"
 >
 
 export interface FeedLoadResult extends FeedLoaderResult {

@@ -10,18 +10,6 @@
         "fields"
       ],
       "properties": {
-        "transport": {
-          "anyOf": [
-            {
-              "type": "string",
-              "const": "browser"
-            },
-            {
-              "type": "string",
-              "const": "native"
-            }
-          ]
-        },
         "url": {
           "type": "string",
           "pattern": "\\S"
@@ -106,18 +94,6 @@
         "fields"
       ],
       "properties": {
-        "transport": {
-          "anyOf": [
-            {
-              "type": "string",
-              "const": "browser"
-            },
-            {
-              "type": "string",
-              "const": "native"
-            }
-          ]
-        },
         "url": {
           "type": "string",
           "pattern": "\\S"
@@ -188,18 +164,6 @@
         "type"
       ],
       "properties": {
-        "transport": {
-          "anyOf": [
-            {
-              "type": "string",
-              "const": "browser"
-            },
-            {
-              "type": "string",
-              "const": "native"
-            }
-          ]
-        },
         "url": {
           "type": "string",
           "pattern": "\\S"
@@ -242,18 +206,6 @@
         "type": {
           "type": "string",
           "const": "custom"
-        },
-        "transport": {
-          "anyOf": [
-            {
-              "type": "string",
-              "const": "browser"
-            },
-            {
-              "type": "string",
-              "const": "native"
-            }
-          ]
         },
         "load": {
           "type": "string",

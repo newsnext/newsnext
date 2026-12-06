@@ -49,7 +49,7 @@ export function createFeedPlaceholder(feedId: string, source: FeedDescriptor["so
   return {
     id: feedId,
     version: 0,
-    capabilities: { cookies: [], network: [] },
+    network: [],
     metadata: { title: [source.title] },
     source,
   }

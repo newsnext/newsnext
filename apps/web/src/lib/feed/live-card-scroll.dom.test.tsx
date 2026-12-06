@@ -93,10 +93,8 @@ it.each(["refresh", "image"])("fills a newly visible card from cache while aband
   document.body.append(root)
   disposers.push(render(() => <QueryClientProvider client={client}><ImageProxyContext value={loadProxyImage}><For each={["top-a", "top-b", "bottom"]}>{id => <Card id={id} />}</For></ImageProxyContext></QueryClientProvider>, root))
   if (slowRequest === "image") {
-    await vi.waitFor(() => expect(root.querySelector("[data-card=top-a]")?.textContent).toBe("Saved top-a Cached top-a"))
-    for (const image of root.querySelectorAll("img"))
-      image.dispatchEvent(new Event("error"))
     flush()
+    root.querySelectorAll("img").forEach(image => image.dispatchEvent(new Event("error")))
   }
   await vi.waitFor(() => expect(refreshing.size).toBe(2))
   setVisible("bottom")

@@ -5,10 +5,20 @@
   "feeds": [
     {
       "id": "latest",
-
-      "metadata": { "title": "Latest" },
-      "capabilities": { "network": ["example.com"] },
-      "loader": { "type": "custom", "load": "./loaders.js#loadLatest" }
+      "metadata": {
+        "title": "Latest"
+      },
+      "loader": {
+        "type": "custom",
+        "load": "./loaders.js#loadLatest"
+      },
+      "network": [
+        {
+          "condition": {
+            "origin": "https://example.com"
+          }
+        }
+      ]
     }
   ]
 }

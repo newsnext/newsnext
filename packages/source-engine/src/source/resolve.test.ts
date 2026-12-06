@@ -1,12 +1,17 @@
+import type { FeedNetworkRule } from "@newsnext/sdk/models"
 import type { SourceManifest } from "@newsnext/sdk/source"
 import { createFetch } from "@newsnext/sdk/fetch"
 import { describe, expect, it } from "bun:test"
 import { resolveSource } from "../../test/runtime"
 import { toFeedDescriptor } from "../request"
 
+const native = { condition: { origin: "https://example.com" } } satisfies FeedNetworkRule
+const browser = { condition: { origin: "https://example.com" }, action: { transport: "extension.background" } } satisfies FeedNetworkRule
+
 const source = { baseUrl: "https://example.com/", title: "Example", color: "slate", snippets: { common: {
 
   loader: { type: "rss", url: "/default.xml" },
+  network: [native],
 } }, feeds: [{ use: ["common"], id: "feed", loader: { url: "https://example.com/feed.xml" }, params: { limit: { type: "number", title: "Limit", default: 10 } } }] } satisfies SourceManifest
 
 describe("source manifest resolution", () => {
@@ -15,25 +20,20 @@ describe("source manifest resolution", () => {
     const resolved = resolveSource("example", source).feeds.feed!
     expect(toFeedDescriptor("example:feed", json)).toEqual(toFeedDescriptor("example:feed", resolved))
     expect(resolved.source).toEqual({ title: "Example", color: "slate", baseUrl: "https://example.com/" })
-    expect(resolved.transport).toBe("browser")
+    expect(resolved.network).toEqual([native])
   })
 
-  it("inherits and overrides the loader HTTP transport", () => {
+  it("inherits and overrides the network rules", () => {
     const definition = {
       ...source,
-      snippets: { common: { loader: { ...source.snippets.common.loader, transport: "native" } } },
       feeds: [
         { use: ["common"], id: "feed" },
-        { use: ["common"], id: "browser", loader: { transport: "browser" } },
+        { use: ["common"], id: "browser", network: [browser] },
       ],
     } satisfies SourceManifest
     const resolved = resolveSource("example", definition)
-    expect(toFeedDescriptor("example:feed", resolved.feeds.feed!).transport).toBe("native")
-    expect(resolved.feeds.browser?.transport).toBe("browser")
-    expect(() => resolveSource("example", {
-      ...source,
-      snippets: { common: { loader: { ...source.snippets.common.loader, transport: "auto" } } },
-    })).toThrow()
+    expect(toFeedDescriptor("example:feed", resolved.feeds.feed!).network).toEqual([native])
+    expect(resolved.feeds.browser?.network).toEqual([browser])
   })
 
   it("allows callbacks only in loader slots without calling them during resolution", () => {
@@ -42,7 +42,7 @@ describe("source manifest resolution", () => {
       calls++
       return { items: [] }
     }
-    const custom = { ...source, snippets: { common: { loader: { type: "custom" as const, load } } }, feeds: [{ use: ["common"], id: "feed" }] }
+    const custom = { ...source, snippets: { common: { loader: { type: "custom" as const, load }, network: [] } }, feeds: [{ use: ["common"], id: "feed" }] }
     expect(resolveSource("example", custom).feeds.feed?.loader).toBeTypeOf("function")
     expect(calls).toBe(0)
     expect(() => resolveSource("example", {
@@ -75,19 +75,19 @@ describe("loader snippet expansion and complete validation", () => {
     items: "article",
     fields: { title: "h2", url: { select: "a", attr: "href" } },
   }
-  const definition = (snippet: object, feed: object) => ({ baseUrl: "https://example.com", title: "Example", color: "blue", snippets: { common: { ...snippet } }, feeds: [{ use: ["common"], id: "feed", ...feed }] })
+  const definition = (snippet: object, feed: object) => ({ baseUrl: "https://example.com", title: "Example", color: "blue", snippets: { common: { ...snippet } }, feeds: [{ use: ["common"], id: "feed", network: [], ...feed }] })
 
   it("inherits same-kind fields and replaces arrays without mutating definitions", async () => {
     const input = definition({
       loader: html,
-      capabilities: { network: ["extra.example.com"] },
+      network: [native],
     }, {
       loader: { type: "html", fields: { title: "h3" } },
-      capabilities: { network: [] },
+      network: [],
     })
     const original = structuredClone(input)
     const feed = resolveSource("example", input).feeds.feed!
-    expect(feed.capabilities.network).toEqual(["example.com"])
+    expect(feed.network).toEqual([])
     const result = await feed.loader({}, {
       fetch: createFetch().extend({ fetch: async () => new Response("<article><h2>Old</h2><h3>New</h3><a href=\"/item\">Link</a></article>") }),
       secrets: {},
@@ -128,7 +128,7 @@ describe("loader snippet expansion and complete validation", () => {
       title: "Example",
       color: "blue",
       snippets: { common: { loader: { url: "https://example.com/api", fields: { title: "title" } } } },
-      feeds: [{ use: ["common"], id: "feed", loader: { type: "json", fields: { url: "url" } } }],
+      feeds: [{ use: ["common"], id: "feed", network: [], loader: { type: "json", fields: { url: "url" } } }],
     }
     expect(() => resolveSource("example", config)).not.toThrow()
   })

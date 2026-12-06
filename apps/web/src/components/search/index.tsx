@@ -46,7 +46,7 @@ function SearchLiveCardIcon(props: {
 }): JSX.Element {
   const icon = useFeedIcon(() => props.liveCard)
   const presentation = createMemo(() => createCardPresentation({ card: { title: props.liveCard.metadata.title?.length ? props.liveCard.metadata.title : [props.liveCard.source.title], collection: props.liveCard.feedMetadata, icon: icon(), badge: props.liveCard.metadata.badge } }))
-  return (<FeedImageProvider feedId={props.liveCard.feedId}><FeedIcon badge={presentation().header.badge} class="shrink-0" color={props.liveCard.source.color} icon={presentation().header.icon} size="sm" title={presentation().header.name} /></FeedImageProvider>)
+  return (<FeedImageProvider feedId={props.liveCard.feedId}><FeedIcon badge={presentation().header.badge} class="shrink-0" color={props.liveCard.source.color} icon={presentation().header.icon} appOwnedIcon={!props.liveCard.source.icon} size="sm" title={presentation().header.name} /></FeedImageProvider>)
 }
 export function SearchDialog(): JSX.Element {
   const i18n = useI18n()

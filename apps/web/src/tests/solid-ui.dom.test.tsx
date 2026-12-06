@@ -379,11 +379,12 @@ describe("solid presentation contracts", () => {
     const imagesByRow = new Map(rows.map(row => [row.href, [...row.querySelectorAll("img")]]))
     const avatar = imagesByRow.get(rows[0]!.href)![0]!
     avatar.dispatchEvent(new Event("error"))
-    await settle()
     await vi.waitFor(() => expect(avatar.src.startsWith("blob:")).toBe(true))
     root.querySelectorAll("img").forEach(image => image.dispatchEvent(new Event("load")))
     await settle()
     const proxySrc = avatar.src
+    const proxyCalls = proxy.mock.calls.length
+    expect(proxyCalls).toBe(1)
     setItems([record("bob", 3), record("alice", 4)])
     await settle()
     root.querySelectorAll<HTMLAnchorElement>("[data-news-item]").forEach((row) => {
@@ -395,7 +396,7 @@ describe("solid presentation contracts", () => {
       })
     })
     expect(avatar.src).toBe(proxySrc)
-    expect(proxy).toHaveBeenCalledOnce()
+    expect(proxy).toHaveBeenCalledTimes(proxyCalls)
   })
   it("dismisses primitive dialogs with Escape and restores trigger focus", async () => {
     function Example() {
@@ -801,36 +802,60 @@ describe("solid presentation contracts", () => {
     await settle()
     expect(state.choice).toBe("a")
   })
-  it("resets image visibility with its source and falls back to the daemon proxy", async () => {
+  it("loads the original first and falls back to the daemon proxy after an error", async () => {
     const [state, setState] = createStore({ src: "https://example.com/one.png" })
     const proxy = vi.fn(async () => proxyImage())
-    const root = mount(() => <ImageProxyContext value={proxy}><ProxiedImage src={state.src} alt="Picture" /></ImageProxyContext>)
+    const onError = vi.fn()
+    const root = mount(() => <ImageProxyContext value={proxy}><ProxiedImage src={state.src} alt="Picture" onError={onError} /></ImageProxyContext>)
     await settle()
     const image = root.querySelector("img")!
     expect(image.src).toBe(state.src)
+    expect(image.referrerPolicy).toBe("no-referrer")
     expect(proxy).not.toHaveBeenCalled()
     image.dispatchEvent(new Event("load"))
     await settle()
     expect(image.style.visibility).toBe("")
     setState((d) => {
-      d.src = "https://example.com/two.png"
+      d.src = "//example.com/two.png"
     })
     flush()
     expect(image.style.visibility).toBe("hidden")
-    expect(image.src).toBe(state.src)
+    expect(image.src).toBe("https://example.com/two.png")
     image.dispatchEvent(new Event("error"))
-    await settle()
+    flush()
+    expect(image.hasAttribute("src")).toBe(false)
     await vi.waitFor(() => expect(image.src.startsWith("blob:")).toBe(true))
-    expect(proxy).toHaveBeenCalledTimes(1)
+    expect(proxy).toHaveBeenCalledWith("https://example.com/two.png", expect.any(AbortSignal), undefined)
+    expect(proxy).toHaveBeenCalledOnce()
+    expect(onError).not.toHaveBeenCalled()
     image.dispatchEvent(new Event("load"))
     await settle()
     expect(image.style.visibility).toBe("")
   })
+  it("reports a remote image error after the fallback fails", async () => {
+    const response = Promise.withResolvers<ReturnType<typeof proxyImage>>()
+    const proxy = vi.fn(() => response.promise)
+    const onError = vi.fn()
+    const root = mount(() => (
+      <ImageProxyContext value={proxy}>
+        <ProxiedImage src="https://example.com/unavailable.png" alt="Image" onError={onError} />
+      </ImageProxyContext>
+    ))
+    await settle()
+    const image = root.querySelector("img")!
+    image.dispatchEvent(new Event("error"))
+    await settle()
+    expect(onError).not.toHaveBeenCalled()
+    expect(image.alt).toBe("")
+    response.reject(new Error("Image unavailable"))
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledOnce())
+    expect(proxy).toHaveBeenCalledOnce()
+    expect(image.style.visibility).toBe("hidden")
+  })
   it("retries a failed Feed icon after the browser becomes available", async () => {
     const [revision, setRevision] = createSignal(1)
-    const proxy = vi.fn(async () => {
-      throw new Error("Browser disconnected")
-    })
+    const proxy = vi.fn(async () => proxyImage())
+      .mockRejectedValueOnce(new Error("Browser disconnected"))
     const root = mount(() => (
       <Context>
         <ImageProxyContext value={proxy}>
@@ -852,7 +877,10 @@ describe("solid presentation contracts", () => {
     await vi.waitFor(() => expect(root.querySelector("img")).toBeNull())
     setRevision(2)
     await settle()
-    expect(root.querySelector("img")?.src).toBe("https://example.com/avatar.png")
+    root.querySelector("img")!.dispatchEvent(new Event("error"))
+    await settle()
+    expect(root.querySelector("img")?.src.startsWith("blob:")).toBe(true)
+    expect(proxy).toHaveBeenCalledTimes(2)
   })
   it("keeps daemon image requests and loaded blobs across browser changes", async () => {
     const [revision, setRevision] = createSignal(1)
@@ -920,7 +948,7 @@ describe("solid presentation contracts", () => {
     expect(signals[0]!.aborted).toBe(true)
     completions[0]!(proxyImage(false))
     await settle()
-    expect(image.src).toBe("https://example.com/avatar.png")
+    expect(image.hasAttribute("src")).toBe(false)
     setActive(true)
     await settle()
     expect(signals).toHaveLength(2)
@@ -939,14 +967,14 @@ describe("solid presentation contracts", () => {
     expect(image.src).toBe(loadedSrc)
     expect(proxy).toHaveBeenCalledTimes(2)
   })
-  it("scopes fallback images to their Feed and cancels stale browser requests", async () => {
+  it("scopes images to their Feed and retries results from a retired browser", async () => {
     const [revision, setRevision] = createSignal(1)
-    const signals: AbortSignal[] = []
-    const finish: ((result: ReturnType<typeof proxyImage>) => void)[] = []
-    const proxy = vi.fn((_src: string, signal: AbortSignal, _feedId?: string) => {
-      signals.push(signal)
+    const attempts: { signal: AbortSignal, finish: (result: ReturnType<typeof proxyImage>) => void }[] = []
+    const proxy = vi.fn((src: string, signal: AbortSignal, _feedId?: string) => {
+      if (src.endsWith("/public.png"))
+        return Promise.resolve(proxyImage(false))
       return new Promise<ReturnType<typeof proxyImage>>((resolve) => {
-        finish.push(resolve)
+        attempts.push({ signal, finish: resolve })
       })
     })
     const root = mount(() => (
@@ -956,34 +984,38 @@ describe("solid presentation contracts", () => {
         } }}
         >
           <ProxiedImage src="https://example.com/avatar.png" />
-          <ProxiedImage src="https://example.com/public.png" />
+          <ProxiedImage src="https://example.com/public.png" appOwned />
         </ImageRequestContext>
       </ImageProxyContext>
     ))
     await settle()
     const [avatar, publicImage] = [...root.querySelectorAll("img")]
-    publicImage!.dispatchEvent(new Event("load"))
     avatar!.dispatchEvent(new Event("error"))
+    publicImage!.dispatchEvent(new Event("error"))
+    await settle()
+    publicImage!.dispatchEvent(new Event("load"))
     await settle()
     expect(proxy).toHaveBeenCalledWith("https://example.com/avatar.png", expect.any(AbortSignal), "images:cached")
+    expect(proxy).toHaveBeenCalledWith("https://example.com/public.png", expect.any(AbortSignal), undefined)
     setRevision(2)
     await settle()
-    expect(signals[0]!.aborted).toBe(false)
+    expect(attempts[0]!.signal.aborted).toBe(false)
     expect(publicImage!.style.visibility).toBe("")
-    finish[0]!(proxyImage())
+    attempts[0]!.finish(proxyImage())
     await settle()
-    expect(avatar!.src).toBe("https://example.com/avatar.png")
-    expect(signals[0]!.aborted).toBe(true)
-    expect(proxy).toHaveBeenCalledTimes(2)
-    finish[1]!(proxyImage())
+    expect(avatar!.hasAttribute("src")).toBe(false)
+    expect(attempts[0]!.signal.aborted).toBe(true)
+    expect(attempts).toHaveLength(2)
+    attempts[1]!.finish(proxyImage())
     await settle()
     expect(avatar!.src.startsWith("blob:")).toBe(true)
     avatar!.dispatchEvent(new Event("load"))
     await settle()
     setRevision(3)
     await settle()
-    expect(avatar!.src).toBe("https://example.com/avatar.png")
+    expect(avatar!.hasAttribute("src")).toBe(false)
     expect(publicImage!.style.visibility).toBe("")
+    expect(attempts).toHaveLength(3)
   })
   it("preserves wide mark proportions in rows and previews through proxy fallback", async () => {
     const [src, setSrc] = createSignal("https://example.com/wide-mark.png")

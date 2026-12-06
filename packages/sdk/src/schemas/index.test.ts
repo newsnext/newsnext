@@ -21,7 +21,7 @@ describe("portable manifest schemas", () => {
       [sourceManifestSchema, { ...source, color: "unknown" }],
       [sourceManifestSchema, { ...source, feeds: [{ id: "feed", loader: { ...loader, load: "invalid" } }] }],
       [sourceManifestSchema, source],
-      [feedConfigSchema, { loader }],
+      [feedConfigSchema, { loader, network: [] }],
       [feedConfigSchema, { loader: { ...loader, load: "invalid" } }],
       [feedConfigSchema, { loader: { type: "rss", url: "https://example.test", fields: {} } }],
       [paramsSchema, { limit: { type: "number", title: "Limit", default: Number.NaN } }],
@@ -81,7 +81,7 @@ describe("portable manifest schemas", () => {
   })
 
   it("accepts complete info entries and rejects detached annotation declarations", () => {
-    const feed = (extra: object) => ({ loader: { type: "rss", url: "https://example.com/feed" }, ...extra })
+    const feed = (extra: object) => ({ network: [], loader: { type: "rss", url: "https://example.com/feed" }, ...extra })
     expect(firstJsonSchemaIssue(feedConfigSchema, feed({ metadata: { title: [{ id: "test:playlist:1", name: "Playlist", icon: "/cover" }], id: "test:playlist:1", icon: "/cover", info: { artists: [{ name: "Alice" }], available: false } } }))).toBeUndefined()
     expect(firstJsonSchemaIssue(feedConfigSchema, feed({ metadata: { title: "Hottest" } }))).toBeUndefined()
     for (const extra of [
@@ -96,6 +96,7 @@ describe("portable manifest schemas", () => {
 
   it("validates transforms in scalar and grouped fields", () => {
     const feed = (fields: object) => ({
+      network: [],
       loader: { type: "json", url: "https://example.com", fields },
     })
     expect(firstJsonSchemaIssue(feedConfigSchema, feed({
@@ -122,28 +123,28 @@ describe("portable manifest schemas", () => {
     { type: "rss", url: "https://example.com", fields: { title: "h1" } },
     { type: "rss", url: "https://example.com", decoding: "gb2312" },
   ])("rejects incomplete loaders and fields from other loader kinds: %j", (loader) => {
-    expect(firstJsonSchemaIssue(feedConfigSchema, { loader })).toBeDefined()
+    expect(firstJsonSchemaIssue(feedConfigSchema, { loader, network: [] })).toBeDefined()
   })
 
-  it("validates secrets and request rule structures", () => {
-    const feed = (extra: object) => ({
-      loader: { type: "rss", url: "https://example.com" },
-      ...extra,
-    })
+  it("validates secret and network rule structures", () => {
+    const feed = { loader: { type: "rss", url: "https://example.com" } }
     const secret = { type: "cookie", key: "session", origin: "https://example.com", itemKey: "session" }
-    const rule = { action: { type: "modifyHeaders", requestHeaders: [{ header: "Referer", operation: "set", value: "https://example.com" }] }, condition: { requestDomains: ["example.com"] } }
-    expect(firstJsonSchemaIssue(feedConfigSchema, feed({ secrets: [secret], requestRules: [rule] }))).toBeUndefined()
+    const rule = { action: { transport: "extension.background", setRequestHeaders: { Referer: "https://example.com" } }, condition: { origin: "https://example.com" } }
+    expect(firstJsonSchemaIssue(feedConfigSchema, { ...feed, secrets: [secret], network: [rule] })).toBeUndefined()
+    expect(firstJsonSchemaIssue(feedConfigSchema, { ...feed, network: [{ condition: rule.condition }] })).toBeUndefined()
+    expect(firstJsonSchemaIssue(feedConfigSchema, { ...feed, network: [{ condition: rule.condition, action: { transport: "direct" } }] })).toBeUndefined()
+    expect(firstJsonSchemaIssue(feedConfigSchema, feed)).toBeDefined()
     for (const extra of [
       { secrets: [{ ...secret, typo: true }] },
       { secrets: [{ ...secret, type: "unknown" }] },
       { secrets: [{ ...secret, origin: "https://example.com/path" }] },
-      { requestRules: [{ ...rule, typo: true }] },
-      ...["resourceTypes", "excludedResourceTypes", "domains", "excludedDomains", "initiatorDomains", "excludedInitiatorDomains"].map(key => ({ requestRules: [{ ...rule, condition: { ...rule.condition, [key]: [key.toLowerCase().endsWith("resourcetypes") ? "image" : "example.com"] } }] })),
-      { requestRules: [{ ...rule, action: { type: "allowAllRequests" } }] },
-      { requestRules: [{ ...rule, condition: { ...rule.condition, resouceTypes: ["image"] } }] },
-      { requestRules: [{ ...rule, action: { type: "modifyHeaders", requestHeaders: [{ header: "Referer", operation: "set" }] } }] },
-      { requestRules: [{ ...rule, action: { type: "block", requestHeaders: rule.action.requestHeaders } }] },
-    ]) expect(firstJsonSchemaIssue(feedConfigSchema, feed(extra))).toBeDefined()
+      { network: [{ ...rule, typo: true }] },
+      { network: [{ ...rule, scope: "image" }] },
+      { network: [{ ...rule, condition: { ...rule.condition, resourceTypes: ["image"] } }] },
+      { network: [{ ...rule, action: { transport: "auto" } }] },
+      { network: [{ ...rule, action: { env: "native" } }] },
+      { network: [{ ...rule, action: { transport: "extension.background", setRequestHeaders: { Referer: 42 } } }] },
+    ]) expect(firstJsonSchemaIssue(feedConfigSchema, { ...feed, network: [rule], ...extra })).toBeDefined()
   })
 
   it("keeps skill examples compatible with their published schemas", async () => {

@@ -15,30 +15,60 @@ import (
 	"github.com/MoeForge/moego/json"
 )
 
+func testNetwork(origin, transport string) []any {
+	rule := Object{"condition": Object{"origin": origin}}
+	if transport != networkDirect {
+		rule["action"] = Object{"transport": transport}
+	}
+	return []any{rule}
+}
+
 func TestSourceNetworkPolicy(t *testing.T) {
+	var rule feedNetworkRule
+	rule.Condition.RequestDomains = []string{"example.test"}
+	rule.Condition.PathPrefix = "/items"
+	rule.Condition.Methods = []string{"GET"}
 	for _, test := range []struct {
-		name, address string
-		hosts         []string
-		allowed       bool
+		address string
+		allowed bool
 	}{
-		{"exact", "https://api.example.test/items", []string{"api.example.test"}, true},
-		{"normalized", "https://API.EXAMPLE.TEST/items", []string{" API.example.test "}, true},
-		{"subdomain", "https://api.example.test/items", []string{"*.example.test"}, true},
-		{"apex", "https://example.test/items", []string{"*.example.test"}, true},
-		{"suffix", "https://notexample.test/items", []string{"*.example.test"}, false},
-		{"undeclared", "https://other.test/items", []string{"example.test"}, false},
-		{"empty", "https://example.test/items", nil, false},
-		{"any", "http://127.0.0.1/items", []string{"*"}, true},
-		{"protocol", "file:///tmp/items", []string{"*"}, false},
-		{"invalid", "http://", []string{"*"}, false},
+		{"https://API.EXAMPLE.TEST/items", true},
+		{"https://example.test/items/sub", true},
+		{"https://notexample.test/items", false},
+		{"https://example.test/items2", false},
+		{"https://example.test:8000/items", false},
+		{"http://example.test/items", false},
+		{"file:///tmp/items", false},
+		{"https://user:pass@example.test/items", false},
+		{"https://example.test/items/%2e%2e/other", false},
 	} {
-		t.Run(test.name, func(t *testing.T) {
-			err := (sourceTransport{hosts: test.hosts}).checkURL(test.address)
-			if (err == nil) != test.allowed {
+		t.Run(test.address, func(t *testing.T) {
+			address, err := parseNetworkURL(test.address)
+			var matched *feedNetworkRule
+			if err == nil {
+				matched, err = matchFeedNetwork([]feedNetworkRule{rule}, "GET", address)
+			}
+			if (err == nil && matched != nil) != test.allowed {
 				t.Fatalf("Network policy: allowed=%v error=%v", test.allowed, err)
 			}
 		})
 	}
+	t.Run("encoded paths on origin-only rules", func(t *testing.T) {
+		address, err := parseNetworkURL("https://api.example.test/items/https%3A%2F%2Fexample.com%2Fphoto.png")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var originOnly feedNetworkRule
+		originOnly.Condition.Origin = "https://api.example.test"
+		match, err := matchFeedNetwork([]feedNetworkRule{originOnly}, "GET", address)
+		if match == nil || err != nil {
+			t.Fatalf("Origin-only rule rejected encoded media path: %v", err)
+		}
+		if _, err := matchFeedNetwork([]feedNetworkRule{originOnly, rule}, "GET", address); err == nil {
+			t.Fatal("An origin-only rule bypassed a path condition")
+		}
+	})
+
 }
 
 func TestSourceFetchTransports(t *testing.T) {
@@ -66,12 +96,12 @@ func TestSourceFetchTransports(t *testing.T) {
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		t.Fatal(err)
 	}
-	code := fmt.Sprintf(`async function loadFeed(transport,operation,{fetch,signal}){
+	code := fmt.Sprintf(`async function loadFeed(operation,{fetch,signal}){
  const url=operation==="blocked"?"https://undeclared.invalid/items":%q+(operation==="abort"?"/abort":"/items");
  const controller=new AbortController();
  if(operation==="abort")setTimeout(()=>controller.abort(),50);
  try{
-  const response=await (transport==="browser"?fetch(url,{retry:0,timeout:false,signal:controller.signal}):globalThis.fetch(url,{signal:controller.signal}));
+  const response=await fetch(url,{retry:0,timeout:false,signal:controller.signal});
   const data=await response.json();
   return {items:[{url:"https://example.test/item",title:data.title}]};
  }catch(error){
@@ -80,17 +110,18 @@ func TestSourceFetchTransports(t *testing.T) {
  }
 }`, web.URL)
 	feeds := []any{}
-	for _, transport := range []string{"browser", "native"} {
+	transports := []struct{ name, transport string }{{"background", networkExtensionBackground}, {"direct", networkDirect}}
+	for _, route := range transports {
 		for _, operation := range []string{"allowed", "blocked", "abort"} {
-			name := transport + "_" + operation
-			code += fmt.Sprintf("\nexport const %s=(_,ctx)=>loadFeed(%q,%q,ctx);", name, transport, operation)
-			feeds = append(feeds, Object{"use": []string{"common"}, "id": transport + "-" + operation, "loader": Object{"load": "./loaders.mjs#" + name}})
+			name := route.name + "_" + operation
+			code += fmt.Sprintf("\nexport const %s=(_,ctx)=>loadFeed(%q,ctx);", name, operation)
+			feeds = append(feeds, Object{"use": []string{"common"}, "id": route.name + "-" + operation, "network": testNetwork(web.URL, route.transport), "loader": Object{"load": "./loaders.mjs#" + name}})
 		}
 	}
 	if err := os.WriteFile(filepath.Join(directory, "loaders.mjs"), []byte(code), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := writePrivate(filepath.Join(directory, "source.json"), Object{"title": "Network", "color": "blue", "snippets": Object{"common": Object{"capabilities": Object{"network": []string{"127.0.0.1"}}, "loader": Object{"type": "custom"}}}, "feeds": feeds}); err != nil {
+	if err := writePrivate(filepath.Join(directory, "source.json"), Object{"title": "Network", "color": "blue", "snippets": Object{"common": Object{"loader": Object{"type": "custom"}}}, "feeds": feeds}); err != nil {
 		t.Fatal(err)
 	}
 	app, err := Start(Options{Root: root, Resources: resources, Create: true})
@@ -111,7 +142,8 @@ func TestSourceFetchTransports(t *testing.T) {
 		}
 		return testHTTPResponse(address, 200, []byte(`{"title":"browser"}`)), nil
 	})
-	for _, transport := range []string{"browser", "native"} {
+	for _, route := range transports {
+		transport := route.transport
 		for _, operation := range []string{"allowed", "blocked", "abort"} {
 			t.Run(transport+"/"+operation, func(t *testing.T) {
 				if operation == "abort" {
@@ -120,7 +152,7 @@ func TestSourceFetchTransports(t *testing.T) {
 				beforeNative, beforeBrowser := nativeRequests.Load(), browserRequests.Load()
 				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 				defer cancel()
-				load, err := app.loadFeed(ctx, "network:"+transport+"-"+operation, Object{}, "", nil)
+				load, err := app.loadFeed(ctx, "network:"+route.name+"-"+operation, Object{}, "", nil)
 				if operation == "blocked" {
 					if err == nil || nativeRequests.Load() != beforeNative || browserRequests.Load() != beforeBrowser {
 						t.Fatalf("Undeclared request reached a transport: %v", err)
@@ -134,19 +166,22 @@ func TestSourceFetchTransports(t *testing.T) {
 				if len(load.Result.Items) != 1 || json.Unmarshal(load.Result.Items[0], &item) != nil {
 					t.Fatalf("Invalid Feed result: %s", raw(load))
 				}
-				expected := transport
+				expected := "native"
+				if transport == networkExtensionBackground {
+					expected = "browser"
+				}
 				if operation == "abort" {
 					expected = "AbortError"
 				}
 				if feedText(item["title"]) != expected {
 					t.Fatalf("Unexpected transport result: %s", raw(item))
 				}
-				if transport == "browser" && nativeRequests.Load() != beforeNative || transport == "native" && browserRequests.Load() != beforeBrowser {
+				if transport == networkExtensionBackground && nativeRequests.Load() != beforeNative || transport == networkDirect && browserRequests.Load() != beforeBrowser {
 					t.Fatal("Request used the wrong fetch transport")
 				}
 				if operation == "abort" {
 					canceled := nativeCanceled
-					if transport == "browser" {
+					if transport == networkExtensionBackground {
 						canceled = browserCanceled
 					}
 					select {
@@ -211,11 +246,11 @@ func TestSourceFetchTransports(t *testing.T) {
 		}
 		calls := []func() error{
 			func() error {
-				_, err := app.executeSourceFeed(ctx, source, "browser-allowed", Object{}, app.browsers.Capture(), nil)
+				_, err := app.executeSourceFeed(ctx, source, "background-allowed", Object{}, app.browsers.Capture(), nil)
 				return err
 			},
 			func() error {
-				_, err := app.executeSourceFeed(ctx, source, "native-allowed", Object{}, app.browsers.Capture(), nil)
+				_, err := app.executeSourceFeed(ctx, source, "direct-allowed", Object{}, app.browsers.Capture(), nil)
 				return err
 			},
 			func() error {

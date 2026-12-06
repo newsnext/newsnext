@@ -39,6 +39,8 @@ export function LiveCardFront(props: LiveCardFrontProps) {
     return metadata().badge
   }, get icon() {
     return icon()
+  }, get appOwnedIcon() {
+    return !feed().source.icon
   }, get collection() {
     return props.feed.feedMetadata
   }, get title() {
@@ -58,6 +60,7 @@ export function LiveCardFront(props: LiveCardFrontProps) {
         desc={metadata().desc}
         home={metadata().home}
         icon={icon()}
+        appOwnedIcon={identity.appOwnedIcon}
         sourceTitle={feed().source.title}
         title={metadata().title}
         dragHandleRef={props.dragHandleRef}
@@ -74,7 +77,7 @@ export function LiveCardFront(props: LiveCardFrontProps) {
       {/* Content */}
       <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl">
         <CardContentBackground isFetching={props.isContentFetching} />
-        {feedStatusMessage() && !props.items.length && (<FeedStatusPattern icon={icon()} />)}
+        {feedStatusMessage() && !props.items.length && (<FeedStatusPattern icon={icon()} appOwned={identity.appOwnedIcon} />)}
         <div ref={setScrollElement} onPointerDown={event => event.stopPropagation()} class="relative min-h-0 flex-1 overflow-y-auto px-2 py-2">
           {/* Saved content is ready to read immediately; Board entrance owns its animation. */}
           <div aria-busy={props.isContentFetching ? "true" : "false"} class="min-h-full">

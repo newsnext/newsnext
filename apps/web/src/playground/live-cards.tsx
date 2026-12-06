@@ -45,7 +45,7 @@ function createSampleFeed(): LiveCardViewModel {
     feedId: "playground:preview",
     boardId: null,
     version: 1,
-    capabilities: { network: [], cookies: [] },
+    network: [],
     source: { title: "NewsNext", color: "blue" },
     metadata: { title: ["Morning reading"], type: "ranking" },
     feedMetadata: { title: ["Morning reading"] },

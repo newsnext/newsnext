@@ -1,4 +1,3 @@
-import type { Browser } from "@wxt-dev/browser"
 import type { HtmlField } from "./html-field.js"
 import type { FeedEntityFields, FeedInfo, FeedInfoField, FeedInfoInput, NewsItem, NewsItemInput } from "./items.js"
 import type { FeedParamSchemaMap } from "./params.js"
@@ -167,30 +166,35 @@ export function isFeedMetadataKey(
   return FEED_METADATA_KEY_SET.has(value)
 }
 
-export interface FeedCapabilities {
-  network: readonly string[]
-  cookies: readonly string[]
-}
+export type FeedNetworkTransport = "direct" | "extension.background" | "extension.tab"
 
-/** Rules apply to extension fetches; the host supplies initiator and resource type. */
-export type FeedRequestRule = Omit<Browser.declarativeNetRequest.Rule, "id" | "condition" | "action"> & {
-  action: Browser.declarativeNetRequest.Rule["action"] & { type: Exclude<Browser.declarativeNetRequest.Rule["action"]["type"], "allowAllRequests"> }
-  condition: Omit<Browser.declarativeNetRequest.RuleCondition, "resourceTypes" | "excludedResourceTypes" | "domains" | "excludedDomains" | "initiatorDomains" | "excludedInitiatorDomains"> & { requestDomains: string[] }
+export interface FeedNetworkRule {
+  priority?: number
+  condition: {
+    origin?: string
+    requestDomains?: string[]
+    path?: string
+    pathPrefix?: string
+    methods?: ("GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS")[]
+  }
+  action?: {
+    /** Defaults to direct. */
+    transport?: FeedNetworkTransport
+    /** Page to open when no same-origin tab is available. Required for extension.tab. */
+    tabUrl?: string
+    credentials?: "include"
+    setRequestHeaders?: Record<string, string>
+  }
 }
-
-export type FeedTransport = "browser" | "native"
 
 export interface FeedDescriptor<TParams extends FeedParamSchemaMap = FeedParamSchemaMap> {
   source: SourceIdentity
   version: number
-  /** Resolved HTTP transport for loader requests. */
-  transport?: FeedTransport
   /** Collection defaults; string leaves may interpolate feed.params and feed.paramLabels. */
   metadata: FeedMetadata
   params?: TParams
-  capabilities: FeedCapabilities
+  network: readonly FeedNetworkRule[]
   secrets?: FeedSecretDefinition[]
   radar?: FeedRadarRule[]
-  requestRules?: readonly FeedRequestRule[]
   id: string
 }

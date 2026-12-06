@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"slices"
 	"strings"
 )
 
@@ -33,7 +34,8 @@ func (s *Server) collectionFeed(id string) (available, requiresBrowser bool) {
 	if source.Feeds == nil {
 		return true, false // Resolve the descriptor before deciding whether to load.
 	}
-	return source.Feeds[id] != nil, !source.browserIndependentFeeds[id]
+	feed := source.Feeds[id]
+	return feed != nil, feedRequiresBrowser(feed, source.requestNetworks[id])
 }
 
 // Take one catalog view for a batch of new cards. Other workspace mutations
@@ -66,7 +68,19 @@ type feedExecution struct {
 }
 
 func (execution *feedExecution) requiresBrowser() bool {
-	return execution.source != nil && !execution.source.browserIndependentFeeds[text(execution.feed["id"])]
+	return execution.source != nil && feedRequiresBrowser(execution.feed, execution.source.requestNetworks[text(execution.feed["id"])])
+}
+
+func (execution *feedExecution) mayUseBrowser() bool {
+	return execution.source != nil && slices.ContainsFunc(execution.source.requestNetworks[text(execution.feed["id"])], func(rule feedNetworkRule) bool {
+		return rule.Action.usesBrowser()
+	})
+}
+
+func feedRequiresBrowser(feed Object, rules []feedNetworkRule) bool {
+	return len(array(feed["secrets"])) > 0 || len(rules) > 0 && !slices.ContainsFunc(rules, func(rule feedNetworkRule) bool {
+		return rule.Action.Transport == networkDirect
+	})
 }
 
 func (s *Server) resolveFeedExecution(ctx context.Context, id string) (*feedExecution, error) {

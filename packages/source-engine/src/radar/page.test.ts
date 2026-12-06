@@ -51,7 +51,7 @@ describe("portable Radar parameters", () => {
     const source = {
       title: "Example",
       color: "slate" as const,
-      feeds: [{ id: "top", params: { order: { type: "select" as const, title: "Order", values: [{ label: "Latest", value: "latest" }, { label: "Hot", value: "hot" }], default: "latest" } }, loader: { type: "json" as const, url: "https://example.com/feed", fields: { title: "title", url: "url" } }, radar: [{ id: "tabs", match: { hosts: ["example.com"] }, patch: { params: { order: selected } } }] }],
+      feeds: [{ id: "top", network: [], params: { order: { type: "select" as const, title: "Order", values: [{ label: "Latest", value: "latest" }, { label: "Hot", value: "hot" }], default: "latest" } }, loader: { type: "json" as const, url: "https://example.com/feed", fields: { title: "title", url: "url" } }, radar: [{ id: "tabs", match: { hosts: ["example.com"] }, patch: { params: { order: selected } } }] }],
     }
     const feed = resolveSource("example", JSON.parse(JSON.stringify(source))).feeds.top!
     const descriptor = toFeedDescriptor("example:top", feed)

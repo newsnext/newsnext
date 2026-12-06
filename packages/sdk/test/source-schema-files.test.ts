@@ -35,7 +35,6 @@ describe("source envelope and complete Feed schemas", () => {
       "source/loaders.json",
       "source/metadata.json",
       "source/radar.json",
-      "source/request-rules.json",
       "source/transforms.json",
     ])
   })
@@ -96,7 +95,8 @@ describe("source envelope and complete Feed schemas", () => {
     const source = { title: "Example", color: "blue", feeds: [{ id: "feed", ...definition }] }
     expect(validate(source)).toBe(true)
     expect(firstJsonSchemaIssue(sourceManifestSchema, source)).toBeUndefined()
-    expect(validateFeed(definition)).toBe(valid)
-    expect(firstJsonSchemaIssue(feedConfigSchema, definition) === undefined).toBe(valid)
+    const config = { network: [], ...definition }
+    expect(validateFeed(config)).toBe(valid)
+    expect(firstJsonSchemaIssue(feedConfigSchema, config) === undefined).toBe(valid)
   })
 })

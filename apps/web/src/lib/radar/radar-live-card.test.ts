@@ -27,10 +27,7 @@ describe("createRadarLiveCard", () => {
           title: [{ name: "Static title", url: "https://example.com/" }],
           url: "https://example.com/",
         },
-        capabilities: {
-          network: [],
-          cookies: [],
-        },
+        network: [],
       },
     }
     const liveCard = createRadarLiveCard(suggestion)
@@ -59,7 +56,7 @@ describe("shared collection metadata across Radar and loading", () => {
       id: "example:issues",
       version: 2,
       source: { title: "Example", color: "blue" },
-      capabilities: { network: [], cookies: [] },
+      network: [],
 
       metadata: { title: [{ name: "{{ feed.params.owner }}/{{ feed.params.repo }}", url: "https://example.com/{{ feed.params.owner | url_path }}/{{ feed.params.repo | url_path }}/issues" }, "Issues"], url: "https://example.com/{{ feed.params.owner | url_path }}/{{ feed.params.repo | url_path }}/issues" },
       params: {
@@ -99,7 +96,7 @@ describe("shared collection metadata across Radar and loading", () => {
       id: "example:issues",
       version: suggestion.feed.version,
       source: suggestion.feed.source,
-      capabilities: suggestion.feed.capabilities,
+      network: suggestion.feed.network,
       params: suggestion.feed.params,
       metadata: resolveFeedMetadata(suggestion.feed, params),
     } }

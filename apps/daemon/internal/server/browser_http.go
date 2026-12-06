@@ -448,10 +448,10 @@ func (b *browserResponseBody) Read(p []byte) (int, error) {
 func (b *browserResponseBody) Close() error { defer b.once.Do(b.finish); return b.ReadCloser.Close() }
 
 func (b *browsers) Fetch(request *http.Request, lease *BrowserLease) (*http.Response, error) {
-	return b.fetch(request, lease, b.requests, nil)
+	return b.fetch(request, lease, b.requests, nil, "")
 }
 
-func (b *browsers) fetch(request *http.Request, lease *BrowserLease, queue *requestQueue, plan *browserRulePlan) (*http.Response, error) {
+func (b *browsers) fetch(request *http.Request, lease *BrowserLease, queue *requestQueue, plan *browserRulePlan, tabURL string) (*http.Response, error) {
 	credentials, redirect := request.Header.Get("X-NewsNext-Credentials"), request.Header.Get("X-NewsNext-Redirect")
 	if credentials == "" {
 		credentials = "include"
@@ -469,6 +469,12 @@ func (b *browsers) fetch(request *http.Request, lease *BrowserLease, queue *requ
 		}
 	}
 	command := Object{"name": "browser.fetch", "input": Object{"url": request.URL.String(), "method": request.Method, "headers": headers, "credentials": credentials, "redirect": redirect, "hasBody": request.Body != nil && request.Body != http.NoBody}}
+	if tabURL != "" {
+		if _, err := parseNetworkURL(tabURL); err != nil {
+			return nil, invalid("Invalid tab fetch URL")
+		}
+		command["input"].(Object)["tabUrl"] = tabURL
+	}
 	if err := validateBrowserFetch(command["input"].(Object)); err != nil {
 		return nil, err
 	}
@@ -503,16 +509,17 @@ func (b *browsers) fetch(request *http.Request, lease *BrowserLease, queue *requ
 		finish()
 		return nil, changed
 	}
-	if plan == nil {
-		current := b.app.catalog.RequestRules()
-		plan = &current
+	if tabURL == "" {
+		if plan == nil {
+			plan = &emptyBrowserRulePlan
+		}
+		releaseRules, err := b.acquireRules(ctx, lease, *plan)
+		if err != nil {
+			finish()
+			return nil, err
+		}
+		defer releaseRules()
 	}
-	releaseRules, err := b.acquireRules(ctx, lease, *plan)
-	if err != nil {
-		finish()
-		return nil, err
-	}
-	defer releaseRules()
 	if timing != nil {
 		timing("request")
 	}

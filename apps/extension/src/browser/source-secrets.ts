@@ -1,7 +1,8 @@
 import type { FeedSecretDefinition } from "@newsnext/sdk/models"
 import { browser } from "@wxt-dev/browser"
+import { requestTab } from "./tab-fetch"
 
-async function readWebsiteSecrets(definitions: FeedSecretDefinition[], signal: AbortSignal): Promise<Record<string, string | null>> {
+async function readWebsiteSecrets(definitions: FeedSecretDefinition[], signal: AbortSignal, tabUrls?: Record<string, string>): Promise<Record<string, string | null>> {
   const secrets: Record<string, string | null> = Object.create(null)
   const origins = new Map<string, FeedSecretDefinition[]>()
   for (const definition of definitions) {
@@ -23,10 +24,13 @@ async function readWebsiteSecrets(definitions: FeedSecretDefinition[], signal: A
   for (const [origin, group] of origins) {
     signal.throwIfAborted()
     try {
-      const [tab] = await browser.tabs.query({ url: `${origin}/*` })
-      if (tab?.id === undefined) continue
+      const address = tabUrls?.[origin]
+      const tabId = address && new URL(address).origin === origin
+        ? await requestTab(address, signal)
+        : (await browser.tabs.query({ url: `${origin}/*` }))[0]?.id
+      if (tabId === undefined) continue
       const [execution] = await browser.scripting.executeScript({
-        target: { tabId: tab.id },
+        target: { tabId },
         args: [origin, group.map(definition => definition.itemKey)],
         func: (expectedOrigin: string, keys: string[]) => {
           // Navigations and unavailable storage are not evidence of logout.
@@ -63,11 +67,12 @@ export async function accessSourceSecrets(input: {
   scope: string
   definitions: FeedSecretDefinition[]
   updates?: Record<string, string>
+  tabUrls?: Record<string, string>
 }, signal: AbortSignal): Promise<Record<string, string> | null> {
   if (typeof input.scope !== "string" || !input.scope || input.scope.length > 1000 || !Array.isArray(input.definitions)) throw new Error("Invalid browser credential scope")
   const run = pending.then(async () => {
     signal.throwIfAborted()
-    const original = await readWebsiteSecrets(input.definitions, signal)
+    const original = await readWebsiteSecrets(input.definitions, signal, input.tabUrls)
     await browser.storage.local.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" })
     const saved = await browser.storage.local.get(STORAGE_KEY)
     const scopes = Object.assign(Object.create(null) as Record<string, CachedScope>, saved[STORAGE_KEY])

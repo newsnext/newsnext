@@ -173,6 +173,7 @@ func TestNativeServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := writePrivate(filepath.Join(directory, "source.json"), Object{"title": "Local", "color": "slate", "baseUrl": "https://example.test/", "feeds": []any{Object{"id": "feed",
+		"network":  []any{},
 		"params":   Object{"page": Object{"type": "number", "title": "Page", "default": 1}},
 		"metadata": Object{"title": []string{"Page {{ feed.params.page }}"}},
 		"loader":   Object{"type": "custom", "load": "./loaders.mjs#loadFeed"},

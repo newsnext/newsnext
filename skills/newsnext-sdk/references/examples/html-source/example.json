@@ -6,18 +6,30 @@
   "feeds": [
     {
       "id": "frontpage",
-
-      "metadata": { "type": "ranking", "title": "Front Page" },
+      "metadata": {
+        "type": "ranking",
+        "title": "Front Page"
+      },
       "loader": {
         "type": "html",
         "url": "/",
         "items": ".athing",
         "fields": {
           "title": ".titleline>a",
-          "url": { "select": ".titleline>a", "attr": "href", "transform": "absolute_url" }
+          "url": {
+            "select": ".titleline>a",
+            "attr": "href",
+            "transform": "absolute_url"
+          }
         }
       },
-      "capabilities": { "network": ["news.ycombinator.com"] }
+      "network": [
+        {
+          "condition": {
+            "origin": "https://news.ycombinator.com"
+          }
+        }
+      ]
     }
   ]
 }

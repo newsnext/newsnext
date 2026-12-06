@@ -28,7 +28,7 @@ func TestHTMLLegacyEncoding(t *testing.T) {
 				"source": Object{"baseUrl": "https://example.test/",
 					"title": "Legacy", "color": "slate",
 					"snippets": Object{"common": Object{}},
-					"feeds": []any{Object{"use": []string{"common"}, "id": "feed", "loader": Object{
+					"feeds": []any{Object{"use": []string{"common"}, "id": "feed", "network": []any{}, "loader": Object{
 						"type": "html", "url": "https://example.test/articles", "decoding": encoding,
 						"items": "article", "fields": Object{"title": "h2", "url": Object{"select": "a", "attr": "href"}},
 					}}},

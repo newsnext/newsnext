@@ -21,7 +21,7 @@ function FeedActionState(props: FeedActionStateProps) {
   return (
     <div class="flex h-full min-h-56 items-center justify-center px-4 text-center">
       <Button type="button" disabled={props.disabled} variant="secondary" onClick={props.onClick} class="h-10 gap-2 bg-background/50 px-4 font-semibold shadow-sm backdrop-blur" aria-label={props.title} title={props.title}>
-        <FeedIcon badge={presentation().header.badge} icon={presentation().header.icon} title={presentation().header.name} />
+        <FeedIcon badge={presentation().header.badge} icon={presentation().header.icon} appOwnedIcon={identity.appOwnedIcon} title={presentation().header.name} />
         {props.label}
       </Button>
     </div>
@@ -43,8 +43,11 @@ export function FeedErrorState(props: {
 }
 export function FeedStatusPattern(props: {
   icon?: string
+  appOwned?: boolean
 }) {
-  const image = useProxiedImage(() => props.icon, { preload: true })
+  const image = useProxiedImage(() => props.icon, { preload: true, get appOwned() {
+    return props.appOwned
+  } })
   return (
     <>
       {!props.icon

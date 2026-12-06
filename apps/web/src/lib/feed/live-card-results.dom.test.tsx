@@ -14,7 +14,7 @@ import { createLiveCard } from "./live-cards"
 const mocks = vi.hoisted(() => ({ load: vi.fn(), readSnapshot: vi.fn() }))
 vi.mock("@/lib/actions", () => ({ actions: { liveCard: mocks } }))
 
-const feed = { id: "test:feed", version: 1, source: { title: "Test", color: "blue" as const }, metadata: {}, capabilities: { network: [], cookies: [] } }
+const feed = { id: "test:feed", version: 1, source: { title: "Test", color: "blue" as const }, metadata: {}, network: [] }
 function result(loadedAt: number): LiveCardReadResult {
   return {
     cardId: "card",

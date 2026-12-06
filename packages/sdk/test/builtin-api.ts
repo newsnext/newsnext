@@ -1,5 +1,5 @@
 import type { ActionDescriptor, ActionListOptions } from "@newsnext/sdk"
-import type { BrowserConnection, FeedMetadata, FeedRequestRule, LiveCardReadResult, NewsItem, WidgetCatalogEntry } from "@newsnext/sdk/models"
+import type { BrowserConnection, FeedMetadata, FeedNetworkRule, LiveCardReadResult, NewsItem, WidgetCatalogEntry } from "@newsnext/sdk/models"
 import type { FeedConfig, HashAlgorithm, SourceManifest } from "@newsnext/sdk/source"
 import type { HtmlDocument, HtmlNode } from "@newsnext/sdk/source/html"
 import { createClient, NewsNextError } from "@newsnext/sdk"
@@ -14,7 +14,7 @@ import { fieldTransforms } from "@newsnext/sdk/source/transforms"
 import { createClient as createWidgetClient } from "@newsnext/sdk/widget"
 
 const params = { user: { type: "text", title: "User", default: "" } } as const
-const feed: FeedConfig<typeof params> = { params, metadata: { title: "{{ feed.params.user }}" }, loader: { type: "custom", load: async (params, context) => {
+const feed: FeedConfig<typeof params> = { network: [], params, metadata: { title: "{{ feed.params.user }}" }, loader: { type: "custom", load: async (params, context) => {
   const user: string = params.user.toLowerCase()
   const json = await context.fetch.get("https://example.com/json").json<{ items: NewsItem[] }>()
   const html = parseHtml(await context.fetch.get("https://example.com/html").text())
@@ -34,7 +34,7 @@ const feed: FeedConfig<typeof params> = { params, metadata: { title: "{{ feed.pa
 } } }
 const metadata: FeedMetadata = { title: ["Playlist"], id: "test:playlist:1", icon: "/cover" }
 const song: NewsItem = { title: ["Song"], url: "/song", info: { artists: [{ id: "test:artist:1", name: "Alice" }, { name: "Bob" }], album: { name: "Album", icon: "/cover" }, price: { value: 0, text: "$0" }, available: false } }
-const jsonFeed: FeedConfig = { metadata, loader: { type: "json", url: "https://example.com/playlist", items: "tracks", fields: { title: "name", url: "url", info: { artists: { items: "artists", fields: { name: "name", url: "url" } } } } } }
+const jsonFeed: FeedConfig = { network: [], metadata, loader: { type: "json", url: "https://example.com/playlist", items: "tracks", fields: { title: "name", url: "url", info: { artists: { items: "artists", fields: { name: "name", url: "url" } } } } } }
 const source: SourceManifest = { baseUrl: "https://example.com/", title: "Test", color: "slate", feeds: [{ id: "feed", params, loader: { type: "custom", load: "./loaders.js#loadFeed" } }] }
 const inheritedSource: SourceManifest = {
   title: "Inherited",
@@ -74,7 +74,7 @@ const error = new NewsNextError("FEED_LOGIN_REQUIRED", "Sign in", { loginUrl: "h
 const loginUrl: string | undefined = error.loginUrl
 // @ts-expect-error Embedded clients do not accept subprocess configuration.
 createClientWithTransport(async function* () {}, { command: ["newsnext"] })
-const exportedModels = null as unknown as [BrowserConnection, WidgetCatalogEntry, NewsItem, FeedMetadata, FeedRequestRule]
+const exportedModels = null as unknown as [BrowserConnection, WidgetCatalogEntry, NewsItem, FeedMetadata, FeedNetworkRule]
 const inspection = client.actions.developer.inspectFeed({ feedId: "example:feed" })
 const suppliedInspection = client.actions.developer.inspectFeed({ sourceId: "example", source, feedId: "feed" })
 // @ts-expect-error A supplied Source requires its sourceId.

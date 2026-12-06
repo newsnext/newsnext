@@ -3,7 +3,8 @@
   "$comment": "Generated from @newsnext/sdk TypeBox definitions; do not edit directly.",
   "type": "object",
   "required": [
-    "loader"
+    "loader",
+    "network"
   ],
   "properties": {
     "metadata": {
@@ -29,36 +30,136 @@
         }
       ]
     },
-    "capabilities": {
-      "type": "object",
-      "properties": {
-        "network": {
-          "type": "array",
-          "items": {
-            "type": "string"
+    "network": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "condition"
+        ],
+        "properties": {
+          "priority": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "condition": {
+            "type": "object",
+            "properties": {
+              "origin": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "requestDomains": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$"
+                },
+                "minItems": 1,
+                "maxItems": 20,
+                "uniqueItems": true
+              },
+              "path": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "pathPrefix": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "methods": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "GET"
+                    },
+                    {
+                      "type": "string",
+                      "const": "HEAD"
+                    },
+                    {
+                      "type": "string",
+                      "const": "POST"
+                    },
+                    {
+                      "type": "string",
+                      "const": "PUT"
+                    },
+                    {
+                      "type": "string",
+                      "const": "PATCH"
+                    },
+                    {
+                      "type": "string",
+                      "const": "DELETE"
+                    },
+                    {
+                      "type": "string",
+                      "const": "OPTIONS"
+                    }
+                  ]
+                },
+                "minItems": 1,
+                "uniqueItems": true
+              }
+            },
+            "additionalProperties": false
+          },
+          "action": {
+            "type": "object",
+            "properties": {
+              "transport": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "direct"
+                  },
+                  {
+                    "type": "string",
+                    "const": "extension.background"
+                  },
+                  {
+                    "type": "string",
+                    "const": "extension.tab"
+                  }
+                ],
+                "default": "direct"
+              },
+              "tabUrl": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "credentials": {
+                "type": "string",
+                "const": "include"
+              },
+              "setRequestHeaders": {
+                "type": "object",
+                "patternProperties": {
+                  "^.*$": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "pattern": "^[^\\r\\n]*$"
+                  }
+                },
+                "maxProperties": 5
+              }
+            },
+            "additionalProperties": false
           }
         },
-        "cookies": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        }
+        "additionalProperties": false
       },
-      "additionalProperties": false
+      "maxItems": 32
     },
     "radar": {
       "type": "array",
       "items": {
         "$ref": "source/radar.json#/$defs/radarRule"
       }
-    },
-    "requestRules": {
-      "type": "array",
-      "items": {
-        "$ref": "source/request-rules.json#/$defs/requestRule"
-      },
-      "maxItems": 10
     },
     "secrets": {
       "type": "array",

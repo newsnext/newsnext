@@ -88,7 +88,7 @@ func TestCollectorPausesAuthoredFeedsUntilBrowserReconnects(t *testing.T) {
 	}
 	if err := writePrivate(filepath.Join(source, "source.json"), Object{
 		"title": "Local", "color": "slate", "feeds": []any{
-			Object{"id": "feed", "loader": Object{"type": "custom", "load": "./loaders.mjs#loadFeed"}},
+			Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionBackground), "loader": Object{"type": "custom", "load": "./loaders.mjs#loadFeed"}},
 		},
 	}); err != nil {
 		t.Fatal(err)
@@ -159,7 +159,7 @@ func TestCollectorResolvesNativeFeedAndCollectsWithoutBrowser(t *testing.T) {
 	}
 	if err := writePrivate(filepath.Join(source, "source.json"), Object{
 		"title": "Native", "color": "slate",
-		"snippets": Object{"local": Object{"loader": Object{"type": "rss", "transport": "native", "url": upstream.URL}}},
+		"snippets": Object{"local": Object{"network": testNetwork(upstream.URL, networkDirect), "loader": Object{"type": "rss", "url": upstream.URL}}},
 		"feeds":    []any{Object{"id": "feed", "use": []string{"local"}}},
 	}); err != nil {
 		t.Fatal(err)

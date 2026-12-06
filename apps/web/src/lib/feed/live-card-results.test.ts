@@ -22,7 +22,7 @@ function response(loadedAt: number): FeedLoadResponse {
         id: "test:feed",
         version: 1,
         source: { title: "Test", color: "blue" },
-        capabilities: { network: [], cookies: [] },
+        network: [],
         metadata: {},
         params: { user: { type: "text", title: "User", default: "alice" } },
       },

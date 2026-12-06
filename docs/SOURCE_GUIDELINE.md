@@ -29,7 +29,7 @@ Use `loader.load` with `type: "custom"` for a complete collector, or
 `loader.request` with JSON/HTML extraction to customize the request while
 keeping extraction declarative. References work in `snippets` too. The `request`
 callback still receives the rendered URL, fetch and signal; it is mutually
-exclusive with `fetchOptions`. Source metadata, parameters, capabilities, secrets
+exclusive with `fetchOptions`. Source metadata, parameters, network rules, secrets
 declarations and Radar rules stay in JSON. Execution results may supply dynamic
 metadata. Keep callback helpers and their licenses with the Source.
 
@@ -69,6 +69,7 @@ network or cookie permissions to shorten configuration.
   "color": "blue",
   "baseUrl": "https://example.com/",
   "snippets": {
+    "_": { "network": [{ "condition": { "origin": "https://example.com" } }] },
     "json": { "loader": { "type": "json", "fields": { "title": "title", "url": "url" } } }
   },
   "feeds": [
@@ -98,6 +99,7 @@ as a default. Parsing and content normalization reuse the Go processors.
   "feeds": [
     {
       "id": "latest",
+      "network": [{ "condition": { "origin": "https://example.com" } }],
       "metadata": { "title": "Latest" },
       "loader": {
         "type": "json",
@@ -290,7 +292,7 @@ extraction belongs in `select`, including loader metadata.
 
 Custom loaders use ordinary JavaScript for requests, field mapping, filtering,
 sorting and metadata. Use `ctx.fetch` for the current transport, retries, timeout,
-network capabilities and cancellation. Parse JSON with `response.json()` and HTML
+network rules and cancellation. Parse JSON with `response.json()` and HTML
 with `parseHtml(html)`. The SDK does not expose declarative loaders as callable
 helpers.
 
@@ -383,6 +385,68 @@ values. Pointer keys escape `~` as `~0` and `/` as `~1`. `omitted` lists paths
 actually removed, also as JSON Pointers; nonexistent omissions are absent.
 Inspection does not import Source modules, execute requests or read browser secrets.
 
+## Network rules
+
+Declare `network` on the Feed or inherit it from a snippet. Use `[]` when a
+Feed has no loader requests or media overrides. The daemon matches loader
+requests and remote media against the same rules. Media defaults to `direct`
+when no rule matches. Declare media rules for header patches and transport
+overrides. URLs, query parameters, body data and dynamic signatures stay in
+the loader or its JavaScript callback.
+
+```json
+{
+  "network": [
+    {
+      "condition": { "origin": "https://api.example.com", "pathPrefix": "/public", "methods": ["GET"] }
+    },
+    {
+      "condition": { "origin": "https://api.example.com", "path": "/account/feed", "methods": ["GET"] },
+      "action": { "transport": "extension.background", "credentials": "include" }
+    },
+    {
+      "condition": { "origin": "https://api.example.com", "path": "/page/feed", "methods": ["GET"] },
+      "action": { "transport": "extension.tab", "tabUrl": "https://example.com/home" }
+    },
+    {
+      "condition": { "requestDomains": ["cdn.example.com"], "methods": ["GET"] },
+      "action": { "setRequestHeaders": { "Referer": "https://example.com/" } }
+    }
+  ]
+}
+```
+
+Choose one target selector. `origin` matches an exact HTTP(S) origin, including
+its port. `requestDomains` matches listed domains and their subdomains over
+HTTPS on the default port. Add `methods`, a literal `path` or a segment
+`pathPrefix` to narrow the rule. A priority defaults to 1. Higher priority wins
+first, followed by exact path, longest prefix and exact origin. An unresolved
+tie rejects the request. Loader requests require a match.
+
+An omitted `action.transport` defaults to `direct`. A condition-only rule
+uses this default. The selected browser provides two transports.
+
+- `extension.background` sends from the extension's service worker. Request
+  header patches use Chrome DNR.
+- `extension.tab` sends a fixed fetch from the isolated world of a tab.
+  Specify an HTTP(S) `tabUrl`. NewsNext reuses a tab on that origin or opens the
+  URL in the background. The request follows the page's CORS policy and
+  browser header restrictions. The URL, query, payload and authorization logic
+  still come from the loader or JavaScript callback.
+
+Both extension transports omit site credentials by default. Add
+`credentials: "include"` only with an exact HTTPS request origin.
+Feeds with `secrets` require an extension rule, and their loaders can send
+requests only through an extension transport. Public media on the same Feed
+can match a `direct` rule. The daemon fetches it independently of loader
+execution and browser credentials. A tab rule can open its page before
+reading declared local storage from the same origin.
+Redirects stop at the response that issued them.
+
+Direct image proxy requests connect to public IP addresses. The daemon checks
+the resolved address before connecting. Images requested with browser
+credentials bypass reusable image caches.
+
 ## Execution and verification
 
 - Apply `snippets._`, then the Feed's `use` list in order, then its own configuration. Objects
@@ -390,7 +454,7 @@ Inspection does not import Source modules, execute requests or read browser secr
   The expanded configuration must be valid and complete.
 - JSON fields accept JMESPath extraction options; HTML fields accept CSS extraction
   and traversal options. Options from another loader kind and unknown
-  `stats`/`mark`/`content`, secret or request-rule keys are rejected. JSON/HTML
+  `stats`/`mark`/`content`, secret or network-rule keys are rejected. JSON/HTML
   loaders require `fields.title` and `fields.url` after snippets are expanded;
   `request` and `fetchOptions` are mutually exclusive.
 - The HTML loader parses and extracts selected values in Go, then applies field
@@ -422,7 +486,7 @@ Inspection does not import Source modules, execute requests or read browser secr
   preserving JSON root values and errors. Native DOM handles are local to each
   execution, with bounds on input, nodes, depth and cumulative allocation.
 - Source-level `baseUrl` is an absolute HTTP(S) URL without credentials. Request
-  templates and query composition finish before URL resolution and capability
+  templates and query composition finish before URL resolution and network
   checks. Declared item, metadata and Radar URL fields finish selection, transforms,
   interpolation and valid-entity assembly before root-relative URL completion.
   Text, match paths, query values and arbitrary custom-loader return objects are
@@ -437,44 +501,23 @@ Inspection does not import Source modules, execute requests or read browser secr
   When the loader settles, declared, cacheable changes are acknowledged by that
   same browser's session storage; daemon configuration, Workspace and SQLite never
   store credentials. A browser write failure fails the execution.
-- Set `loader.transport: "native"` on a Feed or in a snippet to send loader HTTP
-  requests directly through the Go daemon without a browser connection. The Feed
-  can override the snippet's loader transport. Omission defaults to `"browser"`.
-  This applies to JSON, HTML, RSS and custom loaders using `ctx.fetch`. Native
-  requests do not carry browser cookies or apply DNR `requestRules`. Declared
-  `secrets` and explicit browser SDK calls still require the selected browser;
-  omit them for browser-independent loading. Declarative native loaders without
-  secrets or custom callbacks continue background collection while the extension
-  is offline. Custom loaders and request callbacks still require an online
-  browser for background collection.
-- Declare every possible network hostname. By default, authored Feed requests use the selected browser;
-  Radar inspects its issuing extension. Callbacks may choose native fetch explicitly.
-  Both transports enforce network capabilities and share the daemon's
-  [HTTP defaults and scheduler](../skills/newsnext-sdk/references/sdk.md#execution).
+- All Source loaders send HTTP requests through `ctx.fetch`. Native routes
+  can run with the extension offline. Browser routes use the connection selected
+  for the execution. Both transports share the daemon's
+  [hostname scheduler](../skills/newsnext-sdk/references/sdk.md#execution).
 - Radar `patch.params` keys must reference parameters declared on the resolved Feed,
   including inherited definitions. Literal string values must satisfy the parameter
   constraints; template and page-derived values are validated during matching.
 - Radar `match.query` lists required query keys. Each must have a nonblank value (the final value for repeated keys);
   missing, empty and whitespace-only values do not match. It does not constrain
   the actual value, so it cannot distinguish two routes by a query value alone.
-- `requestRules` use browser DNR conditions/actions with required `requestDomains`
-  covered by the Feed's network capabilities. The host supplies the extension
-  initiator and `xmlhttprequest` resource type; authors configure request domains
-  and filters, not initiator/resource scoping or frame-level actions. Prepare rules
-  before browser requests, including fallback images from cached Feeds. `/api/image`
-  tries native HTTP first, independently of Source capabilities and collection
-  throttling; only browser fallback requires a connected extension and DNR rules.
-  Missing Source definitions do not block image loading. Identical rules are
-  deduplicated. Overlapping domains/methods with different operations or values
-  for one header at equal priority are rejected; share the rule or assign distinct
-  priorities. URL/regex filters do not exempt a potential header conflict. See
-  [DNR evaluation](https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest#rule-evaluation)
-  for browser precedence and header restrictions.
+- Remote Feed images use the Feed's network rules and a separate concurrency
+  limit. App-owned images and the built-in RSS Feed use the app's native policy.
 - `client.browser.readPage({ url, selectors })` reads rendered DOM from exactly one
   already open tab in the selected browser. Each selector accepts `select`, optional
   `attr`, `content: "text" | "html"`, and `all`; the result has `values`, `url`, `title`
-  and `truncated`. It never opens or navigates pages. Feed calls check the declared
-  hostname and share the execution's selected-browser lease. Use this only when HTTP
+  and `truncated`. It never opens or navigates pages. Feed calls require a matching
+  browser route and share the execution's selected-browser lease. Use this only when HTTP
   extraction is insufficient; do not make ordinary collection open login tabs.
 - `client.run({ feedId, debug: true })` returns bounded
   [request diagnostics](../skills/newsnext-sdk/references/sdk.md#browser-page-access-and-diagnostics).

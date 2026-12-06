@@ -39,7 +39,7 @@ func testCatalog(t *testing.T) *catalog {
 	return &catalog{config: config, engine: engine, logs: logs, events: &eventBus{}}
 }
 
-const catalogDefinition = `{"title":"Ready","color":"slate","feeds":[{"id":"feed","loader":{"type":"rss","url":"https://example.test/feed"}}]}`
+const catalogDefinition = `{"title":"Ready","color":"slate","feeds":[{"id":"feed","network":[],"loader":{"type":"rss","url":"https://example.test/feed"}}]}`
 
 func TestCatalogPreservesSourcePrecedenceAndInvalidatesLazyDefinitions(t *testing.T) {
 	cat := testCatalog(t)
@@ -61,7 +61,7 @@ func TestCatalogPreservesSourcePrecedenceAndInvalidatesLazyDefinitions(t *testin
 	if err != nil || source == nil || source.Directory != filepath.Dir(pluginSource) {
 		t.Fatal("invalid standalone Source did not fall back to the plugin", err)
 	}
-	if err := os.WriteFile(standalone, []byte(`{"title":"Standalone","color":"blue","feeds":[{"id":"other","loader":{"type":"rss","url":"https://example.test/other"}}]}`), 0600); err != nil {
+	if err := os.WriteFile(standalone, []byte(`{"title":"Standalone","color":"blue","feeds":[{"id":"other","network":[],"loader":{"type":"rss","url":"https://example.test/other"}}]}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	source, err = cat.Resolve(context.Background(), "shared")

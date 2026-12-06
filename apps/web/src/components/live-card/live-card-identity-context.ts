@@ -4,6 +4,7 @@ import { createContext, useContext } from "solid-js"
 
 export interface LiveCardIdentity extends CardIdentity {
   color: Color
+  appOwnedIcon?: boolean
 }
 export const LiveCardIdentityContext = createContext<LiveCardIdentity | null>(null)
 export function useLiveCardIdentity(): LiveCardIdentity {

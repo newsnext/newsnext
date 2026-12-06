@@ -14,18 +14,20 @@ interface FeedIconProps {
   class?: string
   color?: Color
   icon?: string
+  appOwnedIcon?: boolean
   loading?: "eager" | "lazy"
   size?: "default" | "xs" | "sm"
   title: string
 }
 function FeedIconImage(props: {
   icon: string
+  appOwned?: boolean
   alt: string
   fallback: JSX.Element
   loading?: FeedIconProps["loading"]
 }): JSX.Element {
   const imageScope = useContext(ImageRequestContext)
-  const source = createMemo(() => [props.icon, imageScope.feedId, imageScope.revision])
+  const source = createMemo(() => [props.icon, props.appOwned ? undefined : imageScope.feedId, imageScope.revision])
   const [failed, setFailed] = createSignal(() => {
     source()
     return false
@@ -38,6 +40,7 @@ function FeedIconImage(props: {
             <ProxiedImage
               class="aspect-square size-full rounded-[inherit] object-cover"
               src={props.icon}
+              appOwned={props.appOwned}
               alt={props.alt}
               loading={props.loading}
               onError={() => {
@@ -59,7 +62,7 @@ export function FeedIcon(props: FeedIconProps): JSX.Element {
   return (
     <Avatar class={cn("rounded-full after:rounded-full after:border-0", props.color, props.class)} size={props.size ?? "xs"}>
       {props.icon
-        ? <FeedIconImage icon={props.icon} alt={alt()} fallback={fallback()} loading={props.loading} />
+        ? <FeedIconImage icon={props.icon} appOwned={props.appOwnedIcon} alt={alt()} fallback={fallback()} loading={props.loading} />
         : fallback()}
       {props.badge && (
         <AvatarBadge class="-right-0.5 -bottom-0.5 overflow-hidden bg-transparent drop-shadow-[0_1px_1px_rgba(0,0,0,0.6)] ring-0">

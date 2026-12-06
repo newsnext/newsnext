@@ -7,7 +7,7 @@ import { createMemo } from "solid-js"
 import { CardMetadataSettings } from "@/components/card-shell/settings/metadata-settings"
 import { ParameterSettings } from "@/components/card-shell/settings/parameter-settings"
 import { useI18n } from "@/hooks/use-i18n"
-import { FeedCapabilitiesDetails } from "../feed-capabilities-details"
+import { FeedNetworkDetails } from "../feed-network-details"
 
 export interface LiveCardEditFormProps extends Omit<ParameterSettingsProps, "params"> {
   definitionReady?: boolean
@@ -32,7 +32,7 @@ export function LiveCardEditForm(props: LiveCardEditFormProps): JSX.Element {
             <div class="mb-2 flex items-start justify-between">
               <span class="inline-block border-b border-border/60 pb-1 font-semibold opacity-80">{i18n.t("permissions")}</span>
             </div>
-            <FeedCapabilitiesDetails capabilities={props.feed.capabilities} />
+            <FeedNetworkDetails feed={props.feed} />
           </section>
         </>
       )}

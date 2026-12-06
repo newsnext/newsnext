@@ -23,7 +23,7 @@ it("loads a shared parameter schema only when details open and reuses it on reop
   const [open, setOpen] = createSignal(false)
   const deferred = Promise.withResolvers<FeedDescriptor>()
   get.mockReturnValue(deferred.promise)
-  const descriptor: FeedDescriptor = { id: "test:feed", version: 1, source: { title: "Test", color: "blue" }, metadata: {}, capabilities: { cookies: [], network: [] }, params: { owner: { type: "text", title: "Owner", default: "alice" } } }
+  const descriptor: FeedDescriptor = { id: "test:feed", version: 1, source: { title: "Test", color: "blue" }, metadata: {}, network: [], params: { owner: { type: "text", title: "Owner", default: "alice" } } }
   function Details() {
     const definition = useFeedDefinition(() => descriptor.id, () => true)
     return <output>{definition.data?.params?.owner?.title ?? "Closed"}</output>
@@ -57,7 +57,7 @@ it("loads a shared parameter schema only when details open and reuses it on reop
 })
 
 it("edits draft parameters locally without creating a definition query or requiring a QueryClient", async () => {
-  const descriptor: FeedDescriptor = { id: "test:feed", version: 1, source: { title: "Test", color: "blue" }, metadata: {}, capabilities: { cookies: [], network: [] }, params: { owner: { type: "text", title: "Owner", default: "alice" } } }
+  const descriptor: FeedDescriptor = { id: "test:feed", version: 1, source: { title: "Test", color: "blue" }, metadata: {}, network: [], params: { owner: { type: "text", title: "Owner", default: "alice" } } }
   const feed = createLiveCard(descriptor, { cardId: "draft", feedId: descriptor.id, historyScopeId: "history", source: descriptor.source, patch: { params: { owner: "bob" } }, createdAt: 1 })
   const save = vi.fn()
   const root = document.createElement("div")

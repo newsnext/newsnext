@@ -20,7 +20,7 @@ const suggestion: ResolvedRadarSuggestion = {
   kind: "rss",
   feedId: "rss:feed",
   patch: { params: { url: "https://example.com/rss" } },
-  feed: { id: "rss:feed", version: 1, source: { title: "RSS", color: "orange" }, metadata: {}, capabilities: { network: ["*"], cookies: [] } },
+  feed: { id: "rss:feed", version: 1, source: { title: "RSS", color: "orange" }, metadata: {}, network: [] },
 }
 const created: Awaited<ReturnType<typeof createLiveCard>> = {
   cardId: "card",

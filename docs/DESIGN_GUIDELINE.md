@@ -31,16 +31,16 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 
 ### Images and inline content
 
-- Icons, badges, fields, previews and Markdown share `ProxiedImage`: try the
-  original URL, then the daemon's native image proxy, then the selected extension
-  if native loading fails. Feed-owned images pass their Feed ID only to prepare
-  optional browser rules. Native proxy loading works without an extension and
+- Icons, badges, fields, previews and Markdown share `ProxiedImage`. The browser
+  loads the original URL first and calls the daemon image proxy on failure.
+  Feed-owned images pass their Feed ID so the daemon can apply matching network
+  rules. The proxy defaults to `direct` and uses the selected extension when a
+  matching rule requests it. Direct proxy loading works without an extension and
   keeps loaded images visible across browser changes; browser-backed images are
   invalidated when their browser or rules change. Hide loading/failed images and
   broken-image alt text; reveal loaded/cached images without an opacity fade.
   Consumer fallbacks run after proxy loading fails. CSS status patterns use
-  `useProxiedImage` without hidden DOM images. Header rules are optional, not image
-  authorization; Source collection limits do not apply to image loading.
+  `useProxiedImage` with a preloaded image. Proxy requests use the image queue.
 - Only item marks may derive their slot width from image dimensions. All other
   inline and identity icons reserve fixed width and height through loading,
   success, failure and proxy retries. Marks keep a fixed height and use their

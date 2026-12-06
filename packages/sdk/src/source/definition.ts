@@ -1,5 +1,5 @@
 import type { Options } from "ky"
-import type { EmbeddedJsonOptions, FeedCapabilities, FeedLoaderOutput, FeedMetadata, FeedMetadataInput, FeedParamSchemaMap, FeedRadarRule, FeedRequestRule, FeedSecretDefinition, FeedTransport, FieldTransforms, HtmlField, SourceIdentity } from "../models/index.js"
+import type { EmbeddedJsonOptions, FeedLoaderOutput, FeedMetadata, FeedMetadataInput, FeedNetworkRule, FeedParamSchemaMap, FeedRadarRule, FeedSecretDefinition, FieldTransforms, HtmlField, SourceIdentity } from "../models/index.js"
 import type { FeedEntityFields, FeedInfoFields, NewsItemStats, SemanticPicture } from "../models/items.js"
 import type { FeedFetch, FeedLoaderDefinition } from "./types"
 
@@ -97,18 +97,11 @@ export type JsonLoaderOptions = JsonLoaderBaseOptions & LoaderRequestOptions
 
 interface FeedConfigBase<TParams extends FeedParamSchemaMap> {
   version?: number
-  capabilities?: Partial<FeedCapabilities>
   /** Shared collection defaults; string leaves may interpolate feed.params and feed.paramLabels. */
   metadata?: FeedMetadataInput
   params?: TParams
   radar?: FeedRadarRule[]
-  requestRules?: readonly FeedRequestRule[]
   secrets?: FeedSecretDefinition[]
-}
-
-interface LoaderTransportOptions {
-  /** HTTP transport for loader requests; defaults to the selected browser. */
-  transport?: FeedTransport
 }
 
 type LoaderFieldOverrides<TField> = Omit<Partial<LoaderFields<TField>>, "mark"> & {
@@ -120,7 +113,7 @@ type LoaderOverrides<TOptions, TField> = TOptions extends unknown
   : never
 
 type FeedLoaderConfig<TParams extends FeedParamSchemaMap>
-  = LoaderTransportOptions & (
+  = (
     | (LoaderOverrides<JsonLoaderOptions, JsonField> & { type?: "json", query?: StructuredLoaderConfig["query"] })
     | (LoaderOverrides<HtmlLoaderOptions, HtmlField> & { type?: "html", query?: StructuredLoaderConfig["query"] })
     | { type?: "rss", url?: string, query?: StructuredLoaderConfig["query"] }
@@ -152,7 +145,8 @@ type StructuredLoaderConfig
   }
 
 export type FeedConfig<TParams extends FeedParamSchemaMap = any> = FeedConfigBase<TParams> & {
-  loader: LoaderTransportOptions & (StructuredLoaderConfig | { type: "custom", load: CustomLoaderFunction<TParams> })
+  network: FeedNetworkRule[]
+  loader: StructuredLoaderConfig | { type: "custom", load: CustomLoaderFunction<TParams> }
 }
 
 /** A local module path and named export, separated by #. */
@@ -165,6 +159,7 @@ type ManifestLoader<TLoader> = TLoader extends unknown
   : never
 
 export type SourceManifestFeedConfig = FeedConfigBase<FeedParamSchemaMap> & {
+  network?: FeedNetworkRule[]
   loader?: ManifestLoader<FeedLoaderConfig<FeedParamSchemaMap>>
 }
 

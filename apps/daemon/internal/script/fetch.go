@@ -10,19 +10,20 @@ import (
 )
 
 type scriptFetchTransport struct {
-	native http.RoundTripper
-	host   Host
+	native     http.RoundTripper
+	host       Host
+	sourceLoad bool
 }
 
 func (t scriptFetchTransport) RoundTrip(request *http.Request) (*http.Response, error) {
-	if request.Header.Get("X-NewsNext-Transport") != "browser" {
+	if !t.sourceLoad && request.Header.Get("X-NewsNext-Transport") != "extension.background" {
 		if t.native == nil {
 			return nil, errors.New("Native fetch is unavailable")
 		}
 		return t.native.RoundTrip(request)
 	}
 	if t.host.Fetch == nil {
-		return nil, errors.New("Browser fetch is unavailable")
+		return nil, errors.New("Host fetch is unavailable")
 	}
 	request = request.Clone(request.Context())
 	request.Header.Del("X-NewsNext-Transport")
@@ -41,7 +42,7 @@ func (t scriptFetchTransport) RoundTrip(request *http.Request) (*http.Response, 
 		return nil, err
 	}
 	if response == nil {
-		return nil, errors.New("Browser fetch returned no response")
+		return nil, errors.New("Host fetch returned no response")
 	}
 	if response.Body == nil {
 		response.Body = http.NoBody
@@ -78,9 +79,9 @@ func (t scriptFetchTransport) RoundTrip(request *http.Request) (*http.Response, 
 	return &result, nil
 }
 
-// Supply the selected browser transport through the standard fetch client's seam.
-func scriptHTTPClient(client *http.Client, host Host) *http.Client {
-	if host.Fetch != nil {
+// Feed executions send every request through their host network policy.
+func scriptHTTPClient(client *http.Client, host Host, sourceLoad bool) *http.Client {
+	if sourceLoad || host.Fetch != nil {
 		var native http.RoundTripper
 		if client != nil {
 			native = client.Transport
@@ -92,7 +93,7 @@ func scriptHTTPClient(client *http.Client, host Host) *http.Client {
 		if client != nil {
 			configured = *client
 		}
-		configured.Transport = scriptFetchTransport{native: native, host: host}
+		configured.Transport = scriptFetchTransport{native: native, host: host, sourceLoad: sourceLoad}
 		client = &configured
 	}
 	return client

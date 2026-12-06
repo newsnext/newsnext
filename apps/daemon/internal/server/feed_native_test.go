@@ -97,7 +97,7 @@ func TestCardReadsWithOccupiedScriptSlots(t *testing.T) {
 		t.Fatalf("An unresolved Source blocked cached summaries: %v", err)
 	}
 	service.catalog.sources["example"], service.catalog.feeds[card.FeedID] = source, feed
-	cacheKey := fingerprint("feed-result", []any{card.FeedID, feed["version"], source.Revision, snapshot.Params, "", "", uint64(0)})
+	cacheKey := fingerprint("feed-result", []any{card.FeedID, feed["version"], source.Revision, snapshot.Params, uint64(0)})
 	dependency := filepath.Join(resources, "source-executor.js")
 	if err := database.PutCache(ctx, "app-feed", map[string]json.RawMessage{cacheKey: raw(sharedLoad{Load: snapshot, Dependencies: map[string]string{dependency: fileHash(dependency)}})}, 0); err != nil {
 		t.Fatal(err)
@@ -153,6 +153,7 @@ func TestDeveloperFeedNativeParams(t *testing.T) {
 		t.Fatal(err)
 	}
 	definition := Object{"baseUrl": "https://example.com/", "title": "Example", "color": "blue", "feeds": []any{Object{"id": "feed",
+		"network":  testNetwork("https://example.test", networkExtensionBackground),
 		"params":   Object{"count": Object{"type": "number", "title": "Count", "default": 2, "min": 1}, "owner": Object{"type": "text", "title": "Owner", "default": "default"}},
 		"metadata": Object{"title": "{{ feed.params.owner }} {{ feed.params.count }}"},
 		"loader":   Object{"type": "custom", "load": "./loaders.mjs#loadFeed"},
@@ -162,11 +163,14 @@ func TestDeveloperFeedNativeParams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var feeds []catalogFeed
+	var feeds []Object
 	if err := json.Unmarshal(output.Value, &feeds); err != nil || len(feeds) != 1 {
 		t.Fatalf("Invalid catalog: %s, %v", output.Value, err)
 	}
-	source := &Source{ID: "example", Definition: raw(definition), Directory: directory, Modules: map[string]string{"./loaders.mjs": entry}, Revision: "fixed", Feeds: map[string]Object{"example:feed": feeds[0].Descriptor}, Dependencies: map[string]string{entry: fileHash(entry)}}
+	source := &Source{ID: "example", Definition: raw(definition), Directory: directory, Modules: map[string]string{"./loaders.mjs": entry}, Revision: "fixed", Dependencies: map[string]string{entry: fileHash(entry)}}
+	if err := source.setCatalogFeeds(feeds); err != nil {
+		t.Fatal(err)
+	}
 	service := &Server{
 		Config: Config{Root: directory}, engine: engine,
 		catalog: &catalog{sources: map[string]*Source{"example": source}}, workspace: &Workspace{},
@@ -216,7 +220,7 @@ func TestNativeFeedBridgeValues(t *testing.T) {
 			if err := os.WriteFile(entry, []byte(code), 0600); err != nil {
 				t.Fatal(err)
 			}
-			output, err := engine.Run(context.Background(), "load", Object{"sourceId": "example", "source": Object{"baseUrl": "https://example.com/", "title": "Example", "color": "blue", "feeds": []any{Object{"id": "feed", "loader": Object{"type": "custom", "load": "./source.mjs#loadFeed"}}}}, "modules": Object{"./source.mjs": entry}, "feedKey": "feed"}, directory, script.Host{}, nil)
+			output, err := engine.Run(context.Background(), "load", Object{"sourceId": "example", "source": Object{"baseUrl": "https://example.com/", "title": "Example", "color": "blue", "feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionBackground), "loader": Object{"type": "custom", "load": "./source.mjs#loadFeed"}}}}, "modules": Object{"./source.mjs": entry}, "feedKey": "feed"}, directory, script.Host{}, nil)
 			var load Load
 			if err == nil {
 				load, err = finalizeFeedCollection(context.Background(), output.Collected)
@@ -251,7 +255,7 @@ func TestNativeRSSProcessing(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			fetches := 0
 			output, err := engine.Run(context.Background(), "load", Object{"sourceId": "rss", "feedKey": "feed", "source": Object{"baseUrl": "https://configured.example/root/",
-				"title": "RSS", "color": "blue", "feeds": []any{Object{"id": "feed", "loader": Object{"type": "rss", "url": "https://example.test/feed"}}},
+				"title": "RSS", "color": "blue", "feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionBackground), "loader": Object{"type": "rss", "url": "https://example.test/feed"}}},
 			}}, t.TempDir(), script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
 				fetches++
 				return testHTTPResponse("https://redirect.example/news/feed", 200, []byte(test.body)), nil
@@ -285,7 +289,7 @@ func TestRSSFetchRetries(t *testing.T) {
 	resources, _ := filepath.Abs("../../dist")
 	engine := script.New(resources)
 	defer engine.Close()
-	input := Object{"sourceId": "rss", "feedKey": "feed", "source": Object{"baseUrl": "https://example.test/", "title": "RSS", "color": "blue", "feeds": []any{Object{"id": "feed", "loader": Object{"type": "rss", "url": "https://example.test/feed"}}}}}
+	input := Object{"sourceId": "rss", "feedKey": "feed", "source": Object{"baseUrl": "https://example.test/", "title": "RSS", "color": "blue", "feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionBackground), "loader": Object{"type": "rss", "url": "https://example.test/feed"}}}}}
 	for _, status := range []int{503, 204, 205} {
 		t.Run(fmt.Sprint(status), func(t *testing.T) {
 			attempts := 0
@@ -336,7 +340,7 @@ func TestRSSFetchCancellation(t *testing.T) {
 	finished := make(chan error, 1)
 	directory := t.TempDir()
 	go func() {
-		_, err := engine.Run(ctx, "load", Object{"sourceId": "rss", "feedKey": "feed", "source": Object{"title": "RSS", "color": "blue", "feeds": []any{Object{"id": "feed", "loader": Object{"type": "rss", "url": "https://example.test/feed"}}}}}, directory, host, nil)
+		_, err := engine.Run(ctx, "load", Object{"sourceId": "rss", "feedKey": "feed", "source": Object{"title": "RSS", "color": "blue", "feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionBackground), "loader": Object{"type": "rss", "url": "https://example.test/feed"}}}}}, directory, host, nil)
 		finished <- err
 	}()
 	select {
@@ -412,18 +416,18 @@ func TestSourceNativeTransport(t *testing.T) {
 				loader["items"] = "article"
 				loader["fields"] = Object{"title": "a", "url": Object{"select": "a", "attr": "href"}}
 			}
-			loader["transport"] = "native"
-			source := Object{"title": "Example", "color": "blue", "feeds": []any{Object{"id": "feed", "loader": loader}}}
+			feed := Object{"id": "feed", "network": testNetwork(upstream.URL, networkDirect), "loader": loader}
+			source := Object{"title": "Example", "color": "blue", "feeds": []any{feed}}
 			value, err := service.developerRun(context.Background(), Object{"sourceId": "example", "source": source, "feedId": "feed", "debug": true})
 			if err != nil {
 				t.Fatal(err)
 			}
 			result := jsonValue(value)
 			fetches := array(result["fetches"])
-			if len(array(result["data"])) != 1 || len(fetches) != 1 || object(fetches[0])["transport"] != "native" || object(fetches[0])["browserId"] != nil || object(fetches[0])["complete"] != true {
+			if len(array(result["data"])) != 1 || len(fetches) != 1 || object(fetches[0])["transport"] != networkDirect || object(fetches[0])["browserId"] != nil || object(fetches[0])["complete"] != true {
 				t.Fatalf("Native Source did not complete without a browser: %s", raw(result))
 			}
-			loader["transport"] = "browser"
+			feed["network"] = testNetwork(upstream.URL, networkExtensionBackground)
 			if _, err := service.developerRun(context.Background(), Object{"sourceId": "example", "source": source, "feedId": "feed"}); err == nil {
 				t.Fatal("Browser transport unexpectedly succeeded without a browser")
 			}

@@ -325,9 +325,10 @@ revision.
   ten minutes. Shared streams use the shortest enabled Board interval; disabled
   Boards retain snapshots/history and allow manual refresh. Frontend Feed loading
   and Widget triggers remain independent of Board background collection settings.
-  Built-in RSS and declarative native Feeds without secrets or custom callbacks
-  collect independently of browser availability. Other authored Feeds pause
-  when the selected browser goes offline.
+  Built-in RSS and Feeds with a `direct` rule can attempt collection offline.
+  A matching rule defaults to `direct`. The `extension.background` and
+  `extension.tab` transports use the selected browser for that execution.
+  Tab requests use a fixed script in an isolated world and follow page CORS.
 - Go owns durable state, transport, scheduling, caches and final validation;
   moejs owns authored JavaScript and continuous JS transformations. Browser UI
   and extension code run independently. Keep per-record loops in one runtime,
@@ -477,21 +478,24 @@ revision.
   Native Messaging only authenticates a one-use HTTP ticket. Commands use authenticated
   loopback HTTP/SSE; HTTP bodies use bounded raw binary chunks with consumption
   acknowledgements. Keep browser and Web/desktop credentials separate.
-- Images try their original URL, then daemon-native `/api/image`, then the selected
-  extension as fallback. Images have their own scheduler (six active requests per
-  hostname, no start interval) and never use Source network capabilities, Feed
-  timeouts or collection throttling. Resolve the supplied Feed's Source only to
-  prepare optional DNR rules for browser fallback; missing definitions do not
-  block images. Native requests do not require a browser and survive selection
-  changes. Browser fallback uses selection-bound leases and revisioned DNR rules.
-  Cache native images by URL and browser images by connection/selection/rules,
-  bounded to 128 entries/32 MiB for at most five minutes, with up to 64 coalesced
-  pending keys. Reuse native failures for ten seconds before probing again.
-  Cancel upstream when all waiters leave. Limit images to 16 MiB and 30 seconds
-  overall, with five seconds for the native attempt. Rule updates wait until
-  active browser requests receive their final response headers.
-- Native capabilities enter through daemon adapters/`SourceRuntime`; author I/O
-  uses `node:fs/promises`, hashing uses the SDK `hash` helper. Preserve structured errors,
+- Remote Feed images and collection requests use the same rule matcher and
+  outbound dispatcher. Collection requests require a matching rule. Images
+  default to `direct` when no rule matches. App-owned and built-in RSS images
+  use the native policy. Direct image requests check the resolved IP on every
+  new connection and connect directly to public addresses. Images use a separate
+  queue with six active requests per hostname and no start interval. Cache
+  reusable responses by URL and rule action, with browser identity and selection
+  revision for browser requests. Bound the cache to 128 entries and 32 MiB for
+  at most five minutes. Cap pending work at 64 and cancel upstream when all
+  waiters leave. Requests that include browser credentials bypass daemon sharing
+  and both reusable image caches. Honor upstream private and cache directives,
+  and bypass reuse when the response varies on headers outside the cache key.
+  Limit images to 16 MiB and 30 seconds overall, with five seconds for native
+  requests. Rule updates wait until active browser requests receive response
+  headers.
+- Source HTTP uses `ctx.fetch` and Feed network rules. Source module imports stay
+  within the Source and bundled runtime. Other authorized local scripts use
+  `node:fs/promises` for file I/O. Use the SDK `hash` helper. Preserve structured errors,
   cancellation, response counts, iterator cleanup and pull-based history export.
   SDK requests use canonical methods and flat fields; embedded clients do not spawn CLI.
 - Bound caches explicitly (`@newsnext/shared/memory-cache` in TS). Keep Feed request

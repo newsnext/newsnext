@@ -33,7 +33,7 @@ func TestCustomLoaderProcessing(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := Object{"sourceId": "example", "feedKey": "feed", "source": Object{"baseUrl": "https://example.test/", "title": "Example", "color": "blue", "feeds": []any{Object{
-		"id": "feed", "capabilities": Object{"network": []any{"example.test"}},
+		"id": "feed", "network": testNetwork("https://example.test", networkDirect),
 		"params": Object{"category": Object{"type": "select", "title": "Category", "default": "news", "values": []any{Object{"value": "news", "label": "News"}}}},
 		"loader": Object{"type": "custom", "load": "./loaders.ts#loadFeed"},
 	}}}, "modules": Object{"./loaders.ts": entry}, "params": Object{"category": "news"}}

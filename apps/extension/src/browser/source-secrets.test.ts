@@ -1,10 +1,10 @@
 import type { FeedSecretDefinition } from "@newsnext/sdk/models"
 import { beforeEach, expect, it, vi } from "bun:test"
 
-const mocks = vi.hoisted(() => ({ cookie: vi.fn(), tabs: vi.fn(), execute: vi.fn(), get: vi.fn(), set: vi.fn(), setAccessLevel: vi.fn() }))
+const mocks = vi.hoisted(() => ({ cookie: vi.fn(), tabs: vi.fn(), createTab: vi.fn(), getTab: vi.fn(), execute: vi.fn(), get: vi.fn(), set: vi.fn(), setAccessLevel: vi.fn() }))
 vi.mock("@wxt-dev/browser", () => ({ browser: {
   cookies: { get: mocks.cookie },
-  tabs: { query: mocks.tabs },
+  tabs: { query: mocks.tabs, create: mocks.createTab, get: mocks.getTab },
   scripting: { executeScript: mocks.execute },
   storage: { local: { get: mocks.get, set: mocks.set, setAccessLevel: mocks.setAccessLevel } },
 } }))
@@ -111,6 +111,17 @@ it("preserves cached credentials on script errors, navigation and unavailable re
   }
   mocks.execute.mockResolvedValueOnce([{ result: [null] }])
   expect(await accessSourceSecrets(input, signal())).toEqual({})
+})
+
+it("opens the tab declared for the credential origin before reading storage", async () => {
+  const url = "https://example.test/home"
+  mocks.tabs.mockResolvedValue([])
+  mocks.createTab.mockResolvedValue({ id: 12 })
+  mocks.getTab.mockResolvedValue({ id: 12, url, status: "complete" })
+  const input = { scope: "source", definitions: [definition], tabUrls: { [definition.origin]: url } }
+  expect(await accessSourceSecrets(input, signal())).toEqual({ accessToken: "website-token" })
+  expect(mocks.createTab).toHaveBeenCalledWith({ url, active: false })
+  expect(mocks.execute.mock.calls[0]?.[0].target).toEqual({ tabId: 12 })
 })
 
 it("checks page origin and readiness before reading storage", async () => {

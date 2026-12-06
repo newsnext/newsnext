@@ -17,7 +17,7 @@ vi.mock("@/lib/feed", () => ({
 const feed = {
   id: "test:feed",
   version: 3,
-  capabilities: { cookies: [], network: [] },
+  network: [],
   metadata: { title: "Test feed" },
   source: { color: "blue", title: "Test" },
 } as const

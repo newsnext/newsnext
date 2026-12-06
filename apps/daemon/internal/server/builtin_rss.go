@@ -19,11 +19,11 @@ const rssFeedID = "rss:feed"
 
 func builtinRSSFeed() Object {
 	return Object{
-		"id": rssFeedID, "version": 2, "transport": "native",
-		"source":       Object{"title": "RSS", "category": "news", "color": "orange", "icon": "https://s3.newsnext.app/icons/rss.png"},
-		"metadata":     Object{"title": []any{"RSS Feed"}},
-		"params":       Object{"url": Object{"type": "url", "default": "", "required": true, "title": "Feed URL", "description": "The HTTP or HTTPS URL of an RSS, Atom, or JSON Feed."}},
-		"capabilities": Object{"network": []any{"*"}, "cookies": []any{}},
+		"id": rssFeedID, "version": 2,
+		"source":   Object{"title": "RSS", "category": "news", "color": "orange", "icon": "https://s3.newsnext.app/icons/rss.png"},
+		"metadata": Object{"title": []any{"RSS Feed"}},
+		"params":   Object{"url": Object{"type": "url", "default": "", "required": true, "title": "Feed URL", "description": "The HTTP or HTTPS URL of an RSS, Atom, or JSON Feed."}},
+		"network":  []any{},
 	}
 }
 
@@ -93,7 +93,7 @@ func (s *Server) fetchBuiltinRSS(ctx context.Context, address string, traces *fe
 	if err != nil {
 		return rssFetchAttempt{}, err
 	}
-	response, err := traceFetch(request, "native", "", traces, s.rssClient.Do)
+	response, err := traceFetch(request, networkDirect, "", traces, s.rssClient.Do)
 	if err != nil {
 		var failure *Error
 		return rssFetchAttempt{retry: attempt.Err() == nil && !errors.As(err, &failure), delay: -1}, err

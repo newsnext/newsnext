@@ -4,10 +4,15 @@ import { NewsNextError } from "../protocol.js"
 /** Selects the Go browser transport while retaining moejs's native streamed Response. */
 export async function browserFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const request = new Request(input, init)
-  request.headers.set("x-newsnext-transport", "browser")
+  request.headers.set("x-newsnext-transport", "extension.background")
   request.headers.set("x-newsnext-credentials", request.credentials)
   request.headers.set("x-newsnext-redirect", request.redirect)
-  const response = await globalThis.fetch(request)
+  return fetchThroughHost(globalThis.fetch, request)
+}
+
+/** Retains the native streamed Response and restores structured host errors. */
+export async function fetchThroughHost(send: typeof fetch, input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const response = await send(input, init)
   const failure = response.headers.get("x-newsnext-error")
   if (failure) {
     await response.body?.cancel()

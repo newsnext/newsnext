@@ -91,6 +91,9 @@ export function ItemPreviewProvider(props: ParentProps) {
     get icon() {
       return record()?.metadata?.icon ?? displayedSelection()?.request.identity.icon
     },
+    get appOwnedIcon() {
+      return !record()?.metadata?.icon && displayedSelection()?.request.identity.appOwnedIcon
+    },
     get badge() {
       return displayedSelection()?.request.identity.badge
     },

@@ -44,7 +44,7 @@ function ItemPreviewIdentity(props: ItemPreviewIdentityProps): JSX.Element {
   const identity = useLiveCardIdentity()
   return (
     <div class={cn("flex min-w-0 w-full items-center gap-2.5", props.centered && "mx-auto max-w-3xl")}>
-      <FeedIcon color={identity.color} badge={props.presentation.badge} icon={props.presentation.icon} size="default" title={props.presentation.name} />
+      <FeedIcon color={identity.color} badge={props.presentation.badge} icon={props.presentation.icon} appOwnedIcon={identity.appOwnedIcon && props.presentation.icon === identity.icon} size="default" title={props.presentation.name} />
       <span class="min-w-0 truncate text-base font-medium">
         {props.presentation.name}
       </span>

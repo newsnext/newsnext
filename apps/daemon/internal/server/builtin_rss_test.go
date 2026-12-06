@@ -87,7 +87,7 @@ func TestBuiltinRSSCannotBeOverriddenByConfigurationOrPlugins(t *testing.T) {
 	}
 	for path, body := range map[string]string{
 		filepath.Join(plugin, "plugin.json"):          `{"name":"Example"}`,
-		filepath.Join(plugin, "sources/rss.json"):     `{"title":"Override","color":"blue","feeds":[{"id":"feed","loader":{"type":"rss","url":"https://example.test/feed"}}]}`,
+		filepath.Join(plugin, "sources/rss.json"):     `{"title":"Override","color":"blue","feeds":[{"id":"feed","network":[],"loader":{"type":"rss","url":"https://example.test/feed"}}]}`,
 		filepath.Join(cat.config.Sources, "rss.json"): `{"invalid":true}`,
 	} {
 		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
@@ -181,7 +181,7 @@ func TestBuiltinRSSLoadsAndCachesWithoutBrowserOrScriptEngine(t *testing.T) {
 		t.Fatalf("RSS developer execution requires a browser or VM: %v", err)
 	}
 	fetches := object(result)["fetches"].([]Object)
-	if len(fetches) != 1 || object(fetches[0])["transport"] != "native" || object(fetches[0])["complete"] != true || object(fetches[0])["browserId"] != nil {
+	if len(fetches) != 1 || object(fetches[0])["transport"] != networkDirect || object(fetches[0])["complete"] != true || object(fetches[0])["browserId"] != nil {
 		t.Fatalf("RSS diagnostics must describe native HTTP: %s", raw(fetches))
 	}
 	beforeRequests := requests.Load()

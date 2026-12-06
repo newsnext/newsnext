@@ -23,10 +23,7 @@ const testFeeds: FeedDescriptor[] = [
     metadata: {
       url: "https://example.com",
     },
-    capabilities: {
-      network: [],
-      cookies: [],
-    },
+    network: [],
     version: 1,
   },
   {
@@ -39,10 +36,7 @@ const testFeeds: FeedDescriptor[] = [
     metadata: {
       url: "https://latest.example.com",
     },
-    capabilities: {
-      network: [],
-      cookies: [],
-    },
+    network: [],
     version: 1,
   },
 ]

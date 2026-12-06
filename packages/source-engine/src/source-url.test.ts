@@ -30,7 +30,7 @@ describe("source base URL", () => {
       title: "Example",
       color: "blue",
       baseUrl: "https://example.com/news/",
-      feeds: [{ id: "latest", params: { home: { type: "text", title: "Home", default: "/users/alice" } }, metadata: { url: "{{ feed.params.home }}" }, loader: { type: "json", url: "/api", fields: { title: "title", url: "url" } } }],
+      feeds: [{ id: "latest", network: [], params: { home: { type: "text", title: "Home", default: "/users/alice" } }, metadata: { url: "{{ feed.params.home }}" }, loader: { type: "json", url: "/api", fields: { title: "title", url: "url" } } }],
     }
     const feed = resolveSource("example", definition).feeds.latest!
     const descriptor = toFeedDescriptor("example:latest", feed)
@@ -48,7 +48,7 @@ describe("source base URL", () => {
       title: "Example",
       color: "blue",
       baseUrl: "https://example.com/",
-      feeds: [{ id: "latest", params: { endpoint: { type: "text", title: "Endpoint", default: "/api/items" } }, loader: { type: "json", url: "{{ feed.params.endpoint }}", query: { q: "/literal" }, fields: {
+      feeds: [{ id: "latest", network: [], params: { endpoint: { type: "text", title: "Endpoint", default: "/api/items" } }, loader: { type: "json", url: "{{ feed.params.endpoint }}", query: { q: "/literal" }, fields: {
         title: "title",
         url: { select: "path", transform: { op: "append", value: "?from=source" }, template: "/{{ field.value }}" },
         content: { text: "text", pictures: "pictures" },
@@ -63,8 +63,8 @@ describe("source base URL", () => {
     const output = await feed.loader({ endpoint: "/api/news" }, { fetch, secrets: {}, signal })
     expect(requests).toEqual(["https://example.com/api/news?q=%2Fliteral"])
     expect(output.items[0]).toMatchObject({ url: "https://example.com/posts/1?from=source", content: { text: "/literal", pictures: ["https://example.com/cover.png", "image.png"] }, info: { note: "/literal" } })
-    await expect(feed.loader({ endpoint: "//other.example/api" }, { fetch, secrets: {}, signal })).rejects.toThrow("undeclared host")
-    expect(requests).toEqual(["https://example.com/api/news?q=%2Fliteral"])
+    await feed.loader({ endpoint: "//other.example/api" }, { fetch, secrets: {}, signal })
+    expect(requests).toEqual(["https://example.com/api/news?q=%2Fliteral", "https://other.example/api?q=%2Fliteral"])
   })
 
   it.each(["json", "html"] as const)("ignores URLs in discarded %s rows and unnamed optional entities", async (type) => {
@@ -72,7 +72,7 @@ describe("source base URL", () => {
     const feed = resolveSource("example", {
       title: "Example",
       color: "blue",
-      feeds: [{ id: "latest", loader: {
+      feeds: [{ id: "latest", network: [], loader: {
         type,
         url: "https://example.com/api",
         items: json ? "items" : "article",

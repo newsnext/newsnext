@@ -31,7 +31,7 @@ type Server struct {
 	httpClient          *http.Client
 	rssClient           *http.Client
 	networkQueue        *requestQueue
-	imageClient         *http.Client
+	imageTransport      http.RoundTripper
 	imageQueue          *requestQueue
 	logs                *logger
 	events              eventBus
@@ -102,7 +102,9 @@ func (s *Server) start() error {
 	}
 	s.networkQueue = newRequestQueue(s.ctx, defaultRequestPolicy)
 	s.imageQueue = newRequestQueue(s.ctx, imageRequestPolicy)
-	s.imageClient = &http.Client{Transport: requestTransport{queue: s.imageQueue, base: http.DefaultTransport}, CheckRedirect: checkImageRedirect}
+	imageTransport := newDirectImageTransport()
+	s.imageTransport = requestTransport{queue: s.imageQueue, base: imageTransport}
+	context.AfterFunc(s.ctx, imageTransport.CloseIdleConnections)
 	s.browsers = newBrowsers(s.Config, &s.events, s.logs, s.networkQueue, s.workspace)
 	s.browsers.app = s
 	s.engine = script.New(s.Config.Resources)

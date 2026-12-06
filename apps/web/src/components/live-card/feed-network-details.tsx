@@ -1,15 +1,28 @@
-import type { FeedCapabilities } from "@newsnext/sdk/models"
+import type { FeedDescriptor } from "@newsnext/sdk/models"
 import type { JSX } from "@solidjs/web"
 import { createMemo } from "solid-js"
 import { useI18n } from "@/hooks/use-i18n"
 
-export function FeedCapabilitiesDetails(props: {
-  capabilities: FeedCapabilities
+export function FeedNetworkDetails(props: {
+  feed: FeedDescriptor
 }): JSX.Element {
   const i18n = useI18n()
   const groups = createMemo(() => [
-    { label: i18n.t("networkTargets"), hosts: props.capabilities.network },
-    { label: i18n.t("cookies"), hosts: props.capabilities.cookies },
+    {
+      label: i18n.t("networkTargets"),
+      hosts: props.feed.network.flatMap(({ condition, action }) =>
+        (condition.origin ? [condition.origin] : condition.requestDomains ?? []).map((host) => {
+          const path = condition.path ?? condition.pathPrefix ?? ""
+          return `${host}${path} (${action?.transport ?? "direct"})`
+        })),
+    },
+    {
+      label: i18n.t("cookies"),
+      hosts: [...new Set([
+        ...(props.feed.secrets ?? []).filter(secret => secret.type === "cookie").map(secret => secret.origin),
+        ...props.feed.network.flatMap(({ condition, action }) => condition.origin && action?.credentials === "include" ? [condition.origin] : []),
+      ])],
+    },
   ].filter(group => group.hosts.length > 0))
   return (
     <>

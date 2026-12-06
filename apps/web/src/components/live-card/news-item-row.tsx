@@ -40,7 +40,7 @@ export function NewsItemLink(props: NewsItemLinkProps): JSX.Element {
     if (!record || !source) return
     return {
       record,
-      identity: { title: identity.title, color: identity.color, icon: identity.icon, badge: identity.badge, collection: identity.collection },
+      identity: { title: identity.title, color: identity.color, icon: identity.icon, appOwnedIcon: identity.appOwnedIcon, badge: identity.badge, collection: identity.collection },
       source,
       items: props.previewItems,
       index: props.previewIndex ?? 0,

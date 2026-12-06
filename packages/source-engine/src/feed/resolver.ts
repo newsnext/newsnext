@@ -1,4 +1,4 @@
-import type { FeedCapabilities, FeedLoaderOutput, FeedMetadata, FeedParamSchemaMap, InferFeedParams, SourceIdentity } from "@newsnext/sdk/models"
+import type { FeedLoaderOutput, FeedMetadata, FeedParamSchemaMap, SourceIdentity } from "@newsnext/sdk/models"
 import type { FeedConfig, LoaderRequestOptions } from "@newsnext/sdk/source"
 import type { FeedCollector, LoaderContext, RuntimeFeed, SourceRuntime } from "@newsnext/source-engine/types"
 
@@ -15,13 +15,13 @@ import {
 } from "../loaders/json"
 import { loadRss } from "../loaders/rss"
 import { validateSortByTimestamp } from "../loaders/shared"
-import { parseFeedParamValue, resolveFeedParamLabels, validateFeedParamDefinitions } from "../params/index"
+import { resolveFeedParamLabels, validateFeedParamDefinitions } from "../params/index"
 import { validateRadarRules } from "../radar/validation"
 import { resolveSourceField, resolveSourceUrl } from "../source-url"
 import { compileFeedRequest } from "../templates/request"
-import { assertNetworkCapability, validateFeedRequestRules } from "./capabilities"
 import { normalizeInformation } from "../information"
 import { compileFeedMetadata } from "./metadata"
+import { validateFeedNetwork } from "./network"
 
 function compileFeedTemplates(
   feedId: string,
@@ -72,20 +72,14 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
     version: versionInput,
     params,
     radar,
-    requestRules,
     secrets,
-    loader: { transport = "browser", ...loader },
-    capabilities: capabilityOverrides,
+    loader,
+    network,
     metadata = {},
   } = config
+  validateFeedNetwork(feedId, config)
   validateFeedParamDefinitions(params, `${feedId}.params`)
   validateRadarRules(radar, `${feedId}.radar`, params)
-  const capabilities = resolveFeedCapabilities(
-    request,
-    params,
-    capabilityOverrides,
-  )
-  validateFeedRequestRules(feedId, requestRules, capabilities.network)
   const version = resolveFeedVersion(versionInput, `${feedId}.version`)
   const resolveUrl = (url: string) => resolveSourceUrl(url, source.baseUrl)
   let resolvedLoader: FeedCollector<TParams>
@@ -100,7 +94,6 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
     ): FeedCollector<TParams> => async (loaderParams, context) => {
       const scope = { feed: { params: loaderParams } }
       const url = request.renderRequestUrl(scope)
-      assertNetworkCapability(feedId, url, capabilities.network)
       const requestOptions = customRequest
         ? { url, request: customRequest }
         : { url, fetchOptions: request.renderFetchOptions(scope) }
@@ -135,13 +128,11 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
 
   return {
     version,
-    transport,
+    network,
     metadata: normalizeInformation(metadata) as FeedMetadata,
     params,
     radar,
-    requestRules,
     secrets,
-    capabilities,
     loader: resolvedLoader,
   }
 }
@@ -164,49 +155,5 @@ export function resolveRuntimeFeed(
   runtime: SourceRuntime,
 ): RuntimeFeed {
   const request = compileFeedTemplates(feedId, config, source)
-  const feed = resolveFeed(feedId, config, request, runtime, source)
-
-  const cookieHosts = (feed.secrets ?? [])
-    .filter(secret => secret.type === "cookie")
-    .map(secret => new URL(secret.origin).hostname)
-
-  return {
-    ...feed,
-    source,
-    capabilities: {
-      ...feed.capabilities,
-      cookies: [...new Set([...feed.capabilities.cookies, ...cookieHosts])],
-    },
-  }
-}
-
-function resolveDefaultParams<TParams extends FeedParamSchemaMap>(
-  params: TParams | undefined,
-): InferFeedParams<TParams> {
-  return Object.fromEntries(
-    Object.entries(params ?? {}).map(([key, param]) => [
-      key,
-      parseFeedParamValue(param, undefined),
-    ]),
-  ) as InferFeedParams<TParams>
-}
-
-function resolveFeedCapabilities<TParams extends FeedParamSchemaMap>(
-  request: CompiledFeedRequest | undefined,
-  params: TParams | undefined,
-  overrides: Partial<FeedCapabilities> | undefined,
-): FeedCapabilities {
-  const inferredNetworkHosts: string[] = []
-
-  if (request) {
-    const defaultParams = resolveDefaultParams(params)
-    const requestUrl = request.renderUrl({ feed: { params: defaultParams } })
-
-    inferredNetworkHosts.push(new URL(requestUrl).hostname)
-  }
-
-  return {
-    network: [...new Set([...inferredNetworkHosts, ...(overrides?.network ?? [])])],
-    cookies: [...new Set(overrides?.cookies ?? [])],
-  }
+  return { ...resolveFeed(feedId, config, request, runtime, source), source }
 }

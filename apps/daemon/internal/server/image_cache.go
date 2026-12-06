@@ -21,7 +21,6 @@ type imageResult struct {
 type imageCacheEntry struct {
 	key    string
 	result imageResult
-	err    error
 }
 type imageCall struct {
 	done    chan struct{}
@@ -31,11 +30,12 @@ type imageCall struct {
 	err     error
 }
 type imageCache struct {
-	mu      sync.Mutex
-	entries map[string]*list.Element
-	order   list.List
-	bytes   int
-	pending map[string]*imageCall
+	mu       sync.Mutex
+	entries  map[string]*list.Element
+	order    list.List
+	bytes    int
+	pending  map[string]*imageCall
+	uncached int
 }
 
 func (c *imageCache) load(ctx, parent context.Context, key string, fetch func(context.Context) (imageResult, error)) (imageResult, error) {
@@ -52,13 +52,13 @@ func (c *imageCache) load(ctx, parent context.Context, key string, fetch func(co
 		if time.Now().Before(value.result.expires) {
 			c.order.MoveToFront(entry)
 			c.mu.Unlock()
-			return value.result, value.err
+			return value.result, nil
 		}
 		c.remove(entry)
 	}
 	call := c.pending[key]
 	if call == nil {
-		if len(c.pending) >= imagePendingLimit {
+		if len(c.pending)+c.uncached >= imagePendingLimit {
 			c.mu.Unlock()
 			return imageResult{}, fail("OVERLOADED", "Too many image requests")
 		}
@@ -73,8 +73,8 @@ func (c *imageCache) load(ctx, parent context.Context, key string, fetch func(co
 			call.result, call.err = result, err
 			if c.pending[key] == call {
 				delete(c.pending, key)
-				if shared.Err() == nil && call.waiters > 0 && time.Now().Before(result.expires) && len(result.body) <= imageCacheBytes {
-					entry := c.order.PushFront(imageCacheEntry{key, result, err})
+				if err == nil && shared.Err() == nil && call.waiters > 0 && time.Now().Before(result.expires) && len(result.body) <= imageCacheBytes {
+					entry := c.order.PushFront(imageCacheEntry{key, result})
 					c.entries[key] = entry
 					c.bytes += len(result.body)
 					for c.order.Len() > imageCacheEntries || c.bytes > imageCacheBytes {
@@ -105,6 +105,28 @@ func (c *imageCache) load(ctx, parent context.Context, key string, fetch func(co
 		return call.result, call.err
 	}
 }
+
+func (c *imageCache) loadUncached(ctx context.Context, fetch func(context.Context) (imageResult, error)) (imageResult, error) {
+	if err := ctx.Err(); err != nil {
+		return imageResult{}, err
+	}
+	c.mu.Lock()
+	if len(c.pending)+c.uncached >= imagePendingLimit {
+		c.mu.Unlock()
+		return imageResult{}, fail("OVERLOADED", "Too many image requests")
+	}
+	c.uncached++
+	c.mu.Unlock()
+	defer func() {
+		c.mu.Lock()
+		c.uncached--
+		c.mu.Unlock()
+	}()
+	result, err := fetch(ctx)
+	result.expires = time.Time{}
+	return result, err
+}
+
 func (c *imageCache) remove(entry *list.Element) {
 	value := entry.Value.(imageCacheEntry)
 	c.bytes -= len(value.result.body)

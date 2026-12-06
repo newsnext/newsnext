@@ -116,4 +116,11 @@ func TestImageCacheBoundsExpiryAndOverload(t *testing.T) {
 	if err == nil || errorValue(err).Code != "OVERLOADED" {
 		t.Fatal("Pending image requests were unbounded", err)
 	}
+	_, err = cache.loadUncached(context.Background(), func(context.Context) (imageResult, error) {
+		t.Error("Overloaded credentialed fetch started")
+		return imageResult{}, nil
+	})
+	if err == nil || errorValue(err).Code != "OVERLOADED" {
+		t.Fatal("Credentialed image requests bypassed the pending limit", err)
+	}
 }

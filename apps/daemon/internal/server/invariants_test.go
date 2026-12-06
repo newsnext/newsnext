@@ -203,7 +203,7 @@ func TestRSSNativeXMLHost(t *testing.T) {
 		xml  []byte
 	}{{"utf8", []byte(`<rss><channel><title>001</title><item><title>Café</title><link>https://example.test/post?x=1&amp;y=2</link></item></channel></rss>`)}, {"latin1", []byte("<?xml version=\"1.0\" encoding=\"iso-8859-1\"?><rss><channel><item><title>Caf\xe9</title><link>https://example.test/post</link></item></channel></rss>")}} {
 		t.Run(test.name, func(t *testing.T) {
-			source := Object{"title": "RSS", "color": "orange", "feeds": []any{Object{"id": "feed", "capabilities": Object{"network": []string{"*"}}, "loader": Object{"type": "rss", "url": "https://example.test/feed"}}}}
+			source := Object{"title": "RSS", "color": "orange", "feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionBackground), "loader": Object{"type": "rss", "url": "https://example.test/feed"}}}}
 			result, err := engine.Run(context.Background(), "load", Object{"sourceId": "rss", "feedKey": "feed", "source": source, "params": Object{}}, t.TempDir(), script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
 				return testHTTPResponse("https://example.test/feed", 200, test.xml), nil
 			}}, nil)

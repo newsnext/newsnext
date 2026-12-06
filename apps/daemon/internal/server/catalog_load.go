@@ -12,21 +12,25 @@ import (
 	"newsnext/server/internal/script"
 )
 
-type catalogFeed struct {
-	Descriptor         Object `json:"descriptor"`
-	BrowserIndependent bool   `json:"browserIndependent"`
-}
-
-func (source *Source) setCatalogFeeds(feeds []catalogFeed) {
-	source.Feeds = make(map[string]Object, len(feeds))
-	source.browserIndependentFeeds = map[string]bool{}
+func (source *Source) setCatalogFeeds(feeds []Object) error {
+	descriptors := make(map[string]Object, len(feeds))
+	networks := make(map[string][]feedNetworkRule, len(feeds))
 	for _, feed := range feeds {
-		id := text(feed.Descriptor["id"])
-		source.Feeds[id] = feed.Descriptor
-		if feed.BrowserIndependent {
-			source.browserIndependentFeeds[id] = true
+		id := text(feed["id"])
+		var rules []feedNetworkRule
+		if err := json.Unmarshal(raw(feed["network"]), &rules); err != nil || rules == nil {
+			return fmt.Errorf("Invalid network rules for Feed %q", id)
 		}
+		for i := range rules {
+			if rules[i].Action.Transport == "" {
+				rules[i].Action.Transport = networkDirect
+			}
+		}
+		descriptors[id] = feed
+		networks[id] = rules
 	}
+	source.Feeds, source.requestNetworks = descriptors, networks
+	return nil
 }
 
 // Resolve executes only the requested Source. Unrelated entries never hold its lock.
@@ -153,9 +157,12 @@ func (c *catalog) loadSource(ctx context.Context, previous *Source) (*Source, er
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		var feeds []catalogFeed
+		var feeds []Object
 		if err == nil {
 			err = json.Unmarshal(output.Value, &feeds)
+		}
+		if err == nil {
+			err = source.setCatalogFeeds(feeds)
 		}
 		if err != nil {
 			c.logs.write("warn", "newsnext::sources", fmt.Sprintf("Skipping Source %s (%s): %v", source.ID, path, err))
@@ -166,7 +173,6 @@ func (c *catalog) loadSource(ctx context.Context, previous *Source) (*Source, er
 		for _, module := range modules {
 			source.Dependencies[module] = fileHash(module)
 		}
-		source.setCatalogFeeds(feeds)
 		for path, hash := range output.Dependencies {
 			source.Dependencies[path] = hash
 		}

@@ -1,4 +1,4 @@
-import type { FeedRadarRule, FeedRequestRule } from "@newsnext/sdk/models"
+import type { FeedNetworkRule, FeedRadarRule } from "@newsnext/sdk/models"
 import type { FeedConfig } from "@newsnext/sdk/source"
 import type { FeedExecutionContext } from "../types"
 
@@ -28,6 +28,7 @@ function createFeedConfig(radar: NonNullable<FeedConfig["radar"]>): FeedConfig {
     metadata: {
       title: [{ name: "Test" }],
     },
+    network: [],
     radar,
     params: { value: { type: "text", title: "Value", default: "test" } },
     loader: {
@@ -55,10 +56,7 @@ describe("source templates", () => {
   it("resolves Source metadata definitions without retaining the base or rewriting output URLs", async () => {
     const source = resolveSource("test", { baseUrl: "https://example.com/", title: "Source", color: "blue", snippets: { common: {
 
-      capabilities: {
-        network: [],
-      },
-    } }, feeds: [{ use: ["common"], id: "latest", metadata: {
+    } }, feeds: [{ use: ["common"], id: "latest", network: [], metadata: {
       title: [{ name: "Feed", icon: "/badge.png", url: "/latest" }],
       icon: "/badge.png",
       url: "/latest",
@@ -92,8 +90,7 @@ describe("source templates", () => {
   it("validates loader output with a configured request base URL", async () => {
     const source = resolveSource("test", { baseUrl: "https://example.com/", title: "Source", color: "blue", snippets: { common: {
 
-      capabilities: { network: [] },
-    } }, feeds: [{ use: ["common"], id: "latest", loader: {
+    } }, feeds: [{ use: ["common"], id: "latest", network: [], loader: {
       type: "custom",
       load: async () => ({ items: [{ title: "Item", url: "" }] }),
     } }] })
@@ -104,20 +101,19 @@ describe("source templates", () => {
     )
   })
 
-  it("infers structured loader capabilities from a relative request URL", () => {
-    const source = resolveSource("test", { baseUrl: "https://api.example.com/v1/", title: "Source", color: "blue", snippets: { common: {
-
-    } }, feeds: [{ use: ["common"], id: "latest", loader: {
-      type: "json",
-      url: "/items",
-      fields: {
-        title: "title",
-        url: "url",
-      },
-    } }] })
-
-    const latest = requireFeed(source.feeds.latest, "latest")
-    expect(latest.capabilities.network).toEqual(["api.example.com"])
+  it("preserves explicit network rules without inferring origins from the loader", () => {
+    const source = {
+      baseUrl: "https://api.example.com/v1/",
+      title: "Source",
+      color: "blue",
+      feeds: [{ id: "latest", loader: { type: "rss", url: "/items" } }],
+    }
+    expect(() => resolveSource("test", source)).toThrow(/network/)
+    const latest = requireFeed(resolveSource("test", {
+      ...source,
+      feeds: [{ ...source.feeds[0], network: [] }],
+    }).feeds.latest, "latest")
+    expect(latest.network).toEqual([])
   })
 
   it("preserves source icon data URLs during expansion", () => {
@@ -127,7 +123,7 @@ describe("source templates", () => {
       icon,
       color: "blue",
       feeds: [{
-        id: "test",
+        id: "test", network: [],
         loader: {
           type: "custom",
           load: async () => ({ items: [] }),
@@ -146,10 +142,7 @@ describe("source templates", () => {
       icon: "https://icons.folo.is/example.com",
       color: "blue",
       snippets: { common: {
-        capabilities: {
-          network: ["api.example.com"],
-          cookies: ["account.example.com"],
-        },
+        network: [{ condition: { origin: "https://api.example.com" } }],
         metadata: {
           url: "https://example.com",
         },
@@ -168,17 +161,12 @@ describe("source templates", () => {
       }, radar: [], loader: {
         type: "custom",
         load: async () => ({ items: [] }),
-      }, capabilities: {
-        network: ["override.example.com"],
-      } }],
+      }, network: [{ condition: { origin: "https://override.example.com" } }] }],
     })
 
     expect(source.feeds.inherited).toMatchObject({
       version: 2,
-      capabilities: {
-        network: ["api.example.com"],
-        cookies: ["account.example.com"],
-      },
+      network: [{ condition: { origin: "https://api.example.com" } }],
       metadata: {
         url: "https://example.com",
       },
@@ -194,10 +182,7 @@ describe("source templates", () => {
     })
     expect(source.feeds.overridden).toMatchObject({
       version: 2,
-      capabilities: {
-        network: ["override.example.com"],
-        cookies: ["account.example.com"],
-      },
+      network: [{ condition: { origin: "https://override.example.com" } }],
       metadata: {
         title: [{ name: "Override" }],
         url: "https://example.com",
@@ -217,7 +202,7 @@ describe("source templates", () => {
       icon: "https://icons.folo.is/example.com",
       color: "blue",
       feeds: [{
-        id: "test",
+        id: "test", network: [],
         metadata: {
           title: [{ name: "Feed", url: "https://example.com/source" }],
           url: "https://example.com/source",
@@ -241,7 +226,7 @@ describe("source templates", () => {
     })
   })
 
-  it("inherits source default secrets into capabilities", () => {
+  it("inherits declared secrets independently of network authorization", () => {
     const source = resolveSource("test", {
       title: "Source",
       category: "social",
@@ -259,61 +244,33 @@ describe("source templates", () => {
       feeds: [{ use: ["common"], id: "test", loader: {
         type: "custom",
         load: async () => ({ items: [] }),
-      }, capabilities: {
-        network: [],
-      } }],
+      }, network: [{ condition: { origin: "https://api.example.com" }, action: { transport: "extension.background" } }] }],
     })
 
     const feed = requireFeed(source.feeds.test, "test")
     expect(feed.secrets).toHaveLength(1)
-    expect(feed.capabilities.cookies).toEqual(["account.example.com"])
+    expect(feed.network).toEqual([{ condition: { origin: "https://api.example.com" }, action: { transport: "extension.background" } }])
   })
 
-  it("inherits source request rules", () => {
-    const requestRule = {
-      action: {
-        type: "modifyHeaders",
-        requestHeaders: [
-          {
-            header: "Referer",
-            operation: "set",
-            value: "https://example.com/",
-          },
-        ],
-      },
-      condition: {
-        requestDomains: ["example.com"],
-      },
-    } satisfies FeedRequestRule
-    const source = resolveSource("test", {
-      title: "Source",
-      category: "social",
-      color: "blue",
-      snippets: { common: {
-        requestRules: [requestRule],
-      } },
-      feeds: [{ use: ["common"], id: "test", loader: {
-        type: "rss",
-        url: "https://example.com/feed.xml",
-      } }],
-    })
-
-    const feed = requireFeed(source.feeds.test, "test")
-    expect(feed.requestRules).toEqual([requestRule])
-  })
-
-  it("checks request rule capabilities and total header modifications after schema validation", () => {
-    const resolveRules = (requestRules: FeedRequestRule[]) => resolveSource("test", {
+  it("validates network targets, credentials, header patches and duplicates", () => {
+    const rule = { condition: { origin: "https://example.com" }, action: { transport: "extension.background", credentials: "include", setRequestHeaders: { Referer: "https://example.com/" } } } satisfies FeedNetworkRule
+    const resolveRules = (network: FeedNetworkRule[]) => resolveSource("test", {
       title: "Source",
       color: "blue",
-      snippets: { common: { requestRules } },
+      snippets: { common: { network } },
       feeds: [{ use: ["common"], id: "test", loader: { type: "rss", url: "https://example.com/feed.xml" } }],
     })
-    expect(() => resolveRules([{ action: { type: "block" }, condition: { requestDomains: ["other.test"] } }])).toThrow(/undeclared domain/)
-    expect(() => resolveRules([{ action: { type: "modifyHeaders" }, condition: { requestDomains: ["example.com"] } }])).toThrow(/invalid header modifications/)
-    const headers = Array.from({ length: 3 }, (_, index) => ({ header: `X-Field-${index}`, operation: "remove" as const }))
-    expect(() => resolveRules([{ action: { type: "modifyHeaders", requestHeaders: headers, responseHeaders: headers }, condition: { requestDomains: ["example.com"] } }])).toThrow(/invalid header modifications/)
-    expect(() => resolveRules([{ action: { type: "modifyHeaders", requestHeaders: headers, responseHeaders: headers.slice(0, 2) }, condition: { requestDomains: ["example.com"] } }])).not.toThrow()
+    expect(resolveRules([rule]).feeds.test?.network).toEqual([rule])
+    expect(() => resolveRules([{ ...rule, action: { credentials: "include" } }])).toThrow(/requires an extension transport/)
+    const tab = { condition: rule.condition, action: { transport: "extension.tab", tabUrl: "https://page.example/" } } satisfies FeedNetworkRule
+    expect(resolveRules([tab]).feeds.test?.network).toEqual([tab])
+    expect(() => resolveRules([{ ...tab, action: { transport: "extension.tab" } }])).toThrow(/tabUrl/)
+    expect(() => resolveRules([{ ...tab, action: { ...tab.action, tabUrl: "https://user:pass@page.example/" } }])).toThrow(/tabUrl/)
+    expect(() => resolveRules([{ ...tab, action: { ...tab.action, transport: "extension.background" } }])).toThrow(/tabUrl/)
+    expect(() => resolveRules([rule, rule])).toThrow(/duplicate network condition/)
+    expect(() => resolveRules([{ ...rule, condition: { requestDomains: ["example.com"] } }])).toThrow(/exact HTTPS origin/)
+    expect(() => resolveRules([{ ...rule, condition: { ...rule.condition, pathPrefix: "/items/../" } }])).toThrow(/normalized literal path/)
+    expect(() => resolveRules([{ ...rule, action: { ...rule.action, setRequestHeaders: { Cookie: "session=value" } } }])).toThrow(/invalid or duplicate header/)
   })
 
   it("rejects removed vars and source template paths", () => {
@@ -324,7 +281,7 @@ describe("source templates", () => {
       expect(() => resolveSource("test", {
         title: "Source",
         color: "blue",
-        feeds: [{ id: "feed", loader: { type: "rss", url: "https://example.com/feed.xml" }, ...patch }],
+        feeds: [{ id: "feed", network: [], loader: { type: "rss", url: "https://example.com/feed.xml" }, ...patch }],
       })).toThrow()
     }
   })
@@ -666,7 +623,7 @@ describe("source Source validation", () => {
   it("requires valid source color metadata", () => {
     expect(() => resolveSource("test", {
       title: "Source",
-      feeds: [{ id: "latest", loader: { type: "rss", url: "https://example.com/feed" } }],
+      feeds: [{ id: "latest", network: [], loader: { type: "rss", url: "https://example.com/feed" } }],
     })).toThrow(
       "color",
     )
@@ -674,7 +631,7 @@ describe("source Source validation", () => {
     expect(() => resolveSource("test", {
       title: "Source",
       color: "invalid",
-      feeds: [{ id: "latest", loader: { type: "rss", url: "https://example.com/feed" } }],
+      feeds: [{ id: "latest", network: [], loader: { type: "rss", url: "https://example.com/feed" } }],
     })).toThrow(
       "color",
     )
@@ -692,7 +649,7 @@ describe("source Source validation", () => {
       category: "social",
       color: "blue",
       snippets: { common: "invalid" },
-      feeds: [{ use: ["common"], id: "latest", loader: { type: "rss", url: "https://example.com/feed" } }],
+      feeds: [{ use: ["common"], id: "latest", network: [], loader: { type: "rss", url: "https://example.com/feed" } }],
     })).toThrow(
       "snippets",
     )
@@ -702,7 +659,7 @@ describe("source Source validation", () => {
       category: "social",
       color: "blue",
       feeds: [{
-        id: "invalid:id",
+        id: "invalid:id", network: [],
         loader: {
           type: "rss",
           url: "https://example.com/feed.xml",
@@ -720,7 +677,7 @@ describe("source Source validation", () => {
       icon: "source-icon",
       color: "blue",
       feeds: [{
-        id: "latest",
+        id: "latest", network: [],
         metadata: {
           badge: "source-icon",
         },
@@ -741,7 +698,7 @@ describe("source Source validation", () => {
       title: "Test Source",
       color: "blue",
       feeds: [{
-        id: "latest",
+        id: "latest", network: [],
         version,
         loader: {
           type: "rss",
@@ -757,7 +714,7 @@ describe("source Source validation", () => {
     expect(() => resolveSource("test", {
       ...createSource(undefined),
       feeds: [{
-        id: "latest",
+        id: "latest", network: [],
         unknown: true,
         loader: {
           type: "rss",

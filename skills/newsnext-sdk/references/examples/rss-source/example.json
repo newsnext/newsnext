@@ -16,9 +16,13 @@
         "type": "rss",
         "url": "{{ feed.params.url }}"
       },
-      "capabilities": {
-        "network": ["news.ycombinator.com"]
-      }
+      "network": [
+        {
+          "condition": {
+            "origin": "https://news.ycombinator.com"
+          }
+        }
+      ]
     }
   ]
 }

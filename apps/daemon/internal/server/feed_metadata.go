@@ -149,7 +149,7 @@ func resolveFeedResult(ctx context.Context, feed Object, feedID string, params O
 		return FeedResult{}, err
 	}
 	result.Feed = Object{"id": feedID, "metadata": metadata}
-	for _, key := range []string{"capabilities", "params", "source", "version"} {
+	for _, key := range []string{"network", "params", "source", "version"} {
 		if value, present := feed[key]; present {
 			result.Feed[key] = value
 		}

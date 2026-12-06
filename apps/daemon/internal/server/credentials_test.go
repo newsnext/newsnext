@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +11,63 @@ import (
 	"testing"
 	"time"
 )
+
+func TestSecretFeedCanLoadDirectMediaWithoutGivingItsLoaderDirectAccess(t *testing.T) {
+	app := browserTestApp(t)
+	directory := filepath.Join(app.Config.Sources, "private")
+	if err := os.MkdirAll(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	const feedID = "private:feed"
+	const mediaURL = "https://media.example.test/image.png"
+	definition := Object{"title": "Private", "color": "blue", "feeds": []any{Object{
+		"id":      "feed",
+		"loader":  Object{"type": "custom", "load": "./loader.js#load"},
+		"secrets": []any{Object{"type": "cookie", "key": "token", "origin": "https://example.test", "itemKey": "token"}},
+		"network": append(testNetwork("https://example.test", networkExtensionBackground), testNetwork("https://media.example.test", networkDirect)...),
+	}}}
+	if err := writePrivate(filepath.Join(directory, "source.json"), definition); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(directory, "loader.js"), []byte(`export async function load(_, ctx) {
+  await ctx.fetch("`+mediaURL+`", { headers: { Authorization: ctx.secrets.token } })
+  throw new Error("Unexpected direct access")
+}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	if err := app.catalog.Refresh(ctx); err != nil {
+		t.Fatal(err)
+	}
+	app.imageTransport = requestRoundTripper(func(request *http.Request) (*http.Response, error) {
+		if request.URL.String() != mediaURL || request.Header.Get("Authorization") != "" {
+			return nil, fmt.Errorf("Unexpected media request")
+		}
+		response := testHTTPResponse(mediaURL, http.StatusOK, []byte("image"))
+		response.Header.Set("Content-Type", "image/png")
+		return response, nil
+	})
+	if result, transport, err := app.loadImage(ctx, mediaURL, feedID); err != nil || transport != networkDirect || string(result.body) != "image" {
+		t.Fatalf("Public media failed without a connected browser: %s, %v", transport, err)
+	}
+	if available, requiresBrowser := app.collectionFeed(feedID); !available || !requiresBrowser {
+		t.Fatal("Collection lost its browser requirement")
+	}
+	var directCalls atomic.Int32
+	app.httpClient.Transport = requestRoundTripper(func(*http.Request) (*http.Response, error) {
+		directCalls.Add(1)
+		return nil, fmt.Errorf("Unexpected native loader request")
+	})
+	connectTestBrowser(t, app, "credentials-browser", func(_ context.Context, name string, _ Object) (any, error) {
+		if name != "browser.secrets" {
+			return nil, fmt.Errorf("Unexpected browser command %q", name)
+		}
+		return Object{"token": "temporary-token"}, nil
+	})
+	if _, err := app.loadFeed(ctx, feedID, Object{}, "", nil); err == nil || !strings.Contains(err.Error(), "requires an extension transport") || directCalls.Load() != 0 {
+		t.Fatalf("Loader should reject the direct rule before sending: %v", err)
+	}
+}
 
 func TestSourceSecretsStayTemporaryAndUpdatesReturnToTheBrowser(t *testing.T) {
 	app := browserTestApp(t)
@@ -45,7 +103,7 @@ export const rejected = async(_,ctx)=>{
     ctx.secrets.token = 'temporary-rejected-token';
     return {items:[{title:'Business data',url:'https://example.test/post'}]};
    };`
-	definition := Object{"title": "Private", "color": "blue", "snippets": Object{"common": Object{"loader": Object{"type": "custom"}, "secrets": []any{
+	definition := Object{"title": "Private", "color": "blue", "snippets": Object{"common": Object{"network": testNetwork("https://example.test", networkExtensionBackground), "loader": Object{"type": "custom"}, "secrets": []any{
 		Object{"type": "cookie", "key": "token", "origin": "https://example.test", "itemKey": "token"},
 		Object{"type": "cookie", "key": "removable", "origin": "https://example.test", "itemKey": "removable", "required": false},
 		Object{"type": "cookie", "key": "uncached", "origin": "https://example.test", "itemKey": "uncached", "cache": false, "required": false},
@@ -144,21 +202,20 @@ func TestSourceSecretChangesKeepTheirExecutionBrowser(t *testing.T) {
 	for _, action := range []string{"cancel", "switch"} {
 		t.Run(action, func(t *testing.T) {
 			app := browserTestApp(t)
-			ready, resume := filepath.Join(app.Config.Root, "ready"), filepath.Join(app.Config.Root, "resume")
+			ready := make(chan struct{})
 			entry := filepath.Join(app.Config.Sources, "private", "loaders.mjs")
 			if err := os.MkdirAll(filepath.Dir(entry), 0700); err != nil {
 				t.Fatal(err)
 			}
-			code := fmt.Sprintf(`import {readFile,writeFile} from 'node:fs/promises'; export const loadFeed=async(_,ctx)=>{
+			code := `export const loadFeed=async(_,ctx)=>{
   ctx.secrets.token='temporary-refreshed-token';
-  await writeFile(%q,'ready');
-  while(!await readFile(%q).then(()=>true,()=>false)) await new Promise(resolve=>setTimeout(resolve,5));
+  await ctx.fetch('https://example.test/ready',{retry:0});
   return {items:[{title:'Business data',url:'https://example.test/post'}]};
- }`, ready, resume)
+ }`
 			if err := os.WriteFile(entry, []byte(code), 0600); err != nil {
 				t.Fatal(err)
 			}
-			if err := writePrivate(filepath.Join(filepath.Dir(entry), "source.json"), Object{"title": "Private", "color": "blue", "feeds": []any{Object{"id": "feed", "secrets": []any{Object{"type": "cookie", "key": "token", "origin": "https://example.test", "itemKey": "token"}}, "loader": Object{"type": "custom", "load": "./loaders.mjs#loadFeed"}}}}); err != nil {
+			if err := writePrivate(filepath.Join(filepath.Dir(entry), "source.json"), Object{"title": "Private", "color": "blue", "feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionBackground), "secrets": []any{Object{"type": "cookie", "key": "token", "origin": "https://example.test", "itemKey": "token"}}, "loader": Object{"type": "custom", "load": "./loaders.mjs#loadFeed"}}}}); err != nil {
 				t.Fatal(err)
 			}
 
@@ -167,7 +224,12 @@ func TestSourceSecretChangesKeepTheirExecutionBrowser(t *testing.T) {
 			}
 			var writes atomic.Int32
 			for _, name := range []string{"original", "replacement"} {
-				connectTestBrowser(t, app, name, func(_ context.Context, method string, input Object) (any, error) {
+				connectTestBrowser(t, app, name, func(ctx context.Context, method string, input Object) (any, error) {
+					if method == "browser.fetch" {
+						close(ready)
+						<-ctx.Done()
+						return nil, ctx.Err()
+					}
 					if method != "browser.secrets" {
 						return nil, fmt.Errorf("unexpected browser operation")
 					}
@@ -192,24 +254,16 @@ func TestSourceSecretChangesKeepTheirExecutionBrowser(t *testing.T) {
 				_, err := app.executeSourceFeed(ctx, source, "feed", Object{}, lease, nil)
 				done <- err
 			}()
-			for {
-				if _, err := os.Stat(ready); err == nil {
-					break
-				}
-				select {
-				case err := <-done:
-					t.Fatal("loader exited before mutating credentials", err)
-				case <-ctx.Done():
-					t.Fatal("loader never mutated credentials")
-				case <-time.After(5 * time.Millisecond):
-				}
+			select {
+			case <-ready:
+			case err := <-done:
+				t.Fatal("loader exited before mutating credentials", err)
+			case <-ctx.Done():
+				t.Fatal("loader never mutated credentials")
 			}
 			if action == "cancel" {
 				cancel()
 			} else if _, err := app.browsers.Select("replacement"); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(resume, []byte("resume"), 0600); err != nil {
 				t.Fatal(err)
 			}
 			select {

@@ -25,7 +25,7 @@ type Source struct {
 	Modules                           map[string]string
 	Definition                        json.RawMessage
 	Feeds                             map[string]Object
-	browserIndependentFeeds           map[string]bool
+	requestNetworks                   map[string][]feedNetworkRule
 	Dependencies                      map[string]string
 	baseDependencies                  map[string]string
 	feedDependencies                  map[string]map[string]string

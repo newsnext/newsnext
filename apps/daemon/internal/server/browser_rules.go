@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"sort"
 	"sync"
 )
 
@@ -11,27 +10,7 @@ type browserRulePlan struct {
 	revision string
 }
 
-// Snapshot only resolved Sources. Resolving one Feed must not load other Sources.
-func (c *catalog) RequestRules() browserRulePlan {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	unique := map[string]any{}
-	for _, feed := range c.feeds {
-		for _, rule := range array(feed["requestRules"]) {
-			unique[canonical(rule)] = rule
-		}
-	}
-	keys := make([]string, 0, len(unique))
-	for key := range unique {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	rules := make([]any, 0, len(keys))
-	for _, key := range keys {
-		rules = append(rules, clone(object(unique[key])))
-	}
-	return browserRulePlan{rules: rules, revision: fingerprint("browser-rules", rules)}
-}
+var emptyBrowserRulePlan = browserRulePlan{rules: []any{}, revision: fingerprint("browser-rules", []any{})}
 
 // Keep a rule revision stable through response headers (including redirects),
 // while allowing requests using that revision to run on different hostnames.

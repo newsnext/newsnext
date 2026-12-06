@@ -2,119 +2,110 @@ package server
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"mime"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
 )
 
 const nativeImageTimeout = 5 * time.Second
-const nativeImageRetryDelay = 10 * time.Second
 
 var imageRequestPolicy = requestPolicy{concurrency: 6}
 
-type imageFallbackError struct{ error }
-
-func (e *imageFallbackError) Unwrap() error { return e.error }
-
-func validateImageURL(address string) error {
-	parsed, err := url.Parse(address)
-	if err != nil || parsed.User != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" || len(address) > 8192 {
-		return invalid("Invalid image URL")
-	}
-	return nil
-}
-func checkImageRedirect(request *http.Request, via []*http.Request) error {
-	if len(via) >= 10 {
-		return invalid("Too many image redirects")
-	}
-	return validateImageURL(request.URL.String())
-}
-
 func (s *Server) image(response http.ResponseWriter, request *http.Request, address, feedID string) error {
-	if err := validateImageURL(address); err != nil {
-		return err
-	}
-	if feedID != "" {
-		source, key, qualified := strings.Cut(feedID, ":")
-		if !qualified || source == "" || key == "" || len(feedID) > 512 {
-			return invalid("Invalid image Feed ID")
-		}
-	}
-	ctx, cancel := context.WithTimeout(request.Context(), imageTimeout)
-	defer cancel()
-	result, err := s.images.load(ctx, s.ctx, "native:"+address, func(shared context.Context) (imageResult, error) {
-		attempt, cancel := context.WithTimeout(shared, nativeImageTimeout)
-		defer cancel()
-		result, err := fetchImage(attempt, address, s.imageClient.Do)
-		var retry *imageFallbackError
-		if errors.As(err, &retry) && shared.Err() == nil {
-			// Briefly reuse native failures so repeated protected images go straight
-			// to the browser cache instead of repeating a rejected HTTP request.
-			result.expires = time.Now().Add(nativeImageRetryDelay)
-		}
-		return result, err
-	})
-	transport := "daemon"
-	var retry *imageFallbackError
-	if errors.As(err, &retry) && ctx.Err() == nil {
-		result, err = s.browserImage(ctx, address, feedID)
-		transport = "browser"
-	}
+	result, transport, err := s.loadImage(request.Context(), address, feedID)
 	if err != nil {
-		return err
-	}
-	if err := ctx.Err(); err != nil {
 		return err
 	}
 	response.Header().Set("Content-Type", result.kind)
 	response.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
 	response.Header().Set("Cache-Control", "no-store")
 	response.Header().Set("X-NewsNext-Image-Transport", transport)
-	response.Header().Set("Access-Control-Expose-Headers", "X-NewsNext-Image-Transport")
+	if remaining := time.Until(result.expires).Milliseconds(); remaining > 0 {
+		response.Header().Set("X-NewsNext-Image-Cache-Ms", strconv.FormatInt(remaining, 10))
+	}
+	response.Header().Set("Access-Control-Expose-Headers", "X-NewsNext-Image-Transport, X-NewsNext-Image-Cache-Ms")
 	response.Header().Set("Content-Length", strconv.Itoa(len(result.body)))
 	_, err = response.Write(result.body)
 	return err
 }
 
-func (s *Server) browserImage(ctx context.Context, address, feedID string) (imageResult, error) {
-	lease := s.browsers.Capture()
-	if err := s.browsers.Assert(lease); err != nil {
-		return imageResult{}, err
+func (s *Server) loadImage(ctx context.Context, address, feedID string) (imageResult, string, error) {
+	if len(address) > 8192 {
+		return imageResult{}, "", invalid("Invalid image URL")
 	}
-	ctx, cancel := context.WithCancel(ctx)
+	parsed, err := parseNetworkURL(address)
+	if err != nil {
+		return imageResult{}, "", err
+	}
+	ctx, cancel := context.WithTimeout(ctx, imageTimeout)
 	defer cancel()
-	stop := context.AfterFunc(lease.Context, cancel)
-	defer stop()
+
+	rule := &feedNetworkRule{Action: feedNetworkAction{Transport: networkDirect}}
 	if feedID != "" {
-		// Feed identity supplies optional DNR rules, never image authorization.
-		if _, err := s.resolveFeed(ctx, feedID); err != nil {
-			return imageResult{}, err
+		source, key, qualified := strings.Cut(feedID, ":")
+		if !qualified || source == "" || key == "" || len(feedID) > 512 {
+			return imageResult{}, "", invalid("Invalid image Feed ID")
+		}
+		execution, err := s.resolveFeedExecution(ctx, feedID)
+		if err != nil {
+			return imageResult{}, "", err
+		}
+		if execution == nil {
+			return imageResult{}, "", fail("FEED_NOT_FOUND", "Feed is unavailable")
+		}
+		if execution.source != nil {
+			matched, err := matchFeedNetwork(execution.source.requestNetworks[feedID], http.MethodGet, parsed)
+			if err != nil {
+				return imageResult{}, "", err
+			}
+			if matched != nil {
+				rule = matched
+			}
 		}
 	}
-	plan := s.catalog.RequestRules()
-	key := fingerprint("browser-image", []string{address, lease.ID, lease.Revision, plan.revision})
-	result, err := s.images.load(ctx, lease.Context, key, func(shared context.Context) (imageResult, error) {
-		shared, cancel := context.WithCancel(shared)
-		defer cancel()
-		stop := context.AfterFunc(s.ctx, cancel)
-		defer stop()
+
+	transport := rule.Action.Transport
+	lifetime := s.ctx
+	keyParts := []any{address, rule.Action}
+	var lease *BrowserLease
+	if rule.Action.usesBrowser() {
+		lease = s.browsers.Capture()
+		if err := s.browsers.Assert(lease); err != nil {
+			return imageResult{}, "", err
+		}
+		lifetime = lease.Context
+		keyParts = append(keyParts, lease.ID, lease.Revision)
+	}
+
+	fetch := func(shared context.Context) (imageResult, error) {
+		if lease == nil {
+			var stop context.CancelFunc
+			shared, stop = context.WithTimeout(shared, nativeImageTimeout)
+			defer stop()
+		}
 		return fetchImage(shared, address, func(request *http.Request) (*http.Response, error) {
-			return s.browsers.fetch(request, lease, s.imageQueue, &plan)
+			return s.sendNetworkRequest(request, rule, lease, s.imageTransport, s.imageQueue, nil)
 		})
-	})
+	}
+	var result imageResult
+	if rule.Action.Credentials == "include" {
+		result, err = s.images.loadUncached(ctx, fetch)
+	} else {
+		result, err = s.images.load(ctx, lifetime, fingerprint("image", keyParts), fetch)
+	}
 	if err != nil {
-		return imageResult{}, err
+		return imageResult{}, "", err
 	}
-	if err := s.browsers.Assert(lease); err != nil {
-		return imageResult{}, err
+	if lease != nil {
+		if err := s.browsers.Assert(lease); err != nil {
+			return imageResult{}, "", err
+		}
 	}
-	return result, nil
+	return result, transport, ctx.Err()
 }
 
 func fetchImage(ctx context.Context, address string, fetch func(*http.Request) (*http.Response, error)) (imageResult, error) {
@@ -125,40 +116,53 @@ func fetchImage(ctx context.Context, address string, fetch func(*http.Request) (
 	request.Header.Set("Accept", "image/*")
 	result, err := fetch(request)
 	if err != nil {
-		var structured *Error
-		if errors.As(err, &structured) {
-			return imageResult{}, err
-		}
-		return imageResult{}, &imageFallbackError{err}
+		return imageResult{}, err
 	}
 	defer result.Body.Close()
 	if result.StatusCode < 200 || result.StatusCode >= 300 {
-		return imageResult{}, &imageFallbackError{fmt.Errorf("Image request returned %d", result.StatusCode)}
+		return imageResult{}, fmt.Errorf("Image request returned %d", result.StatusCode)
 	}
 	kind, _, _ := mime.ParseMediaType(result.Header.Get("Content-Type"))
 	if !strings.HasPrefix(kind, "image/") {
-		return imageResult{}, &imageFallbackError{errors.New("Resource is not an image")}
+		return imageResult{}, invalid("Resource is not an image")
 	}
 	body, err := io.ReadAll(io.LimitReader(result.Body, (16<<20)+1))
 	if err != nil {
-		return imageResult{}, &imageFallbackError{err}
+		return imageResult{}, err
 	}
 	if len(body) > 16<<20 {
 		return imageResult{}, invalid("Image exceeds size limit")
 	}
-	expires := time.Now().Add(imageCacheTTL)
-	for _, directive := range strings.Split(strings.ToLower(result.Header.Get("Cache-Control")), ",") {
-		directive = strings.TrimSpace(directive)
-		if directive == "no-store" || directive == "no-cache" {
-			expires = time.Time{}
-			break
-		}
-		if value, ok := strings.CutPrefix(directive, "max-age="); ok {
-			seconds, err := strconv.ParseInt(strings.Trim(value, `"`), 10, 64)
-			if err == nil && seconds < int64(imageCacheTTL/time.Second) {
-				expires = time.Now().Add(time.Duration(max(seconds, 0)) * time.Second)
+	return imageResult{body: body, kind: kind, expires: imageCacheExpiry(result.Header)}, nil
+}
+
+func imageCacheExpiry(header http.Header) time.Time {
+	for _, value := range header.Values("Vary") {
+		for field := range strings.SplitSeq(strings.ToLower(value), ",") {
+			// Accept is fixed or part of the rule action. HTTP clients decode content encodings.
+			switch strings.TrimSpace(field) {
+			case "", "accept", "accept-encoding":
+			default:
+				return time.Time{}
 			}
 		}
 	}
-	return imageResult{body: body, kind: kind, expires: expires}, nil
+	ttlSeconds := int64(imageCacheTTL / time.Second)
+	age, _ := strconv.ParseInt(strings.TrimSpace(header.Get("Age")), 10, 64)
+	for _, value := range header.Values("Cache-Control") {
+		for directive := range strings.SplitSeq(strings.ToLower(value), ",") {
+			name, arg, _ := strings.Cut(directive, "=")
+			switch strings.TrimSpace(name) {
+			case "no-store", "no-cache", "private":
+				return time.Time{}
+			case "max-age", "s-maxage":
+				seconds, err := strconv.ParseInt(strings.Trim(strings.TrimSpace(arg), `"`), 10, 64)
+				if err != nil || seconds <= max(age, 0) {
+					return time.Time{}
+				}
+				ttlSeconds = min(ttlSeconds, seconds-max(age, 0))
+			}
+		}
+	}
+	return time.Now().Add(time.Duration(ttlSeconds) * time.Second)
 }

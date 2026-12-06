@@ -3,14 +3,12 @@ package server
 import (
 	"context"
 	"database/sql"
-	"fmt"
-	"net/http"
-	"net/url"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/MoeForge/moego/json"
+	"newsnext/server/internal/script"
 )
 
 type loadController struct{ cancel context.CancelFunc }
@@ -34,7 +32,7 @@ func (s *Server) loadFeed(ctx context.Context, feedID string, requested Object, 
 func (s *Server) loadResolvedFeed(ctx context.Context, execution *feedExecution, requested Object, requestID string, lease *BrowserLease) (Load, error) {
 	feed := execution.feed
 	feedID := text(feed["id"])
-	if !execution.requiresBrowser() {
+	if !execution.mayUseBrowser() {
 		lease = nil
 	} else if lease == nil {
 		lease = s.browsers.Capture()
@@ -135,6 +133,7 @@ func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key stri
 	if feed == nil {
 		return Load{}, fail("FEED_NOT_FOUND", "Feed is unavailable")
 	}
+	rules := source.requestNetworks[feedID]
 	definitions := array(feed["secrets"])
 	secretID := source.SecretID
 	if secretID == "" {
@@ -149,7 +148,24 @@ func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key stri
 		resultErr = redactCredentialError(resultErr, sensitive)
 	}()
 	if len(definitions) > 0 {
-		data, err := s.browsers.Execute(ctx, Object{"name": "browser.secrets", "input": Object{"scope": secretID, "definitions": definitions}}, lease, "")
+		input := Object{"scope": secretID, "definitions": definitions}
+		tabURLs := map[string]string{}
+		for _, rule := range rules {
+			if rule.Action.Transport == networkExtensionTab {
+				tab, err := parseNetworkURL(rule.Action.TabURL)
+				if err != nil {
+					return Load{}, err
+				}
+				origin := networkOrigin(tab)
+				if _, exists := tabURLs[origin]; !exists {
+					tabURLs[origin] = rule.Action.TabURL
+				}
+			}
+		}
+		if len(tabURLs) > 0 {
+			input["tabUrls"] = tabURLs
+		}
+		data, err := s.browsers.Execute(ctx, Object{"name": "browser.secrets", "input": input}, lease, "")
 		if err != nil {
 			return Load{}, err
 		}
@@ -166,11 +182,10 @@ func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key stri
 			return Load{}, &Error{Code: "FEED_LOGIN_REQUIRED", Message: "Sign in to the source website", LoginURL: text(definition["origin"])}
 		}
 	}
-	network := sourceTransport{hosts: stringArray(object(feed["capabilities"])["network"]), base: s.httpClient.Transport}
-	host := s.scriptHost()
+	host := script.Host{Fetch: s.feedNetworkFetch(feedID, rules, lease, traces, len(definitions) > 0), RSS: parseRSS}
 	host.Call = func(ctx context.Context, method string, input json.RawMessage) (any, error) {
-		if method != "source.secrets" {
-			return s.scriptCall(ctx, method, input)
+		if method != "source.secrets" || len(definitions) == 0 {
+			return nil, scriptHostError(invalid("Host call is unavailable in this Feed"))
 		}
 		var changes struct {
 			Updates Object   `json:"updates"`
@@ -205,32 +220,28 @@ func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key stri
 	}
 
 	host.SDK = func(ctx context.Context, request Object, yield func(any) error) error {
-		if text(request["method"]) == "actions.execute" && (request["name"] == "browser.readPage" || request["name"] == "browser.openLogin") {
-			if err := network.checkURL(text(object(request["input"])["url"])); err != nil {
-				return scriptHostError(err)
-			}
+		if request["method"] != "actions.execute" || request["name"] != "browser.readPage" && request["name"] != "browser.openLogin" {
+			return scriptHostError(invalid("SDK operation is unavailable in this Feed"))
+		}
+		address, err := parseNetworkURL(text(object(request["input"])["url"]))
+		if err != nil {
+			return scriptHostError(err)
+		}
+		rule, err := matchFeedNetwork(rules, "GET", address)
+		if err != nil {
+			return scriptHostError(err)
+		}
+		if rule == nil || !rule.Action.usesBrowser() {
+			return scriptHostError(invalid("Feed has no browser network rule for this URL"))
 		}
 		return scriptHostError(s.SDK(context.WithValue(ctx, browserLeaseKey{}, lease), request, yield))
-	}
-	host.Fetch = func(request *http.Request) (*http.Response, error) {
-		if text(feed["transport"]) == "native" {
-			request = request.Clone(request.Context())
-			request.Header.Del("X-NewsNext-Credentials")
-			request.Header.Del("X-NewsNext-Redirect")
-			return traceFetch(request, "native", "", traces, network.RoundTrip)
-		}
-		if err := network.checkURL(request.URL.String()); err != nil {
-			return nil, err
-		}
-		response, err := s.tracedBrowserFetch(request, lease, traces)
-		return response, scriptHostError(err)
 	}
 	input := Object{"sourceId": source.ID, "feedKey": key, "params": params, "secrets": secrets, "source": source.Definition, "modules": source.Modules}
 	directory := source.Directory
 	if directory == "" {
 		directory = s.Config.Root
 	}
-	output, err := s.engine.Run(ctx, "load", input, directory, host, &http.Client{Timeout: 60 * time.Second, Transport: network})
+	output, err := s.engine.Run(ctx, "load", input, directory, host, nil)
 	if err != nil {
 		if lease != nil && lease.Used.Load() {
 			if changed := s.browsers.Assert(lease); changed != nil {
@@ -272,39 +283,6 @@ func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key stri
 	return load, nil
 }
 
-type sourceTransport struct {
-	hosts []string
-	base  http.RoundTripper
-}
-
-func (t sourceTransport) checkURL(address string) error {
-	parsed, err := url.Parse(address)
-	if err != nil || parsed.Hostname() == "" {
-		return fmt.Errorf("Invalid Feed network URL")
-	}
-	host := strings.ToLower(parsed.Hostname())
-	if parsed.Scheme != "http" && parsed.Scheme != "https" {
-		return fmt.Errorf("Unsupported request protocol")
-	}
-	allowed := false
-	for _, pattern := range t.hosts {
-		pattern = strings.TrimSpace(strings.ToLower(pattern))
-		if pattern == "*" || pattern == host || (strings.HasPrefix(pattern, "*.") && (strings.HasSuffix(host, pattern[1:]) || host == pattern[2:])) {
-			allowed = true
-			break
-		}
-	}
-	if !allowed {
-		return fmt.Errorf("Feed attempted to access undeclared host %s", host)
-	}
-	return nil
-}
-func (t sourceTransport) RoundTrip(request *http.Request) (*http.Response, error) {
-	if err := t.checkURL(request.URL.String()); err != nil {
-		return nil, err
-	}
-	return t.base.RoundTrip(request)
-}
 func (s *Server) readCard(ctx context.Context, cardID string) (Object, error) {
 	s.cardMu.Lock()
 	defer s.cardMu.Unlock()
@@ -360,12 +338,15 @@ func (s *Server) refreshCard(ctx context.Context, cardID string) (Load, Object, 
 
 func (s *Server) refreshResolvedCard(ctx context.Context, cardID string, card Card, execution *feedExecution) (Load, Object, error) {
 	var lease *BrowserLease
-	if execution.requiresBrowser() {
+	if execution.mayUseBrowser() {
 		lease = s.browsers.Capture()
 	}
 	load, err := s.loadResolvedFeed(ctx, execution, object(card.Patch["params"]), "", lease)
 	if err != nil {
 		return Load{}, nil, err
+	}
+	if lease != nil && !execution.requiresBrowser() && !lease.Used.Load() {
+		lease = nil
 	}
 	load, state, err := s.commitCardLoad(ctx, cardID, card, execution, lease, load)
 	if err != nil {
@@ -539,7 +520,7 @@ func (s *Server) developerRun(ctx context.Context, input Object) (any, error) {
 		if err != nil {
 			return nil, scriptError(err)
 		}
-		var feeds []catalogFeed
+		var feeds []Object
 		if err := json.Unmarshal(output.Value, &feeds); err != nil {
 			return nil, err
 		}
@@ -548,7 +529,9 @@ func (s *Server) developerRun(ctx context.Context, input Object) (any, error) {
 			secretID = "developer:" + sourceID
 		}
 		source := &Source{ID: sourceID, SecretID: secretID, Definition: definition, Dependencies: map[string]string{}}
-		source.setCatalogFeeds(feeds)
+		if err := source.setCatalogFeeds(feeds); err != nil {
+			return nil, err
+		}
 		feedID = sourceID + ":" + key
 		execution = &feedExecution{feed: source.Feeds[feedID], source: source, key: key}
 	} else {
@@ -570,7 +553,7 @@ func (s *Server) developerRun(ctx context.Context, input Object) (any, error) {
 		traces = &fetchDiagnostics{}
 	}
 	var lease *BrowserLease
-	if execution.source != nil {
+	if execution.mayUseBrowser() {
 		lease = s.browsers.Capture()
 	}
 	load, err := s.executeFeed(ctx, execution, params, lease, traces)

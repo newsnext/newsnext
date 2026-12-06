@@ -55,14 +55,14 @@ describe("shared Feed metadata", () => {
     expect(() => resolveSource("example", {
       title: "Example",
       color: "blue",
-      feeds: [{ id: "feed", metadata: { title: [{ name: `{{ ${path} }}` }] }, loader: { type: "custom", load: async () => ({ items: [] }) } }],
+      feeds: [{ id: "feed", network: [], metadata: { title: [{ name: `{{ ${path} }}` }] }, loader: { type: "custom", load: async () => ({ items: [] }) } }],
     })).toThrow(/example:feed.metadata.title/)
   })
 })
 
 it("normalizes author title shorthand before exposing descriptors or collected metadata", async () => {
   const feed = resolveSource("example", { title: "Example", color: "blue", feeds: [{
-    id: "feed",
+    id: "feed", network: [],
     metadata: { title: "{{ feed.params.owner }}" },
     params: { owner: { type: "text", title: "Owner", default: "Alice" } },
     loader: { type: "custom", load: async () => ({

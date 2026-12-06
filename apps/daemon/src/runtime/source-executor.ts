@@ -1,8 +1,7 @@
-import type { FeedLoaderOutput, FeedRequestRule, FeedSecrets } from "@newsnext/sdk/models"
+import type { FeedLoaderOutput, FeedSecrets } from "@newsnext/sdk/models"
 import type { SourceRuntime } from "@newsnext/source-engine/types"
-import { browserFetch, createFetch } from "@newsnext/sdk/fetch"
-import { callHost } from "@newsnext/sdk/internal/host"
-import { normalizeRequestRules } from "@newsnext/source-engine/feed/request-rules"
+import { createFetch } from "@newsnext/sdk/fetch"
+import { callHost, fetchThroughHost } from "@newsnext/sdk/internal/host"
 import { toFeedDescriptor } from "@newsnext/source-engine/request"
 import { inspectSourceFeed, resolveSourceManifest } from "@newsnext/source-engine/source"
 
@@ -21,11 +20,6 @@ const runtime: SourceRuntime = {
   },
 }
 
-export function rules(input: { rules: FeedRequestRule[] }) {
-  normalizeRequestRules(input.rules)
-  return null
-}
-
 async function definition(input: { sourceId: string, source: unknown, modules?: Record<string, string> }, feedKey?: string) {
   return resolveSourceManifest(input.sourceId, input.source, runtime, feedKey === undefined
     ? undefined
@@ -40,10 +34,7 @@ export function inspect(input: { sourceId: string, source: unknown, feedKey: str
 }
 export async function catalog(input: Parameters<typeof definition>[0]) {
   const source = await definition(input)
-  return Object.entries(source.feeds).map(([key, feed]) => ({
-    descriptor: toFeedDescriptor(`${input.sourceId}:${key}`, feed),
-    browserIndependent: source.browserIndependentFeeds.has(key),
-  }))
+  return Object.entries(source.feeds).map(([key, feed]) => toFeedDescriptor(`${input.sourceId}:${key}`, feed))
 }
 export async function load(input: Parameters<typeof definition>[0] & { feedKey: string, params?: Record<string, unknown>, secrets?: Record<string, string> }) {
   const source = await definition(input, input.feedKey)
@@ -51,7 +42,9 @@ export async function load(input: Parameters<typeof definition>[0] & { feedKey: 
   if (!feed) throw new Error("Feed not found")
   const params = input.params ?? {}
   const signal = new AbortController().signal
-  const fetch = createFetch({ signal, fetch: browserFetch })
+  const send = globalThis.fetch
+  Object.defineProperty(globalThis, "fetch", { value: undefined, writable: false, configurable: false })
+  const fetch = createFetch({ signal, fetch: (input, init) => fetchThroughHost(send, input, init) })
   const updates: Record<string, string> = Object.create(null)
   const values = new Set<string>()
   const secrets = new Proxy(Object.assign(Object.create(null) as FeedSecrets, input.secrets), {

@@ -38,7 +38,7 @@ func TestBrowserRuleRevisionRemainsStableThroughHeaders(t *testing.T) {
 	fetch := func(address string, rules browserRulePlan) {
 		ctx := context.Background()
 		request, _ := http.NewRequestWithContext(ctx, "GET", address, nil)
-		response, err := app.browsers.fetch(request, nil, app.networkQueue, &rules)
+		response, err := app.browsers.fetch(request, nil, app.networkQueue, &rules, "")
 		if err == nil {
 			_, err = io.ReadAll(response.Body)
 			response.Body.Close()
@@ -110,7 +110,7 @@ func TestBrowserRuleFailureRequiresResynchronization(t *testing.T) {
 	})
 	fetch := func(plan browserRulePlan) error {
 		request, _ := http.NewRequestWithContext(t.Context(), "GET", "https://image.test/avatar.png", nil)
-		response, err := app.browsers.fetch(request, nil, app.imageQueue, &plan)
+		response, err := app.browsers.fetch(request, nil, app.imageQueue, &plan, "")
 		if err == nil {
 			_, err = io.ReadAll(response.Body)
 			response.Body.Close()

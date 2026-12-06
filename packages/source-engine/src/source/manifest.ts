@@ -2,7 +2,6 @@ import type { SourceIdentity } from "@newsnext/sdk/models"
 import type { FeedConfig, SourceManifestFeedConfig } from "@newsnext/sdk/source"
 import type { SourceRuntime } from "@newsnext/source-engine/types"
 import { feedConfigSchema, firstJsonSchemaIssue } from "@newsnext/sdk/schemas"
-import { normalizeRequestRules } from "../feed/request-rules"
 import { resolveRuntimeFeed } from "../feed/resolver"
 import { resolveSourceUrl } from "../source-url"
 import { parseSourceManifest } from "./definition"
@@ -28,8 +27,8 @@ export function resolveSourceManifest(sourceId: string, value: unknown, runtime:
         return callback(...args)
       }
     }
-    // The expanded loader passed schema validation before its references were bound.
-    return { ...config, loader: loader as unknown as FeedConfig["loader"] }
+    // The expanded configuration passed schema validation before binding references.
+    return { ...config, loader } as FeedConfig
   }
   const identity: SourceIdentity = {
     ...(baseUrl === undefined ? {} : { baseUrl }),
@@ -38,19 +37,12 @@ export function resolveSourceManifest(sourceId: string, value: unknown, runtime:
     icon: manifest.icon ? resolveSourceUrl(manifest.icon, baseUrl) : manifest.icon,
     color: manifest.color,
   }
-  const browserIndependentFeeds = new Set<string>()
   const feeds = Object.fromEntries(manifest.feeds.filter(feed => feedKey === undefined || feed.id === feedKey).map(({ id: key, ...feed }) => {
     const id = `${sourceId}:${key}`
     const expanded = expandFeedConfig(feed, manifest.snippets ?? {})
     const issue = firstJsonSchemaIssue(feedConfigSchema, expanded)
     if (issue) throw new TypeError(`Invalid Feed '${id}'${issue.instancePath.replaceAll("/", ".")}: ${issue.message}`)
-    const config = bind(expanded)
-    if (config.loader.transport === "native" && !config.secrets?.length
-      && config.loader.type !== "custom" && !("request" in config.loader && config.loader.request)) {
-      browserIndependentFeeds.add(key)
-    }
-    return [key, resolveRuntimeFeed(id, config, identity, runtime)]
+    return [key, resolveRuntimeFeed(id, bind(expanded), identity, runtime)]
   }))
-  normalizeRequestRules(Object.values(feeds).flatMap(feed => feed.requestRules ?? []))
-  return { feeds, browserIndependentFeeds }
+  return { feeds }
 }

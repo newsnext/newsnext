@@ -34,18 +34,24 @@ Use the first option that faithfully represents the stream:
 Explain why higher-priority options are insufficient. A JSON element embedded
 in HTML can use `embeddedJson: { select: "script#__NEXT_DATA__" }` with normal
 JMESPath fields. A client-rendered shell without item data cannot use an HTML loader.
-For private APIs, use browser sessions, declared secrets, and bounded capabilities;
-never hard-code cookies, access tokens, signatures, or transient build/DevTools values.
+For private APIs, use browser sessions, declared secrets and narrow network rules.
+Keep cookies, access tokens, signatures and transient build values outside the manifest.
 
-### HTTP transport
+### Network rules
 
-Set `loader.transport: "native"` in a Feed or snippet to send loader requests
-directly through the Go daemon. The Feed can override the snippet's loader
-transport. Omission uses the selected browser. This covers JSON, HTML, RSS and custom
-loaders using `ctx.fetch`, retaining network capabilities and hostname limits.
-Native requests do not use browser cookies or DNR request rules. Declared
-`secrets` and explicit browser SDK calls still require a browser connection;
-omit them for browser-independent collection.
+Declare `network` for each Feed or inherit it from a snippet. Use an exact
+`origin` or HTTPS `requestDomains`. Add `methods`, `path` or `pathPrefix`
+to limit a route. A matching rule defaults to `direct`.
+`extension.background` uses the selected browser's extension service worker.
+`extension.tab` takes a `tabUrl` and uses an open tab on that origin or opens
+the URL in the background. Tab requests follow the page's CORS policy.
+Site credentials require an extension transport, an exact HTTPS request
+origin and `credentials: "include"`. Feeds with browser `secrets` use an
+extension transport for every request.
+
+Collection and remote images use the same rules. Add hosts for linked media
+when needed. Put query values, request bodies and signatures in the loader
+definition or callback.
 
 ## Source files
 
@@ -68,7 +74,7 @@ export async function loadLatest(params, ctx) {
 }
 ```
 
-Declare that custom loader's network capabilities in the manifest. For JSON/HTML
+Declare the origins used by the loader in the manifest. For JSON/HTML
 extraction with a custom request, use the same reference shape in `loader.request`
 and keep `url`, `query`, `items`, `fields` and `metadata` in JSON. Request callbacks
 receive `{ url, fetch, signal }` and return a Response; `fetchOptions` and `request`
@@ -80,8 +86,8 @@ named exports are checked when called. A module may export multiple callbacks.
 ## Custom loader processing
 
 Custom loaders use ordinary JavaScript for requests, field mapping, filtering,
-sorting and metadata. Use `ctx.fetch` for the current transport, retries, timeout,
-network capabilities and cancellation. Parse JSON with `response.json()` and HTML
+sorting and metadata. Use `ctx.fetch` for the retries, timeouts,
+network policy and cancellation. Parse JSON with `response.json()` and HTML
 with `parseHtml(html)`. The SDK does not expose declarative loaders as callable
 helpers.
 
@@ -154,6 +160,7 @@ Keep network/cookie permissions unchanged when factoring configuration.
   "color": "blue",
   "baseUrl": "https://example.com/",
   "snippets": {
+    "_": { "network": [{ "condition": { "origin": "https://example.com" } }] },
     "json": { "loader": { "type": "json", "fields": { "title": "title", "url": "url" } } }
   },
   "feeds": [
@@ -173,14 +180,14 @@ Start from one matching example:
 Source schema checks the authoring envelope (identity, Feed IDs, `use`, `omit`
 and snippet objects), without validating Feed field contents. Expand fragments
 and apply omissions first, then validate each complete configuration with the
-Feed schema. Loader, params, metadata and capability checks belong to that stage.
+Feed schema. Loader, params, metadata and network checks belong to that stage.
 
 Read only the relevant generated schema; keep its directory intact for `$ref`:
 
 | Need                                | Schema                                             |
 | ----------------------------------- | -------------------------------------------------- |
 | Source root and snippets            | [Source](schemas/source.json)                      |
-| Feed options and capabilities       | [Feed](schemas/feed.json)                          |
+| Feed options and network rules      | [Feed](schemas/feed.json)                          |
 | Loader and request options          | [Loaders](schemas/source/loaders.json)             |
 | Extraction                          | [Fields](schemas/source/fields.json)               |
 | Collection identity and annotations | [Metadata](schemas/source/metadata.json)           |
@@ -331,23 +338,12 @@ unqualified and `source` is an object, not a file path. Use
 `useSourceSecrets: true` only when the preview should inherit stored secrets.
 For `FEED_LOGIN_REQUIRED`, open `loginUrl` and rerun. Pass large numeric IDs as strings.
 
-`ctx.fetch` uses the Feed's `loader.transport`. Browser transport uses the
-browser selected in Settings → Connections. Radar inspects
-its issuing browser's page; execution uses the selected browser. Switching
-connections cancels stale work. Local JavaScript callbacks may opt into host
-networking while retaining cancellation:
-
-```js
-const localFetch = ctx.fetch.extend({ fetch: globalThis.fetch, signal: ctx.signal })
-const data = await localFetch.get(url).json()
-// Alternatively: await globalThis.fetch(url, { signal: ctx.signal })
-```
-
-Both transports enforce the Feed's network capabilities and share the daemon's
-hostname queue. Host fetch uses the daemon's network environment; browser fetch
-uses the extension session and request rules. Custom loaders return
-`{ items, metadata? }` and propagate cancellation. Script APIs are described in
-[local runtime capabilities](plugins.md#author-an-action).
+The daemon checks `ctx.fetch` against the Feed's network rules before
+sending a request. Browser rules use the connection selected in Settings →
+Connections. Radar inspects its issuing browser's page. Switching connections
+cancels stale browser work. Native and browser requests share the daemon's
+hostname scheduler. Use `ctx.fetch` for signed requests and pass the computed
+URL, parameters or headers from JavaScript.
 `ctx.secrets` is always a mutable record of temporary values from the selected
 browser. Write `ctx.secrets.accessToken = refreshedToken` or use
 `Object.assign(ctx.secrets, updates)`; subsequent reads immediately see the change.

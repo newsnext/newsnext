@@ -19,7 +19,7 @@ func TestSourceManifestCatalogDoesNotEvaluateModulesAndTracksChanges(t *testing.
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		t.Fatal(err)
 	}
-	manifest := `{"title":"Example","color":"blue","baseUrl":"https://example.test/","snippets":{"custom":{"loader":{"type":"custom","load":"./loaders.ts#loadItems"}}},"feeds":[{"use":["custom"],"id":"latest","params":{"owner":{"default":"Alice","title":"Owner","type":"text"}}}]}`
+	manifest := `{"title":"Example","color":"blue","baseUrl":"https://example.test/","snippets":{"custom":{"loader":{"type":"custom","load":"./loaders.ts#loadItems"}}},"feeds":[{"use":["custom"],"id":"latest","network":[],"params":{"owner":{"default":"Alice","title":"Owner","type":"text"}}}]}`
 	path := filepath.Join(directory, "source.json")
 	module := filepath.Join(directory, "loaders.ts")
 	if err := os.WriteFile(path, []byte(manifest), 0600); err != nil {
@@ -92,7 +92,7 @@ func TestSourceModulesRejectMissingFilesAndEscapingSymlinks(t *testing.T) {
 		t.Skip(err)
 	}
 	for _, module := range []string{"../outside.js", "/absolute.js", "./missing.js", "./escape.js"} {
-		definition, _ := json.Marshal(Object{"feeds": []any{Object{"id": "feed", "loader": Object{"load": module + "#load"}}}})
+		definition, _ := json.Marshal(Object{"feeds": []any{Object{"id": "feed", "network": []any{}, "loader": Object{"load": module + "#load"}}}})
 		if _, err := sourceModules(definition, root); err == nil {
 			t.Fatalf("accepted invalid module %q", module)
 		}
@@ -105,7 +105,7 @@ func TestSourceReplacesRemovedFeedDependencies(t *testing.T) {
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		t.Fatal(err)
 	}
-	manifest := `{"title":"Example","color":"blue","baseUrl":"https://example.test/","feeds":[{"id":"latest","loader":{"type":"custom","load":"./loaders.js#loadItems"}}]}`
+	manifest := `{"title":"Example","color":"blue","baseUrl":"https://example.test/","feeds":[{"id":"latest","network":[],"loader":{"type":"custom","load":"./loaders.js#loadItems"}}]}`
 	module, helper := filepath.Join(directory, "loaders.js"), filepath.Join(directory, "helper.js")
 	for path, body := range map[string]string{
 		filepath.Join(directory, "source.json"): manifest,
@@ -163,7 +163,7 @@ func TestSourceDependencyGraphsPreserveOtherFeedsAndBranches(t *testing.T) {
 func TestSourceDependencyRecordingDuringRefresh(t *testing.T) {
 	cat := testCatalog(t)
 	path := filepath.Join(cat.config.Sources, "example.json")
-	definition := `{"title":"Example","color":"blue","feeds":[{"id":"first","loader":{"type":"rss","url":"https://example.test/rss"}},{"id":"second","loader":{"type":"rss","url":"https://example.test/rss"}}]}`
+	definition := `{"title":"Example","color":"blue","feeds":[{"id":"first","network":[],"loader":{"type":"rss","url":"https://example.test/rss"}},{"id":"second","network":[],"loader":{"type":"rss","url":"https://example.test/rss"}}]}`
 	if err := os.WriteFile(path, []byte(definition), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +208,7 @@ func TestSourceTracksConditionalImportsAcrossInputs(t *testing.T) {
 		t.Fatal(err)
 	}
 	for path, body := range map[string]string{
-		"source.json": `{"title":"Example","color":"blue","baseUrl":"https://example.test/","feeds":[{"id":"latest","params":{"mode":{"type":"text","title":"Mode","default":"a"}},"loader":{"type":"custom","load":"./loaders.js#loadItems"}}]}`,
+		"source.json": `{"title":"Example","color":"blue","baseUrl":"https://example.test/","feeds":[{"id":"latest","network":[],"params":{"mode":{"type":"text","title":"Mode","default":"a"}},"loader":{"type":"custom","load":"./loaders.js#loadItems"}}]}`,
 		"loaders.js":  `export async function loadItems(params){const {title}=await import(params.mode==="a"?"./a.js":"./b.js"); return {items:[{title,url:"https://example.test/post"}]}}`,
 		"a.js":        `export const title="A"`,
 		"b.js":        `export const title="B"`,
@@ -250,7 +250,7 @@ func TestSourceRecoversRestoredCallbackAfterFailedRefresh(t *testing.T) {
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		t.Fatal(err)
 	}
-	manifest := `{"title":"Example","color":"blue","feeds":[{"id":"latest","loader":{"type":"custom","load":"./loaders.js#loadItems"}}]}`
+	manifest := `{"title":"Example","color":"blue","feeds":[{"id":"latest","network":[],"loader":{"type":"custom","load":"./loaders.js#loadItems"}}]}`
 	module := filepath.Join(directory, "loaders.js")
 	if err := os.WriteFile(filepath.Join(directory, "source.json"), []byte(manifest), 0600); err != nil {
 		t.Fatal(err)

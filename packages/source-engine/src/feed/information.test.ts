@@ -6,7 +6,7 @@ import { resolveSource } from "../../test/runtime"
 function feed(type: "json" | "html") {
   const json = type === "json"
   return resolveSource("example", { baseUrl: "https://example.com/", title: "Example", color: "blue", feeds: [{
-    id: "feed",
+    id: "feed", network: [],
 
     loader: {
       type,
@@ -33,7 +33,7 @@ function feed(type: "json" | "html") {
 describe("source information contract", () => {
   it("keeps JSON item inputs original and switches only item in nested collections", async () => {
     const config = { baseUrl: "https://example.com/", title: "Example", color: "blue", feeds: [{
-      id: "feed",
+      id: "feed", network: [],
       params: { owner: { type: "text", title: "Owner", default: "Owner" } },
       loader: {
         type: "json",
@@ -64,7 +64,7 @@ describe("source information contract", () => {
 
   it("uses HTML selection fallbacks before rendering the current field", async () => {
     const source = resolveSource("example", { baseUrl: "https://example.com/", title: "Example", color: "blue", feeds: [{
-      id: "feed",
+      id: "feed", network: [],
       loader: { type: "html", url: "https://example.com/feed", items: "article", fields: {
         title: { select: [".body", ".author"], transform: "normalize_whitespace", template: "{{ field.value || 'Comment' }}" },
         url: { select: "a", attr: "href" },
@@ -77,7 +77,7 @@ describe("source information contract", () => {
 
   it("rejects JSON metadata access to an item outside a collection", () => {
     expect(() => resolveSource("example", { baseUrl: "https://example.com/", title: "Example", color: "blue", feeds: [{
-      id: "feed",
+      id: "feed", network: [],
       loader: { type: "json", url: "https://example.com/feed", metadata: { title: { template: "{{ item.title }}" } }, fields: { title: "title", url: "url" } },
     }] })).toThrow("Template path \"item.title\" is not available")
   })
@@ -85,7 +85,7 @@ describe("source information contract", () => {
   it.each(["json", "html"] as const)("treats field and fields as ordinary info keys in %s", async (type) => {
     const json = type === "json"
     const config = { baseUrl: "https://example.com/", title: "Example", color: "blue", feeds: [{
-      id: "feed",
+      id: "feed", network: [],
       loader: {
         type,
         url: "https://example.com/feed",
@@ -108,7 +108,7 @@ describe("source information contract", () => {
   })
   it("validates JSON expressions under an info key named field before loading", () => {
     expect(() => resolveSource("example", { baseUrl: "https://example.com/", title: "Example", color: "blue", feeds: [{
-      id: "feed",
+      id: "feed", network: [],
       loader: {
         type: "json",
         url: "https://example.com/feed",
@@ -125,7 +125,7 @@ describe("source information contract", () => {
     [{ fields: { title: "title", url: "url", info: { artists: { items: "artists", fields: { name: { select: "[" } } } } } }, "fields.info.artists.fields.name.select"],
   ])("rejects invalid JSON extraction before loading (%#)", (configuration, location) => {
     expect(() => resolveSource("example", { title: "Example", color: "blue", feeds: [{
-      id: "feed",
+      id: "feed", network: [],
       loader: { type: "json", url: "https://example.com/feed", fields: { title: "title", url: "url" }, ...configuration },
     }] })).toThrow(`Invalid JMESPath expression at example:feed.loader.${location}`)
   })
@@ -140,14 +140,14 @@ describe("source information contract", () => {
     expect(result).not.toHaveProperty("annotations")
   })
   it("rejects the removed annotation callback instead of retaining two authoring models", () => {
-    expect(() => resolveSource("example", { baseUrl: "https://example.com/", title: "Example", color: "blue", feeds: [{ id: "feed", loader: { type: "custom", load: async () => ({ items: [] }), annotation: () => "Duplicate" } }] })).toThrow()
+    expect(() => resolveSource("example", { baseUrl: "https://example.com/", title: "Example", color: "blue", feeds: [{ id: "feed", network: [], loader: { type: "custom", load: async () => ({ items: [] }), annotation: () => "Duplicate" } }] })).toThrow()
   })
 })
 
 it.each(["json", "html"] as const)("preserves entity arrays and relative links through the %s loader", async (type) => {
   const json = type === "json"
   const config = { baseUrl: "https://music.example/", title: "Music", color: "blue", feeds: [{
-    id: "playlist",
+    id: "playlist", network: [],
 
     loader: {
       type,
@@ -177,7 +177,7 @@ it.each(["json", "html"] as const)("preserves entity arrays and relative links t
 it.each(["json", "html"] as const)("preserves ordered title entities through the %s pipeline", async (type) => {
   const json = type === "json"
   const source = resolveSource("example", { baseUrl: "https://example.com/", title: "Example", color: "blue", feeds: [{
-    id: "feed",
+    id: "feed", network: [],
 
     loader: {
       type,

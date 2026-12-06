@@ -94,6 +94,7 @@ function LiveCardBackForm(props: LiveCardBackProps & { definitionReady?: boolean
         desc={previewDesc()}
         home={previewHome()}
         icon={icon()}
+        appOwnedIcon={!feed().source.icon}
         sourceTitle={feed().source.title}
         title={previewTitle()}
         dragHandleRef={props.dragHandleRef}

@@ -51,3 +51,5 @@ export const transport: SdkTransport = async function* (request, options) {
     stream.close()
   }
 }
+
+export { fetchThroughHost } from "./host-fetch.js"

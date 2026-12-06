@@ -11,7 +11,6 @@ export function createPortableSchemaFiles(): Map<string, object> {
     "source/loaders.json": ["jsonLoader", "htmlLoader", "rssLoader", "customLoader"],
     "source/metadata.json": ["feedMetadata", "jsonMetadataFields", "htmlMetadataFields", "radarMetadataFields"],
     "source/radar.json": ["radarRule"],
-    "source/request-rules.json": ["requestRule"],
   }
   const owners = new Map(Object.entries(modules).flatMap(([file, names]) => names.map(name => [name, file] as const)))
   owners.set("params", "params.json")

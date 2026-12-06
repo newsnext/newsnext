@@ -13,7 +13,7 @@ import { subscribeDaemonEvent } from "@/lib/daemon-events"
 import { feedCatalogQueryFilter } from "@/lib/feed/catalog-queries"
 import { getLiveCardInputKey, LIVE_CARD_SUMMARIES_QUERY_KEY } from "@/lib/feed/live-card-presentation"
 import { applyLiveCardResult } from "@/lib/feed/live-card-results"
-import { loadProxyImage } from "@/lib/image"
+import { invalidateProxyImages, loadProxyImage } from "@/lib/image"
 import { applicationData as storeApplicationData } from "@/store/board"
 
 interface AppProviderProps {
@@ -22,7 +22,10 @@ interface AppProviderProps {
 export function AppProvider(props: ParentProps<AppProviderProps>) {
   useTypography()
   const [imageRevision, setImageRevision] = createSignal(0)
-  const invalidateImages = () => setImageRevision(value => value + 1)
+  const invalidateImages = () => {
+    invalidateProxyImages()
+    setImageRevision(value => value + 1)
+  }
   onSettled(() => {
     const preference = window.matchMedia("(prefers-color-scheme: dark)")
     const syncSystemTheme = (): void => {

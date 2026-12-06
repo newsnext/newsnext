@@ -1,6 +1,6 @@
 import type { RadarPageParam } from "@newsnext/application/radar/matcher"
 import type { RadarPageQuery } from "@newsnext/application/radar/page-query"
-import type { FeedRequestRule, FeedSecretDefinition } from "@newsnext/sdk/models"
+import type { FeedSecretDefinition } from "@newsnext/sdk/models"
 import type { BrowserCommand } from "../browser/http-connection"
 import type { PageSelector } from "../browser/page-reader"
 import { appEnvironment } from "@newsnext/internal-contracts/environment"
@@ -124,10 +124,11 @@ async function receiveCommand(transport: BrowserHttpConnection, message: Browser
   if (active.has(id)) return
   const controller = new AbortController()
   active.set(id, controller)
-  const deadline = setTimeout(() => controller.abort(), Math.max(1, Math.min(600000, (message.deadline ?? Date.now() + 60000) - Date.now())))
+  const deadline = Math.min(Date.now() + 600000, message.deadline ?? Date.now() + 60000)
+  const timer = setTimeout(() => controller.abort(), Math.max(1, deadline - Date.now()))
   try {
     if (message.request.name === "browser.fetch") {
-      await transport.fetch(id, message.request.input, controller.signal)
+      await transport.fetch(id, message.request.input, controller.signal, deadline)
     } else {
       const result = await execute(message.request.name, message.request.input, controller.signal)
       await transport.reply(id, result)
@@ -135,7 +136,7 @@ async function receiveCommand(transport: BrowserHttpConnection, message: Browser
   } catch (error) {
     if (!controller.signal.aborted) await transport.reply(id, null, error).catch(() => {})
   } finally {
-    clearTimeout(deadline)
+    clearTimeout(timer)
     active.delete(id)
   }
 }
@@ -145,11 +146,11 @@ async function execute(name: string, input: Record<string, unknown>, signal: Abo
   if (name === "browser.identify")
     return identifyBrowserPage(input, signal)
   if (name === "browser.rules") {
-    await configureRequestRules(input.rules as FeedRequestRule[])
+    await configureRequestRules(input.rules as Parameters<typeof configureRequestRules>[0])
     return null
   }
   if (name === "browser.secrets")
-    return accessSourceSecrets({ scope: String(input.scope), definitions: input.definitions as FeedSecretDefinition[], updates: input.updates as Record<string, string> | undefined }, signal)
+    return accessSourceSecrets({ scope: String(input.scope), definitions: input.definitions as FeedSecretDefinition[], updates: input.updates as Record<string, string> | undefined, tabUrls: input.tabUrls as Record<string, string> | undefined }, signal)
   if (name === "browser.radar") {
     const [pageSelections, pageParamValues] = await Promise.all([
       readRadarPageSelections(Number(input.tabId), input.pageQueries as RadarPageQuery[]),

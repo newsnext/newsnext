@@ -24,7 +24,7 @@ afterEach(() => {
 
 it("fills Board titles from one summary read before any full card load and preserves personal titles", async () => {
   const source = { title: "Example", color: "blue" as const }
-  const feed: FeedDescriptor = { id: "example:feed", version: 1, source, metadata: { title: ["Default"] }, capabilities: { network: [], cookies: [] } }
+  const feed: FeedDescriptor = { id: "example:feed", version: 1, source, metadata: { title: ["Default"] }, network: [] }
   const data = createApplicationDataFixture({ boardId: "board" })
   data.boards.board!.nowLayer.liveCards = ["first", "bottom"]
   data.liveCards = {

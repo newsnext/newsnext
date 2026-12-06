@@ -1,7 +1,7 @@
-import type { FeedLoaderResult } from "./feed.js"
+import type { FeedLoaderResult, FeedNetworkTransport } from "./feed.js"
 
 export interface FeedFetchResult {
-  transport: "browser" | "native"
+  transport: FeedNetworkTransport
   browserId?: string
   stage: "connection" | "queue" | "request" | "body" | "complete" | "closed" | "error"
   queueMs?: number

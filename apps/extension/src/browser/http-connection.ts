@@ -1,3 +1,5 @@
+import { tabFetch } from "./tab-fetch"
+
 export type BrowserCommand =
   | { type: "ready" | "icon", appIconColor: unknown }
   | { type: "heartbeat" }
@@ -119,20 +121,23 @@ export class BrowserHttpConnection {
     }
   }
 
-  async fetch(id: string, input: Record<string, unknown>, signal: AbortSignal): Promise<void> {
+  async fetch(id: string, input: Record<string, unknown>, signal: AbortSignal, deadline = Date.now() + 60_000): Promise<void> {
     const url = new URL(String(input.url))
     if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error("Invalid browser fetch URL")
     const path = `/api/browser/requests/${encodeURIComponent(id)}`
     let body: ArrayBuffer | undefined
     if (input.hasBody) body = await (await this.#send(`${path}/request-body`, { signal })).arrayBuffer()
-    const response = await fetch(url, {
+    const init = {
       method: String(input.method),
       headers: input.headers as [string, string][],
       body,
       credentials: input.credentials as RequestCredentials,
       redirect: input.redirect as RequestRedirect,
       signal,
-    })
+    }
+    const response = typeof input.tabUrl === "string"
+      ? await tabFetch(input.tabUrl, url, init, deadline, MAX_BODY_BYTES, signal)
+      : await fetch(url, init)
     const reader = response.body?.getReader()
     let sequence = 0
     let bytes = 0

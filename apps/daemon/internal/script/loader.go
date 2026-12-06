@@ -33,6 +33,7 @@ type Loader struct {
 	used      map[string]compiled
 	modules   map[string]compiled
 	loading   map[string]*moduleLoad
+	readRoots []string
 }
 
 func NewLoader(directory string) *Loader {
@@ -41,6 +42,38 @@ func NewLoader(directory string) *Loader {
 
 func (l *Loader) Session(ctx context.Context) *Loader {
 	return &Loader{Directory: l.Directory, ctx: ctx, mu: l.mu, modules: l.modules, loading: l.loading, used: map[string]compiled{}}
+}
+
+func (l *Loader) restrictImports(directory string) error {
+	for _, root := range []string{directory, l.Directory} {
+		absolute, err := filepath.Abs(root)
+		if err != nil {
+			return err
+		}
+		resolved, err := filepath.EvalSymlinks(absolute)
+		if err != nil {
+			return err
+		}
+		l.readRoots = append(l.readRoots, resolved)
+	}
+	return nil
+}
+
+func (l *Loader) allowImport(path string) error {
+	if len(l.readRoots) == 0 {
+		return nil
+	}
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return err
+	}
+	for _, root := range l.readRoots {
+		relative, err := filepath.Rel(root, resolved)
+		if err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+			return nil
+		}
+	}
+	return fmt.Errorf("Script imports must stay in the Source directory or bundled runtime")
 }
 
 func (l *Loader) Resolve(referrer moejs.Referrer, specifier string) (*moejs.Module, error) {
@@ -97,6 +130,13 @@ func contentDigest(content []byte) string {
 
 func (l *Loader) Module(path string) (*moejs.Module, error) {
 	path = filepath.Clean(path)
+	if err := l.allowImport(path); err != nil {
+		return nil, err
+	}
+	cacheKey := path
+	if len(l.readRoots) > 0 {
+		cacheKey = strings.Join(l.readRoots, "\x00") + "\x00" + path
+	}
 	for {
 		if err := context.Cause(l.ctx); err != nil {
 			return nil, err
@@ -106,7 +146,7 @@ func (l *Loader) Module(path string) (*moejs.Module, error) {
 			l.mu.Unlock()
 			return used.module, nil
 		}
-		if pending := l.loading[path]; pending != nil {
+		if pending := l.loading[cacheKey]; pending != nil {
 			l.mu.Unlock()
 			select {
 			case <-l.ctx.Done():
@@ -123,14 +163,19 @@ func (l *Loader) Module(path string) (*moejs.Module, error) {
 			if pending.err != nil {
 				return nil, pending.err
 			}
+			for file := range pending.result.dependencies {
+				if err := l.allowImport(file); err != nil {
+					return nil, err
+				}
+			}
 			l.mu.Lock()
 			l.used[path] = pending.result
 			l.mu.Unlock()
 			return pending.result.module, nil
 		}
 		pending := &moduleLoad{ctx: l.ctx, done: make(chan struct{})}
-		l.loading[path] = pending
-		previous := l.modules[path]
+		l.loading[cacheKey] = pending
+		previous := l.modules[cacheKey]
 		l.mu.Unlock()
 
 		result, err := l.load(path, previous)
@@ -139,17 +184,17 @@ func (l *Loader) Module(path string) (*moejs.Module, error) {
 		}
 		l.mu.Lock()
 		if err == nil {
-			if _, exists := l.modules[path]; !exists && len(l.modules) >= 256 {
+			if _, exists := l.modules[cacheKey]; !exists && len(l.modules) >= 256 {
 				for key := range l.modules {
 					delete(l.modules, key)
 					break
 				}
 			}
-			l.modules[path] = result
+			l.modules[cacheKey] = result
 			l.used[path] = result
 		}
 		pending.result, pending.err = result, err
-		delete(l.loading, path)
+		delete(l.loading, cacheKey)
 		close(pending.done)
 		l.mu.Unlock()
 		return result.module, err
@@ -164,7 +209,7 @@ func (l *Loader) load(path string, previous compiled) (compiled, error) {
 			if err := context.Cause(l.ctx); err != nil {
 				return compiled{}, err
 			}
-			if fileDigest(file) != hash {
+			if err := l.allowImport(file); err != nil || fileDigest(file) != hash {
 				valid = false
 				break
 			}
@@ -194,6 +239,11 @@ func (l *Loader) load(path string, previous compiled) (compiled, error) {
 			LogLevel: api.LogLevelSilent,
 			Plugins: []api.Plugin{{Name: "execution-context", Setup: func(build api.PluginBuild) {
 				build.OnStart(func() (api.OnStartResult, error) { return api.OnStartResult{}, l.ctx.Err() })
+				if len(l.readRoots) > 0 {
+					build.OnLoad(api.OnLoadOptions{Filter: ".*", Namespace: "file"}, func(args api.OnLoadArgs) (api.OnLoadResult, error) {
+						return api.OnLoadResult{}, l.allowImport(args.Path)
+					})
+				}
 			}}},
 		})
 		if err != nil {

@@ -28,7 +28,7 @@ func TestNativeDeclarativeRequests(t *testing.T) {
 				"loader": Object{"type": "json", "url": "/api?keep=%20~&old=1&old=2", "items": "rows", "fields": Object{
 					"title": "title", "url": "url", "stats": Object{"views": "views"}, "content": Object{"html": "body"},
 				}, "fetchOptions": Object{"method": "POST", "headers": Object{"x-id": "{{ feed.params.id | url_query }}"}, "json": Object{"enabled": "{{ false }}", "count": "{{ 0 }}"}}},
-			}}, "feeds": []any{Object{"use": []string{"common"}, "id": "feed", "loader": Object{
+			}}, "feeds": []any{Object{"use": []string{"common"}, "id": "feed", "network": []any{}, "loader": Object{
 				"query":  Object{"old": "{{ feed.params.id }}", "2": "two", "zebra": "last"},
 				"fields": Object{"title": Object{"select": "title", "transform": "lowercase"}},
 			}}}}

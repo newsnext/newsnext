@@ -76,6 +76,12 @@ func (e *Engine) Run(ctx context.Context, method string, input any, directory st
 	if directory == "" {
 		directory = e.loader.Directory
 	}
+	sourceLoad := method == "load"
+	if sourceLoad {
+		if err := loader.restrictImports(directory); err != nil {
+			return Result{}, err
+		}
+	}
 	imp := node.Importer(&moejs.Importer{Resolve: loader.Resolve, Meta: loader.Meta})
 	rt := moejs.NewRuntime(moejs.Options{Importer: imp, MemoryLimit: 256 << 20})
 	loop, err := eventloop.New(rt, eventloop.Options{})
@@ -84,7 +90,7 @@ func (e *Engine) Run(ctx context.Context, method string, input any, directory st
 	}
 	defer loop.Terminate()
 
-	environment, err := installStandardRuntime(ctx, loop, directory, scriptHTTPClient(client, host))
+	environment, err := installStandardRuntime(ctx, loop, directory, scriptHTTPClient(client, host, sourceLoad), sourceLoad)
 	if err != nil {
 		return Result{}, err
 	}

@@ -62,23 +62,13 @@ func (b *diagnosticBody) Read(p []byte) (int, error) {
 	return n, err
 }
 func (b *diagnosticBody) Close() error { err := b.ReadCloser.Close(); b.done(false, err); return err }
-func (s *Server) tracedBrowserFetch(request *http.Request, lease *BrowserLease, d *fetchDiagnostics) (*http.Response, error) {
-	if d == nil {
-		return s.browsers.Fetch(request, lease)
-	}
-	if lease == nil {
-		lease = s.browsers.Capture()
-	}
-	return traceFetch(request, "browser", lease.ID, d, func(request *http.Request) (*http.Response, error) { return s.browsers.Fetch(request, lease) })
-}
-
 func traceFetch(request *http.Request, transport, browserID string, d *fetchDiagnostics, fetch func(*http.Request) (*http.Response, error)) (*http.Response, error) {
 	if d == nil {
 		return fetch(request)
 	}
 	started := time.Now()
 	trace := Object{"stage": "connection", "transport": transport, "request": Object{"method": request.Method, "url": diagnosticURL(request.URL.String())}, "bytes": 0, "complete": false}
-	if transport == "browser" {
+	if browserID != "" {
 		trace["browserId"] = browserID
 	}
 	d.mu.Lock()

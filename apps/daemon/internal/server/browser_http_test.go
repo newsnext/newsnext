@@ -312,7 +312,10 @@ func TestFetchDiagnosticsRedaction(t *testing.T) {
 	diagnostics := &fetchDiagnostics{}
 	request, _ := http.NewRequest("GET", "https://example.test/start?api_key=secret", nil)
 	request.Header.Set("Authorization", "Bearer secret")
-	response, err := app.tracedBrowserFetch(request, nil, diagnostics)
+	lease := app.browsers.Capture()
+	response, err := traceFetch(request, networkExtensionBackground, lease.ID, diagnostics, func(request *http.Request) (*http.Response, error) {
+		return app.browsers.Fetch(request, lease)
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -330,7 +333,7 @@ func TestDeveloperFailureDiagnostics(t *testing.T) {
 	connectTestBrowser(t, app, "one", func(context.Context, string, Object) (any, error) {
 		return testHTTPResponse("https://example.test/feed", 200, []byte("invalid JSON")), nil
 	})
-	script := `try{await client.run({sourceId:'example',feedId:'feed',debug:true,source:{title:'Example',color:'blue',feeds:[{id:'feed',capabilities:{network:['example.test']},loader:{type:'json',url:'https://example.test/feed',items:'rows',fields:{title:'title',url:'url'}}}]}})}catch(error){return {code:error.code,diagnostics:error.diagnostics}}`
+	script := `try{await client.run({sourceId:'example',feedId:'feed',debug:true,source:{title:'Example',color:'blue',feeds:[{id:'feed',network:[{condition:{origin:'https://example.test'},action:{transport:'extension.background'}}],loader:{type:'json',url:'https://example.test/feed',items:'rows',fields:{title:'title',url:'url'}}}]}})}catch(error){return {code:error.code,diagnostics:error.diagnostics}}`
 	result, err := app.Call(context.Background(), "javascript.eval", Object{"script": script})
 	if err != nil {
 		t.Fatal(err)

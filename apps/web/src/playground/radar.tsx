@@ -25,7 +25,7 @@ const suggestions: ResolvedRadarSuggestion[] = names.map((name, index) => ({
     source: { title: name, color: COLORS[index % COLORS.length]! },
     metadata: { title: [name], type: index % 2 ? "list" : "ranking" },
     params: { limit: { type: "number", title: "Item limit", default: 6, min: 1, max: 20 } },
-    capabilities: { network: [], cookies: [] },
+    network: [],
   },
 }))
 
