@@ -1,10 +1,72 @@
-import type { FeedSecretDefinition } from "@newsnext/sdk/models"
+import type { FeedLocalStorageSecretDefinition, FeedSecretDefinition } from "@newsnext/sdk/models"
 import { browser } from "@wxt-dev/browser"
-import { requestTab } from "./tab-fetch"
+import { requestTab, withTemporaryRequestTab } from "./tab-fetch"
 
-async function readWebsiteSecrets(definitions: FeedSecretDefinition[], signal: AbortSignal, tabUrls?: Record<string, string>): Promise<Record<string, string | null>> {
+const PAGE_REFRESH_WAIT_MS = 8_000
+const PAGE_REFRESH_COOLDOWN_MS = 30_000
+const recentRefreshAttempts = new Set<string>()
+
+async function readTabSecrets(tabId: number, origin: string, keys: string[], changed?: [number, string][]): Promise<(string | null)[] | undefined> {
+  const [execution] = await browser.scripting.executeScript({
+    target: { tabId },
+    args: changed ? [origin, keys, changed, PAGE_REFRESH_WAIT_MS] : [origin, keys],
+    func: (expectedOrigin: string, keys: string[], changed?: [number, string][], waitMs?: number) => {
+      if (location.origin !== expectedOrigin || document.readyState !== "complete") return null
+      const read = () => keys.map(key => localStorage.getItem(key))
+      const hasChanged = (values: (string | null)[]) => changed?.every(([index, previous]) => values[index]?.trim() !== previous) ?? true
+      const current = read()
+      if (hasChanged(current)) return current
+      return new Promise<(string | null)[]>((resolve) => {
+        let timer: ReturnType<typeof setTimeout>
+        function finish(values: (string | null)[]) {
+          clearTimeout(timer)
+          window.removeEventListener("storage", onStorage)
+          resolve(values)
+        }
+        function onStorage(event: StorageEvent) {
+          if (event.storageArea !== localStorage) return
+          const values = read()
+          if (hasChanged(values)) finish(values)
+        }
+        timer = setTimeout(() => finish(read()), waitMs)
+        window.addEventListener("storage", onStorage)
+      })
+    },
+  })
+  const values = execution?.result
+  if (!Array.isArray(values) || values.length !== keys.length || values.some(value => value !== null && typeof value !== "string")) return
+  return values
+}
+
+async function waitForRefreshedSecrets(tabId: number, origin: string, keys: string[], rejected: [number, string][], signal: AbortSignal) {
+  signal.throwIfAborted()
+  const canceled = Promise.withResolvers<never>()
+  function abort() {
+    canceled.reject(signal.reason)
+  }
+  signal.addEventListener("abort", abort, { once: true })
+  try {
+    return await Promise.race([readTabSecrets(tabId, origin, keys, rejected), canceled.promise])
+  } finally {
+    signal.removeEventListener("abort", abort)
+  }
+}
+
+async function refreshWebsiteSecrets(address: string, tabId: number, origin: string, keys: string[], rejected: [number, string][], signal: AbortSignal) {
+  if (recentRefreshAttempts.has(origin)) return
+  recentRefreshAttempts.add(origin)
+  try {
+    return await withTemporaryRequestTab(address, signal, () => waitForRefreshedSecrets(tabId, origin, keys, rejected, signal))
+  } catch {
+    signal.throwIfAborted()
+  } finally {
+    setTimeout(() => recentRefreshAttempts.delete(origin), PAGE_REFRESH_COOLDOWN_MS)
+  }
+}
+
+async function readWebsiteSecrets(definitions: FeedSecretDefinition[], signal: AbortSignal, tabUrls?: Record<string, string>, rejected?: Record<string, string>): Promise<Record<string, string | null>> {
   const secrets: Record<string, string | null> = Object.create(null)
-  const origins = new Map<string, FeedSecretDefinition[]>()
+  const origins = new Map<string, FeedLocalStorageSecretDefinition[]>()
   for (const definition of definitions) {
     signal.throwIfAborted()
     if (definition.type === "cookie") {
@@ -25,24 +87,29 @@ async function readWebsiteSecrets(definitions: FeedSecretDefinition[], signal: A
     signal.throwIfAborted()
     try {
       const address = tabUrls?.[origin]
-      const tabId = address && new URL(address).origin === origin
-        ? await requestTab(address, signal)
-        : (await browser.tabs.query({ url: `${origin}/*` }))[0]?.id
-      if (tabId === undefined) continue
-      const [execution] = await browser.scripting.executeScript({
-        target: { tabId },
-        args: [origin, group.map(definition => definition.itemKey)],
-        func: (expectedOrigin: string, keys: string[]) => {
-          // Navigations and unavailable storage are not evidence of logout.
-          if (location.origin !== expectedOrigin || document.readyState !== "complete") return null
-          return keys.map(key => localStorage.getItem(key))
-        },
-      })
-      const values = execution?.result
-      if (!Array.isArray(values) || values.length !== group.length || values.some(value => value !== null && typeof value !== "string")) continue
+      const requestPage = address && new URL(address).origin === origin ? address : undefined
+      const tab = requestPage
+        ? await requestTab(requestPage, signal)
+        : (await browser.tabs.query({ url: `${origin}/*` }))[0]
+      if (tab?.id === undefined) continue
+      const keys = group.map(definition => definition.itemKey)
+      let values = await readTabSecrets(tab.id, origin, keys)
+      if (!values) continue
+      const unchanged: [number, string][] = []
       for (const [index, definition] of group.entries()) {
-        const value = values[index]
-        secrets[definition.key] = typeof value === "string" ? value.trim() || null : null
+        const previous = rejected && Object.hasOwn(rejected, definition.key) ? rejected[definition.key] : undefined
+        const value = values[index]?.trim()
+        if (definition.refreshWhen !== undefined && value && value === previous) unchanged.push([index, value])
+      }
+      if (unchanged.length && requestPage) {
+        const refreshed = "opened" in tab && tab.opened
+          ? await waitForRefreshedSecrets(tab.id, origin, keys, unchanged, signal)
+          : await refreshWebsiteSecrets(requestPage, tab.id, origin, keys, unchanged, signal)
+        values = refreshed ?? values
+      }
+      for (const [index, definition] of group.entries()) {
+        const value = values[index]?.trim()
+        secrets[definition.key] = !value || unchanged.some(([i, previous]) => i === index && value === previous) ? null : value
       }
     } catch {
       signal.throwIfAborted()
@@ -67,16 +134,20 @@ export async function accessSourceSecrets(input: {
   scope: string
   definitions: FeedSecretDefinition[]
   updates?: Record<string, string>
+  rejected?: Record<string, string>
   tabUrls?: Record<string, string>
 }, signal: AbortSignal): Promise<Record<string, string> | null> {
   if (typeof input.scope !== "string" || !input.scope || input.scope.length > 1000 || !Array.isArray(input.definitions)) throw new Error("Invalid browser credential scope")
   const run = pending.then(async () => {
     signal.throwIfAborted()
-    const original = await readWebsiteSecrets(input.definitions, signal, input.tabUrls)
+    const original = await readWebsiteSecrets(input.definitions, signal, input.tabUrls, input.rejected)
     await browser.storage.local.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" })
-    const saved = await browser.storage.local.get(STORAGE_KEY)
-    const scopes = Object.assign(Object.create(null) as Record<string, CachedScope>, saved[STORAGE_KEY])
-    const previous = scopes[input.scope]?.values ?? {}
+    let scopes: Record<string, CachedScope> | undefined
+    if (input.definitions.some(definition => definition.cache !== false)) {
+      const saved = await browser.storage.local.get(STORAGE_KEY)
+      scopes = Object.assign(Object.create(null) as Record<string, CachedScope>, saved[STORAGE_KEY])
+    }
+    const previous = scopes?.[input.scope]?.values ?? {}
     const values: Record<string, CachedSecret> = Object.assign(Object.create(null), previous)
     const secrets: Record<string, string> = Object.create(null)
     for (const definition of input.definitions) {
@@ -97,8 +168,10 @@ export async function accessSourceSecrets(input: {
         if (definition.cache !== false) values[key] = { value: resolved, original: current === undefined ? cached?.original : current, locator }
       }
     }
+    if (!scopes) return input.updates ? null : secrets
     if (Object.keys(values).length) scopes[input.scope] = { updatedAt: Date.now(), values }
-    else delete scopes[input.scope]
+    else if (Object.hasOwn(scopes, input.scope)) delete scopes[input.scope]
+    else return input.updates ? null : secrets
     const oldest = Object.keys(scopes).filter(key => key !== input.scope).sort((a, b) => scopes[a]!.updatedAt - scopes[b]!.updatedAt)
     const size = () => new TextEncoder().encode(JSON.stringify(scopes)).byteLength
     while ((Object.keys(scopes).length > MAX_SCOPES || size() > MAX_BYTES) && oldest.length) delete scopes[oldest.shift()!]

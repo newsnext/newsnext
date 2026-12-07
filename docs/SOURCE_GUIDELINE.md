@@ -443,6 +443,13 @@ execution and browser credentials. A tab rule can open its page before
 reading declared local storage from the same origin.
 Redirects stop at the response that issued them.
 
+For website-managed localStorage credentials, `cache: false` and
+`refreshWhen: 401` let the same-origin HTTPS request page renew a rejected
+credential. Use `refreshWhen: [401, 403]` to match several statuses. A tab
+request must return a configured HTTP error status and the loader must throw
+`FeedLoginRequiredError`. If the website writes a new value, the loader runs
+once more, so its requests must be safe to replay.
+
 Direct image proxy requests connect to public IP addresses. The daemon checks
 the resolved address before connecting. Images requested with browser
 credentials bypass reusable image caches.

@@ -354,6 +354,11 @@ finishing. A browser write failure fails the execution. The daemon does not pers
 Browser-session caches expire when the browser exits; changes to the website's
 stored value invalidate refreshed overrides. `cache: false` values are read on
 each execution and never cached.
+For a website-managed localStorage credential, `cache: false` and
+`refreshWhen: 401` allow a same-origin HTTPS request page to renew it when a
+tab request returns a configured HTTP error status and the loader throws
+`FeedLoginRequiredError`. Use `refreshWhen: [401, 403]` for several statuses.
+Use this with loaders that can safely run again with a replacement credential.
 
 ## Validate
 

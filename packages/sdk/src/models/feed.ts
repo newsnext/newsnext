@@ -3,6 +3,7 @@ import type { FeedEntityFields, FeedInfo, FeedInfoField, FeedInfoInput, NewsItem
 import type { FeedParamSchemaMap } from "./params.js"
 import type { SourceIdentity } from "./source.js"
 import type { FeedTitle } from "./text.js"
+import type { MaybeArray } from "./util.js"
 import { FEED_PRESENTATION_TYPES } from "../values/feed.js"
 
 export { FEED_PRESENTATION_TYPES } from "../values/feed.js"
@@ -25,6 +26,8 @@ export interface FeedCookieSecretDefinition extends FeedSecretBaseDefinition {
 
 export interface FeedLocalStorageSecretDefinition extends FeedSecretBaseDefinition {
   type: "localStorage"
+  /** HTTP error statuses that let the request page renew this credential after a loader login error. */
+  refreshWhen?: MaybeArray<number>
 }
 
 export type FeedSecretDefinition = FeedCookieSecretDefinition | FeedLocalStorageSecretDefinition

@@ -150,7 +150,13 @@ async function execute(name: string, input: Record<string, unknown>, signal: Abo
     return null
   }
   if (name === "browser.secrets")
-    return accessSourceSecrets({ scope: String(input.scope), definitions: input.definitions as FeedSecretDefinition[], updates: input.updates as Record<string, string> | undefined, tabUrls: input.tabUrls as Record<string, string> | undefined }, signal)
+    return accessSourceSecrets({
+      scope: String(input.scope),
+      definitions: input.definitions as FeedSecretDefinition[],
+      updates: input.updates as Record<string, string> | undefined,
+      rejected: input.rejected as Record<string, string> | undefined,
+      tabUrls: input.tabUrls as Record<string, string> | undefined,
+    }, signal)
   if (name === "browser.radar") {
     const [pageSelections, pageParamValues] = await Promise.all([
       readRadarPageSelections(Number(input.tabId), input.pageQueries as RadarPageQuery[]),

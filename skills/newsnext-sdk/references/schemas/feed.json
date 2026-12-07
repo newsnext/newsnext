@@ -164,46 +164,94 @@
     "secrets": {
       "type": "array",
       "items": {
-        "type": "object",
-        "required": [
-          "type",
-          "key",
-          "origin",
-          "itemKey"
-        ],
-        "properties": {
-          "type": {
-            "anyOf": [
-              {
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "key",
+              "origin",
+              "itemKey",
+              "type"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "origin": {
+                "type": "string",
+                "pattern": "^https?://[^/\\s?#]+/?$"
+              },
+              "itemKey": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "cache": {
+                "type": "boolean"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "type": {
                 "type": "string",
                 "const": "cookie"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "key",
+              "origin",
+              "itemKey",
+              "type"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "\\S"
               },
-              {
+              "origin": {
+                "type": "string",
+                "pattern": "^https?://[^/\\s?#]+/?$"
+              },
+              "itemKey": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "cache": {
+                "type": "boolean"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "type": {
                 "type": "string",
                 "const": "localStorage"
+              },
+              "refreshWhen": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 400,
+                    "maximum": 599
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "minItems": 1
+                  }
+                ]
               }
-            ]
-          },
-          "key": {
-            "type": "string",
-            "pattern": "\\S"
-          },
-          "origin": {
-            "type": "string",
-            "pattern": "^https?://[^/\\s?#]+/?$"
-          },
-          "itemKey": {
-            "type": "string",
-            "pattern": "\\S"
-          },
-          "cache": {
-            "type": "boolean"
-          },
-          "required": {
-            "type": "boolean"
+            },
+            "additionalProperties": false
           }
-        },
-        "additionalProperties": false
+        ]
       }
     },
     "version": {

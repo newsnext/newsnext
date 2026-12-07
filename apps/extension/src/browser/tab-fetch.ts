@@ -1,16 +1,31 @@
 import { browser } from "@wxt-dev/browser"
 
 const openingTabs = new Map<string, Promise<number>>()
+const temporaryTabs = new Set<number>()
 
-export async function requestTab(address: string, signal: AbortSignal): Promise<number> {
+export async function withTemporaryRequestTab<T>(address: string, signal: AbortSignal, run: () => Promise<T>): Promise<T> {
+  signal.throwIfAborted()
+  const { id } = await browser.tabs.create({ url: address, active: false })
+  if (id === undefined) throw new Error("Request tab is unavailable")
+  temporaryTabs.add(id)
+  try {
+    signal.throwIfAborted()
+    return await run()
+  } finally {
+    await browser.tabs.remove(id).catch(() => {})
+    temporaryTabs.delete(id)
+  }
+}
+
+export async function requestTab(address: string, signal: AbortSignal): Promise<{ id: number, opened: boolean }> {
   const page = new URL(address)
   if (!["http:", "https:"].includes(page.protocol) || page.username || page.password)
     throw new Error("Invalid request tab URL")
   signal.throwIfAborted()
   const tabs = await browser.tabs.query({ url: `${page.origin}/*` })
   signal.throwIfAborted()
-  const existing = tabs.find(tab => tab.id !== undefined && tab.status === "complete")
-    ?? tabs.find(tab => tab.id !== undefined)
+  const candidates = tabs.filter(tab => tab.id !== undefined && !temporaryTabs.has(tab.id))
+  const existing = candidates.find(tab => tab.status === "complete") ?? candidates[0]
   let opening = openingTabs.get(page.origin)
   if (existing?.id === undefined && !opening) {
     opening = browser.tabs.create({ url: page.href, active: false }).then((tab) => {
@@ -26,7 +41,7 @@ export async function requestTab(address: string, signal: AbortSignal): Promise<
       const tab = await browser.tabs.get(tabId)
       if (tab.status === "complete") {
         if (!tab.url || new URL(tab.url).origin !== page.origin) throw new Error("Request tab changed origin")
-        return tabId
+        return { id: tabId, opened: existing?.id === undefined }
       }
       await new Promise(resolve => setTimeout(resolve, 100))
     }
@@ -107,7 +122,7 @@ function cancelInPage(id: string): void {
 }
 
 export async function tabFetch(address: string, url: URL, init: RequestInit & { body?: ArrayBuffer }, deadline: number, maxBytes: number, signal: AbortSignal) {
-  const tabId = await requestTab(address, signal)
+  const { id: tabId } = await requestTab(address, signal)
   signal.throwIfAborted()
   const id = crypto.randomUUID()
   const target = { tabId }

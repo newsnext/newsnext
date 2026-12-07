@@ -215,7 +215,7 @@ func TestBrowserFeedNetworkRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	request.Header.Set("Accept", "image/*")
-	response, err := app.feedNetworkFetch(feedID, source.requestNetworks[feedID], app.browsers.Capture(), nil, false)(request)
+	response, err := app.feedNetworkFetch(feedID, source.requestNetworks[feedID], app.browsers.Capture(), nil, false, nil)(request)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +239,7 @@ func TestBrowserFeedNetworkRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.feedNetworkFetch(feedID, source.requestNetworks[feedID], app.browsers.Capture(), nil, false)(unmatched); err == nil || !strings.Contains(err.Error(), "has no network rule") {
+	if _, err := app.feedNetworkFetch(feedID, source.requestNetworks[feedID], app.browsers.Capture(), nil, false, nil)(unmatched); err == nil || !strings.Contains(err.Error(), "has no network rule") {
 		t.Fatalf("Loader should reject unmatched requests: %v", err)
 	}
 	for _, want := range []struct{ url, credentials, header string }{

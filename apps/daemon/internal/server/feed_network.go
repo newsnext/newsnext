@@ -173,7 +173,7 @@ func (rule *feedNetworkRule) browserPlan(method string, address *url.URL) browse
 	return browserRulePlan{rules: rules, revision: fingerprint("browser-rules", rules)}
 }
 
-func (s *Server) feedNetworkFetch(feedID string, rules []feedNetworkRule, lease *BrowserLease, traces *fetchDiagnostics, hasSecrets bool) func(*http.Request) (*http.Response, error) {
+func (s *Server) feedNetworkFetch(feedID string, rules []feedNetworkRule, lease *BrowserLease, traces *fetchDiagnostics, hasSecrets bool, onTabHTTPError func(string, int)) func(*http.Request) (*http.Response, error) {
 	var count atomic.Int32
 	return func(request *http.Request) (response *http.Response, resultErr error) {
 		defer func() { resultErr = scriptHostError(resultErr) }()
@@ -195,7 +195,11 @@ func (s *Server) feedNetworkFetch(feedID string, rules []feedNetworkRule, lease 
 			return nil, err
 		}
 
-		return s.sendNetworkRequest(request, rule, lease, s.httpClient.Transport, s.networkQueue, traces)
+		response, err = s.sendNetworkRequest(request, rule, lease, s.httpClient.Transport, s.networkQueue, traces)
+		if onTabHTTPError != nil && err == nil && response.StatusCode >= http.StatusBadRequest && rule.Action.Transport == networkExtensionTab {
+			onTabHTTPError(rule.Action.TabURL, response.StatusCode)
+		}
+		return response, err
 	}
 }
 

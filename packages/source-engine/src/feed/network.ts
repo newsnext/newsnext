@@ -48,4 +48,13 @@ export function validateFeedNetwork(feedId: string, config: FeedConfig): void {
       headers.add(lower)
     }
   }
+  for (const secret of config.secrets ?? []) {
+    if (secret.type !== "localStorage" || secret.refreshWhen === undefined) continue
+    const origin = new URL(secret.origin).origin
+    if (secret.cache !== false || !origin.startsWith("https://") || !rules.some(rule =>
+      rule.action?.transport === "extension.tab" && new URL(rule.action.tabUrl!).origin === origin,
+    )) {
+      throw new Error(`${feedId}.secrets.${secret.key}.refreshWhen requires cache: false and a same-origin HTTPS request tab`)
+    }
+  }
 }

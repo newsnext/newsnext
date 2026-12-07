@@ -6,14 +6,22 @@ import { feedLoader, loaderDefs } from "./source-loaders"
 import { feedMetadataInputDefinition } from "./source-metadata"
 import { radarMetadataFields, radarRule } from "./source-radar"
 
-const feedSecret = strictObject({
-  type: Type.Union([Type.Literal("cookie"), Type.Literal("localStorage")]),
+const secretProperties = {
   key: nonBlank(),
   origin: Type.String({ pattern: "^https?://[^/\\s?#]+/?$" }),
   itemKey: nonBlank(),
   cache: Type.Optional(Type.Boolean()),
   required: Type.Optional(Type.Boolean()),
-})
+}
+const httpErrorStatus = Type.Integer({ minimum: 400, maximum: 599 })
+const feedSecret = Type.Union([
+  strictObject({ ...secretProperties, type: Type.Literal("cookie") }),
+  strictObject({
+    ...secretProperties,
+    type: Type.Literal("localStorage"),
+    refreshWhen: Type.Optional(Type.Union([httpErrorStatus, Type.Array(httpErrorStatus, { minItems: 1 })])),
+  }),
+])
 const networkRule = strictObject({
   priority: Type.Optional(Type.Integer({ minimum: 1, maximum: 1000 })),
   condition: strictObject({

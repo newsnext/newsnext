@@ -147,14 +147,20 @@ func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key stri
 		defer credentialMu.Unlock()
 		resultErr = redactCredentialError(resultErr, sensitive)
 	}()
-	if len(definitions) > 0 {
+	readSecrets := func(rejected map[string]string) error {
+		if len(definitions) == 0 {
+			return nil
+		}
 		input := Object{"scope": secretID, "definitions": definitions}
+		if len(rejected) > 0 {
+			input["rejected"] = rejected
+		}
 		tabURLs := map[string]string{}
 		for _, rule := range rules {
 			if rule.Action.Transport == networkExtensionTab {
 				tab, err := parseNetworkURL(rule.Action.TabURL)
 				if err != nil {
-					return Load{}, err
+					return err
 				}
 				origin := networkOrigin(tab)
 				if _, exists := tabURLs[origin]; !exists {
@@ -167,22 +173,69 @@ func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key stri
 		}
 		data, err := s.browsers.Execute(ctx, Object{"name": "browser.secrets", "input": input}, lease, "")
 		if err != nil {
-			return Load{}, err
+			return err
 		}
+		secrets = make(map[string]string)
 		if err := json.Unmarshal(data, &secrets); err != nil {
-			return Load{}, err
+			return err
 		}
+		credentialMu.Lock()
 		for _, value := range secrets {
 			sensitive = append(sensitive, value)
 		}
+		credentialMu.Unlock()
+		for _, value := range definitions {
+			definition := object(value)
+			if definition["required"] != false && secrets[text(definition["key"])] == "" {
+				return &Error{Code: "FEED_LOGIN_REQUIRED", Message: "Sign in to the source website", LoginURL: text(definition["origin"])}
+			}
+		}
+		return nil
 	}
+	if err := readSecrets(nil); err != nil {
+		return Load{}, err
+	}
+	type tabFailure struct {
+		origin string
+		status int
+	}
+	refreshKeys := map[tabFailure][]string{}
 	for _, value := range definitions {
 		definition := object(value)
-		if definition["required"] != false && secrets[text(definition["key"])] == "" {
-			return Load{}, &Error{Code: "FEED_LOGIN_REQUIRED", Message: "Sign in to the source website", LoginURL: text(definition["origin"])}
+		configured := definition["refreshWhen"]
+		if configured == nil {
+			continue
+		}
+		address, err := parseNetworkURL(text(definition["origin"]))
+		if err != nil {
+			continue
+		}
+		statuses := array(configured)
+		if len(statuses) == 0 {
+			statuses = []any{configured}
+		}
+		origin := networkOrigin(address)
+		for _, status := range statuses {
+			failure := tabFailure{origin: origin, status: int(number(status))}
+			refreshKeys[failure] = append(refreshKeys[failure], text(definition["key"]))
 		}
 	}
-	host := script.Host{Fetch: s.feedNetworkFetch(feedID, rules, lease, traces, len(definitions) > 0), RSS: parseRSS}
+	failedKeys := map[string]bool{}
+	var onTabHTTPError func(string, int)
+	if len(refreshKeys) > 0 {
+		onTabHTTPError = func(page string, status int) {
+			address, err := parseNetworkURL(page)
+			if err != nil {
+				return
+			}
+			credentialMu.Lock()
+			defer credentialMu.Unlock()
+			for _, key := range refreshKeys[tabFailure{origin: networkOrigin(address), status: status}] {
+				failedKeys[key] = true
+			}
+		}
+	}
+	host := script.Host{Fetch: s.feedNetworkFetch(feedID, rules, lease, traces, len(definitions) > 0, onTabHTTPError), RSS: parseRSS}
 	host.Call = func(ctx context.Context, method string, input json.RawMessage) (any, error) {
 		if method != "source.secrets" || len(definitions) == 0 {
 			return nil, scriptHostError(invalid("Host call is unavailable in this Feed"))
@@ -242,6 +295,26 @@ func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key stri
 		directory = s.Config.Root
 	}
 	output, err := s.engine.Run(ctx, "load", input, directory, host, nil)
+	rejected := map[string]string{}
+	credentialMu.Lock()
+	for key := range failedKeys {
+		if value := secrets[key]; value != "" {
+			rejected[key] = value
+		}
+	}
+	credentialMu.Unlock()
+	if err != nil && len(rejected) > 0 && errorValue(scriptError(err)).Code == "FEED_LOGIN_REQUIRED" {
+		if readErr := readSecrets(rejected); readErr != nil {
+			return Load{}, readErr
+		}
+		for key, value := range rejected {
+			if secrets[key] == value {
+				return Load{}, scriptError(err)
+			}
+		}
+		input["secrets"] = secrets
+		output, err = s.engine.Run(ctx, "load", input, directory, host, nil)
+	}
 	if err != nil {
 		if lease != nil && lease.Used.Load() {
 			if changed := s.browsers.Assert(lease); changed != nil {

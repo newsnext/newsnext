@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -66,6 +67,106 @@ func TestSecretFeedCanLoadDirectMediaWithoutGivingItsLoaderDirectAccess(t *testi
 	})
 	if _, err := app.loadFeed(ctx, feedID, Object{}, "", nil); err == nil || !strings.Contains(err.Error(), "requires an extension transport") || directCalls.Load() != 0 {
 		t.Fatalf("Loader should reject the direct rule before sending: %v", err)
+	}
+}
+
+func TestSourceRetriesMatchingTabHTTPErrorWithRenewedCredential(t *testing.T) {
+	for _, test := range []struct {
+		name          string
+		refreshWhen   any
+		firstStatus   int
+		renewed       string
+		secondStatus  int
+		wantFetches   int32
+		wantRefreshes int32
+	}{
+		{"renewed", 401, 401, "renewed-token", 200, 2, 1},
+		{"unchanged", 401, 401, "rejected-token", 0, 1, 1},
+		{"still unauthorized", 401, 401, "renewed-token", 401, 2, 1},
+		{"unmatched status", 401, 403, "", 0, 1, 0},
+		{"403 in configured array", []int{401, 403}, 403, "renewed-token", 200, 2, 1},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			app := browserTestApp(t)
+			directory := filepath.Join(app.Config.Sources, "private")
+			if err := os.MkdirAll(directory, 0700); err != nil {
+				t.Fatal(err)
+			}
+			const page = "https://example.test/home"
+			const endpoint = "https://api.example.test/feed"
+			definition := Object{"title": "Private", "color": "blue", "feeds": []any{Object{
+				"id":     "feed",
+				"loader": Object{"type": "custom", "load": "./loader.js#load"},
+				"secrets": []any{Object{
+					"type": "localStorage", "key": "token", "origin": "https://example.test", "itemKey": "token", "cache": false, "refreshWhen": test.refreshWhen,
+				}},
+				"network": []any{Object{
+					"condition": Object{"origin": "https://api.example.test", "methods": []string{"POST"}},
+					"action":    Object{"transport": "extension.tab", "tabUrl": page},
+				}},
+			}}}
+			if err := writePrivate(filepath.Join(directory, "source.json"), definition); err != nil {
+				t.Fatal(err)
+			}
+			code := `import { FeedLoginRequiredError } from '@newsnext/sdk/source';
+export async function load(_, ctx) {
+  const response = await ctx.fetch('` + endpoint + `', { method: 'POST', headers: { Authorization: ctx.secrets.token }, throwHttpErrors: false });
+  if (!response.ok) throw new FeedLoginRequiredError('https://example.test');
+  return { items: [{ title: 'Renewed', url: 'https://example.test/item' }] };
+}`
+			if err := os.WriteFile(filepath.Join(directory, "loader.js"), []byte(code), 0600); err != nil {
+				t.Fatal(err)
+			}
+			ctx := t.Context()
+			if err := app.catalog.Refresh(ctx); err != nil {
+				t.Fatal(err)
+			}
+			var fetches, refreshes atomic.Int32
+			connectTestBrowser(t, app, "credentials-browser", func(_ context.Context, name string, input Object) (any, error) {
+				switch name {
+				case "browser.secrets":
+					if object(input["tabUrls"])["https://example.test"] != page {
+						return nil, fmt.Errorf("missing credential tab")
+					}
+					if input["rejected"] == nil {
+						return Object{"token": "rejected-token"}, nil
+					}
+					if object(input["rejected"])["token"] != "rejected-token" {
+						return nil, fmt.Errorf("unexpected rejected credential")
+					}
+					refreshes.Add(1)
+					return Object{"token": test.renewed}, nil
+				case "browser.fetch":
+					var status int
+					var token string
+					if fetches.Add(1) == 1 {
+						status, token = test.firstStatus, "rejected-token"
+					} else {
+						status, token = test.secondStatus, test.renewed
+					}
+					hasToken := slices.ContainsFunc(array(input["headers"]), func(value any) bool {
+						pair := array(value)
+						return len(pair) == 2 && strings.EqualFold(text(pair[0]), "Authorization") && text(pair[1]) == token
+					})
+					if !strings.EqualFold(text(input["method"]), "POST") || !hasToken {
+						return nil, fmt.Errorf("unexpected collection request")
+					}
+					return testHTTPResponse(endpoint, status, []byte(`{}`)), nil
+				}
+				return nil, fmt.Errorf("unexpected browser operation %s", name)
+			})
+			_, err := app.loadFeed(ctx, "private:feed", Object{}, "", nil)
+			if test.secondStatus == 200 {
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else if err == nil || errorValue(err).Code != "FEED_LOGIN_REQUIRED" {
+				t.Fatalf("expected login required, got %v", err)
+			}
+			if fetches.Load() != test.wantFetches || refreshes.Load() != test.wantRefreshes {
+				t.Fatalf("got %d fetches and %d refreshes", fetches.Load(), refreshes.Load())
+			}
+		})
 	}
 }
 
