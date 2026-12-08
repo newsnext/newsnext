@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -447,38 +448,50 @@ func (b *browserResponseBody) Read(p []byte) (int, error) {
 }
 func (b *browserResponseBody) Close() error { defer b.once.Do(b.finish); return b.ReadCloser.Close() }
 
-func (b *browsers) Fetch(request *http.Request, lease *BrowserLease) (*http.Response, error) {
-	return b.fetch(request, lease, b.requests, nil, "")
+type browserFetchOptions struct {
+	credentials string
+	redirect    string
+	tabURL      string
+	plan        *browserRulePlan
 }
 
-func (b *browsers) fetch(request *http.Request, lease *BrowserLease, queue *requestQueue, plan *browserRulePlan, tabURL string) (*http.Response, error) {
-	credentials, redirect := request.Header.Get("X-NewsNext-Credentials"), request.Header.Get("X-NewsNext-Redirect")
-	if credentials == "" {
-		credentials = "include"
-	}
-	if redirect == "" {
-		redirect = "follow"
+func (b *browsers) Fetch(request *http.Request, lease *BrowserLease) (*http.Response, error) {
+	options := browserFetchOptions{
+		credentials: request.Header.Get("X-NewsNext-Credentials"),
+		redirect:    request.Header.Get("X-NewsNext-Redirect"),
 	}
 	request = request.Clone(request.Context())
 	request.Header.Del("X-NewsNext-Credentials")
 	request.Header.Del("X-NewsNext-Redirect")
+	return b.fetch(request, lease, b.requests, options)
+}
+
+func (b *browsers) fetch(request *http.Request, lease *BrowserLease, queue *requestQueue, options browserFetchOptions) (*http.Response, error) {
 	headers := []any{}
 	for key, values := range request.Header {
 		for _, value := range values {
 			headers = append(headers, []any{key, value})
 		}
 	}
-	command := Object{"name": "browser.fetch", "input": Object{"url": request.URL.String(), "method": request.Method, "headers": headers, "credentials": credentials, "redirect": redirect, "hasBody": request.Body != nil && request.Body != http.NoBody}}
-	if tabURL != "" {
-		if _, err := parseNetworkURL(tabURL); err != nil {
+	hasBody := request.Body != nil && request.Body != http.NoBody
+	input := Object{
+		"url":         request.URL.String(),
+		"method":      request.Method,
+		"headers":     headers,
+		"credentials": cmp.Or(options.credentials, "include"),
+		"redirect":    cmp.Or(options.redirect, "follow"),
+		"hasBody":     hasBody,
+	}
+	if options.tabURL != "" {
+		if _, err := parseNetworkURL(options.tabURL); err != nil {
 			return nil, invalid("Invalid tab fetch URL")
 		}
-		command["input"].(Object)["tabUrl"] = tabURL
+		input["tabUrl"] = options.tabURL
 	}
-	if err := validateBrowserFetch(command["input"].(Object)); err != nil {
+	if err := validateBrowserFetch(input); err != nil {
 		return nil, err
 	}
-	if request.Body != nil && (request.Method == "GET" || request.Method == "HEAD") && request.Body != http.NoBody {
+	if hasBody && (request.Method == http.MethodGet || request.Method == http.MethodHead) {
 		return nil, invalid("GET/HEAD cannot have a body")
 	}
 	if lease == nil {
@@ -509,7 +522,8 @@ func (b *browsers) fetch(request *http.Request, lease *BrowserLease, queue *requ
 		finish()
 		return nil, changed
 	}
-	if tabURL == "" {
+	if options.tabURL == "" {
+		plan := options.plan
 		if plan == nil {
 			plan = &emptyBrowserRulePlan
 		}
@@ -524,7 +538,7 @@ func (b *browsers) fetch(request *http.Request, lease *BrowserLease, queue *requ
 		timing("request")
 	}
 	s := lease.client.session
-	id, r, err := s.begin(ctx, command, request.Body, true)
+	id, r, err := s.begin(ctx, Object{"name": "browser.fetch", "input": input}, request.Body, true)
 	if err != nil {
 		finish()
 		return nil, err

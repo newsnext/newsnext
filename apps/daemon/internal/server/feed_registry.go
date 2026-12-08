@@ -73,13 +73,13 @@ func (execution *feedExecution) requiresBrowser() bool {
 
 func (execution *feedExecution) mayUseBrowser() bool {
 	return execution.source != nil && slices.ContainsFunc(execution.source.requestNetworks[text(execution.feed["id"])], func(rule feedNetworkRule) bool {
-		return rule.Action.usesBrowser()
+		return rule.usesBrowser()
 	})
 }
 
 func feedRequiresBrowser(feed Object, rules []feedNetworkRule) bool {
 	return len(array(feed["secrets"])) > 0 || len(rules) > 0 && !slices.ContainsFunc(rules, func(rule feedNetworkRule) bool {
-		return rule.Action.Transport == networkDirect
+		return !rule.usesBrowser()
 	})
 }
 

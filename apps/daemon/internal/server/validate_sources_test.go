@@ -12,9 +12,9 @@ import (
 func TestValidateSourcesKeepsNetworkRulesLocalToFeed(t *testing.T) {
 	root := t.TempDir()
 	resources, _ := filepath.Abs("../../dist")
-	write := func(name, referer string, duplicate bool) {
+	write := func(name, route string, duplicate bool) {
 		t.Helper()
-		rule := fmt.Sprintf(`{"action":{"transport":"extension.background","setRequestHeaders":{"Referer":%q}},"condition":{"requestDomains":["example.test"]}}`, referer)
+		rule := fmt.Sprintf(`{"host":"*.example.test","pathPrefix":%q,"transport":"extension.background"}`, route)
 		rules := rule
 		if duplicate {
 			rules += "," + rule
@@ -24,13 +24,13 @@ func TestValidateSourcesKeepsNetworkRulesLocalToFeed(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("first", "https://first.test/", false)
-	write("second", "https://second.test/", false)
+	write("first", "/feed/", false)
+	write("second", "/feed/", false)
 	if sources, feeds, err := ValidateSources(context.Background(), root, resources); err != nil || sources != 2 || feeds != 2 {
 		t.Fatal("Independent Feed rules conflicted", sources, feeds, err)
 	}
-	write("second", "https://second.test/", true)
-	if _, _, err := ValidateSources(context.Background(), root, resources); err == nil || !strings.Contains(err.Error(), "duplicate network condition") {
+	write("second", "/feed/", true)
+	if _, _, err := ValidateSources(context.Background(), root, resources); err == nil || !strings.Contains(err.Error(), "duplicate request selector") {
 		t.Fatal("Duplicate rules were accepted", err)
 	}
 }

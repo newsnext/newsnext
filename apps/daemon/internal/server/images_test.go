@@ -106,14 +106,14 @@ func TestImageExposesTransportAndCacheLifetimeToCrossOriginClients(t *testing.T)
 
 func imageTestSource(t *testing.T, app *Server, referer string) {
 	t.Helper()
-	network := testNetwork("https://example.test", networkExtensionBackground)
+	rule := Object{"host": "example.test", "transport": networkExtensionBackground}
 	if referer != "" {
-		object(object(network[0])["action"])["setRequestHeaders"] = Object{"Referer": referer}
+		rule["headers"] = Object{"Referer": referer}
 	}
-	writeImageTestSource(t, app, network)
+	writeImageTestSource(t, app, rule)
 }
 
-func writeImageTestSource(t *testing.T, app *Server, network []any) {
+func writeImageTestSource(t *testing.T, app *Server, rule Object) {
 	t.Helper()
 	if err := os.MkdirAll(app.Config.Sources, 0700); err != nil {
 		t.Fatal(err)
@@ -122,7 +122,8 @@ func writeImageTestSource(t *testing.T, app *Server, network []any) {
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		t.Fatal(err)
 	}
-	definition := Object{"title": "Images", "color": "blue", "feeds": []any{Object{"network": network, "id": "cached", "loader": Object{"type": "custom", "load": "./loaders.js#loadFeed"}}}}
+	feed := Object{"network": []any{}, "imageProxy": []any{rule}, "id": "cached", "loader": Object{"type": "custom", "load": "./loaders.js#loadFeed"}}
+	definition := Object{"title": "Images", "color": "blue", "feeds": []any{feed}}
 	if err := writePrivate(filepath.Join(directory, "source.json"), definition); err != nil {
 		t.Fatal(err)
 	}
@@ -136,9 +137,7 @@ func writeImageTestSource(t *testing.T, app *Server, network []any) {
 
 func TestImageWithBrowserCredentialsSkipsReusableCaches(t *testing.T) {
 	app := browserTestApp(t)
-	network := testNetwork("https://example.test", networkExtensionBackground)
-	object(object(network[0])["action"])["credentials"] = "include"
-	writeImageTestSource(t, app, network)
+	writeImageTestSource(t, app, Object{"host": "example.test", "transport": networkExtensionBackground, "credentials": "include"})
 	var generation atomic.Int32
 	connectTestBrowser(t, app, "images", func(_ context.Context, name string, input Object) (any, error) {
 		if name != "browser.fetch" || input["credentials"] != "include" {

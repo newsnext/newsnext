@@ -171,23 +171,27 @@ export function isFeedMetadataKey(
 
 export type FeedNetworkTransport = "direct" | "extension.background" | "extension.tab"
 
-export interface FeedNetworkRule {
-  priority?: number
-  condition: {
-    origin?: string
-    requestDomains?: string[]
-    path?: string
-    pathPrefix?: string
-    methods?: ("GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS")[]
-  }
-  action?: {
-    /** Defaults to direct. */
-    transport?: FeedNetworkTransport
-    /** Page to open when no same-origin tab is available. Required for extension.tab. */
-    tabUrl?: string
-    credentials?: "include"
-    setRequestHeaders?: Record<string, string>
-  }
+interface FeedRequestTarget {
+  /** Exact host, or a `*.` prefix to include the domain and its subdomains. */
+  host: string
+  /** Defaults to HTTPS. */
+  scheme?: "http" | "https"
+  path?: string
+  pathPrefix?: string
+  /** Defaults to direct. */
+  transport?: FeedNetworkTransport
+  /** Page to open when no same-origin tab is available. Required for extension.tab. */
+  tabUrl?: string
+  credentials?: "include"
+}
+
+export interface FeedNetworkRule extends FeedRequestTarget {
+  /** Defaults to GET. */
+  methods?: ("GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS")[]
+}
+
+export interface FeedImageProxyOptions extends FeedRequestTarget {
+  headers?: Record<string, string>
 }
 
 export interface FeedDescriptor<TParams extends FeedParamSchemaMap = FeedParamSchemaMap> {
@@ -196,7 +200,10 @@ export interface FeedDescriptor<TParams extends FeedParamSchemaMap = FeedParamSc
   /** Collection defaults; string leaves may interpolate feed.params and feed.paramLabels. */
   metadata: FeedMetadata
   params?: TParams
+  /** The first matching route authorizes the request and selects its transport. */
   network: readonly FeedNetworkRule[]
+  /** The first matching route supplies options for the image proxy. */
+  imageProxy?: FeedImageProxyOptions[]
   secrets?: FeedSecretDefinition[]
   radar?: FeedRadarRule[]
   id: string

@@ -31,6 +31,7 @@ export const zhTW = {
   language: "語言",
   navigate: "導覽",
   networkTargets: "網路",
+  imageProxy: "圖片代理",
   nextImage: "下一張圖片",
   nextItem: "下一則",
   nextRadarSuggestion: "下一則 Radar 建議",

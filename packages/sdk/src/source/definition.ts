@@ -1,5 +1,5 @@
 import type { Options } from "ky"
-import type { EmbeddedJsonOptions, FeedLoaderOutput, FeedMetadata, FeedMetadataInput, FeedNetworkRule, FeedParamSchemaMap, FeedRadarRule, FeedSecretDefinition, FieldTransforms, HtmlField, SourceIdentity } from "../models/index.js"
+import type { EmbeddedJsonOptions, FeedImageProxyOptions, FeedLoaderOutput, FeedMetadata, FeedMetadataInput, FeedNetworkRule, FeedParamSchemaMap, FeedRadarRule, FeedSecretDefinition, FieldTransforms, HtmlField, SourceIdentity } from "../models/index.js"
 import type { FeedEntityFields, FeedInfoFields, NewsItemStats, SemanticPicture } from "../models/items.js"
 import type { FeedFetch, FeedLoaderDefinition } from "./types"
 
@@ -102,6 +102,7 @@ interface FeedConfigBase<TParams extends FeedParamSchemaMap> {
   params?: TParams
   radar?: FeedRadarRule[]
   secrets?: FeedSecretDefinition[]
+  imageProxy?: FeedImageProxyOptions[]
 }
 
 type LoaderFieldOverrides<TField> = Omit<Partial<LoaderFields<TField>>, "mark"> & {

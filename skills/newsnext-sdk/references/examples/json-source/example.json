@@ -43,13 +43,7 @@
           }
         }
       },
-      "network": [
-        {
-          "condition": {
-            "origin": "https://jsonplaceholder.typicode.com"
-          }
-        }
-      ]
+      "network": [{ "host": "jsonplaceholder.typicode.com" }]
     }
   ]
 }

@@ -36,18 +36,15 @@ func validateBrowserFetch(input Object) error {
 			return invalid("Browser-managed or reserved header")
 		}
 	}
-	for _, key := range []string{"credentials", "redirect"} {
-		value := text(input[key])
-		if value == "" {
-			continue
-		}
-		allowed := map[string]bool{"include": true, "omit": true, "same-origin": true}
-		if key == "redirect" {
-			allowed = map[string]bool{"follow": true, "manual": true, "error": true}
-		}
-		if !allowed[value] {
-			return invalid("Invalid fetch " + key)
-		}
+	switch text(input["credentials"]) {
+	case "include", "omit", "same-origin":
+	default:
+		return invalid("Invalid fetch credentials")
+	}
+	switch text(input["redirect"]) {
+	case "follow", "manual", "error":
+	default:
+		return invalid("Invalid fetch redirect")
 	}
 	return nil
 }

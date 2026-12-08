@@ -32,7 +32,7 @@ export async function load({ mode }, ctx) {
   const searchParams = new URLSearchParams([["stamp", "42"], ["sign", sign]])
   const response = await ctx.fetch(url, {
     method: mode === "post" ? "POST" : "GET",
-    headers: { Referer: "https://untrusted.example/", Cookie: "injected=true" },
+    headers: { Referer: "https://api.example/", Cookie: "injected=true" },
     searchParams,
   })
   return { items: await response.json() }
@@ -51,20 +51,20 @@ export async function load({ mode }, ctx) {
   "feeds":[
     {
       "id":"static",
-      "network":[{"condition":{"origin":"https://search.example","path":"/main/hotword","methods":["GET"]}}],
+      "network":[{"host":"search.example","path":"/main/hotword","methods":["GET"]}],
       "loader":{"type":"json","url":"https://search.example/main/hotword","query":{"limit":30},"items":"list","fields":{"title":"name","url":{"template":"{{ request.url }}"}}}
     },
     {
       "id":"signed",
       "params":{"mode":{"type":"text","title":"Mode","default":"ok"}},
       "network":[
-        {"condition":{"origin":"https://api.example","pathPrefix":"/signed","methods":["GET"]},"action":{"setRequestHeaders":{"Referer":"https://api.example/"}}}
+        {"host":"api.example","pathPrefix":"/signed"}
       ],
       "loader":{"type":"custom","load":"./loaders.mjs#load"}
     },
     {
       "id":"post",
-      "network":[{"condition":{"origin":"https://api.example","path":"/submit","methods":["POST"]}}],
+      "network":[{"host":"api.example","path":"/submit","methods":["POST"]}],
       "loader":{"type":"json","url":"https://api.example/submit","query":{"page":7},"fetchOptions":{"method":"POST","json":{"count":42,"enabled":true}},"fields":{"title":"title","url":"url"}}
     }
   ]
@@ -155,12 +155,20 @@ func TestBrowserFeedNetworkRules(t *testing.T) {
     "id":"mixed",
     "params":{"route":{"type":"text","title":"Route","default":"public"}},
     "network":[
-      {"condition":{"origin":"https://api.example","methods":["GET"]}},
-      {"condition":{"origin":"https://api.example","path":"/private","methods":["GET"]},"action":{"transport":"extension.background","credentials":"include","setRequestHeaders":{"Referer":"https://api.example/"}}},
-      {"condition":{"origin":"https://api.example","pathPrefix":"/tab","methods":["GET"]},"action":{"transport":"extension.tab","tabUrl":"https://page.example/","setRequestHeaders":{"X-Route":"tab"}}},
-      {"condition":{"requestDomains":["images.example"],"pathPrefix":"/covers/","methods":["GET"]},"action":{"transport":"extension.background","setRequestHeaders":{"User-Agent":"Example"}}}
+      {"host":"api.example","path":"/private","methods":["GET"],"transport":"extension.background","credentials":"include"},
+      {"host":"api.example","pathPrefix":"/tab","transport":"extension.tab","tabUrl":"https://page.example/"},
+      {"host":"api.example"}
     ],
-    "loader":{"type":"json","url":"https://api.example/{{ feed.params.route | url_path }}","fields":{"title":"title","url":"url"}}
+    "imageProxy":[
+      {"host":"*.images.example","pathPrefix":"/covers/","transport":"extension.background","headers":{"User-Agent":"Example"}},
+      {"host":"api.example","pathPrefix":"/tab","transport":"extension.tab","tabUrl":"https://page.example/"}
+    ],
+    "loader":{"type":"json","url":"https://api.example/{{ feed.params.route | url_path }}","fetchOptions":{"headers":{"Origin":"https://api.example","Referer":"https://api.example/","X-Route":"{{ feed.params.route }}"}},"fields":{"title":"title","url":"url"}}
+  },{
+    "id":"browser-only",
+    "network":[{"host":"api.example","transport":"extension.background"}],
+    "imageProxy":[{"host":"images.example","headers":{"Referer":"https://api.example/"}}],
+    "loader":{"type":"json","url":"https://api.example/private","fields":{"title":"title","url":"url"}}
   }]
 }`
 	const feedID = "example:mixed"
@@ -170,6 +178,13 @@ func TestBrowserFeedNetworkRules(t *testing.T) {
 	ctx := t.Context()
 	if err := app.catalog.Refresh(ctx); err != nil {
 		t.Fatal(err)
+	}
+	source, err := app.catalog.Resolve(ctx, "example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if available, requiresBrowser := app.collectionFeed("example:browser-only"); !available || !requiresBrowser {
+		t.Fatal("A direct image proxy rule changed collection scheduling")
 	}
 	app.httpClient.Transport = requestRoundTripper(func(request *http.Request) (*http.Response, error) {
 		if request.URL.Path != "/public" {
@@ -206,55 +221,52 @@ func TestBrowserFeedNetworkRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	imageURL := "https://cdn.images.example/covers/photo.png"
-	source, err := app.catalog.Resolve(ctx, "example")
-	if err != nil {
-		t.Fatal(err)
-	}
 	request, err := http.NewRequestWithContext(ctx, "GET", imageURL, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	request.Header.Set("Accept", "image/*")
-	response, err := app.feedNetworkFetch(feedID, source.requestNetworks[feedID], app.browsers.Capture(), nil, false, nil)(request)
-	if err != nil {
-		t.Fatal(err)
+	if _, err := app.feedNetworkFetch(feedID, source.requestNetworks[feedID], app.browsers.Capture(), nil, false, nil)(request); err == nil || !strings.Contains(err.Error(), "has no network rule") {
+		t.Fatalf("Loader could use an image proxy route: %v", err)
 	}
-	response.Body.Close()
 	if _, _, err := app.loadImage(ctx, imageURL, feedID); err != nil {
 		t.Fatal(err)
 	}
 	const unmatchedURL = "https://cdn.images.example/elsewhere.png"
 	app.imageTransport = requestRoundTripper(func(request *http.Request) (*http.Response, error) {
-		if request.URL.String() != unmatchedURL || request.Header.Get("Accept") != "image/*" || request.Header.Get("User-Agent") != "" {
+		if request.Header.Get("Accept") != "image/*" || request.Header.Get("User-Agent") != "" || request.Header.Get("Cookie") != "" {
 			return nil, fmt.Errorf("Unexpected direct image request: %s", request.URL)
 		}
-		response := testHTTPResponse(unmatchedURL, http.StatusOK, []byte("direct image"))
+		response := testHTTPResponse(request.URL.String(), http.StatusOK, []byte("direct image"))
 		response.Header.Set("Content-Type", "image/png")
 		return response, nil
 	})
-	if result, transport, err := app.loadImage(ctx, unmatchedURL, feedID); err != nil || transport != networkDirect || string(result.body) != "direct image" {
-		t.Fatalf("Unmatched image should load directly: %s, %v", transport, err)
+	for _, address := range []string{unmatchedURL, "https://api.example/private"} {
+		if result, transport, err := app.loadImage(ctx, address, feedID); err != nil || transport != networkDirect || string(result.body) != "direct image" {
+			t.Fatalf("Image without a proxy rule should load directly: %s, %s, %v", address, transport, err)
+		}
 	}
-	unmatched, err := http.NewRequestWithContext(ctx, http.MethodGet, unmatchedURL, nil)
-	if err != nil {
-		t.Fatal(err)
+	if len(operations) != 4 {
+		t.Fatalf("Expected two browser requests and two rule updates, got %d operations", len(operations))
 	}
-	if _, err := app.feedNetworkFetch(feedID, source.requestNetworks[feedID], app.browsers.Capture(), nil, false, nil)(unmatched); err == nil || !strings.Contains(err.Error(), "has no network rule") {
-		t.Fatalf("Loader should reject unmatched requests: %v", err)
-	}
-	for _, want := range []struct{ url, credentials, header string }{
-		{"https://api.example/private", "include", "Referer"},
-		{imageURL, "omit", "User-Agent"},
+	for _, want := range []struct {
+		url, credentials string
+		headers          []string
+	}{
+		{"https://api.example/private", "include", []string{"Origin", "Referer"}},
+		{imageURL, "omit", []string{"User-Agent"}},
 	} {
 		rule, fetch := <-operations, <-operations
 		command := object(fetch["input"])
-		if rule["name"] != "browser.rules" || !strings.Contains(string(raw(rule)), want.header) ||
+		if rule["name"] != "browser.rules" ||
 			fetch["name"] != "browser.fetch" || command["url"] != want.url || command["credentials"] != want.credentials || command["redirect"] != "error" {
 			t.Fatalf("Unexpected browser network operation: %s %s", raw(rule), raw(fetch))
 		}
-	}
-	if len(operations) != 1 || (<-operations)["name"] != "browser.fetch" {
-		t.Fatal("Unexpected browser requests after evaluating scoped rules")
+		for _, header := range want.headers {
+			if !strings.Contains(string(raw(rule)), `"header":"`+header+`"`) ||
+				strings.Contains(strings.ToLower(string(raw(command["headers"]))), `"`+strings.ToLower(header)+`"`) {
+				t.Fatalf("%s did not move from the browser fetch headers to DNR: %s %s", header, raw(rule), raw(fetch))
+			}
+		}
 	}
 	result, err := app.developerRun(ctx, Object{"feedId": feedID, "params": Object{"route": "tab"}, "debug": true})
 	if err != nil {
@@ -267,14 +279,14 @@ func TestBrowserFeedNetworkRules(t *testing.T) {
 	if _, transport, err := app.loadImage(ctx, "https://api.example/tab/photo.png", feedID); err != nil || transport != networkExtensionTab {
 		t.Fatalf("Tab image did not use the matching rule: %s, %v", transport, err)
 	}
-	for range 2 {
+	for _, wantHeader := range []bool{true, false} {
 		if len(operations) == 0 {
 			t.Fatal("Missing tab transport command")
 		}
 		fetch := <-operations
 		command := object(fetch["input"])
-		if fetch["name"] != "browser.fetch" || command["tabUrl"] != "https://page.example/" ||
-			command["redirect"] != "error" || !strings.Contains(string(raw(command["headers"])), "X-Route") {
+		if fetch["name"] != "browser.fetch" || command["tabUrl"] != "https://page.example/" || command["redirect"] != "error" ||
+			strings.Contains(strings.ToLower(string(raw(command["headers"]))), "x-route") != wantHeader {
 			t.Fatalf("Unexpected tab transport command: %s", raw(fetch))
 		}
 	}

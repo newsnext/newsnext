@@ -39,19 +39,29 @@ Keep cookies, access tokens, signatures and transient build values outside the m
 
 ### Network rules
 
-Declare `network` for each Feed or inherit it from a snippet. Use an exact
-`origin` or HTTPS `requestDomains`. Add `methods`, `path` or `pathPrefix`
-to limit a route. A matching rule defaults to `direct`.
+Every HTTP request from a Feed loader requires a matching `network` rule.
+Declare the allowlist on the Feed or inherit it from a snippet. Use `[]` for
+a loader that makes no HTTP requests. `host` matches an exact HTTPS host by
+default. `*.example.com` includes that domain and its subdomains. For an exact
+host, add a non-default port or set `scheme: "http"` when needed. `methods`
+defaults to `["GET"]`. Add `path` or `pathPrefix` to limit a route. The first
+matching rule in the array wins.
+`transport` defaults to `direct`.
 `extension.background` uses the selected browser's extension service worker.
 `extension.tab` takes a `tabUrl` and uses an open tab on that origin or opens
 the URL in the background. Tab requests follow the page's CORS policy.
-Site credentials require an extension transport, an exact HTTPS request
-origin and `credentials: "include"`. Feeds with browser `secrets` use an
+Site credentials require an extension transport, an exact HTTPS host and
+`credentials: "include"`. Feeds with browser `secrets` use an
 extension transport for every request.
 
-Collection and remote images use the same rules. Add hosts for linked media
-when needed. Put query values, request bodies and signatures in the loader
+Put query values, request headers, bodies and signatures in the loader
 definition or callback.
+
+### Image proxy
+
+The daemon loads public images directly by default. Add `imageProxy` only for
+images that need extra request headers or a different transport. The first
+matching rule in the array wins.
 
 ## Source files
 
@@ -160,7 +170,7 @@ Keep network/cookie permissions unchanged when factoring configuration.
   "color": "blue",
   "baseUrl": "https://example.com/",
   "snippets": {
-    "_": { "network": [{ "condition": { "origin": "https://example.com" } }] },
+    "_": { "network": [{ "host": "example.com" }] },
     "json": { "loader": { "type": "json", "fields": { "title": "title", "url": "url" } } }
   },
   "feeds": [

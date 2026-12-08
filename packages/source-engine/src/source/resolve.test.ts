@@ -5,8 +5,8 @@ import { describe, expect, it } from "bun:test"
 import { resolveSource } from "../../test/runtime"
 import { toFeedDescriptor } from "../request"
 
-const native = { condition: { origin: "https://example.com" } } satisfies FeedNetworkRule
-const browser = { condition: { origin: "https://example.com" }, action: { transport: "extension.background" } } satisfies FeedNetworkRule
+const native = { host: "example.com" } satisfies FeedNetworkRule
+const browser = { host: "example.com", transport: "extension.background" } satisfies FeedNetworkRule
 
 const source = { baseUrl: "https://example.com/", title: "Example", color: "slate", snippets: { common: {
 

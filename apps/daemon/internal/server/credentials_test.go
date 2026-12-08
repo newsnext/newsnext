@@ -101,8 +101,7 @@ func TestSourceRetriesMatchingTabHTTPErrorWithRenewedCredential(t *testing.T) {
 					"type": "localStorage", "key": "token", "origin": "https://example.test", "itemKey": "token", "cache": false, "refreshWhen": test.refreshWhen,
 				}},
 				"network": []any{Object{
-					"condition": Object{"origin": "https://api.example.test", "methods": []string{"POST"}},
-					"action":    Object{"transport": "extension.tab", "tabUrl": page},
+					"host": "api.example.test", "methods": []string{"POST"}, "transport": "extension.tab", "tabUrl": page,
 				}},
 			}}}
 			if err := writePrivate(filepath.Join(directory, "source.json"), definition); err != nil {

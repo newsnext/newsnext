@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -16,24 +17,26 @@ import (
 )
 
 func testNetwork(origin, transport string) []any {
-	rule := Object{"condition": Object{"origin": origin}}
+	scheme, host, _ := strings.Cut(origin, "://")
+	rule := Object{"host": host}
+	if scheme != "https" {
+		rule["scheme"] = scheme
+	}
 	if transport != networkDirect {
-		rule["action"] = Object{"transport": transport}
+		rule["transport"] = transport
 	}
 	return []any{rule}
 }
 
 func TestSourceNetworkPolicy(t *testing.T) {
-	var rule feedNetworkRule
-	rule.Condition.RequestDomains = []string{"example.test"}
-	rule.Condition.PathPrefix = "/items"
-	rule.Condition.Methods = []string{"GET"}
+	rule := feedNetworkRule{Host: "*.example.test", PathPrefix: "/items"}
 	for _, test := range []struct {
 		address string
 		allowed bool
 	}{
 		{"https://API.EXAMPLE.TEST/items", true},
 		{"https://example.test/items/sub", true},
+		{"https://example.test:443/items", true},
 		{"https://notexample.test/items", false},
 		{"https://example.test/items2", false},
 		{"https://example.test:8000/items", false},
@@ -53,22 +56,36 @@ func TestSourceNetworkPolicy(t *testing.T) {
 			}
 		})
 	}
-	t.Run("encoded paths on origin-only rules", func(t *testing.T) {
+	t.Run("encoded paths on host-only rules", func(t *testing.T) {
 		address, err := parseNetworkURL("https://api.example.test/items/https%3A%2F%2Fexample.com%2Fphoto.png")
 		if err != nil {
 			t.Fatal(err)
 		}
-		var originOnly feedNetworkRule
-		originOnly.Condition.Origin = "https://api.example.test"
-		match, err := matchFeedNetwork([]feedNetworkRule{originOnly}, "GET", address)
+		hostOnly := feedNetworkRule{Host: "api.example.test"}
+		match, err := matchFeedNetwork([]feedNetworkRule{hostOnly}, "GET", address)
 		if match == nil || err != nil {
-			t.Fatalf("Origin-only rule rejected encoded media path: %v", err)
+			t.Fatalf("Host-only rule rejected encoded media path: %v", err)
 		}
-		if _, err := matchFeedNetwork([]feedNetworkRule{originOnly, rule}, "GET", address); err == nil {
-			t.Fatal("An origin-only rule bypassed a path condition")
+		if _, err := matchFeedNetwork([]feedNetworkRule{hostOnly, rule}, "GET", address); err == nil {
+			t.Fatal("A host-only rule bypassed a path condition")
 		}
 	})
-
+	t.Run("first matching rule wins", func(t *testing.T) {
+		address, err := parseNetworkURL("https://api.example.test/items")
+		if err != nil {
+			t.Fatal(err)
+		}
+		exact := feedNetworkRule{Host: "api.example.test", Path: "/items", Transport: networkExtensionBackground}
+		for _, rules := range [][]feedNetworkRule{
+			{rule, exact},
+			{exact, rule},
+		} {
+			match, err := matchFeedNetwork(rules, http.MethodGet, address)
+			if err != nil || match != &rules[0] {
+				t.Fatalf("Expected first matching rule %+v, got %+v, %v", rules[0], match, err)
+			}
+		}
+	})
 }
 
 func TestSourceFetchTransports(t *testing.T) {

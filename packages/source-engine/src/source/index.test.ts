@@ -1,4 +1,4 @@
-import type { FeedNetworkRule, FeedRadarRule } from "@newsnext/sdk/models"
+import type { FeedImageProxyOptions, FeedNetworkRule, FeedRadarRule } from "@newsnext/sdk/models"
 import type { FeedConfig } from "@newsnext/sdk/source"
 import type { FeedExecutionContext } from "../types"
 
@@ -142,7 +142,7 @@ describe("source templates", () => {
       icon: "https://icons.folo.is/example.com",
       color: "blue",
       snippets: { common: {
-        network: [{ condition: { origin: "https://api.example.com" } }],
+        network: [{ host: "api.example.com" }],
         metadata: {
           url: "https://example.com",
         },
@@ -161,12 +161,12 @@ describe("source templates", () => {
       }, radar: [], loader: {
         type: "custom",
         load: async () => ({ items: [] }),
-      }, network: [{ condition: { origin: "https://override.example.com" } }] }],
+      }, network: [{ host: "override.example.com" }] }],
     })
 
     expect(source.feeds.inherited).toMatchObject({
       version: 2,
-      network: [{ condition: { origin: "https://api.example.com" } }],
+      network: [{ host: "api.example.com" }],
       metadata: {
         url: "https://example.com",
       },
@@ -182,7 +182,7 @@ describe("source templates", () => {
     })
     expect(source.feeds.overridden).toMatchObject({
       version: 2,
-      network: [{ condition: { origin: "https://override.example.com" } }],
+      network: [{ host: "override.example.com" }],
       metadata: {
         title: [{ name: "Override" }],
         url: "https://example.com",
@@ -244,33 +244,46 @@ describe("source templates", () => {
       feeds: [{ use: ["common"], id: "test", loader: {
         type: "custom",
         load: async () => ({ items: [] }),
-      }, network: [{ condition: { origin: "https://api.example.com" }, action: { transport: "extension.background" } }] }],
+      }, network: [{ host: "api.example.com", transport: "extension.background" }] }],
     })
 
     const feed = requireFeed(source.feeds.test, "test")
     expect(feed.secrets).toHaveLength(1)
-    expect(feed.network).toEqual([{ condition: { origin: "https://api.example.com" }, action: { transport: "extension.background" } }])
+    expect(feed.network).toEqual([{ host: "api.example.com", transport: "extension.background" }])
   })
 
-  it("validates network targets, credentials, header patches and duplicates", () => {
-    const rule = { condition: { origin: "https://example.com" }, action: { transport: "extension.background", credentials: "include", setRequestHeaders: { Referer: "https://example.com/" } } } satisfies FeedNetworkRule
-    const resolveRules = (network: FeedNetworkRule[]) => resolveSource("test", {
+  it("validates network targets, credentials, image proxy options and duplicates", () => {
+    const rule = { host: "example.com", transport: "extension.background", credentials: "include" } satisfies FeedNetworkRule
+    const resolveRules = (network: FeedNetworkRule[], imageProxy?: FeedImageProxyOptions[]) => resolveSource("test", {
       title: "Source",
       color: "blue",
-      snippets: { common: { network } },
+      snippets: { common: { network, imageProxy } },
       feeds: [{ use: ["common"], id: "test", loader: { type: "rss", url: "https://example.com/feed.xml" } }],
     })
     expect(resolveRules([rule]).feeds.test?.network).toEqual([rule])
-    expect(() => resolveRules([{ ...rule, action: { credentials: "include" } }])).toThrow(/requires an extension transport/)
-    const tab = { condition: rule.condition, action: { transport: "extension.tab", tabUrl: "https://page.example/" } } satisfies FeedNetworkRule
+    expect(() => resolveRules([{ ...rule, transport: "direct" }])).toThrow(/requires an extension transport/)
+    const tab = { host: rule.host, transport: "extension.tab", tabUrl: "https://page.example/" } satisfies FeedNetworkRule
     expect(resolveRules([tab]).feeds.test?.network).toEqual([tab])
-    expect(() => resolveRules([{ ...tab, action: { transport: "extension.tab" } }])).toThrow(/tabUrl/)
-    expect(() => resolveRules([{ ...tab, action: { ...tab.action, tabUrl: "https://user:pass@page.example/" } }])).toThrow(/tabUrl/)
-    expect(() => resolveRules([{ ...tab, action: { ...tab.action, transport: "extension.background" } }])).toThrow(/tabUrl/)
-    expect(() => resolveRules([rule, rule])).toThrow(/duplicate network condition/)
-    expect(() => resolveRules([{ ...rule, condition: { requestDomains: ["example.com"] } }])).toThrow(/exact HTTPS origin/)
-    expect(() => resolveRules([{ ...rule, condition: { ...rule.condition, pathPrefix: "/items/../" } }])).toThrow(/normalized literal path/)
-    expect(() => resolveRules([{ ...rule, action: { ...rule.action, setRequestHeaders: { Cookie: "session=value" } } }])).toThrow(/invalid or duplicate header/)
+    expect(() => resolveRules([{ host: tab.host, transport: "extension.tab" }])).toThrow(/tabUrl/)
+    expect(() => resolveRules([{ ...tab, tabUrl: "https://user:pass@page.example/" }])).toThrow(/tabUrl/)
+    expect(() => resolveRules([{ ...tab, transport: "extension.background" }])).toThrow(/tabUrl/)
+    expect(() => resolveRules([rule, rule])).toThrow(/duplicate request selector/)
+    expect(() => resolveRules([{ ...rule, scheme: "https" }, rule])).toThrow(/duplicate request selector/)
+    expect(() => resolveRules([{ ...rule, methods: ["GET"] }, rule])).toThrow(/duplicate request selector/)
+    expect(() => resolveRules([{ ...rule, host: "*.example.com" }])).toThrow(/exact HTTPS host/)
+    expect(() => resolveRules([{ ...rule, scheme: "http" }])).toThrow(/exact HTTPS host/)
+    expect(() => resolveRules([{ host: "*.example.com", scheme: "http" }])).toThrow(/default HTTPS port/)
+    expect(() => resolveRules([{ host: "*.example.com:8443" }])).toThrow(/default HTTPS port/)
+    expect(() => resolveRules([{ host: ".example.com" }])).toThrow(/canonical host/)
+    expect(() => resolveRules([{ host: "api.*.example.com" }])).toThrow(/canonical host/)
+    expect(() => resolveRules([{ host: "https://example.com" }])).toThrow(/canonical host/)
+    expect(() => resolveRules([{ ...rule, pathPrefix: "/items/../" }])).toThrow(/normalized literal path/)
+    const imageProxy: FeedImageProxyOptions[] = [{ host: "*.example.com", transport: "extension.background", headers: { Referer: "https://example.com/" } }]
+    expect(resolveRules([rule], imageProxy).feeds.test?.imageProxy).toEqual(imageProxy)
+    expect(() => resolveRules([rule], [...imageProxy, ...imageProxy])).toThrow(/duplicate request selector/)
+    expect(() => resolveRules([rule], [{ ...imageProxy[0]!, credentials: "include" }])).toThrow(/exact HTTPS host/)
+    expect(() => resolveRules([rule], [{ ...tab, tabUrl: undefined }])).toThrow(/tabUrl/)
+    expect(() => resolveRules([rule], [{ host: rule.host, headers: { Cookie: "session=value" } }])).toThrow(/invalid or duplicate header/)
   })
 
   it("rejects removed vars and source template paths", () => {

@@ -12,13 +12,7 @@
         "type": "custom",
         "load": "./loaders.js#loadLatest"
       },
-      "network": [
-        {
-          "condition": {
-            "origin": "https://example.com"
-          }
-        }
-      ]
+      "network": [{ "host": "example.com" }]
     }
   ]
 }

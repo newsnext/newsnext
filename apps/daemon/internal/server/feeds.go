@@ -157,14 +157,14 @@ func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key stri
 		}
 		tabURLs := map[string]string{}
 		for _, rule := range rules {
-			if rule.Action.Transport == networkExtensionTab {
-				tab, err := parseNetworkURL(rule.Action.TabURL)
+			if rule.Transport == networkExtensionTab {
+				tab, err := parseNetworkURL(rule.TabURL)
 				if err != nil {
 					return err
 				}
 				origin := networkOrigin(tab)
 				if _, exists := tabURLs[origin]; !exists {
-					tabURLs[origin] = rule.Action.TabURL
+					tabURLs[origin] = rule.TabURL
 				}
 			}
 		}
@@ -284,7 +284,7 @@ func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key stri
 		if err != nil {
 			return scriptHostError(err)
 		}
-		if rule == nil || !rule.Action.usesBrowser() {
+		if rule == nil || !rule.usesBrowser() {
 			return scriptHostError(invalid("Feed has no browser network rule for this URL"))
 		}
 		return scriptHostError(s.SDK(context.WithValue(ctx, browserLeaseKey{}, lease), request, yield))

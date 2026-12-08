@@ -15,21 +15,24 @@ import (
 func (source *Source) setCatalogFeeds(feeds []Object) error {
 	descriptors := make(map[string]Object, len(feeds))
 	networks := make(map[string][]feedNetworkRule, len(feeds))
+	imageProxy := make(map[string][]feedNetworkRule)
 	for _, feed := range feeds {
 		id := text(feed["id"])
 		var rules []feedNetworkRule
 		if err := json.Unmarshal(raw(feed["network"]), &rules); err != nil || rules == nil {
 			return fmt.Errorf("Invalid network rules for Feed %q", id)
 		}
-		for i := range rules {
-			if rules[i].Action.Transport == "" {
-				rules[i].Action.Transport = networkDirect
-			}
-		}
 		descriptors[id] = feed
 		networks[id] = rules
+		if value := feed["imageProxy"]; value != nil {
+			var options []feedNetworkRule
+			if err := json.Unmarshal(raw(value), &options); err != nil {
+				return fmt.Errorf("Invalid image proxy options for Feed %q", id)
+			}
+			imageProxy[id] = options
+		}
 	}
-	source.Feeds, source.requestNetworks = descriptors, networks
+	source.Feeds, source.requestNetworks, source.imageProxy = descriptors, networks, imageProxy
 	return nil
 }
 

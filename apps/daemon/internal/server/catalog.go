@@ -26,6 +26,7 @@ type Source struct {
 	Definition                        json.RawMessage
 	Feeds                             map[string]Object
 	requestNetworks                   map[string][]feedNetworkRule
+	imageProxy                        map[string][]feedNetworkRule
 	Dependencies                      map[string]string
 	baseDependencies                  map[string]string
 	feedDependencies                  map[string]map[string]string

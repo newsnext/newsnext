@@ -29,6 +29,7 @@ export const en = {
   language: "Language",
   navigate: "Navigate",
   networkTargets: "Network",
+  imageProxy: "Image proxy",
   nextImage: "Next image",
   nextItem: "Next item",
   nextRadarSuggestion: "Next Radar suggestion",

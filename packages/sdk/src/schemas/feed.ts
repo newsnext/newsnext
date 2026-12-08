@@ -22,21 +22,22 @@ const feedSecret = Type.Union([
     refreshWhen: Type.Optional(Type.Union([httpErrorStatus, Type.Array(httpErrorStatus, { minItems: 1 })])),
   }),
 ])
+const requestTarget = {
+  host: nonBlank(),
+  scheme: Type.Optional(Type.Union([Type.Literal("http"), Type.Literal("https")])),
+  path: Type.Optional(nonBlank()),
+  pathPrefix: Type.Optional(nonBlank()),
+  transport: Type.Optional(Type.Union([Type.Literal("direct"), Type.Literal("extension.background"), Type.Literal("extension.tab")], { default: "direct" })),
+  tabUrl: Type.Optional(nonBlank()),
+  credentials: Type.Optional(Type.Literal("include")),
+}
 const networkRule = strictObject({
-  priority: Type.Optional(Type.Integer({ minimum: 1, maximum: 1000 })),
-  condition: strictObject({
-    origin: Type.Optional(nonBlank()),
-    requestDomains: Type.Optional(Type.Array(Type.String({ pattern: "^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$" }), { minItems: 1, maxItems: 20, uniqueItems: true })),
-    path: Type.Optional(nonBlank()),
-    pathPrefix: Type.Optional(nonBlank()),
-    methods: Type.Optional(Type.Array(Type.Union(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"].map(method => Type.Literal(method))), { minItems: 1, uniqueItems: true })),
-  }),
-  action: Type.Optional(strictObject({
-    transport: Type.Optional(Type.Union([Type.Literal("direct"), Type.Literal("extension.background"), Type.Literal("extension.tab")], { default: "direct" })),
-    tabUrl: Type.Optional(nonBlank()),
-    credentials: Type.Optional(Type.Literal("include")),
-    setRequestHeaders: Type.Optional(Type.Record(Type.String(), Type.String({ maxLength: 2048, pattern: "^[^\\r\\n]*$" }), { maxProperties: 5 })),
-  })),
+  ...requestTarget,
+  methods: Type.Optional(Type.Array(Type.Union(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"].map(method => Type.Literal(method))), { minItems: 1, uniqueItems: true, default: ["GET"] })),
+})
+const imageProxyOptions = strictObject({
+  ...requestTarget,
+  headers: Type.Optional(Type.Record(Type.String(), Type.String({ maxLength: 2048, pattern: "^[^\\r\\n]*$" }), { minProperties: 1, maxProperties: 5 })),
 })
 /** Complete Feed configuration after authoring fragments have been expanded. */
 export const feedDefinition = Type.Unsafe({
@@ -45,6 +46,7 @@ export const feedDefinition = Type.Unsafe({
     params: Type.Optional(schemaRef("params")),
     loader: feedLoader,
     network: Type.Array(networkRule, { maxItems: 32 }),
+    imageProxy: Type.Optional(Type.Array(imageProxyOptions, { maxItems: 32 })),
     radar: Type.Optional(Type.Array(schemaRef("radarRule"))),
     secrets: Type.Optional(Type.Array(feedSecret)),
     version: Type.Optional(Type.Integer({ minimum: 1 })),

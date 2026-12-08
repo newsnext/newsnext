@@ -129,10 +129,11 @@ describe("portable manifest schemas", () => {
   it("validates secret and network rule structures", () => {
     const feed = { loader: { type: "rss", url: "https://example.com" } }
     const secret = { type: "cookie", key: "session", origin: "https://example.com", itemKey: "session" }
-    const rule = { action: { transport: "extension.background", setRequestHeaders: { Referer: "https://example.com" } }, condition: { origin: "https://example.com" } }
-    expect(firstJsonSchemaIssue(feedConfigSchema, { ...feed, secrets: [secret], network: [rule] })).toBeUndefined()
-    expect(firstJsonSchemaIssue(feedConfigSchema, { ...feed, network: [{ condition: rule.condition }] })).toBeUndefined()
-    expect(firstJsonSchemaIssue(feedConfigSchema, { ...feed, network: [{ condition: rule.condition, action: { transport: "direct" } }] })).toBeUndefined()
+    const rule = { host: "example.com", transport: "extension.background" }
+    const imageProxy = [{ host: rule.host, headers: { Referer: "https://example.com" } }, { host: "cdn.example.com", transport: "extension.background" }]
+    expect(firstJsonSchemaIssue(feedConfigSchema, { ...feed, secrets: [secret], network: [rule], imageProxy })).toBeUndefined()
+    expect(firstJsonSchemaIssue(feedConfigSchema, { ...feed, network: [{ host: rule.host }] })).toBeUndefined()
+    expect(firstJsonSchemaIssue(feedConfigSchema, { ...feed, network: [{ ...rule, transport: "direct" }] })).toBeUndefined()
     expect(firstJsonSchemaIssue(feedConfigSchema, feed)).toBeDefined()
     for (const extra of [
       { secrets: [{ ...secret, typo: true }] },
@@ -140,10 +141,15 @@ describe("portable manifest schemas", () => {
       { secrets: [{ ...secret, origin: "https://example.com/path" }] },
       { network: [{ ...rule, typo: true }] },
       { network: [{ ...rule, scope: "image" }] },
-      { network: [{ ...rule, condition: { ...rule.condition, resourceTypes: ["image"] } }] },
-      { network: [{ ...rule, action: { transport: "auto" } }] },
-      { network: [{ ...rule, action: { env: "native" } }] },
-      { network: [{ ...rule, action: { transport: "extension.background", setRequestHeaders: { Referer: 42 } } }] },
+      { network: [{ ...rule, priority: 2 }] },
+      { network: [{ ...rule, resourceTypes: ["image"] }] },
+      { network: [{ ...rule, transport: "auto" }] },
+      { network: [{ ...rule, scheme: "file" }] },
+      { network: [{ condition: { origin: "https://example.com" }, action: { transport: "direct" } }] },
+      { network: [{ ...rule, headers: { Referer: "https://example.com" } }] },
+      { imageProxy: [{ host: rule.host, headers: { Referer: 42 } }] },
+      { imageProxy: [{ host: rule.host, methods: ["POST"] }] },
+      { imageProxy: [{ host: rule.host, priority: 2 }] },
     ]) expect(firstJsonSchemaIssue(feedConfigSchema, { ...feed, network: [rule], ...extra })).toBeDefined()
   })
 

@@ -19,30 +19,28 @@ const (
 )
 
 type feedNetworkRule struct {
-	Priority  int `json:"priority"`
-	Condition struct {
-		Origin         string   `json:"origin"`
-		RequestDomains []string `json:"requestDomains"`
-		Path           string   `json:"path"`
-		PathPrefix     string   `json:"pathPrefix"`
-		Methods        []string `json:"methods"`
-	} `json:"condition"`
-	Action feedNetworkAction `json:"action"`
+	Host        string   `json:"host"`
+	Scheme      string   `json:"scheme"`
+	Path        string   `json:"path"`
+	PathPrefix  string   `json:"pathPrefix"`
+	Methods     []string `json:"methods"`
+	Transport   string   `json:"transport"`
+	TabURL      string   `json:"tabUrl"`
+	Credentials string   `json:"credentials"`
+	// Only imageProxy entries carry headers. Feed network rules select the transport.
+	Headers map[string]string `json:"headers"`
 }
 
-type feedNetworkAction struct {
-	Transport         string            `json:"transport"`
-	TabURL            string            `json:"tabUrl"`
-	Credentials       string            `json:"credentials"`
-	SetRequestHeaders map[string]string `json:"setRequestHeaders"`
-}
-
-func networkOrigin(address *url.URL) string {
+func networkHost(address *url.URL) string {
 	host := strings.ToLower(address.Host)
 	if address.Scheme == "http" && address.Port() == "80" || address.Scheme == "https" && address.Port() == "443" {
 		host = host[:strings.LastIndexByte(host, ':')]
 	}
-	return address.Scheme + "://" + host
+	return host
+}
+
+func networkOrigin(address *url.URL) string {
+	return address.Scheme + "://" + networkHost(address)
 }
 
 func validNetworkURL(address *url.URL) bool {
@@ -69,108 +67,89 @@ func matchFeedNetwork(rules []feedNetworkRule, method string, address *url.URL) 
 	if path == "" {
 		path = "/"
 	}
-	origin := networkOrigin(address)
+	host := networkHost(address)
 	hostname := strings.ToLower(address.Hostname())
-	var best *feedNetworkRule
-	ambiguous := false
+	var first *feedNetworkRule
 	for i := range rules {
 		rule := &rules[i]
-		condition := &rule.Condition
-		if len(condition.Methods) > 0 && !slices.Contains(condition.Methods, method) {
+		methods := rule.Methods
+		if len(methods) == 0 {
+			methods = []string{http.MethodGet}
+		}
+		if !slices.Contains(methods, method) {
 			continue
 		}
-		if condition.Origin != "" {
-			if condition.Origin != origin {
+		if cmp.Or(rule.Scheme, "https") != address.Scheme {
+			continue
+		}
+		if domain, wildcard := strings.CutPrefix(rule.Host, "*."); wildcard {
+			if host != hostname || hostname != domain && !strings.HasSuffix(hostname, "."+domain) {
 				continue
 			}
-		} else if address.Scheme != "https" || address.Port() != "" && address.Port() != "443" ||
-			!slices.ContainsFunc(condition.RequestDomains, func(domain string) bool {
-				return domain == hostname || strings.HasSuffix(hostname, "."+domain)
-			}) {
+		} else if host != rule.Host {
 			continue
 		}
-		if ambiguousPath && (condition.Path != "" || condition.PathPrefix != "") {
-			return nil, invalid("Ambiguous Feed network path")
-		}
-		if condition.Path != "" && condition.Path != path {
+		if ambiguousPath {
+			// Check every applicable path restriction before accepting an ambiguous path.
+			if rule.Path != "" || rule.PathPrefix != "" {
+				return nil, invalid("Ambiguous Feed network path")
+			}
+			if first == nil {
+				first = rule
+			}
 			continue
 		}
-		if condition.PathPrefix != "" {
-			prefix := strings.TrimSuffix(condition.PathPrefix, "/")
-			if path != condition.PathPrefix && !strings.HasPrefix(path, prefix+"/") {
+		if rule.Path != "" && rule.Path != path {
+			continue
+		}
+		if rule.PathPrefix != "" {
+			prefix := strings.TrimSuffix(rule.PathPrefix, "/")
+			if path != rule.PathPrefix && !strings.HasPrefix(path, prefix+"/") {
 				continue
 			}
 		}
-		compared := 1
-		if best != nil {
-			compared = compareFeedNetworkRules(rule, best)
-		}
-		if compared > 0 {
-			best, ambiguous = rule, false
-		} else if compared == 0 {
-			ambiguous = true
-		}
+		return rule, nil
 	}
-	if ambiguous {
-		return nil, invalid("Conflicting Feed network rules matched the request")
-	}
-	return best, nil
+	return first, nil
 }
 
-func compareFeedNetworkRules(left, right *feedNetworkRule) int {
-	pathRank := func(rule *feedNetworkRule) int {
-		if rule.Condition.Path != "" {
-			return 2
-		}
-		if rule.Condition.PathPrefix != "" {
-			return 1
-		}
-		return 0
-	}
-	return cmp.Or(
-		cmp.Compare(max(left.Priority, 1), max(right.Priority, 1)),
-		cmp.Compare(pathRank(left), pathRank(right)),
-		cmp.Compare(len(left.Condition.PathPrefix), len(right.Condition.PathPrefix)),
-		cmp.Compare(len(left.Condition.Origin), len(right.Condition.Origin)),
-	)
+func (rule feedNetworkRule) usesBrowser() bool {
+	return rule.Transport == networkExtensionBackground || rule.Transport == networkExtensionTab
 }
 
-func (action feedNetworkAction) usesBrowser() bool {
-	return action.Transport == networkExtensionBackground || action.Transport == networkExtensionTab
-}
-
-func (rule *feedNetworkRule) browserPlan(method string, address *url.URL) browserRulePlan {
-	rules := []any{}
-	if headers := rule.Action.SetRequestHeaders; len(headers) > 0 {
-		changes := make([]any, 0, len(headers))
-		keys := make([]string, 0, len(headers))
-		for name := range headers {
-			keys = append(keys, name)
+func backgroundRequestPlan(request *http.Request) (*browserRulePlan, error) {
+	var changes []any
+	for _, name := range []string{"Origin", "Referer", "User-Agent"} {
+		values := request.Header.Values(name)
+		if len(values) == 0 {
+			continue
 		}
-		slices.Sort(keys)
-		for _, name := range keys {
-			changes = append(changes, Object{"header": name, "operation": "set", "value": headers[name]})
+		if len(values) != 1 || len(values[0]) > 2048 || strings.IndexFunc(values[0], func(r rune) bool {
+			return r < 32 && r != '\t' || r == 127
+		}) >= 0 {
+			return nil, invalid("Invalid browser request header: " + name)
 		}
-		// Scope the installed DNR rule to the authorized URL and method. The
-		// existing browser lease keeps other rule revisions out of this request.
-		path := address.EscapedPath()
-		if path == "" {
-			path = "/"
-		}
-		condition := Object{
-			"regexFilter":              "^" + regexp.QuoteMeta(networkOrigin(address)+path) + `(\?|$)`,
-			"isUrlFilterCaseSensitive": true,
-			"requestMethods":           []string{strings.ToLower(method)},
-		}
-		if host := address.Hostname(); !strings.Contains(host, ":") {
-			condition["requestDomains"] = []string{host}
-		}
-		rules = append(rules, Object{
-			"condition": condition,
-			"action":    Object{"type": "modifyHeaders", "requestHeaders": changes},
-		})
+		changes = append(changes, Object{"header": name, "operation": "set", "value": values[0]})
+		request.Header.Del(name)
 	}
-	return browserRulePlan{rules: rules, revision: fingerprint("browser-rules", rules)}
+	if len(changes) == 0 {
+		return nil, nil
+	}
+	address := request.URL
+	path := address.EscapedPath()
+	if path == "" {
+		path = "/"
+	}
+	condition := Object{
+		"regexFilter":              "^" + regexp.QuoteMeta(networkOrigin(address)+path) + `(\?|$)`,
+		"isUrlFilterCaseSensitive": true,
+		"requestMethods":           []string{strings.ToLower(request.Method)},
+	}
+	rules := []any{Object{
+		"condition": condition,
+		"action":    Object{"type": "modifyHeaders", "requestHeaders": changes},
+	}}
+	return &browserRulePlan{rules: rules, revision: fingerprint("browser-rules", rules)}, nil
 }
 
 func (s *Server) feedNetworkFetch(feedID string, rules []feedNetworkRule, lease *BrowserLease, traces *fetchDiagnostics, hasSecrets bool, onTabHTTPError func(string, int)) func(*http.Request) (*http.Response, error) {
@@ -184,7 +163,7 @@ func (s *Server) feedNetworkFetch(feedID string, rules []feedNetworkRule, lease 
 				err = invalid(fmt.Sprintf("Feed %q has no network rule for %s %s%s", feedID, request.Method, networkOrigin(request.URL), request.URL.EscapedPath()))
 			case count.Add(1) > 64:
 				err = invalid("Feed execution exceeds 64 network requests")
-			case hasSecrets && !rule.Action.usesBrowser():
+			case hasSecrets && !rule.usesBrowser():
 				err = invalid("Feed loader with declared secrets requires an extension transport")
 			}
 		}
@@ -196,8 +175,8 @@ func (s *Server) feedNetworkFetch(feedID string, rules []feedNetworkRule, lease 
 		}
 
 		response, err = s.sendNetworkRequest(request, rule, lease, s.httpClient.Transport, s.networkQueue, traces)
-		if onTabHTTPError != nil && err == nil && response.StatusCode >= http.StatusBadRequest && rule.Action.Transport == networkExtensionTab {
-			onTabHTTPError(rule.Action.TabURL, response.StatusCode)
+		if onTabHTTPError != nil && err == nil && response.StatusCode >= http.StatusBadRequest && rule.Transport == networkExtensionTab {
+			onTabHTTPError(rule.TabURL, response.StatusCode)
 		}
 		return response, err
 	}
@@ -214,35 +193,30 @@ func (s *Server) sendNetworkRequest(request *http.Request, rule *feedNetworkRule
 			delete(request.Header, name)
 		}
 	}
-	for name, value := range rule.Action.SetRequestHeaders {
-		if rule.Action.Transport == networkExtensionBackground {
-			request.Header.Del(name)
-		} else {
-			request.Header.Set(name, value)
-		}
-	}
 	var response *http.Response
 	var err error
-	if rule.Action.usesBrowser() {
+	if rule.usesBrowser() {
 		if lease == nil || s.browsers == nil {
 			if request.Body != nil {
 				request.Body.Close()
 			}
 			return nil, fail("BROWSER_DISCONNECTED", "Browser is unavailable")
 		}
-		credentials := "omit"
-		if rule.Action.Credentials == "include" {
-			credentials = "include"
+		options := browserFetchOptions{credentials: "omit", redirect: "error", tabURL: rule.TabURL}
+		if rule.Credentials == "include" {
+			options.credentials = "include"
 		}
-		request.Header.Set("X-NewsNext-Credentials", credentials)
-		request.Header.Set("X-NewsNext-Redirect", "error")
-		var plan *browserRulePlan
-		if rule.Action.Transport == networkExtensionBackground {
-			current := rule.browserPlan(request.Method, request.URL)
-			plan = &current
+		if rule.Transport == networkExtensionBackground {
+			options.plan, err = backgroundRequestPlan(request)
+			if err != nil {
+				if request.Body != nil {
+					request.Body.Close()
+				}
+				return nil, err
+			}
 		}
-		response, err = traceFetch(request, rule.Action.Transport, lease.ID, traces, func(request *http.Request) (*http.Response, error) {
-			return s.browsers.fetch(request, lease, queue, plan, rule.Action.TabURL)
+		response, err = traceFetch(request, rule.Transport, lease.ID, traces, func(request *http.Request) (*http.Response, error) {
+			return s.browsers.fetch(request, lease, queue, options)
 		})
 	} else {
 		response, err = traceFetch(request, networkDirect, "", traces, native.RoundTrip)

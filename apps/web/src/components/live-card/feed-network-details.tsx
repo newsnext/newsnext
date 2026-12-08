@@ -1,7 +1,11 @@
-import type { FeedDescriptor } from "@newsnext/sdk/models"
+import type { FeedDescriptor, FeedImageProxyOptions, FeedNetworkRule } from "@newsnext/sdk/models"
 import type { JSX } from "@solidjs/web"
 import { createMemo } from "solid-js"
 import { useI18n } from "@/hooks/use-i18n"
+
+function describeRoute({ host, scheme = "https", path, pathPrefix, transport = "direct" }: FeedNetworkRule | FeedImageProxyOptions): string {
+  return `${scheme}://${host}${path ?? pathPrefix ?? ""} (${transport})`
+}
 
 export function FeedNetworkDetails(props: {
   feed: FeedDescriptor
@@ -10,17 +14,17 @@ export function FeedNetworkDetails(props: {
   const groups = createMemo(() => [
     {
       label: i18n.t("networkTargets"),
-      hosts: props.feed.network.flatMap(({ condition, action }) =>
-        (condition.origin ? [condition.origin] : condition.requestDomains ?? []).map((host) => {
-          const path = condition.path ?? condition.pathPrefix ?? ""
-          return `${host}${path} (${action?.transport ?? "direct"})`
-        })),
+      hosts: props.feed.network.map(describeRoute),
+    },
+    {
+      label: i18n.t("imageProxy"),
+      hosts: (props.feed.imageProxy ?? []).map(describeRoute),
     },
     {
       label: i18n.t("cookies"),
       hosts: [...new Set([
         ...(props.feed.secrets ?? []).filter(secret => secret.type === "cookie").map(secret => secret.origin),
-        ...props.feed.network.flatMap(({ condition, action }) => condition.origin && action?.credentials === "include" ? [condition.origin] : []),
+        ...[...props.feed.network, ...props.feed.imageProxy ?? []].flatMap(({ host, scheme = "https", credentials }) => credentials === "include" ? [`${scheme}://${host}`] : []),
       ])],
     },
   ].filter(group => group.hosts.length > 0))

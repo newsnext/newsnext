@@ -31,6 +31,7 @@ export const zhCN = {
   language: "语言",
   navigate: "导航",
   networkTargets: "网络",
+  imageProxy: "图片代理",
   nextImage: "下一张图片",
   nextItem: "下一条",
   nextRadarSuggestion: "下一条 Radar 建议",

@@ -23,13 +23,7 @@
           }
         }
       },
-      "network": [
-        {
-          "condition": {
-            "origin": "https://news.ycombinator.com"
-          }
-        }
-      ]
+      "network": [{ "host": "news.ycombinator.com" }]
     }
   ]
 }

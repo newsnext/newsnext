@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -44,7 +45,7 @@ func (s *Server) loadImage(ctx context.Context, address, feedID string) (imageRe
 	ctx, cancel := context.WithTimeout(ctx, imageTimeout)
 	defer cancel()
 
-	rule := &feedNetworkRule{Action: feedNetworkAction{Transport: networkDirect}}
+	rule := &feedNetworkRule{}
 	if feedID != "" {
 		source, key, qualified := strings.Cut(feedID, ":")
 		if !qualified || source == "" || key == "" || len(feedID) > 512 {
@@ -58,7 +59,7 @@ func (s *Server) loadImage(ctx context.Context, address, feedID string) (imageRe
 			return imageResult{}, "", fail("FEED_NOT_FOUND", "Feed is unavailable")
 		}
 		if execution.source != nil {
-			matched, err := matchFeedNetwork(execution.source.requestNetworks[feedID], http.MethodGet, parsed)
+			matched, err := matchFeedNetwork(execution.source.imageProxy[feedID], http.MethodGet, parsed)
 			if err != nil {
 				return imageResult{}, "", err
 			}
@@ -68,11 +69,11 @@ func (s *Server) loadImage(ctx context.Context, address, feedID string) (imageRe
 		}
 	}
 
-	transport := rule.Action.Transport
+	transport := cmp.Or(rule.Transport, networkDirect)
 	lifetime := s.ctx
-	keyParts := []any{address, rule.Action}
+	keyParts := []any{address, transport, rule.TabURL, rule.Credentials, rule.Headers}
 	var lease *BrowserLease
-	if rule.Action.usesBrowser() {
+	if rule.usesBrowser() {
 		lease = s.browsers.Capture()
 		if err := s.browsers.Assert(lease); err != nil {
 			return imageResult{}, "", err
@@ -88,11 +89,14 @@ func (s *Server) loadImage(ctx context.Context, address, feedID string) (imageRe
 			defer stop()
 		}
 		return fetchImage(shared, address, func(request *http.Request) (*http.Response, error) {
+			for name, value := range rule.Headers {
+				request.Header.Set(name, value)
+			}
 			return s.sendNetworkRequest(request, rule, lease, s.imageTransport, s.imageQueue, nil)
 		})
 	}
 	var result imageResult
-	if rule.Action.Credentials == "include" {
+	if rule.Credentials == "include" {
 		result, err = s.images.loadUncached(ctx, fetch)
 	} else {
 		result, err = s.images.load(ctx, lifetime, fingerprint("image", keyParts), fetch)

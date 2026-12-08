@@ -75,6 +75,7 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
     secrets,
     loader,
     network,
+    imageProxy,
     metadata = {},
   } = config
   validateFeedNetwork(feedId, config)
@@ -129,6 +130,7 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
   return {
     version,
     network,
+    ...(imageProxy === undefined ? {} : { imageProxy }),
     metadata: normalizeInformation(metadata) as FeedMetadata,
     params,
     radar,

@@ -69,7 +69,7 @@ network or cookie permissions to shorten configuration.
   "color": "blue",
   "baseUrl": "https://example.com/",
   "snippets": {
-    "_": { "network": [{ "condition": { "origin": "https://example.com" } }] },
+    "_": { "network": [{ "host": "example.com" }] },
     "json": { "loader": { "type": "json", "fields": { "title": "title", "url": "url" } } }
   },
   "feeds": [
@@ -99,7 +99,7 @@ as a default. Parsing and content normalization reuse the Go processors.
   "feeds": [
     {
       "id": "latest",
-      "network": [{ "condition": { "origin": "https://example.com" } }],
+      "network": [{ "host": "example.com" }],
       "metadata": { "title": "Latest" },
       "loader": {
         "type": "json",
@@ -387,47 +387,47 @@ Inspection does not import Source modules, execute requests or read browser secr
 
 ## Network rules
 
-Declare `network` on the Feed or inherit it from a snippet. Use `[]` when a
-Feed has no loader requests or media overrides. The daemon matches loader
-requests and remote media against the same rules. Media defaults to `direct`
-when no rule matches. Declare media rules for header patches and transport
-overrides. URLs, query parameters, body data and dynamic signatures stay in
-the loader or its JavaScript callback.
+`network` is the Feed loader's required outbound allowlist. The daemon sends
+each HTTP request only after it matches a declared rule, including requests
+using `direct`. Declare `network` on the Feed or inherit it from a snippet.
+Use `[]` when the loader makes no HTTP requests.
 
 ```json
 {
   "network": [
     {
-      "condition": { "origin": "https://api.example.com", "pathPrefix": "/public", "methods": ["GET"] }
+      "host": "api.example.com",
+      "pathPrefix": "/public"
     },
     {
-      "condition": { "origin": "https://api.example.com", "path": "/account/feed", "methods": ["GET"] },
-      "action": { "transport": "extension.background", "credentials": "include" }
+      "host": "api.example.com",
+      "path": "/account/feed",
+      "transport": "extension.background",
+      "credentials": "include"
     },
     {
-      "condition": { "origin": "https://api.example.com", "path": "/page/feed", "methods": ["GET"] },
-      "action": { "transport": "extension.tab", "tabUrl": "https://example.com/home" }
-    },
-    {
-      "condition": { "requestDomains": ["cdn.example.com"], "methods": ["GET"] },
-      "action": { "setRequestHeaders": { "Referer": "https://example.com/" } }
+      "host": "api.example.com",
+      "path": "/page/feed",
+      "methods": ["POST"],
+      "transport": "extension.tab",
+      "tabUrl": "https://example.com/home"
     }
   ]
 }
 ```
 
-Choose one target selector. `origin` matches an exact HTTP(S) origin, including
-its port. `requestDomains` matches listed domains and their subdomains over
-HTTPS on the default port. Add `methods`, a literal `path` or a segment
-`pathPrefix` to narrow the rule. A priority defaults to 1. Higher priority wins
-first, followed by exact path, longest prefix and exact origin. An unresolved
-tie rejects the request. Loader requests require a match.
+`host` matches the exact HTTPS host on the default port. Use `*.example.com`
+to match the domain and its subdomains. For an exact host, include a non-default
+port in `host` and set `scheme: "http"` when needed.
+`methods` defaults to `["GET"]`. Set a literal `path` or a segment `pathPrefix`
+to limit the rule to a route.
+The daemon takes the first matching rule in array order. Put specific routes
+before broader rules when they need different transport or credentials.
 
-An omitted `action.transport` defaults to `direct`. A condition-only rule
-uses this default. The selected browser provides two transports.
+`transport` defaults to `direct`. The selected browser provides two transports.
 
-- `extension.background` sends from the extension's service worker. Request
-  header patches use Chrome DNR.
+- `extension.background` sends from the extension's service worker. It applies
+  `Origin`, `Referer`, and `User-Agent` from the authorized request using Chrome DNR.
 - `extension.tab` sends a fixed fetch from the isolated world of a tab.
   Specify an HTTP(S) `tabUrl`. NewsNext reuses a tab on that origin or opens the
   URL in the background. The request follows the page's CORS policy and
@@ -435,13 +435,14 @@ uses this default. The selected browser provides two transports.
   still come from the loader or JavaScript callback.
 
 Both extension transports omit site credentials by default. Add
-`credentials: "include"` only with an exact HTTPS request origin.
+`credentials: "include"` only with an exact HTTPS host.
 Feeds with `secrets` require an extension rule, and their loaders can send
-requests only through an extension transport. Public media on the same Feed
-can match a `direct` rule. The daemon fetches it independently of loader
-execution and browser credentials. A tab rule can open its page before
-reading declared local storage from the same origin.
+requests only through an extension transport. A tab rule can open its page
+before reading declared local storage from the same origin.
 Redirects stop at the response that issued them.
+
+Set loader headers in `fetchOptions.headers` for JSON or HTML, or pass `headers`
+to `ctx.fetch` in a callback.
 
 For website-managed localStorage credentials, `cache: false` and
 `refreshWhen: 401` let the same-origin HTTPS request page renew a rejected
@@ -449,6 +450,24 @@ credential. Use `refreshWhen: [401, 403]` to match several statuses. A tab
 request must return a configured HTTP error status and the loader must throw
 `FeedLoginRequiredError`. If the website writes a new value, the loader runs
 once more, so its requests must be safe to replay.
+
+## Image proxy
+
+The daemon loads public images directly by default. Add `imageProxy` only for
+images that need extra request headers or a different transport. The proxy
+sends `GET` and uses the first matching rule in array order. It accepts the same
+host, path, and transport options as `network`.
+
+```json
+{
+  "imageProxy": [
+    {
+      "host": "*.cdn.example.com",
+      "headers": { "Referer": "https://example.com/" }
+    }
+  ]
+}
+```
 
 Direct image proxy requests connect to public IP addresses. The daemon checks
 the resolved address before connecting. Images requested with browser
@@ -518,7 +537,7 @@ credentials bypass reusable image caches.
 - Radar `match.query` lists required query keys. Each must have a nonblank value (the final value for repeated keys);
   missing, empty and whitespace-only values do not match. It does not constrain
   the actual value, so it cannot distinguish two routes by a query value alone.
-- Remote Feed images use the Feed's network rules and a separate concurrency
+- Remote Feed images use the Feed's `imageProxy` rules and a separate concurrency
   limit. App-owned images and the built-in RSS Feed use the app's native policy.
 - `client.browser.readPage({ url, selectors })` reads rendered DOM from exactly one
   already open tab in the selected browser. Each selector accepts `select`, optional

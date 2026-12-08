@@ -9924,120 +9924,171 @@
           "items": {
             "type": "object",
             "required": [
-              "condition"
+              "host"
             ],
             "properties": {
-              "priority": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 1000
+              "host": {
+                "type": "string",
+                "pattern": "\\S"
               },
-              "condition": {
-                "type": "object",
-                "properties": {
-                  "origin": {
+              "scheme": {
+                "anyOf": [
+                  {
                     "type": "string",
-                    "pattern": "\\S"
+                    "const": "http"
                   },
-                  "requestDomains": {
-                    "type": "array",
-                    "items": {
+                  {
+                    "type": "string",
+                    "const": "https"
+                  }
+                ]
+              },
+              "path": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "pathPrefix": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "transport": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "direct"
+                  },
+                  {
+                    "type": "string",
+                    "const": "extension.background"
+                  },
+                  {
+                    "type": "string",
+                    "const": "extension.tab"
+                  }
+                ],
+                "default": "direct"
+              },
+              "tabUrl": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "credentials": {
+                "type": "string",
+                "const": "include"
+              },
+              "methods": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
                       "type": "string",
-                      "pattern": "^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$"
+                      "const": "GET"
                     },
-                    "minItems": 1,
-                    "maxItems": 20,
-                    "uniqueItems": true
-                  },
-                  "path": {
-                    "type": "string",
-                    "pattern": "\\S"
-                  },
-                  "pathPrefix": {
-                    "type": "string",
-                    "pattern": "\\S"
-                  },
-                  "methods": {
-                    "type": "array",
-                    "items": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "const": "GET"
-                        },
-                        {
-                          "type": "string",
-                          "const": "HEAD"
-                        },
-                        {
-                          "type": "string",
-                          "const": "POST"
-                        },
-                        {
-                          "type": "string",
-                          "const": "PUT"
-                        },
-                        {
-                          "type": "string",
-                          "const": "PATCH"
-                        },
-                        {
-                          "type": "string",
-                          "const": "DELETE"
-                        },
-                        {
-                          "type": "string",
-                          "const": "OPTIONS"
-                        }
-                      ]
+                    {
+                      "type": "string",
+                      "const": "HEAD"
                     },
-                    "minItems": 1,
-                    "uniqueItems": true
-                  }
+                    {
+                      "type": "string",
+                      "const": "POST"
+                    },
+                    {
+                      "type": "string",
+                      "const": "PUT"
+                    },
+                    {
+                      "type": "string",
+                      "const": "PATCH"
+                    },
+                    {
+                      "type": "string",
+                      "const": "DELETE"
+                    },
+                    {
+                      "type": "string",
+                      "const": "OPTIONS"
+                    }
+                  ]
                 },
-                "additionalProperties": false
+                "minItems": 1,
+                "uniqueItems": true,
+                "default": [
+                  "GET"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "maxItems": 32
+        },
+        "imageProxy": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "host"
+            ],
+            "properties": {
+              "host": {
+                "type": "string",
+                "pattern": "\\S"
               },
-              "action": {
+              "scheme": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "http"
+                  },
+                  {
+                    "type": "string",
+                    "const": "https"
+                  }
+                ]
+              },
+              "path": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "pathPrefix": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "transport": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "direct"
+                  },
+                  {
+                    "type": "string",
+                    "const": "extension.background"
+                  },
+                  {
+                    "type": "string",
+                    "const": "extension.tab"
+                  }
+                ],
+                "default": "direct"
+              },
+              "tabUrl": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "credentials": {
+                "type": "string",
+                "const": "include"
+              },
+              "headers": {
                 "type": "object",
-                "properties": {
-                  "transport": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "const": "direct"
-                      },
-                      {
-                        "type": "string",
-                        "const": "extension.background"
-                      },
-                      {
-                        "type": "string",
-                        "const": "extension.tab"
-                      }
-                    ],
-                    "default": "direct"
-                  },
-                  "tabUrl": {
+                "patternProperties": {
+                  "^.*$": {
                     "type": "string",
-                    "pattern": "\\S"
-                  },
-                  "credentials": {
-                    "type": "string",
-                    "const": "include"
-                  },
-                  "setRequestHeaders": {
-                    "type": "object",
-                    "patternProperties": {
-                      "^.*$": {
-                        "type": "string",
-                        "maxLength": 2048,
-                        "pattern": "^[^\\r\\n]*$"
-                      }
-                    },
-                    "maxProperties": 5
+                    "maxLength": 2048,
+                    "pattern": "^[^\\r\\n]*$"
                   }
                 },
-                "additionalProperties": false
+                "minProperties": 1,
+                "maxProperties": 5
               }
             },
             "additionalProperties": false

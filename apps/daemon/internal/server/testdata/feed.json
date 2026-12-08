@@ -3335,7 +3335,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -3418,7 +3418,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -3504,7 +3504,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -3589,7 +3589,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -3674,7 +3674,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -3759,7 +3759,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -3809,7 +3809,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -3859,7 +3859,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -3909,7 +3909,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -3952,7 +3952,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -4012,7 +4012,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -4072,7 +4072,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -4117,7 +4117,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -4160,7 +4160,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -4203,7 +4203,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -4253,7 +4253,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -4298,7 +4298,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -4343,7 +4343,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -4388,7 +4388,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -4431,7 +4431,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -4474,7 +4474,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -4517,7 +4517,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -4560,7 +4560,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -4603,7 +4603,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -4646,7 +4646,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -4689,7 +4689,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -4732,7 +4732,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -4775,7 +4775,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "feed.params": {
           "owner": {
             "type": "text",
@@ -4818,7 +4818,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -4861,7 +4861,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -4904,7 +4904,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -4949,7 +4949,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -4994,7 +4994,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -5280,7 +5280,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -5334,7 +5334,7 @@
         "loadedAt": 1000,
         "result": {
           "feed": {
-            "network": [{ "condition": { "origin": "https://example.com" } }],
+            "network": [{ "host": "example.com" }],
             "id": "example:feed",
             "metadata": {
               "title": [
@@ -5450,7 +5450,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -5561,7 +5561,7 @@
         "loadedAt": 1000,
         "result": {
           "feed": {
-            "network": [{ "condition": { "origin": "https://example.com" } }],
+            "network": [{ "host": "example.com" }],
             "id": "example:feed",
             "metadata": {
               "title": [
@@ -5709,7 +5709,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -5763,7 +5763,7 @@
         "loadedAt": 1000,
         "result": {
           "feed": {
-            "network": [{ "condition": { "origin": "https://example.com" } }],
+            "network": [{ "host": "example.com" }],
             "id": "example:feed",
             "metadata": {
               "title": [
@@ -5881,7 +5881,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -5935,7 +5935,7 @@
         "loadedAt": 1000,
         "result": {
           "feed": {
-            "network": [{ "condition": { "origin": "https://example.com" } }],
+            "network": [{ "host": "example.com" }],
             "id": "example:feed",
             "metadata": {
               "title": [
@@ -6053,7 +6053,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -6107,7 +6107,7 @@
         "loadedAt": 1000,
         "result": {
           "feed": {
-            "network": [{ "condition": { "origin": "https://example.com" } }],
+            "network": [{ "host": "example.com" }],
             "id": "example:feed",
             "metadata": {
               "title": [
@@ -6229,7 +6229,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -6283,7 +6283,7 @@
         "loadedAt": 1000,
         "result": {
           "feed": {
-            "network": [{ "condition": { "origin": "https://example.com" } }],
+            "network": [{ "host": "example.com" }],
             "id": "other:feed",
             "metadata": {
               "title": [
@@ -6402,7 +6402,7 @@
         "loadedAt": 1000,
         "result": {
           "feed": {
-            "network": [{ "condition": { "origin": "https://example.com" } }],
+            "network": [{ "host": "example.com" }],
             "id": "example:feed",
             "metadata": {
               "title": [
@@ -6500,7 +6500,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -6551,7 +6551,7 @@
         "loadedAt": 1000,
         "result": {
           "feed": {
-            "network": [{ "condition": { "origin": "https://example.com" } }],
+            "network": [{ "host": "example.com" }],
             "id": "example:feed",
             "metadata": {
               "title": [
@@ -6673,7 +6673,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -6727,7 +6727,7 @@
         "loadedAt": null,
         "result": {
           "feed": {
-            "network": [{ "condition": { "origin": "https://example.com" } }],
+            "network": [{ "host": "example.com" }],
             "id": "example:feed",
             "metadata": {
               "title": [
@@ -6826,7 +6826,7 @@
           "color": "blue",
           "baseUrl": "https://example.com/news/"
         },
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "params": {
           "owner": {
             "type": "text",
@@ -6908,7 +6908,7 @@
         }
       },
       "feed": {
-        "network": [{ "condition": { "origin": "https://example.com" } }],
+        "network": [{ "host": "example.com" }],
         "id": "example:feed",
         "metadata": {
           "title": [
@@ -10128,7 +10128,7 @@
       },
       "snippets": {
         "common": {
-          "network": [{ "condition": { "origin": "https://old.com" } }]
+          "network": [{ "host": "old.com" }]
         }
       }
     },

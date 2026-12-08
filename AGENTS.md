@@ -479,8 +479,10 @@ revision.
   loopback HTTP/SSE; HTTP bodies use bounded raw binary chunks with consumption
   acknowledgements. Keep browser and Web/desktop credentials separate.
 - Remote Feed images and collection requests use the same rule matcher and
-  outbound dispatcher. Collection requests require a matching rule. Images
-  default to `direct` when no rule matches. App-owned and built-in RSS images
+  outbound dispatcher. The first matching rule wins. Collection requests
+  require a `network` match. Images use `imageProxy` and default to `direct`
+  when no rule matches.
+  App-owned and built-in RSS images
   use the native policy. Direct image requests check the resolved IP on every
   new connection and connect directly to public addresses. Images use a separate
   queue with six active requests per hostname and no start interval. Cache
