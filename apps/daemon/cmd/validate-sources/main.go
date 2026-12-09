@@ -15,7 +15,7 @@ func main() {
 	flag.StringVar(&resources, "resources", "dist", "Script libraries")
 	flag.Parse()
 	if flag.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "Expected one Source directory")
+		fmt.Fprintln(os.Stderr, "Expected a Source directory or manifest file")
 		os.Exit(1)
 	}
 	root, err := filepath.Abs(flag.Arg(0))

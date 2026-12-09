@@ -218,9 +218,7 @@ function isPresent(value: unknown): boolean {
   return value !== undefined && value !== null && String(value).trim().length > 0
 }
 
-function createTemplateVariables(
-  context: RadarMatchContext,
-): Record<string, unknown> {
+function createTemplateVariables(context: RadarMatchContext) {
   return {
     feed: {
       paramLabels: resolveFeedParamLabels(context.source.params, context.params),
@@ -467,6 +465,13 @@ function resolveParamsPatch(
 
   try {
     const scope = createTemplateVariables(context)
+    const definitions = context.source.params ?? {}
+    const explicit = rule.rule.patch?.params ?? {}
+    for (const [key, value] of Object.entries(scope.radar.path)) {
+      if (value && Object.hasOwn(definitions, key) && !Object.hasOwn(explicit, key)) {
+        parameterValues[key] = value
+      }
+    }
     for (const [key, template] of Object.entries(rule.paramTemplates)) {
       const value = template.render(scope)
       if (isPresent(value)) {

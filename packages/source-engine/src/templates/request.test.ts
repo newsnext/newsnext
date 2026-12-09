@@ -1,8 +1,8 @@
 import { describe, expect, it } from "bun:test"
-import { compileFeedFetchOptions, compileFeedRequest } from "./request"
+import { compileFeedFetchOptions, compileFeedRequest, staticFeedRequest } from "./request"
 
 describe("source request templates", () => {
-  it("resolves request URLs once per scope while capability inference only reads the URL", () => {
+  it("renders the bare URL and the complete request from the same scope", () => {
     const request = compileFeedRequest({
       url: "https://example.com/search/{{ feed.params.category | url_path }}",
       query: { q: "{{ feed.params.q }}", optional: "{{ feed.params.optional }}", enabled: false, count: 0 },
@@ -21,6 +21,15 @@ describe("source request templates", () => {
     expect(request.renderFetchOptions(scope)).toEqual({ json: { q: "A&B 中文" } })
     const secondScope = { feed: { params: { category: "other", q: "next" } } }
     expect(request.renderFetchOptions(secondScope)).toEqual({ json: { q: "next" } })
+  })
+
+  it("checks static routes without guessing a path affected by a dynamic query", () => {
+    const literal = { url: "https://example.com/feed ", query: { page: 1 } }
+    const dynamic = { url: "https://example.com/feed ", query: { q: "{{ feed.params.q }}" } }
+    const ordinary = { ...dynamic, url: "https://example.com/feed" }
+    expect(staticFeedRequest(literal, compileFeedRequest(literal, "test.loader"))?.url).toBe("https://example.com/feed%20?page=1")
+    expect(staticFeedRequest(dynamic, compileFeedRequest(dynamic, "test.loader"))).toBeUndefined()
+    expect(staticFeedRequest(ordinary, compileFeedRequest(ordinary, "test.loader"))?.url).toBe("https://example.com/feed")
   })
 
   it("preserves JSON types while keeping headers and mixed text as strings", () => {

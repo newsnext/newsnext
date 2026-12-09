@@ -5,7 +5,7 @@ import { resolveSourceUrl } from "../source-url"
 import { compileFeedTemplate, compileFeedTemplateValue, TemplateRenderError } from "./index"
 import { compileFeedJsonTemplate } from "./json"
 import { resolveFeedQuery } from "./query"
-import { compileTemplateTree } from "./tree"
+import { compileTemplateTree, isTemplate } from "./tree"
 
 /** Headers/body text stay strings. Only fetchOptions.json preserves whole-expression types. */
 export function compileFeedFetchOptions(value: Options | undefined, location: string, params?: FeedParamSchemaMap): CompiledFeedTemplateValue<Options | undefined> {
@@ -30,10 +30,26 @@ interface FeedRequestConfig {
 }
 
 export interface CompiledFeedRequest {
-  /** Capability inference needs only the URL, without optional query/body values. */
+  /** Static routing needs only the URL, without optional query/body values. */
   readonly renderUrl: (context: object) => string
   readonly renderRequestUrl: (context: object) => string
   readonly renderFetchOptions: (context: object) => Options | undefined
+}
+
+export interface StaticFeedRequest {
+  url: string
+  fetchOptions: Pick<Options, "method" | "baseUrl" | "prefix">
+}
+
+export function staticFeedRequest(config: FeedRequestConfig & { request?: unknown }, request: CompiledFeedRequest): StaticFeedRequest | undefined {
+  if (config.request !== undefined || isTemplate(config.url)) return undefined
+  const { method, baseUrl, prefix } = config.fetchOptions ?? {}
+  if ([method, baseUrl, prefix].some(value => value !== undefined && (typeof value !== "string" || isTemplate(value)))) return undefined
+  const dynamicQuery = Object.values(config.query ?? {}).some(value => typeof value === "string" && isTemplate(value))
+  // A query can keep trailing URL whitespace from being stripped by the URL parser.
+  if (dynamicQuery && /\s(?:[?#]|$)/.test(config.url)) return undefined
+  const url = dynamicQuery ? request.renderUrl({}) : request.renderRequestUrl({})
+  return { url, fetchOptions: { method, baseUrl, prefix } }
 }
 
 /** Compile once when resolving a Feed; execution only supplies its parameter scope. */

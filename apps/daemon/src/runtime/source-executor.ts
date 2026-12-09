@@ -1,4 +1,5 @@
 import type { FeedLoaderOutput, FeedSecrets } from "@newsnext/sdk/models"
+import type { FeedRequestCandidate } from "@newsnext/source-engine/feed/resolver"
 import type { SourceRuntime } from "@newsnext/source-engine/types"
 import { createFetch } from "@newsnext/sdk/fetch"
 import { callHost, fetchThroughHost } from "@newsnext/sdk/internal/host"
@@ -20,24 +21,56 @@ const runtime: SourceRuntime = {
   },
 }
 
-async function definition(input: { sourceId: string, source: unknown, modules?: Record<string, string> }, feedKey?: string) {
-  return resolveSourceManifest(input.sourceId, input.source, runtime, feedKey === undefined
-    ? undefined
-    : async (module) => {
+interface SourceInput {
+  sourceId: string
+  source: unknown
+}
+
+export function inspect(input: SourceInput & { feedKey: string }) {
+  return inspectSourceFeed(input.sourceId, input.source, input.feedKey)
+}
+
+export function catalog(input: SourceInput) {
+  const source = resolveSourceManifest(input.sourceId, input.source, runtime)
+  return Object.entries(source.feeds).map(([key, feed]) => toFeedDescriptor(`${input.sourceId}:${key}`, feed))
+}
+
+export async function validate(input: SourceInput) {
+  const candidates: FeedRequestCandidate[] = []
+  const { feeds } = resolveSourceManifest(input.sourceId, input.source, runtime, { inspectRequest: candidate => candidates.push(candidate) })
+  const fetch = createFetch()
+  const requests = []
+  for (const { feedId, url, fetchOptions, network, hasSecrets } of candidates) {
+    let target: Pick<Request, "url" | "method"> | undefined
+    // Use the runtime fetch implementation to normalize Ky options without sending HTTP.
+    await fetch(url, {
+      ...fetchOptions,
+      fetch: async (input, init) => {
+        const { url, method } = new Request(input, init)
+        target = { url, method }
+        return new Response(null, { status: 204 })
+      },
+    })
+    if (!target) throw new Error(`Could not inspect ${feedId}.loader.url`)
+    requests.push({ feedId, ...target, network, hasSecrets })
+  }
+  return { feedCount: Object.keys(feeds).length, requests }
+}
+
+export async function load(input: SourceInput & {
+  feedKey: string
+  modules?: Record<string, string>
+  params?: Record<string, unknown>
+  secrets?: Record<string, string>
+}) {
+  const source = resolveSourceManifest(input.sourceId, input.source, runtime, {
+    feedKey: input.feedKey,
+    importModule: async (module) => {
       const path = input.modules?.[module]
       if (!path) throw new Error(`Unresolved Source module '${module}'`)
       return import(path)
-    }, feedKey)
-}
-export function inspect(input: { sourceId: string, source: unknown, feedKey: string }) {
-  return inspectSourceFeed(input.sourceId, input.source, input.feedKey)
-}
-export async function catalog(input: Parameters<typeof definition>[0]) {
-  const source = await definition(input)
-  return Object.entries(source.feeds).map(([key, feed]) => toFeedDescriptor(`${input.sourceId}:${key}`, feed))
-}
-export async function load(input: Parameters<typeof definition>[0] & { feedKey: string, params?: Record<string, unknown>, secrets?: Record<string, string> }) {
-  const source = await definition(input, input.feedKey)
+    },
+  })
   const feed = source.feeds[input.feedKey]
   if (!feed) throw new Error("Feed not found")
   const params = input.params ?? {}

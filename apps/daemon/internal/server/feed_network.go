@@ -117,6 +117,16 @@ func (rule feedNetworkRule) usesBrowser() bool {
 	return rule.Transport == networkExtensionBackground || rule.Transport == networkExtensionTab
 }
 
+func validateFeedNetworkAccess(feedID, method string, address *url.URL, rule *feedNetworkRule, hasSecrets bool) error {
+	if rule == nil {
+		return invalid(fmt.Sprintf("Feed %q has no network rule for %s %s%s", feedID, method, networkOrigin(address), address.EscapedPath()))
+	}
+	if hasSecrets && !rule.usesBrowser() {
+		return invalid("Feed loader with declared secrets requires an extension transport")
+	}
+	return nil
+}
+
 func backgroundRequestPlan(request *http.Request) (*browserRulePlan, error) {
 	var changes []any
 	for _, name := range []string{"Origin", "Referer", "User-Agent"} {
@@ -158,13 +168,10 @@ func (s *Server) feedNetworkFetch(feedID string, rules []feedNetworkRule, lease 
 		defer func() { resultErr = scriptHostError(resultErr) }()
 		rule, err := matchFeedNetwork(rules, request.Method, request.URL)
 		if err == nil {
-			switch {
-			case rule == nil:
-				err = invalid(fmt.Sprintf("Feed %q has no network rule for %s %s%s", feedID, request.Method, networkOrigin(request.URL), request.URL.EscapedPath()))
-			case count.Add(1) > 64:
+			if rule != nil && count.Add(1) > 64 {
 				err = invalid("Feed execution exceeds 64 network requests")
-			case hasSecrets && !rule.usesBrowser():
-				err = invalid("Feed loader with declared secrets requires an extension transport")
+			} else {
+				err = validateFeedNetworkAccess(feedID, request.Method, request.URL, rule, hasSecrets)
 			}
 		}
 		if err != nil {

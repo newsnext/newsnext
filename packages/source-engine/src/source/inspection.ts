@@ -1,4 +1,5 @@
 import type { FeedInspection } from "@newsnext/sdk/models"
+import type { SourceManifestFeed, SourceManifestFeedConfig } from "@newsnext/sdk/source"
 import { parseSourceManifest } from "./definition"
 import { expandFeedConfig } from "./snippets"
 
@@ -7,6 +8,11 @@ export function inspectSourceFeed(sourceId: string, value: unknown, feedKey: str
   const manifest = parseSourceManifest(sourceId, value)
   const feed = manifest.feeds.find(feed => feed.id === feedKey)
   if (!feed) throw new Error(`Feed '${sourceId}:${feedKey}' not found`)
+  const { id, ...config } = feed
+  return { feedId: `${sourceId}:${id}`, ...traceFeedConfig(config, manifest.snippets ?? {}) }
+}
+
+export function traceFeedConfig(feed: Omit<SourceManifestFeed, "id">, snippets: Record<string, SourceManifestFeedConfig>): Omit<FeedInspection, "feedId"> {
   const origins: Record<string, string> = {}
   const omitted: string[] = []
   const pointer = (path: string[]) => path.length ? `/${path.map(key => key.replaceAll("~", "~0").replaceAll("/", "~1")).join("/")}` : ""
@@ -22,8 +28,7 @@ export function inspectSourceFeed(sourceId: string, value: unknown, feedKey: str
       origins[pointer(path)] = origin
     }
   }
-  const { id, ...config } = feed
-  const expanded = expandFeedConfig(config, manifest.snippets ?? {}, {
+  const expanded = expandFeedConfig(feed, snippets, {
     assign(path, value, origin) {
       const target = pointer(path)
       clear(target)
@@ -38,5 +43,5 @@ export function inspectSourceFeed(sourceId: string, value: unknown, feedKey: str
       omitted.push(target)
     },
   })
-  return { feedId: `${sourceId}:${id}`, config: expanded as Record<string, unknown>, origins, omitted }
+  return { config: expanded as Record<string, unknown>, origins, omitted }
 }

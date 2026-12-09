@@ -2,7 +2,7 @@ import type { FeedLoaderOutput, FeedMetadata, FeedParamSchemaMap, SourceIdentity
 import type { FeedConfig, LoaderRequestOptions } from "@newsnext/sdk/source"
 import type { FeedCollector, LoaderContext, RuntimeFeed, SourceRuntime } from "@newsnext/source-engine/types"
 
-import type { CompiledFeedRequest } from "../templates/request"
+import type { CompiledFeedRequest, StaticFeedRequest } from "../templates/request"
 
 import { prepareFeedLoaderHtml } from "../loaders/content"
 import {
@@ -18,7 +18,7 @@ import { validateSortByTimestamp } from "../loaders/shared"
 import { resolveFeedParamLabels, validateFeedParamDefinitions } from "../params/index"
 import { validateRadarRules } from "../radar/validation"
 import { resolveSourceField, resolveSourceUrl } from "../source-url"
-import { compileFeedRequest } from "../templates/request"
+import { compileFeedRequest, staticFeedRequest } from "../templates/request"
 import { normalizeInformation } from "../information"
 import { compileFeedMetadata } from "./metadata"
 import { validateFeedNetwork } from "./network"
@@ -150,12 +150,24 @@ export function resolveFeedVersion(value: unknown, location: string): number {
   return value
 }
 
+export interface FeedRequestCandidate extends StaticFeedRequest {
+  feedId: string
+  network: RuntimeFeed["network"]
+  hasSecrets: boolean
+}
+
 export function resolveRuntimeFeed(
   feedId: string,
   config: FeedConfig,
   source: SourceIdentity,
   runtime: SourceRuntime,
+  inspectRequest?: (request: FeedRequestCandidate) => void,
 ): RuntimeFeed {
   const request = compileFeedTemplates(feedId, config, source)
-  return { ...resolveFeed(feedId, config, request, runtime, source), source }
+  const feed = { ...resolveFeed(feedId, config, request, runtime, source), source }
+  if (inspectRequest && request && config.loader.type !== "custom") {
+    const target = staticFeedRequest(config.loader, request)
+    if (target) inspectRequest({ ...target, feedId, network: feed.network, hasSecrets: Boolean(feed.secrets?.length) })
+  }
+  return feed
 }

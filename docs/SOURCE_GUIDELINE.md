@@ -374,6 +374,8 @@ The same Action accepts `{ sourceId, source, feedId }` for a supplied manifest;
 or browser connection. Inspection validates the static authoring structure and
 expands only the selected Feed; it can show incomplete or conflicting expanded
 configuration before runtime validation. Use `sources:validate` for full validation.
+Schema errors for expanded fields include the authored Feed or snippet path when
+the field has an identifiable origin.
 Registered inspection uses the catalog's available authored Source; built-in RSS
 has no Source manifest.
 
@@ -532,6 +534,10 @@ credentials bypass reusable image caches.
   can run with the extension offline. Browser routes use the connection selected
   for the execution. Both transports share the daemon's
   [hostname scheduler](../skills/newsnext-sdk/references/sdk.md#execution).
+- Radar fills declared Feed parameters from same-name captures in the matching
+  path. For `/:owner/:repo/issues`, declare `owner` and `repo` on the Feed and
+  omit their mappings. Use `patch.params` for query values, renames, fallbacks
+  and overrides. An explicit mapping owns its key even when it yields no value.
 - Radar `patch.params` keys must reference parameters declared on the resolved Feed,
   including inherited definitions. Literal string values must satisfy the parameter
   constraints; template and page-derived values are validated during matching.
@@ -549,9 +555,11 @@ credentials bypass reusable image caches.
 - `client.run({ feedId, debug: true })` returns bounded
   [request diagnostics](../skills/newsnext-sdk/references/sdk.md#browser-page-access-and-diagnostics).
 - Bump `version` when behavior or collected shape changes.
-- Validate from the app with `bun run sources:validate <source-directory>` and
-  run representative Feeds through `bun run cli eval`. Source validation resolves
-  definitions without executing loaders; exercise signing and request helpers with
+- Validate from the app with `bun run sources:validate <directory-or-manifest>`.
+  An explicit `source.json` uses its parent directory name as the Source ID.
+  Validation checks known declarative request URLs and methods against the Feed's
+  first matching network rule without sending requests or running callbacks.
+  Run representative Feeds through `bun run cli eval` and exercise signing and request helpers with
   mocked responses to check runtime dependencies before live collection. Verify full results,
   Radar creation, persistence and reset behavior, not only schema acceptance.
 

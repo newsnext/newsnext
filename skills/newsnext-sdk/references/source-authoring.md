@@ -262,6 +262,10 @@ or `selected` rules, not page-executed functions.
   hostname and avoid metadata-only requests. Increase `version` when behavior
   or result shape must invalidate stored results.
 
+Radar fills declared Feed parameters from same-name path captures. A path such
+as `/:owner/:repo/issues` fills `owner` and `repo` directly. Use `patch.params`
+for query values, renames, fallbacks and overrides.
+
 Radar `match.query` lists query keys whose values must be nonblank. Repeated keys
 use their final value. This checks required values, without matching specific
 values such as `ctype=21`.

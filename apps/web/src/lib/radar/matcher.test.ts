@@ -246,9 +246,6 @@ describe("getRadarSuggestions", () => {
                 paths: ["/users/:user"],
               },
               patch: {
-                params: {
-                  user: "{{ radar.path.user }}",
-                },
                 metadata: {
                   title: [{ name: "Feed", icon: "https://example.com/users/{{ feed.params.user }}.png", url: "https://example.com/users/{{ feed.params.user }}" }, "User {{ feed.params.user }}"],
                   icon: "https://example.com/users/{{ feed.params.user }}.png",
@@ -274,35 +271,47 @@ describe("getRadarSuggestions", () => {
     ])
   })
 
-  it("does not add defaults or infer URL values without an explicit mapping", () => {
-    expect(getRadarSuggestions(
-      { url: "https://example.com/topics/url-value?value=query-value" },
+  it("binds declared path captures and leaves absent or query parameters out of the patch", () => {
+    const suggestions = getRadarSuggestions(
+      { url: "https://example.com/topics/%20url-value%20/extra?filter=query-value" },
       [
         {
-          id: "test:explicit-params",
+          id: "test:topic-params",
           params: {
-            value: {
-              type: "text",
-              title: "Value",
-              default: "default-value",
-            },
+            value: { type: "text", title: "Value", default: "default-value" },
+            filter: { type: "text", title: "Filter", default: "default-filter" },
+            section: { type: "text", title: "Section", default: "default-section" },
           },
           radar: [
             {
-              id: "explicit-params",
+              id: "topic-params",
               match: {
                 hosts: ["example.com"],
-                paths: ["/topics/:value"],
+                paths: ["/topics/:value/:other{/:section}"],
               },
             },
           ],
         },
       ],
-    )).toMatchObject([
-      {
-        patch: { params: {} },
-      },
-    ])
+    )
+    expect(suggestions).toHaveLength(1)
+    expect(suggestions[0]?.patch.params).toEqual({ value: "url-value" })
+  })
+
+  it("lets an explicit parameter mapping override or omit a same-name path capture", () => {
+    const matcher = createRadarMatcher([{
+      id: "test:topic-params",
+      params: { value: { type: "text", title: "Value", default: "default-value" } },
+      radar: [{
+        id: "topic-params",
+        match: { hosts: ["example.com"], paths: ["/topics/:value"] },
+        patch: { params: { value: "{{ radar.query.q }}" } },
+      }],
+    }])
+    expect(matcher.getSuggestions({ url: "https://example.com/topics/path-value?q=query-value" })[0]?.patch.params)
+      .toEqual({ value: "query-value" })
+    expect(matcher.getSuggestions({ url: "https://example.com/topics/path-value" })[0]?.patch.params)
+      .toEqual({})
   })
 
   it("does not treat hash routes as pathname matches", () => {

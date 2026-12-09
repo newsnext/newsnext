@@ -37,7 +37,7 @@ export function resolveSource(sourceId: string, value: unknown) {
         feeds: Array.isArray(value.feeds) ? value.feeds.map(bind) : value.feeds,
       }
     : value
-  const resolved = resolveSourceManifest(sourceId, manifest, runtime, async () => callbacks)
+  const resolved = resolveSourceManifest(sourceId, manifest, runtime, { importModule: async () => callbacks })
   return { feeds: Object.fromEntries(Object.entries(resolved.feeds).map(([key, feed]) => [key, {
     ...feed,
     loader: async (...args: Parameters<typeof feed.loader>): Promise<FeedLoaderResult> => {

@@ -83,7 +83,7 @@ revision.
 | `bun run --cwd apps/landing verify:build`            | Built landing routes under workerd with Node; run the landing root build first                |
 | `bun run desktop:prepare`                            | Generate native/Web bindings                                                                  |
 | `bun run generate`                                   | Explicitly regenerate contracts, schemas and native/Web bindings                              |
-| `bun run sources:validate [directory]`               | Validate development Sources or an explicit directory                                         |
+| `bun run sources:validate [path]`                    | Validate development Sources, an explicit directory or one manifest                           |
 | `bun run assets:generate`                            | Regenerate brand assets and the shared Widget theme palette                                   |
 | `bun run release:desktop`                            | Prepare signed local release artifacts; no upload/publication                                 |
 

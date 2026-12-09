@@ -30,18 +30,28 @@ describe("source manifests", () => {
     expect(resolveSourceManifest("example", source, runtime).feeds.latest).toBeDefined()
     const invalid = { ...source, feeds: [{ ...source.feeds[0], params: { limit: { default: "invalid" } } }] }
     expect(() => parseSourceManifest("example", invalid)).not.toThrow()
-    expect(() => resolveSourceManifest("example", invalid, runtime)).toThrow("Invalid Feed 'example:latest'.params")
+    expect(() => resolveSourceManifest("example", invalid, runtime)).toThrow("Invalid Feed 'example:latest' at feeds[0].params")
+  })
+
+  it("locates schema errors in the authored fragment or omission", () => {
+    const loader = { type: "html", url: "https://example.com/feed", fields: { title: "h2", url: { select: "a", attr: "href" } } }
+    const source = { title: "Example", color: "blue", snippets: { _: { loader, network: [] } }, feeds: [{ id: "latest" }] }
+    const typo = { ...loader, fields: { title: loader.fields.title, urrl: loader.fields.url } }
+    expect(() => resolveSourceManifest("example", { ...source, snippets: { _: { loader: typo, network: [] } } }, runtime))
+      .toThrow("at snippets._.loader.fields.urrl: unknown property 'urrl'")
+    expect(() => resolveSourceManifest("example", { ...source, feeds: [{ id: "latest", omit: ["loader.fields.url"] }] }, runtime))
+      .toThrow("at feeds[0].omit: must have required properties url")
   })
 
   it("defers unselected Feed content validation until that Feed is resolved", () => {
     const source = { ...custom, feeds: [...custom.feeds, { id: "broken", network: [], loader: 42 }] }
-    expect(() => resolveSourceManifest("example", source, runtime, undefined, "latest")).not.toThrow()
-    expect(() => resolveSourceManifest("example", source, runtime, undefined, "broken")).toThrow("Invalid Feed 'example:broken'.loader")
+    expect(() => resolveSourceManifest("example", source, runtime, { feedKey: "latest" })).not.toThrow()
+    expect(() => resolveSourceManifest("example", source, runtime, { feedKey: "broken" })).toThrow("Invalid Feed 'example:broken' at feeds[2].loader")
   })
 
   it("resolves all catalog metadata without importing author modules", () => {
     const importer = vi.fn()
-    const source = resolveSourceManifest("example", custom, runtime, importer)
+    const source = resolveSourceManifest("example", custom, runtime, { importModule: importer })
     expect(Object.keys(source.feeds)).toEqual(["latest", "other"])
     expect(importer).not.toHaveBeenCalled()
   })
@@ -56,7 +66,7 @@ describe("source manifests", () => {
 
   it("rejects duplicate IDs even outside the selected Feed", () => {
     const feeds = [{ id: "latest", network: [] }, { id: "other", network: [] }, { id: "other", network: [] }]
-    expect(() => resolveSourceManifest("example", { ...custom, feeds }, runtime, undefined, "latest"))
+    expect(() => resolveSourceManifest("example", { ...custom, feeds }, runtime, { feedKey: "latest" }))
       .toThrow("Duplicate Feed ID 'example:other'")
   })
 
@@ -72,7 +82,7 @@ describe("source manifests", () => {
   it("loads only the selected callback and preserves its parameters and context", async () => {
     const callback = vi.fn(async () => ({ items: [{ title: "Post", url: "/post" }] }))
     const importer = vi.fn(async () => ({ loadItems: callback }))
-    const source = resolveSourceManifest("example", custom, runtime, importer, "latest")
+    const source = resolveSourceManifest("example", custom, runtime, { importModule: importer, feedKey: "latest" })
     const params = { owner: "alice" }
     const execution = context()
     await source.feeds.latest!.loader(params, execution)
@@ -83,7 +93,7 @@ describe("source manifests", () => {
   it("supports inherited declarative extraction with a request reference", async () => {
     const request = vi.fn(async ({ url }) => new Response(JSON.stringify([{ title: "Post", url }]), { headers: { "content-type": "application/json" } }))
     const importer = vi.fn(async () => ({ requestItems: request }))
-    const source = resolveSourceManifest("example", { baseUrl: "https://example.com/", title: "Example", color: "blue", snippets: { common: { loader: { type: "json", request: "./loaders.ts#requestItems", fields: { title: "title", url: "url" } } } }, feeds: [{ use: ["common"], id: "latest", network: [], loader: { url: "/items", query: { owner: "{{ feed.params.owner }}" } }, params: { owner: { type: "text", title: "Owner", default: "alice" } } }] }, runtime, importer)
+    const source = resolveSourceManifest("example", { baseUrl: "https://example.com/", title: "Example", color: "blue", snippets: { common: { loader: { type: "json", request: "./loaders.ts#requestItems", fields: { title: "title", url: "url" } } } }, feeds: [{ use: ["common"], id: "latest", network: [], loader: { url: "/items", query: { owner: "{{ feed.params.owner }}" } }, params: { owner: { type: "text", title: "Owner", default: "alice" } } }] }, runtime, { importModule: importer })
     const output = await source.feeds.latest!.loader({ owner: "alice" }, context())
     expect(request.mock.calls[0]?.[0].url).toBe("https://example.com/items?owner=alice")
     expect(output).toMatchObject({ items: [{ title: ["Post"] }] })
@@ -95,7 +105,7 @@ describe("source manifests", () => {
       ...custom,
       snippets: { common: { } },
       feeds: [{ use: ["common"], id: "latest", network: [], loader: { type: "json", url: "/items", fields: { title: "title", url: "url" } } }],
-    }, runtime, importer, "latest")
+    }, runtime, { importModule: importer, feedKey: "latest" })
     const fetch = createFetch({ fetch: async () => new Response(JSON.stringify([{ title: "Post", url: "/post" }]), { headers: { "content-type": "application/json" } }) })
     const output = await source.feeds.latest!.loader({}, { ...context(), fetch })
     expect(output).toMatchObject({ items: [{ title: ["Post"] }] })
@@ -103,7 +113,7 @@ describe("source manifests", () => {
   })
 
   it("reports a missing named function at execution without breaking the catalog", async () => {
-    const source = resolveSourceManifest("example", custom, runtime, async () => ({}), "latest")
+    const source = resolveSourceManifest("example", custom, runtime, { importModule: async () => ({}), feedKey: "latest" })
     await expect(source.feeds.latest!.loader({}, context())).rejects.toThrow("must export function 'loadItems'")
   })
 
@@ -131,12 +141,12 @@ describe("source manifests", () => {
 
   it.each(["missing", "constructor", "toString"])("rejects unknown snippet %s even outside the selected Feed", (name) => {
     const feeds = [...custom.feeds, { id: "unselected", use: [name] }]
-    expect(() => resolveSourceManifest("example", { ...custom, feeds }, runtime, undefined, "latest"))
+    expect(() => resolveSourceManifest("example", { ...custom, feeds }, runtime, { feedKey: "latest" }))
       .toThrow(`Invalid Feed 'example:unselected'.use: unknown snippet '${name}'`)
   })
 
   it("requires a complete loader after expansion and never applies unused snippets", () => {
-    expect(() => resolveSourceManifest("example", { ...custom, feeds: [{ id: "latest", network: [] }] }, runtime)).toThrow("Invalid Feed 'example:latest': must have required properties loader")
+    expect(() => resolveSourceManifest("example", { ...custom, feeds: [{ id: "latest", network: [] }] }, runtime)).toThrow("at feeds[0].loader: must have required properties loader")
     const source = resolveSourceManifest("example", {
       ...custom,
       feeds: [{ id: "latest", network: [], loader: { type: "rss", url: "https://other.test/feed" } }],
@@ -149,12 +159,12 @@ describe("source manifests", () => {
   it("produces the same collected data as fully written Feed configuration", async () => {
     const callback = async () => ({ items: [{ title: "Post", url: "/post" }] })
     const importer = async () => ({ loadItems: callback })
-    const abbreviated = resolveSourceManifest("example", custom, runtime, importer, "latest")
+    const abbreviated = resolveSourceManifest("example", custom, runtime, { importModule: importer, feedKey: "latest" })
     const expanded = resolveSourceManifest("example", {
       title: custom.title,
       color: custom.color,
       feeds: [{ id: "latest", network: [], ...custom.snippets.common }],
-    }, runtime, importer)
+    }, runtime, { importModule: importer })
     expect(await abbreviated.feeds.latest!.loader({}, context())).toEqual(await expanded.feeds.latest!.loader({}, context()))
   })
 
@@ -212,7 +222,7 @@ describe("source manifests", () => {
     expect(() => resolveSourceManifest("example", {
       ...custom,
       feeds: [{ id: "latest", network: [], use: ["common"], omit: ["loader.load"] }],
-    }, runtime)).toThrow("Invalid Feed 'example:latest'.loader")
+    }, runtime)).toThrow("Invalid Feed 'example:latest' at feeds[0].omit: must have required properties load")
     const source = resolveSourceManifest("example", {
       ...custom,
       feeds: [{ id: "latest", network: [], use: ["common"], omit: ["loader.load"], loader: { type: "rss", url: "/feed" } }],

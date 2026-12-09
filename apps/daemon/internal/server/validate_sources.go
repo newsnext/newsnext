@@ -12,10 +12,32 @@ import (
 	"newsnext/server/internal/script"
 )
 
-func ValidateSources(ctx context.Context, root, resources string) (int, int, error) {
+func ValidateSources(ctx context.Context, target, resources string) (int, int, error) {
+	info, err := os.Stat(target)
+	if err != nil {
+		return 0, 0, err
+	}
 	engine := script.New(resources)
 	defer engine.Close()
-	entries, err := os.ReadDir(root)
+	if !info.IsDir() {
+		name := filepath.Base(target)
+		if filepath.Ext(name) != ".json" {
+			return 0, 0, fmt.Errorf("Expected a Source JSON manifest or directory: %s", target)
+		}
+		name = strings.TrimSuffix(name, ".json")
+		if name == "source" {
+			name = filepath.Base(filepath.Dir(target))
+		}
+		if !identifier.MatchString(name) {
+			return 0, 0, fmt.Errorf("Invalid Source ID '%s'", name)
+		}
+		count, err := validateSourceFile(ctx, engine, name, target)
+		if err != nil {
+			return 0, 0, err
+		}
+		return 1, count, nil
+	}
+	entries, err := os.ReadDir(target)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -25,7 +47,7 @@ func ValidateSources(ctx context.Context, root, resources string) (int, int, err
 		if strings.HasPrefix(entry.Name(), ".") {
 			continue
 		}
-		name, path := entry.Name(), filepath.Join(root, entry.Name())
+		name, path := entry.Name(), filepath.Join(target, entry.Name())
 		if entry.IsDir() {
 			path = filepath.Join(path, "source.json")
 		} else {
@@ -37,27 +59,62 @@ func ValidateSources(ctx context.Context, root, resources string) (int, int, err
 		if !identifier.MatchString(name) || seen[name] {
 			return 0, 0, fmt.Errorf("Invalid or duplicate Source ID '%s'", name)
 		}
-		body, err := readBounded(path, 16<<20)
+		count, err := validateSourceFile(ctx, engine, name, path)
 		if err != nil {
-			return 0, 0, fmt.Errorf("Invalid Source '%s': %w", path, err)
-		}
-		definition := json.RawMessage(body)
-		if _, err := sourceModules(definition, filepath.Dir(path)); err != nil {
-			return 0, 0, fmt.Errorf("Invalid Source '%s': %w", path, err)
-		}
-		input := Object{"sourceId": name, "source": definition}
-		execution, cancel := context.WithTimeout(ctx, 15*time.Second)
-		result, err := engine.Run(execution, "catalog", input, filepath.Dir(path), script.Host{}, nil)
-		cancel()
-		if err != nil {
-			return 0, 0, fmt.Errorf("Invalid Source '%s': %w", path, err)
-		}
-		var feeds []Object
-		if err := json.Unmarshal(result.Value, &feeds); err != nil {
 			return 0, 0, err
 		}
-		feedCount += len(feeds)
+		feedCount += count
 		seen[name] = true
 	}
 	return len(seen), feedCount, nil
+}
+
+func validateSourceFile(ctx context.Context, engine *script.Engine, name, path string) (_ int, err error) {
+	defer func() {
+		if err != nil {
+			err = fmt.Errorf("Invalid Source '%s': %w", path, err)
+		}
+	}()
+	body, err := readBounded(path, 16<<20)
+	if err != nil {
+		return 0, err
+	}
+	definition := json.RawMessage(body)
+	if _, err := sourceModules(definition, filepath.Dir(path)); err != nil {
+		return 0, err
+	}
+	execution, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	input := Object{"sourceId": name, "source": definition}
+	result, err := engine.Run(execution, "validate", input, filepath.Dir(path), script.Host{}, nil)
+	if err != nil {
+		return 0, err
+	}
+	var validation struct {
+		FeedCount int `json:"feedCount"`
+		Requests  []struct {
+			FeedID     string            `json:"feedId"`
+			URL        string            `json:"url"`
+			Method     string            `json:"method"`
+			Network    []feedNetworkRule `json:"network"`
+			HasSecrets bool              `json:"hasSecrets"`
+		} `json:"requests"`
+	}
+	if err := json.Unmarshal(result.Value, &validation); err != nil {
+		return 0, err
+	}
+	for _, request := range validation.Requests {
+		address, err := parseNetworkURL(request.URL)
+		if err != nil {
+			return 0, fmt.Errorf("%s.loader.url: %w", request.FeedID, err)
+		}
+		rule, err := matchFeedNetwork(request.Network, request.Method, address)
+		if err == nil {
+			err = validateFeedNetworkAccess(request.FeedID, request.Method, address, rule, request.HasSecrets)
+		}
+		if err != nil {
+			return 0, fmt.Errorf("%s.loader.url: %w", request.FeedID, err)
+		}
+	}
+	return validation.FeedCount, nil
 }
