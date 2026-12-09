@@ -4,24 +4,42 @@ const mocks = vi.hoisted(() => ({
   query: vi.fn(),
   create: vi.fn(),
   get: vi.fn(),
+  remove: vi.fn(),
   inject: vi.fn(),
+  createAlarm: vi.fn(),
+  clearAlarm: vi.fn(),
 }))
+let session: Record<string, unknown>
 vi.mock("@wxt-dev/browser", () => ({
   browser: {
-    tabs: { query: mocks.query, create: mocks.create, get: mocks.get },
+    tabs: { query: mocks.query, create: mocks.create, get: mocks.get, remove: mocks.remove },
     scripting: { executeScript: mocks.inject },
+    alarms: { create: mocks.createAlarm, clear: mocks.clearAlarm },
+    storage: { session: {
+      set: async (values: Record<string, unknown>) => {
+        Object.assign(session, values)
+      },
+      get: async (key: string) => ({ [key]: session[key] }),
+      remove: async (key: string) => {
+        delete session[key]
+      },
+    } },
   },
 }))
-const { tabFetch } = await import("./tab-fetch")
+const { expireRequestTabAlarm, forgetRequestTab, tabFetch, withRequestTab } = await import("./tab-fetch")
 const page = "https://page.example/home"
+const requestPage = new URL(page)
 const address = new URL("https://api.example/items")
 const tab = { id: 7, status: "complete", url: page }
+const alarmName = "request-tab:7"
 const maxBody = 16 * 1024 * 1024
 
 beforeEach(() => {
+  session = {}
   mocks.query.mockResolvedValue([tab])
   mocks.get.mockResolvedValue(tab)
   mocks.create.mockResolvedValue(tab)
+  mocks.remove.mockResolvedValue(undefined)
   mocks.inject.mockImplementation(async ({ func, args }) => [{ result: await func(...args) }])
   vi.stubGlobal("location", new URL(page))
 })
@@ -77,4 +95,56 @@ it("cancels the request running inside the tab", async () => {
   await expect(pending).rejects.toHaveProperty("name", "AbortError")
   expect(pageSignal.aborted).toBe(true)
   expect(mocks.create).not.toHaveBeenCalled()
+})
+
+it("closes an extension-opened tab one minute after creation", async () => {
+  mocks.query.mockResolvedValue([])
+  const before = Date.now()
+  await withRequestTab(requestPage, new AbortController().signal, async () => {})
+  const when = mocks.createAlarm.mock.calls[0]?.[1].when
+  expect(mocks.createAlarm).toHaveBeenCalledExactlyOnceWith(alarmName, { when })
+  expect(when).toBeGreaterThanOrEqual(before + 60_000)
+  expect(when).toBeLessThanOrEqual(Date.now() + 60_000)
+  expect(mocks.remove).not.toHaveBeenCalled()
+  await expireRequestTabAlarm(alarmName)
+  expect(mocks.remove).toHaveBeenCalledExactlyOnceWith(tab.id)
+})
+
+it("waits for all work in the request tab to finish before closing it", async () => {
+  mocks.query.mockResolvedValueOnce([])
+  const first = Promise.withResolvers<void>()
+  const second = Promise.withResolvers<void>()
+  const firstStarted = Promise.withResolvers<void>()
+  const secondStarted = Promise.withResolvers<void>()
+  const signal = new AbortController().signal
+  const firstUse = withRequestTab(requestPage, signal, () => {
+    firstStarted.resolve()
+    return first.promise
+  })
+  await firstStarted.promise
+  const secondUse = withRequestTab(requestPage, signal, () => {
+    secondStarted.resolve()
+    return second.promise
+  })
+  await secondStarted.promise
+  await expireRequestTabAlarm(alarmName)
+  first.resolve()
+  await firstUse
+  expect(mocks.remove).not.toHaveBeenCalled()
+  second.resolve()
+  await secondUse
+  expect(mocks.remove).toHaveBeenCalledExactlyOnceWith(tab.id)
+})
+
+it("leaves user tabs open, including request tabs adopted by the user", async () => {
+  const signal = new AbortController().signal
+  await withRequestTab(requestPage, signal, async () => {})
+  await expireRequestTabAlarm(alarmName)
+  expect(mocks.createAlarm).not.toHaveBeenCalled()
+  mocks.query.mockResolvedValueOnce([])
+  await withRequestTab(requestPage, signal, async () => {})
+  await forgetRequestTab(tab.id)
+  await expireRequestTabAlarm(alarmName)
+  expect(mocks.clearAlarm).toHaveBeenCalledExactlyOnceWith(alarmName)
+  expect(mocks.remove).not.toHaveBeenCalled()
 })

@@ -13,6 +13,7 @@ import { identifyBrowserPage } from "../browser/page-identity"
 import { openLogin, readPage } from "../browser/page-reader"
 import { configureRequestRules } from "../browser/request-rules"
 import { accessSourceSecrets } from "../browser/source-secrets"
+import { expireRequestTabAlarm, forgetRequestTab } from "../browser/tab-fetch"
 import { ToolbarAppearance } from "../browser/toolbar-appearance"
 import { readRadarPageParamValues, readRadarPageSelections } from "../radar/page-inspection"
 
@@ -196,16 +197,23 @@ export default defineBackground(() => {
   browser.runtime.onStartup.addListener(() => {
     void connect().catch(console.error)
   })
-  browser.tabs.onActivated.addListener(() => {
+  browser.tabs.onActivated.addListener(({ tabId }) => {
+    void forgetRequestTab(tabId).catch(console.error)
     void refreshBadge()
   })
-  browser.tabs.onUpdated.addListener((_id, change) => {
+  browser.tabs.onRemoved.addListener((tabId) => {
+    void forgetRequestTab(tabId).catch(console.error)
+  })
+  browser.tabs.onUpdated.addListener((id, change) => {
+    if (change.pinned) void forgetRequestTab(id).catch(console.error)
     if (change.url || change.title || change.status === "complete")
       void refreshBadge()
   })
   browser.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === "reconnect")
       void connect().catch(console.error)
+    else
+      void expireRequestTabAlarm(alarm.name).catch(console.error)
   })
   browser.action.onClicked.addListener((tab) => {
     if (tab.id === undefined) return

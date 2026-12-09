@@ -401,7 +401,7 @@ revision.
   Write single cache entries in autocommit mode so the driver can group
   concurrent commits. Write related cache entries in one explicit transaction.
   Current versions are storage 1, application data 15, export 11, SQLite 22
-  and Native Messaging 49.
+  and Native Messaging 50.
 - Each script execution gets a fresh cancellable moejs VM with 256 MiB and four
   baseline concurrent slots. Each execution running longer than one second lends
   one temporary slot until it finishes, capped at eight running VMs total. Queue

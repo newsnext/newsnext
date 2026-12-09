@@ -430,9 +430,10 @@ before broader rules when they need different transport or credentials.
   `Origin`, `Referer`, and `User-Agent` from the authorized request using Chrome DNR.
 - `extension.tab` sends a fixed fetch from the isolated world of a tab.
   Specify an HTTP(S) `tabUrl`. NewsNext reuses a tab on that origin or opens the
-  URL in the background. The request follows the page's CORS policy and
-  browser header restrictions. The URL, query, payload and authorization logic
-  still come from the loader or JavaScript callback.
+  URL in the background. Tabs it opens close after one minute, once their
+  requests finish. Activating or pinning the tab keeps it open. The request
+  follows the page's CORS policy and browser header restrictions. The URL, query,
+  payload and authorization logic still come from the loader or JavaScript callback.
 
 Both extension transports omit site credentials by default. Add
 `credentials: "include"` only with an exact HTTPS host.

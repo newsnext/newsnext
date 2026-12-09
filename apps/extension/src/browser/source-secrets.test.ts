@@ -6,7 +6,8 @@ vi.mock("@wxt-dev/browser", () => ({ browser: {
   cookies: { get: mocks.cookie },
   tabs: { query: mocks.tabs, create: mocks.createTab, get: mocks.getTab, remove: mocks.removeTab },
   scripting: { executeScript: mocks.execute },
-  storage: { local: { get: mocks.get, set: mocks.set, setAccessLevel: mocks.setAccessLevel } },
+  storage: { session: { set: vi.fn() }, local: { get: mocks.get, set: mocks.set, setAccessLevel: mocks.setAccessLevel } },
+  alarms: { create: vi.fn() },
 } }))
 const { accessSourceSecrets } = await import("./source-secrets")
 const definition: FeedSecretDefinition = { type: "localStorage", key: "accessToken", origin: "https://example.test", itemKey: "token" }

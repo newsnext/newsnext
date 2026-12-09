@@ -1,6 +1,6 @@
 import type { FeedLocalStorageSecretDefinition, FeedSecretDefinition } from "@newsnext/sdk/models"
 import { browser } from "@wxt-dev/browser"
-import { requestTab, withTemporaryRequestTab } from "./tab-fetch"
+import { withRequestTab, withTemporaryRequestTab } from "./tab-fetch"
 
 const PAGE_REFRESH_WAIT_MS = 8_000
 const PAGE_REFRESH_COOLDOWN_MS = 30_000
@@ -52,11 +52,11 @@ async function waitForRefreshedSecrets(tabId: number, origin: string, keys: stri
   }
 }
 
-async function refreshWebsiteSecrets(address: string, tabId: number, origin: string, keys: string[], rejected: [number, string][], signal: AbortSignal) {
+async function refreshWebsiteSecrets(page: URL, tabId: number, origin: string, keys: string[], rejected: [number, string][], signal: AbortSignal) {
   if (recentRefreshAttempts.has(origin)) return
   recentRefreshAttempts.add(origin)
   try {
-    return await withTemporaryRequestTab(address, signal, () => waitForRefreshedSecrets(tabId, origin, keys, rejected, signal))
+    return await withTemporaryRequestTab(page, signal, () => waitForRefreshedSecrets(tabId, origin, keys, rejected, signal))
   } catch {
     signal.throwIfAborted()
   } finally {
@@ -87,29 +87,34 @@ async function readWebsiteSecrets(definitions: FeedSecretDefinition[], signal: A
     signal.throwIfAborted()
     try {
       const address = tabUrls?.[origin]
-      const requestPage = address && new URL(address).origin === origin ? address : undefined
-      const tab = requestPage
-        ? await requestTab(requestPage, signal)
-        : (await browser.tabs.query({ url: `${origin}/*` }))[0]
-      if (tab?.id === undefined) continue
+      const page = address ? new URL(address) : undefined
+      const requestPage = page?.origin === origin ? page : undefined
       const keys = group.map(definition => definition.itemKey)
-      let values = await readTabSecrets(tab.id, origin, keys)
-      if (!values) continue
-      const unchanged: [number, string][] = []
-      for (const [index, definition] of group.entries()) {
-        const previous = rejected && Object.hasOwn(rejected, definition.key) ? rejected[definition.key] : undefined
-        const value = values[index]?.trim()
-        if (definition.refreshWhen !== undefined && value && value === previous) unchanged.push([index, value])
+      const read = async (id: number, opened: boolean) => {
+        let values = await readTabSecrets(id, origin, keys)
+        if (!values) return
+        const unchanged: [number, string][] = []
+        for (const [index, definition] of group.entries()) {
+          const previous = rejected && Object.hasOwn(rejected, definition.key) ? rejected[definition.key] : undefined
+          const value = values[index]?.trim()
+          if (definition.refreshWhen !== undefined && value && value === previous) unchanged.push([index, value])
+        }
+        if (unchanged.length && requestPage) {
+          const refreshed = opened
+            ? await waitForRefreshedSecrets(id, origin, keys, unchanged, signal)
+            : await refreshWebsiteSecrets(requestPage, id, origin, keys, unchanged, signal)
+          values = refreshed ?? values
+        }
+        for (const [index, definition] of group.entries()) {
+          const value = values[index]?.trim()
+          secrets[definition.key] = !value || unchanged.some(([i, previous]) => i === index && value === previous) ? null : value
+        }
       }
-      if (unchanged.length && requestPage) {
-        const refreshed = "opened" in tab && tab.opened
-          ? await waitForRefreshedSecrets(tab.id, origin, keys, unchanged, signal)
-          : await refreshWebsiteSecrets(requestPage, tab.id, origin, keys, unchanged, signal)
-        values = refreshed ?? values
-      }
-      for (const [index, definition] of group.entries()) {
-        const value = values[index]?.trim()
-        secrets[definition.key] = !value || unchanged.some(([i, previous]) => i === index && value === previous) ? null : value
+      if (requestPage) {
+        await withRequestTab(requestPage, signal, read)
+      } else {
+        const [tab] = await browser.tabs.query({ url: `${origin}/*` })
+        if (tab?.id !== undefined) await read(tab.id, false)
       }
     } catch {
       signal.throwIfAborted()
