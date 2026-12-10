@@ -261,12 +261,6 @@ func TestNativeOwnerSurvivesBackendCrashAndCoalescesRetries(t *testing.T) {
 	if token == connection.Token || token == "" {
 		t.Fatal("recovery reused the crashed server's desktop session")
 	}
-	a.control(old, connection)
-	appMain(func() {
-		if a.connection.Token != token {
-			t.Error("retired server replaced the recovered connection")
-		}
-	})
 	select {
 	case <-old.done:
 	default:

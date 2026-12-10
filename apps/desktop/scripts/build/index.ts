@@ -6,8 +6,7 @@ import process from "node:process"
 import { buildDirectory } from "@newsnext/tooling/directory"
 import { binaryPath } from "mygo-cli"
 import config from "../../mygo.config.ts"
-import { checkNativeBindings, checkWebBindings } from "./bindings"
-import { generatedDirectory, packaged } from "./build-context"
+import { mygoBuildEnvironment, packaged } from "./build-context"
 import { customizeDmg } from "./dmg-installer"
 
 const skipDmg = process.argv.slice(2).includes("--skip-dmg")
@@ -18,12 +17,11 @@ const mygo = binaryPath()
 const { out, name, slug, version } = config
 // MyGo writes Go locale accessors before it builds. Reject stale checked-in
 // contracts before preparing resources or allowing that generation to run.
-await checkNativeBindings()
+await $`${mygo} i18n check -generated`.cwd(root)
 await $`bun scripts/build/prepare-resources.ts`.cwd(root)
 if (!out || !name || !slug || !version) throw new Error("Desktop packaging requires explicit output, name, slug and version")
 if (process.platform !== "darwin") {
-  await $`${mygo} build -skip-build-command ${skipDmg ? ["-skip-dmg"] : []}`.cwd(root)
-  await checkWebBindings(join(root, generatedDirectory))
+  await $`${mygo} build -skip-build-command ${skipDmg ? ["-skip-dmg"] : []}`.cwd(root).env(mygoBuildEnvironment())
 } else {
   const output = resolve(root, out)
   await mkdir(output, { recursive: true })
@@ -41,7 +39,6 @@ if (process.platform !== "darwin") {
       identity = candidates[0]![1]!
     }
     await $`${mygo} build -skip-build-command -skip-dmg -o ${work} -sign ${identity}`.cwd(root)
-    await checkWebBindings(join(root, generatedDirectory))
     await $`codesign --verify --deep --strict ${deliveredApp}`
     if (!skipDmg) await customizeDmg(join(directory, `${slug}-${version}-${architecture}.dmg`), `${name}.app`, { ...config.macos, signingIdentity: identity })
     // Publish completed artifacts together. No signed bundle is modified.

@@ -8,8 +8,6 @@ import (
 	daemonruntime "newsnext/server/runtime"
 	"os"
 	"time"
-
-	"github.com/MoeForge/moego/json"
 )
 
 // backend is a desktop client connection. Closing it never stops the server.
@@ -23,26 +21,16 @@ type backend struct {
 		Close()
 	}
 	done       chan struct{}
-	onMessage  func(control.Connection)
 	background bool
 }
 
-func newBackend(onMessage func(control.Connection)) *backend {
-	return &backend{done: make(chan struct{}), onMessage: onMessage}
+func newBackend() *backend {
+	return &backend{done: make(chan struct{})}
 }
 func (b *backend) start(ctx context.Context, resources string) (control.Connection, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	c, _, err := daemonruntime.Ensure(ctx, daemonruntime.LaunchOptions{Root: b.root, Database: os.Getenv("NEWSNEXT_DESKTOP_DATABASE"), Endpoint: os.Getenv("NEWSNEXT_DESKTOP_ENDPOINT"), Readonly: os.Getenv("NEWSNEXT_DESKTOP_READONLY") == "1", Resources: resources, Start: !b.connectOnly, Restart: b.restart, Resume: !b.connectOnly && (b.resume || !b.background)}, func(method string, body json.RawMessage) {
-		if method == "desktop.connection" {
-			var connection control.Connection
-			if json.Unmarshal(body, &connection) == nil {
-				if b.onMessage != nil {
-					b.onMessage(connection)
-				}
-			}
-		}
-	})
+	c, _, err := daemonruntime.Ensure(ctx, daemonruntime.LaunchOptions{Root: b.root, Database: os.Getenv("NEWSNEXT_DESKTOP_DATABASE"), Endpoint: os.Getenv("NEWSNEXT_DESKTOP_ENDPOINT"), Readonly: os.Getenv("NEWSNEXT_DESKTOP_READONLY") == "1", Resources: resources, Start: !b.connectOnly, Restart: b.restart, Resume: !b.connectOnly && (b.resume || !b.background)}, nil)
 	if err != nil {
 		close(b.done)
 		return control.Connection{}, err

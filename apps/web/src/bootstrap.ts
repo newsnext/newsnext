@@ -1,25 +1,20 @@
+import type { RadarRequest } from "./lib/radar/launch"
 import { syncBrowserTheme } from "./lib/appearance/browser-theme"
-import { BACKEND_STORAGE_KEY, daemonCall, setDaemonBackend, setDaemonDeepLinkScheme, setDesktopSessionToken } from "./lib/daemon"
-import { connectDesktop, isDesktop, notifyDesktopRendered } from "./lib/desktop/index"
+import { BACKEND_STORAGE_KEY, daemonCall, setDaemonBackend, setDaemonDeepLinkScheme } from "./lib/daemon"
+import { readRadarLaunch } from "./lib/radar/launch"
 import "./styles/index.css"
 
 syncBrowserTheme()
 
-async function mount(): Promise<void> {
+async function mount(radar?: RadarRequest): Promise<void> {
   const { initializeMotionPreferences } = await import("./lib/motion-preferences")
   initializeMotionPreferences()
   const { renderApp } = await import("./entrypoints/app/main")
-  await renderApp()
+  await renderApp(radar)
 }
 async function start(): Promise<void> {
-  if (isDesktop()) {
-    const connection = await connectDesktop()
-    setDaemonBackend(connection.backend)
-    setDesktopSessionToken(connection.token)
-    await mount()
-    return
-  }
-  const selected = localStorage.getItem(BACKEND_STORAGE_KEY)
+  const radar = readRadarLaunch()
+  const selected = radar ? null : localStorage.getItem(BACKEND_STORAGE_KEY)
   if (selected)
     setDaemonBackend(selected)
   if (new URLSearchParams(location.search).has("connect") || (import.meta.env.MODE === "hosted" && !selected)) {
@@ -27,7 +22,7 @@ async function start(): Promise<void> {
     return
   }
   await readDaemonInfo()
-  await mount()
+  await mount(radar)
 }
 async function readDaemonInfo(): Promise<void> {
   const { deepLinkScheme } = await daemonCall<{ deepLinkScheme: unknown }>("app.info", {}, AbortSignal.timeout(10000))
@@ -46,11 +41,4 @@ async function showConnection(error?: string): Promise<void> {
   }
   solidRoot.renderPersistentSolidRoot(document.getElementById("root")!, () => solidDom.createComponent(backendConnection.BackendConnection, { connect, initialError: error }))
 }
-void start().catch((error) => {
-  if (isDesktop()) {
-    document.getElementById("root")!.textContent = String(error)
-    void notifyDesktopRendered(String(error)).catch(console.error)
-  } else {
-    void showConnection(String(error))
-  }
-})
+void start().catch(error => showConnection(String(error)))

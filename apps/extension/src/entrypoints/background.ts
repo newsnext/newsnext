@@ -1,3 +1,4 @@
+import { openRadarTab } from "../radar/open-radar"
 import type { RadarPageParam } from "@newsnext/application/radar/matcher"
 import type { RadarPageQuery } from "@newsnext/application/radar/page-query"
 import type { FeedSecretDefinition } from "@newsnext/sdk/models"
@@ -218,6 +219,7 @@ export default defineBackground(() => {
   browser.action.onClicked.addListener((tab) => {
     if (tab.id === undefined) return
     void hostCall("browser.openRadar", { tabId: tab.id, url: tab.url ?? "about:blank", title: tab.title })
+      .then(openRadarTab)
       .then(() => browser.action.setTitle({ tabId: tab.id, title: browser.runtime.getManifest().name }))
       .catch(async (error: unknown) => {
         console.error(error)

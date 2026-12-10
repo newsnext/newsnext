@@ -13,9 +13,8 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 - Chrome, blank areas, navigation pills, color choices and labels use the default
   cursor and are non-selectable. Reading content and fields allow selection;
   resize, drag and zoom controls use their corresponding cursors.
-- Suppress context menus outside fields in the desktop main window. Peek and LAN
-  Web retain native menus. News links use `tabIndex={0}` and an inset theme focus
-  ring so keyboard navigation works in macOS WebView.
+- Retain browser context menus and link behavior. News links use `tabIndex={0}`
+  and an inset focus ring for keyboard navigation.
 - The layer shortcut takes priority over previews, controls and open surfaces,
   while preserving text entry, IME composition and shortcut recording. Space on
   a focused news link opens its preview unless assigned to layer navigation;
@@ -62,34 +61,8 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 
 ### Desktop shell
 
-- General → Open links offers In NewsNext (default Peek) and In default browser.
-  An information icon before the control explains temporary Shift-click switching. Modified or
-  middle clicks, mail links and Feed login retain OS handling; LAN Web uses normal
-  browser navigation. Failures use the header notification.
-- Peek uses an independent WebView over a 75% black backdrop without blur.
-  Width is viewport minus 176px, capped at 1152px; narrow windows keep 24px side
-  margins. Use 24px vertical margins and outer corners, an 8px opaque frame and
-  16px webpage corners. Escape outside address editing or backdrop click closes
-  Peek while preserving the Board and its scroll.
-- Peek toolbar: back, forward, reload, address, Reader, open in browser, close;
-  icon buttons are 30px circles. The address shows a 16px icon (globe fallback),
-  semibold hostname and truncated muted title, with full URL tooltip. Clicking
-  selects the complete URL for editing; Enter navigates, blur/Escape cancels.
-  Title updates preserve edits; omitted schemes use HTTPS. Loading shows a spinner
-  with reload available on hover/focus. Reload and Open in browser use the requested
-  URL after failure; Close stays available.
-- Prepare Peek's first frame before a 150ms `ease` fade and panel scale from
-  95% to 100%; reverse on exit. Keep backdrop unscaled, webpage layout fixed and
-  WebView alive through exit. Interrupted motion resumes from current styles.
-- Reader toggles Off/Always per hostname, persisted across restarts. Use muted/
-  softly filled states on the same 30px button with an 18px icon. Preserve the
-  live page beneath a themed reading surface with system font and centered article.
-  Fade the surface and raise its text over 260ms; exit over 180ms, shell stationary.
-- macOS uses an inset title bar with system traffic lights, menus, spelling and
-  text editing. Reuse existing header padding as the mygo drag region. Windows
-  uses native inset controls without page title/menu text; Alt/F10 opens native
-  menus. Linux retains its system title bar. Restore normal geometry and zoom,
-  clamped to a connected display; maximized/full-screen frames never replace it.
+- Opening NewsNext from the tray or Dock launches the daemon's Web UI in the
+  default browser. Links and zoom follow browser behavior.
 - Use a native mygo tray menu: Open NewsNext with the app icon; a separator;
   background-service status with Restart Server in its submenu;
   browser-extension connection status with a checked browser-selection submenu;
@@ -103,18 +76,15 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   Settings and About; Quit. Keep version and update controls in About.
   Status is Starting, Running, Restarting or Stopped; Restart Server stays visible
   but disabled during startup/restart. Backend failure preserves the tray and
-  last error tooltip until recovery. Open NewsNext shows the window and Dock;
-  closing the window keeps the app running, Command-Q quits.
+  last error tooltip until recovery. Closing browser tabs or Settings leaves
+  the tray and daemon running.
   Keep browser status current while all windows are closed. Identify duplicate
   browser installations by a short ID; disconnected entries and read-only
   selection cannot be chosen. Confirm selection through daemon events.
 - Menus and the platform modifier + comma open the independent native
-  [Settings window](#settings) without revealing the main window. Updates use mygo's updater,
+  [Settings window](#settings). Updates use MyGo's updater,
   follow the app language and default to manual checks. macOS tray uses a template
   icon; Windows/Linux use colored icons.
-- Native window controls and OS actions belong to the desktop shell; browser and
-  LAN clients share the Web UI. Only the trusted main page receives native bindings;
-  Widget documents remain sandboxed. Business calls use HTTP/SSE.
 
 ### Landing page
 
@@ -512,16 +482,14 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 - Settings render through MyGo native UI. Web's settings entry launches the App;
   category-specific `/settings/<tab>` links retain their destination. Web has no settings editor,
   dialog or separate HTML document. The daemon supplies the development/production
-  URL scheme. Settings-only deep links open the native window directly, including
-  cold starts, without loading the main page. LAN Web follows shared
-  appearance/language settings configured in the App.
+  URL scheme. Settings deep links open the native window directly, including
+  on cold starts. LAN Web follows shared appearance and language settings.
 - Follow Foursmith Player's native settings design throughout: a reusable 760×560
   content window, 720×420 minimum, saved geometry, hidden-inset native titlebar,
   system window controls and independent per-tab scroll. Settings follow the App's
   confirmed shared font family, with system-font fallback, and scale all text by
   the shared font size relative to 16px. Keep the existing text hierarchy; the
-  dimensions below describe the default scale. Main WebView zoom does not affect
-  native settings or its window geometry.
+  dimensions below describe the default scale.
 - Sidebar is 200px plus a 1px divider, without a visible title. Its titlebar is
   at least 48px. Navigation uses 34px rows, 14px icons, 10px corners and 3px gaps.
   Sidebar and main row labels share `settingsLabel`: 13px/400 and body ink,
@@ -600,11 +568,11 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   padding so the thumb stays inside the hit area. Export checkboxes use compact
   16px accent checks and clickable labels.
 - Categories are General, Appearance, Notifications, Shortcuts, Sources,
-  Connections, Data and About. General includes language, login startup, silent startup, link opening
+  Connections, Data and About. General includes language, login startup, silent startup
   and startup Board. Login startup uses an OS-backed switch. Silent startup uses
   a picker with Off, When launched at login and On every launch, defaulting to Off.
-  Silent startup retains the tray and backend without creating a main window;
-  opening a route or activating the tray/Dock reveals the requested window.
+  Silent startup keeps the tray and backend running. Explicit app activation opens
+  the browser, and settings links open their native destination.
   Notifications lists switches generated from the native notification catalog;
   the same declarations drive event delivery. MyGo requests system permission
   automatically on the first delivery. A test button sends a sample notification
@@ -683,7 +651,7 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 
 ### Radar dialog
 
-- Radar reviews cards in the main App: transparent shell, shared dark backdrop,
+- Radar reviews cards in the browser: transparent shell, shared dark backdrop,
   hidden accessible title/description and opaque card backgrounds. Board selection
   and creation sit in a neutral floating capsule; source color stays on the card
   and primary action. Board picker uses a rounded faint pill, hover/open wash and

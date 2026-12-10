@@ -1,7 +1,6 @@
 package app
 
 import (
-	"net/url"
 	"runtime"
 	"slices"
 	"strings"
@@ -34,10 +33,10 @@ func (a *desktopApp) showAbout() {
 	a.showSettings()
 }
 
-// A settings-only link opens the native window without involving the main page.
+// A settings-only link opens the native window directly.
 func settingsRoute(href string) (string, bool) {
-	u, err := url.Parse(href)
-	if err != nil || !appRoute(href) || u.RawQuery != "" || u.Fragment != "" {
+	u, err := parseAppRoute(href)
+	if err != nil || u.RawQuery != "" || u.Fragment != "" {
 		return "", false
 	}
 	tab, ok := strings.CutPrefix(u.Path, "/settings/")
@@ -52,6 +51,7 @@ func (a *desktopApp) showSettings() {
 	if !validSettingsTab(a.settingsTab) {
 		a.selectSettingsTab("general")
 	}
+	a.requested, a.pendingRoute = false, ""
 	a.settingsRequested = true
 	if a.connection.Backend == "" {
 		if a.backendState == "failed" {
@@ -71,7 +71,7 @@ func (a *desktopApp) showSettings() {
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title: locales.SettingsTitle(), Width: 760, Height: 560, UseContentSize: true,
 			MinWidth: 720, MinHeight: 420, DisableMaximize: true, DisableFullScreen: true,
-			TitleBarStyle: titlebar, StateKey: "settings", Hidden: true, Parent: a.window,
+			TitleBarStyle: titlebar, StateKey: "settings", Hidden: true,
 			Vibrancy:        mygo.VibrancySidebar,
 			BackgroundColor: "light-dark(#f5f7f8, #14171b)", Content: ui.View(a.settings.view),
 		})
@@ -88,7 +88,6 @@ func (a *desktopApp) showSettings() {
 			a.refreshCLIInstallation()
 			a.openAtLogin = getOpenAtLogin()
 			a.settings.syncStartup()
-			a.syncPeekMenu()
 		})
 		win.OnBlur(func() {
 			if a.settings != nil {
@@ -100,7 +99,6 @@ func (a *desktopApp) showSettings() {
 			a.stopSettingsSession()
 			a.settingsWindow, a.settings = nil, nil
 			a.settingsRequested = false
-			a.syncPeekMenu()
 			a.syncDock()
 		})
 		a.startSettingsSession()

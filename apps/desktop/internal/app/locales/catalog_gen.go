@@ -300,54 +300,6 @@ func (msgs Messages) Reload() string {
 	return Catalog.Format(msgs.locale, "reload", nil)
 }
 
-// ActualSize says "Actual Size"
-// in the language the app shows.
-func ActualSize() string {
-	return i18n.Say(func(l string) string { return In(l).ActualSize() })
-}
-
-// ActualSize says "Actual Size"
-// in the language of msgs.
-func (msgs Messages) ActualSize() string {
-	return Catalog.Format(msgs.locale, "actualSize", nil)
-}
-
-// ZoomIn says "Zoom In"
-// in the language the app shows.
-func ZoomIn() string {
-	return i18n.Say(func(l string) string { return In(l).ZoomIn() })
-}
-
-// ZoomIn says "Zoom In"
-// in the language of msgs.
-func (msgs Messages) ZoomIn() string {
-	return Catalog.Format(msgs.locale, "zoomIn", nil)
-}
-
-// ZoomOut says "Zoom Out"
-// in the language the app shows.
-func ZoomOut() string {
-	return i18n.Say(func(l string) string { return In(l).ZoomOut() })
-}
-
-// ZoomOut says "Zoom Out"
-// in the language of msgs.
-func (msgs Messages) ZoomOut() string {
-	return Catalog.Format(msgs.locale, "zoomOut", nil)
-}
-
-// ShowMain says "Show Main Window"
-// in the language the app shows.
-func ShowMain() string {
-	return i18n.Say(func(l string) string { return In(l).ShowMain() })
-}
-
-// ShowMain says "Show Main Window"
-// in the language of msgs.
-func (msgs Messages) ShowMain() string {
-	return Catalog.Format(msgs.locale, "showMain", nil)
-}
-
 // OpenApp says "Open NewsNext"
 // in the language the app shows.
 func OpenApp() string {
@@ -694,138 +646,6 @@ func RestartServer() string {
 // in the language of msgs.
 func (msgs Messages) RestartServer() string {
 	return Catalog.Format(msgs.locale, "restartServer", nil)
-}
-
-// PeekBack says "Back"
-// in the language the app shows.
-func PeekBack() string {
-	return i18n.Say(func(l string) string { return In(l).PeekBack() })
-}
-
-// PeekBack says "Back"
-// in the language of msgs.
-func (msgs Messages) PeekBack() string {
-	return Catalog.Format(msgs.locale, "peekBack", nil)
-}
-
-// PeekForward says "Forward"
-// in the language the app shows.
-func PeekForward() string {
-	return i18n.Say(func(l string) string { return In(l).PeekForward() })
-}
-
-// PeekForward says "Forward"
-// in the language of msgs.
-func (msgs Messages) PeekForward() string {
-	return Catalog.Format(msgs.locale, "peekForward", nil)
-}
-
-// PeekAddress says "Address"
-// in the language the app shows.
-func PeekAddress() string {
-	return i18n.Say(func(l string) string { return In(l).PeekAddress() })
-}
-
-// PeekAddress says "Address"
-// in the language of msgs.
-func (msgs Messages) PeekAddress() string {
-	return Catalog.Format(msgs.locale, "peekAddress", nil)
-}
-
-// PeekInvalidAddress says "Enter an HTTP or HTTPS website address."
-// in the language the app shows.
-func PeekInvalidAddress() string {
-	return i18n.Say(func(l string) string { return In(l).PeekInvalidAddress() })
-}
-
-// PeekInvalidAddress says "Enter an HTTP or HTTPS website address."
-// in the language of msgs.
-func (msgs Messages) PeekInvalidAddress() string {
-	return Catalog.Format(msgs.locale, "peekInvalidAddress", nil)
-}
-
-// PeekClose says "Close Peek"
-// in the language the app shows.
-func PeekClose() string {
-	return i18n.Say(func(l string) string { return In(l).PeekClose() })
-}
-
-// PeekClose says "Close Peek"
-// in the language of msgs.
-func (msgs Messages) PeekClose() string {
-	return Catalog.Format(msgs.locale, "peekClose", nil)
-}
-
-// PeekLoadFailed says "Could not load this page"
-// in the language the app shows.
-func PeekLoadFailed() string {
-	return i18n.Say(func(l string) string { return In(l).PeekLoadFailed() })
-}
-
-// PeekLoadFailed says "Could not load this page"
-// in the language of msgs.
-func (msgs Messages) PeekLoadFailed() string {
-	return Catalog.Format(msgs.locale, "peekLoadFailed", nil)
-}
-
-// PeekPageStopped says "The page stopped responding. Reload to try again."
-// in the language the app shows.
-func PeekPageStopped() string {
-	return i18n.Say(func(l string) string { return In(l).PeekPageStopped() })
-}
-
-// PeekPageStopped says "The page stopped responding. Reload to try again."
-// in the language of msgs.
-func (msgs Messages) PeekPageStopped() string {
-	return Catalog.Format(msgs.locale, "peekPageStopped", nil)
-}
-
-// PeekReader says "Reader Mode"
-// in the language the app shows.
-func PeekReader() string {
-	return i18n.Say(func(l string) string { return In(l).PeekReader() })
-}
-
-// PeekReader says "Reader Mode"
-// in the language of msgs.
-func (msgs Messages) PeekReader() string {
-	return Catalog.Format(msgs.locale, "peekReader", nil)
-}
-
-// PeekReaderOff says "Off"
-// in the language the app shows.
-func PeekReaderOff() string {
-	return i18n.Say(func(l string) string { return In(l).PeekReaderOff() })
-}
-
-// PeekReaderOff says "Off"
-// in the language of msgs.
-func (msgs Messages) PeekReaderOff() string {
-	return Catalog.Format(msgs.locale, "peekReaderOff", nil)
-}
-
-// PeekReaderAlways says "Always for This Website"
-// in the language the app shows.
-func PeekReaderAlways() string {
-	return i18n.Say(func(l string) string { return In(l).PeekReaderAlways() })
-}
-
-// PeekReaderAlways says "Always for This Website"
-// in the language of msgs.
-func (msgs Messages) PeekReaderAlways() string {
-	return Catalog.Format(msgs.locale, "peekReaderAlways", nil)
-}
-
-// PeekReaderUnavailable says "No readable article found on this page."
-// in the language the app shows.
-func PeekReaderUnavailable() string {
-	return i18n.Say(func(l string) string { return In(l).PeekReaderUnavailable() })
-}
-
-// PeekReaderUnavailable says "No readable article found on this page."
-// in the language of msgs.
-func (msgs Messages) PeekReaderUnavailable() string {
-	return Catalog.Format(msgs.locale, "peekReaderUnavailable", nil)
 }
 
 // ThemeMode says "Theme mode"
@@ -1392,42 +1212,6 @@ func (msgs Messages) ApplicationBehavior() string {
 	return Catalog.Format(msgs.locale, "applicationBehavior", nil)
 }
 
-// LinkOpening says "Open links"
-// in the language the app shows.
-func LinkOpening() string {
-	return i18n.Say(func(l string) string { return In(l).LinkOpening() })
-}
-
-// LinkOpening says "Open links"
-// in the language of msgs.
-func (msgs Messages) LinkOpening() string {
-	return Catalog.Format(msgs.locale, "linkOpening", nil)
-}
-
-// LinkOpeningPeek says "In NewsNext"
-// in the language the app shows.
-func LinkOpeningPeek() string {
-	return i18n.Say(func(l string) string { return In(l).LinkOpeningPeek() })
-}
-
-// LinkOpeningPeek says "In NewsNext"
-// in the language of msgs.
-func (msgs Messages) LinkOpeningPeek() string {
-	return Catalog.Format(msgs.locale, "linkOpeningPeek", nil)
-}
-
-// LinkOpeningSystem says "In default browser"
-// in the language the app shows.
-func LinkOpeningSystem() string {
-	return i18n.Say(func(l string) string { return In(l).LinkOpeningSystem() })
-}
-
-// LinkOpeningSystem says "In default browser"
-// in the language of msgs.
-func (msgs Messages) LinkOpeningSystem() string {
-	return Catalog.Format(msgs.locale, "linkOpeningSystem", nil)
-}
-
 // BoardDefault says "Default board"
 // in the language the app shows.
 func BoardDefault() string {
@@ -1990,18 +1774,6 @@ func LanguageDescription() string {
 // in the language of msgs.
 func (msgs Messages) LanguageDescription() string {
 	return Catalog.Format(msgs.locale, "languageDescription", nil)
-}
-
-// LinkOpeningShiftHint says "Hold Shift while clicking a link to use the other option."
-// in the language the app shows.
-func LinkOpeningShiftHint() string {
-	return i18n.Say(func(l string) string { return In(l).LinkOpeningShiftHint() })
-}
-
-// LinkOpeningShiftHint says "Hold Shift while clicking a link to use the other option."
-// in the language of msgs.
-func (msgs Messages) LinkOpeningShiftHint() string {
-	return Catalog.Format(msgs.locale, "linkOpeningShiftHint", nil)
 }
 
 // Startup says "Startup"

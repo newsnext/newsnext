@@ -436,7 +436,7 @@ func (s *Server) browserRPC(method, browserID string, params Object) (any, error
 	if method == "browser.badge" {
 		return s.radarCount(params)
 	}
-	return nil, s.openRadar(Object{"browserId": browserID, "tabId": params["tabId"], "url": params["url"], "title": params["title"]})
+	return s.openRadar(Object{"browserId": browserID, "tabId": params["tabId"], "url": params["url"], "title": params["title"]})
 }
 
 func (b *browserResponseBody) Read(p []byte) (int, error) {

@@ -1,8 +1,8 @@
 # NewsNext
 
-A private Go and TypeScript monorepo for the NewsNext desktop App, LAN Web UI,
-daemon, CLI, browser extension and SDK. The mygo desktop client connects to an
-independent Go daemon with embedded moejs scripts.
+NewsNext runs in your browser. An independent Go daemon serves the LAN Web UI
+and runs moejs scripts. The native app provides a tray and Settings. This
+monorepo also contains the CLI, browser extension and SDK.
 
 ```sh
 bun install --frozen-lockfile

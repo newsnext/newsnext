@@ -1,3 +1,4 @@
+import { DESKTOP_PROTOCOL_VERSION } from "../../internal/control/control.gen.ts"
 import type { Connection } from "../../internal/control/control.gen.ts"
 import assert from "node:assert/strict"
 import { mkdir, writeFile } from "node:fs/promises"
@@ -49,11 +50,10 @@ export function verificationHost(resources: string, root: string) {
           continue
         }
         peer = await RpcPeer.connect(info.endpoint)
-        return await peer.call("desktop.connect", { version: 1 }) as Connection
-      } catch (error) {
+        return await peer.call("desktop.connect", { version: DESKTOP_PROTOCOL_VERSION }) as Connection
+      } catch {
         peer?.destroy()
         peer = undefined
-        if ((error as { code?: string }).code === "PAGE_MISSING") throw error
         await Bun.sleep(25)
       }
     }

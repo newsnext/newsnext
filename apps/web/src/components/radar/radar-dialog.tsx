@@ -1,31 +1,28 @@
-import type { DesktopRadarRequest } from "@/lib/mygo.gen"
+import type { RadarRequest } from "@/lib/radar/launch"
 import { Button } from "@newsnext/ui/components/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@newsnext/ui/components/dialog"
 import { cn } from "@newsnext/ui/lib/utils"
 import { useNavigate } from "@tanstack/solid-router"
-import { createEffect, createSignal, onCleanup, onSettled, Show } from "solid-js"
+import { createEffect, createSignal, onCleanup, Show } from "solid-js"
 import { ScrollProgressProvider } from "@/components/common/scroll-progress-provider"
 import { RadarDeck } from "@/components/radar/radar-deck"
 import { useI18n } from "@/hooks/use-i18n"
 import { useRadarSuggestions } from "@/hooks/use-radar-suggestions"
-import { Desktop } from "@/lib/mygo.gen"
 import { animateRadarCreation } from "@/lib/radar/creation-animation"
-import { subscribeToRadarRequests } from "@/lib/radar/desktop"
 
-export function RadarDialog() {
-  const [request, setRequest] = createSignal<DesktopRadarRequest | null>(null)
-  onSettled(() => subscribeToRadarRequests(setRequest))
+export function RadarDialog(props: { request?: RadarRequest }) {
+  const [dismissed, setDismissed] = createSignal(false)
   return (
-    <Show when={request()} keyed>
-      {request => <RadarDialogContent request={request} onClose={() => setRequest(null)} />}
+    <Show when={!dismissed() && props.request} keyed>
+      {request => <RadarDialogContent request={request} onClose={() => setDismissed(true)} />}
     </Show>
   )
 }
 
-function RadarDialogContent(props: { request: DesktopRadarRequest, onClose: () => void }) {
+function RadarDialogContent(props: { request: RadarRequest, onClose: () => void }) {
   const i18n = useI18n()
   const navigate = useNavigate()
-  const query = useRadarSuggestions(() => props.request)
+  const query = useRadarSuggestions(props.request)
   const [creating, setCreating] = createSignal(false)
   const controller = new AbortController()
   onCleanup(() => controller.abort())
@@ -35,9 +32,7 @@ function RadarDialogContent(props: { request: DesktopRadarRequest, onClose: () =
     viewportRef.current = element
     setViewport(element)
   }
-  createEffect(() => [query.suggestions?.length ?? null, query.error, props.request.revision, props.onClose] as const, ([suggestionCount, error, revision, close]) => {
-    if (suggestionCount === null && !error) return
-    void Desktop.acknowledgeRadar(revision).catch(console.error)
+  createEffect(() => [query.suggestions?.length ?? null, query.error, props.onClose] as const, ([suggestionCount, error, close]) => {
     if (!error && suggestionCount === 0) {
       close()
       void navigate({ to: "/" }).catch(console.error)

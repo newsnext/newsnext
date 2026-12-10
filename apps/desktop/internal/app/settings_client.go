@@ -24,14 +24,12 @@ type settingsSnapshot struct {
 		Appearance daemonprotocol.AppearanceSettings `json:"appearance"`
 		General    struct {
 			DefaultBoard *string `json:"defaultBoardId"`
-			LinkOpening  string  `json:"linkOpening"`
 			FeedIcon     struct {
 				Source   string `json:"source"`
 				Template string `json:"template"`
 			} `json:"feedIcon"`
 		} `json:"general"`
 		Shortcuts map[string]*string `json:"shortcuts"`
-		Desktop   preferences        `json:"desktop"`
 	} `json:"settings"`
 }
 

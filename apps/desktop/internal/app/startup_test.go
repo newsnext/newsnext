@@ -22,7 +22,7 @@ func stubLoginStartup(t *testing.T, login bool) {
 func TestSilentStartupModes(t *testing.T) {
 	for _, mode := range []string{"off", "login", "always"} {
 		for _, login := range []bool{false, true} {
-			for _, route := range []string{"", "/settings/general", "/rss?add_feed=https://example.com/feed", "/board/example"} {
+			for _, route := range []string{"", "/settings/general", "/board/example"} {
 				t.Run(mode+"/"+map[bool]string{false: "manual", true: "login"}[login]+route, func(t *testing.T) {
 					stubLoginStartup(t, login)
 					a := &desktopApp{root: t.TempDir(), requested: true, deepLinkScheme: "newsnext-dev"}

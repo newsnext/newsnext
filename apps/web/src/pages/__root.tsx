@@ -1,10 +1,10 @@
+import type { RadarRequest } from "@/lib/radar/launch"
 import type { QueryClient } from "@tanstack/solid-query"
 import { createRootRouteWithContext, Outlet, useNavigate, useParams } from "@tanstack/solid-router"
 import { createEffect, createSignal, lazy, Loading, untrack } from "solid-js"
 import { ScrollProgressProvider } from "@/components/common/scroll-progress-provider"
 import { Header } from "@/components/header"
 import { RadarDialog } from "@/components/radar/radar-dialog"
-import { useDesktopReady } from "@/hooks/use-desktop-ready"
 import { useI18n } from "@/hooks/use-i18n"
 import { validateAppRouteSearch } from "@/lib/app-route-search"
 import { boards as storeBoards } from "@/store/board"
@@ -14,13 +14,13 @@ const QueryDevtools = import.meta.env.VITE_NEWSNEXT_DEVTOOLS === "1" ? lazy(() =
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient
+  radar?: RadarRequest
 }>()({
   component: RootComponent,
   validateSearch: validateAppRouteSearch,
   notFoundComponent: NotFoundComponent,
 })
 function NotFoundComponent() {
-  useDesktopReady(() => true)
   const i18n = useI18n()
   return <div>{i18n.t("notFound")}</div>
 }
@@ -29,6 +29,7 @@ function RootComponent() {
   const boards = storeBoards
   const currentBoardId = storeCurrentBoardId
   const navigate = useNavigate()
+  const context = Route.useRouteContext()
   const routeParams = useParams({ strict: false })
   const previousBoardIdRef = { current: untrack(currentBoardId) }
   const scrollContainerRef = { current: null as HTMLDivElement | null }
@@ -74,7 +75,7 @@ function RootComponent() {
           </main>
         </div>
       </div>
-      <RadarDialog />
+      <RadarDialog request={context().radar} />
       {import.meta.env.VITE_NEWSNEXT_DEVTOOLS === "1" && <Loading fallback={null}><QueryDevtools /></Loading>}
     </ScrollProgressProvider>
   )

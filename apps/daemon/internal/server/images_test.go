@@ -65,7 +65,7 @@ func TestImageExposesTransportAndCacheLifetimeToCrossOriginClients(t *testing.T)
 					return imageResponse(text(input["url"])), nil
 				})
 			}
-			for _, origin := range []string{"mygo://localhost", "http://mygo.localhost", "https://web.newsnext.app"} {
+			for _, origin := range []string{"https://web.newsnext.app"} {
 				t.Run(origin, func(t *testing.T) {
 					load := func(name string) http.Header {
 						request := httptest.NewRequest(http.MethodPost, app.URL()+"/api/image", strings.NewReader(canonical(Object{"url": "https://example.test/" + name, "feedId": feedID})))

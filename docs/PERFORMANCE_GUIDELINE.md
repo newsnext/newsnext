@@ -31,8 +31,7 @@ exclude the tools and cannot expose their runtime-resolution failures.
 Exercise affected paths: initial load, board navigation, Now/Next transitions,
 scrolling, search, settings, front/back flips, metadata and parameter editing,
 single/global refresh, minute changes, Actions, reorder/drop and Widget resizing.
-Restore data changed by an audit. Measure desktop WKWebView separately from
-Chromium; browser results do not establish native playback behavior.
+Restore data changed by an audit. Measure in the browsers affected by the change.
 
 ## Reactive ownership
 
@@ -176,5 +175,5 @@ where the imperative consumer needs them.
 ## Validation
 
 Follow [project validation](../AGENTS.md#commands-and-validation). DOM tests cover
-node/focus and draft retention; target-browser or native checks establish layout,
-frame time, drag behavior and WebView playback.
+node/focus and draft retention. Check layout, frame time and drag behavior in
+the target browser.

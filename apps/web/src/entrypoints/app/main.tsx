@@ -1,37 +1,25 @@
+import type { RadarRequest } from "@/lib/radar/launch"
 import { QueryClient } from "@tanstack/solid-query"
-import { createBrowserHistory, createHashHistory, createRouter, RouterProvider } from "@tanstack/solid-router"
-import { onCleanup } from "solid-js"
+import { createBrowserHistory, createRouter, RouterProvider } from "@tanstack/solid-router"
 import { AppProvider } from "@/components/app-provider"
-import { isDesktop } from "@/lib/desktop/index"
-import { subscribeToDesktopRoutes } from "@/lib/desktop/route-requests"
 import { renderPersistentSolidRoot } from "@/lib/solid-root"
 import { initializeDaemonState } from "@/store/daemon-state"
 import { routeTree } from "./routes"
 
-const queryClient = new QueryClient()
-const browserHistory = isDesktop() ? createHashHistory() : createBrowserHistory()
-// Board views restore scroll after their content mounts, including Layer-only changes.
-window.history.scrollRestoration = "manual"
-const router = createRouter({
-  routeTree,
-  history: browserHistory,
-  context: {
-    queryClient,
-  },
-})
-function App() {
-  return (
+export async function renderApp(radar?: RadarRequest): Promise<void> {
+  // Board views restore scroll after their content mounts, including Layer-only changes.
+  window.history.scrollRestoration = "manual"
+  await initializeDaemonState()
+  const queryClient = new QueryClient()
+  const router = createRouter({
+    routeTree,
+    history: createBrowserHistory(),
+    context: { queryClient, radar },
+  })
+  const rootElement = document.getElementById("root")!
+  renderPersistentSolidRoot(rootElement, () => (
     <AppProvider queryClient={queryClient}>
       <RouterProvider router={router} />
     </AppProvider>
-  )
-}
-export async function renderApp(): Promise<void> {
-  await initializeDaemonState()
-  const unsubscribe = await subscribeToDesktopRoutes(href => router.navigate({ href }))
-  const rootElement = document.getElementById("root")!
-  renderPersistentSolidRoot(rootElement, () => {
-    onCleanup(unsubscribe)
-    return <App />
-  })
+  ))
 }

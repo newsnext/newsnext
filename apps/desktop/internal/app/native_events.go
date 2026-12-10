@@ -56,9 +56,6 @@ func (r nativeRPC) watch(ctx context.Context, b *backend, refresh func(nativeRPC
 	for ctx.Err() == nil {
 		var eventError error
 		err := r.events(ctx, func() error { return refresh(r) }, func(event nativeEvent) bool {
-			if event.Name == "daemon.webServerChanged" {
-				return false
-			}
 			eventError = receive(r, event)
 			return eventError == nil
 		})

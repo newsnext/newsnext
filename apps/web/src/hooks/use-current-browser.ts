@@ -1,7 +1,6 @@
 import type { Accessor } from "solid-js"
 import { BROWSER_IDENTITY_META_NAME } from "@newsnext/application/browser-identity"
 import { daemonCall } from "@/lib/daemon"
-import { isDesktop } from "@/lib/desktop/index"
 import { displayQuery } from "@/lib/display-query"
 
 export async function identifyCurrentBrowser(signal: AbortSignal): Promise<string | null> {
@@ -20,7 +19,7 @@ export function useCurrentBrowser(connectedIds: Accessor<string[]>) {
   return displayQuery(() => ({
     queryKey: ["current-browser", location.origin, connectedIds()],
     queryFn: context => identifyCurrentBrowser(context.signal),
-    enabled: !isDesktop() && connectedIds().length > 0,
+    enabled: connectedIds().length > 0,
     retry: false,
     staleTime: 30000,
     refetchOnWindowFocus: false,

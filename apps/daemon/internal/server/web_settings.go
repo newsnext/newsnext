@@ -183,9 +183,6 @@ func (w *webServer) configure(input Object) (any, error) {
 	if changed && port != oldPort {
 		w.retire(oldServer)
 	}
-	if port != oldPort {
-		w.app.events.publish(webServerPortEvent(port))
-	}
 	w.app.events.publish(Event{Name: "daemon.statusChanged", Payload: Object{}})
 	return w.settings(), nil
 }

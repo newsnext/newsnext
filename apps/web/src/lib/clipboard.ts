@@ -1,4 +1,4 @@
-/** Support LAN HTTP pages and native WebViews without the Clipboard API. */
+/** Support LAN HTTP pages without the Clipboard API. */
 export async function copyText(text: string): Promise<void> {
   if (navigator.clipboard?.writeText) {
     try {

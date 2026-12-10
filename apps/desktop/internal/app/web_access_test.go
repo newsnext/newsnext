@@ -13,7 +13,7 @@ func TestWebAccessTrayLANAndDirectLinks(t *testing.T) {
 	opened := make(chan string, 4)
 	openWebExternal = func(address string) error { opened <- address; return nil }
 	defer func() { openWebExternal = previous }()
-	a := &desktopApp{backendState: "ready", peek: &peekBrowser{}}
+	a := &desktopApp{backendState: "ready"}
 	menu := a.webAccessMenuItem()
 	if len(menu.Submenu) != 6 || !menu.Submenu[0].Disabled || !menu.Submenu[1].Disabled || !menu.Submenu[2].Disabled || !menu.Submenu[3].Disabled {
 		t.Fatal("unknown access state allowed a toggle or browser launch")
@@ -23,7 +23,6 @@ func TestWebAccessTrayLANAndDirectLinks(t *testing.T) {
 		Addresses: []string{"http://192.168.2.237:2333", "http://10.0.0.2:2333"},
 	}}
 	a.connections = s
-	a.connection.Frontend = "mygo://localhost/"
 	menu = a.webAccessMenuItem()
 	if menu.Label != locales.WebAccessPort("2333") {
 		t.Fatal("Web access title is missing its current port")

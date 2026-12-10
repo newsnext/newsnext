@@ -51,7 +51,7 @@ if (task === "dev") setInterval(() => {}, 1000)
     const scripts = Object.fromEntries(Object.keys(data.scripts ?? {}).map(task => [task, `bun "${join(root, "task.ts")}" ${data.name} ${task}`]))
     await write(path, JSON.stringify({ name: data.name, private: true, dependencies, scripts }))
   }
-  for (const path of ["apps/web/src/view.ts", "apps/daemon/internal/server/service.go", "apps/desktop/native/macos/webview.mm", "apps/desktop/reader/index.ts", "scripts/cli/build.ts", "scripts/daemon/build.ts"]) await write(path, "initial")
+  for (const path of ["apps/web/src/view.ts", "apps/daemon/internal/server/service.go", "scripts/cli/build.ts", "scripts/daemon/build.ts"]) await write(path, "initial")
   run("git", ["init", "-q"])
   run("git", ["add", "."])
   run("git", ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.com", "commit", "-qm", "fixture"])
@@ -78,7 +78,7 @@ if (task === "dev") setInterval(() => {}, 1000)
   try {
     await waitFor(events => events.includes("@newsnext/desktop#dev"))
     const initial = await events()
-    for (const part of ["manifest", "assets", "reader", "native", "cli", "daemon", "web", "server"]) {
+    for (const part of ["manifest", "assets", "cli", "daemon", "web", "server"]) {
       expect(initial.indexOf(`@newsnext/desktop#dev:${part}`)).toBeLessThan(initial.indexOf("@newsnext/desktop#dev"))
     }
     await setTimeout(1000)
@@ -100,7 +100,6 @@ if (task === "dev") setInterval(() => {}, 1000)
     await change("apps/web/README.md", [])
     await change("apps/web/src/view.test.ts", [])
     await change("apps/daemon/dist/script-executor.js", [])
-    await change("apps/desktop/native/macos/webview.mm", ["@newsnext/desktop#build:native", "@newsnext/desktop#dev:native"])
     await change("apps/daemon/internal/server/service.go", ["@newsnext/tooling#build:daemon", "@newsnext/tooling#build:cli", "@newsnext/desktop#dev:cli", "@newsnext/desktop#dev:daemon", "@newsnext/desktop#dev:server"])
     await change("scripts/cli/build.ts", ["@newsnext/tooling#build:cli", "@newsnext/desktop#dev:cli", "@newsnext/desktop#dev:server"])
     await change("scripts/daemon/build.ts", ["@newsnext/tooling#build:daemon", "@newsnext/desktop#dev:daemon", "@newsnext/desktop#dev:server"])

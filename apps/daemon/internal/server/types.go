@@ -317,10 +317,6 @@ type Event struct {
 	Name    string `json:"name"`
 	Payload any    `json:"payload"`
 }
-type RadarConnection struct {
-	Backend string `json:"backend"`
-	Token   string `json:"token"`
-}
 type FeedResult struct {
 	Feed     Object            `json:"feed"`
 	Items    []json.RawMessage `json:"items"`

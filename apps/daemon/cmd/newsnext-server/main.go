@@ -1,12 +1,12 @@
 package main
 
 import (
- daemonruntime "newsnext/server/runtime"
 	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"newsnext/server/internal/server"
+	daemonruntime "newsnext/server/runtime"
 	"os"
 	"os/signal"
 	"syscall"
@@ -52,12 +52,6 @@ func run() error {
 			}
 		}
 		cancel()
-	}
-	options.OnOpenRadar = func(connection server.RadarConnection) error {
-		request, stop := context.WithTimeout(ctx, 15*time.Second)
-		defer stop()
-		_, err := server.Call(request, config.Endpoint+".desktop", "radar", map[string]any{"backend": connection.Backend, "token": connection.Token})
-		return err
 	}
 	service, err := server.StartContext(ctx, options)
 	if err != nil {

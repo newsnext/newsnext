@@ -81,9 +81,7 @@ it.each([false, true])("assembles a complete runtime with packaged=%s", async (p
   const binary = process.platform === "win32" ? "newsnext-server.exe" : "newsnext-server"
   try {
     for (const [path, text] of [
-      [join(inputs.artifacts, "reader/reader.html"), "reader"],
       [join(inputs.artifacts, "assets/icon.png"), "icon"],
-      [join(inputs.artifacts, "native/native.a"), "native"],
       [join(inputs.daemon, binary), "server"],
       [join(inputs.daemon, "script.js"), "script"],
       [join(inputs.cli, "newsnext"), "cli"],
@@ -93,7 +91,6 @@ it.each([false, true])("assembles a complete runtime with packaged=%s", async (p
       const retired = join(inputs.output, "resources/native/retired.dylib")
       await write(retired, "obsolete")
       await prepareDesktopResources(inputs)
-      if (process.platform === "darwin") expect(await readFile(join(inputs.output, "resources/native/native.a"), "utf8")).toBe("native")
       expect(await stat(retired).catch(() => null)).toBeNull()
     } else {
       // Turbo can publish independent owners in parallel before starting MyGo.
@@ -114,7 +111,7 @@ it.each([false, true])("assembles a complete runtime with packaged=%s", async (p
       expect(await readFile(join(manifest.webDirectory, "index.html"), "utf8")).toBe("page")
       expect(await stat(join(inputs.output, "resources/app/daemon/web")).catch(() => null)).toBeNull()
     }
-    expect(await readFile(join(inputs.output, "resources/app/reader.html"), "utf8")).toBe("reader")
+    expect(await stat(join(inputs.output, "resources/app/reader.html")).catch(() => null)).toBeNull()
     const runtime = packaged ? join(inputs.output, "resources") : JSON.parse(await readFile(join(manifest.daemonDirectory, "current.json"), "utf8")).resources
     expect(await readFile(join(runtime, "bin", binary), "utf8")).toBe("server")
     expect(await readFile(join(inputs.output, "icon.png"), "utf8")).toBe("icon")

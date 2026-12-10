@@ -1,6 +1,6 @@
 {
   "version": "1.0.0-alpha.2",
-  "protocolVersion": 50,
+  "protocolVersion": 51,
   "environments": {
     "development": {
       "desktopName": "NewsNext Dev",
@@ -45,7 +45,6 @@
     },
     "general": {
       "defaultBoardId": null,
-      "linkOpening": "peek",
       "feedIcon": {
         "source": "faviconIm",
         "template": "https://favicon.im/{hostname}?larger=true"
@@ -54,10 +53,6 @@
     "shortcuts": {
       "search": "Mod+K",
       "toggleNextLayer": "Space"
-    },
-    "desktop": {
-      "zoom": 1,
-      "readerSites": {}
     },
     "version": 1
   },

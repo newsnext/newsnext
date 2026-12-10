@@ -103,7 +103,7 @@ func TestSecondaryTakesOverAfterRetiringNativeOwner(t *testing.T) {
 
 func TestDesktopOpenRetainsRouteAndRejectsExternalNavigation(t *testing.T) {
 	a := settingsTest(t)
-	instance, err := claimDesktop(a.connection.Root)
+	instance, err := claimDesktop(a.root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestDesktopOpenRetainsRouteAndRejectsExternalNavigation(t *testing.T) {
 		t.Fatal("open request lost its route before window readiness", err)
 	}
 	appMain(func() {
-		if a.navigation.Href != "/board/main?layer=next" {
+		if a.pendingRoute != "/board/main?layer=next" {
 			t.Fatal("open request lost its route before window readiness")
 		}
 	})
@@ -140,7 +140,7 @@ func TestDesktopOpenRetainsRouteAndRejectsExternalNavigation(t *testing.T) {
 			t.Fatal("invalid desktop open parameters accepted", params)
 		}
 		appMain(func() {
-			if a.navigation.Href != "/board/main?layer=next" {
+			if a.pendingRoute != "/board/main?layer=next" {
 				t.Fatal("invalid request changed the pending route")
 			}
 		})

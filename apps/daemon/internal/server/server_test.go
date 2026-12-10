@@ -258,7 +258,6 @@ func TestNativeServer(t *testing.T) {
 	request, _ = http.NewRequestWithContext(ctx, "POST", service.URL()+"/api/rpc", strings.NewReader(`{"method":"app.state"}`))
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("X-NewsNext-Client", "web")
-	request.Header.Set("Origin", "mygo://localhost")
 	request.Header.Set("Authorization", "Bearer test-desktop-session")
 	response, err = http.DefaultClient.Do(request)
 	if err != nil {

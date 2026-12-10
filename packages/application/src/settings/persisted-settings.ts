@@ -9,7 +9,6 @@ import { DEFAULT_SHORTCUT_SETTINGS } from "./shortcuts"
 
 export { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE } from "./appearance"
 export type LayoutDensity = AppearanceSettings["layoutDensity"]
-export type LinkOpening = "peek" | "system"
 
 export const PERSISTED_SETTINGS_VERSION = 1
 
@@ -19,14 +18,9 @@ export interface PersistedSettings {
   appearance: AppearanceSettings
   general: {
     defaultBoardId: string | null
-    linkOpening: LinkOpening
     feedIcon: FeedIconSettings
   }
   shortcuts: ShortcutSettings
-  desktop: {
-    zoom: number
-    readerSites: Record<string, boolean>
-  }
   version: typeof PERSISTED_SETTINGS_VERSION
 }
 
@@ -40,11 +34,9 @@ export function createDefaultPersistedSettings(): PersistedSettings {
     appearance: createDefaultAppearanceSettings(),
     general: {
       defaultBoardId: null,
-      linkOpening: "peek",
       feedIcon: { ...DEFAULT_FEED_ICON_SETTINGS },
     },
     shortcuts: { ...DEFAULT_SHORTCUT_SETTINGS },
-    desktop: { zoom: 1, readerSites: {} },
     version: PERSISTED_SETTINGS_VERSION,
   }
 }

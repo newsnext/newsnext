@@ -19,12 +19,12 @@ interface ResourceInputs {
   production: boolean
 }
 
-export const resourceParts = ["manifest", "assets", "reader", "native", "daemon", "cli", "web"] as const
+export const resourceParts = ["manifest", "assets", "daemon", "cli", "web"] as const
 type ResourcePart = typeof resourceParts[number]
 
 export async function prepareDesktopResources(inputs: ResourceInputs, part?: ResourcePart | "shell"): Promise<void> {
   if (inputs.packaged && part) throw new Error("Packaged preparation requires all resources")
-  const wants = (name: ResourcePart) => part === undefined || part === name || (part === "shell" && name !== "web" && name !== "daemon")
+  const wants = (name: ResourcePart) => part === undefined || part === name || (part === "shell" && (name === "manifest" || name === "cli"))
   const webDirectory = join(inputs.output, "web")
   const daemonDirectory = join(inputs.output, "daemon")
   const environment = appEnvironment(inputs.production)
@@ -64,30 +64,28 @@ export async function prepareDesktopResources(inputs: ResourceInputs, part?: Res
   const staging = await mkdtemp(join(inputs.output, ".prepare-"))
   const assets = join(staging, "assets")
   async function prepareTree(prepared: string): Promise<void> {
-    await mkdir(join(prepared, "app"), { recursive: true })
-    if (wants("reader")) await cp(join(inputs.artifacts, "reader"), join(prepared, "app"), { recursive: true })
-    if (wants("assets")) await cp(join(inputs.artifacts, "assets"), assets, { recursive: true })
-    const native = join(inputs.packaged ? prepared : assets, "native")
-    if (part === undefined || part === "shell") await mkdir(native, { recursive: true })
-    if (process.platform === "darwin" && wants("native")) {
-      await cp(join(inputs.artifacts, "native"), native, { recursive: true })
-    }
     if (wants("cli")) await cp(inputs.cli, join(prepared, "bin"), { recursive: true, verbatimSymlinks: true })
     if (wants("manifest")) {
       await writeFile(join(prepared, "build.json"), `${JSON.stringify(manifest, null, 2)}\n`)
     }
-    if (inputs.packaged && wants("daemon")) await copyDaemon(prepared)
-    if (inputs.packaged && wants("web")) await cp(inputs.web, join(prepared, "app/daemon/web"), { recursive: true })
+    if (inputs.packaged) {
+      await copyDaemon(prepared)
+      await cp(inputs.web, join(prepared, "app/daemon/web"), { recursive: true })
+    }
   }
   try {
     if (part === undefined || part === "shell") {
       await buildDirectory(resources, prepareTree)
-    } else {
+    } else if (part !== "assets") {
       const prepared = join(staging, "resources")
+      await mkdir(prepared)
       await prepareTree(prepared)
       await publishResources(prepared, resources)
     }
-    if (wants("assets") || (process.platform === "darwin" && wants("native"))) await publishResources(assets, inputs.output)
+    if (wants("assets")) {
+      await cp(join(inputs.artifacts, "assets"), assets, { recursive: true })
+      await publishResources(assets, inputs.output)
+    }
   } finally {
     await rm(staging, { recursive: true, force: true })
   }

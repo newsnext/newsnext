@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -16,63 +15,43 @@ var appMain = mygo.RunOnMain
 var quitApp = mygo.App.Quit
 
 type desktopApp struct {
-	ctx                  context.Context
-	root                 string
-	instance             *desktopInstance
-	backendState         string
-	backendError         string
-	ready                chan struct{}
-	backend              *backend
-	connection           control.Connection
-	window               *mygo.Window
-	settingsWindow       *mygo.Window
-	settings             *nativeSettings
-	radar                DesktopRadarRequest
-	pendingRssRoute      string
-	rssOpening           bool
-	peek                 *peekBrowser
-	peekMenuItems        []*mygo.MenuItem
-	readerSites          map[string]bool
-	preferencesRevision  uint64
-	preferencesLoaded    bool
-	preferencesBusy      bool
-	pendingPreferences   settingsObject
-	confirmedPreferences preferences
-	tray                 *mygo.Tray
-	connections          *nativeConnectionsSession
-	settingsSnapshot     *ui.Store[settingsSnapshot]
-	settingsLoaded       *ui.Signal[bool]
-	requested            bool
-	quitting             bool
-	state                string
-	document             string
-	readyTimer           *time.Timer
-	renderStartedAt      time.Time
-	zoom                 float64
-	cliInstallation      *ui.Signal[cliInstallation]
-	updateChecks         *ui.Signal[updateChecks]
-	settingsRequested    bool
-	settingsTab          string
-	iconColor            string
-	appIconMenuItem      *mygo.MenuItem
-	shutdownDone         chan struct{}
-	resources            string
-	webDirectory         string
-	deepLinkScheme       string
-	startupDeepLinks     []string
-	startup              startupPreferences
-	openAtLogin          bool
-	navigation           DesktopNavigationRequest
-	cancel               context.CancelFunc
-	started              chan struct{}
+	ctx               context.Context
+	root              string
+	instance          *desktopInstance
+	backendState      string
+	backendError      string
+	ready             chan struct{}
+	backend           *backend
+	connection        control.Connection
+	settingsWindow    *mygo.Window
+	settings          *nativeSettings
+	tray              *mygo.Tray
+	connections       *nativeConnectionsSession
+	settingsSnapshot  *ui.Store[settingsSnapshot]
+	settingsLoaded    *ui.Signal[bool]
+	requested         bool
+	quitting          bool
+	cliInstallation   *ui.Signal[cliInstallation]
+	updateChecks      *ui.Signal[updateChecks]
+	settingsRequested bool
+	settingsTab       string
+	iconColor         string
+	appIconMenuItem   *mygo.MenuItem
+	shutdownDone      chan struct{}
+	resources         string
+	deepLinkScheme    string
+	startupDeepLinks  []string
+	startup           startupPreferences
+	openAtLogin       bool
+	pendingRoute      string
+	cancel            context.CancelFunc
+	started           chan struct{}
 
 	notificationPreferences map[string]bool
 }
 
 func newDesktopApp() *desktopApp {
 	return &desktopApp{
-		zoom:             1,
-		state:            "closed",
 		settingsTab:      "general",
 		cliInstallation:  ui.NewSignal(cliInstallation{}),
 		updateChecks:     ui.NewSignal(updateChecks{}),
@@ -92,15 +71,7 @@ func (a *desktopApp) report(err error) {
 }
 
 func (a *desktopApp) status() *control.Status {
-	return &control.Status{Resources: a.resources, PID: os.Getpid(), DaemonPID: a.connection.PID, WindowVisible: a.window != nil && a.window.IsVisible(), WindowState: a.state, SettingsVisible: a.settingsWindow != nil && a.settingsWindow.IsVisible(), TrayVisible: a.tray != nil, Backend: a.connection.Backend, Frontend: a.connection.Frontend, BackendState: a.backendState, BackendError: a.backendError}
-}
-
-func (a *desktopApp) control(b *backend, connection control.Connection) {
-	appMain(func() {
-		if a.backend == b && !a.quitting && backendAlive(b) {
-			a.connection = connection
-		}
-	})
+	return &control.Status{Resources: a.resources, PID: os.Getpid(), DaemonPID: a.connection.PID, SettingsVisible: a.settingsWindow != nil && a.settingsWindow.IsVisible(), TrayVisible: a.tray != nil, Backend: a.connection.Backend, BackendState: a.backendState, BackendError: a.backendError}
 }
 
 // Shutdown starts once and finishes before mygo relaunches an updated App.
@@ -110,7 +81,6 @@ func (a *desktopApp) shutdown() {
 		return
 	}
 	a.quitting = true
-	a.stopRenderTimer()
 	a.stopSettingsSession()
 	a.stopConnectionsSession()
 	a.cancel()

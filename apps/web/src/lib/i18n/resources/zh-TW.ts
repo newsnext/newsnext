@@ -1,9 +1,6 @@
 import type { Messages } from "./en"
 
 export const zhTW = {
-  linkOpening: "開啟連結",
-  linkOpeningFailed: "無法開啟連結",
-  linkOpeningRetry: "請重新開啟連結。",
   appearance: "外觀",
   about: "關於",
   typography: "文字",

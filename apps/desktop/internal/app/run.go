@@ -11,6 +11,10 @@ import (
 )
 
 func Run() {
+	if os.Getenv("MYGO_GENERATE") != "" {
+		// The native shell has no browser bindings.
+		return
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	a := newDesktopApp()
 	a.ctx, a.cancel = ctx, cancel
@@ -18,23 +22,20 @@ func Run() {
 	a.started = make(chan struct{})
 	close(a.started)
 	a.useUpdater()
-	mygo.Bind(&Desktop{a})
-	if os.Getenv("MYGO_GENERATE") == "" {
-		paths, err := configurePaths()
-		if err != nil {
-			log.Fatal(err)
-		}
-		a.resources, a.root = paths.resources, paths.root
-		a.connection.Root, a.deepLinkScheme, a.webDirectory = paths.root, paths.scheme, paths.web
-		a.instance, err = claimDesktop(paths.root)
-		if err != nil {
-			log.Fatal(err)
-		}
-		defer a.instance.close()
-		a.prepareDeepLinks(os.Args[1:])
-		if err := mygo.App.RegisterURLScheme(paths.scheme); err != nil {
-			log.Print(err)
-		}
+	paths, err := configurePaths()
+	if err != nil {
+		log.Fatal(err)
+	}
+	a.resources, a.root = paths.resources, paths.root
+	a.deepLinkScheme = paths.scheme
+	a.instance, err = claimDesktop(paths.root)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer a.instance.close()
+	a.prepareDeepLinks(os.Args[1:])
+	if err := mygo.App.RegisterURLScheme(paths.scheme); err != nil {
+		log.Print(err)
 	}
 	mygo.App.OnOpenURL(func(value string) {
 		if err := a.openDeepLink(value); err != nil {
@@ -47,11 +48,10 @@ func Run() {
 	mygo.App.OnWindowAllClosed(a.syncDock)
 	mygo.App.OnActivate(func(visible bool) {
 		if !visible || a.backendState == "failed" {
-			if a.settingsRequested {
-				a.showSettings()
-			} else {
-				a.showWindow()
+			if !a.settingsRequested {
+				a.requested = true
 			}
+			a.openRequestedRoute()
 		}
 	})
 	mygo.App.OnBeforeQuit(a.beforeQuit)
@@ -66,14 +66,7 @@ func Run() {
 		if err := a.initializeStartup(); err != nil {
 			log.Print(err)
 		}
-		if err := mygo.Protocol.Handle("mygo", mygo.FileServer(os.DirFS(a.webDirectory))); err != nil {
-			log.Print(err)
-			a.quit()
-			return
-		}
-		if !a.requested || !a.instance.owns() {
-			mygo.App.Dock.Hide()
-		}
+		a.syncDock()
 		if a.instance.owns() {
 			if err := applyAppIcon(a, appIcon(a.selectedIconColor()).PNG); err != nil {
 				a.report(err)

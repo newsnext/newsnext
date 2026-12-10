@@ -25,10 +25,6 @@ func TestRadarWithoutFeeds(t *testing.T) {
 	if err != nil || len(array(suggestions)) != 0 {
 		t.Fatalf("Empty discovery: %v, %v", suggestions, err)
 	}
-	suggestions, err = app.radar(context.Background(), Object{"subscription": Object{"feedUrl": "https://example.test/feed"}})
-	if err != nil || len(array(suggestions)) != 1 {
-		t.Fatalf("Built-in RSS subscription failed without Sources: %v", err)
-	}
 }
 
 func TestRadarPlanInvalidation(t *testing.T) {

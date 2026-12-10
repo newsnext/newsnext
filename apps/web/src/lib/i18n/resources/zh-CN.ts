@@ -1,9 +1,6 @@
 import type { Messages } from "./en"
 
 export const zhCN = {
-  linkOpening: "打开链接",
-  linkOpeningFailed: "无法打开链接",
-  linkOpeningRetry: "请重新打开链接。",
   appearance: "外观",
   about: "关于",
   typography: "文字",

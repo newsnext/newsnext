@@ -1,6 +1,6 @@
 import type { QueryClient, QueryKey } from "@tanstack/solid-query"
 import type { ParentProps } from "solid-js"
-import { RSS_FEED_ID } from "@newsnext/application/radar/subscription"
+import { RSS_FEED_ID } from "@newsnext/application/feed/builtin-rss"
 import { ImageProxyContext, ImageRequestContext } from "@newsnext/ui/hooks/use-proxied-image"
 import { hashKey, QueryClientProvider } from "@tanstack/solid-query"
 import { createEffect, createSignal, onSettled } from "solid-js"

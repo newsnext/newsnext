@@ -304,10 +304,6 @@ func (settings *nativeSettings) generalView() {
 	})
 	settingsHeading("applicationBehavior")
 	settingsGroup(func() {
-		settingsRow("linkOpening", "linkOpeningShiftHint", func() {
-			settingsSegments("links", []string{"peek", "system"}, []string{settingsText("linkOpeningPeek"), settingsText("linkOpeningSystem")},
-				func() string { return settings.app.settingsSnapshot.Get().Settings.General.LinkOpening }, func(v string) { settings.patch("general", "linkOpening", v) })
-		})
 		settingsRow("boardDefault", "", func() {
 			settingsPicker("boardDefault", func() string {
 				if current := settings.app.settingsSnapshot.Get().Settings.General.DefaultBoard; current != nil {

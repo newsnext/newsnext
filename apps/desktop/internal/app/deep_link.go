@@ -9,19 +9,18 @@ import (
 	"strings"
 
 	"github.com/MoeForge/moego/json"
-	"github.com/egoist/mygo"
 )
 
-type DesktopNavigationRequest struct {
-	Revision uint64 `json:"revision"`
-	Href     string `json:"href"`
+func parseAppRoute(value string) (*url.URL, error) {
+	u, err := url.Parse(value)
+	if err != nil || !isAppRoute(u) {
+		return nil, errors.New("invalid NewsNext route")
+	}
+	return u, nil
 }
 
-var DesktopNavigationRequested = mygo.NewEvent[DesktopNavigationRequest]("desktopNavigationRequested")
-
-func appRoute(value string) bool {
-	u, err := url.Parse(value)
-	return err == nil && u.Scheme == "" && u.Host == "" && strings.HasPrefix(u.Path, "/") && !strings.HasPrefix(u.Path, "//") && !strings.Contains(u.Path, `\`)
+func isAppRoute(u *url.URL) bool {
+	return u.Scheme == "" && u.Host == "" && strings.HasPrefix(u.Path, "/") && !strings.HasPrefix(u.Path, "//") && !strings.Contains(u.Path, `\`)
 }
 
 func deepLinkRoute(value, scheme string) (string, error) {
@@ -32,21 +31,14 @@ func deepLinkRoute(value, scheme string) (string, error) {
 	if scheme == "" || u.Scheme != scheme {
 		return "", fmt.Errorf("invalid NewsNext deep link scheme %q; expected %q", u.Scheme, scheme)
 	}
-	if u.User != nil || u.Opaque != "" {
+	if u.User != nil || u.Opaque != "" || u.Host != "" {
 		return "", errors.New("invalid NewsNext deep link authority")
 	}
-	if u.Host != "" {
-		if !strings.EqualFold(u.Host, "rss") || (u.Path != "" && u.Path != "/") {
-			return "", errors.New("invalid NewsNext deep link entry")
-		}
-		u.Host, u.Path, u.RawPath = "", "/rss", ""
-	}
 	u.Scheme = ""
-	route := u.String()
-	if !appRoute(route) {
+	if !isAppRoute(u) {
 		return "", errors.New("invalid NewsNext route")
 	}
-	return route, nil
+	return u.String(), nil
 }
 
 func desktopOpenRoute(params json.RawMessage) (string, error) {
@@ -64,15 +56,23 @@ func desktopOpenRoute(params json.RawMessage) (string, error) {
 	if input.Route == nil {
 		return "", nil
 	}
-	if !appRoute(*input.Route) {
-		return "", errors.New("invalid NewsNext route")
+	if _, err := parseAppRoute(*input.Route); err != nil {
+		return "", err
 	}
 	return *input.Route, nil
 }
 
-func (a *desktopApp) requestNavigation(href string) {
-	a.navigation.Revision++
-	a.navigation.Href = href
+func (a *desktopApp) queueDeepLinkRoute(href string) {
+	if tab, ok := settingsRoute(href); ok {
+		a.selectSettingsTab(tab)
+		a.settingsRequested = true
+		a.requested = false
+		a.pendingRoute = ""
+		return
+	}
+	a.settingsRequested = false
+	a.requested = true
+	a.pendingRoute = href
 }
 
 func (a *desktopApp) prepareDeepLinks(arguments []string) {
@@ -104,24 +104,4 @@ func (a *desktopApp) openDeepLink(value string) error {
 	}
 	a.openRequestedRoute()
 	return nil
-}
-
-func (a *desktopApp) emitNavigationRequest() {
-	if a.navigation.Href != "" && a.window != nil && a.state == "ready" && !a.quitting {
-		_ = DesktopNavigationRequested.Emit(a.window, a.navigation)
-	}
-}
-
-func (d *Desktop) GetNavigation() DesktopNavigationRequest {
-	var value DesktopNavigationRequest
-	appMain(func() { value = d.app.navigation })
-	return value
-}
-
-func (d *Desktop) AcknowledgeNavigation(revision uint64) {
-	appMain(func() {
-		if d.app.navigation.Revision == revision {
-			d.app.navigation.Href = ""
-		}
-	})
 }

@@ -4,17 +4,15 @@ package protocol
 type Connection struct {
 	Backend  string `json:"backend"`
 	Token    string `json:"token"`
-	Root     string `json:"root"`
 	Endpoint string `json:"endpoint"`
-	Frontend string `json:"frontend"`
 	PID      int    `json:"pid"`
 }
 
 // ProtocolVersion changes only when the desktop/server contract becomes incompatible.
-const ProtocolVersion = 1
+const ProtocolVersion = 2
 
 // CLIProtocolVersion changes when a local CLI business request or response
-// becomes incompatible. Version 1 predates its advertisement in server.info.
+// becomes incompatible.
 const CLIProtocolVersion = 1
 
 // These lifecycle calls and the Info fields used for ownership checks remain

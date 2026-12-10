@@ -14,12 +14,9 @@ type Status struct {
 	Resources       string `json:"resources"`
 	PID             int    `json:"pid"`
 	DaemonPID       int    `json:"daemonPid"`
-	WindowVisible   bool   `json:"windowVisible"`
-	WindowState     string `json:"windowState"`
 	TrayVisible     bool   `json:"trayVisible"`
 	SettingsVisible bool   `json:"settingsVisible"`
 	Backend         string `json:"backend"`
-	Frontend        string `json:"frontend"`
 	BackendState    string `json:"backendState"`
 	BackendError    string `json:"backendError"`
 }

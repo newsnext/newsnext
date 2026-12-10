@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"net/http"
-	"net/http/httptest"
 	daemonclient "newsnext/server/client"
 	daemonprotocol "newsnext/server/protocol"
 	daemonruntime "newsnext/server/runtime"
@@ -17,7 +16,6 @@ import (
 	"time"
 
 	"github.com/MoeForge/moego/json"
-	"github.com/egoist/mygo"
 	"newsnext/desktop/internal/control"
 )
 
@@ -71,10 +69,13 @@ func TestPackagedBackendRecovery(t *testing.T) {
 	appMain(func() {
 		initial, previousProcess = a.connection, a.backend
 	})
-	page := httptest.NewRecorder()
-	mygo.FileServer(os.DirFS(filepath.Join(resources, "app", "daemon", "web"))).ServeHTTP(page, httptest.NewRequest(http.MethodGet, initial.Frontend, nil))
-	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), `id="root"`) {
-		t.Fatalf("packaged frontend %s must directly serve the application page, got HTTP %d with Location %q", initial.Frontend, page.Code, page.Header().Get("Location"))
+	page, err := http.Get(initial.Backend)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page.Body.Close()
+	if page.StatusCode != http.StatusOK {
+		t.Fatalf("packaged Web page returned HTTP %d", page.StatusCode)
 	}
 	appMain(func() {
 		restart := a.serverMenuItem().Submenu[0]
@@ -143,6 +144,9 @@ func TestPackagedBackendRecovery(t *testing.T) {
 	if current.Token == previous.Token || current.PID != daemon.PID {
 		t.Fatal("recovered desktop session did not rotate")
 	}
+	if err := (nativeRPC{current.Backend, current.Token}).call(t.Context(), "app.updateWebAccess", settingsObject{"enabled": false, "lanAccess": false}, nil); err != nil {
+		t.Fatal(err)
+	}
 	request := func(token string) int {
 		t.Helper()
 		request, err := http.NewRequest(http.MethodPost, current.Backend+"/api/rpc", bytes.NewBufferString(`{"method":"app.state"}`))
@@ -150,7 +154,6 @@ func TestPackagedBackendRecovery(t *testing.T) {
 			t.Fatal(err)
 		}
 		request.Header.Set("Content-Type", "application/json")
-		request.Header.Set("Origin", "mygo://localhost")
 		request.Header.Set("X-NewsNext-Client", "web")
 		request.Header.Set("Authorization", "Bearer "+token)
 		response, err := (&http.Client{Timeout: 5 * time.Second}).Do(request)

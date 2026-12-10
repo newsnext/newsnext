@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"math"
@@ -221,19 +222,14 @@ func TestWebHostAndOriginBoundary(t *testing.T) {
 	t.Setenv("NEWSNEXT_WEB_PORT", "0")
 	t.Setenv("NEWSNEXT_WEB_HOST", "127.0.0.1")
 	resources, _ := filepath.Abs("../../dist")
-	var radar RadarConnection
 	app, err := Start(Options{
 		Root: t.TempDir(), Resources: resources, Create: true,
-		OnOpenRadar: func(connection RadarConnection) error { radar = connection; return nil },
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer app.Close(context.Background())
 	authorizeTestDesktop(app, "private")
-	if err := app.openRadar(Object{"subscription": Object{"feedUrl": "https://example.test/rss"}}); err != nil {
-		t.Fatal(err)
-	}
 	local := app.URL()
 	lan := strings.Replace(local, "127.0.0.1", "192.168.1.3", 1)
 	const localPeer, lanPeer = "127.0.0.1:1234", "192.168.1.2:1234"
@@ -247,12 +243,10 @@ func TestWebHostAndOriginBoundary(t *testing.T) {
 		{"localhost", local, "", localPeer, "", 200, 403},
 		{"LAN", lan, lan, lanPeer, "", 200, 403},
 		{"hosted Web", lan, "https://web.newsnext.app", lanPeer, "", 200, 403},
-		{"desktop without token", local, "mygo://localhost", localPeer, "", 403, 403},
-		{"desktop WebView", local, "mygo://localhost", localPeer, "private", 200, 200},
+		{"retired WebView origin", local, "mygo://localhost", localPeer, "private", 403, 403},
+		{"opaque origin", local, "null", localPeer, "private", 403, 403},
 		{"native settings", local, "", localPeer, "private", 200, 200},
-		{"Radar", local, "mygo://localhost", localPeer, radar.Token, 200, 200},
-		{"Radar without desktop origin", local, "", localPeer, radar.Token, 403, 403},
-		{"Radar from LAN", local, "mygo://localhost", lanPeer, radar.Token, 403, 403},
+		{"native token from LAN", lan, "", lanPeer, "private", 200, 403},
 	}
 	for _, enabled := range []bool{true, false} {
 		if !enabled {
@@ -284,6 +278,64 @@ func TestWebHostAndOriginBoundary(t *testing.T) {
 		t.Fatal("LAN request treated as local")
 	}
 }
+func TestBrowserRadarAndSubscriptionDiscovery(t *testing.T) {
+	t.Setenv("NEWSNEXT_WEB_PORT", "0")
+	t.Setenv("NEWSNEXT_WEB_HOST", "127.0.0.1")
+	app, err := Start(Options{Root: t.TempDir(), Create: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Close(context.Background())
+	invoke := func(origin, remote string, input Object) *httptest.ResponseRecorder {
+		request := httptest.NewRequest("POST", app.URL()+"/api/radar", bytes.NewReader(raw(input)))
+		request.RemoteAddr = remote
+		request.Header.Set("Origin", origin)
+		request.Header.Set("X-NewsNext-Client", "web")
+		request.Header.Set("Content-Type", "application/json")
+		response := httptest.NewRecorder()
+		app.web.ServeHTTP(response, request)
+		return response
+	}
+	launch, err := app.browserRPC("browser.openRadar", "originating-browser", Object{"tabId": 7, "url": "https://example.test/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ticket := text(object(launch)["ticket"])
+	if object(launch)["url"] != app.URL()+"/?radar=1" || ticket == "" {
+		t.Fatalf("Invalid browser launch: %v", launch)
+	}
+	const loopback, lan = "127.0.0.1:1234", "192.168.1.2:1234"
+	input := Object{"ticket": ticket}
+	for _, response := range []*httptest.ResponseRecorder{
+		invoke(app.URL(), lan, input),
+		invoke("", loopback, input),
+		invoke("https://web.newsnext.app", loopback, input),
+	} {
+		if response.Code < 400 {
+			t.Fatalf("Unscoped discovery returned %d", response.Code)
+		}
+	}
+	if response := invoke(app.URL(), loopback, input); response.Code != 200 {
+		t.Fatalf("Browser discovery failed: %d %s", response.Code, response.Body)
+	}
+	if response := invoke(app.URL(), loopback, input); response.Code < 400 {
+		t.Fatalf("A completed ticket was reusable: %d", response.Code)
+	}
+	rss := Object{"feedUrl": "https://example.test/feed"}
+	if response := invoke(app.URL(), loopback, rss); response.Code != 200 || !strings.Contains(response.Body.String(), rssFeedID) {
+		t.Fatalf("RSS preview failed: %d %s", response.Code, response.Body)
+	}
+	if response := invoke(app.URL(), loopback, Object{"href": "/?add_feed=https://example.test/feed"}); response.Code != 400 {
+		t.Fatalf("Retired subscription payload returned %d", response.Code)
+	}
+	if _, err = app.Call(t.Context(), "app.updateWebAccess", Object{"enabled": false, "lanAccess": false}); err != nil {
+		t.Fatal(err)
+	}
+	if response := invoke(app.URL(), loopback, rss); response.Code != 403 {
+		t.Fatalf("Disabled Web access returned %d", response.Code)
+	}
+}
+
 func TestCollectionPolicy(t *testing.T) {
 	p := newPolicy()
 	p.failed(fail("NETWORK_ERROR", "offline"))

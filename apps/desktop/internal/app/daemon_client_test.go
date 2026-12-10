@@ -63,7 +63,7 @@ func runLifecycleHelper() {
 		count++
 		go func(conn net.Conn, id int) {
 			defer conn.Close()
-			connection := control.Connection{Backend: "http://127.0.0.1:1", PID: os.Getpid(), Root: root, Endpoint: endpoint, Frontend: "mygo://localhost/", Token: fmt.Sprintf("%d-%d", os.Getpid(), id)}
+			connection := control.Connection{Backend: "http://127.0.0.1:1", PID: os.Getpid(), Endpoint: endpoint, Token: fmt.Sprintf("%d-%d", os.Getpid(), id)}
 			for {
 				var header [4]byte
 				if _, err := io.ReadFull(conn, header[:]); err != nil {
@@ -153,7 +153,7 @@ func TestBackendClientDisconnectKeepsServer(t *testing.T) {
 	cleanupServer(t, root)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	b := newBackend(nil)
+	b := newBackend()
 	b.root = root
 	initial, err := b.start(ctx, resources)
 	if err != nil {
@@ -161,7 +161,7 @@ func TestBackendClientDisconnectKeepsServer(t *testing.T) {
 	}
 	b.close()
 	<-b.done
-	next := newBackend(nil)
+	next := newBackend()
 	next.root = root
 	current, err := next.start(ctx, resources)
 	if err != nil {
@@ -173,7 +173,7 @@ func TestBackendClientDisconnectKeepsServer(t *testing.T) {
 	}
 }
 func TestStartupCancellation(t *testing.T) {
-	b := newBackend(nil)
+	b := newBackend()
 	b.root = t.TempDir()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -184,29 +184,5 @@ func TestStartupCancellation(t *testing.T) {
 	case <-b.done:
 	default:
 		t.Fatal("canceled startup stayed connected")
-	}
-}
-
-func TestNavigationBoundary(t *testing.T) {
-	for _, value := range []string{"mygo://localhost/", "mygo://localhost/#/board/main"} {
-		if !allowedNavigation(value) {
-			t.Errorf("app page blocked: %s", value)
-		}
-	}
-	for _, value := range []string{"https://example.com", "mygo://localhost/index.html", "mygo://other/", "mygo://localhost/widgets/user/index.html", "file:///tmp/index.html", "mygo://user@localhost/"} {
-		if allowedNavigation(value) {
-			t.Errorf("untrusted page allowed: %s", value)
-		}
-	}
-	for _, value := range []string{"http://127.0.0.1:2333/", "http://localhost:2333/", "https://localhost/"} {
-		if allowedNavigation(value) {
-			t.Errorf("HTTP page trusted as a native application page: %s", value)
-		}
-	}
-	if allowedNavigation("http://mygo.localhost/") != (runtime.GOOS == "windows") {
-		t.Fatal("Windows WebView origin mapping did not match the current platform")
-	}
-	if len((&desktopApp{}).applicationPageOptions().TrustedOrigins) != 0 {
-		t.Fatal("application page must not trust external HTTP origins")
 	}
 }

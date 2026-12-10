@@ -14,7 +14,7 @@ func TestSettingsAboutWithoutSharedState(t *testing.T) {
 	t.Cleanup(func() { mygo.App.SetVersion(previous) })
 	a := settingsTest(t)
 	a.showAbout()
-	if a.settingsTab != "about" || !a.settingsRequested || a.window != nil {
+	if a.settingsTab != "about" || !a.settingsRequested {
 		t.Fatal("About requested a main page instead of the native settings tab")
 	}
 	a.updateChecks.Set(updateChecks{available: true})

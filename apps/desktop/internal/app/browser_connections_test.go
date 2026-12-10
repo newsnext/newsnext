@@ -140,7 +140,6 @@ func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t 
 		case "app.state":
 			stateReads.Add(1)
 			var state settingsSnapshot
-			state.Settings.Desktop = preferences{Zoom: 1, ReaderSites: map[string]bool{}}
 			state.Settings.Appearance.AppIconColor = "purple"
 			json.NewEncoder(w).Encode(settingsObject{"result": state})
 		case "app.connection":
@@ -190,7 +189,7 @@ func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t 
 	defer server.Close()
 	replacement := httptest.NewServer(http.HandlerFunc(handler))
 	defer replacement.Close()
-	b := newBackend(nil)
+	b := newBackend()
 	b.client = browserControlClient{func() control.Connection {
 		return control.Connection{Backend: replacement.URL, Token: "desktop"}
 	}}
@@ -208,7 +207,7 @@ func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t 
 		}
 	}()
 	waitBrowser(t, a, func(s *nativeConnectionsSession) bool {
-		return s.browserLoaded && s.browsers.Selected == "one" && a.preferencesLoaded && a.iconColor == "purple"
+		return s.browserLoaded && s.browsers.Selected == "one" && a.settingsLoaded.Peek() && a.iconColor == "purple"
 	})
 	if stateReads.Load() != 1 {
 		t.Fatal("native startup duplicated the shared settings read")
@@ -278,9 +277,9 @@ func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t 
 	events <- "close"
 	waitBrowser(t, a, func(s *nativeConnectionsSession) bool {
 		return s.browserLoaded && s.webLoaded && s.browsers.Selected == "two" &&
-			s.rpc.backend == replacement.URL && a.settings.rpc.Peek().backend == replacement.URL
+			s.rpc.backend == replacement.URL && a.settings.rpc.Peek().backend == replacement.URL && a.status().Backend == replacement.URL
 	})
-	if streams.Load() < 2 || a.window != nil || a.settingsWindow != nil {
+	if streams.Load() < 2 || a.settingsWindow != nil {
 		t.Fatal("browser updates required a window or failed to reconnect")
 	}
 	appMain(func() {

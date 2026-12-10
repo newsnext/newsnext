@@ -159,7 +159,11 @@ func (w *webServer) resource(response http.ResponseWriter, request *http.Request
 	}
 	file, err := safeFile(w.app.Config.WebDirectory, name)
 	if err != nil {
-		http.NotFound(response, request)
+		if route {
+			http.Error(response, "The NewsNext page is missing. Rebuild the app.", http.StatusNotFound)
+		} else {
+			http.NotFound(response, request)
+		}
 		return
 	}
 	response.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'")

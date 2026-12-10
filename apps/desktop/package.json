@@ -14,24 +14,18 @@
     "release": "bun scripts/build/release.ts",
     "package:development": "NEWSNEXT_DESKTOP_MODE=development bun scripts/build/index.ts",
     "build:assets": "bun scripts/build/app-icons.ts",
-    "build:reader": "bun scripts/build/reader-bundle.ts",
-    "build:native": "bun scripts/build/native-library.ts",
     "dev:manifest": "bun scripts/dev/publish.ts manifest",
     "dev:web": "bun scripts/dev/publish.ts web",
     "dev:daemon": "bun scripts/dev/publish.ts daemon",
     "dev:cli": "bun scripts/dev/publish.ts cli",
     "dev:assets": "bun scripts/dev/publish.ts assets",
-    "dev:reader": "bun scripts/dev/publish.ts reader",
-    "dev:native": "bun scripts/dev/publish.ts native",
     "dev:server": "bun scripts/dev/publish.ts server",
-    "check:bindings": "bun scripts/build/bindings.ts"
+    "check:catalogs": "mygo i18n check -generated"
   },
   "dependencies": {
     "@newsnext/application": "workspace:*",
     "@newsnext/daemon": "workspace:*",
-    "@newsnext/internal-contracts": "workspace:*",
-    "defuddle": "0.19.13",
-    "dompurify": "3.5.0"
+    "@newsnext/internal-contracts": "workspace:*"
   },
   "devDependencies": {
     "@newsnext/tooling": "workspace:*",

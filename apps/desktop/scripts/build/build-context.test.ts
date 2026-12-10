@@ -4,7 +4,7 @@ import process from "node:process"
 import { expect, it } from "bun:test"
 
 function inspect(mode: string) {
-  return spawnSync(process.execPath, ["-e", `import config from './mygo.config.ts'; console.log(JSON.stringify({name: config.name, identifier: config.identifier, icon: config.icon, slug: config.slug, out: config.out, devUrl: config.devUrl, resources: config.resources}))`], {
+  return spawnSync(process.execPath, ["-e", `import config from './mygo.config.ts'; console.log(JSON.stringify({name: config.name, identifier: config.identifier, icon: config.icon, slug: config.slug, out: config.out, devUrl: config.devUrl, resources: config.resources, webview: config.linux?.webview}))`], {
     cwd: resolve(import.meta.dirname, "../.."),
     encoding: "utf8",
     env: { ...process.env, NEWSNEXT_DESKTOP_MODE: mode, NEWSNEXT_UPDATE_PUBLIC_KEY: "" },
@@ -25,7 +25,8 @@ it.each([
     icon: `${directory}/icon.png`,
     slug: mode === "native" || mode === "production" ? "newsnext" : "newsnext-dev",
     out,
-    resources: [`${directory}/resources/app`, `${directory}/resources/bin`, `${directory}/resources/build.json`, `${directory}/tray.png`, mode === "native" ? `${directory}/native` : `${directory}/resources/native`],
+    resources: [...(mode === "native" ? [] : [`${directory}/resources/app`]), `${directory}/resources/bin`, `${directory}/resources/build.json`, `${directory}/tray.png`],
+    webview: false,
   })
 })
 

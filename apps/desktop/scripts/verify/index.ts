@@ -100,11 +100,12 @@ try {
   const [sdkCode, sdkOutput, sdkError] = await Promise.all([sdk.exited, new Response(sdk.stdout).text(), new Response(sdk.stderr).text()])
   assert.equal(sdkCode, 0, sdkError)
   assert.deepEqual(JSON.parse(sdkOutput), { datasets: [], hasMore: false })
-  for (const origin of ["null", "mygo://localhost", "http://mygo.localhost"]) {
-    const options: { method: string, headers: Record<string, string>, body: string } = { method: "POST", headers: { "Origin": origin, "Content-Type": "application/json", "X-NewsNext-Client": "web", "Authorization": `Bearer ${connection.token}` }, body: JSON.stringify({ method: "app.state" }) }
-    assert.equal((await fetch(`${connection.backend}/api/rpc`, options)).status, 200)
-    assert.equal((await fetch(`${connection.backend}/api/rpc`, { ...options, headers: { ...options.headers, Authorization: "Bearer incorrect" } })).status, 403)
-  }
+  const options = { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web" }, body: JSON.stringify({ method: "app.state" }) }
+  assert.equal((await fetch(`${connection.backend}/api/rpc`, options)).status, 200)
+  await rpcCall(connection.endpoint, "app.updateWebAccess", { enabled: false, lanAccess: false })
+  assert.equal((await fetch(`${connection.backend}/api/rpc`, options)).status, 403)
+  assert.equal((await fetch(`${connection.backend}/api/rpc`, { ...options, headers: { ...options.headers, Authorization: `Bearer ${connection.token}` } })).status, 200)
+  await rpcCall(connection.endpoint, "app.updateWebAccess", { enabled: true, lanAccess: false })
   const worker = await rpcCall(endpoint, "javascript.eval", { script: "return { value: 42 }", timeoutMs: 5000 }) as { stdout: string }
   assert.deepEqual(JSON.parse(worker.stdout), { value: 42 })
   const reservation = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response() })

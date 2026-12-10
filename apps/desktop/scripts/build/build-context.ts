@@ -10,3 +10,14 @@ export const packaged = mode !== "native"
 export const generatedDirectory = production
   ? ".generated/production"
   : verification ? ".generated/verification" : packaged ? ".generated/development" : ".generated/dev"
+
+// The MyGo tag removes the WebView2 loader from Windows binaries.
+export function mygoBuildEnvironment(): NodeJS.ProcessEnv {
+  if (process.platform !== "win32") return process.env
+  const flags = process.env.GOFLAGS ?? ""
+  const tags = /(?:^|\s)-tags=([^\s]+)/.exec(flags)
+  const GOFLAGS = tags
+    ? flags.replace(tags[0], `${tags[0]},mygo_nowebview`)
+    : `${flags} -tags=mygo_nowebview`.trim()
+  return { ...process.env, GOFLAGS }
+}

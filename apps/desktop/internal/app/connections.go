@@ -88,7 +88,6 @@ func (a *desktopApp) receiveNativeSettings(next settingsSnapshot, delta bool) bo
 	session.hasSnapshot = true
 	a.settingsSnapshot.Set(next)
 	a.settingsLoaded.Set(true)
-	a.receivePreferences(next)
 	if err := a.syncIconColor(next.Settings.Appearance.AppIconColor); err != nil {
 		a.report(err)
 	}
@@ -168,6 +167,11 @@ func (a *desktopApp) connectionEvents(s *nativeConnectionsSession, b *backend) {
 				s.webLoaded, s.webError = false, err.Error()
 			}
 			a.connectionsChanged()
+			if err == nil && a.requested {
+				a.openRequestedRoute()
+			} else if err != nil && a.requested {
+				a.report(err)
+			}
 		})
 		return err
 	}
@@ -187,6 +191,7 @@ func (a *desktopApp) connectionEvents(s *nativeConnectionsSession, b *backend) {
 		appMain(func() {
 			if ctx.Err() == nil && a.connections == s {
 				s.rpc = rpc
+				a.connection.Backend = rpc.backend
 				if a.settings != nil {
 					a.settings.refreshFeeds()
 				}

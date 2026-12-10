@@ -1,7 +1,4 @@
 export const en = {
-  linkOpening: "Open links",
-  linkOpeningFailed: "Could not open link",
-  linkOpeningRetry: "Please try opening the link again.",
   appearance: "Appearance",
   about: "About",
   typography: "Text",

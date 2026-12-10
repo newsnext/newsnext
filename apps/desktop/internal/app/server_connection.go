@@ -14,18 +14,6 @@ import (
 
 var errForwarded = errors.New("opened existing desktop instance")
 
-func backendAlive(b *backend) bool {
-	if b == nil {
-		return false
-	}
-	select {
-	case <-b.done:
-		return false
-	default:
-		return true
-	}
-}
-
 func (a *desktopApp) backendBusy() bool {
 	return a.backendState == "starting" || a.backendState == "restarting"
 }
@@ -37,11 +25,9 @@ func (a *desktopApp) connectBackend(connectOnly, restart bool) {
 	if a.quitting || a.backendBusy() {
 		return
 	}
-	a.radar.Connection = nil
 	a.stopConnectionsSession()
 	previous := a.backend
-	var b *backend
-	b = newBackend(func(message control.Connection) { a.control(b, message) })
+	b := newBackend()
 	b.background = !a.requested && !a.settingsRequested
 	b.resume = restart || previous != nil && !connectOnly
 	b.root, b.restart, b.connectOnly = a.root, restart, connectOnly
@@ -60,12 +46,10 @@ func (a *desktopApp) connectBackend(connectOnly, restart bool) {
 		if err == nil {
 			var params json.RawMessage
 			appMain(func() {
-				if a.pendingRssRoute != "" {
-					params, _ = json.Marshal(map[string]string{"route": a.pendingRssRoute})
-				} else if a.settingsRequested {
+				if a.settingsRequested {
 					params, _ = json.Marshal(map[string]string{"route": "/settings/" + a.settingsTab})
-				} else if a.navigation.Href != "" {
-					params, _ = json.Marshal(map[string]string{"route": a.navigation.Href})
+				} else if a.pendingRoute != "" {
+					params, _ = json.Marshal(map[string]string{"route": a.pendingRoute})
 				}
 			})
 			owned, attachErr := a.instance.attach(a.ctx, connection.Endpoint, b.background, params, a.nativeRequest)
@@ -99,15 +83,12 @@ func (a *desktopApp) connectBackend(connectOnly, restart bool) {
 				a.backendState, a.backendError = "ready", ""
 				a.startConnectionsSession()
 				a.refreshTray()
-				if a.window != nil && previous != nil {
-					a.reloadWindow()
-				}
 				if a.settingsWindow != nil {
 					a.startSettingsSession()
-				} else if a.settingsRequested {
-					a.showSettings()
 				}
-				a.openRequestedRoute()
+				if a.settingsRequested {
+					a.openRequestedRoute()
+				}
 			}
 		})
 		if err == nil {
@@ -124,30 +105,16 @@ func (a *desktopApp) connectBackend(connectOnly, restart bool) {
 }
 
 func (a *desktopApp) backendFailed(err error) {
-	a.radar.Connection = nil
 	a.stopConnectionsSession()
 	a.backendState, a.backendError = "failed", err.Error()
-	a.connection.Backend, a.connection.Token, a.connection.PID = "", "", 0
-	a.stopRenderTimer()
+	a.connection = control.Connection{}
 	a.stopSettingsSession()
 	if a.settingsWindow != nil {
 		a.settings.error.Set(err.Error())
 		a.settings.busy.Set(false)
 	}
-	if a.window != nil {
-		a.state = "failed"
-	}
 	fmt.Fprintln(os.Stderr, err)
 	a.refreshTray()
-}
-
-func (a *desktopApp) reloadWindow() {
-	if a.window == nil {
-		return
-	}
-	a.document = ""
-	a.waitForRender()
-	a.window.Page().Reload()
 }
 
 func (a *desktopApp) nativeRequest(ctx context.Context, method string, params json.RawMessage) (*control.Status, error) {
@@ -172,23 +139,8 @@ func (a *desktopApp) nativeRequest(ctx context.Context, method string, params js
 		}
 		switch method {
 		case "open":
-			if a.backendState == "failed" {
-				a.startBackend()
-			}
-			if route != "" {
-				a.queueDeepLinkRoute(route)
-			} else {
-				a.requested = true
-				a.pendingRssRoute = ""
-			}
+			a.queueDeepLinkRoute(route)
 			a.openRequestedRoute()
-		case "radar":
-			var connection Connection
-			if err := json.Unmarshal(params, &connection); err != nil {
-				requestError = errors.New("invalid Radar connection")
-			} else {
-				requestError = a.openRadar(connection)
-			}
 		case "background":
 			if a.backendState == "failed" {
 				requestError = errors.New("NewsNext backend is unavailable. Open NewsNext or run newsnext start to retry.")

@@ -1,7 +1,6 @@
 import type { BoardLayer } from "@/lib/board"
 import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
 import { createEffect, createMemo, createSignal } from "solid-js"
-import { isDesktopStarting } from "@/lib/desktop/index"
 
 interface BoardScrollRestorationOptions {
   boardId: string
@@ -58,15 +57,10 @@ export function useBoardScrollRestoration(options: BoardScrollRestorationOptions
       setReadyViewKey(currentViewKey)
       onReady?.(currentViewKey)
     }
-    // Hidden native windows can suspend animation frames before first display.
-    const hiddenStartup = isDesktopStarting()
-    const frameId = hiddenStartup ? window.setTimeout(settle, 0) : window.requestAnimationFrame(settle)
+    const frameId = window.requestAnimationFrame(settle)
     window.addEventListener("pagehide", savePosition)
     return () => {
-      if (hiddenStartup)
-        window.clearTimeout(frameId)
-      else
-        window.cancelAnimationFrame(frameId)
+      window.cancelAnimationFrame(frameId)
       currentRootScrollContainer!.removeEventListener("scroll", capturePosition)
       window.removeEventListener("pagehide", savePosition)
       // Commit the last observed position, before outgoing layout can clamp scroll.

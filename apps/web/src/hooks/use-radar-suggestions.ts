@@ -1,34 +1,20 @@
-import type { Accessor } from "solid-js"
-import type { DesktopRadarRequest } from "@/lib/mygo.gen"
 import type { ResolvedRadarSuggestion } from "@/lib/radar"
+import type { RadarRequest } from "@/lib/radar/launch"
+import { daemonRequest } from "@/lib/daemon"
+import { radarRequestBody } from "@/lib/radar/launch"
 import { displayQuery } from "@/lib/display-query"
 
-export function useRadarSuggestions(request: Accessor<DesktopRadarRequest>) {
-  const suggestionsQuery = displayQuery(() => {
-    const current = request()
-    const connection = current.connection!
-    return {
-      queryKey: ["radar", current.revision],
-      queryFn: async ({ signal }: { signal: AbortSignal }) => {
-        const response = await fetch(new URL("/api/rpc", connection.backend), {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web", "Authorization": `Bearer ${connection.token}` },
-          body: JSON.stringify({ method: "app.radar", params: {} }),
-          credentials: "omit",
-          signal,
-        })
-        const frame = await response.json() as { result: ResolvedRadarSuggestion[], error?: { message: string } }
-        if (!response.ok || frame.error) throw new Error(frame.error?.message ?? `HTTP ${response.status}`)
-        return frame.result
-      },
-      retry: false,
-      refetchOnWindowFocus: false,
-      gcTime: 0,
-    }
-  })
+export function useRadarSuggestions(request: RadarRequest) {
+  const suggestionsQuery = displayQuery(() => ({
+    queryKey: ["radar"],
+    queryFn: async ({ signal }) => daemonRequest<ResolvedRadarSuggestion[]>("/api/radar", await radarRequestBody(request, signal), signal),
+    retry: false,
+    refetchOnWindowFocus: false,
+    gcTime: 0,
+  }))
   return {
     get suggestions() {
-      return suggestionsQuery.data ?? (suggestionsQuery.isPending ? null : [])
+      return suggestionsQuery.data
     },
     get error() {
       return suggestionsQuery.error?.message

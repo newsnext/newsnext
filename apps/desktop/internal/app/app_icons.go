@@ -60,11 +60,6 @@ var applyAppIcon = func(a *desktopApp, png []byte) error {
 	if err := mygo.App.Dock.SetIcon(png); err != nil {
 		return err
 	}
-	if a.window != nil {
-		if err := a.window.SetIcon(png); err != nil {
-			return err
-		}
-	}
 	if a.tray != nil && runtime.GOOS != "darwin" {
 		if err := a.tray.SetIcon(png, false); err != nil {
 			return err

@@ -9,7 +9,7 @@ import (
 	"github.com/MoeForge/moego/json"
 )
 
-// WebDirectory resolves the page shared by the desktop protocol and HTTP server.
+// WebDirectory resolves the Web resources served by the daemon.
 // A development manifest points outside the resource trees watched by MyGo.
 func WebDirectory(resources, external string) (string, error) {
 	if external == "" {

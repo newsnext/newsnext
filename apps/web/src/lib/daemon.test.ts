@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "bun:test"
-import { connectDaemonEvents, daemonCall, daemonEvents, daemonWidget, getDaemonDeepLinkScheme, normalizeBackend, setDaemonBackend, setDaemonDeepLinkScheme, setDesktopSessionToken } from "./daemon"
+import { connectDaemonEvents, daemonCall, daemonEvents, daemonWidget, getDaemonDeepLinkScheme, normalizeBackend, setDaemonBackend, setDaemonDeepLinkScheme } from "./daemon"
 
 afterEach(() => {
   setDaemonBackend("")
@@ -8,11 +8,10 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-it("uses the desktop session for application and SDK calls", async () => {
+it("uses the selected HTTP backend for application and SDK calls", async () => {
   const fetch = vi.fn(async () => Response.json({ result: { value: 42 } }))
   vi.stubGlobal("fetch", fetch)
   setDaemonBackend("http://127.0.0.1:7332")
-  setDesktopSessionToken("desktop-session")
   expect(await daemonCall("app.state")).toEqual({ value: 42 })
   await daemonWidget({ method: "actions.list" })
   expect(fetch.mock.calls).toMatchObject([
@@ -20,7 +19,7 @@ it("uses the desktop session for application and SDK calls", async () => {
     ["http://127.0.0.1:7332/api/widget", { method: "POST", body: JSON.stringify({ method: "actions.list" }) }],
   ])
   const headers = (fetch.mock.calls[0] as unknown as [string, RequestInit])[1].headers as Headers
-  expect(headers.get("Authorization")).toBe("Bearer desktop-session")
+  expect(headers.get("Authorization")).toBeNull()
 })
 
 it("reports SSE loss, resumes after reconnect or page restoration, and pauses on page exit", async () => {
@@ -114,7 +113,6 @@ it("validates backend origins and keeps credentials scoped to the selected daemo
   const fetch = vi.fn(async () => new Response("{}"))
   vi.stubGlobal("fetch", fetch)
   setDaemonBackend("http://127.0.0.1:7332")
-  setDesktopSessionToken("first-session")
   await daemonCall("app.info")
   expect(fetch.mock.calls[0]).toMatchObject(["http://127.0.0.1:7332/api/rpc", { credentials: "omit" }])
   setDaemonBackend("http://192.168.1.10:7332")
@@ -123,15 +121,14 @@ it("validates backend origins and keeps credentials scoped to the selected daemo
   expect(headers.get("Authorization")).toBeNull()
 })
 
-it.each(["desktop", "web", "hosted"])("reconnects %s clients after a Web port change", async (kind) => {
+it.each(["web", "hosted"])("reconnects %s clients after a Web port change", async (kind) => {
   const reload = vi.fn()
   const replace = vi.fn()
   const page = new EventTarget()
-  Object.assign(page, { __NEWSNEXT_DESKTOP_HOST__: kind === "desktop" })
   vi.stubGlobal("window", page)
   vi.stubGlobal("location", {
-    protocol: kind === "desktop" ? "mygo:" : "http:",
-    hostname: kind === "desktop" ? "localhost" : kind === "hosted" ? "web.newsnext.app" : "127.0.0.1",
+    protocol: kind === "hosted" ? "https:" : "http:",
+    hostname: kind === "hosted" ? "web.newsnext.app" : "127.0.0.1",
     pathname: "/board/example",
     origin: kind === "hosted" ? "https://web.newsnext.app" : "http://127.0.0.1:7332",
     href: "http://127.0.0.1:7332/board/example",
@@ -153,7 +150,7 @@ it.each(["desktop", "web", "hosted"])("reconnects %s clients after a Web port ch
   await vi.advanceTimersByTimeAsync(0)
   if (kind !== "web") expect(reload).toHaveBeenCalledOnce()
   if (kind === "web") expect(replace).toHaveBeenCalledWith("http://127.0.0.1:7444/board/example")
-  if (kind === "hosted" || kind === "web") expect(setItem).toHaveBeenCalledWith("newsnext-backend", "http://127.0.0.1:7444")
+  expect(setItem).toHaveBeenCalledWith("newsnext-backend", "http://127.0.0.1:7444")
   page.dispatchEvent(new Event("pagehide"))
 })
 

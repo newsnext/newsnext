@@ -2,16 +2,9 @@
 import { afterEach, beforeEach, expect, it, vi } from "bun:test"
 
 const lifecycle = vi.hoisted(() => ({
-  desktop: false,
   call: vi.fn(),
-  rendered: vi.fn(async (_error?: string) => {}),
 }))
 vi.mock("./lib/daemon", async importOriginal => ({ ...await importOriginal<typeof import("./lib/daemon")>(), daemonCall: lifecycle.call }))
-vi.mock("./lib/desktop/index", () => ({
-  isDesktop: () => lifecycle.desktop,
-  connectDesktop: async () => ({ backend: "http://127.0.0.1:2333", token: "token" }),
-  notifyDesktopRendered: lifecycle.rendered,
-}))
 vi.mock("./components/app-provider", () => ({ AppProvider: () => null }))
 vi.mock("./entrypoints/app/routes", async () => {
   const { createRootRoute } = await import("@tanstack/solid-router")
@@ -21,7 +14,6 @@ vi.mock("./entrypoints/app/routes", async () => {
 beforeEach(() => {
   vi.resetModules()
   vi.clearAllMocks()
-  lifecycle.desktop = false
   localStorage.clear()
   document.body.innerHTML = "<div id=root></div>"
 })
@@ -46,14 +38,4 @@ it("lets a Web user retry after app.info succeeds and the first workspace read f
   document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
   await vi.waitFor(() => expect(reload).toHaveBeenCalledWith(new URL("/", location.origin).href))
   expect(localStorage.getItem("newsnext-backend")).toBe(location.origin)
-  expect(lifecycle.rendered).not.toHaveBeenCalled()
-})
-
-it("reports the first workspace read failure to the desktop shell once", async () => {
-  lifecycle.desktop = true
-  lifecycle.call.mockRejectedValue(new Error("Workspace temporarily unavailable"))
-  await import("./bootstrap")
-  await vi.waitFor(() => expect(lifecycle.rendered).toHaveBeenCalledExactlyOnceWith("Error: Workspace temporarily unavailable"))
-  expect(document.getElementById("root")?.textContent).toContain("Workspace temporarily unavailable")
-  expect(document.querySelector("form")).toBeNull()
 })

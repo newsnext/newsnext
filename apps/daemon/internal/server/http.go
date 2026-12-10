@@ -20,8 +20,9 @@ import (
 )
 
 type radarSession struct {
-	token     string
+	origin    string
 	expiresAt int64
+	active    bool
 	input     Object
 }
 type webServer struct {
@@ -37,8 +38,7 @@ type webServer struct {
 	host, configuredHost              string
 	enabled, portManaged, hostManaged bool
 	accessChanged                     chan struct{}
-	radar                             *radarSession
-	radarMu                           sync.Mutex
+	radar                             map[string]radarSession
 	streams                           atomic.Int64
 }
 
@@ -55,7 +55,7 @@ func equal(a, b string) bool {
 func newWebServer(app *Server) *webServer {
 	return &webServer{
 		app: app, host: "127.0.0.1", configuredHost: "127.0.0.1", enabled: true,
-		accessChanged: make(chan struct{}),
+		accessChanged: make(chan struct{}), radar: make(map[string]radarSession),
 	}
 }
 func (w *webServer) start() error {
@@ -204,13 +204,12 @@ func (w *webServer) ServeHTTP(response http.ResponseWriter, request *http.Reques
 }
 func (w *webServer) api(response http.ResponseWriter, request *http.Request, origin string, port int, accessChanged <-chan struct{}) error {
 	requestOrigin := request.Header.Get("Origin")
-	desktopOrigin := (requestOrigin == "null" || requestOrigin == "mygo://localhost" || requestOrigin == "http://mygo.localhost")
 	hostedOrigin := requestOrigin == "https://web.newsnext.app"
-	if requestOrigin != "" && requestOrigin != origin && !desktopOrigin && !hostedOrigin {
+	if requestOrigin != "" && requestOrigin != origin && !hostedOrigin {
 		w.json(response, 403, Object{"error": Object{"message": "Origin rejected"}})
 		return nil
 	}
-	if hostedOrigin || desktopOrigin {
+	if hostedOrigin {
 		response.Header().Set("Access-Control-Allow-Origin", requestOrigin)
 		response.Header().Set("Vary", "Origin")
 		if request.Method == "OPTIONS" {
@@ -218,7 +217,7 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 			valid := method == "GET" || method == "POST"
 			for _, header := range strings.Split(strings.ToLower(request.Header.Get("Access-Control-Request-Headers")), ",") {
 				header = strings.TrimSpace(header)
-				if header != "" && header != "authorization" && header != "content-type" && header != "x-newsnext-client" {
+				if header != "" && header != "content-type" && header != "x-newsnext-client" {
 					valid = false
 				}
 			}
@@ -227,62 +226,29 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 				return nil
 			}
 			response.Header().Set("Access-Control-Allow-Methods", "GET, POST")
-			response.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-NewsNext-Client")
+			response.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-NewsNext-Client")
 			response.Header().Set("Access-Control-Max-Age", "600")
 			response.WriteHeader(204)
 			return nil
 		}
 	}
 	authorization := request.Header.Get("Authorization")
-	desktop := strings.HasPrefix(authorization, "Bearer ") && w.app.desktopAuthorized(strings.TrimPrefix(authorization, "Bearer "))
+	desktop := requestOrigin == "" && localRequest(request.RemoteAddr, request.Host) &&
+		strings.HasPrefix(authorization, "Bearer ") && w.app.desktopAuthorized(strings.TrimPrefix(authorization, "Bearer "))
 	w.mu.RLock()
-	enabled, radar := w.enabled, w.radar
+	enabled := w.enabled
 	w.mu.RUnlock()
-	if radar != nil && (!equal(authorization, "Bearer "+radar.token) || radar.expiresAt <= now() || !localRequest(request.RemoteAddr, request.Host)) {
-		radar = nil
-	}
-	if desktopOrigin && !desktop && radar == nil {
-		w.json(response, 403, Object{"error": Object{"message": "Desktop session required"}})
-		return nil
-	}
-	if radar != nil && !desktopOrigin {
-		w.json(response, 403, Object{"error": Object{"message": "Radar requires a desktop origin"}})
-		return nil
-	}
 	if request.Method == "POST" && request.Header.Get("X-Newsnext-Client") != "web" {
 		w.json(response, 403, Object{"error": Object{"message": "Missing client header"}})
 		return nil
 	}
 	path := request.URL.Path
-	if path == "/api/radar" {
-		if !desktopOrigin || !desktop {
-			w.json(response, 403, Object{"error": Object{"message": "Desktop session required"}})
-			return nil
-		}
-		if request.Method != "POST" {
-			response.WriteHeader(405)
-			return nil
-		}
-		input, err := w.body(response, request)
-		if err != nil {
-			return err
-		}
-		subscription, err := readSubscription(text(input["href"]))
-		if err != nil {
-			return err
-		}
-		if err := w.app.openRadar(Object{"subscription": subscription}); err != nil {
-			return err
-		}
-		w.json(response, 200, Object{"result": nil})
-		return nil
-	}
-	if !enabled && !desktop && radar == nil {
+	if !enabled && (!desktop || path == "/api/radar") {
 		w.json(response, 403, Object{"error": Object{"message": "Web access is disabled. Enable it in the NewsNext desktop app"}})
 		return nil
 	}
 	if path == "/api/events" && request.Method == "GET" {
-		w.eventStream(response, request, port, accessChanged, radar)
+		w.eventStream(response, request, port, accessChanged)
 		return nil
 	}
 	if request.Method != "POST" {
@@ -294,6 +260,22 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 		return err
 	}
 	switch path {
+	case "/api/radar":
+		var result any
+		if value := text(input["ticket"]); value != "" && len(input) == 1 {
+			if requestOrigin != origin || !localRequest(request.RemoteAddr, request.Host) {
+				return fail("FORBIDDEN", "Radar requires a local browser tab")
+			}
+			result, err = w.discoverRadar(request.Context(), origin, value)
+		} else if address, ok := input["feedUrl"].(string); ok && len(input) == 1 {
+			result, err = rssSuggestions(address)
+		} else {
+			return invalid("Expected a Radar ticket or RSS feed URL")
+		}
+		if err != nil {
+			return err
+		}
+		w.json(response, 200, Object{"result": result})
 	case "/api/image":
 		address, validURL := input["url"].(string)
 		feedID, validFeed := input["feedId"].(string)
@@ -305,15 +287,11 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 		if path == "/api/data/import" && text(input["method"]) != "app.importData" {
 			return invalid("Expected data import")
 		}
-		var radarInput Object
-		if radar != nil {
-			radarInput = radar.input
-		}
 		frame := Object{}
 		ctx := context.WithValue(request.Context(), workspaceCommitKey{}, func(state json.RawMessage) {
 			frame["state"] = state
 		})
-		result, err := w.app.webCall(ctx, text(input["method"]), object(input["params"]), origin, radarInput)
+		result, err := w.app.webCall(ctx, text(input["method"]), object(input["params"]), origin)
 		if err != nil {
 			return err
 		}
@@ -334,7 +312,7 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 	}
 	return nil
 }
-func (w *webServer) eventStream(response http.ResponseWriter, request *http.Request, port int, accessChanged <-chan struct{}, radar *radarSession) {
+func (w *webServer) eventStream(response http.ResponseWriter, request *http.Request, port int, accessChanged <-chan struct{}) {
 	if w.streams.Add(1) > 128 {
 		w.streams.Add(-1)
 		w.json(response, 429, Object{"error": Object{"message": "Too many event streams"}})
@@ -369,24 +347,15 @@ func (w *webServer) eventStream(response http.ResponseWriter, request *http.Requ
 			if !ok {
 				return
 			}
-			if event.Name != webServerChanged && !writeEvent(event) {
+			if !writeEvent(event) {
 				return
 			}
 		case <-ticker.C:
-			if radar != nil {
-				w.mu.RLock()
-				current := w.radar == radar
-				w.mu.RUnlock()
-				if !current || radar.expiresAt <= now() {
-					return
-				}
-			}
 			if !write(": heartbeat\n\n") {
 				return
 			}
 		case <-accessChanged:
-			// Send the new port to streams on the retired listener even if
-			// the internal notification races with the access change.
+			// Notify clients on the retired listener before closing their stream.
 			w.mu.RLock()
 			currentPort := w.port
 			w.mu.RUnlock()
@@ -399,18 +368,9 @@ func (w *webServer) eventStream(response http.ResponseWriter, request *http.Requ
 		}
 	}
 }
-func (s *Server) webCall(ctx context.Context, method string, input Object, origin string, radar Object) (any, error) {
+func (s *Server) webCall(ctx context.Context, method string, input Object, origin string) (any, error) {
 	if !strings.HasPrefix(method, "app.") {
 		return nil, fail("FORBIDDEN", "Method unavailable to application clients")
-	}
-	if radar != nil && method == "app.updateWebAccess" {
-		return nil, fail("FORBIDDEN", "Web access settings are unavailable in Radar")
-	}
-	if method == "app.radar" {
-		if radar == nil {
-			return nil, fail("FORBIDDEN", "Radar requires a discovery session")
-		}
-		return s.radar(ctx, radar)
 	}
 	result, err := s.Call(ctx, method, input)
 	if err != nil {

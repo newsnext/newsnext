@@ -49,7 +49,7 @@ func (a *desktopApp) initializeStartup() error {
 			return fmt.Errorf("resume at startup: %w", err)
 		}
 	}
-	if (a.startup.SilentStart == "always" || login && a.startup.SilentStart == "login") && !a.settingsRequested && a.navigation.Href == "" && a.pendingRssRoute == "" {
+	if (a.startup.SilentStart == "always" || login && a.startup.SilentStart == "login") && !a.settingsRequested && a.pendingRoute == "" {
 		a.requested = false
 	}
 	return nil

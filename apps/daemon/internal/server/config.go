@@ -14,7 +14,6 @@ type Options struct {
 	Root, Database, Endpoint, Resources, WebDirectory, RuntimeDirectory string
 	Production, Readonly, Create                                        bool
 	OnStop                                                              func(bool)
-	OnOpenRadar                                                         func(RadarConnection) error
 }
 type Config struct {
 	Options

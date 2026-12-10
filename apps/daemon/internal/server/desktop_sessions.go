@@ -24,7 +24,7 @@ func (s *Server) desktopConnection(peer *Peer) (daemonprotocol.Connection, error
 	if !valid {
 		return daemonprotocol.Connection{}, fail("DESKTOP_SESSION_REQUIRED", "Register a desktop session first")
 	}
-	return daemonprotocol.Connection{Backend: s.URL(), Token: credential, Root: s.Config.Root, Endpoint: s.Config.Endpoint, Frontend: "mygo://localhost/", PID: os.Getpid()}, nil
+	return daemonprotocol.Connection{Backend: s.URL(), Token: credential, Endpoint: s.Config.Endpoint, PID: os.Getpid()}, nil
 }
 func (s *Server) connectDesktop(peer *Peer, input json.RawMessage) (any, error) {
 	var params struct {
@@ -32,9 +32,6 @@ func (s *Server) connectDesktop(peer *Peer, input json.RawMessage) (any, error) 
 	}
 	if json.Unmarshal(input, &params) != nil || params.Version != daemonprotocol.ProtocolVersion {
 		return nil, fail("PROTOCOL_INCOMPATIBLE", "Desktop/server protocol mismatch; restart the server")
-	}
-	if _, err := os.Stat(filepath.Join(s.Config.WebDirectory, "index.html")); err != nil {
-		return nil, fail("PAGE_MISSING", "The NewsNext page is missing. Rebuild the app.")
 	}
 	peer.mu.Lock()
 	if peer.ctx.Err() != nil {
@@ -60,27 +57,6 @@ func (s *Server) connectDesktop(peer *Peer, input json.RawMessage) (any, error) 
 	s.desktops[credential] = peer
 	s.mu.Unlock()
 	peer.mu.Unlock()
-	events, unsubscribe := s.Subscribe()
-	go func() {
-		defer unsubscribe()
-		for {
-			select {
-			case event, ok := <-events:
-				if !ok {
-					return
-				}
-				if event.Name == webServerChanged {
-					if c, err := s.desktopConnection(peer); err == nil {
-						if peer.Notify("desktop.connection", c) != nil {
-							return
-						}
-					}
-				}
-			case <-peer.ctx.Done():
-				return
-			}
-		}
-	}()
 	return s.desktopConnection(peer)
 }
 func (s *Server) releaseDesktop(peer *Peer) {

@@ -19,7 +19,6 @@ export const layoutDensity = () => persistedSettings().appearance.layoutDensity
 export const fontSize = () => persistedSettings().appearance.fontSize
 export const localePreference = () => persistedSettings().appearance.localePreference
 export const defaultBoardId = () => persistedSettings().general.defaultBoardId
-export const linkOpening = () => persistedSettings().general.linkOpening
 export const feedIconSettings = () => persistedSettings().general.feedIcon
 export const shortcutSettings = () => persistedSettings().shortcuts
 export const currentBoardId = () => state.device.currentBoardId

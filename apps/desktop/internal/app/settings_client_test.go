@@ -58,7 +58,6 @@ func TestNativeSettingsShareShellSnapshotAndPreserveDrafts(t *testing.T) {
 	var initial settingsSnapshot
 	initial.Revision = 4
 	initial.Data.BoardOrder = []string{"first"}
-	initial.Settings.Desktop.Zoom = 1
 	initial.Settings.Appearance.AppIconColor = "purple"
 	initial.Settings.Appearance.LocalePreference = "en"
 	initial.Settings.Appearance.ThemeMode = "light"
@@ -75,21 +74,19 @@ func TestNativeSettingsShareShellSnapshotAndPreserveDrafts(t *testing.T) {
 	delta := initial
 	delta.Revision = 5
 	delta.Data.BoardOrder = nil
-	delta.Settings.Desktop.Zoom = 1.2
 	delta.Settings.Appearance.AppIconColor = "blue"
 	delta.Settings.Appearance.ThemeMode = "dark"
-	if !a.receiveNativeSettings(delta, true) || a.zoom != 1.2 || len(a.settingsSnapshot.Peek().Data.BoardOrder) != 1 || a.settings.template.Peek() != "unsaved template" {
+	if !a.receiveNativeSettings(delta, true) || len(a.settingsSnapshot.Peek().Data.BoardOrder) != 1 || a.settings.template.Peek() != "unsaved template" {
 		t.Fatal("settings delta lost Board data, shared preferences or the window draft")
 	}
 	gap := delta
 	gap.Revision = 7
-	gap.Settings.Desktop.Zoom = 2
 	gap.Settings.Appearance.LocalePreference = "zh-CN"
-	if a.receiveNativeSettings(gap, true) || a.zoom != 1.2 || a.settingsSnapshot.Peek().Revision != 5 {
+	if a.receiveNativeSettings(gap, true) || a.settingsSnapshot.Peek().Revision != 5 {
 		t.Fatal("delta advanced across a missed Board revision")
 	}
 	gap.Data.BoardOrder = []string{"second"}
-	if !a.receiveNativeSettings(gap, false) || a.settingsSnapshot.Peek().Data.BoardOrder[0] != "second" || a.zoom != 2 {
+	if !a.receiveNativeSettings(gap, false) || a.settingsSnapshot.Peek().Data.BoardOrder[0] != "second" {
 		t.Fatal("full recovery snapshot did not update the shared owner and window")
 	}
 	a.receiveNativeSettings(initial, false)
@@ -111,14 +108,14 @@ func TestNativeShortcutEncoding(t *testing.T) {
 	}
 }
 
-func TestNativeSettingsNavigationWithoutWebPage(t *testing.T) {
+func TestNativeSettingsNavigation(t *testing.T) {
 	a := settingsTest(t)
 	s := newNativeSettings(a)
 	s.app.settingsLoaded.Set(true)
 	s.feedsLoaded.Set(true)
 	a.settings = s
 	var state settingsSnapshot
-	if err := json.Unmarshal([]byte(`{"revision":1,"data":{"boardOrder":[],"boards":{}},"settings":{"appearance":{"localePreference":"system","themeMode":"system","fontFamily":"","fontSize":16},"general":{"linkOpening":"peek","feedIcon":{"source":"faviconIm","template":""}},"shortcuts":{"search":"Mod+K","toggleNextLayer":"Space"}}}`), &state); err != nil {
+	if err := json.Unmarshal([]byte(`{"revision":1,"data":{"boardOrder":[],"boards":{}},"settings":{"appearance":{"localePreference":"system","themeMode":"system","fontFamily":"","fontSize":16},"general":{"feedIcon":{"source":"faviconIm","template":""}},"shortcuts":{"search":"Mod+K","toggleNextLayer":"Space"}}}`), &state); err != nil {
 		t.Fatal(err)
 	}
 	s.app.settingsSnapshot.Set(state)
@@ -142,9 +139,6 @@ func TestNativeSettingsNavigationWithoutWebPage(t *testing.T) {
 		t.Fatal("changing language did not update the active native settings tab")
 	}
 
-	if a.window != nil || a.settingsWindow != nil {
-		t.Fatal("headless settings unexpectedly required a WebView")
-	}
 	if untracked := tester.Untracked(); len(untracked) > 0 {
 		t.Errorf("untracked reads: %v", untracked)
 	}

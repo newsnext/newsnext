@@ -1,8 +1,78 @@
 package app
 
-import "github.com/egoist/mygo"
+import (
+	"net/url"
+
+	"github.com/egoist/mygo"
+	"newsnext/desktop/internal/app/locales"
+)
 
 var openWebExternal = mygo.Shell.OpenExternal
+
+func browserURL(value string) bool {
+	u, err := url.Parse(value)
+	return err == nil && u.User == nil && u.Hostname() != "" && (u.Scheme == "http" || u.Scheme == "https")
+}
+
+func (a *desktopApp) syncDock() {
+	if a.settingsWindow == nil {
+		mygo.App.Dock.Hide()
+	} else {
+		mygo.App.Dock.Show()
+	}
+}
+
+func (a *desktopApp) openBrowser() {
+	a.queueDeepLinkRoute("")
+	a.openRequestedRoute()
+}
+
+func (a *desktopApp) openRequestedRoute() {
+	if a.quitting {
+		return
+	}
+	if a.settingsRequested {
+		a.showSettings()
+		return
+	}
+	if !a.requested {
+		return
+	}
+	if a.backendState == "failed" {
+		a.startBackend()
+		return
+	}
+	s := a.connections
+	if s == nil || !s.webLoaded || s.webBusy {
+		return
+	}
+	local, _ := a.webAccessAddresses()
+	if !s.web.Enabled || local == "" {
+		a.selectSettingsTab("connections")
+		a.showSettings()
+		return
+	}
+	href := a.pendingRoute
+	if href == "" {
+		href = "/"
+	}
+	address, err := url.Parse(local)
+	if err != nil {
+		a.report(err)
+		return
+	}
+	route, err := parseAppRoute(href)
+	if err != nil {
+		a.report(err)
+		return
+	}
+	a.requested, a.pendingRoute = false, ""
+	go func() {
+		if err := openWebExternal(address.ResolveReference(route).String()); err != nil {
+			_, _ = mygo.Dialog.Message(mygo.MessageOptions{Type: mygo.MessageError, Title: locales.CouldNotOpen(), Message: err.Error()})
+		}
+	}()
+}
 
 type webAccessSettings struct {
 	Port         int      `json:"port"`
@@ -80,6 +150,10 @@ func (a *desktopApp) updateWebAccess(patch settingsObject, done func(webAccessSe
 			}
 			// The shared event subscription adopts confirmed state for both surfaces.
 			a.connectionsChanged()
+			// The event can arrive while the settings request is still in flight.
+			if a.requested && (err != nil || s.web.Port == result.Port && s.web.Enabled == result.Enabled) {
+				a.openRequestedRoute()
+			}
 		})
 	}()
 }

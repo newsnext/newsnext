@@ -1,107 +1,15 @@
 package app
 
 import (
-	"context"
 	"errors"
-	"newsnext/desktop/internal/control"
 	"testing"
-	"time"
-
-	"github.com/MoeForge/moego/json"
 )
 
 func settingsTest(t *testing.T) *desktopApp {
 	t.Helper()
 	a := newDesktopApp()
-	a.connection = control.Connection{Root: t.TempDir()}
+	a.root = t.TempDir()
 	return a
-}
-
-func TestDesktopSettingsZoom(t *testing.T) {
-	a, flush, fail := preferenceTest(t)
-	for _, value := range []float64{.5, 1.2, 2, 1, 0, 3, 1} {
-		if err := a.setZoom(value); err != nil {
-			t.Fatal(err)
-		}
-		flush()
-		if a.zoom < .5 || a.zoom > 2 {
-			t.Fatal("menu zoom exceeded its bounds")
-		}
-	}
-	fail(true)
-	if err := a.setZoom(1.5); err != nil {
-		t.Fatal(err)
-	}
-	flush()
-	if a.zoom != 1 {
-		t.Fatal("failed persistence did not roll back zoom")
-	}
-	stale := settingsSnapshot{Revision: 0}
-	stale.Settings.Desktop.Zoom = 2
-	a.receivePreferences(stale)
-	if a.zoom != 1 {
-		t.Fatal("stale snapshot replaced confirmed preferences")
-	}
-}
-
-func TestDesktopPreferencesCoalescePendingWrites(t *testing.T) {
-	a, flush, _ := preferenceTest(t)
-	for _, zoom := range []float64{1.1, 1.2, 1.3, 1.4} {
-		if err := a.setZoom(zoom); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := a.setReaderSite("example.test", true); err != nil {
-		t.Fatal(err)
-	}
-	if len(a.pendingPreferences) != 2 {
-		t.Fatal("pending preferences did not merge zoom and Reader settings")
-	}
-	flush()
-	flush()
-	if a.preferencesBusy || a.pendingPreferences != nil || a.zoom != 1.4 || !a.readerSites["example.test"] {
-		t.Fatal("coalescing lost the latest desktop preferences")
-	}
-}
-
-func preferenceTest(t *testing.T) (*desktopApp, func(), func(bool)) {
-	t.Helper()
-	oldPatch, oldMain := patchDesktopPreferences, appMain
-	t.Cleanup(func() { patchDesktopPreferences, appMain = oldPatch, oldMain })
-	callbacks := make(chan func(), 32)
-	appMain = func(fn func()) { callbacks <- fn }
-	failed := false
-	var state settingsSnapshot
-	state.Settings.Desktop = preferences{Zoom: 1, ReaderSites: map[string]bool{}}
-	patchDesktopPreferences = func(_ context.Context, _ nativeRPC, patch settingsObject, result *settingsSnapshot) error {
-		if failed {
-			return errors.New("Save failed")
-		}
-		if _, exists := patch["readerSites"]; exists {
-			state.Settings.Desktop.ReaderSites = nil
-		}
-		encoded, _ := json.Marshal(patch)
-		if err := json.Unmarshal(encoded, &state.Settings.Desktop); err != nil {
-			return err
-		}
-		state.Revision++
-		*result = state
-		return nil
-	}
-	a := settingsTest(t)
-	a.ctx = context.Background()
-	a.connection.Backend = "http://127.0.0.1"
-	a.receivePreferences(state)
-	flush := func() {
-		t.Helper()
-		select {
-		case fn := <-callbacks:
-			fn()
-		case <-time.After(5 * time.Second):
-			t.Fatal("preference write did not complete")
-		}
-	}
-	return a, flush, func(value bool) { failed = value }
 }
 
 func TestDesktopSettingsInstallRetry(t *testing.T) {
@@ -129,19 +37,11 @@ func TestDesktopSettingsInstallRetry(t *testing.T) {
 }
 
 func TestDesktopSettingsRequest(t *testing.T) {
-	oldMain := settingsMain
-	defer func() { settingsMain = oldMain }()
-	settingsMain = func(fn func()) { fn() }
 	a := settingsTest(t)
-	d := &Desktop{a}
-	if err := d.OpenSettings("connections"); err != nil {
-		t.Fatal(err)
-	}
+	a.queueDeepLinkRoute("/settings/connections")
+	a.openRequestedRoute()
 	if a.requested || !a.settingsRequested || a.settingsTab != "connections" {
-		t.Fatal("settings must stay pending without requesting the main window")
-	}
-	if err := d.OpenSettings("unknown"); err == nil {
-		t.Fatal("unknown settings category accepted")
+		t.Fatal("settings must stay pending without requesting the browser")
 	}
 	a.quitting = true
 	a.requested = false

@@ -99,11 +99,10 @@ func TestNativeIconUsesConfirmedSettingsWithoutMainPage(t *testing.T) {
 		var state settingsSnapshot
 		state.Revision = uint64(index + 4)
 		state.Settings.Appearance.AppIconColor = color
-		state.Settings.Desktop.Zoom = 1.4
 		if !a.receiveNativeSettings(state, false) {
 			t.Fatal("confirmed settings were rejected")
 		}
-		if a.window != nil || a.zoom != 1.4 || a.selectedIconColor() != color || !bytes.Equal(applied, appIcon(color).PNG) {
+		if a.selectedIconColor() != color || !bytes.Equal(applied, appIcon(color).PNG) {
 			t.Fatal("native settings required a main page or ignored confirmed state")
 		}
 	}

@@ -50,7 +50,7 @@ func TestBuiltinRSSIsAvailableWithoutConfigurationAndHiddenFromCatalogs(t *testi
 	if cat.Source("rss") != nil {
 		t.Fatal("RSS entered Source discovery")
 	}
-	suggestions, err := app.radar(ctx, Object{"subscription": Object{"feedUrl": "https://example.test/feed"}})
+	suggestions, err := rssSuggestions("https://example.test/feed")
 	if err != nil || len(array(suggestions)) != 1 || text(object(array(suggestions)[0])["feedId"]) != "rss:feed" {
 		t.Fatalf("RSS subscription without configured Sources failed: %s, %v", raw(suggestions), err)
 	}

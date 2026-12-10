@@ -3,75 +3,90 @@ package server
 import (
 	"context"
 	"encoding/xml"
-	"fmt"
 	"io"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/MoeForge/moego/json"
 )
 
-func readSubscription(href string) (Object, error) {
-	if !strings.HasPrefix(href, "/") || strings.HasPrefix(href, "//") || strings.ContainsAny(href, "\\\x00\r\n") {
-		return nil, invalid("Invalid local subscription route")
+func rssSuggestions(address string) ([]any, error) {
+	address = strings.TrimSpace(address)
+	if address == "" {
+		return nil, invalid("No RSS feed URL was provided.")
 	}
-	parsed, err := url.Parse(href)
-	if err != nil || parsed.IsAbs() || parsed.Host != "" {
-		return nil, invalid("Invalid local subscription route")
-	}
-	rss := parsed.Path == "/rss" || parsed.Path == "/rss/"
-	query := parsed.RawQuery
-	if strings.HasPrefix(query, "/?") {
-		query = query[2:]
-	}
-	values, err := url.ParseQuery(query)
-	if err != nil {
-		return Object{"message": "The RSS feed URL is invalid."}, nil
-	}
-	if !rss && (parsed.Path != "/" || !values.Has("add_feed")) {
-		return nil, invalid("Invalid subscription route")
-	}
-	value := strings.TrimSpace(values.Get("add_feed"))
-	if value == "" {
-		return Object{"message": "No RSS feed URL was provided."}, nil
-	}
-	feed, err := url.Parse(value)
-	if err != nil || feed.Host == "" || feed.User != nil || len(value) > 8192 {
-		return Object{"message": "The RSS feed URL is invalid."}, nil
+	feed, err := url.Parse(address)
+	if err != nil || feed.Hostname() == "" || feed.User != nil || len(address) > 8192 {
+		return nil, invalid("The RSS feed URL is invalid.")
 	}
 	if feed.Scheme != "http" && feed.Scheme != "https" {
-		return Object{"message": "The RSS feed URL must use HTTP or HTTPS."}, nil
+		return nil, invalid("The RSS feed URL must use HTTP or HTTPS.")
 	}
-	return Object{"feedUrl": feed.String()}, nil
+	normalized, _, _ := strings.Cut(feed.String(), "#")
+	return []any{Object{
+		"id": "rss:" + normalized, "ruleId": "rss-subscription", "kind": "rss", "feedId": rssFeedID, "feed": builtinRSSFeed(),
+		"patch": Object{"params": Object{"url": normalized}, "metadata": Object{"url": feed.String()}},
+	}}, nil
 }
-func (s *Server) openRadar(input Object) error {
-	if s.Config.OnOpenRadar == nil {
-		return fail("DESKTOP_UNAVAILABLE", "Open NewsNext to use Radar")
-	}
+
+// Radar tickets grant discovery for one captured tab and expire even if the page never opens.
+func (s *Server) openRadar(input Object) (Object, error) {
 	w := s.web
 	if w == nil {
-		return fail("DAEMON_STOPPING", "NewsNext Server is starting")
-	}
-	w.radarMu.Lock()
-	defer w.radarMu.Unlock()
-	value, err := token()
-	if err != nil {
-		return err
+		return nil, fail("DAEMON_STOPPING", "NewsNext Server is starting")
 	}
 	w.mu.Lock()
-	w.radar = &radarSession{token: value, expiresAt: now() + 5*60000, input: clone(input)}
-	port := w.port
-	w.mu.Unlock()
-	connection := RadarConnection{Backend: fmt.Sprintf("http://127.0.0.1:%d", port), Token: value}
-	if err := s.Config.OnOpenRadar(connection); err != nil {
-		w.mu.Lock()
-		w.radar = nil
-		w.mu.Unlock()
-		return err
+	defer w.mu.Unlock()
+	if !w.enabled {
+		return nil, fail("FORBIDDEN", "Enable Web access in NewsNext to use Radar")
 	}
-	return nil
+	current := now()
+	for key, session := range w.radar {
+		if session.expiresAt <= current {
+			delete(w.radar, key)
+		}
+	}
+	if len(w.radar) >= 32 {
+		return nil, fail("RPC_OVERLOADED", "Too many pending Radar requests")
+	}
+	value, err := token()
+	if err != nil {
+		return nil, err
+	}
+	origin := "http://127.0.0.1:" + strconv.Itoa(w.port)
+	w.radar[value] = radarSession{expiresAt: current + 5*60000, input: input, origin: origin}
+	return Object{"url": origin + "/?radar=1", "ticket": value}, nil
 }
+
+func (w *webServer) discoverRadar(ctx context.Context, origin, ticket string) (any, error) {
+	w.mu.Lock()
+	session, ok := w.radar[ticket]
+	if !ok || session.expiresAt <= now() || origin != session.origin {
+		w.mu.Unlock()
+		return nil, fail("FORBIDDEN", "Radar request expired. Open Radar again from the extension.")
+	}
+	if session.active {
+		w.mu.Unlock()
+		return nil, fail("RPC_OVERLOADED", "Radar discovery is already running")
+	}
+	session.active = true
+	w.radar[ticket] = session
+	w.mu.Unlock()
+
+	result, err := w.app.radar(ctx, session.input)
+	w.mu.Lock()
+	if err == nil || session.expiresAt <= now() {
+		delete(w.radar, ticket)
+	} else {
+		session.active = false
+		w.radar[ticket] = session
+	}
+	w.mu.Unlock()
+	return result, err
+}
+
 func (s *Server) radarScript(ctx context.Context, input Object) (json.RawMessage, error) {
 	input["feeds"] = sortedFeeds(s.catalog.Feeds())
 	result, err := s.engine.Run(ctx, "radar", input, s.Config.Root, s.scriptHost(), nil)
@@ -94,15 +109,6 @@ func (s *Server) radarCount(input Object) (any, error) {
 	return Object{"count": plan["count"]}, nil
 }
 func (s *Server) radar(ctx context.Context, input Object) (any, error) {
-	if subscription := object(input["subscription"]); len(subscription) > 0 {
-		if message := text(subscription["message"]); message != "" {
-			return nil, invalid(message)
-		}
-		feed := builtinRSSFeed()
-		address := text(subscription["feedUrl"])
-		normalized, _, _ := strings.Cut(address, "#")
-		return []any{Object{"id": "rss:" + normalized, "ruleId": "rss-subscription", "kind": "rss", "feedId": rssFeedID, "feed": feed, "patch": Object{"params": Object{"url": normalized}, "metadata": Object{"url": address}}}}, nil
-	}
 	if s.catalog.SourceCount() == 0 {
 		return []any{}, nil
 	}

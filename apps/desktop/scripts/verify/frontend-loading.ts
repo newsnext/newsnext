@@ -18,8 +18,7 @@ export async function verifyFrontend(resources: string, directory: string): Prom
       const host = verificationHost(staged, join(directory, production ? "production" : "development"))
       try {
         const connection = await host.ready()
-        assert.equal(connection.frontend, "mygo://localhost/")
-        for (const path of ["/", "/board/main"]) {
+        for (const path of ["/", "/board/main", "/?add_feed=https%3A%2F%2Fexample.test%2Ffeed"]) {
           const page = await fetch(`${connection.backend}${path}`, { redirect: "error" })
           assert.equal(page.status, 200)
           assert.match(await page.text(), /id="root"/)
@@ -49,11 +48,21 @@ export async function verifyFrontend(resources: string, directory: string): Prom
     await writeFile(manifestPath, JSON.stringify({ ...manifest, webDirectory: undefined }))
     const missingPage = verificationHost(staged, join(directory, "missing-page"))
     try {
-      await assert.rejects(missingPage.ready(), /The NewsNext page is missing/)
+      const connection = await missingPage.ready()
+      const page = await fetch(connection.backend)
+      assert.equal(page.status, 404)
+      assert.match(await page.text(), /The NewsNext page is missing/)
+      const settings = await fetch(`${connection.backend}/api/rpc`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web", "Authorization": `Bearer ${connection.token}` },
+        body: JSON.stringify({ method: "app.state" }),
+      })
+      assert.equal(settings.status, 200)
+      assert.ok((await settings.json()).result.settings)
     } finally {
       await missingPage.close()
     }
-    console.log("Bundled and external pages verified; Web updates retain the backend; missing pages fail before window loading")
+    console.log("Bundled and external pages verified; Web updates retain the backend; missing pages leave native settings available")
   } finally {
     await rm(directory, { recursive: true, force: true })
   }

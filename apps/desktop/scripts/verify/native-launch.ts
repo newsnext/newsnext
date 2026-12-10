@@ -83,20 +83,12 @@ export async function loadFeed() {
       await Bun.sleep(100)
     }
     assert.ok(daemonPid, `Native desktop failed to start its daemon: ${output}`)
-    let visible = false
-    for (let attempt = 0; attempt < 250; attempt++) {
-      const state = await rpcCall(desktopEndpoint(endpoint), "status") as Status
-      nativePid = state.pid
-      assert.equal(state.daemonPid, daemonPid)
-      if (state.windowState === "failed") throw new Error(`Native page failed to render: ${output}`)
-      if (state.windowVisible) {
-        assert.equal(state.windowState, "ready", "The window became visible before its page rendered")
-        visible = true
-        break
-      }
-      await Bun.sleep(100)
-    }
-    assert.ok(visible, `The rendered desktop window was not shown: ${output}`)
+    const state = await rpcCall(desktopEndpoint(endpoint), "status") as Status
+    nativePid = state.pid
+    assert.equal(state.daemonPid, daemonPid)
+    assert.ok(state.trayVisible)
+    assert.equal(state.settingsVisible, false)
+    assert.equal((await fetch(state.backend)).status, 200)
     await assert.rejects(() => stat(loading), { code: "ENOENT" })
     await assert.rejects(() => stat(unused), { code: "ENOENT" })
     assert.equal((await rpcCall(endpoint, "status") as { sourceCount: number }).sourceCount, 501)
@@ -115,7 +107,7 @@ export async function loadFeed() {
     }
     assert.ok(resolving, "The requested Feed must execute on demand")
     assert.ok(await rpcCall(endpoint, "app.state", {}, 500), "An executing Feed must not block application state")
-    assert.equal((await rpcCall(desktopEndpoint(endpoint), "status") as Status).windowVisible, true)
+    assert.equal((await rpcCall(desktopEndpoint(endpoint), "status") as Status).trayVisible, true)
     await writeFile(release, "ready")
     assert.equal((await requested as { items: { url: string }[] }).items[0]?.url, "https://example.test/post")
     await assert.rejects(() => stat(unused), { code: "ENOENT" })

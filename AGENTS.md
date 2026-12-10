@@ -45,7 +45,7 @@ Read the relevant guide before changing its area:
 | ----------------------------------------------------- | ------------------------------------------------------------------------ |
 | Runtime, state and transport                          | [Runtime and data boundaries](#runtime-and-data-boundaries)              |
 | Lifecycle, browser selection, authentication and CLI  | [Desktop, browser and CLI contracts](#desktop-browser-and-cli-contracts) |
-| UI, Peek, settings, motion and accessibility          | [Design guideline](docs/DESIGN_GUIDELINE.md)                             |
+| UI, settings, motion and accessibility                | [Design guideline](docs/DESIGN_GUIDELINE.md)                             |
 | Solid rendering, queries and performance verification | [Performance guideline](docs/PERFORMANCE_GUIDELINE.md)                   |
 | Sources, Feed metadata, extraction and validation     | [Source guide](docs/SOURCE_GUIDELINE.md)                                 |
 | Widget data, views and sandbox protocol               | [Widget guide](docs/WIDGET_GUIDELINE.md)                                 |
@@ -65,7 +65,7 @@ revision.
 | `bun run runtime:check`                              | Check the pinned development Bun version                                                      |
 | `bun task <tasks> [options]`                         | Run Turbo tasks with the pinned local CLI under Bun                                           |
 | `bun run cli <args>`                                 | Checkout CLI; preserves the invocation directory across `go -C`; never use the global wrapper |
-| `bun run dev`                                        | Desktop development with built Web resources and source watching                              |
+| `bun run dev`                                        | Native shell and LAN Web development with source watching                                     |
 | `bun run dev:daemon`, `dev:extension`, `dev:landing` | Focused development                                                                           |
 | `bun run verify`                                     | Asset freshness, lint, type checks and tests                                                  |
 | `bun run lint:go`, `test:go`                         | Go vet and Go tests across native applications                                                |
@@ -74,15 +74,15 @@ revision.
 | `bun fmt [paths]`, `bun run fmt:check`               | Format or check supported files outside JS, TS and JSX                                        |
 | `bun run test:js`                                    | JavaScript/TypeScript tests                                                                   |
 | `bun run test:integration`                           | CLI/Native Messaging tests against built CLI and daemon binaries with isolated data           |
-| `bun run check:generated`                            | Check generated contracts, Feed parity, native/Web bindings, SDK schemas and assets           |
+| `bun run check:generated`                            | Check generated contracts, Feed parity, native locale catalogs, SDK schemas and assets        |
 | `bun run build [--filter=@newsnext/web]`             | Build all components or a selected package and its dependencies                               |
 | `bun run build:cli`, `build:daemon`                  | Build the native CLI or daemon through the tooling workspace                                  |
 | `bun run package:desktop`                            | Production native App/installer for the current OS/CPU                                        |
 | `bun run package:desktop:dev`                        | Signed development App/installer with static Web resources                                    |
 | `bun run verify:desktop`                             | Packaged runtime/lifecycle checks with isolated data, without GUI                             |
 | `bun run --cwd apps/landing verify:build`            | Built landing routes under workerd with Node; run the landing root build first                |
-| `bun run desktop:prepare`                            | Generate native/Web bindings                                                                  |
-| `bun run generate`                                   | Explicitly regenerate contracts, schemas and native/Web bindings                              |
+| `bun run desktop:prepare`                            | Generate native locale catalogs                                                               |
+| `bun run generate`                                   | Explicitly regenerate contracts, schemas and native locale catalogs                           |
 | `bun run sources:validate [path]`                    | Validate development Sources, an explicit directory or one manifest                           |
 | `bun run assets:generate`                            | Regenerate brand assets and the shared Widget theme palette                                   |
 | `bun run release:desktop`                            | Prepare signed local release artifacts; no upload/publication                                 |
@@ -186,23 +186,20 @@ revision.
   restart. Daily development runs from `.mygo/dev/<os>-<arch>` with `.generated/dev`
   resources.
 - Checks validate checked-in generated contracts; they do not repair stale files.
-  Run `generate` after changing schemas or native bindings. Web builds consume the
-  checked-in bindings and locale modules without invoking Go or MyGo generation.
-  Full verification and desktop packaging first check native bindings and Go/TS
-  locale accessors against a private source snapshot; this check cannot repair
-  tracked files. Packaging also compares its privately generated Web contracts
-  before publication; it never rewrites frontend source after bundling.
+  Run `generate` after changing contracts, schemas or native locales. Full
+  verification and desktop packaging check Go locale accessors with MyGo. Web
+  builds use the browser's own locale resources.
   Integration test tasks depend on completed daemon/CLI builds and consume those
   artifacts without rebuilding them. Keep fixture data isolated so the suites can
   run concurrently.
 
 - For code changes, run lint, type checks, relevant existing tests and builds.
   Tooling `lint:go` (`go vet`) and `test:go` (`go test`) target the three native
-  modules. Keep `check:contracts`, `check:bindings`, `check:schemas` and
+  modules. Keep `check:contracts`, `check:catalogs`, `check:schemas` and
   `assets:check` separate from language checks. `bun lint` and `bun test` apply
   to actual JS/TS sources, scripts and tests, not Go code. Tooling `lint:js`
   and `test:js` run against the checkout root and own JS/TS coverage, including
-  daemon development clients, SDK schemas, desktop tooling and Reader.
+  daemon development clients, SDK schemas, desktop and browser tooling.
   The root `verify` runs both lint tasks and `fmt:check`.
   `@newsnext/tooling#test:integration`
   owns CLI/Native Messaging integration tests and consumes built CLI/daemon
@@ -251,9 +248,9 @@ revision.
 | Owner                           | Responsibility and source locations                                                                                                                                                                                                                                                                                                                                                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/daemon`                   | Authoritative state, SQLite, collection, Sources, IPC and HTTP/SSE. Go entries in `cmd`, service/SQL/contracts/fixtures in `internal/server`, moejs in `internal/script`, wire contracts in `protocol`, IPC client in `client`, discovery/resource snapshots/detached launcher in `runtime`. Runtime JS bridges remain in `src/runtime`; development clients and build/generators belong to `scripts/daemon` in the tooling workspace. |
-| `apps/desktop`                  | mygo client, windows, menus and tray. Entry in `cmd/newsnext-desktop`; native App, platform helpers, locales and embedded assets in `internal/app`; tooling control DTOs in `internal/control`. Reader injection in `reader`, native interop in `native`, generators in `tools`, orchestration in `scripts`; mygo `main` is `./cmd/newsnext-desktop`.                                                                                  |
+| `apps/desktop`                  | mygo client, windows, menus and tray. Entry in `cmd/newsnext-desktop`; native App, platform helpers, locales and embedded assets in `internal/app`; tooling control DTOs in `internal/control`. Generators in `tools`, orchestration in `scripts`; mygo `main` is `./cmd/newsnext-desktop`.                                                                                                                                            |
 | `apps/cli`                      | Go CLI and Native Messaging host. Entry in `cmd/newsnext`; command handlers/unit tests in `internal/cli`, browser authentication in `internal/nativehost`, shared IPC transport/client in `internal/ipc`, generated contracts in `internal/contracts`. Its manifest only declares workspace identity and dependencies; it owns no package scripts or JS/TS sources. No daemon business logic or runtime assembly.                      |
-| `apps/web`                      | Solid UI. Desktop integration in `src/lib/desktop`, Feed helpers in `src/lib/feed`, appearance in `src/lib/appearance`, internal types in `src/types`. Layer directories use `now-layer` and `next-layer`.                                                                                                                                                                                                                             |
+| `apps/web`                      | Solid UI served by the daemon. Feed helpers in `src/lib/feed`, appearance in `src/lib/appearance`, internal types in `src/types`. Layer directories use `now-layer` and `next-layer`.                                                                                                                                                                                                                                                  |
 | `apps/extension`                | Browser transport/session capabilities in `src/browser`, Radar inspection in `src/radar`, Native authentication and WXT entries in `src/entrypoints`.                                                                                                                                                                                                                                                                                  |
 | `apps/landing`                  | Independent marketing/privacy/support website with framework-owned routes/components.                                                                                                                                                                                                                                                                                                                                                  |
 | `packages/sdk`                  | Built-in NewsNext clients, models, Action contracts, schemas and script helpers. Source helpers run in the daemon’s moejs host; browser/Widget clients use application-owned transports. No standalone SDK or npm distribution.                                                                                                                                                                                                        |
@@ -274,8 +271,7 @@ revision.
   implementation private under `internal`. Tests stay beside their owner.
   Desktop native views share one `internal/app` package because they operate on
   the same App/window state; do not export UI internals just to create folders.
-  `reader` (injected page JS), `native` (OS interop), and `tools` (generation)
-  remain outside the Go application package.
+  Generators remain in `tools` outside the Go application package.
 - Daemon Go dependencies flow from `runtime` to `client` to `protocol`.
   `protocol` contains shared wire DTOs/constants and performs no I/O; `client`
   handles bounded IPC framing/dialing; `runtime` coordinates discovery, startup
@@ -301,7 +297,7 @@ revision.
   initialization per Source. Snapshot/summary reads must never enter a VM; omitted
   snapshot `definition` means unresolved, while `null` means unavailable. Full
   catalog listing and global Radar matching may resolve every Source explicitly.
-- Generate SDK schemas, native contracts and bindings with `bun run generate`.
+- Generate SDK schemas, native contracts and locale catalogs with `bun run generate`.
 - RPC input schemas and wire event payloads belong to `packages/internal-contracts`;
   the daemon generator consumes them alongside SDK Action schemas. Do not infer
   input types from field names or maintain separate method field lists in Go.
@@ -382,7 +378,7 @@ revision.
   queries alongside each successful result. On restart compare it with the last
   committed change of each watched card.
   SQLite history, cache and read status also live in `data/`. Process, session
-  and WebView files live in `runtime/`.
+  and native shell files live in `runtime/`.
 - Source credentials are persisted only in extension-local browser storage,
   restricted to trusted extension contexts where supported, and survive browser restarts. `ctx.secrets`
   is a mutable execution-local record; property writes/deletes return declared,
@@ -528,8 +524,8 @@ revision.
   Server Stop/crash retains the desktop and tray. The desktop waits for the
   server to return and reconnects; it never automatically respawns a stopped
   server. Explicit tray Restart and CLI restart replace only the server.
-  Server Stop/Restart use daemon IPC. Native-owner IPC handles window opening,
-  silent-launch forwarding, Radar and desktop status.
+  Server Stop/Restart use daemon IPC. Native-owner IPC forwards browser launches,
+  Settings routes, silent launches and desktop status.
 - The detached server runs from a private immutable snapshot under
   `<config-root>/runtime/server`, independent of App replacement. It publishes
   endpoint, process identity, desktop and CLI protocol versions, and resource
@@ -545,13 +541,14 @@ revision.
   Increment `CLIProtocolVersion` for incompatible CLI business changes.
   Diagnostic and lifecycle calls remain available for recovery.
   Each desktop IPC connection registers its own HTTP credential, revoked when
-  that IPC connection closes. Listener changes update that connection's address.
+  that IPC connection closes. A retired HTTP event stream prompts the desktop
+  to look up the current address over its IPC connection.
 - Startup preferences belong to the native shell: the OS owns login registration;
   `<config-root>/startup.json` owns `silentStart` (`off`, `login`, `always`, default
   `off`). Keep it outside portable Workspace exports and ephemeral runtime data.
   Login launches resume after a previous server Stop. Silent launches keep the
-  tray and daemon without creating the main window; explicit routes, tray/Dock
-  activation and control-endpoint Open still reveal their requested window.
+  tray and daemon running. Explicit routes and tray/Dock activation open the
+  requested page in the default browser or open the native Settings window.
 - Runtime ownership uses two OS file locks directly under `runtime/`: `shell.lock`
   for the native App and `daemon.lock` for every server using the configuration
   root, including standalone development servers. The server retains its lock
@@ -563,7 +560,7 @@ revision.
   one independent MyGo native UI window, following the Foursmith settings design.
   Web settings entries launch the native App through its runtime-scoped deep link;
   Web has no settings editor. Native settings use the daemon HTTP/SSE
-  API for shared state; native bindings handle only OS actions and presentation.
+  API for shared state.
   The native shell keeps the confirmed settings snapshot and applies language,
   theme and application icons from its HTTP/SSE subscription. The Settings
   window reads the same snapshot and owns its editing and request state.
@@ -572,25 +569,21 @@ revision.
   macOS App Nap from delaying shell work while still allowing system sleep.
   App icon color belongs to shared Workspace appearance; native surfaces and Web
   favicons follow the same confirmed value independently of Board themes.
-  Keep lifecycle IPC free of business calls. Never add a settings WebView or HTML entry.
-- Web access uses the configured enablement and listener. Enforce external
-  access at the network boundary. Desktop sessions/bindings belong only to the
-  owned main page, including when Web access is disabled. The main window trusts
-  only `mygo://localhost/` and its current Windows WebView mapping; ordinary HTTP
-  pages never receive native bindings. Keep desktop/Radar
-  sessions out of URLs and persistent storage, and native credentials/bindings
-  out of Widget frames.
-  Peek uses an isolated untrusted WebView/session; sanitize Reader content and
-  keep native bindings/application storage inaccessible to website content.
+  Keep lifecycle IPC free of business calls.
+- The daemon serves the application over HTTP. Web access and LAN binding
+  follow the configured listener. Keep the native Settings credential scoped to
+  the owning process and loopback, including when browser access is disabled.
+  Keep desktop credentials and Radar tickets out of URLs, persistent storage and
+  Widget frames.
 - Browser identity uses a per-document challenge with exact top-level HTTP(S)
   origin checks, separate from selected-browser identity. Capture the selected
-  browser per execution and reject stale results after switching. Radar stays
-  bound to its issuing extension; only the main page may consume its scoped session.
-- Radar uses configured Feed rules and runtime `rss:feed`; do not probe pages for
-  subscriptions or bundle a second Feed. Deep links use `@newsnext/application/app-link`
-  and revisioned navigation acknowledgements. Preserve `newsnext://rss?add_feed=...`,
-  development `newsnext-dev://rss?add_feed=...`, existing RSSHub links, pending
-  cold-start requests and retryable failures.
+  browser per execution and reject stale results after switching.
+- The extension opens Radar in a new tab on the local daemon and passes a scoped
+  discovery ticket to that page. The daemon uses the extension that issued the
+  request to inspect the source tab. RSS links open the daemon's HTTP URL with
+  `/?add_feed=<encoded-feed-url>`. The shared Radar dialog uses the daemon-owned
+  `rss:feed`. Preserve pending native cold-start routes and build app links
+  with `@newsnext/application/app-link`.
 - Runtime identity comes from `packages/internal-contracts/src/environment.ts`.
   Keep development/production config roots, IPC and extension/native-host identities
   separate. Packaged Apps retain their build identity; rebuild/re-register matching
@@ -655,14 +648,15 @@ revision.
   completed bundle's CLI (`install-native-host --registered`) on startup, so browser
   hosts follow the current development path after cache cleanup or path changes.
   Unregistered browsers and other runtime identities remain untouched. Registration
-  errors are logged without preventing startup; binding generation never runs it.
+  errors are logged without preventing startup; locale generation never runs it.
 - On macOS, MyGo assembles and signs the App. Generate the custom DMG and signed
   full update archive from that bundle.
 
 - Development uses the exact Bun version in root `package.json`,
   Go 1.27.3+, daemon moejs `v0.1.1`, MyGo Go
-  `v1.0.0-beta.10`, and MyGo npm tooling/runtime `1.0.0-beta.10`.
-  Linux desktop builds require GTK 4.14+ and WebKitGTK 6.0.
+  `v1.0.0-beta.10`, and MyGo npm tooling `1.0.0-beta.10`.
+  Linux desktop builds require GTK 4.14+. Windows builds use the MyGo
+  `mygo_nowebview` tag to omit the WebView2 loader.
   Installed Apps need no Bun. Ship Go server/CLI in `Resources/bin` and Web/script
   resources in `Resources/app/daemon`; strip Go binaries before signing.
 - The daemon's SQLite driver supports macOS, Linux, and Windows on amd64 and arm64.
@@ -674,8 +668,8 @@ revision.
   Declare build inputs and dependency edges in `turbo.json`; do not duplicate
   file-to-task routing or rebuild queues in desktop scripts. Include copied runtime
   resources in task inputs; native source changes require native asset preparation.
-  Icons and native libraries follow the same output isolation as daemon/Web resources.
-- Binding generation must not start services or touch user data; initialize native
+  Icons follow the same output isolation as daemon/Web resources.
+- Locale generation must not start services or touch user data; initialize native
   resources in `App.WhenReady`. On Windows, detach the server without allocating
   a console.
 - Updates replace the whole App and preserve external data. Default to manual checks;

@@ -8,7 +8,6 @@ import { createEffect, createMemo, createSignal, For, untrack } from "solid-js"
 import { NextLayer } from "@/components/next-layer/index"
 import { NowLayer } from "@/components/now-layer/index"
 import { useBoardScrollRestoration } from "@/hooks/use-board-scroll-restoration"
-import { useDesktopReady } from "@/hooks/use-desktop-ready"
 import { isSortableData } from "@/lib/board"
 import { moveLiveCard as storeMoveLiveCard } from "@/store/board"
 import { shortcutSettings as storeShortcutSettings } from "@/store/settings"
@@ -99,7 +98,6 @@ export function BoardView(props: {
       setTransition(previous => keyForView(previous.active) === key && !previous.ready ? { ...previous, ready: true } : previous)
     },
   })
-  useDesktopReady(viewReady)
   const moveSearchLiveCard = async (cardId: string) => {
     try {
       await moveLiveCard({

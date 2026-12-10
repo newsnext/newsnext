@@ -70,7 +70,7 @@ export async function verifyBackground(app: string, production = false): Promise
     }))
     const state = await rpcCall(desktopEndpoint(endpoint), "status") as Status
     desktopPid = state.pid
-    assert.equal(state.windowVisible, false, "The background App must keep its window hidden")
+    assert.equal(state.settingsVisible, false, "The background App must keep settings closed")
     assert.equal(state.trayVisible, true, "A running daemon must have a menu bar icon")
     const status = await rpcCall(endpoint, "status") as { pid: number, browsers: unknown[] }
     assert.equal(status.pid, state.daemonPid, "The desktop must connect to the independent Go server")
@@ -83,20 +83,9 @@ export async function verifyBackground(app: string, production = false): Promise
     assert.notEqual((await rpcCall(endpoint, "status") as { pid: number }).pid, state.daemonPid, "CLI restart must replace the Go server")
     const again = await rpcCall(desktopEndpoint(endpoint), "background") as Status
     assert.equal(again.pid, state.pid)
-    assert.equal(again.windowVisible, false)
+    assert.equal(again.settingsVisible, false)
     await rpcCall(desktopEndpoint(endpoint), "open")
-    let shown = false
-    for (let attempt = 0; attempt < 250; attempt++) {
-      const opened = await rpcCall(desktopEndpoint(endpoint), "status") as Status
-      if (opened.windowState === "failed") throw new Error("The background desktop page failed to render")
-      if (opened.windowVisible) {
-        assert.equal(opened.windowState, "ready")
-        shown = true
-        break
-      }
-      await Bun.sleep(100)
-    }
-    assert.ok(shown, "Explicit open must show the window after rendering")
+    assert.equal((await fetch(again.backend)).status, 200)
     for (const host of hosts) host.stdin.end()
     await stopDaemon(endpoint)
     assert.equal((await rpcCall(desktopEndpoint(endpoint), "status") as Status).pid, desktopPid, "Server Stop must keep the desktop client alive")
@@ -109,17 +98,8 @@ export async function verifyBackground(app: string, production = false): Promise
     assert.equal(startCode, 0, startError)
     desktopPid = (await rpcCall(desktopEndpoint(endpoint), "status") as Status).pid
     assert.ok(desktopPid, "CLI start must resume an explicitly stopped App")
-    let resumed = false
-    for (let attempt = 0; attempt < 250; attempt++) {
-      const state = await rpcCall(desktopEndpoint(endpoint), "status") as Status
-      if (state.windowState === "failed") throw new Error("CLI start failed to render the App")
-      if (state.windowVisible) {
-        resumed = true
-        break
-      }
-      await Bun.sleep(100)
-    }
-    assert.ok(resumed, "CLI start must show the App window")
+    const resumed = await rpcCall(desktopEndpoint(endpoint), "status") as Status
+    assert.equal((await fetch(resumed.backend)).status, 200)
     await assert.rejects(() => readFile(serverPausePath(root)), { code: "ENOENT" })
     process.kill(desktopPid, "SIGKILL")
     for (let attempt = 0; attempt < 100; attempt++) {

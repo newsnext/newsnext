@@ -5,15 +5,10 @@ import { createEffect, createMemo, createSignal, flush, onSettled, resolve, untr
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test"
 import { BoardView } from "./index"
 
-const probe = vi.hoisted(() => ({ mounts: [] as string[], ready: (): boolean => true, desktopReady: vi.fn() }))
+const probe = vi.hoisted(() => ({ mounts: [] as string[], ready: (): boolean => true }))
 vi.mock("@tanstack/solid-router", () => ({ useNavigate: () => vi.fn() }))
 vi.mock("@/store/board", () => ({ moveLiveCard: vi.fn() }))
 vi.mock("@/store/settings", () => ({ shortcutSettings: () => ({ toggleNextLayer: null }) }))
-vi.mock("@/hooks/use-desktop-ready", () => ({
-  useDesktopReady: (ready: () => boolean) => {
-    createEffect(ready, currentReady => probe.desktopReady(currentReady))
-  },
-}))
 vi.mock("@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter", () => ({ dropTargetForElements: () => () => {} }))
 vi.mock("@/hooks/use-board-scroll-restoration", () => ({
   useBoardScrollRestoration: (props: { contentReady: boolean, viewKey: string, onReady?: (key: string) => void }) => {
@@ -51,7 +46,6 @@ const disposers: Array<() => void> = []
 beforeEach(() => {
   probe.mounts.length = 0
   probe.ready = () => true
-  probe.desktopReady.mockClear()
 })
 afterEach(() => {
   disposers.splice(0).forEach(dispose => dispose())
@@ -77,15 +71,14 @@ function enter(root: HTMLElement) {
   root.querySelector<HTMLButtonElement>("[data-state=active] [data-enter]")!.click()
 }
 describe("board navigation ownership", () => {
-  it("reports desktop readiness once content settles while keeping layout motion disabled until entrance completes", async () => {
+  it("keeps layout motion disabled until content settles and entrance completes", async () => {
     const [ready, setReady] = createSignal(false)
     probe.ready = ready
     const { root } = mountBoard()
     await settle()
-    expect(probe.desktopReady).toHaveBeenLastCalledWith(false)
+    expect(root.querySelector("input")?.getAttribute("data-view-ready")).toBe("false")
     setReady(true)
     await settle()
-    expect(probe.desktopReady).toHaveBeenLastCalledWith(true)
     expect(root.querySelector("input")?.getAttribute("data-view-ready")).toBe("false")
     enter(root)
     await settle()
