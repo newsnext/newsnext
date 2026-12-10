@@ -10,10 +10,12 @@ import (
 
 func TestSettingsSelectionBackgroundSlidesAndRetargets(t *testing.T) {
 	a := settingsTest(t)
-	s := &nativeSettings{app: a, loaded: true}
+	s := newNativeSettings(a)
+	s.app.settingsLoaded.Set(true)
 	a.settings = s
 	tester := ui.NewTester(s.view, 760, 560)
-	tester.Move(700, 500)
+	t.Cleanup(tester.Close)
+	tester.MoveTo(ui.Point{X: 700, Y: 500})
 	tester.Advance(time.Second)
 	accent := tester.Image().RGBAAt(180, 67)
 	selectionTop := func() int {
@@ -27,8 +29,7 @@ func TestSettingsSelectionBackgroundSlidesAndRetargets(t *testing.T) {
 		return -1
 	}
 	start := selectionTop()
-	a.settingsTab = "about"
-	tester.Frame()
+	a.selectSettingsTab("about")
 	if selectionTop() != start {
 		t.Fatal("selection jumped instead of starting at its current position")
 	}
@@ -37,7 +38,7 @@ func TestSettingsSelectionBackgroundSlidesAndRetargets(t *testing.T) {
 	if mid <= start || mid >= start+7*37 {
 		t.Fatal("selection did not move through an intermediate position")
 	}
-	a.settingsTab = "general"
+	a.selectSettingsTab("general")
 	tester.Frame()
 	if next := selectionTop(); next < mid-20 || next > mid+40 {
 		t.Fatal("interrupted selection jumped to a different position")
@@ -47,7 +48,7 @@ func TestSettingsSelectionBackgroundSlidesAndRetargets(t *testing.T) {
 		t.Fatal("selection did not settle at the new target")
 	}
 	tester.SetPreferences(ui.Preferences{ReduceMotion: true, TextScale: 1})
-	a.settingsTab = "about"
+	a.selectSettingsTab("about")
 	tester.Frame()
 	if selectionTop() != start+7*37 {
 		t.Fatal("reduced motion did not switch selection immediately")
@@ -56,12 +57,14 @@ func TestSettingsSelectionBackgroundSlidesAndRetargets(t *testing.T) {
 
 func TestSettingsSegmentsMoveAndResizeSharedBackground(t *testing.T) {
 	a := settingsTest(t)
-	selected := "short"
-	tester := ui.NewTester(func(c *ui.Context) {
+	selected := ui.NewSignal("short")
+	tester := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(a.settingsTheme(false))
-		settingsSegments(c, "test-segments", []string{"short", "long"}, []string{"Short", "Much longer option"}, selected, func(value string) { selected = value })
+		settingsSegments("test-segments", []string{"short", "long"}, []string{"Short", "Much longer option"}, selected.Get, selected.Set)
 	}, 600, 60)
-	tester.Move(590, 50)
+	t.Cleanup(tester.Close)
+	tester.MoveTo(ui.Point{X: 590, Y: 50})
 	tester.Advance(time.Second)
 	accent := a.settingsTheme(false).Accent
 	bounds := func() (int, int) {
@@ -82,8 +85,7 @@ func TestSettingsSegmentsMoveAndResizeSharedBackground(t *testing.T) {
 	}
 	startLeft, startRight := bounds()
 	initialPixels := append([]byte(nil), tester.Image().Pix...)
-	selected = "long"
-	tester.Frame()
+	selected.Set("long")
 	if !bytes.Equal(initialPixels, tester.Image().Pix) {
 		t.Fatal("segment colors changed before the background started moving")
 	}
@@ -98,7 +100,7 @@ func TestSettingsSegmentsMoveAndResizeSharedBackground(t *testing.T) {
 		t.Fatal("background did not fit the longer option")
 	}
 	tester.SetPreferences(ui.Preferences{ReduceMotion: true, TextScale: 1})
-	selected = "short"
+	selected.Set("short")
 	tester.Frame()
 	left, right := bounds()
 	if left != startLeft || right != startRight {

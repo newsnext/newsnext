@@ -39,7 +39,6 @@ func (a *desktopApp) applyPreferences(p preferences) {
 	}
 	if readerChanged && a.peek.window != nil {
 		a.peek.applyReader()
-		a.peek.window.Invalidate()
 	}
 }
 func (a *desktopApp) setZoom(value float64) error {

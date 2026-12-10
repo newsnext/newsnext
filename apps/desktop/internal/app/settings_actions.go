@@ -9,13 +9,21 @@ import (
 var settingsMain = mygo.RunOnMain
 var installCLICommand = installCommandLineTool
 
+type cliInstallation struct {
+	installing    bool
+	path, message string
+}
+
 func (a *desktopApp) refreshCLIInstallation() {
-	if !a.settingsInstalling {
-		a.settingsInstallPath = installedCommandLineTool(a.resources, "")
-		if a.settingsInstallPath != "" {
-			a.settingsMessage = ""
-		}
+	state := a.cliInstallation.Peek()
+	if state.installing {
+		return
 	}
+	state.path = installedCommandLineTool(a.resources, "")
+	if state.path != "" {
+		state.message = ""
+	}
+	a.cliInstallation.Set(state)
 }
 
 func (a *desktopApp) openSettingsFolder(folder string) error {
@@ -36,26 +44,21 @@ func (a *desktopApp) openSettingsFolder(folder string) error {
 }
 
 func (a *desktopApp) installCLI() bool {
-	if a.settingsInstalling || a.quitting {
+	if a.quitting || a.cliInstallation.Peek().installing {
 		return false
 	}
-	a.settingsInstalling = true
-	a.settingsMessage = ""
-	a.settingsInstallPath = ""
-	a.invalidateSettings()
+	a.cliInstallation.Set(cliInstallation{installing: true})
 	go func() {
 		path, err := installCLICommand(a.resources, "")
 		settingsMain(func() {
 			if a.quitting {
 				return
 			}
-			a.settingsInstalling = false
 			if err != nil {
-				a.settingsMessage = err.Error()
+				a.cliInstallation.Set(cliInstallation{message: err.Error()})
 			} else {
-				a.settingsInstallPath = path
+				a.cliInstallation.Set(cliInstallation{path: path})
 			}
-			a.invalidateSettings()
 		})
 	}()
 	return true

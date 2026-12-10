@@ -3,7 +3,9 @@ package app
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	daemonprotocol "newsnext/server/protocol"
 )
 
 func TestSettingsWindowMaterialOpacity(t *testing.T) {
@@ -14,9 +16,10 @@ func TestSettingsWindowMaterialOpacity(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			a := settingsTest(t)
-			s := &nativeSettings{app: a}
-			a.settings = s
-			tester := ui.NewTester(s.view, 760, 560)
+			settings := newNativeSettings(a)
+			a.settings = settings
+			tester := ui.NewTester(settings.view, 760, 560)
+			t.Cleanup(tester.Close)
 			tester.SetDark(dark)
 			for _, state := range []struct {
 				name               string
@@ -43,13 +46,14 @@ func TestSettingsWindowMaterialOpacity(t *testing.T) {
 }
 
 func TestSettingsFontSizeSlider(t *testing.T) {
-	current := 16
+	current := ui.NewSignal(16)
 	var changes []int
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Padding(20).Children(func() {
-			settingsFontSizeSlider(c, current, func(value int) { changes = append(changes, value) })
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Padding(20)).Children(func() {
+			settingsFontSizeSlider(current.Get, func(value int) { changes = append(changes, value) })
 		})
 	}, 240, 80)
+	t.Cleanup(tester.Close)
 	if !tester.HasText(settingsText("defaultFontSize")) {
 		t.Fatal("default font size was not shown")
 	}
@@ -58,18 +62,18 @@ func TestSettingsFontSizeSlider(t *testing.T) {
 		t.Fatal("font-size slider has no accessible label")
 	}
 	y := r.Y + r.H/2
-	tester.Press(r.X+r.W/2, y)
-	tester.Move(r.X+r.W-1, y)
+	tester.PressButton(ui.Point{X: r.X + r.W/2, Y: y}, 0, 1)
+	tester.MoveTo(ui.Point{X: r.X + r.W - 1, Y: y})
 	tester.Frame()
 	if len(changes) != 0 || !tester.HasText("24px") {
 		t.Fatal("dragging must show the draft without saving")
 	}
-	current = 20
+	current.Set(20)
 	tester.Frame()
 	if !tester.HasText("24px") {
 		t.Fatal("a confirmed update replaced the active drag")
 	}
-	tester.Release(r.X+r.W-1, y)
+	tester.ReleaseButton(ui.Point{X: r.X + r.W - 1, Y: y}, 0)
 	if len(changes) != 1 || changes[0] != 24 {
 		t.Fatalf("release saved %v, want one final value of 24", changes)
 	}
@@ -82,13 +86,13 @@ func TestSettingsFontSizeSlider(t *testing.T) {
 	if len(changes) != 2 || changes[1] != 21 {
 		t.Fatalf("keyboard adjustment saved %v, want a 1px step", changes)
 	}
-	current = 12
+	current.Set(12)
 	tester.Frame()
 	tester.Key(0, ui.KeyLeft)
 	if len(changes) != 2 {
 		t.Fatal("the slider saved a value below the minimum")
 	}
-	current = 24
+	current.Set(24)
 	tester.Frame()
 	tester.Key(0, ui.KeyRight)
 	if len(changes) != 2 {
@@ -98,22 +102,24 @@ func TestSettingsFontSizeSlider(t *testing.T) {
 
 func TestSettingsTypographyFollowsApp(t *testing.T) {
 	a := settingsTest(t)
-	s := &nativeSettings{app: a, loaded: true}
-	a.settings = s
-	s.snapshot.Settings.Appearance.FontFamily = "Arial"
-	s.snapshot.Settings.Appearance.FontSize = 16
+	settings := newNativeSettings(a)
+	settings.app.settingsLoaded.Set(true)
+	a.settings = settings
+	settings.app.settingsSnapshot.Update(func(state *settingsSnapshot) { state.Settings.Appearance.FontFamily = "Arial" })
+	settings.app.settingsSnapshot.Update(func(state *settingsSnapshot) { state.Settings.Appearance.FontSize = 16 })
 	for _, dark := range []bool{false, true} {
 		theme := a.settingsTheme(dark)
 		if theme.Font != "Arial" || theme.FontSize != 14 {
 			t.Fatalf("settings did not use shared typography: %q, %v", theme.Font, theme.FontSize)
 		}
 	}
-	tester := ui.NewTester(s.view, 760, 560)
+	tester := ui.NewTester(settings.view, 760, 560)
+	t.Cleanup(tester.Close)
 	before, ok := tester.Find(settingsText("language"))
 	if !ok {
 		t.Fatal("the native settings row did not render")
 	}
-	s.snapshot.Settings.Appearance.FontSize = 24
+	settings.app.settingsSnapshot.Update(func(state *settingsSnapshot) { state.Settings.Appearance.FontSize = 24 })
 	tester.Frame()
 	after, ok := tester.Find(settingsText("language"))
 	if !ok || after.H <= before.H {
@@ -122,14 +128,22 @@ func TestSettingsTypographyFollowsApp(t *testing.T) {
 	if theme := a.settingsTheme(false); theme.FontSize != 21 || theme.Spacing != 4 {
 		t.Fatal("shared font size must scale text without scaling control spacing")
 	}
-	s.snapshot.Settings.Appearance.FontFamily = "Georgia"
+	settings.app.settingsSnapshot.Update(func(state *settingsSnapshot) { state.Settings.Appearance.FontFamily = "Georgia" })
 	tester.Frame()
 	if a.settingsTheme(false).Font != "Georgia" {
 		t.Fatal("the open settings window did not follow the new font family")
 	}
-	s.snapshot.Settings.Appearance.FontFamily = ""
-	s.snapshot.Settings.Appearance.FontSize = 12
+	settings.app.settingsSnapshot.Update(func(state *settingsSnapshot) { state.Settings.Appearance.FontFamily = "" })
+	settings.app.settingsSnapshot.Update(func(state *settingsSnapshot) { state.Settings.Appearance.FontSize = 12 })
 	if theme := a.settingsTheme(false); theme.Font != "" || theme.FontSize != 10.5 {
 		t.Fatal("settings did not return to the system font and shared size")
 	}
+}
+
+func (a *desktopApp) settingsTheme(dark bool) *ui.Theme {
+	var appearance daemonprotocol.AppearanceSettings
+	if a.settings != nil {
+		appearance = a.settingsSnapshot.Peek().Settings.Appearance
+	}
+	return settingsTheme(dark, a.selectedIconColor(), appearance.FontFamily, appearance.FontSize)
 }

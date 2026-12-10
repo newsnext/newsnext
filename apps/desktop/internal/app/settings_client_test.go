@@ -8,6 +8,7 @@ import (
 
 	"github.com/MoeForge/moego/json"
 	"github.com/egoist/mygo/ui"
+	"newsnext/desktop/internal/app/locales"
 )
 
 func TestNativeSettingsHTTPContract(t *testing.T) {
@@ -47,40 +48,53 @@ func TestNativeSettingsHTTPContract(t *testing.T) {
 func TestNativeSettingsShareShellSnapshotAndPreserveDrafts(t *testing.T) {
 	previous := applySettingsAppearance
 	defer func() { applySettingsAppearance = previous }()
-	applySettingsAppearance = func(settingsSnapshot) {}
+	var appearances []struct{ locale, mode string }
+	applySettingsAppearance = func(state settingsSnapshot) {
+		value := state.Settings.Appearance
+		appearances = append(appearances, struct{ locale, mode string }{value.LocalePreference, value.ThemeMode})
+	}
 	a := settingsTest(t)
 	a.connections = &nativeConnectionsSession{rpc: nativeRPC{"http://127.0.0.1", "desktop"}}
-	a.settings = &nativeSettings{app: a, ctx: context.Background()}
 	var initial settingsSnapshot
 	initial.Revision = 4
 	initial.Data.BoardOrder = []string{"first"}
 	initial.Settings.Desktop.Zoom = 1
 	initial.Settings.Appearance.AppIconColor = "purple"
+	initial.Settings.Appearance.LocalePreference = "en"
+	initial.Settings.Appearance.ThemeMode = "light"
 	initial.Settings.General.FeedIcon.Template = "original"
-	if !a.receiveNativeSettings(initial, false) || !a.settings.loaded || a.settings.rpc != a.connections.rpc {
-		t.Fatal("window did not consume the shell's confirmed state and session")
+	if !a.receiveNativeSettings(initial, false) || a.settings != nil || len(appearances) != 1 || (appearances[0].locale != "en" || appearances[0].mode != "light") || a.selectedIconColor() != "purple" {
+		t.Fatal("the native shell did not apply confirmed appearance without a window")
 	}
-	a.settings.template = "unsaved template"
+	a.settings = newNativeSettings(a)
+	a.settings.ctx = context.Background()
+	if a.settings.template.Peek() != "original" {
+		t.Fatal("the settings window did not open with the confirmed template")
+	}
+	a.settings.template.Set("unsaved template")
 	delta := initial
 	delta.Revision = 5
 	delta.Data.BoardOrder = nil
 	delta.Settings.Desktop.Zoom = 1.2
-	if !a.receiveNativeSettings(delta, true) || a.zoom != 1.2 || len(a.settings.snapshot.Data.BoardOrder) != 1 || a.settings.template != "unsaved template" {
+	delta.Settings.Appearance.AppIconColor = "blue"
+	delta.Settings.Appearance.ThemeMode = "dark"
+	if !a.receiveNativeSettings(delta, true) || a.zoom != 1.2 || len(a.settingsSnapshot.Peek().Data.BoardOrder) != 1 || a.settings.template.Peek() != "unsaved template" {
 		t.Fatal("settings delta lost Board data, shared preferences or the window draft")
 	}
 	gap := delta
 	gap.Revision = 7
 	gap.Settings.Desktop.Zoom = 2
-	if a.receiveNativeSettings(gap, true) || a.zoom != 1.2 || a.connections.snapshot.Revision != 5 {
+	gap.Settings.Appearance.LocalePreference = "zh-CN"
+	if a.receiveNativeSettings(gap, true) || a.zoom != 1.2 || a.settingsSnapshot.Peek().Revision != 5 {
 		t.Fatal("delta advanced across a missed Board revision")
 	}
 	gap.Data.BoardOrder = []string{"second"}
-	if !a.receiveNativeSettings(gap, false) || a.settings.snapshot.Data.BoardOrder[0] != "second" || a.zoom != 2 {
+	if !a.receiveNativeSettings(gap, false) || a.settingsSnapshot.Peek().Data.BoardOrder[0] != "second" || a.zoom != 2 {
 		t.Fatal("full recovery snapshot did not update the shared owner and window")
 	}
 	a.receiveNativeSettings(initial, false)
-	if a.connections.snapshot.Revision != 7 || a.settings.snapshot.Revision != 7 {
-		t.Fatal("an older read replaced the confirmed snapshot")
+	if a.settingsSnapshot.Peek().Revision != 7 || a.selectedIconColor() != "blue" || len(appearances) != 3 || appearances[1].mode != "dark" || appearances[2].locale != "zh-CN" {
+		t.Fatal("an older read replaced the confirmed native settings")
 	}
 }
 func TestNativeShortcutEncoding(t *testing.T) {
@@ -99,12 +113,17 @@ func TestNativeShortcutEncoding(t *testing.T) {
 
 func TestNativeSettingsNavigationWithoutWebPage(t *testing.T) {
 	a := settingsTest(t)
-	s := &nativeSettings{app: a, loaded: true, feedsLoaded: true, exportSettings: true, exportBoards: true}
+	s := newNativeSettings(a)
+	s.app.settingsLoaded.Set(true)
+	s.feedsLoaded.Set(true)
 	a.settings = s
-	if err := json.Unmarshal([]byte(`{"revision":1,"data":{"boardOrder":[],"boards":{}},"settings":{"appearance":{"localePreference":"system","themeMode":"system","fontFamily":"","fontSize":16},"general":{"linkOpening":"peek","feedIcon":{"source":"faviconIm","template":""}},"shortcuts":{"search":"Mod+K","toggleNextLayer":"Space"}}}`), &s.snapshot); err != nil {
+	var state settingsSnapshot
+	if err := json.Unmarshal([]byte(`{"revision":1,"data":{"boardOrder":[],"boards":{}},"settings":{"appearance":{"localePreference":"system","themeMode":"system","fontFamily":"","fontSize":16},"general":{"linkOpening":"peek","feedIcon":{"source":"faviconIm","template":""}},"shortcuts":{"search":"Mod+K","toggleNextLayer":"Space"}}}`), &state); err != nil {
 		t.Fatal(err)
 	}
+	s.app.settingsSnapshot.Set(state)
 	tester := ui.NewTester(s.view, 760, 560)
+	t.Cleanup(tester.Close)
 	if !tester.HasText(settingsText("language")) {
 		t.Fatal("native general settings did not render")
 	}
@@ -117,7 +136,23 @@ func TestNativeSettingsNavigationWithoutWebPage(t *testing.T) {
 			t.Fatalf("native navigation did not show %s", tab.id)
 		}
 	}
+	tester.SetLocale("zh-Hans")
+	defer tester.SetLocale("")
+	if !tester.HasText(locales.Catalog.Format("zh-Hans", "language", nil)) || a.settingsTab != "general" {
+		t.Fatal("changing language did not update the active native settings tab")
+	}
+
 	if a.window != nil || a.settingsWindow != nil {
 		t.Fatal("headless settings unexpectedly required a WebView")
 	}
+	if untracked := tester.Untracked(); len(untracked) > 0 {
+		t.Errorf("untracked reads: %v", untracked)
+	}
+	if writes := tester.OwnedWrites(); len(writes) > 0 {
+		t.Errorf("writes during reactive computation: %v", writes)
+	}
+	if effects := tester.StaticEffects(); len(effects) > 0 {
+		t.Errorf("effects without dependencies: %v", effects)
+	}
+
 }

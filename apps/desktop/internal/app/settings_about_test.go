@@ -17,16 +17,19 @@ func TestSettingsAboutWithoutSharedState(t *testing.T) {
 	if a.settingsTab != "about" || !a.settingsRequested || a.window != nil {
 		t.Fatal("About requested a main page instead of the native settings tab")
 	}
-	a.updatesAvailable = true
-	s := &nativeSettings{app: a, busy: true, error: "Shared state unavailable"}
+	a.updateChecks.Set(updateChecks{available: true})
+	s := newNativeSettings(a)
+	s.busy.Set(true)
+	s.error.Set("Shared state unavailable")
 	a.settings = s
 	tester := ui.NewTester(s.view, 760, 560)
+	t.Cleanup(tester.Close)
 	for _, label := range []string{"NewsNext", "v1.2.3", "ourongxing", settingsText("appTagline"), settingsText("checkForUpdates")} {
 		if !tester.HasText(label) {
 			t.Fatalf("About did not show %q without shared state", label)
 		}
 	}
-	if tester.HasText(settingsText("loadingSettings")) || tester.HasText(s.error) {
+	if tester.HasText(settingsText("loadingSettings")) || tester.HasText(s.error.Peek()) {
 		t.Fatal("shared-state loading or failure blocked About")
 	}
 	for _, link := range []struct{ label, url string }{
@@ -50,10 +53,12 @@ func TestSettingsUpdatesStayInAbout(t *testing.T) {
 	checkForUpdates = func() { checks++ }
 	bringAppForward = func() {}
 	a := settingsTest(t)
-	a.updatesAvailable = true
-	s := &nativeSettings{app: a, loaded: true}
+	a.updateChecks.Set(updateChecks{available: true})
+	s := newNativeSettings(a)
+	s.app.settingsLoaded.Set(true)
 	a.settings = s
 	tester := ui.NewTester(s.view, 760, 560)
+	t.Cleanup(tester.Close)
 	if tester.HasText(settingsText("checkForUpdates")) || tester.HasText(settingsText("automaticChecks")) || tester.HasText(settingsText("appVersion")) {
 		t.Fatal("General still showed version or update controls")
 	}

@@ -33,15 +33,16 @@ func (a *desktopApp) makeMenu() {
 			a.report(err)
 		}
 	}
-	appItems := []*mygo.MenuItem{item(locales.AboutMenu(), "", a.showAbout), mygo.Separator(), item(locales.SettingsMenu(), "CmdOrCtrl+,", a.showSettings), item(locales.InstallCLIMenu(), "", func() { a.settingsTab = "connections"; a.showSettings(); a.installCLI() })}
+	appItems := []*mygo.MenuItem{item(locales.AboutMenu(), "", a.showAbout), mygo.Separator(), item(locales.SettingsMenu(), "CmdOrCtrl+,", a.showSettings), item(locales.InstallCLIMenu(), "", func() { a.selectSettingsTab("connections"); a.showSettings(); a.installCLI() })}
 	if runtime.GOOS == "darwin" {
 		appItems = append(appItems, mygo.Separator(), &mygo.MenuItem{Role: mygo.RoleServices}, mygo.Separator(), &mygo.MenuItem{Role: mygo.RoleHide}, &mygo.MenuItem{Role: mygo.RoleHideOthers}, &mygo.MenuItem{Role: mygo.RoleUnhide})
 	}
 	appItems = append(appItems, mygo.Separator(), item(locales.QuitMenu(), "CmdOrCtrl+Q", func() { a.quit() }))
 	closePeek := item(locales.PeekClose(), "Escape", func() {
 		if a.peek != nil {
-			if a.peek.addressEditing {
-				a.peek.cancelAddressEdit()
+			if a.peek.addressEditing.Peek() {
+				a.peek.resetAddressEdit()
+				a.peek.view.Peek().Focus()
 			} else {
 				a.peek.window.Close()
 			}
@@ -49,12 +50,12 @@ func (a *desktopApp) makeMenu() {
 	})
 	back := item(locales.PeekBack(), "CmdOrCtrl+[", func() {
 		if a.peek != nil {
-			a.peek.view.Page().GoBack()
+			a.peek.view.Peek().Page().GoBack()
 		}
 	})
 	forward := item(locales.PeekForward(), "CmdOrCtrl+]", func() {
 		if a.peek != nil {
-			a.peek.view.Page().GoForward()
+			a.peek.view.Peek().Page().GoForward()
 		}
 	})
 	a.peekMenuItems = []*mygo.MenuItem{closePeek, back, forward}

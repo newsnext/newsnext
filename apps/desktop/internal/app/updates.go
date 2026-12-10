@@ -12,21 +12,21 @@ var bringAppForward = func() {
 	mygo.App.Focus()
 }
 
+type updateChecks struct {
+	available, automatic bool
+}
+
 func (a *desktopApp) useUpdater() {
 	mygo.Use(updater.New(updater.Options{DisableAutomaticChecks: true}))
-	sync := func() {
-		automatic := updater.AutomaticChecks()
-		if automatic != a.updatesAutomatic {
-			a.updatesAutomatic = automatic
-			a.invalidateSettings()
-		}
-	}
-	updater.OnChange(sync)
 	mygo.App.WhenReady(func() {
-		a.updatesAvailable = mygo.Updater.Enabled()
-		if a.updatesAvailable {
-			sync()
+		if !mygo.Updater.Enabled() {
+			return
 		}
+		sync := func() {
+			a.updateChecks.Set(updateChecks{available: true, automatic: updater.AutomaticChecks()})
+		}
+		updater.OnChange(sync)
+		sync()
 	})
 }
 
@@ -39,10 +39,11 @@ func (a *desktopApp) checkUpdates() {
 }
 
 func (a *desktopApp) setAutomaticUpdateChecks(enabled bool) {
-	if !a.updatesAvailable || a.quitting || a.updatesAutomatic == enabled {
+	state := a.updateChecks.Peek()
+	if a.quitting || !state.available || state.automatic == enabled {
 		return
 	}
 	setUpdateChecks(enabled)
-	a.updatesAutomatic = enabled
-	a.invalidateSettings()
+	state.automatic = enabled
+	a.updateChecks.Set(state)
 }

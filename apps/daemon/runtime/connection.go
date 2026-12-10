@@ -34,12 +34,8 @@ func checkDesktopProtocol(info protocol.Info) error {
 }
 
 func CheckCLIProtocol(info protocol.Info) error {
-	version := info.CLIVersion
-	if version == 0 && info.Version > 0 {
-		version = 1 // Existing servers implement CLI version 1 without advertising it.
-	}
-	if version != protocol.CLIProtocolVersion {
-		return fmt.Errorf("%w: CLI contract server %d, client %d; restart with matching server resources", ErrProtocol, version, protocol.CLIProtocolVersion)
+	if info.CLIVersion != protocol.CLIProtocolVersion {
+		return fmt.Errorf("%w: CLI contract server %d, client %d; restart with matching server resources", ErrProtocol, info.CLIVersion, protocol.CLIProtocolVersion)
 	}
 	return nil
 }

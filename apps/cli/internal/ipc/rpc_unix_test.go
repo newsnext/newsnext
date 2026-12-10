@@ -23,7 +23,7 @@ func TestCallCLIChecksCompatibilityBeforeSendingBusinessRequest(t *testing.T) {
 		name, info string
 		sendsEval  bool
 	}{
-		{"legacy", `{"version":1}`, protocol.CLIProtocolVersion == 1},
+		{"missing CLI version", `{"version":1}`, false},
 		{"missing version metadata", `{}`, false},
 		{"desktop version differs", fmt.Sprintf(`{"version":99,"cliVersion":%d}`, protocol.CLIProtocolVersion), true},
 		{"CLI version differs", fmt.Sprintf(`{"version":1,"cliVersion":%d}`, protocol.CLIProtocolVersion+1), false},

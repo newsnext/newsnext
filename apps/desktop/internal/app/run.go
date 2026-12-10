@@ -12,7 +12,10 @@ import (
 
 func Run() {
 	ctx, cancel := context.WithCancel(context.Background())
-	a := &desktopApp{ctx: ctx, requested: os.Getenv("NEWSNEXT_DESKTOP_BACKGROUND") != "1", zoom: 1, state: "closed", cancel: cancel, started: make(chan struct{})}
+	a := newDesktopApp()
+	a.ctx, a.cancel = ctx, cancel
+	a.requested = os.Getenv("NEWSNEXT_DESKTOP_BACKGROUND") != "1"
+	a.started = make(chan struct{})
 	close(a.started)
 	a.useUpdater()
 	mygo.Bind(&Desktop{a})

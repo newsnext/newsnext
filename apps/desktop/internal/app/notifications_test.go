@@ -57,8 +57,9 @@ func TestCollectionNotificationsRespectSwitchAndSession(t *testing.T) {
 func TestNotificationsSettingsAvailableWithoutBackend(t *testing.T) {
 	a := settingsTest(t)
 	a.settingsTab = "notifications"
-	s := &nativeSettings{app: a}
+	s := newNativeSettings(a)
 	tester := ui.NewTester(s.view, 760, 560)
+	t.Cleanup(tester.Close)
 	if !tester.HasText(settingsText("collectionFailedTitle")) {
 		t.Fatal("Notification choices depend on shared settings loading")
 	}
@@ -71,8 +72,9 @@ func TestNotificationDeclarationsDriveSettingsAndPersistChoices(t *testing.T) {
 	a := settingsTest(t)
 	a.root = t.TempDir()
 	a.settingsTab = "notifications"
-	s := &nativeSettings{app: a}
+	s := newNativeSettings(a)
 	tester := ui.NewTester(s.view, 760, 560)
+	t.Cleanup(tester.Close)
 	for _, definition := range notificationCatalog {
 		if !tester.HasText(settingsText(definition.title)) {
 			t.Fatalf("Declaration %s is missing from Settings", definition.id)
@@ -81,7 +83,7 @@ func TestNotificationDeclarationsDriveSettingsAndPersistChoices(t *testing.T) {
 		if !ok {
 			t.Fatal("Missing notification control")
 		}
-		tester.ClickAt(708, bounds.Y+bounds.H/2)
+		tester.ClickAt(ui.Point{X: 708, Y: bounds.Y + bounds.H/2})
 		if a.notificationEnabled(definition) == definition.defaultEnabled {
 			t.Fatal("Toggle did not change the declared notification")
 		}
@@ -119,9 +121,10 @@ func TestNotificationTestHandlesPendingAuthorizationAndCancellation(t *testing.T
 	a := settingsTest(t)
 	a.ctx, a.settingsTab = t.Context(), "notifications"
 	a.notificationPreferences = map[string]bool{notificationCatalog[0].id: false}
-	s := &nativeSettings{app: a}
+	s := newNativeSettings(a)
 	a.settings = s
 	tester := ui.NewTester(s.view, 760, 560)
+	t.Cleanup(tester.Close)
 	if err := tester.Click(settingsText("sendNotificationTest")); err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +150,7 @@ func TestNotificationTestHandlesPendingAuthorizationAndCancellation(t *testing.T
 	<-delivered
 	s.stopNotificationTest()
 	(<-callbacks)()
-	if s.notificationError != "" || s.notificationTestCancel != nil {
+	if s.notificationError.Peek() != "" || s.notificationTestCancel != nil {
 		t.Fatal("Canceled delivery changed Settings or remained pending")
 	}
 }

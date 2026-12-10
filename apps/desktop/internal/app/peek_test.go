@@ -6,15 +6,19 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"newsnext/desktop/internal/app/locales"
 )
 
 func TestPeekFadeReversesAndResumesWithoutJumping(t *testing.T) {
-	closing := false
+	presence := ui.NewSignal(peekHidden)
 	var opacity float64
 	var settled bool
-	tester := ui.NewTester(func(c *ui.Context) {
-		opacity, settled = peekPresence(c, true, closing)
+	tester := ui.NewTester(func() {
+		animation := peekPresence(presence)
+		ui.Effect(func() { opacity, settled = float64(animation.Get()), animation.Settled() })
 	}, 100, 100)
+	t.Cleanup(tester.Close)
+	presence.Set(peekVisible)
 	if opacity != 0 || settled {
 		t.Fatal("Peek did not start transparent")
 	}
@@ -24,8 +28,7 @@ func TestPeekFadeReversesAndResumesWithoutJumping(t *testing.T) {
 	if opacity <= 0 || opacity >= 1 || settled {
 		t.Fatalf("Peek did not enter: opacity %v, settled %v", opacity, settled)
 	}
-	closing = true
-	tester.Frame()
+	presence.Set(peekClosing)
 	if opacity != entering {
 		t.Fatal("closing jumped instead of reversing the entrance")
 	}
@@ -35,8 +38,7 @@ func TestPeekFadeReversesAndResumesWithoutJumping(t *testing.T) {
 	if opacity >= entering {
 		t.Fatal("Peek did not fade out")
 	}
-	closing = false
-	tester.Frame()
+	presence.Set(peekVisible)
 	if opacity != exiting {
 		t.Fatal("reopening jumped instead of resuming from the current opacity")
 	}
@@ -45,7 +47,7 @@ func TestPeekFadeReversesAndResumesWithoutJumping(t *testing.T) {
 	if opacity != 1 || !settled {
 		t.Fatal("reopened Peek did not finish entering")
 	}
-	closing = true
+	presence.Set(peekClosing)
 	tester.Frame()
 	tester.Advance(peekFadeDuration)
 	tester.Frame()
@@ -55,24 +57,26 @@ func TestPeekFadeReversesAndResumesWithoutJumping(t *testing.T) {
 }
 
 func TestPeekFadeTiming(t *testing.T) {
-	visible := false
+	presence := ui.NewSignal(peekHidden)
 	var opacity float64
 	var settled bool
-	tester := ui.NewTester(func(c *ui.Context) {
-		opacity, settled = peekPresence(c, visible, false)
+	tester := ui.NewTester(func() {
+		animation := peekPresence(presence)
+		ui.Effect(func() {
+			opacity, settled = float64(animation.Get()), presence.Get() != peekHidden && animation.Settled()
+		})
 	}, 100, 100)
+	t.Cleanup(tester.Close)
 	tester.Advance(time.Second)
 	tester.Frame()
 	if opacity != 0 || settled {
 		t.Fatal("hidden frames consumed the Peek entrance")
 	}
-	visible = true
-	tester.Frame()
+	presence.Set(peekVisible)
 	if opacity != 0 || settled {
 		t.Fatal("Peek skipped the start of its entrance when shown")
 	}
-	tester.Advance(50 * time.Millisecond)
-	tester.Frame()
+	tester.Advance(34 * time.Millisecond)
 	// CSS cubic-bezier(.25, .1, .25, 1) at 1/3 of the fade's duration.
 	if math.Abs(opacity-.5758623) > 1e-4 || settled {
 		t.Fatalf("Peek did not follow CSS ease: opacity %v, settled %v", opacity, settled)
@@ -85,20 +89,52 @@ func TestPeekFadeTiming(t *testing.T) {
 }
 
 func TestPeekFadeRespectsReducedMotion(t *testing.T) {
-	closing := false
+	presence := ui.NewSignal(peekHidden)
 	var opacity float64
 	var settled bool
-	tester := ui.NewTester(func(c *ui.Context) {
-		opacity, settled = peekPresence(c, true, closing)
+	tester := ui.NewTester(func() {
+		animation := peekPresence(presence)
+		ui.Effect(func() { opacity, settled = float64(animation.Get()), animation.Settled() })
 	}, 100, 100)
+	t.Cleanup(tester.Close)
 	tester.SetPreferences(ui.Preferences{ReduceMotion: true})
+	presence.Set(peekVisible)
+	tester.Frame()
 	if opacity != 1 || !settled {
 		t.Fatal("reduced motion did not show Peek immediately")
 	}
-	closing = true
+	presence.Set(peekClosing)
 	tester.Frame()
 	if opacity != 0 || !settled {
 		t.Fatal("reduced motion did not finish closing Peek immediately")
+	}
+}
+
+func TestPeekAddressEditorStaysMountedDuringNavigationUpdates(t *testing.T) {
+	p := newPeekBrowser(nil)
+	p.setAddress("https://example.com/first")
+	tester := ui.NewTester(func() {
+		ui.Row().Children(func() {
+			p.addressBar()
+			ui.Button("Outside")
+		})
+	}, 480, 80)
+	t.Cleanup(tester.Close)
+	if err := tester.Click(locales.PeekAddress() + ": " + p.address.Peek()); err != nil {
+		t.Fatal(err)
+	}
+	tester.Type("unfinished edit")
+	p.setAddress("https://example.com/second")
+	p.metadata.title.Set("New page title")
+	tester.Frame()
+	if !tester.Focused(locales.PeekAddress()) || p.addressDraft.Peek() != "unfinished edit" {
+		t.Fatal("page changes replaced the focused address draft")
+	}
+	if err := tester.Click("Outside"); err != nil {
+		t.Fatal(err)
+	}
+	if p.addressEditing.Peek() || !tester.HasText("New page title") || p.addressDraft.Peek() != p.address.Peek() {
+		t.Fatal("blur did not restore the current address summary")
 	}
 }
 

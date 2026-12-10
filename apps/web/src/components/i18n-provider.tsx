@@ -3,7 +3,6 @@ import type { ParentProps } from "solid-js"
 import type { I18nRuntimeContextValue, Locale } from "@/lib/i18n"
 import { resolveLocale } from "@newsnext/application/i18n/locale"
 import { createEffect, createMemo, createSignal, onSettled } from "solid-js"
-import { isDesktop, setDesktopLocale } from "@/lib/desktop/index"
 import { i18next, I18nRuntimeContext } from "@/lib/i18n"
 import { localePreference as storeLocalePreference } from "@/store/settings"
 
@@ -22,10 +21,6 @@ export function I18nProvider(props: ParentProps): JSX.Element {
   createEffect(() => [locale()] as const, ([currentLocale]) => {
     void i18next.changeLanguage(currentLocale)
     document.documentElement.lang = currentLocale
-  })
-  createEffect(() => [preference()] as const, ([currentPreference]) => {
-    if (isDesktop())
-      void setDesktopLocale(currentPreference === "system" ? "" : currentPreference).catch(console.error)
   })
   const value: I18nRuntimeContextValue = { get locale() {
     return locale()

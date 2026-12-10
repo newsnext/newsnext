@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"github.com/egoist/mygo/ui"
 	"image"
 	"image/png"
 	"strings"
@@ -35,23 +36,25 @@ func TestPeekTitleKeepsOneBoundedUnicodeLine(t *testing.T) {
 }
 
 func TestPeekNavigationKeepsAnActiveAddressEdit(t *testing.T) {
-	p := &peekBrowser{address: "https://example.com/first"}
+	p := newPeekBrowser(nil)
+	p.address.Set("https://example.com/first")
 	p.setAddress("https://example.com/second")
-	if p.addressDraft != p.address {
+	if p.addressDraft.Peek() != p.address.Peek() {
 		t.Fatal("the address display did not follow navigation")
 	}
-	p.addressEditing, p.addressDraft = true, "an unfinished edit"
+	p.addressEditing.Set(true)
+	p.addressDraft.Set("an unfinished edit")
 	p.setAddress("https://example.com/third")
-	if p.address != "https://example.com/third" || p.addressDraft != "an unfinished edit" {
+	if p.address.Peek() != "https://example.com/third" || p.addressDraft.Peek() != "an unfinished edit" {
 		t.Fatal("navigation replaced the active address draft")
 	}
 }
 
 func TestPeekMetadataResetCancelsThePreviousPage(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	metadata := peekMetadata{title: "Previous page", cancel: cancel}
+	metadata := peekMetadata{title: ui.NewSignal("Previous page"), icon: ui.NewSignal[*ui.Bitmap](nil), cancel: cancel}
 	metadata.reset()
-	if ctx.Err() != context.Canceled || metadata.cancel != nil || metadata.title != "" || metadata.icon != nil {
+	if ctx.Err() != context.Canceled || metadata.cancel != nil || metadata.title.Peek() != "" || metadata.icon.Peek() != nil {
 		t.Fatal("navigation retained stale page metadata or its pending request")
 	}
 }

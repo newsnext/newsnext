@@ -11,23 +11,24 @@ import (
 
 	"github.com/MoeForge/moego/json"
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"newsnext/desktop/internal/app/locales"
 )
 
 type peekReader struct {
-	site        string
-	ready       bool
-	busy        bool
-	unavailable bool
-	script      string
-	sequence    uint64
-	cancel      context.CancelFunc
+	site     string
+	state    *ui.Signal[peekReaderState]
+	script   string
+	sequence uint64
+	cancel   context.CancelFunc
 }
+
+type peekReaderState struct{ ready, busy, unavailable, enabled bool }
 
 func (r *peekReader) stop() {
 	r.sequence++
-	r.busy = false
+	r.state.Update(func(state peekReaderState) peekReaderState { state.busy = false; return state })
 	if r.cancel != nil {
 		r.cancel()
 		r.cancel = nil
@@ -44,8 +45,8 @@ func readerSite(address string) string {
 
 func (p *peekBrowser) resetReader() {
 	p.reader.stop()
-	p.reader.site = readerSite(p.address)
-	p.reader.ready, p.reader.unavailable = false, false
+	p.reader.site = readerSite(p.address.Peek())
+	p.reader.state.Set(peekReaderState{enabled: p.app.readerSites[p.reader.site]})
 }
 
 func (p *peekBrowser) setReaderEnabled(enabled bool) {
@@ -59,14 +60,17 @@ func (p *peekBrowser) setReaderEnabled(enabled bool) {
 func (p *peekBrowser) applyReader() {
 	r := &p.reader
 	r.stop()
-	r.unavailable = false
 	enabled := p.app.readerSites[r.site]
+	r.state.Update(func(state peekReaderState) peekReaderState {
+		state.enabled = enabled
+		state.unavailable = false
+		return state
+	})
 	if enabled && r.script == "" {
 		script, err := os.ReadFile(filepath.Join(p.app.resources, "app", "peek-reader.js"))
 		if err != nil {
 			log.Printf("Peek reader: %v", err)
-			r.unavailable = true
-			p.window.Invalidate()
+			r.state.Update(func(state peekReaderState) peekReaderState { state.unavailable = true; return state })
 			return
 		}
 		r.script = string(script)
@@ -80,7 +84,7 @@ func (p *peekBrowser) applyReader() {
 		Label        string  `json:"label"`
 		URL          string  `json:"url"`
 		Sequence     uint64  `json:"sequence"`
-	}{enabled, mygo.Theme.IsDark(), prefs.ReduceMotion, prefs.TextScale, locales.PeekReader(), p.view.Page().URL(), r.sequence})
+	}{enabled, mygo.Theme.IsDark(), prefs.ReduceMotion, prefs.TextScale, locales.PeekReader(), p.view.Peek().Page().URL(), r.sequence})
 	// Eval calls can reach the page after a newer request or a navigation.
 	code := "const request = " + string(options) + `;
 if (location.href !== request.url || (window.__newsnextReaderRequest ?? -1) > request.sequence) return false;
@@ -89,52 +93,57 @@ if (!window.__newsnextReader) {
   if (!request.enabled) return false;
 ` + r.script + "\n}\nreturn await window.__newsnextReader(request);"
 	ctx, cancel := context.WithTimeout(p.app.ctx, 10*time.Second)
-	r.cancel, r.busy = cancel, true
+	r.cancel = cancel
+	r.state.Update(func(state peekReaderState) peekReaderState { state.busy = true; return state })
 	sequence := r.sequence
-	p.window.Invalidate()
 	go func() {
 		defer cancel()
 		var result any
 		err := ctx.Err()
 		if err == nil {
-			result, err = p.view.Page().EvalContext(ctx, code)
+			result, err = p.view.Peek().Page().EvalContext(ctx, code)
 		}
 		mygo.RunOnMain(func() {
-			if !p.visible || p.app.peek != p || r.sequence != sequence {
+			if p.presence.Peek() != peekVisible || p.app.peek != p || r.sequence != sequence {
 				return
 			}
-			r.cancel, r.busy = nil, false
+			r.cancel = nil
 			active, _ := result.(bool)
-			r.unavailable = p.app.readerSites[r.site] && !active
+			r.state.Update(func(state peekReaderState) peekReaderState {
+				state.busy = false
+				state.unavailable = state.enabled && !active
+				return state
+			})
 			if err != nil {
 				log.Printf("Peek reader: %v", err)
 			}
-			p.window.Invalidate()
 		})
 	}()
 }
 
 var peekReaderIcon = ui.MustParseSVG([]byte(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5h14M5 10h14M5 15h14M5 20h8"/></svg>`))
 
-func (p *peekBrowser) readerButton(c *ui.Context) {
-	enabled := p.app.readerSites[p.reader.site]
-	state := locales.PeekReaderOff()
-	if enabled {
-		state = locales.PeekReaderAlways()
-	}
-	label := locales.PeekReader() + ": " + state
-	if p.reader.unavailable {
-		label += "\n" + locales.PeekReaderUnavailable()
-	}
-	button := peekButton(c, peekReaderIcon, label, p.reader.busy)
-	theme := c.Theme()
-	if enabled {
-		button.TextColor(theme.Text).Background(theme.SurfaceHover)
-		if button.Hovered() {
-			button.Background(theme.SurfacePressed)
+func (p *peekBrowser) readerButton() {
+	state := p.reader.state
+	label := func() string {
+		value := state.Get()
+		status := locales.PeekReaderOff()
+		if value.enabled {
+			status = locales.PeekReaderAlways()
 		}
+		text := locales.PeekReader() + ": " + status
+		if value.unavailable {
+			text += "\n" + locales.PeekReaderUnavailable()
+		}
+		return text
 	}
-	if button.Disabled(!p.reader.ready || p.failure != "").Clicked() {
-		p.window.Update(func() { p.setReaderEnabled(!enabled) })
-	}
+	peekButton(peekReaderIcon, label, func() bool { return state.Get().busy }).
+		Style(s.Dynamic(func() s.Attr {
+			if !state.Get().enabled {
+				return s.Attr{}
+			}
+			return s.Of(s.TextColor(s.Palette.Text), s.Background(s.Palette.SurfaceHover),
+				s.Hover(s.Background(s.Palette.SurfacePressed)))
+		})).Disabled(func() bool { return !state.Get().ready || p.failure.Get() != "" }).
+		OnClick(func() { p.setReaderEnabled(!state.Peek().enabled) })
 }

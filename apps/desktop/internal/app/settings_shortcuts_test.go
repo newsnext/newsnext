@@ -14,11 +14,16 @@ func TestSettingsSaveKeepsContentVisibleAndLocked(t *testing.T) {
 	a := settingsTest(t)
 	a.settingsTab = "shortcuts"
 	search, layer := "Mod+K", "Space"
-	s := &nativeSettings{app: a, loaded: true, rpc: nativeRPC{backend: "test"}}
+	s := newNativeSettings(a)
+	s.app.settingsLoaded.Set(true)
+	s.rpc.Set(nativeRPC{backend: "test"})
 	a.settings = s
-	s.snapshot.Settings.Shortcuts = map[string]*string{"search": &search, "toggleNextLayer": &layer}
+	s.app.settingsSnapshot.Update(func(state *settingsSnapshot) {
+		state.Settings.Shortcuts = map[string]*string{"search": &search, "toggleNextLayer": &layer}
+	})
 	tester := ui.NewTester(s.view, 760, 560)
-	tester.Move(700, 500)
+	t.Cleanup(tester.Close)
+	tester.MoveTo(ui.Point{X: 700, Y: 500})
 	tester.Advance(time.Second)
 	description, ok := tester.Find(settingsText("keyboardShortcutsDescription"))
 	if !ok {
@@ -31,7 +36,7 @@ func TestSettingsSaveKeepsContentVisibleAndLocked(t *testing.T) {
 		return crop.Pix
 	}
 	idle := pixels()
-	s.busy = true
+	s.busy.Set(true)
 	tester.Frame()
 	tester.Advance(time.Second)
 	if !bytes.Equal(idle, pixels()) {
@@ -41,22 +46,23 @@ func TestSettingsSaveKeepsContentVisibleAndLocked(t *testing.T) {
 	if !ok {
 		t.Fatal("shortcut button disappeared during save")
 	}
-	tester.ClickAt(button.X+button.W/2, button.Y+button.H/2)
-	if s.recording != "" {
+	tester.ClickAt(ui.Point{X: button.X + button.W/2, Y: button.Y + button.H/2})
+	if s.recording.Peek() != "" {
 		t.Fatal("saving allowed a second shortcut edit")
 	}
-	s.busy, s.rpc.backend = false, ""
+	s.busy.Set(false)
+	s.rpc.Set(nativeRPC{})
 	tester.Frame()
 	tester.Advance(time.Second)
 	if bytes.Equal(idle, pixels()) {
 		t.Fatal("unavailable settings no longer show their disabled state")
 	}
-	s.rpc.backend = "test"
+	s.rpc.Set(nativeRPC{backend: "test"})
 	tester.Frame()
 	if err := tester.Click(settingsShortcutLabel(search)); err != nil {
 		t.Fatal(err)
 	}
-	if s.recording != "search" {
+	if s.recording.Peek() != "search" {
 		t.Fatal("shortcut editing did not resume after save")
 	}
 }
@@ -64,10 +70,15 @@ func TestSettingsSaveKeepsContentVisibleAndLocked(t *testing.T) {
 func TestSettingsShortcutRecordingInOwnTab(t *testing.T) {
 	a := settingsTest(t)
 	search, layer := "Mod+K", "Space"
-	s := &nativeSettings{app: a, loaded: true, rpc: nativeRPC{backend: "test"}}
+	s := newNativeSettings(a)
+	s.app.settingsLoaded.Set(true)
+	s.rpc.Set(nativeRPC{backend: "test"})
 	a.settings = s
-	s.snapshot.Settings.Shortcuts = map[string]*string{"search": &search, "toggleNextLayer": &layer}
+	s.app.settingsSnapshot.Update(func(state *settingsSnapshot) {
+		state.Settings.Shortcuts = map[string]*string{"search": &search, "toggleNextLayer": &layer}
+	})
 	tester := ui.NewTester(s.view, 760, 560)
+	t.Cleanup(tester.Close)
 	if tester.HasText(settingsText("keyboardShortcutsDescription")) {
 		t.Fatal("General still showed shortcut controls")
 	}
@@ -81,11 +92,11 @@ func TestSettingsShortcutRecordingInOwnTab(t *testing.T) {
 		t.Fatal(err)
 	}
 	tester.Frame()
-	if s.recording != "search" || !tester.HasText(settingsText("recordingShortcut")) {
+	if s.recording.Peek() != "search" || !tester.HasText(settingsText("recordingShortcut")) {
 		t.Fatal("shortcut recording did not remain active in its own tab")
 	}
 	tester.Key(0, ui.KeyEscape)
-	if s.recording != "" || a.settingsTab != "shortcuts" {
+	if s.recording.Peek() != "" || a.settingsTab != "shortcuts" {
 		t.Fatal("Escape did not cancel shortcut recording in place")
 	}
 	if err := tester.Click(settingsShortcutLabel(search)); err != nil {
@@ -94,7 +105,7 @@ func TestSettingsShortcutRecordingInOwnTab(t *testing.T) {
 	if err := tester.Click(settingsText("general")); err != nil {
 		t.Fatal(err)
 	}
-	if s.recording != "" || tester.HasText(settingsText("keyboardShortcutsDescription")) {
+	if s.recording.Peek() != "" || tester.HasText(settingsText("keyboardShortcutsDescription")) {
 		t.Fatal("leaving Shortcuts retained recording or its controls")
 	}
 }

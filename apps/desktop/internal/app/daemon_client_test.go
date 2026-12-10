@@ -29,6 +29,7 @@ func TestMain(m *testing.M) {
 	appMain = func(fn func()) { mainThread.Lock(); defer mainThread.Unlock(); fn() }
 	quitApp = func() {}
 	applyAppIcon = func(_ *desktopApp, _ []byte) error { return nil }
+	applySettingsAppearance = func(settingsSnapshot) {}
 	keepBackgroundRunning = func(string) func() { return func() {} }
 	os.Exit(m.Run())
 }

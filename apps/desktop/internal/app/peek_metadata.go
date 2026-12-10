@@ -14,8 +14,8 @@ import (
 )
 
 type peekMetadata struct {
-	title  string
-	icon   ui.ImageSource
+	title  *ui.Signal[string]
+	icon   *ui.Signal[*ui.Bitmap]
 	cancel context.CancelFunc
 }
 
@@ -28,7 +28,8 @@ func (m *peekMetadata) stop() {
 
 func (m *peekMetadata) reset() {
 	m.stop()
-	m.title, m.icon = "", nil
+	m.title.Set("")
+	m.icon.Set(nil)
 }
 
 func peekTitle(title string) string {
@@ -90,7 +91,7 @@ func (p *peekBrowser) loadMetadata() {
 	m.stop()
 	ctx, cancel := context.WithTimeout(p.app.ctx, 5*time.Second)
 	m.cancel = cancel
-	page := p.view.Page()
+	page := p.view.Peek().Page()
 	go func() {
 		defer cancel()
 		result, err := page.EvalContext(ctx, peekMetadataScript)
@@ -106,17 +107,16 @@ func (p *peekBrowser) loadMetadata() {
 		}
 		icon := decodePeekFavicon(snapshot.Icon)
 		mygo.RunOnMain(func() {
-			if ctx.Err() != nil || !p.visible || p.closing || p.app.peek != p || snapshot.URL != page.URL() {
+			if ctx.Err() != nil || p.presence.Peek() != peekVisible || p.app.peek != p || snapshot.URL != page.URL() {
 				return
 			}
 			m.cancel = nil
-			if m.title == "" {
-				m.title = peekTitle(snapshot.Title)
+			if m.title.Peek() == "" {
+				m.title.Set(peekTitle(snapshot.Title))
 			}
 			if icon != nil {
-				m.icon = icon
+				m.icon.Set(icon)
 			}
-			p.window.Invalidate()
 		})
 	}()
 }

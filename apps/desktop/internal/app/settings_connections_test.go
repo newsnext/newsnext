@@ -4,15 +4,17 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 func TestSettingsAddressCopyFeedback(t *testing.T) {
 	const address = "http://127.0.0.1:7332"
-	s := &nativeSettings{}
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() { s.address(c, address) })
+	settings := &nativeSettings{}
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() { settings.address(address) })
 	}, 500, 100)
+	t.Cleanup(tester.Close)
 	feedback := settingsText("webAddressCopied")
 	if tester.HasText(feedback) {
 		t.Fatal("copy feedback appeared before copying")

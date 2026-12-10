@@ -541,9 +541,9 @@ revision.
   incompatible server. Keep their IPC framing and identity fields for root,
   endpoint, and PID compatible.
   CLI business requests check the independent `server.info.cliVersion` on the
-  connection they use for the request. A missing field identifies the original
-  version 1 contract. Increment `CLIProtocolVersion` for incompatible CLI
-  business changes. Diagnostic and lifecycle calls remain available for recovery.
+  connection they use for the request. Require an explicit matching version.
+  Increment `CLIProtocolVersion` for incompatible CLI business changes.
+  Diagnostic and lifecycle calls remain available for recovery.
   Each desktop IPC connection registers its own HTTP credential, revoked when
   that IPC connection closes. Listener changes update that connection's address.
 - Startup preferences belong to the native shell: the OS owns login registration;
@@ -558,13 +558,15 @@ revision.
   through request and database shutdown. Concurrent server launchers rely on
   `daemon.lock` and reconnect to its winner;
   do not add a separate launcher lock or use SQLite as a runtime lock.
+- Alias the MyGo style package as `s` in native UI files.
 - Use native `mygo.Menu` menus/tray and generated locale catalogs. Settings use
   one independent MyGo native UI window, following the Foursmith settings design.
   Web settings entries launch the native App through its runtime-scoped deep link;
   Web has no settings editor. Native settings use the daemon HTTP/SSE
   API for shared state; native bindings handle only OS actions and presentation.
-  The shell's connection session owns shared settings snapshots and SSE recovery;
-  the settings window subscribes to it and owns only its editing/loading state.
+  The native shell keeps the confirmed settings snapshot and applies language,
+  theme and application icons from its HTTP/SSE subscription. The Settings
+  window reads the same snapshot and owns its editing and request state.
   The connection session holds `Power.KeepRunning` while background synchronization
   is active, releasing it on replacement, failure or shutdown. This prevents
   macOS App Nap from delaying shell work while still allowing system sleep.
@@ -658,8 +660,9 @@ revision.
   full update archive from that bundle.
 
 - Development uses the exact Bun version in root `package.json`,
-  Go 1.27.3+, daemon moejs `v0.1.1`, mygo Go
-  `v0.10.0`, and mygo npm tooling/runtime `0.10.0`.
+  Go 1.27.3+, daemon moejs `v0.1.1`, MyGo Go
+  `v1.0.0-beta.10`, and MyGo npm tooling/runtime `1.0.0-beta.10`.
+  Linux desktop builds require GTK 4.14+ and WebKitGTK 6.0.
   Installed Apps need no Bun. Ship Go server/CLI in `Resources/bin` and Web/script
   resources in `Resources/app/daemon`; strip Go binaries before signing.
 - The daemon's SQLite driver supports macOS, Linux, and Windows on amd64 and arm64.

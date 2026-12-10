@@ -131,9 +131,8 @@ func (a *desktopApp) backendFailed(err error) {
 	a.stopRenderTimer()
 	a.stopSettingsSession()
 	if a.settingsWindow != nil {
-		a.settings.error = err.Error()
-		a.settings.busy = false
-		a.invalidateSettings()
+		a.settings.error.Set(err.Error())
+		a.settings.busy.Set(false)
 	}
 	if a.window != nil {
 		a.state = "failed"

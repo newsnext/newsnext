@@ -97,40 +97,11 @@ func (d *Desktop) Rendered(ctx context.Context, document, failure string) {
 	})
 }
 
-// SetLocale mirrors the shared language preference; the native window adds no second setting.
-func (d *Desktop) SetLocale(locale string) error {
-	switch locale {
-	case "", "en", "zh-CN", "zh-TW":
-	default:
-		return errors.New("unsupported app language")
-	}
-	mygo.RunOnMain(func() { mygo.App.SetLocale(locale) })
-	return nil
-}
-
-// SetAppearance mirrors the shared theme preference for native surfaces.
-func (d *Desktop) SetAppearance(ctx context.Context, mode string) error {
-	switch mode {
-	case "light", "dark", "system":
-	default:
-		return errors.New("unsupported app appearance")
-	}
-	var err error
-	mygo.RunOnMain(func() {
-		if ctx.Err() != nil || !d.app.isApplicationPage(mygo.CallerPage(ctx)) {
-			err = errors.New("appearance requires the application page")
-			return
-		}
-		mygo.Theme.SetSource(mygo.ThemeSource(mode))
-	})
-	return err
-}
-
 func (d *Desktop) OpenSettings(tab string) error {
 	if !validSettingsTab(tab) {
 		return errors.New("unknown desktop settings tab")
 	}
-	settingsMain(func() { d.app.settingsTab = tab; d.app.showSettings() })
+	settingsMain(func() { d.app.selectSettingsTab(tab); d.app.showSettings() })
 	return nil
 }
 

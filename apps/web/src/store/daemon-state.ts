@@ -29,7 +29,7 @@ daemonState.subscribe(() => {
   if (localStorage.getItem(THEME_MODE_KEY) !== themeMode)
     localStorage.setItem(THEME_MODE_KEY, themeMode)
   handleThemeModeSwitch(themeMode)
-  syncAppIcon(state.settings.appearance.appIconColor, state.revision)
+  syncAppIcon(state.settings.appearance.appIconColor)
 })
 let initialization: Promise<void> | undefined
 export function initializeDaemonState(): Promise<void> {

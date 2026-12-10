@@ -42,7 +42,8 @@ func rssSubscriptionRoute(href string) bool {
 
 func (a *desktopApp) queueDeepLinkRoute(href string) {
 	if tab, ok := settingsRoute(href); ok {
-		a.settingsTab, a.settingsRequested = tab, true
+		a.selectSettingsTab(tab)
+		a.settingsRequested = true
 		a.requested = false
 		a.pendingRssRoute = ""
 		a.navigation.Href = ""

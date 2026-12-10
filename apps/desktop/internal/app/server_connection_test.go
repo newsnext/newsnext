@@ -43,8 +43,10 @@ func newRecoveryApp(t *testing.T, root, resources string) *desktopApp {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	a := &desktopApp{ctx: ctx, cancel: cancel, root: root, resources: resources, instance: instance, zoom: 1, state: "closed", started: make(chan struct{})}
+	a := newDesktopApp()
+	a.ctx, a.cancel = context.WithCancel(context.Background())
+	a.root, a.resources, a.instance = root, resources, instance
+	a.started = make(chan struct{})
 	close(a.started)
 	t.Cleanup(func() {
 		appMain(func() { a.shutdown() })

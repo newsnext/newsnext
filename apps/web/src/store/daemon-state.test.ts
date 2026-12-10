@@ -12,7 +12,7 @@ import { applicationState, daemonState, initializeDaemonState } from "./daemon-s
 vi.mock("@/lib/daemon", () => ({ daemonCall: vi.fn(), daemonEvents: new EventTarget(), connectDaemonEvents: vi.fn() }))
 vi.mock("@/lib/appearance/theme", () => ({ handleThemeModeSwitch: vi.fn(), THEME_MODE_KEY: "theme" }))
 vi.mock("@/lib/appearance/app-icon", () => ({ syncAppIcon: vi.fn() }))
-it("adopts native settings changes from revisioned events without a mounted owner", async () => {
+it("applies shared appearance from revisioned events without a mounted owner", async () => {
   const local = new Map<string, string>()
   vi.stubGlobal("localStorage", { getItem: (key: string) => local.get(key) ?? null, setItem: (key: string, value: string) => local.set(key, value) })
   try {
@@ -39,7 +39,7 @@ it("adopts native settings changes from revisioned events without a mounted owne
     expect(applicationState().revision).toBe(1)
     expect(daemonState.snapshot.data).toBe(data)
     expect(handleThemeModeSwitch).toHaveBeenLastCalledWith("dark")
-    expect(syncAppIcon).toHaveBeenLastCalledWith("purple", 1)
+    expect(syncAppIcon).toHaveBeenLastCalledWith("purple")
 
     const missed = { revision: 3, data: createApplicationDataFixture({ boardId: "other" }), settings: next.settings }
     vi.mocked(daemonCall).mockResolvedValueOnce(missed)

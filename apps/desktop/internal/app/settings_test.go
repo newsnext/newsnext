@@ -12,7 +12,9 @@ import (
 
 func settingsTest(t *testing.T) *desktopApp {
 	t.Helper()
-	return &desktopApp{zoom: 1, settingsTab: "general", connection: control.Connection{Root: t.TempDir()}}
+	a := newDesktopApp()
+	a.connection = control.Connection{Root: t.TempDir()}
+	return a
 }
 
 func TestDesktopSettingsZoom(t *testing.T) {
@@ -113,7 +115,7 @@ func TestDesktopSettingsInstallRetry(t *testing.T) {
 		t.Fatal("installation must run once")
 	}
 	(<-callbacks)()
-	if a.settingsInstalling || a.settingsMessage != "Install failed" {
+	if a.cliInstallation.Peek() != (cliInstallation{message: "Install failed"}) {
 		t.Fatal("failed installation was not published")
 	}
 	installCLICommand = func(string, string) (string, error) { return "/tmp/newsnext", nil }
@@ -121,7 +123,7 @@ func TestDesktopSettingsInstallRetry(t *testing.T) {
 		t.Fatal("retry rejected")
 	}
 	(<-callbacks)()
-	if a.settingsInstalling || a.settingsMessage != "" || a.settingsInstallPath != "/tmp/newsnext" {
+	if a.cliInstallation.Peek() != (cliInstallation{path: "/tmp/newsnext"}) {
 		t.Fatal("installation retry failed")
 	}
 }
@@ -159,7 +161,7 @@ func TestDesktopUpdateActions(t *testing.T) {
 	bringAppForward = func() { fronts++ }
 	setUpdateChecks = func(value bool) { automatic = append(automatic, value) }
 	a := settingsTest(t)
-	a.updatesAvailable = true
+	a.updateChecks.Set(updateChecks{available: true})
 	a.checkUpdates()
 	a.setAutomaticUpdateChecks(true)
 	a.setAutomaticUpdateChecks(true)

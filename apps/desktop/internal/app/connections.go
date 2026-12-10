@@ -48,8 +48,7 @@ type nativeConnectionsSession struct {
 	cancel                     context.CancelFunc
 	releaseBackground          func()
 	rpc                        nativeRPC
-	snapshot                   settingsSnapshot
-	settingsLoaded             bool
+	hasSnapshot                bool
 	browsers                   browserConnections
 	browserLoaded, browserBusy bool
 	browserError               string
@@ -62,26 +61,44 @@ type nativeConnectionsSession struct {
 // One revisioned snapshot feeds the shell and every native window. A settings
 // delta cannot advance past a Board change that has not arrived yet.
 func (a *desktopApp) receiveNativeSettings(next settingsSnapshot, delta bool) bool {
-	s := a.connections
-	if s == nil || s.settingsLoaded && next.Revision < s.snapshot.Revision {
+	session := a.connections
+	if session == nil {
+		return true
+	}
+	previous := a.settingsSnapshot.Peek()
+	loaded := a.settingsLoaded.Peek()
+	if loaded && next.Revision < previous.Revision {
 		return true
 	}
 	if delta {
-		if s.settingsLoaded && next.Revision == s.snapshot.Revision {
-			return true
-		}
-		if !s.settingsLoaded || next.Revision != s.snapshot.Revision+1 {
+		if !session.hasSnapshot {
 			return false
 		}
-		next.Data = s.snapshot.Data
+		if next.Revision == previous.Revision {
+			return true
+		}
+		if next.Revision != previous.Revision+1 {
+			return false
+		}
+		next.Data = previous.Data
 	}
-	s.snapshot, s.settingsLoaded = next, true
-	if err := a.receiveSharedSettings(next); err != nil {
+	if settings := a.settings; settings != nil && (!loaded || settings.template.Peek() == previous.Settings.General.FeedIcon.Template) {
+		settings.template.Set(next.Settings.General.FeedIcon.Template)
+	}
+	session.hasSnapshot = true
+	a.settingsSnapshot.Set(next)
+	a.settingsLoaded.Set(true)
+	a.receivePreferences(next)
+	if err := a.syncIconColor(next.Settings.Appearance.AppIconColor); err != nil {
 		a.report(err)
 	}
-	if a.settings != nil && a.settings.ctx != nil && a.settings.ctx.Err() == nil {
-		a.settings.rpc, a.settings.error = s.rpc, ""
-		a.settings.receive(next)
+	appearance, before := next.Settings.Appearance, previous.Settings.Appearance
+	if !loaded || appearance.LocalePreference != before.LocalePreference || appearance.ThemeMode != before.ThemeMode {
+		applySettingsAppearance(next)
+	}
+	if settings := a.settings; settings != nil && settings.ctx != nil && settings.ctx.Err() == nil {
+		settings.rpc.Set(session.rpc)
+		settings.error.Set("")
 	}
 	return true
 }
@@ -105,15 +122,15 @@ func (a *desktopApp) stopConnectionsSession() {
 		}
 		a.connections = nil
 		if a.settings != nil {
-			a.settings.rpc = nativeRPC{}
+			a.settings.rpc.Set(nativeRPC{})
 		}
-		a.invalidateSettings()
+		a.syncSettingsConnections()
 	}
 }
 
 func (a *desktopApp) connectionsChanged() {
 	a.refreshTrayMenu()
-	a.invalidateSettings()
+	a.syncSettingsConnections()
 }
 
 func (a *desktopApp) connectionEvents(s *nativeConnectionsSession, b *backend) {
@@ -171,12 +188,11 @@ func (a *desktopApp) connectionEvents(s *nativeConnectionsSession, b *backend) {
 			if ctx.Err() == nil && a.connections == s {
 				s.rpc = rpc
 				if a.settings != nil {
-					a.settings.feedsLoaded = false
-					a.settings.feedsSequence++
+					a.settings.refreshFeeds()
 				}
 			}
 		})
-		return errors.Join(refresh(rpc), refreshWeb(rpc), refreshSettings(rpc))
+		return errors.Join(refreshSettings(rpc), refresh(rpc), refreshWeb(rpc))
 	}, func(rpc nativeRPC, event nativeEvent) error {
 		for _, definition := range notificationCatalog {
 			if event.Name == definition.event {
@@ -202,9 +218,7 @@ func (a *desktopApp) connectionEvents(s *nativeConnectionsSession, b *backend) {
 		case "source.catalogChanged":
 			appMain(func() {
 				if ctx.Err() == nil && a.connections == s && a.settings != nil {
-					a.settings.feedsLoaded, a.settings.feedsError = false, ""
-					a.settings.feedsSequence++
-					a.invalidateSettings()
+					a.settings.refreshFeeds()
 				}
 			})
 		case "browser.changed":
@@ -220,9 +234,9 @@ func (a *desktopApp) connectionEvents(s *nativeConnectionsSession, b *backend) {
 			}
 			s.rpc = nativeRPC{}
 			if a.settings != nil {
-				a.settings.rpc = nativeRPC{}
+				a.settings.rpc.Set(nativeRPC{})
 				if err != nil {
-					a.settings.error = err.Error()
+					a.settings.error.Set(err.Error())
 				}
 			}
 			s.browserLoaded, s.webLoaded = false, false

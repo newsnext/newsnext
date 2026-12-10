@@ -16,15 +16,6 @@ export function connectDesktop(): ReturnType<typeof Desktop.connect> {
   connection ??= Desktop.connect(documentId)
   return connection
 }
-export function setDesktopLocale(locale: string): Promise<void> {
-  return Desktop.setLocale(locale)
-}
-export function setDesktopAppearance(mode: "light" | "dark" | "system"): Promise<void> {
-  return Desktop.setAppearance(mode)
-}
-export function setDesktopIconColor(color: string, revision: number): Promise<void> {
-  return Desktop.setIconColor(color, revision)
-}
 export function openDesktopSettings(tab = "general"): Promise<void> {
   return Desktop.openSettings(tab)
 }

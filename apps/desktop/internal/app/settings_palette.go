@@ -1,9 +1,12 @@
 package app
 
-import "github.com/egoist/mygo/ui"
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	// Neutral ink levels are shared by every settings tab. Material opacity,
+	// reflections, shadows and accent colors keep their own compositing values.
+)
 
-// Neutral ink levels are shared by every settings tab. Material opacity,
-// reflections, shadows and accent colors keep their own compositing values.
 const (
 	settingsInkGroup         float32 = .025
 	settingsInkControl       float32 = .045
@@ -18,13 +21,14 @@ const (
 	settingsInkTextPrimary   float32 = .9
 )
 
-func settingsInk(c *ui.Context, alpha float32) ui.Color {
-	return settingsInkForTheme(c.Theme(), alpha)
+func settingsInk(alpha float32) func() s.Color {
+	c := ui.Current()
+	return func() s.Color { return settingsInkForTheme(c.Theme(), alpha) }
 }
 
-func settingsInkForTheme(t *ui.Theme, alpha float32) ui.Color {
+func settingsInkForTheme(t *ui.Theme, alpha float32) s.Color {
 	if t.Dark {
-		return ui.RGBA(255, 255, 255, alpha)
+		return s.RGBA(255, 255, 255, alpha)
 	}
 	return t.Text.Alpha(alpha)
 }

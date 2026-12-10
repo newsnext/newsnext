@@ -41,8 +41,10 @@ func TestPackagedBackendRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	a := &desktopApp{ctx: ctx, cancel: cancel, root: root, resources: resources, instance: instance, state: "closed", zoom: 1, started: make(chan struct{})}
+	a := newDesktopApp()
+	a.ctx, a.cancel = context.WithCancel(context.Background())
+	a.root, a.resources, a.instance = root, resources, instance
+	a.started = make(chan struct{})
 	close(a.started)
 	t.Cleanup(func() {
 		appMain(func() { a.shutdown() })
@@ -61,7 +63,7 @@ func TestPackagedBackendRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer contender.close()
-	if owned, err := contender.attach(ctx, endpoint, true, nil, nil); err != nil || owned {
+	if owned, err := contender.attach(a.ctx, endpoint, true, nil, nil); err != nil || owned {
 		t.Fatal("secondary launch did not forward to the packaged native owner", err)
 	}
 	var initial control.Connection

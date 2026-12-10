@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -123,21 +124,23 @@ func TestStartupSettingsControls(t *testing.T) {
 	enabled := false
 	getOpenAtLogin = func() bool { return enabled }
 	setOpenAtLogin = func(value bool) error { enabled = value; return nil }
-	a := &desktopApp{root: t.TempDir()}
+	a := newDesktopApp()
+	a.root = t.TempDir()
 	if err := a.initializeStartup(); err != nil {
 		t.Fatal(err)
 	}
-	s := &nativeSettings{app: a}
-	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() { s.generalView(c) })
+	settings := newNativeSettings(a)
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() { settings.generalView() })
 	}, 560, 560)
+	t.Cleanup(tester.Close)
 	clickLoginSwitch := func() {
 		t.Helper()
 		r, ok := tester.Find(settingsText("openAtLogin"))
 		if !ok {
 			t.Fatal("login switch row is missing")
 		}
-		tester.ClickAt(528, r.Y+r.H/2)
+		tester.ClickAt(ui.Point{X: 528, Y: r.Y + r.H/2})
 	}
 	clickLoginSwitch()
 	if !enabled || !a.openAtLogin {
@@ -155,8 +158,8 @@ func TestStartupSettingsControls(t *testing.T) {
 		if err := tester.Click(settingsText(option.label)); err != nil {
 			t.Fatal(err)
 		}
-		if a.startup.SilentStart != option.mode || s.startupError != "" {
-			t.Fatalf("startup picker failed to save %s: %s", option.mode, s.startupError)
+		if a.startup.SilentStart != option.mode || settings.startupError.Peek() != "" {
+			t.Fatalf("startup picker failed to save %s: %s", option.mode, settings.startupError.Peek())
 		}
 		currentLabel = option.label
 	}

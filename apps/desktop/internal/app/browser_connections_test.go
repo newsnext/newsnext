@@ -87,9 +87,6 @@ func waitBrowser(t *testing.T, a *desktopApp, condition func(*nativeConnectionsS
 }
 
 func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t *testing.T) {
-	previousAppearance := applySettingsAppearance
-	defer func() { applySettingsAppearance = previousAppearance }()
-	applySettingsAppearance = func(settingsSnapshot) {}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var mu sync.Mutex
@@ -198,7 +195,8 @@ func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t 
 		return control.Connection{Backend: replacement.URL, Token: "desktop"}
 	}}
 	s := &nativeConnectionsSession{ctx: ctx, cancel: cancel, rpc: nativeRPC{server.URL, "desktop"}}
-	a := &desktopApp{ctx: ctx, backend: b, backendState: "ready", connections: s}
+	a := newDesktopApp()
+	a.ctx, a.backend, a.backendState, a.connections = ctx, b, "ready", s
 	done := make(chan struct{})
 	go func() { a.connectionEvents(s, b); close(done) }()
 	defer func() {
@@ -216,10 +214,10 @@ func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t 
 		t.Fatal("native startup duplicated the shared settings read")
 	}
 	appMain(func() {
-		a.settings = &nativeSettings{app: a}
+		a.settings = newNativeSettings(a)
 		a.startSettingsSession()
-		a.settings.template = "unsaved icon template"
-		if !a.settings.loaded || a.settings.rpc != s.rpc {
+		a.settings.template.Set("unsaved icon template")
+		if !a.settingsLoaded.Peek() || a.settings.rpc.Peek() != s.rpc {
 			t.Error("settings window did not reuse the shell's confirmed session")
 		}
 	})
@@ -280,20 +278,21 @@ func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t 
 	events <- "close"
 	waitBrowser(t, a, func(s *nativeConnectionsSession) bool {
 		return s.browserLoaded && s.webLoaded && s.browsers.Selected == "two" &&
-			s.rpc.backend == replacement.URL && a.settings.rpc.backend == replacement.URL
+			s.rpc.backend == replacement.URL && a.settings.rpc.Peek().backend == replacement.URL
 	})
 	if streams.Load() < 2 || a.window != nil || a.settingsWindow != nil {
 		t.Fatal("browser updates required a window or failed to reconnect")
 	}
 	appMain(func() {
-		if a.settings.template != "unsaved icon template" {
+		if a.settings.template.Peek() != "unsaved icon template" {
 			t.Error("renewing the shell session lost the window draft")
 		}
 		a.stopSettingsSession()
 	})
 	// The same subscription mirrors Web settings while all native windows stay closed.
 	appMain(func() {
-		a.settings = &nativeSettings{app: a, port: "7332"}
+		a.settings = newNativeSettings(a)
+		a.settings.port.Set("7332")
 		a.webAccessMenuItem().Submenu[0].Click(nil, nil)
 		a.updateWebAccess(settingsObject{"enabled": false}, nil)
 		if !s.webBusy || !s.web.Enabled {
@@ -313,15 +312,15 @@ func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t 
 	mu.Unlock()
 	events <- "daemon.statusChanged"
 	waitBrowser(t, a, func(s *nativeConnectionsSession) bool {
-		return s.web.Port == 7444 && a.settings.port == "7444" && len(s.web.Addresses) == 1 && a.webAccessMenuItem().Label == locales.WebAccessPort("7444")
+		return s.web.Port == 7444 && a.settings.port.Peek() == "7444" && len(s.web.Addresses) == 1 && a.webAccessMenuItem().Label == locales.WebAccessPort("7444")
 	})
-	appMain(func() { a.settings.port = "7555" })
+	appMain(func() { a.settings.port.Set("7555") })
 	mu.Lock()
 	web.Port, web.LocalAddress = 8555, "http://127.0.0.1:8555"
 	mu.Unlock()
 	events <- "daemon.statusChanged"
 	waitBrowser(t, a, func(s *nativeConnectionsSession) bool {
-		return s.web.Port == 8555 && a.settings.port == "7555" && a.webAccessMenuItem().Label == locales.WebAccessPort("8555")
+		return s.web.Port == 8555 && a.settings.port.Peek() == "7555" && a.webAccessMenuItem().Label == locales.WebAccessPort("8555")
 	})
 	rejectWeb.Store(true)
 	appMain(func() { a.webAccessMenuItem().Submenu[0].Click(nil, nil) })

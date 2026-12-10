@@ -3,6 +3,7 @@ package app
 import (
 	"net/url"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/egoist/mygo"
@@ -15,17 +16,21 @@ type settingsTab struct {
 	icon *ui.SVG
 }
 
-func validSettingsTab(id string) bool {
-	for _, tab := range settingsTabs {
-		if tab.id == id {
-			return true
-		}
+func settingsTabIndex(id string) int {
+	return slices.IndexFunc(settingsTabs[:], func(tab settingsTab) bool { return tab.id == id })
+}
+
+func validSettingsTab(id string) bool { return settingsTabIndex(id) >= 0 }
+
+func (a *desktopApp) selectSettingsTab(tab string) {
+	a.settingsTab = tab
+	if a.settings != nil {
+		a.settings.tab.Set(settingsTabIndex(tab))
 	}
-	return false
 }
 
 func (a *desktopApp) showAbout() {
-	a.settingsTab = "about"
+	a.selectSettingsTab("about")
 	a.showSettings()
 }
 
@@ -45,7 +50,7 @@ func (a *desktopApp) showSettings() {
 		return
 	}
 	if !validSettingsTab(a.settingsTab) {
-		a.settingsTab = "general"
+		a.selectSettingsTab("general")
 	}
 	a.settingsRequested = true
 	if a.connection.Backend == "" {
@@ -62,7 +67,7 @@ func (a *desktopApp) showSettings() {
 		if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
 			titlebar = mygo.TitleBarHiddenInset
 		}
-		a.settings = &nativeSettings{app: a, exportSettings: true, exportBoards: true}
+		a.settings = newNativeSettings(a)
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title: locales.SettingsTitle(), Width: 760, Height: 560, UseContentSize: true,
 			MinWidth: 720, MinHeight: 420, DisableMaximize: true, DisableFullScreen: true,
@@ -82,12 +87,12 @@ func (a *desktopApp) showSettings() {
 		win.OnFocus(func() {
 			a.refreshCLIInstallation()
 			a.openAtLogin = getOpenAtLogin()
+			a.settings.syncStartup()
 			a.syncPeekMenu()
-			win.Invalidate()
 		})
 		win.OnBlur(func() {
 			if a.settings != nil {
-				a.settings.recording = ""
+				a.settings.recording.Set("")
 			}
 		})
 		win.OnClosed(func() {
@@ -109,22 +114,23 @@ func (a *desktopApp) showSettings() {
 	}
 	a.settingsWindow.Show()
 	a.settingsWindow.Focus()
-	a.settingsWindow.Invalidate()
 	mygo.App.Focus()
 }
 
-func (a *desktopApp) invalidateSettings() {
-	if a.settingsWindow != nil {
-		a.settingsWindow.Invalidate()
-	}
-}
 func (a *desktopApp) stopSettingsSession() {
 	if a.settings != nil && a.settings.cancel != nil {
 		a.settings.cancel()
 		if a.settings.portTimer != nil {
 			a.settings.portTimer.Stop()
+			a.settings.portTimer = nil
 		}
-		a.settings.recording = ""
+		if a.settings.portCancel != nil {
+			a.settings.portCancel()
+			a.settings.portCancel = nil
+		}
+		a.settings.portResult.Set(settingsPortResult{})
+		a.settings.recording.Set("")
+		a.settings.rpc.Set(nativeRPC{})
 		a.settings.cancel = nil
 	}
 }

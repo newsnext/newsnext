@@ -33,12 +33,6 @@ export const Desktop = {
   openPeek: bind<[string], void>("Desktop.OpenPeek", (value: string) => [value]),
   openSettings: bind<[string], void>("Desktop.OpenSettings", (tab: string) => [tab]),
   rendered: bind<[string, string], void>("Desktop.Rendered", (document: string, failure: string) => [document, failure]),
-  /** SetAppearance mirrors the shared theme preference for native surfaces. */
-  setAppearance: bind<[string], void>("Desktop.SetAppearance", (mode: string) => [mode]),
-  /** SetIconColor mirrors confirmed shared settings on native surfaces. */
-  setIconColor: bind<[string, number], void>("Desktop.SetIconColor", (color: string, revision: number) => [color, revision]),
-  /** SetLocale mirrors the shared language preference; the native window adds no second setting. */
-  setLocale: bind<[string], void>("Desktop.SetLocale", (locale: string) => [locale]),
 } as const;
 
 // ---- Events ----

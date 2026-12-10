@@ -5,19 +5,13 @@ import { afterEach, beforeEach, expect, it, vi } from "bun:test"
 import { createApplicationDataFixture } from "@/test/application-data"
 import { ApplicationStateStore } from "../application-state"
 
-const native = vi.hoisted(() => ({ desktop: false, icon: vi.fn(), appearance: vi.fn() }))
-vi.mock("../desktop/index", () => ({ isDesktop: () => native.desktop, setDesktopIconColor: native.icon, setDesktopAppearance: native.appearance }))
+import { syncAppIcon } from "./app-icon"
+import { handleThemeSwitch } from "./theme"
 
-let syncAppIcon: typeof import("./app-icon").syncAppIcon
 let link: HTMLLinkElement
 let fallback: HTMLLinkElement
 
-beforeEach(async () => {
-  vi.resetModules()
-  native.desktop = false
-  native.icon.mockResolvedValue(undefined)
-  native.appearance.mockResolvedValue(undefined)
-  syncAppIcon = (await import("./app-icon")).syncAppIcon
+beforeEach(() => {
   fallback = document.createElement("link")
   fallback.rel = "icon"
   fallback.type = "image/png"
@@ -36,22 +30,18 @@ afterEach(() => {
   fallback.remove()
   document.documentElement.classList.remove("blue", "green")
   localStorage.clear()
-  vi.restoreAllMocks()
-  vi.resetAllMocks()
 })
 
-it("uses the shared App icon in browsers while Board themes leave it unchanged", async () => {
-  const { handleThemeSwitch } = await import("./theme")
-  syncAppIcon("purple", 2)
+it("keeps the shared browser icon across Board theme changes", () => {
+  syncAppIcon("purple")
   expect(link.getAttribute("href")).toBe("/icon/purple.svg")
   expect(link.type).toBe("image/svg+xml")
   handleThemeSwitch("green")
   expect(link.getAttribute("href")).toBe("/icon/purple.svg")
-  syncAppIcon("blue", 3)
+  syncAppIcon("blue")
   expect(link.getAttribute("href")).toBe("/icon/blue.svg")
   handleThemeSwitch("blue")
   expect(link.getAttribute("href")).toBe("/icon/blue.svg")
-  expect(native.icon).not.toHaveBeenCalled()
   expect(fallback.getAttribute("href")).toBe("/icon/red.png")
   expect(fallback.type).toBe("image/png")
   expect(fallback.getAttribute("sizes")).toBe("96x96")
@@ -61,7 +51,7 @@ it("keeps the newest shared icon and refreshes it after reconnecting", async () 
   const state: ApplicationState = { revision: 1, data: createApplicationDataFixture(), settings: createDefaultPersistedSettings() }
   const read = vi.fn().mockResolvedValue(state)
   const store = new ApplicationStateStore({ read })
-  store.subscribe(() => syncAppIcon(store.snapshot.settings.appearance.appIconColor, store.snapshot.revision))
+  store.subscribe(() => syncAppIcon(store.snapshot.settings.appearance.appIconColor))
   await store.refresh()
   expect(link.getAttribute("href")).toBe("/icon/red.svg")
   const purple = structuredClone(state)
@@ -76,24 +66,4 @@ it("keeps the newest shared icon and refreshes it after reconnecting", async () 
   read.mockResolvedValueOnce(next)
   await store.refreshAfterPendingRead()
   expect(link.getAttribute("href")).toBe("/icon/teal.svg")
-})
-
-it("mirrors shared icon changes on native surfaces without repeating unchanged colors", () => {
-  native.desktop = true
-  syncAppIcon("purple", 3)
-  syncAppIcon("purple", 4)
-  syncAppIcon("blue", 5)
-  expect(native.icon.mock.calls).toEqual([["purple", 3], ["blue", 5]])
-  expect(link.getAttribute("href")).toBe("/icon/blue.svg")
-})
-
-it("allows a failed native update to retry on the next confirmed snapshot", async () => {
-  native.desktop = true
-  vi.spyOn(console, "error").mockImplementation(() => {})
-  const error = new Error("Native icon unavailable")
-  native.icon.mockRejectedValueOnce(error)
-  syncAppIcon("purple", 3)
-  await vi.waitFor(() => expect(console.error).toHaveBeenCalledWith(error))
-  syncAppIcon("purple", 4)
-  expect(native.icon.mock.calls).toEqual([["purple", 3], ["purple", 4]])
 })

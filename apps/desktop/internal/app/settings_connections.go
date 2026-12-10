@@ -7,194 +7,256 @@ import (
 	"strconv"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-func (s *nativeSettings) connectionsView(c *ui.Context) {
-	settingsHeading(c, "webAccess")
-	session := s.app.connections
-	var web webAccessSettings
-	if session != nil {
-		web = session.web
+type settingsConnections struct {
+	web                         webAccessSettings
+	webAvailable, webBusy       bool
+	webError                    string
+	browsers                    browserConnections
+	browserLoaded, browserBusy  bool
+	browserError, browserStatus string
+}
+
+type settingsPortResult struct {
+	port      int
+	available bool
+	status    string
+}
+
+func (a *desktopApp) settingsConnections() settingsConnections {
+	value := settingsConnections{browserStatus: a.browserStatus()}
+	if session := a.connections; session != nil {
+		value.web, value.webAvailable, value.webBusy, value.webError = session.web, a.backendState == "ready" && session.webLoaded, session.webBusy, session.webError
+		value.browsers, value.browserLoaded, value.browserBusy, value.browserError = session.browsers, session.browserLoaded, session.browserBusy, session.browserError
 	}
-	webAvailable := s.app.backendState == "ready" && session != nil && session.webLoaded
-	ui.Box(c).FillWidth().Disabled(!webAvailable || session != nil && session.webBusy).Children(func() {
-		settingsGroup(c, func() {
-			settingsToggle(c, "webAccessEnabled", "webAccessEnabledDescription", web.Enabled, web.Readonly, func(v bool) { s.updateWeb(settingsObject{"enabled": v}) })
-			if web.Enabled {
-				s.address(c, web.LocalAddress)
-				description := "lanAccessDescription"
-				if web.HostManaged {
-					description = "lanAccessManaged"
-				}
-				settingsToggle(c, "lanAccess", description, web.LAN, web.Readonly || web.HostManaged, func(v bool) { s.updateWeb(settingsObject{"lanAccess": v}) })
-				if web.LAN {
-					for _, address := range web.Addresses {
-						s.address(c, address)
-					}
-				}
-			}
-			description := "webPortDescription"
-			if web.PortManaged {
-				description = "webPortManaged"
-			}
-			settingsRow(c, "webPort", description, func() {
-				input := settingsField(c, "webPort", &s.port).Width(72).Disabled(web.PortManaged || web.Readonly)
-				if input.Changed() {
-					s.checkPort()
-				}
-				port, err := strconv.Atoi(s.port)
-				valid := err == nil && port == s.checkedPort && s.portAvailable && port != web.Port && !web.PortManaged && !web.Readonly
-				if settingsAction(c, settingsText("webApplyPort")).Disabled(!valid).Clicked() || input.Submitted() && valid {
-					s.updateWeb(settingsObject{"port": port})
-				}
-			})
-			if s.portStatus != "" {
-				ui.Text(c, settingsText(s.portStatus)).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextMuted)).Padding(0, 12, 10)
-			}
-		})
-	})
-	if session != nil && session.webError != "" {
-		ui.Text(c, session.webError).FontSize(settingsTextSize(c, 12)).TextColor(c.Theme().Danger).Wrap().FillWidth().Padding(0, 12, 12)
+	return value
+}
+
+func (a *desktopApp) syncSettingsConnections() {
+	if a.settings != nil {
+		a.settings.connections.Set(a.settingsConnections())
 	}
-	settingsHeading(c, "browsers")
-	settingsGroup(c, func() {
-		session := s.app.connections
-		if session == nil || !session.browserLoaded {
-			ui.Text(c, s.app.browserStatus()).FontSize(settingsTextSize(c, 13)).TextColor(settingsInk(c, settingsInkTextFaint)).FillWidth().Padding(12)
-		} else if len(session.browsers.Browsers) == 0 {
-			ui.Text(c, settingsText("noConnectedBrowsers")).FontSize(settingsTextSize(c, 13)).TextColor(settingsInk(c, settingsInkTextFaint)).FillWidth().Padding(12)
-		} else {
-			settingsRow(c, "usingBrowser", "", func() {
-				options := []settingsChoice{}
-				for _, browser := range session.browsers.Browsers {
-					label := session.browsers.label(browser)
-					if !browser.Connected {
-						label += " · " + settingsText("browserDisconnected")
+}
+
+func (settings *nativeSettings) connectionsView() {
+	connections := settings.connections.Get
+	web := func() webAccessSettings { return connections().web }
+	writable := func() bool { return connections().webAvailable && !connections().webBusy }
+	settingsHeading("webAccess")
+	ui.Box().Style(s.Width(s.Fill)).Disabled(func() bool { return !writable() }).Children(func() {
+		settingsGroup(func() {
+			settingsToggle("webAccessEnabled", "webAccessEnabledDescription", func() bool { return web().Enabled }, func() bool { return web().Readonly },
+				func(v bool) { settings.updateWeb(settingsObject{"enabled": v}) })
+			ui.Show(func() bool { return web().Enabled }, func() {
+				ui.DynamicOn(func() string { return web().LocalAddress }, settings.address)
+				ui.DynamicOn(func() bool { return web().HostManaged }, func(managed bool) {
+					description := "lanAccessDescription"
+					if managed {
+						description = "lanAccessManaged"
 					}
-					options = append(options, settingsChoice{browser.ID, label, !browser.Connected})
-				}
-				ui.Box(c).Disabled(session.browsers.Readonly || session.browserBusy).Children(func() {
-					settingsPicker(c, "usingBrowser", session.browsers.Selected, options, s.app.selectBrowser)
+					settingsToggle("lanAccess", description, func() bool { return web().LAN }, func() bool { return web().Readonly || managed },
+						func(v bool) { settings.updateWeb(settingsObject{"lanAccess": v}) })
+				})
+				ui.Show(func() bool { return web().LAN }, func() {
+					ui.For(func() []string { return web().Addresses }, func(address string) string { return address }, settings.address)
 				})
 			})
-		}
-		if session != nil && session.browserError != "" {
-			ui.Text(c, session.browserError).FontSize(settingsTextSize(c, 12)).TextColor(c.Theme().Danger).Wrap().FillWidth().Padding(0, 12, 12)
-		}
+			settingsRowWithHelp("webPort", func() string {
+				if web().PortManaged {
+					return settingsText("webPortManaged")
+				}
+				return settingsText("webPortDescription")
+			}, func() {
+				valid := func() bool {
+					candidate := settings.portResult.Get()
+					port, err := strconv.Atoi(settings.port.Get())
+					current := web()
+					return writable() && err == nil && port == candidate.port && candidate.available && port != current.Port && !current.PortManaged && !current.Readonly
+				}
+				apply := func() {
+					if ui.Untrack(valid) {
+						settings.updateWeb(settingsObject{"port": settings.portResult.Peek().port})
+					}
+				}
+				field := settingsField("webPort", settings.port).OnChange(settings.checkPort).OnSubmit(apply)
+				field.Style(s.Width(72)).Disabled(func() bool { return web().PortManaged || web().Readonly })
+				settingsAction(settingsText("webApplyPort")).Disabled(func() bool { return !valid() }).OnClick(apply)
+			})
+			settingsStatus(func() string {
+				if status := settings.portResult.Get().status; status != "" {
+					return settingsText(status)
+				}
+				return ""
+			}, false)
+		})
 	})
-	ui.Box(c).FillWidth().Height(14)
-	settingsGroup(c, func() {
-		help := settingsText("commandLineHelp")
-		path := s.app.settingsInstallPath
-		if path != "" {
-			help = locales.Installed(path)
+	settingsStatus(func() string { return connections().webError }, true)
+	settingsHeading("browsers")
+	settingsGroup(func() {
+		mode := func() int {
+			state := connections()
+			if !state.browserLoaded {
+				return 0
+			}
+			if len(state.browsers.Browsers) == 0 {
+				return 1
+			}
+			return 2
 		}
-		settingsRowWithHelp(c, "commandLineTool", help, func() {
-			if path != "" {
-				ui.Text(c, locales.CliInstalled()).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextMuted)).Role(ui.RoleStatus)
-				return
-			}
-			label := settingsText("installCLI")
-			if s.app.settingsInstalling {
-				label = settingsText("installing")
-			}
-			if settingsAction(c, label).Disabled(s.app.settingsInstalling).Clicked() {
-				s.app.installCLI()
+		ui.DynamicOn(mode, func(mode int) {
+			switch mode {
+			case 0:
+				ui.Text(func() string { return connections().browserStatus }).Style(s.FontSize(settingsTextSize(13)), s.TextColor(settingsInk(settingsInkTextFaint)), s.Width(s.Fill), s.Padding(12))
+			case 1:
+				ui.Text(settingsText("noConnectedBrowsers")).Style(s.FontSize(settingsTextSize(13)), s.TextColor(settingsInk(settingsInkTextFaint)), s.Width(s.Fill), s.Padding(12))
+			case 2:
+				settingsRow("usingBrowser", "", func() {
+					ui.Box().Disabled(func() bool { state := connections(); return state.browsers.Readonly || state.browserBusy }).Children(func() {
+						settingsPicker("usingBrowser", func() string { return connections().browsers.Selected }, func() []settingsChoice {
+							browsers := connections().browsers
+							options := make([]settingsChoice, 0, len(browsers.Browsers))
+							for _, browser := range browsers.Browsers {
+								label := browsers.label(browser)
+								if !browser.Connected {
+									label += " · " + settingsText("browserDisconnected")
+								}
+								options = append(options, settingsChoice{browser.ID, label, !browser.Connected})
+							}
+							return options
+						}, settings.app.selectBrowser)
+					})
+				})
 			}
 		})
-		if s.app.settingsMessage != "" {
-			ui.Text(c, s.app.settingsMessage).FontSize(settingsTextSize(c, 12)).TextColor(c.Theme().Danger).Wrap().FillWidth().Padding(0, 12, 12)
-		}
+		settingsStatus(func() string { return connections().browserError }, true)
+	})
+	ui.Box().Style(s.Width(s.Fill), s.Height(14))
+	settingsGroup(func() {
+		installed := func() bool { return settings.app.cliInstallation.Get().path != "" }
+		settingsRowWithHelp("commandLineTool", func() string {
+			if path := settings.app.cliInstallation.Get().path; path != "" {
+				return locales.Installed(path)
+			}
+			return settingsText("commandLineHelp")
+		}, func() {
+			ui.Show(installed, func() {
+				ui.Text(locales.CliInstalled()).Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextMuted))).Role(ui.RoleStatus)
+			}, func() {
+				settingsAction(func() string {
+					if settings.app.cliInstallation.Get().installing {
+						return settingsText("installing")
+					}
+					return settingsText("installCLI")
+				}).Disabled(func() bool { return settings.app.cliInstallation.Get().installing }).OnClick(func() { settings.app.installCLI() })
+			})
+		})
+		settingsStatus(func() string { return settings.app.cliInstallation.Get().message }, true)
 	})
 }
-func (s *nativeSettings) address(c *ui.Context, address string) {
-	ui.Row(c.Key(address)).FillWidth().Padding(0, 12, 6).Gap(8).Children(func() {
-		b := ui.ButtonBase(c).Height(24).MinWidth(0).Padding(0).Background(ui.Transparent).TextColor(c.Theme().Accent).Label(settingsText("copyWebAddress") + ": " + address)
-		copiedUntil := ui.Local(b, "copied-until", func() time.Time { return time.Time{} })
-		b.Children(func() { ui.Text(c, address).FontSize(settingsTextSize(c, 12)).SingleLine() })
-		if b.Clicked() {
-			c.Services().WriteClipboard(address)
-			*copiedUntil = c.Now().Add(2 * time.Second)
-		}
-		if remaining := copiedUntil.Sub(c.Now()); remaining > 0 {
-			ui.Text(c, settingsText("webAddressCopied")).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextMuted)).Shrink(0).Role(ui.RoleStatus)
-			c.After(remaining)
-		}
-	})
-}
-func (s *nativeSettings) updateWeb(patch settingsObject) {
-	if s.app.connections == nil || s.ctx == nil || s.ctx.Err() != nil || s.rpc.backend == "" {
+
+func (settings *nativeSettings) address(address string) {
+	if address == "" {
 		return
 	}
-	ctx := s.ctx
-	port := s.app.connections.web.Port
-	s.app.updateWebAccess(patch, func(result webAccessSettings) {
-		if ctx == nil || ctx.Err() != nil || s.app.settings != s {
+	c := ui.Current()
+	copied := ui.NewSignal(false)
+	var cancel func()
+	ui.OnCleanup(func() {
+		if cancel != nil {
+			cancel()
+		}
+	})
+	ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Padding(0, 12, 6)).Children(func() {
+		b := ui.ButtonBase().Style(s.Height(24), s.MinWidth(0), s.Padding(0), s.Background(s.Transparent), s.TextColor(s.Palette.Accent)).
+			Label(settingsText("copyWebAddress") + ": " + address)
+		b.Children(func() { ui.Text(address).Style(s.FontSize(settingsTextSize(12)), s.SingleLine(true)) })
+		b.OnClick(func() {
+			c.WriteClipboard(address)
+			copied.Set(true)
+			if cancel != nil {
+				cancel()
+			}
+			cancel = c.After(2*time.Second, func() { copied.Set(false); cancel = nil })
+		})
+		ui.Show(copied, func() {
+			ui.Text(settingsText("webAddressCopied")).Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextMuted)), s.NoShrink(true)).Role(ui.RoleStatus)
+		})
+	})
+}
+func (settings *nativeSettings) updateWeb(patch settingsObject) {
+	if settings.app.connections == nil || settings.ctx == nil || settings.ctx.Err() != nil || settings.rpc.Peek().backend == "" {
+		return
+	}
+	ctx := settings.ctx
+	port := settings.app.connections.web.Port
+	settings.app.updateWebAccess(patch, func(result webAccessSettings) {
+		if ctx == nil || ctx.Err() != nil || settings.app.settings != settings {
 			return
 		}
 		portChanged := port != result.Port
-		s.port = fmt.Sprint(result.Port)
-		s.portStatus = ""
+		settings.port.Set(fmt.Sprint(result.Port))
+		settings.portResult.Set(settingsPortResult{})
 		if portChanged {
-			s.app.startSettingsSession()
+			settings.app.startSettingsSession()
 		}
 	})
 }
 
-func (s *nativeSettings) receiveWeb(previous, next webAccessSettings) {
-	if s.port == "" || s.port == fmt.Sprint(previous.Port) {
-		s.port = fmt.Sprint(next.Port)
+func (settings *nativeSettings) receiveWeb(previous, next webAccessSettings) {
+	if settings.port.Peek() == "" || settings.port.Peek() == fmt.Sprint(previous.Port) {
+		settings.port.Set(fmt.Sprint(next.Port))
+		settings.portResult.Set(settingsPortResult{})
 	}
 }
-func (s *nativeSettings) checkPort() {
-	if s.ctx == nil || s.ctx.Err() != nil || s.rpc.backend == "" {
+func (settings *nativeSettings) checkPort() {
+	if settings.ctx == nil || settings.ctx.Err() != nil || settings.rpc.Peek().backend == "" {
 		return
 	}
-	if s.portCancel != nil {
-		s.portCancel()
-		s.portCancel = nil
+	if settings.portCancel != nil {
+		settings.portCancel()
+		settings.portCancel = nil
 	}
-	if s.portTimer != nil {
-		s.portTimer.Stop()
+	if settings.portTimer != nil {
+		settings.portTimer.Stop()
 	}
-	s.portSequence++
-	sequence := s.portSequence
-	s.checkedPort = 0
-	s.portAvailable = false
-	s.portStatus = ""
-	port, err := strconv.Atoi(s.port)
-	if err != nil || port < 1 || port > 65535 || s.app.connections == nil || port == s.app.connections.web.Port {
+	settings.portSequence++
+	sequence := settings.portSequence
+	settings.portResult.Set(settingsPortResult{})
+	port, err := strconv.Atoi(settings.port.Peek())
+	if err != nil || port < 1 || port > 65535 || settings.app.connections == nil || port == settings.app.connections.web.Port {
 		return
 	}
-	s.portStatus = "webPortChecking"
-	ctx, cancel := context.WithCancel(s.ctx)
-	s.portCancel = cancel
-	rpc := s.rpc
-	s.portTimer = time.AfterFunc(300*time.Millisecond, func() {
+	settings.portResult.Set(settingsPortResult{status: "webPortChecking"})
+	ctx, cancel := context.WithCancel(settings.ctx)
+	settings.portCancel = cancel
+	rpc := settings.rpc.Peek()
+	settings.portTimer = time.AfterFunc(300*time.Millisecond, func() {
 		var check struct {
 			Available bool   `json:"available"`
 			Reason    string `json:"reason"`
 		}
 		err := rpc.call(ctx, "app.checkWebPort", settingsObject{"port": port}, &check)
 		settingsMain(func() {
-			if ctx.Err() != nil || s.portSequence != sequence {
+			if ctx.Err() != nil || settings.portSequence != sequence {
 				return
 			}
-			s.checkedPort, s.portAvailable = port, err == nil && check.Available
+			result := settingsPortResult{port: port, available: err == nil && check.Available}
 			switch {
 			case err != nil:
-				s.portStatus = "webPortCheckFailed"
+				result.status = "webPortCheckFailed"
 			case check.Available:
-				s.portStatus = "webPortAvailable"
+				result.status = "webPortAvailable"
 			case check.Reason == "inUse":
-				s.portStatus = "webPortInUse"
+				result.status = "webPortInUse"
 			case check.Reason == "permissionDenied":
-				s.portStatus = "webPortDenied"
+				result.status = "webPortDenied"
 			default:
-				s.portStatus = "webPortUnavailable"
+				result.status = "webPortUnavailable"
 			}
-			s.app.invalidateSettings()
+			settings.portResult.Set(result)
 		})
 	})
 }

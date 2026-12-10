@@ -90,10 +90,15 @@ func (a *desktopApp) setSilentStart(value string) error {
 	return nil
 }
 
+func (s *nativeSettings) syncStartup() {
+	s.startup.Set(settingsStartup{s.app.openAtLogin, s.app.startup.SilentStart})
+}
+
 func (s *nativeSettings) startupResult(err error) {
-	s.startupError = ""
+	message := ""
 	if err != nil {
-		s.startupError = err.Error()
+		message = err.Error()
 	}
-	s.app.invalidateSettings()
+	s.startupError.Set(message)
+	s.syncStartup()
 }

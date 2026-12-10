@@ -6,7 +6,7 @@ require (
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/MoeForge/moego v0.1.0-alpha.5
 	github.com/ebitengine/purego v0.11.3
-	github.com/egoist/mygo v0.10.0
+	github.com/egoist/mygo v1.0.0-beta.10
 	github.com/gofrs/flock v0.13.2
 	newsnext/server v0.0.0
 )

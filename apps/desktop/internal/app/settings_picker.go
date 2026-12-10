@@ -3,6 +3,7 @@ package app
 import (
 	"slices"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -19,14 +20,16 @@ func settingsPickerChevron(p *ui.Painter, r ui.Rect) {
 	p.StrokePath(&path, 1.5, settingsInkForTheme(p.Theme(), settingsInkTextMuted))
 }
 
-func settingsPickerCheck(c *ui.Context, checked bool) {
-	ui.Box(c).Size(14, 14).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) {
-		if checked {
-			var check ui.Path
-			check.MoveTo(r.X+r.W*.2, r.Y+r.H*.52).LineTo(r.X+r.W*.42, r.Y+r.H*.74).LineTo(r.X+r.W*.82, r.Y+r.H*.26)
-			p.StrokePath(&check, 1.6, settingsInkForTheme(p.Theme(), settingsInkTextSecondary))
+func settingsPickerCheck(checked func() bool) {
+	box := ui.Box().Style(s.Width(14), s.Height(14), s.NoShrink(true))
+	box.Draw(func(p *ui.Painter, r ui.Rect) {
+		if ui.Untrack(checked) {
+			var mark ui.Path
+			mark.MoveTo(r.X+r.W*.2, r.Y+r.H*.52).LineTo(r.X+r.W*.42, r.Y+r.H*.74).LineTo(r.X+r.W*.82, r.Y+r.H*.26)
+			p.StrokePath(&mark, 1.6, settingsInkForTheme(p.Theme(), settingsInkTextSecondary))
 		}
 	})
+	ui.Effect(func() { checked(); box.Repaint() })
 }
 
 type settingsChoice struct {
@@ -34,84 +37,82 @@ type settingsChoice struct {
 	disabled     bool
 }
 
-func settingsPicker(c *ui.Context, key, current string, options []settingsChoice, change func(string)) {
-	theme := c.Theme()
-	pickerInk := settingsInk(c, settingsInkTextBody)
-	selected := current
-	pick := ui.SelectBase(c.Key(key), &selected)
-	label := current
-	for _, option := range options {
-		if option.value == current {
-			label = option.label
-		}
-	}
-	pick.Trigger.Width(180).Height(26).Padding(0, 10).Gap(10).Radius(settingsPickerRadius).Border(0, ui.Transparent).Background(settingsControlFill(c, pick.Trigger, true)).TextColor(pickerInk).FocusRing(false).Label(settingsText(key))
-	if pick.Open() {
-		pick.Trigger.Background(ui.Transparent)
-	}
-	pick.Trigger.Draw(func(p *ui.Painter, r ui.Rect) {
-		if !pick.Open() {
-			settingsGlassSurface(p, r, settingsPickerRadius, .09)
-		}
-	}).DrawOver(func(p *ui.Painter, r ui.Rect) {
-		if pick.Trigger.FocusVisible() && !pick.Open() {
-			p.Stroke(ui.Rect{X: r.X + 2, Y: r.Y + 2, W: r.W - 4, H: r.H - 4}, theme.Focus, settingsPickerRadius-2, 1)
-		}
-	}).Children(func() {
-		if pick.Open() {
-			return
-		}
-		settingsLabel(c, label).SingleLine().Grow(1).MinWidth(0)
-		ui.Box(c).Size(14, 14).Shrink(0).Draw(settingsPickerChevron)
-	})
-	wasOpen := ui.Local(pick.Trigger, "was-open", func() bool { return false })
-	pick.Popup(func(panel ui.Element) {
-		activeIndex := max(0, slices.IndexFunc(options, func(option settingsChoice) bool { return option.value == current }))
-		trigger := pick.Trigger.Bounds()
-		windowWidth, windowHeight := c.Size()
-		contentAbove := float32(activeIndex) * 26
-		contentBelow := float32(max(0, len(options)-activeIndex-1)) * 26
-		availableAbove := max(0, trigger.Y-8)
-		availableBelow := max(0, windowHeight-trigger.Y-trigger.H-8)
-		const remainingHeight float32 = 260 - 8 - 26
-		above := min(contentAbove, availableAbove, remainingHeight/2)
-		below := min(contentBelow, availableBelow, remainingHeight-above)
-		above = min(contentAbove, availableAbove, remainingHeight-below)
-		viewportHeight := above + 26 + below
-		height := viewportHeight + 8
-		x := max(4, min(trigger.X-4, windowWidth-4-188))
-		y := trigger.Y - 4 - above
-		panel.AttachTo(pick.Trigger, ui.AnchorCenter, ui.AnchorCenter).
-			Margin(y-(trigger.Y+trigger.H/2-height/2), 0, 0, x-(trigger.X+trigger.W/2-94)).
-			Width(188).Height(height).Padding(4).Radius(settingsPickerPanelRadius)
-		panel.Background(theme.Background).Border(0, ui.Transparent).Shadow(0, 4, 14, 0, ui.RGBA(0, 0, 0, .16)).Draw(func(p *ui.Painter, r ui.Rect) {
-			settingsGlassRim(p, r, settingsPickerPanelRadius, .045)
-		})
-		scroll := ui.Local(panel, "scroll", func() ui.ScrollState { return ui.ScrollState{} })
-		if !*wasOpen {
-			scroll.Y = contentAbove - above
-		}
-		ui.Scroll(c.Key("picker-options")).FillWidth().Height(viewportHeight).Scrollbars(true).KeepScrollbars(true).TrackScroll(scroll).Children(func() {
-			for _, option := range options {
-				item := pick.Item(option.value).Height(26).Padding(0, 10).Gap(10).Radius(settingsPickerRadius).TextColor(pickerInk).Disabled(option.disabled)
-				checked := option.value == current
-				if item.Hovered() || (item.Highlighted() && pick.Trigger.FocusVisible()) {
-					item.Background(settingsInk(c, settingsInkHover))
-				}
-				item.DrawOver(func(p *ui.Painter, r ui.Rect) {
-					if item.Highlighted() && pick.Trigger.FocusVisible() {
-						p.Stroke(ui.Rect{X: r.X + 2, Y: r.Y + 2, W: r.W - 4, H: r.H - 4}, theme.Focus, settingsPickerRadius-2, 1)
-					}
-				})
-				item.Children(func() {
-					settingsLabel(c, option.label).SingleLine().Grow(1).MinWidth(0)
-					settingsPickerCheck(c, checked)
-				})
+func settingsPicker(key string, current func() string, choices func() []settingsChoice, change func(string)) {
+	c := ui.Current()
+	options := ui.NewMemoFunc(choices, slices.Equal)
+	selected := ui.NewSignal(ui.Untrack(current))
+	ui.Watch(current, func(value, _ string) { selected.Set(value) })
+	open := ui.NewSignal(false)
+	pick := ui.SelectBaseOpen(selected, open)
+	trigger := pick.Trigger.Key(key).Style(s.Width(180), s.Height(26), s.Padding(0, 10), s.Gap(10), s.Radius(settingsPickerRadius),
+		s.BorderWidth(0), s.TextColor(settingsInk(settingsInkTextBody)), settingsControlFill(true),
+		s.Opacity(func() float32 {
+			if open.Get() {
+				return 0
 			}
-		})
+			return 1
+		})).FocusRing(false).Label(settingsText(key))
+	trigger.Draw(func(p *ui.Painter, r ui.Rect) { settingsGlassSurface(p, r, settingsPickerRadius, .09) }).
+		DrawOver(func(p *ui.Painter, r ui.Rect) {
+			if trigger.FocusVisible() {
+				settingsControlFocus(p, r, settingsPickerRadius)
+			}
+		}).Children(func() {
+		settingsLabel(func() string {
+			value := current()
+			for _, option := range options.Get() {
+				if option.value == value {
+					return option.label
+				}
+			}
+			return value
+		}).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+		ui.Box().Style(s.Width(14), s.Height(14), s.NoShrink(true)).Draw(settingsPickerChevron)
 	})
-	*wasOpen = pick.Open()
-	if pick.Trigger.Changed() {
-		change(selected)
-	}
+	trigger.OnChange(func() {
+		next, confirmed := selected.Peek(), ui.Untrack(current)
+		if next != confirmed {
+			change(next)
+		}
+		selected.Set(ui.Untrack(current))
+	})
+	ui.Show(open, func() {
+		triggerBounds := trigger.Bounds()
+		size := c.Size().Peek()
+		selectedValue := ui.Untrack(current)
+		items := options.Peek()
+		index := max(0, slices.IndexFunc(items, func(option settingsChoice) bool { return option.value == selectedValue }))
+		aboveContent := float32(index) * 26
+		belowContent := float32(max(0, len(items)-index-1)) * 26
+		availableAbove := max(0, triggerBounds.Y-8)
+		availableBelow := max(0, size.Height-triggerBounds.Y-triggerBounds.H-8)
+		const remaining float32 = 260 - 8 - 26
+		above := min(aboveContent, availableAbove, remaining/2)
+		below := min(belowContent, availableBelow, remaining-above)
+		above = min(aboveContent, availableAbove, remaining-below)
+		pick.Popup(func(panel ui.Element) {
+			panel.Style(s.Width(188), s.Height(34+above+below), s.Padding(4), s.Radius(settingsPickerPanelRadius),
+				s.Background(s.Palette.Background), s.BorderWidth(0), s.Shadow(s.BoxShadow{Y: 4, Blur: 14, Color: s.RGBA(0, 0, 0, .16)})).
+				Draw(func(p *ui.Painter, r ui.Rect) { settingsGlassRim(p, r, settingsPickerPanelRadius, .045) })
+			scroll := ui.NewScrollState()
+			scroll.ScrollTo(0, aboveContent-above)
+			ui.ScrollView().Style(s.Width(s.Fill), s.Height(26+above+below)).Scrollbars(true).KeepScrollbars(true).TrackScroll(scroll).Children(func() {
+				ui.For(options, func(option settingsChoice) string { return option.value }, func(option settingsChoice) {
+					item := pick.Item(option.value).Style(s.Width(s.Fill), s.Height(26), s.Padding(0, 10), s.Gap(10), s.Radius(settingsPickerRadius),
+						s.TextColor(settingsInk(settingsInkTextBody)), s.Dynamic(func() s.Attr {
+							hover := s.Background(settingsInkForTheme(c.Theme(), settingsInkHover))
+							return s.Of(s.Hover(hover), s.FocusVisible(hover))
+						})).FocusRing(false).Disabled(option.disabled)
+					item.DrawOver(func(p *ui.Painter, r ui.Rect) {
+						if item.FocusVisible() {
+							settingsControlFocus(p, r, settingsPickerRadius)
+						}
+					}).Children(func() {
+						settingsLabel(option.label).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+						settingsPickerCheck(func() bool { return option.value == current() })
+					})
+				})
+			})
+		}, ui.Placement{Side: ui.SideBottom, Align: s.Center, Offset: -triggerBounds.H - 4 - above})
+	})
 }

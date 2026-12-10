@@ -2,54 +2,56 @@ package app
 
 import (
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-func (s *nativeSettings) aboutView(c *ui.Context) {
-	settingsGroup(c, func() {
-		ui.Row(c).FillWidth().Padding(14, 12).Gap(12).Children(func() {
-			ui.Image(c, settingsIconBitmaps[s.app.selectedIconColor()]).Size(40, 40).Shrink(0).Label("NewsNext")
-			ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-				ui.Text(c, "NewsNext").FontSize(settingsTextSize(c, 14)).FontWeight(600).TextColor(settingsInk(c, settingsInkTextPrimary)).SingleLine()
-				ui.Text(c, settingsText("appTagline")).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextFaint)).FillWidth().Wrap()
+func (settings *nativeSettings) aboutView() {
+	c := ui.Current()
+	settingsGroup(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Padding(14, 12), s.Gap(12)).Children(func() {
+			ui.Image(func() ui.ImageSource { return settingsIconBitmaps[settings.iconColor.Get()] }).Style(s.Width(40), s.Height(40), s.NoShrink(true)).Label("NewsNext")
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+				ui.Text("NewsNext").Style(s.FontSize(settingsTextSize(14)), s.FontWeight(600), s.TextColor(settingsInk(settingsInkTextPrimary)), s.SingleLine(true))
+				ui.Text(settingsText("appTagline")).Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextFaint)), s.Width(s.Fill))
 			})
 			version := settingsText("developmentBuild")
 			if value := mygo.App.Version(); value != "" {
 				version = "v" + value
 			}
-			ui.Text(c, version).FontSize(settingsTextSize(c, 11)).TextColor(settingsInk(c, settingsInkTextFaint)).Background(settingsInk(c, settingsInkControl)).Padding(3, 6).Radius(8).Shrink(0).Label(settingsText("appVersion") + ": " + version)
+			ui.Text(version).Style(s.FontSize(settingsTextSize(11)), s.TextColor(settingsInk(settingsInkTextFaint)), s.Background(settingsInk(settingsInkControl)), s.Padding(3, 6), s.Radius(8), s.NoShrink(true)).Label(settingsText("appVersion") + ": " + version)
 		})
-		ui.Divider(c).Background(settingsInk(c, settingsInkControl))
-		ui.Row(c).FillWidth().Padding(10, 12).Gap(4).Children(func() {
-			ui.Text(c, settingsText("developedBy")).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextFaint))
-			ui.Text(c, "ourongxing").FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextSecondary))
+		ui.Divider().Style(s.Background(settingsInk(settingsInkControl)))
+		ui.Row().Style(s.Width(s.Fill), s.Padding(10, 12), s.Gap(4)).Children(func() {
+			ui.Text(settingsText("developedBy")).Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextFaint)))
+			ui.Text("ourongxing").Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextSecondary)))
 		})
-		ui.Divider(c).Background(settingsInk(c, settingsInkControl))
-		ui.Column(c).FillWidth().Padding(12).Gap(8).Children(func() {
-			ui.Text(c, "Copyright © 2026 ourongxing").FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextSecondary))
-			ui.Text(c, settingsText("licenseNotice")).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextFaint)).FillWidth().Wrap()
-			ui.Row(c).Gap(8).Children(func() {
+		ui.Divider().Style(s.Background(settingsInk(settingsInkControl)))
+		ui.Column().Style(s.Width(s.Fill), s.Padding(12), s.Gap(8)).Children(func() {
+			ui.Text("Copyright © 2026 ourongxing").Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextSecondary)))
+			ui.Text(settingsText("licenseNotice")).Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextFaint)), s.Width(s.Fill))
+			ui.Row().Style(s.Gap(8)).Children(func() {
 				for _, link := range []struct{ label, url string }{
 					{settingsText("website"), "https://newsnext.app/"},
 					{settingsText("support"), "https://newsnext.app/support"},
 					{"MPL-2.0", "https://www.mozilla.org/MPL/2.0/"},
 				} {
-					if settingsAction(c, link.label).Height(24).Padding(0, 8).Clicked() {
+					settingsAction(link.label).Style(s.Height(24), s.Padding(0, 8)).OnClick(func() {
 						c.OpenURL(link.url)
-					}
+					})
 				}
 			})
 		})
 	})
-	if s.app.updatesAvailable {
-		settingsHeading(c, "updates")
-		settingsGroup(c, func() {
-			settingsRow(c, "checkForUpdates", "", func() {
-				if settingsAction(c, settingsText("checkForUpdates")).Label(settingsText("aboutMenu") + ": " + settingsText("checkForUpdates")).Clicked() {
-					s.app.checkUpdates()
-				}
+	ui.Show(func() bool { return settings.app.updateChecks.Get().available }, func() {
+		settingsHeading("updates")
+		settingsGroup(func() {
+			settingsRow("checkForUpdates", "", func() {
+				settingsAction(settingsText("checkForUpdates")).Label(settingsText("aboutMenu") + ": " + settingsText("checkForUpdates")).OnClick(func() {
+					settings.app.checkUpdates()
+				})
 			})
-			settingsToggle(c, "automaticChecks", "", s.app.updatesAutomatic, false, s.app.setAutomaticUpdateChecks)
+			settingsToggle("automaticChecks", "", func() bool { return settings.app.updateChecks.Get().automatic }, nil, settings.app.setAutomaticUpdateChecks)
 		})
-	}
+	})
 }

@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"newsnext/desktop/internal/app/locales"
+	daemonprotocol "newsnext/server/protocol"
 )
 
 var settingsIconBitmaps = func() map[string]*ui.Bitmap {
@@ -18,166 +20,182 @@ var settingsIconBitmaps = func() map[string]*ui.Bitmap {
 	return images
 }()
 
-type settingsFontSizeDraft struct {
-	value   float64
-	pressed bool
-}
-
-func settingsFontSizeSlider(c *ui.Context, current int, change func(int)) {
-	row := ui.Row(c.Key("font-size-slider")).Width(180).Height(26).Shrink(0).Gap(10).AlignItems(ui.Center)
-	draft := ui.Local(row, "draft", func() settingsFontSizeDraft { return settingsFontSizeDraft{} })
-	if !draft.pressed {
-		draft.value = float64(current)
+func settingsFontSizeSlider(current func() int, change func(int)) {
+	draft := ui.NewSignal(float64(ui.Untrack(current)))
+	dragging := false
+	ui.Watch(current, func(size, _ int) {
+		if !dragging {
+			draft.Set(float64(size))
+		}
+	})
+	label := func() string {
+		if size := int(draft.Get()); size != 16 {
+			return fmt.Sprintf("%dpx", size)
+		}
+		return settingsText("defaultFontSize")
 	}
-	row.Children(func() {
-		slider := ui.SliderBase(c, &draft.value, 12, 24).Step(1).Grow(1).MinWidth(0).Height(24).Padding(0, 8).Label(settingsText("fontSize"))
-		changed := slider.Changed()
-		pressed := slider.Pressed()
-		if (changed || draft.pressed) && !pressed && int(draft.value) != current {
-			change(int(draft.value))
+	commit := func() {
+		confirmed := ui.Untrack(current)
+		if size := int(draft.Peek()); size != confirmed {
+			change(size)
+			draft.Set(float64(ui.Untrack(current)))
 		}
-		draft.pressed = pressed
-		settingsSliderSurface(slider, float32((draft.value-12)/12))
-		label := fmt.Sprintf("%dpx", int(draft.value))
-		if draft.value == 16 {
-			label = settingsText("defaultFontSize")
-		}
-		slider.Value(label)
-		ui.Text(c, label).MinWidth(74).Shrink(0).FontSize(settingsTextSize(c, 12)).SingleLine().TextAlign(ui.End).TextColor(settingsInk(c, settingsInkTextSecondary))
+	}
+	ui.Row().Style(s.Width(180), s.Height(26), s.NoShrink(true), s.Gap(10), s.Align(s.Center)).Children(func() {
+		slider := ui.SliderBase(draft, 12, 24, ui.SliderOptions{Step: 1}).Style(s.Grow(1), s.MinWidth(0), s.Height(24), s.Padding(0, 8)).
+			Label(settingsText("fontSize")).Value(label)
+		slider.OnPress(func(pressed bool) {
+			dragging = pressed
+			if !pressed {
+				commit()
+			}
+		}).OnChange(func() {
+			if !dragging {
+				commit()
+			}
+		})
+		settingsSliderSurface(slider, draft)
+		ui.Text(label).Style(s.MinWidth(74), s.NoShrink(true), s.FontSize(settingsTextSize(12)), s.SingleLine(true), s.TextAlign(s.End), s.TextColor(settingsInk(settingsInkTextSecondary)))
 	})
 }
 
-func (s *nativeSettings) appearanceView(c *ui.Context) {
-	appearance := s.snapshot.Settings.Appearance
-	iconColor := appearance.AppIconColor
-	settingsGroup(c, func() {
-		settingsRow(c, "themeMode", "themeModeDescription", func() {
-			settingsSegments(c, "theme", []string{"system", "dark", "light"}, []string{settingsText("system"), settingsText("dark"), settingsText("light")}, appearance.ThemeMode, func(v string) { s.patch("appearance", "themeMode", v) })
+func (settings *nativeSettings) appearanceView() {
+	appearance := settings.app.settingsSnapshot.Field(func(state *settingsSnapshot) *daemonprotocol.AppearanceSettings { return &state.Settings.Appearance }).Get
+	settingsGroup(func() {
+		settingsRow("themeMode", "themeModeDescription", func() {
+			settingsSegments("theme", []string{"system", "dark", "light"}, []string{settingsText("system"), settingsText("dark"), settingsText("light")},
+				func() string { return appearance().ThemeMode }, func(v string) { settings.patch("appearance", "themeMode", v) })
 		})
-		settingsRow(c, "layoutDensity", "layoutDensityDescription", func() {
-			settingsSegments(c, "layout-density", []string{"comfortable", "standard", "compact"}, []string{settingsText("layoutComfortable"), settingsText("layoutStandard"), settingsText("layoutCompact")}, appearance.LayoutDensity, func(v string) { s.patch("appearance", "layoutDensity", v) })
+		settingsRow("layoutDensity", "layoutDensityDescription", func() {
+			settingsSegments("layout-density", []string{"comfortable", "standard", "compact"}, []string{settingsText("layoutComfortable"), settingsText("layoutStandard"), settingsText("layoutCompact")},
+				func() string { return appearance().LayoutDensity }, func(v string) { settings.patch("appearance", "layoutDensity", v) })
 		})
-		settingsToggle(c, "timelineScrollAnchoring", "timelineScrollAnchoringDescription", appearance.TimelineScrollAnchoring, false, func(enabled bool) {
-			s.patch("appearance", "timelineScrollAnchoring", enabled)
+		settingsToggle("timelineScrollAnchoring", "timelineScrollAnchoringDescription", func() bool { return appearance().TimelineScrollAnchoring }, nil, func(enabled bool) {
+			settings.patch("appearance", "timelineScrollAnchoring", enabled)
 		})
 	})
-	settingsHeading(c, "typography")
-	settingsGroup(c, func() {
-		settingsRow(c, "font", "", func() {
-			current := appearance.FontFamily
-			if current == "" {
-				current = settingsText("systemFont")
-			}
-			fonts := append([]string{settingsText("systemFont")}, s.fonts...)
-			settingsFontPicker(c, current, fonts, func(font string) {
-				if font == settingsText("systemFont") {
+	settingsHeading("typography")
+	settingsGroup(func() {
+		settingsRow("font", "", func() {
+			system := settingsText("systemFont")
+			settingsFontPicker(func() string {
+				if font := appearance().FontFamily; font != "" {
+					return font
+				}
+				return system
+			}, func() []string { return append([]string{system}, settings.fonts.Get()...) }, func(font string) {
+				if font == system {
 					font = ""
 				}
-				s.patch("appearance", "fontFamily", font)
+				settings.patch("appearance", "fontFamily", font)
 			})
 		})
-		settingsRow(c, "fontSize", "", func() {
-			settingsFontSizeSlider(c, appearance.FontSize, func(size int) { s.patch("appearance", "fontSize", size) })
+		settingsRow("fontSize", "", func() {
+			settingsFontSizeSlider(func() int { return appearance().FontSize }, func(size int) { settings.patch("appearance", "fontSize", size) })
 		})
 	})
-	settingsHeading(c, "appIcon")
-	settingsGroup(c, func() {
-		ui.Column(c).FillWidth().Padding(12).Gap(12).Role(ui.RoleRadioGroup).Label(settingsText("appIcon")).Children(func() {
+	settingsHeading("appIcon")
+	settingsGroup(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Padding(12), s.Gap(12)).Role(ui.RoleRadioGroup).Label(settingsText("appIcon")).Children(func() {
 			for row := 0; row < 2; row++ {
-				ui.Row(c).FillWidth().Children(func() {
+				ui.Row().Style(s.Width(s.Fill)).Children(func() {
 					for _, icon := range appIcons[row*6 : row*6+6] {
-						ui.Column(c.Key(icon.ID)).Grow(1).Center().Gap(4).Children(func() {
-							b := ui.ButtonBase(c).Size(38, 38).Padding(2).Radius(10).Background(ui.Transparent).Role(ui.RoleRadio).Checked(iconColor == icon.ID).Label(settingsText(icon.ID))
-							if b.Hovered() {
-								b.Background(settingsInk(c, settingsInkHover))
-							}
-							if b.FocusVisible() {
-								b.Border(1, c.Theme().Accent.Alpha(.6))
-							}
-							b.Children(func() { ui.Image(c, settingsIconBitmaps[icon.ID]).Size(34, 34) })
-							dot := ui.Transparent
-							if iconColor == icon.ID {
-								dot = ui.Hex(icon.Hex)
-							}
-							ui.Box(c).Size(3, 3).Radius(2).Background(dot)
-							if b.Clicked() {
-								s.patch("appearance", "appIconColor", icon.ID)
-							}
+						selected := func() bool { return appearance().AppIconColor == icon.ID }
+						ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(4)).Children(func() {
+							ui.ButtonBase().Style(s.Width(38), s.Height(38), s.Padding(2), s.Radius(10), s.Background(s.Transparent),
+								settingsHoverFill()).
+								Role(ui.RoleRadio).Checked(selected).Label(settingsText(icon.ID)).
+								OnClick(func() { settings.patch("appearance", "appIconColor", icon.ID) }).
+								Children(func() { ui.Image(settingsIconBitmaps[icon.ID]).Style(s.Width(34), s.Height(34)) })
+							ui.Box().Style(s.Width(3), s.Height(3), s.Radius(2), s.Background(func() s.Color {
+								if selected() {
+									return s.Hex(icon.Hex)
+								}
+								return s.Transparent
+							}))
 						})
 					}
 				})
 			}
 		})
 	})
-	settingsHeading(c, "liveCardIcons")
-	settingsGroup(c, func() {
-		settingsRow(c, "iconFeed", "", func() {
-			options := []settingsChoice{{"faviconIm", "Favicon.im", false}, {"google", "Google", false}, {"vemetric", "Vemetric", false}, {"duckDuckGo", "DuckDuckGo", false}, {"custom", settingsText("custom"), false}}
-			settingsPicker(c, "iconFeed", s.snapshot.Settings.General.FeedIcon.Source, options, func(v string) {
-				icon := settingsObject{"source": v}
+	settingsHeading("liveCardIcons")
+	settingsGroup(func() {
+		source := func() string { return settings.app.settingsSnapshot.Get().Settings.General.FeedIcon.Source }
+		settingsRow("iconFeed", "", func() {
+			settingsPicker("iconFeed", source, func() []settingsChoice {
+				return []settingsChoice{{"faviconIm", "Favicon.im", false}, {"google", "Google", false}, {"vemetric", "Vemetric", false}, {"duckDuckGo", "DuckDuckGo", false}, {"custom", settingsText("custom"), false}}
+			}, func(v string) {
+				patch := settingsObject{"source": v}
 				if template, ok := settingsIconTemplates[v]; ok {
-					icon["template"] = template
+					patch["template"] = template
 				}
-				s.patch("general", "feedIcon", icon)
+				settings.patch("general", "feedIcon", patch)
 			})
 		})
-		if s.snapshot.Settings.General.FeedIcon.Source == "custom" {
-			ui.Column(c).FillWidth().Padding(0, 12, 12).Gap(6).Children(func() {
-				ui.Text(c, settingsText("urlTemplate")).FontSize(settingsTextSize(c, 13))
-				ui.Text(c, locales.NativeIconTemplateHint("{hostname}", "{origin}", "{url}")).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextFaint)).Wrap().FillWidth()
-				field := settingsField(c, "urlTemplate", &s.template).FillWidth()
-				if field.Submitted() {
-					s.patch("general", "feedIcon", settingsObject{"template": strings.TrimSpace(s.template)})
+		ui.Show(func() bool { return source() == "custom" }, func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(6), s.Padding(0, 12, 12)).Children(func() {
+				ui.Text(settingsText("urlTemplate")).Style(s.FontSize(settingsTextSize(13)))
+				ui.Text(locales.NativeIconTemplateHint("{hostname}", "{origin}", "{url}")).Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextFaint)), s.Width(s.Fill))
+				changed := func() bool {
+					return settings.template.Get() != settings.app.settingsSnapshot.Get().Settings.General.FeedIcon.Template
 				}
-				if settingsAction(c, settingsText("apply")).Disabled(s.template == s.snapshot.Settings.General.FeedIcon.Template).Clicked() {
-					s.patch("general", "feedIcon", settingsObject{"template": strings.TrimSpace(s.template)})
+				save := func() {
+					if ui.Untrack(changed) {
+						settings.patch("general", "feedIcon", settingsObject{"template": strings.TrimSpace(settings.template.Peek())})
+					}
 				}
+				field := settingsField("urlTemplate", settings.template)
+				field.Style(s.Width(s.Fill))
+				field.OnSubmit(save)
+				settingsAction(settingsText("apply")).Disabled(func() bool { return !changed() }).OnClick(save)
 			})
-		}
+		})
 	})
 }
 
-func (s *nativeSettings) sourcesView(c *ui.Context) {
-	s.loadFeeds()
-	settingsField(c, "searchFeeds", &s.search).FillWidth().Placeholder(settingsText("searchFeeds"))
-	if s.feedsLoading {
-		ui.Text(c, settingsText("loadingFeeds")).FontSize(settingsTextSize(c, 13)).Padding(12)
-	}
-	if s.feedsError != "" {
-		ui.Text(c, s.feedsError).FontSize(settingsTextSize(c, 13)).TextColor(c.Theme().Danger).Wrap().FillWidth()
-		if settingsAction(c, settingsText("retry")).Clicked() {
-			s.feedsError = ""
-			s.loadFeeds()
+func (settings *nativeSettings) sourcesView() {
+	field := settingsField("searchFeeds", settings.search).Placeholder(settingsText("searchFeeds"))
+	field.Style(s.Width(s.Fill))
+	ui.Show(settings.feedsLoading, func() {
+		ui.Text(settingsText("loadingFeeds")).Style(s.FontSize(settingsTextSize(13)), s.Padding(12))
+	})
+	ui.Show(func() bool { return settings.feedsError.Get() != "" }, func() {
+		settingsStatus(settings.feedsError.Get, true)
+		settingsAction(settingsText("retry")).OnClick(func() { settings.feedsError.Set(""); settings.loadFeeds() })
+	})
+	matches := ui.NewMemoFunc(func() []settingsFeed {
+		query := strings.ToLower(strings.TrimSpace(settings.search.Get()))
+		result := []settingsFeed{}
+		for _, feed := range settings.feeds.Get() {
+			if query == "" || strings.Contains(strings.ToLower(feed.ID+" "+feed.Source.Title+" "+settingsFeedTitle(feed)+" "+feed.Metadata.Description), query) {
+				result = append(result, feed)
+			}
 		}
-	}
-	query := strings.ToLower(strings.TrimSpace(s.search))
-	matches := []settingsFeed{}
-	for _, feed := range s.feeds {
-		if query == "" || strings.Contains(strings.ToLower(feed.ID+" "+feed.Source.Title+" "+settingsFeedTitle(feed)+" "+feed.Metadata.Description), query) {
-			matches = append(matches, feed)
-		}
-	}
-	ui.Text(c, fmt.Sprintf("%d / %d", len(matches), len(s.feeds))).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextFaint)).Padding(10, 12, 6)
-	if len(matches) == 0 && s.feedsLoaded {
-		ui.Text(c, settingsText("noFeedsFound")).FontSize(settingsTextSize(c, 13)).Padding(12)
-	}
-	settingsGroup(c, func() {
-		for _, feed := range matches {
-			ui.Column(c.Key(feed.ID)).FillWidth().Padding(10, 12).Gap(3).Children(func() {
+		return result
+	}, nil)
+	ui.Text(func() string { return fmt.Sprintf("%d / %d", len(matches.Get()), len(settings.feeds.Get())) }).
+		Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextFaint)), s.Padding(10, 12, 6))
+	ui.Show(func() bool { return len(matches.Get()) == 0 && settings.feedsLoaded.Get() }, func() {
+		ui.Text(settingsText("noFeedsFound")).Style(s.FontSize(settingsTextSize(13)), s.Padding(12))
+	})
+	settingsGroup(func() {
+		ui.For(matches, func(feed settingsFeed) string { return feed.ID }, func(feed settingsFeed) {
+			ui.Column().Style(s.Width(s.Fill), s.Padding(10, 12), s.Gap(3)).Children(func() {
 				title := settingsFeedTitle(feed)
 				if title == "" {
 					title = feed.Source.Title
 				}
-				ui.Text(c, title).FontSize(settingsTextSize(c, 14)).FontWeight(500).TextColor(settingsInk(c, settingsInkTextPrimary)).FillWidth().Wrap()
+				ui.Text(title).Style(s.FontSize(settingsTextSize(14)), s.FontWeight(500), s.TextColor(settingsInk(settingsInkTextPrimary)), s.Width(s.Fill))
 				if title != feed.Source.Title {
-					ui.Text(c, feed.Source.Title).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextFaint))
+					ui.Text(feed.Source.Title).Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextFaint)))
 				}
 				if feed.Metadata.Description != "" {
-					ui.Text(c, feed.Metadata.Description).FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextFaint)).FillWidth().Wrap()
+					ui.Text(feed.Metadata.Description).Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextFaint)), s.Width(s.Fill))
 				}
-				ui.Text(c, feed.ID).Font("monospace").FontSize(settingsTextSize(c, 12)).TextColor(settingsInk(c, settingsInkTextFaint)).FillWidth().Wrap()
+				ui.Text(feed.ID).Style(s.Font("monospace"), s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextFaint)), s.Width(s.Fill))
 			})
-		}
+		})
 	})
 }
 func settingsFeedTitle(feed settingsFeed) string {

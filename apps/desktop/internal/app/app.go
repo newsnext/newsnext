@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"newsnext/desktop/internal/app/locales"
 	"newsnext/desktop/internal/control"
 )
@@ -39,6 +40,8 @@ type desktopApp struct {
 	confirmedPreferences preferences
 	tray                 *mygo.Tray
 	connections          *nativeConnectionsSession
+	settingsSnapshot     *ui.Store[settingsSnapshot]
+	settingsLoaded       *ui.Signal[bool]
 	requested            bool
 	quitting             bool
 	state                string
@@ -46,16 +49,12 @@ type desktopApp struct {
 	readyTimer           *time.Timer
 	renderStartedAt      time.Time
 	zoom                 float64
-	settingsMessage      string
-	settingsInstalling   bool
-	settingsInstallPath  string
+	cliInstallation      *ui.Signal[cliInstallation]
+	updateChecks         *ui.Signal[updateChecks]
 	settingsRequested    bool
 	settingsTab          string
 	iconColor            string
-	iconRevision         uint64
 	appIconMenuItem      *mygo.MenuItem
-	updatesAvailable     bool
-	updatesAutomatic     bool
 	shutdownDone         chan struct{}
 	resources            string
 	webDirectory         string
@@ -68,6 +67,18 @@ type desktopApp struct {
 	started              chan struct{}
 
 	notificationPreferences map[string]bool
+}
+
+func newDesktopApp() *desktopApp {
+	return &desktopApp{
+		zoom:             1,
+		state:            "closed",
+		settingsTab:      "general",
+		cliInstallation:  ui.NewSignal(cliInstallation{}),
+		updateChecks:     ui.NewSignal(updateChecks{}),
+		settingsSnapshot: ui.NewStore(settingsSnapshot{}),
+		settingsLoaded:   ui.NewSignal(false),
+	}
 }
 
 func (a *desktopApp) report(err error) {

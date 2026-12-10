@@ -15,17 +15,20 @@ func TestPeekReaderPreferenceAndNavigation(t *testing.T) {
 		t.Fatal("website reader preference was not retained")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	p := &peekBrowser{app: a, address: "https://example.com/article", reader: peekReader{ready: true, busy: true, cancel: cancel}}
+	p := newPeekBrowser(a)
+	p.address.Set("https://example.com/article")
+	p.reader.state.Set(peekReaderState{ready: true, busy: true})
+	p.reader.cancel = cancel
 	p.resetReader()
-	if ctx.Err() == nil || !a.readerSites[p.reader.site] || p.reader.ready || p.reader.busy {
+	if ctx.Err() == nil || !a.readerSites[p.reader.site] || p.reader.state.Peek().ready || p.reader.state.Peek().busy {
 		t.Fatal("navigation did not cancel extraction and use the saved default")
 	}
-	p.address = "http://EXAMPLE.com:8080/another-article"
+	p.address.Set("http://EXAMPLE.com:8080/another-article")
 	p.resetReader()
 	if !a.readerSites[p.reader.site] {
 		t.Fatal("another page on the same website lost its saved preference")
 	}
-	p.address = "https://other.test/article"
+	p.address.Set("https://other.test/article")
 	p.resetReader()
 	if a.readerSites[p.reader.site] {
 		t.Fatal("reader preference leaked into another website")
@@ -38,7 +41,7 @@ func TestPeekReaderPreferenceAndNavigation(t *testing.T) {
 	}
 	flush()
 	flush()
-	p.address = "https://example.com/article"
+	p.address.Set("https://example.com/article")
 	p.resetReader()
 	if a.readerSites[p.reader.site] {
 		t.Fatal("disabled website still enabled the reader")
