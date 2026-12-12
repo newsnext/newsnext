@@ -13854,6 +13854,219 @@
       },
       "additionalProperties": false
     },
+    "cardSocket.input": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "cardIds"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "watch"
+            },
+            "cardIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "maxItems": 1024,
+              "uniqueItems": true
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "call"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9]{16}$"
+            },
+            "method": {
+              "type": "string",
+              "const": "app.readItems"
+            },
+            "params": {
+              "type": "object",
+              "required": [
+                "feedId",
+                "itemIds"
+              ],
+              "properties": {
+                "feedId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "itemIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "maxItems": 200
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "call"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9]{16}$"
+            },
+            "method": {
+              "type": "string",
+              "const": "app.action"
+            },
+            "params": {
+              "type": "object",
+              "required": [
+                "name",
+                "input"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "const": "liveCard.readSummaries"
+                },
+                "input": {
+                  "type": "object",
+                  "required": [
+                    "cardIds"
+                  ],
+                  "properties": {
+                    "cardIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "maxItems": 1024,
+                      "uniqueItems": true
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "call"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9]{16}$"
+            },
+            "method": {
+              "type": "string",
+              "const": "app.action"
+            },
+            "params": {
+              "type": "object",
+              "required": [
+                "name",
+                "input"
+              ],
+              "properties": {
+                "name": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "liveCard.readSnapshot"
+                    },
+                    {
+                      "type": "string",
+                      "const": "liveCard.load"
+                    }
+                  ]
+                },
+                "input": {
+                  "type": "object",
+                  "required": [
+                    "cardId"
+                  ],
+                  "properties": {
+                    "cardId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            },
+            "knownItems": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "id"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "cancel"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9]{16}$"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
     "rpc.app.info": {
       "type": "object",
       "properties": {},
@@ -14835,6 +15048,74 @@
             }
           },
           "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "event.liveCard.summary": {
+      "type": "object",
+      "required": [
+        "cardId",
+        "inputKey",
+        "revision",
+        "definitionStatus",
+        "feed"
+      ],
+      "properties": {
+        "cardId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "inputKey": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "number"
+        },
+        "definitionStatus": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "available",
+            "missing"
+          ]
+        },
+        "feed": {
+          "anyOf": [
+            {
+              "type": "object",
+              "required": [
+                "id",
+                "version",
+                "source"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "version": {
+                  "type": "number"
+                },
+                "source": {
+                  "type": "object",
+                  "patternProperties": {
+                    "^.*$": {}
+                  }
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "metadata": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {}
+          }
         }
       },
       "additionalProperties": false

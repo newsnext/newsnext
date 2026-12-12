@@ -15,13 +15,13 @@ it("places a temporary document challenge before identification and removes it a
     throw new Error("Secure context required")
   })
   const signal = new AbortController().signal
-  mocks.call.mockImplementation(async (method, request, receivedSignal) => {
+  mocks.call.mockImplementation(async (method, request, options) => {
     const marker = document.querySelector<HTMLMetaElement>(`meta[name="${BROWSER_IDENTITY_META_NAME}"]`)!
     expect(marker).not.toBeNull()
     expect(method).toBe("app.identifyBrowser")
     expect(request).toEqual({ origin: location.origin, challenge: marker.content })
     expect(marker.content).toMatch(/^[0-9a-f]{32}$/)
-    expect(receivedSignal).toBe(signal)
+    expect(options.signal).toBe(signal)
     return "this-browser"
   })
   expect(await identifyCurrentBrowser(signal)).toBe("this-browser")

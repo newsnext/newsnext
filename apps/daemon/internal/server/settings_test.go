@@ -251,11 +251,9 @@ func TestHostedCardLoadStreamPreflight(t *testing.T) {
 }
 
 func TestApplicationStreamSendsSettingsAndWebPortChanges(t *testing.T) {
-	t.Setenv("NEWSNEXT_WEB_HOST", "127.0.0.1")
-	s := browserTestApp(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
+	s, ctx := newCardSocketTest(t)
 	readEvent, _ := openApplicationStream(t, ctx, s, nil)
+	socket := openCardSocket(t, ctx, s)
 	result, err := s.Call(ctx, "app.patchSettings", Object{"patch": Object{"appearance": Object{"appIconColor": "purple"}}})
 	if err != nil {
 		t.Fatal(err)
@@ -264,18 +262,42 @@ func TestApplicationStreamSendsSettingsAndWebPortChanges(t *testing.T) {
 	if event.Name != "settings.changed" || canonical(event.Payload) != canonical(result) {
 		t.Fatal("event stream did not send the committed settings alone", event.Name)
 	}
+	if frame := socket.read(); canonical(frame) != canonical(event) {
+		t.Fatal("socket and event stream disagree on committed settings")
+	}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	port := listener.Addr().(*net.TCPAddr).Port
 	listener.Close()
-	if _, err := s.Call(ctx, "app.updateWebAccess", Object{"port": port, "lanAccess": false}); err != nil {
+	// Simulate a failed save after binding. The candidate port must be released
+	// and both existing streams must survive for the successful retry.
+	change := Object{"port": port, "lanAccess": false}
+	s.workspace.mu.Lock()
+	s.workspace.readonly = true
+	s.workspace.mu.Unlock()
+	_, err = s.Call(ctx, "app.updateWebAccess", change)
+	s.workspace.mu.Lock()
+	s.workspace.readonly = false
+	s.workspace.mu.Unlock()
+	if err == nil || errorValue(err).Code != "READ_ONLY" {
+		t.Fatalf("expected a failed configuration write, got %v", err)
+	}
+	if _, err := s.Call(ctx, "app.updateWebAccess", change); err != nil {
 		t.Fatal(err)
 	}
 	if portEvent := readEvent(webServerChanged); number(object(portEvent.Payload)["port"]) != float64(port) {
 		t.Fatal("retired event stream did not report the new port", portEvent.Payload)
 	}
+	frame := socket.read()
+	if frame["name"] == "daemon.statusChanged" {
+		frame = socket.read()
+	}
+	if canonical(frame) != canonical(webServerPortEvent(port)) {
+		t.Fatal("retiring socket did not announce the new port", frame)
+	}
+	socket.expectClosed()
 }
 
 func TestLayoutDensitySettings(t *testing.T) {

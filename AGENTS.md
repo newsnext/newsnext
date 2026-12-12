@@ -247,7 +247,7 @@ revision.
 
 | Owner                           | Responsibility and source locations                                                                                                                                                                                                                                                                                                                                                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/daemon`                   | Authoritative state, SQLite, collection, Sources, IPC and HTTP/SSE. Go entries in `cmd`, service/SQL/contracts/fixtures in `internal/server`, moejs in `internal/script`, wire contracts in `protocol`, IPC client in `client`, discovery/resource snapshots/detached launcher in `runtime`. Runtime JS bridges remain in `src/runtime`; development clients and build/generators belong to `scripts/daemon` in the tooling workspace. |
+| `apps/daemon`                   | Authoritative state, SQLite, collection, Sources, IPC, HTTP/SSE and WebSocket. Go entries in `cmd`, service/SQL/contracts/fixtures in `internal/server`, moejs in `internal/script`, wire contracts in `protocol`, IPC client in `client`, discovery/resource snapshots/detached launcher in `runtime`. Runtime JS bridges remain in `src/runtime`; dev clients, builds, and generators use `scripts/daemon` in the tooling workspace. |
 | `apps/desktop`                  | mygo client, windows, menus and tray. Entry in `cmd/newsnext-desktop`; native App, platform helpers, locales and embedded assets in `internal/app`; tooling control DTOs in `internal/control`. Generators in `tools`, orchestration in `scripts`; mygo `main` is `./cmd/newsnext-desktop`.                                                                                                                                            |
 | `apps/cli`                      | Go CLI and Native Messaging host. Entry in `cmd/newsnext`; command handlers/unit tests in `internal/cli`, browser authentication in `internal/nativehost`, shared IPC transport/client in `internal/ipc`, generated contracts in `internal/contracts`. Its manifest only declares workspace identity and dependencies; it owns no package scripts or JS/TS sources. No daemon business logic or runtime assembly.                      |
 | `apps/web`                      | Solid UI served by the daemon. Feed helpers in `src/lib/feed`, appearance in `src/lib/appearance`, internal types in `src/types`. Layer directories use `now-layer` and `next-layer`.                                                                                                                                                                                                                                                  |
@@ -341,9 +341,17 @@ revision.
   `state` and wake collection. Mutation responses and events share the encoded
   committed snapshot. Settings-only changes publish `settings.changed` with
   `{ revision, settings }`. Clients use
-  `app.state` for initial reads and recovery from missed revisions. Settings
+  `app.state` for startup fallback and recovery from missed revisions. Settings
   writes stay in the native UI. Do not create a second authoritative Workspace
   or replay writes with unknown outcomes.
+- Same-origin Web pages use one `/api/live` WebSocket per tab for application
+  events, `liveCard.readSnapshot`, `liveCard.load`, `liveCard.readSummaries`
+  and `app.readItems`. Restrict upgrades to the enabled Web origin. Preserve HTTP
+  and SSE for cross-origin clients and failed upgrades. Keep mutations on HTTP,
+  including `app.markItemRead`. Route calls through `daemonCall` so the Actions
+  client and direct callers share transport selection, error handling and
+  cancellation. Define shared limits in `packages/internal-contracts/src/web-limits.ts`
+  and regenerate the daemon contracts with `bun run generate`.
 - Item read status belongs to the app, keyed by `(feedId, itemId)` across cards
   and clients, never browser `:visited`. Prefer the authored item ID; fall back to
   its URL only when the item has no ID. Entries without Feed identity do not

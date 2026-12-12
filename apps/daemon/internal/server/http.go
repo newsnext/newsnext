@@ -19,6 +19,12 @@ import (
 	"github.com/MoeForge/moego/json"
 )
 
+const (
+	webCompressionThreshold = 4 << 10
+	webStreamWriteTimeout   = 15 * time.Second
+	webStreamHeartbeat      = 20 * time.Second
+)
+
 type radarSession struct {
 	origin    string
 	expiresAt int64
@@ -88,23 +94,27 @@ func (w *webServer) start() error {
 	if w.port < 0 || w.port > 65535 || (!validBindHost(w.host)) {
 		return invalid("Invalid Web bind address")
 	}
-	server, listener, err := w.bind(w.host, w.port)
+	listener, err := bindWeb(w.host, w.port)
 	if err != nil {
 		return err
 	}
-	w.server, w.listener = server, listener
+	w.mu.Lock()
 	w.port = listener.Addr().(*net.TCPAddr).Port
+	w.serveLocked(listener)
+	w.mu.Unlock()
 	return w.startBrowserHTTP()
 }
 func validBindHost(host string) bool { return net.ParseIP(host) != nil || host == "localhost" }
-func (w *webServer) bind(host string, port int) (*http.Server, net.Listener, error) {
-	listener, err := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(port)))
-	if err != nil {
-		return nil, nil, err
-	}
+func bindWeb(host string, port int) (net.Listener, error) {
+	return net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(port)))
+}
+
+// Publish the listener and its settings before accepting requests. A WebSocket
+// upgraded on a speculative listener would survive http.Server.Close.
+func (w *webServer) serveLocked(listener net.Listener) {
 	server := &http.Server{Handler: w, ReadHeaderTimeout: 15 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 64 * 1024, BaseContext: func(net.Listener) context.Context { return w.app.ctx }}
+	w.server, w.listener = server, listener
 	go server.Serve(listener)
-	return server, listener, nil
 }
 func (w *webServer) URL() string {
 	w.mu.RLock()
@@ -162,7 +172,7 @@ func (w *webServer) body(response http.ResponseWriter, request *http.Request) (O
 	if !strings.HasPrefix(request.Header.Get("Content-Type"), "application/json") {
 		return nil, invalid("Expected JSON")
 	}
-	limit := int64(2 * 1024 * 1024)
+	limit := webInputLimit
 	if request.URL.Path == "/api/data/import" {
 		limit = 64 * 1024 * 1024
 	}
@@ -185,9 +195,14 @@ func (w *webServer) ServeHTTP(response http.ResponseWriter, request *http.Reques
 	response.Header().Set("X-Content-Type-Options", "nosniff")
 	response.Header().Set("Referrer-Policy", "no-referrer")
 	parsed, err := url.Parse("http://" + request.Host)
+	server, _ := request.Context().Value(http.ServerContextKey).(*http.Server)
 	w.mu.RLock()
-	port, accessChanged := w.port, w.accessChanged
+	port, accessChanged, active := w.port, w.accessChanged, w.server
 	w.mu.RUnlock()
+	if server != nil && server != active {
+		response.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
 	requestPort := 80
 	if parsed != nil && parsed.Port() != "" {
 		requestPort, _ = strconv.Atoi(parsed.Port())
@@ -230,8 +245,40 @@ const webStreamHeader = "X-NewsNext-Stream"
 
 type cardLoadStreamKey struct{}
 
+// Native Settings does not use card contents. The Web caller already gets
+// the complete card in its load response, while other clients need the event.
+func (event Event) skipWebStream(streamID string, desktop bool) bool {
+	return event.Name == "liveCard.changed" && (desktop || event.skipStream == streamID)
+}
+
+// Recheck after a snapshot read or slow write, before processing queued work.
+func streamActive(accessChanged <-chan struct{}) bool {
+	select {
+	case <-accessChanged:
+		return false
+	default:
+		return true
+	}
+}
+
+// A retired listener only needs to redirect clients if the port changed.
+func (w *webServer) portChangeEvent(previous int) (Event, bool) {
+	w.mu.RLock()
+	port := w.port
+	w.mu.RUnlock()
+	if port == previous {
+		return Event{}, false
+	}
+	return webServerPortEvent(port), true
+}
+
 func (w *webServer) api(response http.ResponseWriter, request *http.Request, origin string, port int, accessChanged <-chan struct{}) error {
 	requestOrigin := request.Header.Get("Origin")
+	path := request.URL.Path
+	if path == "/api/live" && (requestOrigin != origin || len(request.Header.Values("Origin")) != 1) {
+		w.json(response, 403, Object{"error": Object{"message": "Same-origin Web connection required"}})
+		return nil
+	}
 	hostedOrigin := requestOrigin == "https://web.newsnext.app"
 	if requestOrigin != "" && requestOrigin != origin && !hostedOrigin {
 		w.json(response, 403, Object{"error": Object{"message": "Origin rejected"}})
@@ -278,13 +325,22 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 		w.json(response, 403, Object{"error": Object{"message": "Missing client header"}})
 		return nil
 	}
-	path := request.URL.Path
 	if !enabled && (!desktop || path == "/api/radar") {
 		w.json(response, 403, Object{"error": Object{"message": "Web access is disabled. Enable it in the NewsNext desktop app"}})
 		return nil
 	}
-	if path == "/api/events" && request.Method == "GET" {
-		w.eventStream(response, request, port, accessChanged, desktop)
+	if (path == "/api/events" || path == "/api/live") && request.Method == "GET" {
+		if w.streams.Add(1) > 128 {
+			w.streams.Add(-1)
+			w.json(response, 429, Object{"error": Object{"message": "Too many event streams"}})
+			return nil
+		}
+		defer w.streams.Add(-1)
+		if path == "/api/live" {
+			w.cardSocket(response, request, origin, port, accessChanged)
+		} else {
+			w.eventStream(response, request, port, accessChanged, desktop)
+		}
 		return nil
 	}
 	if request.Method != "POST" {
@@ -344,12 +400,13 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 		ctx := context.WithValue(request.Context(), workspaceCommitKey{}, func(state json.RawMessage) {
 			frame["state"] = state
 		})
-		if !desktop && path == "/api/rpc" && method == "app.action" && params["name"] == "liveCard.load" {
+		var streamID string
+		if !desktop && path == "/api/rpc" {
 			if streams := request.Header.Values(webStreamHeader); len(streams) == 1 && len(streams[0]) == 16 {
-				ctx = context.WithValue(ctx, cardLoadStreamKey{}, streams[0])
+				streamID = streams[0]
 			}
 		}
-		result, err := w.app.webCall(ctx, method, params, origin)
+		result, err := w.app.webCall(ctx, method, params, origin, streamID)
 		if err != nil {
 			return err
 		}
@@ -375,12 +432,6 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 	return nil
 }
 func (w *webServer) eventStream(response http.ResponseWriter, request *http.Request, port int, accessChanged <-chan struct{}, desktop bool) {
-	if w.streams.Add(1) > 128 {
-		w.streams.Add(-1)
-		w.json(response, 429, Object{"error": Object{"message": "Too many event streams"}})
-		return
-	}
-	defer w.streams.Add(-1)
 	events, cancel := w.app.Subscribe()
 	defer cancel()
 	var streamID string
@@ -393,7 +444,7 @@ func (w *webServer) eventStream(response http.ResponseWriter, request *http.Requ
 	response.Header().Set("Cache-Control", "no-store")
 	controller := http.NewResponseController(response)
 	write := func(value string) bool {
-		controller.SetWriteDeadline(time.Now().Add(15 * time.Second))
+		controller.SetWriteDeadline(time.Now().Add(webStreamWriteTimeout))
 		defer controller.SetWriteDeadline(time.Time{})
 		if _, err := io.WriteString(response, value); err != nil {
 			return false
@@ -412,19 +463,22 @@ func (w *webServer) eventStream(response http.ResponseWriter, request *http.Requ
 		return write(frame.String())
 	}
 	// Subscribe first so changes during the snapshot read remain queued.
-	if !write(": connected\n\n") || !writeEvent(Event{Name: "state", Payload: w.app.workspace.Read()}) {
+	if !write(": connected\n\n") {
 		return
 	}
-	ticker := time.NewTicker(20 * time.Second)
+	initial := w.app.workspace.initialEvent()
+	if !streamActive(accessChanged) || !writeEvent(initial) {
+		return
+	}
+	ticker := time.NewTicker(webStreamHeartbeat)
 	defer ticker.Stop()
-	for {
+	for streamActive(accessChanged) {
 		select {
 		case event, ok := <-events:
 			if !ok {
 				return
 			}
-			// Only other Web clients need the card. The caller gets the same view over RPC.
-			if event.Name == "liveCard.changed" && (desktop || event.skipStream == streamID) {
+			if event.skipWebStream(streamID, desktop) {
 				continue
 			}
 			if !writeEvent(event) {
@@ -435,33 +489,36 @@ func (w *webServer) eventStream(response http.ResponseWriter, request *http.Requ
 				return
 			}
 		case <-accessChanged:
-			// Notify clients on the retired listener before closing their stream.
-			w.mu.RLock()
-			currentPort := w.port
-			w.mu.RUnlock()
-			if currentPort != port {
-				writeEvent(webServerPortEvent(currentPort))
-			}
-			return
+			continue
 		case <-request.Context().Done():
 			return
 		}
 	}
+	if event, changed := w.portChangeEvent(port); changed {
+		writeEvent(event)
+	}
 }
-func (s *Server) webCall(ctx context.Context, method string, input Object, origin string) (any, error) {
+func (s *Server) webCall(ctx context.Context, method string, input Object, origin, streamID string) (any, error) {
 	if !strings.HasPrefix(method, "app.") {
 		return nil, fail("FORBIDDEN", "Method unavailable to application clients")
+	}
+	var action string
+	if method == "app.action" {
+		action = text(input["name"])
+	}
+	if action == "liveCard.load" && streamID != "" {
+		ctx = context.WithValue(ctx, cardLoadStreamKey{}, streamID)
 	}
 	result, err := s.Call(ctx, method, input)
 	if err != nil {
 		return nil, err
 	}
-	if method == "app.action" && input["name"] == "daemon.getStatus" {
+	switch action {
+	case "daemon.getStatus":
 		value := object(result)
 		value["widgetServerOrigin"] = origin
 		return value, nil
-	}
-	if method == "app.action" && input["name"] == "daemon.getWidgets" {
+	case "daemon.getWidgets":
 		// The Action already returned a private copy of the catalog.
 		entries := result.([]Object)
 		for _, entry := range entries {

@@ -62,7 +62,7 @@ func (w *webServer) checkPort(value any) (any, error) {
 	if port == current {
 		return result, nil
 	}
-	listener, err := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(port)))
+	listener, err := bindWeb(host, port)
 	if err == nil {
 		listener.Close()
 		return result, nil
@@ -119,7 +119,8 @@ func (w *webServer) configure(input Object) (any, error) {
 		return nil, invalid("The listening address is managed by NEWSNEXT_WEB_HOST")
 	}
 	w.mu.RLock()
-	configured, oldHost, oldPort, oldServer := w.configuredHost, w.host, w.port, w.server
+	configured, oldHost, oldPort := w.configuredHost, w.host, w.port
+	oldServer, oldListener := w.server, w.listener
 	w.mu.RUnlock()
 	if lan != boolean(current["lanAccess"]) {
 		if lan {
@@ -133,43 +134,33 @@ func (w *webServer) configure(input Object) (any, error) {
 		host = "127.0.0.1"
 	}
 	changed := host != oldHost || port != oldPort
-	server := oldServer
-	listener := w.listener
+	var listener net.Listener
+	var err error
 	if changed {
 		if port == oldPort {
-			w.listener.Close()
+			oldListener.Close()
 			w.retire(oldServer)
 		}
-		var err error
-		server, listener, err = w.bind(host, port)
-		if err != nil {
-			if port == oldPort {
-				restored, l, restoreErr := w.bind(oldHost, oldPort)
-				if restoreErr != nil {
-					return nil, fmt.Errorf("Bind failed: %v; restore failed: %w", err, restoreErr)
-				}
-				w.mu.Lock()
-				w.server, w.listener = restored, l
-				w.mu.Unlock()
-			}
-			return nil, err
-		}
+		listener, err = bindWeb(host, port)
 	}
-	_, err := w.app.workspace.updateConfig(func(config *persistedConfig, _ ApplicationData) error {
-		config.Web = webConfig{Enabled: enabled, Host: configured, Port: port}
-		return nil
-	})
+	if err == nil {
+		_, err = w.app.workspace.updateConfig(func(config *persistedConfig, _ ApplicationData) error {
+			config.Web = webConfig{Enabled: enabled, Host: configured, Port: port}
+			return nil
+		})
+	}
 	if err != nil {
-		if changed {
-			server.Close()
-			if port == oldPort {
-				restored, l, restoreErr := w.bind(oldHost, oldPort)
-				if restoreErr == nil {
-					w.mu.Lock()
-					w.server, w.listener = restored, l
-					w.mu.Unlock()
-				}
+		if listener != nil {
+			listener.Close()
+		}
+		if changed && port == oldPort {
+			restored, restoreErr := bindWeb(oldHost, oldPort)
+			if restoreErr != nil {
+				return nil, fmt.Errorf("Web update failed: %v; restore failed: %w", err, restoreErr)
 			}
+			w.mu.Lock()
+			w.serveLocked(restored)
+			w.mu.Unlock()
 		}
 		return nil, err
 	}
@@ -178,7 +169,10 @@ func (w *webServer) configure(input Object) (any, error) {
 		close(w.accessChanged)
 		w.accessChanged = make(chan struct{})
 	}
-	w.server, w.listener, w.host, w.configuredHost, w.port, w.enabled = server, listener, host, configured, port, enabled
+	w.host, w.configuredHost, w.port, w.enabled = host, configured, port, enabled
+	if changed {
+		w.serveLocked(listener)
+	}
 	w.mu.Unlock()
 	if changed && port != oldPort {
 		w.retire(oldServer)

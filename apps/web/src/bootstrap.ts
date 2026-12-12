@@ -23,7 +23,7 @@ async function start(): Promise<void> {
   await renderApp(radar)
 }
 async function readDaemonInfo(): Promise<void> {
-  const { deepLinkScheme } = await daemonCall<{ deepLinkScheme: unknown }>("app.info", {}, AbortSignal.timeout(10000))
+  const { deepLinkScheme } = await daemonCall<{ deepLinkScheme: unknown }>("app.info", {}, { signal: AbortSignal.timeout(10000) })
   setDaemonDeepLinkScheme(deepLinkScheme)
 }
 async function showConnection(error?: string): Promise<void> {

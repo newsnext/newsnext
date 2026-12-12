@@ -1,5 +1,7 @@
 import type { Static, TProperties } from "typebox"
+import type { FeedFetchResult, LiveCardReadResult, LiveCardSummary } from "@newsnext/sdk/models"
 import Type from "typebox"
+import { MAX_CARD_ID_LENGTH, MAX_CARD_IDS, MAX_READ_ITEM_BATCH } from "./web-limits"
 
 const text = Type.String()
 const id = Type.String({ minLength: 1 })
@@ -18,12 +20,49 @@ const slices = Type.Array(Type.Union([Type.Literal("settings"), Type.Literal("bo
 const widgetInput = { widgetId: id, cardIds: Type.Optional(strings), params: Type.Optional(record) }
 const historyRange = { from: Type.Optional(timestamp), to: Type.Optional(timestamp) }
 
+const readItems = object({ feedId: id, itemIds: Type.Array(id, { maxItems: MAX_READ_ITEM_BATCH }) })
+
+// Calls use the HTTP RPC envelope. Only these reads may share the event socket.
+const callId = Type.String({ pattern: "^[A-Za-z0-9]{16}$" })
+const call = { type: Type.Literal("call"), id: callId }
+const cardAction = { ...call, method: Type.Literal("app.action") }
+const cardId = Type.String({ minLength: 1, maxLength: MAX_CARD_ID_LENGTH })
+const cardIds = Type.Array(cardId, { maxItems: MAX_CARD_IDS, uniqueItems: true })
+export const cardSocketInputSchema = Type.Union([
+  object({ type: Type.Literal("watch"), cardIds }),
+  object({ ...call, method: Type.Literal("app.readItems"), params: readItems }),
+  object({ ...cardAction, params: object({ name: Type.Literal("liveCard.readSummaries"), input: object({ cardIds }) }) }),
+  object({
+    ...cardAction,
+    params: object({
+      name: Type.Union([Type.Literal("liveCard.readSnapshot"), Type.Literal("liveCard.load")]),
+      input: object({ cardId }),
+    }),
+    knownItems: Type.Optional(Type.String({ pattern: "^[a-f0-9]{64}$" })),
+  }),
+  object({ type: Type.Literal("cancel"), id: callId }),
+])
+export type CardSocketInput = Static<typeof cardSocketInputSchema>
+type CardContent = NonNullable<LiveCardReadResult["content"]>
+type CardView = LiveCardSummary & {
+  content: (Omit<CardContent, "items"> & Partial<Pick<CardContent, "items">>) | null
+}
+export interface WebRPCError {
+  message: string
+  code?: string
+  loginUrl?: string
+  diagnostics?: FeedFetchResult[]
+}
+export type CardSocketResponse =
+  | { id: string, error: WebRPCError }
+  | { id: string, result: string[] | LiveCardSummary[] | CardView, itemsHash?: string }
+
 /** Wire inputs shared by daemon validation and application transports. Domain checks stay with their owner. */
 export const rpcInputSchemas = {
   "app.info": empty,
   "app.state": empty,
   "app.markItemRead": object({ feedId: id, itemId: id }),
-  "app.readItems": object({ feedId: id, itemIds: Type.Array(id, { maxItems: 200 }) }),
+  "app.readItems": readItems,
   "app.feedCatalog": empty,
   "app.exportData": object({ slices }),
   "app.importData": object({ slices, file: record }),

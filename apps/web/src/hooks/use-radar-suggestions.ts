@@ -7,7 +7,7 @@ import { displayQuery } from "@/lib/display-query"
 export function useRadarSuggestions(request: RadarRequest) {
   const suggestionsQuery = displayQuery(() => ({
     queryKey: ["radar"],
-    queryFn: async ({ signal }) => daemonRequest<ResolvedRadarSuggestion[]>("/api/radar", await radarRequestBody(request, signal), signal),
+    queryFn: async ({ signal }) => daemonRequest<ResolvedRadarSuggestion[]>("/api/radar", await radarRequestBody(request, signal), { signal }),
     retry: false,
     refetchOnWindowFocus: false,
     gcTime: 0,

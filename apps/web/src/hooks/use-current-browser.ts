@@ -9,7 +9,7 @@ export async function identifyCurrentBrowser(signal: AbortSignal): Promise<strin
   marker.content = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("")
   document.head.append(marker)
   try {
-    return await daemonCall<string | null>("app.identifyBrowser", { origin: location.origin, challenge: marker.content }, signal)
+    return await daemonCall<string | null>("app.identifyBrowser", { origin: location.origin, challenge: marker.content }, { signal })
   } finally {
     marker.remove()
   }

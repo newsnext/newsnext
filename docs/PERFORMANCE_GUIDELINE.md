@@ -103,16 +103,36 @@ Start the daemon identity request alongside Web module loading. Give startup
 and visible LiveCard snapshot reads high fetch priority. If the first event
 stream opens late, reuse in-flight refreshes while revalidating existing data.
 After an interruption or page restoration, resync from the new stream.
-Cache both confirmed read and unread item IDs in the bounded client cache.
-Committed marks supersede lookups, and reconnection clears both kinds of entries.
 
-Web RPC and Widget responses negotiate gzip for JSON of at least 4 KiB when
-supported. Keep SSE frames independently flushable. Each Web event stream has
-an ephemeral `X-NewsNext-Stream` ID. A Web `liveCard.load` request returns
-the full result to the caller and echoes the stream ID so the daemon can omit
-that one redundant event. Other Web streams still receive the full update,
-including unmarked loads and background collection. Native Settings streams
-skip card contents. The stream ID never grants access.
+Each same-origin Web tab uses one WebSocket for daemon events, LiveCard
+summaries, snapshots, refreshes and read-status lookups. Use its initial state
+for startup. Start an HTTP `app.state` read after 120 ms if the handshake is
+slow. Cancel that read if the stream delivers the initial state first.
+Cross-origin pages and failed upgrades keep HTTP and SSE. Each read has its own
+ID and cancellation signal. Resolve completed reads independently and reject
+outstanding calls on disconnect. Fall back to HTTP only before sending a
+request. A cancelled request keeps its slot until the daemon acknowledges it.
+Reconnect with the current active card IDs and revalidate queries.
+
+Read mounted items independently across Feeds. Batch up to 200 IDs per Feed.
+Cancel a batch once all its rows leave or receive committed marks. Cache both
+confirmed read and unread item IDs in the bounded client cache. Committed marks
+supersede lookups, and reconnection clears both kinds of entries. Give HTTP
+fallback lookups low priority to leave room for visible content.
+
+Derive watches from active card queries, including shared previews. Send full
+updates for watched cards and presentation summaries for other cards. A newer
+summary marks a retained view stale so it can hydrate again on entry. Skip
+echoes of a load to its own stream. When the caller supplies a matching
+SHA-256 digest, omit the items array and return all remaining fields together.
+Associate the digest with the original array by weak reference.
+
+WebSocket messages negotiate per-message deflate without context takeover.
+Web RPC and Widget responses negotiate gzip. Both compress JSON from 4 KiB.
+Keep SSE frames independently flushable. A Web SSE stream has an ephemeral
+`X-NewsNext-Stream` ID that the caller echoes on HTTP `liveCard.load` requests
+to suppress its own duplicate events. The stream ID never grants access.
+Native Settings streams skip card contents.
 
 For a Board drag, send the moved ID and its destination anchor. For a Widget
 resize, send only the dimensions the gesture changed. The daemon applies both

@@ -1,8 +1,8 @@
 import type { RPCInput } from "@newsnext/internal-contracts/rpc"
+import { MAX_READ_ITEM_BATCH } from "@newsnext/internal-contracts/web-limits"
 import { LRUCache } from "@newsnext/shared/memory-cache"
 
 export type ItemReadIdentity = RPCInput<"app.markItemRead">
-export type ReadItemsBatch = RPCInput<"app.readItems">
 
 export function itemReadIdentity(feedId: string | undefined, item: { id?: string, url: string }): ItemReadIdentity | undefined {
   const itemId = item.id || item.url
@@ -18,9 +18,9 @@ interface ReadItemsTransport {
 }
 
 interface Entry {
+  key: string
   identity: ItemReadIdentity
   read: boolean
-  revision: number
   listeners: Set<(read: boolean) => void>
 }
 
@@ -28,10 +28,10 @@ interface Entry {
 export class ItemReadState {
   private entries = new Map<string, Entry>()
   private knownRead = new LRUCache<string, boolean>({ max: 10000 })
-  private queued = new Set<string>()
+  private queued = new Map<string, Set<Entry>>()
+  private active = new Map<string, { rows: Set<Entry>, controller: AbortController }>()
   private marks = new Map<string, Promise<void>>()
-  private running = false
-  private controller?: AbortController
+  private scheduled = false
   private transport: ReadItemsTransport
 
   constructor(transport: ReadItemsTransport) {
@@ -43,35 +43,30 @@ export class ItemReadState {
     let entry = this.entries.get(key)
     if (!entry) {
       const cached = this.knownRead.get(key)
-      entry = { identity, revision: 0, read: cached ?? false, listeners: new Set() }
+      entry = { key, identity, read: cached ?? false, listeners: new Set() }
       this.entries.set(key, entry)
-      if (cached === undefined) {
-        this.queued.add(key)
-        this.schedule()
-      }
+      if (cached === undefined)
+        this.enqueue(entry)
     }
     entry.listeners.add(listener)
     listener(entry.read)
     return () => {
-      entry.listeners.delete(listener)
-      if (!entry.listeners.size) {
+      if (entry.listeners.delete(listener) && !entry.listeners.size) {
         this.entries.delete(key)
-        this.queued.delete(key)
-        if (!this.entries.size)
-          this.controller?.abort()
+        this.removeLookup(entry)
       }
     }
   }
 
-  receive({ feedId, itemIds }: ReadItemsBatch): void {
+  receive({ feedId, itemIds }: RPCInput<"app.readItems">): void {
     // A committed read event supersedes any lookup already in flight.
     for (const itemId of itemIds) {
       const key = identityKey({ feedId, itemId })
       this.knownRead.set(key, true)
-      this.queued.delete(key)
       const entry = this.entries.get(key)
-      if (entry) entry.revision++
-      if (entry && !entry.read) {
+      if (!entry) continue
+      this.removeLookup(entry)
+      if (!entry.read) {
         entry.read = true
         for (const listener of entry.listeners)
           listener(true)
@@ -92,62 +87,78 @@ export class ItemReadState {
   }
 
   refresh(): void {
-    this.controller?.abort()
+    for (const { controller } of this.active.values()) controller.abort()
     this.knownRead.clear()
-    for (const key of this.entries.keys()) this.queued.add(key)
+    for (const entry of this.entries.values()) this.enqueue(entry)
+  }
+
+  private enqueue(entry: Entry): void {
+    const { feedId } = entry.identity
+    let pending = this.queued.get(feedId)
+    if (!pending) this.queued.set(feedId, pending = new Set())
+    pending.add(entry)
     this.schedule()
   }
 
-  private schedule(): void {
-    if (this.running || !this.queued.size)
-      return
-    this.running = true
-    queueMicrotask(() => void this.drain())
+  private removeLookup(entry: Entry): void {
+    const { feedId } = entry.identity
+    const pending = this.queued.get(feedId)
+    if (pending?.delete(entry) && !pending.size)
+      this.queued.delete(feedId)
+    const batch = this.active.get(feedId)
+    if (batch?.rows.delete(entry) && !batch.rows.size)
+      batch.controller.abort()
   }
 
-  private async drain(): Promise<void> {
+  private schedule(): void {
+    if (this.scheduled || !this.queued.size)
+      return
+    this.scheduled = true
+    queueMicrotask(() => {
+      this.scheduled = false
+      for (const [feedId, pending] of this.queued) {
+        if (!this.active.has(feedId))
+          void this.lookup(feedId, pending)
+      }
+    })
+  }
+
+  private async lookup(feedId: string, pending: Set<Entry>): Promise<void> {
+    const rows = new Set<Entry>()
+    for (const row of pending) {
+      pending.delete(row)
+      rows.add(row)
+      if (rows.size === MAX_READ_ITEM_BATCH) break
+    }
+    if (!pending.size) this.queued.delete(feedId)
+
+    const controller = new AbortController()
+    this.active.set(feedId, { rows, controller })
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)])
+    // Release the Feed immediately on cancellation, even if transport never settles.
+    const release = () => {
+      this.active.delete(feedId)
+      this.schedule()
+    }
+    signal.addEventListener("abort", release, { once: true })
     try {
-      while (this.queued.size) {
-        const firstKey = this.queued.values().next().value!
-        const feedId = this.entries.get(firstKey)!.identity.feedId
-        const itemIds: string[] = []
-        for (const key of this.queued) {
-          const identity = this.entries.get(key)!.identity
-          if (identity.feedId !== feedId) continue
-          itemIds.push(identity.itemId)
-          this.queued.delete(key)
-          if (itemIds.length === 200) break
-        }
-        const captured = itemIds.map((itemId) => {
-          const key = identityKey({ feedId, itemId })
-          const entry = this.entries.get(key)!
-          return { key, itemId, entry, revision: entry.revision }
-        })
-        const controller = this.controller = new AbortController()
-        try {
-          const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)])
-          const result = await this.transport.read(feedId, itemIds, signal)
-          if (!signal.aborted) {
-            const read = new Set(result)
-            for (const capturedEntry of captured) {
-              const { key, itemId, entry, revision } = capturedEntry
-              if (this.entries.get(key) !== entry || entry.revision !== revision) continue
-              const next = read.has(itemId)
-              this.knownRead.set(key, next)
-              if (entry.read !== next) {
-                entry.read = next
-                for (const listener of entry.listeners) listener(next)
-              }
-            }
-          }
-        } catch (error) {
-          if (!controller.signal.aborted)
-            this.transport.reportError(error)
+      const itemIds = Array.from(rows, row => row.identity.itemId)
+      const read = new Set(await this.transport.read(feedId, itemIds, signal))
+      for (const row of rows) {
+        if (signal.aborted) return
+        const next = read.has(row.identity.itemId)
+        this.knownRead.set(row.key, next)
+        if (row.read !== next) {
+          row.read = next
+          for (const listener of row.listeners) listener(next)
         }
       }
+    } catch (error) {
+      if (!controller.signal.aborted)
+        this.transport.reportError(error)
     } finally {
-      this.controller = undefined
-      this.running = false
+      signal.removeEventListener("abort", release)
+      if (!signal.aborted) release()
     }
   }
 }

@@ -9,10 +9,12 @@ import { ItemPreviewProvider } from "@/components/preview/item-preview-provider"
 import { useDaemonEvent } from "@/hooks/use-daemon-event"
 import { useTypography } from "@/hooks/use-typography"
 import { handleThemeModeSwitch, THEME_MODE_KEY } from "@/lib/appearance/theme"
-import { subscribeDaemonEvent } from "@/lib/daemon-events"
+import { setObservedCards } from "@/lib/daemon"
 import { feedCatalogQueryFilter } from "@/lib/feed/catalog-queries"
+import { observeActiveLiveCards } from "@/lib/feed/live-card-observers"
 import { getLiveCardInputKey, LIVE_CARD_SUMMARIES_QUERY_KEY } from "@/lib/feed/live-card-presentation"
 import { applyLiveCardResult } from "@/lib/feed/live-card-results"
+import { applyLiveCardSummary } from "@/lib/feed/live-card-summaries"
 import { invalidateProxyImages, loadProxyImage } from "@/lib/image"
 import { applicationData as storeApplicationData } from "@/store/board"
 
@@ -70,23 +72,21 @@ export function AppProvider(props: ParentProps<AppProviderProps>) {
     }
     previousCardInputs = inputs
   })
-  createEffect(() => [props.queryClient] as const, ([currentQueryClient]) => {
-    const unsubscribeUpdated = subscribeDaemonEvent("liveCard.changed", (cardUpdate) => {
-      const card = storeApplicationData().liveCards[cardUpdate.cardId]
-      if (!card || cardUpdate.cardId !== cardUpdate.state.cardId)
-        return
-      applyLiveCardResult(currentQueryClient, card, cardUpdate.state)
-    })
-    const unsubscribeReconnected = subscribeDaemonEvent("reconnected", ({ initial }) => {
-      invalidateImages()
-      // A late first handshake must not cancel and restart a hydrated card's
-      // pending refresh. Recover normally after an actual gap in the stream.
-      void currentQueryClient.invalidateQueries({}, { cancelRefetch: !initial })
-    })
-    return () => {
-      unsubscribeUpdated()
-      unsubscribeReconnected()
-    }
+  createEffect(() => props.queryClient, client => observeActiveLiveCards(client, setObservedCards))
+  useDaemonEvent("liveCard.summary", (summary) => {
+    const card = storeApplicationData().liveCards[summary.cardId]
+    if (card)
+      applyLiveCardSummary(props.queryClient, card, summary)
+  })
+  useDaemonEvent("liveCard.changed", ({ cardId, state }) => {
+    const card = storeApplicationData().liveCards[cardId]
+    if (card && cardId === state.cardId)
+      applyLiveCardResult(props.queryClient, card, state)
+  })
+  useDaemonEvent("reconnected", ({ initial }) => {
+    invalidateImages()
+    // A late first handshake must not restart a hydrated card's pending refresh.
+    void props.queryClient.invalidateQueries({}, { cancelRefetch: !initial })
   })
   return (
     <I18nProvider>

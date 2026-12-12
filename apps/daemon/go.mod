@@ -9,6 +9,7 @@ require (
 	github.com/MoeForge/moejs v0.1.1
 	github.com/PuerkitoBio/goquery v1.14.0
 	github.com/andybalholm/cascadia v1.3.5
+	github.com/coder/websocket v1.8.16
 	github.com/dlclark/regexp2/v2 v2.13.3
 	github.com/evanw/esbuild v0.28.2
 	github.com/fsnotify/fsnotify v1.10.1

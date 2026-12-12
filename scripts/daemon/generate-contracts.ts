@@ -6,7 +6,8 @@ import { createDefaultPersistedSettings } from "@newsnext/application/settings/p
 import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import { eventPayloadSchemas } from "@newsnext/internal-contracts/events"
 import { browserOperationSchema, browserRegisterSchema, PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
-import { rpcInputSchemas } from "@newsnext/internal-contracts/rpc"
+import { cardSocketInputSchema, rpcInputSchemas } from "@newsnext/internal-contracts/rpc"
+import { MAX_PENDING_WEB_CALLS, MAX_READ_ITEM_BATCH, MAX_WEB_INPUT_BYTES } from "@newsnext/internal-contracts/web-limits"
 import { actionContracts } from "@newsnext/sdk/actions"
 import { portableJsonSchemas } from "@newsnext/sdk/schemas"
 import metadata from "../../apps/daemon/package.json"
@@ -31,6 +32,7 @@ const contracts = {
     "settings.appearancePatch": appearancePatchSchema,
     "browserRegister": browserRegisterSchema,
     "browserOperation": browserOperationSchema,
+    "cardSocket.input": cardSocketInputSchema,
     ...Object.fromEntries(Object.entries(rpcInputSchemas).map(([name, schema]) => [`rpc.${name}`, schema])),
     ...Object.fromEntries(Object.entries(eventPayloadSchemas).map(([name, schema]) => [`event.${name}`, schema])),
   },
@@ -58,9 +60,22 @@ type AppearanceSettings struct {
 ${appearanceGoFields.join("\n")}
 }
 `
-const format = Bun.spawn(["gofmt"], { stdin: new TextEncoder().encode(appearanceGo), stdout: "pipe", stderr: "inherit" })
-const formattedAppearanceGo = await new Response(format.stdout).text()
-if (await format.exited !== 0) throw new Error("Go contract formatting failed")
+const limitsGo = `// Code generated from @newsnext/internal-contracts/web-limits. DO NOT EDIT.
+package server
+
+const (
+  webInputLimit int64 = ${MAX_WEB_INPUT_BYTES}
+  maxPendingWebCalls = ${MAX_PENDING_WEB_CALLS}
+  maxReadItemBatch = ${MAX_READ_ITEM_BATCH}
+)
+`
+async function generatedGo(path: string, source: string): Promise<void> {
+  const format = Bun.spawn(["gofmt"], { stdin: new TextEncoder().encode(source), stdout: "pipe", stderr: "inherit" })
+  const output = await new Response(format.stdout).text()
+  if (await format.exited !== 0) throw new Error("Go contract formatting failed")
+  await generated(path, output)
+}
 
 await generated("internal/server/contracts.gen.json", `${JSON.stringify(contracts, null, 2)}\n`)
-await generated("protocol/appearance_settings.gen.go", formattedAppearanceGo)
+await generatedGo("protocol/appearance_settings.gen.go", appearanceGo)
+await generatedGo("internal/server/web_limits.gen.go", limitsGo)

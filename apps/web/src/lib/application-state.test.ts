@@ -1,6 +1,6 @@
 import type { ApplicationState } from "@newsnext/application/transport"
 import { createDefaultPersistedSettings } from "@newsnext/application/settings/persisted-settings"
-import { expect, it, vi } from "bun:test"
+import { afterEach, expect, it, vi } from "bun:test"
 import { createApplicationDataFixture } from "@/test/application-data"
 import { ApplicationStateStore } from "./application-state"
 
@@ -8,26 +8,69 @@ function state(revision = 0): ApplicationState {
   return { revision, data: createApplicationDataFixture({ boardId: "board", createdAt: 1 }), settings: createDefaultPersistedSettings() }
 }
 
-it("shares initial and reconnect reads and rejects a response older than an SSE update", async () => {
+afterEach(() => vi.useRealTimers())
+
+it("lets a late stream state finish shared startup and cancels the pending HTTP fallback", async () => {
+  vi.useFakeTimers()
   const response = Promise.withResolvers<ApplicationState>()
-  const read = vi.fn(() => response.promise)
+  const read = vi.fn((_signal: AbortSignal) => response.promise)
   const store = new ApplicationStateStore({ read })
   const first = store.refresh()
   const second = store.refresh()
+  await vi.advanceTimersByTimeAsync(119)
+  expect(read).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(1)
+  const signal = read.mock.calls[0]![0]
+  expect(signal.aborted).toBe(false)
   const next = state(2)
   next.settings.appearance.themeMode = "dark"
   store.receive(next)
-  response.resolve(state(1))
   await Promise.all([first, second])
+  expect(signal.aborted).toBe(true)
+  response.reject(signal.reason)
   expect(read).toHaveBeenCalledOnce()
   expect(store.snapshot.revision).toBe(2)
   expect(store.snapshot.settings.appearance.themeMode).toBe("dark")
+})
+
+it.each(["success", "failure"])("releases the startup subscription after HTTP %s", async (outcome) => {
+  vi.useFakeTimers()
+  const response = Promise.withResolvers<ApplicationState>()
+  const read = vi.fn((_signal: AbortSignal) => response.promise)
+  const store = new ApplicationStateStore({ read })
+  const startup = store.refresh()
+  await vi.advanceTimersByTimeAsync(120)
+  if (outcome === "success") {
+    response.resolve(state(1))
+    await startup
+    expect(store.snapshot.revision).toBe(1)
+  } else {
+    response.reject(new Error("Unavailable"))
+    await expect(startup).rejects.toThrow("Unavailable")
+  }
+  store.receive(state(2))
+  expect(read.mock.calls[0]![0].aborted).toBe(false)
+})
+
+it.each([1, 3])("keeps the newer revision when a recovery read returns revision %i after a stream update", async (revision) => {
+  const response = Promise.withResolvers<ApplicationState>()
+  const read = vi.fn((_signal: AbortSignal) => response.promise)
+  const store = new ApplicationStateStore({ read })
+  store.receive(state(1))
+  const recovery = store.refreshAfterPendingRead()
+  expect(read).toHaveBeenCalledOnce()
+  store.receive(state(2))
+  response.resolve(state(revision))
+  await recovery
+  expect(read.mock.calls[0]![0].aborted).toBe(false)
+  expect(store.snapshot.revision).toBe(Math.max(2, revision))
 })
 
 it("reads again when the pending read may predate a missed revision", async () => {
   const beforeGap = Promise.withResolvers<ApplicationState>()
   const read = vi.fn().mockReturnValueOnce(beforeGap.promise).mockResolvedValue(state(2))
   const store = new ApplicationStateStore({ read })
+  store.receive(state(0))
   const initial = store.refresh()
   const recovered = store.refreshAfterPendingRead()
   beforeGap.resolve(state(1))

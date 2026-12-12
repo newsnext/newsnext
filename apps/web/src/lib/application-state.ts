@@ -8,8 +8,8 @@ export class ApplicationStateStore {
   private reading?: Promise<void>
   private listeners = new Set<() => void>()
   snapshot: ApplicationState = { revision: -1, data: createEmptyApplicationData(), settings: createDefaultPersistedSettings() }
-  private transport: { read: () => Promise<ApplicationState> }
-  constructor(transport: { read: () => Promise<ApplicationState> }) {
+  private transport: { read: (signal: AbortSignal) => Promise<ApplicationState> }
+  constructor(transport: { read: (signal: AbortSignal) => Promise<ApplicationState> }) {
     this.transport = transport
   }
 
@@ -39,8 +39,29 @@ export class ApplicationStateStore {
     return true
   }
 
+  private read(): Promise<ApplicationState> {
+    const controller = new AbortController()
+    if (this.snapshot.revision >= 0)
+      return this.transport.read(controller.signal)
+
+    // Both streams send the workspace first. Give that snapshot a head start
+    // and cancel the HTTP fallback if the stream still wins.
+    const received = Promise.withResolvers<ApplicationState>()
+    const unsubscribe = this.subscribe(() => {
+      received.resolve(this.snapshot)
+      controller.abort()
+    })
+    const fallback = setTimeout(() => {
+      void this.transport.read(controller.signal).then(received.resolve, received.reject)
+    }, 120)
+    return received.promise.finally(() => {
+      clearTimeout(fallback)
+      unsubscribe()
+    })
+  }
+
   refresh(): Promise<void> {
-    this.reading ??= this.transport.read().then(state => this.receive(state)).finally(() => {
+    this.reading ??= this.read().then(state => this.receive(state)).finally(() => {
       this.reading = undefined
     })
     return this.reading

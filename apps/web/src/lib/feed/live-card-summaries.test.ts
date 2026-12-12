@@ -1,13 +1,14 @@
 import type { LiveCard, LiveCardReadResult, LiveCardSummary } from "@newsnext/sdk/models"
 import { QueryClient, QueryObserver } from "@tanstack/solid-query"
 import { afterEach, describe, expect, it, vi } from "bun:test"
+import { getFeedQueryOptions } from "@/hooks/feed-query"
 import { feedCatalogQueryFilter } from "./catalog-queries"
 import { getLiveCardInputKey, shareLiveCardResult } from "./live-card-presentation"
 import { applyLiveCardResult, setLiveCardResult } from "./live-card-results"
-import { getLiveCardSummariesQueryOptions } from "./live-card-summaries"
+import { applyLiveCardSummary, getLiveCardSummariesQueryOptions } from "./live-card-summaries"
 
-const readSummaries = vi.hoisted(() => vi.fn())
-vi.mock("@/lib/actions", () => ({ actions: { liveCard: { readSummaries } } }))
+const { readSummaries, readSnapshot, load } = vi.hoisted(() => ({ readSummaries: vi.fn(), readSnapshot: vi.fn(), load: vi.fn() }))
+vi.mock("@/lib/actions", () => ({ actions: { liveCard: { readSummaries, readSnapshot, load } } }))
 
 const a: LiveCard = { cardId: "a", feedId: "test:feed", historyScopeId: "daemon", source: { title: "Test", color: "blue" }, patch: {}, createdAt: 1 }
 const b: LiveCard = { ...a, cardId: "b", feedId: "other:feed" }
@@ -40,6 +41,121 @@ afterEach(() => {
 })
 
 describe("liveCard summaries", () => {
+  it("merges only current inputs and revisions without creating full queries", () => {
+    const cache = client()
+    const key = getLiveCardSummariesQueryOptions([a, b], cache).queryKey
+    cache.setQueryData(key, [summary(a, 100), summary(b, 100)])
+    const latest = summary(a, 300, "Updated")
+    applyLiveCardSummary(cache, a, latest)
+    const updates = cache.getQueryState(key)?.dataUpdateCount
+    applyLiveCardSummary(cache, a, latest)
+    applyLiveCardSummary(cache, a, summary(a, 200))
+    applyLiveCardSummary(cache, a, { ...summary(a, 400), inputKey: "bad JSON" })
+    applyLiveCardSummary(cache, a, summary({ ...a, patch: { params: { user: "different" } } }, 500))
+    expect(cache.getQueryData(key)).toEqual([latest, summary(b, 100)])
+    expect(cache.getQueryState(key)?.dataUpdateCount).toBe(updates)
+    expect(cache.getQueryCache().getAll().map(query => query.queryKey)).toEqual([key])
+    expect(readSummaries).not.toHaveBeenCalled()
+  })
+
+  it("marks offscreen content stale and reads the newer snapshot when re-enabled", async () => {
+    const cache = client()
+    const key = getLiveCardSummariesQueryOptions([a], cache).queryKey
+    cache.setQueryData(key, [summary(a, 100)])
+    const options = getFeedQueryOptions({ cardId: a.cardId }, cache)
+    const saved = setLiveCardResult(cache, a.cardId, state(a, 100))
+    const observer = new QueryObserver(cache, { ...options, enabled: false })
+    const stop = observer.subscribe(() => {})
+    try {
+      applyLiveCardSummary(cache, a, summary(a, 200, "New"))
+      expect(cache.getQueryData(key)).toEqual([summary(a, 200, "New")])
+      expect(cache.getQueryState(options.queryKey)?.isInvalidated).toBe(true)
+      expect(observer.getCurrentResult().data).toBe(saved)
+      expect(readSnapshot).not.toHaveBeenCalled()
+      expect(load).not.toHaveBeenCalled()
+
+      readSnapshot.mockResolvedValue(state(a, 300))
+      load.mockResolvedValue(state(a, 400))
+      observer.setOptions({ ...options, enabled: true })
+      await vi.waitFor(() => expect(observer.getCurrentResult().data).toEqual(state(a, 400)))
+      expect(readSnapshot).toHaveBeenCalledOnce()
+      expect(load).toHaveBeenCalledOnce()
+      expect(cache.getQueryState(options.queryKey)?.isInvalidated).toBe(false)
+    } finally {
+      stop()
+    }
+  })
+
+  it("refreshes a newly active cached card once when a summary beats its watch update", async () => {
+    const cache = client()
+    const key = getLiveCardSummariesQueryOptions([a], cache).queryKey
+    cache.setQueryData(key, [summary(a, 100)])
+    setLiveCardResult(cache, a.cardId, state(a, 100))
+    const observer = new QueryObserver(cache, getFeedQueryOptions({ cardId: a.cardId }, cache))
+    const stop = observer.subscribe(() => {})
+    try {
+      expect(observer.getCurrentResult().fetchStatus).toBe("idle")
+      readSnapshot.mockResolvedValue(state(a, 200))
+      load.mockResolvedValue(state(a, 300))
+      applyLiveCardSummary(cache, a, summary(a, 200))
+      applyLiveCardSummary(cache, a, summary(a, 200))
+      await vi.waitFor(() => expect(observer.getCurrentResult().data).toEqual(state(a, 300)))
+      applyLiveCardSummary(cache, a, summary(a, 250))
+      expect(cache.getQueryData(key)).toEqual([summary(a, 300)])
+      expect(readSnapshot).toHaveBeenCalledOnce()
+      expect(load).toHaveBeenCalledOnce()
+    } finally {
+      stop()
+    }
+  })
+
+  it.each([150, 300])("recovers only if the pending refresh predates a racing summary (refresh %i)", async (revision) => {
+    const cache = client()
+    const key = getLiveCardSummariesQueryOptions([a], cache).queryKey
+    cache.setQueryData(key, [summary(a, 100)])
+    const refresh = Promise.withResolvers<LiveCardReadResult>()
+    readSnapshot.mockResolvedValueOnce(state(a, 100)).mockResolvedValueOnce(state(a, 350))
+    load.mockReturnValueOnce(refresh.promise).mockResolvedValueOnce(state(a, 400))
+    const observer = new QueryObserver(cache, getFeedQueryOptions({ cardId: a.cardId }, cache))
+    const stop = observer.subscribe(() => {})
+    try {
+      await vi.waitFor(() => expect(load).toHaveBeenCalledOnce())
+      const signal = load.mock.calls[0]![1].signal as AbortSignal
+      applyLiveCardSummary(cache, a, summary(a, 200))
+      applyLiveCardSummary(cache, a, summary(a, 200))
+      expect(signal.aborted).toBe(false)
+      expect(readSnapshot).toHaveBeenCalledOnce()
+      refresh.resolve(state(a, revision))
+      const behind = revision < 200
+      await vi.waitFor(() => expect(observer.getCurrentResult().data).toEqual(state(a, behind ? 400 : revision)))
+      expect(readSnapshot).toHaveBeenCalledTimes(behind ? 2 : 1)
+      expect(load).toHaveBeenCalledTimes(behind ? 2 : 1)
+    } finally {
+      stop()
+    }
+  })
+
+  it("keeps the snapshot stale without retrying a failed refresh after a newer summary", async () => {
+    const cache = client()
+    const options = getFeedQueryOptions({ cardId: a.cardId }, cache)
+    const refresh = Promise.withResolvers<LiveCardReadResult>()
+    readSnapshot.mockResolvedValue(state(a, 100))
+    load.mockReturnValue(refresh.promise)
+    const observer = new QueryObserver(cache, options)
+    const stop = observer.subscribe(() => {})
+    try {
+      await vi.waitFor(() => expect(load).toHaveBeenCalledOnce())
+      applyLiveCardSummary(cache, a, summary(a, 200))
+      refresh.reject(new Error("Disconnected"))
+      await vi.waitFor(() => expect(observer.getCurrentResult().isError).toBe(true))
+      expect(cache.getQueryState(options.queryKey)).toMatchObject({ data: state(a, 100), isInvalidated: true })
+      expect(readSnapshot).toHaveBeenCalledOnce()
+      expect(load).toHaveBeenCalledOnce()
+    } finally {
+      stop()
+    }
+  })
+
   it("reuses summaries when search closes and reopens", async () => {
     const cache = client()
     const options = getLiveCardSummariesQueryOptions([a, b], cache)

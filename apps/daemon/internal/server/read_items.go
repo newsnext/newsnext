@@ -5,8 +5,6 @@ import (
 	"strings"
 )
 
-const maxReadItemBatch = 200
-
 func validReadIdentity(value string) bool {
 	return len(value) <= 8192 && strings.TrimSpace(value) != ""
 }

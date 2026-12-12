@@ -19,7 +19,7 @@ export function setLiveCardResult(client: QueryClient, cardId: string, result: L
   setLiveCardPresentation(client, next)
   return next
 }
-/** Reject late SSE updates even when a lightweight catalog read is newer. */
+/** Reject late event updates even when a lightweight catalog read is newer. */
 export function applyLiveCardResult(client: QueryClient, card: StoredLiveCard, result: LiveCardReadResult): void {
   if (!matchesLiveCardResult(card, result) || !isLiveCardPresentationCurrent(client, result))
     return
@@ -35,7 +35,7 @@ export async function loadLiveCardResult(client: QueryClient, cardId: string, si
   let current = client.getQueryData<LiveCardReadResult>(key)
   if (!current || current.definitionStatus !== "available" || client.getQueryState(key)?.isInvalidated) {
     try {
-      const result = await actions.liveCard.readSnapshot({ cardId }, { signal })
+      const result = await actions.liveCard.readSnapshot({ cardId }, { signal, previousItems: current?.content?.items })
       signal.throwIfAborted()
       // After an edit, keep the previous view on screen until new content is ready.
       // Its inputKey stays unchanged, so it cannot masquerade as the new request.
@@ -50,7 +50,7 @@ export async function loadLiveCardResult(client: QueryClient, cardId: string, si
   signal.throwIfAborted()
   if (current?.definitionStatus === "missing")
     return current
-  const result = await actions.liveCard.load({ cardId }, { signal })
+  const result = await actions.liveCard.load({ cardId }, { signal, previousItems: current?.content?.items })
   signal.throwIfAborted()
   return setLiveCardResult(client, cardId, result)
 }

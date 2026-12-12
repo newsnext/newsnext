@@ -3,11 +3,11 @@ import { createSignal, createStore, reconcile } from "solid-js"
 import { syncAppIcon } from "@/lib/appearance/app-icon"
 import { handleThemeModeSwitch, THEME_MODE_KEY } from "@/lib/appearance/theme"
 import { ApplicationStateStore } from "@/lib/application-state"
-import { connectDaemonEvents, daemonCall } from "@/lib/daemon"
+import { connectDaemonEvents, daemonCall, disconnectDaemonEvents } from "@/lib/daemon"
 import { subscribeDaemonEvent } from "@/lib/daemon-events"
 
 export const daemonState = new ApplicationStateStore({
-  read: () => daemonCall<ApplicationState>("app.state", {}, AbortSignal.timeout(30_000)),
+  read: signal => daemonCall<ApplicationState>("app.state", {}, { signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]) }),
 })
 const [state, setState] = createStore({ application: structuredClone(daemonState.snapshot) })
 const [daemonDisconnected, setDaemonDisconnected] = createSignal(false)
@@ -34,20 +34,28 @@ daemonState.subscribe(() => {
   syncAppIcon(state.settings.appearance.appIconColor)
 })
 let initialization: Promise<void> | undefined
-export function initializeDaemonState(): Promise<void> {
-  initialization ??= daemonState.refresh().then(() => {
-    // A new event stream starts with the current snapshot, covering writes during startup.
-    subscribeDaemonEvent("state", state => daemonState.receive(state))
+async function startDaemonState(): Promise<void> {
+  const subscriptions = [
+    subscribeDaemonEvent("state", state => daemonState.receive(state)),
     subscribeDaemonEvent("settings.changed", (update) => {
       if (!daemonState.receiveSettings(update))
         void daemonState.refreshAfterPendingRead().catch(console.error)
-    })
-    subscribeDaemonEvent("disconnected", () => setDaemonDisconnected(true))
-    subscribeDaemonEvent("reconnected", () => setDaemonDisconnected(false))
+    }),
+    subscribeDaemonEvent("disconnected", () => setDaemonDisconnected(true)),
+    subscribeDaemonEvent("reconnected", () => setDaemonDisconnected(false)),
+  ]
+  try {
     connectDaemonEvents()
-  }).catch((error) => {
+    if (daemonState.snapshot.revision < 0)
+      await daemonState.refresh()
+  } catch (error) {
+    disconnectDaemonEvents()
+    subscriptions.forEach(unsubscribe => unsubscribe())
     initialization = undefined
     throw error
-  })
+  }
+}
+export function initializeDaemonState(): Promise<void> {
+  initialization ??= startDaemonState()
   return initialization
 }

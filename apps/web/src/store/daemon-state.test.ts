@@ -5,22 +5,36 @@ import { flush, snapshot } from "solid-js"
 import { expect, it, vi } from "bun:test"
 import { syncAppIcon } from "@/lib/appearance/app-icon"
 import { handleThemeModeSwitch } from "@/lib/appearance/theme"
-import { daemonCall, daemonEvents } from "@/lib/daemon"
+import { connectDaemonEvents, daemonCall, daemonEvents, disconnectDaemonEvents } from "@/lib/daemon"
 import { createApplicationDataFixture } from "@/test/application-data"
 import { applicationState, daemonState, initializeDaemonState } from "./daemon-state"
 
-vi.mock("@/lib/daemon", () => ({ daemonCall: vi.fn(), daemonEvents: new EventTarget(), connectDaemonEvents: vi.fn() }))
+vi.mock("@/lib/daemon", () => ({ daemonCall: vi.fn(), daemonEvents: new EventTarget(), connectDaemonEvents: vi.fn(), disconnectDaemonEvents: vi.fn() }))
 vi.mock("@/lib/appearance/theme", () => ({ handleThemeModeSwitch: vi.fn(), THEME_MODE_KEY: "theme" }))
 vi.mock("@/lib/appearance/app-icon", () => ({ syncAppIcon: vi.fn() }))
-it("applies shared appearance from revisioned events without a mounted owner", async () => {
+it("retries failed startup and applies shared appearance from revisioned events without a mounted owner", async () => {
+  vi.useFakeTimers()
   const local = new Map<string, string>()
   vi.stubGlobal("localStorage", { getItem: (key: string) => local.get(key) ?? null, setItem: (key: string, value: string) => local.set(key, value) })
   try {
     const state: ApplicationState = { revision: 0, data: createApplicationDataFixture(), settings: createDefaultPersistedSettings() }
     expect(applicationState().revision).toBe(-1)
-    vi.mocked(daemonCall).mockResolvedValueOnce(state)
-    await Promise.all([initializeDaemonState(), initializeDaemonState()])
-    expect(daemonCall).toHaveBeenCalledOnce()
+    vi.mocked(daemonCall).mockRejectedValueOnce(new Error("State unavailable"))
+    const failed = expect(initializeDaemonState()).rejects.toThrow("State unavailable")
+    await vi.advanceTimersByTimeAsync(120)
+    await failed
+    expect(disconnectDaemonEvents).toHaveBeenCalledOnce()
+    daemonEvents.dispatchEvent(new CustomEvent("state", { detail: state }))
+    expect(daemonState.snapshot.revision).toBe(-1)
+    vi.mocked(daemonCall).mockClear()
+    vi.mocked(connectDaemonEvents).mockClear()
+    const ready = Promise.all([initializeDaemonState(), initializeDaemonState()])
+    await vi.advanceTimersByTimeAsync(90)
+    daemonEvents.dispatchEvent(new CustomEvent("state", { detail: state }))
+    await ready
+    await vi.advanceTimersByTimeAsync(30)
+    expect(connectDaemonEvents).toHaveBeenCalledOnce()
+    expect(daemonCall).not.toHaveBeenCalled()
     flush()
     expect(snapshot(applicationState())).toEqual(daemonState.snapshot)
     const data = daemonState.snapshot.data
@@ -48,8 +62,9 @@ it("applies shared appearance from revisioned events without a mounted owner", a
     await daemonState.refresh()
     flush()
     expect(snapshot(applicationState())).toEqual(missed)
-    expect(daemonCall).toHaveBeenCalledTimes(2)
+    expect(daemonCall).toHaveBeenCalledOnce()
   } finally {
     vi.unstubAllGlobals()
+    vi.useRealTimers()
   }
 })

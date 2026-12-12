@@ -1,8 +1,10 @@
+import type { LiveCardSummary } from "@newsnext/sdk/models"
 import type { Static } from "typebox"
 import { actionContracts } from "@newsnext/sdk/actions"
 import { logEntrySchema } from "@newsnext/sdk/models"
 import Type from "typebox"
 import { createEventCatalog, defineEventContract } from "./event-definition"
+import { rpcInputSchemas } from "./rpc"
 
 const EmptyObject = Type.Object({}, { additionalProperties: false })
 const Revision = Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })
@@ -29,10 +31,16 @@ const liveCardChangedEvent = defineEventContract({
   payload: Type.Object({ cardId: Type.String({ minLength: 1 }), state: actionContracts["liveCard.readSnapshot"].result }, { additionalProperties: false }),
 })
 
+const liveCardSummaryEvent = defineEventContract({
+  description: "Presentation change for a LiveCard outside this Web client's active queries.",
+  name: "liveCard.summary",
+  payload: Type.Unsafe<LiveCardSummary>(Type.Index(actionContracts["liveCard.readSummaries"].result, Type.Number())),
+})
+
 const itemsReadEvent = defineEventContract({
   description: "Item IDs marked as read within one Feed.",
   name: "itemsRead",
-  payload: Type.Object({ feedId: Type.String({ minLength: 1 }), itemIds: Type.Array(Type.String({ minLength: 1 }), { maxItems: 200 }) }, { additionalProperties: false }),
+  payload: rpcInputSchemas["app.readItems"],
 })
 
 const collectionChangedEvent = defineEventContract({
@@ -104,6 +112,7 @@ export const eventContracts = createEventCatalog([
   stateEvent,
   settingsChangedEvent,
   liveCardChangedEvent,
+  liveCardSummaryEvent,
   itemsReadEvent,
   collectionChangedEvent,
   collectionFailedEvent,

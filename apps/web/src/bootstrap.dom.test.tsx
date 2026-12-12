@@ -3,8 +3,9 @@ import { afterEach, beforeEach, expect, it, vi } from "bun:test"
 
 const lifecycle = vi.hoisted(() => ({
   call: vi.fn(),
+  disconnect: vi.fn(),
 }))
-vi.mock("./lib/daemon", async importOriginal => ({ ...await importOriginal<typeof import("./lib/daemon")>(), daemonCall: lifecycle.call }))
+vi.mock("./lib/daemon", async importOriginal => ({ ...await importOriginal<typeof import("./lib/daemon")>(), daemonCall: lifecycle.call, connectDaemonEvents: vi.fn(), disconnectDaemonEvents: lifecycle.disconnect }))
 vi.mock("./components/app-provider", () => ({ AppProvider: () => null }))
 vi.mock("./entrypoints/app/routes", async () => {
   const { createRootRoute } = await import("@tanstack/solid-router")
@@ -23,13 +24,21 @@ afterEach(() => {
 })
 
 it("lets a Web user retry after app.info succeeds and the first workspace read fails", async () => {
+  const requested = Promise.withResolvers<void>()
   const state = Promise.withResolvers<never>()
-  lifecycle.call.mockImplementation((method: string) => method === "app.info" ? { deepLinkScheme: "newsnext" } : state.promise)
+  lifecycle.call.mockImplementation((method: string) => {
+    if (method === "app.info")
+      return { deepLinkScheme: "newsnext" }
+    requested.resolve()
+    return state.promise
+  })
   await import("./bootstrap")
-  await vi.waitFor(() => expect(lifecycle.call).toHaveBeenCalledWith("app.state", {}, expect.anything()))
+  await requested.promise
+  expect(lifecycle.call).toHaveBeenCalledWith("app.state", {}, expect.anything())
   state.reject(new Error("Workspace temporarily unavailable"))
   await vi.waitFor(() => expect(document.querySelector("[role=alert]")?.textContent).toContain("Workspace temporarily unavailable"))
 
+  expect(lifecycle.disconnect).toHaveBeenCalledOnce()
   expect(document.querySelector("input")?.value).toBe(location.origin)
   expect(document.querySelector("button")?.textContent).toBe("Retry")
   lifecycle.call.mockRejectedValueOnce(new Error("Retry reached the daemon"))

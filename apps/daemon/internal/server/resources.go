@@ -166,7 +166,11 @@ func (w *webServer) resource(response http.ResponseWriter, request *http.Request
 		}
 		return
 	}
-	response.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'")
+	connect := "'self'"
+	if route {
+		connect += " ws://" + strings.TrimPrefix(origin, "http://") + "/api/live"
+	}
+	response.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; font-src 'self' data:; connect-src "+connect+"; frame-src 'self'; frame-ancestors 'self'")
 	cache := "public, max-age=3600"
 	if filepath.Ext(file) == ".html" {
 		cache = "no-store"

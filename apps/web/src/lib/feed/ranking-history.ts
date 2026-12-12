@@ -18,5 +18,5 @@ export interface RankingHistoryQuery extends RankingHistoryFeed {
   url: string
 }
 export function fetchRankingHistory(input: RankingHistoryQuery, signal?: AbortSignal): Promise<RankingPosition[]> {
-  return daemonCall("app.ranking", input, signal)
+  return daemonCall("app.ranking", input, { signal })
 }

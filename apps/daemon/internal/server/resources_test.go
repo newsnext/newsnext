@@ -30,6 +30,12 @@ func TestBuiltWebSurvivesPortChange(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(web, "index.html"), []byte(page), 0600); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Mkdir(filepath.Join(web, "widgets"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(web, "widgets", "newsnext.js"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
 	app.Config.WebDirectory = web
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	checkPage := func() {
@@ -47,6 +53,18 @@ func TestBuiltWebSurvivesPortChange(t *testing.T) {
 			if response.Header.Get("Cache-Control") != "no-store" {
 				t.Fatal("entry page must revalidate after a build")
 			}
+			socket := "ws://" + strings.TrimPrefix(app.URL(), "http://") + "/api/live"
+			if policy := response.Header.Get("Content-Security-Policy"); !strings.Contains(policy, "connect-src 'self' "+socket+";") {
+				t.Fatalf("incorrect LiveCard socket origin on %s: %s", path, policy)
+			}
+		}
+		response, err := client.Get(app.URL() + "/widgets/newsnext.js")
+		if err != nil {
+			t.Fatal(err)
+		}
+		response.Body.Close()
+		if policy := response.Header.Get("Content-Security-Policy"); response.StatusCode != http.StatusOK || !strings.Contains(policy, "connect-src 'none'") || strings.Contains(policy, "ws:") {
+			t.Fatal("Widget must remain isolated from the LiveCard socket", policy)
 		}
 	}
 	checkPage()

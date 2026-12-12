@@ -6,12 +6,18 @@ export const LIVE_CARD_SUMMARIES_QUERY_KEY = ["live-card-summaries"] as const
 export function getLiveCardInputKey(card: Pick<StoredLiveCard, "feedId" | "patch" | "initialMetadata">): string {
   return hashKey([{ feedId: card.feedId, params: card.patch.params ?? {}, initialMetadata: card.initialMetadata }])
 }
-/** HTTP reads and SSE updates carry the same daemon-ordered presentation. */
+/** Reads and pushed updates carry the same daemon-ordered presentation. */
 export function shareLiveCardResult<T extends LiveCardSummary>(previous: T | undefined, incoming: T): T {
   return previous && previous.revision > incoming.revision ? previous : replaceEqualDeep(previous, incoming)
 }
 export function matchesLiveCardResult(card: StoredLiveCard, state: LiveCardSummary): boolean {
-  return hashKey(JSON.parse(state.inputKey)) === getLiveCardInputKey(card)
+  let input: unknown
+  try {
+    input = JSON.parse(state.inputKey)
+  } catch {
+    return false
+  }
+  return Array.isArray(input) && hashKey(input) === getLiveCardInputKey(card)
 }
 
 export function isLiveCardPresentationCurrent(client: QueryClient, state: LiveCardSummary): boolean {
@@ -19,13 +25,16 @@ export function isLiveCardPresentationCurrent(client: QueryClient, state: LiveCa
   return !summary || state.revision >= summary.revision
 }
 
-export function setLiveCardPresentation(client: QueryClient, state: LiveCardReadResult): void {
+export function setLiveCardPresentation(client: QueryClient, state: LiveCardSummary & { content?: LiveCardReadResult["content"] }): void {
   if (!client.getQueryState(LIVE_CARD_SUMMARIES_QUERY_KEY))
     return
   const { content: _content, ...incoming } = state
   client.setQueryData<LiveCardSummary[]>(LIVE_CARD_SUMMARIES_QUERY_KEY, (current = []) => {
-    if (!current.some(summary => summary.cardId === incoming.cardId))
+    const existing = current.find(summary => summary.cardId === incoming.cardId)
+    if (!existing)
       return [...current, incoming]
-    return current.map(summary => summary.cardId === incoming.cardId ? shareLiveCardResult(summary, incoming) : summary)
+    if (existing.revision >= incoming.revision)
+      return undefined
+    return current.map(summary => summary === existing ? incoming : summary)
   })
 }

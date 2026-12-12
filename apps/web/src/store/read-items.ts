@@ -6,8 +6,8 @@ import { subscribeDaemonEvent } from "@/lib/daemon-events"
 import { ItemReadState } from "@/lib/read-items"
 
 const readItems = new ItemReadState({
-  read: (feedId, itemIds, signal) => daemonCall<string[]>("app.readItems", { feedId, itemIds }, signal),
-  mark: identity => daemonCall<void>("app.markItemRead", identity, AbortSignal.timeout(15000)),
+  read: (feedId, itemIds, signal) => daemonCall<string[]>("app.readItems", { feedId, itemIds }, { signal }),
+  mark: identity => daemonCall<void>("app.markItemRead", identity, { signal: AbortSignal.timeout(15000) }),
   reportError: console.error,
 })
 subscribeDaemonEvent("itemsRead", batch => readItems.receive(batch))

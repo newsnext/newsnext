@@ -114,6 +114,14 @@ func writePrivateBytes(path string, b []byte) error {
 	return os.Rename(temporary, path)
 }
 func (w *Workspace) Read() State { w.mu.RLock(); defer w.mu.RUnlock(); return clone(w.state.State) }
+
+// Encode under the read lock so streams can write after unlocking without a deep copy.
+func (w *Workspace) initialEvent() Event {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	return Event{Name: "state", Payload: raw(w.state.State)}
+}
+
 func (w *Workspace) revision() uint64 {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
@@ -142,7 +150,7 @@ func (w *Workspace) readSettings() settingsState {
 
 type workspaceCommitKey struct{}
 
-// The committed snapshot is shared by RPC and SSE. Treat its JSON and settings
+// The committed snapshot is shared by RPC and event streams. Treat its JSON and settings
 // as read-only once published.
 type workspaceSnapshot struct {
 	json.RawMessage

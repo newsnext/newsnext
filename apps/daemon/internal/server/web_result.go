@@ -44,7 +44,7 @@ func (encoding webResultEncoding) write(response http.ResponseWriter, frame Obje
 	header := response.Header()
 	header.Set("Content-Type", "application/json")
 	header.Set("Cache-Control", "no-store")
-	if !encoding.gzip || (encoding.identity && len(data) < 4096) {
+	if !encoding.gzip || (encoding.identity && len(data) < webCompressionThreshold) {
 		response.Write(data)
 		return nil
 	}

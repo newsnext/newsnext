@@ -348,6 +348,18 @@ func (s *Server) rpc(ctx context.Context, method string, input json.RawMessage, 
 	}
 	return s.Call(ctx, method, params)
 }
+
+// Register work under the same lock that closes admission before Close waits.
+func (s *Server) tryBeginRequest() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closing {
+		return false
+	}
+	s.requests.Add(1)
+	return true
+}
+
 func (s *Server) Call(ctx context.Context, method string, input Object) (any, error) {
 	select {
 	case <-s.ready:
@@ -356,13 +368,9 @@ func (s *Server) Call(ctx context.Context, method string, input Object) (any, er
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
-	s.mu.Lock()
-	if s.closing {
-		s.mu.Unlock()
+	if !s.tryBeginRequest() {
 		return nil, fail("DAEMON_STOPPING", "NewsNext Server is stopping")
 	}
-	s.requests.Add(1)
-	s.mu.Unlock()
 	defer s.requests.Done()
 	merged, cancel := context.WithCancel(ctx)
 	defer cancel()
