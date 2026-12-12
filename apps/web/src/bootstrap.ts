@@ -1,5 +1,5 @@
 import { syncBrowserTheme } from "./lib/appearance/browser-theme"
-import { BACKEND_STORAGE_KEY, daemonCall, setDaemonBackend, setDaemonDeepLinkScheme } from "./lib/daemon"
+import { BACKEND_STORAGE_KEY, daemonCall, getDaemonBackend, setDaemonBackend, setDaemonDeepLinkScheme } from "./lib/daemon"
 import { readRadarLaunch } from "./lib/radar/launch"
 import "./styles/index.css"
 
@@ -30,13 +30,20 @@ async function showConnection(error?: string): Promise<void> {
   const backendConnection = await import("./components/backend-connection")
   const solidDom = await import("@solidjs/web")
   const solidRoot = await import("./lib/solid-root")
+  const initialAddress = error ? getDaemonBackend() : undefined
   const connect = async (address: string) => {
+    if (import.meta.env.MODE !== "hosted" && address !== location.origin) {
+      location.assign(address)
+      return
+    }
     setDaemonBackend(address)
     await readDaemonInfo()
     localStorage.setItem(BACKEND_STORAGE_KEY, address)
     // Reload to dispose every query, event stream and in-memory store from the previous daemon.
-    location.replace(new URL("/", location.origin).href)
+    const destination = new URL(location.href)
+    destination.searchParams.delete("connect")
+    location.replace(destination.href)
   }
-  solidRoot.renderPersistentSolidRoot(document.getElementById("root")!, () => solidDom.createComponent(backendConnection.BackendConnection, { connect, initialError: error }))
+  solidRoot.renderPersistentSolidRoot(document.getElementById("root")!, () => solidDom.createComponent(backendConnection.BackendConnection, { connect, initialAddress, initialError: error }))
 }
 void start().catch(error => showConnection(String(error)))

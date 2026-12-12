@@ -13,6 +13,7 @@ import { useI18n } from "@/hooks/use-i18n"
 import { useInView } from "@/hooks/use-in-view"
 import { useLiveCardRenderModel } from "@/hooks/use-live-card-render-model"
 import { actions } from "@/lib/actions"
+import { isLoopbackDaemon } from "@/lib/daemon"
 import { FEED_QUERY_OFFSCREEN_RETENTION_MS, FEED_QUERY_PRELOAD_MARGIN } from "@/lib/feed"
 import { openSettings } from "@/lib/settings/navigation"
 import { resetLiveCardParams, setLiveCardPatch } from "@/store/board"
@@ -118,7 +119,9 @@ function LiveCardContent(props: Pick<LiveCardProps, "target" | "dragHandleRef"> 
             feedErrorMessage={renderModel.feedErrorMessage}
             feedLoginUrl={renderModel.feedLoginUrl}
             feedRecovery={renderModel.isBrowserUnavailable
-              ? <Button variant="secondary" size="sm" onClick={() => void openSettings("connections")}>{i18n.t("openOptions")}</Button>
+              ? (isLoopbackDaemon()
+                  ? <Button variant="secondary" size="sm" onClick={() => void openSettings("connections")}>{i18n.t("openOptions")}</Button>
+                  : <span class="text-xs text-muted-foreground">{i18n.t("settingsOnHost")}</span>)
               : undefined}
             onRefresh={() => void renderModel.refetch()}
             onFlip={handleFlip}

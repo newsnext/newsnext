@@ -5,7 +5,6 @@ import (
 	"encoding/xml"
 	"io"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
@@ -55,7 +54,7 @@ func (s *Server) openRadar(input Object) (Object, error) {
 	if err != nil {
 		return nil, err
 	}
-	origin := "http://127.0.0.1:" + strconv.Itoa(w.port)
+	origin := w.loopbackURLLocked()
 	w.radar[value] = radarSession{expiresAt: current + 5*60000, input: input, origin: origin}
 	return Object{"url": origin + "/?radar=1", "ticket": value}, nil
 }

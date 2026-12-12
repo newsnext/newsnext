@@ -1,4 +1,3 @@
-import { openRadarTab } from "../radar/open-radar"
 import type { RadarPageParam } from "@newsnext/application/radar/matcher"
 import type { RadarPageQuery } from "@newsnext/application/radar/page-query"
 import type { FeedSecretDefinition } from "@newsnext/sdk/models"
@@ -10,14 +9,17 @@ import { PROTOCOL_VERSION } from "@newsnext/internal-contracts/protocol-version"
 import { browser } from "@wxt-dev/browser"
 import { defineBackground } from "wxt/utils/define-background"
 import { BrowserHttpConnection } from "../browser/http-connection"
+import { loopbackHttpOrigin } from "../browser/loopback-address"
 import { identifyBrowserPage } from "../browser/page-identity"
 import { openLogin, readPage } from "../browser/page-reader"
 import { configureRequestRules } from "../browser/request-rules"
 import { accessSourceSecrets } from "../browser/source-secrets"
 import { expireRequestTabAlarm, forgetRequestTab } from "../browser/tab-fetch"
 import { ToolbarAppearance } from "../browser/toolbar-appearance"
+import { openRadarTab } from "../radar/open-radar"
 import { readRadarPageParamValues, readRadarPageSelections } from "../radar/page-inspection"
 
+const openNewsNextMenuId = "open-newsnext"
 type Port = ReturnType<typeof browser.runtime.connectNative>
 let port: Port | undefined
 let ready: ReturnType<typeof Promise.withResolvers<void>> | undefined
@@ -169,11 +171,7 @@ async function execute(name: string, input: Record<string, unknown>, signal: Abo
   throw new Error("Unsupported browser operation")
 }
 
-async function hostCall(method: string, input: {
-  tabId: number
-  url: string
-  title?: string
-}): Promise<unknown> {
+async function hostCall(method: string, input: Record<string, unknown> = {}): Promise<unknown> {
   await Promise.race([connect(), new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Open NewsNext to connect")), 10000))])
   if (!http) throw new Error("Browser transport is disconnected")
   return http.rpc(method, input, AbortSignal.timeout(15000))
@@ -194,7 +192,32 @@ async function refreshBadge(): Promise<void> {
   if (revision !== badgeRevision) return
   await browser.action.setBadgeText({ tabId: tab.id, text: count ? String(count) : "" })
 }
+async function openNewsNext(): Promise<void> {
+  const result = await hostCall("browser.webAddress") as { url?: unknown } | null
+  await browser.tabs.create({ url: loopbackHttpOrigin(result?.url) })
+}
+async function reportActionError(error: unknown, tabId?: number): Promise<void> {
+  console.error(error)
+  await browser.action.setTitle({ tabId, title: `${String(error)}. Open NewsNext and try again.` })
+  await browser.action.setBadgeText({ tabId, text: "!" })
+}
 export default defineBackground(() => {
+  browser.runtime.onInstalled.addListener(() => {
+    void browser.contextMenus.remove(openNewsNextMenuId).catch(() => {}).then(() => {
+      browser.contextMenus.create({
+        id: openNewsNextMenuId,
+        title: browser.i18n.getMessage("openNewsNext"),
+        contexts: ["action"],
+      }, () => {
+        if (browser.runtime.lastError)
+          console.error(browser.runtime.lastError.message)
+      })
+    })
+  })
+  browser.contextMenus.onClicked.addListener((info, tab) => {
+    if (info.menuItemId === openNewsNextMenuId)
+      void openNewsNext().catch(error => reportActionError(error, tab?.id))
+  })
   browser.runtime.onStartup.addListener(() => {
     void connect().catch(console.error)
   })
@@ -221,11 +244,7 @@ export default defineBackground(() => {
     void hostCall("browser.openRadar", { tabId: tab.id, url: tab.url ?? "about:blank", title: tab.title })
       .then(openRadarTab)
       .then(() => browser.action.setTitle({ tabId: tab.id, title: browser.runtime.getManifest().name }))
-      .catch(async (error: unknown) => {
-        console.error(error)
-        await browser.action.setTitle({ tabId: tab.id, title: `${String(error)}. Open NewsNext and try again.` })
-        await browser.action.setBadgeText({ tabId: tab.id, text: "!" })
-      })
+      .catch(error => reportActionError(error, tab.id))
   })
   void connect().catch(console.error)
 })

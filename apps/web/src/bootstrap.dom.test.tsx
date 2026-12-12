@@ -30,6 +30,8 @@ it("lets a Web user retry after app.info succeeds and the first workspace read f
   state.reject(new Error("Workspace temporarily unavailable"))
   await vi.waitFor(() => expect(document.querySelector("[role=alert]")?.textContent).toContain("Workspace temporarily unavailable"))
 
+  expect(document.querySelector("input")?.value).toBe(location.origin)
+  expect(document.querySelector("button")?.textContent).toBe("Retry")
   lifecycle.call.mockRejectedValueOnce(new Error("Retry reached the daemon"))
   document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
   await vi.waitFor(() => expect(document.querySelector("[role=alert]")?.textContent).toContain("Retry reached the daemon"))

@@ -287,7 +287,7 @@ func (w *webServer) browserAPI(response http.ResponseWriter, request *http.Reque
 			return
 		}
 		if method := text(input["method"]); method != "" {
-			if method != "browser.badge" && method != "browser.openRadar" {
+			if method != "browser.badge" && method != "browser.openRadar" && method != "browser.webAddress" {
 				response.WriteHeader(403)
 				return
 			}
@@ -419,6 +419,20 @@ type browserResponseBody struct {
 }
 
 func (s *Server) browserRPC(method, browserID string, params Object) (any, error) {
+	if method == "browser.webAddress" {
+		if len(params) != 0 {
+			return nil, invalid("Unexpected Web address parameters")
+		}
+		if s.web == nil {
+			return nil, fail("DAEMON_STOPPING", "NewsNext Server is starting")
+		}
+		s.web.mu.RLock()
+		defer s.web.mu.RUnlock()
+		if !s.web.enabled {
+			return nil, fail("FORBIDDEN", "Enable Web access in NewsNext")
+		}
+		return Object{"url": s.web.loopbackURLLocked()}, nil
+	}
 	if err := checkFields(params, requestFields{"tabId url", "title"}); err != nil {
 		return nil, err
 	}

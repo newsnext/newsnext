@@ -48,7 +48,7 @@ func (w *webServer) settings() Object {
 		}
 		sort.Strings(addresses)
 	}
-	return Object{"port": w.port, "portManaged": w.portManaged, "enabled": w.enabled, "lanAccess": lan, "localAddress": "http://127.0.0.1:" + strconv.Itoa(w.port), "addresses": addresses, "readonly": w.app.Config.Readonly, "hostManaged": w.hostManaged}
+	return Object{"port": w.port, "portManaged": w.portManaged, "enabled": w.enabled, "lanAccess": lan, "localAddress": w.loopbackURLLocked(), "addresses": addresses, "readonly": w.app.Config.Readonly, "hostManaged": w.hostManaged}
 }
 func (w *webServer) checkPort(value any) (any, error) {
 	if err := checkInteger(value, 1, 65535); err != nil {

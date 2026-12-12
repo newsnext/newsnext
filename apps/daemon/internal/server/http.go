@@ -109,6 +109,9 @@ func (w *webServer) bind(host string, port int) (*http.Server, net.Listener, err
 func (w *webServer) URL() string {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
+	return w.loopbackURLLocked()
+}
+func (w *webServer) loopbackURLLocked() string {
 	return "http://127.0.0.1:" + strconv.Itoa(w.port)
 }
 func (w *webServer) close(ctx context.Context) {
@@ -202,6 +205,25 @@ func (w *webServer) ServeHTTP(response http.ResponseWriter, request *http.Reques
 	}
 	w.resource(response, request, origin)
 }
+func requiresDesktopRPC(method string, params Object) bool {
+	switch method {
+	case "app.exportData", "app.importData", "app.resetData", "app.patchSettings",
+		"app.selectBrowser", "app.webAccess", "app.checkWebPort", "app.updateWebAccess":
+		return true
+	case "app.action":
+		return desktopDiagnosticAction(text(params["name"]))
+	default:
+		return false
+	}
+}
+
+func desktopDiagnosticAction(name string) bool {
+	return name == "daemon.getLogs" || name == "daemon.setLogLevel"
+}
+
+func (w *webServer) rejectDesktopRPC(response http.ResponseWriter) {
+	w.json(response, http.StatusForbidden, Object{"error": errorValue(fail("DESKTOP_SESSION_REQUIRED", "This operation requires NewsNext on the host computer"))})
+}
 
 // A per-connection delivery hint. It never authorizes a request.
 const webStreamHeader = "X-NewsNext-Stream"
@@ -269,6 +291,10 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 		response.WriteHeader(405)
 		return nil
 	}
+	if path == "/api/data/import" && !desktop {
+		w.rejectDesktopRPC(response)
+		return nil
+	}
 	input, err := w.body(response, request)
 	if err != nil {
 		return err
@@ -310,6 +336,10 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 			return invalid("Expected data import")
 		}
 		params := object(input["params"])
+		if !desktop && requiresDesktopRPC(method, params) {
+			w.rejectDesktopRPC(response)
+			return nil
+		}
 		frame := Object{}
 		ctx := context.WithValue(request.Context(), workspaceCommitKey{}, func(state json.RawMessage) {
 			frame["state"] = state
@@ -450,6 +480,9 @@ func (s *Server) widgetCall(ctx context.Context, input Object) (any, error) {
 		return nil, fail("FORBIDDEN", "Widget SDK method is not permitted")
 	}
 	if method == "actions.execute" {
+		if desktopDiagnosticAction(text(input["name"])) {
+			return nil, fail("FORBIDDEN", "Desktop diagnostics are unavailable to Widgets")
+		}
 		query := false
 		for _, action := range contracts.Actions {
 			if action.Name == input["name"] && action.Kind == "query" {

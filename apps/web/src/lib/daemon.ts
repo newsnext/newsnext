@@ -36,6 +36,11 @@ export function setDaemonBackend(value: string): void {
 export function getDaemonBackend(): string {
   return backend || location.origin
 }
+export function isLoopbackDaemon(): boolean {
+  const address = new URL(getDaemonBackend())
+  return ["http:", "https:"].includes(address.protocol)
+    && ["localhost", "127.0.0.1", "[::1]"].includes(address.hostname)
+}
 export function selectDaemonBackend(): void {
   const url = new URL("/", location.origin)
   url.searchParams.set("connect", "1")

@@ -75,9 +75,13 @@ func TestPortableDataThroughHTTPContract(t *testing.T) {
 	s.ready = make(chan struct{})
 	close(s.ready)
 	w := &webServer{app: s, enabled: true, port: 7332}
+	s.desktops = make(map[string]*Peer)
+	authorizeTestDesktop(s, "portable-data")
 	call := func(path, method string, input Object) Object {
 		t.Helper()
 		request := httptest.NewRequest("POST", "http://127.0.0.1:7332"+path, bytes.NewReader(raw(Object{"method": method, "params": input})))
+		request.RemoteAddr = "127.0.0.1:1234"
+		request.Header.Set("Authorization", "Bearer portable-data")
 		request.Header.Set("Content-Type", "application/json")
 		request.Header.Set("X-NewsNext-Client", "web")
 		response := httptest.NewRecorder()
@@ -99,6 +103,58 @@ func TestPortableDataThroughHTTPContract(t *testing.T) {
 	delete(data, "settings")
 	if canonical(imported["data"]) != canonical(data) {
 		t.Fatal("HTTP import did not preserve exported Boards")
+	}
+}
+
+func TestHTTPManagementRequiresDesktopSession(t *testing.T) {
+	s := transferServer(t)
+	s.ctx = t.Context()
+	s.ready = make(chan struct{})
+	close(s.ready)
+	s.desktops = make(map[string]*Peer)
+	authorizeTestDesktop(s, "desktop-credential")
+	w := &webServer{app: s, enabled: true, port: 7332}
+	request := func(path, method, origin, peer, token string, params Object) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, origin+path, bytes.NewReader(raw(Object{"method": method, "params": params})))
+		req.RemoteAddr = peer
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-NewsNext-Client", "web")
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		reply := httptest.NewRecorder()
+		w.ServeHTTP(reply, req)
+		return reply
+	}
+	const lanOrigin, localOrigin = "http://192.168.0.2:7332", "http://127.0.0.1:7332"
+	const lanPeer, localPeer = "192.168.0.3:1234", "127.0.0.1:1234"
+	if reply := request("/api/rpc", "app.state", lanOrigin, lanPeer, "", Object{}); reply.Code != http.StatusOK {
+		t.Fatalf("Board state unavailable over LAN: %d %s", reply.Code, reply.Body)
+	}
+	for _, endpoint := range []struct {
+		path, method string
+		params       Object
+	}{
+		{"/api/rpc", "app.exportData", nil},
+		{"/api/rpc", "app.importData", nil},
+		{"/api/data/import", "app.importData", nil},
+		{"/api/rpc", "app.resetData", nil},
+		{"/api/rpc", "app.patchSettings", nil},
+		{"/api/rpc", "app.selectBrowser", nil},
+		{"/api/rpc", "app.webAccess", nil},
+		{"/api/rpc", "app.checkWebPort", nil},
+		{"/api/rpc", "app.updateWebAccess", nil},
+		{"/api/rpc", "app.action", Object{"name": "daemon.getLogs"}},
+		{"/api/rpc", "app.action", Object{"name": "daemon.setLogLevel"}},
+	} {
+		for _, reply := range []*httptest.ResponseRecorder{
+			request(endpoint.path, endpoint.method, localOrigin, localPeer, "", endpoint.params),
+			request(endpoint.path, endpoint.method, lanOrigin, lanPeer, "desktop-credential", endpoint.params),
+		} {
+			if reply.Code != http.StatusForbidden || !strings.Contains(reply.Body.String(), "DESKTOP_SESSION_REQUIRED") {
+				t.Fatalf("%s %s: expected desktop authentication, got %d %s", endpoint.path, endpoint.method, reply.Code, reply.Body)
+			}
+		}
 	}
 }
 

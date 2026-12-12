@@ -9,6 +9,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/skip2/go-qrcode"
 )
 
 type settingsConnections struct {
@@ -51,7 +52,7 @@ func (settings *nativeSettings) connectionsView() {
 			settingsToggle("webAccessEnabled", "webAccessEnabledDescription", func() bool { return web().Enabled }, func() bool { return web().Readonly },
 				func(v bool) { settings.updateWeb(settingsObject{"enabled": v}) })
 			ui.Show(func() bool { return web().Enabled }, func() {
-				ui.DynamicOn(func() string { return web().LocalAddress }, settings.address)
+				ui.DynamicOn(func() string { return web().LocalAddress }, func(address string) { settings.address(address, nil) })
 				ui.DynamicOn(func() bool { return web().HostManaged }, func(managed bool) {
 					description := "lanAccessDescription"
 					if managed {
@@ -61,7 +62,10 @@ func (settings *nativeSettings) connectionsView() {
 						func(v bool) { settings.updateWeb(settingsObject{"lanAccess": v}) })
 				})
 				ui.Show(func() bool { return web().LAN }, func() {
-					ui.For(func() []string { return web().Addresses }, func(address string) string { return address }, settings.address)
+					qrAddress := ui.NewSignal("")
+					ui.For(func() []string { return web().Addresses }, func(address string) string { return address }, func(address string) {
+						settings.address(address, qrAddress)
+					})
 				})
 			})
 			settingsRowWithHelp("webPort", func() string {
@@ -157,7 +161,7 @@ func (settings *nativeSettings) connectionsView() {
 	})
 }
 
-func (settings *nativeSettings) address(address string) {
+func (settings *nativeSettings) address(address string, qrAddress *ui.Signal[string]) {
 	if address == "" {
 		return
 	}
@@ -184,7 +188,37 @@ func (settings *nativeSettings) address(address string) {
 		ui.Show(copied, func() {
 			ui.Text(settingsText("webAddressCopied")).Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextMuted)), s.NoShrink(true)).Role(ui.RoleStatus)
 		})
+		if qrAddress != nil {
+			ui.Box().Style(s.Grow(1))
+			settingsAction(func() string {
+				if qrAddress.Get() == address {
+					return settingsText("hideWebQRCode")
+				}
+				return settingsText("showWebQRCode")
+			}).OnClick(func() {
+				if qrAddress.Peek() == address {
+					qrAddress.Set("")
+				} else {
+					qrAddress.Set(address)
+				}
+			})
+		}
 	})
+	if qrAddress != nil {
+		ui.Show(func() bool { return qrAddress.Get() == address }, func() {
+			qr, err := qrcode.New(address, qrcode.Medium)
+			if err != nil {
+				settingsStatus(func() string { return settingsText("webQRCodeUnavailable") }, true)
+				return
+			}
+			bitmap := ui.NewBitmap(qr.Image(-5)).Pixelated()
+			width, height := bitmap.Size()
+			ui.Row().Style(s.Width(s.Fill), s.Padding(0, 12, 8)).Children(func() {
+				ui.Image(bitmap).Style(s.Width(width), s.Height(height), s.NoShrink(true)).
+					Label(settingsText("showWebQRCode") + ": " + address)
+			})
+		})
+	}
 }
 func (settings *nativeSettings) updateWeb(patch settingsObject) {
 	if settings.app.connections == nil || settings.ctx == nil || settings.ctx.Err() != nil || settings.rpc.Peek().backend == "" {

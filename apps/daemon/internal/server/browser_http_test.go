@@ -301,6 +301,33 @@ func TestBrowserHTTPAuthentication(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 }
+func TestBrowserWebAddressFollowsWebAccess(t *testing.T) {
+	app := browserTestApp(t)
+	browser := connectTestBrowser(t, app, "one", nil)
+	address := func() (*http.Response, Object) {
+		t.Helper()
+		response, err := browser.send("/api/browser/rpc", Object{"method": "browser.webAddress", "params": Object{}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		var value Object
+		if err := json.NewDecoder(response.Body).Decode(&value); err != nil {
+			t.Fatal(err)
+		}
+		return response, value
+	}
+	if response, value := address(); response.StatusCode != http.StatusOK || object(value["result"])["url"] != app.URL() {
+		t.Fatalf("Web shortcut address: %d %v", response.StatusCode, value)
+	}
+	if _, err := app.Call(t.Context(), "app.updateWebAccess", Object{"enabled": false, "lanAccess": false}); err != nil {
+		t.Fatal(err)
+	}
+	if response, value := address(); response.StatusCode != http.StatusBadRequest || object(value["error"])["code"] != "FORBIDDEN" {
+		t.Fatalf("Disabled web shortcut: %d %v", response.StatusCode, value)
+	}
+}
+
 func TestFetchDiagnosticsRedaction(t *testing.T) {
 	app := browserTestApp(t)
 	connectTestBrowser(t, app, "one", func(context.Context, string, Object) (any, error) {

@@ -8,6 +8,7 @@ require (
 	github.com/ebitengine/purego v0.11.3
 	github.com/egoist/mygo v1.0.0-beta.10
 	github.com/gofrs/flock v0.13.2
+	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
 	newsnext/server v0.0.0
 )
 

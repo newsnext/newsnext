@@ -3,7 +3,9 @@ import type { TitleIslandFeature } from "./feature"
 import { DynamicIsland } from "@newsnext/ui/components/dynamic-island"
 import { useNavigate } from "@tanstack/solid-router"
 import { createMemo, createSignal } from "solid-js"
+import { useI18n } from "@/hooks/use-i18n"
 import { currentBoard as storeCurrentBoard } from "@/store/board"
+import { daemonDisconnected } from "@/store/daemon-state"
 import { useHeaderProgress } from "../use-header-progress"
 import { resolveTitleIslandFeature } from "./feature"
 import { useNotificationFeature } from "./notification-feature"
@@ -16,6 +18,7 @@ export interface TitleIslandProps {
   width?: number
 }
 export function TitleIsland(props: TitleIslandProps) {
+  const i18n = useI18n()
   const progress = useHeaderProgress()
   const themeColor = createMemo(() => storeCurrentBoard()?.color ?? "red")
   const navigate = useNavigate()
@@ -54,12 +57,19 @@ export function TitleIsland(props: TitleIslandProps) {
             }
           }
         }}
-        outerDecoration={isSmall => isSmall
+        outerDecoration={isSmall => isSmall && !daemonDisconnected()
           ? (<TitleIslandProgressGlow opacity={progress.opacity} scrollYProgress={progress.scrollYProgress} />)
           : null}
       >
         {isSmall => isSmall
-          ? <TitleIslandProgress {...progress} themeColor={themeColor()} />
+          ? (daemonDisconnected()
+              ? (
+                  <div role="status" class="flex w-full items-center justify-center gap-2 text-xs text-muted-foreground">
+                    <span aria-hidden="true" class="size-1.5 shrink-0 rounded-full bg-amber-500" />
+                    <span class="truncate">{i18n.t("backendReconnecting")}</span>
+                  </div>
+                )
+              : <TitleIslandProgress {...progress} themeColor={themeColor()} />)
           : retainedFeature()?.content}
       </DynamicIsland>
     </>

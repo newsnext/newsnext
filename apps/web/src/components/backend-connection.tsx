@@ -10,12 +10,15 @@ import { zhTW } from "@/lib/i18n/resources/zh-TW"
 
 export function BackendConnection(props: {
   connect: (address: string) => Promise<void>
+  initialAddress?: string
   initialError?: string
 }) {
   const locale = resolveLocale(navigator.languages[0] ?? navigator.language)
   const copy = locale === "zh-CN" ? zhCN : locale === "zh-TW" ? zhTW : en
   document.documentElement.lang = locale
-  const [address, setAddress] = createSignal((() => localStorage.getItem(BACKEND_STORAGE_KEY) ?? (import.meta.env.MODE === "hosted" ? "http://127.0.0.1:7332" : location.origin))())
+  const [address, setAddress] = createSignal(props.initialAddress
+    ?? localStorage.getItem(BACKEND_STORAGE_KEY)
+    ?? (import.meta.env.MODE === "hosted" ? "http://127.0.0.1:7332" : location.origin))
   const [pending, setPending] = createSignal(false)
   const [error, setError] = createSignal(() => props.initialError ?? "")
   return (
@@ -41,7 +44,7 @@ export function BackendConnection(props: {
             {copy.backendAddress}
             <Input type="url" required autocomplete="url" spellcheck={false} value={address()} onInput={event => setAddress(event.target.value)} disabled={pending()} />
           </label>
-          <Button type="submit" class="w-full" disabled={pending()}>{pending() ? copy.backendConnecting : copy.backendConnect}</Button>
+          <Button type="submit" class="w-full" disabled={pending()}>{pending() ? copy.backendConnecting : props.initialError && address() === props.initialAddress ? copy.retry : copy.backendConnect}</Button>
           {error() && <p role="alert" class="break-words text-sm text-destructive">{error()}</p>}
         </form>
         <p class="text-xs text-muted-foreground">{copy.backendHelp}</p>

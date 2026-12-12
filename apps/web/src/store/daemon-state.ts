@@ -1,5 +1,5 @@
 import type { ApplicationState } from "@newsnext/application/transport"
-import { createStore, reconcile } from "solid-js"
+import { createSignal, createStore, reconcile } from "solid-js"
 import { syncAppIcon } from "@/lib/appearance/app-icon"
 import { handleThemeModeSwitch, THEME_MODE_KEY } from "@/lib/appearance/theme"
 import { ApplicationStateStore } from "@/lib/application-state"
@@ -10,6 +10,8 @@ export const daemonState = new ApplicationStateStore({
   read: () => daemonCall<ApplicationState>("app.state", {}, AbortSignal.timeout(30_000)),
 })
 const [state, setState] = createStore({ application: structuredClone(daemonState.snapshot) })
+const [daemonDisconnected, setDaemonDisconnected] = createSignal(false)
+export { daemonDisconnected }
 export const applicationState = () => state.application
 let applied = daemonState.snapshot
 daemonState.subscribe(() => {
@@ -40,6 +42,8 @@ export function initializeDaemonState(): Promise<void> {
       if (!daemonState.receiveSettings(update))
         void daemonState.refreshAfterPendingRead().catch(console.error)
     })
+    subscribeDaemonEvent("disconnected", () => setDaemonDisconnected(true))
+    subscribeDaemonEvent("reconnected", () => setDaemonDisconnected(false))
     connectDaemonEvents()
   }).catch((error) => {
     initialization = undefined

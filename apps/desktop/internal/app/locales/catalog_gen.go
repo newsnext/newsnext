@@ -1188,6 +1188,42 @@ func (msgs Messages) WebAddressCopied() string {
 	return Catalog.Format(msgs.locale, "webAddressCopied", nil)
 }
 
+// ShowWebQRCode says "QR code"
+// in the language the app shows.
+func ShowWebQRCode() string {
+	return i18n.Say(func(l string) string { return In(l).ShowWebQRCode() })
+}
+
+// ShowWebQRCode says "QR code"
+// in the language of msgs.
+func (msgs Messages) ShowWebQRCode() string {
+	return Catalog.Format(msgs.locale, "showWebQRCode", nil)
+}
+
+// HideWebQRCode says "Hide QR code"
+// in the language the app shows.
+func HideWebQRCode() string {
+	return i18n.Say(func(l string) string { return In(l).HideWebQRCode() })
+}
+
+// HideWebQRCode says "Hide QR code"
+// in the language of msgs.
+func (msgs Messages) HideWebQRCode() string {
+	return Catalog.Format(msgs.locale, "hideWebQRCode", nil)
+}
+
+// WebQRCodeUnavailable says "Could not create the QR code."
+// in the language the app shows.
+func WebQRCodeUnavailable() string {
+	return i18n.Say(func(l string) string { return In(l).WebQRCodeUnavailable() })
+}
+
+// WebQRCodeUnavailable says "Could not create the QR code."
+// in the language of msgs.
+func (msgs Messages) WebQRCodeUnavailable() string {
+	return Catalog.Format(msgs.locale, "webQRCodeUnavailable", nil)
+}
+
 // Language says "Language"
 // in the language the app shows.
 func Language() string {
@@ -1752,13 +1788,13 @@ func (msgs Messages) WebAccessEnabledDescription() string {
 	return Catalog.Format(msgs.locale, "webAccessEnabledDescription", nil)
 }
 
-// LanAccessDescription says "Allow other devices on the same network to open NewsNext."
+// LanAccessDescription says "Devices on the same network can open NewsNext and edit Boards."
 // in the language the app shows.
 func LanAccessDescription() string {
 	return i18n.Say(func(l string) string { return In(l).LanAccessDescription() })
 }
 
-// LanAccessDescription says "Allow other devices on the same network to open NewsNext."
+// LanAccessDescription says "Devices on the same network can open NewsNext and edit Boards."
 // in the language of msgs.
 func (msgs Messages) LanAccessDescription() string {
 	return Catalog.Format(msgs.locale, "lanAccessDescription", nil)

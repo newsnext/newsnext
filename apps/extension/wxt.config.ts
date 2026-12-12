@@ -18,7 +18,7 @@ export default defineConfig({
       version: packageJson.version.split("-", 1)[0],
       version_name: packageJson.version,
       key: browser === "firefox" ? undefined : environment.extension.key,
-      permissions: ["declarativeNetRequestWithHostAccess", "nativeMessaging", "storage", "cookies", "activeTab", "scripting", "alarms"],
+      permissions: ["declarativeNetRequestWithHostAccess", "nativeMessaging", "storage", "cookies", "activeTab", "scripting", "alarms", browser === "firefox" ? "menus" : "contextMenus"],
       host_permissions: ["*://*/*"],
       content_security_policy: { extension_pages: "script-src 'self'; object-src 'none'; frame-src 'none'" },
       action: { default_title: environment.extensionName, default_icon: "icon/32.png" },

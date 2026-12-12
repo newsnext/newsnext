@@ -558,9 +558,9 @@ revision.
 - Alias the MyGo style package as `s` in native UI files.
 - Use native `mygo.Menu` menus/tray and generated locale catalogs. Settings use
   one independent MyGo native UI window, following the Foursmith settings design.
-  Web settings entries launch the native App through its runtime-scoped deep link;
-  Web has no settings editor. Native settings use the daemon HTTP/SSE
-  API for shared state.
+  Web settings entries use the runtime-scoped native deep link for a loopback
+  daemon. For a remote daemon, show its address and direct the user to the host's
+  Settings. Native Settings use the daemon HTTP/SSE API for shared state.
   The native shell keeps the confirmed settings snapshot and applies language,
   theme and application icons from its HTTP/SSE subscription. The Settings
   window reads the same snapshot and owns its editing and request state.
@@ -573,8 +573,10 @@ revision.
 - The daemon serves the application over HTTP. Web access and LAN binding
   follow the configured listener. Keep the native Settings credential scoped to
   the owning process and loopback, including when browser access is disabled.
-  Keep desktop credentials and Radar tickets out of URLs, persistent storage and
-  Widget frames.
+  Require that session for HTTP settings, browser selection, listener management,
+  portable data transfer, reset and daemon diagnostics. LAN Board access is
+  intended for trusted networks. Keep desktop credentials and Radar tickets out
+  of URLs, persistent storage and Widget frames.
 - Browser identity uses a per-document challenge with exact top-level HTTP(S)
   origin checks, separate from selected-browser identity. Capture the selected
   browser per execution and reject stale results after switching.
@@ -582,7 +584,9 @@ revision.
   discovery ticket to that page. The daemon uses the extension that issued the
   request to inspect the source tab. RSS links open the daemon's HTTP URL with
   `/?add_feed=<encoded-feed-url>`. The shared Radar dialog uses the daemon-owned
-  `rss:feed`. Preserve pending native cold-start routes and build app links
+  `rss:feed`. The extension action menu opens the daemon's current loopback Web
+  address through its authenticated browser HTTP session. Preserve pending native
+  cold-start routes and build app links
   with `@newsnext/application/app-link`.
 - Runtime identity comes from `packages/internal-contracts/src/environment.ts`.
   Keep development/production config roots, IPC and extension/native-host identities

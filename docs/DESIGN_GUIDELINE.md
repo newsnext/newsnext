@@ -152,7 +152,8 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   motion. Buttons: `background-clip` + `background-origin` = `border-box`.
 - Search and settings flank the Header Dynamic Island, with search on the left
   and settings on the right before the clock. Both use a ghost Button with
-  `island-pill`, a 40px control and a 20px icon. The gear opens the settings tab menu.
+  `island-pill`, a 40px control and a 20px icon. While the daemon reconnects, show
+  the status inside the compact island and keep the Board visible.
 - Depth comes from layered translucency. LiveCards,
   modals and nested modal surfaces have no hairline rings.
 - Squircles for major/nested containers. Quiet decoration. Phosphor Bold
@@ -240,8 +241,9 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   Keep previous items readable with an inline error and retry/login action;
   reserve space for the message instead of covering items. Retain the failure
   through retries and clear it when a load succeeds.
-- A missing selected browser shows a Connections settings action. Browser
-  selection is application-wide; cards have no browser ownership.
+- A missing selected browser shows the Connections action for a loopback daemon
+  and directs remote users to Settings on the host. Browser selection is
+  application-wide.
 - Header island expands to 270×110 board-color panel; only control is the
   six-column theme palette, 232×72 grid centered (19px clearance/side).
   Collapsed: active board SVG icon via `currentColor`.
@@ -480,11 +482,11 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 
 ### Settings
 
-- Settings render through MyGo native UI. Web's settings entry launches the App;
-  category-specific `/settings/<tab>` links retain their destination. Web has no settings editor,
-  dialog or separate HTML document. The daemon supplies the development/production
-  URL scheme. Settings deep links open the native window directly, including
-  on cold starts. LAN Web follows shared appearance and language settings.
+- Settings render through MyGo native UI. For a loopback daemon, the Web gear
+  opens the native window directly, including on cold starts. Category-specific
+  `/settings/<tab>` links retain their destination and use the daemon's URL scheme.
+  For a remote daemon, the gear shows its address and directs users to Settings
+  on the host computer. LAN Web follows shared appearance and language settings.
 - Follow Foursmith Player's native settings design throughout: a reusable 760×560
   content window, 720×420 minimum, saved geometry, hidden-inset native titlebar,
   system window controls and independent per-tab scroll. Settings follow the App's
@@ -611,7 +613,8 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 - Connections contains Web access, LAN access, validated port changes, live browser
   selection and CLI installation. Respect read-only and environment-owned host/port
   settings. Copy addresses directly and show inline feedback beside the address
-  for two seconds. Copying again resets the duration. Debounce port checks.
+  for two seconds. Copying again resets the duration. Each LAN address can show
+  a QR code for opening it from a device on the same network. Debounce port checks.
   Allow only the current available candidate and confirm availability when the
   daemon binds.
 - Data uses native open/save dialogs and portable export version 11. Settings and

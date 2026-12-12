@@ -1,3 +1,4 @@
+import { loopbackHttpOrigin } from "./loopback-address"
 import { tabFetch } from "./tab-fetch"
 
 export type BrowserCommand =
@@ -19,10 +20,7 @@ export class BrowserHttpConnection {
   #chunkBytes = 256 * 1024
 
   constructor(url: string) {
-    const parsed = new URL(url)
-    if (parsed.protocol !== "http:" || !["127.0.0.1", "[::1]"].includes(parsed.hostname) || parsed.username || parsed.password || parsed.pathname !== "/" || parsed.search || parsed.hash)
-      throw new Error("Browser transport requires a loopback HTTP address")
-    this.#url = parsed.origin
+    this.#url = loopbackHttpOrigin(url)
   }
 
   close(): void {
