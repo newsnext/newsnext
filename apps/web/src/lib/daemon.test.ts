@@ -22,6 +22,19 @@ it("uses the selected HTTP backend for application and SDK calls", async () => {
   expect(headers.get("Authorization")).toBeNull()
 })
 
+it("prioritizes startup and visible snapshots over background refreshes", async () => {
+  const priorities: (RequestPriority | undefined)[] = []
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    priorities.push(init.priority)
+    return Response.json({ result: {} })
+  })
+  await daemonCall("app.info")
+  await daemonCall("app.state")
+  await daemonCall("app.action", { name: "liveCard.readSnapshot" })
+  await daemonCall("app.action", { name: "liveCard.load" })
+  expect(priorities).toEqual(["high", "high", "high", "auto"])
+})
+
 it("reports SSE loss, resumes after reconnect or page restoration, and pauses on page exit", async () => {
   vi.useFakeTimers()
   const page = new EventTarget()
@@ -35,7 +48,7 @@ it("reports SSE loss, resumes after reconnect or page restoration, and pauses on
   })))
   vi.stubGlobal("fetch", fetch)
   const events: string[] = []
-  const connected = () => events.push("connected")
+  const connected = (event: Event) => events.push((event as CustomEvent<{ initial: boolean }>).detail.initial ? "initial" : "connected")
   const disconnected = () => events.push("disconnected")
   const updated = (event: Event) => events.push((event as CustomEvent<{ title: string }>).detail.title)
   daemonEvents.addEventListener("reconnected", connected)
@@ -46,15 +59,15 @@ it("reports SSE loss, resumes after reconnect or page restoration, and pauses on
     connectDaemonEvents()
     await vi.advanceTimersByTimeAsync(0)
     expect(fetch).toHaveBeenCalledTimes(1)
-    expect(events).toEqual(["connected"])
+    expect(events).toEqual(["initial"])
     streams[0]!.enqueue(new TextEncoder().encode("data: {\"name\":\"test.updated\",\"payload\":{\"title\":\"first\"}}\n\n"))
     streams[0]!.close()
     await vi.advanceTimersByTimeAsync(0)
-    expect(events).toEqual(["connected", "first", "disconnected"])
+    expect(events).toEqual(["initial", "first", "disconnected"])
     await vi.advanceTimersByTimeAsync(2000)
     streams[1]!.enqueue(new TextEncoder().encode("data: {\"name\":\"test.updated\",\"payload\":{\"title\":\"second\"}}\n\n"))
     await vi.advanceTimersByTimeAsync(0)
-    expect(events).toEqual(["connected", "first", "disconnected", "connected", "second"])
+    expect(events).toEqual(["initial", "first", "disconnected", "connected", "second"])
     page.dispatchEvent(new Event("pagehide"))
     await vi.advanceTimersByTimeAsync(5000)
     expect(fetch).toHaveBeenCalledTimes(2)
@@ -67,6 +80,56 @@ it("reports SSE loss, resumes after reconnect or page restoration, and pauses on
     daemonEvents.removeEventListener("reconnected", connected)
     daemonEvents.removeEventListener("disconnected", disconnected)
     daemonEvents.removeEventListener("test.updated", updated)
+  }
+})
+
+it("scopes card echoes to the current stream and decodes event boundaries across chunks", async () => {
+  vi.useFakeTimers()
+  const page = new EventTarget()
+  vi.stubGlobal("window", page)
+  const streams: ReadableStreamDefaultController<Uint8Array>[] = []
+  const sent: (string | null)[] = []
+  const header = "X-NewsNext-Stream"
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (url !== "/api/events") {
+      sent.push(new Headers(init.headers).get(header))
+      return Response.json({ result: {} })
+    }
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        streams.push(controller)
+        init.signal?.addEventListener("abort", () => controller.error(init.signal?.reason), { once: true })
+      },
+    })
+    return new Response(body, { headers: { [header]: String(streams.length).padStart(16, "0") } })
+  })
+  const load = () => daemonCall("app.action", { name: "liveCard.load", input: { cardId: "card" } })
+  const events: string[] = []
+  const receive = (event: Event) => events.push((event as CustomEvent<string>).detail)
+  daemonEvents.addEventListener("test.chunk", receive)
+  try {
+    await load()
+    connectDaemonEvents()
+    await vi.advanceTimersByTimeAsync(0)
+    await load()
+    await daemonCall("app.action", { name: "liveCard.readSnapshot", input: { cardId: "card" } })
+    const event = (payload: string) => `data: ${JSON.stringify({ name: "test.chunk", payload })}\n\n`
+    const first = new TextEncoder().encode(event("消息"))
+    for (const byte of first.subarray(0, first.length - 1))
+      streams[0]!.enqueue(Uint8Array.of(byte))
+    streams[0]!.enqueue(new TextEncoder().encode(`\n: heartbeat\n\n${event("next")}`))
+    streams[0]!.close()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(events).toEqual(["消息", "next"])
+    await load()
+    await vi.advanceTimersByTimeAsync(2000)
+    await load()
+    page.dispatchEvent(new Event("pagehide"))
+    await load()
+    expect(sent).toEqual([null, "0000000000000001", null, null, "0000000000000002", null])
+  } finally {
+    page.dispatchEvent(new Event("pagehide"))
+    daemonEvents.removeEventListener("test.chunk", receive)
   }
 })
 

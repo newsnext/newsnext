@@ -7,6 +7,7 @@ export type DaemonEventName = AllEventName | "reconnected" | "disconnected"
 export type DaemonEventPayload<Name extends DaemonEventName>
   = Name extends "state" ? Omit<EventPayload<"state">, "settings"> & Pick<ApplicationState, "settings">
     : Name extends "settings.changed" ? Omit<EventPayload<"settings.changed">, "settings"> & Pick<ApplicationSettingsUpdate, "settings">
+    : Name extends "reconnected" ? { initial: boolean }
     : Name extends AllEventName ? EventPayload<Name> : undefined
 
 /** Native EventTarget subscriptions share one typed payload adapter and cleanup path. */

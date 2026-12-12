@@ -10,6 +10,9 @@ export interface CardIdentity {
   icon?: string
   badge?: string
 }
+export interface InlinePicture extends SemanticPicture {
+  kind: "entity" | "thumbnail"
+}
 function identity(part: InformationPart): string | undefined {
   return part.entity ? feedEntityIdentity(part.entity) : part.key === undefined ? undefined : JSON.stringify([part.key, part.value])
 }
@@ -35,7 +38,7 @@ export function createCardPresentation(options: {
     badge: detailEntity || options.card.badge === options.card.icon ? undefined : options.card.badge,
   }
   const headerPictures = [header.icon, header.badge]
-  let icon: SemanticPicture | undefined
+  let icon: InlinePicture | undefined
   const annotation: InformationPart[] = []
   for (const fact of facts) {
     if (fact === detailEntity)
@@ -47,14 +50,14 @@ export function createCardPresentation(options: {
       represented.add(key)
     const picture = fact.entity?.icon
     if (picture && !headerPictures.includes(picture) && !icon)
-      icon = { src: picture, label: fact.text }
+      icon = { kind: "entity", src: picture, label: fact.text }
     // Image loading must not change text, wrapping or the measured row height.
     if (fact.text.trim())
       annotation.push(fact)
   }
   const thumbnail = options.item?.content?.thumbnail
   if (!icon && thumbnail && !headerPictures.includes(thumbnail))
-    icon = { src: thumbnail }
+    icon = { kind: "thumbnail", src: thumbnail }
   return {
     header,
     get title() {

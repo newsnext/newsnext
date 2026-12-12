@@ -5,6 +5,7 @@ import (
 	"context"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"reflect"
 	"slices"
@@ -79,22 +80,22 @@ func TestSharedAppIconPersistsAndRejectsInvalidChanges(t *testing.T) {
 	}
 }
 
-func TestApplicationStreamSendsSettingsAndWebPortChanges(t *testing.T) {
-	t.Setenv("NEWSNEXT_WEB_HOST", "127.0.0.1")
-	s := browserTestApp(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
+func openApplicationStream(t *testing.T, ctx context.Context, s *Server, headers http.Header) (func(...string) Event, http.Header) {
+	t.Helper()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, s.URL()+"/api/events", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+	request.Header = headers
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer response.Body.Close()
+	t.Cleanup(func() { response.Body.Close() })
 	stream := bufio.NewScanner(response.Body)
-	if response.StatusCode != http.StatusOK || !stream.Scan() || stream.Text() != ": connected" {
+	stream.Buffer(make([]byte, 4096), 1<<20)
+	if response.StatusCode != http.StatusOK || response.Header.Get("Content-Type") != "text/event-stream" ||
+		!stream.Scan() || stream.Text() != ": connected" || !stream.Scan() || stream.Text() != "" {
 		t.Fatal("event stream did not connect", response.Status)
 	}
 	readEvent := func(names ...string) Event {
@@ -108,6 +109,9 @@ func TestApplicationStreamSendsSettingsAndWebPortChanges(t *testing.T) {
 			if err := json.Unmarshal([]byte(message), &event); err != nil {
 				t.Fatal(err)
 			}
+			if !stream.Scan() || stream.Text() != "" {
+				t.Fatal("missing event boundary", stream.Err())
+			}
 			if slices.Contains(names, event.Name) {
 				return event
 			}
@@ -118,6 +122,140 @@ func TestApplicationStreamSendsSettingsAndWebPortChanges(t *testing.T) {
 	if initial := readEvent("state"); canonical(initial.Payload) != canonical(s.workspace.Read()) {
 		t.Fatal("event stream did not send the current Workspace before subsequent changes")
 	}
+	return readEvent, response.Header
+}
+
+func TestApplicationStreamSkipsLiveCardsOnlyForAuthenticatedDesktop(t *testing.T) {
+	t.Setenv("NEWSNEXT_WEB_HOST", "127.0.0.1")
+	s := browserTestApp(t)
+	authorizeTestDesktop(s, "native")
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	web, _ := openApplicationStream(t, ctx, s, nil)
+	desktop, nativeHeaders := openApplicationStream(t, ctx, s, http.Header{"Authorization": {"Bearer native"}})
+	unknown, _ := openApplicationStream(t, ctx, s, http.Header{"Authorization": {"Bearer invalid"}})
+	if nativeHeaders.Get("X-NewsNext-Stream") != "" {
+		t.Fatal("desktop was assigned a Web stream ID")
+	}
+
+	// A subsequent notification proves the desktop stream advanced past the
+	// large card frame without waiting to see whether a timeout expires.
+	card := Event{Name: "liveCard.changed", Payload: Object{"cardId": "card", "state": Object{
+		"cardId": "card", "content": Object{"items": []any{Object{"title": []string{strings.Repeat("News & <updates>\n", 5000)}}}},
+	}}}
+	notification := Event{Name: "collection.failed", Payload: Object{"cardId": "card", "feedId": "example:feed"}}
+	s.events.publish(card)
+	s.events.publish(notification)
+	for _, read := range []func(...string) Event{web, unknown} {
+		if got := read(card.Name, notification.Name); canonical(got) != canonical(card) {
+			t.Fatalf("Web stream lost the complete card event, received %s", got.Name)
+		}
+	}
+	if got := desktop(card.Name, notification.Name); canonical(got) != canonical(notification) {
+		t.Fatalf("desktop stream expected a notification, received %s", got.Name)
+	}
+}
+
+func TestApplicationStreamSkipsOnlyItsOwnCardLoad(t *testing.T) {
+	t.Setenv("NEWSNEXT_WEB_HOST", "127.0.0.1")
+	s := browserTestApp(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Write([]byte(`<rss><channel><item><title>Post</title><link>https://example.test/post</link></item></channel></rss>`))
+	}))
+	defer upstream.Close()
+	boardID := s.workspace.Read().Data.BoardOrder[0]
+	if _, err := s.Action(ctx, "board.update", Object{"boardId": boardID, "autoCollection": Object{"enabled": false, "intervalMs": 60000}}); err != nil {
+		t.Fatal(err)
+	}
+	created, err := s.Action(ctx, "liveCard.create", Object{"boardId": boardID, "feedId": rssFeedID, "patch": Object{"params": Object{"url": upstream.URL}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cardID := text(object(created)["cardId"])
+	const origin = "https://web.newsnext.app"
+	const header = "X-NewsNext-Stream"
+	first, hosted := openApplicationStream(t, ctx, s, http.Header{"Origin": {origin}})
+	second, local := openApplicationStream(t, ctx, s, nil)
+	streamID := hosted.Get(header)
+	if len(streamID) != 16 || len(local.Get(header)) != 16 || streamID == local.Get(header) || !strings.Contains(hosted.Get("Access-Control-Expose-Headers"), header) {
+		t.Fatalf("missing or shared stream identity: hosted=%v local=%v", hosted, local)
+	}
+	load := func(stream string) Object {
+		t.Helper()
+		body := raw(Object{"method": "app.action", "params": Object{"name": "liveCard.load", "input": Object{"cardId": cardID}}})
+		request, err := http.NewRequestWithContext(ctx, http.MethodPost, s.URL()+"/api/rpc", strings.NewReader(string(body)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("Origin", origin)
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("X-NewsNext-Client", "web")
+		if stream != "" {
+			request.Header.Set(header, stream)
+		}
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		var frame Object
+		if err := json.NewDecoder(response.Body).Decode(&frame); err != nil {
+			t.Fatal(err)
+		}
+		result := object(frame["result"])
+		if response.StatusCode != http.StatusOK || result["cardId"] != cardID || len(array(object(result["content"])["items"])) != 1 {
+			t.Fatalf("missing card in load response: %s", raw(frame))
+		}
+		return result
+	}
+	expectCard := func(read func(...string) Event, want Object) {
+		t.Helper()
+		event := read("liveCard.changed")
+		if canonical(object(event.Payload)["state"]) != canonical(want) {
+			t.Fatalf("wrong card revision: got %s, want %s", raw(event), raw(want))
+		}
+	}
+	expectCard(second, load(streamID))
+	// The first stream's next event must be the unmarked load, with no echo
+	// of its own earlier revision. Background collection reaches both streams.
+	unmarked := load("")
+	expectCard(first, unmarked)
+	expectCard(second, unmarked)
+	_, background, err := s.refreshCard(ctx, cardID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expectCard(first, background)
+	expectCard(second, background)
+}
+
+func TestHostedCardLoadStreamPreflight(t *testing.T) {
+	w := &webServer{enabled: true, port: 7332}
+	request := httptest.NewRequest(http.MethodOptions, "http://127.0.0.1:7332/api/rpc", nil)
+	request.Header.Set("Origin", "https://web.newsnext.app")
+	request.Header.Set("Access-Control-Request-Method", "POST")
+	request.Header.Set("Access-Control-Request-Headers", "content-type, x-newsnext-client, x-newsnext-stream")
+	response := httptest.NewRecorder()
+	w.ServeHTTP(response, request)
+	if response.Code != http.StatusNoContent || !strings.Contains(response.Header().Get("Access-Control-Allow-Headers"), "X-NewsNext-Stream") {
+		t.Fatalf("stream header rejected: %d %v", response.Code, response.Header())
+	}
+	request.URL.Path = "/api/widget"
+	response = httptest.NewRecorder()
+	w.ServeHTTP(response, request)
+	if response.Code != http.StatusForbidden {
+		t.Fatal("stream header accepted outside RPC")
+	}
+}
+
+func TestApplicationStreamSendsSettingsAndWebPortChanges(t *testing.T) {
+	t.Setenv("NEWSNEXT_WEB_HOST", "127.0.0.1")
+	s := browserTestApp(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	readEvent, _ := openApplicationStream(t, ctx, s, nil)
 	result, err := s.Call(ctx, "app.patchSettings", Object{"patch": Object{"appearance": Object{"appIconColor": "purple"}}})
 	if err != nil {
 		t.Fatal(err)

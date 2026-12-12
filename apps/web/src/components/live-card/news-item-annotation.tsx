@@ -1,6 +1,7 @@
 import type { JSX } from "@solidjs/web"
+import type { InlinePicture } from "@/lib/feed/card-presentation"
 import type { InformationPart } from "@/lib/feed/information"
-import type { NewsItem, SemanticPicture } from "@/types/feed"
+import type { NewsItem } from "@/types/feed"
 import { ProxiedImage } from "@newsnext/ui/components/proxied-image"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo } from "solid-js"
@@ -9,23 +10,22 @@ import { NewsItemMark } from "./news-item-mark"
 import { NewsItemStats } from "./news-item-stats"
 
 interface SemanticImageProps {
-  picture: SemanticPicture
+  picture: InlinePicture
   class?: string
   size?: "default" | "large"
 }
 export function SemanticImage(props: SemanticImageProps): JSX.Element {
-  // Rows are already virtualized and previews mount on first use. Load mounted
-  // inline images immediately, including while their card enters the viewport.
+  // Low priority can queue even disk-cached icons behind slow Feed refreshes.
   return (
     <span role={props.picture.label ? "img" : undefined} aria-label={props.picture.label} title={props.picture.label} class={cn("inline-block shrink-0 align-middle", props.size === "large" ? "size-5" : "size-4", props.class)}>
-      <ProxiedImage src={props.picture.src} alt="" aria-hidden="true" loading="eager" fetchpriority="low" class="block size-full rounded-[inherit] object-contain" />
+      <ProxiedImage src={props.picture.src} alt="" aria-hidden="true" loading="eager" fetchpriority={props.picture.kind === "entity" ? "high" : "low"} class="block size-full rounded-[inherit] object-contain" />
     </span>
   )
 }
 interface NewsItemAnnotationProps extends Pick<NewsItem, "mark" | "stats"> {
   annotation?: InformationPart[]
   annotationSuffix?: JSX.Element
-  icon?: SemanticPicture
+  icon?: InlinePicture
   class?: string
   truncate?: boolean
   size?: "default" | "large"

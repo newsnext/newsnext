@@ -357,14 +357,18 @@ func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key stri
 }
 
 func (s *Server) readCard(ctx context.Context, cardID string) (Object, error) {
-	s.cardMu.Lock()
-	defer s.cardMu.Unlock()
+	ids := []string{cardID}
+	view, err := s.beginCardRead(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer view.tx.Rollback()
 	card, ok := s.workspace.readCard(cardID)
 	if !ok {
 		return nil, fail("LIVE_CARD_FAILED", "LiveCard is unavailable")
 	}
 	definition, pending := s.readFeed(card.FeedID)
-	entries, err := s.database.cardSnapshots(ctx, []string{cardID}, map[string]Card{cardID: card}, false)
+	entries, err := cardSnapshots(ctx, view.tx, ids, map[string]Card{cardID: card}, false)
 	if err != nil {
 		return nil, err
 	}
@@ -378,14 +382,14 @@ func (s *Server) readCard(ctx context.Context, cardID string) (Object, error) {
 			snapshot = &saved.Load
 		}
 	}
-	retained, err := s.readonlyCardLoad(ctx, cardID, card, definition)
+	retained, err := readonlyCardLoad(ctx, view.retained, cardID, card, definition)
 	if err != nil {
 		return nil, err
 	}
 	if retained != nil && (snapshot == nil || retained.LoadedAt >= snapshot.LoadedAt) {
 		snapshot = retained
 	}
-	return cardReadState(ctx, cardID, card, definition, pending, snapshot, s.nextCardRevision())
+	return cardReadState(ctx, cardID, card, definition, pending, snapshot, view.revision)
 }
 func (s *Server) loadCard(ctx context.Context, cardID string) (Object, error) {
 	_, state, err := s.refreshCard(ctx, cardID)
@@ -426,6 +430,7 @@ func (s *Server) refreshResolvedCard(ctx context.Context, cardID string, card Ca
 		return Load{}, nil, err
 	}
 	event := Event{Name: "liveCard.changed", Payload: Object{"cardId": cardID, "state": state}}
+	event.skipStream, _ = ctx.Value(cardLoadStreamKey{}).(string)
 	if lease == nil {
 		s.events.publish(event)
 	} else if err := s.browsers.PublishCurrent(lease, event); err != nil {
@@ -436,13 +441,8 @@ func (s *Server) refreshResolvedCard(ctx context.Context, cardID string, card Ca
 func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, execution *feedExecution, lease *BrowserLease, load Load) (Load, Object, error) {
 	// The history writer serializes competing projections while WAL readers keep
 	// using the last committed one. Read-only refreshes publish only to memory.
-	if s.Config.Readonly {
-		s.cardMu.Lock()
-		defer s.cardMu.Unlock()
-	} else {
-		s.database.writeMu.Lock()
-		defer s.database.writeMu.Unlock()
-	}
+	s.database.writeMu.Lock()
+	defer s.database.writeMu.Unlock()
 	checkCard := func(current Card, ok bool) error {
 		if !ok || current.HistoryScopeID != card.HistoryScopeID || current.FeedID != card.FeedID || current.CreatedAt != card.CreatedAt || cardInputKey(current) != cardInputKey(card) {
 			return fail("ABORTED", "The LiveCard or Feed changed while loading")
@@ -458,7 +458,7 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 	}
 	// A reused Feed execution can finish after a more recent card load.
 	// Select the newest compatible content before issuing a single view revision.
-	entries, err := s.database.cardSnapshots(ctx, []string{cardID}, map[string]Card{cardID: current}, false)
+	entries, err := cardSnapshots(ctx, s.database.history, []string{cardID}, map[string]Card{cardID: current}, false)
 	if err != nil {
 		return Load{}, nil, err
 	}
@@ -474,7 +474,7 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 			initialized = saved.TimelineInitialized
 		}
 	}
-	retained, err := s.readonlyCardLoad(ctx, cardID, current, execution.feed)
+	retained, err := readonlyCardLoad(ctx, s.readonlyCardLoads, cardID, current, execution.feed)
 	if err != nil {
 		return Load{}, nil, err
 	}
@@ -518,6 +518,8 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 		if !execution.currentLocked(s.catalog) {
 			return Load{}, nil, fail("ABORTED", "The Feed changed while loading")
 		}
+		s.cardMu.Lock()
+		defer s.cardMu.Unlock()
 		if s.readonlyCardLoads == nil {
 			s.readonlyCardLoads = map[string]cardSnapshot{}
 		}
@@ -538,10 +540,6 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 			projection = &cardProjection{id: cardID, createdAt: current.CreatedAt, value: raw(snapshot)}
 		}
 		_, changed, err := s.database.retainLocked(ctx, current.HistoryScopeID, observation, projection, func(tx *sql.Tx) error {
-			// A reader of the old snapshot must finish with a lower revision;
-			// readers of the new snapshot can begin as soon as COMMIT succeeds.
-			s.cardMu.Lock()
-			defer s.cardMu.Unlock()
 			if lease != nil && lease.Used.Load() {
 				s.browsers.mu.Lock()
 				defer s.browsers.mu.Unlock()
@@ -563,7 +561,11 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 			if err := tx.Commit(); err != nil {
 				return err
 			}
+			// COMMIT may checkpoint the WAL. Readers can pin either side of
+			// this write while it runs. Every old view precedes this revision.
+			s.cardMu.Lock()
 			state["revision"] = s.nextCardRevision()
+			s.cardMu.Unlock()
 			return nil
 		})
 		if err != nil {

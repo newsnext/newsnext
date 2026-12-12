@@ -29,6 +29,47 @@ it("batches mounted IDs, shares duplicate rows and updates only matching listene
   dispose()
 })
 
+it("reuses confirmed unread rows on remount and applies local, remote and reconnect updates", async () => {
+  const read = vi.fn().mockResolvedValueOnce(["seen"]).mockResolvedValueOnce(["local", "remote", "later"])
+  const mark = vi.fn().mockResolvedValue(undefined)
+  const state = new ItemReadState({ read, mark, reportError: vi.fn() })
+  const seen = vi.fn()
+  const rows = { local: vi.fn(), remote: vi.fn(), later: vi.fn() }
+  const off = [state.observe(identity("seen"), seen), ...Object.keys(rows).map(id => state.observe(identity(id), vi.fn()))]
+  await vi.waitFor(() => expect(seen).toHaveBeenLastCalledWith(true))
+  off.forEach(dispose => dispose())
+
+  const remounted = Object.entries(rows).map(([id, listener]) => state.observe(identity(id), listener))
+  await Promise.resolve()
+  expect(read).toHaveBeenCalledOnce()
+  for (const listener of Object.values(rows))
+    expect(listener).toHaveBeenCalledExactlyOnceWith(false)
+  await state.mark(identity("local"))
+  expect(mark).toHaveBeenCalledOnce()
+  state.receive({ feedId: "feed", itemIds: ["remote"] })
+  expect(rows.local).toHaveBeenLastCalledWith(true)
+  expect(rows.remote).toHaveBeenLastCalledWith(true)
+  expect(rows.later).toHaveBeenCalledExactlyOnceWith(false)
+  state.refresh()
+  await vi.waitFor(() => expect(rows.later).toHaveBeenLastCalledWith(true))
+  expect(read).toHaveBeenCalledTimes(2)
+  remounted.forEach(dispose => dispose())
+})
+
+it("retries a failed lookup when the row mounts again", async () => {
+  const read = vi.fn().mockRejectedValueOnce(new Error("Unavailable")).mockResolvedValueOnce(["item"])
+  const reportError = vi.fn()
+  const state = new ItemReadState({ read, mark: vi.fn(), reportError })
+  const off = state.observe(identity("item"), vi.fn())
+  await vi.waitFor(() => expect(reportError).toHaveBeenCalledOnce())
+  off()
+  const listener = vi.fn()
+  const dispose = state.observe(identity("item"), listener)
+  await vi.waitFor(() => expect(listener).toHaveBeenLastCalledWith(true))
+  expect(read).toHaveBeenCalledTimes(2)
+  dispose()
+})
+
 it("keeps confirmed marks through late lookups and skips repeated marks", async () => {
   let finishRead!: (urls: string[]) => void
   const read = vi.fn((_feedId: string, _urls: string[], _signal: AbortSignal) => new Promise<string[]>((resolve) => {

@@ -1,4 +1,3 @@
-import type { RadarRequest } from "./lib/radar/launch"
 import { syncBrowserTheme } from "./lib/appearance/browser-theme"
 import { BACKEND_STORAGE_KEY, daemonCall, setDaemonBackend, setDaemonDeepLinkScheme } from "./lib/daemon"
 import { readRadarLaunch } from "./lib/radar/launch"
@@ -6,12 +5,6 @@ import "./styles/index.css"
 
 syncBrowserTheme()
 
-async function mount(radar?: RadarRequest): Promise<void> {
-  const { initializeMotionPreferences } = await import("./lib/motion-preferences")
-  initializeMotionPreferences()
-  const { renderApp } = await import("./entrypoints/app/main")
-  await renderApp(radar)
-}
 async function start(): Promise<void> {
   const radar = readRadarLaunch()
   const selected = radar ? null : localStorage.getItem(BACKEND_STORAGE_KEY)
@@ -21,8 +14,13 @@ async function start(): Promise<void> {
     await showConnection()
     return
   }
-  await readDaemonInfo()
-  await mount(radar)
+  const [, { initializeMotionPreferences }, { renderApp }] = await Promise.all([
+    readDaemonInfo(),
+    import("./lib/motion-preferences"),
+    import("./entrypoints/app/main"),
+  ])
+  initializeMotionPreferences()
+  await renderApp(radar)
 }
 async function readDaemonInfo(): Promise<void> {
   const { deepLinkScheme } = await daemonCall<{ deepLinkScheme: unknown }>("app.info", {}, AbortSignal.timeout(10000))

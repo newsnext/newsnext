@@ -2,14 +2,49 @@ package server
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"time"
 )
 
-func (s *Server) cardSummaries(ctx context.Context, ids []string) (any, error) {
+type cardReadView struct {
+	tx       *sql.Tx
+	revision int64
+	retained map[string]cardSnapshot
+}
+
+func (s *Server) beginCardRead(ctx context.Context, ids []string) (*cardReadView, error) {
+	tx, err := s.database.history.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, err
+	}
+	// BEGIN is deferred. Order the first SQLite read with revision publication,
+	// then read the pinned WAL snapshot without holding up other cards.
 	s.cardMu.Lock()
 	defer s.cardMu.Unlock()
-	revision := s.nextCardRevision()
+	var version int
+	if err := tx.QueryRowContext(ctx, "SELECT version FROM schema_metadata WHERE id=1").Scan(&version); err != nil {
+		tx.Rollback()
+		return nil, err
+	}
+	view := &cardReadView{tx: tx, revision: s.nextCardRevision()}
+	if len(s.readonlyCardLoads) > 0 {
+		view.retained = make(map[string]cardSnapshot)
+		for _, id := range ids {
+			if saved, ok := s.readonlyCardLoads[id]; ok {
+				view.retained[id] = saved
+			}
+		}
+	}
+	return view, nil
+}
+
+func (s *Server) cardSummaries(ctx context.Context, ids []string) (any, error) {
+	view, err := s.beginCardRead(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer view.tx.Rollback()
 	data := s.workspace.readData()
 	result := []any{}
 	appendSummary := func(id string, snapshot *Load) error {
@@ -18,14 +53,14 @@ func (s *Server) cardSummaries(ctx context.Context, ids []string) (any, error) {
 			return nil
 		}
 		definition, pending := s.readFeed(card.FeedID)
-		retained, err := s.readonlyCardLoad(ctx, id, card, definition)
+		retained, err := readonlyCardLoad(ctx, view.retained, id, card, definition)
 		if err != nil {
 			return err
 		}
 		if retained != nil && (snapshot == nil || retained.LoadedAt >= snapshot.LoadedAt) {
 			snapshot = retained
 		}
-		summary, err := summarizeCard(ctx, id, card, definition, snapshot, revision)
+		summary, err := summarizeCard(ctx, id, card, definition, snapshot, view.revision)
 		if err == nil {
 			if pending {
 				summary["definitionStatus"] = "pending"
@@ -36,7 +71,7 @@ func (s *Server) cardSummaries(ctx context.Context, ids []string) (any, error) {
 	}
 	for offset := 0; offset < len(ids); offset += 100 {
 		batch := ids[offset:min(offset+100, len(ids))]
-		snapshots, err := s.database.cardSnapshots(ctx, batch, data.LiveCards, true)
+		snapshots, err := cardSnapshots(ctx, view.tx, batch, data.LiveCards, true)
 		if err != nil {
 			return nil, err
 		}
@@ -104,7 +139,7 @@ func resolveCardMetadata(ctx context.Context, card Card, definition Object, snap
 	return mergeFeedMetadata(defaults, card.InitialMetadata, loaded), nil
 }
 
-// cardMu orders presentation reads with the moment a committed projection becomes visible.
+// Callers hold cardMu while pinning a read or publishing a successful commit.
 // Microseconds keep revisions ordered across normal daemon restarts and within JS's safe integers.
 func (s *Server) nextCardRevision() int64 {
 	revision := time.Now().UnixMicro()
@@ -117,8 +152,8 @@ func (s *Server) nextCardRevision() int64 {
 
 // Read-only hosts retain successful loads in memory so later summaries do not
 // regress to an older on-disk snapshot under a newer presentation revision.
-func (s *Server) readonlyCardLoad(ctx context.Context, id string, card Card, definition Object) (*Load, error) {
-	load, ok := s.readonlyCardLoads[id]
+func readonlyCardLoad(ctx context.Context, loads map[string]cardSnapshot, id string, card Card, definition Object) (*Load, error) {
+	load, ok := loads[id]
 	if !ok {
 		return nil, nil
 	}

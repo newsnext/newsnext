@@ -105,7 +105,7 @@ func TestStandaloneCardSnapshots(t *testing.T) {
 	check := func(d *Database, when int64) {
 		t.Helper()
 		for _, summary := range []bool{false, true} {
-			snapshots, err := d.cardSnapshots(ctx, []string{"card"}, cards, summary)
+			snapshots, err := cardSnapshots(ctx, d.history, []string{"card"}, cards, summary)
 			saved, ok := snapshots["card"]
 			if err != nil || !ok || saved.FetchedAt != when || (!summary && len(saved.Result.Items) != 1) || (summary && len(saved.Result.Items) > 0) {
 				t.Fatalf("summary=%t saved=%+v err=%v", summary, saved, err)
@@ -136,7 +136,7 @@ func TestStandaloneCardSnapshots(t *testing.T) {
 	defer standalone.Close()
 	check(standalone, 1)
 	cards["card"] = Card{FeedID: card.FeedID, HistoryScopeID: "replacement", CreatedAt: 11}
-	saved, err := standalone.cardSnapshots(ctx, []string{"card"}, cards, false)
+	saved, err := cardSnapshots(ctx, standalone.history, []string{"card"}, cards, false)
 	if err != nil || len(saved) != 0 {
 		t.Fatalf("replacement unexpectedly inherited projection: %v %v", saved, err)
 	}
@@ -203,8 +203,143 @@ func TestDataChangedRecoveryUsesCommittedProjections(t *testing.T) {
 	}
 }
 
+func TestCardReadDuringSlowSummaries(t *testing.T) {
+	app := builtinRSSTestServer(t)
+	card := Card{FeedID: "example:feed", HistoryScopeID: "scope", Patch: Object{}}
+	app.workspace.state.Data.LiveCards["card"] = card
+	feed := Object{"id": card.FeedID, "version": 1}
+	app.catalog.feeds = map[string]Object{card.FeedID: feed}
+	commit := func(at int64) (Object, error) {
+		load := Load{FetchedAt: at, LoadedAt: at, Params: Object{}, Result: FeedResult{Feed: feed, Metadata: Object{"title": []any{fmt.Sprint(at)}}}}
+		_, view, err := app.commitCardLoad(t.Context(), "card", card, &feedExecution{feed: feed}, nil, load)
+		return view, err
+	}
+	if _, err := commit(1); err != nil {
+		t.Fatal(err)
+	}
+
+	// Pause the first summary batch in SQLite. The same card in the second
+	// batch must still describe the old view after a concurrent refresh.
+	entered, release := make(chan struct{}), make(chan struct{})
+	resume := sync.OnceFunc(func() { close(release) })
+	pause := sync.OnceFunc(func() {
+		close(entered)
+		<-release
+	})
+	connector, err := sqlite.NewConnector(app.database.path, sqlite.WithFunction("json_remove", 2, func(args []driver.Value) (driver.Value, error) {
+		pause()
+		return args[0], nil
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := app.database.history.Close(); err != nil {
+		t.Fatal(err)
+	}
+	app.database.history = sql.OpenDB(connector)
+	var workers sync.WaitGroup
+	defer workers.Wait()
+	defer resume()
+	type result struct {
+		view Object
+		err  error
+	}
+	summaries := make(chan result, 1)
+	workers.Go(func() {
+		ids := make([]string, 101)
+		ids[0], ids[100] = "card", "card"
+		value, err := app.cardSummaries(t.Context(), ids)
+		if err == nil && len(array(value)) != 2 {
+			err = fmt.Errorf("unexpected summaries: %s", raw(value))
+		}
+		if err != nil {
+			summaries <- result{nil, err}
+			return
+		}
+		summaries <- result{object(array(value)[1]), nil}
+	})
+	select {
+	case <-entered:
+	case res := <-summaries:
+		t.Fatalf("summary returned before entering SQLite: %v", res.err)
+	case <-time.After(3 * time.Second):
+		t.Fatal("summary never reached SQLite")
+	}
+	visible := make(chan result, 3)
+	workers.Go(func() {
+		state, err := app.readCard(t.Context(), "card")
+		visible <- result{state, err}
+		state, err = commit(2)
+		visible <- result{state, err}
+		state, err = app.readCard(t.Context(), "card")
+		visible <- result{state, err}
+	})
+	var revision float64
+	for i, want := range []float64{1, 2, 2} {
+		select {
+		case res := <-visible:
+			if res.err != nil || number(object(res.view["content"])["fetchedAt"]) != want || number(res.view["revision"]) <= revision {
+				t.Fatalf("step %d: %v, %s", i, res.err, raw(res.view))
+			}
+			revision = number(res.view["revision"])
+		case <-time.After(2 * time.Second):
+			t.Fatalf("step %d waited for the summary batch", i)
+		}
+	}
+	resume()
+	before := <-summaries
+	if before.err != nil || feedText(object(before.view["metadata"])["title"]) != "1" || number(before.view["revision"]) >= revision {
+		t.Fatalf("inconsistent summary: %v, %s", before.err, raw(before.view))
+	}
+}
+
+// Pause a real write on either side of SQLite's COMMIT, while database/sql
+// still holds the connection. Read transactions must pass through unchanged.
+type commitPauseConnector struct {
+	driver.Connector
+	pause func()
+	after bool
+}
+
+type commitPauseConn struct {
+	driver.Conn
+	gate commitPauseConnector
+}
+
+type commitPauseTx struct {
+	driver.Tx
+	gate commitPauseConnector
+}
+
+func (c commitPauseConnector) Connect(ctx context.Context) (driver.Conn, error) {
+	conn, err := c.Connector.Connect(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &commitPauseConn{conn, c}, nil
+}
+
+func (c *commitPauseConn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver.Tx, error) {
+	tx, err := c.Conn.(driver.ConnBeginTx).BeginTx(ctx, opts)
+	if err != nil || opts.ReadOnly {
+		return tx, err
+	}
+	return &commitPauseTx{tx, c.gate}, nil
+}
+
+func (tx *commitPauseTx) Commit() error {
+	if !tx.gate.after {
+		tx.gate.pause()
+	}
+	err := tx.Tx.Commit()
+	if err == nil && tx.gate.after {
+		tx.gate.pause()
+	}
+	return err
+}
+
 func TestCardReadsDuringHistoryWrite(t *testing.T) {
-	for _, outcome := range []string{"commit", "cancel", "edit"} {
+	for _, outcome := range []string{"commit", "cancel", "edit", "before-commit", "after-commit"} {
 		t.Run(outcome, func(t *testing.T) { testCardReadsDuringHistoryWrite(t, outcome) })
 	}
 }
@@ -226,14 +361,19 @@ func testCardReadsDuringHistoryWrite(t *testing.T, outcome string) {
 			t.Fatal(err)
 		}
 	}
-	// Stop inside a real, uncommitted SQLite write, after history accepted the
-	// new observation and before the display projection has been replaced.
+	// Pause during retention, just before COMMIT, or while the driver is
+	// finishing a committed write (e.g. an automatic WAL checkpoint).
 	entered, release := make(chan struct{}), make(chan struct{})
+	var workers sync.WaitGroup
+	defer workers.Wait()
 	resume := sync.OnceFunc(func() { close(release) })
 	defer resume()
-	connector, err := sqlite.NewConnector(app.database.path, sqlite.WithFunction("pause_retention", 0, func([]driver.Value) (driver.Value, error) {
+	pause := func() {
 		close(entered)
 		<-release
+	}
+	connector, err := sqlite.NewConnector(app.database.path, sqlite.WithFunction("pause_retention", 0, func([]driver.Value) (driver.Value, error) {
+		pause()
 		return nil, nil
 	}))
 	if err != nil {
@@ -242,9 +382,13 @@ func testCardReadsDuringHistoryWrite(t *testing.T, outcome string) {
 	if err := app.database.history.Close(); err != nil {
 		t.Fatal(err)
 	}
-	app.database.history = sql.OpenDB(connector)
-	if _, err := app.database.history.Exec("CREATE TRIGGER pause_observation AFTER INSERT ON history_observations BEGIN SELECT pause_retention(); END"); err != nil {
-		t.Fatal(err)
+	if outcome == "before-commit" || outcome == "after-commit" {
+		app.database.history = sql.OpenDB(commitPauseConnector{connector, pause, outcome == "after-commit"})
+	} else {
+		app.database.history = sql.OpenDB(connector)
+		if _, err := app.database.history.Exec("CREATE TRIGGER pause_observation AFTER INSERT ON history_observations BEGIN SELECT pause_retention(); END"); err != nil {
+			t.Fatal(err)
+		}
 	}
 	type result struct {
 		view Object
@@ -253,10 +397,10 @@ func testCardReadsDuringHistoryWrite(t *testing.T, outcome string) {
 	committed := make(chan result, 1)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	go func() {
+	workers.Go(func() {
 		_, state, err := app.commitCardLoad(ctx, "collecting", card, execution, nil, load(2))
 		committed <- result{state, err}
-	}()
+	})
 	select {
 	case <-entered:
 	case res := <-committed:
@@ -265,22 +409,30 @@ func testCardReadsDuringHistoryWrite(t *testing.T, outcome string) {
 		t.Fatal("writer never reached history")
 	}
 	views := make(chan result, 1)
-	go func() {
+	workers.Go(func() {
+		var revision float64
+		want := map[string]int{"other": 1, "collecting": 1}
+		if outcome == "after-commit" {
+			want["collecting"] = 2
+		}
 		for _, id := range []string{"other", "collecting"} {
 			state, err := app.readCard(t.Context(), id)
-			if err != nil || number(object(state["content"])["fetchedAt"]) != 1 {
+			if err != nil || number(object(state["content"])["fetchedAt"]) != float64(want[id]) || number(state["revision"]) <= revision {
 				views <- result{nil, fmt.Errorf("reading committed card %s: %v, %s", id, err, raw(state))}
 				return
 			}
+			revision = number(state["revision"])
 		}
 		values, err := app.cardSummaries(t.Context(), []string{"collecting", "other"})
 		summaries := array(values)
-		if err != nil || len(summaries) != 2 || feedText(object(object(summaries[0])["metadata"])["title"]) != "1" {
+		if err != nil || len(summaries) != 2 || number(object(summaries[0])["revision"]) <= revision ||
+			feedText(object(object(summaries[0])["metadata"])["title"]) != fmt.Sprint(want["collecting"]) ||
+			feedText(object(object(summaries[1])["metadata"])["title"]) != "1" {
 			views <- result{nil, fmt.Errorf("reading committed summaries: %v, %s", err, raw(values))}
 			return
 		}
 		views <- result{object(summaries[0]), nil}
-	}()
+	})
 	var before Object
 	select {
 	case res := <-views:
@@ -289,10 +441,7 @@ func testCardReadsDuringHistoryWrite(t *testing.T, outcome string) {
 		}
 		before = res.view
 	case <-time.After(2 * time.Second):
-		resume()
-		<-committed
-		<-views
-		t.Fatal("committed card reads were blocked by history retention")
+		t.Fatal("committed card reads were blocked by the history writer")
 	}
 	switch outcome {
 	case "cancel":
@@ -306,7 +455,7 @@ func testCardReadsDuringHistoryWrite(t *testing.T, outcome string) {
 	}
 	resume()
 	commit := <-committed
-	if outcome != "commit" {
+	if outcome == "cancel" || outcome == "edit" {
 		if commit.err == nil || outcome == "cancel" && !errors.Is(commit.err, context.Canceled) {
 			t.Fatalf("unexpected %s outcome: %v", outcome, commit.err)
 		}
@@ -314,7 +463,7 @@ func testCardReadsDuringHistoryWrite(t *testing.T, outcome string) {
 		if err := app.database.history.QueryRow("SELECT max(observed_at) FROM history_observations").Scan(&collectedAt); err != nil || collectedAt != 1 {
 			t.Fatalf("unfinished observation became visible: time=%d err=%v", collectedAt, err)
 		}
-		entries, err := app.database.cardSnapshots(t.Context(), []string{"collecting"}, map[string]Card{"collecting": card}, false)
+		entries, err := cardSnapshots(t.Context(), app.database.history, []string{"collecting"}, map[string]Card{"collecting": card}, false)
 		if err != nil || entries["collecting"].FetchedAt != 1 {
 			t.Fatalf("unfinished projection became visible: %v, %v", entries, err)
 		}

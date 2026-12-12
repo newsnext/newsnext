@@ -33,7 +33,8 @@ it("delivers only the subscribed payload and removes that subscriber independent
 it("keeps connection signals local and infers domain payloads from wire contracts", () => {
   const reconnected = vi.fn()
   const removeReconnected = subscribeDaemonEvent("reconnected", (payload) => {
-    expectTypeOf(payload).toBeUndefined()
+    expectTypeOf(payload).toEqualTypeOf<{ initial: boolean }>()
+    expect(payload.initial).toBe(true)
     reconnected()
   })
   const removeState = subscribeDaemonEvent("state", (payload) => {
@@ -45,7 +46,7 @@ it("keeps connection signals local and infers domain payloads from wire contract
   })
   expectTypeOf<Extract<DaemonEventName, "unknown.event">>().toBeNever()
   try {
-    daemonEvents.dispatchEvent(new Event("reconnected"))
+    daemonEvents.dispatchEvent(new CustomEvent("reconnected", { detail: { initial: true } }))
     expect(reconnected).toHaveBeenCalledOnce()
     removeReconnected()
     daemonEvents.dispatchEvent(new Event("reconnected"))

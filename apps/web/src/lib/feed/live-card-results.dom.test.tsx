@@ -4,9 +4,11 @@ import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { createSignal, flush } from "solid-js"
 import { afterEach, expect, it, vi } from "bun:test"
+import { AppProvider } from "@/components/app-provider"
 import { getFeedQueryOptions } from "@/hooks/feed-query"
 import { useDocumentVisible } from "@/hooks/use-document-visible"
 import { useFeedQuery } from "@/hooks/use-feed-query"
+import { daemonEvents } from "@/lib/daemon"
 import { getLiveCardInputKey } from "./live-card-presentation"
 import { setLiveCardResult } from "./live-card-results"
 import { createLiveCard } from "./live-cards"
@@ -78,6 +80,27 @@ it("renders a newly mounted card's snapshot while other cards are still refreshi
     refresh.resolve(result(200))
     await Promise.all(pending)
   }
+})
+
+it("keeps the initial refresh when the stream opens late and recovers after a real disconnect", async () => {
+  const client = new QueryClient()
+  const refresh = Promise.withResolvers<LiveCardReadResult>()
+  mocks.readSnapshot.mockResolvedValue(result(100))
+  mocks.load.mockReturnValueOnce(refresh.promise).mockResolvedValue(result(300))
+  disposers.push(render(() => <AppProvider queryClient={client} />, document.createElement("div")))
+  const root = mountCard(client)
+  await vi.waitFor(() => expect(root.textContent).toBe("Item 100"))
+  const signal = mocks.load.mock.calls[0]![1].signal as AbortSignal
+  daemonEvents.dispatchEvent(new CustomEvent("reconnected", { detail: { initial: true } }))
+  expect(signal.aborted).toBe(false)
+  refresh.resolve(result(200))
+  await vi.waitFor(() => expect(root.textContent).toBe("Item 200"))
+  expect(mocks.readSnapshot).toHaveBeenCalledOnce()
+  expect(mocks.load).toHaveBeenCalledOnce()
+  daemonEvents.dispatchEvent(new CustomEvent("reconnected", { detail: { initial: false } }))
+  await vi.waitFor(() => expect(root.textContent).toBe("Item 300"))
+  expect(mocks.readSnapshot).toHaveBeenCalledTimes(2)
+  expect(mocks.load).toHaveBeenCalledTimes(2)
 })
 
 it("retains offscreen content without refreshing invalidated queries until re-entry", async () => {

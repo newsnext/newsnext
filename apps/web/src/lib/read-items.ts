@@ -27,7 +27,7 @@ interface Entry {
 /** Independent, mounted-item subscriptions; never reads or invalidates Feed data. */
 export class ItemReadState {
   private entries = new Map<string, Entry>()
-  private knownRead = new LRUCache<string, true>({ max: 10000 })
+  private knownRead = new LRUCache<string, boolean>({ max: 10000 })
   private queued = new Set<string>()
   private marks = new Map<string, Promise<void>>()
   private running = false
@@ -42,9 +42,10 @@ export class ItemReadState {
     const key = identityKey(identity)
     let entry = this.entries.get(key)
     if (!entry) {
-      entry = { identity, revision: 0, read: this.knownRead.get(key) ?? false, listeners: new Set() }
+      const cached = this.knownRead.get(key)
+      entry = { identity, revision: 0, read: cached ?? false, listeners: new Set() }
       this.entries.set(key, entry)
-      if (!entry.read) {
+      if (cached === undefined) {
         this.queued.add(key)
         this.schedule()
       }
@@ -124,15 +125,15 @@ export class ItemReadState {
         })
         const controller = this.controller = new AbortController()
         try {
-          const result = await this.transport.read(feedId, itemIds, AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]))
-          if (!controller.signal.aborted) {
+          const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)])
+          const result = await this.transport.read(feedId, itemIds, signal)
+          if (!signal.aborted) {
             const read = new Set(result)
             for (const capturedEntry of captured) {
               const { key, itemId, entry, revision } = capturedEntry
               if (this.entries.get(key) !== entry || entry.revision !== revision) continue
               const next = read.has(itemId)
-              if (next) this.knownRead.set(key, true)
-              else this.knownRead.delete(key)
+              this.knownRead.set(key, next)
               if (entry.read !== next) {
                 entry.read = next
                 for (const listener of entry.listeners) listener(next)

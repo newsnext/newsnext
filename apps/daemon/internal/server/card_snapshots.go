@@ -46,8 +46,12 @@ func (p *cardProjection) store(ctx context.Context, tx *sql.Tx, scope string, ob
 	return true, err
 }
 
+type cardSnapshotReader interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}
+
 // Fetch only the indexed projections, omitting item arrays for summary reads.
-func (d *Database) cardSnapshots(ctx context.Context, ids []string, cards map[string]Card, summary bool) (map[string]cardSnapshot, error) {
+func cardSnapshots(ctx context.Context, reader cardSnapshotReader, ids []string, cards map[string]Card, summary bool) (map[string]cardSnapshot, error) {
 	result := make(map[string]cardSnapshot)
 	if len(ids) == 0 {
 		return result, nil
@@ -61,7 +65,7 @@ func (d *Database) cardSnapshots(ctx context.Context, ids []string, cards map[st
 		args[i] = id
 	}
 	query := "SELECT card_id,scope_id,card_created_at," + column + " FROM card_snapshots WHERE card_id IN (" + strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",") + ")"
-	rows, err := d.history.QueryContext(ctx, query, args...)
+	rows, err := reader.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

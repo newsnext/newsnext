@@ -30,8 +30,9 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 
 ### Images and inline content
 
-- Icons, badges, fields, previews and Markdown share `ProxiedImage`. The browser
-  loads the original URL first and calls the daemon image proxy on failure.
+- Icons, badges, fields, previews and Markdown share `ProxiedImage`. Reuse a fresh
+  proxy image from the page cache for the same daemon, Feed and URL. On a miss,
+  load the original URL first and call the daemon image proxy on failure.
   Feed-owned images pass their Feed ID so the daemon can apply matching network
   rules. The proxy defaults to `direct` and uses the selected extension when a
   matching rule requests it. Direct proxy loading works without an extension and

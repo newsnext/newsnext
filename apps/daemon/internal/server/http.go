@@ -202,6 +202,12 @@ func (w *webServer) ServeHTTP(response http.ResponseWriter, request *http.Reques
 	}
 	w.resource(response, request, origin)
 }
+
+// A per-connection delivery hint. It never authorizes a request.
+const webStreamHeader = "X-NewsNext-Stream"
+
+type cardLoadStreamKey struct{}
+
 func (w *webServer) api(response http.ResponseWriter, request *http.Request, origin string, port int, accessChanged <-chan struct{}) error {
 	requestOrigin := request.Header.Get("Origin")
 	hostedOrigin := requestOrigin == "https://web.newsnext.app"
@@ -215,8 +221,12 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 		if request.Method == "OPTIONS" {
 			method := request.Header.Get("Access-Control-Request-Method")
 			valid := method == "GET" || method == "POST"
+			allowStream := method == "POST" && request.URL.Path == "/api/rpc"
 			for _, header := range strings.Split(strings.ToLower(request.Header.Get("Access-Control-Request-Headers")), ",") {
 				header = strings.TrimSpace(header)
+				if allowStream && strings.EqualFold(header, webStreamHeader) {
+					continue
+				}
 				if header != "" && header != "content-type" && header != "x-newsnext-client" {
 					valid = false
 				}
@@ -226,7 +236,11 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 				return nil
 			}
 			response.Header().Set("Access-Control-Allow-Methods", "GET, POST")
-			response.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-NewsNext-Client")
+			allowedHeaders := "Content-Type, X-NewsNext-Client"
+			if allowStream {
+				allowedHeaders += ", " + webStreamHeader
+			}
+			response.Header().Set("Access-Control-Allow-Headers", allowedHeaders)
 			response.Header().Set("Access-Control-Max-Age", "600")
 			response.WriteHeader(204)
 			return nil
@@ -248,7 +262,7 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 		return nil
 	}
 	if path == "/api/events" && request.Method == "GET" {
-		w.eventStream(response, request, port, accessChanged)
+		w.eventStream(response, request, port, accessChanged, desktop)
 		return nil
 	}
 	if request.Method != "POST" {
@@ -258,6 +272,13 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 	input, err := w.body(response, request)
 	if err != nil {
 		return err
+	}
+	var encoding webResultEncoding
+	if !desktop && (path == "/api/rpc" || path == "/api/widget") {
+		var ok bool
+		if encoding, ok = negotiateWebResult(response, request); !ok {
+			return nil
+		}
 	}
 	switch path {
 	case "/api/radar":
@@ -284,14 +305,21 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 		}
 		return w.app.image(response, request, address, feedID)
 	case "/api/rpc", "/api/data/import":
-		if path == "/api/data/import" && text(input["method"]) != "app.importData" {
+		method := text(input["method"])
+		if path == "/api/data/import" && method != "app.importData" {
 			return invalid("Expected data import")
 		}
+		params := object(input["params"])
 		frame := Object{}
 		ctx := context.WithValue(request.Context(), workspaceCommitKey{}, func(state json.RawMessage) {
 			frame["state"] = state
 		})
-		result, err := w.app.webCall(ctx, text(input["method"]), object(input["params"]), origin)
+		if !desktop && path == "/api/rpc" && method == "app.action" && params["name"] == "liveCard.load" {
+			if streams := request.Header.Values(webStreamHeader); len(streams) == 1 && len(streams[0]) == 16 {
+				ctx = context.WithValue(ctx, cardLoadStreamKey{}, streams[0])
+			}
+		}
+		result, err := w.app.webCall(ctx, method, params, origin)
 		if err != nil {
 			return err
 		}
@@ -300,19 +328,23 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 			delete(frame, "state")
 		}
 		frame["result"] = result
-		w.json(response, 200, frame)
+		if desktop {
+			w.json(response, 200, frame)
+			return nil
+		}
+		return encoding.write(response, frame)
 	case "/api/widget":
 		result, err := w.app.widgetCall(request.Context(), input)
 		if err != nil {
 			return err
 		}
-		w.json(response, 200, Object{"result": result})
+		return encoding.write(response, Object{"result": result})
 	default:
 		response.WriteHeader(404)
 	}
 	return nil
 }
-func (w *webServer) eventStream(response http.ResponseWriter, request *http.Request, port int, accessChanged <-chan struct{}) {
+func (w *webServer) eventStream(response http.ResponseWriter, request *http.Request, port int, accessChanged <-chan struct{}, desktop bool) {
 	if w.streams.Add(1) > 128 {
 		w.streams.Add(-1)
 		w.json(response, 429, Object{"error": Object{"message": "Too many event streams"}})
@@ -321,6 +353,12 @@ func (w *webServer) eventStream(response http.ResponseWriter, request *http.Requ
 	defer w.streams.Add(-1)
 	events, cancel := w.app.Subscribe()
 	defer cancel()
+	var streamID string
+	if !desktop {
+		streamID = id()
+		response.Header().Set(webStreamHeader, streamID)
+		response.Header().Set("Access-Control-Expose-Headers", webStreamHeader)
+	}
 	response.Header().Set("Content-Type", "text/event-stream")
 	response.Header().Set("Cache-Control", "no-store")
 	controller := http.NewResponseController(response)
@@ -333,7 +371,15 @@ func (w *webServer) eventStream(response http.ResponseWriter, request *http.Requ
 		return controller.Flush() == nil
 	}
 	writeEvent := func(event Event) bool {
-		return write("data: " + string(raw(event)) + "\n\n")
+		var frame strings.Builder
+		frame.WriteString("data: ")
+		encoder := json.NewEncoder(&frame)
+		encoder.SetEscapeHTML(false)
+		if err := encoder.Encode(event); err != nil {
+			return false
+		}
+		frame.WriteByte('\n') // Encode already terminated the data line.
+		return write(frame.String())
 	}
 	// Subscribe first so changes during the snapshot read remain queued.
 	if !write(": connected\n\n") || !writeEvent(Event{Name: "state", Payload: w.app.workspace.Read()}) {
@@ -346,6 +392,10 @@ func (w *webServer) eventStream(response http.ResponseWriter, request *http.Requ
 		case event, ok := <-events:
 			if !ok {
 				return
+			}
+			// Only other Web clients need the card. The caller gets the same view over RPC.
+			if event.Name == "liveCard.changed" && (desktop || event.skipStream == streamID) {
+				continue
 			}
 			if !writeEvent(event) {
 				return
@@ -382,7 +432,8 @@ func (s *Server) webCall(ctx context.Context, method string, input Object, origi
 		return value, nil
 	}
 	if method == "app.action" && input["name"] == "daemon.getWidgets" {
-		entries := s.widgets.Entries()
+		// The Action already returned a private copy of the catalog.
+		entries := result.([]Object)
 		for _, entry := range entries {
 			if path := text(entry["url"]); path != "" {
 				entry["url"] = origin + path

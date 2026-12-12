@@ -17,6 +17,10 @@ const images = new LRUCache<string, ImageProxyResult>({
 })
 const pending = new Map<string, ImageRequest>()
 
+function imageKey(src: string, feedId?: string): string {
+  return JSON.stringify([getDaemonBackend(), feedId, src])
+}
+
 export function invalidateProxyImages(): void {
   images.clear()
   pending.clear()
@@ -24,7 +28,7 @@ export function invalidateProxyImages(): void {
 
 export async function loadProxyImage(src: string, signal: AbortSignal, feedId?: string): Promise<ImageProxyResult> {
   signal.throwIfAborted()
-  const key = JSON.stringify([getDaemonBackend(), feedId, src])
+  const key = imageKey(src, feedId)
   const cached = images.get(key)
   if (cached)
     return cached
@@ -99,3 +103,5 @@ export async function loadProxyImage(src: string, signal: AbortSignal, feedId?: 
     })
   })
 }
+
+loadProxyImage.cached = (src: string, feedId?: string) => /^https?:\/\//i.test(src) ? images.get(imageKey(src, feedId)) : undefined

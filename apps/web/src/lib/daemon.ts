@@ -8,6 +8,8 @@ interface DaemonEvent {
 
 export const daemonEvents = new EventTarget()
 let backend = ""
+const STREAM_HEADER = "X-NewsNext-Stream"
+let activeStreamId: string | undefined
 let deepLinkScheme: "newsnext" | "newsnext-dev" | undefined
 export function setDaemonDeepLinkScheme(value: unknown): void {
   if (value !== "newsnext" && value !== "newsnext-dev")
@@ -28,6 +30,7 @@ export function normalizeBackend(value: string): string {
 }
 export function setDaemonBackend(value: string): void {
   backend = value ? normalizeBackend(value) : ""
+  activeStreamId = undefined
   deepLinkScheme = undefined
 }
 export function getDaemonBackend(): string {
@@ -48,14 +51,23 @@ export async function daemonFetch(path: string, init: RequestInit = {}): Promise
   return fetch(backend ? new URL(path, backend).href : path, { ...init, headers, credentials: "omit" })
 }
 export async function daemonCall<T = unknown>(method: RPCMethod, params: unknown = {}, signal?: AbortSignal): Promise<T> {
-  return daemonRequest<T>("/api/rpc", { method, params }, signal)
+  const action = method === "app.action" ? (params as { name?: string } | null)?.name : undefined
+  const critical = method === "app.info" || method === "app.state" || action === "liveCard.readSnapshot"
+  return daemonRequest<T>("/api/rpc", { method, params }, signal, {
+    priority: critical ? "high" : "auto",
+    // Only this Action installs the complete card from its own response.
+    streamId: action === "liveCard.load" ? activeStreamId : undefined,
+  })
 }
 export async function daemonWidget(input: Record<string, unknown>, signal?: AbortSignal): Promise<unknown[]> {
   return daemonRequest<unknown[]>("/api/widget", input, signal)
 }
-export async function daemonRequest<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+export async function daemonRequest<T>(path: string, body: unknown, signal?: AbortSignal, options: { priority?: RequestPriority, streamId?: string } = {}): Promise<T> {
   signal?.throwIfAborted()
-  const response = await daemonFetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal })
+  const headers: Record<string, string> = { "Content-Type": "application/json" }
+  if (options.streamId)
+    headers[STREAM_HEADER] = options.streamId
+  const response = await daemonFetch(path, { method: "POST", headers, body: JSON.stringify(body), priority: options.priority, signal })
   const frame = await response.json() as {
     result: T
     state?: ApplicationState
@@ -92,7 +104,7 @@ function dispatchDaemonEvent(event: DaemonEvent): void {
   }
   daemonEvents.dispatchEvent(new CustomEvent(event.name, { detail: event.payload }))
 }
-export function connectDaemonEvents(): void {
+export function connectDaemonEvents(initial = true): void {
   if (eventsConnected)
     return
   eventsConnected = true
@@ -112,7 +124,15 @@ export function connectDaemonEvents(): void {
         signal.throwIfAborted()
         if (!response.ok || !response.body)
           throw new Error("Daemon event connection failed")
-        daemonEvents.dispatchEvent(new Event("reconnected"))
+        const id = response.headers.get(STREAM_HEADER)
+        if (id) {
+          activeStreamId = id
+          signal.addEventListener("abort", () => {
+            if (activeStreamId === id)
+              activeStreamId = undefined
+          }, { once: true })
+        }
+        daemonEvents.dispatchEvent(new CustomEvent("reconnected", { detail: { initial } }))
         const reader = response.body.getReader()
         const decoder = new TextDecoder()
         let buffer = ""
@@ -121,10 +141,10 @@ export function connectDaemonEvents(): void {
           if (readResult.done || signal.aborted)
             break
           resetIdleTimer()
+          // Only the last newline can straddle chunks of a large card event.
+          const from = Math.max(0, buffer.length - 1)
           buffer += decoder.decode(readResult.value, { stream: true })
-          let boundary: number
-          while (buffer.includes("\n\n")) {
-            boundary = buffer.indexOf("\n\n")
+          for (let boundary = buffer.indexOf("\n\n", from); boundary >= 0; boundary = buffer.indexOf("\n\n")) {
             const message = buffer.slice(0, boundary)
             buffer = buffer.slice(boundary + 2)
             if (!message.startsWith("data: "))
@@ -140,6 +160,7 @@ export function connectDaemonEvents(): void {
         attempt.abort()
       }
       if (!controller.signal.aborted) {
+        initial = false
         daemonEvents.dispatchEvent(new Event("disconnected"))
         await new Promise(resolve => setTimeout(resolve, 2000))
       }
@@ -149,6 +170,6 @@ export function connectDaemonEvents(): void {
   window.addEventListener("pagehide", () => {
     controller.abort()
     eventsConnected = false
-    window.addEventListener("pageshow", connectDaemonEvents, { once: true })
+    window.addEventListener("pageshow", () => connectDaemonEvents(false), { once: true })
   }, { once: true })
 }

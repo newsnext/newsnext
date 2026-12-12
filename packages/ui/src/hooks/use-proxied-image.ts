@@ -5,7 +5,11 @@ export interface ImageProxyResult {
   blob: Blob
   browserDependent: boolean
 }
-export const ImageProxyContext = createContext<((src: string, signal: AbortSignal, feedId?: string) => Promise<ImageProxyResult>) | null>(null)
+interface ImageProxy {
+  (src: string, signal: AbortSignal, feedId?: string): Promise<ImageProxyResult>
+  cached?: (src: string, feedId?: string) => ImageProxyResult | undefined
+}
+export const ImageProxyContext = createContext<ImageProxy | null>(null)
 export const ImageRequestContext = createContext<{ feedId?: string, revision?: number, active?: boolean }>({})
 interface ImageRequest {
   feedId?: string
@@ -16,6 +20,7 @@ interface ImageState extends ImageRequest {
   request: ImageRequest
   loaded: boolean
   originalFailed: boolean
+  cacheFailed?: boolean
   pending: boolean
   browserDependent?: boolean
   proxySrc?: string
@@ -43,34 +48,52 @@ export function useProxiedImage(src: Accessor<string | undefined>, options: Prox
   const [state, setState] = createSignal<ImageState>((previous) => {
     const current = { source: source(), feedId: options.appOwned ? undefined : scope.feedId, revision: scope.revision }
     const sameSource = previous?.source === current.source && previous.feedId === current.feedId
-    if (sameSource && (!previous.originalFailed || previous.pending || (previous.proxySrc && previous.browserDependent === false)))
+    if (sameSource && (previous.proxySrc ? previous.browserDependent === false : !previous.originalFailed || previous.pending))
       return { ...previous, ...current }
     const originalFailed = Boolean(sameSource && previous.originalFailed)
     return { ...current, request: current, loaded: false, originalFailed, pending: originalFailed }
   })
+  const attempt = createMemo(() => {
+    const { request, pending, loaded, originalFailed, proxySrc, cacheFailed } = state()
+    const active = scope.active !== false
+    const cached = active && !loaded && !originalFailed && !proxySrc && !cacheFailed
+      ? proxy?.cached?.(request.source, request.feedId)
+      : undefined
+    return { request, pending, active, cached }
+  }, {
+    equals: (a, b) => a.request === b.request && a.pending === b.pending && a.active === b.active && a.cached === b.cached,
+  })
   const originalSrc = createMemo(() => {
-    const { originalFailed, loaded, source } = state()
-    return !originalFailed && (loaded || scope.active !== false) ? source : undefined
+    const { originalFailed, loaded, source, proxySrc } = state()
+    return !proxySrc && !originalFailed && (loaded || (attempt().active && !attempt().cached)) ? source : undefined
   })
   const imageSrc = createMemo(() => state().proxySrc ?? originalSrc())
   const onLoad = () => setState(current => current.proxySrc || (!current.originalFailed && current.source) ? { ...current, loaded: true } : current)
   const onError = () => {
-    const { originalFailed, proxySrc, source } = state()
+    const { originalFailed, proxySrc, source, cacheFailed } = state()
     if (originalFailed && !proxySrc)
       return false
-    const fallback = Boolean(!proxySrc && proxy && /^https?:\/\//i.test(source))
+    // A cached response can fail to decode. Try the original once without revisiting that blob.
+    if (proxySrc && !originalFailed) {
+      setState(current => ({ ...current, loaded: false, proxySrc: undefined, browserDependent: undefined, cacheFailed: true }))
+      return false
+    }
+    const fallback = Boolean(!proxySrc && !cacheFailed && proxy && /^https?:\/\//i.test(source))
     setState(current => ({ ...current, loaded: false, originalFailed: originalFailed || fallback, pending: fallback }))
     return !fallback
   }
-  const attempt = createMemo(() => ({ request: state().request, pending: state().pending, active: scope.active !== false }), {
-    equals: (a, b) => a.request === b.request && a.pending === b.pending && a.active === b.active,
-  })
+  const applyProxyImage = ({ blob, browserDependent }: ImageProxyResult) => {
+    const url = URL.createObjectURL(blob)
+    setState(current => ({ ...current, proxySrc: url, browserDependent, pending: false }))
+  }
   // A completed blob belongs to the image, independently of request activity.
   createEffect(() => state().proxySrc, url => () => {
     if (url)
       URL.revokeObjectURL(url)
   })
-  createEffect(attempt, ({ request: { source, feedId, revision }, pending, active }) => {
+  createEffect(attempt, ({ request: { source, feedId, revision }, pending, active, cached }) => {
+    if (cached)
+      return applyProxyImage(cached)
     if (!active || !pending || !proxy)
       return
     const controller = new AbortController()
@@ -80,13 +103,12 @@ export function useProxiedImage(src: Accessor<string | undefined>, options: Prox
       setState(current => ({ ...current, request: { source: current.source, feedId: current.feedId, revision: current.revision }, pending: true }))
       return true
     }
-    void proxy(source, controller.signal, feedId).then(({ blob, browserDependent }) => {
+    void proxy(source, controller.signal, feedId).then((result) => {
       if (controller.signal.aborted)
         return
-      if (browserDependent && retryForCurrentBrowser())
+      if (result.browserDependent && retryForCurrentBrowser())
         return
-      const url = URL.createObjectURL(blob)
-      setState(current => ({ ...current, proxySrc: url, browserDependent, pending: false }))
+      applyProxyImage(result)
     }).catch(() => {
       if (controller.signal.aborted || retryForCurrentBrowser())
         return

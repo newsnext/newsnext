@@ -73,8 +73,10 @@ Restore data changed by an audit. Measure in the browsers affected by the change
 - LiveCard and LiveWidget snapshots remain at full opacity during refresh. Board
   entrance already animates the card; do not add a second content fade that
   delays readable news while WebKit is compositing the entrance.
-- Mounted card headers and virtualized rows load small inline images eagerly;
-  their owners already defer mounting. Unbounded icon lists retain lazy loading.
+- Mounted card headers and virtualized rows load small inline images eagerly.
+  Give header and inline entity icons high fetch priority so even cached icons
+  can load during slow Feed refreshes. Keep thumbnails and item marks at low
+  priority. Unbounded icon lists retain lazy loading.
   Follow [image geometry and visibility rules](DESIGN_GUIDELINE.md#images-and-inline-content);
   inline and identity icons retain their reserved geometry. Marks resolve intrinsic
   width once, then retain it through proxy retries and failures; keep row heights
@@ -97,6 +99,21 @@ fetch a full snapshot if a revision was missed. Each event stream starts with a
 snapshot read after subscribing, followed by queued events. An event stream that
 stops delivering heartbeats reconnects and receives a new snapshot.
 
+Start the daemon identity request alongside Web module loading. Give startup
+and visible LiveCard snapshot reads high fetch priority. If the first event
+stream opens late, reuse in-flight refreshes while revalidating existing data.
+After an interruption or page restoration, resync from the new stream.
+Cache both confirmed read and unread item IDs in the bounded client cache.
+Committed marks supersede lookups, and reconnection clears both kinds of entries.
+
+Web RPC and Widget responses negotiate gzip for JSON of at least 4 KiB when
+supported. Keep SSE frames independently flushable. Each Web event stream has
+an ephemeral `X-NewsNext-Stream` ID. A Web `liveCard.load` request returns
+the full result to the caller and echoes the stream ID so the daemon can omit
+that one redundant event. Other Web streams still receive the full update,
+including unmarked loads and background collection. Native Settings streams
+skip card contents. The stream ID never grants access.
+
 For a Board drag, send the moved ID and its destination anchor. For a Widget
 resize, send only the dimensions the gesture changed. The daemon applies both
 to the latest Board inside the workspace transaction. Discard a local preview
@@ -111,8 +128,10 @@ Feed identity, version and normalized parameters must still match. Feed request
 reuse retains its freshness checks. The existing viewport lifecycle gates full
 card reads; do not add a shared frontend queue that makes snapshots wait behind
 refreshes. Board titles and search share one batched read-only summary cache for
-all saved cards, without loading full items or executing Sources. Background
-card events update summaries and existing full queries; they must not create
+all saved cards, without loading full items or executing Sources. Pin each SQLite
+read snapshot with its view revision. All summary batches share one such snapshot.
+Keep writes and WAL checkpoints outside the lock that orders view revisions.
+Background card events update summaries and existing full queries. They must not create
 full content queries for cards that have never been opened. Full reads and summaries
 use the same daemon presentation. Read full Feed definitions only when card
 details first mount, sharing the definition query by Feed identity. Keep definition

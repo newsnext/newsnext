@@ -77,9 +77,11 @@ export function AppProvider(props: ParentProps<AppProviderProps>) {
         return
       applyLiveCardResult(currentQueryClient, card, cardUpdate.state)
     })
-    const unsubscribeReconnected = subscribeDaemonEvent("reconnected", () => {
+    const unsubscribeReconnected = subscribeDaemonEvent("reconnected", ({ initial }) => {
       invalidateImages()
-      void currentQueryClient.invalidateQueries()
+      // A late first handshake must not cancel and restart a hydrated card's
+      // pending refresh. Recover normally after an actual gap in the stream.
+      void currentQueryClient.invalidateQueries({}, { cancelRefetch: !initial })
     })
     return () => {
       unsubscribeUpdated()

@@ -314,8 +314,9 @@ type workspaceFile struct {
 	Browser browserSelection `json:"browser"`
 }
 type Event struct {
-	Name    string `json:"name"`
-	Payload any    `json:"payload"`
+	Name       string `json:"name"`
+	Payload    any    `json:"payload"`
+	skipStream string
 }
 type FeedResult struct {
 	Feed     Object            `json:"feed"`

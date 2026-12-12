@@ -43,6 +43,7 @@ function FeedIconImage(props: {
               appOwned={props.appOwned}
               alt={props.alt}
               loading={props.loading}
+              fetchpriority={props.loading === "eager" ? "high" : undefined}
               onError={() => {
                 setFailed(true)
               }}

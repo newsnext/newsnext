@@ -313,6 +313,21 @@ describe("solid presentation contracts", () => {
     expect(document.querySelector("input[aria-label=\"Draft\"]")).toBe(input)
     expect(input.value).toBe("Unfinished edit")
   })
+  it("prioritizes mounted card headers while list icons stay lazy", async () => {
+    const icon = "https://example.com/icon.png"
+    const root = mount(() => (
+      <Context>
+        <CardHeader sourceTitle="Card" icon={icon} actions={null} />
+        <FeedIcon title="List" icon={icon} />
+      </Context>
+    ))
+    await settle()
+    const [header, list] = root.querySelectorAll("img")
+    expect(header?.loading).toBe("eager")
+    expect(header?.getAttribute("fetchpriority")).toBe("high")
+    expect(list?.loading).toBe("lazy")
+    expect(list?.hasAttribute("fetchpriority")).toBe(false)
+  })
   it("keeps loaded images visible when their parent changes without changing the URL", async () => {
     const [model, setModel] = createSignal({ src: "https://example.com/icon.png", title: "First" })
     const root = mount(() => <ProxiedImage src={model().src} alt={model().title} loading="eager" />)
@@ -378,6 +393,9 @@ describe("solid presentation contracts", () => {
     expect(rows).toHaveLength(2)
     const imagesByRow = new Map(rows.map(row => [row.href, [...row.querySelectorAll("img")]]))
     const avatar = imagesByRow.get(rows[0]!.href)![0]!
+    expect(avatar.loading).toBe("eager")
+    expect(avatar.getAttribute("fetchpriority")).toBe("high")
+    expect(imagesByRow.get(rows[0]!.href)![1]!.getAttribute("fetchpriority")).toBe("low")
     avatar.dispatchEvent(new Event("error"))
     await vi.waitFor(() => expect(avatar.src.startsWith("blob:")).toBe(true))
     root.querySelectorAll("img").forEach(image => image.dispatchEvent(new Event("load")))
@@ -1024,11 +1042,12 @@ describe("solid presentation contracts", () => {
       <ImageProxyContext value={proxy}>
         <NewsItemAnnotation mark={{ src: src() }} />
         <NewsItemAnnotation mark={{ src: src() }} size="large" />
-        <NewsItemAnnotation icon={{ src: src() }} />
+        <NewsItemAnnotation icon={{ kind: "thumbnail", src: src() }} />
       </ImageProxyContext>
     ))
     await settle()
-    const [row, preview, entity] = [...root.querySelectorAll("img")] as [HTMLImageElement, HTMLImageElement, HTMLImageElement]
+    const [row, preview, thumbnail] = [...root.querySelectorAll("img")] as [HTMLImageElement, HTMLImageElement, HTMLImageElement]
+    expect(thumbnail.getAttribute("fetchpriority")).toBe("low")
     const load = (image: HTMLImageElement, width: number, height: number) => {
       Object.defineProperties(image, {
         naturalWidth: { configurable: true, value: width },
@@ -1038,12 +1057,12 @@ describe("solid presentation contracts", () => {
     }
     expect(row.parentElement!.style.width).toBe("1rem")
     expect(preview.parentElement!.style.width).toBe("1.25rem")
-    for (const image of [row, preview, entity])
+    for (const image of [row, preview, thumbnail])
       load(image, 72, 42)
     await settle()
     expect(Number.parseFloat(row.parentElement!.style.width)).toBeCloseTo(72 / 42)
     expect(Number.parseFloat(preview.parentElement!.style.width)).toBeCloseTo(1.25 * 72 / 42)
-    expect(entity.parentElement!.style.width).toBe("")
+    expect(thumbnail.parentElement!.style.width).toBe("")
     row.dispatchEvent(new Event("error"))
     await settle()
     await vi.waitFor(() => expect(row.src.startsWith("blob:")).toBe(true))
