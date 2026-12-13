@@ -85,7 +85,8 @@ Restore data changed by an audit. Measure in the browsers affected by the change
   changes retain the frame. Host messages capture a complete reactive payload;
   custom content remains sandboxed and never receives native session credentials.
   Defer custom document mounting until the Widget first becomes active and visible;
-  retain its frame on later exits. Widgets without a data pipeline send an empty
+  observe the stationary grid slot so the entrance transform cannot delay loading.
+  Retain the frame on later exits. Widgets without a data pipeline send an empty
   ready payload and do not request snapshots or evaluations.
 
 ## Data and requests

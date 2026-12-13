@@ -139,7 +139,13 @@ func (s *Server) maintainCacheEntries(ctx context.Context, startedAt int64) erro
 		if createdAt >= startedAt {
 			continue
 		}
-		key := strings.TrimSuffix(strings.TrimSuffix(entry, ":inputs"), ":scope")
+		key := entry
+		for _, suffix := range []string{":inputs", ":scope", ":failure"} {
+			if base, ok := strings.CutSuffix(entry, suffix); ok {
+				key = base
+				break
+			}
+		}
 		id, _, _ := strings.Cut(key, ":")
 		if keep[key] || uncertain[id] {
 			continue

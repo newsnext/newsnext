@@ -57,6 +57,9 @@ func TestWidgetScriptPassThroughSnapshot(t *testing.T) {
 			t.Fatal(err)
 		}
 		queries := object(object(result)["queries"])
+		if _, retained := queries["feed"]; retained {
+			t.Fatalf("Widget leaked input-only query into its result (snapshot=%v)", snapshot)
+		}
 		entry := object(array(object(queries["previews"])["items"])[0])
 		if canonical(entry["value"]) != canonical(item) {
 			t.Fatalf("Script/snapshot added an envelope (snapshot=%v): %s", snapshot, raw(entry))

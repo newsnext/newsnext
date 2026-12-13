@@ -20,7 +20,7 @@ export interface SortableWidgetNode {
   minH: number
 }
 interface SortableWidgetGridProps {
-  renderItem: (node: Accessor<SortableWidgetNode>) => JSX.Element
+  renderItem: (node: Accessor<SortableWidgetNode>, visibilityRef: { current: HTMLElement | null }) => JSX.Element
   enabled: boolean
   label: string
   nodes: SortableWidgetNode[]
@@ -294,10 +294,15 @@ export function SortableWidgetGrid(props: SortableWidgetGridProps) {
           >
             <For each={props.nodes} keyed={value => value.id}>
               {(original) => {
+                // Scatter translates the inner wrapper. Observe the resting slot throughout entry.
+                const visibilityRef = { current: null as HTMLDivElement | null }
                 const node = createMemo(() => byId().get(original().id) ?? original())
                 const frame = createMemo(() => resizePreview()?.id === node().id ? resizePreview() : getWidgetSlotFrame(node()))
                 return (
                   <div
+                    ref={(element) => {
+                      visibilityRef.current = element
+                    }}
                     role="listitem"
                     aria-posinset={layout().indexOf(node()) + 1}
                     aria-setsize={props.nodes.length}
@@ -311,7 +316,7 @@ export function SortableWidgetGrid(props: SortableWidgetGridProps) {
                   >
                     <div data-widget-transition class="relative h-full">
                       <div class={`h-full ${draggingId() === node().id ? "card-drag-placeholder" : ""}`}>
-                        {props.renderItem(original)}
+                        {props.renderItem(original, visibilityRef)}
                       </div>
                       {props.enabled && (["width", "height", "both"] as const).map(axis => (<button type="button" aria-label={axis === "both" ? i18n.t("resizeWidgetBoth") : axis === "width" ? i18n.t("resizeWidgetWidth") : i18n.t("resizeWidgetHeight")} class={`widget-resize-handle widget-resize-${axis}`} onPointerDown={event => startResize(event, node(), axis)} onPointerMove={moveResize} onPointerUp={endResize} onPointerCancel={endResize} onKeyDown={event => keyResize(event, node(), axis)} />))}
                     </div>

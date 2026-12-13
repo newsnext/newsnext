@@ -74,6 +74,10 @@ through pending or failed refreshes, and prefer the newest result for the curren
 inputs. Never carry data across Widget definitions. Visible requests reuse results
 for up to 60 seconds (bounded by the configured interval), provided script and file
 dependencies are unchanged. Manual, schedule and data-change events recompute.
+A failed scheduled or data-change run publishes `widget.changed` and marks the
+affected snapshot with `WIDGET_REFRESH_FAILED` until the next successful run.
+The host shows the failure alongside any saved content and offers manual refresh
+for Widgets with Data. Without saved content the snapshot read reports the error.
 Cancellation of one caller must not stop shared work needed by another caller.
 
 ## View and shell
@@ -106,8 +110,10 @@ may remain distinct. The embedding element's `color-scheme` supplies the frame's
 light/dark preference; the bridge does not maintain another appearance setting.
 
 - Views send `newsnext.widget.ready` after installing listeners.
-- The host sends `newsnext.widget.data` with status, stale flag, queries, params,
+- The host sends `newsnext.widget.data` with status, stale flag, active flag, queries, params,
   layout, widgetId and liveWidgetId; it resends the latest payload after load.
+  When `active` is false, pause local timers and animation and release held notes.
+  Resume on activation while preserving any user pause.
   Layout is required and uses integer half-card spans (width ≥2, height ≥1).
   Managed views reject missing or invalid layouts instead of estimating spans.
 - Views send `newsnext.widget.status` (`message: null` clears) for empty/malformed

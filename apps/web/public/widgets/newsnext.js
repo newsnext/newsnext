@@ -126,7 +126,7 @@ export function bindLinkPreviews(root, getRevision) {
  * and every layout change; the frame carries the parsed payload plus the
  * measured box and grid span:
  *
- *   { root, width, height, span: { w, h }, status, stale, queries,
+ *   { root, width, height, span: { w, h }, active, status, stale, queries,
  *     params, reportStatus, previewLink(query, index, label?) }
  *
  * With `fill: true` the runtime owns sizing: it grows html/body/root to the
@@ -199,6 +199,7 @@ export function createView({ widgetId, root, fill = false, render }) {
       width: root.clientWidth,
       height,
       span,
+      active: latest?.active !== false,
       status: latest?.status ?? "loading",
       stale: latest?.stale ?? false,
       queries: latest?.queries ?? {},

@@ -2,6 +2,7 @@ import type { JSX } from "@solidjs/web"
 import type { PlacedSprite } from "d3-cloud"
 import type { WordCloudRow } from "./word-cloud-data"
 import type { WidgetLayoutSpan } from "@/lib/widget/widget-host"
+import { LRUCache } from "@newsnext/shared/memory-cache"
 import CloudLayout from "d3-cloud"
 import { createEffect, createSignal, deep, For, snapshot } from "solid-js"
 import { useI18n } from "@/hooks/use-i18n"
@@ -13,6 +14,8 @@ interface LayoutResult {
   width: number
   height: number
 }
+// Board visits remount the SVG. Reuse completed placements, never a canvas or a running layout.
+const layouts = new LRUCache<string, LayoutResult>({ max: 8 })
 const COLOR_STEPS = [500, 700, 300, 600, 400] as const
 function seededRandom(seed: number): () => number {
   let state = seed >>> 0
@@ -45,6 +48,13 @@ export default function WidgetWordCloud(props: {
       setLayout(undefined)
       return
     }
+    const font = getComputedStyle(element).fontFamily
+    const key = JSON.stringify([width, height, font, currentRows])
+    const cached = layouts.get(key)
+    if (cached) {
+      setLayout(cached)
+      return
+    }
     let cancelled = false
     const values = currentRows.map(row => row.value)
     const minValue = Math.min(...values)
@@ -57,7 +67,6 @@ export default function WidgetWordCloud(props: {
       colorIndex,
       size: minValue === maxValue ? (smallest + largest) / 2 : smallest + (Math.sqrt(row.value) - Math.sqrt(minValue)) / (Math.sqrt(maxValue) - Math.sqrt(minValue)) * (largest - smallest),
     })).sort((left, right) => right.size - left.size)
-    const font = getComputedStyle(element).fontFamily
     const engine = new CloudLayout()
       .size([width, height])
       .overflow(false)
@@ -98,7 +107,9 @@ export default function WidgetWordCloud(props: {
       const scale = Math.min(Math.max(1, width - 12) / boundsWidth, Math.max(1, height - 12) / boundsHeight, 1.35)
       const centerX = (bounds[0].x + bounds[1].x) / 2
       const centerY = (bounds[0].y + bounds[1].y) / 2
-      setLayout({ words: placed, width, height, transform: `translate(${width / 2} ${height / 2}) scale(${scale}) translate(${-centerX} ${-centerY})` })
+      const result = { words: placed, width, height, transform: `translate(${width / 2} ${height / 2}) scale(${scale}) translate(${-centerX} ${-centerY})` }
+      layouts.set(key, result)
+      setLayout(result)
     }
     frame = requestAnimationFrame(placeWords)
     return () => {

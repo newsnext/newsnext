@@ -472,16 +472,25 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 	if err != nil {
 		return nil, err
 	}
-	cache, err := i.app.database.GetCache(ctx, "widget-snapshot:", []string{key, key + ":inputs"}, true)
+	cache, err := i.app.database.GetCache(ctx, "widget-snapshot:", []string{key, key + ":inputs", key + ":failure"}, true)
 	if err != nil {
 		return nil, err
 	}
 	cached, hasCache := cache[key]
+	failed := string(cache[key+":failure"].Value) == "true"
 	if snapshot {
+		// A background error must not replace a good snapshot or expose plugin diagnostics.
 		if !hasCache {
+			if failed {
+				return nil, fail("WIDGET_REFRESH_FAILED", "Background Widget refresh failed")
+			}
 			return nil, nil
 		}
-		return Object{"queries": cached.Value, "errors": []any{}, "refreshedAt": cached.CreatedAt}, nil
+		errors := []any{}
+		if failed {
+			errors = append(errors, "WIDGET_REFRESH_FAILED")
+		}
+		return Object{"queries": cached.Value, "errors": errors, "refreshedAt": cached.CreatedAt}, nil
 	}
 	previous := map[string]string{}
 	json.Unmarshal(cache[key+":inputs"].Value, &previous)
@@ -497,7 +506,7 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 		duration, _ := widgetInterval(value)
 		reuseFor = min(reuseFor, duration.Milliseconds())
 	}
-	if trigger == "visible" && hasCache && now()-cached.CreatedAt < reuseFor && (cached.ExpiresAt == nil || *cached.ExpiresAt > now()) && len(cache[key+":inputs"].Value) > 0 && canonical(inputs) == canonical(previous) {
+	if trigger == "visible" && hasCache && !failed && now()-cached.CreatedAt < reuseFor && (cached.ExpiresAt == nil || *cached.ExpiresAt > now()) && len(cache[key+":inputs"].Value) > 0 && canonical(inputs) == canonical(previous) {
 		return Object{"queries": cached.Value, "errors": []any{}, "refreshedAt": cached.CreatedAt}, nil
 	}
 	evaluate := func(ctx context.Context, observedThrough int64) (any, error) {
@@ -562,6 +571,8 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 			if err != nil {
 				return nil, scriptError(err)
 			}
+			// Unmarshal reuses non-nil maps. Only the returned queries belong in the snapshot.
+			output = nil
 			if err := json.Unmarshal(result.Value, &output); err != nil || output == nil {
 				if err != nil {
 					return nil, err
@@ -604,7 +615,14 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 			i.mu.Unlock()
 			i.app.noteDependencies()
 			if !i.app.Config.Readonly {
-				if err := i.app.database.PutCache(ctx, "widget-snapshot:", map[string]json.RawMessage{key: raw(output), key + ":inputs": raw(inputs), key + ":scope": raw(widgetCacheScope{CardIDs: cardIDs, Params: params, ObservedThrough: observedThrough})}, 60000, refreshedAt); err != nil {
+				entries := map[string]json.RawMessage{
+					key: raw(output), key + ":inputs": raw(inputs),
+					key + ":scope": raw(widgetCacheScope{CardIDs: cardIDs, Params: params, ObservedThrough: observedThrough}),
+				}
+				if failed {
+					entries[key+":failure"] = raw(false)
+				}
+				if err := i.app.database.PutCache(ctx, "widget-snapshot:", entries, 60000, refreshedAt); err != nil {
 					return nil, err
 				}
 			}
@@ -640,6 +658,13 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 		result, err = i.running.do(ctx, i.app.ctx, workKey, run)
 	}
 	if err != nil {
+		if (trigger == "schedule" || trigger == "data_changed") && ctx.Err() == nil && !i.app.Config.Readonly {
+			if saveErr := i.app.database.PutCache(ctx, "widget-snapshot:", map[string]json.RawMessage{key + ":failure": raw(true)}, 0); saveErr != nil {
+				i.app.logs.write("warn", "newsnext::widgets", fmt.Sprintf("Widget %s refresh status: %v", id, saveErr))
+			} else {
+				i.app.events.publish(Event{Name: "widget.changed", Payload: Object{"widgetId": id}})
+			}
+		}
 		return nil, err
 	}
 	return result.value, nil

@@ -101,6 +101,14 @@ func TestStableItemIdentityInTimelineAndHistory(t *testing.T) {
 	if err != nil || len(array(result["items"])) != 2 {
 		t.Fatalf("Distinct IDs sharing a URL collided: %v %s", err, raw(result))
 	}
+	result, err = db.Search(t.Context(), []scopedCard{card}, Object{"deduplicateBy": "url", "limit": 500})
+	if err != nil || len(array(result["items"])) != 1 || object(object(array(result["items"])[0])["value"])["id"] != "topic:2" {
+		t.Fatalf("Latest-by-URL did not select the newest observation: %v %s", err, raw(result))
+	}
+	result, err = db.Search(t.Context(), []scopedCard{card}, Object{"deduplicateBy": "title", "keyword": "different", "from": 1})
+	if err != nil || len(array(result["items"])) != 1 || object(object(array(result["items"])[0])["value"])["id"] != "topic:2" {
+		t.Fatalf("Field deduplication with search filters failed: %v %s", err, raw(result))
+	}
 }
 
 func TestCollectionPolicyStableIdentityAcrossRestarts(t *testing.T) {

@@ -18,7 +18,25 @@ vi.mock("@/store/board", () => ({ boards: () => [{ id: "board", nowLayer: { live
 vi.mock("@newsnext/ui/components/flip-animate", () => ({ FlipAnimate: (props: { front: JSX.Element }) => props.front }))
 vi.mock("@/components/card-shell", () => ({ CardShell: (props: ParentProps) => <section>{props.children}</section> }))
 vi.mock("@/components/card-shell/card-header", () => ({ CardHeader: () => null, CardHeaderActionButton: () => null }))
-vi.mock("./grid/sortable-widget-grid", () => ({ SortableWidgetGrid: (props: { nodes: Array<{ id: string }>, renderItem: (node: () => { id: string }) => JSX.Element }) => <div><For each={props.nodes} keyed={node => node.id}>{node => props.renderItem(node)}</For></div> }))
+vi.mock("./grid/sortable-widget-grid", () => ({ SortableWidgetGrid: (props: { nodes: Array<{ id: string }>, renderItem: (node: () => { id: string }, slot: { current: HTMLElement | null }) => JSX.Element }) => (
+  <div>
+    <For each={props.nodes} keyed={node => node.id}>
+      {(node) => {
+        const slot = { current: null as HTMLElement | null }
+        return (
+          <div
+            class="widget-slot"
+            ref={(element) => {
+              slot.current = element
+            }}
+          >
+            <div data-widget-transition>{props.renderItem(node, slot)}</div>
+          </div>
+        )
+      }}
+    </For>
+  </div>
+) }))
 vi.mock("./widget-item-list-content", () => ({ WidgetItemListContent: (props: { queries: unknown }) => <output>{JSON.stringify(props.queries)}</output> }))
 vi.mock("./widget-sdk", () => ({ bindWidgetSdk: mocks.bind }))
 
@@ -39,6 +57,7 @@ function mountGrid(entry: Record<string, unknown> = manifest, visible = true) {
   mocks.catalog.mockResolvedValue([entry])
   mocks.snapshot.mockResolvedValue(saved)
   mocks.data.mockResolvedValue(saved)
+  let observed: Element | undefined
   let intersect: ((visible: boolean) => void) | undefined
   vi.stubGlobal("IntersectionObserver", class {
     callback: (entries: Array<{ target: Element, isIntersecting: boolean }>) => void
@@ -47,6 +66,7 @@ function mountGrid(entry: Record<string, unknown> = manifest, visible = true) {
     }
 
     observe(element: Element) {
+      observed = element
       intersect = visible => this.callback([{ target: element, isIntersecting: visible }])
       intersect(visible)
     }
@@ -58,7 +78,7 @@ function mountGrid(entry: Record<string, unknown> = manifest, visible = true) {
   disposers.push(render(() => <QueryClientProvider client={client}><ItemPreviewProvider><LiveWidgetGrid boardId="board" viewReady /></ItemPreviewProvider></QueryClientProvider>, root))
   disposers.push(() => client.clear())
   disposers.push(() => vi.unstubAllGlobals())
-  return { client, root, setVisible: (visible: boolean) => intersect?.(visible) }
+  return { client, root, observed: () => observed, setVisible: (visible: boolean) => intersect?.(visible) }
 }
 
 it("retains mounted Widget views after a catalog refresh fails", async () => {
@@ -91,9 +111,7 @@ it("removes a view when a successful catalog refresh confirms its definition was
   expect(root.querySelector("output")).toBeNull()
 })
 
-it("defers custom frames until visible and skips the data pipeline for data-free Widgets", async () => {
-  const unbind = vi.fn()
-  mocks.bind.mockReturnValue(unbind)
+function isolateFrame() {
   const setAttribute = Element.prototype.setAttribute
   // Isolate the view document from the host lifecycle and data request checks.
   vi.spyOn(HTMLIFrameElement.prototype, "setAttribute").mockImplementation(function (this: HTMLIFrameElement, name, value) {
@@ -101,7 +119,38 @@ it("defers custom frames until visible and skips the data pipeline for data-free
       setAttribute.call(this, "srcdoc", "<!doctype html>")
     setAttribute.call(this, name, value)
   })
-  const customManifest = { ...manifest, color: "purple", view: undefined, hasData: false, url: "http://127.0.0.1:2333/widgets/clock/index.html" }
+}
+const frameUrl = "http://127.0.0.1:2333/widgets/clock/index.html"
+
+it("sends cloneable snapshots and updates to a custom view in the stationary slot", async () => {
+  isolateFrame()
+  mocks.bind.mockReturnValue(vi.fn())
+  const on = { manual: {} }
+  const { root, observed, client } = mountGrid({ ...manifest, view: undefined, url: frameUrl, on })
+  await vi.waitFor(() => expect(mocks.snapshot).toHaveBeenCalledOnce())
+  const frame = root.querySelector("iframe")!
+  const post = vi.spyOn(frame.contentWindow!, "postMessage")
+  frame.dispatchEvent(new Event("load"))
+  const lastPayload = () => structuredClone(post.mock.calls.at(-1)![0])
+  await vi.waitFor(() => expect(lastPayload()).toMatchObject({ ...saved, on, status: "ready" }))
+  expect(observed()).toBe(root.querySelector(".widget-slot"))
+  post.mockClear()
+  window.dispatchEvent(new MessageEvent("message", { source: frame.contentWindow, data: { type: "newsnext.widget.ready", version: 1 } }))
+  expect(lastPayload()).toMatchObject({ ...saved, on })
+  mocks.snapshot.mockResolvedValue({ ...saved, errors: ["WIDGET_REFRESH_FAILED"] })
+  await client.invalidateQueries({ queryKey: ["live-widget-snapshot"] })
+  await vi.waitFor(() => expect(lastPayload()).toMatchObject({ queries: saved.queries, status: "error", stale: true }))
+  const updated = { ...saved, refreshedAt: 2000, queries: { items: { items: [] } } }
+  mocks.snapshot.mockResolvedValue(updated)
+  await client.invalidateQueries({ queryKey: ["live-widget-snapshot"] })
+  await vi.waitFor(() => expect(lastPayload()).toMatchObject({ ...updated, on }))
+})
+
+it("defers custom frames until visible and skips the data pipeline for data-free Widgets", async () => {
+  const unbind = vi.fn()
+  mocks.bind.mockReturnValue(unbind)
+  isolateFrame()
+  const customManifest = { ...manifest, color: "purple", view: undefined, hasData: false, url: frameUrl }
   const { client, root, setVisible } = mountGrid(customManifest, false)
   await vi.waitFor(() => expect(root.querySelector("article")).not.toBeNull())
   expect(root.querySelector("iframe")).toBeNull()
@@ -124,7 +173,9 @@ it("defers custom frames until visible and skips the data pipeline for data-free
   expect(mocks.snapshot).not.toHaveBeenCalled()
   expect(mocks.data).not.toHaveBeenCalled()
   setVisible(false)
-  await Promise.resolve()
+  await vi.waitFor(() => expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ active: false }), "*"))
+  setVisible(true)
+  await vi.waitFor(() => expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ active: true }), "*"))
   expect(root.querySelector("iframe")).toBe(frame)
   expect(unbind).not.toHaveBeenCalled()
   mocks.catalog.mockResolvedValue([manifest])

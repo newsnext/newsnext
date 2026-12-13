@@ -357,3 +357,34 @@ func TestWidgetCronBoundariesAndTimezones(t *testing.T) {
 		}
 	}
 }
+
+func TestWidgetBackgroundFailureRetainsSnapshotUntilRecovery(t *testing.T) {
+	app, directory := widgetTestServer(t, dataWidget(Object{"schedule": []any{Object{"cron": "0 * * * *", "timezone": "UTC"}}}))
+	run := func(snapshot bool, trigger string) (any, error) {
+		return app.widgets.execute(t.Context(), "example", nil, Object{}, snapshot, trigger)
+	}
+	if _, err := run(false, "manual"); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(directory, "data.json")
+	if err := writePrivate(path, Object{"items": "invalid"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run(false, "schedule"); err == nil {
+		t.Fatal("invalid data succeeded")
+	}
+	saved, err := run(true, "")
+	if err != nil || !strings.Contains(string(raw(saved)), "First") || canonical(object(saved)["errors"]) != `["WIDGET_REFRESH_FAILED"]` {
+		t.Fatalf("missing retained content or failure status: %s %v", raw(saved), err)
+	}
+	if err := writePrivate(path, Object{"items": []any{Object{"title": "Recovered"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run(false, "manual"); err != nil {
+		t.Fatal(err)
+	}
+	saved, err = run(true, "")
+	if err != nil || !strings.Contains(string(raw(saved)), "Recovered") || len(array(object(saved)["errors"])) != 0 {
+		t.Fatalf("failure was not cleared: %s %v", raw(saved), err)
+	}
+}

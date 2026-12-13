@@ -268,12 +268,15 @@ import { createView } from "/widgets/newsnext.js"
 It handles host messaging and grid layout, passing payload, measured box, and
 grid span to the view. For manual integration, use protocol version 1:
 
-| Direction                                 | Message                                                                                |
-| ----------------------------------------- | -------------------------------------------------------------------------------------- |
-| View → host after installing its listener | `{ type: "newsnext.widget.ready", version: 1 }`                                        |
-| Host → view on load, refresh, and resize  | `{ type: "newsnext.widget.data", version: 1, status, stale, queries, params, layout }` |
-| View → host content status                | `{ type: "newsnext.widget.status", version: 1, message }`; null clears it              |
-| View → host measured height               | `{ type: "newsnext.widget.size", version: 1, height }`                                 |
+| Direction                                 | Message                                                                                        |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| View → host after installing its listener | `{ type: "newsnext.widget.ready", version: 1 }`                                                |
+| Host → view on load or state change       | `{ type: "newsnext.widget.data", version: 1, status, stale, active, queries, params, layout }` |
+| View → host content status                | `{ type: "newsnext.widget.status", version: 1, message }`; null clears it                      |
+| View → host measured height               | `{ type: "newsnext.widget.size", version: 1, height }`                                         |
+
+Pause timers, animation and audio while `active === false`, including when the
+card is flipped. Keep saved content visible when a refresh fails.
 
 Check `event.source === window.parent`. `status` is `loading`, `ready`, or
 `error`; required `layout` contains integer width/height in half-LiveCard units
