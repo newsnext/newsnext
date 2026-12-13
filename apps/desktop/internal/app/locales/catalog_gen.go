@@ -1428,30 +1428,6 @@ func (msgs Messages) Open() string {
 	return Catalog.Format(msgs.locale, "open", nil)
 }
 
-// StorageMore says "Show all sources"
-// in the language the app shows.
-func StorageMore() string {
-	return i18n.Say(func(l string) string { return In(l).StorageMore() })
-}
-
-// StorageMore says "Show all sources"
-// in the language of msgs.
-func (msgs Messages) StorageMore() string {
-	return Catalog.Format(msgs.locale, "storageMore", nil)
-}
-
-// StorageLess says "Show less"
-// in the language the app shows.
-func StorageLess() string {
-	return i18n.Say(func(l string) string { return In(l).StorageLess() })
-}
-
-// StorageLess says "Show less"
-// in the language of msgs.
-func (msgs Messages) StorageLess() string {
-	return Catalog.Format(msgs.locale, "storageLess", nil)
-}
-
 // StorageUsage says "Storage"
 // in the language the app shows.
 func StorageUsage() string {
@@ -1464,61 +1440,37 @@ func (msgs Messages) StorageUsage() string {
 	return Catalog.Format(msgs.locale, "storageUsage", nil)
 }
 
-// StorageTotal says "Disk usage"
-// in the language the app shows.
-func StorageTotal() string {
-	return i18n.Say(func(l string) string { return In(l).StorageTotal() })
-}
-
-// StorageTotal says "Disk usage"
-// in the language of msgs.
-func (msgs Messages) StorageTotal() string {
-	return Catalog.Format(msgs.locale, "storageTotal", nil)
-}
-
-// StorageSelectedCount says "Selected"
-// in the language the app shows.
-func StorageSelectedCount() string {
-	return i18n.Say(func(l string) string { return In(l).StorageSelectedCount() })
-}
-
-// StorageSelectedCount says "Selected"
-// in the language of msgs.
-func (msgs Messages) StorageSelectedCount() string {
-	return Catalog.Format(msgs.locale, "storageSelectedCount", nil)
-}
-
-// StorageSelected says "Delete {count} records…"
+// StorageSelected says "Clear about {count}…"
 // in the language the app shows.
 func StorageSelected(count string) string {
 	return i18n.Say(func(l string) string { return In(l).StorageSelected(count) })
 }
 
-// StorageSelected says "Delete {count} records…"
+// StorageSelected says "Clear about {count}…"
 // in the language of msgs.
 func (msgs Messages) StorageSelected(count string) string {
 	return Catalog.Format(msgs.locale, "storageSelected", map[string]any{"count": count})
 }
 
-// StorageRange says "Delete data older than"
+// StorageRange says "History to clear"
 // in the language the app shows.
 func StorageRange() string {
 	return i18n.Say(func(l string) string { return In(l).StorageRange() })
 }
 
-// StorageRange says "Delete data older than"
+// StorageRange says "History to clear"
 // in the language of msgs.
 func (msgs Messages) StorageRange() string {
 	return Catalog.Format(msgs.locale, "storageRange", nil)
 }
 
-// StorageSources says "History by source · records"
+// StorageSources says "By source"
 // in the language the app shows.
 func StorageSources() string {
 	return i18n.Say(func(l string) string { return In(l).StorageSources() })
 }
 
-// StorageSources says "History by source · records"
+// StorageSources says "By source"
 // in the language of msgs.
 func (msgs Messages) StorageSources() string {
 	return Catalog.Format(msgs.locale, "storageSources", nil)
@@ -1548,6 +1500,18 @@ func (msgs Messages) StorageForever() string {
 	return Catalog.Format(msgs.locale, "storageForever", nil)
 }
 
+// StorageOneDay says "1 day"
+// in the language the app shows.
+func StorageOneDay() string {
+	return i18n.Say(func(l string) string { return In(l).StorageOneDay() })
+}
+
+// StorageOneDay says "1 day"
+// in the language of msgs.
+func (msgs Messages) StorageOneDay() string {
+	return Catalog.Format(msgs.locale, "storageOneDay", nil)
+}
+
 // StorageDays says "{days} days"
 // in the language the app shows.
 func StorageDays(days string) string {
@@ -1560,25 +1524,109 @@ func (msgs Messages) StorageDays(days string) string {
 	return Catalog.Format(msgs.locale, "storageDays", map[string]any{"days": days})
 }
 
-// StorageAutoHelp says "Checked daily. Current card snapshots are always kept."
+// StorageRules says "Custom rules"
 // in the language the app shows.
-func StorageAutoHelp() string {
-	return i18n.Say(func(l string) string { return In(l).StorageAutoHelp() })
+func StorageRules() string {
+	return i18n.Say(func(l string) string { return In(l).StorageRules() })
 }
 
-// StorageAutoHelp says "Checked daily. Current card snapshots are always kept."
+// StorageRules says "Custom rules"
 // in the language of msgs.
-func (msgs Messages) StorageAutoHelp() string {
-	return Catalog.Format(msgs.locale, "storageAutoHelp", nil)
+func (msgs Messages) StorageRules() string {
+	return Catalog.Format(msgs.locale, "storageRules", nil)
 }
 
-// StorageExplain says "History includes collection and search records. Selected request cache entries are cleared regardless of age."
+// StorageRuleCount says "{count}"
+// in the language the app shows.
+func StorageRuleCount(count string) string {
+	return i18n.Say(func(l string) string { return In(l).StorageRuleCount(count) })
+}
+
+// StorageRuleCount says "{count}"
+// in the language of msgs.
+func (msgs Messages) StorageRuleCount(count string) string {
+	return Catalog.Format(msgs.locale, "storageRuleCount", map[string]any{"count": count})
+}
+
+// StorageUnlinkedRule says "Unlinked cards"
+// in the language the app shows.
+func StorageUnlinkedRule() string {
+	return i18n.Say(func(l string) string { return In(l).StorageUnlinkedRule() })
+}
+
+// StorageUnlinkedRule says "Unlinked cards"
+// in the language of msgs.
+func (msgs Messages) StorageUnlinkedRule() string {
+	return Catalog.Format(msgs.locale, "storageUnlinkedRule", nil)
+}
+
+// StorageMissingRule says "Missing source"
+// in the language the app shows.
+func StorageMissingRule() string {
+	return i18n.Say(func(l string) string { return In(l).StorageMissingRule() })
+}
+
+// StorageMissingRule says "Missing source"
+// in the language of msgs.
+func (msgs Messages) StorageMissingRule() string {
+	return Catalog.Format(msgs.locale, "storageMissingRule", nil)
+}
+
+// StorageDefault says "Default"
+// in the language the app shows.
+func StorageDefault() string {
+	return i18n.Say(func(l string) string { return In(l).StorageDefault() })
+}
+
+// StorageDefault says "Default"
+// in the language of msgs.
+func (msgs Messages) StorageDefault() string {
+	return Catalog.Format(msgs.locale, "storageDefault", nil)
+}
+
+// StorageResetPeriod says "Reset · {period}"
+// in the language the app shows.
+func StorageResetPeriod(period string) string {
+	return i18n.Say(func(l string) string { return In(l).StorageResetPeriod(period) })
+}
+
+// StorageResetPeriod says "Reset · {period}"
+// in the language of msgs.
+func (msgs Messages) StorageResetPeriod(period string) string {
+	return Catalog.Format(msgs.locale, "storageResetPeriod", map[string]any{"period": period})
+}
+
+// StorageAutoHistoryHelp says "Daily cleanup removes old collection and search records while keeping current offline card snapshots."
+// in the language the app shows.
+func StorageAutoHistoryHelp() string {
+	return i18n.Say(func(l string) string { return In(l).StorageAutoHistoryHelp() })
+}
+
+// StorageAutoHistoryHelp says "Daily cleanup removes old collection and search records while keeping current offline card snapshots."
+// in the language of msgs.
+func (msgs Messages) StorageAutoHistoryHelp() string {
+	return Catalog.Format(msgs.locale, "storageAutoHistoryHelp", nil)
+}
+
+// StorageAutoReadHelp says "Daily cleanup marks items older than this period as unread on all devices."
+// in the language the app shows.
+func StorageAutoReadHelp() string {
+	return i18n.Say(func(l string) string { return In(l).StorageAutoReadHelp() })
+}
+
+// StorageAutoReadHelp says "Daily cleanup marks items older than this period as unread on all devices."
+// in the language of msgs.
+func (msgs Messages) StorageAutoReadHelp() string {
+	return Catalog.Format(msgs.locale, "storageAutoReadHelp", nil)
+}
+
+// StorageExplain says "Sizes are estimates. Search data is included. Offline cards are kept."
 // in the language the app shows.
 func StorageExplain() string {
 	return i18n.Say(func(l string) string { return In(l).StorageExplain() })
 }
 
-// StorageExplain says "History includes collection and search records. Selected request cache entries are cleared regardless of age."
+// StorageExplain says "Sizes are estimates. Search data is included. Offline cards are kept."
 // in the language of msgs.
 func (msgs Messages) StorageExplain() string {
 	return Catalog.Format(msgs.locale, "storageExplain", nil)
@@ -1608,18 +1656,6 @@ func (msgs Messages) StorageEnable() string {
 	return Catalog.Format(msgs.locale, "storageEnable", nil)
 }
 
-// StorageChoose says "Select data to clean up"
-// in the language the app shows.
-func StorageChoose() string {
-	return i18n.Say(func(l string) string { return In(l).StorageChoose() })
-}
-
-// StorageChoose says "Select data to clean up"
-// in the language of msgs.
-func (msgs Messages) StorageChoose() string {
-	return Catalog.Format(msgs.locale, "storageChoose", nil)
-}
-
 // StorageFailed says "Cleanup stopped. Some changes may already have been applied."
 // in the language the app shows.
 func StorageFailed() string {
@@ -1630,30 +1666,6 @@ func StorageFailed() string {
 // in the language of msgs.
 func (msgs Messages) StorageFailed() string {
 	return Catalog.Format(msgs.locale, "storageFailed", nil)
-}
-
-// StorageWorkspace says "Workspace"
-// in the language the app shows.
-func StorageWorkspace() string {
-	return i18n.Say(func(l string) string { return In(l).StorageWorkspace() })
-}
-
-// StorageWorkspace says "Workspace"
-// in the language of msgs.
-func (msgs Messages) StorageWorkspace() string {
-	return Catalog.Format(msgs.locale, "storageWorkspace", nil)
-}
-
-// StorageRefresh says "Refresh"
-// in the language the app shows.
-func StorageRefresh() string {
-	return i18n.Say(func(l string) string { return In(l).StorageRefresh() })
-}
-
-// StorageRefresh says "Refresh"
-// in the language of msgs.
-func (msgs Messages) StorageRefresh() string {
-	return Catalog.Format(msgs.locale, "storageRefresh", nil)
 }
 
 // StorageCategory says "Clean up"
@@ -1884,136 +1896,244 @@ func (msgs Messages) StorageRecords(count string) string {
 	return Catalog.Format(msgs.locale, "storageRecords", map[string]any{"count": count})
 }
 
-// StorageManage says "Clear records"
+// StorageManage says "Manage storage"
 // in the language the app shows.
 func StorageManage() string {
 	return i18n.Say(func(l string) string { return In(l).StorageManage() })
 }
 
-// StorageManage says "Clear records"
+// StorageManage says "Manage storage"
 // in the language of msgs.
 func (msgs Messages) StorageManage() string {
 	return Catalog.Format(msgs.locale, "storageManage", nil)
 }
 
-// StorageHistoryFile says "History & indexes"
+// StorageHistoryFile says "History"
 // in the language the app shows.
 func StorageHistoryFile() string {
 	return i18n.Say(func(l string) string { return In(l).StorageHistoryFile() })
 }
 
-// StorageHistoryFile says "History & indexes"
+// StorageHistoryFile says "History"
 // in the language of msgs.
 func (msgs Messages) StorageHistoryFile() string {
 	return Catalog.Format(msgs.locale, "storageHistoryFile", nil)
 }
 
-// StorageCacheFile says "Cache & read status"
+// StorageCacheFile says "Cache & read"
 // in the language the app shows.
 func StorageCacheFile() string {
 	return i18n.Say(func(l string) string { return In(l).StorageCacheFile() })
 }
 
-// StorageCacheFile says "Cache & read status"
+// StorageCacheFile says "Cache & read"
 // in the language of msgs.
 func (msgs Messages) StorageCacheFile() string {
 	return Catalog.Format(msgs.locale, "storageCacheFile", nil)
 }
 
-// StorageSidecars says "Journals & shared memory"
+// StorageOther says "Other"
 // in the language the app shows.
-func StorageSidecars() string {
-	return i18n.Say(func(l string) string { return In(l).StorageSidecars() })
+func StorageOther() string {
+	return i18n.Say(func(l string) string { return In(l).StorageOther() })
 }
 
-// StorageSidecars says "Journals & shared memory"
+// StorageOther says "Other"
 // in the language of msgs.
-func (msgs Messages) StorageSidecars() string {
-	return Catalog.Format(msgs.locale, "storageSidecars", nil)
+func (msgs Messages) StorageOther() string {
+	return Catalog.Format(msgs.locale, "storageOther", nil)
 }
 
-// StorageFree says "Free database pages"
+// StorageOtherHelp says "Workspace, database logs and reusable pages."
 // in the language the app shows.
-func StorageFree() string {
-	return i18n.Say(func(l string) string { return In(l).StorageFree() })
+func StorageOtherHelp() string {
+	return i18n.Say(func(l string) string { return In(l).StorageOtherHelp() })
 }
 
-// StorageFree says "Free database pages"
+// StorageOtherHelp says "Workspace, database logs and reusable pages."
 // in the language of msgs.
-func (msgs Messages) StorageFree() string {
-	return Catalog.Format(msgs.locale, "storageFree", nil)
+func (msgs Messages) StorageOtherHelp() string {
+	return Catalog.Format(msgs.locale, "storageOtherHelp", nil)
 }
 
-// StorageReclaim says "Reclaim space…"
+// StorageSelectAll says "Select all"
 // in the language the app shows.
-func StorageReclaim() string {
-	return i18n.Say(func(l string) string { return In(l).StorageReclaim() })
+func StorageSelectAll() string {
+	return i18n.Say(func(l string) string { return In(l).StorageSelectAll() })
 }
 
-// StorageReclaim says "Reclaim space…"
+// StorageSelectAll says "Select all"
 // in the language of msgs.
-func (msgs Messages) StorageReclaim() string {
-	return Catalog.Format(msgs.locale, "storageReclaim", nil)
+func (msgs Messages) StorageSelectAll() string {
+	return Catalog.Format(msgs.locale, "storageSelectAll", nil)
 }
 
-// StorageReclaimConfirm says "Reclaim"
+// StorageDeselect says "Deselect all"
 // in the language the app shows.
-func StorageReclaimConfirm() string {
-	return i18n.Say(func(l string) string { return In(l).StorageReclaimConfirm() })
+func StorageDeselect() string {
+	return i18n.Say(func(l string) string { return In(l).StorageDeselect() })
 }
 
-// StorageReclaimConfirm says "Reclaim"
+// StorageDeselect says "Deselect all"
 // in the language of msgs.
-func (msgs Messages) StorageReclaimConfirm() string {
-	return Catalog.Format(msgs.locale, "storageReclaimConfirm", nil)
+func (msgs Messages) StorageDeselect() string {
+	return Catalog.Format(msgs.locale, "storageDeselect", nil)
 }
 
-// StorageReclaimHelp says "Compaction keeps all records. It may take a while and temporarily needs extra disk space."
+// StorageEligible says "Estimated size"
 // in the language the app shows.
-func StorageReclaimHelp() string {
-	return i18n.Say(func(l string) string { return In(l).StorageReclaimHelp() })
+func StorageEligible() string {
+	return i18n.Say(func(l string) string { return In(l).StorageEligible() })
 }
 
-// StorageReclaimHelp says "Compaction keeps all records. It may take a while and temporarily needs extra disk space."
+// StorageEligible says "Estimated size"
 // in the language of msgs.
-func (msgs Messages) StorageReclaimHelp() string {
-	return Catalog.Format(msgs.locale, "storageReclaimHelp", nil)
+func (msgs Messages) StorageEligible() string {
+	return Catalog.Format(msgs.locale, "storageEligible", nil)
 }
 
-// StorageFreeHelp says "SQLite reuses free pages. Reclaim them to shrink the files without deleting records."
+// StorageQuick says "Other data"
 // in the language the app shows.
-func StorageFreeHelp() string {
-	return i18n.Say(func(l string) string { return In(l).StorageFreeHelp() })
+func StorageQuick() string {
+	return i18n.Say(func(l string) string { return In(l).StorageQuick() })
 }
 
-// StorageFreeHelp says "SQLite reuses free pages. Reclaim them to shrink the files without deleting records."
+// StorageQuick says "Other data"
 // in the language of msgs.
-func (msgs Messages) StorageFreeHelp() string {
-	return Catalog.Format(msgs.locale, "storageFreeHelp", nil)
+func (msgs Messages) StorageQuick() string {
+	return Catalog.Format(msgs.locale, "storageQuick", nil)
 }
 
-// StorageCompactDone says "Compaction complete"
+// StorageClear says "Clear…"
 // in the language the app shows.
-func StorageCompactDone() string {
-	return i18n.Say(func(l string) string { return In(l).StorageCompactDone() })
+func StorageClear() string {
+	return i18n.Say(func(l string) string { return In(l).StorageClear() })
 }
 
-// StorageCompactDone says "Compaction complete"
+// StorageClear says "Clear…"
 // in the language of msgs.
-func (msgs Messages) StorageCompactDone() string {
-	return Catalog.Format(msgs.locale, "storageCompactDone", nil)
+func (msgs Messages) StorageClear() string {
+	return Catalog.Format(msgs.locale, "storageClear", nil)
 }
 
-// StorageCompactBusy says "Some files are still in use. Refresh to check their sizes."
+// StorageBack says "‹ Data"
 // in the language the app shows.
-func StorageCompactBusy() string {
-	return i18n.Say(func(l string) string { return In(l).StorageCompactBusy() })
+func StorageBack() string {
+	return i18n.Say(func(l string) string { return In(l).StorageBack() })
 }
 
-// StorageCompactBusy says "Some files are still in use. Refresh to check their sizes."
+// StorageBack says "‹ Data"
 // in the language of msgs.
-func (msgs Messages) StorageCompactBusy() string {
-	return Catalog.Format(msgs.locale, "storageCompactBusy", nil)
+func (msgs Messages) StorageBack() string {
+	return Catalog.Format(msgs.locale, "storageBack", nil)
+}
+
+// StorageChosen says "Selected"
+// in the language the app shows.
+func StorageChosen() string {
+	return i18n.Say(func(l string) string { return In(l).StorageChosen() })
+}
+
+// StorageChosen says "Selected"
+// in the language of msgs.
+func (msgs Messages) StorageChosen() string {
+	return Catalog.Format(msgs.locale, "storageChosen", nil)
+}
+
+// StorageCustom says "Dates"
+// in the language the app shows.
+func StorageCustom() string {
+	return i18n.Say(func(l string) string { return In(l).StorageCustom() })
+}
+
+// StorageCustom says "Dates"
+// in the language of msgs.
+func (msgs Messages) StorageCustom() string {
+	return Catalog.Format(msgs.locale, "storageCustom", nil)
+}
+
+// StorageBackSources says "‹ Sources"
+// in the language the app shows.
+func StorageBackSources() string {
+	return i18n.Say(func(l string) string { return In(l).StorageBackSources() })
+}
+
+// StorageBackSources says "‹ Sources"
+// in the language of msgs.
+func (msgs Messages) StorageBackSources() string {
+	return Catalog.Format(msgs.locale, "storageBackSources", nil)
+}
+
+// StorageSelect says "Select {name}"
+// in the language the app shows.
+func StorageSelect(name string) string {
+	return i18n.Say(func(l string) string { return In(l).StorageSelect(name) })
+}
+
+// StorageSelect says "Select {name}"
+// in the language of msgs.
+func (msgs Messages) StorageSelect(name string) string {
+	return Catalog.Format(msgs.locale, "storageSelect", map[string]any{"name": name})
+}
+
+// StorageCards says "By LiveCard"
+// in the language the app shows.
+func StorageCards() string {
+	return i18n.Say(func(l string) string { return In(l).StorageCards() })
+}
+
+// StorageCards says "By LiveCard"
+// in the language of msgs.
+func (msgs Messages) StorageCards() string {
+	return Catalog.Format(msgs.locale, "storageCards", nil)
+}
+
+// StoragePickCard says "Select cards to clear"
+// in the language the app shows.
+func StoragePickCard() string {
+	return i18n.Say(func(l string) string { return In(l).StoragePickCard() })
+}
+
+// StoragePickCard says "Select cards to clear"
+// in the language of msgs.
+func (msgs Messages) StoragePickCard() string {
+	return Catalog.Format(msgs.locale, "storagePickCard", nil)
+}
+
+// StorageShared says "Shared by {count} cards"
+// in the language the app shows.
+func StorageShared(count string) string {
+	return i18n.Say(func(l string) string { return In(l).StorageShared(count) })
+}
+
+// StorageShared says "Shared by {count} cards"
+// in the language of msgs.
+func (msgs Messages) StorageShared(count string) string {
+	return Catalog.Format(msgs.locale, "storageShared", map[string]any{"count": count})
+}
+
+// StorageUnlinked says "No linked card"
+// in the language the app shows.
+func StorageUnlinked() string {
+	return i18n.Say(func(l string) string { return In(l).StorageUnlinked() })
+}
+
+// StorageUnlinked says "No linked card"
+// in the language of msgs.
+func (msgs Messages) StorageUnlinked() string {
+	return Catalog.Format(msgs.locale, "storageUnlinked", nil)
+}
+
+// StorageEstimate says "About {size}"
+// in the language the app shows.
+func StorageEstimate(size string) string {
+	return i18n.Say(func(l string) string { return In(l).StorageEstimate(size) })
+}
+
+// StorageEstimate says "About {size}"
+// in the language of msgs.
+func (msgs Messages) StorageEstimate(size string) string {
+	return Catalog.Format(msgs.locale, "storageEstimate", map[string]any{"size": size})
 }
 
 // ClearData says "Reset data"
@@ -2710,4 +2830,124 @@ func NotificationPermissionDenied() string {
 // in the language of msgs.
 func (msgs Messages) NotificationPermissionDenied() string {
 	return Catalog.Format(msgs.locale, "notificationPermissionDenied", nil)
+}
+
+// StorageDetached says "Deleted or unlinked cards"
+// in the language the app shows.
+func StorageDetached() string {
+	return i18n.Say(func(l string) string { return In(l).StorageDetached() })
+}
+
+// StorageDetached says "Deleted or unlinked cards"
+// in the language of msgs.
+func (msgs Messages) StorageDetached() string {
+	return Catalog.Format(msgs.locale, "storageDetached", nil)
+}
+
+// StorageMissing says "Missing source.json"
+// in the language the app shows.
+func StorageMissing() string {
+	return i18n.Say(func(l string) string { return In(l).StorageMissing() })
+}
+
+// StorageMissing says "Missing source.json"
+// in the language of msgs.
+func (msgs Messages) StorageMissing() string {
+	return Catalog.Format(msgs.locale, "storageMissing", nil)
+}
+
+// StorageLinked says "Linked card"
+// in the language the app shows.
+func StorageLinked() string {
+	return i18n.Say(func(l string) string { return In(l).StorageLinked() })
+}
+
+// StorageLinked says "Linked card"
+// in the language of msgs.
+func (msgs Messages) StorageLinked() string {
+	return Catalog.Format(msgs.locale, "storageLinked", nil)
+}
+
+// StorageDetachedHelp says "Includes history left by deleted cards and old card settings. Current cards do not use it."
+// in the language the app shows.
+func StorageDetachedHelp() string {
+	return i18n.Say(func(l string) string { return In(l).StorageDetachedHelp() })
+}
+
+// StorageDetachedHelp says "Includes history left by deleted cards and old card settings. Current cards do not use it."
+// in the language of msgs.
+func (msgs Messages) StorageDetachedHelp() string {
+	return Catalog.Format(msgs.locale, "storageDetachedHelp", nil)
+}
+
+// StorageMissingHelp says "No source definition was found. Some cards may still use this history. Clearing it keeps the cards."
+// in the language the app shows.
+func StorageMissingHelp() string {
+	return i18n.Say(func(l string) string { return In(l).StorageMissingHelp() })
+}
+
+// StorageMissingHelp says "No source definition was found. Some cards may still use this history. Clearing it keeps the cards."
+// in the language of msgs.
+func (msgs Messages) StorageMissingHelp() string {
+	return Catalog.Format(msgs.locale, "storageMissingHelp", nil)
+}
+
+// StorageGroups says "History groups"
+// in the language the app shows.
+func StorageGroups() string {
+	return i18n.Say(func(l string) string { return In(l).StorageGroups() })
+}
+
+// StorageGroups says "History groups"
+// in the language of msgs.
+func (msgs Messages) StorageGroups() string {
+	return Catalog.Format(msgs.locale, "storageGroups", nil)
+}
+
+// StorageHistoryList says "History entries"
+// in the language the app shows.
+func StorageHistoryList() string {
+	return i18n.Say(func(l string) string { return In(l).StorageHistoryList() })
+}
+
+// StorageHistoryList says "History entries"
+// in the language of msgs.
+func (msgs Messages) StorageHistoryList() string {
+	return Catalog.Format(msgs.locale, "storageHistoryList", nil)
+}
+
+// StoragePickHistory says "Select history to clear"
+// in the language the app shows.
+func StoragePickHistory() string {
+	return i18n.Say(func(l string) string { return In(l).StoragePickHistory() })
+}
+
+// StoragePickHistory says "Select history to clear"
+// in the language of msgs.
+func (msgs Messages) StoragePickHistory() string {
+	return Catalog.Format(msgs.locale, "storagePickHistory", nil)
+}
+
+// StorageRemovedFeed says "Removed feeds"
+// in the language the app shows.
+func StorageRemovedFeed() string {
+	return i18n.Say(func(l string) string { return In(l).StorageRemovedFeed() })
+}
+
+// StorageRemovedFeed says "Removed feeds"
+// in the language of msgs.
+func (msgs Messages) StorageRemovedFeed() string {
+	return Catalog.Format(msgs.locale, "storageRemovedFeed", nil)
+}
+
+// StorageRemovedHelp says "The source still exists but no longer lists this feed. Clearing history keeps linked cards."
+// in the language the app shows.
+func StorageRemovedHelp() string {
+	return i18n.Say(func(l string) string { return In(l).StorageRemovedHelp() })
+}
+
+// StorageRemovedHelp says "The source still exists but no longer lists this feed. Clearing history keeps linked cards."
+// in the language of msgs.
+func (msgs Messages) StorageRemovedHelp() string {
+	return Catalog.Format(msgs.locale, "storageRemovedHelp", nil)
 }

@@ -38,6 +38,10 @@ type settingsChoice struct {
 }
 
 func settingsPicker(key string, current func() string, choices func() []settingsChoice, change func(string)) {
+	settingsPickerMenu(key, true, current, choices, change)
+}
+
+func settingsPickerMenu(key string, alignSelection bool, current func() string, choices func() []settingsChoice, change func(string)) {
 	c := ui.Current()
 	options := ui.NewMemoFunc(choices, slices.Equal)
 	selected := ui.NewSignal(ui.Untrack(current))
@@ -90,12 +94,18 @@ func settingsPicker(key string, current func() string, choices func() []settings
 		above := min(aboveContent, availableAbove, remaining/2)
 		below := min(belowContent, availableBelow, remaining-above)
 		above = min(aboveContent, availableAbove, remaining-below)
+		if !alignSelection {
+			// Keep all retention choices in view even for the last row in the window.
+			extent := min(aboveContent+belowContent, availableAbove+availableBelow)
+			above = min(availableAbove, max(aboveContent, extent-availableBelow))
+			below = extent - above
+		}
 		pick.Popup(func(panel ui.Element) {
 			panel.Style(s.Width(188), s.Height(34+above+below), s.Padding(4), s.Radius(settingsPickerPanelRadius),
 				s.Background(s.Palette.Background), s.BorderWidth(0), s.Shadow(s.BoxShadow{Y: 4, Blur: 14, Color: s.RGBA(0, 0, 0, .16)})).
 				Draw(func(p *ui.Painter, r ui.Rect) { settingsGlassRim(p, r, settingsPickerPanelRadius, .045) })
 			scroll := ui.NewScrollState()
-			scroll.ScrollTo(0, aboveContent-above)
+			scroll.ScrollTo(0, max(0, aboveContent-above))
 			ui.ScrollView().Style(s.Width(s.Fill), s.Height(26+above+below)).Scrollbars(true).KeepScrollbars(true).TrackScroll(scroll).Children(func() {
 				ui.For(options, func(option settingsChoice) string { return option.value }, func(option settingsChoice) {
 					item := pick.Item(option.value).Style(s.Width(s.Fill), s.Height(26), s.Padding(0, 10), s.Gap(10), s.Radius(settingsPickerRadius),

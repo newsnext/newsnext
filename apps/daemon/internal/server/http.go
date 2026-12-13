@@ -222,7 +222,7 @@ func (w *webServer) ServeHTTP(response http.ResponseWriter, request *http.Reques
 }
 func requiresDesktopRPC(method string, params Object) bool {
 	switch method {
-	case "app.compactStorage", "app.storageUsage", "app.storagePreview", "app.storageRetention", "app.cleanStorage", "app.exportData", "app.importData", "app.resetData", "app.patchSettings",
+	case "app.storageUsage", "app.storagePreview", "app.storageRetention", "app.cleanStorage", "app.exportData", "app.importData", "app.resetData", "app.patchSettings",
 		"app.selectBrowser", "app.webAccess", "app.checkWebPort", "app.updateWebAccess":
 		return true
 	case "app.action":

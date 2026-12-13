@@ -42,53 +42,69 @@ func scopedCards(data ApplicationData, boardIDs, cardIDs []string) ([]scopedCard
 	}
 	return result, nil
 }
-func (d *Database) logicalKeys(ctx context.Context, cards []scopedCard) ([]string, error) {
-	rows, err := d.history.QueryContext(ctx, "SELECT request_key,stream_key FROM collection_bindings")
-	if err != nil {
-		return nil, err
-	}
-	bindings := map[string]string{}
-	for rows.Next() {
-		var request, stream string
-		if err := rows.Scan(&request, &stream); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		bindings[request] = stream
-	}
-	err = rows.Err()
-	rows.Close()
-	if err != nil {
-		return nil, err
-	}
-	rows, err = d.history.QueryContext(ctx, "SELECT worker_id,feed_id,feed_version,params_json FROM history_datasets")
+
+// History search and cleanup share the same dataset identity. A Feed version
+// affects collection bindings but not the logical key of the search rows.
+type historyDataset struct {
+	id, scope, feed string
+	version         int
+	params          Object
+}
+
+func readHistoryDatasets(ctx context.Context, reader cardSnapshotReader) ([]historyDataset, error) {
+	rows, err := reader.QueryContext(ctx, "SELECT id,worker_id,feed_id,feed_version,params_json FROM history_datasets")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	params := map[string]any{}
+	var datasets []historyDataset
 	for rows.Next() {
-		var scope, feed, serialized string
-		var version int
-		if err := rows.Scan(&scope, &feed, &version, &serialized); err != nil {
+		var d historyDataset
+		var serialized string
+		if err := rows.Scan(&d.id, &d.scope, &d.feed, &d.version, &serialized); err != nil {
 			return nil, err
 		}
-		var value any
-		if json.Unmarshal([]byte(serialized), &value) != nil {
-			return nil, fmt.Errorf("Invalid stored parameters")
+		if err := json.Unmarshal([]byte(serialized), &d.params); err != nil {
+			return nil, fmt.Errorf("Invalid stored parameters: %w", err)
 		}
-		params[fingerprint("stream", []any{scope, feed, version, value})] = value
+		datasets = append(datasets, d)
+	}
+	return datasets, rows.Err()
+}
+
+func (d historyDataset) logicalKey() string { return requestKey(d.scope, d.feed, d.params) }
+
+func logicalKeys(ctx context.Context, reader cardSnapshotReader, datasets []historyDataset, cards []scopedCard) ([]string, error) {
+	rows, err := reader.QueryContext(ctx, "SELECT request_key,stream_key FROM collection_bindings")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	bindings := map[string]string{}
+	for rows.Next() {
+		var request, stream string
+		if err := rows.Scan(&request, &stream); err != nil {
+			return nil, err
+		}
+		bindings[request] = stream
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	params := map[string]Object{}
+	for _, d := range datasets {
+		params[fingerprint("stream", []any{d.scope, d.feed, d.version, d.params})] = d.params
 	}
 	keys := []string{}
 	for _, card := range cards {
 		requested := object(card.Card.Patch["params"])
-		resolved := any(requested)
+		resolved := requested
 		if value, ok := params[bindings[requestKey(card.Card.HistoryScopeID, card.Card.FeedID, requested)]]; ok {
 			resolved = value
 		}
 		keys = append(keys, requestKey(card.Card.HistoryScopeID, card.Card.FeedID, resolved))
 	}
-	return keys, rows.Err()
+	return keys, nil
 }
 func (d *Database) Search(ctx context.Context, cards []scopedCard, input Object) (Object, error) {
 	limit := int(number(input["limit"]))
@@ -102,7 +118,11 @@ func (d *Database) Search(ctx context.Context, cards []scopedCard, input Object)
 	if offset < 0 {
 		return nil, invalid("Invalid search cursor")
 	}
-	keys, err := d.logicalKeys(ctx, cards)
+	datasets, err := readHistoryDatasets(ctx, d.history)
+	if err != nil {
+		return nil, err
+	}
+	keys, err := logicalKeys(ctx, d.history, datasets, cards)
 	if err != nil {
 		return nil, err
 	}

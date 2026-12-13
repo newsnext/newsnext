@@ -617,17 +617,34 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   a QR code for opening it from a device on the same network. Debounce port checks.
   Allow only the current available candidate and confirm availability when the
   daemon binds.
-- Data opens on disk usage. The ring and legend partition the measured SQLite
-  file lengths into history, cache, workspace, sidecars and reusable pages.
-  Reclaim free pages without deleting records. Keep the file measurements
-  independent of the asynchronous cleanup preview. In Clear records, show
-  selected record counts, including both collection and search records. Rank
-  sources by record count. Never equate row payload sizes with disk savings.
-  History and read status follow the selected age. Temporary Feed responses
-  clear in full. Confirm the selected categories or a single source before
-  cleanup. Show compaction failures separately and refresh sizes after cleanup.
+- Data shows measured file lengths in a segmented bar. Other includes the
+  workspace, sidecars and reusable pages. Load source estimates separately in
+  Manage storage. Rank sources and cards by the estimated space available
+  to clear in the selected date range. Open a source to select LiveCards.
+  Show each card’s title as it appears on the board. Group cards sharing a
+  logical history stream, show all names and count its bytes once.
+  List history with missing Source definitions, removed Feeds and deleted
+  or unlinked cards above ordinary Sources. Assign each stream to the first
+  applicable group in that order. Only a successfully loaded Source can
+  establish that a Feed was removed. Preserve active card links and use
+  the last collected title or Feed name for unlinked history.
+  Built-in RSS, plugin Sources and flat JSON definitions remain valid.
+  Keep source and card selections separate. Confirm only the visible level
+  using explicit stream keys.
+  Include both dates in a custom range using local time. Keep the selection
+  total and action visible during scrolling. Confirm once and compact once.
+  Estimate shared pages proportionally and never promise exact disk savings.
+  Read status follows the selected age. Temporary Feed responses clear in full.
+  Confirm each separately. Refresh measurements after cleanup.
   Automatic retention is opt-in for history and read status independently.
-  Preserve offline snapshots and their backing observations in every cleanup path.
+  Missing Sources, removed Feeds and unlinked cards inherit the history period
+  unless explicitly set to a different period or kept forever. Show the two
+  base periods and a custom rule count. Use one dropdown per row with periods
+  ordered from one day to Forever. Expand rules inline and show the effective
+  default period in the menu when restoring inheritance.
+  Apply the same group precedence as Manage storage and process all
+  history periods in one transaction. Preserve offline snapshots
+  and their backing observations in every cleanup path.
 - Data uses native open/save dialogs and portable export version 11. Settings and
   Boards are independently selectable. Validate imports completely in the daemon;
   replace selected data and settings in one persisted revision. Reject unsupported

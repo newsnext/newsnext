@@ -1,8 +1,8 @@
 package app
 
 import (
-	"fmt"
 	"math"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -16,9 +16,7 @@ var storageParts = []struct {
 }{
 	{"storageHistoryFile", s.Hex("#4285ea"), func(u storageUsage) int64 { return u.History }},
 	{"storageCacheFile", s.Hex("#18ac91"), func(u storageUsage) int64 { return u.Cache }},
-	{"storageWorkspace", s.Hex("#e59a43"), func(u storageUsage) int64 { return u.Workspace }},
-	{"storageSidecars", s.Hex("#9176d6"), func(u storageUsage) int64 { return u.Sidecars }},
-	{"storageFree", s.Hex("#97a4b2"), func(u storageUsage) int64 { return u.Free }},
+	{"storageOther", s.Hex("#97a4b2"), func(u storageUsage) int64 { return u.Workspace + u.Sidecars + u.Free }},
 }
 
 func (u storageUsage) total() int64 {
@@ -29,49 +27,65 @@ func (u storageUsage) total() int64 {
 	return total
 }
 
-func (st *storageSettings) ring(manage bool) {
-	ring := ui.Column().Style(s.Width(140), s.Height(140), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.Gap(3))
-	label := "storageTotal"
-	if manage {
-		label = "storageSelectedCount"
-	}
-	ring.Children(func() {
-		ui.Text(func() string {
-			if manage {
-				if st.preview.Get() == nil {
-					return "—"
+func (st *storageSettings) bar() {
+	ui.DynamicOn(st.usage.Get, func(u storageUsage) {
+		ui.Row().Style(s.Width(s.Fill), s.Height(9), s.Radius(5), s.Background(settingsInk(settingsInkEdge))).Children(func() {
+			for _, p := range storageParts {
+				if n := p.value(u); n > 0 {
+					ui.Box().Style(s.Height(s.Fill), s.MinWidth(1), s.Background(p.color), s.Grow(float32(n)/float32(u.total())))
 				}
-				return fmt.Sprint(st.total())
 			}
-			if st.usage.Get().total() == 0 {
-				return "—"
+		})
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(6)).Children(func() {
+			for _, p := range storageParts {
+				ui.Box().Style(s.Width(8), s.Height(8), s.Radius(4), s.Background(p.color))
+				ui.Column().Style(s.Grow(1), s.Gap(2)).Children(func() {
+					settingsLabel(settingsText(p.label)).Style(s.FontSize(settingsTextSize(12)))
+					settingsLabel(storageSize(p.value(u))).Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextMuted)))
+				})
 			}
-			return storageSize(st.usage.Get().total())
-		}).Style(s.FontSize(settingsTextSize(17)), s.FontWeight(600), s.TextColor(settingsInk(settingsInkTextPrimary)))
-		settingsLabel(settingsText(label)).Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextMuted)))
+			settingsHelp(func() string { return settingsText("storageOtherHelp") })
+		})
+	})
+}
+
+var storageColors = []s.Color{s.Hex("#4285ea"), s.Hex("#18ac91"), s.Hex("#9972d7"), s.Hex("#e59a43"), s.Hex("#df6983"), s.Hex("#49adcd"), s.Hex("#8e9bac")}
+
+func (st *storageSettings) ring(rows []storageRow) {
+	ring := ui.Column().Style(s.Width(132), s.Height(132), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.Gap(3))
+	ring.Children(func() {
+		settingsLabel(func() string {
+			if selected := st.summary.Get().selected; selected > 0 {
+				return storageSize(selected)
+			}
+			return storageSize(st.summary.Get().eligible)
+		}).Style(s.FontSize(settingsTextSize(16)), s.FontWeight(600))
+		settingsLabel(func() string {
+			if st.summary.Get().selected > 0 {
+				return settingsText("storageChosen")
+			}
+			return settingsText("storageEligible")
+		}).Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextMuted)))
 	})
 	var weights []*ui.Animated
-	var colors []s.Color
-	add := func(color s.Color, ratio func() float32) {
-		colors = append(colors, color)
-		weights = append(weights, ui.Spring(ratio, settingsSelectionTransition))
-	}
-	if manage {
-		for _, item := range st.items {
-			add(item.color, func() float32 {
-				if sum := st.total(); sum > 0 && item.selected.Get() {
-					return float32(st.count(item.category)) / float32(sum)
+	for i := range min(len(rows), len(storageColors)) {
+		group := rows[i : i+1]
+		if i == len(storageColors)-1 {
+			group = rows[i:]
+		}
+		weights = append(weights, ui.Spring(func() float32 {
+			sum := st.summary.Get().selected
+			var n int64
+			for _, row := range group {
+				if sum == 0 || row.selected.Get() {
+					n += row.sizes[st.period.Get()]
 				}
-				return 0
-			})
-		}
-	} else {
-		for _, part := range storageParts {
-			add(part.color, func() float32 {
-				u := st.usage.Get()
-				return float32(part.value(u)) / float32(max(1, u.total()))
-			})
-		}
+			}
+			if sum == 0 {
+				sum = st.summary.Get().eligible
+			}
+			return float32(n) / float32(max(1, sum))
+		}, settingsSelectionTransition))
 	}
 	ui.Effect(func() {
 		for _, weight := range weights {
@@ -111,66 +125,76 @@ func (st *storageSettings) ring(manage bool) {
 					arc.LineTo(x, y)
 				}
 			}
-			p.FillPath(arc.Close(), colors[i])
+			p.FillPath(arc.Close(), storageColors[i])
 			start += span
 		}
 	})
 }
 
-func (st *storageSettings) itemRow(item storageItem) {
-	check := ui.CheckboxBase(item.selected).Key(item.category).Label(settingsText(item.label)).Style(s.Width(s.Fill), s.Height(34), s.Gap(8)).FocusRing(false)
-	check.Children(func() {
-		box := ui.Box().Style(s.Width(16), s.Height(16), s.Radius(8), s.BorderWidth(1.5), s.BorderColor(item.color), s.Background(func() s.Color {
-			if item.selected.Get() {
-				return item.color
-			}
-			return s.Transparent
-		}))
-		box.Draw(func(p *ui.Painter, r ui.Rect) {
-			if item.selected.Peek() {
-				var mark ui.Path
-				mark.MoveTo(r.X+4, r.Y+8).LineTo(r.X+7, r.Y+11).LineTo(r.X+12, r.Y+5)
-				p.StrokePath(&mark, 1.6, s.Hex("#ffffff"))
-			}
-		})
-		ui.Effect(func() { item.selected.Get(); box.Repaint() })
-		settingsLabel(settingsText(item.label)).Style(s.Grow(1), s.SingleLine(true))
-		settingsLabel(func() string {
-			if st.preview.Get() == nil {
-				return "—"
-			}
-			return locales.StorageRecords(fmt.Sprint(st.count(item.category)))
-		}).Style(s.TextColor(settingsInk(settingsInkTextSecondary)))
-	})
-	check.DrawOver(func(p *ui.Painter, r ui.Rect) {
-		if check.FocusVisible() {
-			settingsControlFocus(p, r, 8)
-		}
-	})
-}
+var storageDetachedIcon = settingsIcon(`<path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/>`)
+var storageRemovedIcon = settingsIcon(`<path d="M4 5h16M4 11h12M4 17h5m5 0h7"/><circle cx="17.5" cy="17" r="5"/>`)
+var storageMissingIcon = settingsIcon(`<path d="M14 3H5v18h14V8l-5-5Zm0 0v5h5M12 11v3m0 3v.1"/>`)
 
-func (st *storageSettings) chart(manage bool) {
-	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(22)).Children(func() {
-		st.ring(manage)
-		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-			if manage {
-				for _, item := range st.items {
-					st.itemRow(item)
+func (st *storageSettings) itemRow(item storageRow, i int, source bool) {
+	color := storageColors[min(i, len(storageColors)-1)]
+	body := func() {
+		ui.Box().Style(s.Width(26), s.Height(26), s.Radius(13), s.Align(s.Center), s.Justify(s.Center), s.Background(color)).Children(func() {
+			if specialHistory(item.id) {
+				icon := storageDetachedIcon
+				if item.id == missingHistory {
+					icon = storageMissingIcon
+				} else if item.id == removedHistory {
+					icon = storageRemovedIcon
 				}
+				ui.Icon(icon).Style(s.Width(16), s.Height(16), s.TextColor(s.Hex("#ffffff")))
 				return
 			}
-			for _, part := range storageParts {
-				ui.Row().Style(s.Width(s.Fill), s.Height(28), s.Gap(8), s.Align(s.Center)).Children(func() {
-					ui.Box().Style(s.Width(9), s.Height(9), s.Radius(5), s.Background(part.color))
-					settingsLabel(settingsText(part.label)).Style(s.Grow(1))
-					settingsLabel(func() string {
-						u := st.usage.Get()
-						if u.total() == 0 {
-							return "—"
-						}
-						return storageSize(part.value(u))
-					}).Style(s.TextColor(settingsInk(settingsInkTextSecondary)))
-				})
+			settingsLabel(strings.ToUpper(string([]rune(item.title)[0]))).Style(s.FontWeight(600), s.TextColor(s.Hex("#ffffff")))
+		})
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			settingsLabel(item.title).Style(s.Width(s.Fill), s.SingleLine(true))
+			if !source && (item.cards != 1 || item.feed != "") {
+				settingsLabel(item.note).Style(s.Width(s.Fill), s.SingleLine(true), s.FontSize(settingsTextSize(11)), s.TextColor(settingsInk(settingsInkTextMuted)))
+			}
+		})
+		settingsLabel(func() string { return storageSize(item.sizes[st.period.Get()]) }).Style(s.TextColor(settingsInk(settingsInkTextSecondary)))
+
+		if source {
+			settingsLabel("›").Style(s.FontSize(settingsTextSize(18)), s.TextColor(settingsInk(settingsInkTextMuted)))
+		}
+	}
+	ui.Row().Style(s.Width(s.Fill), s.Height(46), s.Align(s.Center)).Children(func() {
+		label := item.title
+		if source {
+			ui.ButtonBase().Label(item.title).Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Padding(0, 10), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10), s.Radius(10), s.Hover(s.Background(s.Palette.SurfaceHover))).OnClick(func() { st.source.Set(item.id); st.feedback.Set("") }).Children(body)
+			label = locales.StorageSelect(item.title)
+		}
+		check := ui.CheckboxBase(item.selected).OnChange(func() { st.feedback.Set("") }).Key(item.id).Label(label).Style(s.Height(46), s.Padding(0, 12), s.Gap(10)).FocusRing(false)
+		if !source {
+			check.Style(s.Grow(1))
+		}
+		check.Children(func() {
+			if !source {
+				body()
+			}
+			box := ui.Box().Style(s.Width(16), s.Height(16), s.Radius(8), s.BorderWidth(1.5), s.BorderColor(color), s.Background(func() s.Color {
+				if item.selected.Get() {
+					return color
+				}
+				return s.Transparent
+			}))
+			box.Draw(func(p *ui.Painter, r ui.Rect) {
+				if item.selected.Peek() {
+					var mark ui.Path
+					mark.MoveTo(r.X+4, r.Y+8).LineTo(r.X+7, r.Y+11).LineTo(r.X+12, r.Y+5)
+					p.StrokePath(&mark, 1.6, s.Hex("#ffffff"))
+				}
+			})
+			ui.Effect(func() { item.selected.Get(); box.Repaint() })
+		})
+		check.DrawOver(func(p *ui.Painter, r ui.Rect) {
+			if check.FocusVisible() {
+				settingsControlFocus(p, r, 8)
 			}
 		})
 	})

@@ -293,14 +293,12 @@ func (s *Server) applicationCall(ctx context.Context, method string, input Objec
 		return s.importData(ctx, input)
 	case "app.storageUsage":
 		return s.storageUsage(ctx)
-	case "app.compactStorage":
-		return s.compactStorage(ctx)
 	case "app.storagePreview":
-		return s.storagePreview(ctx)
+		return s.storagePreview(ctx, storageInputRange(input))
 	case "app.storageRetention":
 		return s.updateStorageRetention(text(input["category"]), text(input["days"]))
 	case "app.cleanStorage":
-		return s.cleanStorage(ctx, text(input["category"]), text(input["olderThan"]), text(input["sourceId"]))
+		return s.cleanStorage(ctx, text(input["category"]), text(input["olderThan"]), stringArray(input["streamKeys"]), storageInputRange(input))
 	case "app.resetData":
 		return s.resetData(ctx, input)
 	case "app.patchSettings":

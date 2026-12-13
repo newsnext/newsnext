@@ -14186,14 +14186,30 @@
       "properties": {},
       "additionalProperties": false
     },
-    "rpc.app.compactStorage": {
-      "type": "object",
-      "properties": {},
-      "additionalProperties": false
-    },
     "rpc.app.storagePreview": {
       "type": "object",
-      "properties": {},
+      "properties": {
+        "range": {
+          "type": "object",
+          "required": [
+            "start",
+            "end"
+          ],
+          "properties": {
+            "start": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "end": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        }
+      },
       "additionalProperties": false
     },
     "rpc.app.storageRetention": {
@@ -14212,6 +14228,18 @@
             {
               "type": "string",
               "const": "read"
+            },
+            {
+              "type": "string",
+              "const": "detached"
+            },
+            {
+              "type": "string",
+              "const": "missing"
+            },
+            {
+              "type": "string",
+              "const": "removed"
             }
           ]
         },
@@ -14219,7 +14247,19 @@
           "anyOf": [
             {
               "type": "string",
+              "const": "1"
+            },
+            {
+              "type": "string",
+              "const": "3"
+            },
+            {
+              "type": "string",
               "const": "7"
+            },
+            {
+              "type": "string",
+              "const": "14"
             },
             {
               "type": "string",
@@ -14231,7 +14271,19 @@
             },
             {
               "type": "string",
+              "const": "180"
+            },
+            {
+              "type": "string",
+              "const": "365"
+            },
+            {
+              "type": "string",
               "const": "forever"
+            },
+            {
+              "type": "string",
+              "const": "inherit"
             }
           ]
         }
@@ -14245,9 +14297,34 @@
         "olderThan"
       ],
       "properties": {
-        "sourceId": {
-          "type": "string",
-          "minLength": 1
+        "streamKeys": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "range": {
+          "type": "object",
+          "required": [
+            "start",
+            "end"
+          ],
+          "properties": {
+            "start": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "end": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
         },
         "category": {
           "anyOf": [
@@ -14267,6 +14344,10 @@
         },
         "olderThan": {
           "anyOf": [
+            {
+              "type": "string",
+              "const": "custom"
+            },
             {
               "type": "string",
               "const": "7"

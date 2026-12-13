@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"os"
-	"strconv"
+	"strings"
 	"time"
 )
 
@@ -68,31 +68,32 @@ func compactDatabase(ctx context.Context, db *sql.DB) (bool, error) {
 	return busy == 0, err
 }
 
-func (s *Server) compactStorage(ctx context.Context) (Object, error) {
+func (s *Server) compactStorage(ctx context.Context) error {
 	d := s.database
 	if d.readonly {
-		return nil, fail("DATABASE_READ_ONLY", "Database is read-only")
+		return fail("DATABASE_READ_ONLY", "Database is read-only")
 	}
-	complete := true
+
 	for _, db := range []*sql.DB{d.cache, d.history} {
-		free, err := freeStorage(ctx, db)
+		// Avoid rewriting a large history database for a handful of empty pages.
+		var free, size int64
+		err := db.QueryRowContext(ctx, "SELECT page_size*freelist_count,page_size*page_count FROM pragma_page_size,pragma_freelist_count,pragma_page_count").Scan(&free, &size)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		if free == 0 {
+		if free < 1<<20 || free < size/5 {
 			continue
 		}
 		if db == d.history {
 			d.writeMu.Lock()
 			defer d.writeMu.Unlock()
 		}
-		ok, err := compactDatabase(ctx, db)
+		_, err = compactDatabase(ctx, db)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		complete = complete && ok
 	}
-	return Object{"compacted": complete}, nil
+	return nil
 }
 
 const (
@@ -101,19 +102,37 @@ const (
 	dayMillis               = int64(24 * time.Hour / time.Millisecond)
 )
 
-func (s *Server) cleanStorage(ctx context.Context, category, olderThan, source string) (Object, error) {
+type storageRange struct{ start, end int64 }
+
+func (r storageRange) valid() bool { return r.start >= 0 && r.end > r.start }
+func storageInputRange(input Object) storageRange {
+	span := object(input["range"])
+	return storageRange{int64(number(span["start"])), int64(number(span["end"]))}
+}
+
+func (s *Server) cleanStorage(ctx context.Context, category, olderThan string, keys []string, span storageRange) (Object, error) {
 	d := s.database
-	if source != "" && category != "history" {
-		return nil, invalid("Only history can be filtered by source")
+	if category == "history" && len(keys) == 0 {
+		return nil, invalid("Select at least one history stream")
+	}
+	if len(keys) > 0 && category != "history" {
+		return nil, invalid("Only history can be filtered by history stream")
 	}
 	if d.readonly {
 		return nil, fail("DATABASE_READ_ONLY", "Database is read-only")
 	}
+	if olderThan != "custom" && span != (storageRange{}) {
+		return nil, invalid("Unexpected date range")
+	}
 	cutoff := int64(1 << 53)
 	switch olderThan {
 	case "7", "30", "90":
-		days, _ := strconv.Atoi(olderThan)
-		cutoff = now() - int64(days)*dayMillis
+		cutoff = retentionCutoff(now(), olderThan)
+	case "custom":
+		if !span.valid() {
+			return nil, invalid("Invalid storage range")
+		}
+		cutoff = span.end
 	case "all":
 	default:
 		return nil, invalid("Invalid cleanup period")
@@ -122,12 +141,15 @@ func (s *Server) cleanStorage(ctx context.Context, category, olderThan, source s
 	var removed int64
 	switch category {
 	case "history":
+		if olderThan != "custom" {
+			cutoff -= cutoff % storageHour
+		}
 		db = d.history
 		d.writeMu.Lock()
 		defer d.writeMu.Unlock()
 		err := d.transactionLocked(ctx, func(tx *sql.Tx) error {
 			var err error
-			removed, err = pruneHistory(ctx, tx, cutoff, source)
+			removed, err = pruneHistory(ctx, tx, []historyFilter{{span.start, cutoff, keys}})
 			return err
 		}, (*sql.Tx).Commit)
 		if err != nil {
@@ -137,7 +159,7 @@ func (s *Server) cleanStorage(ctx context.Context, category, olderThan, source s
 		var result sql.Result
 		var err error
 		if category == "read" {
-			result, err = db.ExecContext(ctx, "DELETE FROM read_items WHERE read_at < ?", cutoff)
+			result, err = db.ExecContext(ctx, "DELETE FROM read_items WHERE read_at >= ? AND read_at < ?", span.start, cutoff)
 		} else {
 			if olderThan != "all" {
 				return nil, invalid("Invalid request cache period")
@@ -169,43 +191,71 @@ func (s *Server) cleanStorage(ctx context.Context, category, olderThan, source s
 	return Object{"removed": removed, "compacted": compacted}, nil
 }
 
-func pruneHistory(ctx context.Context, tx *sql.Tx, cutoff int64, source string) (int64, error) {
-	// Keep the observations powering current offline cards. Search has its own
-	// per-item timestamps and deletion triggers that maintain the FTS index.
-	observationSQL := "DELETE FROM history_observations WHERE observed_at < ? AND " + unprotectedObservations
-	args := []any{cutoff}
-	if source != "" {
-		observationSQL += " AND dataset_id IN (SELECT id FROM history_datasets WHERE source_id=?)"
-		args = append(args, source)
+type historyFilter struct {
+	start, cutoff int64
+	keys          []string // nil is reserved for uniform automatic retention
+}
+
+// Apply every retention period in one transaction, rebuilding shared indexes once.
+func pruneHistory(ctx context.Context, tx *sql.Tx, filters []historyFilter) (int64, error) {
+	var observationsWhere, searchWhere []string
+	var args, searchArgs []any
+	var datasetsByStream map[string][]string
+	for _, filter := range filters {
+		const period = "(observed_at >= ? AND observed_at < ?"
+		if filter.keys == nil {
+			observationsWhere = append(observationsWhere, period+")")
+			searchWhere = append(searchWhere, period+")")
+			args = append(args, filter.start, filter.cutoff)
+			searchArgs = append(searchArgs, filter.start, filter.cutoff)
+			continue
+		}
+		if datasetsByStream == nil {
+			datasets, err := readHistoryDatasets(ctx, tx)
+			if err != nil {
+				return 0, err
+			}
+			datasetsByStream = make(map[string][]string, len(datasets))
+			for _, d := range datasets {
+				key := d.logicalKey()
+				datasetsByStream[key] = append(datasetsByStream[key], d.id)
+			}
+		}
+		var ids []string
+		for _, key := range filter.keys {
+			ids = append(ids, datasetsByStream[key]...)
+		}
+		if len(ids) == 0 {
+			continue
+		}
+		observationsWhere = append(observationsWhere, period+" AND dataset_id IN (SELECT value FROM json_each(?)))")
+		searchWhere = append(searchWhere, period+" AND logical_stream_key IN (SELECT value FROM json_each(?)))")
+		args = append(args, filter.start, filter.cutoff, string(raw(ids)))
+		searchArgs = append(searchArgs, filter.start, filter.cutoff, string(raw(filter.keys)))
+	}
+	if len(observationsWhere) == 0 {
+		return 0, nil
+	}
+	observationSQL := "DELETE FROM history_observations WHERE " + unprotectedObservations + " AND (" + strings.Join(observationsWhere, " OR ") + ")"
+	searchSQL := "DELETE FROM history_search_items WHERE " + strings.Join(searchWhere, " OR ")
+	// The foreign key check otherwise scans every card payload per deletion.
+	if _, err := tx.ExecContext(ctx, "CREATE INDEX cleanup_card ON card_snapshots(observation_id)"); err != nil {
+		return 0, err
 	}
 	observations, err := tx.ExecContext(ctx, observationSQL, args...)
 	if err != nil {
 		return 0, err
 	}
-	var items int64
-	remove := func(query string, args ...any) error {
-		result, err := tx.ExecContext(ctx, "DELETE FROM history_search_items WHERE observed_at < ?"+query, args...)
-		if err != nil {
-			return err
-		}
-		count, err := result.RowsAffected()
-		items += count
-		return err
+	if _, err = tx.ExecContext(ctx, "DROP INDEX cleanup_card"); err != nil {
+		return 0, err
 	}
-	if source == "" {
-		if err = remove("", cutoff); err != nil {
-			return 0, err
-		}
-	} else {
-		streams, err := storageStreams(ctx, tx, source)
-		if err != nil {
-			return 0, err
-		}
-		for key := range streams {
-			if err = remove(" AND logical_stream_key=?", cutoff, key); err != nil {
-				return 0, err
-			}
-		}
+	search, err := tx.ExecContext(ctx, searchSQL, searchArgs...)
+	if err != nil {
+		return 0, err
+	}
+	items, err := search.RowsAffected()
+	if err != nil {
+		return 0, err
 	}
 	n, err := observations.RowsAffected()
 	if err != nil {

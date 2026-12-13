@@ -53,6 +53,9 @@ func (settings *nativeSettings) view() {
 		settings.app.settingsTab = settingsTabs[tab].id
 		if tab != previous && settingsTabs[previous].id == "data" {
 			settings.cancelStorageLoad()
+			settings.storage.manage.Set(false)
+			settings.storage.rules.Set(false)
+			settings.storage.source.Set("")
 			settings.storage.feedback.Set("")
 		}
 		if tab != previous || settingsTabs[tab].id != "shortcuts" {
@@ -81,9 +84,14 @@ func (settings *nativeSettings) view() {
 			settings.loadFeeds()
 		}
 	})
+	settings.storage.summary = ui.NewMemo(settings.storage.summarize)
 	ui.Shortcut(0, ui.KeyEscape, func() {
 		if settings.recording.Peek() != "" {
 			settings.recording.Set("")
+		} else if settings.storage.manage.Peek() {
+			settings.storage.back()
+		} else if settings.storage.rules.Peek() {
+			settings.storage.rules.Set(false)
 		} else if settings.app.settingsWindow != nil {
 			settings.app.settingsWindow.Close()
 		}
@@ -112,10 +120,48 @@ func (settings *nativeSettings) layout() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill)).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Height(func() float32 { return max(64, titleBar.Get().Height) }),
 				s.Padding(0, 20, 0, 20), s.PaddingRight(func() float32 { return max(20, titleBar.Get().Right+8) })).DragWindow().Children(func() {
-				ui.Text(func() string { return settingsText(settingsTabs[settings.tab.Get()].id) }).Style(s.FontSize(settingsTextSize(20)), s.FontWeight(600), s.TextColor(settingsInk(settingsInkTextPrimary)), s.Grow(1), s.SingleLine(true))
+				ui.Show(settings.storage.manage, func() {
+					settingsAction(func() string {
+						if settings.storage.source.Get() != "" {
+							return settingsText("storageBackSources")
+						}
+						return settingsText("storageBack")
+					}).OnClick(settings.storage.back)
+					ui.Box().Style(s.Width(12))
+				})
+				ui.Text(func() string {
+					if settings.storage.manage.Get() {
+						if id := settings.storage.source.Get(); id != "" {
+							if p := settings.storage.preview.Get(); p != nil {
+								return p.title(id)
+							}
+							return id
+						}
+						return settingsText("storageManage")
+					}
+					return settingsText(settingsTabs[settings.tab.Get()].id)
+				}).Style(s.FontSize(settingsTextSize(20)), s.FontWeight(600), s.TextColor(settingsInk(settingsInkTextPrimary)), s.Grow(1), s.SingleLine(true))
 			})
 			ui.DynamicOn(settings.tab.Get, func(tab int) {
-				ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Padding(8, 20, 20)).TrackScroll(settings.scroll[tab]).Children(func() { settings.detail(settingsTabs[tab].id) })
+				type storagePath struct {
+					manage bool
+					source string
+				}
+				ui.DynamicOn(func() storagePath {
+					return storagePath{settings.storage.manage.Get(), settings.storage.source.Get()}
+				}, func(path storagePath) {
+
+					scroll := ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Padding(8, 20, 20))
+					if !path.manage {
+						scroll.TrackScroll(settings.scroll[tab])
+					} else if path.source == "" {
+						scroll.TrackScroll(settings.storage.sourceScroll)
+					}
+					scroll.Children(func() { settings.detail(settingsTabs[tab].id, path.manage) })
+					if path.manage {
+						settings.storageFooter()
+					}
+				})
 			})
 		})
 	})
@@ -157,7 +203,7 @@ func (settings *nativeSettings) sidebar() {
 	ui.Effect(func() { offset.Get(); list.Repaint() })
 }
 
-func (settings *nativeSettings) detail(tab string) {
+func (settings *nativeSettings) detail(tab string, manage bool) {
 	switch tab {
 	case "about":
 		settings.aboutView()
@@ -198,7 +244,11 @@ func (settings *nativeSettings) detail(tab string) {
 			case "connections":
 				settings.connectionsView()
 			case "data":
-				settings.dataView()
+				if manage {
+					settings.storageDetail()
+				} else {
+					settings.dataView()
+				}
 			}
 		})
 	})
@@ -216,6 +266,10 @@ var settingsHelpIcon = settingsIcon(`<circle cx="12" cy="12" r="9"/><path d="M12
 var settingsResetIcon = settingsIcon(`<path d="M3 12a9 9 0 1 0 9-9c-2.52 0-4.93 1-6.74 2.74L3 8M3 3v5h5"/>`)
 
 func settingsHelp(text func() string) {
+	settingsHelpAfter(text, nil)
+}
+
+func settingsHelpAfter(text func() string, title *ui.Element) {
 	const (
 		iconSize, triggerSize, panelWidth, panelInset = 14, 24, 288, 10
 		iconCenter                                    = panelInset + iconSize/2
@@ -238,7 +292,15 @@ func settingsHelp(text func() string) {
 				}
 				// The tooltip layer places its panel above or below the icon. Move the
 				// painted panel so its copy of the icon covers the trigger.
-				panel.Style(s.Width(panelWidth), s.Padding(8, panelInset), s.Radius(12),
+				panel.Style(s.Width(func() float32 {
+					if title == nil || !expandLeft() {
+						return panelWidth
+					}
+					trigger := anchor.LayoutBounds()
+					name := title.LayoutBounds()
+					right := trigger.X + trigger.W/2 + iconCenter
+					return min(panelWidth, max(120, right-name.X-name.W-gap))
+				}), s.Padding(8, panelInset), s.Radius(12),
 					s.Dynamic(func() s.Attr {
 						theme := c.Theme()
 						fill, alpha := theme.Background, float32(.04)
@@ -250,6 +312,11 @@ func settingsHelp(text func() string) {
 					}), s.Dynamic(func() s.Attr {
 						trigger := anchor.LayoutBounds()
 						panelSize := size.Get()
+						// Size is published after layout. Never paint the unpositioned
+						// tooltip at the layer's default location for that first frame.
+						if panelSize.Width == 0 || panelSize.Height == 0 {
+							return s.Opacity(0)
+						}
 						viewport := window.Get()
 						centerX := trigger.X + trigger.W/2
 						x := centerX - iconCenter

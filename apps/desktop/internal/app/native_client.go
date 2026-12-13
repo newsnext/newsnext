@@ -27,7 +27,7 @@ func (r nativeRPC) request(ctx context.Context, path, method string, body io.Rea
 }
 func (r nativeRPC) call(ctx context.Context, method string, params any, target any) error {
 	timeout := 30 * time.Second
-	if method == "app.cleanStorage" || method == "app.compactStorage" {
+	if method == "app.cleanStorage" || method == "app.storagePreview" {
 		timeout = 10 * time.Minute
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)

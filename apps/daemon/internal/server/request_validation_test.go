@@ -140,7 +140,6 @@ func TestHTTPManagementRequiresDesktopSession(t *testing.T) {
 		{"/api/data/import", "app.importData", nil},
 		{"/api/rpc", "app.resetData", nil},
 		{"/api/rpc", "app.storageUsage", nil},
-		{"/api/rpc", "app.compactStorage", nil},
 		{"/api/rpc", "app.storagePreview", nil},
 		{"/api/rpc", "app.storageRetention", nil},
 		{"/api/rpc", "app.cleanStorage", nil},
