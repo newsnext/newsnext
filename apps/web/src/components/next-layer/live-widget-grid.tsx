@@ -10,6 +10,7 @@ import { MIN_WIDGET_WIDTH, widgetVisibleInterval } from "@newsnext/sdk/models"
 import { FlipAnimate } from "@newsnext/ui/components/flip-animate"
 import { isEqual } from "es-toolkit"
 import { createEffect, createMemo, createSignal, deep, For, onSettled, snapshot, untrack } from "solid-js"
+import { CardId, formatCardId } from "@/components/card-shell/card-id"
 import { CardHeader, CardHeaderActionButton } from "@/components/card-shell/card-header"
 import { CardContentBackground } from "@/components/card-shell/card-refresh"
 import { canDragCardHeader, generateCardDragPreview } from "@/components/card-shell/drag-preview"
@@ -24,7 +25,6 @@ import { useDocumentVisible } from "@/hooks/use-document-visible"
 import { useFeedParams } from "@/hooks/use-feed-params"
 import { useI18n } from "@/hooks/use-i18n"
 import { useInView } from "@/hooks/use-in-view"
-import { RelativeTime } from "@/hooks/use-relative-time"
 import { useSortable } from "@/hooks/use-sortable"
 import { actions } from "@/lib/actions"
 import { isWidgetSize, isWidgetStatus } from "@/lib/widget/widget-host"
@@ -36,6 +36,7 @@ import { parseWidgetItems } from "./data/widget-items"
 import { SortableWidgetGrid } from "./grid/sortable-widget-grid"
 import { clampWidgetWidth } from "./grid/widget-layout"
 import { DeleteWidgetButton, WidgetBoardSelect } from "./widget-actions"
+import { WidgetDataStatus } from "./widget-data-status"
 import { WidgetItemListContent } from "./widget-item-list-content"
 import { WidgetPreviewBridge } from "./widget-preview-bridge"
 import { bindWidgetSdk } from "./widget-sdk"
@@ -230,7 +231,7 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
       sendMessage(payload)
   })
   return (
-    <article ref={sortable.setNodeRef} class={`relative h-full min-h-0 select-none ${containerColor()}`}>
+    <article ref={sortable.setNodeRef} data-short={frame.layout.height === 1 || undefined} class={`group/widget relative h-full min-h-0 select-none ${containerColor()}`}>
       <FlipAnimate
         rotate="y"
         flipped={isFlipped()}
@@ -318,7 +319,7 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
             title={previewTitle() || frame.title}
             metadata={{ ...frame.metadata, ...previewMetadata() }}
             headerRef={isFlipped() ? sortable.setHandleRef : undefined}
-            back
+            back={{ boardId: frame.boardId, widgetId: frame.widgetId, liveWidgetId: frame.liveWidgetId }}
             actions={(
               <>
                 <DeleteWidgetButton liveWidgetId={frame.liveWidgetId} />
@@ -328,8 +329,9 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
               </>
             )}
           >
-            <WidgetBoardSelect boardId={frame.boardId} liveWidgetId={frame.liveWidgetId} />
+            <ParameterSettings params={frame.params} draftFeedParams={parameterState.draftParams} hasFeedParams={parameterState.hasParams} hasFeedParamChanges={parameterState.isDirty} feedParamValidation={parameterState.validation} onFeedParamChange={parameterState.updateDraftParam} onSaveFeedParams={() => saveParams(parameterState.getDraftParams())} onResetFeedParams={() => saveParams({})} onDiscardFeedParams={parameterState.discardDraftParams} />
             <CardMetadataSettings
+              displayTitle={i18n.t("widgetDisplay")}
               metadata={{ ...frame.metadata, title: title(), color: color() }}
               onPreviewMetadataChange={setPreviewMetadata}
               onReset={async () => {
@@ -339,32 +341,14 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
                 await actions.liveWidget.configure({ liveWidgetId: frame.liveWidgetId, patch: { metadata: { ...frame.metadata, ...metadata } } })
               }}
             />
-            <ParameterSettings params={frame.params} draftFeedParams={parameterState.draftParams} hasFeedParams={parameterState.hasParams} hasFeedParamChanges={parameterState.isDirty} feedParamValidation={parameterState.validation} onFeedParamChange={parameterState.updateDraftParam} onSaveFeedParams={() => saveParams(parameterState.getDraftParams())} onResetFeedParams={() => saveParams({})} onDiscardFeedParams={parameterState.discardDraftParams} />
-            <dl class="space-y-4 text-sm">
-              <div>
-                <dt class="text-muted-foreground">{i18n.t("widgetDataStatus")}</dt>
-                <dd class="mt-1" role="status">
-                  {errorMessage() ?? i18n.t(!frame.hasData
-                    ? "widgetViewOnly"
-                    : dataQuery.isFetching
-                      ? "widgetDataLoading"
-                      : dataQuery.data ? "widgetDataReady" : "widgetDataEmpty")}
-                </dd>
-              </div>
-              <div>
-                <dt class="text-muted-foreground">{i18n.t("widgetDataFeeds")}</dt>
-                <dd class="mt-1">
-                  {frame.dataFiles.length > 0 && <span class="block">{frame.dataFiles.join(", ")}</span>}
-                  {(frame.cardIds.length > 0 || frame.dataFiles.length === 0) && i18n.t("liveCardCount", { count: frame.cardIds.length })}
-                </dd>
-              </div>
-              {frame.hasData && dataQuery.data?.refreshedAt !== undefined && (
-                <div>
-                  <dt class="text-muted-foreground">{i18n.t("widgetUpdatedAt")}</dt>
-                  <dd class="mt-1"><RelativeTime date={dataQuery.data.refreshedAt} /></dd>
-                </div>
-              )}
-            </dl>
+            <WidgetDataStatus
+              hasData={frame.hasData}
+              loading={dataQuery.isFetching}
+              error={errorMessage()}
+              refreshedAt={dataQuery.data?.refreshedAt}
+              files={frame.dataFiles}
+              cardCount={frame.cardIds.length}
+            />
           </WidgetFace>
         )}
       />
@@ -376,7 +360,7 @@ interface WidgetFaceProps {
   metadata?: WidgetMetadata
   title: string
   headerRef?: (element: HTMLDivElement | null) => void
-  back?: boolean
+  back?: Pick<LiveWidgetCardProps, "boardId" | "widgetId" | "liveWidgetId">
   isFetching?: boolean
   statusMessage?: string
   actions: JSX.Element
@@ -384,9 +368,9 @@ interface WidgetFaceProps {
 }
 function WidgetFace(props: WidgetFaceProps): JSX.Element {
   return (
-    <CardShell header={<CardHeader avatarSeed={props.avatarSeed} title={props.title} sourceTitle={props.title} badge={props.metadata?.badge} desc={props.metadata?.desc} home={props.metadata?.home} dragHandleRef={props.headerRef} actions={props.actions} />}>
-      {props.back ?? false
-        ? <CardBackContent>{props.children}</CardBackContent>
+    <CardShell header={<CardHeader heading={props.back && <WidgetBoardSelect boardId={props.back.boardId} liveWidgetId={props.back.liveWidgetId} />} avatarSeed={props.avatarSeed} title={props.title} sourceTitle={props.title} badge={props.metadata?.badge} desc={props.metadata?.desc} home={props.metadata?.home} dragHandleRef={props.headerRef} actions={props.actions} />}>
+      {props.back
+        ? <CardBackContent footer={<CardId widget id={formatCardId(props.back.widgetId, props.back.liveWidgetId)} />}>{props.children}</CardBackContent>
         : (
             <div class="relative min-h-0 flex-1 overflow-hidden rounded-2xl">
               <CardContentBackground isFetching={props.isFetching ?? false} />

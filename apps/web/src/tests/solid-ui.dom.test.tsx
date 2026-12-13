@@ -16,12 +16,14 @@ import { getHotkeyManager } from "@tanstack/hotkeys"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { createMemo, createSignal, createStore, Errored, flush, For, onSettled, resolve } from "solid-js"
 import { afterAll, afterEach, describe, expect, it, vi, onTestFinished } from "bun:test"
+import { CardBackContent } from "@/components/card-shell"
 import { CardHeader } from "@/components/card-shell/card-header"
 import { FeedIcon } from "@/components/card-shell/feed-icon"
+import { CardMetadataSettings } from "@/components/card-shell/settings/metadata-settings"
 import { ParamField } from "@/components/card-shell/settings/param-field"
 import { ParameterSettings } from "@/components/card-shell/settings/parameter-settings"
 import { FeedImageProvider } from "@/components/feed-image-provider"
-import { CardId, formatCardId } from "@/components/live-card/card-back/card-id"
+import { CardId, formatCardId } from "@/components/card-shell/card-id"
 import { LiveCardEditForm } from "@/components/live-card/card-back/edit-form"
 import { FeedErrorState } from "@/components/live-card/card-feed-state"
 import { LiveCardItems } from "@/components/live-card/card-items"
@@ -31,6 +33,7 @@ import { LiveCardIdentityContext } from "@/components/live-card/live-card-identi
 import { NewsItemAnnotation } from "@/components/live-card/news-item-annotation"
 import { NewsItemLink } from "@/components/live-card/news-item-row"
 import { RankingHistory } from "@/components/live-card/ranking-history"
+import { WidgetDataStatus } from "@/components/next-layer/widget-data-status"
 import { ItemPreviewDialog } from "@/components/preview/item-preview"
 import { ItemPreviewProvider } from "@/components/preview/item-preview-provider"
 import { useFeedParams } from "@/hooks/use-feed-params"
@@ -373,7 +376,7 @@ describe("solid presentation contracts", () => {
     await settle()
     const sections = root.querySelectorAll("section")
     expect(sections[0]?.textContent).toContain("Limit")
-    expect(sections[1]?.textContent).not.toContain("Latest")
+    expect(sections[1]?.textContent).toContain("Latest")
     expect(root.querySelector("details")).toBeNull()
     expect(root.textContent).toContain("No additional permissions")
     expect(root.textContent).not.toContain("Description")
@@ -384,6 +387,42 @@ describe("solid presentation contracts", () => {
     Array.from(root.querySelectorAll("button")).find(button => button.textContent === "Cancel")!.click()
     await settle()
     expect(root.textContent).not.toContain("Description")
+  })
+  it("keeps the Widget title and ID available when its data details are collapsed", async () => {
+    const id = formatCardId("clock", "placed")
+    const root = mount(() => (
+      <Context>
+        <CardBackContent footer={<CardId widget id={id} />}>
+          <CardMetadataSettings metadata={{ title: "Clock", color: "slate" }} displayTitle="Widget display" onSave={vi.fn()} />
+          <WidgetDataStatus hasData={false} loading={false} files={[]} cardCount={3} />
+        </CardBackContent>
+      </Context>
+    ))
+    await settle()
+    expect(root.querySelector("details")?.open).toBe(false)
+    expect(root.querySelector("section")?.textContent).toContain("Clock")
+    expect(root.querySelector("summary")?.textContent).toContain("View only")
+    expect(root.querySelector("footer button")?.getAttribute("aria-label")).toBe("Copy widget ID clock::placed")
+  })
+  it("keeps the last snapshot time and file scope visible through a Widget refresh failure", async () => {
+    const [error, setError] = createSignal<string>()
+    const root = mount(() => (
+      <Context>
+        <WidgetDataStatus hasData loading={false} files={["data.mjs"]} cardCount={4} refreshedAt={1700000000000} error={error()} />
+      </Context>
+    ))
+    await settle()
+    const summary = root.querySelector("summary")!
+    expect(summary.textContent).toContain("Snapshot available")
+    const updated = root.querySelector("dd")!.textContent
+    expect(updated).toBeTruthy()
+    expect(root.querySelector("dl")?.textContent).toContain("data.mjs")
+    expect(root.querySelector("dl")?.textContent).toContain("4 liveCards")
+    setError("Offline")
+    await settle()
+    expect(summary.textContent).toContain("Error")
+    expect(root.querySelector("[role=alert]")?.textContent).toBe("Offline")
+    expect(root.querySelector("dd")?.textContent).toBe(updated)
   })
   it("copies the complete saved card ID and confirms the copy", async () => {
     const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined)

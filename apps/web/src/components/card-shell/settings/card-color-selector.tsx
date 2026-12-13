@@ -5,7 +5,7 @@ import { Select, SelectContent, SelectTrigger } from "@newsnext/ui/components/se
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo } from "solid-js"
 import { useI18n } from "@/hooks/use-i18n"
-import { SelectLikeValue } from "./fields"
+import { inlineFieldClass, SelectLikeValue } from "./fields"
 
 interface CardColorSelectorProps {
   value: Color
@@ -51,7 +51,7 @@ export function CardColorSelector(props: CardColorSelectorProps): JSX.Element {
               }}
               options={options()}
             >
-              <SelectTrigger aria-label={`${i18n.t("themeColor")}: ${props.value}`} title={props.value} onClick={event => event.stopPropagation()}>
+              <SelectTrigger class={inlineFieldClass} aria-label={`${i18n.t("themeColor")}: ${props.value}`} title={props.value} onClick={event => event.stopPropagation()}>
                 <ColorSwatch color={props.value} />
               </SelectTrigger>
               <SelectContent align="end" class="w-52" listClass="grid grid-cols-6 place-items-center gap-1 p-1" onClick={event => event.stopPropagation()} />

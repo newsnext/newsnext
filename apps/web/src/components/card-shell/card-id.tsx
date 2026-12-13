@@ -4,11 +4,11 @@ import { PhCheck } from "@/components/icons/ph"
 import { useI18n } from "@/hooks/use-i18n"
 import { copyText } from "@/lib/clipboard"
 
-export function formatCardId(feedId: string, cardId: string) {
-  return cardId.startsWith(`${feedId}::`) ? cardId : `${feedId}::${cardId}`
+export function formatCardId(definitionId: string, cardId: string) {
+  return cardId.startsWith(`${definitionId}::`) ? cardId : `${definitionId}::${cardId}`
 }
 
-export function CardId(props: { id: string }) {
+export function CardId(props: { id: string, widget?: boolean }) {
   const i18n = useI18n()
   const [result, setResult] = createSignal<"cardIdCopied" | "copyCardIdFailed">()
   createEffect(result, (value) => {
@@ -27,7 +27,7 @@ export function CardId(props: { id: string }) {
     }
   }
   return (
-    <Button type="button" variant="ghost" size="xs" title={props.id} aria-label={`${i18n.t("copyCardId")} ${props.id}`} class="-mx-2 h-8 w-[calc(100%+1rem)] min-w-0 cursor-pointer justify-between gap-2 rounded-lg px-2 text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:text-foreground motion-safe:enabled:active:not-aria-[haspopup]:scale-100" onClick={copy}>
+    <Button type="button" variant="ghost" size="xs" title={props.id} aria-label={`${i18n.t(props.widget ? "copyWidgetId" : "copyCardId")} ${props.id}`} class="-mx-2 h-8 w-[calc(100%+1rem)] min-w-0 cursor-pointer justify-between gap-2 rounded-lg px-2 text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:text-foreground motion-safe:enabled:active:not-aria-[haspopup]:scale-100" onClick={copy}>
       <code class="min-w-0 overflow-x-auto text-left text-xs leading-5 font-normal whitespace-nowrap tabular-nums">{props.id}</code>
       <span role="status" class="flex h-4 shrink-0 items-center">
         {result() === "copyCardIdFailed"

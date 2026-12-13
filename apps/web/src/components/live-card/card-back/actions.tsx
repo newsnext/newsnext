@@ -13,7 +13,6 @@ export function LiveCardBoardSelect(props: {
   const boardId = createMemo(() => boards().find(board => board.nowLayer.liveCards.some(card => card.cardId === props.id))?.id)
   return (
     <CardBoardSelect
-      inHeader
       boardId={boardId()}
       onMove={async (boardId) => {
         await moveLiveCard({ boardId, cardId: props.id })

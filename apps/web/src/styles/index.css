@@ -7,7 +7,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   @supports (interpolate-size: allow-keywords) {
-    .card-permissions::details-content {
+    .card-details::details-content {
       interpolate-size: allow-keywords;
       overflow: clip;
       height: 0;
@@ -15,7 +15,7 @@
         height 160ms ease-out,
         content-visibility 160ms allow-discrete;
     }
-    .card-permissions[open]::details-content {
+    .card-details[open]::details-content {
       height: auto;
     }
   }

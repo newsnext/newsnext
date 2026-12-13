@@ -13,7 +13,7 @@ import { useFeedParams } from "@/hooks/use-feed-params"
 import { useI18n } from "@/hooks/use-i18n"
 import { applyFeedDescriptor } from "@/lib/feed"
 import { DeleteLiveCardButton, LiveCardBoardSelect } from "./actions"
-import { CardId, formatCardId } from "./card-id"
+import { CardId, formatCardId } from "@/components/card-shell/card-id"
 import { LiveCardEditForm } from "./edit-form"
 
 export interface LiveCardBackProps {
@@ -113,7 +113,7 @@ function LiveCardBackForm(props: LiveCardBackProps & { definitionReady?: boolean
       />
     )}
     >
-      <CardBackContent contentClass="flex min-h-full flex-col px-4 py-1">
+      <CardBackContent footer={cardId() && <CardId id={cardId()!} />}>
         <LiveCardEditForm
           draft={props.target.kind === "draft"}
           definitionReady={props.definitionReady}
@@ -131,11 +131,6 @@ function LiveCardBackForm(props: LiveCardBackProps & { definitionReady?: boolean
           onResetFeedMeta={props.onResetFeedMeta}
           onPreviewMetadataChange={setPreviewMetadata}
         />
-        {cardId() && (
-          <footer class="mt-auto border-t border-border/50 py-1">
-            <CardId id={cardId()!} />
-          </footer>
-        )}
       </CardBackContent>
     </CardShell>
   )

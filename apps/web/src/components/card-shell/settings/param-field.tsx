@@ -23,7 +23,7 @@ export function ParamField(props: {
     <Info label={props.param.title}>
       {props.param.type === "switch"
         ? (
-            <div class={cn("flex w-full items-center gap-3 pl-2 group-data-compact/settings:justify-start", props.editable ? "justify-start pr-2" : "justify-end")}>
+            <div class={cn("flex w-full items-center gap-3 pl-2 justify-start", props.editable && "pr-2")}>
               <span class="text-xs text-muted-foreground">{i18n.t(value() ? "on" : "off")}</span>
               <Switch aria-label={props.param.title} checked={Boolean(value())} disabled={!props.editable} onCheckedChange={checked => props.onChange(checked)} size="sm" class="data-disabled:opacity-100" />
             </div>
@@ -40,7 +40,7 @@ export function ParamField(props: {
           : props.param.type === "multiselect"
             ? props.editable
               ? (
-                  <div role="group" aria-label={props.param.title} class="flex flex-wrap justify-end gap-1 group-data-compact/settings:justify-start group-data-compact/settings:pl-2">
+                  <div role="group" aria-label={props.param.title} class="flex flex-wrap gap-1 pl-2">
                     <For each={options()}>
                       {option => (
                         <Button

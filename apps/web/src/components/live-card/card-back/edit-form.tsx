@@ -8,7 +8,7 @@ import { CardMetadataSettings } from "@/components/card-shell/settings/metadata-
 import { ParameterSettings } from "@/components/card-shell/settings/parameter-settings"
 import { FeedNetworkDetails } from "../feed-network-details"
 
-export interface LiveCardEditFormProps extends Omit<ParameterSettingsProps, "params" | "compact"> {
+export interface LiveCardEditFormProps extends Omit<ParameterSettingsProps, "params"> {
   draft: boolean
   definitionReady?: boolean
   definitionState?: JSX.Element
@@ -20,15 +20,15 @@ export interface LiveCardEditFormProps extends Omit<ParameterSettingsProps, "par
 export function LiveCardEditForm(props: LiveCardEditFormProps): JSX.Element {
   const feed = createMemo(() => props.feed)
   return (
-    <div class="divide-y divide-border/50 text-sm">
+    <>
       {props.definitionState}
       {props.definitionReady !== false && (
-        <ParameterSettings compact params={feed().params} draftFeedParams={props.draftFeedParams} hasFeedParams={props.hasFeedParams} hasFeedParamChanges={props.hasFeedParamChanges} feedParamValidation={props.feedParamValidation} onFeedParamChange={props.onFeedParamChange} onSaveFeedParams={props.onSaveFeedParams} onResetFeedParams={props.onResetFeedParams} onDiscardFeedParams={props.onDiscardFeedParams} />
+        <ParameterSettings params={feed().params} draftFeedParams={props.draftFeedParams} hasFeedParams={props.hasFeedParams} hasFeedParamChanges={props.hasFeedParamChanges} feedParamValidation={props.feedParamValidation} onFeedParamChange={props.onFeedParamChange} onSaveFeedParams={props.onSaveFeedParams} onResetFeedParams={props.onResetFeedParams} onDiscardFeedParams={props.onDiscardFeedParams} />
       )}
-      <CardMetadataSettings compact metadata={{ ...props.feed.metadata, title: feedText(props.feed.metadata.title) || feed().source.title }} onSave={metadata => props.onSaveFeedMeta({ ...metadata, title: metadata.title === undefined ? undefined : [metadata.title] })} onReset={props.onResetFeedMeta} onPreviewMetadataChange={metadata => props.onPreviewMetadataChange?.(metadata ? { ...metadata, title: metadata.title === undefined ? undefined : [metadata.title] } : null)} enableCustomColor={false} />
+      <CardMetadataSettings metadata={{ ...props.feed.metadata, title: feedText(props.feed.metadata.title) || feed().source.title }} onSave={metadata => props.onSaveFeedMeta({ ...metadata, title: metadata.title === undefined ? undefined : [metadata.title] })} onReset={props.onResetFeedMeta} onPreviewMetadataChange={metadata => props.onPreviewMetadataChange?.(metadata ? { ...metadata, title: metadata.title === undefined ? undefined : [metadata.title] } : null)} enableCustomColor={false} />
       {props.definitionReady !== false && (
         <FeedNetworkDetails feed={props.feed} initiallyOpen={props.draft} />
       )}
-    </div>
+    </>
   )
 }

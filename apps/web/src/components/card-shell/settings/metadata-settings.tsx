@@ -7,7 +7,7 @@ import { CardSettingsSection } from "@/components/card-shell/settings/settings-s
 import { useI18n } from "@/hooks/use-i18n"
 
 interface CardMetadataSettingsProps {
-  compact?: boolean
+  displayTitle?: string
   metadata: CardMetadata
   onPreviewMetadataChange?: (metadata: CardMetadata | null) => void
   onSave: (metadata: CardMetadata) => Promise<void> | void
@@ -25,8 +25,7 @@ export function CardMetadataSettings(props: CardMetadataSettingsProps): JSX.Elem
   const isDirty = createMemo(() => draft() !== null && Object.keys(draft()!).some(key => draft()![key as keyof CardMetadata] !== props.metadata[key as keyof CardMetadata]))
   return (
     <CardSettingsSection
-      compact={props.compact}
-      title={i18n.t(props.compact ? "cardDisplay" : "metadata")}
+      title={props.displayTitle ?? i18n.t("cardDisplay")}
       editLabel={i18n.t("editMetadata")}
       editing={isEditing()}
       dirty={isDirty()}
@@ -46,22 +45,20 @@ export function CardMetadataSettings(props: CardMetadataSettingsProps): JSX.Elem
         }
         : undefined}
     >
-      {(!props.compact || isEditing()) && (
-        <Info label={i18n.t("title")}>
-          <EditableInput label={i18n.t("title")} text={current().title ?? ""} editable={isEditing()} onChange={title => setDraft(previous => ({ ...previous, title }))} />
-        </Info>
-      )}
-      {(!props.compact || isEditing() || current().desc) && (
+      <Info label={i18n.t("title")}>
+        <EditableInput label={i18n.t("title")} text={current().title ?? ""} editable={isEditing()} onChange={title => setDraft(previous => ({ ...previous, title }))} />
+      </Info>
+      {(isEditing() || current().desc) && (
         <Info label={i18n.t("description")}>
           <EditableInput label={i18n.t("description")} text={current().desc ?? ""} editable={isEditing()} onChange={desc => setDraft(previous => ({ ...previous, desc }))} />
         </Info>
       )}
-      {(!props.compact || isEditing() || current().home) && (
+      {(isEditing() || current().home) && (
         <Info label={i18n.t("home")}>
           <EditableInput label={i18n.t("home")} text={current().home ?? ""} editable={isEditing()} onChange={home => setDraft(previous => ({ ...previous, home }))} />
         </Info>
       )}
-      {(!props.compact || isEditing() || current().badge) && (
+      {(isEditing() || current().badge) && (
         <Info label={i18n.t("badge")}>
           <EditableImage label={i18n.t("badge")} src={current().badge ?? ""} alt={`${current().title ?? ""} badge`} rounded editable={isEditing()} onChange={badge => setDraft(previous => ({ ...previous, badge }))} />
         </Info>
