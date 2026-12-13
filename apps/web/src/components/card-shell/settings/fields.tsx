@@ -6,6 +6,8 @@ import { ProxiedImage } from "@newsnext/ui/components/proxied-image"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo } from "solid-js"
 
+export const inlineFieldClass = "group-data-compact/settings:rounded-md group-data-compact/settings:bg-foreground/5 group-data-compact/settings:focus-visible:bg-background/60"
+
 export function EditableInput(props: {
   text: string
   label: string
@@ -20,6 +22,7 @@ export function EditableInput(props: {
             <Input
               aria-label={props.label}
               variant="inline"
+              class={inlineFieldClass}
               value={props.text}
               onInput={(e) => {
                 props.onChange?.(e.target.value)
@@ -47,7 +50,7 @@ export function EditableImage(props: {
               {!props.src
                 ? <Text text="" />
                 : (
-                    <Button type="button" variant="ghost" size="icon" class={cn("size-6 [&_svg:not([class*='size-'])]:size-3", "ml-auto size-5 shrink-0 overflow-hidden bg-background/40 p-0", props.rounded ?? false ? "rounded-full" : "rounded-md")} title={props.src} onClick={() => window.open(props.src, "_blank")}>
+                    <Button type="button" variant="ghost" size="icon" class={cn("size-6 [&_svg:not([class*='size-'])]:size-3", "ml-auto group-data-compact/settings:ml-2 size-5 shrink-0 overflow-hidden bg-background/40 p-0", props.rounded ?? false ? "rounded-full" : "rounded-md")} title={props.src} onClick={() => window.open(props.src, "_blank")}>
                       <ProxiedImage class="size-full object-cover" src={props.src} alt={props.alt} />
                     </Button>
                   )}
@@ -69,13 +72,13 @@ export function NumberInput(props: NumberInputProps) {
     const newValue = Math.max(props.min ?? -Infinity, Math.min(props.max ?? Infinity, val))
     props.onChange?.(newValue)
   }
-  return <>{!props.editable ? <Text text={(props.num ?? 0).toString()} /> : (<Input aria-label={props.label} type="number" variant="inline" value={props.num ?? 0} onInput={e => handleChange(Number(e.target.value))} min={props.min ?? -Infinity} max={props.max ?? Infinity} onClick={e => e.stopPropagation()} />)}</>
+  return <>{!props.editable ? <Text text={(props.num ?? 0).toString()} /> : (<Input aria-label={props.label} type="number" variant="inline" class={inlineFieldClass} value={props.num ?? 0} onInput={e => handleChange(Number(e.target.value))} min={props.min ?? -Infinity} max={props.max ?? Infinity} onClick={e => e.stopPropagation()} />)}</>
 }
 export function Text(props: {
   text: string
 }) {
   const isLink = createMemo(() => props.text.startsWith("https://") || props.text.startsWith("http://"))
-  const cssClass = "flex h-6 w-full items-center justify-end rounded-3xl border border-transparent pl-2 font-normal leading-none select-text"
+  const cssClass = "flex h-6 w-full items-center justify-end group-data-compact/settings:justify-start rounded-3xl border border-transparent pl-2 font-normal leading-none select-text"
   const content = createMemo(() => <span class="block max-w-full truncate text-left">{props.text}</span>)
   return (
     <>
@@ -95,7 +98,7 @@ export function Text(props: {
 }
 export function SelectLikeValue(props: ParentProps) {
   return (
-    <span class="flex h-6 w-full items-center justify-end rounded-3xl border border-transparent pl-2 leading-none">
+    <span class="flex h-6 w-full items-center justify-end group-data-compact/settings:justify-start rounded-3xl border border-transparent pl-2 leading-none">
       <span class="flex min-w-0 max-w-full items-center gap-2 text-left">
         {props.children}
       </span>
@@ -109,11 +112,11 @@ export function Info(props: ParentProps<{
 }>) {
   return (
     <div class={cn("flex min-h-6 w-full items-center justify-between gap-3 mb-1 last:mb-0", props.class)}>
-      <span class="flex gap-2 items-center shrink-0 text-muted-foreground">
+      <span class="flex gap-2 items-center shrink-0 text-muted-foreground group-data-compact/settings:w-1/4 group-data-compact/settings:wrap-anywhere">
         {props.icon}
-        <span class="font-medium text-sm leading-none">{props.label}</span>
+        <span class="font-medium text-sm leading-none group-data-compact/settings:font-normal group-data-compact/settings:leading-5">{props.label}</span>
       </span>
-      <div class="flex-1 min-w-0 flex justify-end max-w-40">
+      <div class="flex-1 min-w-0 flex justify-end max-w-40 group-data-compact/settings:max-w-none group-data-compact/settings:justify-start">
         {props.children}
       </div>
     </div>

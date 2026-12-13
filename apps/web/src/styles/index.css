@@ -5,6 +5,22 @@
 @source "../entrypoints";
 @source "../pages";
 
+@media (prefers-reduced-motion: no-preference) {
+  @supports (interpolate-size: allow-keywords) {
+    .card-permissions::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      height: 0;
+      transition:
+        height 160ms ease-out,
+        content-visibility 160ms allow-discrete;
+    }
+    .card-permissions[open]::details-content {
+      height: auto;
+    }
+  }
+}
+
 /* Both Layers use the same subdued slot while dragging. */
 .card-drag-placeholder {
   @apply opacity-30 outline-2 outline-theme-400 rounded-3xl;

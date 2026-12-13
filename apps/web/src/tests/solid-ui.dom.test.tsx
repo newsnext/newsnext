@@ -21,9 +21,12 @@ import { FeedIcon } from "@/components/card-shell/feed-icon"
 import { ParamField } from "@/components/card-shell/settings/param-field"
 import { ParameterSettings } from "@/components/card-shell/settings/parameter-settings"
 import { FeedImageProvider } from "@/components/feed-image-provider"
+import { CardId, formatCardId } from "@/components/live-card/card-back/card-id"
+import { LiveCardEditForm } from "@/components/live-card/card-back/edit-form"
 import { FeedErrorState } from "@/components/live-card/card-feed-state"
 import { LiveCardItems } from "@/components/live-card/card-items"
 import { FeedMarkScaleProvider } from "@/components/live-card/feed-mark-scale"
+import { FeedNetworkDetails } from "@/components/live-card/feed-network-details"
 import { LiveCardIdentityContext } from "@/components/live-card/live-card-identity-context"
 import { NewsItemAnnotation } from "@/components/live-card/news-item-annotation"
 import { NewsItemLink } from "@/components/live-card/news-item-row"
@@ -312,6 +315,116 @@ describe("solid presentation contracts", () => {
     await settle()
     expect(document.querySelector("input[aria-label=\"Draft\"]")).toBe(input)
     expect(input.value).toBe("Unfinished edit")
+  })
+  it("summarizes permission groups and distinguishes routes without exposing secret keys", async () => {
+    const root = mount(() => (
+      <Context>
+        <FeedNetworkDetails feed={{
+          id: "test:latest", version: 1, metadata: {},
+          source: { title: "Test", category: "social", color: "blue" },
+          network: [
+            { host: "example.com", transport: "extension.tab", credentials: "include", path: "/page" },
+            { host: "example.com", transport: "extension.background", pathPrefix: "/api/" },
+          ],
+          imageProxy: [{ host: "*.example.com" }],
+          secrets: [
+            { type: "cookie", key: "secretKey", itemKey: "cookieName", origin: "https://example.com" },
+            { type: "localStorage", key: "storageKey", itemKey: "privateItem", origin: "https://account.example.com" },
+          ],
+        }}
+        />
+      </Context>
+    ))
+    await settle()
+    expect(root.querySelector("details")?.open).toBe(false)
+    expect(root.querySelector("summary")?.textContent).toContain("Network · Image proxy · Cookies · Local storage")
+    expect(Array.from(root.querySelectorAll("li"), row => row.textContent)).toEqual([
+      "https://example.com/pageBrowser tab",
+      "https://example.comPath prefix /api/Extension",
+      "https://*.example.comDirect",
+      "https://example.com",
+      "https://account.example.com",
+    ])
+  })
+  it("keeps empty fields editable and avoids a disclosure for empty permissions", async () => {
+    const root = mount(() => (
+      <Context>
+        <LiveCardEditForm
+          draft={false}
+          definitionReady
+          feed={{
+            id: "saved", boardId: "board", feedId: "test:latest", version: 1,
+            source: { title: "Test", category: "social", color: "blue" },
+            metadata: { title: ["Latest"] }, feedMetadata: {}, network: [],
+            params: { limit: { type: "number", title: "Limit", default: 5 } },
+          }}
+          draftFeedParams={{ limit: 5 }}
+          hasFeedParams
+          hasFeedParamChanges={false}
+          feedParamValidation={{ errors: {}, valid: true }}
+          onFeedParamChange={vi.fn()}
+          onSaveFeedParams={vi.fn()}
+          onResetFeedParams={vi.fn()}
+          onDiscardFeedParams={vi.fn()}
+          onSaveFeedMeta={vi.fn()}
+        />
+      </Context>
+    ))
+    await settle()
+    const sections = root.querySelectorAll("section")
+    expect(sections[0]?.textContent).toContain("Limit")
+    expect(sections[1]?.textContent).not.toContain("Latest")
+    expect(root.querySelector("details")).toBeNull()
+    expect(root.textContent).toContain("No additional permissions")
+    expect(root.textContent).not.toContain("Description")
+    root.querySelector<HTMLButtonElement>("button[title=\"Edit metadata\"]")!.click()
+    await settle()
+    expect(root.querySelectorAll("input")).toHaveLength(4)
+    expect(root.querySelector<HTMLInputElement>("input[aria-label=\"Title\"]")?.value).toBe("Latest")
+    Array.from(root.querySelectorAll("button")).find(button => button.textContent === "Cancel")!.click()
+    await settle()
+    expect(root.textContent).not.toContain("Description")
+  })
+  it("copies the complete saved card ID and confirms the copy", async () => {
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined)
+    onTestFinished(() => write.mockRestore())
+    const id = formatCardId("github:trending", "axDypYW04tyMOrlo")
+    expect(id).toBe("github:trending::axDypYW04tyMOrlo")
+    expect(formatCardId("github:trending", id)).toBe(id)
+    const root = mount(() => (
+      <Context>
+        <CardHeader sourceTitle="GitHub" title="Trending" heading={<span>Work</span>} actions={null} />
+        <footer><CardId id={id} /></footer>
+      </Context>
+    ))
+    await settle()
+    expect(root.querySelector("footer code")?.textContent).toBe(id)
+    expect(root.querySelector("footer button")?.getAttribute("title")).toBe(id)
+    expect(root.querySelector("[data-card-header]")?.textContent).toBe("Work")
+    expect(root.textContent).not.toContain("Card ID")
+    expect(root.textContent).not.toContain("GitHub")
+    expect(root.textContent).not.toContain("Trending")
+    root.querySelector<HTMLElement>("code")!.click()
+    await settle()
+    expect(write).toHaveBeenCalledWith(id)
+    expect(root.querySelector("[role=status]")?.textContent).toBe("Copied")
+  })
+  it("shows a source label after a distinct feed title", async () => {
+    const [title, setTitle] = createSignal<string | undefined>("Trending")
+    const root = mount(() => (
+      <Context>
+        <CardHeader sourceTitle="GitHub" title={title()} icon="https://example.com/icon.png" actions={null} />
+      </Context>
+    ))
+    await settle()
+    const header = root.querySelector("[data-card-header]")!
+    expect(header.textContent).toBe("TrendingGitHub")
+    setTitle("GitHub")
+    await settle()
+    expect(header.textContent).toBe("GitHub")
+    setTitle(undefined)
+    await settle()
+    expect(header.textContent).toBe("GitHub")
   })
   it("prioritizes mounted card headers while list icons stay lazy", async () => {
     const icon = "https://example.com/icon.png"

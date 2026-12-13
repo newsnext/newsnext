@@ -2,7 +2,6 @@ import type { JSX } from "@solidjs/web"
 import type { CardDragHandleRef } from "@/components/card-shell/card-header"
 import type { LiveCardMetadata } from "@/lib/feed"
 import type { LiveCardViewModel } from "@/types/feed"
-import { feedText } from "@newsnext/sdk/models"
 import { Button } from "@newsnext/ui/components/button"
 import { createMemo, createSignal } from "solid-js"
 import { CardBackContent, CardShell } from "@/components/card-shell"
@@ -14,6 +13,7 @@ import { useFeedParams } from "@/hooks/use-feed-params"
 import { useI18n } from "@/hooks/use-i18n"
 import { applyFeedDescriptor } from "@/lib/feed"
 import { DeleteLiveCardButton, LiveCardBoardSelect } from "./actions"
+import { CardId, formatCardId } from "./card-id"
 import { LiveCardEditForm } from "./edit-form"
 
 export interface LiveCardBackProps {
@@ -50,12 +50,12 @@ function SavedLiveCardBack(props: LiveCardBackProps) {
       definitionState={!props.definitionMissing && (
         definition.isError
           ? (
-              <div role="alert" class="text-sm">
+              <div role="alert" class="py-3 text-sm">
                 <p>{definition.error instanceof Error ? definition.error.message : i18n.t("feedDefinitionUnavailable")}</p>
                 <Button variant="ghost" size="sm" onClick={() => void definition.refetch()}>{i18n.t("retry")}</Button>
               </div>
             )
-          : !definition.data && <div aria-busy="true" class="h-4 w-24 animate-pulse rounded bg-foreground/10" />
+          : !definition.data && <div aria-busy="true" class="my-3 h-4 w-24 animate-pulse rounded bg-foreground/10" />
       )}
     />
   )
@@ -82,21 +82,19 @@ function LiveCardBackForm(props: LiveCardBackProps & { definitionReady?: boolean
   }
   const metadata = createMemo(() => props.feed.metadata)
   const [previewMetadata, setPreviewMetadata] = createSignal<LiveCardMetadata | null>(null)
-  const previewTitle = createMemo(() => feedText(previewMetadata()?.title ?? metadata().title))
   const previewBadge = createMemo(() => previewMetadata()?.badge ?? metadata().badge)
-  const previewDesc = createMemo(() => previewMetadata()?.desc ?? metadata().desc)
   const previewHome = createMemo(() => previewMetadata()?.home ?? metadata().home)
   const icon = useFeedIcon(feed)
+  const cardId = createMemo(() => props.target.kind === "card" ? formatCardId(feed().feedId, props.target.cardId) : undefined)
   return (
     <CardShell header={(
       <CardHeader
         badge={previewBadge()}
-        desc={previewDesc()}
         home={previewHome()}
         icon={icon()}
         appOwnedIcon={!feed().source.icon}
         sourceTitle={feed().source.title}
-        title={previewTitle()}
+        heading={props.target.kind === "card" ? <LiveCardBoardSelect id={props.target.cardId} /> : <span class="text-base font-bold">{i18n.t("cardDisplay")}</span>}
         dragHandleRef={props.dragHandleRef}
         actions={(
           <>
@@ -115,9 +113,9 @@ function LiveCardBackForm(props: LiveCardBackProps & { definitionReady?: boolean
       />
     )}
     >
-      <CardBackContent>
-        {props.target.kind === "card" && <LiveCardBoardSelect id={props.target.cardId} />}
+      <CardBackContent contentClass="flex min-h-full flex-col px-4 py-1">
         <LiveCardEditForm
+          draft={props.target.kind === "draft"}
           definitionReady={props.definitionReady}
           definitionState={props.definitionState}
           feed={feed()}
@@ -133,6 +131,11 @@ function LiveCardBackForm(props: LiveCardBackProps & { definitionReady?: boolean
           onResetFeedMeta={props.onResetFeedMeta}
           onPreviewMetadataChange={setPreviewMetadata}
         />
+        {cardId() && (
+          <footer class="mt-auto border-t border-border/50 py-1">
+            <CardId id={cardId()!} />
+          </footer>
+        )}
       </CardBackContent>
     </CardShell>
   )

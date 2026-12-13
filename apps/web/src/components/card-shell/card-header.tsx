@@ -1,6 +1,5 @@
 import type { FeedTitle } from "@newsnext/sdk/models"
 import type { ComponentProps, JSX } from "@solidjs/web"
-import { feedText } from "@newsnext/sdk/models"
 import { Button } from "@newsnext/ui/components/button"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createEffect, createMemo, omit } from "solid-js"
@@ -18,6 +17,7 @@ interface CardHeaderProps {
   appOwnedIcon?: boolean
   sourceTitle: string
   title?: string | FeedTitle
+  heading?: JSX.Element
   actions: JSX.Element
   dragHandleRef?: CardDragHandleRef
 }
@@ -44,8 +44,9 @@ export function CardHeader(props: CardHeaderProps): JSX.Element {
       }
     }
   })
-  const displayTitle = createMemo(() => feedText(props.title) || props.sourceTitle)
   const presentation = createMemo(() => createCardPresentation({ card: { title: typeof props.title === "string" ? [props.title] : props.title?.length ? props.title : [props.sourceTitle], icon: props.icon, badge: props.badge } }))
+  const displayTitle = createMemo(() => presentation().header.name || props.sourceTitle)
+  const headerTitle = createMemo(() => displayTitle() === props.sourceTitle ? props.sourceTitle : `${displayTitle()} · ${props.sourceTitle}`)
   const isDraggable = createMemo(() => props.dragHandleRef !== undefined)
   const i18n = useI18n()
   return (
@@ -54,15 +55,22 @@ export function CardHeader(props: CardHeaderProps): JSX.Element {
         header = element
       }}
       data-card-header
-      aria-label={isDraggable() ? i18n.t("dragToMoveCard", { title: displayTitle() }) : undefined}
+      aria-label={isDraggable() ? i18n.t("dragToMoveCard", { title: headerTitle() }) : undefined}
       role={isDraggable() ? "group" : undefined}
       class={cn("mx-1 mb-2 flex min-h-8 shrink-0 items-center justify-between gap-2", isDraggable() && "cursor-grab active:cursor-grabbing")}
     >
       <div class="ml-1 flex min-w-0 flex-1 items-center gap-2.5">
         <Button data-card-drag-excluded type="button" variant="ghost" size="icon" class="size-8 shrink-0 cursor-auto rounded-full transition-transform hover:scale-105" title={props.sourceTitle} onClick={props.home ? () => window.open(props.home, "_blank") : undefined}>
-          <FeedIcon avatarSeed={props.avatarSeed ?? props.sourceTitle} badge={presentation().header.badge} icon={presentation().header.icon} appOwnedIcon={props.appOwnedIcon} loading="eager" size="default" title={presentation().header.name} />
+          <FeedIcon avatarSeed={props.avatarSeed ?? props.sourceTitle} badge={presentation().header.badge} icon={presentation().header.icon} appOwnedIcon={props.appOwnedIcon} loading="eager" size="default" title={displayTitle()} />
         </Button>
-        <span title={props.desc} class="min-w-0 flex-1 truncate text-base font-bold">{presentation().header.name}</span>
+        {props.heading ?? (
+          <div class="flex min-w-0 flex-1 items-center gap-2">
+            <span title={props.desc} class="min-w-0 truncate text-base font-bold">{displayTitle()}</span>
+            {displayTitle() !== props.sourceTitle && (
+              <span class="ml-auto max-w-[40%] shrink-0 truncate text-[0.8125rem] font-medium text-foreground/60">{props.sourceTitle}</span>
+            )}
+          </div>
+        )}
       </div>
       <div data-card-drag-excluded class="flex shrink-0 cursor-auto items-center gap-1 text-theme-400" onClick={event => event.stopPropagation()}>
         {props.actions}

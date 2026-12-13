@@ -10,6 +10,7 @@ export interface FeedParamValidationState {
   valid: boolean
 }
 export interface ParameterSettingsProps {
+  compact?: boolean
   params?: FeedParamSchemaMap
   draftFeedParams: Record<string, unknown>
   hasFeedParams: boolean
@@ -45,7 +46,7 @@ export function ParameterSettings(props: ParameterSettingsProps): JSX.Element | 
       {!props.hasFeedParams
         ? null
         : (
-            <CardSettingsSection title={i18n.t("parameters")} editLabel={i18n.t("editParameters")} editing={isEditingParams()} dirty={props.hasFeedParamChanges} valid={props.feedParamValidation.valid} errorMessage={i18n.t("saveParametersFailed")} onEdit={startEditingParams} onCancel={cancelEditingParams} onSave={saveParams} onReset={resetParams}>
+            <CardSettingsSection compact={props.compact} title={i18n.t("parameters")} editLabel={i18n.t("editParameters")} editing={isEditingParams()} dirty={props.hasFeedParamChanges} valid={props.feedParamValidation.valid} errorMessage={i18n.t("saveParametersFailed")} onEdit={startEditingParams} onCancel={cancelEditingParams} onSave={saveParams} onReset={resetParams}>
               <For each={entries()} keyed={entry => entry[0]}>
                 {(entry) => {
                   const paramKey = () => entry()[0]

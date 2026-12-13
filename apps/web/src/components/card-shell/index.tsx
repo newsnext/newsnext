@@ -19,13 +19,14 @@ export function CardShell(props: {
   )
 }
 export function CardBackContent(props: {
+  contentClass?: string
   children: JSX.Element
 }): JSX.Element {
   return (
     <div class="relative min-h-0 flex-1 overflow-hidden">
       <CardContentBackground />
       <div tabindex={0} onPointerDown={event => event.stopPropagation()} class="relative size-full overflow-auto rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset">
-        <div class="space-y-4 p-2">{props.children}</div>
+        <div class={props.contentClass ?? "space-y-4 p-2"}>{props.children}</div>
       </div>
     </div>
   )

@@ -5,7 +5,7 @@ import { Switch } from "@newsnext/ui/components/switch"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo, For } from "solid-js"
 import { useI18n } from "@/hooks/use-i18n"
-import { EditableInput, Info, NumberInput, SelectLikeValue, Text } from "./fields"
+import { EditableInput, Info, inlineFieldClass, NumberInput, SelectLikeValue, Text } from "./fields"
 
 export function ParamField(props: {
   param: FeedParamSchema
@@ -23,7 +23,7 @@ export function ParamField(props: {
     <Info label={props.param.title}>
       {props.param.type === "switch"
         ? (
-            <div class={cn("flex w-full items-center gap-3 pl-2", props.editable ? "justify-start pr-2" : "justify-end")}>
+            <div class={cn("flex w-full items-center gap-3 pl-2 group-data-compact/settings:justify-start", props.editable ? "justify-start pr-2" : "justify-end")}>
               <span class="text-xs text-muted-foreground">{i18n.t(value() ? "on" : "off")}</span>
               <Switch aria-label={props.param.title} checked={Boolean(value())} disabled={!props.editable} onCheckedChange={checked => props.onChange(checked)} size="sm" class="data-disabled:opacity-100" />
             </div>
@@ -32,7 +32,7 @@ export function ParamField(props: {
           ? props.editable
             ? (
                 <Select alignItemWithTrigger={false} variant="inline" value={String(value())} onValueChange={next => props.onChange(next)} options={options().map(option => ({ value: option.value, label: option.label }))}>
-                  <SelectTrigger aria-label={props.param.title} onClick={event => event.stopPropagation()}><span class="flex-1 truncate text-left text-sm">{selected()?.label ?? String(value())}</span></SelectTrigger>
+                  <SelectTrigger class={inlineFieldClass} aria-label={props.param.title} onClick={event => event.stopPropagation()}><span class="flex-1 truncate text-left text-sm">{selected()?.label ?? String(value())}</span></SelectTrigger>
                   <SelectContent align="end" />
                 </Select>
               )
@@ -40,7 +40,7 @@ export function ParamField(props: {
           : props.param.type === "multiselect"
             ? props.editable
               ? (
-                  <div role="group" aria-label={props.param.title} class="flex flex-wrap justify-end gap-1">
+                  <div role="group" aria-label={props.param.title} class="flex flex-wrap justify-end gap-1 group-data-compact/settings:justify-start group-data-compact/settings:pl-2">
                     <For each={options()}>
                       {option => (
                         <Button

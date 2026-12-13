@@ -1,50 +1,102 @@
-import type { FeedDescriptor, FeedImageProxyOptions, FeedNetworkRule } from "@newsnext/sdk/models"
+import type { FeedDescriptor, FeedNetworkRule } from "@newsnext/sdk/models"
 import type { JSX } from "@solidjs/web"
 import { createMemo } from "solid-js"
+import { PhCaretDown } from "@/components/icons/ph"
 import { useI18n } from "@/hooks/use-i18n"
 
-function describeRoute({ host, scheme = "https", path, pathPrefix, transport = "direct" }: FeedNetworkRule | FeedImageProxyOptions): string {
-  return `${scheme}://${host}${path ?? pathPrefix ?? ""} (${transport})`
+const transportLabels = {
+  "direct": "networkDirect",
+  "extension.background": "networkBackground",
+  "extension.tab": "networkTab",
+} as const
+
+interface PermissionRow {
+  origin: string
+  route?: FeedNetworkRule
+}
+
+function originOf({ scheme = "https", host }: FeedNetworkRule) {
+  return `${scheme}://${host}`
+}
+
+function routeRows(routes: readonly FeedNetworkRule[]): PermissionRow[] {
+  return routes.map(route => ({ origin: originOf(route), route }))
+}
+
+function originRows(origins: string[]): PermissionRow[] {
+  return [...new Set(origins)].map(origin => ({ origin }))
 }
 
 export function FeedNetworkDetails(props: {
   feed: FeedDescriptor
+  initiallyOpen?: boolean
 }): JSX.Element {
   const i18n = useI18n()
-  const groups = createMemo(() => [
-    {
-      label: i18n.t("networkTargets"),
-      hosts: props.feed.network.map(describeRoute),
-    },
-    {
-      label: i18n.t("imageProxy"),
-      hosts: (props.feed.imageProxy ?? []).map(describeRoute),
-    },
-    {
-      label: i18n.t("cookies"),
-      hosts: [...new Set([
-        ...(props.feed.secrets ?? []).filter(secret => secret.type === "cookie").map(secret => secret.origin),
-        ...[...props.feed.network, ...props.feed.imageProxy ?? []].flatMap(({ host, scheme = "https", credentials }) => credentials === "include" ? [`${scheme}://${host}`] : []),
-      ])],
-    },
-  ].filter(group => group.hosts.length > 0))
+  const groups = createMemo(() => {
+    const { network, imageProxy = [], secrets = [] } = props.feed
+    return [
+      { label: i18n.t("networkTargets"), rows: routeRows(network) },
+      { label: i18n.t("imageProxy"), rows: routeRows(imageProxy) },
+      {
+        label: i18n.t("cookies"),
+        rows: originRows([
+          ...secrets.filter(secret => secret.type === "cookie").map(secret => secret.origin),
+          ...[...network, ...imageProxy].filter(route => route.credentials === "include").map(originOf),
+        ]),
+      },
+      { label: i18n.t("localStorageAccess"), rows: originRows(secrets.filter(secret => secret.type === "localStorage").map(secret => secret.origin)) },
+    ].filter(group => group.rows.length)
+  })
   return (
     <>
       {!groups().length
-        ? <p class="text-muted-foreground">{i18n.t("noAdditionalPermissions")}</p>
+        ? (
+            <div class="flex min-h-11 items-center justify-between gap-2">
+              <span class="font-semibold">{i18n.t("permissions")}</span>
+              <span class="text-right text-xs text-muted-foreground">{i18n.t("noAdditionalPermissions")}</span>
+            </div>
+          )
         : (
-            <dl class="min-w-0 space-y-1 text-left">
-              {groups().map(group => (
-                <div class="flex items-start justify-between gap-4">
-                  <dt class="shrink-0 font-medium text-muted-foreground">{group.label}</dt>
-                  <dd class="min-w-0 text-right">
-                    <ul class="space-y-0.5 break-all font-mono">
-                      {group.hosts.map(host => <li>{host}</li>)}
-                    </ul>
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            <details class="card-permissions group/permissions" open={props.initiallyOpen}>
+              <summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+                <span class="shrink-0 font-semibold">{i18n.t("permissions")}</span>
+                <span class="ml-auto truncate text-xs text-muted-foreground motion-safe:transition-opacity motion-safe:duration-150 group-open/permissions:opacity-0">{groups().map(group => group.label).join(" · ")}</span>
+                <PhCaretDown class="size-3.5 shrink-0 text-muted-foreground motion-safe:transition-transform motion-safe:duration-150 group-open/permissions:rotate-180" />
+              </summary>
+              <dl class="space-y-1.5 pb-2">
+                {groups().map(group => (
+                  <div class="space-y-1">
+                    <dt class="text-xs font-medium text-muted-foreground">{group.label}</dt>
+                    <dd>
+                      <ul class="divide-y divide-foreground/5 rounded-lg bg-foreground/5 px-3">
+                        {group.rows.map(({ origin, route }) => (
+                          <li class="flex items-start justify-between gap-3 py-1 text-[0.8125rem] leading-5">
+                            <span class="min-w-0 select-text wrap-anywhere">
+                              <span class="text-muted-foreground">{origin.match(/^https?:\/\//)?.[0]}</span>
+                              <span class="font-medium">{origin.replace(/^https?:\/\//, "")}</span>
+                              {route?.path && (
+                                <span class="text-muted-foreground">
+                                  <wbr />
+                                  {route.path}
+                                </span>
+                              )}
+                              {route?.pathPrefix && (
+                                <span class="block text-xs text-muted-foreground">
+                                  {i18n.t("networkPathPrefix")}
+                                  {" "}
+                                  {route.pathPrefix}
+                                </span>
+                              )}
+                            </span>
+                            {route && <span class="max-w-[40%] shrink-0 text-right text-xs leading-5 text-muted-foreground">{i18n.t(transportLabels[route.transport ?? "direct"])}</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
           )}
     </>
   )
