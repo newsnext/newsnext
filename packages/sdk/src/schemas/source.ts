@@ -1,4 +1,4 @@
-import Type from "typebox"
+import * as Type from "typebox"
 import { COLORS } from "@newsnext/shared/theme"
 import { CATEGORY_IDS } from "../values/feed.js"
 import { nonBlank, strictObject } from "./common"

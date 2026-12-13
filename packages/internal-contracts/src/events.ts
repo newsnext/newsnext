@@ -2,7 +2,7 @@ import type { LiveCardSummary } from "@newsnext/sdk/models"
 import type { Static } from "typebox"
 import { actionContracts } from "@newsnext/sdk/actions"
 import { logEntrySchema } from "@newsnext/sdk/models"
-import Type from "typebox"
+import * as Type from "typebox"
 import { createEventCatalog, defineEventContract } from "./event-definition"
 import { rpcInputSchemas } from "./rpc"
 

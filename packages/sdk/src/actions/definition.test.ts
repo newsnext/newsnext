@@ -1,4 +1,4 @@
-import Type from "typebox"
+import * as Type from "typebox"
 import { describe, expect, it } from "bun:test"
 import { createActionCatalog, defineActionContract } from "./definition.js"
 

@@ -2,20 +2,16 @@ package script
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/MoeForge/moejs"
-	"github.com/google/uuid"
 )
 
 func generateUUID(ctx context.Context) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	value, err := uuid.NewRandom()
-	if err != nil {
-		return "", err
-	}
-	return value.String(), nil
+	return uuid.NewV4().String(), nil
 }
 
 func uuidHost(ctx context.Context) moejs.NativeFunc {

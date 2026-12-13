@@ -1,5 +1,5 @@
 import type { DaemonStatus, FeedInspection, FeedLoadResponse, InspectDeveloperFeedInput, LiveCardReadResult, LiveCardSummary, RunDeveloperFeedInput, RunDeveloperFeedOutput } from "../models/index.js"
-import Type from "typebox"
+import * as Type from "typebox"
 import { logEntrySchema, logsSetLevelParamsSchema, widgetCatalogEntrySchema } from "../models/service"
 import { defineActionContract } from "./definition.js"
 import { EmptyObject, Identifier, RecordValue, stringEnum } from "./schema.js"

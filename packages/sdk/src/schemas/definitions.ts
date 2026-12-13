@@ -1,4 +1,4 @@
-import Type from "typebox"
+import * as Type from "typebox"
 import { nonBlank, strictObject } from "./common"
 import { feedDefinition } from "./feed"
 import { paramsDefinition } from "./params"

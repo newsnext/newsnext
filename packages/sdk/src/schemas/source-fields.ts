@@ -1,5 +1,5 @@
 import type { TSchema } from "typebox"
-import Type from "typebox"
+import * as Type from "typebox"
 import { NEWS_ITEM_STAT_KEYS } from "../values/feed.js"
 import { identifier, nonBlank, schemaRef, strictObject } from "./common"
 

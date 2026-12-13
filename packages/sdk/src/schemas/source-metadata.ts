@@ -1,4 +1,4 @@
-import Type from "typebox"
+import * as Type from "typebox"
 import { FEED_PRESENTATION_TYPES } from "../values/feed.js"
 import { identifier, strictObject } from "./common"
 

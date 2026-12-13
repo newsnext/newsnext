@@ -1,6 +1,6 @@
 import type { Static, TProperties } from "typebox"
 import type { FeedFetchResult, LiveCardReadResult, LiveCardSummary } from "@newsnext/sdk/models"
-import Type from "typebox"
+import * as Type from "typebox"
 import { MAX_CARD_ID_LENGTH, MAX_CARD_IDS, MAX_READ_ITEM_BATCH } from "./web-limits"
 
 const text = Type.String()

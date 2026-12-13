@@ -80,7 +80,6 @@
     "@types/bun": "catalog:",
     "happy-dom": "21.0.4",
     "solid-js": "catalog:",
-    "taze": "^21.3.0",
     "turbo": "2.11.14"
   },
   "packageExtensions": {

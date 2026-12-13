@@ -1,7 +1,7 @@
 import type { Static, TProperties, TSchema } from "typebox"
 import { browserSchema } from "@newsnext/sdk/models"
-import Type from "typebox"
-import Value from "typebox/value"
+import * as Type from "typebox"
+import * as Value from "typebox/value"
 
 /** Increment for breaking wire changes. */
 export { PROTOCOL_VERSION } from "./protocol-version"

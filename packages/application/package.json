@@ -13,7 +13,6 @@
     "@newsnext/shared": "workspace:*",
     "@newsnext/source-engine": "workspace:*",
     "@tanstack/hotkeys": "catalog:",
-    "es-toolkit": "catalog:",
     "nanoid": "^6.0.2",
     "typebox": "^1.4.9"
   },

@@ -1,5 +1,5 @@
 import type { TSchema } from "typebox"
-import Value from "typebox/value"
+import * as Value from "typebox/value"
 import { compiledChecks } from "./compiled/index.gen"
 import { portableJsonSchemas } from "./definitions"
 

@@ -1,4 +1,4 @@
-import Type from "typebox"
+import * as Type from "typebox"
 
 export const nonBlank = () => Type.String({ pattern: "\\S" })
 export const identifier = () => Type.String({ pattern: "^[A-Za-z0-9_-]+$" })

@@ -1,6 +1,6 @@
 import type { TSchema } from "typebox"
 import { readFile } from "node:fs/promises"
-import Value from "typebox/value"
+import * as Value from "typebox/value"
 import { describe, expect, it } from "bun:test"
 import {
   actionManifestSchema,

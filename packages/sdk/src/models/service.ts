@@ -1,5 +1,5 @@
 import type { Static, TProperties } from "typebox"
-import Type from "typebox"
+import * as Type from "typebox"
 import { widgetTriggersDefinition } from "../schemas/widget"
 
 const text = Type.String()

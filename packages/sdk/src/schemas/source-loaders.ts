@@ -1,4 +1,4 @@
-import Type from "typebox"
+import * as Type from "typebox"
 import { nonBlank, schemaRef, strictObject } from "./common"
 
 const loaderCommon = {

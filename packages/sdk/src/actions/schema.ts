@@ -1,5 +1,5 @@
 import type { TUnsafe } from "typebox"
-import Type from "typebox"
+import * as Type from "typebox"
 
 export const EmptyObject = Type.Object({}, { additionalProperties: false })
 export const Identifier = Type.String({ minLength: 1 })

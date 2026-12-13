@@ -31,7 +31,6 @@
     "@newsnext/date-parser": "workspace:*",
     "@newsnext/shared": "workspace:*",
     "ky": "catalog:",
-    "lru-cache": "^11.6.0",
     "typebox": "^1.4.9"
   },
   "devDependencies": {

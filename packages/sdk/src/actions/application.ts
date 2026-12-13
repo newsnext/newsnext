@@ -1,5 +1,5 @@
 import type { ApplicationData, ApplicationNextLayerLiveWidget, ApplicationNowLayerLiveCard, Board, BoardDeleteInput, FeedDescriptor, FeedMetadata, LiveCard, LiveCardPatch, LiveWidget, LiveWidgetInstallSize, SourceDescriptor, WidgetDataScope } from "../models/index.js"
-import Type from "typebox"
+import * as Type from "typebox"
 import { CATEGORY_IDS, COLORS, MIN_WIDGET_WIDTH } from "../models/index.js"
 import { strictObject } from "../schemas/common.js"
 import { feedMetadataDefinition, feedTitleDefinition } from "../schemas/source-metadata.js"

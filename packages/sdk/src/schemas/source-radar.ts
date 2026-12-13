@@ -1,4 +1,4 @@
-import Type from "typebox"
+import * as Type from "typebox"
 import { identifier, nonBlank, schemaRef, strictObject } from "./common"
 import { htmlExtraction } from "./source-fields"
 

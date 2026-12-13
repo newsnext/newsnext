@@ -1,6 +1,6 @@
 import type { Static } from "typebox"
 import { COLORS } from "@newsnext/shared/theme"
-import Type from "typebox"
+import * as Type from "typebox"
 import { LOCALE_PREFERENCES } from "../i18n/locale"
 
 export const DEFAULT_FONT_SIZE = 16
