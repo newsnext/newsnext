@@ -12,7 +12,7 @@
     "typecheck": "bun check"
   },
   "dependencies": {
-    "lru-cache": "^11.5.3"
+    "lru-cache": "^11.6.0"
   },
   "devDependencies": {
     "@newsnext/tsconfigs": "workspace:*"

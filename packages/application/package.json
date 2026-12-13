@@ -15,7 +15,7 @@
     "@tanstack/hotkeys": "catalog:",
     "es-toolkit": "catalog:",
     "nanoid": "^6.0.2",
-    "typebox": "^1.4.7"
+    "typebox": "^1.4.9"
   },
   "devDependencies": {
     "@newsnext/tsconfigs": "workspace:*"

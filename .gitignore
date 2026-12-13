@@ -24,6 +24,7 @@ web-ext.config.ts
 *.sw?
 .tanstack/
 .wrangler/
+.cloudflare/
 
 .env*
 !.env.example

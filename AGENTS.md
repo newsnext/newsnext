@@ -139,8 +139,12 @@ revision.
   Standalone daemon development and Source validation use private temporary builds.
   The CLI disables implicit Go VCS stamping; its version comes from generated
   metadata rather than the checkout's Git HEAD/dirty state.
-  The landing site's Cloudflare build is not cached by Turbo; validate its worker
-  toolchain when changing the Bun version.
+  Turbo always rebuilds Landing before `cf deploy --prebuilt` consumes
+  `apps/landing/.cloudflare/output`. Keep the Worker config in
+  `apps/landing/cloudflare/cloudflare.config.ts`. Vite imports it through the
+  plugin config callback because Cloudflare's automatic loader rejects Bun.
+  Use Node 22.18+ for Landing preview, Worker verification and type generation.
+  Verify the built routes after changing Bun or the Worker toolchain.
 - Upgrade TanStack Router/Start and their cores together, without independent
   core overrides. Verify transport regressions and built Worker routes when
   upgrading.
@@ -666,7 +670,7 @@ revision.
 
 - Development uses the exact Bun version in root `package.json`,
   Go 1.27.3+, daemon moejs `v0.1.1`, MyGo Go
-  `v1.0.0-beta.10`, and MyGo npm tooling `1.0.0-beta.10`.
+  `v1.0.0-beta.12`, and MyGo npm tooling `1.0.0-beta.10`.
   Linux desktop builds require GTK 4.14+. Windows builds use the MyGo
   `mygo_nowebview` tag to omit the WebView2 loader.
   Installed Apps need no Bun. Ship Go server/CLI in `Resources/bin` and Web/script

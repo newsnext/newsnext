@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@newsnext/sdk": "workspace:*",
-    "typebox": "^1.4.7"
+    "typebox": "^1.4.9"
   },
   "devDependencies": {
     "@newsnext/tsconfigs": "workspace:*",

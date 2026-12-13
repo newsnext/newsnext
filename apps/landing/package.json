@@ -7,10 +7,10 @@
     "dev": "bun run --bun vite dev",
     "build": "bun run --bun vite build",
     "verify:build": "node scripts/verify-build.mjs",
-    "preview": "bun run --bun vite preview",
-    "deploy": "bun run --bun wrangler deploy",
+    "preview": "node node_modules/vite/bin/vite.js preview",
+    "deploy": "bun run --bun cf deploy --prebuilt",
     "typecheck": "bun check",
-    "generate:cloudflare": "bun run --bun wrangler types"
+    "generate:cloudflare": "cd cloudflare && node ../node_modules/cf/bin/cf workers types"
   },
   "dependencies": {
     "@newsnext/ui": "workspace:*",
@@ -26,8 +26,8 @@
     "@solidjs/vite-plugin": "catalog:",
     "@tailwindcss/vite": "catalog:",
     "@types/canvas-confetti": "^1.9.0",
+    "cf": "^1.1.0",
     "tailwindcss": "catalog:",
-    "vite": "catalog:",
-    "wrangler": "catalog:"
+    "vite": "catalog:"
   }
 }

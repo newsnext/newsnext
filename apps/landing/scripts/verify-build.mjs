@@ -1,21 +1,18 @@
 import assert from "node:assert/strict"
-import { fileURLToPath } from "node:url"
-import { createTestHarness } from "wrangler"
+import { preview } from "vite"
 
-const harness = createTestHarness({
-  root: fileURLToPath(new URL("../", import.meta.url)),
-  workers: [{ configPath: "./dist/server/wrangler.json" }],
+const server = await preview({
+  preview: { host: "127.0.0.1", port: 0 },
 })
-
 try {
-  await harness.listen()
+  const origin = server.resolvedUrls.local[0]
   for (const path of ["/", "/privacy", "/support"]) {
-    const response = await harness.fetch(`https://newsnext.app${path}`)
+    const response = await fetch(new URL(path, origin))
     const html = await response.text()
-    assert.equal(response.status, 200, `${path}: ${JSON.stringify(harness.getLogs())}`)
+    assert.equal(response.status, 200, path)
     assert.match(html, /<html(?:\s|>)/i)
     assert.match(html, /NewsNext/)
   }
 } finally {
-  await harness.close()
+  await server.close()
 }

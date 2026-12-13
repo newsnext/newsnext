@@ -19,12 +19,12 @@
     "typecheck": "bun check"
   },
   "dependencies": {
-    "@jmespath-community/jmespath": "1.5.1",
+    "@jmespath-community/jmespath": "1.6.0",
     "@newsnext/sdk": "workspace:*",
     "@newsnext/shared": "workspace:*",
     "entities": "^9.0.0",
     "ky": "catalog:",
-    "path-to-regexp": "^9.0.0"
+    "path-to-regexp": "^9.0.1"
   },
   "devDependencies": {
     "@newsnext/tsconfigs": "workspace:*",

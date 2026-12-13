@@ -75,7 +75,7 @@
     },
     "@newsnext/landing#build": {
       "inputs": ["$TURBO_DEFAULT$", "!src/routeTree.gen.ts"],
-      "outputs": ["dist/**", ".wrangler/deploy/**", "src/routeTree.gen.ts"],
+      "outputs": [".cloudflare/output/**", "src/routeTree.gen.ts"],
       "env": ["NODE_ENV", "VITE_*"],
       "dependsOn": ["//#runtime:check", "source-inputs"],
       "cache": false
