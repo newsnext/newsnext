@@ -105,7 +105,7 @@ func settingsSliderSurface(slider ui.Element, draft *ui.Signal[float64]) {
 		progress := track
 		progress.W *= fraction
 		p.Fill(progress, p.Theme().Accent, 2.24)
-		settingsControlThumb(p, ui.Rect{X: track.X + progress.W - 8, Y: track.Y + r.H/2 - 8, W: 16, H: 16})
+		settingsControlThumb(p, ui.Rect{X: track.X + progress.W - 8, Y: track.Y + track.H/2 - 8, W: 16, H: 16})
 		if slider.FocusVisible() {
 			settingsControlFocus(p, r, r.H/2)
 		}
