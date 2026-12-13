@@ -11,6 +11,7 @@ const readItems = new ItemReadState({
   reportError: console.error,
 })
 subscribeDaemonEvent("itemsRead", batch => readItems.receive(batch))
+subscribeDaemonEvent("itemsRead.cleared", () => readItems.refresh())
 subscribeDaemonEvent("reconnected", () => readItems.refresh())
 
 export const ItemReadStateContext = createContext(readItems)

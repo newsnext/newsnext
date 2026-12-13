@@ -155,6 +155,7 @@ type collector struct {
 	cardsRevision    uint64
 	cardsLoaded      bool
 	nextMaintenance  int64
+	nextRetention    int64
 }
 
 func newCollector(app *Server) *collector {
@@ -404,6 +405,14 @@ func (c *collector) tick() {
 		}
 	}
 	save := c.dirty && c.nextSave <= now()
+	if c.nextRetention <= now() {
+		c.nextRetention = now() + dayMillis
+		c.workers.Go(func() {
+			if err := c.app.applyStorageRetention(c.app.ctx); err != nil && c.app.ctx.Err() == nil && c.app.logs != nil {
+				c.app.logs.write("warn", "newsnext::storage", err.Error())
+			}
+		})
+	}
 	maintain := c.nextMaintenance <= now()
 	if maintain {
 		c.nextMaintenance = now() + 60000

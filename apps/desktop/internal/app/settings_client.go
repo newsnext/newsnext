@@ -73,6 +73,7 @@ type nativeSettings struct {
 	feedsLoaded, feedsLoading              *ui.Signal[bool]
 	feedsError                             *ui.Signal[string]
 	feedsGeneration                        *ui.Signal[uint64]
+	storage                                storageSettings
 	exportSettings, exportBoards           *ui.Signal[bool]
 	iconColor                              *ui.Signal[string]
 	startup                                *ui.Signal[settingsStartup]
@@ -96,6 +97,7 @@ func newNativeSettings(a *desktopApp) *nativeSettings {
 		portResult: ui.NewSignal(settingsPortResult{}),
 		feeds:      ui.NewStore([]settingsFeed(nil)), feedsLoaded: ui.NewSignal(false), feedsLoading: ui.NewSignal(false),
 		feedsError: ui.NewSignal(""), feedsGeneration: ui.NewSignal(uint64(0)),
+		storage:        newStorageSettings(),
 		exportSettings: ui.NewSignal(true), exportBoards: ui.NewSignal(true),
 		iconColor:     ui.NewSignal(a.selectedIconColor()),
 		startup:       ui.NewSignal(settingsStartup{a.openAtLogin, a.startup.SilentStart}),
@@ -128,6 +130,8 @@ func (a *desktopApp) startSettingsSession() {
 	s.ctx, s.cancel = context.WithCancel(parent)
 	ctx := s.ctx
 	s.busy.Set(false)
+	s.storage.cleaning.Set(false)
+	s.storage.loading.Set(false)
 	s.feedsLoading.Set(false)
 	s.error.Set("")
 	s.refreshFeeds()

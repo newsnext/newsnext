@@ -27,7 +27,7 @@ type Database struct {
 	leaseConn             *sql.Conn
 	writeMu               sync.Mutex
 	readonly              bool
-	path                  string
+	path, cachePath       string
 }
 
 func sqliteOpen(path string, readonly bool, connections int, busyTimeout ...int) (*sql.DB, error) {
@@ -144,6 +144,7 @@ func openDatabase(path string, readonly, create bool) (result *Database, err err
 	if filepath.Base(path) == "newsnext.history.db" {
 		cacheFile = strings.TrimSuffix(path, ".history.db") + ".cache.db"
 	}
+	d.cachePath = cacheFile
 	if _, cacheErr := os.Stat(cacheFile); cacheErr == nil || !readonly {
 		d.cache, err = sqliteOpen(cacheFile, readonly, historyCacheConnections)
 		if err != nil {

@@ -66,6 +66,18 @@ export const rpcInputSchemas = {
   "app.feedCatalog": empty,
   "app.exportData": object({ slices }),
   "app.importData": object({ slices, file: record }),
+  "app.storageUsage": empty,
+  "app.compactStorage": empty,
+  "app.storagePreview": empty,
+  "app.storageRetention": object({
+    category: Type.Union([Type.Literal("history"), Type.Literal("read")]),
+    days: Type.Union([Type.Literal("7"), Type.Literal("30"), Type.Literal("90"), Type.Literal("forever")]),
+  }),
+  "app.cleanStorage": object({
+    sourceId: Type.Optional(id),
+    category: Type.Union([Type.Literal("history"), Type.Literal("read"), Type.Literal("requests")]),
+    olderThan: Type.Union([Type.Literal("7"), Type.Literal("30"), Type.Literal("90"), Type.Literal("all")]),
+  }),
   "app.resetData": object({ boardName: text }),
   "app.connection": empty,
   "app.webAccess": empty,

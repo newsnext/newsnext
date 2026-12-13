@@ -26,7 +26,11 @@ func (r nativeRPC) request(ctx context.Context, path, method string, body io.Rea
 	return http.DefaultClient.Do(req)
 }
 func (r nativeRPC) call(ctx context.Context, method string, params any, target any) error {
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	timeout := 30 * time.Second
+	if method == "app.cleanStorage" || method == "app.compactStorage" {
+		timeout = 10 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	data, err := json.Marshal(map[string]any{"method": method, "params": params})
 	if err != nil {

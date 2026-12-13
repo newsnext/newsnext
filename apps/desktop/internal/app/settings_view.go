@@ -51,6 +51,10 @@ func (settings *nativeSettings) view() {
 	})
 	ui.Watch(settings.tab.Get, func(tab, previous int) {
 		settings.app.settingsTab = settingsTabs[tab].id
+		if tab != previous && settingsTabs[previous].id == "data" {
+			settings.cancelStorageLoad()
+			settings.storage.feedback.Set("")
+		}
 		if tab != previous || settingsTabs[tab].id != "shortcuts" {
 			settings.recording.Set("")
 		}
@@ -60,6 +64,16 @@ func (settings *nativeSettings) view() {
 	}, func(ready, _ bool) {
 		if ready {
 			settings.loadFeeds()
+		}
+	})
+	ui.Watch(func() nativeRPC {
+		if settingsTabs[settings.tab.Get()].id == "data" && settings.app.settingsLoaded.Get() {
+			return settings.rpc.Get()
+		}
+		return nativeRPC{}
+	}, func(rpc, _ nativeRPC) {
+		if rpc.backend != "" {
+			settings.loadStorage()
 		}
 	})
 	ui.Watch(settings.feedsGeneration.Get, func(generation, previous uint64) {

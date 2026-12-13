@@ -309,6 +309,7 @@ func (s State) settingsState() settingsState {
 }
 
 type workspaceFile struct {
+	Retention storageRetention `json:"retention,omitzero"`
 	State
 	Web     webConfig        `json:"web"`
 	Browser browserSelection `json:"browser"`

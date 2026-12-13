@@ -19,15 +19,16 @@ type webConfig struct {
 }
 
 type persistedConfig struct {
-	Version  int              `json:"version"`
-	Revision uint64           `json:"revision"`
-	Settings Object           `json:"settings"`
-	Web      webConfig        `json:"web"`
-	Browser  browserSelection `json:"browser"`
+	Retention storageRetention `json:"retention,omitzero"`
+	Version   int              `json:"version"`
+	Revision  uint64           `json:"revision"`
+	Settings  Object           `json:"settings"`
+	Web       webConfig        `json:"web"`
+	Browser   browserSelection `json:"browser"`
 }
 
 func (s workspaceFile) configFile() persistedConfig {
-	return persistedConfig{Version: storageVersion, Revision: s.Revision, Settings: s.Settings, Web: s.Web, Browser: s.Browser}
+	return persistedConfig{Retention: s.Retention, Version: storageVersion, Revision: s.Revision, Settings: s.Settings, Web: s.Web, Browser: s.Browser}
 }
 func readStrict(path string, value any) error {
 	b, err := os.ReadFile(path)

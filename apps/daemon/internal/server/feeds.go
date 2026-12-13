@@ -18,6 +18,12 @@ type sharedLoad struct {
 	Dependencies map[string]string `json:"dependencies,omitempty"`
 }
 
+func (s *Server) invalidateFeedRequests() {
+	s.loadMu.Lock()
+	s.generation++
+	s.loadMu.Unlock()
+}
+
 func (s *Server) loadFeed(ctx context.Context, feedID string, requested Object, requestID string, lease *BrowserLease) (Load, error) {
 	execution, err := s.resolveFeedExecution(ctx, feedID)
 	if err != nil {
@@ -331,9 +337,7 @@ func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key stri
 		s.noteDependencies()
 	}
 	if evicted {
-		s.loadMu.Lock()
-		s.generation++
-		s.loadMu.Unlock()
+		s.invalidateFeedRequests()
 	}
 	for path, hash := range source.Dependencies {
 		if fileHash(path) != hash {

@@ -14,6 +14,7 @@ import (
 )
 
 func (settings *nativeSettings) dataView() {
+	settings.storageView()
 	settingsHeading("importExport")
 	settingsGroup(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Padding(12), s.Gap(10)).Children(func() {
@@ -126,6 +127,7 @@ func (settings *nativeSettings) transfer(importing bool) {
 	}, func() {
 		if applied {
 			settings.app.receiveNativeSettings(state, state.Data.BoardOrder == nil)
+			settings.loadStorage()
 		}
 	})
 }
@@ -150,6 +152,7 @@ func (settings *nativeSettings) clearData() {
 	}, func() {
 		if applied {
 			settings.app.receiveNativeSettings(state, false)
+			settings.loadStorage()
 		}
 	})
 }

@@ -14181,6 +14181,113 @@
       },
       "additionalProperties": false
     },
+    "rpc.app.storageUsage": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "rpc.app.compactStorage": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "rpc.app.storagePreview": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "rpc.app.storageRetention": {
+      "type": "object",
+      "required": [
+        "category",
+        "days"
+      ],
+      "properties": {
+        "category": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "history"
+            },
+            {
+              "type": "string",
+              "const": "read"
+            }
+          ]
+        },
+        "days": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "7"
+            },
+            {
+              "type": "string",
+              "const": "30"
+            },
+            {
+              "type": "string",
+              "const": "90"
+            },
+            {
+              "type": "string",
+              "const": "forever"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.app.cleanStorage": {
+      "type": "object",
+      "required": [
+        "category",
+        "olderThan"
+      ],
+      "properties": {
+        "sourceId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "history"
+            },
+            {
+              "type": "string",
+              "const": "read"
+            },
+            {
+              "type": "string",
+              "const": "requests"
+            }
+          ]
+        },
+        "olderThan": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "7"
+            },
+            {
+              "type": "string",
+              "const": "30"
+            },
+            {
+              "type": "string",
+              "const": "90"
+            },
+            {
+              "type": "string",
+              "const": "all"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
     "rpc.app.resetData": {
       "type": "object",
       "required": [
@@ -15140,6 +15247,11 @@
           "maxItems": 200
         }
       },
+      "additionalProperties": false
+    },
+    "event.itemsRead.cleared": {
+      "type": "object",
+      "properties": {},
       "additionalProperties": false
     },
     "event.collection.changed": {

@@ -43,6 +43,12 @@ const itemsReadEvent = defineEventContract({
   payload: rpcInputSchemas["app.readItems"],
 })
 
+const itemsReadClearedEvent = defineEventContract({
+  description: "Read records were removed. Refresh mounted item status.",
+  name: "itemsRead.cleared",
+  payload: EmptyObject,
+})
+
 const collectionChangedEvent = defineEventContract({
   description: "Collection status changed; re-read collection.status.",
   name: "collection.changed",
@@ -114,6 +120,7 @@ export const eventContracts = createEventCatalog([
   liveCardChangedEvent,
   liveCardSummaryEvent,
   itemsReadEvent,
+  itemsReadClearedEvent,
   collectionChangedEvent,
   collectionFailedEvent,
   webServerChangedEvent,

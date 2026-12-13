@@ -291,6 +291,16 @@ func (s *Server) applicationCall(ctx context.Context, method string, input Objec
 		return s.exportData(input)
 	case "app.importData":
 		return s.importData(ctx, input)
+	case "app.storageUsage":
+		return s.storageUsage(ctx)
+	case "app.compactStorage":
+		return s.compactStorage(ctx)
+	case "app.storagePreview":
+		return s.storagePreview(ctx)
+	case "app.storageRetention":
+		return s.updateStorageRetention(text(input["category"]), text(input["days"]))
+	case "app.cleanStorage":
+		return s.cleanStorage(ctx, text(input["category"]), text(input["olderThan"]), text(input["sourceId"]))
 	case "app.resetData":
 		return s.resetData(ctx, input)
 	case "app.patchSettings":
@@ -310,9 +320,7 @@ func (s *Server) applicationCall(ctx context.Context, method string, input Objec
 	case "app.ranking":
 		return s.ranking(ctx, input)
 	case "app.invalidateFeedRequests":
-		s.loadMu.Lock()
-		s.generation++
-		s.loadMu.Unlock()
+		s.invalidateFeedRequests()
 		return Object{}, nil
 	default:
 		return nil, fail("METHOD_NOT_FOUND", "Unknown application method")

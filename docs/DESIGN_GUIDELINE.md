@@ -617,6 +617,17 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   a QR code for opening it from a device on the same network. Debounce port checks.
   Allow only the current available candidate and confirm availability when the
   daemon binds.
+- Data opens on disk usage. The ring and legend partition the measured SQLite
+  file lengths into history, cache, workspace, sidecars and reusable pages.
+  Reclaim free pages without deleting records. Keep the file measurements
+  independent of the asynchronous cleanup preview. In Clear records, show
+  selected record counts, including both collection and search records. Rank
+  sources by record count. Never equate row payload sizes with disk savings.
+  History and read status follow the selected age. Temporary Feed responses
+  clear in full. Confirm the selected categories or a single source before
+  cleanup. Show compaction failures separately and refresh sizes after cleanup.
+  Automatic retention is opt-in for history and read status independently.
+  Preserve offline snapshots and their backing observations in every cleanup path.
 - Data uses native open/save dialogs and portable export version 11. Settings and
   Boards are independently selectable. Validate imports completely in the daemon;
   replace selected data and settings in one persisted revision. Reject unsupported
