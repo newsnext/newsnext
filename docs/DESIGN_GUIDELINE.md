@@ -602,7 +602,10 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   group; Layout uses the information tooltip "Applies to Now Layer". Change
   horizontal and vertical card gaps together; card dimensions and internal
   content spacing stay unchanged. Apply confirmed settings to the existing Board
-  without remounting cards. Keep Timeline Position is enabled by default and
+  without remounting cards. Remember Board Scroll Position defaults to on.
+  Turning it off clears session positions without moving the current view.
+  Subsequent Board and layer visits start at the origin until re-enabled.
+  Keep Timeline Position is enabled by default and
   controls scroll anchoring when new items arrive in LiveCard timelines.
   Appearance also includes installed font family,
   12–24px content font size using a slider with 1px steps and a current-value label

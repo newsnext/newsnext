@@ -1,6 +1,9 @@
 import type { BoardLayer } from "@/lib/board"
 import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
 import { createEffect, createMemo, createSignal } from "solid-js"
+import { persistedSettings } from "@/store/settings"
+
+const positionPrefix = "newsnext:board-scroll:"
 
 interface BoardScrollRestorationOptions {
   boardId: string
@@ -25,47 +28,65 @@ function readPosition(key: string): [
   }
   return [0, 0]
 }
-export function useBoardScrollRestoration(options: BoardScrollRestorationOptions) {
-  const scrollProgress = useScrollProgressContext()
-  const [readyViewKey, setReadyViewKey] = createSignal<string>()
-  const storageKey = createMemo(() => `newsnext:board-scroll:${JSON.stringify([options.boardId, options.layer])}`)
-  createEffect(() => [options.contentReady, scrollProgress.rootScrollContainer, storageKey(), options.viewKey, options.onReady] as const, ([currentContentReady, currentRootScrollContainer, currentStorageKey, currentViewKey, onReady]) => {
-    if (!currentContentReady || !currentRootScrollContainer)
-      return
-    let position = readPosition(currentStorageKey)
-    let settled = false
-    const capturePosition = () => {
-      position = [currentRootScrollContainer!.scrollLeft, currentRootScrollContainer!.scrollTop]
+function clearPositions() {
+  try {
+    for (let index = sessionStorage.length - 1; index >= 0; index--) {
+      const key = sessionStorage.key(index)
+      if (key?.startsWith(positionPrefix))
+        sessionStorage.removeItem(key)
     }
-    const savePosition = () => {
-      // An incoming view interrupted before settling must not overwrite the saved position.
-      if (!settled)
-        return
+  } catch {
+    // Storage may be unavailable.
+  }
+}
+
+export function useBoardScrollRestoration(options: BoardScrollRestorationOptions) {
+  const scroll = useScrollProgressContext()
+  const [readyViewKey, setReadyViewKey] = createSignal<string>()
+  const ready = createMemo(() => readyViewKey() === options.viewKey)
+  const storageKey = createMemo(() => `${positionPrefix}${JSON.stringify([options.boardId, options.layer])}`)
+  const remember = () => persistedSettings().appearance.rememberBoardScrollPosition
+
+  // Restore once after the outgoing view is pinned. Toggling memory must not move this view.
+  createEffect(() => [options.contentReady, scroll.rootScrollContainer, storageKey(), options.viewKey, options.onReady] as const, ([contentReady, root, key, viewKey, onReady]) => {
+    if (!contentReady || !root) return
+    const frame = window.requestAnimationFrame(() => {
+      const [left, top] = remember() ? readPosition(key) : [0, 0]
+      root.scrollTo({ behavior: "instant", left, top })
+      setReadyViewKey(viewKey)
+      onReady?.(viewKey)
+    })
+    return () => window.cancelAnimationFrame(frame)
+  })
+
+  createEffect(() => {
+    const enabled = remember()
+    const root = enabled && ready() ? scroll.rootScrollContainer : null
+    return { enabled, root, key: root && storageKey() }
+  }, ({ enabled, root, key }) => {
+    if (!enabled) return clearPositions()
+    if (!root || !key) return
+    let left = root.scrollLeft
+    let top = root.scrollTop
+    const capture = () => {
+      left = root.scrollLeft
+      top = root.scrollTop
+    }
+    const save = () => {
       try {
-        sessionStorage.setItem(currentStorageKey, JSON.stringify(position))
+        sessionStorage.setItem(key, JSON.stringify([left, top]))
       } catch {
         // Storage may be unavailable or full.
       }
     }
-    const settle = (): void => {
-      // Departing views have been pinned by this frame. Restore before revealing
-      // the incoming view, so its scroll cannot move the outgoing geometry.
-      currentRootScrollContainer.scrollTo({ behavior: "instant", left: position[0], top: position[1] })
-      settled = true
-      capturePosition()
-      currentRootScrollContainer!.addEventListener("scroll", capturePosition, { passive: true })
-      setReadyViewKey(currentViewKey)
-      onReady?.(currentViewKey)
-    }
-    const frameId = window.requestAnimationFrame(settle)
-    window.addEventListener("pagehide", savePosition)
+    root.addEventListener("scroll", capture, { passive: true })
+    window.addEventListener("pagehide", save)
     return () => {
-      window.cancelAnimationFrame(frameId)
-      currentRootScrollContainer!.removeEventListener("scroll", capturePosition)
-      window.removeEventListener("pagehide", savePosition)
-      // Commit the last observed position, before outgoing layout can clamp scroll.
-      savePosition()
+      root.removeEventListener("scroll", capture)
+      window.removeEventListener("pagehide", save)
+      // The outgoing layout may have already clamped the scroll offset.
+      save()
     }
   })
-  return createMemo(() => readyViewKey() === options.viewKey)
+  return ready
 }

@@ -2652,6 +2652,30 @@ func (msgs Messages) LayoutCompact() string {
 	return Catalog.Format(msgs.locale, "layoutCompact", nil)
 }
 
+// RememberBoardScrollPosition says "Remember Board Scroll Position"
+// in the language the app shows.
+func RememberBoardScrollPosition() string {
+	return i18n.Say(func(l string) string { return In(l).RememberBoardScrollPosition() })
+}
+
+// RememberBoardScrollPosition says "Remember Board Scroll Position"
+// in the language of msgs.
+func (msgs Messages) RememberBoardScrollPosition() string {
+	return Catalog.Format(msgs.locale, "rememberBoardScrollPosition", nil)
+}
+
+// RememberBoardScrollPositionDescription says "Restore the scroll position for each Board and layer when switching views or reloading this tab."
+// in the language the app shows.
+func RememberBoardScrollPositionDescription() string {
+	return i18n.Say(func(l string) string { return In(l).RememberBoardScrollPositionDescription() })
+}
+
+// RememberBoardScrollPositionDescription says "Restore the scroll position for each Board and layer when switching views or reloading this tab."
+// in the language of msgs.
+func (msgs Messages) RememberBoardScrollPositionDescription() string {
+	return Catalog.Format(msgs.locale, "rememberBoardScrollPositionDescription", nil)
+}
+
 // TimelineScrollAnchoring says "Keep Timeline Position"
 // in the language the app shows.
 func TimelineScrollAnchoring() string {

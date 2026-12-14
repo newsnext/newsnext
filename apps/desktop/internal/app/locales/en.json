@@ -217,6 +217,8 @@
   "layoutComfortable": "Comfortable",
   "layoutStandard": "Standard",
   "layoutCompact": "Compact",
+  "rememberBoardScrollPosition": "Remember Board Scroll Position",
+  "rememberBoardScrollPositionDescription": "Restore the scroll position for each Board and layer when switching views or reloading this tab.",
   "timelineScrollAnchoring": "Keep Timeline Position",
   "timelineScrollAnchoringDescription": "Keeps the current LiveCard timeline item in place when new items arrive.",
   "layoutDensityDescription": "Applies to Now Layer.",

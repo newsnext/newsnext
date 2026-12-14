@@ -40,6 +40,7 @@
       "fontFamily": "",
       "fontSize": 16,
       "layoutDensity": "compact",
+      "rememberBoardScrollPosition": true,
       "timelineScrollAnchoring": true,
       "appIconColor": "red"
     },
@@ -57,6 +58,7 @@
     "version": 1
   },
   "appearanceDefaultsOnMissing": [
+    "rememberBoardScrollPosition",
     "timelineScrollAnchoring"
   ],
   "actions": [
@@ -13737,6 +13739,11 @@
             "compact"
           ],
           "default": "compact"
+        },
+        "rememberBoardScrollPosition": {
+          "type": "boolean",
+          "default": true,
+          "defaultWhenMissing": true
         },
         "timelineScrollAnchoring": {
           "type": "boolean",

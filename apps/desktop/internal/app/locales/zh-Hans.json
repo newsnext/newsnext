@@ -217,6 +217,8 @@
   "layoutComfortable": "宽松",
   "layoutStandard": "标准",
   "layoutCompact": "紧凑",
+  "rememberBoardScrollPosition": "记住看板滚动位置",
+  "rememberBoardScrollPositionDescription": "切换看板、切换图层或刷新标签页时，恢复各看板和图层上次的滚动位置。",
   "timelineScrollAnchoring": "保持时间线位置",
   "timelineScrollAnchoringDescription": "有新条目时，保持 LiveCard 时间线中当前条目的显示位置。",
   "layoutDensityDescription": "适用于 Now Layer",

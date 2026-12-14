@@ -326,12 +326,17 @@ func TestLayoutDensitySettings(t *testing.T) {
 	}
 }
 
-func TestTimelineScrollAnchoringSettings(t *testing.T) {
-	const key = "timelineScrollAnchoring"
+func TestScrollSettings(t *testing.T) {
+	for _, key := range []string{"timelineScrollAnchoring", "rememberBoardScrollPosition"} {
+		t.Run(key, func(t *testing.T) { testScrollSetting(t, key) })
+	}
+}
+
+func testScrollSetting(t *testing.T, key string) {
 	s := transferServer(t)
 	legacy := clone(s.workspace.state)
 	if got := object(legacy.Settings["appearance"])[key]; got != true {
-		t.Fatalf("expected anchoring by default, got %v", got)
+		t.Fatalf("expected scroll setting by default, got %v", got)
 	}
 	delete(object(legacy.Settings["appearance"]), key)
 	if err := writePrivate(s.workspace.configPath(), legacy.configFile()); err != nil {
@@ -343,7 +348,7 @@ func TestTimelineScrollAnchoringSettings(t *testing.T) {
 	}
 	defer reopened.Close()
 	if got := object(reopened.Read().Settings["appearance"])[key]; got != true {
-		t.Fatalf("expected anchoring for existing workspaces, got %v", got)
+		t.Fatalf("expected scroll setting for existing workspaces, got %v", got)
 	}
 
 	if _, err := s.patchSettings(Object{"appearance": Object{key: false}}); err != nil {
@@ -355,11 +360,11 @@ func TestTimelineScrollAnchoringSettings(t *testing.T) {
 	}
 	defer saved.Close()
 	if got := object(saved.Read().Settings["appearance"])[key]; got != false {
-		t.Fatalf("expected disabled anchoring to survive reopening, got %v", got)
+		t.Fatalf("expected disabled scroll setting to survive reopening, got %v", got)
 	}
 	for _, value := range []any{nil, "false", 0} {
 		if _, err := s.patchSettings(Object{"appearance": Object{key: value}}); err == nil {
-			t.Fatalf("accepted invalid anchoring value: %v", value)
+			t.Fatalf("accepted invalid scroll setting value: %v", value)
 		}
 	}
 }

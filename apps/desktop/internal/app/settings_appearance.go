@@ -70,6 +70,9 @@ func (settings *nativeSettings) appearanceView() {
 			settingsSegments("layout-density", []string{"comfortable", "standard", "compact"}, []string{settingsText("layoutComfortable"), settingsText("layoutStandard"), settingsText("layoutCompact")},
 				func() string { return appearance().LayoutDensity }, func(v string) { settings.patch("appearance", "layoutDensity", v) })
 		})
+		settingsToggle("rememberBoardScrollPosition", "rememberBoardScrollPositionDescription", func() bool { return appearance().RememberBoardScrollPosition }, nil, func(enabled bool) {
+			settings.patch("appearance", "rememberBoardScrollPosition", enabled)
+		})
 		settingsToggle("timelineScrollAnchoring", "timelineScrollAnchoringDescription", func() bool { return appearance().TimelineScrollAnchoring }, nil, func(enabled bool) {
 			settings.patch("appearance", "timelineScrollAnchoring", enabled)
 		})

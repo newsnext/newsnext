@@ -13,6 +13,7 @@ export const appearanceSettingsSchema = Type.Object({
   fontFamily: Type.String({ default: "", maxLength: 200 }),
   fontSize: Type.Integer({ default: DEFAULT_FONT_SIZE, minimum: MIN_FONT_SIZE, maximum: MAX_FONT_SIZE }),
   layoutDensity: Type.Enum(["comfortable", "standard", "compact"], { default: "compact" }),
+  rememberBoardScrollPosition: Type.Boolean({ default: true, defaultWhenMissing: true }),
   timelineScrollAnchoring: Type.Boolean({ default: true, defaultWhenMissing: true }),
   appIconColor: Type.Enum(COLORS, { default: "red" }),
 }, { additionalProperties: false })
