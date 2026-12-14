@@ -1,13 +1,32 @@
-# NewsNext
+<picture>
+  <source media="(max-width: 640px)" srcset="apps/extension/public/icon/icon.svg" width="0" height="0">
+  <source srcset="apps/extension/public/icon/icon.svg" width="160" height="160">
+  <img src="apps/extension/public/icon/icon.svg" alt="NewsNext app icon" align="left" hspace="20">
+</picture>
 
-NewsNext runs in your browser. An independent Go daemon serves the LAN Web UI
-and runs moejs scripts. The native app provides a tray and Settings. This
-monorepo also contains the CLI, browser extension and SDK.
+<h3>NewsNext</h3>
+
+<em>Your personal dashboard. Live updates. Track changes. Spot trends.</em>
+
+<a href="https://tally.so/r/yPBBYg"><strong>Join the waitlist →</strong></a>
+
+<br clear="all">
+<br clear="all">
+
+NewsNext is the official successor to [NewsNow](https://github.com/newsnext/newsnow).
+[Join the waitlist](https://tally.so/r/yPBBYg) to get notified when NewsNext launches.
+
+**NewsNext is in early development. Expect frequent breaking changes.**
+
+A local Go daemon runs your feeds and serves the dashboard to your browser.
+The desktop app provides a tray menu and settings. This repository also
+includes the [browser extension](apps/extension), [CLI](apps/cli), and [SDK](packages/sdk).
+
+## Development
+
+See [AGENTS.md](AGENTS.md) for the required Bun version, setup instructions, and validation commands.
 
 ```sh
 bun install --frozen-lockfile
 bun run dev
 ```
-
-See [AGENTS.md](AGENTS.md) for architecture, configuration, development commands,
-and validation requirements.
