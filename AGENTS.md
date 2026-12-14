@@ -63,7 +63,6 @@ revision.
 | ---------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `bun install --frozen-lockfile`                      | Install this checkout's dependencies                                                          |
 | `bun run runtime:check`                              | Check the pinned development Bun version                                                      |
-| `bun task <tasks> [options]`                         | Run Turbo tasks with the pinned local CLI under Bun                                           |
 | `bun run cli <args>`                                 | Checkout CLI; preserves the invocation directory across `go -C`; never use the global wrapper |
 | `bun run dev`                                        | Native shell and LAN Web development with source watching                                     |
 | `bun run dev:daemon`, `dev:extension`, `dev:landing` | Focused development                                                                           |
@@ -75,7 +74,7 @@ revision.
 | `bun run test:js`                                    | JavaScript/TypeScript tests                                                                   |
 | `bun run test:integration`                           | CLI/Native Messaging tests against built CLI and daemon binaries with isolated data           |
 | `bun run check:generated`                            | Check generated contracts, Feed parity, native locale catalogs, SDK schemas and assets        |
-| `bun run build [--filter=@newsnext/web]`             | Build all components or a selected package and its dependencies                               |
+| `bun run build`, `build:web`, `build:landing`        | Build all components or one frontend (also `build:extension`)                                 |
 | `bun run build:cli`, `build:daemon`                  | Build the native CLI or daemon through the tooling workspace                                  |
 | `bun run package:desktop`                            | Production native App/installer for the current OS/CPU                                        |
 | `bun run package:desktop:dev`                        | Signed development App/installer with static Web resources                                    |
@@ -87,59 +86,25 @@ revision.
 | `bun run assets:generate`                            | Regenerate brand assets and the shared Widget theme palette                                   |
 | `bun run release:desktop`                            | Prepare signed local release artifacts; no upload/publication                                 |
 
-- `turbo.json` owns task ordering, source-only package dependencies, outputs and
-  cache policy. Package-specific build definitions replace the generic build
-  definition; keep their dependencies, cache inputs and outputs complete.
-  Root commands invoke the pinned local Turbo CLI through the `task` script
-  (`bun run --bun turbo run`). Use `bun task <tasks> [options]` for one-off
-  commands. Keep the alias named differently from `turbo` to avoid script recursion.
-  The Bun runtime override applies to JavaScript child tasks too. Portable cached
-  builds and development tasks depend on the uncached `runtime:check` root task,
-  which checks Bun against the exact development version in root
-  `package.json` before a build executes or restores its cache. Remote caching
-  is disabled in `turbo.json`. Go flags must not invalidate portable Web/SDK bundles.
-  Use `bun run build --filter=@newsnext/PACKAGE` for focused builds. Package scripts
-  are leaf tasks; run root commands when upstream artifacts are required.
-  The private `@newsnext/tooling` workspace owns root scripts and their internal
-  dependencies. Do not add internal packages to root dependencies: Turbo includes
-  them in every task's global hash, bypassing task-specific input exclusions.
-- Root scripts are user entrypoints; workspace scripts execute work owned by
-  that workspace. Do not add cross-directory script forwarding to application
-  manifests. CLI has no package scripts; daemon only checks its runtime TS.
-  Tooling owns `build:cli`, `build:daemon`, native contract generation/checks,
-  `dev:daemon`, JS lint/tests, format checks and Go vet/tests. Go tools target
-  each module directly with `go -C`; JS `typecheck` tasks only check types.
-  `@newsnext/tooling#build` is an orchestration-only Turbo node depending on
-  the two native build tasks. Their source dependencies include the actual Go
-  workspaces, so moving script ownership does not hide native source changes.
-  Tooling `source-inputs` covers only the exported shared build utilities;
-  native build tasks declare their CLI/daemon tooling inputs separately.
-  Editing a native build script must not rebuild Web or unrelated native assets.
-  The `dev:*` and `build:*` desktop tasks are internal producers/publication
-  steps, not alternative user workflows. Use root commands and Turbo for tasks
-  with prerequisites, including `bun task build:playground --filter=@newsnext/web`,
-  `bun task verify:cli --filter=@newsnext/tooling` and
-  `bun task deploy --filter=@newsnext/web` (or `@newsnext/landing`). Deploy tasks
-  depend on the appropriate build; invoking deployment still requires an
-  explicit user request.
-- Cache portable JavaScript bundles and assets. Go CLI/daemon and native-library
-  tasks always execute; Go retains its compiler build cache. Signed
-  packaging, generation, checks, tests and running services are not cached by
-  Turbo. Keep each output directory owned by one producer. Desktop
-  packaging copies completed Web/CLI/daemon artifacts instead of compiling them.
-  Extension build caches contain distribution files only; exclude `*-dev` outputs
-  and WXT metadata used by running development sessions.
-  Desktop `build:assets`, `build:reader` and `build:native` own the unsigned,
-  mode-independent `.generated/artifacts` subdirectories. App assembly copies them
-  into mode-specific resources; MyGo owns shell compilation and signed assembly.
-  Producers stage outputs privately under the destination parent's `.cache/build`
-  and retain the last complete output on failure.
-  Turbo dependency edges order artifact consumers after their producers; direct
-  package scripts must not race another producer/consumer of the same directory.
+- Keep workflows in the root `package.json`. Use `bun run --parallel` for
+  independent tasks and `&&` for prerequisites. Workspace scripts own individual
+  steps. Keep tooling dependencies in `scripts/package.json`.
+  Use `bun run build:hosted`, `bun run build:playground` and `bun run verify:cli`
+  for the other Web modes and isolated CLI verification. Only run
+  `bun run deploy:web` or `bun run deploy:landing` on explicit request.
+- Tooling owns native builds and contracts, standalone daemon development,
+  linting, formatting checks and tests. Go tools target each module with
+  `go -C`. Use Bun workspace filters for type checks. Full tests and verification
+  build each native binary once and share it across the suites.
+- Builds use the underlying tools' caches. Each output directory has a single
+  producer. Stage artifacts privately under the destination parent's
+  `.cache/build` and retain the last complete output on failure. Desktop
+  packaging waits for Web, CLI, daemon and unsigned assets before copying them
+  into mode-specific resources. MyGo owns shell compilation and signed assembly.
   Standalone daemon development and Source validation use private temporary builds.
   The CLI disables implicit Go VCS stamping; its version comes from generated
   metadata rather than the checkout's Git HEAD/dirty state.
-  Turbo always rebuilds Landing before `cf deploy --prebuilt` consumes
+  The Landing deploy command rebuilds Landing before `cf deploy --prebuilt` consumes
   `apps/landing/.cloudflare/output`. Keep the Worker config in
   `apps/landing/cloudflare/cloudflare.config.ts`. Vite imports it through the
   plugin config callback because Cloudflare's automatic loader rejects Bun.
@@ -148,12 +113,11 @@ revision.
 - Upgrade TanStack Router/Start and their cores together, without independent
   core overrides. Verify transport regressions and built Worker routes when
   upgrading.
-- `dev` uses `turbo watch` with task-level inputs and
-  `--output-logs=new-only`; cache hits do not replay
-  old build logs. Development daemon restarts print a one-line success message
-  and preserve failure diagnostics.
-  Each resource publication task depends on its producer; MyGo starts after all
-  initial publications finish.
+- `bun run dev` uses `scripts/dev.ts` to watch source changes, compare file
+  contents and coalesce saves. Keep input routing there. Independent resources
+  build and publish in parallel. Queue edits made during a build for the next
+  pass. Start MyGo once all initial publications succeed. Apply server changes
+  only after daemon and CLI publication. Keep the last good output on failure.
   Both development and packaged Apps load built pages through the
   desktop protocol; the daemon serves the same files at its configured HTTP port.
   Daily development publishes Web files to `.generated/dev/web`, outside the
@@ -162,18 +126,14 @@ revision.
   the shell and daemon, including launches without a development environment.
   Daemon build snapshots also live outside MyGo's resource trees. A manifest
   pointer selects a completed build. After daemon and CLI publication,
-  `dev:server` restarts a running server through the bundled CLI only when
+  `dev:publish server` restarts a running server through the bundled CLI only when
   that pointer changes; the desktop reconnects without recreating its shell,
   windows or tray. Web-only builds leave both processes running.
   Packaged Apps keep Web files inside their bundled daemon resources. Vite is a
   build tool for the main app, with no dev server, proxy, frontend-origin override
   or readiness probe. Normal, hosted and playground builds share the same private
   staging and directory publication script.
-  Turbo owns source watching, dependency propagation and rebuild ordering.
-  `futureFlags.watchUsingTaskInputs` filters changes through task inputs;
-  `--experimental-write-cache` enables watch-mode artifact caching.
-  Resource publication tasks are uncached so a cache hit still refreshes local
-  resources. MyGo owns its Go/source and native-resource watcher and remains
+  MyGo owns its Go/source and native-resource watcher and remains
   a non-interruptible persistent task. Each owner builds privately, then
   publishes only its completed resources. A Web-only edit never copies or
   scans daemon, CLI or native outputs. Before starting MyGo, one clean shell
@@ -225,7 +185,7 @@ revision.
 - `dev:daemon` builds the Web bundle before starting its privately built server.
   It copies the completed Web bundle into its private runtime snapshot; rerun
   `dev:daemon` after frontend changes. The default desktop `dev` command rebuilds
-  the frontend automatically through the Turbo task graph.
+  the frontend automatically through the Bun watcher.
   Development retains its own data, IPC and browser identities. LAN/Web access,
   Host/peer checks and changing the Web port use the same daemon path as packaged
   Apps. Restart development commands after dependency/compiler-plugin changes.
@@ -233,7 +193,7 @@ revision.
   `rex ls --json`; inspect with `rex session inspect <session-id> --json`, then
   `rex capture -s <session-id> -b <block-id> --trim --unwrap`.
 - Component previews use an explicit static build: run
-  `bun task build:playground --filter=@newsnext/web`, then start an isolated development
+  `bun run build:playground`, then start an isolated development
   daemon with `NEWSNEXT_WEB_DIST="$PWD/apps/web/dist-playground" bun run dev:daemon`
   only when service startup is explicitly authorized. Set `NEWSNEXT_CONFIG_DIR`
   to a temporary directory and `NEWSNEXT_WEB_PORT=0` to keep preview data and the
@@ -687,7 +647,7 @@ revision.
   use a clean tree.
   Separate development, production and verification outputs. Ignore generated/tests
   in watchers, preserve unchanged timestamps, and never rewrite signed App bundles.
-  Declare build inputs and dependency edges in `turbo.json`; do not duplicate
+  Maintain input routing in `scripts/dev.ts`. Avoid duplicating
   file-to-task routing or rebuild queues in desktop scripts. Include copied runtime
   resources in task inputs; native source changes require native asset preparation.
   Icons follow the same output isolation as daemon/Web resources.

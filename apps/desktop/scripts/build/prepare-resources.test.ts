@@ -93,7 +93,7 @@ it.each([false, true])("assembles a complete runtime with packaged=%s", async (p
       await prepareDesktopResources(inputs)
       expect(await stat(retired).catch(() => null)).toBeNull()
     } else {
-      // Turbo can publish independent owners in parallel before starting MyGo.
+      // Bun can publish independent owners in parallel before starting MyGo.
       await Promise.all(resourceParts.map(part => prepareDesktopResources(inputs, part)))
       const current = await readFile(join(inputs.output, "daemon/current.json"), "utf8")
       await write(join(inputs.output, "resources/bin/retired"), "obsolete")

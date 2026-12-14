@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rename, rm } from "node:fs/promises"
 import { basename, dirname, join, resolve } from "node:path"
 
 // Producers build privately on the destination filesystem. A failed build never
-// touches the previous artifact; a failed publication restores it. Turbo owns
+// touches the previous artifact; a failed publication restores it. The caller owns
 // ordering between producers and consumers of these complete directories.
 export async function buildDirectory(destination: string, build: (directory: string) => Promise<void>): Promise<string> {
   const output = resolve(destination)

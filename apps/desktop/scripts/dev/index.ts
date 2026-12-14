@@ -4,7 +4,7 @@ import { mygoBuildEnvironment } from "../build/build-context"
 import { desktopResourceInputs, prepareDesktopResources } from "../build/prepare-resources"
 
 // Drop retired shell resources once, before MyGo begins reading/watching them.
-// Web and daemon publication are owned by their Turbo tasks.
+// Web and daemon publication are handled by the Bun watcher.
 await prepareDesktopResources(desktopResourceInputs(), "shell")
 const child = Bun.spawn([binaryPath(), "dev"], { env: mygoBuildEnvironment(), stdin: "inherit", stdout: "inherit", stderr: "inherit" })
 const interrupt = () => child.kill("SIGINT")

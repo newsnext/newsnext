@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "bun scripts/dev/index.ts",
     "package": "NEWSNEXT_DESKTOP_MODE=production bun scripts/build/index.ts",
-    "generate": "go generate ./internal/control && mygo generate",
+    "generate": "go generate ./internal/control && bun run --bun mygo generate",
     "preview:dmg": "bun scripts/build/dmg-artwork.ts",
     "typecheck": "bun check",
     "verify": "bun scripts/verify/index.ts",
@@ -14,13 +14,8 @@
     "release": "bun scripts/build/release.ts",
     "package:development": "NEWSNEXT_DESKTOP_MODE=development bun scripts/build/index.ts",
     "build:assets": "bun scripts/build/app-icons.ts",
-    "dev:manifest": "bun scripts/dev/publish.ts manifest",
-    "dev:web": "bun scripts/dev/publish.ts web",
-    "dev:daemon": "bun scripts/dev/publish.ts daemon",
-    "dev:cli": "bun scripts/dev/publish.ts cli",
-    "dev:assets": "bun scripts/dev/publish.ts assets",
-    "dev:server": "bun scripts/dev/publish.ts server",
-    "check:catalogs": "mygo i18n check -generated"
+    "dev:publish": "bun scripts/dev/publish.ts",
+    "check:catalogs": "bun run --bun mygo i18n check -generated"
   },
   "dependencies": {
     "@newsnext/application": "workspace:*",
