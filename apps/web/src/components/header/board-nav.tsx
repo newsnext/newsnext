@@ -4,10 +4,9 @@ import type { HeaderNotification } from "@/components/header/notification"
 import type { Board, BoardCreateInput, BoardLayer } from "@/lib/board"
 import { buttonClassName } from "@newsnext/ui/components/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@newsnext/ui/components/dropdown-menu"
-import { PillGroupIndicator, pillGroupItemClassName } from "@newsnext/ui/components/pill-group"
 import { prefersReducedMotion } from "@newsnext/ui/lib/animate"
 import { useNavigate, useParams, useSearch } from "@tanstack/solid-router"
-import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, For, onSettled } from "solid-js"
 import { BoardDialog } from "@/components/board-dialog"
 import { PhCircleDashed, PhFileArrowUp, PhPlusCircle } from "@/components/icons/ph"
 import { useHotkeys } from "@/hooks/use-hotkeys"
@@ -15,7 +14,7 @@ import { useI18n } from "@/hooks/use-i18n"
 import { getAdjacentBoardId } from "@/lib/board"
 import { boards as storeBoards, createBoard as storeCreateBoard, createBoardFromOpml as storeCreateBoardFromOpml, deleteBoard as storeDeleteBoard, updateBoard as storeUpdateBoard } from "@/store/board"
 import { currentBoardId as storeCurrentBoardId } from "@/store/settings"
-import { centeredBoardRow, createBoardNavDrag, rotateBoards } from "./board-nav-drag"
+import { centeredBoardRow, createBoardNavDrag } from "./board-nav-drag"
 import { BoardNavItem } from "./board-nav-item"
 
 // The clip and label track must travel together to keep the pressed label still.
@@ -56,15 +55,16 @@ export function BoardNav(props: BoardNavProps) {
   const selectedId = createMemo(() => pendingBoardId() ?? currentBoardId())
   const [widths, setWidths] = createSignal(new Map<string, number>())
   // Keep the visual order fixed until the released Board has settled.
-  const [strip, setStrip] = createSignal<{ phase: "expanded" | "collapsing", layout: BoardDragLayout, row: readonly Board[] } | null>(null)
+  const [strip, setStrip] = createSignal<{ phase: "expanded" | "collapsing", layout: BoardDragLayout, anchor: number, row: readonly Board[] } | null>(null)
   const row = createMemo(() => strip()?.row ?? centeredBoardRow(boards(), selectedId(), widths()))
   const currentIndex = createMemo(() => row().findIndex(board => board.id === selectedId()))
   const expanded = createMemo(() => strip()?.phase === "expanded")
   const preview = () => expanded() ? strip()?.layout : undefined
   const column = createMemo(() => strip()?.layout.vertical)
   const horizontal = createMemo(() => column() ? undefined : preview())
-  const activeIndex = createMemo(() => horizontal()?.index ?? currentIndex())
+  const activeIndex = createMemo(() => preview()?.index ?? currentIndex())
   const [keyboardTarget, setKeyboardTarget] = createSignal<string | null>(null)
+  let nav!: HTMLDivElement
   const [track, setTrack] = createSignal<HTMLDivElement | null>(null)
   const edges = createMemo(() => {
     const sizes = widths()
@@ -75,6 +75,24 @@ export function BoardNav(props: BoardNavProps) {
   })
   const start = () => edges()[currentIndex()] ?? 0
   const width = () => widths().get(selectedId()) ?? 0
+  const vertical = createMemo(() => expanded() ? column() : undefined)
+  const coversCreate = () => !!(vertical() || horizontal()?.after)
+  const left = () => vertical()?.left ?? -(horizontal()?.before ?? 0)
+  const right = () => {
+    const axis = vertical()
+    return axis ? width() - axis.width - axis.left : -(horizontal()?.after ?? 0)
+  }
+  const columnIndex = (index: number) => (index - (column()?.first ?? 0) + row().length) % row().length
+  const columnTop = (index: number) => columnIndex(index) * (column()?.rowHeight ?? 0)
+  const top = () => column() ? -(preview()?.before ?? 0) : 0
+  const bottom = () => column() ? -(preview()?.after ?? 0) : 0
+  // Start an upward drag with the previous cell just above the clip.
+  const anchorTop = () => columnTop(strip()?.anchor ?? 0)
+  const trackOffset = () => {
+    if (!column())
+      return `translateX(${-(horizontal()?.offset ?? 0)}px)`
+    return `translateY(${-(preview()?.offset ?? columnTop(currentIndex()))}px)`
+  }
   const measuredBoards = createMemo(() => strip()?.row ?? boards())
   createEffect(() => [track(), measuredBoards()] as const, ([element]) => {
     if (!element)
@@ -95,11 +113,12 @@ export function BoardNav(props: BoardNavProps) {
   })
   const drag = createBoardNavDrag({
     edges,
+    columnAnchor: () => nav.getBoundingClientRect(),
     current: currentIndex,
     preview(layout) {
       if (layout) {
         setKeyboardTarget(null)
-        setStrip({ phase: "expanded", layout, row: row() })
+        setStrip({ phase: "expanded", layout, anchor: currentIndex(), row: row() })
         return
       }
       const last = strip()
@@ -216,23 +235,23 @@ export function BoardNav(props: BoardNavProps) {
   return (
     <>
       <div
+        ref={nav}
+        data-cover-create={coversCreate() ? "" : undefined}
         data-board-column={column() ? "" : undefined}
         data-board-nav={strip()?.phase ?? "compact"}
-        onTransitionEnd={(event) => {
-          if (event.target === event.currentTarget && event.propertyName === "z-index" && !expanded())
+        onAnimationEnd={(event) => {
+          if (event.target === event.currentTarget && event.animationName === "board-nav-settle" && strip()?.phase === "collapsing")
             setStrip(null)
         }}
         class="pointer-events-auto relative flex items-center pr-1"
+        style={{
+          "--strip-top": `${top()}px`,
+          "--strip-bottom": `${bottom()}px`,
+          "--strip-left": `${left()}px`,
+          "--strip-right": `${right()}px`,
+        }}
       >
-        <div
-          aria-hidden="true"
-          class="board-nav-surface island-pill absolute inset-y-0 motion-reduce:transition-none"
-          style={{
-            "left": `-${horizontal()?.before ?? 0}px`,
-            "right": horizontal()?.after ? `calc(2.25rem - ${horizontal()?.after}px)` : "0px",
-            "z-index": horizontal()?.after ? 10 : 0,
-          }}
-        />
+        <div aria-hidden="true" class="board-nav-surface island-pill absolute h-auto! rounded-[1.25rem]!" />
         <div
           class={`relative h-10 touch-none transition-[width] ${stripMotion}`}
           style={{ width: `${width()}px` }}
@@ -247,83 +266,53 @@ export function BoardNav(props: BoardNavProps) {
           }}
         >
           <div
-            class={`absolute inset-y-0 z-20 overflow-clip rounded-full transition-[left,right] ${stripMotion}`}
-            style={{
-              "left": `-${horizontal()?.before ?? 0}px`,
-              "right": `-${horizontal()?.after ?? 0}px`,
-              "mask-image": horizontal()?.mask,
-            }}
+            class="board-nav-clip absolute z-20 overflow-clip rounded-[1.25rem]"
+            style={{ "mask-image": preview()?.mask }}
           >
             <div
               ref={setTrack}
-              class={`board-nav-track board-nav-row relative isolate flex h-full w-max items-center ${stripMotion}`}
+              class={`board-nav-track relative isolate flex items-center ${column() ? "w-full flex-col" : "h-full w-max"} ${stripMotion}`}
               style={{
-                left: `calc(${horizontal()?.before ?? 0}px - ${start()}px)`,
-                transform: `translateX(${-(horizontal()?.offset ?? 0)}px)`,
+                left: column() ? "0px" : `calc(${horizontal()?.before ?? 0}px - ${start()}px)`,
+                top: `${-anchorTop()}px`,
+                translate: `0 ${anchorTop()}px`,
+                transform: trackOffset(),
               }}
             >
-              <PillGroupIndicator />
+              <span
+                aria-hidden="true"
+                class={`board-nav-indicator primary-surface pointer-events-none absolute left-1 -z-10 h-8 rounded-full bg-theme-500 ${row()[activeIndex()]?.color ?? ""}`}
+                style={{
+                  top: `calc(0.25rem + ${anchorTop()}px)`,
+                  width: column() ? "calc(100% - 0.5rem)" : `calc(${widths().get(row()[activeIndex()]?.id ?? "") ?? 0}px - 0.5rem)`,
+                  transform: column() ? "none" : `translateX(${edges()[activeIndex()] ?? 0}px)`,
+                  translate: column() ? `0 ${columnTop(activeIndex()) - anchorTop()}px` : "none",
+                }}
+              />
               <For each={row()} keyed={board => board.id}>
                 {(board, index) => (
                   <BoardNavItem
+                    style={column() ? { order: columnIndex(index()) } : undefined}
                     data-board-tab={board().id}
                     data-keyboard-target={keyboardTarget() === board().id && index() === currentIndex() ? "" : undefined}
                     name={board().name}
                     active={index() === activeIndex()}
-                    editable={!expanded() && index() === currentIndex()}
-                    class={`mx-1 min-w-14 touch-none px-3 transition-colors motion-safe:enabled:active:not-aria-[haspopup]:scale-100 ${expanded() ? "focus-visible:ring-0" : ""}`}
+                    editable={!strip() && index() === currentIndex()}
+                    class={`mx-1 min-w-14 ${column() ? "my-1 h-8 w-max" : ""} touch-none px-3 transition-colors motion-safe:enabled:active:not-aria-[haspopup]:scale-100 ${expanded() ? "focus-visible:ring-0" : ""}`}
                     labelClass="max-w-36 sm:max-w-44"
                     aria-current={!expanded() && index() === currentIndex() ? "page" : undefined}
                     aria-hidden={index() === currentIndex() ? undefined : "true"}
                     tabindex={index() === currentIndex() ? 0 : -1}
                     data-selected={index() === activeIndex() ? "" : undefined}
-                    title={expanded() ? undefined : i18n.t("editBoard")}
+                    title={strip() ? undefined : i18n.t("editBoard")}
                   />
                 )}
               </For>
             </div>
           </div>
-          <Show when={column()} keyed>
-            {({ first, width, rowHeight }) => {
-              const rows = createMemo(() => rotateBoards(row(), first))
-              const selectedRow = createMemo(() => {
-                const count = rows().length
-                return count ? ((preview()?.index ?? currentIndex()) - first + count) % count : 0
-              })
-              return (
-                <div
-                  aria-hidden="true"
-                  class="board-nav-column pointer-events-none absolute left-1/2 z-30 -translate-x-1/2 overflow-clip rounded-[1.25rem] bg-background shadow-lg"
-                  style={{
-                    "width": `${width}px`,
-                    "--column-top": `-${preview()?.before ?? 0}px`,
-                    "--column-bottom": `-${preview()?.after ?? 0}px`,
-                    "mask-image": preview()?.mask,
-                  }}
-                >
-                  <div
-                    class={`board-nav-track relative isolate flex flex-col ${stripMotion}`}
-                    style={{ transform: `translateY(-${preview()?.offset ?? selectedRow() * rowHeight}px)` }}
-                  >
-                    <PillGroupIndicator orientation="vertical" />
-                    <For each={rows()} keyed={board => board.id}>
-                      {(board, index) => (
-                        <span
-                          data-selected={index() === selectedRow() ? "" : undefined}
-                          class={pillGroupItemClassName({ active: index() === selectedRow(), class: "m-1 h-8 shrink-0 px-2" })}
-                        >
-                          <span class="truncate">{board().name}</span>
-                        </span>
-                      )}
-                    </For>
-                  </div>
-                </div>
-              )
-            }}
-          </Show>
         </div>
         <DropdownMenu>
-          <DropdownMenuTrigger class={buttonClassName({ variant: "ghost", size: "icon", class: "relative size-8 shrink-0 text-muted-foreground enabled:hover:bg-foreground/5" })} type="button" disabled={isImporting()} aria-label={i18n.t("createBoard")} title={i18n.t("createBoard")}>
+          <DropdownMenuTrigger class={buttonClassName({ variant: "ghost", size: "icon", class: "board-nav-create relative size-8 shrink-0 text-muted-foreground enabled:hover:bg-foreground/5" })} type="button" disabled={isImporting()} aria-label={i18n.t("createBoard")} title={i18n.t("createBoard")}>
             {isImporting() ? <PhCircleDashed class="animate-spin" /> : <PhPlusCircle />}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" class="w-60">

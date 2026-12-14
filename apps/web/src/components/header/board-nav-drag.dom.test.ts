@@ -128,7 +128,7 @@ it("locks a downward drag to the column and wraps past the last Board", () => {
   const { send, preview, select } = setup()
   send("pointermove", 50, 48)
   expect(preview).toHaveBeenLastCalledWith(expect.objectContaining({
-    vertical: { first: 1, rowHeight: 40, width: 96 }, index: 1,
+    vertical: { first: 1, rowHeight: 40, width: 96, left: 0 }, index: 1,
   }))
   send("pointermove", 48, 80)
   send("pointermove", 300, 90)

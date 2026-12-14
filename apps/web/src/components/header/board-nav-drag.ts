@@ -24,12 +24,13 @@ export function centeredBoardRow<T extends { id: string }>(boards: readonly T[],
 interface BoardDragOptions {
   edges: () => number[]
   current: () => number
+  columnAnchor?: () => DOMRect
   preview: (layout: BoardDragLayout | null) => void
   select: (index: number) => void
 }
 
 export interface BoardDragLayout {
-  vertical?: { first: number, rowHeight: number, width: number }
+  vertical?: { first: number, rowHeight: number, width: number, left: number }
   before: number
   after: number
   offset: number
@@ -37,21 +38,21 @@ export interface BoardDragLayout {
   mask?: string
 }
 
-function measureStrip(anchor: DOMRect, edges: number[], current: number, axis: "horizontal" | "up" | "down") {
+function measureStrip(anchor: DOMRect, edges: number[], current: number, axis: "horizontal" | "up" | "down", columnAnchor = anchor) {
   const count = edges.length - 1
   if (count < 2 || !anchor.width || !anchor.height || current < 0 || current >= count)
     return
   if (axis !== "horizontal") {
     // At the top of the window, wrap the list instead of hiding earlier Boards.
     const rowHeight = anchor.height
-    const width = edges.reduce((widest, edge, i) => Math.max(widest, edge - (edges[i - 1] ?? 0)), 0)
+    const width = edges.reduce((widest, edge, i) => Math.max(widest, edge - (edges[i - 1] ?? 0)), columnAnchor.width)
     const before = axis === "up" ? Math.min(rowHeight, Math.max(0, anchor.top - 8)) : 0
     const first = axis === "up" ? (current + count - 1) % count : current
     const low = anchor.top - before
     const high = Math.max(anchor.bottom, Math.min(window.innerHeight - 8, low + count * rowHeight))
-    const center = anchor.left + anchor.width / 2
+    const center = columnAnchor.left + columnAnchor.width / 2
     return {
-      vertical: { first, rowHeight, width },
+      vertical: { first, rowHeight, width, left: center - width / 2 - anchor.left },
       before, after: high - anchor.bottom, low, high,
       crossStart: center - width / 2 - 8, crossEnd: center + width / 2 + 8,
       min: 0, max: count * rowHeight - (high - low),
@@ -153,7 +154,7 @@ export function createBoardNavDrag(options: BoardDragOptions) {
         if (Math.hypot(dx, dy) < 4)
           return
         const axis = Math.abs(dx) >= Math.abs(dy) ? "horizontal" : dy < 0 ? "up" : "down"
-        strip = measureStrip(anchor, options.edges(), options.current(), axis)
+        strip = measureStrip(anchor, options.edges(), options.current(), axis, axis === "horizontal" ? undefined : options.columnAnchor?.())
         dragging = true
       }
       cancelAnimationFrame(frame)

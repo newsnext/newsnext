@@ -24,6 +24,7 @@
 /* Keep the strip above the title island until collapse finishes. */
 [data-board-nav] {
   --strip-duration: 0ms;
+  --travel: var(--strip-duration) var(--strip-ease);
   --strip-ease: cubic-bezier(0.22, 0.8, 0.25, 1);
   z-index: 50;
 }
@@ -32,27 +33,76 @@
   z-index: 10000;
 }
 
-[data-board-nav="expanded"]:not([data-board-column]) > .board-nav-surface {
-  background-color: var(--background);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 18%);
+/* A quick release can skip the expanded paint and generate no transitionend. */
+[data-board-nav="collapsing"] {
+  animation: board-nav-settle var(--strip-duration) step-end;
 }
 
-.board-nav-column {
-  top: var(--column-top);
-  bottom: var(--column-bottom);
+@keyframes board-nav-settle {
+  from {
+    z-index: 10000;
+  }
+  to {
+    z-index: 50;
+  }
 }
 
-.board-nav-track [data-slot="pill-group-indicator"] {
-  transition-duration: var(--indicator-duration, 0ms);
+.board-nav-surface,
+.board-nav-clip {
+  inset: var(--strip-top) var(--strip-right) var(--strip-bottom) var(--strip-left);
+}
+
+/* The resting surface includes the create button beyond the label clip. */
+.board-nav-surface {
+  right: 0;
+  transition: none;
+}
+
+[data-cover-create] > .board-nav-surface {
+  right: calc(2.25rem + var(--strip-right));
+}
+
+[data-cover-create] .board-nav-create {
+  opacity: 0;
+  scale: 0.75;
+  pointer-events: none;
+}
+
+[data-board-nav="expanded"] > .board-nav-surface {
+  background-color: color-mix(in srgb, var(--background) 68%, transparent);
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--color-theme-400) 14%, transparent);
+
+  @variant dark {
+    background-color: rgb(0 0 0 / 36%);
+    box-shadow: 0 3px 12px color-mix(in srgb, var(--color-theme-400) 8%, transparent);
+  }
+}
+
+[data-board-nav="expanded"] .board-nav-indicator {
+  background-color: color-mix(in oklab, var(--color-theme-500) 95%, white);
+}
+
+.board-nav-track [data-board-tab]:not([data-selected]) {
+  color: color-mix(in srgb, var(--muted-foreground) 90%, transparent);
+}
+
+[data-board-nav]:not([data-board-nav="expanded"]) [data-board-tab]:not([aria-current]) {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .board-nav-track [data-board-tab] {
+  transition-property: color, opacity;
   transition-duration: min(100ms, var(--strip-duration));
+}
+
+[data-board-nav="collapsing"] [data-board-tab]:not([aria-current]) {
+  transition-duration: 80ms;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   [data-board-nav="expanded"] {
-    --strip-duration: 160ms;
+    --strip-duration: 200ms;
     --indicator-duration: 90ms;
     --strip-ease: cubic-bezier(0.16, 1, 0.3, 1);
   }
@@ -60,46 +110,45 @@
   [data-board-nav="collapsing"] {
     --strip-duration: 240ms;
     --indicator-duration: 150ms;
-    --reveal-delay: 150ms;
-    transition: z-index 0s var(--strip-duration);
+    --indicator-ease: var(--strip-ease);
+    --reveal-delay: 100ms;
   }
 
-  .board-nav-column,
+  .board-nav-indicator {
+    --slide: var(--indicator-duration, 0ms) var(--indicator-ease, ease-out);
+    --tint: background-color var(--indicator-duration, 200ms) ease-out;
+    transition:
+      transform var(--slide),
+      width var(--slide),
+      var(--tint);
+  }
+
+  [data-board-column] .board-nav-indicator {
+    transition:
+      translate var(--slide),
+      var(--tint);
+  }
+
+  .board-nav-clip,
   .board-nav-surface {
-    --travel: var(--strip-duration) var(--strip-ease);
-  }
-
-  .board-nav-column {
     transition:
       top var(--travel),
       bottom var(--travel),
-      opacity var(--strip-duration) ease-out;
-  }
-
-  @starting-style {
-    .board-nav-column {
-      top: 0;
-      bottom: 0;
-      opacity: 0;
-    }
-  }
-
-  [data-board-nav="collapsing"] .board-nav-column {
-    opacity: 0;
-  }
-
-  [data-board-column] .board-nav-row,
-  [data-board-column] .board-nav-row [data-slot="pill-group-indicator"] {
-    transition: none;
-  }
-
-  .board-nav-surface {
-    transition:
       left var(--travel),
       right var(--travel),
       box-shadow var(--travel),
-      background-color 90ms ease-out var(--reveal-delay, 0ms),
-      z-index 0s var(--reveal-delay, 0ms);
+      background-color var(--travel);
+  }
+
+  .board-nav-create {
+    transition:
+      opacity 100ms ease-out var(--reveal-delay, 0ms),
+      scale 140ms var(--strip-ease) var(--reveal-delay, 0ms),
+      background-color 150ms ease-out;
+  }
+
+  [data-cover-create] .board-nav-create {
+    transition-duration: 65ms, 100ms, 150ms;
   }
 
   .board-nav-track {
@@ -108,6 +157,14 @@
 
   [data-board-nav="expanded"] .board-nav-track {
     transition-property: left;
+  }
+
+  [data-board-column] .board-nav-track {
+    transition-property: translate, transform;
+  }
+
+  [data-board-column][data-board-nav="expanded"] .board-nav-track {
+    transition-property: translate;
   }
 
   [data-board-tab][data-keyboard-target] > span:first-child {
