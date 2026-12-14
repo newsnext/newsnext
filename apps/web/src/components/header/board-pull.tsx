@@ -7,6 +7,7 @@ import { useI18n } from "@/hooks/use-i18n"
 const wheelEndDelay = 160
 const touchDistance = 84
 const wheelDistance = 180
+const wheelJitter = 4
 // A slight retreat after crossing the threshold should not flip the cue back.
 const retreatThreshold = 0.85
 
@@ -86,13 +87,18 @@ export function BoardPull(props: { previous: Board, next: Board, onOpen: (id: st
     function wheel(event: WheelEvent) {
       // A burst that reached an edge is still scrolling the current Board.
       if (start || !event.deltaY) return
+      const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY)
+      // Trackpads can send a few off-axis pixels at either end of a vertical swipe.
+      if (event.deltaMode === 0 && !event.ctrlKey && !event.shiftKey
+        && (sideways || (direction && Math.sign(event.deltaY) !== direction))
+        && Math.max(Math.abs(event.deltaX), Math.abs(event.deltaY)) < wheelJitter) return
       if (!timer) {
         direction = Math.sign(event.deltaY)
         blocked = !atEdge(direction) || !canStart(root, event)
       }
       clearTimeout(timer)
       timer = setTimeout(release, wheelEndDelay)
-      if (event.ctrlKey || event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY) || Math.sign(event.deltaY) !== direction || !atEdge(direction)) {
+      if (event.ctrlKey || event.shiftKey || sideways || Math.sign(event.deltaY) !== direction || !atEdge(direction)) {
         blocked = true
         hide()
       }

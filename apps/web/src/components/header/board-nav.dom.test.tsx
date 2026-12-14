@@ -144,6 +144,27 @@ it("ignores momentum reaching the bottom and switches once after a fresh wheel b
   expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ params: { boardId: "c" } }))
 })
 
+it("keeps a vertical pull from either gutter through minor sideways jitter", async () => {
+  const { root } = setup()
+  vi.useFakeTimers()
+  const gutter = document.createElement("main")
+  root.append(gutter)
+  for (const direction of [-1, 1]) {
+    root.scrollTop = direction < 0 ? 0 : 300
+    const wheel = (deltaX: number, deltaY: number) => {
+      gutter.dispatchEvent(new WheelEvent("wheel", { bubbles: true, clientX: direction < 0 ? 8 : window.innerWidth - 8, deltaX, deltaY: direction * deltaY }))
+    }
+    wheel(3, 1)
+    wheel(0, 100)
+    wheel(0, 100)
+    wheel(2, 1)
+    wheel(0, -1)
+    await vi.advanceTimersByTimeAsync(200)
+    expect(navigate).toHaveBeenLastCalledWith(expect.objectContaining({ params: { boardId: direction < 0 ? "a" : "c" } }))
+  }
+  expect(navigate).toHaveBeenCalledTimes(2)
+})
+
 it("lets a touch pull retreat or cancel before committing on release", () => {
   const { root } = setup()
   root.scrollTop = 300
