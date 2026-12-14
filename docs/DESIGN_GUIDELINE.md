@@ -763,9 +763,11 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 
 - Board Nav shows the current Board beside the create/import button. Click to
   edit. Lock the drag axis at the first movement beyond the click threshold.
-  Horizontal drags expand in place around the current Board. Vertical drags
-  open a column in Board order, wrapping at the end. Down starts with the
-  current Board, up with the previous one so it fits below the window edge.
+  Horizontal drags center the current Board in cyclic order. For even counts
+  put the extra Board on the narrower side. Hold this order through collapse
+  without changing the saved order. Vertical drags open a column in Board
+  order, wrapping at the end. Down starts with the current Board. Up starts
+  with the previous one so it fits below the window edge.
   Scroll at viewport edges, clamp overshoot along the axis to the visible end
   and hold the highlight on sideways exit. Release selects the highlighted Board
   even outside the strip. Escape, pointer cancellation or window blur cancels

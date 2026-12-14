@@ -1,6 +1,6 @@
 /** @jest-environment happy-dom */
 import { afterEach, expect, it, vi } from "bun:test"
-import { createBoardNavDrag } from "./board-nav-drag"
+import { centeredBoardRow, createBoardNavDrag } from "./board-nav-drag"
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -157,4 +157,21 @@ it("scrolls a clipped column without moving the trigger", () => {
   }))
   send("pointerup", 48, window.innerHeight - 10)
   expect(select).toHaveBeenCalledTimes(1)
+})
+
+it("wraps both ends around the selected Board without changing saved order", () => {
+  const boards = ["a", "b", "c", "d", "e"].map(id => ({ id }))
+  const ids = (current: string) => centeredBoardRow(boards, current, new Map()).map(board => board.id)
+  expect(ids("a")).toEqual(["d", "e", "a", "b", "c"])
+  expect(ids("e")).toEqual(["c", "d", "e", "a", "b"])
+  expect(boards.map(board => board.id)).toEqual(["a", "b", "c", "d", "e"])
+})
+
+it("puts the extra Board on the narrower side of an even row", () => {
+  const boards = ["a", "b", "c", "d"].map(id => ({ id }))
+  const widths = new Map(boards.map(board => [board.id, 64]))
+  widths.set("b", 120)
+  expect(centeredBoardRow(boards, "a", widths).map(board => board.id)).toEqual(["c", "d", "a", "b"])
+  widths.set("d", 150)
+  expect(centeredBoardRow(boards, "a", widths).map(board => board.id)).toEqual(["d", "a", "b", "c"])
 })

@@ -1,7 +1,7 @@
 import type { BoardDragLayout } from "./board-nav-drag"
 import type { BoardDeleteAction, BoardDialogTarget } from "@/components/board-dialog"
 import type { HeaderNotification } from "@/components/header/notification"
-import type { BoardCreateInput, BoardLayer } from "@/lib/board"
+import type { Board, BoardCreateInput, BoardLayer } from "@/lib/board"
 import { buttonClassName } from "@newsnext/ui/components/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@newsnext/ui/components/dropdown-menu"
 import { PillGroupIndicator, pillGroupItemClassName } from "@newsnext/ui/components/pill-group"
@@ -15,7 +15,7 @@ import { useI18n } from "@/hooks/use-i18n"
 import { getAdjacentBoardId } from "@/lib/board"
 import { boards as storeBoards, createBoard as storeCreateBoard, createBoardFromOpml as storeCreateBoardFromOpml, deleteBoard as storeDeleteBoard, updateBoard as storeUpdateBoard } from "@/store/board"
 import { currentBoardId as storeCurrentBoardId } from "@/store/settings"
-import { createBoardNavDrag } from "./board-nav-drag"
+import { centeredBoardRow, createBoardNavDrag, rotateBoards } from "./board-nav-drag"
 import { BoardNavItem } from "./board-nav-item"
 
 // The clip and label track must travel together to keep the pressed label still.
@@ -39,7 +39,7 @@ interface BoardNavProps {
 }
 export function BoardNav(props: BoardNavProps) {
   const i18n = useI18n()
-  const boards = storeBoards
+  const boards = createMemo(storeBoards)
   const navigate = useNavigate()
   const routeSearch = useSearch({ strict: false })
   const routeParams = useParams({ strict: false })
@@ -53,12 +53,12 @@ export function BoardNav(props: BoardNavProps) {
   const boardLayers = new Map<string, BoardLayer>()
   const opmlInputRef = { current: null as HTMLInputElement | null }
   const [pendingBoardId, setPendingBoardId] = createSignal<string | null>(null)
-  const currentIndex = createMemo(() => {
-    const id = pendingBoardId() ?? currentBoardId()
-    return boards().findIndex(board => board.id === id)
-  })
-  // Keep the same column mounted until the release transition completes.
-  const [strip, setStrip] = createSignal<{ phase: "expanded" | "collapsing", layout: BoardDragLayout } | null>(null)
+  const selectedId = createMemo(() => pendingBoardId() ?? currentBoardId())
+  const [widths, setWidths] = createSignal(new Map<string, number>())
+  // Keep the visual order fixed until the released Board has settled.
+  const [strip, setStrip] = createSignal<{ phase: "expanded" | "collapsing", layout: BoardDragLayout, row: readonly Board[] } | null>(null)
+  const row = createMemo(() => strip()?.row ?? centeredBoardRow(boards(), selectedId(), widths()))
+  const currentIndex = createMemo(() => row().findIndex(board => board.id === selectedId()))
   const expanded = createMemo(() => strip()?.phase === "expanded")
   const preview = () => expanded() ? strip()?.layout : undefined
   const column = createMemo(() => strip()?.layout.vertical)
@@ -66,17 +66,27 @@ export function BoardNav(props: BoardNavProps) {
   const activeIndex = createMemo(() => horizontal()?.index ?? currentIndex())
   const [keyboardTarget, setKeyboardTarget] = createSignal<string | null>(null)
   const [track, setTrack] = createSignal<HTMLDivElement | null>(null)
-  const [edges, setEdges] = createSignal<number[]>([])
+  const edges = createMemo(() => {
+    const sizes = widths()
+    const positions = [0]
+    for (const board of row())
+      positions.push(positions[positions.length - 1]! + (sizes.get(board.id) ?? 0))
+    return positions
+  })
   const start = () => edges()[currentIndex()] ?? 0
-  const width = () => (edges()[currentIndex() + 1] ?? start()) - start()
-  createEffect(() => [track(), boards()] as const, ([element]) => {
+  const width = () => widths().get(selectedId()) ?? 0
+  const measuredBoards = createMemo(() => strip()?.row ?? boards())
+  createEffect(() => [track(), measuredBoards()] as const, ([element]) => {
     if (!element)
       return
     const items = element.querySelectorAll<HTMLElement>("[data-board-tab]")
     const measure = () => {
-      const origin = items[0]?.offsetLeft ?? 0
-      const positions = Array.from(items, item => item.offsetLeft - origin)
-      setEdges([...positions, element.offsetWidth])
+      const style = items[0] && getComputedStyle(items[0])
+      const spacing = style ? Number.parseFloat(style.marginLeft) + Number.parseFloat(style.marginRight) : 0
+      const measured = new Map<string, number>()
+      for (const item of items)
+        measured.set(item.dataset.boardTab!, item.getBoundingClientRect().width + spacing)
+      setWidths(measured)
     }
     const observer = new ResizeObserver(measure)
     items.forEach(item => observer.observe(item))
@@ -89,14 +99,14 @@ export function BoardNav(props: BoardNavProps) {
     preview(layout) {
       if (layout) {
         setKeyboardTarget(null)
-        setStrip({ phase: "expanded", layout })
+        setStrip({ phase: "expanded", layout, row: row() })
         return
       }
-      const last = preview()
-      setStrip(last && !prefersReducedMotion() ? { phase: "collapsing", layout: last } : null)
+      const last = strip()
+      setStrip(last && !prefersReducedMotion() ? { ...last, phase: "collapsing" } : null)
     },
     select(index) {
-      const id = boards()[index]?.id
+      const id = row()[index]?.id
       if (!id)
         return
       // Collapse onto the released cell while the router commits the change.
@@ -253,10 +263,10 @@ export function BoardNav(props: BoardNavProps) {
               }}
             >
               <PillGroupIndicator />
-              <For each={boards()} keyed={board => board.id}>
+              <For each={row()} keyed={board => board.id}>
                 {(board, index) => (
                   <BoardNavItem
-                    data-board-tab=""
+                    data-board-tab={board().id}
                     data-keyboard-target={keyboardTarget() === board().id && index() === currentIndex() ? "" : undefined}
                     name={board().name}
                     active={index() === activeIndex()}
@@ -275,7 +285,7 @@ export function BoardNav(props: BoardNavProps) {
           </div>
           <Show when={column()} keyed>
             {({ first, width, rowHeight }) => {
-              const rows = createMemo(() => [...boards().slice(first), ...boards().slice(0, first)])
+              const rows = createMemo(() => rotateBoards(row(), first))
               const selectedRow = createMemo(() => {
                 const count = rows().length
                 return count ? ((preview()?.index ?? currentIndex()) - first + count) % count : 0

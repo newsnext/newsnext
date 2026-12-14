@@ -1,3 +1,26 @@
+export function rotateBoards<T>(boards: readonly T[], first: number) {
+  return first === 0 ? boards : [...boards.slice(first), ...boards.slice(0, first)]
+}
+
+// Preserve cyclic order. For an even count, choose the more balanced middle slot.
+export function centeredBoardRow<T extends { id: string }>(boards: readonly T[], anchorId: string, widths: ReadonlyMap<string, number>) {
+  const count = boards.length
+  const anchor = boards.findIndex(board => board.id === anchorId)
+  if (anchor < 0 || count < 3)
+    return boards
+
+  let before = Math.floor((count - 1) / 2)
+  if (count % 2 === 0) {
+    const widthAt = (offset: number) => widths.get(boards[(anchor + offset + count) % count]!.id) ?? 0
+    let balance = 0
+    for (let distance = 1; distance <= before; distance++)
+      balance += widthAt(distance) - widthAt(-distance)
+    if (balance > 0)
+      before++
+  }
+  return rotateBoards(boards, (anchor - before + count) % count)
+}
+
 interface BoardDragOptions {
   edges: () => number[]
   current: () => number
