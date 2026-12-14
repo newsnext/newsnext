@@ -9,7 +9,7 @@ export const zhTW = {
   browsers: "瀏覽器",
   backendAddress: "服務位址",
   backendConnection: "連線",
-  backendReconnecting: "正在重新連線…",
+  backendReconnecting: "重新連線中",
   backendConnect: "連線",
   backendConnecting: "正在連線…",
   backendSwitch: "切換後端",

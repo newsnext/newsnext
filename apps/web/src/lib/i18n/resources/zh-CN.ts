@@ -9,7 +9,7 @@ export const zhCN = {
   browsers: "浏览器",
   backendAddress: "服务地址",
   backendConnection: "连接",
-  backendReconnecting: "正在重新连接…",
+  backendReconnecting: "正在重连",
   backendConnect: "连接",
   backendConnecting: "正在连接…",
   backendSwitch: "切换后端",

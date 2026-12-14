@@ -7,7 +7,7 @@ export const en = {
   browsers: "Browsers",
   backendAddress: "Server address",
   backendConnection: "Connection",
-  backendReconnecting: "Reconnecting…",
+  backendReconnecting: "Reconnecting",
   backendConnect: "Connect",
   backendConnecting: "Connecting…",
   backendSwitch: "Switch server",

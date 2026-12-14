@@ -21,6 +21,18 @@
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .island-reconnecting {
+    animation: island-retry 2.4s linear infinite;
+  }
+}
+
+@keyframes island-retry {
+  to {
+    stroke-dashoffset: -1;
+  }
+}
+
 /* Keep the strip above the title island until collapse finishes. */
 [data-board-nav] {
   --strip-duration: 0ms;

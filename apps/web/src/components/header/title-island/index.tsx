@@ -57,19 +57,19 @@ export function TitleIsland(props: TitleIslandProps) {
             }
           }
         }}
-        outerDecoration={isSmall => isSmall && !daemonDisconnected()
-          ? (<TitleIslandProgressGlow opacity={progress.opacity} scrollYProgress={progress.scrollYProgress} />)
+        outerDecoration={isSmall => isSmall
+          ? (<TitleIslandProgressGlow reconnecting={daemonDisconnected()} opacity={progress.opacity} scrollYProgress={progress.scrollYProgress} />)
           : null}
       >
         {isSmall => isSmall
-          ? (daemonDisconnected()
-              ? (
-                  <div role="status" class="flex w-full items-center justify-center gap-2 text-xs text-muted-foreground">
-                    <span aria-hidden="true" class="size-1.5 shrink-0 rounded-full bg-amber-500" />
-                    <span class="truncate">{i18n.t("backendReconnecting")}</span>
-                  </div>
-                )
-              : <TitleIslandProgress {...progress} themeColor={themeColor()} />)
+          ? (
+              <TitleIslandProgress
+                {...progress}
+                themeColor={themeColor()}
+                reconnecting={daemonDisconnected()}
+                reconnectingLabel={i18n.t("backendReconnecting")}
+              />
+            )
           : retainedFeature()?.content}
       </DynamicIsland>
     </>
