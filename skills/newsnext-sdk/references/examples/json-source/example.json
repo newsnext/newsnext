@@ -1,0 +1,49 @@
+{
+  "title": "Example JSON",
+  "category": "news",
+  "color": "blue",
+  "feeds": [
+    {
+      "id": "posts",
+      "metadata": {
+        "title": "Posts"
+      },
+      "params": {
+        "userId": {
+          "type": "number",
+          "title": "User ID",
+          "description": "Only return posts by this author ID.",
+          "default": 1,
+          "min": 1
+        }
+      },
+      "loader": {
+        "type": "json",
+        "url": "https://jsonplaceholder.typicode.com/posts",
+        "query": {
+          "userId": "{{ feed.params.userId }}"
+        },
+        "items": "[*]",
+        "fields": {
+          "title": "title",
+          "url": {
+            "select": "id",
+            "template": "https://jsonplaceholder.typicode.com/posts/{{ field.value }}"
+          },
+          "content": {
+            "text": "body"
+          },
+          "info": {
+            "author": {
+              "name": {
+                "select": "userId",
+                "template": "User {{ field.value }}"
+              }
+            }
+          }
+        }
+      },
+      "network": [{ "host": "jsonplaceholder.typicode.com" }]
+    }
+  ]
+}

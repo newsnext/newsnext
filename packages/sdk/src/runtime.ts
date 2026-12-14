@@ -1,12 +1,14 @@
-import type { SdkTransport } from "./client.js"
-import type { ClientOptions } from "./types.js"
-import { NewsNextClient } from "./client.js"
+import type { SdkTransport } from "./client/index.js"
+import type { CallOptions } from "./client/types.js"
+import { NewsNextClient } from "./client/index.js"
 
-export type { SdkTransport } from "./client.js"
-export { NewsNextError } from "./protocol.js"
-export type * from "./types.js"
+export type { SdkTransport } from "./client/index.js"
+export { NewsNextClient } from "./client/index.js"
+export { NewsNextError, prepareRequest } from "./client/protocol.js"
+export type * from "./client/types.js"
+export { createFetch } from "./fetch.js"
 
-/** Creates a client using the host's transport without starting a CLI process. */
-export function createClientWithTransport(transport: SdkTransport, options: ClientOptions = {}): NewsNextClient {
-  return new NewsNextClient(options, transport)
+/** Creates an internal client for an application-owned transport. */
+export function createClientWithTransport(transport: SdkTransport, options: CallOptions = {}, fetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>): NewsNextClient {
+  return new NewsNextClient(options, transport, fetch)
 }

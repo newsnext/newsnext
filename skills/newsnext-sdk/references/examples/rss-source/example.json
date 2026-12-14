@@ -1,0 +1,22 @@
+{
+  "title": "Example",
+  "category": "news",
+  "color": "orange",
+  "feeds": [
+    {
+      "id": "feed",
+      "params": {
+        "url": {
+          "type": "url",
+          "title": "Feed URL",
+          "default": "https://news.ycombinator.com/rss"
+        }
+      },
+      "loader": {
+        "type": "rss",
+        "url": "{{ feed.params.url }}"
+      },
+      "network": [{ "host": "news.ycombinator.com" }]
+    }
+  ]
+}

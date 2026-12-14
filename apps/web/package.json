@@ -1,0 +1,51 @@
+{
+  "name": "@newsnext/web",
+  "type": "module",
+  "version": "1.0.0-alpha.2",
+  "private": true,
+  "description": "NewsNext Web UI",
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "typecheck": "bun check",
+    "build:hosted": "bun scripts/build.ts hosted",
+    "deploy": "bun run --bun wrangler deploy",
+    "build:playground": "bun scripts/build.ts playground"
+  },
+  "dependencies": {
+    "@atlaskit/pragmatic-drag-and-drop": "catalog:",
+    "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "catalog:",
+    "@newsnext/application": "workspace:*",
+    "@newsnext/internal-contracts": "workspace:*",
+    "@newsnext/sdk": "workspace:*",
+    "@newsnext/shared": "workspace:*",
+    "@newsnext/source-engine": "workspace:*",
+    "@newsnext/ui": "workspace:*",
+    "@solidjs/web": "catalog:",
+    "@tanstack/hotkeys": "catalog:",
+    "@tanstack/solid-query": "catalog:",
+    "@tanstack/solid-router": "catalog:",
+    "d3-array": "^3.2.5",
+    "d3-cloud": "^2.0.1",
+    "d3-scale": "^4.0.3",
+    "d3-selection": "^3.0.1",
+    "d3-shape": "^3.2.1",
+    "es-toolkit": "catalog:",
+    "i18next": "^27.2.12",
+    "motion": "catalog:",
+    "solid-js": "catalog:"
+  },
+  "devDependencies": {
+    "@newsnext/tooling": "workspace:*",
+    "@newsnext/tsconfigs": "workspace:*",
+    "@solidjs/vite-plugin": "catalog:",
+    "@tailwindcss/vite": "catalog:",
+    "@tanstack/query-devtools": "catalog:",
+    "@types/d3-array": "^3.2.2",
+    "@types/d3-scale": "^4.0.9",
+    "@types/d3-selection": "^3.0.14",
+    "@types/d3-shape": "^3.2.0",
+    "tailwindcss": "catalog:",
+    "vite": "catalog:",
+    "wrangler": "catalog:"
+  }
+}

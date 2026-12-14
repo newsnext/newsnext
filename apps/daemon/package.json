@@ -1,0 +1,20 @@
+{
+  "name": "@newsnext/daemon",
+  "type": "module",
+  "version": "1.0.0-alpha.2",
+  "private": true,
+  "description": "NewsNext embedded daemon, persistence, collection and LAN server",
+  "scripts": {
+    "typecheck": "bun check"
+  },
+  "dependencies": {
+    "@newsnext/application": "workspace:*",
+    "@newsnext/internal-contracts": "workspace:*",
+    "@newsnext/sdk": "workspace:*",
+    "@newsnext/shared": "workspace:*",
+    "@newsnext/source-engine": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:"
+  }
+}

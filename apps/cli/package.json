@@ -1,0 +1,10 @@
+{
+  "name": "@newsnext/cli",
+  "type": "module",
+  "version": "1.0.0-alpha.2",
+  "private": true,
+  "description": "NewsNext command-line client and browser Native Messaging host",
+  "devDependencies": {
+    "@newsnext/daemon": "workspace:*"
+  }
+}

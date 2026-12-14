@@ -1,50 +1,30 @@
-import type { ReactNode } from "react"
+import type { JSX } from "@solidjs/web"
 import { cn } from "@newsnext/ui/lib/utils"
 import "./flip-animate.css"
 
 export interface FlipAnimateProps {
   rotate: "x" | "y"
   flipped: boolean
-  className?: string
+  class?: string
   duration?: number
-  children: ReactNode[]
+  front: JSX.Element
+  back: JSX.Element
 }
-
-export function FlipAnimate({
-  rotate,
-  flipped,
-  className,
-  duration = 600,
-  children,
-}: FlipAnimateProps): React.JSX.Element {
+export function FlipAnimate(props: FlipAnimateProps): JSX.Element {
   const sideCSS = "flip-animate-face absolute inset-0 h-full w-full [backface-visibility:hidden]"
-
   return (
-    <div
-      className={cn(
-        "flip-animate relative w-full h-full perspective-[1200px] [container-type:size]",
-        className,
-      )}
-      data-axis={rotate}
-      style={{ transitionDuration: `${duration}ms` }}
-    >
+    <div class={cn("flip-animate relative w-full h-full perspective-[1200px] [container-type:size]", props.class)} data-axis={props.rotate} style={{ "transition-duration": `${props.duration ?? 600}ms` }}>
       <div
         // Both are required: inert removes the hidden face from focus/tab order while aria-hidden removes it from screen readers.
-        className={sideCSS}
-        inert={flipped}
-        aria-hidden={flipped}
-        data-turned={flipped}
+        class={sideCSS}
+        inert={props.flipped}
+        aria-hidden={props.flipped ? "true" : "false"}
+        data-turned={props.flipped ? "true" : "false"}
       >
-        {children[0]}
+        {props.front}
       </div>
-      <div
-        className={sideCSS}
-        inert={!flipped}
-        aria-hidden={!flipped}
-        data-turned={!flipped}
-        data-reverse
-      >
-        {children[1]}
+      <div class={sideCSS} inert={!props.flipped} aria-hidden={!props.flipped ? "true" : "false"} data-turned={props.flipped ? "false" : "true"} data-reverse>
+        {props.back}
       </div>
     </div>
   )

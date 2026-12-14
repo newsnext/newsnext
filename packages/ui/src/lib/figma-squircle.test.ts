@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "bun:test"
 import { getCssShape } from "./figma-squircle"
 
 describe("getCssShape", () => {

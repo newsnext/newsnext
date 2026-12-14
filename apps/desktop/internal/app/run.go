@@ -1,0 +1,90 @@
+package app
+
+import (
+	"context"
+	"log"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/egoist/mygo"
+)
+
+func Run() {
+	if os.Getenv("MYGO_GENERATE") != "" {
+		// The native shell has no browser bindings.
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	a := newDesktopApp()
+	a.ctx, a.cancel = ctx, cancel
+	a.requested = os.Getenv("NEWSNEXT_DESKTOP_BACKGROUND") != "1"
+	a.started = make(chan struct{})
+	close(a.started)
+	a.useUpdater()
+	paths, err := configurePaths()
+	if err != nil {
+		log.Fatal(err)
+	}
+	a.resources, a.root = paths.resources, paths.root
+	a.deepLinkScheme = paths.scheme
+	a.instance, err = claimDesktop(paths.root)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer a.instance.close()
+	a.prepareDeepLinks(os.Args[1:])
+	if err := mygo.App.RegisterURLScheme(paths.scheme); err != nil {
+		log.Print(err)
+	}
+	mygo.App.OnOpenURL(func(value string) {
+		if err := a.openDeepLink(value); err != nil {
+			log.Print(err)
+		}
+	})
+	mygo.App.OnLocaleChanged(func(string) {
+		a.refreshTray()
+	})
+	mygo.App.OnWindowAllClosed(a.syncDock)
+	mygo.App.OnActivate(func(visible bool) {
+		if !visible || a.backendState == "failed" {
+			if !a.settingsRequested {
+				a.requested = true
+			}
+			a.openRequestedRoute()
+		}
+	})
+	mygo.App.OnBeforeQuit(a.beforeQuit)
+	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
+		if a.tray != nil {
+			a.tray.Destroy()
+			a.tray = nil
+		}
+	})
+	mygo.App.OnQuit(a.waitForShutdown)
+	mygo.App.WhenReady(func() {
+		if err := a.initializeStartup(); err != nil {
+			log.Print(err)
+		}
+		a.syncDock()
+		if a.instance.owns() {
+			if err := applyAppIcon(a, appIcon(a.selectedIconColor()).PNG); err != nil {
+				a.report(err)
+			}
+			go func() {
+				if err := refreshDevelopmentBrowserHosts(a.ctx, a.resources); err != nil && a.ctx.Err() == nil {
+					log.Print(err)
+				}
+			}()
+		}
+		a.startBackend()
+	})
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, syscall.SIGTERM, syscall.SIGINT)
+	go func() { <-signals; mygo.RunOnMain(func() { a.quit() }) }()
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+	signal.Stop(signals)
+	cancel()
+}

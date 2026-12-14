@@ -1,0 +1,270 @@
+@import "./base.css";
+
+@source "../../../../packages/ui/src";
+@source "../components";
+@source "../entrypoints";
+@source "../pages";
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (interpolate-size: allow-keywords) {
+    .card-details::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      height: 0;
+      transition:
+        height 160ms ease-out,
+        content-visibility 160ms allow-discrete;
+    }
+    .card-details[open]::details-content {
+      height: auto;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .island-reconnecting {
+    animation: island-retry 2.4s linear infinite;
+  }
+}
+
+@keyframes island-retry {
+  to {
+    stroke-dashoffset: -1;
+  }
+}
+
+/* Keep the strip above the title island until collapse finishes. */
+[data-board-nav] {
+  --strip-duration: 0ms;
+  --travel: var(--strip-duration) var(--strip-ease);
+  --strip-ease: cubic-bezier(0.22, 0.8, 0.25, 1);
+  z-index: 50;
+}
+
+[data-board-nav="expanded"] {
+  z-index: 10000;
+}
+
+/* A quick release can skip the expanded paint and generate no transitionend. */
+[data-board-nav="collapsing"] {
+  animation: board-nav-settle var(--strip-duration) step-end;
+}
+
+@keyframes board-nav-settle {
+  from {
+    z-index: 10000;
+  }
+  to {
+    z-index: 50;
+  }
+}
+
+.board-nav-surface,
+.board-nav-clip {
+  inset: var(--strip-top) var(--strip-right) var(--strip-bottom) var(--strip-left);
+}
+
+/* The resting surface includes the create button beyond the label clip. */
+.board-nav-surface {
+  right: 0;
+  transition: none;
+}
+
+[data-cover-create] > .board-nav-surface {
+  right: calc(2.25rem + var(--strip-right));
+}
+
+[data-cover-create] .board-nav-create {
+  opacity: 0;
+  scale: 0.75;
+  pointer-events: none;
+}
+
+[data-board-nav="expanded"] > .board-nav-surface {
+  background-color: color-mix(in srgb, var(--background) 68%, transparent);
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--color-theme-400) 14%, transparent);
+
+  @variant dark {
+    background-color: rgb(0 0 0 / 36%);
+    box-shadow: 0 3px 12px color-mix(in srgb, var(--color-theme-400) 8%, transparent);
+  }
+}
+
+[data-board-nav="expanded"] .board-nav-indicator {
+  background-color: color-mix(in oklab, var(--color-theme-500) 95%, white);
+}
+
+.board-nav-track [data-board-tab]:not([data-selected]) {
+  color: color-mix(in srgb, var(--muted-foreground) 90%, transparent);
+}
+
+[data-board-nav]:not([data-board-nav="expanded"]) [data-board-tab]:not([aria-current]) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.board-nav-track [data-board-tab] {
+  transition-property: color, opacity;
+  transition-duration: min(100ms, var(--strip-duration));
+}
+
+[data-board-nav="collapsing"] [data-board-tab]:not([aria-current]) {
+  transition-duration: 80ms;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-board-nav="expanded"] {
+    --strip-duration: 200ms;
+    --indicator-duration: 90ms;
+    --strip-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  [data-board-nav="collapsing"] {
+    --strip-duration: 240ms;
+    --indicator-duration: 150ms;
+    --indicator-ease: var(--strip-ease);
+    --reveal-delay: 100ms;
+  }
+
+  .board-nav-indicator {
+    --slide: var(--indicator-duration, 0ms) var(--indicator-ease, ease-out);
+    --tint: background-color var(--indicator-duration, 200ms) ease-out;
+    transition:
+      transform var(--slide),
+      width var(--slide),
+      var(--tint);
+  }
+
+  [data-board-column] .board-nav-indicator {
+    transition:
+      translate var(--slide),
+      var(--tint);
+  }
+
+  .board-nav-clip,
+  .board-nav-surface {
+    transition:
+      top var(--travel),
+      bottom var(--travel),
+      left var(--travel),
+      right var(--travel),
+      box-shadow var(--travel),
+      background-color var(--travel);
+  }
+
+  .board-nav-create {
+    transition:
+      opacity 100ms ease-out var(--reveal-delay, 0ms),
+      scale 140ms var(--strip-ease) var(--reveal-delay, 0ms),
+      background-color 150ms ease-out;
+  }
+
+  [data-cover-create] .board-nav-create {
+    transition-duration: 65ms, 100ms, 150ms;
+  }
+
+  .board-nav-track {
+    transition-property: left, transform;
+  }
+
+  [data-board-nav="expanded"] .board-nav-track {
+    transition-property: left;
+  }
+
+  [data-board-column] .board-nav-track {
+    transition-property: translate, transform;
+  }
+
+  [data-board-column][data-board-nav="expanded"] .board-nav-track {
+    transition-property: translate;
+  }
+
+  [data-board-tab][data-keyboard-target] > span:first-child {
+    animation: board-label-enter 150ms ease-out;
+  }
+}
+
+@keyframes board-label-enter {
+  from {
+    opacity: 0.4;
+    transform: translateY(2px);
+  }
+}
+
+/* Both Layers use the same subdued slot while dragging. */
+.card-drag-placeholder {
+  @apply opacity-30 outline-2 outline-theme-400 rounded-3xl;
+}
+
+/* Widget positions share one ordered layout for dragging and responsive reflow. */
+.widget-scroll-container {
+  overflow: visible;
+}
+.widget-scroll-container[data-overflow] {
+  overflow-x: auto;
+}
+/* Navigation owns motion until the entrance finishes; do not clip its path. */
+[data-card-transition-state]:not([data-card-transition-state="entered"]) .widget-scroll-container {
+  overflow: visible;
+}
+[data-card-transition-state]:not([data-card-transition-state="entered"]) .widget-slot {
+  transition: none;
+}
+.widget-grid {
+  position: relative;
+  margin-inline: auto;
+}
+.widget-slot {
+  position: absolute;
+  transition:
+    left 180ms ease,
+    top 180ms ease,
+    width 180ms ease,
+    height 180ms ease;
+}
+.widget-slot:hover,
+.widget-slot:focus-within {
+  z-index: 1;
+}
+.widget-grid[data-interacting] iframe {
+  pointer-events: none;
+}
+/* Pointer resizing follows the cursor; only the committed snap animates. */
+.widget-grid[data-resizing] .widget-slot {
+  transition: none;
+}
+.widget-resize-handle {
+  position: absolute;
+  z-index: 10;
+  touch-action: none;
+}
+.widget-resize-handle:focus-visible {
+  outline: 2px solid var(--color-theme-400);
+  border-radius: 0.5rem;
+}
+.widget-resize-width {
+  right: 0;
+  top: 24px;
+  bottom: 16px;
+  width: 8px;
+  cursor: ew-resize;
+}
+.widget-resize-height {
+  bottom: 0;
+  left: 24px;
+  right: 16px;
+  height: 8px;
+  cursor: ns-resize;
+}
+.widget-resize-both {
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+}
+@media (prefers-reduced-motion: reduce) {
+  .widget-slot {
+    transition: none;
+  }
+}

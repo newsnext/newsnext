@@ -1,0 +1,29 @@
+{
+  "baseUrl": "https://news.ycombinator.com/",
+  "title": "Example HTML",
+  "category": "forum",
+  "color": "orange",
+  "feeds": [
+    {
+      "id": "frontpage",
+      "metadata": {
+        "type": "ranking",
+        "title": "Front Page"
+      },
+      "loader": {
+        "type": "html",
+        "url": "/",
+        "items": ".athing",
+        "fields": {
+          "title": ".titleline>a",
+          "url": {
+            "select": ".titleline>a",
+            "attr": "href",
+            "transform": "absolute_url"
+          }
+        }
+      },
+      "network": [{ "host": "news.ycombinator.com" }]
+    }
+  ]
+}

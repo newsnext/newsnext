@@ -1,0 +1,2141 @@
+{
+  "initial": {
+    "version": 15,
+    "boardOrder": ["reading", "target"],
+    "boards": {
+      "reading": {
+        "color": "blue",
+        "createdAt": 1,
+        "layer": "now",
+        "name": "Reading",
+        "nowLayer": {
+          "liveCards": ["one", "two"]
+        },
+        "nextLayer": {
+          "liveWidgets": ["first", "second"]
+        }
+      },
+      "target": {
+        "color": "purple",
+        "createdAt": 2,
+        "layer": "next",
+        "name": "Target",
+        "nowLayer": {
+          "liveCards": []
+        },
+        "nextLayer": {
+          "liveWidgets": []
+        }
+      }
+    },
+    "liveCards": {
+      "one": {
+        "createdAt": 1,
+        "patch": {
+          "params": {
+            "name": "alice",
+            "limit": 10
+          },
+          "metadata": {
+            "desc": "Custom"
+          }
+        },
+        "initialMetadata": {
+          "title": ["Alice"]
+        },
+        "source": {
+          "color": "blue",
+          "title": "Test"
+        },
+        "feedId": "test:feed",
+        "historyScopeId": "daemon"
+      },
+      "two": {
+        "createdAt": 2,
+        "patch": {},
+        "source": {
+          "color": "blue",
+          "title": "Test"
+        },
+        "feedId": "test:feed",
+        "historyScopeId": "daemon"
+      }
+    },
+    "liveWidgets": {
+      "first": {
+        "widgetId": "test",
+        "dataScope": {
+          "type": "cards",
+          "cardIds": ["one", "two"]
+        },
+        "layout": {
+          "width": 2,
+          "height": 2
+        },
+        "patch": {
+          "metadata": {
+            "title": "Original"
+          },
+          "params": {
+            "limit": 10
+          }
+        }
+      },
+      "second": {
+        "widgetId": "test",
+        "dataScope": {
+          "type": "board"
+        },
+        "layout": {
+          "width": 2,
+          "height": 2
+        }
+      }
+    }
+  },
+  "fixtures": [
+    {
+      "name": "board.update",
+      "input": {
+        "boardId": "reading",
+        "name": " Renamed ",
+        "layer": "next"
+      },
+      "expected": {
+        "version": 15,
+        "boardOrder": ["reading", "target"],
+        "boards": {
+          "reading": {
+            "color": "blue",
+            "createdAt": 1,
+            "layer": "next",
+            "name": "Renamed",
+            "nowLayer": {
+              "liveCards": ["one", "two"]
+            },
+            "nextLayer": {
+              "liveWidgets": ["first", "second"]
+            }
+          },
+          "target": {
+            "color": "purple",
+            "createdAt": 2,
+            "layer": "next",
+            "name": "Target",
+            "nowLayer": {
+              "liveCards": []
+            },
+            "nextLayer": {
+              "liveWidgets": []
+            }
+          }
+        },
+        "liveCards": {
+          "one": {
+            "createdAt": 1,
+            "patch": {
+              "params": {
+                "name": "alice",
+                "limit": 10
+              },
+              "metadata": {
+                "desc": "Custom"
+              }
+            },
+            "initialMetadata": {
+              "title": ["Alice"]
+            },
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          },
+          "two": {
+            "createdAt": 2,
+            "patch": {},
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          }
+        },
+        "liveWidgets": {
+          "first": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "cards",
+              "cardIds": ["one", "two"]
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            },
+            "patch": {
+              "metadata": {
+                "title": "Original"
+              },
+              "params": {
+                "limit": 10
+              }
+            }
+          },
+          "second": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "board"
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "board.update",
+      "input": {
+        "boardId": "reading",
+        "name": " "
+      },
+      "invalid": true
+    },
+    {
+      "name": "board.delete",
+      "input": {
+        "boardId": "reading",
+        "targetBoardId": "target"
+      },
+      "expected": {
+        "version": 15,
+        "boardOrder": ["target"],
+        "boards": {
+          "target": {
+            "color": "purple",
+            "createdAt": 2,
+            "layer": "next",
+            "name": "Target",
+            "nowLayer": {
+              "liveCards": ["one", "two"]
+            },
+            "nextLayer": {
+              "liveWidgets": ["first", "second"]
+            }
+          }
+        },
+        "liveCards": {
+          "one": {
+            "createdAt": 1,
+            "patch": {
+              "params": {
+                "name": "alice",
+                "limit": 10
+              },
+              "metadata": {
+                "desc": "Custom"
+              }
+            },
+            "initialMetadata": {
+              "title": ["Alice"]
+            },
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          },
+          "two": {
+            "createdAt": 2,
+            "patch": {},
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          }
+        },
+        "liveWidgets": {
+          "first": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "cards",
+              "cardIds": ["one", "two"]
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            },
+            "patch": {
+              "metadata": {
+                "title": "Original"
+              },
+              "params": {
+                "limit": 10
+              }
+            }
+          },
+          "second": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "board"
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "board.delete",
+      "input": {
+        "boardId": "reading",
+        "deleteLiveCards": true
+      },
+      "expected": {
+        "version": 15,
+        "boardOrder": ["target"],
+        "boards": {
+          "target": {
+            "color": "purple",
+            "createdAt": 2,
+            "layer": "next",
+            "name": "Target",
+            "nowLayer": {
+              "liveCards": []
+            },
+            "nextLayer": {
+              "liveWidgets": []
+            }
+          }
+        },
+        "liveCards": {},
+        "liveWidgets": {}
+      }
+    },
+    {
+      "name": "board.delete",
+      "input": {
+        "boardId": "reading",
+        "targetBoardId": "reading"
+      },
+      "invalid": true
+    },
+    {
+      "name": "nowLayer.setManualOrder",
+      "input": {
+        "boardId": "reading",
+        "liveCards": ["two", "one"]
+      },
+      "expected": {
+        "version": 15,
+        "boardOrder": ["reading", "target"],
+        "boards": {
+          "reading": {
+            "color": "blue",
+            "createdAt": 1,
+            "layer": "now",
+            "name": "Reading",
+            "nowLayer": {
+              "liveCards": ["two", "one"]
+            },
+            "nextLayer": {
+              "liveWidgets": ["first", "second"]
+            }
+          },
+          "target": {
+            "color": "purple",
+            "createdAt": 2,
+            "layer": "next",
+            "name": "Target",
+            "nowLayer": {
+              "liveCards": []
+            },
+            "nextLayer": {
+              "liveWidgets": []
+            }
+          }
+        },
+        "liveCards": {
+          "one": {
+            "createdAt": 1,
+            "patch": {
+              "params": {
+                "name": "alice",
+                "limit": 10
+              },
+              "metadata": {
+                "desc": "Custom"
+              }
+            },
+            "initialMetadata": {
+              "title": ["Alice"]
+            },
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          },
+          "two": {
+            "createdAt": 2,
+            "patch": {},
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          }
+        },
+        "liveWidgets": {
+          "first": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "cards",
+              "cardIds": ["one", "two"]
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            },
+            "patch": {
+              "metadata": {
+                "title": "Original"
+              },
+              "params": {
+                "limit": 10
+              }
+            }
+          },
+          "second": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "board"
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "nowLayer.setManualOrder",
+      "input": {
+        "boardId": "reading",
+        "liveCards": ["one", "one"]
+      },
+      "invalid": true
+    },
+    {
+      "name": "nextLayer.setManualOrder",
+      "input": {
+        "boardId": "reading",
+        "liveWidgetIds": ["second", "first"]
+      },
+      "expected": {
+        "version": 15,
+        "boardOrder": ["reading", "target"],
+        "boards": {
+          "reading": {
+            "color": "blue",
+            "createdAt": 1,
+            "layer": "now",
+            "name": "Reading",
+            "nowLayer": {
+              "liveCards": ["one", "two"]
+            },
+            "nextLayer": {
+              "liveWidgets": ["second", "first"]
+            }
+          },
+          "target": {
+            "color": "purple",
+            "createdAt": 2,
+            "layer": "next",
+            "name": "Target",
+            "nowLayer": {
+              "liveCards": []
+            },
+            "nextLayer": {
+              "liveWidgets": []
+            }
+          }
+        },
+        "liveCards": {
+          "one": {
+            "createdAt": 1,
+            "patch": {
+              "params": {
+                "name": "alice",
+                "limit": 10
+              },
+              "metadata": {
+                "desc": "Custom"
+              }
+            },
+            "initialMetadata": {
+              "title": ["Alice"]
+            },
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          },
+          "two": {
+            "createdAt": 2,
+            "patch": {},
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          }
+        },
+        "liveWidgets": {
+          "first": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "cards",
+              "cardIds": ["one", "two"]
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            },
+            "patch": {
+              "metadata": {
+                "title": "Original"
+              },
+              "params": {
+                "limit": 10
+              }
+            }
+          },
+          "second": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "board"
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "liveCard.configure",
+      "input": {
+        "cardId": "one",
+        "patch": {
+          "params": {
+            "name": "bob"
+          }
+        }
+      },
+      "expected": {
+        "version": 15,
+        "boardOrder": ["reading", "target"],
+        "boards": {
+          "reading": {
+            "color": "blue",
+            "createdAt": 1,
+            "layer": "now",
+            "name": "Reading",
+            "nowLayer": {
+              "liveCards": ["one", "two"]
+            },
+            "nextLayer": {
+              "liveWidgets": ["first", "second"]
+            }
+          },
+          "target": {
+            "color": "purple",
+            "createdAt": 2,
+            "layer": "next",
+            "name": "Target",
+            "nowLayer": {
+              "liveCards": []
+            },
+            "nextLayer": {
+              "liveWidgets": []
+            }
+          }
+        },
+        "liveCards": {
+          "one": {
+            "createdAt": 1,
+            "patch": {
+              "params": {
+                "name": "bob",
+                "limit": 10
+              },
+              "metadata": {
+                "desc": "Custom"
+              }
+            },
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          },
+          "two": {
+            "createdAt": 2,
+            "patch": {},
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          }
+        },
+        "liveWidgets": {
+          "first": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "cards",
+              "cardIds": ["one", "two"]
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            },
+            "patch": {
+              "metadata": {
+                "title": "Original"
+              },
+              "params": {
+                "limit": 10
+              }
+            }
+          },
+          "second": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "board"
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "liveCard.configure",
+      "input": {
+        "cardId": "one",
+        "patch": {
+          "params": {
+            "name": "alice"
+          }
+        }
+      },
+      "expected": {
+        "version": 15,
+        "boardOrder": ["reading", "target"],
+        "boards": {
+          "reading": {
+            "color": "blue",
+            "createdAt": 1,
+            "layer": "now",
+            "name": "Reading",
+            "nowLayer": {
+              "liveCards": ["one", "two"]
+            },
+            "nextLayer": {
+              "liveWidgets": ["first", "second"]
+            }
+          },
+          "target": {
+            "color": "purple",
+            "createdAt": 2,
+            "layer": "next",
+            "name": "Target",
+            "nowLayer": {
+              "liveCards": []
+            },
+            "nextLayer": {
+              "liveWidgets": []
+            }
+          }
+        },
+        "liveCards": {
+          "one": {
+            "createdAt": 1,
+            "patch": {
+              "params": {
+                "name": "alice",
+                "limit": 10
+              },
+              "metadata": {
+                "desc": "Custom"
+              }
+            },
+            "initialMetadata": {
+              "title": ["Alice"]
+            },
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          },
+          "two": {
+            "createdAt": 2,
+            "patch": {},
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          }
+        },
+        "liveWidgets": {
+          "first": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "cards",
+              "cardIds": ["one", "two"]
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            },
+            "patch": {
+              "metadata": {
+                "title": "Original"
+              },
+              "params": {
+                "limit": 10
+              }
+            }
+          },
+          "second": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "board"
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "liveCard.configure",
+      "input": {
+        "cardId": "one",
+        "patch": {
+          "params": {
+            "name": null
+          }
+        }
+      },
+      "expected": {
+        "version": 15,
+        "boardOrder": ["reading", "target"],
+        "boards": {
+          "reading": {
+            "color": "blue",
+            "createdAt": 1,
+            "layer": "now",
+            "name": "Reading",
+            "nowLayer": {
+              "liveCards": ["one", "two"]
+            },
+            "nextLayer": {
+              "liveWidgets": ["first", "second"]
+            }
+          },
+          "target": {
+            "color": "purple",
+            "createdAt": 2,
+            "layer": "next",
+            "name": "Target",
+            "nowLayer": {
+              "liveCards": []
+            },
+            "nextLayer": {
+              "liveWidgets": []
+            }
+          }
+        },
+        "liveCards": {
+          "one": {
+            "createdAt": 1,
+            "patch": {
+              "params": {
+                "name": "alice",
+                "limit": 10
+              },
+              "metadata": {
+                "desc": "Custom"
+              }
+            },
+            "initialMetadata": {
+              "title": ["Alice"]
+            },
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          },
+          "two": {
+            "createdAt": 2,
+            "patch": {},
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          }
+        },
+        "liveWidgets": {
+          "first": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "cards",
+              "cardIds": ["one", "two"]
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            },
+            "patch": {
+              "metadata": {
+                "title": "Original"
+              },
+              "params": {
+                "limit": 10
+              }
+            }
+          },
+          "second": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "board"
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "liveCard.configure",
+      "input": {
+        "cardId": "one",
+        "patch": {
+          "metadata": null,
+          "params": null
+        }
+      },
+      "expected": {
+        "version": 15,
+        "boardOrder": ["reading", "target"],
+        "boards": {
+          "reading": {
+            "color": "blue",
+            "createdAt": 1,
+            "layer": "now",
+            "name": "Reading",
+            "nowLayer": {
+              "liveCards": ["one", "two"]
+            },
+            "nextLayer": {
+              "liveWidgets": ["first", "second"]
+            }
+          },
+          "target": {
+            "color": "purple",
+            "createdAt": 2,
+            "layer": "next",
+            "name": "Target",
+            "nowLayer": {
+              "liveCards": []
+            },
+            "nextLayer": {
+              "liveWidgets": []
+            }
+          }
+        },
+        "liveCards": {
+          "one": {
+            "createdAt": 1,
+            "patch": {
+              "params": {
+                "name": "alice",
+                "limit": 10
+              },
+              "metadata": {
+                "desc": "Custom"
+              }
+            },
+            "initialMetadata": {
+              "title": ["Alice"]
+            },
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          },
+          "two": {
+            "createdAt": 2,
+            "patch": {},
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          }
+        },
+        "liveWidgets": {
+          "first": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "cards",
+              "cardIds": ["one", "two"]
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            },
+            "patch": {
+              "metadata": {
+                "title": "Original"
+              },
+              "params": {
+                "limit": 10
+              }
+            }
+          },
+          "second": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "board"
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "liveCard.resetMetadata",
+      "input": {
+        "cardId": "one"
+      },
+      "expected": {
+        "version": 15,
+        "boardOrder": ["reading", "target"],
+        "boards": {
+          "reading": {
+            "color": "blue",
+            "createdAt": 1,
+            "layer": "now",
+            "name": "Reading",
+            "nowLayer": {
+              "liveCards": ["one", "two"]
+            },
+            "nextLayer": {
+              "liveWidgets": ["first", "second"]
+            }
+          },
+          "target": {
+            "color": "purple",
+            "createdAt": 2,
+            "layer": "next",
+            "name": "Target",
+            "nowLayer": {
+              "liveCards": []
+            },
+            "nextLayer": {
+              "liveWidgets": []
+            }
+          }
+        },
+        "liveCards": {
+          "one": {
+            "createdAt": 1,
+            "patch": {
+              "params": {
+                "name": "alice",
+                "limit": 10
+              },
+              "metadata": {}
+            },
+            "initialMetadata": {
+              "title": ["Alice"]
+            },
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          },
+          "two": {
+            "createdAt": 2,
+            "patch": {},
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          }
+        },
+        "liveWidgets": {
+          "first": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "cards",
+              "cardIds": ["one", "two"]
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            },
+            "patch": {
+              "metadata": {
+                "title": "Original"
+              },
+              "params": {
+                "limit": 10
+              }
+            }
+          },
+          "second": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "board"
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "liveCard.resetParams",
+      "input": {
+        "cardId": "one"
+      },
+      "expected": {
+        "version": 15,
+        "boardOrder": ["reading", "target"],
+        "boards": {
+          "reading": {
+            "color": "blue",
+            "createdAt": 1,
+            "layer": "now",
+            "name": "Reading",
+            "nowLayer": {
+              "liveCards": ["one", "two"]
+            },
+            "nextLayer": {
+              "liveWidgets": ["first", "second"]
+            }
+          },
+          "target": {
+            "color": "purple",
+            "createdAt": 2,
+            "layer": "next",
+            "name": "Target",
+            "nowLayer": {
+              "liveCards": []
+            },
+            "nextLayer": {
+              "liveWidgets": []
+            }
+          }
+        },
+        "liveCards": {
+          "one": {
+            "createdAt": 1,
+            "patch": {
+              "params": {},
+              "metadata": {
+                "desc": "Custom"
+              }
+            },
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          },
+          "two": {
+            "createdAt": 2,
+            "patch": {},
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          }
+        },
+        "liveWidgets": {
+          "first": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "cards",
+              "cardIds": ["one", "two"]
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            },
+            "patch": {
+              "metadata": {
+                "title": "Original"
+              },
+              "params": {
+                "limit": 10
+              }
+            }
+          },
+          "second": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "board"
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "liveCard.move",
+      "input": {
+        "cardId": "one",
+        "boardId": "target"
+      },
+      "expected": {
+        "version": 15,
+        "boardOrder": ["reading", "target"],
+        "boards": {
+          "reading": {
+            "color": "blue",
+            "createdAt": 1,
+            "layer": "now",
+            "name": "Reading",
+            "nowLayer": {
+              "liveCards": ["two"]
+            },
+            "nextLayer": {
+              "liveWidgets": ["first", "second"]
+            }
+          },
+          "target": {
+            "color": "purple",
+            "createdAt": 2,
+            "layer": "next",
+            "name": "Target",
+            "nowLayer": {
+              "liveCards": ["one"]
+            },
+            "nextLayer": {
+              "liveWidgets": []
+            }
+          }
+        },
+        "liveCards": {
+          "one": {
+            "createdAt": 1,
+            "patch": {
+              "params": {
+                "name": "alice",
+                "limit": 10
+              },
+              "metadata": {
+                "desc": "Custom"
+              }
+            },
+            "initialMetadata": {
+              "title": ["Alice"]
+            },
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          },
+          "two": {
+            "createdAt": 2,
+            "patch": {},
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          }
+        },
+        "liveWidgets": {
+          "first": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "cards",
+              "cardIds": ["two"]
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            },
+            "patch": {
+              "metadata": {
+                "title": "Original"
+              },
+              "params": {
+                "limit": 10
+              }
+            }
+          },
+          "second": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "board"
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "liveCard.delete",
+      "input": {
+        "cardId": "one"
+      },
+      "expected": {
+        "version": 15,
+        "boardOrder": ["reading", "target"],
+        "boards": {
+          "reading": {
+            "color": "blue",
+            "createdAt": 1,
+            "layer": "now",
+            "name": "Reading",
+            "nowLayer": {
+              "liveCards": ["two"]
+            },
+            "nextLayer": {
+              "liveWidgets": ["first", "second"]
+            }
+          },
+          "target": {
+            "color": "purple",
+            "createdAt": 2,
+            "layer": "next",
+            "name": "Target",
+            "nowLayer": {
+              "liveCards": []
+            },
+            "nextLayer": {
+              "liveWidgets": []
+            }
+          }
+        },
+        "liveCards": {
+          "two": {
+            "createdAt": 2,
+            "patch": {},
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          }
+        },
+        "liveWidgets": {
+          "first": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "cards",
+              "cardIds": ["two"]
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            },
+            "patch": {
+              "metadata": {
+                "title": "Original"
+              },
+              "params": {
+                "limit": 10
+              }
+            }
+          },
+          "second": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "board"
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "liveWidget.configure",
+      "input": {
+        "liveWidgetId": "first",
+        "patch": {
+          "metadata": {
+            "title": " New "
+          },
+          "params": {
+            "limit": 5
+          }
+        }
+      },
+      "expected": {
+        "version": 15,
+        "boardOrder": ["reading", "target"],
+        "boards": {
+          "reading": {
+            "color": "blue",
+            "createdAt": 1,
+            "layer": "now",
+            "name": "Reading",
+            "nowLayer": {
+              "liveCards": ["one", "two"]
+            },
+            "nextLayer": {
+              "liveWidgets": ["first", "second"]
+            }
+          },
+          "target": {
+            "color": "purple",
+            "createdAt": 2,
+            "layer": "next",
+            "name": "Target",
+            "nowLayer": {
+              "liveCards": []
+            },
+            "nextLayer": {
+              "liveWidgets": []
+            }
+          }
+        },
+        "liveCards": {
+          "one": {
+            "createdAt": 1,
+            "patch": {
+              "params": {
+                "name": "alice",
+                "limit": 10
+              },
+              "metadata": {
+                "desc": "Custom"
+              }
+            },
+            "initialMetadata": {
+              "title": ["Alice"]
+            },
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          },
+          "two": {
+            "createdAt": 2,
+            "patch": {},
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          }
+        },
+        "liveWidgets": {
+          "first": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "cards",
+              "cardIds": ["one", "two"]
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            },
+            "patch": {
+              "metadata": {
+                "title": "New"
+              },
+              "params": {
+                "limit": 5
+              }
+            }
+          },
+          "second": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "board"
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "liveWidget.configure",
+      "input": {
+        "liveWidgetId": "first",
+        "patch": {
+          "metadata": {
+            "title": " "
+          },
+          "dataScope": null
+        }
+      },
+      "expected": {
+        "version": 15,
+        "boardOrder": ["reading", "target"],
+        "boards": {
+          "reading": {
+            "color": "blue",
+            "createdAt": 1,
+            "layer": "now",
+            "name": "Reading",
+            "nowLayer": {
+              "liveCards": ["one", "two"]
+            },
+            "nextLayer": {
+              "liveWidgets": ["first", "second"]
+            }
+          },
+          "target": {
+            "color": "purple",
+            "createdAt": 2,
+            "layer": "next",
+            "name": "Target",
+            "nowLayer": {
+              "liveCards": []
+            },
+            "nextLayer": {
+              "liveWidgets": []
+            }
+          }
+        },
+        "liveCards": {
+          "one": {
+            "createdAt": 1,
+            "patch": {
+              "params": {
+                "name": "alice",
+                "limit": 10
+              },
+              "metadata": {
+                "desc": "Custom"
+              }
+            },
+            "initialMetadata": {
+              "title": ["Alice"]
+            },
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          },
+          "two": {
+            "createdAt": 2,
+            "patch": {},
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          }
+        },
+        "liveWidgets": {
+          "first": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "board"
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            },
+            "patch": {
+              "metadata": {},
+              "params": {
+                "limit": 10
+              }
+            }
+          },
+          "second": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "board"
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "liveWidget.configure",
+      "input": {
+        "liveWidgetId": "first",
+        "patch": {
+          "metadata": null,
+          "params": null
+        }
+      },
+      "expected": {
+        "version": 15,
+        "boardOrder": ["reading", "target"],
+        "boards": {
+          "reading": {
+            "color": "blue",
+            "createdAt": 1,
+            "layer": "now",
+            "name": "Reading",
+            "nowLayer": {
+              "liveCards": ["one", "two"]
+            },
+            "nextLayer": {
+              "liveWidgets": ["first", "second"]
+            }
+          },
+          "target": {
+            "color": "purple",
+            "createdAt": 2,
+            "layer": "next",
+            "name": "Target",
+            "nowLayer": {
+              "liveCards": []
+            },
+            "nextLayer": {
+              "liveWidgets": []
+            }
+          }
+        },
+        "liveCards": {
+          "one": {
+            "createdAt": 1,
+            "patch": {
+              "params": {
+                "name": "alice",
+                "limit": 10
+              },
+              "metadata": {
+                "desc": "Custom"
+              }
+            },
+            "initialMetadata": {
+              "title": ["Alice"]
+            },
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          },
+          "two": {
+            "createdAt": 2,
+            "patch": {},
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          }
+        },
+        "liveWidgets": {
+          "first": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "cards",
+              "cardIds": ["one", "two"]
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            },
+            "patch": {}
+          },
+          "second": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "board"
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "liveWidget.configure",
+      "input": {
+        "liveWidgetId": "first",
+        "patch": {
+          "dataScope": {
+            "type": "cards",
+            "cardIds": ["missing"]
+          }
+        }
+      },
+      "invalid": true
+    },
+    {
+      "name": "liveWidget.resetMetadata",
+      "input": {
+        "liveWidgetId": "first"
+      },
+      "expected": {
+        "version": 15,
+        "boardOrder": ["reading", "target"],
+        "boards": {
+          "reading": {
+            "color": "blue",
+            "createdAt": 1,
+            "layer": "now",
+            "name": "Reading",
+            "nowLayer": {
+              "liveCards": ["one", "two"]
+            },
+            "nextLayer": {
+              "liveWidgets": ["first", "second"]
+            }
+          },
+          "target": {
+            "color": "purple",
+            "createdAt": 2,
+            "layer": "next",
+            "name": "Target",
+            "nowLayer": {
+              "liveCards": []
+            },
+            "nextLayer": {
+              "liveWidgets": []
+            }
+          }
+        },
+        "liveCards": {
+          "one": {
+            "createdAt": 1,
+            "patch": {
+              "params": {
+                "name": "alice",
+                "limit": 10
+              },
+              "metadata": {
+                "desc": "Custom"
+              }
+            },
+            "initialMetadata": {
+              "title": ["Alice"]
+            },
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          },
+          "two": {
+            "createdAt": 2,
+            "patch": {},
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          }
+        },
+        "liveWidgets": {
+          "first": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "cards",
+              "cardIds": ["one", "two"]
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            },
+            "patch": {
+              "metadata": {},
+              "params": {
+                "limit": 10
+              }
+            }
+          },
+          "second": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "board"
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "liveWidget.resetParams",
+      "input": {
+        "liveWidgetId": "first"
+      },
+      "expected": {
+        "version": 15,
+        "boardOrder": ["reading", "target"],
+        "boards": {
+          "reading": {
+            "color": "blue",
+            "createdAt": 1,
+            "layer": "now",
+            "name": "Reading",
+            "nowLayer": {
+              "liveCards": ["one", "two"]
+            },
+            "nextLayer": {
+              "liveWidgets": ["first", "second"]
+            }
+          },
+          "target": {
+            "color": "purple",
+            "createdAt": 2,
+            "layer": "next",
+            "name": "Target",
+            "nowLayer": {
+              "liveCards": []
+            },
+            "nextLayer": {
+              "liveWidgets": []
+            }
+          }
+        },
+        "liveCards": {
+          "one": {
+            "createdAt": 1,
+            "patch": {
+              "params": {
+                "name": "alice",
+                "limit": 10
+              },
+              "metadata": {
+                "desc": "Custom"
+              }
+            },
+            "initialMetadata": {
+              "title": ["Alice"]
+            },
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          },
+          "two": {
+            "createdAt": 2,
+            "patch": {},
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          }
+        },
+        "liveWidgets": {
+          "first": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "cards",
+              "cardIds": ["one", "two"]
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            },
+            "patch": {
+              "metadata": {
+                "title": "Original"
+              },
+              "params": {}
+            }
+          },
+          "second": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "board"
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "liveWidget.move",
+      "input": {
+        "liveWidgetId": "first",
+        "boardId": "target"
+      },
+      "expected": {
+        "version": 15,
+        "boardOrder": ["reading", "target"],
+        "boards": {
+          "reading": {
+            "color": "blue",
+            "createdAt": 1,
+            "layer": "now",
+            "name": "Reading",
+            "nowLayer": {
+              "liveCards": ["one", "two"]
+            },
+            "nextLayer": {
+              "liveWidgets": ["second"]
+            }
+          },
+          "target": {
+            "color": "purple",
+            "createdAt": 2,
+            "layer": "next",
+            "name": "Target",
+            "nowLayer": {
+              "liveCards": []
+            },
+            "nextLayer": {
+              "liveWidgets": ["first"]
+            }
+          }
+        },
+        "liveCards": {
+          "one": {
+            "createdAt": 1,
+            "patch": {
+              "params": {
+                "name": "alice",
+                "limit": 10
+              },
+              "metadata": {
+                "desc": "Custom"
+              }
+            },
+            "initialMetadata": {
+              "title": ["Alice"]
+            },
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          },
+          "two": {
+            "createdAt": 2,
+            "patch": {},
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          }
+        },
+        "liveWidgets": {
+          "first": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "cards",
+              "cardIds": []
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            },
+            "patch": {
+              "metadata": {
+                "title": "Original"
+              },
+              "params": {
+                "limit": 10
+              }
+            }
+          },
+          "second": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "board"
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "liveWidget.delete",
+      "input": {
+        "liveWidgetId": "first"
+      },
+      "expected": {
+        "version": 15,
+        "boardOrder": ["reading", "target"],
+        "boards": {
+          "reading": {
+            "color": "blue",
+            "createdAt": 1,
+            "layer": "now",
+            "name": "Reading",
+            "nowLayer": {
+              "liveCards": ["one", "two"]
+            },
+            "nextLayer": {
+              "liveWidgets": ["second"]
+            }
+          },
+          "target": {
+            "color": "purple",
+            "createdAt": 2,
+            "layer": "next",
+            "name": "Target",
+            "nowLayer": {
+              "liveCards": []
+            },
+            "nextLayer": {
+              "liveWidgets": []
+            }
+          }
+        },
+        "liveCards": {
+          "one": {
+            "createdAt": 1,
+            "patch": {
+              "params": {
+                "name": "alice",
+                "limit": 10
+              },
+              "metadata": {
+                "desc": "Custom"
+              }
+            },
+            "initialMetadata": {
+              "title": ["Alice"]
+            },
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          },
+          "two": {
+            "createdAt": 2,
+            "patch": {},
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          }
+        },
+        "liveWidgets": {
+          "second": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "board"
+            },
+            "layout": {
+              "width": 2,
+              "height": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "liveWidget.setLayouts",
+      "input": {
+        "boardId": "reading",
+        "liveWidgets": [
+          {
+            "liveWidgetId": "second",
+            "width": 4,
+            "height": 3
+          },
+          {
+            "liveWidgetId": "first",
+            "width": 2,
+            "height": 2
+          }
+        ]
+      },
+      "expected": {
+        "version": 15,
+        "boardOrder": ["reading", "target"],
+        "boards": {
+          "reading": {
+            "color": "blue",
+            "createdAt": 1,
+            "layer": "now",
+            "name": "Reading",
+            "nowLayer": {
+              "liveCards": ["one", "two"]
+            },
+            "nextLayer": {
+              "liveWidgets": ["second", "first"]
+            }
+          },
+          "target": {
+            "color": "purple",
+            "createdAt": 2,
+            "layer": "next",
+            "name": "Target",
+            "nowLayer": {
+              "liveCards": []
+            },
+            "nextLayer": {
+              "liveWidgets": []
+            }
+          }
+        },
+        "liveCards": {
+          "one": {
+            "createdAt": 1,
+            "patch": {
+              "params": {
+                "name": "alice",
+                "limit": 10
+              },
+              "metadata": {
+                "desc": "Custom"
+              }
+            },
+            "initialMetadata": {
+              "title": ["Alice"]
+            },
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          },
+          "two": {
+            "createdAt": 2,
+            "patch": {},
+            "source": {
+              "color": "blue",
+              "title": "Test"
+            },
+            "feedId": "test:feed",
+            "historyScopeId": "daemon"
+          }
+        },
+        "liveWidgets": {
+          "first": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "cards",
+              "cardIds": ["one", "two"]
+            },
+            "layout": {
+              "height": 2,
+              "width": 2
+            },
+            "patch": {
+              "metadata": {
+                "title": "Original"
+              },
+              "params": {
+                "limit": 10
+              }
+            }
+          },
+          "second": {
+            "widgetId": "test",
+            "dataScope": {
+              "type": "board"
+            },
+            "layout": {
+              "height": 3,
+              "width": 4
+            }
+          }
+        }
+      }
+    }
+  ]
+}

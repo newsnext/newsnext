@@ -1,0 +1,582 @@
+package app
+
+import (
+	"fmt"
+	"runtime"
+	"strings"
+
+	"github.com/egoist/mygo/i18n"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	"newsnext/desktop/internal/app/locales"
+)
+
+const settingsBaseFontSize float32 = 14
+
+func settingsText(key string) string {
+	return i18n.Say(func(locale string) string { return locales.Catalog.Format(locale, key, nil) })
+}
+func settingsTextSize(size float32) func() float32 {
+	c := ui.Current()
+	return func() float32 { return c.Theme().Rem(size / settingsBaseFontSize) }
+}
+
+func settingsIcon(path string) *ui.SVG {
+	return ui.MustParseSVG([]byte(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">` + path + `</svg>`))
+}
+
+var settingsTabs = [...]settingsTab{
+	{id: "general", icon: settingsIcon(`<path d="m9 3-.8 2.4-2.5.5-2 3.4 1.7 1.9-.1 2.8L3.7 16l2 3.4 2.5.5L9 22h4l.8-2.1 2.5-.5 2-3.4-1.6-2 .1-2.8 1.7-1.9-2-3.4-2.5-.5L13 3Z" transform="translate(1 -1)"/><circle cx="12" cy="11.5" r="3"/>`)},
+	{id: "appearance", icon: settingsIcon(`<circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18Z" fill="currentColor"/>`)},
+	{id: "notifications", icon: settingsIcon(`<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>`)},
+	{id: "shortcuts", icon: settingsIcon(`<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9h.01M12 9h.01M17 9h.01M7 12h.01M12 12h.01M17 12h.01M8 15h8"/>`)},
+	{id: "sources", icon: settingsIcon(`<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>`)},
+	{id: "connections", icon: settingsIcon(`<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/>`)},
+	{id: "data", icon: settingsIcon(`<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 4 18 4 18 0V5M3 12c0 4 18 4 18 0"/>`)},
+	{id: "about", icon: settingsHelpIcon},
+}
+
+func (settings *nativeSettings) view() {
+	c := ui.Current()
+	type appearance struct {
+		font string
+		size int
+		icon string
+	}
+	ui.Watch(func() appearance {
+		value := settings.app.settingsSnapshot.Get().Settings.Appearance
+		return appearance{value.FontFamily, value.FontSize, settings.iconColor.Get()}
+	}, func(value, _ appearance) {
+		c.SetThemes(settingsTheme(false, value.icon, value.font, value.size), settingsTheme(true, value.icon, value.font, value.size))
+	})
+	ui.Watch(settings.tab.Get, func(tab, previous int) {
+		settings.app.settingsTab = settingsTabs[tab].id
+		if tab != previous && settingsTabs[previous].id == "data" {
+			settings.cancelStorageLoad()
+			settings.storage.manage.Set(false)
+			settings.storage.rules.Set(false)
+			settings.storage.source.Set("")
+			settings.storage.feedback.Set("")
+		}
+		if tab != previous || settingsTabs[tab].id != "shortcuts" {
+			settings.recording.Set("")
+		}
+	})
+	ui.Watch(func() bool {
+		return settingsTabs[settings.tab.Get()].id == "sources" && settings.app.settingsLoaded.Get() && settings.rpc.Get().backend != ""
+	}, func(ready, _ bool) {
+		if ready {
+			settings.loadFeeds()
+		}
+	})
+	ui.Watch(func() nativeRPC {
+		if settingsTabs[settings.tab.Get()].id == "data" && settings.app.settingsLoaded.Get() {
+			return settings.rpc.Get()
+		}
+		return nativeRPC{}
+	}, func(rpc, _ nativeRPC) {
+		if rpc.backend != "" {
+			settings.loadStorage()
+		}
+	})
+	ui.Watch(settings.feedsGeneration.Get, func(generation, previous uint64) {
+		if generation != previous && settingsTabs[settings.tab.Peek()].id == "sources" {
+			settings.loadFeeds()
+		}
+	})
+	settings.storage.summary = ui.NewMemo(settings.storage.summarize)
+	ui.Shortcut(0, ui.KeyEscape, func() {
+		if settings.recording.Peek() != "" {
+			settings.recording.Set("")
+		} else if settings.storage.manage.Peek() {
+			settings.storage.back()
+		} else if settings.storage.rules.Peek() {
+			settings.storage.rules.Set(false)
+		} else if settings.app.settingsWindow != nil {
+			settings.app.settingsWindow.Close()
+		}
+	})
+	c.Root().Style(s.Background(s.Transparent))
+	settings.layout()
+}
+
+func (settings *nativeSettings) layout() {
+	c := ui.Current()
+	titleBar := c.TitleBar()
+	vibrant := c.Vibrancy()
+	background := func() s.Color {
+		color := c.Theme().Background
+		if vibrant.Get() && !c.Preferences().ReduceTransparency {
+			return color.Alpha(.5)
+		}
+		return color
+	}
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(background)).Children(func() {
+		ui.Column().Style(s.Width(200), s.NoShrink(true), s.Height(s.Fill), s.Background(settingsInk(settingsInkGroup))).Children(func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(func() float32 { return max(48, titleBar.Get().Height) })).DragWindow()
+			settings.sidebar()
+		})
+		ui.Box().Style(s.Width(1), s.Height(s.Fill), s.Background(settingsInk(settingsInkEdge)))
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill)).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Height(func() float32 { return max(64, titleBar.Get().Height) }),
+				s.Padding(0, 20, 0, 20), s.PaddingRight(func() float32 { return max(20, titleBar.Get().Right+8) })).DragWindow().Children(func() {
+				ui.Show(settings.storage.manage, func() {
+					settingsAction(func() string {
+						if settings.storage.source.Get() != "" {
+							return settingsText("storageBackSources")
+						}
+						return settingsText("storageBack")
+					}).OnClick(settings.storage.back)
+					ui.Box().Style(s.Width(12))
+				})
+				ui.Text(func() string {
+					if settings.storage.manage.Get() {
+						if id := settings.storage.source.Get(); id != "" {
+							if p := settings.storage.preview.Get(); p != nil {
+								return p.title(id)
+							}
+							return id
+						}
+						return settingsText("storageManage")
+					}
+					return settingsText(settingsTabs[settings.tab.Get()].id)
+				}).Style(s.FontSize(settingsTextSize(20)), s.FontWeight(600), s.TextColor(settingsInk(settingsInkTextPrimary)), s.Grow(1), s.SingleLine(true))
+			})
+			ui.DynamicOn(settings.tab.Get, func(tab int) {
+				type storagePath struct {
+					manage bool
+					source string
+				}
+				ui.DynamicOn(func() storagePath {
+					return storagePath{settings.storage.manage.Get(), settings.storage.source.Get()}
+				}, func(path storagePath) {
+
+					scroll := ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Padding(8, 20, 20))
+					if !path.manage {
+						scroll.TrackScroll(settings.scroll[tab])
+					} else if path.source == "" {
+						scroll.TrackScroll(settings.storage.sourceScroll)
+					}
+					scroll.Children(func() { settings.detail(settingsTabs[tab].id, path.manage) })
+					if path.manage {
+						settings.storageFooter()
+					}
+				})
+			})
+		})
+	})
+}
+
+func (settings *nativeSettings) sidebar() {
+	const rowHeight, rowGap float32 = 34, 3
+	c := ui.Current()
+	navigation := ui.TabsBase(settings.tab)
+	offset := ui.Spring(func() float32 { return float32(settings.tab.Get()) * (rowHeight + rowGap) }, settingsSelectionTransition)
+	list := navigation.List.Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Direction(s.Vertical),
+		s.Padding(2, 10, 16), s.Gap(rowGap)).FocusGroup(ui.Vertical).Label(settingsText("settingsTitle"))
+	list.Children(func() {
+		for i, entry := range settingsTabs {
+			ink := func() s.Color {
+				coverage := settingsSelectionCoverage(float32(i)*(rowHeight+rowGap), rowHeight, offset.Get(), rowHeight)
+				theme := c.Theme()
+				return settingsInkForTheme(theme, settingsInkTextBody).Mix(theme.AccentText, coverage)
+			}
+			b := navigation.Tab().Style(s.Width(s.Fill), s.Height(rowHeight), s.Padding(0, 10), s.Radius(10),
+				s.BorderWidth(0), s.Background(s.Transparent), s.TextColor(ink)).FocusRing(false).Label(settingsText(entry.id))
+			b.DrawOver(func(p *ui.Painter, r ui.Rect) {
+				if b.FocusVisible() {
+					settingsControlFocus(p, r, 10)
+				}
+			}).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(9)).Children(func() {
+					ui.Icon(entry.icon).Style(s.Width(14), s.Height(14), s.NoShrink(true))
+					settingsLabel(settingsText(entry.id)).Style(s.TextColor(ink), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+				})
+			})
+		}
+	})
+	list.Draw(func(p *ui.Painter, r ui.Rect) {
+		selection := ui.Rect{X: r.X + 10, Y: r.Y + 2 + offset.Peek(), W: r.W - 20, H: rowHeight}
+		p.Fill(selection, p.Theme().Accent, 10)
+		settingsGlassRim(p, selection, 10, .075)
+	})
+	ui.Effect(func() { offset.Get(); list.Repaint() })
+}
+
+func (settings *nativeSettings) detail(tab string, manage bool) {
+	switch tab {
+	case "about":
+		settings.aboutView()
+		return
+	case "notifications":
+		settings.notificationsView()
+		return
+	}
+	ui.Show(func() bool { return settings.error.Get() != "" }, func() {
+		ui.Text(settings.error).Style(s.Width(s.Fill), s.FontSize(settingsTextSize(13)), s.TextColor(s.Palette.Danger), s.Padding(0, 0, 10)).Role(ui.RoleStatus)
+		settingsAction(settingsText("retry")).Disabled(settings.busy).OnClick(func() {
+			if settings.app.backendState == "failed" {
+				settings.app.startBackend()
+			} else {
+				settings.app.startSettingsSession()
+			}
+		})
+	})
+	ui.Show(func() bool { return !settings.app.settingsLoaded.Get() }, func() {
+		ui.Text(settingsText("loadingSettings")).Style(s.FontSize(settingsTextSize(13)), s.TextColor(settingsInk(settingsInkTextFaint)))
+	})
+	ui.Show(settings.app.settingsLoaded, func() {
+		ui.Column().Style(s.Width(s.Fill), s.Opacity(func() float32 {
+			if settings.rpc.Get().backend != "" {
+				return 1
+			}
+			return .5
+		})).Disabled(func() bool { return settings.busy.Get() || settings.rpc.Get().backend == "" }).DimDisabled(false).Children(func() {
+			switch tab {
+			case "general":
+				settings.generalView()
+			case "appearance":
+				settings.appearanceView()
+			case "shortcuts":
+				settings.shortcutsView()
+			case "sources":
+				settings.sourcesView()
+			case "connections":
+				settings.connectionsView()
+			case "data":
+				if manage {
+					settings.storageDetail()
+				} else {
+					settings.dataView()
+				}
+			}
+		})
+	})
+}
+
+func settingsHeading(key string) {
+	ui.Text(settingsText(key)).Style(s.FontSize(settingsTextSize(12)), s.FontWeight(500), s.TextColor(settingsInk(settingsInkTextFaint)), s.Padding(14, 10, 6))
+}
+
+func settingsGroup(body func()) {
+	ui.Column().Style(s.Width(s.Fill), s.Radius(14), s.Background(settingsInk(settingsInkGroup))).Children(body)
+}
+
+var settingsHelpIcon = settingsIcon(`<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>`)
+var settingsResetIcon = settingsIcon(`<path d="M3 12a9 9 0 1 0 9-9c-2.52 0-4.93 1-6.74 2.74L3 8M3 3v5h5"/>`)
+
+func settingsHelp(text func() string) {
+	settingsHelpAfter(text, nil)
+}
+
+func settingsHelpAfter(text func() string, title *ui.Element) {
+	const (
+		iconSize, triggerSize, panelWidth, panelInset = 14, 24, 288, 10
+		iconCenter                                    = panelInset + iconSize/2
+		edgeMargin                                    = 4
+		gap                                           = 6
+	)
+	c := ui.Current()
+	ui.Box().Style(s.Width(triggerSize), s.Height(triggerSize), s.NoShrink(true)).Children(func() {
+		ui.Show(func() bool { return text() != "" }, func() {
+			anchor := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center))
+			anchor.Children(func() {
+				ui.Icon(settingsHelpIcon).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(settingsInk(settingsInkTextFaint)))
+			})
+			ui.TooltipBase(anchor, text, func(panel ui.Element) {
+				size := panel.Size()
+				window := c.Size()
+				expandLeft := func() bool {
+					bounds := anchor.LayoutBounds()
+					return bounds.X+bounds.W/2-iconCenter+panelWidth > window.Get().Width-edgeMargin
+				}
+				// The tooltip layer places its panel above or below the icon. Move the
+				// painted panel so its copy of the icon covers the trigger.
+				panel.Style(s.Width(func() float32 {
+					if title == nil || !expandLeft() {
+						return panelWidth
+					}
+					trigger := anchor.LayoutBounds()
+					name := title.LayoutBounds()
+					right := trigger.X + trigger.W/2 + iconCenter
+					return min(panelWidth, max(120, right-name.X-name.W-gap))
+				}), s.Padding(8, panelInset), s.Radius(12),
+					s.Dynamic(func() s.Attr {
+						theme := c.Theme()
+						fill, alpha := theme.Background, float32(.04)
+						if theme.Dark {
+							fill = fill.Mix(theme.Text, .055)
+							alpha = .1
+						}
+						return s.Of(s.Background(fill), s.Shadow(s.BoxShadow{Y: 1, Blur: 6, Color: s.RGBA(0, 0, 0, alpha)}))
+					}), s.Dynamic(func() s.Attr {
+						trigger := anchor.LayoutBounds()
+						panelSize := size.Get()
+						// Size is published after layout. Never paint the unpositioned
+						// tooltip at the layer's default location for that first frame.
+						if panelSize.Width == 0 || panelSize.Height == 0 {
+							return s.Opacity(0)
+						}
+						viewport := window.Get()
+						centerX := trigger.X + trigger.W/2
+						x := centerX - iconCenter
+						if expandLeft() {
+							x = centerX - panelSize.Width + iconCenter
+						}
+						layerX := max(edgeMargin, min(centerX-panelSize.Width/2, viewport.Width-edgeMargin-panelSize.Width))
+						y := trigger.Y + trigger.H/2 - 8 - iconSize/2
+						layerY := trigger.Y - gap - panelSize.Height
+						if panel.AttachedPlacement().Side == ui.SideBottom {
+							layerY = trigger.Y + trigger.H + gap
+						}
+						return s.Translate(x-layerX, y-layerY)
+					})).Draw(func(p *ui.Painter, r ui.Rect) { settingsGlassSurface(p, r, 12, .09) })
+				ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Reverse(expandLeft)).Children(func() {
+					// Align the icon with the first line in both expansion directions.
+					ui.Icon(settingsHelpIcon).Style(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true), s.AlignSelf(s.Start), s.TextColor(settingsInk(settingsInkTextFaint)))
+					ui.Text(text).Style(s.Grow(1), s.MinWidth(0), s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextBody)))
+				})
+			})
+		})
+	})
+}
+
+func settingsRow(key, description string, control func()) {
+	settingsRowWithHelp(key, func() string {
+		if description == "" {
+			return ""
+		}
+		return settingsText(description)
+	}, control)
+}
+
+func settingsRowWithHelp(key string, description func() string, control func()) {
+	ui.Row().Key(key).Style(s.Width(s.Fill), s.MinHeight(52), s.Padding(10, 12), s.Gap(10)).Children(func() {
+		settingsLabel(settingsText(key)).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+		settingsHelp(description)
+		control()
+	})
+}
+
+func settingsAction[V ui.StringValue](label V) ui.Element {
+	b := ui.Button(label).Style(s.Height(26), s.Padding(0, 10), s.FontSize(settingsTextSize(12)), s.FontWeight(500), s.Radius(13), s.BorderWidth(0)).FocusRing(false)
+	return settingsButtonSurface(b, true)
+}
+
+func (settings *nativeSettings) generalView() {
+	settingsGroup(func() {
+		settingsRow("language", "languageDescription", func() {
+			settingsPicker("language", func() string { return settings.app.settingsSnapshot.Get().Settings.Appearance.LocalePreference }, func() []settingsChoice {
+				return []settingsChoice{{"system", settingsText("system"), false}, {"zh-CN", "简体中文", false}, {"zh-TW", "繁體中文", false}, {"en", "English", false}}
+			}, func(v string) { settings.patch("appearance", "localePreference", v) })
+		})
+	})
+	settingsHeading("startup")
+	settingsGroup(func() {
+		settingsToggle("openAtLogin", "", func() bool { return settings.startup.Get().login }, nil, func(enabled bool) {
+			settings.startupResult(settings.app.setOpenAtLogin(enabled))
+		})
+		settingsRow("silentStart", "silentStartDescription", func() {
+			settingsPicker("silentStart", func() string { return settings.startup.Get().silent }, func() []settingsChoice {
+				return []settingsChoice{{"off", settingsText("silentStartOff"), false}, {"login", settingsText("silentStartAtLogin"), false}, {"always", settingsText("silentStartAlways"), false}}
+			}, func(v string) { settings.startupResult(settings.app.setSilentStart(v)) })
+		})
+		settingsStatus(settings.startupError.Get, true)
+	})
+	settingsHeading("applicationBehavior")
+	settingsGroup(func() {
+		settingsRow("boardDefault", "", func() {
+			settingsPicker("boardDefault", func() string {
+				if current := settings.app.settingsSnapshot.Get().Settings.General.DefaultBoard; current != nil {
+					return *current
+				}
+				return ""
+			}, func() []settingsChoice {
+				data := settings.app.settingsSnapshot.Get().Data
+				options := []settingsChoice{{"", settingsText("boardLastOpened"), false}}
+				for _, id := range data.BoardOrder {
+					options = append(options, settingsChoice{id, data.Boards[id].Name, false})
+				}
+				return options
+			}, func(v string) {
+				var value any = v
+				if v == "" {
+					value = nil
+				}
+				settings.patch("general", "defaultBoardId", value)
+			})
+		})
+	})
+}
+
+func settingsStatus(text func() string, danger bool) {
+	color := settingsInk(settingsInkTextMuted)
+	ui.Show(func() bool { return text() != "" }, func() {
+		foreground := s.TextColor(color)
+		if danger {
+			foreground = s.TextColor(s.Palette.Danger)
+		}
+		ui.Text(text).Style(s.Width(s.Fill), s.FontSize(settingsTextSize(12)), foreground, s.Padding(0, 12, 10)).Role(ui.RoleStatus)
+	})
+}
+
+func (settings *nativeSettings) shortcutsView() {
+	ui.Text(settingsText("keyboardShortcutsDescription")).Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextFaint)), s.Width(s.Fill), s.Padding(0, 12, 10))
+	settingsGroup(func() {
+		for _, shortcut := range []struct{ id, defaultValue string }{{"search", "Mod+K"}, {"toggleNextLayer", "Space"}} {
+			id := shortcut.id
+			ui.Row().Key(id).Style(s.Height(38), s.Width(s.Fill), s.Padding(0, 12), s.Gap(8)).Children(func() {
+				ui.Text(settingsText(id)).Style(s.FontSize(settingsTextSize(13)), s.TextColor(settingsInk(settingsInkTextBody)), s.Grow(1), s.MinWidth(0))
+				value := func() *string { return settings.app.settingsSnapshot.Get().Settings.Shortcuts[id] }
+				b := settingsAction(func() string {
+					if settings.recording.Get() == id {
+						return settingsText("recordingShortcut")
+					}
+					if shortcut := value(); shortcut != nil {
+						return settingsShortcutLabel(*shortcut)
+					}
+					return settingsText("notSet")
+				}).Style(s.MinWidth(92), s.MaxWidth(200)).Label(settingsText(id))
+				b.Style(s.Dynamic(func() s.Attr {
+					if settings.recording.Get() == id {
+						return s.Of(s.Background(s.Palette.Accent.Alpha(.14)), s.TextColor(s.Palette.Accent))
+					}
+					return s.Attr{}
+				})).OnKey(func(event ui.KeyEvent) bool { return settings.captureShortcut(id, event) }).
+					OnFocus(func(on bool) {
+						if !on && settings.recording.Peek() == id {
+							settings.recording.Set("")
+						}
+					}).OnClick(func() { b.Focus(); settings.recording.Set(id) })
+				reset := ui.ButtonBase().Style(s.Width(24), s.Height(24), s.Padding(0), s.Radius(12), s.BorderWidth(0)).FocusRing(false).
+					Label(settingsText("resetShortcutLabel")).Tooltip(settingsText("resetShortcutLabel")).Disabled(func() bool {
+					shortcutValue := value()
+					return shortcutValue != nil && *shortcutValue == shortcut.defaultValue
+				}).OnClick(func() { settings.patch("shortcuts", id, shortcut.defaultValue) })
+				settingsButtonSurface(reset, false).Children(func() { ui.Icon(settingsResetIcon).Style(s.Width(14), s.Height(14)) })
+			})
+		}
+	})
+}
+
+func (settings *nativeSettings) captureShortcut(id string, event ui.KeyEvent) bool {
+	if settings.recording.Peek() != id {
+		return false
+	}
+	switch event.Key {
+	case ui.KeyEscape:
+		settings.recording.Set("")
+		return true
+	case ui.KeyBackspace, ui.KeyDelete:
+		settings.patch("shortcuts", id, nil)
+		settings.recording.Set("")
+		return true
+	}
+	chord := settingsChord(event.Key, event.Mods)
+	if chord == "" {
+		return true
+	}
+	settings.recording.Set("")
+	for other, value := range settings.app.settingsSnapshot.Peek().Settings.Shortcuts {
+		if other != id && value != nil && *value == chord {
+			settings.error.Set(settingsText("shortcutInUse"))
+			return true
+		}
+	}
+	if chord == "ArrowLeft" || chord == "ArrowRight" {
+		settings.error.Set(settingsText("shortcutInUse"))
+		return true
+	}
+	settings.patch("shortcuts", id, chord)
+	return true
+}
+
+func settingsChord(key ui.Key, mods ui.Modifiers) string {
+	name := ""
+	switch {
+	case key >= ui.KeyA && key <= ui.KeyZ:
+		name = string(rune('A' + key - ui.KeyA))
+	case key >= ui.Key0 && key <= ui.Key9:
+		name = string(rune('0' + key - ui.Key0))
+	case key >= ui.KeyF1 && key <= ui.KeyF12:
+		name = fmt.Sprintf("F%d", key-ui.KeyF1+1)
+	default:
+		name = map[ui.Key]string{ui.KeySpace: "Space", ui.KeyEnter: "Enter", ui.KeyTab: "Tab", ui.KeyLeft: "ArrowLeft", ui.KeyRight: "ArrowRight", ui.KeyUp: "ArrowUp", ui.KeyDown: "ArrowDown", ui.KeyHome: "Home", ui.KeyEnd: "End", ui.KeyPageUp: "PageUp", ui.KeyPageDown: "PageDown", ui.KeyMinus: "-", ui.KeyEqual: "=", ui.KeyComma: ",", ui.KeyPeriod: ".", ui.KeySlash: "/", ui.KeySemicolon: ";", ui.KeyQuote: "'", ui.KeyBracketLeft: "[", ui.KeyBracketRight: "]", ui.KeyBackslash: "\\", ui.KeyBackquote: "`"}[key]
+	}
+	if name == "" {
+		return ""
+	}
+	parts := []string{}
+	if mods&ui.Cmd != 0 {
+		parts = append(parts, "Mod")
+		mods &^= ui.Cmd
+	}
+	if mods&ui.Ctrl != 0 {
+		parts = append(parts, "Control")
+	}
+	if mods&ui.Super != 0 {
+		parts = append(parts, "Meta")
+	}
+	if mods&ui.Alt != 0 {
+		parts = append(parts, "Alt")
+	}
+	if mods&ui.Shift != 0 {
+		parts = append(parts, "Shift")
+	}
+	return strings.Join(append(parts, name), "+")
+}
+
+func settingsShortcutLabel(value string) string {
+	mod := "Ctrl"
+	if runtime.GOOS == "darwin" {
+		mod = "⌘"
+	}
+	parts := strings.Split(value, "+")
+	for i, part := range parts {
+		if part == "Mod" {
+			parts[i] = mod
+		}
+		if part == "ArrowLeft" {
+			parts[i] = "←"
+		}
+		if part == "ArrowRight" {
+			parts[i] = "→"
+		}
+		if part == "ArrowUp" {
+			parts[i] = "↑"
+		}
+		if part == "ArrowDown" {
+			parts[i] = "↓"
+		}
+	}
+	return strings.Join(parts, " + ")
+}
+
+func settingsTheme(dark bool, icon, font string, size int) *ui.Theme {
+	theme := ui.LightTheme()
+	if dark {
+		theme = ui.DarkTheme()
+		theme.Danger = s.Hex("#fecaca")
+		theme.Background = s.Hex("#14171b")
+	} else {
+		theme.Text = s.Hex("#18242b")
+		theme.Background = s.Hex("#f5f7f8")
+	}
+	theme.Accent = s.Hex(appIcon(icon).Hex)
+	theme.AccentText = s.RGBA(255, 255, 255, 1)
+	theme.Font = font
+	theme.FontSize = settingsBaseFontSize
+	if size > 0 {
+		theme.FontSize *= float32(size) / 16
+	}
+	theme.Radius = 12
+	theme.Spacing = 4
+	theme.Surface = settingsInkForTheme(theme, settingsInkControl)
+	theme.SurfaceHover = settingsInkForTheme(theme, settingsInkHover)
+	theme.SurfacePressed = settingsInkForTheme(theme, settingsInkPressed)
+	theme.AccentHover = theme.Accent
+	theme.AccentPressed = theme.Accent
+	theme.Focus = theme.Accent.Alpha(.6)
+	theme.Selection = theme.Accent.Alpha(.25)
+	return theme
+}

@@ -1,0 +1,63 @@
+import * as Value from "typebox/value"
+import { describe, expect, it } from "bun:test"
+import { applicationActionContracts } from "./application.js"
+
+const getBoard = applicationActionContracts.find(contract => contract.name === "board.get")
+if (!getBoard) throw new Error("board.get contract is missing")
+
+const card = {
+  cardId: "card",
+  createdAt: 1,
+  feedId: "test:feed",
+  historyScopeId: "daemon",
+  patch: { params: { custom: { value: 1 } }, metadata: { desc: "Custom" } },
+  source: { title: "Test", color: "blue" },
+}
+const widget = {
+  liveWidgetId: "widget",
+  widgetId: "test",
+  dataScope: { type: "board" },
+  layout: { width: 2, height: 2 },
+}
+const board = {
+  id: "board",
+  name: "Test",
+  color: "blue",
+  createdAt: 1,
+  layer: "now",
+  nowLayer: { liveCards: [card] },
+  nextLayer: { liveWidgets: [widget] },
+}
+
+describe("application results", () => {
+  it("accepts the current Board structure including authored parameter values", () => {
+    expect(Value.Check(getBoard.result, board)).toBe(true)
+  })
+
+  it("rejects undeclared result fields at the Board, LiveCard and Widget boundaries", () => {
+    for (const value of [
+      { ...board, obsolete: true },
+      { ...board, nowLayer: { ...board.nowLayer, workerId: "old" } },
+      { ...board, nowLayer: { liveCards: [{ ...card, workerId: "old" }] } },
+      { ...board, nowLayer: { liveCards: [{ ...card, source: { ...card.source, workerId: "old" } }] } },
+      { ...board, nowLayer: { liveCards: [{ ...card, patch: { ...card.patch, metadata: { annotation: "old" } } }] } },
+      { ...board, nextLayer: { liveWidgets: [{ ...widget, boardId: "redundant" }] } },
+      { ...board, nextLayer: { liveWidgets: [{ ...widget, layout: { ...widget.layout, x: 0 } }] } },
+    ]) {
+      expect(Value.Check(getBoard.result, value)).toBe(false)
+    }
+  })
+})
+
+describe("board automatic collection", () => {
+  const update = applicationActionContracts.find(contract => contract.name === "board.update")!
+  it("allows collection-only updates and validates the interval", () => {
+    const input = { boardId: "board", autoCollection: { enabled: false, intervalMs: 600_000 } }
+    expect(Value.Check(update.params, input)).toBe(true)
+    expect(() => update.validate?.(input)).not.toThrow()
+    expect(Value.Check(getBoard.result, { ...board, autoCollection: input.autoCollection })).toBe(true)
+    for (const intervalMs of [0, 59_999, 86_400_001, 60_000.5]) {
+      expect(Value.Check(update.params, { ...input, autoCollection: { enabled: true, intervalMs } })).toBe(false)
+    }
+  })
+})

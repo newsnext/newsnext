@@ -1,18 +1,53 @@
-import type { SourcePatch, SourcePresentationMetadata, SourceProvider } from "./source.js"
+import type { CardMetadata } from "./card.js"
+import type { FeedDescriptor, FeedMetadata, FeedPresentationType } from "./feed.js"
+import type { NewsItem } from "./items.js"
+import type { SourceIdentity } from "./source.js"
+import type { FeedTitle } from "./text.js"
 
 export interface LiveCard {
   cardId: string
-  workerId: string
-  sourceId: string
-  /** Immutable provider presentation captured when the LiveCard is created. */
-  provider: SourceProvider
+  /** Stable history namespace, independent of the selected browser. */
+  historyScopeId: string
+  feedId: string
+  /** Immutable source presentation captured when the LiveCard is created. */
+  source: SourceIdentity
+  /** Automatic defaults generated when this LiveCard is created. Loader metadata fields may replace them. */
+  initialMetadata?: FeedMetadata
   patch: LiveCardPatch
   createdAt: number
 }
 
-export type LiveCardMetadata = SourcePresentationMetadata
+/** Explicit presentation overrides; Feed identity stays in the automatic metadata. */
+export interface LiveCardMetadata extends Omit<CardMetadata, "color" | "title"> {
+  title?: FeedTitle
+  type?: FeedPresentationType
+}
+export const LIVE_CARD_METADATA_KEYS = ["title", "badge", "desc", "home", "type"] as const satisfies readonly (keyof LiveCardMetadata)[]
 
-export type LiveCardPatch = SourcePatch<
-  Record<string, unknown>,
-  LiveCardMetadata
->
+export interface LiveCardPatch {
+  params?: Record<string, unknown>
+  metadata?: LiveCardMetadata
+}
+
+/** Read-only presentation shared by Board, search and full card reads. */
+export interface LiveCardSummary {
+  cardId: string
+  /** Canonical stored inputs, independent of normalized content parameters. */
+  inputKey: string
+  /** Daemon-issued order for an internally consistent card view. */
+  revision: number
+  definitionStatus: "pending" | "available" | "missing"
+  feed: Pick<FeedDescriptor, "id" | "version" | "source"> | null
+  /** Automatic presentation before personal overrides. */
+  metadata?: FeedMetadata
+}
+
+/** Content is loaded only for active cards; definitions live in the Feed catalog. */
+export interface LiveCardReadResult extends LiveCardSummary {
+  content: {
+    params: Record<string, unknown>
+    feedVersion: number
+    items: NewsItem[]
+    fetchedAt: number
+  } | null
+}

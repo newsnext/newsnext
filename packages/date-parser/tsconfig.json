@@ -1,7 +1,7 @@
 {
   "extends": "@newsnext/tsconfigs/base.json",
   "compilerOptions": {
-    "types": ["node"]
+    "types": ["node", "bun"]
   },
   "include": ["./src"]
 }

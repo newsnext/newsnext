@@ -1,0 +1,16 @@
+import assert from "node:assert/strict"
+import { access } from "node:fs/promises"
+import { dirname, join } from "node:path"
+import process from "node:process"
+
+export async function verifyRuntime(runtime: string, root: string): Promise<void> {
+  await access(runtime)
+  await assert.rejects(() => access(join(dirname(runtime), process.platform === "win32" ? "bun.exe" : "bun")), { code: "ENOENT" })
+  const cli = join(dirname(runtime), process.platform === "win32" ? "newsnext.exe" : "newsnext")
+  const script = `const {createClient}=await import('@newsnext/sdk');const {hash}=await import('@newsnext/sdk/source');const {writeFile,readFile}=await import('node:fs/promises');await writeFile('runtime-test.txt','Go + moejs');return {text:await readFile('runtime-test.txt','utf8'),hash:hash('test','MD5'),sha:hash('test','SHA-256'),sources:(await createClient().status()).sourceCount,computed:await new Function('return 42')(),decoded:__newsnextProcessing.decodeText(new Uint8Array([214,208,206,196]),'gb2312')}`
+  const child = Bun.spawn([cli, "eval", script], { env: { ...process.env, NEWSNEXT_CONFIG_DIR: root, PATH: "/usr/bin:/bin" }, stdout: "pipe", stderr: "pipe" })
+  const [code, output, error] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()])
+  assert.equal(code, 0, error)
+  assert.deepEqual(JSON.parse(output), { text: "Go + moejs", hash: "098f6bcd4621d373cade4e832627b4f6", sha: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", sources: 0, computed: 42, decoded: "中文" })
+  console.log("Packaged Go server, moejs SDK, dynamic modules, filesystem, crypto and legacy text decoding verified")
+}

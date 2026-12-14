@@ -8,6 +8,7 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
+.turbo/
 *.tsbuildinfo
 stats.html
 stats-*.json
@@ -23,6 +24,7 @@ web-ext.config.ts
 *.sw?
 .tanstack/
 .wrangler/
+.cloudflare/
 
 .env*
 !.env.example
@@ -31,3 +33,22 @@ _lib
 target/
 
 note.md
+
+.data/
+*.db
+*.db-*
+*.db.*
+
+dist-hosted/
+dist-playground/
+
+# Native desktop build caches and release artifacts.
+.mygo/
+.hutch/
+.cottontail-tmp/
+apps/desktop/build/
+apps/desktop/artifacts/
+.generated/
+
+# Private build caches and staging directories.
+.cache/

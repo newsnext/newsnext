@@ -1,4 +1,7 @@
 {
   "extends": "@newsnext/tsconfigs/server.json",
-  "include": ["validate-registry.ts"]
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM"]
+  },
+  "include": ["**/*.ts"]
 }

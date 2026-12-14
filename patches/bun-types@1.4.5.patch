@@ -1,0 +1,76 @@
+diff --git a/test.d.ts b/test.d.ts
+--- a/test.d.ts
++++ b/test.d.ts
+@@ -161,6 +161,7 @@
+   /**
+    * Create a spy on an object property or method
+    */
++  export function spyOn<T extends object, K extends keyof T>(obj: T, property: K, accessType: "get"): Mock<() => T[K]>;
+   export function spyOn<T extends object, K extends keyof T>(
+     obj: T,
+     methodOrPropertyValue: K,
+@@ -181,7 +182,11 @@
+     /**
+      * Mock a module
+      */
+-    mock: typeof mock.module;
++    mock(id: string, factory: (importOriginal: <T = unknown>() => Promise<T>) => unknown): void | Promise<void>;
++    mock<T>(module: Promise<T>, factory: (importOriginal: <M = T>() => Promise<M>) => unknown): void | Promise<void>;
++    hoisted<T>(factory: () => T): T;
++    resetModules(): typeof vi;
++    mocked<T extends (...args: any[]) => any>(value: T): Mock<T>;
+     /**
+      * Restore all mocks to their original implementation
+      */
+@@ -200,6 +205,16 @@
+     getTimerCount: typeof jest.getTimerCount;
+     clearAllTimers: typeof jest.clearAllTimers;
+     isFakeTimers: typeof jest.isFakeTimers;
++    advanceTimersByTimeAsync(milliseconds: number): Promise<typeof vi>;
++    setSystemTime(now?: number | Date | string): typeof vi;
++    stubEnv<T extends string>(
++      name: T,
++      value: T extends "PROD" | "DEV" | "SSR" ? boolean | undefined : string | undefined,
++    ): typeof vi;
++    unstubAllEnvs(): typeof vi;
++    stubGlobal(name: string | symbol | number, value: unknown): typeof vi;
++    unstubAllGlobals(): typeof vi;
++    waitFor<T>(callback: () => T, options?: number | { timeout?: number; interval?: number }): Promise<Awaited<T>>;
+   };
+
+   interface FunctionLike {
+@@ -1003,7 +1018,7 @@
+      *
+      * @param expected the expected value
+      */
+-    toBe(expected: T): void;
++    toBe(expected: unknown): void;
+     toBe<X = T>(expected: NoInfer<X>): void;
+
+     /**
+@@ -1056,7 +1071,7 @@
+      *
+      * @param expected the expected value
+      */
+-    toEqual(expected: T): void;
++    toEqual(expected: unknown): void;
+     toEqual<X = T>(expected: NoInfer<X>): void;
+
+     /**
+@@ -1082,7 +1097,7 @@
+      *
+      * @param expected the expected value
+      */
+-    toStrictEqual(expected: T): void;
++    toStrictEqual(expected: unknown): void;
+     toStrictEqual<X = T>(expected: NoInfer<X>): void;
+
+     /**
+@@ -1895,6 +1910,7 @@
+      * Ensure that a mock function is called with specific arguments.
+      */
+     toHaveBeenCalledWith(...expected: unknown[]): void;
++    toHaveBeenCalledExactlyOnceWith(...expected: unknown[]): void;
+
+     /**
+      * Ensure that a mock function is called with specific arguments.

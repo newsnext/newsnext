@@ -1,9 +1,9 @@
 /**
  * Base properties shared by all parameter types
  */
-export type SourceParamValidation
-  = | { format: "digits" }
-    | { regex: string }
+export type FeedParamValidation =
+  | { format: "digits" }
+  | { regex: string }
 
 interface BaseParameter {
   /**
@@ -25,7 +25,7 @@ interface BaseParameter {
   /**
    * Optional serializable validation applied after type normalization
    */
-  validate?: SourceParamValidation
+  validate?: FeedParamValidation
 }
 
 /**
@@ -127,35 +127,35 @@ export interface SwitchParameter extends BaseParameter {
 /**
  * Union of all parameter types
  */
-export type SourceParamSchema
-  = | SelectParameter<any>
-    | MultiSelectParameter<any>
-    | TextParameter
-    | SwitchParameter
-    | NumberParameter
-    | UrlParameter
+export type FeedParamSchema =
+  | SelectParameter<any>
+  | MultiSelectParameter<any>
+  | TextParameter
+  | SwitchParameter
+  | NumberParameter
+  | UrlParameter
 
 /**
  * Map of parameter keys to parameter definitions
  */
-export type SourceParamSchemaMap = Record<string, SourceParamSchema>
+export type FeedParamSchemaMap = Record<string, FeedParamSchema>
 
 /**
  * Infer the runtime value type for a parameter
  */
-export type InferSourceParamValue<TParam extends SourceParamSchema>
+export type InferFeedParamValue<TParam extends FeedParamSchema>
   = TParam["default"]
 
 /**
  * Infer runtime values for a parameter map
  */
-export type InferSourceParams<TParams extends SourceParamSchemaMap> = {
-  [K in keyof TParams]: InferSourceParamValue<TParams[K]>
+export type InferFeedParams<TParams extends FeedParamSchemaMap> = {
+  [K in keyof TParams]: InferFeedParamValue<TParams[K]>
 }
 
-export class SourceParamValueError extends Error {
+export class FeedParamValueError extends Error {
   constructor(message: string) {
     super(message)
-    this.name = "SourceParamValueError"
+    this.name = "FeedParamValueError"
   }
 }

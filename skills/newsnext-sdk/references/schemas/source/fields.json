@@ -1,0 +1,688 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Generated from @newsnext/sdk TypeBox definitions; do not edit directly.",
+  "$defs": {
+    "jsonField": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "select": {
+              "type": "string"
+            },
+            "template": {
+              "type": "string"
+            },
+            "transform": {
+              "$ref": "transforms.json#/$defs/fieldTransforms"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "htmlField": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "select": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "template": {
+              "type": "string"
+            },
+            "transform": {
+              "$ref": "transforms.json#/$defs/fieldTransforms"
+            },
+            "attr": {
+              "type": "string"
+            },
+            "scope": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "document"
+                },
+                {
+                  "type": "string",
+                  "const": "item"
+                }
+              ]
+            },
+            "all": {
+              "type": "boolean"
+            },
+            "separator": {
+              "type": "string"
+            },
+            "brSeparator": {
+              "type": "string"
+            },
+            "content": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "text"
+                },
+                {
+                  "type": "string",
+                  "const": "html"
+                },
+                {
+                  "type": "string",
+                  "const": "outerHtml"
+                }
+              ]
+            },
+            "traverse": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "selector"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "closest"
+                        },
+                        "selector": {
+                          "type": "string",
+                          "pattern": "\\S"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "type"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "next"
+                        },
+                        "selector": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "type"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "previous"
+                        },
+                        "selector": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "type"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "siblings"
+                        },
+                        "selector": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "type"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "parent"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "type",
+                          "selector"
+                        ],
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "const": "closest"
+                          },
+                          "selector": {
+                            "type": "string",
+                            "pattern": "\\S"
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "type"
+                        ],
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "const": "next"
+                          },
+                          "selector": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "type"
+                        ],
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "const": "previous"
+                          },
+                          "selector": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "type"
+                        ],
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "const": "siblings"
+                          },
+                          "selector": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "type"
+                        ],
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "const": "parent"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "minItems": 1
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "jsonFields": {
+      "type": "object",
+      "required": [
+        "title",
+        "url"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/jsonField"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/jsonField"
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/jsonField"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "name"
+                    ],
+                    "properties": {
+                      "id": {
+                        "$ref": "#/$defs/jsonField"
+                      },
+                      "name": {
+                        "$ref": "#/$defs/jsonField"
+                      },
+                      "icon": {
+                        "$ref": "#/$defs/jsonField"
+                      },
+                      "url": {
+                        "$ref": "#/$defs/jsonField"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "minItems": 1
+            }
+          ]
+        },
+        "url": {
+          "$ref": "#/$defs/jsonField"
+        },
+        "publishedAt": {
+          "$ref": "#/$defs/jsonField"
+        },
+        "info": {
+          "type": "object",
+          "patternProperties": {
+            "^[A-Za-z0-9_-]+$": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "id": {
+                          "$ref": "#/$defs/jsonField"
+                        },
+                        "name": {
+                          "$ref": "#/$defs/jsonField"
+                        },
+                        "icon": {
+                          "$ref": "#/$defs/jsonField"
+                        },
+                        "url": {
+                          "$ref": "#/$defs/jsonField"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "value"
+                      ],
+                      "properties": {
+                        "value": {
+                          "$ref": "#/$defs/jsonField"
+                        },
+                        "text": {
+                          "$ref": "#/$defs/jsonField"
+                        },
+                        "hidden": {
+                          "type": "boolean"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "$ref": "#/$defs/jsonField"
+                    }
+                  ]
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "fields"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "fields": {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "id": {
+                          "$ref": "#/$defs/jsonField"
+                        },
+                        "name": {
+                          "$ref": "#/$defs/jsonField"
+                        },
+                        "icon": {
+                          "$ref": "#/$defs/jsonField"
+                        },
+                        "url": {
+                          "$ref": "#/$defs/jsonField"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "stats": {
+          "type": "object",
+          "properties": {
+            "likes": {
+              "$ref": "#/$defs/jsonField"
+            },
+            "comments": {
+              "$ref": "#/$defs/jsonField"
+            },
+            "reposts": {
+              "$ref": "#/$defs/jsonField"
+            },
+            "views": {
+              "$ref": "#/$defs/jsonField"
+            },
+            "stars": {
+              "$ref": "#/$defs/jsonField"
+            },
+            "score": {
+              "$ref": "#/$defs/jsonField"
+            }
+          },
+          "additionalProperties": false
+        },
+        "mark": {
+          "type": "object",
+          "required": [
+            "src"
+          ],
+          "properties": {
+            "src": {
+              "$ref": "#/$defs/jsonField"
+            },
+            "label": {
+              "$ref": "#/$defs/jsonField"
+            }
+          },
+          "additionalProperties": false
+        },
+        "content": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "$ref": "#/$defs/jsonField"
+            },
+            "html": {
+              "$ref": "#/$defs/jsonField"
+            },
+            "markdown": {
+              "$ref": "#/$defs/jsonField"
+            },
+            "pictures": {
+              "$ref": "#/$defs/jsonField"
+            },
+            "thumbnail": {
+              "$ref": "#/$defs/jsonField"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "htmlFields": {
+      "type": "object",
+      "required": [
+        "title",
+        "url"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/htmlField"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/htmlField"
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/htmlField"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "name"
+                    ],
+                    "properties": {
+                      "id": {
+                        "$ref": "#/$defs/htmlField"
+                      },
+                      "name": {
+                        "$ref": "#/$defs/htmlField"
+                      },
+                      "icon": {
+                        "$ref": "#/$defs/htmlField"
+                      },
+                      "url": {
+                        "$ref": "#/$defs/htmlField"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "minItems": 1
+            }
+          ]
+        },
+        "url": {
+          "$ref": "#/$defs/htmlField"
+        },
+        "publishedAt": {
+          "$ref": "#/$defs/htmlField"
+        },
+        "info": {
+          "type": "object",
+          "patternProperties": {
+            "^[A-Za-z0-9_-]+$": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "id": {
+                          "$ref": "#/$defs/htmlField"
+                        },
+                        "name": {
+                          "$ref": "#/$defs/htmlField"
+                        },
+                        "icon": {
+                          "$ref": "#/$defs/htmlField"
+                        },
+                        "url": {
+                          "$ref": "#/$defs/htmlField"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "value"
+                      ],
+                      "properties": {
+                        "value": {
+                          "$ref": "#/$defs/htmlField"
+                        },
+                        "text": {
+                          "$ref": "#/$defs/htmlField"
+                        },
+                        "hidden": {
+                          "type": "boolean"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "$ref": "#/$defs/htmlField"
+                    }
+                  ]
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "fields"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "fields": {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "id": {
+                          "$ref": "#/$defs/htmlField"
+                        },
+                        "name": {
+                          "$ref": "#/$defs/htmlField"
+                        },
+                        "icon": {
+                          "$ref": "#/$defs/htmlField"
+                        },
+                        "url": {
+                          "$ref": "#/$defs/htmlField"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "stats": {
+          "type": "object",
+          "properties": {
+            "likes": {
+              "$ref": "#/$defs/htmlField"
+            },
+            "comments": {
+              "$ref": "#/$defs/htmlField"
+            },
+            "reposts": {
+              "$ref": "#/$defs/htmlField"
+            },
+            "views": {
+              "$ref": "#/$defs/htmlField"
+            },
+            "stars": {
+              "$ref": "#/$defs/htmlField"
+            },
+            "score": {
+              "$ref": "#/$defs/htmlField"
+            }
+          },
+          "additionalProperties": false
+        },
+        "mark": {
+          "type": "object",
+          "required": [
+            "src"
+          ],
+          "properties": {
+            "src": {
+              "$ref": "#/$defs/htmlField"
+            },
+            "label": {
+              "$ref": "#/$defs/htmlField"
+            }
+          },
+          "additionalProperties": false
+        },
+        "content": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "$ref": "#/$defs/htmlField"
+            },
+            "html": {
+              "$ref": "#/$defs/htmlField"
+            },
+            "markdown": {
+              "$ref": "#/$defs/htmlField"
+            },
+            "pictures": {
+              "$ref": "#/$defs/htmlField"
+            },
+            "thumbnail": {
+              "$ref": "#/$defs/htmlField"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,93 +1,118 @@
 {
   "name": "newsnext",
   "type": "module",
-  "version": "1.0.0-alpha.1",
+  "version": "1.0.0-alpha.2",
   "private": true,
+  "packageManager": "bun@1.4.5-canary.20261121.1",
   "license": "MPL-2.0",
   "workspaces": {
     "packages": [
       "apps/*",
-      "packages/*"
+      "packages/*",
+      "scripts"
     ],
     "catalog": {
-      "@atlaskit/pragmatic-drag-and-drop": "^3.1.0",
-      "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "3.0.0",
-      "@cloudflare/vite-plugin": "^1.64.0",
-      "@iconify-json/ph": "^1.2.2",
-      "@tailwindcss/vite": "^4.3.3",
-      "@tanstack/react-devtools": "^0.10.13",
-      "@tanstack/react-hotkeys": "^0.10.0",
-      "@tanstack/react-query": "^5.104.3",
-      "@tanstack/react-query-devtools": "^5.104.3",
-      "@tanstack/react-router": "^1.170.44",
-      "@tanstack/react-router-devtools": "^1.167.2",
-      "@tanstack/react-virtual": "^3.14.19",
-      "@types/node": "^26.6.5",
-      "@vitejs/plugin-react": "^6.1.2",
-      "@wxt-dev/browser": "^0.2.9",
-      "cheerio": "^1.2.0",
-      "cn": "^0.2.6",
+      "@atlaskit/pragmatic-drag-and-drop": "^4.0.1",
+      "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "3.2.1",
+      "@cloudflare/vite-plugin": "^2.0.3",
+      "@solidjs/compiler": "2.0.4",
+      "@solidjs/vite-plugin": "3.0.1",
+      "@solidjs/web": "2.0.5",
+      "@tailwindcss/vite": "^4.3.5",
+      "@tanstack/hotkeys": "0.49.0",
+      "@tanstack/query-devtools": "5.107.1",
+      "@tanstack/solid-query": "6.0.0-rc.6",
+      "@tanstack/solid-router": "2.0.0-rc.12",
+      "@tanstack/solid-start": "2.0.0-rc.12",
+      "@types/bun": "1.4.5",
+      "@types/node": "^26.6.12",
+      "@wxt-dev/browser": "^0.3.10",
       "date-fns": "^4.4.0",
-      "defu": "^6.1.7",
-      "es-toolkit": "^1.52.0",
-      "jotai": "^3.0.1",
-      "ky": "^2.2.0",
-      "lucide-react": "^1.57.0",
-      "motion": "^13.5.1",
-      "react": "^19.3.1",
-      "react-dom": "^19.3.1",
-      "tailwindcss": "^4.3.3",
-      "unplugin-icons": "^23.0.1",
-      "unplugin-turbo-console": "^2.3.3",
-      "vite": "^8.3.4",
-      "vitest": "^5.0.4",
-      "wrangler": "^4.151.0"
+      "es-toolkit": "^1.54.0",
+      "ky": "^2.3.0",
+      "motion": "^15.0.2",
+      "solid-js": "2.0.5",
+      "tailwind-variants": "^4.1.0",
+      "tailwindcss": "^4.3.5",
+      "vite": "^8.4.2",
+      "wrangler": "^4.173.1"
     }
   },
+  "engines": {
+    "bun": "1.4.6"
+  },
   "scripts": {
-    "registry:validate": "bun scripts/validate-registry.ts",
-    "lint": "bun run --bun eslint .",
-    "test": "vitest",
-    "typecheck": "bun --filter=@newsnext/sdk run schemas:check && bun check -b",
-    "prepare": "simple-git-hooks",
-    "dev": "bun --filter=@newsnext/extension run dev",
-    "dev:yolo": "bun --filter=@newsnext/extension run dev:yolo",
-    "dev:chrome": "bun --filter=@newsnext/extension run dev:chrome",
-    "dev:firefox": "bun --filter=@newsnext/extension run dev:firefox",
-    "landing:dev": "bun --filter=@newsnext/landing run dev",
-    "landing:build": "bun --filter=@newsnext/landing run build",
-    "landing:deploy": "bun --filter=@newsnext/landing run deploy",
-    "update-deps": "taze -r -w && bun install",
-    "release": "bumpp --recursive --install --all --git-check",
-    "build": "bun --filter=@newsnext/sdk run schemas:check && bun --filter=@newsnext/extension run build",
-    "build:chrome": "bun --filter=@newsnext/extension run build:chrome",
-    "build:firefox": "bun --filter=@newsnext/extension run build:firefox"
+    "dev": "NEWSNEXT_DESKTOP_MODE=native bun scripts/dev.ts",
+    "dev:daemon": "bun run build:web && bun run --cwd scripts dev:daemon",
+    "dev:extension": "bun run runtime:check && bun run --cwd apps/extension dev",
+    "dev:landing": "bun run runtime:check && bun run --cwd apps/landing dev",
+    "cli": "NEWSNEXT_CLI_CWD=\"$PWD\" go -C apps/cli run ./cmd/newsnext",
+    "runtime:check": "bun scripts/check-runtime.ts",
+    "build": "bun run --parallel build:web build:extension build:landing build:cli build:daemon",
+    "build:web": "bun run runtime:check && bun run --cwd apps/web build",
+    "build:extension": "bun run runtime:check && bun run --cwd apps/extension build",
+    "build:landing": "bun run runtime:check && bun run --cwd apps/landing build",
+    "build:hosted": "bun run runtime:check && bun run --cwd apps/web build:hosted",
+    "build:playground": "bun run runtime:check && bun run --cwd apps/web build:playground",
+    "build:cli": "bun run runtime:check && bun run --cwd scripts build:cli",
+    "build:daemon": "bun run runtime:check && bun run --cwd scripts build:daemon",
+    "build:assets": "bun run runtime:check && bun run --cwd apps/desktop build:assets",
+    "build:desktop": "bun run --parallel build:web build:cli build:daemon build:assets",
+    "generate": "bun run schemas:generate && bun run --parallel contracts:generate desktop:prepare",
+    "contracts:generate": "bun run --cwd scripts generate",
+    "desktop:prepare": "bun run --cwd apps/desktop generate",
+    "schemas:generate": "bun run --cwd packages/sdk generate",
+    "assets:generate": "bun scripts/brand-assets.ts",
+    "check:generated": "bun run --parallel contracts:check catalogs:check schemas:check assets:check",
+    "contracts:check": "bun run --cwd scripts check:contracts",
+    "catalogs:check": "bun run --cwd apps/desktop check:catalogs",
+    "schemas:check": "bun run --cwd packages/sdk check:schemas",
+    "assets:check": "bun scripts/brand-assets.ts --check",
+    "lint:js": "bun run --cwd scripts lint:js",
+    "lint:go": "bun run --cwd scripts lint:go",
+    "fmt:check": "bun run --cwd scripts fmt:check",
+    "typecheck": "bun run --filter '@newsnext/*' typecheck",
+    "test": "bun run --parallel build:cli build:daemon && bun run --cwd scripts --parallel test:go test:js test:integration",
+    "test:js": "bun run build:daemon && bun run --cwd scripts test:js",
+    "test:go": "bun run --cwd scripts test:go",
+    "test:integration": "bun run --parallel build:cli build:daemon && bun run --cwd scripts test:integration",
+    "verify": "bun run --parallel check:generated fmt:check lint:js lint:go typecheck test",
+    "verify:cli": "bun run --parallel build:web build:cli build:daemon && bun run --cwd scripts verify:cli",
+    "verify:desktop": "bun run build:desktop && bun run --cwd apps/desktop package:verification && bun run --cwd apps/desktop verify",
+    "sources:validate": "bun scripts/validate-sources.ts",
+    "package:desktop": "bun run build:desktop && bun run --cwd apps/desktop package",
+    "package:desktop:dev": "bun run build:desktop && bun run --cwd apps/desktop package:development",
+    "release:desktop": "bun run build:desktop && bun run --cwd apps/desktop release",
+    "deploy:web": "bun run build:hosted && bun run --cwd apps/web deploy",
+    "deploy:landing": "bun run build:landing && bun run --cwd apps/landing deploy"
   },
   "devDependencies": {
-    "@antfu/eslint-config": "^9.5.1",
-    "@eslint-react/eslint-plugin": "^5.27.1",
-    "@eslint/js": "^10.0.1",
-    "@newsnext/sdk": "workspace:*",
-    "@newsnext/tsconfigs": "workspace:*",
-    "@types/bun": "^1.4.3",
-    "@types/node": "catalog:",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
-    "bumpp": "^12.3.0",
-    "eslint": "^10.12.0",
-    "eslint-plugin-react-hooks": "^7.1.1",
-    "eslint-plugin-react-refresh": "^0.5.7",
-    "globals": "^17.13.0",
-    "lint-staged": "^17.6.0",
-    "simple-git-hooks": "^2.14.0",
-    "taze": "^21.3.0",
-    "typescript": "6.0.3",
-    "vitest": "catalog:"
+    "@solidjs/web": "catalog:",
+    "@stylistic/eslint-plugin": "6.1.0",
+    "@types/bun": "catalog:",
+    "happy-dom": "21.0.4",
+    "solid-js": "catalog:"
   },
-  "simple-git-hooks": {
-    "pre-commit": "bun run lint-staged"
+  "packageExtensions": {
+    "@eslint-community/eslint-utils@*": {
+      "peerDependenciesMeta": {
+        "eslint": {
+          "optional": true
+        }
+      }
+    },
+    "@stylistic/eslint-plugin@*": {
+      "peerDependenciesMeta": {
+        "eslint": {
+          "optional": true
+        }
+      }
+    }
   },
-  "lint-staged": {
-    "*": "eslint --fix"
+  "overrides": {
+    "@solidjs/meta": "2.0.0"
+  },
+  "patchedDependencies": {
+    "bun-types@1.4.5": "patches/bun-types@1.4.5.patch"
   }
 }

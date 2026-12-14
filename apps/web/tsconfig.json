@@ -1,0 +1,12 @@
+{
+  "extends": "@newsnext/tsconfigs/web.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+    "types": ["vite/client", "bun"],
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src", "scripts", "vite.config.ts"]
+}

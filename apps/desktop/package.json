@@ -1,0 +1,31 @@
+{
+  "name": "@newsnext/desktop",
+  "type": "module",
+  "version": "1.0.0-alpha.2",
+  "private": true,
+  "scripts": {
+    "dev": "bun scripts/dev/index.ts",
+    "package": "NEWSNEXT_DESKTOP_MODE=production bun scripts/build/index.ts",
+    "generate": "go generate ./internal/control && bun run --bun mygo generate",
+    "preview:dmg": "bun scripts/build/dmg-artwork.ts",
+    "typecheck": "bun check",
+    "verify": "bun scripts/verify/index.ts",
+    "package:verification": "NEWSNEXT_DESKTOP_MODE=verification bun scripts/build/index.ts --skip-dmg",
+    "release": "bun scripts/build/release.ts",
+    "package:development": "NEWSNEXT_DESKTOP_MODE=development bun scripts/build/index.ts",
+    "build:assets": "bun scripts/build/app-icons.ts",
+    "dev:publish": "bun scripts/dev/publish.ts",
+    "check:catalogs": "bun run --bun mygo i18n check -generated"
+  },
+  "dependencies": {
+    "@newsnext/application": "workspace:*",
+    "@newsnext/daemon": "workspace:*",
+    "@newsnext/internal-contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@newsnext/tooling": "workspace:*",
+    "@types/bun": "catalog:",
+    "mygo-cli": "1.0.0-beta.10",
+    "sharp": "0.35.6"
+  }
+}

@@ -1,0 +1,33 @@
+@import "@newsnext/ui/styles/base.css";
+
+@theme {
+  --text-xs: calc(0.75rem * var(--app-font-scale, 1));
+  --text-sm: calc(0.875rem * var(--app-font-scale, 1));
+  --text-base: calc(1rem * var(--app-font-scale, 1));
+  --text-lg: calc(1.125rem * var(--app-font-scale, 1));
+  --text-xl: calc(1.25rem * var(--app-font-scale, 1));
+  --text-2xl: calc(1.5rem * var(--app-font-scale, 1));
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+  }
+
+  body {
+    font-size: var(--text-base);
+  }
+}
+
+@keyframes newsnext-rank-change {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  6.25%,
+  93.75% {
+    opacity: 0.75;
+    transform: translateY(-6px);
+  }
+}

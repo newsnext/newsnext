@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "newsnext-web",
+  "compatibility_date": "2026-10-17",
+  "workers_dev": false,
+  "routes": [{ "pattern": "web.newsnext.app", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist-hosted",
+    "not_found_handling": "single-page-application",
+    "html_handling": "none",
+  },
+}

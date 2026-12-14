@@ -1,33 +1,33 @@
 {
   "name": "@newsnext/landing",
   "type": "module",
-  "version": "1.0.0-alpha.1",
+  "version": "1.0.0-alpha.2",
   "private": true,
   "scripts": {
-    "dev": "vite dev",
-    "build": "vite build && bun check",
-    "preview": "vite preview",
-    "deploy": "bun run build && wrangler deploy",
-    "cf-typegen": "wrangler types"
+    "dev": "bun run --bun vite dev",
+    "build": "bun run --bun vite build",
+    "verify:build": "node scripts/verify-build.mjs",
+    "preview": "node node_modules/vite/bin/vite.js preview",
+    "deploy": "bun run --bun cf deploy --prebuilt",
+    "typecheck": "bun check",
+    "generate:cloudflare": "cd cloudflare && node ../node_modules/cf/bin/cf workers types"
   },
   "dependencies": {
     "@newsnext/ui": "workspace:*",
-    "@phosphor-icons/react": "^2.1.10",
-    "@tanstack/react-router": "catalog:",
-    "@tanstack/react-start": "^1.169.2",
+    "@solidjs/web": "catalog:",
+    "@tanstack/solid-router": "catalog:",
+    "@tanstack/solid-start": "catalog:",
     "canvas-confetti": "^1.9.4",
-    "react": "catalog:",
-    "react-dom": "catalog:"
+    "solid-js": "catalog:"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "catalog:",
+    "@newsnext/tsconfigs": "workspace:*",
+    "@solidjs/vite-plugin": "catalog:",
     "@tailwindcss/vite": "catalog:",
     "@types/canvas-confetti": "^1.9.0",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "catalog:",
+    "cf": "^1.1.0",
     "tailwindcss": "catalog:",
-    "vite": "catalog:",
-    "wrangler": "catalog:"
+    "vite": "catalog:"
   }
 }

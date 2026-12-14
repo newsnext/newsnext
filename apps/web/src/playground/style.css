@@ -1,0 +1,18 @@
+@import "../styles/base.css";
+
+@source "../../../../packages/ui/src";
+@source "../components";
+@source "./";
+
+@custom-variant hover (&:hover, &[data-preview-state="hover"]);
+@custom-variant focus-visible (&:focus-visible, &[data-preview-state="focus"]);
+@custom-variant active (&:active, &[data-preview-state="active"]);
+
+html[data-preview-frame],
+html[data-preview-frame] body {
+  background: transparent;
+}
+
+html[data-preview-frame] body::before {
+  content: none;
+}

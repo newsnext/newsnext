@@ -1,0 +1,13 @@
+import process from "node:process"
+import { fileURLToPath, URL } from "node:url"
+import { newsnextUi } from "@newsnext/ui/vite"
+import solid from "@solidjs/vite-plugin"
+import tailwindcss from "@tailwindcss/vite"
+import { defineConfig } from "vite"
+import { precompressAssets } from "./scripts/precompress.ts"
+
+export default defineConfig(({ mode }) => ({
+  plugins: [newsnextUi(), tailwindcss(), solid({ performanceTracks: process.env.NEWSNEXT_UI_PERFORMANCE_TRACKS === "1" }), precompressAssets()],
+  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  ...(mode === "playground" ? { build: { rolldownOptions: { input: fileURLToPath(new URL("./playground.html", import.meta.url)) } } } : {}),
+}))

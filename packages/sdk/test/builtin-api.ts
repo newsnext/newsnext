@@ -1,0 +1,85 @@
+import type { ActionDescriptor, ActionListOptions } from "@newsnext/sdk"
+import type { BrowserConnection, FeedMetadata, FeedNetworkRule, LiveCardReadResult, NewsItem, WidgetCatalogEntry } from "@newsnext/sdk/models"
+import type { FeedConfig, HashAlgorithm, SourceManifest } from "@newsnext/sdk/source"
+import type { HtmlDocument, HtmlNode } from "@newsnext/sdk/source/html"
+import { createClient, NewsNextError } from "@newsnext/sdk"
+import { actionContracts } from "@newsnext/sdk/actions"
+import { createActionsClient } from "@newsnext/sdk/actions/client"
+import { groupCount } from "@newsnext/sdk/analytics"
+import { createFetch, HTTPError } from "@newsnext/sdk/fetch"
+import { createClientWithTransport, NewsNextClient as RuntimeClient } from "@newsnext/sdk/runtime"
+import { firstJsonSchemaIssue, sourceManifestSchema } from "@newsnext/sdk/schemas"
+import { hash, htmlToMarkdown, nanoid, parseHtml, parseRss, uuid } from "@newsnext/sdk/source"
+import { fieldTransforms } from "@newsnext/sdk/source/transforms"
+import { createClient as createWidgetClient } from "@newsnext/sdk/widget"
+
+const params = { user: { type: "text", title: "User", default: "" } } as const
+const feed: FeedConfig<typeof params> = { network: [], params, metadata: { title: "{{ feed.params.user }}" }, loader: { type: "custom", load: async (params, context) => {
+  const user: string = params.user.toLowerCase()
+  const json = await context.fetch.get("https://example.com/json").json<{ items: NewsItem[] }>()
+  const html = parseHtml(await context.fetch.get("https://example.com/html").text())
+  const markdown: string = htmlToMarkdown(html("article").html() ?? "", "https://example.com/")
+  const rss = parseRss(new Uint8Array(await context.fetch.get("https://example.com/rss").arrayBuffer()))
+  const combined: import("@newsnext/sdk/models").FeedLoaderOutput = { items: [...json.items, ...rss.items] }
+  void [combined, markdown]
+  const signal: AbortSignal = context.signal
+  const token: string | undefined = context.secrets.accessToken
+  context.secrets.accessToken = token ?? "refreshed-token"
+  Object.assign(context.secrets, { refreshToken: "refresh-token" })
+  delete context.secrets.refreshToken
+  context.secrets.accessToken = undefined
+  // @ts-expect-error Credentials are updated through the mutable record.
+  context.updateSecrets({ accessToken: "retired-callback" })
+  return { metadata: { title: user }, items: [{ title: user + signal.aborted, url: "https://example.com/item" }] }
+} } }
+const metadata: FeedMetadata = { title: ["Playlist"], id: "test:playlist:1", icon: "/cover" }
+const song: NewsItem = { title: ["Song"], url: "/song", info: { artists: [{ id: "test:artist:1", name: "Alice" }, { name: "Bob" }], album: { name: "Album", icon: "/cover" }, price: { value: 0, text: "$0" }, available: false } }
+const jsonFeed: FeedConfig = { network: [], metadata, loader: { type: "json", url: "https://example.com/playlist", items: "tracks", fields: { title: "name", url: "url", info: { artists: { items: "artists", fields: { name: "name", url: "url" } } } } } }
+const source: SourceManifest = { baseUrl: "https://example.com/", title: "Test", color: "slate", feeds: [{ id: "feed", params, loader: { type: "custom", load: "./loaders.js#loadFeed" } }] }
+const inheritedSource: SourceManifest = {
+  title: "Inherited",
+  color: "blue",
+  snippets: { json: { loader: { type: "json", url: "https://example.com", fields: { title: "title" } } } },
+  feeds: [{ use: ["json"], omit: ["loader.fields.publishedAt"], id: "latest", loader: { fields: { url: "url" } } }],
+}
+// @ts-expect-error Custom requests and fetch options are mutually exclusive.
+const conflictingRequest: FeedConfig = { loader: { type: "json", url: "https://example.com", fields: { title: "title", url: "url" }, request: async () => new Response(), fetchOptions: {} } }
+const client = createClientWithTransport(async function* () {
+  yield []
+}, { timeoutMs: 1000 })
+const hostClient = new RuntimeClient({}, async function* () {
+  yield []
+})
+const importOpml: (input: { xml: string }) => Promise<{ boardId: string }> = client.actions.board.importOpml
+const loadCard: (input: { cardId: string }) => Promise<LiveCardReadResult> = client.liveCards.data
+const actionFilter: ActionListOptions = { prefix: "board.", timeoutMs: 1000 }
+const filteredActions: Promise<ActionDescriptor[]> = client.actions.list(actionFilter)
+const configDirectory: Promise<string> = client.status().then(status => status.paths.config)
+const fetchJson: Promise<{ title: string }> = client.fetch.get("https://example.com/items", { searchParams: { page: 1 } }).json<{ title: string }>()
+const nativeFetch = client.fetch.extend({ fetch: globalThis.fetch })
+const postJson: Promise<{ ok: boolean }> = nativeFetch.post("https://example.com/items", { json: { title: "News" } }).json<{ ok: boolean }>()
+const sharedFetch = createFetch({ timeout: 1000, retry: 0 })
+const generatedUuid: string = uuid()
+const generatedId: string = nanoid(36)
+const generatedHex: string = nanoid(32, "0123456789abcdef")
+const digest: string = hash("newsnext", "MD5")
+const algorithm: HashAlgorithm = "SHA-256"
+const sha: string = hash("newsnext", algorithm)
+const htmlDocument: HtmlDocument = parseHtml("<p>News</p>")
+const htmlNodes: HtmlNode[] = htmlDocument("p").toArray()
+const htmlText: string[] = htmlDocument("p").map((_, node) => htmlDocument(node).text()).get()
+const htmlAttribute: string | undefined = htmlDocument("p").attr("title")
+const lowercase: string = fieldTransforms.lowercase("News")
+const error = new NewsNextError("FEED_LOGIN_REQUIRED", "Sign in", { loginUrl: "https://example.com/login" })
+const loginUrl: string | undefined = error.loginUrl
+// @ts-expect-error Embedded clients do not accept subprocess configuration.
+createClientWithTransport(async function* () {}, { command: ["newsnext"] })
+const exportedModels = null as unknown as [BrowserConnection, WidgetCatalogEntry, NewsItem, FeedMetadata, FeedNetworkRule]
+const inspection = client.actions.developer.inspectFeed({ feedId: "example:feed" })
+const suppliedInspection = client.actions.developer.inspectFeed({ sourceId: "example", source, feedId: "feed" })
+// @ts-expect-error A supplied Source requires its sourceId.
+client.actions.developer.inspectFeed({ source, feedId: "feed" })
+void [inspection, suppliedInspection, feed, generatedUuid, generatedHex, generatedId, htmlNodes, htmlText, htmlAttribute, inheritedSource, conflictingRequest, metadata, song, jsonFeed, source, client, hostClient, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceManifestSchema, parseHtml, digest, sha, lowercase, importOpml, loadCard, filteredActions, configDirectory, groupCount, fetchJson, postJson, sharedFetch, HTTPError]
+
+// @ts-expect-error SDK clients are always hosted by NewsNext.
+createClient({ command: ["newsnext"] })

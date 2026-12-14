@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router"
+import { createFileRoute, Link } from "@tanstack/solid-router"
 import { DocumentPage } from "../components/document-page"
 
 export const Route = createFileRoute("/support")({
@@ -13,7 +13,6 @@ export const Route = createFileRoute("/support")({
   }),
   component: SupportPage,
 })
-
 function SupportPage() {
   return (
     <DocumentPage title="Support">

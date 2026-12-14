@@ -1,5 +1,9 @@
 {
   "extends": "../tsconfigs/tsconfig.base.json",
-  "compilerOptions": { "target": "ES2022", "lib": ["ES2022", "DOM"], "types": ["node"] },
-  "include": ["src", "scripts/generate-json-schemas.ts", "tsdown.config.ts"]
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "types": ["bun"]
+  },
+  "include": ["src", "scripts/generate-schemas.ts", "test"]
 }

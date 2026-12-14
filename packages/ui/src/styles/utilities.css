@@ -8,8 +8,23 @@
   @apply flex flex-col items-center justify-center;
 }
 
+@utility primary-surface {
+  --control-highlight: rgb(255 255 255 / 65%);
+  @apply bg-[linear-gradient(180deg,rgb(255_255_255_/_22%),rgb(255_255_255_/_5%)_45%,transparent)] shadow-[inset_0_1px_0_var(--control-highlight),inset_0_4px_8px_-6px_rgb(255_255_255_/_30%)];
+
+  @variant dark {
+    --control-highlight: rgb(255 255 255 / 38%);
+  }
+}
+
 @utility island-pill {
-  @apply h-10 rounded-full bg-background/50 shadow-sm shadow-theme-400/15 backdrop-blur-xl transition-all duration-200 ease-out pointer-events-auto dark:bg-black/10 dark:shadow-theme-400/5 motion-reduce:transition-none;
+  @apply h-10 rounded-full shadow-sm shadow-theme-400/15 backdrop-blur-xl transition-all duration-200 ease-out pointer-events-auto dark:shadow-theme-400/5 motion-reduce:transition-none;
+
+  /* Preserve the glass fill when composed with a ghost Button. */
+  &,
+  &[data-slot="button"] {
+    @apply bg-background/50 dark:bg-black/10;
+  }
 
   --island-pill-shading: linear-gradient(
     to bottom,
@@ -29,8 +44,10 @@
     --island-pill-shading: none;
   }
 
-  &:not(:disabled):hover {
-    @apply shadow-theme-400/30;
+  @variant hover {
+    &:not(:disabled) {
+      @apply shadow-theme-400/30;
+    }
   }
 }
 
@@ -40,8 +57,4 @@
   &::-webkit-scrollbar {
     display: none;
   }
-}
-
-[data-slot="tabs-content"][inert] {
-  display: none;
 }

@@ -1,0 +1,3 @@
+[test]
+preload = ["./setup-integration-tests.ts"]
+isolate = true

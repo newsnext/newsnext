@@ -1,0 +1,22 @@
+{
+  "name": "@newsnext/application",
+  "type": "module",
+  "private": true,
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "bun check"
+  },
+  "dependencies": {
+    "@newsnext/sdk": "workspace:*",
+    "@newsnext/shared": "workspace:*",
+    "@newsnext/source-engine": "workspace:*",
+    "@tanstack/hotkeys": "catalog:",
+    "nanoid": "^6.0.2",
+    "typebox": "^1.4.9"
+  },
+  "devDependencies": {
+    "@newsnext/tsconfigs": "workspace:*"
+  }
+}

@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router"
+import { createFileRoute, Link } from "@tanstack/solid-router"
 import { DocumentPage } from "../components/document-page"
 
 export const Route = createFileRoute("/privacy")({
@@ -13,11 +13,10 @@ export const Route = createFileRoute("/privacy")({
   }),
   component: PrivacyPage,
 })
-
 function PrivacyPage() {
   return (
     <DocumentPage title="Privacy policy">
-      <p className="text-sm text-(--muted)">Last updated: September 8, 2026</p>
+      <p class="text-sm text-(--muted)">Last updated: September 8, 2026</p>
       <p>This policy describes data handling by the NewsNext browser extension, maintained by the NewsNext project, including its optional connection to the local desktop companion.</p>
 
       <h2>Data we access and why</h2>

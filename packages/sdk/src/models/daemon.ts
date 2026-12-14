@@ -1,0 +1,8 @@
+/** Status of the daemon serving the Web application. */
+export interface DaemonStatus {
+  ready: boolean
+  daemonVersion?: string
+  capabilities: string[]
+  state: "connected" | "serviceNotRunning"
+  widgetServerOrigin?: string
+}

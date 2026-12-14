@@ -1,0 +1,37 @@
+{
+  "name": "@newsnext/tooling",
+  "type": "module",
+  "private": true,
+  "exports": {
+    "./cli/build": "./cli/build.ts",
+    "./directory": "./build/directory.ts",
+    "./daemon/build": "./daemon/build.ts",
+    "./daemon/dev/*": "./daemon/dev/*.ts"
+  },
+  "scripts": {
+    "build:cli": "bun cli/build.ts",
+    "build:daemon": "bun daemon/build.ts",
+    "dev:daemon": "bun daemon/run-server.ts --create",
+    "generate": "bun cli/generate.ts && bun daemon/generate-contracts.ts",
+    "check:contracts": "bun cli/generate.ts --check && bun daemon/generate-contracts.ts --check && bun daemon/verify-feed-parity.ts",
+    "typecheck": "bun check",
+    "lint:js": "bun lint --cwd ..",
+    "fmt:check": "bun fmt --cwd .. --check",
+    "lint:go": "go -C ../apps/cli vet ./... && go -C ../apps/daemon vet ./... && go -C ../apps/desktop vet ./...",
+    "test:js": "bun test-js.ts",
+    "test:go": "go -C ../apps/cli test ./... && go -C ../apps/daemon test ./... && go -C ../apps/desktop test ./...",
+    "test:integration": "cd cli && NEWSNEXT_WEB_PORT=0 bun test",
+    "verify:cli": "bun cli/verify-build.ts"
+  },
+  "devDependencies": {
+    "@newsnext/application": "workspace:*",
+    "@newsnext/internal-contracts": "workspace:*",
+    "@newsnext/sdk": "workspace:*",
+    "@newsnext/shared": "workspace:*",
+    "@newsnext/source-engine": "workspace:*",
+    "@newsnext/tsconfigs": "workspace:*",
+    "@solidjs/compiler": "catalog:",
+    "@types/bun": "catalog:",
+    "sharp": "0.35.6"
+  }
+}

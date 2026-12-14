@@ -1,0 +1,98 @@
+import type { FeedDescriptor, FeedNetworkRule } from "@newsnext/sdk/models"
+import type { JSX } from "@solidjs/web"
+import { createMemo } from "solid-js"
+import { CardDetails } from "@/components/card-shell/card-details"
+import { useI18n } from "@/hooks/use-i18n"
+
+const transportLabels = {
+  "direct": "networkDirect",
+  "extension.background": "networkBackground",
+  "extension.tab": "networkTab",
+} as const
+
+interface PermissionRow {
+  origin: string
+  route?: FeedNetworkRule
+}
+
+function originOf({ scheme = "https", host }: FeedNetworkRule) {
+  return `${scheme}://${host}`
+}
+
+function routeRows(routes: readonly FeedNetworkRule[]): PermissionRow[] {
+  return routes.map(route => ({ origin: originOf(route), route }))
+}
+
+function originRows(origins: string[]): PermissionRow[] {
+  return [...new Set(origins)].map(origin => ({ origin }))
+}
+
+export function FeedNetworkDetails(props: {
+  feed: FeedDescriptor
+  initiallyOpen?: boolean
+}): JSX.Element {
+  const i18n = useI18n()
+  const groups = createMemo(() => {
+    const { network, imageProxy = [], secrets = [] } = props.feed
+    return [
+      { label: i18n.t("networkTargets"), rows: routeRows(network) },
+      { label: i18n.t("imageProxy"), rows: routeRows(imageProxy) },
+      {
+        label: i18n.t("cookies"),
+        rows: originRows([
+          ...secrets.filter(secret => secret.type === "cookie").map(secret => secret.origin),
+          ...[...network, ...imageProxy].filter(route => route.credentials === "include").map(originOf),
+        ]),
+      },
+      { label: i18n.t("localStorageAccess"), rows: originRows(secrets.filter(secret => secret.type === "localStorage").map(secret => secret.origin)) },
+    ].filter(group => group.rows.length)
+  })
+  return (
+    <>
+      {!groups().length
+        ? (
+            <div class="flex min-h-11 items-center justify-between gap-2">
+              <span class="font-semibold">{i18n.t("permissions")}</span>
+              <span class="text-right text-xs text-muted-foreground">{i18n.t("noAdditionalPermissions")}</span>
+            </div>
+          )
+        : (
+            <CardDetails title={i18n.t("permissions")} summary={groups().map(group => group.label).join(" · ")} initiallyOpen={props.initiallyOpen}>
+              <dl class="space-y-1.5 pb-2">
+                {groups().map(group => (
+                  <div class="space-y-1">
+                    <dt class="text-xs font-medium text-muted-foreground">{group.label}</dt>
+                    <dd>
+                      <ul class="divide-y divide-foreground/5 rounded-lg bg-foreground/5 px-3">
+                        {group.rows.map(({ origin, route }) => (
+                          <li class="flex items-start justify-between gap-3 py-1 text-[0.8125rem] leading-5">
+                            <span class="min-w-0 select-text wrap-anywhere">
+                              <span class="text-muted-foreground">{origin.match(/^https?:\/\//)?.[0]}</span>
+                              <span class="font-medium">{origin.replace(/^https?:\/\//, "")}</span>
+                              {route?.path && (
+                                <span class="text-muted-foreground">
+                                  <wbr />
+                                  {route.path}
+                                </span>
+                              )}
+                              {route?.pathPrefix && (
+                                <span class="block text-xs text-muted-foreground">
+                                  {i18n.t("networkPathPrefix")}
+                                  {" "}
+                                  {route.pathPrefix}
+                                </span>
+                              )}
+                            </span>
+                            {route && <span class="max-w-[40%] shrink-0 text-right text-xs leading-5 text-muted-foreground">{i18n.t(transportLabels[route.transport ?? "direct"])}</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </CardDetails>
+          )}
+    </>
+  )
+}

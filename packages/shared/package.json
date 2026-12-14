@@ -4,15 +4,17 @@
   "private": true,
   "sideEffects": false,
   "exports": {
-    "./constants": "./src/constants/index.ts",
-    "./utils": "./src/utils/index.ts",
-    "./types": "./src/typings/index.ts"
+    "./theme": "./src/theme.ts",
+    "./favicon": "./src/favicon.ts",
+    "./memory-cache": "./src/memory-cache.ts"
   },
   "scripts": {
     "typecheck": "bun check"
   },
+  "dependencies": {
+    "lru-cache": "^11.6.0"
+  },
   "devDependencies": {
-    "@newsnext/tsconfigs": "workspace:*",
-    "vitest": "catalog:"
+    "@newsnext/tsconfigs": "workspace:*"
   }
 }

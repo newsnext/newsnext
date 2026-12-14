@@ -1,13 +1,13 @@
-import type { LiveCardPatch } from "./live-card.js"
-import type { SourceDescriptor } from "./source.js"
+import type { FeedDescriptor, FeedMetadata } from "./feed.js"
 
 export interface RadarSuggestion {
   id: string
   ruleId: string
-  sourceId: string
-  patch: LiveCardPatch
+  feedId: string
+  kind?: "rss"
+  patch: { params?: Record<string, unknown>, metadata?: FeedMetadata }
 }
 
 export interface ResolvedRadarSuggestion extends RadarSuggestion {
-  source: SourceDescriptor
+  feed: FeedDescriptor
 }

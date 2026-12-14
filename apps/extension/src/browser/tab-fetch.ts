@@ -1,0 +1,240 @@
+import { browser } from "@wxt-dev/browser"
+
+const REQUEST_TAB_ALARM_PREFIX = "request-tab:"
+const REQUEST_TAB_LIFETIME_MS = 60_000
+const openingTabs = new Map<string, Promise<number>>()
+const unavailableTabs = new Set<number>()
+const tabUses = new Map<number, { count: number, expired: boolean }>()
+
+export async function forgetRequestTab(tabId: number): Promise<void> {
+  const name = REQUEST_TAB_ALARM_PREFIX + tabId
+  await Promise.all([browser.storage.session.remove(name), browser.alarms.clear(name)])
+}
+
+export async function expireRequestTabAlarm(name: string): Promise<void> {
+  if (!name.startsWith(REQUEST_TAB_ALARM_PREFIX)) return
+  await expireRequestTab(Number(name.slice(REQUEST_TAB_ALARM_PREFIX.length)))
+}
+
+async function expireRequestTab(tabId: number): Promise<void> {
+  const tab = await browser.tabs.get(tabId).catch(() => undefined)
+  const name = REQUEST_TAB_ALARM_PREFIX + tabId
+  // Session storage survives worker suspension without claiming tabs after a browser restart.
+  const { [name]: origin } = await browser.storage.session.get(name)
+  if (typeof origin !== "string") return
+  const use = tabUses.get(tabId)
+  if (use) {
+    use.expired = true
+    return
+  }
+  const url = tab?.pendingUrl ?? tab?.url
+  if (tab && !tab.active && !tab.pinned && url && new URL(url).origin === origin)
+    await removeRequestTab(tabId)
+  await browser.storage.session.remove(name)
+}
+
+async function removeRequestTab(tabId: number): Promise<void> {
+  unavailableTabs.add(tabId)
+  try {
+    await browser.tabs.remove(tabId).catch(() => {})
+  } finally {
+    unavailableTabs.delete(tabId)
+  }
+}
+
+async function openRequestTab(page: URL, temporary = false): Promise<number> {
+  const { id } = await browser.tabs.create({ url: page.href, active: false })
+  if (id === undefined) throw new Error("Request tab is unavailable")
+  if (temporary) {
+    unavailableTabs.add(id)
+    return id
+  }
+  const name = REQUEST_TAB_ALARM_PREFIX + id
+  const when = Date.now() + REQUEST_TAB_LIFETIME_MS
+  try {
+    await browser.storage.session.set({ [name]: page.origin })
+    await browser.alarms.create(name, { when })
+  } catch (error) {
+    await Promise.allSettled([removeRequestTab(id), forgetRequestTab(id)])
+    throw error
+  }
+  return id
+}
+
+export async function withTemporaryRequestTab<T>(page: URL, signal: AbortSignal, run: () => Promise<T>): Promise<T> {
+  signal.throwIfAborted()
+  const id = await openRequestTab(page, true)
+  try {
+    signal.throwIfAborted()
+    return await run()
+  } finally {
+    await removeRequestTab(id)
+  }
+}
+
+export async function withRequestTab<T>(page: URL, signal: AbortSignal, run: (tabId: number, opened: boolean) => Promise<T>): Promise<T> {
+  if (!["http:", "https:"].includes(page.protocol) || page.username || page.password)
+    throw new Error("Invalid request tab URL")
+  signal.throwIfAborted()
+  const tabs = await browser.tabs.query({ url: `${page.origin}/*` })
+  signal.throwIfAborted()
+  const candidates = tabs.filter(tab => tab.id !== undefined && !unavailableTabs.has(tab.id))
+  const existing = candidates.find(tab => tab.status === "complete") ?? candidates[0]
+  let opening = openingTabs.get(page.origin)
+  if (existing?.id === undefined && !opening) {
+    opening = openRequestTab(page).catch((error) => {
+      openingTabs.delete(page.origin)
+      throw error
+    })
+    openingTabs.set(page.origin, opening)
+  }
+  const tabId = existing?.id ?? await opening!
+  const use = tabUses.get(tabId) ?? { count: 0, expired: false }
+  use.count += 1
+  tabUses.set(tabId, use)
+  try {
+    try {
+      while (true) {
+        signal.throwIfAborted()
+        const tab = await browser.tabs.get(tabId)
+        if (tab.status === "complete") {
+          if (!tab.url || new URL(tab.url).origin !== page.origin) throw new Error("Request tab changed origin")
+          break
+        }
+        await new Promise(resolve => setTimeout(resolve, 100))
+      }
+    } finally {
+      if (opening && openingTabs.get(page.origin) === opening)
+        openingTabs.delete(page.origin)
+    }
+    signal.throwIfAborted()
+    return await run(tabId, existing?.id === undefined)
+  } finally {
+    use.count -= 1
+    if (use.count === 0) {
+      tabUses.delete(tabId)
+      if (use.expired) await expireRequestTab(tabId).catch(console.error)
+    }
+  }
+}
+
+interface TabRequest {
+  url: string
+  method: string
+  headers?: [string, string][]
+  credentials: RequestCredentials
+  body?: string
+}
+
+function encodeBody(bytes: Uint8Array): string {
+  let binary = ""
+  for (let offset = 0; offset < bytes.length; offset += 16_384)
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 16_384))
+  return btoa(binary)
+}
+
+// Chrome serializes the injected function and its arguments into the isolated world.
+async function fetchInPage(id: string, origin: string, request: TabRequest, deadline: number, maxBytes: number) {
+  if (location.origin !== origin) throw new Error("Request tab changed origin")
+  const scope = globalThis as typeof globalThis & { __newsnextTabFetches?: Map<string, AbortController> }
+  const pending = scope.__newsnextTabFetches ??= new Map()
+  const controller = new AbortController()
+  pending.set(id, controller)
+  const timer = setTimeout(() => controller.abort(), Math.max(0, deadline - Date.now()))
+  try {
+    controller.signal.throwIfAborted()
+    if (deadline <= Date.now()) throw new Error("Tab fetch timed out")
+    const response = await fetch(request.url, {
+      method: request.method,
+      headers: request.headers,
+      credentials: request.credentials,
+      body: request.body === undefined ? undefined : Uint8Array.from(atob(request.body), char => char.charCodeAt(0)),
+      redirect: "error",
+      signal: controller.signal,
+    })
+    if (Number(response.headers.get("content-length")) > maxBytes) {
+      await response.body?.cancel()
+      throw new Error("Browser response exceeds 16 MiB")
+    }
+    const chunks: string[] = []
+    const reader = response.body?.getReader()
+    if (reader) {
+      let bytes = 0
+      try {
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+          bytes += value.byteLength
+          if (bytes > maxBytes) throw new Error("Browser response exceeds 16 MiB")
+          let binary = ""
+          for (let offset = 0; offset < value.length; offset += 16_384)
+            binary += String.fromCharCode(...value.subarray(offset, offset + 16_384))
+          chunks.push(btoa(binary))
+        }
+      } finally {
+        await reader.cancel().catch(() => {})
+        reader.releaseLock()
+      }
+    }
+    return { status: response.status, statusText: response.statusText, headers: [...response.headers], url: response.url, chunks }
+  } finally {
+    clearTimeout(timer)
+    pending.delete(id)
+  }
+}
+
+function cancelInPage(id: string): void {
+  const scope = globalThis as typeof globalThis & { __newsnextTabFetches?: Map<string, AbortController> }
+  scope.__newsnextTabFetches?.get(id)?.abort()
+}
+
+export async function tabFetch(address: string, url: URL, init: RequestInit & { body?: ArrayBuffer }, deadline: number, maxBytes: number, signal: AbortSignal) {
+  const page = new URL(address)
+  return withRequestTab(page, signal, id => fetchFromTab(id, page.origin, url, init, deadline, maxBytes, signal))
+}
+
+async function fetchFromTab(tabId: number, origin: string, url: URL, init: RequestInit & { body?: ArrayBuffer }, deadline: number, maxBytes: number, signal: AbortSignal) {
+  const id = crypto.randomUUID()
+  const target = { tabId }
+  const request: TabRequest = {
+    url: url.href,
+    method: init.method ?? "GET",
+    headers: init.headers as [string, string][] | undefined,
+    credentials: init.credentials ?? "omit",
+    ...(init.body === undefined ? {} : { body: encodeBody(new Uint8Array(init.body)) }),
+  }
+  const canceled = Promise.withResolvers<never>()
+  function abort() {
+    canceled.reject(signal.reason)
+    void browser.scripting.executeScript({ target, world: "ISOLATED", args: [id], func: cancelInPage }).catch(() => {})
+  }
+  signal.addEventListener("abort", abort, { once: true })
+  try {
+    const [execution] = await Promise.race([
+      browser.scripting.executeScript({
+        target,
+        world: "ISOLATED",
+        args: [id, origin, request, deadline, maxBytes],
+        func: fetchInPage,
+      }),
+      canceled.promise,
+    ])
+    signal.throwIfAborted()
+    if (!execution?.result) throw new Error("Request tab stopped before the response arrived")
+    const { chunks, headers, ...metadata } = execution.result
+    let index = 0
+    return {
+      ...metadata,
+      headers: new Headers(headers),
+      body: new ReadableStream<Uint8Array>({
+        pull(controller) {
+          const chunk = chunks[index++]
+          if (chunk === undefined) controller.close()
+          else controller.enqueue(Uint8Array.from(atob(chunk), char => char.charCodeAt(0)))
+        },
+      }),
+    }
+  } finally {
+    signal.removeEventListener("abort", abort)
+  }
+}

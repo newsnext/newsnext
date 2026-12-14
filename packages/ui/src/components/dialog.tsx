@@ -1,171 +1,42 @@
-import type { SquircleRadius } from "@newsnext/ui/components/squircle"
-import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
-import {
-  ModalDescription,
-  ModalOverlay,
-  ModalPopup,
-  ModalTitle,
-} from "@newsnext/ui/components/modal"
-import { SquircleBox } from "@newsnext/ui/components/squircle"
-
+import type { ComponentProps } from "@solidjs/web"
+import type { SquircleRadius } from "./squircle"
 import { cn } from "@newsnext/ui/lib/utils"
-import * as React from "react"
+import { DialogBackdrop, DialogContent as PrimitiveContent, DialogDescription as PrimitiveDescription, DialogTitle as PrimitiveTitle } from "@ui-sdk/solid/dialog"
+import { omit } from "solid-js"
+import { SquircleBox } from "./squircle"
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
-}
+export { Dialog, DialogClose, DialogTrigger } from "@ui-sdk/solid/dialog"
 
-function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
-  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />
-}
+const dialogFade = "data-starting-style:transition-none data-closed:pointer-events-none [&:is([data-starting-style],[data-ending-style],[data-closed])]:opacity-0 motion-reduce:transition-none"
 
-function DialogPortal({ ...props }: DialogPrimitive.Portal.Props) {
-  return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />
-}
-
-function DialogClose({ ...props }: DialogPrimitive.Close.Props) {
-  return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
-}
-
-function DialogOverlay({
-  className,
-  ...props
-}: DialogPrimitive.Backdrop.Props) {
-  return (
-    <DialogPrimitive.Backdrop
-      data-slot="dialog-overlay"
-      className={className}
-      render={<ModalOverlay />}
-      {...props}
-    />
-  )
-}
-
-function DialogContent({
-  className,
-  children,
-  overlayClassName,
-  radius = "3xl",
-  surfaceClassName,
-  variant = "default",
-  ...props
-}: DialogPrimitive.Popup.Props & {
+export function DialogContent(props: Omit<ComponentProps<typeof PrimitiveContent>, "class" | "children"> & {
+  class?: string
+  children?: ComponentProps<"div">["children"]
   radius?: SquircleRadius | number
+  nativeCorners?: boolean
   overlayClassName?: string
   surfaceClassName?: string
   variant?: "bare" | "default"
 }) {
   return (
-    <DialogPortal>
-      <DialogOverlay forceRender className={overlayClassName} />
-      <DialogPrimitive.Popup
-        data-slot="dialog-content"
-        render={(
-          <ModalPopup
-            className={cn(
-              "max-w-[calc(100%-2rem)] text-sm text-foreground sm:max-w-md",
-              className,
-            )}
-          />
-        )}
-        {...props}
-      >
-        <SquircleBox
-          radius={radius}
-          variant={variant === "bare" ? "default" : "modal-shell"}
-          data-dialog-variant={variant}
-          className={cn(
-            "relative grid size-full",
-            surfaceClassName,
-          )}
-        >
-          {children}
-        </SquircleBox>
-      </DialogPrimitive.Popup>
-    </DialogPortal>
+    <>
+      <DialogBackdrop class={cn("pointer-events-auto fixed inset-0 isolate z-50 m-0 size-full bg-black/75 p-0 transition-opacity duration-150", dialogFade, props.overlayClassName)} />
+      <PrimitiveContent {...omit(props, "class", "children", "radius", "nativeCorners", "overlayClassName", "surfaceClassName", "variant")} class={cn("pointer-events-auto fixed inset-auto top-1/2 left-1/2 z-50 m-0 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 bg-transparent p-0 text-sm text-foreground outline-none sm:max-w-md transition-[opacity,scale] duration-100 [&:is([data-starting-style],[data-ending-style],[data-closed])]:scale-95", dialogFade, props.class)}><SquircleBox nativeCorners={props.nativeCorners} radius={props.radius ?? "3xl"} variant={props.variant === "bare" ? "default" : "modal-shell"} class={cn("relative grid size-full", props.surfaceClassName)}>{props.children}</SquircleBox></PrimitiveContent>
+    </>
   )
 }
-
-function ContentDialogContent(
-  { className, ...props }: React.ComponentProps<typeof DialogContent>,
-) {
-  return (
-    <DialogContent
-      {...props}
-      className={cn("h-[min(70dvh,640px)] overflow-hidden sm:max-w-2xl", className)}
-    />
-  )
+export function ContentDialogContent(props: ComponentProps<typeof DialogContent>) {
+  return <DialogContent {...omit(props, "class")} class={cn("h-[min(70dvh,640px)] overflow-hidden sm:max-w-2xl", props.class)} />
 }
-
-function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="dialog-header"
-      className={cn("flex flex-col gap-2", className)}
-      {...props}
-    />
-  )
+export function DialogHeader(props: ComponentProps<"div">) {
+  return <div {...omit(props, "class")} data-slot="dialog-header" class={cn("flex flex-col gap-2", props.class)} />
 }
-
-function DialogFooter({
-  className,
-  children,
-  ...props
-}: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="dialog-footer"
-      className={cn(
-        "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
-        className,
-      )}
-      {...props}
-    >
-      {children}
-    </div>
-  )
+export function DialogFooter(props: ComponentProps<"div">) {
+  return <div {...omit(props, "class")} data-slot="dialog-footer" class={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", props.class)} />
 }
-
-function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
-  return (
-    <DialogPrimitive.Title
-      data-slot="dialog-title"
-      render={<ModalTitle className={cn("text-base leading-none", className)} />}
-      {...props}
-    />
-  )
+export function DialogTitle(props: Omit<ComponentProps<typeof PrimitiveTitle>, "class"> & { class?: string }) {
+  return <PrimitiveTitle {...omit(props, "class")} class={cn("text-base leading-none font-medium text-foreground", props.class)} />
 }
-
-function DialogDescription({
-  className,
-  ...props
-}: DialogPrimitive.Description.Props) {
-  return (
-    <DialogPrimitive.Description
-      data-slot="dialog-description"
-      render={(
-        <ModalDescription
-          className={cn(
-            "*:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
-            className,
-          )}
-        />
-      )}
-      {...props}
-    />
-  )
-}
-
-export {
-  ContentDialogContent,
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogOverlay,
-  DialogPortal,
-  DialogTitle,
-  DialogTrigger,
+export function DialogDescription(props: Omit<ComponentProps<typeof PrimitiveDescription>, "class"> & { class?: string }) {
+  return <PrimitiveDescription {...omit(props, "class")} class={cn("text-sm text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground", props.class)} />
 }

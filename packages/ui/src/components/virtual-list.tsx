@@ -1,102 +1,116 @@
-import { cn } from "@newsnext/ui/lib/utils"
-import { useVirtualizer } from "@tanstack/react-virtual"
-import { memo, useCallback } from "react"
+import type { JSX } from "@solidjs/web"
+import type { VirtualItem, VirtualizerOptions } from "@tanstack/virtual-core"
+import type { Accessor } from "solid-js"
+import { elementScroll, measureElement, observeElementOffset, observeElementRect, Virtualizer } from "@tanstack/virtual-core"
+import { createEffect, createMemo, createSignal, For, onSettled, untrack } from "solid-js"
+import { cn } from "../lib/utils"
 
 export interface VirtualListProps<T> {
   items: T[]
-  /** Committed scroll element (state-backed), never a bare mutable ref. */
   scrollElement: HTMLElement | null
   estimateSize?: number
-  getItemKey?: (item: T, index: number) => string | number
-  /** Keep the visible item in place when entries are prepended or trimmed. */
+  flowRows?: boolean
+  getItemKey?: (item: T, index: number) => VirtualItem["key"]
   preserveScrollPosition?: boolean
-  className?: string
+  class?: string
   itemClassName?: string
-  renderItem: (item: T, index: number) => React.ReactNode
+  renderItem: (item: Accessor<T>, index: Accessor<number>) => JSX.Element
 }
-
-interface VirtualListItemProps<T> {
+interface Entry<T> {
   item: T
   index: number
-  itemClassName?: string
-  start: number
-  measureElement: (node: Element | null) => void
-  renderItem: (item: T, index: number) => React.ReactNode
 }
 
-function VirtualListItem<T>({
-  item,
-  index,
-  itemClassName,
-  start,
-  measureElement,
-  renderItem,
-}: VirtualListItemProps<T>): React.JSX.Element {
+function VirtualRow<T>(props: {
+  row: VirtualItem
+  list: VirtualListProps<T>
+  virtualizer: Virtualizer<HTMLElement, Element>
+  entries: Accessor<Map<VirtualItem["key"], Entry<T>>>
+}) {
+  let element: HTMLDivElement | undefined
+  const virtualizer = untrack(() => props.virtualizer)
+  const entry = createMemo<Entry<T> | undefined>(previous => props.entries().get(props.row.key) ?? previous)
+  const item = createMemo(() => entry()!.item)
+  const index = createMemo(() => entry()!.index)
+  onSettled(() => {
+    if (element)
+      virtualizer.measureElement(element)
+    return () => virtualizer.measureElement(null)
+  })
   return (
     <div
-      ref={measureElement}
-      data-index={index}
-      className={cn("absolute top-0 left-0 w-full", itemClassName)}
-      style={{
-        transform: `translateY(${start}px)`,
+      ref={(node) => {
+        element = node
       }}
+      data-index={index()}
+      class={cn(props.list.flowRows ? "relative flow-root w-full" : "absolute top-0 left-0 w-full", props.list.itemClassName)}
+      style={{ transform: props.list.flowRows ? undefined : `translateY(${props.row.start}px)` }}
     >
-      {renderItem(item, index)}
+      {props.list.renderItem(item, index)}
     </div>
   )
 }
-
-// Scroll commits should update only rows whose item, position, or renderer changed.
-const MemoizedVirtualListItem = memo(VirtualListItem) as typeof VirtualListItem
-
-export function VirtualList<T>({
-  items,
-  scrollElement,
-  estimateSize = 50,
-  getItemKey,
-  preserveScrollPosition = false,
-  className,
-  itemClassName,
-  renderItem,
-}: VirtualListProps<T>): React.JSX.Element {
-  const getKey = useCallback((index: number) => {
-    const item = items[index]
-    return item === undefined ? index : getItemKey?.(item, index) ?? index
-  }, [getItemKey, items])
-  // TanStack Virtual returns unstable functions by design, so React Compiler must skip this boundary.
-  // eslint-disable-next-line react-hooks/incompatible-library
-  const rowVirtualizer = useVirtualizer({
-    count: items.length,
-    getScrollElement: () => scrollElement,
-    estimateSize: () => estimateSize,
-    getItemKey: getKey,
-    anchorTo: preserveScrollPosition ? "end" : "start",
-    overscan: 5,
+export function VirtualList<T>(props: VirtualListProps<T>) {
+  const [rows, setRows] = createSignal<VirtualItem[]>([])
+  const [height, setHeight] = createSignal(0)
+  const options = (): VirtualizerOptions<HTMLElement, Element> => {
+    const element = props.scrollElement
+    const estimateSize = props.estimateSize ?? 50
+    const keys = props.items.map((item, index) => props.getItemKey?.(item, index) ?? index)
+    return {
+      count: keys.length,
+      getScrollElement: () => element,
+      estimateSize: () => estimateSize,
+      getItemKey: index => keys[index] ?? index,
+      anchorTo: props.preserveScrollPosition ? "end" : "start",
+      overscan: 5,
+      scrollToFn: elementScroll,
+      observeElementRect,
+      observeElementOffset,
+      measureElement: props.flowRows
+        ? (element, entry, instance) => {
+            if (entry || !instance.targetWindow?.ResizeObserver)
+              return measureElement(element, entry, instance)
+            // Register rows immediately and let ResizeObserver supply their measured sizes.
+            const index = instance.indexFromElement(element)
+            return instance.itemSizeCache.get(instance.options.getItemKey(index)) ?? instance.options.estimateSize(index)
+          }
+        : measureElement,
+      // Resize notifications can update row positions and the list height.
+      // Apply them on a frame boundary instead of feeding WebKit's resize loop.
+      useAnimationFrameWithResizeObserver: true,
+      onChange: (instance) => {
+        setRows(instance.getVirtualItems())
+        setHeight(instance.getTotalSize())
+      },
+    }
+  }
+  const entries = createMemo(() => new Map<VirtualItem["key"], Entry<T>>(props.items.map((item, index) => [props.getItemKey?.(item, index) ?? index, { item, index }])))
+  const visibleRows = createMemo(() => rows().filter(row => entries().has(row.key)))
+  const virtualizer = new Virtualizer<HTMLElement, Element>(untrack(options))
+  createEffect(options, (next) => {
+    virtualizer.setOptions(next)
+    virtualizer._willUpdate()
+    setRows(virtualizer.getVirtualItems())
+    setHeight(virtualizer.getTotalSize())
   })
-
+  onSettled(() => virtualizer._didMount())
+  const renderRows = () => (
+    <For each={visibleRows()} keyed={row => row.key}>
+      {row => <VirtualRow row={row()} list={props} entries={entries} virtualizer={virtualizer} />}
+    </For>
+  )
   return (
-    <div
-      className={cn("relative w-full", className)}
-      style={{
-        height: `${rowVirtualizer.getTotalSize()}px`,
-      }}
-    >
-      {rowVirtualizer.getVirtualItems().map((virtualItem) => {
-        const item = items[virtualItem.index]
-        if (item === undefined) return null
-
-        return (
-          <MemoizedVirtualListItem
-            key={virtualItem.key}
-            item={item}
-            index={virtualItem.index}
-            itemClassName={itemClassName}
-            start={virtualItem.start}
-            measureElement={rowVirtualizer.measureElement}
-            renderItem={renderItem}
-          />
-        )
-      })}
+    <div class={cn("relative w-full", props.class)} style={{ height: `${height()}px` }}>
+      {props.flowRows
+        ? (
+            // The default virtual range is contiguous. Its rows can use their
+            // natural heights before the observer corrects the virtual offsets.
+            <div class="absolute top-0 left-0 w-full" style={{ transform: `translateY(${visibleRows()[0]?.start ?? 0}px)` }}>
+              {renderRows()}
+            </div>
+          )
+        : renderRows()}
     </div>
   )
 }

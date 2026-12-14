@@ -1,6 +1,10 @@
 {
-  "references": [
-    { "path": "./tsconfig.wxt.json" }
-  ],
-  "files": []
+  "extends": "./.wxt/tsconfig.json",
+  "compilerOptions": {
+    "types": ["vite/client", "bun"],
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
+  },
+  "include": ["src", ".wxt/wxt.d.ts"]
 }

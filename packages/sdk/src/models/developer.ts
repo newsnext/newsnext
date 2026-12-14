@@ -1,65 +1,60 @@
-import type { SourceLoaderResult } from "./source.js"
+import type { FeedLoaderResult, FeedNetworkTransport } from "./feed.js"
 
-export interface FetchResponse {
-  status: number
-  statusText: string
-  headers: [string, string][]
-  body: string
-  url: string
-}
-export interface BackgroundSourceFetchResult {
+export interface FeedFetchResult {
+  transport: FeedNetworkTransport
+  browserId?: string
+  stage: "connection" | "queue" | "request" | "body" | "complete" | "closed" | "error"
+  queueMs?: number
   durationMs: number
-  request: {
-    method: string
-    url: string
-  }
-  response: FetchResponse & {
-    url: string
-  }
+  headersMs?: number
+  bytes: number
+  complete: boolean
+  error?: { code: string, message: string }
+  request: { method: string, url: string }
+  response?: { status: number, url: string, headers: [string, string][] }
 }
 
-interface RunDeveloperSourceOptions {
+interface RunDeveloperFeedOptions {
   debug: boolean
   params?: Record<string, unknown>
-  sourceId: string
+  feedId: string
 }
 
-export type RunDeveloperSourceInput = RunDeveloperSourceOptions & (
+export type RunDeveloperFeedInput = RunDeveloperFeedOptions & (
   | {
-    provider?: never
-    providerId?: never
-    useProviderSecrets?: never
+    source?: never
+    sourceId?: never
+    useSourceSecrets?: never
   }
   | {
-    provider: unknown
-    providerId: string
-    useProviderSecrets?: boolean
+    source: unknown
+    sourceId: string
+    useSourceSecrets?: boolean
   }
 )
 
-export interface RunDeveloperSourceOutput extends Omit<SourceLoaderResult, "items"> {
-  data: SourceLoaderResult["items"]
+export interface RunDeveloperFeedOutput extends Omit<FeedLoaderResult, "items"> {
+  data: FeedLoaderResult["items"]
   execution: {
     durationMs: number
     loadedAt: number
     params: Record<string, unknown>
-    providerId: string
     sourceId: string
-    sourceVersion: number
+    feedId: string
+    feedVersion: number
   }
-  fetches?: BackgroundSourceFetchResult[]
+  fetches?: FeedFetchResult[]
 }
 
-export interface ConnectedFetchInput {
-  body?: string
-  headers: [string, string][]
-  method: string
-  timeoutMs: number
-  url: string
-  searchParams?: Record<string, string | number | boolean> | [string, string][]
-  json?: unknown
-  retry?: number
-  throwHttpErrors?: boolean
-  redirect?: "follow" | "manual" | "error"
-  credentials?: "include" | "omit" | "same-origin"
+/** Expanded authoring configuration; origin keys and omissions use JSON Pointer paths. */
+export interface FeedInspection {
+  feedId: string
+  config: Record<string, unknown>
+  origins: Record<string, string>
+  omitted: string[]
 }
+
+export type InspectDeveloperFeedInput = { feedId: string } & (
+  | { sourceId?: never, source?: never }
+  | { sourceId: string, source: unknown }
+)

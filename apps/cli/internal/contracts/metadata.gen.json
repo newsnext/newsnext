@@ -1,0 +1,59 @@
+{
+  "version": "1.0.0-alpha.2",
+  "protocolVersion": 51,
+  "environments": {
+    "development": {
+      "desktopName": "NewsNext Dev",
+      "desktopIdentifier": "app.newsnext.desktop.dev",
+      "deepLinkScheme": "newsnext-dev",
+      "configDirectory": "newsnext.dev",
+      "ipcPrefix": "app.newsnext.daemon.dev",
+      "nativeHost": "app.newsnext.host.dev",
+      "webPort": 7332,
+      "extensionName": "NewsNext Dev",
+      "firefoxExtensionId": "app-dev@newsnext.app",
+      "extension": {
+        "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoSPiFmQl6GT5kZ4VakVzmq4roxQy7lPLwggnV8mQ/1VylV/V00o27OlqnK3lFc21QTpHp4+bMubxWDl9dD+3HphQHlPZ3grFxiOPh71QQjQuwDQZ07HbcbFww52/Y9jNc0V5ZLeMnZv09gahJWRYvahLFWZ6xM6V6QRcYUna3x/oKTB00gdkKzOOHnNiIqGXAzc89nPX4RK1A4XsN3s2XvqvSwV3mGXiu2YvyZ8gOY7mrhFLwonIg0BHKP5dsv8sDJ+YcjwdCujAqedxdeEymcCzYJrcJuRLqjNPktwXsh+1+qB3m6+LdA+KEx2yj7Y8cEaD9NBdLFKfexNytxCkTwIDAQAB",
+        "id": "fffbhllnihbpeaamlkppjajalnnaoloh"
+      }
+    },
+    "production": {
+      "desktopName": "NewsNext",
+      "desktopIdentifier": "app.newsnext.desktop",
+      "deepLinkScheme": "newsnext",
+      "configDirectory": "newsnext",
+      "ipcPrefix": "app.newsnext.daemon",
+      "nativeHost": "app.newsnext.host",
+      "webPort": 7331,
+      "extensionName": "NewsNext",
+      "firefoxExtensionId": "app@newsnext.app",
+      "extension": {
+        "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArO8GCFLNPlxPJsm9o0sEjUE8PZKr7tiiOyjqOZXXdAQ3iJ4tYFEYG04svHJjA7rIWXGWd7T8oC1HUi1b+UtGB/oQbGHzLSc06OI0f/mB7oIOxNs9vXunRD5FkuJZ395ppl7BktxPVB2K/zlRdLSSw3wX0d0cDiYbren97TtWtC9G2PoA+e99bMB78BweWe8rMj+h4gNkglMhnSOmqkuD5LZkLeCvU/nhTiIbjaOohVJ4qM2BSgm6OfKh/NWV85L3b/I0hJfQl9qGhr2TmW/YSIFMRpynpgNRC8yydTtbbTIyCBnDmqsZajjSphFprwVosuElc+xdJqfoLWovew9vIwIDAQAB",
+        "id": "fppbjgiponeofihahmcpcembmhbkandh"
+      }
+    }
+  },
+  "ipcCases": [
+    {
+      "paths": [
+        "/tmp/news & next/db",
+        "/tmp/news & next"
+      ],
+      "suffix": "b0f77e4aebed"
+    },
+    {
+      "paths": [
+        "/tmp/新闻🌍/db",
+        "/tmp/新闻🌍"
+      ],
+      "suffix": "3bb52d0d5c7d"
+    },
+    {
+      "paths": [
+        "/tmp/line break/db",
+        "/tmp/line break"
+      ],
+      "suffix": "64c36a7091af"
+    }
+  ]
+}

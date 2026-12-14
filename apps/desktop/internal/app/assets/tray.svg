@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none">
+  <g transform="translate(1.75 1.75) scale(0.11328125)" stroke="black" stroke-width="13.24137931" stroke-linecap="round" stroke-linejoin="round">
+    <defs>
+      <path id="tray-outline" d="M64-.07C52-.07 39 .3 31.951 1.004C27.8 1.402 22.175 2.711 19.451 3.912C16.728 5.113 12.614 7.942 10.308 10.199C1.774 18.553.054 27.578.054 64C.054 100.357 1.686 108.996 10.199 117.692C18.553 126.226 27.578 128.07 64 128.07C100.422 128.07 109.447 126.226 117.801 117.692C126.314 108.996 127.946 100.357 127.946 64C127.946 27.578 126.226 18.553 117.692 10.199C115.386 7.942 111.272 5.113 108.549 3.912C105.825 2.711 100.2 1.402 96.049 1.004C89 .3 76-.07 64-.07Z"/>
+      <clipPath id="tray-interior">
+        <use href="#tray-outline" fill="black" stroke="none"/>
+      </clipPath>
+    </defs>
+    <path d="M0 30A64 64 0 0 0 128 30" clip-path="url(#tray-interior)"/>
+    <use href="#tray-outline"/>
+  </g>
+</svg>

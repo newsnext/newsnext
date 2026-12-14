@@ -1,0 +1,13 @@
+import type { Static } from "typebox"
+import { applicationActionContracts } from "./application.js"
+import { daemonActionContracts } from "./daemon.js"
+import { createActionCatalog } from "./definition.js"
+
+export type { ActionContract, ActionDescriptor, ActionKind, ActionParamsOf, ActionResultOf } from "./definition.js"
+
+export const actionContracts = createActionCatalog([...applicationActionContracts, ...daemonActionContracts])
+export type AllActionName = keyof typeof actionContracts
+export type AllActionContract = typeof actionContracts[AllActionName]
+export type ActionName = AllActionName
+export type ActionInput<Name extends AllActionName> = Static<typeof actionContracts[Name]["params"]>
+export type ActionResult<Name extends AllActionName> = Static<typeof actionContracts[Name]["result"]>

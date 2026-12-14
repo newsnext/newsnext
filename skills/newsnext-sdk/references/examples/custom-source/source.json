@@ -1,0 +1,18 @@
+{
+  "baseUrl": "https://example.com/",
+  "title": "Example",
+  "color": "blue",
+  "feeds": [
+    {
+      "id": "latest",
+      "metadata": {
+        "title": "Latest"
+      },
+      "loader": {
+        "type": "custom",
+        "load": "./loaders.js#loadLatest"
+      },
+      "network": [{ "host": "example.com" }]
+    }
+  ]
+}

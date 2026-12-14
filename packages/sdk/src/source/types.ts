@@ -1,42 +1,35 @@
 import type { KyInstance } from "ky"
-import type { InferSourceParams, NewsItem, SourceDescriptor, SourceLoaderOutput, SourceLoaderResult, SourceParamSchemaMap, SourceSecrets } from "../models/index.js"
+import type { FeedLoaderOutput, FeedLoaderResult, FeedParamSchemaMap, FeedSecrets, InferFeedParams } from "../models/index.js"
 
-export type SourceFetch = KyInstance
+export type FeedFetch = KyInstance
 
-/** Presentation evaluated after normalization; local modules may execute it through their host. */
-export interface SourceAnnotationFormatter {
-  (item: Readonly<NewsItem>, context?: SourceLoaderContext): string | undefined | Promise<string | undefined>
-  /** Host adapters can format all normalized items in one call. */
-  formatItems?: (items: readonly NewsItem[], context?: SourceLoaderContext) => Promise<string[]>
-}
-
-export interface SourceLoaderContext {
+export interface FeedLoaderContext {
+  /** Resolve a completed root-relative URL using this Source; returned results stay literal. */
+  resolveUrl: (url: string) => string
   /**
-   * Browser-backed ky client with the execution signal, request queue, and capability checks.
+   * Ky client using the selected browser's fetch implementation and execution signal.
+   * Browser and native fetch share declared network capabilities and the daemon's hostname queue.
    * Local JavaScript callbacks may use `fetch.extend({ fetch: globalThis.fetch })`
    * for host-side networking while retaining ky's execution signal, retries, and timeout.
-   * Native requests do not use browser cookies, request rules, or network permission checks.
+   * Native requests do not use browser cookies or extension request rules.
    * Direct global fetch is also supported locally; pass `signal` explicitly.
    */
-  fetch: SourceFetch
-  secrets?: SourceSecrets
+  fetch: FeedFetch
+  /**
+   * Mutable credentials for this execution. Assign properties to refresh values;
+   * delete a property or assign undefined to clear its browser-session override.
+   * Declared, cacheable changes return to the same browser when the loader settles.
+   */
+  readonly secrets: FeedSecrets
   signal: AbortSignal
-  updateSecrets?: (secrets: SourceSecrets) => Promise<void>
 }
 
-export type SourceLoaderDefinition<TParams extends SourceParamSchemaMap = SourceParamSchemaMap> = (
-  params: InferSourceParams<TParams>,
-  context: SourceLoaderContext,
-) => Promise<SourceLoaderOutput>
+export type FeedLoaderDefinition<TParams extends FeedParamSchemaMap = FeedParamSchemaMap> = (
+  params: InferFeedParams<TParams>,
+  context: FeedLoaderContext,
+) => Promise<FeedLoaderOutput>
 
-export type SourceLoader<TParams extends SourceParamSchemaMap = SourceParamSchemaMap> = (
-  params: InferSourceParams<TParams>,
-  context: SourceLoaderContext,
-) => Promise<SourceLoaderResult>
-
-export interface RuntimeSource<TParams extends SourceParamSchemaMap = SourceParamSchemaMap> extends Omit<SourceDescriptor<TParams>, "id"> {
-  loader: SourceLoader<TParams>
-}
-export interface ProviderDefinition {
-  sources: Record<string, RuntimeSource<any>>
-}
+export type FeedLoader<TParams extends FeedParamSchemaMap = FeedParamSchemaMap> = (
+  params: InferFeedParams<TParams>,
+  context: FeedLoaderContext,
+) => Promise<FeedLoaderResult>

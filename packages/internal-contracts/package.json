@@ -1,0 +1,25 @@
+{
+  "name": "@newsnext/internal-contracts",
+  "type": "module",
+  "private": true,
+  "sideEffects": false,
+  "exports": {
+    "./native-protocol": "./src/native-protocol.ts",
+    "./events": "./src/events.ts",
+    "./rpc": "./src/rpc.ts",
+    "./web-limits": "./src/web-limits.ts",
+    "./environment": "./src/environment.ts",
+    "./protocol-version": "./src/protocol-version.ts"
+  },
+  "scripts": {
+    "typecheck": "bun check"
+  },
+  "dependencies": {
+    "@newsnext/sdk": "workspace:*",
+    "typebox": "^1.4.9"
+  },
+  "devDependencies": {
+    "@newsnext/tsconfigs": "workspace:*",
+    "@types/node": "catalog:"
+  }
+}

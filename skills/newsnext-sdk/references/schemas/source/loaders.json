@@ -1,0 +1,218 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Generated from @newsnext/sdk TypeBox definitions; do not edit directly.",
+  "$defs": {
+    "jsonLoader": {
+      "type": "object",
+      "required": [
+        "url",
+        "type",
+        "fields"
+      ],
+      "properties": {
+        "url": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "query": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "fetchOptions": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        },
+        "items": {
+          "type": "string"
+        },
+        "sortByTimestamp": {
+          "type": "boolean"
+        },
+        "request": {
+          "type": "string",
+          "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+        },
+        "type": {
+          "type": "string",
+          "const": "json"
+        },
+        "fields": {
+          "$ref": "fields.json#/$defs/jsonFields"
+        },
+        "metadata": {
+          "$ref": "metadata.json#/$defs/jsonMetadataFields"
+        },
+        "embeddedJson": {
+          "type": "object",
+          "required": [
+            "select"
+          ],
+          "properties": {
+            "select": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "attr": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "not": {
+        "required": [
+          "request",
+          "fetchOptions"
+        ]
+      }
+    },
+    "htmlLoader": {
+      "type": "object",
+      "required": [
+        "url",
+        "type",
+        "fields"
+      ],
+      "properties": {
+        "url": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "query": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "fetchOptions": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        },
+        "items": {
+          "type": "string"
+        },
+        "sortByTimestamp": {
+          "type": "boolean"
+        },
+        "request": {
+          "type": "string",
+          "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+        },
+        "type": {
+          "type": "string",
+          "const": "html"
+        },
+        "fields": {
+          "$ref": "fields.json#/$defs/htmlFields"
+        },
+        "metadata": {
+          "$ref": "metadata.json#/$defs/htmlMetadataFields"
+        },
+        "decoding": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      },
+      "additionalProperties": false,
+      "not": {
+        "required": [
+          "request",
+          "fetchOptions"
+        ]
+      }
+    },
+    "rssLoader": {
+      "type": "object",
+      "required": [
+        "url",
+        "type"
+      ],
+      "properties": {
+        "url": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "query": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "type": {
+          "type": "string",
+          "const": "rss"
+        }
+      },
+      "additionalProperties": false
+    },
+    "customLoader": {
+      "type": "object",
+      "required": [
+        "type",
+        "load"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "custom"
+        },
+        "load": {
+          "type": "string",
+          "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
