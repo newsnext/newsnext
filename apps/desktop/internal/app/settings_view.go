@@ -270,6 +270,11 @@ func settingsHelp(text func() string) {
 }
 
 func settingsHelpAfter(text func() string, title *ui.Element) {
+	settingsHelpPanel(text, title, "")
+}
+
+func settingsHelpPanel(text func() string, title *ui.Element, key string) {
+	demo := key == "rememberBoardScrollPosition" || key == "timelineScrollAnchoring"
 	const (
 		iconSize, triggerSize, panelWidth, panelInset = 14, 24, 288, 10
 		iconCenter                                    = panelInset + iconSize/2
@@ -286,6 +291,17 @@ func settingsHelpAfter(text func() string, title *ui.Element) {
 			ui.TooltipBase(anchor, text, func(panel ui.Element) {
 				size := panel.Size()
 				window := c.Size()
+				above := func() bool {
+					trigger := anchor.LayoutBounds()
+					return demo && trigger.Y+trigger.H/2-8-iconSize/2+size.Get().Height > window.Get().Height-edgeMargin
+				}
+				bottomOverflow := func() float32 {
+					trigger := anchor.LayoutBounds()
+					return max(0, trigger.Y+trigger.H/2+8+iconSize/2+edgeMargin-window.Get().Height)
+				}
+				if demo {
+					panel.Style(s.Direction(s.Vertical), s.Reverse(above), s.Gap(8))
+				}
 				expandLeft := func() bool {
 					bounds := anchor.LayoutBounds()
 					return bounds.X+bounds.W/2-iconCenter+panelWidth > window.Get().Width-edgeMargin
@@ -300,7 +316,12 @@ func settingsHelpAfter(text func() string, title *ui.Element) {
 					name := title.LayoutBounds()
 					right := trigger.X + trigger.W/2 + iconCenter
 					return min(panelWidth, max(120, right-name.X-name.W-gap))
-				}), s.Padding(8, panelInset), s.Radius(12),
+				}), s.Dynamic(func() s.Attr {
+					if above() {
+						return s.Padding(8, panelInset, 8+bottomOverflow(), panelInset)
+					}
+					return s.Padding(8, panelInset)
+				}), s.Radius(12),
 					s.Dynamic(func() s.Attr {
 						theme := c.Theme()
 						fill, alpha := theme.Background, float32(.04)
@@ -325,6 +346,9 @@ func settingsHelpAfter(text func() string, title *ui.Element) {
 						}
 						layerX := max(edgeMargin, min(centerX-panelSize.Width/2, viewport.Width-edgeMargin-panelSize.Width))
 						y := trigger.Y + trigger.H/2 - 8 - iconSize/2
+						if above() {
+							y = trigger.Y + trigger.H/2 + 8 + iconSize/2 - panelSize.Height
+						}
 						layerY := trigger.Y - gap - panelSize.Height
 						if panel.AttachedPlacement().Side == ui.SideBottom {
 							layerY = trigger.Y + trigger.H + gap
@@ -332,10 +356,18 @@ func settingsHelpAfter(text func() string, title *ui.Element) {
 						return s.Translate(x-layerX, y-layerY)
 					})).Draw(func(p *ui.Painter, r ui.Rect) { settingsGlassSurface(p, r, 12, .09) })
 				ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Reverse(expandLeft)).Children(func() {
-					// Align the icon with the first line in both expansion directions.
-					ui.Icon(settingsHelpIcon).Style(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true), s.AlignSelf(s.Start), s.TextColor(settingsInk(settingsInkTextFaint)))
+					// Keep the icon on the line nearest the trigger.
+					ui.Icon(settingsHelpIcon).Style(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true), s.Dynamic(func() s.Attr {
+						if above() {
+							return s.Of(s.AlignSelf(s.End), s.Translate(0, bottomOverflow()))
+						}
+						return s.AlignSelf(s.Start)
+					}), s.TextColor(settingsInk(settingsInkTextFaint)))
 					ui.Text(text).Style(s.Grow(1), s.MinWidth(0), s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextBody)))
 				})
+				if demo {
+					settingsScrollDemo(key)
+				}
 			})
 		})
 	})
@@ -353,7 +385,7 @@ func settingsRow(key, description string, control func()) {
 func settingsRowWithHelp(key string, description func() string, control func()) {
 	ui.Row().Key(key).Style(s.Width(s.Fill), s.MinHeight(52), s.Padding(10, 12), s.Gap(10)).Children(func() {
 		settingsLabel(settingsText(key)).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-		settingsHelp(description)
+		settingsHelpPanel(description, nil, key)
 		control()
 	})
 }

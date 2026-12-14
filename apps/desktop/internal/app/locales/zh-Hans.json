@@ -59,6 +59,8 @@
   "systemFont": "系统默认",
   "noMatchingFonts": "没有匹配的字体",
   "fontSize": "字体大小",
+  "fontSampleTitle": "城市图书馆开放夜间阅览室",
+  "fontSampleBody": "本周五起，读者可以在这里阅读到晚上 10 点。",
   "defaultFontSize": "16px（默认）",
   "liveCardIcons": "实时卡片图标",
   "iconFeed": "图标来源",

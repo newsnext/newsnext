@@ -1,7 +1,9 @@
 package app
 
 import (
+	"bytes"
 	"testing"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -50,7 +52,7 @@ func TestSettingsFontSizeSlider(t *testing.T) {
 	var changes []int
 	tester := ui.NewTester(func() {
 		ui.Column().Style(s.Padding(20)).Children(func() {
-			settingsFontSizeSlider(current.Get, func(value int) { changes = append(changes, value) })
+			settingsFontSizeSlider(ui.NewSignal(float64(current.Get())), current.Get, func(value int) { changes = append(changes, value) })
 		})
 	}, 240, 80)
 	t.Cleanup(tester.Close)
@@ -146,4 +148,92 @@ func (a *desktopApp) settingsTheme(dark bool) *ui.Theme {
 		appearance = a.settingsSnapshot.Peek().Settings.Appearance
 	}
 	return settingsTheme(dark, a.selectedIconColor(), appearance.FontFamily, appearance.FontSize)
+}
+
+func TestAppearancePreviewSelection(t *testing.T) {
+	current := ui.NewSignal("system")
+	var changes []string
+	tester := ui.NewTester(func() {
+		settingsPreviewRow("themeMode", "themeModeDescription", []settingsPreview{
+			{"system", "system", 0}, {"dark", "dark", 0}, {"light", "light", 0},
+		}, current.Get, func(value string) { changes = append(changes, value) })
+	}, 480, 160)
+	t.Cleanup(tester.Close)
+	dark, ok := tester.Find(settingsText("dark"))
+	if !ok || dark.H < 70 {
+		t.Fatalf("missing full preview target: %v", dark)
+	}
+	point := ui.Point{X: dark.X + dark.W/2, Y: dark.Y + 12}
+	tester.ClickAt(point)
+	if len(changes) != 1 || changes[0] != "dark" {
+		t.Fatalf("preview click: %v", changes)
+	}
+	current.Set("dark")
+	tester.Frame()
+	tester.ClickAt(point)
+	if len(changes) != 1 {
+		t.Fatal("reselected theme was saved again")
+	}
+	if err := tester.Focus(settingsText("light")); err != nil {
+		t.Fatal(err)
+	}
+	tester.Key(0, ui.KeySpace)
+	if len(changes) != 2 || changes[1] != "light" {
+		t.Fatalf("keyboard selection: %v", changes)
+	}
+}
+
+func TestScrollHelpMotion(t *testing.T) {
+	for _, key := range []string{"rememberBoardScrollPosition", "timelineScrollAnchoring"} {
+		t.Run(key, func(t *testing.T) {
+			render := func(reduced bool) *ui.Tester {
+				tester := ui.NewTester(func() { settingsScrollDemo(key) }, 268, settingsDemoHeight)
+				t.Cleanup(tester.Close)
+				tester.SetPreferences(ui.Preferences{ReduceMotion: reduced, TextScale: 1})
+				return tester
+			}
+			tester := render(false)
+			start := bytes.Clone(tester.Image().Pix)
+			tester.Advance(750 * time.Millisecond)
+			if bytes.Equal(start, tester.Image().Pix) {
+				t.Fatal("demo did not move")
+			}
+			tester.Advance(2 * time.Second)
+			end := bytes.Clone(tester.Image().Pix)
+			tester.Advance(1500 * time.Millisecond)
+			if !bytes.Equal(end, tester.Image().Pix) {
+				t.Fatal("demo did not settle")
+			}
+			reduced := render(true)
+			if !bytes.Equal(end, reduced.Image().Pix) {
+				t.Fatal("reduced motion did not show final frame")
+			}
+		})
+	}
+}
+
+func TestFontSampleFollowsSliderDraft(t *testing.T) {
+	a := settingsTest(t)
+	settings := newNativeSettings(a)
+	a.settingsSnapshot.Update(func(state *settingsSnapshot) { state.Settings.Appearance.FontSize = 16 })
+	tester := ui.NewTester(settings.appearanceView, 520, 1200)
+	defer tester.Close()
+	sample := func() float32 {
+		r, ok := tester.Find(settingsText("fontSampleTitle"))
+		if !ok {
+			t.Fatal("missing font preview")
+		}
+		return r.H
+	}
+	initial := sample()
+	r, ok := tester.Find(settingsText("defaultFontSize"))
+	if !ok {
+		t.Fatal("missing slider")
+	}
+	tester.PressButton(ui.Point{X: r.X - 50, Y: r.Y + r.H/2}, 0, 1)
+	tester.MoveTo(ui.Point{X: r.X - 12, Y: r.Y + r.H/2})
+	tester.Frame()
+	if sample() <= initial || a.settingsSnapshot.Peek().Settings.Appearance.FontSize != 16 {
+		t.Fatal("draft should enlarge only the sample during drag")
+	}
 }

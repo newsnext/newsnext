@@ -59,6 +59,8 @@
   "systemFont": "系統預設",
   "noMatchingFonts": "沒有符合的字型",
   "fontSize": "字體大小",
+  "fontSampleTitle": "市立圖書館開放夜間閱覽室",
+  "fontSampleBody": "本週五起，讀者可以在這裡閱讀到晚上 10 點。",
   "defaultFontSize": "16px（預設）",
   "liveCardIcons": "即時卡片圖示",
   "iconFeed": "圖示來源",

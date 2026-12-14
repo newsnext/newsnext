@@ -756,6 +756,30 @@ func (msgs Messages) FontSize() string {
 	return Catalog.Format(msgs.locale, "fontSize", nil)
 }
 
+// FontSampleTitle says "The library opens after dark"
+// in the language the app shows.
+func FontSampleTitle() string {
+	return i18n.Say(func(l string) string { return In(l).FontSampleTitle() })
+}
+
+// FontSampleTitle says "The library opens after dark"
+// in the language of msgs.
+func (msgs Messages) FontSampleTitle() string {
+	return Catalog.Format(msgs.locale, "fontSampleTitle", nil)
+}
+
+// FontSampleBody says "Starting Friday, readers can stay until 10 pm."
+// in the language the app shows.
+func FontSampleBody() string {
+	return i18n.Say(func(l string) string { return In(l).FontSampleBody() })
+}
+
+// FontSampleBody says "Starting Friday, readers can stay until 10 pm."
+// in the language of msgs.
+func (msgs Messages) FontSampleBody() string {
+	return Catalog.Format(msgs.locale, "fontSampleBody", nil)
+}
+
 // DefaultFontSize says "16px (default)"
 // in the language the app shows.
 func DefaultFontSize() string {

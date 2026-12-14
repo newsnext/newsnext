@@ -59,6 +59,8 @@
   "systemFont": "System default",
   "noMatchingFonts": "No matching fonts",
   "fontSize": "Font size",
+  "fontSampleTitle": "The library opens after dark",
+  "fontSampleBody": "Starting Friday, readers can stay until 10 pm.",
   "defaultFontSize": "16px (default)",
   "liveCardIcons": "LiveCard icons",
   "iconFeed": "Icon source",

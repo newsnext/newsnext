@@ -599,7 +599,11 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   Comfortable, Standard, Compact. Compact is the default and retains the current
   Now Layer LiveCard Board gutter of 24px. Standard uses 40px and Comfortable
   uses 56px, independent of viewport width. Theme mode and Layout share one
-  group; Layout uses the information tooltip "Applies to Now Layer". Change
+  group with two rows of illustrated radio buttons. Show the same miniature
+  Board in split, dark and light treatments. Use fixed-size cards and quarter-scale
+  gutters for Layout. Outline the confirmed selection in the App accent and
+  keep the whole preview and label clickable. Layout uses the information
+  tooltip "Applies to Now Layer". Change
   horizontal and vertical card gaps together; card dimensions and internal
   content spacing stay unchanged. Apply confirmed settings to the existing Board
   without remounting cards. Remember Board Scroll Position defaults to on.
@@ -607,9 +611,14 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   Subsequent Board and layer visits start at the origin until re-enabled.
   Keep Timeline Position is enabled by default and
   controls scroll anchoring when new items arrive in LiveCard timelines.
+  Both scroll help panels show a single short demonstration on hover. Show
+  the final frame immediately with reduced motion. Place the demo above the
+  explanation near the bottom edge and keep the icon over its trigger.
   Appearance also includes installed font family,
   12–24px content font size using a slider with 1px steps and a current-value label
   (16px marked as default), the canonical twelve app icons and Feed icon provider.
+  Preview a localized headline and short body sample in the selected font
+  at the live slider size.
   Keep the font-size draft local while dragging and save on release; keyboard
   adjustments save immediately through the same confirmed settings flow.
   Sources lists searchable Feed metadata without executing collection.

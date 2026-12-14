@@ -20,8 +20,7 @@ var settingsIconBitmaps = func() map[string]*ui.Bitmap {
 	return images
 }()
 
-func settingsFontSizeSlider(current func() int, change func(int)) {
-	draft := ui.NewSignal(float64(ui.Untrack(current)))
+func settingsFontSizeSlider(draft *ui.Signal[float64], current func() int, change func(int)) {
 	dragging := false
 	ui.Watch(current, func(size, _ int) {
 		if !dragging {
@@ -62,14 +61,12 @@ func settingsFontSizeSlider(current func() int, change func(int)) {
 func (settings *nativeSettings) appearanceView() {
 	appearance := settings.app.settingsSnapshot.Field(func(state *settingsSnapshot) *daemonprotocol.AppearanceSettings { return &state.Settings.Appearance }).Get
 	settingsGroup(func() {
-		settingsRow("themeMode", "themeModeDescription", func() {
-			settingsSegments("theme", []string{"system", "dark", "light"}, []string{settingsText("system"), settingsText("dark"), settingsText("light")},
-				func() string { return appearance().ThemeMode }, func(v string) { settings.patch("appearance", "themeMode", v) })
-		})
-		settingsRow("layoutDensity", "layoutDensityDescription", func() {
-			settingsSegments("layout-density", []string{"comfortable", "standard", "compact"}, []string{settingsText("layoutComfortable"), settingsText("layoutStandard"), settingsText("layoutCompact")},
-				func() string { return appearance().LayoutDensity }, func(v string) { settings.patch("appearance", "layoutDensity", v) })
-		})
+		settingsPreviewRow("themeMode", "themeModeDescription", []settingsPreview{
+			{"system", "system", 0}, {"dark", "dark", 0}, {"light", "light", 0},
+		}, func() string { return appearance().ThemeMode }, func(v string) { settings.patch("appearance", "themeMode", v) })
+		settingsPreviewRow("layoutDensity", "layoutDensityDescription", []settingsPreview{
+			{"comfortable", "layoutComfortable", 14}, {"standard", "layoutStandard", 10}, {"compact", "layoutCompact", 6},
+		}, func() string { return appearance().LayoutDensity }, func(v string) { settings.patch("appearance", "layoutDensity", v) })
 		settingsToggle("rememberBoardScrollPosition", "rememberBoardScrollPositionDescription", func() bool { return appearance().RememberBoardScrollPosition }, nil, func(enabled bool) {
 			settings.patch("appearance", "rememberBoardScrollPosition", enabled)
 		})
@@ -93,8 +90,16 @@ func (settings *nativeSettings) appearanceView() {
 				settings.patch("appearance", "fontFamily", font)
 			})
 		})
+		size := func() int { return appearance().FontSize }
+		draft := ui.NewSignal(float64(ui.Untrack(size)))
 		settingsRow("fontSize", "", func() {
-			settingsFontSizeSlider(func() int { return appearance().FontSize }, func(size int) { settings.patch("appearance", "fontSize", size) })
+			settingsFontSizeSlider(draft, size, func(size int) { settings.patch("appearance", "fontSize", size) })
+		})
+		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 12, 12)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Padding(12), s.Gap(5), s.Radius(9), s.Background(s.Palette.Background)).Children(func() {
+				ui.Text(settingsText("fontSampleTitle")).Style(s.Width(s.Fill), s.FontSize(func() float32 { return float32(draft.Get()) }), s.FontWeight(500), s.TextColor(settingsInk(settingsInkTextPrimary)))
+				ui.Text(settingsText("fontSampleBody")).Style(s.Width(s.Fill), s.FontSize(func() float32 { return float32(draft.Get()) * .875 }), s.TextColor(settingsInk(settingsInkTextSecondary)))
+			})
 		})
 	})
 	settingsHeading("appIcon")
