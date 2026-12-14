@@ -21,6 +21,7 @@ const disposers: Array<() => void> = []
 afterEach(() => {
   disposers.splice(0).forEach(dispose => dispose())
   document.body.replaceChildren()
+  vi.unstubAllGlobals()
   vi.restoreAllMocks()
   vi.useRealTimers()
 })
@@ -555,6 +556,25 @@ describe("shared interaction lifecycle", () => {
     await settle()
     expect(root.querySelector("[role=\"radio\"][data-color=\"blue\"]")?.getAttribute("aria-checked")).toBe("true")
     expect(root.querySelector("[aria-hidden=true][data-ready]")).not.toBeNull()
+  })
+  it("interrupts the theme marker animation when the selection changes again", async () => {
+    const [color, setColor] = createSignal<"blue" | "green" | "red">("blue")
+    const root = mount(() => <ThemeSelector value={color()} onValueChange={() => {}} />)
+    await settle()
+    const marker = root.querySelector<HTMLElement>("[data-ready]")!
+    // Bun and happy-dom have separate EventTarget constructors. Motion checks instanceof before animating a node.
+    vi.stubGlobal("EventTarget", Node)
+    const cancel = vi.fn()
+    const animate = vi.fn(() => ({ cancel, commitStyles: vi.fn(), playState: "running" }))
+    Object.defineProperty(marker, "animate", { value: animate })
+    const green = root.querySelector<HTMLElement>("[data-color=green]")!
+    green.style.setProperty("--color-theme-500", "green")
+    setColor("green")
+    await settle()
+    expect(animate).toHaveBeenCalledWith(expect.objectContaining({ backgroundColor: expect.arrayContaining(["green"]) }), expect.anything())
+    setColor("red")
+    await settle()
+    expect(cancel).toHaveBeenCalled()
   })
   it("initializes delayed scroll regions and disposes their custom scrollbars", async () => {
     initialize.mockReset().mockReturnValue(destroy)

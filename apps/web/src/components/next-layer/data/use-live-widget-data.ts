@@ -7,9 +7,8 @@ import { createEffect, createMemo, deep } from "solid-js"
 import { useDaemonEvent } from "@/hooks/use-daemon-event"
 import { displayQuery } from "@/lib/display-query"
 import { FEED_QUERY_STALE_TIME_MS } from "@/lib/feed/query-policy"
-import { createDaemonClient } from "@/lib/widget/sdk-client"
+import { widgets } from "@/lib/widget/sdk-client"
 
-const client = createDaemonClient()
 interface WidgetDataInput {
   params: Record<string, unknown>
   widgetId: string
@@ -49,7 +48,7 @@ export function useWidgetData(input: Accessor<WidgetDataInput>, active: Accessor
     return {
       queryKey,
       queryFn: async (queryContext) => {
-        const saved = await client.widgets.readSnapshot({ widgetId: current.widgetId, cardIds: current.cardIds, params: current.params }, { signal: queryContext.signal })
+        const saved = await widgets.readSnapshot({ widgetId: current.widgetId, cardIds: current.cardIds, params: current.params }, { signal: queryContext.signal })
         // A delayed or missing disk snapshot must not erase a newer successful
         // execution that arrived while this request was in flight.
         return newestWidgetData(queryClient.getQueryData<WidgetDataResult>(queryKey), saved) ?? null
@@ -101,7 +100,7 @@ export function useWidgetData(input: Accessor<WidgetDataInput>, active: Accessor
       const options = getWidgetDataQueryOptions(current)
       const result = await queryClient.fetchQuery({
         ...options,
-        queryFn: ({ signal }) => client.widgets.data({ widgetId: current.widgetId, cardIds: current.cardIds, params: current.params, trigger: "manual" }, { signal }),
+        queryFn: ({ signal }) => widgets.data({ widgetId: current.widgetId, cardIds: current.cardIds, params: current.params, trigger: "manual" }, { signal }),
         staleTime: 0,
       }).catch(() => undefined)
       return result
@@ -111,7 +110,7 @@ export function useWidgetData(input: Accessor<WidgetDataInput>, active: Accessor
 export function getWidgetDataQueryOptions(input: WidgetDataInput) {
   return queryOptions({
     queryKey: ["live-widget", ...widgetQueryKey(input)],
-    queryFn: queryContext => client.widgets.data({ widgetId: input.widgetId, cardIds: input.cardIds, params: input.params, trigger: "visible" }, { signal: queryContext.signal }),
+    queryFn: queryContext => widgets.data({ widgetId: input.widgetId, cardIds: input.cardIds, params: input.params, trigger: "visible" }, { signal: queryContext.signal }),
     networkMode: "offlineFirst",
     // Only a declared visible trigger may execute data from the view lifecycle.
     refetchInterval: widgetVisibleInterval(input.on),

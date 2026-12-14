@@ -1,7 +1,7 @@
-import { firstJsonSchemaIssue, paramsSchema } from "@newsnext/sdk/schemas"
+import { firstParamsSchemaIssue } from "@newsnext/sdk/schemas"
 
 export function assertFeedParamDefinitionsShape(value: unknown, location: string): void {
-  const issue = firstJsonSchemaIssue(paramsSchema, value)
+  const issue = firstParamsSchemaIssue(value)
   if (!issue) return
   const path = issue.instancePath
     .split("/")

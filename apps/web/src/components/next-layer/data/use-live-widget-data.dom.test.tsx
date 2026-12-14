@@ -8,7 +8,7 @@ import { daemonEvents } from "@/lib/daemon"
 import { getWidgetDataQueryOptions, useWidgetData } from "./use-live-widget-data"
 
 const mocks = vi.hoisted(() => ({ data: vi.fn(), readSnapshot: vi.fn() }))
-vi.mock("@/lib/widget/sdk-client", () => ({ createDaemonClient: () => ({ widgets: mocks }) }))
+vi.mock("@/lib/widget/sdk-client", () => ({ widgets: mocks }))
 
 const input = { widgetId: "gold", cardIds: [] as string[], params: {}, dataRevision: "1" }
 const saved: WidgetDataResult = { queries: { gold: { latest: 862 } }, errors: [], refreshedAt: 1000 }

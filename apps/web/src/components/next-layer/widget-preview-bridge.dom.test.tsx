@@ -6,10 +6,8 @@ import { afterEach, expect, it, vi } from "bun:test"
 import { ItemPreviewProvider } from "@/components/preview/item-preview-provider"
 import { WidgetPreviewBridge, widgetPreviewRect } from "./widget-preview-bridge"
 
-const mocks = vi.hoisted(() => ({ mark: vi.fn(), client: vi.fn(() => {
-  throw new Error("Preview must not create a data client")
-}) }))
-vi.mock("@/lib/widget/sdk-client", () => ({ createDaemonClient: mocks.client }))
+const mocks = vi.hoisted(() => ({ mark: vi.fn(), request: vi.fn() }))
+vi.mock("@/lib/widget/sdk-client", () => ({ widgets: { data: mocks.request, readSnapshot: mocks.request } }))
 vi.mock("@/store/read-items", () => ({ useMarkItemRead: () => mocks.mark }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock("@/components/preview/item-preview", () => ({
@@ -61,7 +59,7 @@ it("translates clipped iframe coordinates to the host viewport", () => {
 it.each([[0, 300], [600, 0]])("rejects a frame without a measurable %s x %s viewport", (width, height) => {
   expect(widgetPreviewRect(frame(width, height), target.rect)).toBeUndefined()
 })
-it("reuses complete snapshot data on first and repeated hovers without any data client", async () => {
+it("reuses complete snapshot data on first and repeated hovers without requesting Widget data", async () => {
   const { iframe } = mount()
   send(iframe, target, window)
   await new Promise(resolve => setTimeout(resolve, 330))
@@ -73,7 +71,7 @@ it("reuses complete snapshot data on first and repeated hovers without any data 
   expect(visiblePreview()).toBeNull()
   send(iframe)
   await waitForPreview()
-  expect(mocks.client).not.toHaveBeenCalled()
+  expect(mocks.request).not.toHaveBeenCalled()
   expect(mocks.mark).not.toHaveBeenCalled()
 })
 it("allows pointer travel into the preview and marks read only on expansion", async () => {
@@ -154,7 +152,7 @@ it("rejects stale URLs and missing references without falling back to a title", 
   for (const change of [{ url: "https://example.com/other" }, { index: 1 }, { query: "missing" }, { revision: 999 }]) send(iframe, { ...target, ...change })
   await new Promise(resolve => setTimeout(resolve, 350))
   expect(document.querySelector("[data-preview]")).toBeNull()
-  expect(mocks.client).not.toHaveBeenCalled()
+  expect(mocks.request).not.toHaveBeenCalled()
 })
 it("dismisses a replaced snapshot and rejects old intent even for the same URL", async () => {
   const { iframe, setQueries, setRevision } = mount()

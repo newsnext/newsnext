@@ -32,7 +32,6 @@ import { FeedNetworkDetails } from "@/components/live-card/feed-network-details"
 import { LiveCardIdentityContext } from "@/components/live-card/live-card-identity-context"
 import { NewsItemAnnotation } from "@/components/live-card/news-item-annotation"
 import { NewsItemLink } from "@/components/live-card/news-item-row"
-import { RankingHistory } from "@/components/live-card/ranking-history"
 import { WidgetDataStatus } from "@/components/next-layer/widget-data-status"
 import { ItemPreviewDialog } from "@/components/preview/item-preview"
 import { ItemPreviewProvider } from "@/components/preview/item-preview-provider"
@@ -194,7 +193,7 @@ describe("solid presentation contracts", () => {
   })
   it("uses the current preview navigation callback after the previous button becomes enabled", async () => {
     const [index, setIndex] = createSignal(0)
-    const items = [{ url: "https://example.com/first", title: ["First"], mark: { src: "https://example.com/mark.png" } }, { url: "https://example.com/second", title: ["Second"] }]
+    const items = [{ url: "https://example.com/first", title: ["First"], mark: { src: "https://example.com/mark.png" } }, { url: "https://example.com/second", title: ["Second"], content: { markdown: "**Second body**" } }]
     mount(() => (
       <Context>
         <LiveCardIdentityContext value={{ title: ["Feed"], color: "red" }}>
@@ -213,6 +212,7 @@ describe("solid presentation contracts", () => {
     next.click()
     await settle()
     expect(index()).toBe(1)
+    await vi.waitFor(() => expect(document.querySelector("[role=dialog] article strong")?.textContent).toBe("Second body"))
     expect(previous.disabled).toBe(false)
     expect(next.disabled).toBe(true)
     previous.click()
@@ -255,17 +255,24 @@ describe("solid presentation contracts", () => {
   })
   it("reveals ranking history when its asynchronous result arrives after the preview opens", async () => {
     const [history, setHistory] = createSignal<import("@/lib/feed/ranking-history").RankingHistoryData>()
-    const root = mount(() => <RankingHistory history={history()} currentPosition={2} />)
+    mount(() => (
+      <Context>
+        <LiveCardIdentityContext value={{ title: ["Feed"], color: "red" }}>
+          <ItemPreviewDialog open item={{ url: "https://example.com/ranked", title: ["Ranked"] }} rankingHistory={history()} currentPosition={2} index={0} onIndexChange={() => {}} onClose={() => {}} />
+        </LiveCardIdentityContext>
+      </Context>
+    ))
     await settle()
-    expect(root.querySelector("svg")).toBeNull()
+    const article = document.querySelector("[role=dialog] article")!
+    expect(article.querySelector("svg")).toBeNull()
     const now = Date.now()
     setHistory({ queriedAt: now, positions: [{ observedAt: now - 1000, position: 4 }] })
     await settle()
-    expect(root.querySelector("svg")?.getAttribute("aria-label")).toContain("#4")
-    expect(root.querySelector("svg path")).not.toBeNull()
+    await vi.waitFor(() => expect(article.querySelector("svg")?.getAttribute("aria-label")).toContain("#4"))
+    expect(article.querySelector("svg path")).not.toBeNull()
     setHistory(undefined)
     await settle()
-    expect(root.querySelector("svg")).toBeNull()
+    expect(article.querySelector("svg")).toBeNull()
   })
   it("opens hover previews without remounting the page or losing the hovered link", async () => {
     const [open, setOpen] = createSignal(false)

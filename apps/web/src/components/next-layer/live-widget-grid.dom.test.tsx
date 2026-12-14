@@ -11,7 +11,7 @@ import { LiveWidgetGrid } from "./live-widget-grid"
 
 const mocks = vi.hoisted(() => ({ status: vi.fn(), catalog: vi.fn(), data: vi.fn(), snapshot: vi.fn(), bind: vi.fn() }))
 vi.mock("@/lib/actions", () => ({ actions: { daemon: { getStatus: mocks.status, getWidgets: mocks.catalog } } }))
-vi.mock("@/lib/widget/sdk-client", () => ({ createDaemonClient: () => ({ widgets: { data: mocks.data, readSnapshot: mocks.snapshot } }) }))
+vi.mock("@/lib/widget/sdk-client", () => ({ widgets: { data: mocks.data, readSnapshot: mocks.snapshot } }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock("@/hooks/use-sortable", () => ({ useSortable: () => ({ setNodeRef: () => {}, setHandleRef: () => {} }) }))
 vi.mock("@/store/board", () => ({ boards: () => [{ id: "board", nowLayer: { liveCards: [] }, nextLayer: { liveWidgets: [{ liveWidgetId: "placed", widgetId: "clock", layout: { width: 2, height: 2 } }] } }] }))

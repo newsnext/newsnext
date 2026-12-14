@@ -9,6 +9,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./internal/host": "./src/client/transports/host.ts",
+    "./client/widgets": "./src/client/widgets.ts",
     "./runtime": "./src/runtime.ts",
     "./fetch": "./src/fetch.ts",
     "./models": "./src/models/index.ts",

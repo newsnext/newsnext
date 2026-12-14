@@ -32,6 +32,17 @@ export class NewsNextError extends Error {
   }
 }
 
+export async function singleResponse<T>(responses: AsyncIterable<unknown> | Iterable<unknown>): Promise<T> {
+  let result: unknown
+  let count = 0
+  for await (const value of responses) {
+    result = value
+    count++
+  }
+  if (count !== 1) throw new NewsNextError("SDK_PROTOCOL_ERROR", `Expected one response, received ${count}`)
+  return result as T
+}
+
 export type Frame = { type: "data", data: unknown } | { type: "end" } | { type: "error", error: { code: string, message: string, loginUrl?: string, diagnostics?: FeedFetchResult[] } }
 
 export function parseFrameValue(value: unknown): Frame {

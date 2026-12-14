@@ -1,28 +1,50 @@
+import type { MarkdownProps } from "@newsnext/ui/components/markdown"
 import type { JSX } from "@solidjs/web"
 import type { RankingHistoryData } from "@/lib/feed/ranking-history"
 import type { NewsItem } from "@/types/feed"
 import { feedText } from "@newsnext/sdk/models"
 import { Dialog, DialogContent, DialogTitle } from "@newsnext/ui/components/dialog"
 import { LucideChevronDown as ChevronDown, LucideChevronLeft as ChevronLeft, LucideChevronRight as ChevronRight, LucideChevronUp as ChevronUp, LucideExternalLink as ExternalLink } from "@newsnext/ui/components/icons"
-import { Markdown } from "@newsnext/ui/components/markdown"
 import { ProxiedImage } from "@newsnext/ui/components/proxied-image"
 import { overlayScrollbarsRef } from "@newsnext/ui/hooks/use-overlay-scrollbars"
 import { cn } from "@newsnext/ui/lib/utils"
 import { dynamic } from "@solidjs/web"
-import { createMemo, createSignal, For, Show } from "solid-js"
+import { createMemo, createSignal, For, lazy, Loading, Show } from "solid-js"
 import { FeedIcon } from "@/components/card-shell/feed-icon"
 import { useLiveCardIdentity } from "@/components/live-card/live-card-identity-context"
 import { NewsItemAnnotation } from "@/components/live-card/news-item-annotation"
-import { RankingHistory } from "@/components/live-card/ranking-history"
 import { ZoomablePicture } from "@/components/live-card/zoomable-picture"
 import { useHotkeys } from "@/hooks/use-hotkeys"
 import { useI18n } from "@/hooks/use-i18n"
 import { createCardPresentation } from "@/lib/feed/card-presentation"
 
-interface ItemPreviewProps {
+const RankingChart = lazy(() => import("@/components/live-card/ranking-history").catch(() => ({ RankingHistory: () => null })), { export: "RankingHistory" })
+function RankingHistory(props: { history?: RankingHistoryData, currentPosition?: number }) {
+  return (
+    <Loading fallback={null}>
+      {props.currentPosition !== undefined && <RankingChart history={props.history} currentPosition={props.currentPosition} />}
+    </Loading>
+  )
+}
+
+function PlainMarkdown(props: MarkdownProps) {
+  return <p class="whitespace-pre-wrap wrap-anywhere">{props.markdown}</p>
+}
+const MarkdownRenderer = lazy(() => import("@newsnext/ui/components/markdown").catch(() => ({ Markdown: PlainMarkdown })), { export: "Markdown" })
+function Markdown(props: MarkdownProps) {
+  return (
+    <Loading fallback={<PlainMarkdown markdown={props.markdown} />}>
+      <MarkdownRenderer {...props} />
+    </Loading>
+  )
+}
+
+interface PreviewContentProps {
   item: NewsItem
   rankingHistory?: RankingHistoryData
   currentPosition?: number
+}
+interface ItemPreviewProps extends PreviewContentProps {
   pictureIndex: number
   onPictureIndexChange: (index: number) => void
   onOpen: () => void
@@ -99,7 +121,7 @@ export function ItemPreview(props: ItemPreviewProps): JSX.Element {
           {feedText(props.item.title)}
         </button>
       )}
-      {props.currentPosition !== undefined && <RankingHistory history={props.rankingHistory} currentPosition={props.currentPosition} />}
+      <RankingHistory history={props.rankingHistory} currentPosition={props.currentPosition} />
     </div>
   )
 }
@@ -191,10 +213,7 @@ function PictureNavigationButton(props: {
     </button>
   )
 }
-interface ItemPreviewDialogProps {
-  item: NewsItem
-  rankingHistory?: RankingHistoryData
-  currentPosition?: number
+interface ItemPreviewDialogProps extends PreviewContentProps {
   open: boolean
   index: number
   onIndexChange: (index: number) => void
@@ -272,7 +291,7 @@ export function ItemPreviewDialog(props: ItemPreviewDialogProps): JSX.Element {
                 <DialogTitle class="wrap-anywhere text-lg leading-snug text-justify">
                   {presentation().title}
                 </DialogTitle>
-                {props.currentPosition !== undefined && <RankingHistory history={props.rankingHistory} currentPosition={props.currentPosition} />}
+                <RankingHistory history={props.rankingHistory} currentPosition={props.currentPosition} />
                 {hasBody() && (
                   <div class="mt-4 min-w-0 text-justify text-base text-foreground/90">
                     {presentation().content?.markdown

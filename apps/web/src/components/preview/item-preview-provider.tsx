@@ -234,6 +234,11 @@ export function ItemPreviewProvider(props: ParentProps) {
       controller.abort()
     }
   })
+  const currentHistory = () => history()?.url === item().url ? history() : undefined
+  const currentPosition = () => {
+    const request = displayedSelection()?.request
+    return request?.rankingHistory && request.index !== undefined ? index() + 1 : undefined
+  }
   const annotation = createMemo(() => {
     const current = displayedSelection()?.request
     if (current?.showTime && item().publishedAt !== undefined) return <RelativeTime date={item().publishedAt!} />
@@ -301,15 +306,15 @@ export function ItemPreviewProvider(props: ParentProps) {
           >
             {hasHovered() && record() && (
               <HoverCardContent ref={[overlayScrollbarsRef(), element => hoverContent = element]} anchor={anchor()} collisionPadding={16} onPointerEnter={cancelClosing} onPointerLeave={closeWithDelay} class={`max-h-[min(24rem,var(--available-height,24rem))] max-w-[min(calc(100dvw-2rem),var(--available-width,18rem),18rem)] gap-2 overflow-y-auto ${identity.color} ${expanded() ? "invisible transition-none" : ""}`}>
-                <ItemPreview item={item()} rankingHistory={history()?.url === item().url ? history() : undefined} currentPosition={displayedSelection()?.request.index === undefined ? undefined : index() + 1} pictureIndex={pictureIndex()} onPictureIndexChange={setPictureIndex} onOpen={expand} />
+                <ItemPreview item={item()} rankingHistory={currentHistory()} currentPosition={currentPosition()} pictureIndex={pictureIndex()} onPictureIndexChange={setPictureIndex} onOpen={expand} />
               </HoverCardContent>
             )}
           </HoverCard>
           {hasExpanded() && record() && (
             <ItemPreviewDialog
               item={item()}
-              rankingHistory={history()?.url === item().url ? history() : undefined}
-              currentPosition={displayedSelection()?.request.index === undefined ? undefined : index() + 1}
+              rankingHistory={currentHistory()}
+              currentPosition={currentPosition()}
               open={expanded()}
               index={pictureIndex()}
               onIndexChange={setPictureIndex}

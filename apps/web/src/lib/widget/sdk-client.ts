@@ -1,9 +1,7 @@
-import { createClientWithTransport, prepareRequest } from "@newsnext/sdk/runtime"
+import { createWidgetMethods, prepareRequest, singleResponse } from "@newsnext/sdk/client/widgets"
 import { daemonWidget } from "../daemon"
 
-export function createDaemonClient(): ReturnType<typeof createClientWithTransport> {
-  return createClientWithTransport(async function* (request, options) {
-    const preparedRequest = prepareRequest(request, options.timeoutMs)
-    yield* await daemonWidget(preparedRequest.payload, options.signal)
-  })
-}
+export const widgets = createWidgetMethods(async (request, options) => {
+  const { payload } = prepareRequest(request, options?.timeoutMs)
+  return singleResponse(await daemonWidget(payload, options?.signal))
+})

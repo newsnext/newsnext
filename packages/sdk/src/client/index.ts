@@ -2,10 +2,11 @@ import type { KyInstance } from "ky"
 import type { AllActionContract } from "../actions/index.js"
 import type { LiveCardReadResult } from "../models/live-card.js"
 import type { ActionDescriptor, ActionInput, ActionName, ActionResult, RunInput, RunResult } from "./actions.js"
-import type { ActionListOptions, CacheEntry, CacheGetQuery, CachePutQuery, CallOptions, CompareQuery, Comparison, Dataset, DatasetPage, DatasetQuery, ExportQuery, HistoryLatestQuery, HistorySearchPage, HistorySearchQuery, HistoryTime, JsonObject, JsonValue, LiveCardDataQuery, Observation, ObservationPage, ObservationQuery, ObservationResult, PluginActionDescriptor, PluginDescriptor, StandaloneActionDescriptor, Status, WidgetDataQuery, WidgetDataResult, WidgetSnapshotResult } from "./types.js"
+import type { ActionListOptions, CacheEntry, CacheGetQuery, CachePutQuery, CallOptions, CompareQuery, Comparison, Dataset, DatasetPage, DatasetQuery, ExportQuery, HistoryLatestQuery, HistorySearchPage, HistorySearchQuery, HistoryTime, JsonObject, JsonValue, LiveCardDataQuery, Observation, ObservationPage, ObservationQuery, ObservationResult, PluginActionDescriptor, PluginDescriptor, StandaloneActionDescriptor, Status } from "./types.js"
 import { createActionsClient } from "../actions/client.js"
 import { createFetch } from "./fetch.js"
-import { historyTime, NewsNextError, timeRange } from "./protocol.js"
+import { historyTime, NewsNextError, singleResponse, timeRange } from "./protocol.js"
+import { createWidgetMethods } from "./widgets.js"
 
 export type SdkTransport = (request: object, options: CallOptions) => AsyncGenerator<unknown>
 
@@ -33,15 +34,8 @@ export class NewsNextClient {
     }) as AsyncGenerator<T>
   }
 
-  private async call<T>(request: object, options?: CallOptions): Promise<T> {
-    let result: T | undefined
-    let count = 0
-    for await (const value of this.stream<T>(request, options)) {
-      result = value
-      count++
-    }
-    if (count !== 1) throw new NewsNextError("SDK_PROTOCOL_ERROR", `Expected one response, received ${count}`)
-    return result as T
+  private call<T>(request: object, options?: CallOptions): Promise<T> {
+    return singleResponse<T>(this.stream(request, options))
   }
 
   status(options?: CallOptions): Promise<Status> {
@@ -105,18 +99,7 @@ export class NewsNextClient {
       this.executeAction("liveCard.load", query, options),
   }
 
-  readonly widgets = {
-    /** Read the latest matching Widget snapshot without computing new data. */
-    readSnapshot: (query: Omit<WidgetDataQuery, "trigger">, options?: CallOptions): Promise<WidgetSnapshotResult> => this.call({
-      method: "widgets.readSnapshot",
-      ...query,
-    }, options),
-    /** Run Widget data manually, or request visible refresh with bounded result reuse. */
-    data: (query: WidgetDataQuery, options?: CallOptions): Promise<WidgetDataResult> => this.call({
-      method: "widgets.data",
-      ...query,
-    }, options),
-  }
+  readonly widgets = createWidgetMethods(this.call.bind(this))
 
   /** Durable JSON cache stored by the NewsNext daemon, separate from history. */
   readonly cache = {

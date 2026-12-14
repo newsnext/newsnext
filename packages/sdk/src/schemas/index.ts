@@ -2,8 +2,10 @@ import type { TSchema } from "typebox"
 import * as Value from "typebox/value"
 import { compiledChecks } from "./compiled/index.gen"
 import { portableJsonSchemas } from "./definitions"
+import { firstSchemaError } from "./validation"
 
 export { portableJsonSchemas } from "./definitions"
+export { firstParamsSchemaIssue } from "./validation"
 
 export const {
   action: actionManifestSchema,
@@ -20,10 +22,7 @@ export function firstJsonSchemaIssue(
   value: unknown,
 ): { instancePath: string, message: string } | undefined {
   if (compiledChecks.get(schema)?.(value)) return undefined
-  const issue = Value.Errors(schema as TSchema, value)[0]
-  return issue === undefined
-    ? undefined
-    : { instancePath: issue.instancePath, message: issue.message }
+  return firstSchemaError(schema, value)
 }
 
 /** Diagnose the declared loader branch and identify unexpected keys in the authored object. */

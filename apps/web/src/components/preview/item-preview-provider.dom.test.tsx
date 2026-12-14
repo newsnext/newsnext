@@ -15,11 +15,11 @@ vi.mock("@/store/settings", () => ({ shortcutSettings: () => ({ toggleNextLayer:
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock("@/lib/feed/ranking-history", () => ({ fetchRankingHistory: mocks.ranking }))
 vi.mock("@/components/preview/item-preview", () => ({
-  ItemPreview: (props: { item: NewsItem, pictureIndex: number, onPictureIndexChange: (index: number) => void, onOpen: () => void, rankingHistory?: unknown }) => {
+  ItemPreview: (props: { item: NewsItem, pictureIndex: number, onPictureIndexChange: (index: number) => void, onOpen: () => void, rankingHistory?: unknown, currentPosition?: number }) => {
     const identity = useLiveCardIdentity()
     const images = useContext(ImageRequestContext)
     return (
-      <section data-preview data-url={props.item.url} data-color={identity.color} data-feed={images.feedId} data-image-active={images.active} data-picture={props.pictureIndex} data-history={JSON.stringify(props.rankingHistory)}>
+      <section data-preview data-position={props.currentPosition} data-url={props.item.url} data-color={identity.color} data-feed={images.feedId} data-image-active={images.active} data-picture={props.pictureIndex} data-history={JSON.stringify(props.rankingHistory)}>
         <span>{props.item.content?.text}</span>
         <button data-cycle onClick={() => props.onPictureIndexChange(props.pictureIndex + 1)}>Next picture</button>
         <button data-expand onClick={props.onOpen}>Expand</button>
@@ -113,6 +113,7 @@ it("switches open previews immediately without replaying presence or retaining t
   hoverFirst(root)
   await waitForHover(first.url)
   const surface = document.querySelector<HTMLElement>("[data-slot=hover-card-content]")!
+  expect(visibleHover()?.dataset.position).toBe("1")
   surface.scrollTop = 80
   document.querySelector<HTMLButtonElement>("[data-cycle]")!.click()
   flush()
@@ -122,6 +123,7 @@ it("switches open previews immediately without replaying presence or retaining t
   triggers[1]!.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }))
   flush()
   expect(visibleHover()?.dataset.url).toBe(second.url)
+  expect(visibleHover()?.dataset.position).toBeUndefined()
   expect(visibleHover()?.dataset.picture).toBe("0")
   expect(surface.scrollTop).toBe(0)
   expect(document.querySelector("[data-slot=hover-card-content]")).toBe(surface)

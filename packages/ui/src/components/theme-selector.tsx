@@ -4,7 +4,7 @@ import { COLORS } from "@newsnext/shared/theme"
 import { RadioGroup, RadioGroupItem } from "@newsnext/ui/components/radio-group"
 import { ThemeIcon } from "@newsnext/ui/components/theme-icon"
 import { cn } from "@newsnext/ui/lib/utils"
-import { animate, spring } from "motion"
+import { animate } from "motion/mini"
 import { createEffect, createSignal, onSettled } from "solid-js"
 import { finishOnReducedMotion, prefersReducedMotion } from "../lib/animate"
 
@@ -37,7 +37,7 @@ export function ThemeSelector(props: ThemeSelectorProps): JSX.Element {
         marker.dataset.ready = ""
         return
       }
-      animation = animate(marker, target, { type: spring, stiffness: 500, damping: 30 })
+      animation = animate(marker, target, { duration: 0.15, ease: "easeOut" })
     }
     update()
     const frame = requestAnimationFrame(update)

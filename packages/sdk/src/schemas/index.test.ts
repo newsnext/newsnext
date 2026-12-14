@@ -6,6 +6,7 @@ import {
   actionManifestSchema,
   feedConfigSchema,
   firstJsonSchemaIssue,
+  firstParamsSchemaIssue,
   paramsSchema,
   pluginManifestSchema,
   sourceManifestSchema,
@@ -34,6 +35,13 @@ describe("portable manifest schemas", () => {
       expect(firstJsonSchemaIssue(schema, value)).toEqual(error === undefined
         ? undefined
         : { instancePath: error.instancePath, message: error.message })
+    }
+  })
+
+  it("keeps standalone parameter diagnostics identical to the full registry", () => {
+    const limit = { type: "number", title: "Limit", default: 10 }
+    for (const value of [{ limit }, { "bad key": limit }, { limit: { ...limit, default: "10" } }, null]) {
+      expect(firstParamsSchemaIssue(value)).toEqual(firstJsonSchemaIssue(paramsSchema, value))
     }
   })
 
