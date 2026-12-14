@@ -1,11 +1,13 @@
+import type { BoardDragLayout } from "./board-nav-drag"
 import type { BoardDeleteAction, BoardDialogTarget } from "@/components/board-dialog"
 import type { HeaderNotification } from "@/components/header/notification"
 import type { BoardCreateInput, BoardLayer } from "@/lib/board"
 import { buttonClassName } from "@newsnext/ui/components/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@newsnext/ui/components/dropdown-menu"
-import { PillGroup, PillGroupIndicator } from "@newsnext/ui/components/pill-group"
+import { PillGroupIndicator } from "@newsnext/ui/components/pill-group"
+import { prefersReducedMotion } from "@newsnext/ui/lib/animate"
 import { useNavigate, useParams, useSearch } from "@tanstack/solid-router"
-import { createEffect, createMemo, createSignal, For } from "solid-js"
+import { createEffect, createMemo, createSignal, For, onSettled } from "solid-js"
 import { BoardDialog } from "@/components/board-dialog"
 import { PhCircleDashed, PhFileArrowUp, PhPlusCircle } from "@/components/icons/ph"
 import { useHotkeys } from "@/hooks/use-hotkeys"
@@ -13,8 +15,11 @@ import { useI18n } from "@/hooks/use-i18n"
 import { getAdjacentBoardId } from "@/lib/board"
 import { boards as storeBoards, createBoard as storeCreateBoard, createBoardFromOpml as storeCreateBoardFromOpml, deleteBoard as storeDeleteBoard, updateBoard as storeUpdateBoard } from "@/store/board"
 import { currentBoardId as storeCurrentBoardId } from "@/store/settings"
+import { createBoardNavDrag } from "./board-nav-drag"
 import { BoardNavItem } from "./board-nav-item"
 
+// The clip and label track must travel together to keep the pressed label still.
+const stripMotion = "duration-(--strip-duration) ease-(--strip-ease) motion-reduce:transition-none"
 const INTERACTIVE_BOARD_NAV_SELECTOR = [
   "button",
   "input",
@@ -47,21 +52,64 @@ export function BoardNav(props: BoardNavProps) {
   const [isImporting, setIsImporting] = createSignal(false)
   const boardLayers = new Map<string, BoardLayer>()
   const opmlInputRef = { current: null as HTMLInputElement | null }
-  createEffect(() => [currentBoardId()] as const, ([_currentBoardId]) => {
-    document.querySelector<HTMLElement>("[data-board-tab][aria-current=\"page\"]")?.scrollIntoView({
-      behavior: "instant",
-      block: "nearest",
-      inline: "center",
-    })
+  const [pendingBoardId, setPendingBoardId] = createSignal<string | null>(null)
+  const currentIndex = createMemo(() => {
+    const id = pendingBoardId() ?? currentBoardId()
+    return boards().findIndex(board => board.id === id)
   })
-  function openBoard(boardId: string): void {
+  const [preview, setPreview] = createSignal<BoardDragLayout | null>(null)
+  const [collapsing, setCollapsing] = createSignal(false)
+  const [keyboardTarget, setKeyboardTarget] = createSignal<string | null>(null)
+  const expanded = createMemo(() => !!preview())
+  const activeIndex = createMemo(() => preview()?.index ?? currentIndex())
+  const [track, setTrack] = createSignal<HTMLDivElement | null>(null)
+  const [edges, setEdges] = createSignal<number[]>([])
+  const start = () => edges()[currentIndex()] ?? 0
+  const width = () => (edges()[currentIndex() + 1] ?? start()) - start()
+  createEffect(() => [track(), boards()] as const, ([element]) => {
+    if (!element)
+      return
+    const items = element.querySelectorAll<HTMLElement>("[data-board-tab]")
+    const measure = () => {
+      const origin = items[0]?.offsetLeft ?? 0
+      const positions = Array.from(items, item => item.offsetLeft - origin)
+      setEdges([...positions, element.offsetWidth])
+    }
+    const observer = new ResizeObserver(measure)
+    items.forEach(item => observer.observe(item))
+    measure()
+    return () => observer.disconnect()
+  })
+  const drag = createBoardNavDrag({
+    edges,
+    current: currentIndex,
+    preview(layout) {
+      if (layout)
+        setKeyboardTarget(null)
+      setCollapsing(!layout && !prefersReducedMotion())
+      setPreview(layout)
+    },
+    select(index) {
+      const id = boards()[index]?.id
+      if (!id)
+        return
+      // Collapse onto the released cell while the router commits the change.
+      setPendingBoardId(id)
+      void openBoard(id).finally(() => {
+        if (pendingBoardId() === id)
+          setPendingBoardId(null)
+      })
+    },
+  })
+  onSettled(() => drag.cancel)
+  function openBoard(boardId: string) {
     const layer = routeSearch().layer
     if (layer) {
       boardLayers.set(currentBoardId(), layer)
     } else {
       boardLayers.delete(currentBoardId())
     }
-    void navigate({
+    return navigate({
       to: "/board/$boardId",
       params: { boardId },
       search: { layer: boardLayers.get(boardId) },
@@ -80,6 +128,8 @@ export function BoardNav(props: BoardNavProps) {
       return
     event.preventDefault()
     event.stopPropagation()
+    setCollapsing(false)
+    setKeyboardTarget(nextBoardId)
     openBoard(nextBoardId)
   }
   useHotkeys(() => [
@@ -149,34 +199,76 @@ export function BoardNav(props: BoardNavProps) {
   }
   return (
     <>
-      <PillGroup indicator={false} class="max-w-[min(70vw,28rem)] min-w-0 overflow-hidden">
-        <div class="relative isolate -m-1 flex min-w-0 items-center gap-1 overflow-x-auto p-1 scrollbar-hidden">
-          <PillGroupIndicator />
-          <For each={boards()} keyed={value => value.id}>
-            {(board) => {
-              const isActive = createMemo(() => currentBoardId() === board().id)
-              return (
-                <BoardNavItem
-                  data-board-tab=""
-                  name={board().name}
-                  active={isActive()}
-                  editable={isActive()}
-                  onClick={() => {
-                    if (isActive()) {
-                      setDialogTarget({ mode: "edit", boardId: board().id })
-                      return
-                    }
-                    openBoard(board().id)
-                  }}
-                  aria-current={isActive() ? "page" : undefined}
-                  title={isActive() ? i18n.t("editBoard") : undefined}
-                />
-              )
+      <div
+        data-board-nav={expanded() ? "expanded" : collapsing() ? "collapsing" : "compact"}
+        onTransitionEnd={(event) => {
+          if (event.target === event.currentTarget && event.propertyName === "z-index")
+            setCollapsing(false)
+        }}
+        class="pointer-events-auto relative flex items-center pr-1"
+      >
+        <div
+          aria-hidden="true"
+          class="board-nav-surface island-pill absolute inset-y-0 motion-reduce:transition-none"
+          style={{
+            "left": `-${preview()?.before ?? 0}px`,
+            "right": preview()?.after ? `calc(2.25rem - ${preview()?.after}px)` : "0px",
+            "z-index": preview()?.after ? 10 : 0,
+          }}
+        />
+        <div
+          class={`relative h-10 touch-none transition-[width] ${stripMotion}`}
+          style={{ width: `${width()}px` }}
+          onPointerDown={drag.down}
+          onPointerMove={drag.move}
+          onPointerUp={drag.up}
+          onPointerCancel={drag.cancel}
+          onLostPointerCapture={drag.cancel}
+          onClick={(event) => {
+            if (drag.shouldEdit(event) && currentIndex() >= 0)
+              setDialogTarget({ mode: "edit", boardId: currentBoardId() })
+          }}
+        >
+          <div
+            class={`absolute inset-y-0 z-20 overflow-clip rounded-full transition-[left,right] ${stripMotion}`}
+            style={{
+              "left": `-${preview()?.before ?? 0}px`,
+              "right": `-${preview()?.after ?? 0}px`,
+              "mask-image": preview()?.mask,
             }}
-          </For>
+          >
+            <div
+              ref={setTrack}
+              class={`board-nav-track relative isolate flex h-full w-max items-center ${stripMotion}`}
+              style={{
+                left: `calc(${preview()?.before ?? 0}px - ${start()}px)`,
+                transform: `translateX(${-(preview()?.offset ?? 0)}px)`,
+              }}
+            >
+              <PillGroupIndicator />
+              <For each={boards()} keyed={board => board.id}>
+                {(board, index) => (
+                  <BoardNavItem
+                    data-board-tab=""
+                    data-keyboard-target={keyboardTarget() === board().id && index() === currentIndex() ? "" : undefined}
+                    name={board().name}
+                    active={index() === activeIndex()}
+                    editable={!expanded() && index() === currentIndex()}
+                    class={`mx-1 min-w-14 touch-none px-3 transition-colors motion-safe:enabled:active:not-aria-[haspopup]:scale-100 ${expanded() ? "focus-visible:ring-0" : ""}`}
+                    labelClass="max-w-36 sm:max-w-44"
+                    aria-current={!expanded() && index() === currentIndex() ? "page" : undefined}
+                    aria-hidden={index() === currentIndex() ? undefined : "true"}
+                    tabindex={index() === currentIndex() ? 0 : -1}
+                    data-selected={index() === activeIndex() ? "" : undefined}
+                    title={expanded() ? undefined : i18n.t("editBoard")}
+                  />
+                )}
+              </For>
+            </div>
+          </div>
         </div>
         <DropdownMenu>
-          <DropdownMenuTrigger class={buttonClassName({ variant: "ghost", size: "icon", class: "size-8 shrink-0 text-muted-foreground enabled:hover:bg-foreground/5" })} type="button" disabled={isImporting()} aria-label={i18n.t("createBoard")} title={i18n.t("createBoard")}>
+          <DropdownMenuTrigger class={buttonClassName({ variant: "ghost", size: "icon", class: "relative size-8 shrink-0 text-muted-foreground enabled:hover:bg-foreground/5" })} type="button" disabled={isImporting()} aria-label={i18n.t("createBoard")} title={i18n.t("createBoard")}>
             {isImporting() ? <PhCircleDashed class="animate-spin" /> : <PhPlusCircle />}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" class="w-60">
@@ -199,7 +291,7 @@ export function BoardNav(props: BoardNavProps) {
           class="sr-only"
           onInput={event => void handleOpmlImport(event)}
         />
-      </PillGroup>
+      </div>
       {dialogTarget() && (<BoardDialog boards={boards()} currentBoardId={currentBoardId()} target={dialogTarget()!} onClose={() => setDialogTarget(null)} onCreate={handleCreate} onDelete={handleDelete} onUpdate={updateBoard} />)}
     </>
   )

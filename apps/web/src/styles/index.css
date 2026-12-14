@@ -21,6 +21,74 @@
   }
 }
 
+/* Keep the strip above the title island until collapse finishes. */
+[data-board-nav] {
+  --strip-duration: 0ms;
+  --strip-ease: cubic-bezier(0.22, 0.8, 0.25, 1);
+  z-index: 50;
+}
+
+[data-board-nav="expanded"] {
+  z-index: 10000;
+}
+
+[data-board-nav="expanded"] > .board-nav-surface {
+  background-color: var(--background);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 18%);
+}
+
+.board-nav-track [data-slot="pill-group-indicator"] {
+  transition-duration: var(--indicator-duration, 0ms);
+}
+
+.board-nav-track [data-board-tab] {
+  transition-duration: min(100ms, var(--strip-duration));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-board-nav="expanded"] {
+    --strip-duration: 160ms;
+    --indicator-duration: 90ms;
+    --strip-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  [data-board-nav="collapsing"] {
+    --strip-duration: 240ms;
+    --indicator-duration: 150ms;
+    --reveal-delay: 150ms;
+    transition: z-index 0s var(--strip-duration);
+  }
+
+  .board-nav-surface {
+    --travel: var(--strip-duration) var(--strip-ease);
+    transition:
+      left var(--travel),
+      right var(--travel),
+      box-shadow var(--travel),
+      background-color 90ms ease-out var(--reveal-delay, 0ms),
+      z-index 0s var(--reveal-delay, 0ms);
+  }
+
+  .board-nav-track {
+    transition-property: left, transform;
+  }
+
+  [data-board-nav="expanded"] .board-nav-track {
+    transition-property: left;
+  }
+
+  [data-board-tab][data-keyboard-target] > span:first-child {
+    animation: board-label-enter 150ms ease-out;
+  }
+}
+
+@keyframes board-label-enter {
+  from {
+    opacity: 0.4;
+    transform: translateY(2px);
+  }
+}
+
 /* Both Layers use the same subdued slot while dragging. */
 .card-drag-placeholder {
   @apply opacity-30 outline-2 outline-theme-400 rounded-3xl;

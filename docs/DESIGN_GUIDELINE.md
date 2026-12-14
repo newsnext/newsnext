@@ -761,6 +761,18 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 
 ## Dynamic Islands
 
+- Board Nav shows the current Board beside the create/import button. Click to
+  edit or drag horizontally to expand the strip in place. Keep the current
+  Board under the initial press and scroll at viewport edges. Move the pill
+  with the pointer. Clamp horizontal overshoot to the visible edge Board and
+  hold the highlight on vertical exit. Release selects the highlighted Board
+  even outside the strip. Escape, pointer cancellation or window blur cancels
+  the gesture. Load directly at the selected Board. Left and right arrows
+  switch in place with a short label entrance. Reserve strip travel for
+  dragging and settling. Layer the strip above adjacent header controls
+  through collapse. Keep those controls in place and visible wherever the
+  strip does not cover them.
+
 - Clicking the collapsed Title Island at the top switches Now / Next Layer through
   Board navigation. The scrolled state keeps its scroll-to-top action. Board theme
   color is edited in the Board dialog.
