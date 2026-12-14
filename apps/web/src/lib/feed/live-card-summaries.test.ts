@@ -3,7 +3,7 @@ import { QueryClient, QueryObserver } from "@tanstack/solid-query"
 import { afterEach, describe, expect, it, vi } from "bun:test"
 import { getFeedQueryOptions } from "@/hooks/feed-query"
 import { feedCatalogQueryFilter } from "./catalog-queries"
-import { getLiveCardInputKey, shareLiveCardResult } from "./live-card-presentation"
+import { createLiveCardPresentationSelector, getLiveCardInputKey, shareLiveCardResult } from "./live-card-presentation"
 import { applyLiveCardResult, setLiveCardResult } from "./live-card-results"
 import { applyLiveCardSummary, getLiveCardSummariesQueryOptions } from "./live-card-summaries"
 
@@ -168,6 +168,24 @@ describe("liveCard summaries", () => {
     expect(second.getCurrentResult().isPending).toBe(false)
     expect(readSummaries).toHaveBeenCalledOnce()
     stop()
+  })
+
+  it("retains displayed summaries across revision changes until presentation or order changes", () => {
+    const select = createLiveCardPresentationSelector()
+    const initial = [summary(a, 100), summary(b, 100)]
+    expect(select(initial)).toBe(initial)
+    const next = [summary(a, 200), initial[1]!]
+    expect(select(next)).toBe(initial)
+    const latest = [next[0]!, summary(b, 300)]
+    expect(select(latest)).toBe(initial)
+    const renamed = [summary(a, 400, "Updated"), latest[1]!]
+    expect(select(renamed)).toBe(renamed)
+    const reordered = renamed.toReversed()
+    expect(select(reordered)).toBe(reordered)
+    const removed = reordered.slice(1)
+    expect(select(removed)).toBe(removed)
+    const missing = [summary(a, 500, "Updated", false)]
+    expect(select(missing)).toBe(missing)
   })
 
   it("updates only the changed card without a request or rerender for item-only changes", () => {

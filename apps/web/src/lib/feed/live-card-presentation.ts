@@ -1,8 +1,32 @@
 import type { LiveCardReadResult, LiveCardSummary, StoredLiveCard } from "@newsnext/sdk/models"
 import type { QueryClient } from "@tanstack/solid-query"
 import { hashKey, replaceEqualDeep } from "@tanstack/solid-query"
+import { isEqual } from "es-toolkit"
 
 export const LIVE_CARD_SUMMARIES_QUERY_KEY = ["live-card-summaries"] as const
+
+function samePresentation(left: LiveCardSummary, right: LiveCardSummary): boolean {
+  if (left === right)
+    return true
+  const { revision: _leftRevision, ...before } = left
+  const { revision: _rightRevision, ...after } = right
+  return isEqual(before, after)
+}
+
+export function createLiveCardPresentationSelector() {
+  let previous: LiveCardSummary[] | undefined
+  let displayed: LiveCardSummary[] | undefined
+  return (summaries: LiveCardSummary[]) => {
+    // Compare adjacent cache snapshots so revision-only updates keep benefiting
+    // from Query's structural sharing even when displayed is many revisions old.
+    const last = previous
+    previous = summaries
+    if (!displayed || last?.length !== summaries.length || !summaries.every((summary, index) => samePresentation(summary, last[index]!)))
+      displayed = summaries
+    return displayed
+  }
+}
+
 export function getLiveCardInputKey(card: Pick<StoredLiveCard, "feedId" | "patch" | "initialMetadata">): string {
   return hashKey([{ feedId: card.feedId, params: card.patch.params ?? {}, initialMetadata: card.initialMetadata }])
 }
