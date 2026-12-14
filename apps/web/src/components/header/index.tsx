@@ -3,6 +3,7 @@ import { createSignal } from "solid-js"
 import { SearchDialog } from "../search"
 import { BoardNav } from "./board-nav"
 import { DateTime } from "./date-time"
+import { GitHubLink } from "./github-link"
 import { SettingsMenu } from "./settings-menu"
 import { TitleIsland } from "./title-island"
 import { useCardDragFeature } from "./title-island/card-drag"
@@ -29,6 +30,7 @@ export function Header() {
         <div class="col-start-3 row-start-1 flex min-w-0 items-center justify-start gap-2">
           <SettingsMenu />
           <DateTime class="max-md:hidden" />
+          <GitHubLink />
         </div>
       </div>
     </header>
