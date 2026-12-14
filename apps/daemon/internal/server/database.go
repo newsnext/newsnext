@@ -13,16 +13,18 @@ import (
 	"sync"
 
 	"github.com/MoeForge/moego/json"
-	_ "github.com/liustack/sqlite"
+	"github.com/liustack/sqlite"
 )
 
 //go:embed schema.sql
 var historySchema string
 
 const historyCacheConnections = 8
-const historySchemaVersion = 23
+const sqliteBusyTimeout = 5000
+const historySchemaVersion = 26
 
 type Database struct {
+	codec                 historyCodec
 	history, cache, lease *sql.DB
 	leaseConn             *sql.Conn
 	writeMu               sync.Mutex
@@ -30,13 +32,13 @@ type Database struct {
 	path, cachePath       string
 }
 
-func sqliteOpen(path string, readonly bool, connections int, busyTimeout ...int) (*sql.DB, error) {
+func sqliteOpen(path string, readonly bool, connections int) (*sql.DB, error) {
+	return openSQLite(path, readonly, connections, sqliteBusyTimeout)
+}
+
+func openSQLite(path string, readonly bool, connections, busy int, options ...sqlite.Option) (*sql.DB, error) {
 	u := &url.URL{Scheme: "file", Path: filepath.ToSlash(path)}
 	q := url.Values{}
-	busy := 5000
-	if len(busyTimeout) > 0 {
-		busy = busyTimeout[0]
-	}
 	q.Add("_pragma", fmt.Sprintf("busy_timeout(%d)", busy))
 	q.Add("_pragma", "foreign_keys(1)")
 	if readonly {
@@ -46,10 +48,11 @@ func sqliteOpen(path string, readonly bool, connections int, busyTimeout ...int)
 		q.Add("_pragma", "synchronous(FULL)")
 	}
 	u.RawQuery = q.Encode()
-	db, err := sql.Open("sqlite", u.String())
+	connector, err := sqlite.NewConnector(u.String(), options...)
 	if err != nil {
 		return nil, err
 	}
+	db := sql.OpenDB(connector)
 	db.SetMaxOpenConns(connections)
 	// Retain each connection's page and prepared statement caches.
 	db.SetMaxIdleConns(connections)
@@ -78,7 +81,7 @@ func openDatabase(path string, readonly, create bool) (result *Database, err err
 		if err = os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 			return nil, err
 		}
-		d.lease, err = sqliteOpen(path+".writer-lock", false, 1, 0)
+		d.lease, err = openSQLite(path+".writer-lock", false, 1, 0)
 		if err != nil {
 			var locked interface{ Code() int }
 			if errors.As(err, &locked) && (locked.Code() == 5 || locked.Code() == 6) {
@@ -90,11 +93,12 @@ func openDatabase(path string, readonly, create bool) (result *Database, err err
 		if err != nil {
 			return nil, err
 		}
-		if _, err = d.leaseConn.ExecContext(context.Background(), "PRAGMA busy_timeout=0; BEGIN EXCLUSIVE"); err != nil {
+		if _, err = d.leaseConn.ExecContext(context.Background(), "BEGIN EXCLUSIVE"); err != nil {
 			return nil, fail("ELOCKED", "Database is already open for writing in another process")
 		}
 	}
-	d.history, err = sqliteOpen(path, existing || readonly, historyCacheConnections)
+	historyJSON := sqlite.WithFunction("history_json", 1, d.codec.decode, sqlite.DirectOnly)
+	d.history, err = openSQLite(path, existing || readonly, historyCacheConnections, sqliteBusyTimeout, historyJSON)
 	if err != nil {
 		return nil, err
 	}
@@ -111,6 +115,9 @@ func openDatabase(path string, readonly, create bool) (result *Database, err err
 			return nil, txErr
 		}
 		if _, err = tx.Exec(historySchema); err == nil {
+			err = createStorageTriggers(tx)
+		}
+		if err == nil {
 			_, err = tx.Exec("INSERT INTO schema_metadata(id,version,created_at) VALUES(1,?,?)", historySchemaVersion, now())
 		}
 		if err != nil {
@@ -130,7 +137,7 @@ func openDatabase(path string, readonly, create bool) (result *Database, err err
 	}
 	if existing && !readonly {
 		d.history.Close()
-		d.history, err = sqliteOpen(path, false, historyCacheConnections)
+		d.history, err = openSQLite(path, false, historyCacheConnections, sqliteBusyTimeout, historyJSON)
 		if err != nil {
 			return nil, err
 		}
@@ -139,6 +146,9 @@ func openDatabase(path string, readonly, create bool) (result *Database, err err
 		if _, err = d.history.Exec("PRAGMA journal_mode=WAL"); err != nil {
 			return nil, err
 		}
+	}
+	if err = d.codec.load(d.history); err != nil {
+		return nil, err
 	}
 	cacheFile := strings.TrimSuffix(path, filepath.Ext(path)) + ".cache.db"
 	if filepath.Base(path) == "newsnext.history.db" {

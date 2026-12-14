@@ -77,7 +77,7 @@ func TestHistoryComparisonReportsChangedFieldsAndInformationOrder(t *testing.T) 
 
 func TestContentValuePreservesInformationOrder(t *testing.T) {
 	input := json.RawMessage(`{"url":"https://example.test/","title":"新闻","info":{"z":9007199254740993,"a":1e+20},"stats":{"score":42},"extra":[true,null,"\u4e2d"]}`)
-	content, order, err := contentValue(input)
+	content, order, err := contentValue(input, Object{"title": nil, "info": nil, "extra": nil})
 	want := `{"title":"新闻","info":{"z":9007199254740993,"a":1e+20},"extra":[true,null,"\u4e2d"]}`
 	if err != nil || string(content) != want || !reflect.DeepEqual(order, []string{"z", "a"}) {
 		t.Fatalf("content = %s, order = %v, error = %v", content, order, err)

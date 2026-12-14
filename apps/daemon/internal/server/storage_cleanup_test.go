@@ -22,9 +22,6 @@ func TestCleanHistoryKeepsProjectedAndSharedRecords(t *testing.T) {
 	s := readItemsServer(t)
 	db := s.database.history
 	ctx := t.Context()
-	if err := s.database.prepareStorageIndex(ctx); err != nil {
-		t.Fatal(err)
-	}
 	load := Load{Params: Object{}, Result: FeedResult{Feed: Object{"id": "example:feed", "version": 1, "metadata": Object{"type": "ranking"}}}}
 	for i, stamp := range []int64{1, 2, now()} {
 		load.FetchedAt = stamp
@@ -64,8 +61,8 @@ func TestCleanHistoryKeepsProjectedAndSharedRecords(t *testing.T) {
 		if period == "30" {
 			checkStorageCount(t, db, "SELECT observation_count FROM history_datasets", 2)
 			checkStorageCount(t, db, "SELECT count(*) FROM history_contents", 3)
-			checkStorageCount(t, db, "SELECT count(*) FROM history_search_fts WHERE history_search_fts MATCH 'current'", 1)
-			checkStorageCount(t, db, "SELECT count(*) FROM history_search_fts WHERE history_search_fts MATCH 'orphan'", 0)
+			checkStorageCount(t, db, "SELECT count(*) FROM history_search_fts WHERE history_search_fts MATCH 'cur'", 1)
+			checkStorageCount(t, db, "SELECT count(*) FROM history_search_fts WHERE history_search_fts MATCH 'orp'", 0)
 			if _, err := db.Exec("INSERT INTO history_search_fts(history_search_fts,rank) VALUES('integrity-check',1)"); err != nil {
 				t.Fatal(err)
 			}
@@ -101,9 +98,6 @@ func TestStorageUsageAndScopedCleanup(t *testing.T) {
 		if _, err = s.dispatch(ctx, "app.cleanStorage", input); err == nil {
 			t.Fatal(input)
 		}
-	}
-	if err := s.database.prepareStorageIndex(ctx); err != nil {
-		t.Fatal(err)
 	}
 	preview, err := s.storagePreview(ctx, storageRange{})
 	if err != nil || preview["read"].(storageCounts)["7"] != 1 || preview["read"].(storageCounts)["all"] != 2 || number(preview["requests"]) != 1 {
@@ -152,9 +146,6 @@ func TestStorageSourceAndRetention(t *testing.T) {
 		}
 	}
 	if _, err := db.cache.Exec("INSERT INTO read_items VALUES('feed','old',1),('feed','new',?)", now()); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.database.prepareStorageIndex(ctx); err != nil {
 		t.Fatal(err)
 	}
 	preview, err := s.storagePreview(ctx, storageRange{})
@@ -271,9 +262,6 @@ func TestStorageIndexAndMultiSourceCleanup(t *testing.T) {
 	}
 	retain("one", 1)
 	retain("two", 2)
-	if err := d.prepareStorageIndex(ctx); err != nil {
-		t.Fatal(err)
-	}
 	retain("three", 3)
 	retain("one", now())
 	check := func() {
@@ -314,9 +302,6 @@ func TestStorageFeedRange(t *testing.T) {
 			}
 		}
 	}
-	if err := s.database.prepareStorageIndex(ctx); err != nil {
-		t.Fatal(err)
-	}
 	span := Object{"start": start, "end": end}
 	preview := func() storageCounts {
 		v, err := s.dispatch(ctx, "app.storagePreview", Object{"range": span})
@@ -343,7 +328,7 @@ func TestStorageFeedRange(t *testing.T) {
 	checkStorageCount(t, db, "SELECT count(*) FROM history_observations", 10)
 	checkStorageCount(t, db, "SELECT count(*) FROM history_search_items", 10)
 	checkStorageCount(t, db, "SELECT count(*) FROM history_search_items WHERE title_folded IN ('site:hota','site:hotd')", 2)
-	checkStorageCount(t, db, "SELECT count(*) FROM history_observations o JOIN history_datasets d ON d.id=o.dataset_id WHERE d.feed_id!='site:hot'", 8)
+	checkStorageCount(t, db, "SELECT count(*) FROM history_observations o JOIN history_datasets d ON d.dataset_key=o.dataset_id WHERE d.feed_id!='site:hot'", 8)
 	if n := preview(); n["custom"] != 0 || n["all"] <= 0 {
 		t.Fatal(n)
 	}
@@ -379,9 +364,6 @@ func TestStorageLiveCardTitlesAndSharedHistory(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-	}
-	if err := s.database.prepareStorageIndex(ctx); err != nil {
-		t.Fatal(err)
 	}
 	preview, err := s.storagePreview(ctx, storageRange{})
 	if err != nil {
@@ -433,9 +415,6 @@ func TestStorageMissingSourceDefinitions(t *testing.T) {
 		if _, err := s.database.Retain("scope", load); err != nil {
 			t.Fatal(err)
 		}
-	}
-	if err := s.database.prepareStorageIndex(ctx); err != nil {
-		t.Fatal(err)
 	}
 	check := func(expectLocal bool, removedID string) {
 		t.Helper()

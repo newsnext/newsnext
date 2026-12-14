@@ -29,7 +29,7 @@ func (p *cardProjection) store(ctx context.Context, tx *sql.Tx, scope string, ob
 			WHERE c.card_id=? AND c.scope_id=? AND c.card_created_at=?
 			AND prev.dataset_id=curr.dataset_id AND prev.snapshot_id=curr.snapshot_id
 			AND prev.metric_snapshot_id=curr.metric_snapshot_id AND prev.kind=curr.kind
-			AND prev.metadata_json IS curr.metadata_json)`, observationID, p.id, scope, p.createdAt)
+			AND prev.metadata_id IS curr.metadata_id)`, observationID, p.id, scope, p.createdAt)
 		var same bool
 		if err := row.Scan(&same); err != nil {
 			return false, err

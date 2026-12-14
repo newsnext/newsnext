@@ -170,5 +170,5 @@ func (s *Server) applyStorageRetention(ctx context.Context) error {
 		}
 		failure = errors.Join(failure, err)
 	}
-	return errors.Join(failure, s.compactStorage(ctx))
+	return errors.Join(failure, s.compactStorage(ctx), s.database.trainHistoryDictionaries(ctx))
 }

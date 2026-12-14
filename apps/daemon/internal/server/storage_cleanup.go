@@ -228,8 +228,8 @@ func pruneHistory(ctx context.Context, tx *sql.Tx, filters []historyFilter) (int
 		if len(ids) == 0 {
 			continue
 		}
-		observationsWhere = append(observationsWhere, period+" AND dataset_id IN (SELECT value FROM json_each(?)))")
-		searchWhere = append(searchWhere, period+" AND logical_stream_key IN (SELECT value FROM json_each(?)))")
+		observationsWhere = append(observationsWhere, period+" AND dataset_id IN (SELECT dataset_key FROM history_datasets WHERE id IN (SELECT value FROM json_each(?))))")
+		searchWhere = append(searchWhere, period+" AND stream_id IN (SELECT id FROM history_streams WHERE logical_stream_key IN (SELECT value FROM json_each(?))))")
 		args = append(args, filter.start, filter.cutoff, string(raw(ids)))
 		searchArgs = append(searchArgs, filter.start, filter.cutoff, string(raw(filter.keys)))
 	}
@@ -263,31 +263,41 @@ func pruneHistory(ctx context.Context, tx *sql.Tx, filters []historyFilter) (int
 	}
 	// Merge FTS tombstones before VACUUM so deleted terms release pages too.
 	if items > 0 {
+		if _, err = tx.ExecContext(ctx, "DELETE FROM history_streams WHERE NOT EXISTS (SELECT 1 FROM history_search_items WHERE stream_id=history_streams.id)"); err != nil {
+			return 0, err
+		}
 		if _, err = tx.ExecContext(ctx, "INSERT INTO history_search_fts(history_search_fts) VALUES('optimize')"); err != nil {
 			return 0, err
 		}
 	}
-	if n == 0 {
+	if n == 0 && items == 0 {
 		return items, nil
 	}
 	// Build reverse indexes only for this transaction. Without them each FK
 	// check on a shared parent scans its entire child table.
 	for _, statement := range []string{
-		"UPDATE history_datasets SET observation_count=(SELECT count(*) FROM history_observations WHERE dataset_id=history_datasets.id)",
+		"UPDATE history_datasets SET observation_count=(SELECT count(*) FROM history_observations WHERE dataset_id=history_datasets.dataset_key)",
 		"DELETE FROM history_datasets WHERE observation_count=0",
-		"UPDATE history_datasets SET last_observed_at=(SELECT max(observed_at) FROM history_observations WHERE dataset_id=history_datasets.id)",
+		"CREATE INDEX cleanup_metadata ON history_observations(metadata_id)",
+		"DELETE FROM history_metadata WHERE NOT EXISTS (SELECT 1 FROM history_observations WHERE metadata_id=history_metadata.id)",
+		"DROP INDEX cleanup_metadata",
+		"UPDATE history_datasets SET last_observed_at=(SELECT max(observed_at) FROM history_observations WHERE dataset_id=history_datasets.dataset_key)",
 		"CREATE INDEX cleanup_snapshot ON history_observations(snapshot_id)",
 		"CREATE INDEX cleanup_metrics ON history_observations(metric_snapshot_id)",
 		"DELETE FROM history_snapshot_items WHERE snapshot_id NOT IN (SELECT snapshot_id FROM history_observations)",
 		"DELETE FROM history_metric_snapshot_items WHERE snapshot_id NOT IN (SELECT metric_snapshot_id FROM history_observations)",
 		"DELETE FROM history_snapshots WHERE id NOT IN (SELECT snapshot_id FROM history_observations)",
 		"DELETE FROM history_metric_snapshots WHERE id NOT IN (SELECT metric_snapshot_id FROM history_observations)",
+		"CREATE INDEX cleanup_search_content ON history_search_items(content_id)",
+		"CREATE INDEX cleanup_search_metric ON history_search_items(metric_id)",
 		"CREATE INDEX cleanup_content ON history_snapshot_items(content_id)",
 		"CREATE INDEX cleanup_metric ON history_metric_snapshot_items(metric_id)",
 		"CREATE INDEX cleanup_item ON history_contents(item_id)",
-		"DELETE FROM history_contents WHERE id NOT IN (SELECT content_id FROM history_snapshot_items)",
-		"DELETE FROM history_metrics WHERE id NOT IN (SELECT metric_id FROM history_metric_snapshot_items)",
+		"DELETE FROM history_contents WHERE id NOT IN (SELECT content_id FROM history_snapshot_items) AND NOT EXISTS (SELECT 1 FROM history_search_items WHERE content_id=history_contents.id)",
+		"DELETE FROM history_metrics WHERE id NOT IN (SELECT metric_id FROM history_metric_snapshot_items) AND NOT EXISTS (SELECT 1 FROM history_search_items WHERE metric_id=history_metrics.id)",
 		"DELETE FROM history_items WHERE id NOT IN (SELECT item_id FROM history_contents)",
+		"DELETE FROM history_dictionaries WHERE NOT EXISTS (SELECT 1 FROM history_items WHERE source_id=history_dictionaries.source_id)",
+		"DROP INDEX cleanup_search_content", "DROP INDEX cleanup_search_metric",
 		"DROP INDEX cleanup_item", "DROP INDEX cleanup_metric", "DROP INDEX cleanup_content",
 		"DROP INDEX cleanup_snapshot", "DROP INDEX cleanup_metrics",
 	} {

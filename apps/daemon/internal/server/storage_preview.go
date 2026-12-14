@@ -163,7 +163,7 @@ func (s *Server) storageLabels(ctx context.Context, streams map[string]string) (
 	return labels, nil
 }
 
-// Old histories have no deletion log. Recover the last collection title for
+// Recover the last collection title for
 // unlinked streams without reading item bodies or exposing parameter values.
 func storageHistoryTitles(ctx context.Context, tx *sql.Tx, owners map[string]string, cards map[string][]string, sizes map[string]storageCounts) (map[string]string, error) {
 	ids := []string{}
@@ -177,9 +177,9 @@ func storageHistoryTitles(ctx context.Context, tx *sql.Tx, owners map[string]str
 		return titles, nil
 	}
 	rows, err := tx.QueryContext(ctx, `
- SELECT d.id,o.metadata_json FROM history_datasets d
- JOIN history_observations o ON o.dataset_id=d.id AND o.observed_at=d.last_observed_at
- WHERE d.id IN (SELECT value FROM json_each(?)) AND o.metadata_json IS NOT NULL
+ SELECT d.id,m.value_json FROM history_datasets d
+ JOIN history_observations o ON o.dataset_id=d.dataset_key AND o.observed_at=d.last_observed_at
+ JOIN history_metadata m ON m.id=o.metadata_id WHERE d.id IN (SELECT value FROM json_each(?))
  ORDER BY d.last_observed_at DESC`, string(raw(ids)))
 	if err != nil {
 		return nil, err
@@ -208,16 +208,6 @@ func (s *Server) storagePreview(ctx context.Context, span storageRange) (Object,
 	if s.database.readonly {
 		return nil, fail("DATABASE_READ_ONLY", "Database is read-only")
 	}
-	if s.storageReady != nil {
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-s.storageReady:
-		}
-		if s.storageErr != nil {
-			return nil, s.storageErr
-		}
-	}
 	tx, err := s.database.history.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return nil, err
@@ -245,9 +235,10 @@ func (s *Server) storagePreview(ctx context.Context, span storageRange) (Object,
 	stamp := now()
 	weekStart, monthStart, quarterStart := stamp-7*dayMillis, stamp-30*dayMillis, stamp-90*dayMillis
 	rows, err := tx.QueryContext(ctx, `
- SELECT kind,owner,sum(weight),sum(iif(hour<?,weight,0)),sum(iif(hour<?,weight,0)),sum(iif(hour<?,weight,0)),sum(original),sum(iif(hour>=? AND hour<?,weight,0))
+ SELECT kind,CASE WHEN kind='history_search_items' THEN
+ (SELECT logical_stream_key FROM history_streams WHERE id=owner) ELSE (SELECT id FROM history_datasets WHERE dataset_key=owner) END,sum(weight),sum(iif(hour<?,weight,0)),sum(iif(hour<?,weight,0)),sum(iif(hour<?,weight,0)),sum(original),sum(iif(hour>=? AND hour<?,weight,0))
  FROM (
- SELECT kind,owner,hour,weight,weight AS original FROM storage_hours_v1 WHERE kind!='ready'
+ SELECT kind,owner,hour,weight,weight AS original FROM storage_hours_v1 WHERE weight>0
  UNION ALL
  SELECT 'history_observations',dataset_id,observed_at/?,-(`+strings.ReplaceAll(observationWeight, "@", "o")+`),0
  FROM history_observations o WHERE id IN (SELECT observation_id FROM card_snapshots)

@@ -125,7 +125,7 @@ func (d *Database) QueryHistory(ctx context.Context, input Object) (any, error) 
 		if from > to {
 			return nil, invalid("from must not exceed to")
 		}
-		rows, err := d.history.QueryContext(ctx, "SELECT o.observed_at,o.feed_version,o.kind,o.metadata_json,s.item_count FROM history_observations o JOIN history_snapshots s ON s.id=o.snapshot_id WHERE o.dataset_id=? AND o.observed_at>=? AND o.observed_at<=? AND o.observed_at>? ORDER BY o.observed_at LIMIT ?", dataset.ID, from, to, cursor, limit+1)
+		rows, err := d.history.QueryContext(ctx, "SELECT o.observed_at,o.feed_version,o.kind,m.value_json,s.item_count FROM history_observations o JOIN history_snapshots s ON s.id=o.snapshot_id LEFT JOIN history_metadata m ON m.id=o.metadata_id WHERE o.dataset_id=(SELECT dataset_key FROM history_datasets WHERE id=?) AND o.observed_at>=? AND o.observed_at<=? AND o.observed_at>? ORDER BY o.observed_at LIMIT ?", dataset.ID, from, to, cursor, limit+1)
 		if err != nil {
 			return nil, err
 		}
@@ -177,14 +177,14 @@ func (d *Database) observation(ctx context.Context, datasetID string, at int64) 
 	var kind string
 	var metadata sql.NullString
 	var snapshot, metrics int64
-	err = d.history.QueryRowContext(ctx, "SELECT feed_version,kind,metadata_json,snapshot_id,metric_snapshot_id FROM history_observations WHERE dataset_id=? AND observed_at=?", datasetID, at).Scan(&version, &kind, &metadata, &snapshot, &metrics)
+	err = d.history.QueryRowContext(ctx, "SELECT feed_version,kind,m.value_json,snapshot_id,metric_snapshot_id FROM history_observations o LEFT JOIN history_metadata m ON m.id=o.metadata_id WHERE dataset_id=(SELECT dataset_key FROM history_datasets WHERE id=?) AND observed_at=?", datasetID, at).Scan(&version, &kind, &metadata, &snapshot, &metrics)
 	if errors.Is(err, sql.ErrNoRows) {
 		return result, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	rows, err := d.history.QueryContext(ctx, "SELECT s.position,i.source_id,i.url,c.value_json,m.value_json FROM history_snapshot_items s JOIN history_contents c ON c.id=s.content_id JOIN history_items i ON i.id=c.item_id LEFT JOIN history_metric_snapshot_items ms ON ms.snapshot_id=? AND ms.position=s.position LEFT JOIN history_metrics m ON m.id=ms.metric_id WHERE s.snapshot_id=? ORDER BY s.position", metrics, snapshot)
+	rows, err := d.history.QueryContext(ctx, "SELECT s.position,i.source_id,i.url,history_json(c.payload),m.value_json FROM history_snapshot_items s JOIN history_contents c ON c.id=s.content_id JOIN history_items i ON i.id=c.item_id LEFT JOIN history_metric_snapshot_items ms ON ms.snapshot_id=? AND ms.position=s.position LEFT JOIN history_metrics m ON m.id=ms.metric_id WHERE s.snapshot_id=? ORDER BY s.position", metrics, snapshot)
 	if err != nil {
 		return nil, err
 	}
@@ -318,17 +318,19 @@ func rawFields(value json.RawMessage) ([]rawField, error) {
 	})
 	return result, nil
 }
-func contentValue(value json.RawMessage) (json.RawMessage, []string, error) {
+
+// Copy the fingerprinted fields from the original JSON to preserve number
+// literals and information order without decoding the item a second time.
+func contentValue(value json.RawMessage, retained Object) (json.RawMessage, []string, error) {
 	fields, err := rawFields(value)
 	if err != nil {
 		return nil, nil, err
 	}
 	parts := []string{}
 	info := []string{}
-	hasID := text(object(value)["id"]) != ""
 	for _, field := range fields {
 		key := field.name
-		if key == "stats" || key == "url" && !hasID {
+		if _, keep := retained[key]; !keep {
 			continue
 		}
 		parts = append(parts, string(raw(key))+":"+string(field.value))

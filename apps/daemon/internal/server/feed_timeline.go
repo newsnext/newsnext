@@ -23,20 +23,20 @@ func (d *Database) initializeTimelineLoad(ctx context.Context, scope string, loa
 	}
 	// Search projections span Feed versions; use the exact retained dataset here.
 	rows, err := d.history.QueryContext(ctx, `WITH candidates AS (
-		SELECT i.url,c.value_json,o.metric_snapshot_id,si.position,
+		SELECT i.url,c.payload,c.published_at,o.metric_snapshot_id,si.position,
 		ROW_NUMBER() OVER (PARTITION BY i.id ORDER BY o.observed_at DESC,o.id DESC,si.position) AS occurrence
-		FROM history_datasets d JOIN history_observations o ON o.dataset_id=d.id
+		FROM history_datasets d JOIN history_observations o ON o.dataset_id=d.dataset_key
 		JOIN history_snapshot_items si ON si.snapshot_id=o.snapshot_id
 		JOIN history_contents c ON c.id=si.content_id JOIN history_items i ON i.id=c.item_id
 		WHERE d.worker_id=? AND d.feed_id=? AND d.feed_version=? AND d.params_json=? AND o.kind='timeline'
 	), latest AS (
 		SELECT * FROM candidates WHERE occurrence=1
-		ORDER BY json_extract(value_json,'$.publishedAt') DESC,url LIMIT 50
+		ORDER BY published_at DESC,url LIMIT 50
 	)
-	SELECT l.url,l.value_json,m.value_json FROM latest l
+	SELECT l.url,history_json(l.payload),m.value_json FROM latest l
 	LEFT JOIN history_metric_snapshot_items ms ON ms.snapshot_id=l.metric_snapshot_id AND ms.position=l.position
 	LEFT JOIN history_metrics m ON m.id=ms.metric_id
-	ORDER BY json_extract(l.value_json,'$.publishedAt') DESC,l.url`, scope, load.Result.Feed["id"], load.Result.Feed["version"], canonical(load.Params))
+	ORDER BY l.published_at DESC,l.url`, scope, load.Result.Feed["id"], load.Result.Feed["version"], canonical(load.Params))
 	if err != nil {
 		return Load{}, err
 	}

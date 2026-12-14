@@ -17,8 +17,6 @@ import (
 )
 
 type Server struct {
-	storageReady        chan struct{}
-	storageErr          error
 	desktops            map[string]*Peer
 	ready               chan struct{}
 	Config              Config
@@ -154,16 +152,6 @@ func (s *Server) start() error {
 	}
 	if err := s.publishServerInfo(); err != nil {
 		return err
-	}
-	if !s.Config.Readonly {
-		s.storageReady = make(chan struct{})
-		s.requests.Go(func() {
-			defer close(s.storageReady)
-			s.storageErr = s.database.prepareStorageIndex(s.ctx)
-			if s.storageErr != nil && s.ctx.Err() == nil {
-				s.logs.write("warn", "newsnext::storage", s.storageErr.Error())
-			}
-		})
 	}
 	close(s.ready)
 	s.logs.write("info", "newsnext::startup", "NewsNext Server ready")

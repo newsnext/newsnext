@@ -29,7 +29,7 @@ func TestTimelineCardAccumulation(t *testing.T) {
 			service := &Server{Config: Config{Readonly: readonly}, database: database, catalog: &catalog{feeds: map[string]Object{card.FeedID: feed}, sources: map[string]*Source{}}, workspace: &Workspace{state: workspaceFile{State: State{Data: ApplicationData{LiveCards: map[string]Card{"card": card}}}}}}
 			execution := &feedExecution{feed: feed}
 			seed := Load{Params: Object{}, FetchedAt: 1, LoadedAt: 1, Result: FeedResult{Feed: clone(feed), Items: timelineItems(40, 1)}}
-			if _, err := database.RetainContext(t.Context(), card.HistoryScopeID, seed); err != nil {
+			if _, _, err := database.retainContext(t.Context(), card.HistoryScopeID, seed, nil); err != nil {
 				t.Fatal(err)
 			}
 			for index, batch := range [][]json.RawMessage{timelineItems(42, 41), timelineItems(60, 35), timelineItems(70, 61)} {
@@ -47,7 +47,7 @@ func TestTimelineCardAccumulation(t *testing.T) {
 					unrelated := seed
 					unrelated.FetchedAt = 90
 					unrelated.Result.Items = timelineItems(999, 999)
-					if _, err := database.RetainContext(t.Context(), card.HistoryScopeID, unrelated); err != nil {
+					if _, _, err := database.retainContext(t.Context(), card.HistoryScopeID, unrelated, nil); err != nil {
 						t.Fatal(err)
 					}
 					read, err := service.readCard(t.Context(), "card")

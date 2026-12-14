@@ -229,9 +229,12 @@ func canonical(value any) string {
 		return canonical(parsed)
 	}
 }
-func fingerprint(domain string, value any) string {
+func fingerprintBytes(domain string, value any) []byte {
 	sum := sha256.Sum256([]byte(domain + "\x00" + canonical(value)))
-	return hex.EncodeToString(sum[:])
+	return sum[:]
+}
+func fingerprint(domain string, value any) string {
+	return hex.EncodeToString(fingerprintBytes(domain, value))
 }
 func requestKey(scope, feed string, params any) string {
 	return "request:" + fingerprint("feed-request", []any{scope, feed, params})

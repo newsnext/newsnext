@@ -639,7 +639,7 @@ func TestRejectsOldHistorySchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.history.Exec("UPDATE schema_metadata SET version=22; DROP TABLE card_snapshots"); err != nil {
+	if _, err := db.history.Exec("UPDATE schema_metadata SET version=version-1; DROP TABLE card_snapshots"); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Close(); err != nil {
@@ -650,7 +650,7 @@ func TestRejectsOldHistorySchema(t *testing.T) {
 		if db != nil {
 			db.Close()
 		}
-		if err == nil || !strings.Contains(err.Error(), "expected 23") {
+		if err == nil || !strings.Contains(err.Error(), fmt.Sprintf("Unsupported history schema version %d; expected %d", historySchemaVersion-1, historySchemaVersion)) {
 			t.Fatalf("readonly=%t: wanted unsupported schema error, got %v", readonly, err)
 		}
 	}

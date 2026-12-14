@@ -386,6 +386,12 @@ revision.
   A duplicate dataset timestamp must match the stored collection before publishing
   a card. Older history schema versions are rejected on open. Prune orphaned
   projections independently of historical observations.
+  Keep public dataset IDs stable and use integer keys for observations.
+  Read content through history_json(payload). Each row stores plain JSON text
+  or an independent Zstd frame with an optional database-local Source dictionary.
+  Keep ranking lookups on projected fields to avoid decoding entire snapshots.
+  Use the covering index for title scans. Index only folded full text with
+  FTS5 detail=none and verify candidate rows with exact substring matching.
   Data-change Widgets store the card-change revision sampled before running their
   queries alongside each successful result. On restart compare it with the last
   committed change of each watched card.
@@ -408,7 +414,7 @@ revision.
   connection. Enable WAL when initializing writable history, cache and Workspace databases.
   Write single cache entries in autocommit mode so the driver can group
   concurrent commits. Write related cache entries in one explicit transaction.
-  Current versions are storage 1, application data 15, export 11, SQLite 22
+  Current versions are storage 1, application data 15, export 11, SQLite 26
   and Native Messaging 50.
 - Each script execution gets a fresh cancellable moejs VM with 256 MiB and four
   baseline concurrent slots. Each execution running longer than one second lends

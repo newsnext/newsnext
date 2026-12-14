@@ -324,7 +324,7 @@ func TestWidgetDataChangesIgnoreIdenticalObservations(t *testing.T) {
 		if index == 2 {
 			load.Result.Items[0] = raw(Object{"url": "https://example.test/1", "title": "First", "stats": Object{"score": 2}})
 		}
-		changed, err := app.database.RetainChangedContext(t.Context(), "scope", load)
+		_, changed, err := app.database.retainContext(t.Context(), "scope", load, nil)
 		if err != nil || changed != want {
 			t.Fatalf("Observation %d change=%v want=%v err=%v", index, changed, want, err)
 		}
