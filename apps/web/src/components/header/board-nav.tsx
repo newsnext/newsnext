@@ -15,6 +15,7 @@ import { getAdjacentBoardId } from "@/lib/board"
 import { boards as storeBoards, createBoard as storeCreateBoard, createBoardFromOpml as storeCreateBoardFromOpml, deleteBoard as storeDeleteBoard, updateBoard as storeUpdateBoard } from "@/store/board"
 import { currentBoardId as storeCurrentBoardId } from "@/store/settings"
 import { centeredBoardRow, createBoardNavDrag } from "./board-nav-drag"
+import { BoardPull } from "./board-pull"
 import { BoardNavItem } from "./board-nav-item"
 
 // The clip and label track must travel together to keep the pressed label still.
@@ -43,6 +44,12 @@ export function BoardNav(props: BoardNavProps) {
   const routeSearch = useSearch({ strict: false })
   const routeParams = useParams({ strict: false })
   const currentBoardId = createMemo(() => routeParams().boardId ?? storeCurrentBoardId())
+  const adjacentBoard = (offset: -1 | 1) => createMemo(() => {
+    const id = getAdjacentBoardId(boards(), currentBoardId(), offset)
+    return boards().find(board => board.id === id)
+  })
+  const previousBoard = adjacentBoard(-1)
+  const nextBoard = adjacentBoard(1)
   const addBoard = storeCreateBoard
   const addBoardFromOpml = storeCreateBoardFromOpml
   const updateBoard = storeUpdateBoard
@@ -336,6 +343,7 @@ export function BoardNav(props: BoardNavProps) {
           onInput={event => void handleOpmlImport(event)}
         />
       </div>
+      {previousBoard() && nextBoard() && !dialogTarget() && <BoardPull previous={previousBoard()!} next={nextBoard()!} onOpen={openBoard} />}
       {dialogTarget() && (<BoardDialog boards={boards()} currentBoardId={currentBoardId()} target={dialogTarget()!} onClose={() => setDialogTarget(null)} onCreate={handleCreate} onDelete={handleDelete} onUpdate={updateBoard} />)}
     </>
   )

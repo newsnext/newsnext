@@ -14,7 +14,7 @@ import { shortcutSettings as storeShortcutSettings } from "@/store/settings"
 import { createLayerShortcutHandlers } from "./layer-shortcut"
 import { ScatterCardLayer } from "./scatter-card-layer"
 
-const BOARD_CONTENT_INSET_CLASS_NAME = "px-2 pb-6 xs:px-6"
+const BOARD_CONTENT_INSET_CLASS_NAME = "px-2 pb-18 xs:px-6"
 const BOARD_CONTENT_WIDTH_CLASS_NAME = "mx-auto w-full max-w-[104.5rem]"
 function isTextInput(target: EventTarget | null): boolean {
   if (target instanceof HTMLInputElement)

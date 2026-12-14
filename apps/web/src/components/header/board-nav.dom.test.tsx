@@ -1,4 +1,5 @@
 /** @jest-environment happy-dom */
+import { ScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
 import { render } from "@solidjs/web"
 import { flush } from "solid-js"
 import { afterEach, expect, it, vi } from "bun:test"
@@ -26,6 +27,7 @@ afterEach(() => {
   dispose?.()
   document.body.replaceChildren()
   navigate.mockClear()
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
@@ -36,7 +38,12 @@ function setup() {
   style.textContent = "[data-board-tab] { margin-left: 4px; margin-right: 4px }"
   document.body.append(style)
   document.body.append(root)
-  dispose = render(() => <BoardNav onNotify={vi.fn()} />, root)
+  Object.defineProperties(root, { clientHeight: { value: 500 }, scrollHeight: { value: 800 } })
+  dispose = render(() => (
+    <ScrollProgressContext value={{ rootScrollContainer: root, rootScrollContainerRef: { current: root } }}>
+      <BoardNav onNotify={vi.fn()} />
+    </ScrollProgressContext>
+  ), root)
   flush()
   const nav = root.querySelector<HTMLElement>("[data-board-nav]")!
   vi.spyOn(nav, "getBoundingClientRect").mockReturnValue(new DOMRect(200, 20, 140, 40))
@@ -51,7 +58,7 @@ function setup() {
     nav.dispatchEvent(Object.assign(new Event("animationend", { bubbles: true }), { animationName: "board-nav-settle" }))
     flush()
   }
-  return { nav, track, items, send, finish }
+  return { root, nav, track, items, send, finish }
 }
 
 it("moves the same labels and indicator into a column and back on release", () => {
@@ -107,4 +114,124 @@ it("keeps the previous label anchored on upward drag and ignores a stale finish 
   expect(nav.dataset.boardNav).toBe("compact")
   expect(track.querySelector("[aria-current=page]")?.textContent).toBe("b")
   expect(navigate).not.toHaveBeenCalled()
+})
+
+it("ignores momentum reaching the bottom and switches once after a fresh wheel burst", async () => {
+  const { root } = setup()
+  vi.useFakeTimers()
+  const wheel = (deltaY: number) => root.dispatchEvent(new WheelEvent("wheel", { deltaY, bubbles: true }))
+  wheel(100)
+  root.scrollTop = 300
+  wheel(100)
+  wheel(100)
+  await vi.advanceTimersByTimeAsync(200)
+  expect(navigate).not.toHaveBeenCalled()
+  wheel(100)
+  wheel(100)
+  wheel(-5)
+  await vi.advanceTimersByTimeAsync(200)
+  expect(navigate).not.toHaveBeenCalled()
+  wheel(100)
+  wheel(100)
+  flush()
+  const cue = root.querySelector("[data-board-pull]")!
+  expect(cue.getAttribute("data-board-pull")).toBe("wheel")
+  expect(cue.hasAttribute("data-ready")).toBe(true)
+  expect(cue.querySelector(".green")?.textContent).toContain("c")
+  expect(navigate).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(200)
+  expect(navigate).toHaveBeenCalledTimes(1)
+  expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ params: { boardId: "c" } }))
+})
+
+it("lets a touch pull retreat or cancel before committing on release", () => {
+  const { root } = setup()
+  root.scrollTop = 300
+  const touch = (type: string, clientY?: number) => {
+    root.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+      touches: clientY === undefined ? [] : [{ clientX: 100, clientY }],
+    }))
+    flush()
+  }
+  touch("touchstart", 200)
+  touch("touchmove", 100)
+  const cue = root.querySelector("[data-board-pull]")!
+  expect(cue.hasAttribute("data-ready")).toBe(true)
+  touch("touchmove", 122)
+  expect(cue.hasAttribute("data-ready")).toBe(true)
+  touch("touchmove", 158)
+  expect(cue.hasAttribute("data-ready")).toBe(false)
+  expect(cue.querySelector("circle:last-child")?.getAttribute("stroke-dashoffset")).toBe("0.5")
+  touch("touchmove", 180)
+  touch("touchend")
+  touch("touchstart", 200)
+  touch("touchmove", 100)
+  touch("touchcancel")
+  expect(cue.getAttribute("data-board-pull")).toBe("idle")
+  expect(cue.hasAttribute("data-ready")).toBe(false)
+  expect(navigate).not.toHaveBeenCalled()
+  touch("touchstart", 200)
+  touch("touchmove", 100)
+  expect(navigate).not.toHaveBeenCalled()
+  touch("touchend")
+  expect(navigate).toHaveBeenCalledTimes(1)
+})
+
+it("leaves nested scrolling and pinch zoom alone at the bottom", async () => {
+  const { root } = setup()
+  vi.useFakeTimers()
+  root.scrollTop = 300
+  const list = document.createElement("div")
+  list.style.overflowY = "auto"
+  Object.defineProperties(list, { clientHeight: { value: 100 }, scrollHeight: { value: 500 } })
+  root.append(list)
+  for (const target of [list, root]) {
+    for (let i = 0; i < 4; i++) {
+      // happy-dom omits modifier keys from WheelEventInit.
+      const event = new WheelEvent("wheel", { bubbles: true, deltaY: 100 })
+      Object.defineProperty(event, "ctrlKey", { value: target === root })
+      target.dispatchEvent(event)
+    }
+    await vi.advanceTimersByTimeAsync(200)
+  }
+  expect(navigate).not.toHaveBeenCalled()
+})
+
+it("requires a fresh upward wheel burst at the top to open the previous Board", async () => {
+  const { root } = setup()
+  vi.useFakeTimers()
+  const wheel = () => root.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, bubbles: true }))
+  root.scrollTop = 90
+  wheel()
+  root.scrollTop = 0
+  wheel()
+  wheel()
+  await vi.advanceTimersByTimeAsync(200)
+  expect(navigate).not.toHaveBeenCalled()
+  wheel()
+  flush()
+  const cue = root.querySelector("[data-board-pull]")!
+  expect(cue.textContent).toContain("previousBoard")
+  expect(cue.hasAttribute("data-ready")).toBe(false)
+  expect(cue.querySelector(".pink")?.textContent).toContain("a")
+  wheel()
+  expect(navigate).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(200)
+  expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ params: { boardId: "a" } }))
+})
+
+it("pulls down from the top to open the previous Board only on release", () => {
+  const { root } = setup()
+  const touch = (type: string, clientY?: number) => root.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+    touches: clientY === undefined ? [] : [{ clientX: 100, clientY }],
+  }))
+  touch("touchstart", 120)
+  touch("touchmove", 20)
+  touch("touchend")
+  expect(navigate).not.toHaveBeenCalled()
+  touch("touchstart", 120)
+  touch("touchmove", 220)
+  expect(navigate).not.toHaveBeenCalled()
+  touch("touchend")
+  expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ params: { boardId: "a" } }))
 })

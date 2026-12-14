@@ -33,6 +33,57 @@
   }
 }
 
+/* Touch tracks the finger directly. Smooth discrete wheel steps and spring back on cancel. */
+.board-pull[data-board-pull="idle"] {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .board-pull {
+    translate: 0 var(--pull-offset);
+  }
+
+  .board-pull[data-board-pull="wheel"] {
+    transition:
+      translate 80ms ease-out,
+      opacity 80ms ease-out;
+  }
+
+  .board-pull[data-board-pull="wheel"] circle {
+    transition: stroke-dashoffset 80ms ease-out;
+  }
+
+  .board-pull[data-board-pull="idle"] {
+    transition:
+      translate 220ms cubic-bezier(0.3, 0, 0.4, 1),
+      opacity 150ms ease-in,
+      visibility 0s 150ms;
+  }
+
+  .board-pull[data-board-pull="idle"][data-ready] {
+    scale: 0.94;
+    transition:
+      scale 130ms ease-out,
+      opacity 110ms ease-out,
+      visibility 0s 110ms;
+  }
+
+  .board-pull-icon,
+  .board-pull-icon > svg:last-child {
+    transition:
+      scale 200ms cubic-bezier(0.2, 1.65, 0.4, 1),
+      rotate 180ms ease-out;
+  }
+
+  .board-pull[data-ready] .board-pull-icon {
+    scale: 1.1;
+  }
+
+  .board-pull-icon + span > span {
+    transition: opacity 100ms ease-out;
+  }
+}
+
 /* Keep the strip above the title island until collapse finishes. */
 [data-board-nav] {
   --strip-duration: 0ms;

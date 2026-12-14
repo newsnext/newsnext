@@ -71,6 +71,7 @@ export const en = {
   disabled: "Disabled",
   serviceNotRunning: "Service not running",
   emptyBoardDescription: "Use Radar on a page to add a LiveCard to {{board}}.",
+  releaseBoard: "Release to switch",
   nextBoard: "Next board",
   previousBoard: "Previous board",
   toggleNextLayer: "Toggle Next Layer",

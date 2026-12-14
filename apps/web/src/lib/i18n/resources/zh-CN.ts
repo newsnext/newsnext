@@ -75,6 +75,7 @@ export const zhCN = {
   disabled: "已停用",
   serviceNotRunning: "服务未运行",
   emptyBoardDescription: "在页面上使用 Radar，将实时卡片添加到“{{board}}”。",
+  releaseBoard: "松开切换到",
   nextBoard: "下一个看板",
   previousBoard: "上一个看板",
   toggleNextLayer: "切换 Next Layer",
