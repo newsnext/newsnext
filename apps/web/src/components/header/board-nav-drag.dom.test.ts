@@ -4,6 +4,15 @@ import { createBoardNavDrag } from "./board-nav-drag"
 
 afterEach(() => vi.restoreAllMocks())
 
+function mockAnimationFrame() {
+  let tick: FrameRequestCallback | undefined
+  vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+    tick = callback
+    return 1
+  })
+  return () => tick?.(16)
+}
+
 function setup(left = 200, edges = [0, 96, 192, 288]) {
   const trigger = document.createElement("div")
   vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(new DOMRect(left, 20, 96, 40))
@@ -41,15 +50,11 @@ it("anchors the current cell, reverses direction and selects only on release", (
 })
 
 it("scrolls toward clipped boards without displacing the initial anchor", () => {
-  let tick: FrameRequestCallback | undefined
-  vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
-    tick = callback
-    return 1
-  })
+  const advanceFrame = mockAnimationFrame()
   const { send, preview, select } = setup(32)
   send("pointermove", -15)
   expect(preview).toHaveBeenLastCalledWith({ before: 20, after: 96, offset: 0, index: 0, mask: expect.stringContaining("transparent") })
-  tick?.(16)
+  advanceFrame()
   expect(preview).toHaveBeenLastCalledWith(expect.objectContaining({ offset: -4 }))
   send("pointerup", -15)
   expect(select).toHaveBeenCalledWith(0)
@@ -101,10 +106,10 @@ it("commits the edge board even when a fast drag skips it", () => {
   expect(select).toHaveBeenLastCalledWith(0)
 })
 
-it("commits the held highlight after leaving vertically", () => {
+it("keeps the horizontal axis and commits the held highlight on vertical exit", () => {
   const { send, select } = setup()
   send("pointermove", 130)
-  send("pointerup", 48, 100)
+  send("pointerup", 48, 240)
   expect(select).toHaveBeenCalledWith(2)
 })
 
@@ -117,4 +122,39 @@ it("skips redundant previews and cancels a held drag on blur", () => {
   send("pointerup", 130)
   expect(preview).toHaveBeenLastCalledWith(null)
   expect(select).not.toHaveBeenCalled()
+})
+
+it("locks a downward drag to the column and wraps past the last Board", () => {
+  const { send, preview, select } = setup()
+  send("pointermove", 50, 48)
+  expect(preview).toHaveBeenLastCalledWith(expect.objectContaining({
+    vertical: { first: 1, rowHeight: 40, width: 96 }, index: 1,
+  }))
+  send("pointermove", 48, 80)
+  send("pointermove", 300, 90)
+  expect(preview).toHaveBeenLastCalledWith(expect.objectContaining({ index: 2 }))
+  expect(select).not.toHaveBeenCalled()
+  send("pointerup", 48, 220)
+  expect(select).toHaveBeenCalledWith(0)
+})
+
+it("keeps the previous Board reachable when dragging toward the window top", () => {
+  const { send, preview, select } = setup()
+  send("pointermove", 47, 10)
+  expect(preview).toHaveBeenLastCalledWith(expect.objectContaining({ before: 12, index: 0 }))
+  send("pointerup", 47, 0)
+  expect(select).toHaveBeenCalledWith(0)
+})
+
+it("scrolls a clipped column without moving the trigger", () => {
+  const advanceFrame = mockAnimationFrame()
+  const count = Math.ceil(window.innerHeight / 40) + 2
+  const { send, preview, select } = setup(200, Array.from({ length: count + 1 }, (_, index) => index * 96))
+  send("pointermove", 48, window.innerHeight - 10)
+  advanceFrame()
+  expect(preview).toHaveBeenLastCalledWith(expect.objectContaining({
+    before: 0, offset: 4, mask: expect.stringContaining("to bottom"),
+  }))
+  send("pointerup", 48, window.innerHeight - 10)
+  expect(select).toHaveBeenCalledTimes(1)
 })

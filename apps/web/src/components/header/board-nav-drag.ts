@@ -6,6 +6,7 @@ interface BoardDragOptions {
 }
 
 export interface BoardDragLayout {
+  vertical?: { first: number, rowHeight: number, width: number }
   before: number
   after: number
   offset: number
@@ -13,29 +14,43 @@ export interface BoardDragLayout {
   mask?: string
 }
 
-function measureStrip(anchor: DOMRect, edges: number[], current: number) {
-  const start = edges[current]
-  const end = edges[current + 1]
-  const total = edges.at(-1) ?? 0
-  if (edges.length < 3 || !anchor.width || start === undefined || end === undefined)
+function measureStrip(anchor: DOMRect, edges: number[], current: number, axis: "horizontal" | "up" | "down") {
+  const count = edges.length - 1
+  if (count < 2 || !anchor.width || !anchor.height || current < 0 || current >= count)
     return
+  if (axis !== "horizontal") {
+    // At the top of the window, wrap the list instead of hiding earlier Boards.
+    const rowHeight = anchor.height
+    const width = edges.reduce((widest, edge, i) => Math.max(widest, edge - (edges[i - 1] ?? 0)), 0)
+    const before = axis === "up" ? Math.min(rowHeight, Math.max(0, anchor.top - 8)) : 0
+    const first = axis === "up" ? (current + count - 1) % count : current
+    const low = anchor.top - before
+    const high = Math.max(anchor.bottom, Math.min(window.innerHeight - 8, low + count * rowHeight))
+    const center = anchor.left + anchor.width / 2
+    return {
+      vertical: { first, rowHeight, width },
+      before, after: high - anchor.bottom, low, high,
+      crossStart: center - width / 2 - 8, crossEnd: center + width / 2 + 8,
+      min: 0, max: count * rowHeight - (high - low),
+      indexAt: (position: number) => (first + Math.floor(position / rowHeight)) % count,
+    }
+  }
 
-  // Expand independently on each side to keep the pressed label stationary.
+  const start = edges[current]!
+  const remaining = edges[count]! - edges[current + 1]!
   const before = Math.min(start, Math.max(0, anchor.left - 12))
-  const after = Math.min(total - end, Math.max(0, window.innerWidth - anchor.right - 12))
+  const after = Math.min(remaining, Math.max(0, window.innerWidth - anchor.right - 12))
   return {
-    before, after, edges,
-    left: anchor.left - before,
-    right: anchor.right + after,
-    top: anchor.top - 8,
-    bottom: anchor.bottom + 8,
-    min: before - start,
-    max: total - end - after,
+    before, after, low: anchor.left - before, high: anchor.right + after,
+    crossStart: anchor.top - 8, crossEnd: anchor.bottom + 8,
+    min: before - start, max: remaining - after,
+    indexAt: (position: number) => edges.findIndex(edge => edge > position) - 1,
   }
 }
 
 export function createBoardNavDrag(options: BoardDragOptions) {
   let start: PointerEvent | undefined
+  let anchor: DOMRect
   let strip: ReturnType<typeof measureStrip>
   let layout: BoardDragLayout | undefined
   let dragging = false
@@ -44,21 +59,22 @@ export function createBoardNavDrag(options: BoardDragOptions) {
   function track(event: PointerEvent, scroll = false) {
     if (!strip)
       return
-    const { before, after, left, right, top, bottom, min, max, edges } = strip
-    const { clientX: x, clientY: y } = event
-    const withinRow = y >= top && y < bottom
-    const direction = !withinRow ? 0 : x < left + 16 ? -1 : x > right - 16 ? 1 : 0
+    const { before, after, low, high, min, max, vertical } = strip
+    const along = vertical ? event.clientY : event.clientX
+    const across = vertical ? event.clientX : event.clientY
+    const inside = across >= strip.crossStart && across < strip.crossEnd
+    const direction = !inside ? 0 : along < low + 16 ? -1 : along > high - 16 ? 1 : 0
     let offset = layout?.offset ?? 0
     if (scroll)
       offset = Math.max(min, Math.min(max, offset + direction * 4))
 
-    // Hold on vertical exit and clamp horizontal overshoot to the visible end.
+    // Clamp along the drag axis and hold the last highlight on sideways exit.
     let index = layout?.index ?? options.current()
-    if (withinRow || x < left || x >= right) {
-      const position = Math.max(left, Math.min(x, right - 1)) - left + offset - min
-      const end = edges.findIndex(edge => edge > position)
-      if (end > 0)
-        index = end - 1
+    if (inside || along < low || along >= high) {
+      const position = Math.max(low, Math.min(along, high - 1)) - low + offset - min
+      const target = strip.indexAt(position)
+      if (target >= 0)
+        index = target
     }
     if (event.type === "pointerup")
       return index
@@ -66,9 +82,9 @@ export function createBoardNavDrag(options: BoardDragOptions) {
       frame = requestAnimationFrame(() => track(event, true))
     if (layout?.index !== index || layout.offset !== offset) {
       const mask = offset > min || offset < max
-        ? `linear-gradient(to right, ${offset > min ? "transparent, black 2rem" : "black"}, ${offset < max ? "black calc(100% - 2rem), transparent" : "black"})`
+        ? `linear-gradient(to ${vertical ? "bottom" : "right"}, ${offset > min ? "transparent, black 2rem" : "black"}, ${offset < max ? "black calc(100% - 2rem), transparent" : "black"})`
         : undefined
-      layout = { before, after, offset, index, mask }
+      layout = { before, after, offset, index, mask, vertical }
       options.preview(layout)
     }
   }
@@ -99,7 +115,7 @@ export function createBoardNavDrag(options: BoardDragOptions) {
         return
       dragging = false
       start = event
-      strip = measureStrip(event.currentTarget.getBoundingClientRect(), options.edges(), options.current())
+      anchor = event.currentTarget.getBoundingClientRect()
       event.currentTarget.setPointerCapture(event.pointerId)
       window.addEventListener("blur", cancel)
       window.addEventListener("resize", cancel)
@@ -108,9 +124,15 @@ export function createBoardNavDrag(options: BoardDragOptions) {
     move(event: PointerEvent) {
       if (!start || start.pointerId !== event.pointerId)
         return
-      if (!dragging && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) < 4)
-        return
-      dragging = true
+      if (!dragging) {
+        const dx = event.clientX - start.clientX
+        const dy = event.clientY - start.clientY
+        if (Math.hypot(dx, dy) < 4)
+          return
+        const axis = Math.abs(dx) >= Math.abs(dy) ? "horizontal" : dy < 0 ? "up" : "down"
+        strip = measureStrip(anchor, options.edges(), options.current(), axis)
+        dragging = true
+      }
       cancelAnimationFrame(frame)
       track(event)
     },

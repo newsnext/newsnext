@@ -762,10 +762,12 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 ## Dynamic Islands
 
 - Board Nav shows the current Board beside the create/import button. Click to
-  edit or drag horizontally to expand the strip in place. Keep the current
-  Board under the initial press and scroll at viewport edges. Move the pill
-  with the pointer. Clamp horizontal overshoot to the visible edge Board and
-  hold the highlight on vertical exit. Release selects the highlighted Board
+  edit. Lock the drag axis at the first movement beyond the click threshold.
+  Horizontal drags expand in place around the current Board. Vertical drags
+  open a column in Board order, wrapping at the end. Down starts with the
+  current Board, up with the previous one so it fits below the window edge.
+  Scroll at viewport edges, clamp overshoot along the axis to the visible end
+  and hold the highlight on sideways exit. Release selects the highlighted Board
   even outside the strip. Escape, pointer cancellation or window blur cancels
   the gesture. Load directly at the selected Board. Left and right arrows
   switch in place with a short label entrance. Reserve strip travel for

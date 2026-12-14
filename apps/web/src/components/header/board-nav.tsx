@@ -4,10 +4,10 @@ import type { HeaderNotification } from "@/components/header/notification"
 import type { BoardCreateInput, BoardLayer } from "@/lib/board"
 import { buttonClassName } from "@newsnext/ui/components/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@newsnext/ui/components/dropdown-menu"
-import { PillGroupIndicator } from "@newsnext/ui/components/pill-group"
+import { PillGroupIndicator, pillGroupItemClassName } from "@newsnext/ui/components/pill-group"
 import { prefersReducedMotion } from "@newsnext/ui/lib/animate"
 import { useNavigate, useParams, useSearch } from "@tanstack/solid-router"
-import { createEffect, createMemo, createSignal, For, onSettled } from "solid-js"
+import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js"
 import { BoardDialog } from "@/components/board-dialog"
 import { PhCircleDashed, PhFileArrowUp, PhPlusCircle } from "@/components/icons/ph"
 import { useHotkeys } from "@/hooks/use-hotkeys"
@@ -57,11 +57,14 @@ export function BoardNav(props: BoardNavProps) {
     const id = pendingBoardId() ?? currentBoardId()
     return boards().findIndex(board => board.id === id)
   })
-  const [preview, setPreview] = createSignal<BoardDragLayout | null>(null)
-  const [collapsing, setCollapsing] = createSignal(false)
+  // Keep the same column mounted until the release transition completes.
+  const [strip, setStrip] = createSignal<{ phase: "expanded" | "collapsing", layout: BoardDragLayout } | null>(null)
+  const expanded = createMemo(() => strip()?.phase === "expanded")
+  const preview = () => expanded() ? strip()?.layout : undefined
+  const column = createMemo(() => strip()?.layout.vertical)
+  const horizontal = createMemo(() => column() ? undefined : preview())
+  const activeIndex = createMemo(() => horizontal()?.index ?? currentIndex())
   const [keyboardTarget, setKeyboardTarget] = createSignal<string | null>(null)
-  const expanded = createMemo(() => !!preview())
-  const activeIndex = createMemo(() => preview()?.index ?? currentIndex())
   const [track, setTrack] = createSignal<HTMLDivElement | null>(null)
   const [edges, setEdges] = createSignal<number[]>([])
   const start = () => edges()[currentIndex()] ?? 0
@@ -84,10 +87,13 @@ export function BoardNav(props: BoardNavProps) {
     edges,
     current: currentIndex,
     preview(layout) {
-      if (layout)
+      if (layout) {
         setKeyboardTarget(null)
-      setCollapsing(!layout && !prefersReducedMotion())
-      setPreview(layout)
+        setStrip({ phase: "expanded", layout })
+        return
+      }
+      const last = preview()
+      setStrip(last && !prefersReducedMotion() ? { phase: "collapsing", layout: last } : null)
     },
     select(index) {
       const id = boards()[index]?.id
@@ -128,7 +134,7 @@ export function BoardNav(props: BoardNavProps) {
       return
     event.preventDefault()
     event.stopPropagation()
-    setCollapsing(false)
+    setStrip(null)
     setKeyboardTarget(nextBoardId)
     openBoard(nextBoardId)
   }
@@ -200,10 +206,11 @@ export function BoardNav(props: BoardNavProps) {
   return (
     <>
       <div
-        data-board-nav={expanded() ? "expanded" : collapsing() ? "collapsing" : "compact"}
+        data-board-column={column() ? "" : undefined}
+        data-board-nav={strip()?.phase ?? "compact"}
         onTransitionEnd={(event) => {
-          if (event.target === event.currentTarget && event.propertyName === "z-index")
-            setCollapsing(false)
+          if (event.target === event.currentTarget && event.propertyName === "z-index" && !expanded())
+            setStrip(null)
         }}
         class="pointer-events-auto relative flex items-center pr-1"
       >
@@ -211,9 +218,9 @@ export function BoardNav(props: BoardNavProps) {
           aria-hidden="true"
           class="board-nav-surface island-pill absolute inset-y-0 motion-reduce:transition-none"
           style={{
-            "left": `-${preview()?.before ?? 0}px`,
-            "right": preview()?.after ? `calc(2.25rem - ${preview()?.after}px)` : "0px",
-            "z-index": preview()?.after ? 10 : 0,
+            "left": `-${horizontal()?.before ?? 0}px`,
+            "right": horizontal()?.after ? `calc(2.25rem - ${horizontal()?.after}px)` : "0px",
+            "z-index": horizontal()?.after ? 10 : 0,
           }}
         />
         <div
@@ -232,17 +239,17 @@ export function BoardNav(props: BoardNavProps) {
           <div
             class={`absolute inset-y-0 z-20 overflow-clip rounded-full transition-[left,right] ${stripMotion}`}
             style={{
-              "left": `-${preview()?.before ?? 0}px`,
-              "right": `-${preview()?.after ?? 0}px`,
-              "mask-image": preview()?.mask,
+              "left": `-${horizontal()?.before ?? 0}px`,
+              "right": `-${horizontal()?.after ?? 0}px`,
+              "mask-image": horizontal()?.mask,
             }}
           >
             <div
               ref={setTrack}
-              class={`board-nav-track relative isolate flex h-full w-max items-center ${stripMotion}`}
+              class={`board-nav-track board-nav-row relative isolate flex h-full w-max items-center ${stripMotion}`}
               style={{
-                left: `calc(${preview()?.before ?? 0}px - ${start()}px)`,
-                transform: `translateX(${-(preview()?.offset ?? 0)}px)`,
+                left: `calc(${horizontal()?.before ?? 0}px - ${start()}px)`,
+                transform: `translateX(${-(horizontal()?.offset ?? 0)}px)`,
               }}
             >
               <PillGroupIndicator />
@@ -266,6 +273,44 @@ export function BoardNav(props: BoardNavProps) {
               </For>
             </div>
           </div>
+          <Show when={column()} keyed>
+            {({ first, width, rowHeight }) => {
+              const rows = createMemo(() => [...boards().slice(first), ...boards().slice(0, first)])
+              const selectedRow = createMemo(() => {
+                const count = rows().length
+                return count ? ((preview()?.index ?? currentIndex()) - first + count) % count : 0
+              })
+              return (
+                <div
+                  aria-hidden="true"
+                  class="board-nav-column pointer-events-none absolute left-1/2 z-30 -translate-x-1/2 overflow-clip rounded-[1.25rem] bg-background shadow-lg"
+                  style={{
+                    "width": `${width}px`,
+                    "--column-top": `-${preview()?.before ?? 0}px`,
+                    "--column-bottom": `-${preview()?.after ?? 0}px`,
+                    "mask-image": preview()?.mask,
+                  }}
+                >
+                  <div
+                    class={`board-nav-track relative isolate flex flex-col ${stripMotion}`}
+                    style={{ transform: `translateY(-${preview()?.offset ?? selectedRow() * rowHeight}px)` }}
+                  >
+                    <PillGroupIndicator orientation="vertical" />
+                    <For each={rows()} keyed={board => board.id}>
+                      {(board, index) => (
+                        <span
+                          data-selected={index() === selectedRow() ? "" : undefined}
+                          class={pillGroupItemClassName({ active: index() === selectedRow(), class: "m-1 h-8 shrink-0 px-2" })}
+                        >
+                          <span class="truncate">{board().name}</span>
+                        </span>
+                      )}
+                    </For>
+                  </div>
+                </div>
+              )
+            }}
+          </Show>
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger class={buttonClassName({ variant: "ghost", size: "icon", class: "relative size-8 shrink-0 text-muted-foreground enabled:hover:bg-foreground/5" })} type="button" disabled={isImporting()} aria-label={i18n.t("createBoard")} title={i18n.t("createBoard")}>
