@@ -30,14 +30,25 @@ function RankingHistory(props: { history?: RankingHistoryData, currentPosition?:
 function PlainMarkdown(props: MarkdownProps) {
   return <p class="whitespace-pre-wrap wrap-anywhere">{props.markdown}</p>
 }
-const MarkdownRenderer = lazy(() => import("@newsnext/ui/components/markdown").catch(() => ({ Markdown: PlainMarkdown })), { export: "Markdown" })
-function Markdown(props: MarkdownProps) {
-  return (
-    <Loading fallback={<PlainMarkdown markdown={props.markdown} />}>
-      <MarkdownRenderer {...props} />
-    </Loading>
-  )
+export function createMarkdownPreview(load: () => Promise<typeof import("@newsnext/ui/components/markdown")>) {
+  let renderer = createRenderer()
+  function createRenderer() {
+    return lazy(() => load().catch(() => {
+      // Solid caches the fallback as a successful load. Retry on the next mount.
+      renderer = createRenderer()
+      return { Markdown: PlainMarkdown }
+    }), { export: "Markdown" })
+  }
+  return function MarkdownPreview(props: MarkdownProps) {
+    const Renderer = renderer
+    return (
+      <Loading fallback={<PlainMarkdown markdown={props.markdown} />}>
+        <Renderer {...props} />
+      </Loading>
+    )
+  }
 }
+const Markdown = createMarkdownPreview(() => import("@newsnext/ui/components/markdown"))
 
 interface PreviewContentProps {
   item: NewsItem
