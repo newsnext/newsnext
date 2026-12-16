@@ -4,8 +4,7 @@ import type { Board, BoardLayer } from "@/lib/board"
 import { dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter"
 import { SquircleBox } from "@newsnext/ui/components/squircle"
 import { useNavigate } from "@tanstack/solid-router"
-import { createEffect, createMemo, createSignal, For, untrack } from "solid-js"
-import { NextLayer } from "@/components/next-layer/index"
+import { createEffect, createMemo, createSignal, For, lazy, Loading, untrack } from "solid-js"
 import { NowLayer } from "@/components/now-layer/index"
 import { useBoardScrollRestoration } from "@/hooks/use-board-scroll-restoration"
 import { isSortableData } from "@/lib/board"
@@ -13,6 +12,8 @@ import { moveLiveCard as storeMoveLiveCard } from "@/store/board"
 import { shortcutSettings as storeShortcutSettings } from "@/store/settings"
 import { createLayerShortcutHandlers } from "./layer-shortcut"
 import { ScatterCardLayer } from "./scatter-card-layer"
+
+const NextLayer = lazy(() => import("@/components/next-layer/index"), { export: "NextLayer" })
 
 const BOARD_CONTENT_INSET_CLASS_NAME = "px-2 pb-18 xs:px-6"
 const BOARD_CONTENT_WIDTH_CLASS_NAME = "mx-auto w-full max-w-[104.5rem]"
@@ -184,14 +185,16 @@ export function BoardView(props: {
             <BoardContent>
               {view().layer === "next"
                 ? (
-                    <NextLayer
-                      boardId={view().boardId}
-                      onReady={() => {
-                        if (untrack(() => keyForView(view()) === renderedViewKey()))
-                          handleContentReady()
-                      }}
-                      viewReady={keyForView(view()) === renderedViewKey() && viewReady()}
-                    />
+                    <Loading fallback={null}>
+                      <NextLayer
+                        boardId={view().boardId}
+                        onReady={() => {
+                          if (untrack(() => keyForView(view()) === renderedViewKey()))
+                            handleContentReady()
+                        }}
+                        viewReady={keyForView(view()) === renderedViewKey() && viewReady()}
+                      />
+                    </Loading>
                   )
                 : <NowLayer boardId={view().boardId} active={keyForView(view()) === renderedViewKey()} viewReady={keyForView(view()) === renderedViewKey() && enteredViewKey() === renderedViewKey()} />}
             </BoardContent>

@@ -42,11 +42,9 @@ function useClock() {
   })
   return minuteClock
 }
+let cachedFormatter: { locale: string, formatter: Intl.RelativeTimeFormat } | undefined
+
 export function formatRelativeTime(date: number, now: Date, locale = "en-US", justNow = "Just now"): string {
-  const relativeTimeFormatter = new Intl.RelativeTimeFormat(locale, {
-    numeric: "always",
-    style: "narrow",
-  })
   const difference = date - now.getTime()
   const magnitude = Math.abs(difference)
   const unit = relativeTimeUnits.find(([milliseconds]) => magnitude >= milliseconds)
@@ -54,7 +52,13 @@ export function formatRelativeTime(date: number, now: Date, locale = "en-US", ju
     return justNow
   const [milliseconds, name] = unit
   const value = Math.round(magnitude / milliseconds) * Math.sign(difference)
-  const formatted = relativeTimeFormatter.format(value, name)
+  if (cachedFormatter?.locale !== locale) {
+    cachedFormatter = {
+      locale,
+      formatter: new Intl.RelativeTimeFormat(locale, { numeric: "always", style: "narrow" }),
+    }
+  }
+  const formatted = cachedFormatter.formatter.format(value, name)
   // CLDR spacing differs by locale and ICU version (zh-CN omits the space,
   // zh-TW includes it in some runtimes): normalize Chinese output to always
   // use a single space between the number and the unit.
@@ -76,7 +80,14 @@ export function useRelativeTime(options: {
 export function useRelativeTimes(dates: Accessor<readonly number[]>): Accessor<string[]> {
   const clock = useClock()
   const i18n = useI18n()
-  return createMemo(() => dates().map(date => formatRelativeTime(date, sampleClock(clock()), i18n.locale, i18n.t("justNow"))))
+  return createMemo(() => {
+    const values = dates()
+    if (!values.length) return []
+    const now = sampleClock(clock())
+    const locale = i18n.locale
+    const justNow = i18n.t("justNow")
+    return values.map(date => formatRelativeTime(date, now, locale, justNow))
+  })
 }
 export function RelativeTime(props: {
   date: number

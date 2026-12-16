@@ -135,6 +135,7 @@ describe("board navigation ownership", () => {
     await settle()
     const original = root.querySelector("input")
     setLayer("next")
+    await vi.waitFor(() => expect(root.querySelector("iframe")).not.toBeNull())
     await settle()
     enter(root)
     await settle()

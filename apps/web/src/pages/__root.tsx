@@ -4,11 +4,12 @@ import { createRootRouteWithContext, Outlet, useNavigate, useParams } from "@tan
 import { createEffect, createSignal, lazy, Loading, untrack } from "solid-js"
 import { ScrollProgressProvider } from "@/components/common/scroll-progress-provider"
 import { Header } from "@/components/header"
-import { RadarDialog } from "@/components/radar/radar-dialog"
 import { useI18n } from "@/hooks/use-i18n"
 import { validateAppRouteSearch } from "@/lib/app-route-search"
 import { boards as storeBoards } from "@/store/board"
 import { currentBoardId as storeCurrentBoardId } from "@/store/settings"
+
+const RadarDialog = lazy(() => import("@/components/radar/radar-dialog"), { export: "RadarDialog" })
 
 const QueryDevtools = import.meta.env.VITE_NEWSNEXT_DEVTOOLS === "1" ? lazy(() => import("@/components/query-devtools")) : () => null
 
@@ -75,7 +76,7 @@ function RootComponent() {
           </main>
         </div>
       </div>
-      <RadarDialog request={context().radar} />
+      {context().radar && <Loading fallback={null}><RadarDialog request={context().radar} /></Loading>}
       {import.meta.env.VITE_NEWSNEXT_DEVTOOLS === "1" && <Loading fallback={null}><QueryDevtools /></Loading>}
     </ScrollProgressProvider>
   )

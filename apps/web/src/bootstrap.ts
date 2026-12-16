@@ -1,6 +1,8 @@
+import type { ApplicationState } from "@newsnext/application/transport"
 import { syncBrowserTheme } from "./lib/appearance/browser-theme"
 import { initialBackend, saveBackend } from "./lib/backend"
-import { daemonCall, getDaemonBackend, setDaemonBackend, setDaemonDeepLinkScheme } from "./lib/daemon"
+import { connectDaemonEvents, daemonCall, disconnectDaemonEvents, getDaemonBackend, setDaemonBackend, setDaemonDeepLinkScheme } from "./lib/daemon"
+import { subscribeDaemonEvent } from "./lib/daemon-events"
 import { registerPwa } from "./lib/pwa-update"
 import { readRadarLaunch } from "./lib/radar/launch"
 import { isHosted, pwaEnabled } from "./lib/runtime"
@@ -21,8 +23,32 @@ async function start() {
   let loadedFor: string | undefined
   async function render(ready?: Promise<void>) {
     loadedFor = getDaemonBackend()
-    const [{ renderApp }] = await Promise.all([import("./entrypoints/app/main"), ready])
-    await renderApp(radar)
+    const earlyStream = !isHosted && ready !== undefined
+    let snapshot: ApplicationState | undefined
+    const invalidate = () => {
+      snapshot = undefined
+    }
+    // Keep the initial snapshot only while it is current, until the store takes over.
+    const subscriptions = earlyStream
+      ? [
+          subscribeDaemonEvent("state", (state) => {
+            snapshot = state
+          }),
+          subscribeDaemonEvent("settings.changed", invalidate),
+          subscribeDaemonEvent("disconnected", invalidate),
+        ]
+      : []
+    try {
+      if (earlyStream) connectDaemonEvents()
+      const [{ renderApp }] = await Promise.all([import("./entrypoints/app/main"), ready])
+      // The store subscribes synchronously and owns cleanup once rendering starts.
+      return renderApp(radar, snapshot)
+    } catch (error) {
+      if (earlyStream) disconnectDaemonEvents()
+      throw error
+    } finally {
+      subscriptions.forEach(unsubscribe => unsubscribe())
+    }
   }
 
   let initialError: string | undefined

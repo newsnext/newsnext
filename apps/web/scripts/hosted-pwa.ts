@@ -15,11 +15,9 @@ export function hostedPwa(): Plugin {
       const assets = Object.keys(bundle).filter(name => /^assets\/.+\.(js|css|woff2?|ttf|otf)$/.test(name))
       const icons = (await Array.fromAsync(new Bun.Glob("icon/*.{png,svg}").scan({ cwd: directory }))).sort()
       const files = [...assets, ...icons, "theme-init.js"].sort()
-      const main = Object.values(bundle).find(chunk => chunk.type === "chunk" && chunk.facadeModuleId?.endsWith("/entrypoints/app/main.tsx"))
       const html = await entry.text()
       const links = `  <link rel="apple-touch-icon" sizes="180x180" href="/icon/apple-touch-icon.png" />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    ${main ? `<link rel="modulepreload" crossorigin href="/${main.fileName}" />` : ""}`
+    <link rel="manifest" href="/manifest.webmanifest" />`
       const hash = createHash("sha256").update(html).update(links).update(worker).update(JSON.stringify(files))
       for (const file of [...icons, "theme-init.js", "manifest.webmanifest"])
         hash.update(await Bun.file(resolve(directory, file)).bytes())

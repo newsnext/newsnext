@@ -1,6 +1,6 @@
 /** @jest-environment happy-dom */
 import { render } from "@solidjs/web"
-import { flush, resolve } from "solid-js"
+import { createSignal, flush, resolve } from "solid-js"
 import { expect, it, vi } from "bun:test"
 import { daemonCall } from "@/lib/daemon"
 import { ItemReadState } from "@/lib/read-items"
@@ -52,5 +52,36 @@ it("renders content while read lookup is pending and retains row DOM on read upd
   } finally {
     dispose()
     root.remove()
+  }
+})
+
+it("retains pending lookups for equivalent rows and releases them on identity changes", async () => {
+  const read = vi.fn((_feed: string, _items: string[], _signal: AbortSignal) => new Promise<string[]>(() => {}))
+  const state = new ItemReadState({ read, mark: vi.fn(), reportError: vi.fn() })
+  const [row, setRow] = createSignal({ feedId: "feed", itemId: "one" })
+  function Row() {
+    useItemRead(row)
+    return null
+  }
+  const dispose = render(() => <ItemReadStateContext value={state}><Row /></ItemReadStateContext>, document.createElement("div"))
+  async function update(next: ReturnType<typeof row>) {
+    setRow(next)
+    flush()
+    await Promise.resolve()
+  }
+  try {
+    await update(row())
+    expect(read).toHaveBeenCalledOnce()
+    await update({ ...row() })
+    expect(read).toHaveBeenCalledOnce()
+    expect(read.mock.calls[0]![2].aborted).toBe(false)
+    await update({ feedId: "feed", itemId: "two" })
+    expect(read.mock.calls[0]![2].aborted).toBe(true)
+    expect(read).toHaveBeenLastCalledWith("feed", ["two"], expect.anything())
+    await update({ feedId: "other", itemId: "two" })
+    expect(read.mock.calls[1]![2].aborted).toBe(true)
+    expect(read).toHaveBeenLastCalledWith("other", ["two"], expect.anything())
+  } finally {
+    dispose()
   }
 })

@@ -28,7 +28,7 @@ export function NewsItemLink(props: NewsItemLinkProps): JSX.Element {
   const preview = useItemPreview()
   const identity = useLiveCardIdentity()
   const images = useContext(ImageRequestContext)
-  const readIdentity = createMemo(() => itemReadIdentity(images.feedId, props.item))
+  const readIdentity = () => itemReadIdentity(images.feedId, props.item)
   const itemRead = useItemRead(readIdentity)
   const owner = {}
   const spacePreviewAvailable = createMemo(() => storeShortcutSettings().toggleNextLayer !== "Space")

@@ -6,18 +6,19 @@ import { buttonClassName } from "@newsnext/ui/components/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@newsnext/ui/components/dropdown-menu"
 import { prefersReducedMotion } from "@newsnext/ui/lib/animate"
 import { useNavigate, useParams, useSearch } from "@tanstack/solid-router"
-import { createEffect, createMemo, createSignal, For, onSettled } from "solid-js"
-import { BoardDialog } from "@/components/board-dialog"
+import { createEffect, createMemo, createSignal, For, lazy, Loading, onSettled } from "solid-js"
 import { PhCircleDashed, PhFileArrowUp, PhPlus, PhPlusCircle } from "@/components/icons/ph"
 import { useHotkeys } from "@/hooks/use-hotkeys"
 import { useI18n } from "@/hooks/use-i18n"
 import { getAdjacentBoardId } from "@/lib/board"
 import { boards as storeBoards, createBoard as storeCreateBoard, createBoardFromOpml as storeCreateBoardFromOpml, deleteBoard as storeDeleteBoard, updateBoard as storeUpdateBoard } from "@/store/board"
 import { currentBoardId as storeCurrentBoardId } from "@/store/settings"
-import { centeredBoardRow, createBoardNavDrag } from "./board-nav-drag"
 import { AddCardDialog } from "./add-card-dialog"
+import { centeredBoardRow, createBoardNavDrag } from "./board-nav-drag"
 import { BoardPull } from "./board-pull"
 import { BoardNavItem } from "./board-nav-item"
+
+const BoardDialog = lazy(() => import("@/components/board-dialog"), { export: "BoardDialog" })
 
 // The clip and label track must travel together to keep the pressed label still.
 const stripMotion = "duration-(--strip-duration) ease-(--strip-ease) motion-reduce:transition-none"
@@ -352,7 +353,7 @@ export function BoardNav(props: BoardNavProps) {
       </div>
       {previousBoard() && nextBoard() && !dialogTarget() && <BoardPull previous={previousBoard()!} next={nextBoard()!} onOpen={openBoard} />}
       {cardTarget() && <AddCardDialog board={cardTarget()!} onClose={() => setCardTarget(null)} />}
-      {dialogTarget() && (<BoardDialog boards={boards()} currentBoardId={currentBoardId()} target={dialogTarget()!} onClose={() => setDialogTarget(null)} onCreate={handleCreate} onDelete={handleDelete} onUpdate={updateBoard} />)}
+      {dialogTarget() && <Loading fallback={null}><BoardDialog boards={boards()} currentBoardId={currentBoardId()} target={dialogTarget()!} onClose={() => setDialogTarget(null)} onCreate={handleCreate} onDelete={handleDelete} onUpdate={updateBoard} /></Loading>}
     </>
   )
 }

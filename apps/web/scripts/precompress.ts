@@ -16,7 +16,7 @@ export function precompressAssets(): Plugin {
         const path = resolve(directory, name)
         const bytes = new Uint8Array(await Bun.file(path).arrayBuffer())
         if (bytes.byteLength < 1024) continue
-        const variants = { gz: Bun.gzipSync(bytes), br: brotliCompressSync(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 6 } }) }
+        const variants = { gz: Bun.gzipSync(bytes, { level: 9 }), br: brotliCompressSync(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }) }
         for (const [extension, compressed] of Object.entries(variants)) {
           if (compressed.byteLength < bytes.byteLength) await Bun.write(`${path}.${extension}`, compressed)
         }
