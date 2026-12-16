@@ -80,7 +80,7 @@ func (a *desktopApp) browserMenuItem() *mygo.MenuItem {
 		menu.Submenu = append(menu.Submenu, mygo.Separator())
 	}
 	menu.Submenu = append(menu.Submenu, item(locales.BrowserSettings(), "", func() {
-		a.selectSettingsTab("connections")
+		a.selectSettingsTab("network")
 		a.showSettings()
 	}))
 	return menu
@@ -137,7 +137,7 @@ func (a *desktopApp) webAccessMenuItem() *mygo.MenuItem {
 		menu.Submenu = append(menu.Submenu, &mygo.MenuItem{Label: locales.WebAccessError(s.webError), Disabled: true})
 	}
 	menu.Submenu = append(menu.Submenu, mygo.Separator(), item(locales.SettingsMenu(), "", func() {
-		a.selectSettingsTab("connections")
+		a.selectSettingsTab("network")
 		a.showSettings()
 	}))
 	return menu

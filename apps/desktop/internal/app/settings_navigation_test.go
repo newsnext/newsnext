@@ -35,7 +35,7 @@ func TestSettingsSelectionBackgroundSlidesAndRetargets(t *testing.T) {
 	}
 	tester.Advance(80 * time.Millisecond)
 	mid := selectionTop()
-	if mid <= start || mid >= start+7*37 {
+	if mid <= start || mid >= start+6*37+2*12 {
 		t.Fatal("selection did not move through an intermediate position")
 	}
 	a.selectSettingsTab("general")
@@ -50,7 +50,7 @@ func TestSettingsSelectionBackgroundSlidesAndRetargets(t *testing.T) {
 	tester.SetPreferences(ui.Preferences{ReduceMotion: true, TextScale: 1})
 	a.selectSettingsTab("about")
 	tester.Frame()
-	if selectionTop() != start+7*37 {
+	if selectionTop() != start+6*37+2*12 {
 		t.Fatal("reduced motion did not switch selection immediately")
 	}
 }

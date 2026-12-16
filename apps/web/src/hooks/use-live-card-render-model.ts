@@ -2,6 +2,7 @@ import type { LiveCardViewModel } from "@/types/feed"
 import { resolveLiveCardMetadata } from "@newsnext/application/feed/live-cards"
 import { createMemo } from "solid-js"
 import { applyFeedDescriptor, applyFeedMetadata } from "@/lib/feed"
+import { isFeedConnectionReset } from "./feed-error"
 import { useFeedQuery } from "./use-feed-query"
 import { useI18n } from "./use-i18n"
 
@@ -38,15 +39,16 @@ export function useLiveCardRenderModel(options: UseLiveCardRenderModelOptions) {
   const isDefinitionMissing = createMemo(() => query.isDefinitionMissing)
   const hasPreviousData = createMemo(() => query.hasContent)
   const isBrowserUnavailable = createMemo(() => !isDefinitionMissing() && ["BROWSER_DISCONNECTED", "BROWSER_NOT_SELECTED", "BROWSER_CHANGED"].includes(query.errorCode ?? ""))
-  const feedErrorMessage = createMemo(() => isDefinitionMissing()
-    ? i18n.t("feedDefinitionUnavailable")
-    : isBrowserUnavailable()
-      ? i18n.t("feedBrowserUnavailable")
-      : query.isError
-        ? query.errorMessage
-          ? i18n.t(hasPreviousData() ? "refreshFeedFailedWithError" : "loadFeedFailedWithError", { error: query.errorMessage })
-          : i18n.t(hasPreviousData() ? "refreshFeedFailed" : "loadFeedFailed")
-        : undefined)
+  const feedErrorMessage = createMemo(() => {
+    if (isDefinitionMissing()) return i18n.t("feedDefinitionUnavailable")
+    if (isBrowserUnavailable()) return i18n.t("feedBrowserUnavailable")
+    if (!query.isError) return undefined
+    if (isFeedConnectionReset(query.errorCode, query.errorMessage))
+      return i18n.t(hasPreviousData() ? "refreshConnectionReset" : "loadConnectionReset")
+    return query.errorMessage
+      ? i18n.t(hasPreviousData() ? "refreshFeedFailedWithError" : "loadFeedFailedWithError", { error: query.errorMessage })
+      : i18n.t(hasPreviousData() ? "refreshFeedFailed" : "loadFeedFailed")
+  })
   return {
     get feed() {
       return displayFeed()

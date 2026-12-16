@@ -56,22 +56,19 @@ func TestCollectionNotificationsRespectSwitchAndSession(t *testing.T) {
 
 func TestNotificationsSettingsAvailableWithoutBackend(t *testing.T) {
 	a := settingsTest(t)
-	a.settingsTab = "notifications"
+	a.settingsTab = "general"
 	s := newNativeSettings(a)
 	tester := ui.NewTester(s.view, 760, 560)
 	t.Cleanup(tester.Close)
 	if !tester.HasText(settingsText("collectionFailedTitle")) {
 		t.Fatal("Notification choices depend on shared settings loading")
 	}
-	if !validSettingsTab("notifications") {
-		t.Fatal("Notification deep link is unavailable")
-	}
 }
 
 func TestNotificationDeclarationsDriveSettingsAndPersistChoices(t *testing.T) {
 	a := settingsTest(t)
 	a.root = t.TempDir()
-	a.settingsTab = "notifications"
+	a.settingsTab = "general"
 	s := newNativeSettings(a)
 	tester := ui.NewTester(s.view, 760, 560)
 	t.Cleanup(tester.Close)
@@ -119,7 +116,7 @@ func TestNotificationTestHandlesPendingAuthorizationAndCancellation(t *testing.T
 		}
 	}
 	a := settingsTest(t)
-	a.ctx, a.settingsTab = t.Context(), "notifications"
+	a.ctx, a.settingsTab = t.Context(), "general"
 	a.notificationPreferences = map[string]bool{notificationCatalog[0].id: false}
 	s := newNativeSettings(a)
 	a.settings = s

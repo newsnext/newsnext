@@ -17,3 +17,7 @@ export function getLoginUrlFromError(error: unknown): string | undefined {
   }
   return undefined
 }
+
+export function isFeedConnectionReset(code?: string, message?: string): boolean {
+  return code === "ECONNRESET" || /\b(?:ECONNRESET|connection reset by peer|WSAECONNRESET)\b/i.test(message ?? "")
+}

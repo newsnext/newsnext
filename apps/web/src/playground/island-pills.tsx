@@ -1,3 +1,4 @@
+import { SETTINGS_TABS } from "@newsnext/application/settings/persisted-settings"
 import { Button, buttonClassName } from "@newsnext/ui/components/button"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@newsnext/ui/components/command"
 import { ContentDialogContent, Dialog, DialogDescription, DialogTitle } from "@newsnext/ui/components/dialog"
@@ -13,7 +14,6 @@ import { IslandNotification } from "@/components/header/island-notification"
 import { TitleIslandProgress } from "@/components/header/title-island/progress"
 import { PhCircleDashed, PhFileArrowUp, PhGear, PhMagnifyingGlass, PhPlusCircle } from "@/components/icons/ph"
 import { useI18n } from "@/hooks/use-i18n"
-import { SETTINGS_TABS } from "@/lib/settings/tabs"
 import { PreviewThemeContext } from "./context"
 import { IslandCardDrag } from "./island-card-drag"
 import { initializeState, Section, State, StateGrid } from "./section"
@@ -56,7 +56,7 @@ function SettingsPill(props: { state?: Exclude<PreviewState, "disabled">, open?:
         <PhGear class="size-5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <For each={SETTINGS_TABS}>{tab => <DropdownMenuItem>{i18n.t(tab.labelKey)}</DropdownMenuItem>}</For>
+        <For each={SETTINGS_TABS}>{tab => <DropdownMenuItem>{i18n.t(tab)}</DropdownMenuItem>}</For>
       </DropdownMenuContent>
     </DropdownMenu>
   )

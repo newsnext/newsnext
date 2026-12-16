@@ -112,7 +112,7 @@ func TestNativeSettingsNavigation(t *testing.T) {
 	a := settingsTest(t)
 	s := newNativeSettings(a)
 	s.app.settingsLoaded.Set(true)
-	s.feedsLoaded.Set(true)
+
 	a.settings = s
 	var state settingsSnapshot
 	if err := json.Unmarshal([]byte(`{"revision":1,"data":{"boardOrder":[],"boards":{}},"settings":{"appearance":{"localePreference":"system","themeMode":"system","fontFamily":"","fontSize":16},"general":{"feedIcon":{"source":"faviconIm","template":""}},"shortcuts":{"search":"Mod+K","toggleNextLayer":"Space"}}}`), &state); err != nil {
@@ -124,13 +124,26 @@ func TestNativeSettingsNavigation(t *testing.T) {
 	if !tester.HasText(settingsText("language")) {
 		t.Fatal("native general settings did not render")
 	}
-	for _, tab := range []struct{ id, content string }{{"notifications", "collectionFailedTitle"}, {"appearance", "appIcon"}, {"shortcuts", "keyboardShortcutsDescription"}, {"sources", "searchFeeds"}, {"connections", "webAccessEnabled"}, {"data", "importExport"}, {"about", "appTagline"}, {"general", "language"}} {
+	for _, tab := range []struct {
+		id      string
+		content []string
+	}{
+		{"appearance", []string{"appIcon", "typography"}},
+		{"shortcuts", []string{"keyboardShortcutsDescription"}},
+		{"network", []string{"networkProxy", "webAccessEnabled", "browsers"}},
+		{"data", []string{"importExport", "clearData"}},
+		{"developer", []string{"commandLineTool", "localFiles", "logs"}},
+		{"about", []string{"appTagline"}},
+		{"general", []string{"language", "collectionFailedTitle", "timelineScrollAnchoring", "rememberBoardScrollPosition"}},
+	} {
 		if err := tester.Click(settingsText(tab.id)); err != nil {
 			t.Fatal(err)
 		}
 		tester.Frame()
-		if a.settingsTab != tab.id || !tester.HasText(settingsText(tab.content)) {
-			t.Fatalf("native navigation did not show %s", tab.id)
+		for _, key := range tab.content {
+			if a.settingsTab != tab.id || !tester.HasText(settingsText(key)) {
+				t.Fatalf("native navigation did not show %s on %s", key, tab.id)
+			}
 		}
 	}
 	tester.SetLocale("zh-Hans")

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"testing"
 
 	s "github.com/egoist/mygo/style"
@@ -12,10 +13,19 @@ func TestSettingsFieldEditing(t *testing.T) {
 	tester := ui.NewTester(func() {
 		ui.Column().Style(s.Padding(12)).Children(func() {
 			field := settingsField("webPort", value).OnSubmit(func() { submitted = true })
-			field.Style(s.Width(180))
+			field.Style(s.Width(72))
 		})
 	}, 240, 80)
 	t.Cleanup(tester.Close)
+	// A custom Draw handler can hide the text while the signal still updates.
+	empty := bytes.Clone(tester.Image().Pix)
+	value.Set("7332")
+	tester.Frame()
+	if bytes.Equal(empty, tester.Image().Pix) {
+		t.Fatal("the port value was not painted")
+	}
+	value.Set("")
+	tester.Frame()
 	if err := tester.Click(settingsText("webPort")); err != nil {
 		t.Fatal(err)
 	}

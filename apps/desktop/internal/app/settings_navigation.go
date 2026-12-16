@@ -11,8 +11,9 @@ import (
 )
 
 type settingsTab struct {
-	id   string
-	icon *ui.SVG
+	id         string
+	icon       *ui.SVG
+	groupStart bool
 }
 
 func settingsTabIndex(id string) int {

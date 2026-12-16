@@ -241,7 +241,7 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   Keep previous items readable with an inline error and retry/login action;
   reserve space for the message instead of covering items. Retain the failure
   through retries and clear it when a load succeeds.
-- A missing selected browser shows the Connections action for a loopback daemon
+- A missing selected browser shows the Network action for a loopback daemon
   and directs remote users to Settings on the host. Browser selection is
   application-wide.
 - Header island expands to 270×110 board-color panel; only control is the
@@ -576,9 +576,9 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   sharing switches' soft contact shadow and upper reflection. Use 8px horizontal
   padding so the thumb stays inside the hit area. Export checkboxes use compact
   16px accent checks and clickable labels.
-- Categories are General, Appearance, Notifications, Shortcuts, Sources,
-  Connections, Data and About. General includes language, login startup, silent startup
-  and startup Board. Login startup uses an OS-backed switch. Silent startup uses
+- Categories are General, Appearance, Shortcuts, Network, Data & Storage,
+  Developer and About. Add space before Network and About. General includes
+  language, login startup, silent startup, startup Board, scrolling and notifications. Login startup uses an OS-backed switch. Silent startup uses
   a picker with Off, When launched at login and On every launch, defaulting to Off.
   Silent startup keeps the tray and backend running. Explicit app activation opens
   the browser, and settings links open their native destination.
@@ -621,21 +621,26 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   at the live slider size.
   Keep the font-size draft local while dragging and save on release; keyboard
   adjustments save immediately through the same confirmed settings flow.
-  Sources lists searchable Feed metadata without executing collection.
 - About follows Player's compact identity card: the current app icon, product
   name, tagline, runtime version badge, author and license information, followed
   by website/support links and available update controls. The App menu's About
   entry, tray About entry and `/settings/about` open this same native tab. Version
   information and update controls appear only here. About remains readable
   while shared settings load or a daemon request is pending.
-- Connections contains Web access, LAN access, validated port changes, live browser
-  selection and CLI installation. Respect read-only and environment-owned host/port
+- Network contains Web access, LAN access, validated port changes, live browser
+  selection and proxy settings. Respect read-only and environment-owned host/port
   settings. Copy addresses directly and show inline feedback beside the address
   for two seconds. Copying again resets the duration. Each LAN address can show
   a QR code for opening it from a device on the same network. Debounce port checks.
   Allow only the current available candidate and confirm availability when the
   daemon binds.
-- Data shows measured file lengths in a segmented bar. Other includes the
+- Network proxy controls outbound daemon requests for feeds,
+  Widgets and scripts. Environment uses HTTP_PROXY, HTTPS_PROXY and NO_PROXY.
+  Direct bypasses those variables. Manual accepts HTTP, HTTPS or SOCKS5 URLs
+  with explicit ports and no credentials. Apply changes to new requests.
+  Browser traffic and the restricted image transport keep their own routing.
+- Developer groups CLI installation, configuration folder and logs.
+- Data & Storage shows measured file lengths in a segmented bar. Other includes the
   workspace, sidecars and reusable pages. Load source estimates separately in
   Manage storage. Rank sources and cards by the estimated space available
   to clear in the selected date range. Open a source to select LiveCards.
@@ -663,7 +668,7 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   Apply the same group precedence as Manage storage and process all
   history periods in one transaction. Preserve offline snapshots
   and their backing observations in every cleanup path.
-- Data uses native open/save dialogs and portable export version 11. Settings and
+- Data & Storage uses native open/save dialogs and portable export version 11. Settings and
   Boards are independently selectable. Validate imports completely in the daemon;
   replace selected data and settings in one persisted revision. Reject unsupported
   or invalid files without changing existing data. Clear data requires a native

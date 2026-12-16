@@ -33,19 +33,6 @@ func (settings *nativeSettings) dataView() {
 			})
 		})
 	})
-	settingsHeading("localFiles")
-	settingsGroup(func() {
-		settingsRow("configurationFolder", "", func() {
-			settingsAction(settingsText("open")).OnClick(func() {
-				go settings.openFolder("configuration")
-			})
-		})
-		settingsRow("logs", "", func() {
-			settingsAction(settingsText("open")).OnClick(func() {
-				go settings.openFolder("logs")
-			})
-		})
-	})
 	settingsHeading("clearData")
 	settingsGroup(func() {
 		settingsRow("clearAllData", "clearDataDescription", func() {
@@ -54,16 +41,6 @@ func (settings *nativeSettings) dataView() {
 			})
 		})
 	})
-}
-func (settings *nativeSettings) openFolder(folder string) {
-	err := settings.app.openSettingsFolder(folder)
-	if err != nil {
-		settingsMain(func() {
-			if settings.app.settings == settings {
-				settings.error.Set(err.Error())
-			}
-		})
-	}
 }
 func (settings *nativeSettings) transfer(importing bool) {
 	slices := []string{}

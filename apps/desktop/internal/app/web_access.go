@@ -2,6 +2,7 @@ package app
 
 import (
 	"net/url"
+	"newsnext/server/protocol"
 
 	"github.com/egoist/mygo"
 	"newsnext/desktop/internal/app/locales"
@@ -48,7 +49,7 @@ func (a *desktopApp) openRequestedRoute() {
 	}
 	local, _ := a.webAccessAddresses()
 	if !s.web.Enabled || local == "" {
-		a.selectSettingsTab("connections")
+		a.selectSettingsTab("network")
 		a.showSettings()
 		return
 	}
@@ -75,14 +76,15 @@ func (a *desktopApp) openRequestedRoute() {
 }
 
 type webAccessSettings struct {
-	Port         int      `json:"port"`
-	PortManaged  bool     `json:"portManaged"`
-	Enabled      bool     `json:"enabled"`
-	LAN          bool     `json:"lanAccess"`
-	LocalAddress string   `json:"localAddress"`
-	Addresses    []string `json:"addresses"`
-	Readonly     bool     `json:"readonly"`
-	HostManaged  bool     `json:"hostManaged"`
+	Proxy        protocol.ProxySettings `json:"proxy"`
+	Port         int                    `json:"port"`
+	PortManaged  bool                   `json:"portManaged"`
+	Enabled      bool                   `json:"enabled"`
+	LAN          bool                   `json:"lanAccess"`
+	LocalAddress string                 `json:"localAddress"`
+	Addresses    []string               `json:"addresses"`
+	Readonly     bool                   `json:"readonly"`
+	HostManaged  bool                   `json:"hostManaged"`
 }
 
 func (a *desktopApp) webAccessAddresses() (local, lan string) {

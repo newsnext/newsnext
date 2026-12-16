@@ -192,9 +192,6 @@ func (a *desktopApp) connectionEvents(s *nativeConnectionsSession, b *backend) {
 			if ctx.Err() == nil && a.connections == s {
 				s.rpc = rpc
 				a.connection.Backend = rpc.backend
-				if a.settings != nil {
-					a.settings.refreshFeeds()
-				}
 			}
 		})
 		return errors.Join(refreshSettings(rpc), refresh(rpc), refreshWeb(rpc))
@@ -220,12 +217,6 @@ func (a *desktopApp) connectionEvents(s *nativeConnectionsSession, b *backend) {
 			if !accepted {
 				return refreshSettings(rpc)
 			}
-		case "source.catalogChanged":
-			appMain(func() {
-				if ctx.Err() == nil && a.connections == s && a.settings != nil {
-					a.settings.refreshFeeds()
-				}
-			})
 		case "browser.changed":
 			return refresh(rpc)
 		case "daemon.statusChanged":

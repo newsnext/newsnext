@@ -840,30 +840,6 @@ func (msgs Messages) UrlTemplate() string {
 	return Catalog.Format(msgs.locale, "urlTemplate", nil)
 }
 
-// SearchFeeds says "Search by Source, Feed, or ID"
-// in the language the app shows.
-func SearchFeeds() string {
-	return i18n.Say(func(l string) string { return In(l).SearchFeeds() })
-}
-
-// SearchFeeds says "Search by Source, Feed, or ID"
-// in the language of msgs.
-func (msgs Messages) SearchFeeds() string {
-	return Catalog.Format(msgs.locale, "searchFeeds", nil)
-}
-
-// LoadingFeeds says "Loading Feeds…"
-// in the language the app shows.
-func LoadingFeeds() string {
-	return i18n.Say(func(l string) string { return In(l).LoadingFeeds() })
-}
-
-// LoadingFeeds says "Loading Feeds…"
-// in the language of msgs.
-func (msgs Messages) LoadingFeeds() string {
-	return Catalog.Format(msgs.locale, "loadingFeeds", nil)
-}
-
 // Retry says "Retry"
 // in the language the app shows.
 func Retry() string {
@@ -876,16 +852,100 @@ func (msgs Messages) Retry() string {
 	return Catalog.Format(msgs.locale, "retry", nil)
 }
 
-// NoFeedsFound says "No Feeds found."
+// NetworkProxy says "Network proxy"
 // in the language the app shows.
-func NoFeedsFound() string {
-	return i18n.Say(func(l string) string { return In(l).NoFeedsFound() })
+func NetworkProxy() string {
+	return i18n.Say(func(l string) string { return In(l).NetworkProxy() })
 }
 
-// NoFeedsFound says "No Feeds found."
+// NetworkProxy says "Network proxy"
 // in the language of msgs.
-func (msgs Messages) NoFeedsFound() string {
-	return Catalog.Format(msgs.locale, "noFeedsFound", nil)
+func (msgs Messages) NetworkProxy() string {
+	return Catalog.Format(msgs.locale, "networkProxy", nil)
+}
+
+// ProxyMode says "Mode"
+// in the language the app shows.
+func ProxyMode() string {
+	return i18n.Say(func(l string) string { return In(l).ProxyMode() })
+}
+
+// ProxyMode says "Mode"
+// in the language of msgs.
+func (msgs Messages) ProxyMode() string {
+	return Catalog.Format(msgs.locale, "proxyMode", nil)
+}
+
+// ProxyEnvironment says "Environment"
+// in the language the app shows.
+func ProxyEnvironment() string {
+	return i18n.Say(func(l string) string { return In(l).ProxyEnvironment() })
+}
+
+// ProxyEnvironment says "Environment"
+// in the language of msgs.
+func (msgs Messages) ProxyEnvironment() string {
+	return Catalog.Format(msgs.locale, "proxyEnvironment", nil)
+}
+
+// ProxyDirect says "Direct"
+// in the language the app shows.
+func ProxyDirect() string {
+	return i18n.Say(func(l string) string { return In(l).ProxyDirect() })
+}
+
+// ProxyDirect says "Direct"
+// in the language of msgs.
+func (msgs Messages) ProxyDirect() string {
+	return Catalog.Format(msgs.locale, "proxyDirect", nil)
+}
+
+// ProxyManual says "Manual"
+// in the language the app shows.
+func ProxyManual() string {
+	return i18n.Say(func(l string) string { return In(l).ProxyManual() })
+}
+
+// ProxyManual says "Manual"
+// in the language of msgs.
+func (msgs Messages) ProxyManual() string {
+	return Catalog.Format(msgs.locale, "proxyManual", nil)
+}
+
+// ProxyAddress says "Proxy address"
+// in the language the app shows.
+func ProxyAddress() string {
+	return i18n.Say(func(l string) string { return In(l).ProxyAddress() })
+}
+
+// ProxyAddress says "Proxy address"
+// in the language of msgs.
+func (msgs Messages) ProxyAddress() string {
+	return Catalog.Format(msgs.locale, "proxyAddress", nil)
+}
+
+// ProxyHelp says "Environment uses HTTP_PROXY, HTTPS_PROXY and NO_PROXY. Applies to server requests for feeds, Widgets and scripts. Bro…"
+// in the language the app shows.
+func ProxyHelp() string {
+	return i18n.Say(func(l string) string { return In(l).ProxyHelp() })
+}
+
+// ProxyHelp says "Environment uses HTTP_PROXY, HTTPS_PROXY and NO_PROXY. Applies to server requests for feeds, Widgets and scripts. Bro…"
+// in the language of msgs.
+func (msgs Messages) ProxyHelp() string {
+	return Catalog.Format(msgs.locale, "proxyHelp", nil)
+}
+
+// ProxyInvalid says "Enter an HTTP, HTTPS or SOCKS5 URL with a host and port. Omit credentials, paths and query parameters."
+// in the language the app shows.
+func ProxyInvalid() string {
+	return i18n.Say(func(l string) string { return In(l).ProxyInvalid() })
+}
+
+// ProxyInvalid says "Enter an HTTP, HTTPS or SOCKS5 URL with a host and port. Omit credentials, paths and query parameters."
+// in the language of msgs.
+func (msgs Messages) ProxyInvalid() string {
+	return Catalog.Format(msgs.locale, "proxyInvalid", nil)
 }
 
 // WebAccess says "Web access"
@@ -2268,28 +2328,52 @@ func (msgs Messages) Appearance() string {
 	return Catalog.Format(msgs.locale, "appearance", nil)
 }
 
-// Sources says "Sources"
+// Network says "Network"
 // in the language the app shows.
-func Sources() string {
-	return i18n.Say(func(l string) string { return In(l).Sources() })
+func Network() string {
+	return i18n.Say(func(l string) string { return In(l).Network() })
 }
 
-// Sources says "Sources"
+// Network says "Network"
 // in the language of msgs.
-func (msgs Messages) Sources() string {
-	return Catalog.Format(msgs.locale, "sources", nil)
+func (msgs Messages) Network() string {
+	return Catalog.Format(msgs.locale, "network", nil)
 }
 
-// Data says "Data"
+// Data says "Data & Storage"
 // in the language the app shows.
 func Data() string {
 	return i18n.Say(func(l string) string { return In(l).Data() })
 }
 
-// Data says "Data"
+// Data says "Data & Storage"
 // in the language of msgs.
 func (msgs Messages) Data() string {
 	return Catalog.Format(msgs.locale, "data", nil)
+}
+
+// Developer says "Developer"
+// in the language the app shows.
+func Developer() string {
+	return i18n.Say(func(l string) string { return In(l).Developer() })
+}
+
+// Developer says "Developer"
+// in the language of msgs.
+func (msgs Messages) Developer() string {
+	return Catalog.Format(msgs.locale, "developer", nil)
+}
+
+// Scrolling says "Scrolling"
+// in the language the app shows.
+func Scrolling() string {
+	return i18n.Say(func(l string) string { return In(l).Scrolling() })
+}
+
+// Scrolling says "Scrolling"
+// in the language of msgs.
+func (msgs Messages) Scrolling() string {
+	return Catalog.Format(msgs.locale, "scrolling", nil)
 }
 
 // LanAccessManaged says "The listening address is managed by an environment variable."
@@ -2482,18 +2566,6 @@ func ResetShortcutLabel() string {
 // in the language of msgs.
 func (msgs Messages) ResetShortcutLabel() string {
 	return Catalog.Format(msgs.locale, "resetShortcutLabel", nil)
-}
-
-// Connections says "Connections"
-// in the language the app shows.
-func Connections() string {
-	return i18n.Say(func(l string) string { return In(l).Connections() })
-}
-
-// Connections says "Connections"
-// in the language of msgs.
-func (msgs Messages) Connections() string {
-	return Catalog.Format(msgs.locale, "connections", nil)
 }
 
 // ThemeModeDescription says "Choose the app's appearance."

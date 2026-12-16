@@ -12,7 +12,7 @@ func item(label, accelerator string, action func()) *mygo.MenuItem {
 }
 
 func (a *desktopApp) makeMenu() {
-	appItems := []*mygo.MenuItem{item(locales.AboutMenu(), "", a.showAbout), mygo.Separator(), item(locales.SettingsMenu(), "CmdOrCtrl+,", a.showSettings), item(locales.InstallCLIMenu(), "", func() { a.selectSettingsTab("connections"); a.showSettings(); a.installCLI() })}
+	appItems := []*mygo.MenuItem{item(locales.AboutMenu(), "", a.showAbout), mygo.Separator(), item(locales.SettingsMenu(), "CmdOrCtrl+,", a.showSettings), item(locales.InstallCLIMenu(), "", func() { a.selectSettingsTab("developer"); a.showSettings(); a.installCLI() })}
 	if runtime.GOOS == "darwin" {
 		appItems = append(appItems, mygo.Separator(), &mygo.MenuItem{Role: mygo.RoleServices}, mygo.Separator(), &mygo.MenuItem{Role: mygo.RoleHide}, &mygo.MenuItem{Role: mygo.RoleHideOthers}, &mygo.MenuItem{Role: mygo.RoleUnhide})
 	}

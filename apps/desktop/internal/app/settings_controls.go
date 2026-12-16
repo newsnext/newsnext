@@ -248,8 +248,9 @@ func settingsField(key string, value *ui.Signal[string]) *ui.TextInputElement {
 	field := ui.TextInputBase(value)
 	field.Key(key).Style(s.Height(28), s.Padding(4, 10), s.Radius(14), s.BorderWidth(0), s.FontSize(settingsTextSize(13)),
 		s.TextColor(settingsInk(settingsInkTextBody)), settingsControlFill(true)).FocusRing(false).Label(settingsText(key)).
-		Draw(func(p *ui.Painter, r ui.Rect) { settingsGlassSurface(p, r, 14, .09) }).
 		DrawOver(func(p *ui.Painter, r ui.Rect) {
+			// TextInputBase owns Draw for the text, selection and caret.
+			settingsGlassRim(p, r, 14, .09)
 			if field.Focused() {
 				settingsControlFocus(p, r, 14)
 			}

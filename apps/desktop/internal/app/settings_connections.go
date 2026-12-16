@@ -2,14 +2,14 @@ package app
 
 import (
 	"context"
-	"fmt"
-	"newsnext/desktop/internal/app/locales"
 	"strconv"
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/skip2/go-qrcode"
+	"newsnext/server/protocol"
 )
 
 type settingsConnections struct {
@@ -42,7 +42,7 @@ func (a *desktopApp) syncSettingsConnections() {
 	}
 }
 
-func (settings *nativeSettings) connectionsView() {
+func (settings *nativeSettings) networkView() {
 	connections := settings.connections.Get
 	web := func() webAccessSettings { return connections().web }
 	writable := func() bool { return connections().webAvailable && !connections().webBusy }
@@ -98,6 +98,7 @@ func (settings *nativeSettings) connectionsView() {
 		})
 	})
 	settingsStatus(func() string { return connections().webError }, true)
+	settings.proxyView()
 	settingsHeading("browsers")
 	settingsGroup(func() {
 		mode := func() int {
@@ -136,28 +137,6 @@ func (settings *nativeSettings) connectionsView() {
 			}
 		})
 		settingsStatus(func() string { return connections().browserError }, true)
-	})
-	ui.Box().Style(s.Width(s.Fill), s.Height(14))
-	settingsGroup(func() {
-		installed := func() bool { return settings.app.cliInstallation.Get().path != "" }
-		settingsRowWithHelp("commandLineTool", func() string {
-			if path := settings.app.cliInstallation.Get().path; path != "" {
-				return locales.Installed(path)
-			}
-			return settingsText("commandLineHelp")
-		}, func() {
-			ui.Show(installed, func() {
-				ui.Text(locales.CliInstalled()).Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextMuted))).Role(ui.RoleStatus)
-			}, func() {
-				settingsAction(func() string {
-					if settings.app.cliInstallation.Get().installing {
-						return settingsText("installing")
-					}
-					return settingsText("installCLI")
-				}).Disabled(func() bool { return settings.app.cliInstallation.Get().installing }).OnClick(func() { settings.app.installCLI() })
-			})
-		})
-		settingsStatus(func() string { return settings.app.cliInstallation.Get().message }, true)
 	})
 }
 
@@ -227,11 +206,11 @@ func (settings *nativeSettings) updateWeb(patch settingsObject) {
 	ctx := settings.ctx
 	port := settings.app.connections.web.Port
 	settings.app.updateWebAccess(patch, func(result webAccessSettings) {
-		if ctx == nil || ctx.Err() != nil || settings.app.settings != settings {
+		if ctx.Err() != nil || settings.app.settings != settings {
 			return
 		}
 		portChanged := port != result.Port
-		settings.port.Set(fmt.Sprint(result.Port))
+		settings.port.Set(strconv.Itoa(result.Port))
 		settings.portResult.Set(settingsPortResult{})
 		if portChanged {
 			settings.app.startSettingsSession()
@@ -240,8 +219,16 @@ func (settings *nativeSettings) updateWeb(patch settingsObject) {
 }
 
 func (settings *nativeSettings) receiveWeb(previous, next webAccessSettings) {
-	if settings.port.Peek() == "" || settings.port.Peek() == fmt.Sprint(previous.Port) {
-		settings.port.Set(fmt.Sprint(next.Port))
+	if previous.Proxy != next.Proxy {
+		mode := next.Proxy.Mode
+		if mode == "" {
+			mode = "environment"
+		}
+		settings.proxyMode.Set(mode)
+		settings.proxyURL.Set(next.Proxy.URL)
+	}
+	if previous.Port == 0 || settings.port.Peek() == strconv.Itoa(previous.Port) {
+		settings.port.Set(strconv.Itoa(next.Port))
 		settings.portResult.Set(settingsPortResult{})
 	}
 }
@@ -291,6 +278,57 @@ func (settings *nativeSettings) checkPort() {
 				result.status = "webPortUnavailable"
 			}
 			settings.portResult.Set(result)
+		})
+	})
+}
+
+func (settings *nativeSettings) proxyView() {
+	state := settings.connections.Get
+	draft := func() protocol.ProxySettings {
+		p := protocol.ProxySettings{Mode: settings.proxyMode.Get()}
+		if p.Mode == "manual" {
+			p.URL = strings.TrimSpace(settings.proxyURL.Get())
+		}
+		return p
+	}
+	disabled := func() bool { return settings.busy.Get() || !state().webAvailable || state().web.Readonly }
+	canSave := func() bool { p := draft(); return !disabled() && p.Valid() && p != state().web.Proxy }
+	apply := func() {
+		if !ui.Untrack(canSave) {
+			return
+		}
+		p := ui.Untrack(draft)
+		session := settings.app.connections
+		var saved protocol.ProxySettings
+		settings.run(func(ctx context.Context, rpc nativeRPC) error {
+			return rpc.call(ctx, "app.updateProxy", p, &saved)
+		}, func() {
+			if session == nil || session != settings.app.connections {
+				return
+			}
+			session.web.Proxy = saved
+			settings.proxyURL.Set(saved.URL)
+			settings.app.syncSettingsConnections()
+		})
+	}
+	settingsHeading("networkProxy")
+	ui.Box().Style(s.Width(s.Fill)).Disabled(disabled).Children(func() {
+		settingsGroup(func() {
+			settingsRow("proxyMode", "proxyHelp", func() {
+				settingsSegments("proxyModes", []string{"environment", "direct", "manual"}, []string{settingsText("proxyEnvironment"), settingsText("proxyDirect"), settingsText("proxyManual")}, settings.proxyMode.Get, settings.proxyMode.Set)
+				settingsAction(settingsText("apply")).Disabled(func() bool { return !canSave() }).OnClick(apply)
+			})
+			ui.Show(func() bool { return settings.proxyMode.Get() == "manual" }, func() {
+				ui.Column().Style(s.Width(s.Fill), s.Gap(6), s.Padding(0, 12, 12)).Children(func() {
+					settingsField("proxyAddress", settings.proxyURL).Placeholder("http://127.0.0.1:1080").OnSubmit(apply).Style(s.Width(s.Fill))
+					settingsStatus(func() string {
+						if settings.proxyURL.Get() != "" && !draft().Valid() {
+							return settingsText("proxyInvalid")
+						}
+						return ""
+					}, true)
+				})
+			})
 		})
 	})
 }

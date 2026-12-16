@@ -9,6 +9,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"newsnext/desktop/internal/app/locales"
+	daemonprotocol "newsnext/server/protocol"
 )
 
 const settingsBaseFontSize float32 = 14
@@ -28,12 +29,13 @@ func settingsIcon(path string) *ui.SVG {
 var settingsTabs = [...]settingsTab{
 	{id: "general", icon: settingsIcon(`<path d="m9 3-.8 2.4-2.5.5-2 3.4 1.7 1.9-.1 2.8L3.7 16l2 3.4 2.5.5L9 22h4l.8-2.1 2.5-.5 2-3.4-1.6-2 .1-2.8 1.7-1.9-2-3.4-2.5-.5L13 3Z" transform="translate(1 -1)"/><circle cx="12" cy="11.5" r="3"/>`)},
 	{id: "appearance", icon: settingsIcon(`<circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18Z" fill="currentColor"/>`)},
-	{id: "notifications", icon: settingsIcon(`<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>`)},
 	{id: "shortcuts", icon: settingsIcon(`<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9h.01M12 9h.01M17 9h.01M7 12h.01M12 12h.01M17 12h.01M8 15h8"/>`)},
-	{id: "sources", icon: settingsIcon(`<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>`)},
-	{id: "connections", icon: settingsIcon(`<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/>`)},
+
+	{id: "network", groupStart: true, icon: settingsIcon(`<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/>`)},
 	{id: "data", icon: settingsIcon(`<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 4 18 4 18 0V5M3 12c0 4 18 4 18 0"/>`)},
-	{id: "about", icon: settingsHelpIcon},
+	{id: "developer", icon: settingsIcon(`<rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/>`)},
+
+	{id: "about", groupStart: true, icon: settingsHelpIcon},
 }
 
 func (settings *nativeSettings) view() {
@@ -62,13 +64,6 @@ func (settings *nativeSettings) view() {
 			settings.recording.Set("")
 		}
 	})
-	ui.Watch(func() bool {
-		return settingsTabs[settings.tab.Get()].id == "sources" && settings.app.settingsLoaded.Get() && settings.rpc.Get().backend != ""
-	}, func(ready, _ bool) {
-		if ready {
-			settings.loadFeeds()
-		}
-	})
 	ui.Watch(func() nativeRPC {
 		if settingsTabs[settings.tab.Get()].id == "data" && settings.app.settingsLoaded.Get() {
 			return settings.rpc.Get()
@@ -77,11 +72,6 @@ func (settings *nativeSettings) view() {
 	}, func(rpc, _ nativeRPC) {
 		if rpc.backend != "" {
 			settings.loadStorage()
-		}
-	})
-	ui.Watch(settings.feedsGeneration.Get, func(generation, previous uint64) {
-		if generation != previous && settingsTabs[settings.tab.Peek()].id == "sources" {
-			settings.loadFeeds()
 		}
 	})
 	settings.storage.summary = ui.NewMemo(settings.storage.summarize)
@@ -171,13 +161,26 @@ func (settings *nativeSettings) sidebar() {
 	const rowHeight, rowGap float32 = 34, 3
 	c := ui.Current()
 	navigation := ui.TabsBase(settings.tab)
-	offset := ui.Spring(func() float32 { return float32(settings.tab.Get()) * (rowHeight + rowGap) }, settingsSelectionTransition)
+	const groupGap float32 = 12
+	var positions [len(settingsTabs)]float32
+	var y float32
+	for i, entry := range settingsTabs {
+		if entry.groupStart {
+			y += groupGap
+		}
+		positions[i] = y
+		y += rowHeight + rowGap
+	}
+	offset := ui.Spring(func() float32 { return positions[settings.tab.Get()] }, settingsSelectionTransition)
 	list := navigation.List.Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Direction(s.Vertical),
 		s.Padding(2, 10, 16), s.Gap(rowGap)).FocusGroup(ui.Vertical).Label(settingsText("settingsTitle"))
 	list.Children(func() {
 		for i, entry := range settingsTabs {
+			if entry.groupStart {
+				ui.Box().Style(s.Height(groupGap - rowGap))
+			}
 			ink := func() s.Color {
-				coverage := settingsSelectionCoverage(float32(i)*(rowHeight+rowGap), rowHeight, offset.Get(), rowHeight)
+				coverage := settingsSelectionCoverage(positions[i], rowHeight, offset.Get(), rowHeight)
 				theme := c.Theme()
 				return settingsInkForTheme(theme, settingsInkTextBody).Mix(theme.AccentText, coverage)
 			}
@@ -204,12 +207,8 @@ func (settings *nativeSettings) sidebar() {
 }
 
 func (settings *nativeSettings) detail(tab string, manage bool) {
-	switch tab {
-	case "about":
+	if tab == "about" {
 		settings.aboutView()
-		return
-	case "notifications":
-		settings.notificationsView()
 		return
 	}
 	ui.Show(func() bool { return settings.error.Get() != "" }, func() {
@@ -239,10 +238,10 @@ func (settings *nativeSettings) detail(tab string, manage bool) {
 				settings.appearanceView()
 			case "shortcuts":
 				settings.shortcutsView()
-			case "sources":
-				settings.sourcesView()
-			case "connections":
-				settings.connectionsView()
+			case "network":
+				settings.networkView()
+			case "developer":
+				settings.developerView()
 			case "data":
 				if manage {
 					settings.storageDetail()
@@ -252,6 +251,10 @@ func (settings *nativeSettings) detail(tab string, manage bool) {
 			}
 		})
 	})
+	if tab == "general" {
+		settingsHeading("notifications")
+		settings.notificationsView()
+	}
 }
 
 func settingsHeading(key string) {
@@ -437,6 +440,18 @@ func (settings *nativeSettings) generalView() {
 				}
 				settings.patch("general", "defaultBoardId", value)
 			})
+		})
+	})
+	settingsHeading("scrolling")
+	appearance := func() daemonprotocol.AppearanceSettings {
+		return settings.app.settingsSnapshot.Get().Settings.Appearance
+	}
+	settingsGroup(func() {
+		settingsToggle("rememberBoardScrollPosition", "rememberBoardScrollPositionDescription", func() bool { return appearance().RememberBoardScrollPosition }, nil, func(enabled bool) {
+			settings.patch("appearance", "rememberBoardScrollPosition", enabled)
+		})
+		settingsToggle("timelineScrollAnchoring", "timelineScrollAnchoringDescription", func() bool { return appearance().TimelineScrollAnchoring }, nil, func(enabled bool) {
+			settings.patch("appearance", "timelineScrollAnchoring", enabled)
 		})
 	})
 }

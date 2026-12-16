@@ -120,7 +120,7 @@ function LiveCardContent(props: Pick<LiveCardProps, "target" | "dragHandleRef"> 
             feedLoginUrl={renderModel.feedLoginUrl}
             feedRecovery={renderModel.isBrowserUnavailable
               ? (isLoopbackDaemon()
-                  ? <Button variant="secondary" size="sm" onClick={() => void openSettings("connections")}>{i18n.t("openOptions")}</Button>
+                  ? <Button variant="secondary" size="sm" onClick={() => void openSettings("network")}>{i18n.t("openOptions")}</Button>
                   : <span class="text-xs text-muted-foreground">{i18n.t("settingsOnHost")}</span>)
               : undefined}
             onRefresh={() => void renderModel.refetch()}

@@ -7,14 +7,14 @@ import (
 
 func TestDeepLinkDestinationsAndEnvironmentIsolation(t *testing.T) {
 	for _, scheme := range []string{"newsnext", "newsnext-dev"} {
-		for _, route := range []string{"/", "/?layer=next", "/settings/connections", "/board/main?layer=now", "/board/main?layer=next", "/board/name%20with%20spaces?layer=next#card", "/future/page?value=one%26two"} {
+		for _, route := range []string{"/", "/?layer=next", "/settings/network", "/board/main?layer=now", "/board/main?layer=next", "/board/name%20with%20spaces?layer=next#card", "/future/page?value=one%26two"} {
 			value := scheme + "://" + route
 			if href, err := deepLinkRoute(value, scheme); err != nil || href != route {
 				t.Errorf("%s: got %q, %v", value, href, err)
 			}
 		}
 	}
-	for _, value := range []string{"newsnext://rss?add_feed=https://example.com/rss", "https://settings/connections", "newsnext-dev:///", "newsnext://board/main", "newsnext://user@open", "newsnext://open:123", "newsnext:open", "newsnext:///%zz", "newsnext:////example.com", "newsnext:///%2Fexample.com", "newsnext:///%5Cexample.com", "newsnext://rss:123?add_feed=https://example.com/rss", "newsnext://rss.evil?add_feed=https://example.com/rss", "newsnext://user@rss?add_feed=https://example.com/rss", "newsnext://rss/path?add_feed=https://example.com/rss"} {
+	for _, value := range []string{"newsnext://rss?add_feed=https://example.com/rss", "https://settings/network", "newsnext-dev:///", "newsnext://board/main", "newsnext://user@open", "newsnext://open:123", "newsnext:open", "newsnext:///%zz", "newsnext:////example.com", "newsnext:///%2Fexample.com", "newsnext:///%5Cexample.com", "newsnext://rss:123?add_feed=https://example.com/rss", "newsnext://rss.evil?add_feed=https://example.com/rss", "newsnext://user@rss?add_feed=https://example.com/rss", "newsnext://rss/path?add_feed=https://example.com/rss"} {
 		if _, err := deepLinkRoute(value, "newsnext"); err == nil {
 			t.Errorf("invalid deep link accepted: %s", value)
 		}
@@ -58,7 +58,7 @@ func TestDeepLinkOpensLatestRouteInBrowser(t *testing.T) {
 func TestStartupDeepLinksAreSeededOnceAndLaterActivationsRemainAvailable(t *testing.T) {
 	a := settingsTest(t)
 	a.deepLinkScheme = "newsnext-dev"
-	first := "newsnext-dev:///settings/connections"
+	first := "newsnext-dev:///settings/network"
 	last := "newsnext-dev:///board/main?layer=next"
 	a.prepareDeepLinks([]string{"--flag", "newsnext:///board/other", first, first, last})
 	seed := a.pendingRoute
@@ -84,12 +84,12 @@ func TestSettingsOnlyDeepLinkOpensNativeDestinationWithoutMainPage(t *testing.T)
 		a := settingsTest(t)
 		a.deepLinkScheme = scheme
 		a.requested = true
-		a.prepareDeepLinks([]string{scheme + ":///settings/connections"})
-		if a.requested || !a.settingsRequested || a.settingsTab != "connections" || a.pendingRoute != "" {
+		a.prepareDeepLinks([]string{scheme + ":///settings/network"})
+		if a.requested || !a.settingsRequested || a.settingsTab != "network" || a.pendingRoute != "" {
 			t.Fatal("cold settings link was routed through the main page")
 		}
 		// The OS replay is consumed; a later settings activation stays native.
-		if err := a.openDeepLink(scheme + ":///settings/connections"); err != nil {
+		if err := a.openDeepLink(scheme + ":///settings/network"); err != nil {
 			t.Fatal(err)
 		}
 		if err := a.openDeepLink(scheme + ":///settings/appearance"); err != nil {

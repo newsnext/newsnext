@@ -6,6 +6,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"newsnext/server/protocol"
 )
 
 func TestSettingsAddressCopyFeedback(t *testing.T) {
@@ -69,5 +70,53 @@ func TestSettingsLANAddressQRCode(t *testing.T) {
 	}
 	if _, visible := tester.Find(image); visible {
 		t.Fatal("QR code remained visible after hiding it")
+	}
+}
+
+func TestNetworkDraftsSurviveWebRefresh(t *testing.T) {
+	a := settingsTest(t)
+	web := webAccessSettings{Port: 7332, Proxy: protocol.ProxySettings{Mode: "manual", URL: "http://localhost:8080"}}
+	a.connections = &nativeConnectionsSession{webLoaded: true, web: web}
+	settings := newNativeSettings(a)
+	if settings.port.Peek() != "7332" || settings.proxyMode.Peek() != "manual" || settings.proxyURL.Peek() != web.Proxy.URL {
+		t.Fatal("opening settings did not load the current network configuration")
+	}
+	settings.port.Set("")
+	settings.proxyURL.Set("socks5://localhost:1080")
+	next := web
+	next.LAN = true
+	settings.receiveWeb(web, next)
+	if settings.port.Peek() != "" || settings.proxyURL.Peek() != "socks5://localhost:1080" {
+		t.Fatal("a LAN change overwrote network drafts")
+	}
+}
+
+func TestProxyModeControls(t *testing.T) {
+	settings := &nativeSettings{busy: ui.NewSignal(false), proxyMode: ui.NewSignal("environment"), proxyURL: ui.NewSignal(""), connections: ui.NewStore(settingsConnections{webAvailable: true})}
+	tester := ui.NewTester(func() { ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(settings.proxyView) }, 540, 260)
+	t.Cleanup(tester.Close)
+	for _, key := range []string{"proxyEnvironment", "proxyDirect", "proxyManual"} {
+		if !tester.HasText(settingsText(key)) {
+			t.Fatal("missing proxy mode", key)
+		}
+	}
+	if err := tester.Click(settingsText("proxyManual")); err != nil {
+		t.Fatal(err)
+	}
+	settings.proxyURL.Set("http://invalid")
+	tester.Advance(time.Millisecond)
+	if !tester.HasText(settingsText("proxyInvalid")) {
+		t.Fatal("missing proxy address validation")
+	}
+	settings.proxyURL.Set("socks5://127.0.0.1:1080")
+	tester.Advance(time.Millisecond)
+	if tester.HasText(settingsText("proxyInvalid")) {
+		t.Fatal("valid proxy rejected")
+	}
+	if err := tester.Click(settingsText("proxyDirect")); err != nil {
+		t.Fatal(err)
+	}
+	if settings.proxyMode.Peek() != "direct" {
+		t.Fatal("direct mode not selected")
 	}
 }

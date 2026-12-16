@@ -67,12 +67,7 @@ func (settings *nativeSettings) appearanceView() {
 		settingsPreviewRow("layoutDensity", "layoutDensityDescription", []settingsPreview{
 			{"comfortable", "layoutComfortable", 14}, {"standard", "layoutStandard", 10}, {"compact", "layoutCompact", 6},
 		}, func() string { return appearance().LayoutDensity }, func(v string) { settings.patch("appearance", "layoutDensity", v) })
-		settingsToggle("rememberBoardScrollPosition", "rememberBoardScrollPositionDescription", func() bool { return appearance().RememberBoardScrollPosition }, nil, func(enabled bool) {
-			settings.patch("appearance", "rememberBoardScrollPosition", enabled)
-		})
-		settingsToggle("timelineScrollAnchoring", "timelineScrollAnchoringDescription", func() bool { return appearance().TimelineScrollAnchoring }, nil, func(enabled bool) {
-			settings.patch("appearance", "timelineScrollAnchoring", enabled)
-		})
+
 	})
 	settingsHeading("typography")
 	settingsGroup(func() {
@@ -160,64 +155,6 @@ func (settings *nativeSettings) appearanceView() {
 			})
 		})
 	})
-}
-
-func (settings *nativeSettings) sourcesView() {
-	field := settingsField("searchFeeds", settings.search).Placeholder(settingsText("searchFeeds"))
-	field.Style(s.Width(s.Fill))
-	ui.Show(settings.feedsLoading, func() {
-		ui.Text(settingsText("loadingFeeds")).Style(s.FontSize(settingsTextSize(13)), s.Padding(12))
-	})
-	ui.Show(func() bool { return settings.feedsError.Get() != "" }, func() {
-		settingsStatus(settings.feedsError.Get, true)
-		settingsAction(settingsText("retry")).OnClick(func() { settings.feedsError.Set(""); settings.loadFeeds() })
-	})
-	matches := ui.NewMemoFunc(func() []settingsFeed {
-		query := strings.ToLower(strings.TrimSpace(settings.search.Get()))
-		result := []settingsFeed{}
-		for _, feed := range settings.feeds.Get() {
-			if query == "" || strings.Contains(strings.ToLower(feed.ID+" "+feed.Source.Title+" "+settingsFeedTitle(feed)+" "+feed.Metadata.Description), query) {
-				result = append(result, feed)
-			}
-		}
-		return result
-	}, nil)
-	ui.Text(func() string { return fmt.Sprintf("%d / %d", len(matches.Get()), len(settings.feeds.Get())) }).
-		Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextFaint)), s.Padding(10, 12, 6))
-	ui.Show(func() bool { return len(matches.Get()) == 0 && settings.feedsLoaded.Get() }, func() {
-		ui.Text(settingsText("noFeedsFound")).Style(s.FontSize(settingsTextSize(13)), s.Padding(12))
-	})
-	settingsGroup(func() {
-		ui.For(matches, func(feed settingsFeed) string { return feed.ID }, func(feed settingsFeed) {
-			ui.Column().Style(s.Width(s.Fill), s.Padding(10, 12), s.Gap(3)).Children(func() {
-				title := settingsFeedTitle(feed)
-				if title == "" {
-					title = feed.Source.Title
-				}
-				ui.Text(title).Style(s.FontSize(settingsTextSize(14)), s.FontWeight(500), s.TextColor(settingsInk(settingsInkTextPrimary)), s.Width(s.Fill))
-				if title != feed.Source.Title {
-					ui.Text(feed.Source.Title).Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextFaint)))
-				}
-				if feed.Metadata.Description != "" {
-					ui.Text(feed.Metadata.Description).Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextFaint)), s.Width(s.Fill))
-				}
-				ui.Text(feed.ID).Style(s.Font("monospace"), s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextFaint)), s.Width(s.Fill))
-			})
-		})
-	})
-}
-func settingsFeedTitle(feed settingsFeed) string {
-	parts := []string{}
-	for _, part := range feed.Metadata.Title {
-		value, _ := part.(string)
-		if entity, ok := part.(map[string]any); ok {
-			value, _ = entity["name"].(string)
-		}
-		if value = strings.TrimSpace(value); value != "" {
-			parts = append(parts, value)
-		}
-	}
-	return strings.Join(parts, " · ")
 }
 
 var settingsIconTemplates = map[string]string{

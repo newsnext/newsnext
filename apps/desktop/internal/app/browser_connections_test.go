@@ -291,7 +291,6 @@ func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t 
 	// The same subscription mirrors Web settings while all native windows stay closed.
 	appMain(func() {
 		a.settings = newNativeSettings(a)
-		a.settings.port.Set("7332")
 		a.webAccessMenuItem().Submenu[0].Click(nil, nil)
 		a.updateWebAccess(settingsObject{"enabled": false}, nil)
 		if !s.webBusy || !s.web.Enabled {

@@ -5,7 +5,7 @@ import { displayQuery } from "@/lib/display-query"
 import { getLiveCardInputKey } from "@/lib/feed/live-card-presentation"
 import { isLiveCardReadResult } from "@/lib/feed/live-card-results"
 import { createFeedQueryTarget, getFeedQueryKey } from "@/lib/feed/query-target"
-import { getFeedErrorCode, getLoginUrlFromError } from "./feed-login-error"
+import { getFeedErrorCode, getLoginUrlFromError } from "./feed-error"
 import { getFeedQueryOptions } from "./feed-query"
 import { findFeedSnapshot } from "./use-feed-snapshot"
 
