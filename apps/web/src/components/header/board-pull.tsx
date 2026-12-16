@@ -15,6 +15,7 @@ function canStart(root: HTMLElement, event: Event) {
   for (const element of event.composedPath()) {
     if (element === root) return true
     if (!(element instanceof HTMLElement)) continue
+    if (event.type === "touchstart" && element.hasAttribute("data-board-nav")) return false
     if (element.matches("textarea, input, select, [contenteditable], [role=dialog], [role=menu]")) return false
     if (element.scrollHeight > element.clientHeight && /^(auto|scroll)$/.test(getComputedStyle(element).overflowY)) return false
   }

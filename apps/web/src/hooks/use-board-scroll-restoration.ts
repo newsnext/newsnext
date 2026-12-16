@@ -12,6 +12,9 @@ interface BoardScrollRestorationOptions {
   contentReady: boolean
   onReady?: (viewKey: string) => void
 }
+function nowViewport(root: HTMLElement) {
+  return root.querySelector<HTMLElement>("[data-now-viewport]")
+}
 function readPosition(key: string): [
   number,
   number,
@@ -52,7 +55,9 @@ export function useBoardScrollRestoration(options: BoardScrollRestorationOptions
     if (!contentReady || !root) return
     const frame = window.requestAnimationFrame(() => {
       const [left, top] = remember() ? readPosition(key) : [0, 0]
-      root.scrollTo({ behavior: "instant", left, top })
+      const row = nowViewport(root)
+      root.scrollTo({ behavior: "instant", left: row ? 0 : left, top })
+      row?.scrollTo({ behavior: "instant", left })
       setReadyViewKey(viewKey)
       onReady?.(viewKey)
     })
@@ -66,10 +71,12 @@ export function useBoardScrollRestoration(options: BoardScrollRestorationOptions
   }, ({ enabled, root, key }) => {
     if (!enabled) return clearPositions()
     if (!root || !key) return
-    let left = root.scrollLeft
+    const row = nowViewport(root)
+    const horizontal = row ?? root
+    let left = horizontal.scrollLeft
     let top = root.scrollTop
     const capture = () => {
-      left = root.scrollLeft
+      left = horizontal.scrollLeft
       top = root.scrollTop
     }
     const save = () => {
@@ -79,9 +86,11 @@ export function useBoardScrollRestoration(options: BoardScrollRestorationOptions
         // Storage may be unavailable or full.
       }
     }
+    row?.addEventListener("scroll", capture, { passive: true })
     root.addEventListener("scroll", capture, { passive: true })
     window.addEventListener("pagehide", save)
     return () => {
+      row?.removeEventListener("scroll", capture)
       root.removeEventListener("scroll", capture)
       window.removeEventListener("pagehide", save)
       // The outgoing layout may have already clamped the scroll offset.

@@ -31,6 +31,16 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+function touchOn(target: Element) {
+  return (type: string, clientY?: number) => {
+    const allowed = target.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+      touches: clientY === undefined ? [] : [{ clientX: 100, clientY }],
+    }))
+    flush()
+    return allowed
+  }
+}
+
 function setup() {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(200, 20, 96, 40))
   const root = document.createElement("div")
@@ -168,12 +178,7 @@ it("keeps a vertical pull from either gutter through minor sideways jitter", asy
 it("lets a touch pull retreat or cancel before committing on release", () => {
   const { root } = setup()
   root.scrollTop = 300
-  const touch = (type: string, clientY?: number) => {
-    root.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
-      touches: clientY === undefined ? [] : [{ clientX: 100, clientY }],
-    }))
-    flush()
-  }
+  const touch = touchOn(root)
   touch("touchstart", 200)
   touch("touchmove", 100)
   const cue = root.querySelector("[data-board-pull]")!
@@ -243,9 +248,7 @@ it("requires a fresh upward wheel burst at the top to open the previous Board", 
 
 it("pulls down from the top to open the previous Board only on release", () => {
   const { root } = setup()
-  const touch = (type: string, clientY?: number) => root.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
-    touches: clientY === undefined ? [] : [{ clientX: 100, clientY }],
-  }))
+  const touch = touchOn(root)
   touch("touchstart", 120)
   touch("touchmove", 20)
   touch("touchend")
@@ -255,4 +258,18 @@ it("pulls down from the top to open the previous Board only on release", () => {
   expect(navigate).not.toHaveBeenCalled()
   touch("touchend")
   expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ params: { boardId: "a" } }))
+})
+
+it("leaves vertical touch drags on Board Nav to the board picker at either page edge", () => {
+  const { root, track } = setup()
+  const tab = track.querySelector("[data-board-tab]")!
+  const touch = touchOn(tab)
+  for (const top of [0, 300]) {
+    root.scrollTop = top
+    touch("touchstart", 120)
+    expect(touch("touchmove", top === 0 ? 220 : 20)).toBe(true)
+    expect(root.querySelector("[data-board-pull]")?.getAttribute("data-board-pull")).toBe("idle")
+    touch("touchend")
+    expect(navigate).not.toHaveBeenCalled()
+  }
 })

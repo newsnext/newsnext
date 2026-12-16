@@ -50,10 +50,10 @@ export function DraggableLiveCard(props: DraggableLiveCardProps) {
         visibilityRef.current = element
       }}
       data-live-card-id={card().cardId}
-      class="relative"
+      class="relative max-sm:snap-center"
     >
       <div data-live-card-transition>
-        <SortableLiveCard feed={feed()} sortable={props.sortable} dragging={props.dragging} visibilityRef={visibilityRef} />
+        <SortableLiveCard class="max-sm:max-w-[calc(100vw-2.5rem)]" feed={feed()} sortable={props.sortable} dragging={props.dragging} visibilityRef={visibilityRef} />
       </div>
     </li>
   )

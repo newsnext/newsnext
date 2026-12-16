@@ -71,3 +71,32 @@ it("changes scroll memory without moving the current view or reviving stale posi
     sessionStorage.clear()
   }
 })
+
+it("restores horizontal card position only on the active Now row and vertical position on the page", async () => {
+  probe.enabled = () => true
+  const root = probe.root
+  const outgoing = document.createElement("div")
+  outgoing.scrollLeft = 100
+  const row = document.createElement("div")
+  row.dataset.nowViewport = ""
+  root.append(outgoing, row)
+  const key = "newsnext:board-scroll:[\"mobile\",\"now\"]"
+  sessionStorage.setItem(key, "[360,20]")
+  const dispose = createRoot((dispose) => {
+    useBoardScrollRestoration({ boardId: "mobile", layer: "now", viewKey: "mobile", contentReady: true })
+    return dispose
+  })
+  try {
+    flush()
+    await new Promise(resolve => window.requestAnimationFrame(resolve))
+    expect([root.scrollLeft, root.scrollTop, row.scrollLeft, outgoing.scrollLeft]).toEqual([0, 20, 360, 100])
+    row.scrollLeft = 720
+    row.dispatchEvent(new Event("scroll"))
+    window.dispatchEvent(new Event("pagehide"))
+    expect(sessionStorage.getItem(key)).toBe("[720,20]")
+  } finally {
+    dispose()
+    root.replaceChildren()
+    sessionStorage.clear()
+  }
+})

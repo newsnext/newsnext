@@ -17,6 +17,7 @@ const layoutGaps = {
 } as const
 
 interface LiveCardContainerProps {
+  viewportRef: { current: HTMLDivElement | null }
   viewReady: boolean
   cardIds: string[]
   liveCardsByCardId: Record<string, NowLayerLiveCard>
@@ -46,12 +47,12 @@ export function LiveCardContainer(props: LiveCardContainerProps) {
     setDraggingCardId(null)
   }
   return (
-    <DndContext dropTargetRef={sortableOrder.listRef} verticalScrollRef={props.viewReady ? scrollProgress.rootScrollContainerRef : undefined} scrollSpeed="fast" onDragStart={handleDragStart} onDrag={sortableOrder.onDrag} onDrop={handleDrop}>
+    <DndContext dropTargetRef={sortableOrder.listRef} horizontalScrollRef={props.viewReady ? props.viewportRef : undefined} verticalScrollRef={props.viewReady ? scrollProgress.rootScrollContainerRef : undefined} scrollSpeed="fast" onDragStart={handleDragStart} onDrag={sortableOrder.onDrag} onDrop={handleDrop}>
       <ol
         ref={(node) => {
           sortableOrder.listRef.current = node
         }}
-        class={cn("relative flex flex-wrap justify-center", layoutGaps[layoutDensity()])}
+        class={cn("relative flex flex-wrap justify-center max-sm:w-max max-sm:flex-nowrap max-sm:gap-3 max-sm:px-[max(1.25rem,50vw-12.5rem)]", layoutGaps[layoutDensity()])}
       >
         <For each={placedCardIds()}>
           {(id) => {

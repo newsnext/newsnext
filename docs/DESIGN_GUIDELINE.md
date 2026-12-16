@@ -159,7 +159,9 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 - Squircles for major/nested containers. Quiet decoration. Phosphor Bold
   everywhere; LiveCard header actions keep Duotone.
 - Page spacing is 24px above the Header and 72px below Board content. `xs` = 30rem; Board horizontal insets
-  are 24px at/above `xs`, 8px below. Now Layer card gaps follow the Layout setting.
+  are 24px at/above `xs`, 8px below. Below `sm`, Now uses one horizontal row with
+  centered snap points, 12px gaps and cards up to 400px wide with at least
+  20px on either side. Wider layouts wrap and follow the Layout gap setting.
   Name 1–2 animated properties; `transition-all` only for 3+.
 
 ### Scrollbars
@@ -357,7 +359,7 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 - Now Layer keeps intrinsic centered card layout inside Next Layer's max width
   (≤ four-column row). Shared board container owns responsive insets; both
   layers fill below responsive header. Shared root viewport; no own vertical
-  scroll or page padding (Next may scroll horizontally for fixed widgets).
+  scroll or page padding. Narrow Now rows and oversized Next grids scroll horizontally.
   Header progress + scroll restoration stay consistent across layer switches.
 - At the top or bottom, a fresh scroll beyond the edge reveals the previous
   or next Board in shortcut order. Commit on release or wheel idle after the threshold.
@@ -420,7 +422,7 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   180ms ease on outer items; navigation owns the inner wrapper. The list is the
   drop target, so valid releases dismiss the native preview without returning it.
 - Auto-scroll root Now Layer container vertically near viewport edges (fast PDD
-  profile, perceptible beside full-height cards); horizontal off.
+  profile, perceptible beside full-height cards). Auto-scroll narrow rows horizontally.
 - Leaving the list or entering trash clears preview and restores original order;
   re-entry resolves from the snapshot. Commit requires an active list target and
   in-bounds pointer; internal gaps may retain the last valid placement.
