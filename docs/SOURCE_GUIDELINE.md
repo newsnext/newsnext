@@ -80,16 +80,17 @@ network or cookie permissions to shorten configuration.
 }
 ```
 
-The application reserves `rss:feed` as a built-in Feed for
-RSS subscriptions and OPML imports; it needs no `sources/rss.json`, cannot be
-overridden by configuration or plugins, and is omitted from ordinary Source,
-Feed and settings catalogs. Direct Feed lookup uses the built-in descriptor.
+The built-in `rss:feed` is available for LiveCard creation, RSS subscriptions
+and OPML imports. It requires no `sources/rss.json` and cannot be overridden by
+configuration or plugins. It appears in the LiveCard picker and supports direct
+Feed lookup, but stays out of ordinary Source, Feed and settings catalogs.
 Its descriptor and execution are implemented in Go without a
 Source definition, discovery, lazy initialization, dependency tracking or JS VM.
 RSS requests use native HTTP without a browser session or Source network
 allowlist or hostname throttling. They retain cancellation, response limits
-and bounded retries. The Feed URL is required; no example subscription is used
-as a default. Parsing and content normalization reuse the Go processors.
+and bounded retries. An omitted URL defaults to Hacker News
+(`https://news.ycombinator.com/rss`). An explicitly blank URL is invalid.
+Parsing and content normalization reuse the Go processors.
 
 ```json
 {

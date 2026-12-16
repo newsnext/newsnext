@@ -22,7 +22,7 @@ func builtinRSSFeed() Object {
 		"id": rssFeedID, "version": 2,
 		"source":   Object{"title": "RSS", "category": "news", "color": "orange", "icon": "https://s3.newsnext.app/icons/rss.png"},
 		"metadata": Object{"title": []any{"RSS Feed"}},
-		"params":   Object{"url": Object{"type": "url", "default": "", "required": true, "title": "Feed URL", "description": "The HTTP or HTTPS URL of an RSS, Atom, or JSON Feed."}},
+		"params":   Object{"url": Object{"type": "url", "default": "https://news.ycombinator.com/rss", "required": true, "title": "Feed URL", "description": "The HTTP or HTTPS URL of an RSS, Atom, or JSON Feed."}},
 		"network":  []any{},
 	}
 }

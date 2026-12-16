@@ -45,6 +45,10 @@ func TestBuiltinRSSIsAvailableWithoutConfigurationAndHiddenFromSourceDiscovery(t
 	if err != nil || !ok || len(entries) != 1 || entries[0]["id"] != rssFeedID || object(object(entries[0]["params"])["url"])["required"] != true {
 		t.Fatalf("missing RSS with required URL in LiveCard picker: %s, %v", raw(result), err)
 	}
+	defaults, err := normalizeFeedParams(ctx, entries[0], nil)
+	if err != nil || defaults["url"] != "https://news.ycombinator.com/rss" {
+		t.Fatalf("unexpected RSS picker defaults: %v, %v", defaults, err)
+	}
 	if _, err := app.action(ctx, ActionDescriptor{Name: "source.get"}, Object{"sourceId": "rss"}); err == nil {
 		t.Fatal("built-in RSS must not resolve as a Source")
 	}
@@ -186,8 +190,8 @@ func TestBuiltinRSSLoadsAndCachesWithoutBrowserOrScriptEngine(t *testing.T) {
 		t.Fatalf("RSS diagnostics must describe native HTTP: %s", raw(fetches))
 	}
 	beforeRequests := requests.Load()
-	if _, err := service.loadFeed(ctx, rssFeedID, Object{}, "", nil); err == nil || requests.Load() != beforeRequests {
-		t.Fatal("RSS silently substituted a default URL")
+	if _, err := service.loadFeed(ctx, rssFeedID, Object{"url": " "}, "", nil); err == nil || requests.Load() != beforeRequests {
+		t.Fatal("RSS accepted an explicitly blank URL")
 	}
 }
 
