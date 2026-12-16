@@ -54,6 +54,9 @@ func openWorkspace(root string, readonly bool, changed func(Event)) (*Workspace,
 	if err := w.state.Retention.validate(); err != nil {
 		return nil, err
 	}
+	if !w.state.Proxy.Valid() {
+		return nil, fail("WORKSPACE_INVALID_DATA", "Invalid proxy settings")
+	}
 	if err := validateWebConfig(w.state.Web); err != nil {
 		return nil, err
 	}
@@ -244,6 +247,7 @@ func (w *Workspace) updateConfig(operation func(*persistedConfig, ApplicationDat
 		return settingsState{}, err
 	}
 	w.state.Revision, w.state.Settings = next.Revision, next.Settings
+	w.state.Proxy = next.Proxy
 	w.state.Retention = next.Retention
 	w.state.Web, w.state.Browser = next.Web, next.Browser
 	snapshot := clone(w.state.settingsState())

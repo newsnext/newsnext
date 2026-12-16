@@ -310,7 +310,11 @@ func (s *Server) applicationCall(ctx context.Context, method string, input Objec
 	case "app.identifyBrowser":
 		return s.identifyBrowser(ctx, input)
 	case "app.webAccess":
-		return s.web.settings(), nil
+		settings := s.web.settings()
+		settings["proxy"] = s.workspace.networkProxy()
+		return settings, nil
+	case "app.updateProxy":
+		return s.updateProxy(input)
 	case "app.checkWebPort":
 		return s.web.checkPort(input["port"])
 	case "app.updateWebAccess":

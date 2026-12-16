@@ -2,10 +2,13 @@ package server
 
 import (
 	"context"
+	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -120,4 +123,12 @@ func traceFetch(request *http.Request, transport, browserID string, d *fetchDiag
 	d.mu.Unlock()
 	response.Body = &diagnosticBody{ReadCloser: response.Body, finish: finish}
 	return response, nil
+}
+
+// Log only the socket error. An enclosing URL error may include query secrets.
+func (s *Server) logConnectionReset(err error) {
+	var op *net.OpError
+	if s.logs != nil && errors.Is(err, syscall.ECONNRESET) && errors.As(err, &op) {
+		s.logs.write("warn", "newsnext::network", op.Error())
+	}
 }

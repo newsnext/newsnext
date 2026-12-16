@@ -95,6 +95,7 @@ func (s *Server) fetchBuiltinRSS(ctx context.Context, address string, traces *fe
 	}
 	response, err := traceFetch(request, networkDirect, "", traces, s.rssClient.Do)
 	if err != nil {
+		s.logConnectionReset(err)
 		var failure *Error
 		return rssFetchAttempt{retry: attempt.Err() == nil && !errors.As(err, &failure), delay: -1}, err
 	}

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"newsnext/server/protocol"
 	"sort"
 	"strconv"
 	"strings"
@@ -312,7 +313,8 @@ func (s State) settingsState() settingsState {
 }
 
 type workspaceFile struct {
-	Retention storageRetention `json:"retention,omitzero"`
+	Proxy     protocol.ProxySettings `json:"proxy,omitzero"`
+	Retention storageRetention       `json:"retention,omitzero"`
 	State
 	Web     webConfig        `json:"web"`
 	Browser browserSelection `json:"browser"`

@@ -81,6 +81,10 @@ export const rpcInputSchemas = {
   "app.resetData": object({ boardName: text }),
   "app.connection": empty,
   "app.webAccess": empty,
+  "app.updateProxy": Type.Union([
+    object({ mode: Type.Union([Type.Literal("environment"), Type.Literal("direct")]) }),
+    object({ mode: Type.Literal("manual"), url: Type.String({ minLength: 1, maxLength: 2048 }) }),
+  ]),
   "app.invalidateFeedRequests": empty,
   "app.action": action,
   "app.patchSettings": object({ patch: record }),

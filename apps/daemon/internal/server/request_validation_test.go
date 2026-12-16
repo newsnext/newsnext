@@ -146,6 +146,7 @@ func TestHTTPManagementRequiresDesktopSession(t *testing.T) {
 		{"/api/rpc", "app.patchSettings", nil},
 		{"/api/rpc", "app.selectBrowser", nil},
 		{"/api/rpc", "app.webAccess", nil},
+		{"/api/rpc", "app.updateProxy", nil},
 		{"/api/rpc", "app.checkWebPort", nil},
 		{"/api/rpc", "app.updateWebAccess", nil},
 		{"/api/rpc", "app.action", Object{"name": "daemon.getLogs"}},

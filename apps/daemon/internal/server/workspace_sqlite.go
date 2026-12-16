@@ -123,7 +123,7 @@ func (w *Workspace) loadStorage() (err error) {
 	if config.Version != storageVersion || config.Revision > maxStateRevision || (pending.Valid && config.Revision != revision) {
 		return fail("WORKSPACE_INVALID_DATA", "Invalid Workspace configuration version or revision")
 	}
-	w.state = workspaceFile{State: State{Revision: max(revision, config.Revision), Data: data, Settings: config.Settings}, Web: config.Web, Browser: config.Browser, Retention: config.Retention}
+	w.state = workspaceFile{State: State{Revision: max(revision, config.Revision), Data: data, Settings: config.Settings}, Proxy: config.Proxy, Web: config.Web, Browser: config.Browser, Retention: config.Retention}
 	return nil
 }
 

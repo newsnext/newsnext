@@ -229,6 +229,7 @@ func (s *Server) sendNetworkRequest(request *http.Request, rule *feedNetworkRule
 		response, err = traceFetch(request, networkDirect, "", traces, native.RoundTrip)
 	}
 	if err != nil {
+		s.logConnectionReset(err)
 		return response, err
 	}
 	switch response.StatusCode {

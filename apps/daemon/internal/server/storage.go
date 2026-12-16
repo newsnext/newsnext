@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"newsnext/server/protocol"
 	"os"
 	"path/filepath"
 
@@ -19,16 +20,17 @@ type webConfig struct {
 }
 
 type persistedConfig struct {
-	Retention storageRetention `json:"retention,omitzero"`
-	Version   int              `json:"version"`
-	Revision  uint64           `json:"revision"`
-	Settings  Object           `json:"settings"`
-	Web       webConfig        `json:"web"`
-	Browser   browserSelection `json:"browser"`
+	Proxy     protocol.ProxySettings `json:"proxy,omitzero"`
+	Retention storageRetention       `json:"retention,omitzero"`
+	Version   int                    `json:"version"`
+	Revision  uint64                 `json:"revision"`
+	Settings  Object                 `json:"settings"`
+	Web       webConfig              `json:"web"`
+	Browser   browserSelection       `json:"browser"`
 }
 
 func (s workspaceFile) configFile() persistedConfig {
-	return persistedConfig{Retention: s.Retention, Version: storageVersion, Revision: s.Revision, Settings: s.Settings, Web: s.Web, Browser: s.Browser}
+	return persistedConfig{Proxy: s.Proxy, Retention: s.Retention, Version: storageVersion, Revision: s.Revision, Settings: s.Settings, Web: s.Web, Browser: s.Browser}
 }
 func readStrict(path string, value any) error {
 	b, err := os.ReadFile(path)

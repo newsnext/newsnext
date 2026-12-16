@@ -16154,6 +16154,50 @@
       "properties": {},
       "additionalProperties": false
     },
+    "rpc.app.updateProxy": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "mode"
+          ],
+          "properties": {
+            "mode": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "environment"
+                },
+                {
+                  "type": "string",
+                  "const": "direct"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "mode",
+            "url"
+          ],
+          "properties": {
+            "mode": {
+              "type": "string",
+              "const": "manual"
+            },
+            "url": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
     "rpc.app.invalidateFeedRequests": {
       "type": "object",
       "properties": {},
