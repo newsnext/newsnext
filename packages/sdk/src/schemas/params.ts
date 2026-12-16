@@ -14,7 +14,7 @@ const paramBase = {
 const selectOption = strictObject({ label: Type.String(), value: Type.String() })
 const selectValues = () => Type.Array(selectOption, { minItems: 1 })
 
-export const paramsDefinition = Type.Record(identifier(), Type.Union([
+const feedParam = Type.Union([
   strictObject({ ...paramBase, type: Type.Literal("text"), default: Type.String() }),
   strictObject({ ...paramBase, type: Type.Literal("url"), default: Type.String() }),
   strictObject({
@@ -37,4 +37,9 @@ export const paramsDefinition = Type.Record(identifier(), Type.Union([
     default: Type.Array(Type.String()),
     values: selectValues(),
   }),
-]), { additionalProperties: false })
+])
+export const paramsDefinition = Type.Record(identifier(), feedParam, { additionalProperties: false })
+export const widgetParamsDefinition = Type.Record(identifier(), Type.Union([feedParam, strictObject({
+  title: nonBlank(), type: Type.Literal("liveCards"),
+  default: Type.Union([strictObject({ type: Type.Literal("board") }), strictObject({ type: Type.Literal("cards"), cardIds: Type.Array(identifier(), { uniqueItems: true }) })]),
+})]), { additionalProperties: false })

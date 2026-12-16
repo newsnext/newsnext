@@ -1,10 +1,10 @@
 # Widget guideline
 
-A Widget combines optional `data` and `view`. `on` declares when its Data refreshes.
-At least one of `data` and `view` is required. `on` describes Data refresh only
-and requires `data`; view-only Widgets must omit `on`. Data runs in the daemon;
+A Widget combines optional `loader` and `view`. `on` declares when its Data refreshes.
+At least one of `loader` and `view` is required. `on` describes Data refresh only
+and requires `loader`; view-only Widgets must omit `on`. Data runs in the daemon;
 views run in the Web host. A LiveWidget places a renderable Widget on a Board with its own
-parameters, data scope and layout. Data-only Widgets need no Board placement.
+parameters, local state and layout. Data-only Widgets need no Board placement.
 
 ## Definition
 
@@ -20,16 +20,17 @@ or a local plugin. The directory name is `widgetId`; a placed view has a separat
     "data_changed": {},
     "manual": {}
   },
-  "data": {
+  "loader": {
+    "type": "custom",
     "queries": { "news": { "type": "latest", "window": "24h" } },
-    "run": "data.mjs"
+    "load": "./data.mjs#load"
   },
   "view": { "preset": "word-cloud", "query": "words" }
 }
 ```
 
 Capabilities are explicit. A custom view uses `view: { "entry": "index.html" }`;
-a script uses `data.run`. Files alone never enable capabilities. View-only
+a script uses `loader.load`. Files alone never enable capabilities. View-only
 Widgets skip snapshot and evaluation requests, and manage their own local clocks,
 animations and interactions. Data-only Widgets are listed in the full daemon
 catalog but excluded from Board view selection.
@@ -63,9 +64,24 @@ card scope; history queries may also declare explicit scopes. Placed Widgets use
 their saved parameters and scope. Identical targets share execution. Background
 work is bounded to four active targets and drains before database shutdown.
 
-Queries materialize first; an optional `data.run` function then receives
-`{ client, signal, queries, params, cardIds, widgetId, event: { name } }` and returns
-a JSON object replacing the named query results. Execution has a 55-second budget
+A Widget declares one loader using the [Source authoring contract](SOURCE_GUIDELINE.md).
+The daemon shares parameter normalization, template compilation, named module
+exports, network enforcement and browser credentials with Feed execution.
+Credentials have a separate Widget scope. Use `network: []` (the default) for
+local computation. Use `ctx.fetch(ctx.resolveUrl("/path"))` for a declared host.
+Loader references stay inside the Widget. Plugin Widgets may import helpers
+from their owning plugin.
+
+- `history` materializes `loader.queries` into named results without a script.
+- `custom` materializes optional queries before calling `load(params, ctx)`.
+  The context adds `client`, `queries`, `widgetId` and `event.name`
+  to the Source context. The return value becomes `data`.
+- `json` and `html` project arbitrary named fields. An `items` selector
+  produces `data.items`. Standard Feed extraction works with any view.
+- `rss` returns a Feed result. LiveCard presets accept bare NewsItems
+  or History envelopes and validate them before rendering.
+
+Execution has a 55-second budget
 and a 16 MiB result limit. Entry paths and symlinks must remain inside the definition.
 
 The daemon saves successful results and publishes `widget.changed`. Views read
@@ -84,7 +100,7 @@ Cancellation of one caller must not stop shared work needed by another caller.
 
 The host owns title, refresh button/state, drag, layout, parameter editing,
 connection/error treatment and scrolling. Views must not repeat this shell.
-Widget sizes use half-LiveCard grid units; default footprint is `2×2`.
+`view.width` and `view.height` use half-LiveCard grid units; default footprint is `2×2`.
 Each Widget serves one primary function; larger sizes show more of that function.
 
 Custom views use `/widgets/newsnext.js` and `/widgets/newsnext.css`. Their HTML
@@ -110,7 +126,7 @@ may remain distinct. The embedding element's `color-scheme` supplies the frame's
 light/dark preference; the bridge does not maintain another appearance setting.
 
 - Views send `newsnext.widget.ready` after installing listeners.
-- The host sends `newsnext.widget.data` with status, stale flag, active flag, queries, params,
+- The host sends `newsnext.widget.data` with status, stale flag, active flag, data, params,
   layout, widgetId and liveWidgetId; it resends the latest payload after load.
   When `active` is false, pause local timers and animation and release held notes.
   Resume on activation while preserving any user pause.
@@ -120,6 +136,19 @@ light/dark preference; the bridge does not maintain another appearance setting.
   results. The host renders status once in its shared bottom layer.
 - Views send `newsnext.widget.size` for natural content height.
 - `@newsnext/sdk/widget` forwards supported SDK calls through `/api/widget`.
+
+## LiveWidget state and Actions
+
+The daemon stores raw loader results once per input set. The host selects a
+named field with `view.query` or passes the whole value to the preset.
+Placement settings use `patch.params` and `patch.metadata`. Interactive
+state lives in SQLite, keyed by `liveWidgetId`, and travels with Board
+backups. Removing an instance deletes its storage in the same transaction.
+
+The host binds calls to the mounted iframe. The daemon checks the placement,
+resolves the declared Action and commits its storage changes only on success
+with a matching revision. See the [authoring reference](../skills/newsnext-sdk/references/widget-authoring.md#livewidget-state-and-actions)
+for the view API, permissions and an example.
 
 ## Authoring and validation
 
@@ -151,9 +180,9 @@ import { createView } from "/widgets/newsnext.js"
 
 createView({
   root: document.getElementById("root"),
-  render({ root, queries, previewLink }) {
+  render({ root, data, previewLink }) {
     const list = document.createElement("ul")
-    for (const [index] of (queries.feed?.items ?? []).entries()) {
+    for (const [index] of (data?.feed?.items ?? []).entries()) {
       const row = document.createElement("li")
       row.append(previewLink("feed", index)) // optional third argument: source label
       list.append(row)
@@ -163,7 +192,7 @@ createView({
 })
 ```
 
-The reference addresses `queries[query].items[index]` in the **current displayed
+The reference addresses `data[query].items[index]` in the **current displayed
 snapshot**. Each entry is `{ value: NewsItem, metadata?: FeedMetadata, feedId?: string }`.
 History query results already use this envelope. Data scripts may return bare
 NewsItems or preserve these envelopes; the daemon materializes each item exactly

@@ -1,6 +1,6 @@
 // Sample rows for the word-cloud preset. Replace this with real data logic;
 // the view reads row `label`/`value` fields from the `observations` query.
-export default async function load() {
+export async function load() {
   return {
     observations: {
       rows: [

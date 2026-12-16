@@ -16,7 +16,7 @@ const card = {
 const widget = {
   liveWidgetId: "widget",
   widgetId: "test",
-  dataScope: { type: "board" },
+  createdAt: 1,
   layout: { width: 2, height: 2 },
 }
 const board = {

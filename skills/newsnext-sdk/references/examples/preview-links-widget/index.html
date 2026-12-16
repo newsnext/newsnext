@@ -18,8 +18,8 @@
 
       createView({
         root: document.getElementById("root"),
-        render({ root, queries, status, reportStatus, previewLink }) {
-          const items = queries.news?.items ?? []
+        render({ root, data, status, reportStatus, previewLink }) {
+          const items = data.news?.items ?? []
           const list = document.createElement("ul")
           for (const [index] of items.entries()) {
             const row = document.createElement("li")

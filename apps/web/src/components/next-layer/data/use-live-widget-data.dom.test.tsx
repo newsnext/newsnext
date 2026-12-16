@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({ data: vi.fn(), readSnapshot: vi.fn() }))
 vi.mock("@/lib/widget/sdk-client", () => ({ widgets: mocks }))
 
 const input = { widgetId: "gold", cardIds: [] as string[], params: {}, dataRevision: "1" }
-const saved: WidgetDataResult = { queries: { gold: { latest: 862 } }, errors: [], refreshedAt: 1000 }
+const saved: WidgetDataResult = { data: { gold: { latest: 862 } }, errors: [], refreshedAt: 1000 }
 const disposers: Array<() => void> = []
 afterEach(() => {
   disposers.splice(0).forEach(dispose => dispose())

@@ -282,7 +282,7 @@ func TestWorkspaceActionResponsesIncludeCommittedState(t *testing.T) {
 	call("liveCard.delete", Object{"cardId": cardID}, 200, true)
 	call("liveCard.delete", Object{"cardId": cardID}, 400, false)
 	call("board.get", Object{"boardId": boardID}, 200, false)
-	widget := call("liveWidget.create", Object{"boardId": boardID, "widgetId": "fixture", "dataScope": Object{"type": "board"}, "size": Object{}}, 200, true)
+	widget := call("liveWidget.create", Object{"boardId": boardID, "widgetId": "fixture", "size": Object{}}, 200, true)
 	widgetID := text(widget["liveWidgetId"])
 	call("liveWidget.move", Object{"boardId": importedBoardID, "liveWidgetId": widgetID}, 200, true)
 	call("liveWidget.delete", Object{"liveWidgetId": widgetID}, 200, true)

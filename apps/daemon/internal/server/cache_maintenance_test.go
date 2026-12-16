@@ -70,7 +70,7 @@ func TestCacheMaintenancePreservesOfflineSnapshotsAndPrunesOrphans(t *testing.T)
 }
 
 func TestWidgetSuccessfulExecutionDropsRemovedDependencies(t *testing.T) {
-	app, directory := widgetTestServer(t, Object{"title": "Example", "on": Object{"manual": Object{}}, "data": Object{"run": "data.mjs"}})
+	app, directory := widgetTestServer(t, Object{"title": "Example", "on": Object{"manual": Object{}}, "loader": Object{"type": "custom", "load": "./data.mjs#load"}})
 	resources, err := filepath.Abs("../../dist")
 	if err != nil {
 		t.Fatal(err)
@@ -81,7 +81,7 @@ func TestWidgetSuccessfulExecutionDropsRemovedDependencies(t *testing.T) {
 	module, helper := filepath.Join(directory, "data.mjs"), filepath.Join(directory, "helper.mjs")
 	for path, body := range map[string]string{
 		helper: `export const title="First"`,
-		module: `import {title} from "./helper.mjs"; export default ()=>({feed:{items:[{title}]}})`,
+		module: `import {title} from "./helper.mjs"; export const load = ()=>({feed:{items:[{title}]}})`,
 	} {
 		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
 			t.Fatal(err)
@@ -97,7 +97,7 @@ func TestWidgetSuccessfulExecutionDropsRemovedDependencies(t *testing.T) {
 	if app.widgets.dependencies[directory][resolvedHelper] == "" {
 		t.Fatal("Initial import was not tracked")
 	}
-	if err := os.WriteFile(module, []byte(`export default ()=>({feed:{items:[{title:"Second"}]}})`), 0600); err != nil {
+	if err := os.WriteFile(module, []byte(`export const load = ()=>({feed:{items:[{title:"Second"}]}})`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Remove(helper); err != nil {
@@ -152,7 +152,7 @@ func TestCacheMaintenanceRetainsWidgetSnapshotWhileDefinitionIsInvalid(t *testin
 }
 
 func TestWidgetTracksConditionalImportsAcrossInputs(t *testing.T) {
-	manifest := Object{"title": "Example", "on": Object{"manual": Object{}}, "params": Object{"mode": Object{"type": "text", "title": "Mode", "default": "a"}}, "data": Object{"run": "data.mjs"}}
+	manifest := Object{"title": "Example", "on": Object{"manual": Object{}}, "params": Object{"mode": Object{"type": "text", "title": "Mode", "default": "a"}}, "loader": Object{"type": "custom", "load": "./data.mjs#load"}}
 	app, directory := widgetTestServer(t, manifest)
 	resources, err := filepath.Abs("../../dist")
 	if err != nil {
@@ -161,7 +161,7 @@ func TestWidgetTracksConditionalImportsAcrossInputs(t *testing.T) {
 	app.engine = script.New(resources)
 	t.Cleanup(app.engine.Close)
 	for path, body := range map[string]string{
-		"data.mjs": `export default async ({params})=>{const {title}=await import(params.mode==="a"?"./a.mjs":"./b.mjs");return {feed:{items:[{title}]}}}`,
+		"data.mjs": `export const load = async (params)=>{const {title}=await import(params.mode==="a"?"./a.mjs":"./b.mjs");return {feed:{items:[{title}]}}}`,
 		"a.mjs":    `export const title="A"`,
 		"b.mjs":    `export const title="B"`,
 	} {

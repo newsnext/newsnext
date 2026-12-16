@@ -8,9 +8,6 @@ export function parseWidgetItems(value: unknown): NewsItem[] {
   if (value.items.length > 500)
     throw new Error("Widget query must contain at most 500 items")
   return validateNewsItems(value.items.map((entry: unknown) => {
-    if (!entry || typeof entry !== "object" || !("value" in entry)) {
-      throw new Error("Widget query contains an invalid item entry")
-    }
-    return entry.value
+    return entry && typeof entry === "object" && "value" in entry ? entry.value : entry
   }))
 }

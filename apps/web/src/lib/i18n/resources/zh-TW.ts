@@ -149,6 +149,7 @@ export const zhTW = {
   widgetDataFiles: "資料檔案",
   widgetCardScope: "卡片範圍",
   widgetDetails: "即時小工具詳細資料",
+  widgetAllCards: "目前看板的所有卡片",
   widgetFront: "返回即時小工具",
   removeLiveWidget: "移除即時小工具",
   removingWidget: "正在移除即時小工具…",

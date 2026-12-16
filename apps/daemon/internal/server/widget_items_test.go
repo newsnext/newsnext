@@ -22,7 +22,7 @@ func TestWidgetItemMaterializationPreservesEnvelopes(t *testing.T) {
 		if entry["feedId"] != nil && canonical(actual) != canonical(envelope) {
 			t.Fatalf("Envelope identity was lost: %s", raw(actual))
 		}
-		// Passing an already materialized query through data.run is idempotent.
+		// Passing an already materialized query through a custom loader is idempotent.
 		expected := canonical(result)
 		again, err := materializeWidgetItems(result)
 		if err != nil || canonical(again) != expected {
@@ -40,10 +40,11 @@ func TestWidgetScriptPassThroughSnapshot(t *testing.T) {
 	}
 	app.engine = script.New(resources)
 	t.Cleanup(app.engine.Close)
-	if err := writePrivateBytes(filepath.Join(directory, "data.mjs"), []byte(`export default ({ queries }) => ({ previews: queries.feed })`)); err != nil {
+	if err := writePrivateBytes(filepath.Join(directory, "data.mjs"), []byte(`export const load = (_, { queries }) => ({ previews: queries.feed })`)); err != nil {
 		t.Fatal(err)
 	}
-	object(manifest["data"])["run"] = "data.mjs"
+	object(manifest["loader"])["type"] = "custom"
+	object(manifest["loader"])["load"] = "./data.mjs#load"
 	if err := writePrivate(filepath.Join(directory, "widget.json"), manifest); err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +57,7 @@ func TestWidgetScriptPassThroughSnapshot(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		queries := object(object(result)["queries"])
+		queries := object(object(result)["data"])
 		if _, retained := queries["feed"]; retained {
 			t.Fatalf("Widget leaked input-only query into its result (snapshot=%v)", snapshot)
 		}

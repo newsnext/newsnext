@@ -1,4 +1,4 @@
-import type { FeedParamSchemaMap, WidgetTriggers, WidgetWordCloudView } from "@newsnext/sdk/models"
+import type { FeedParamSchemaMap, LiveCardsSelection, WidgetTriggers, WidgetWordCloudView } from "@newsnext/sdk/models"
 import type { Color } from "@newsnext/shared/theme"
 import { isThemeColor, MIN_WIDGET_WIDTH, parseWidgetWordCloudView } from "@newsnext/sdk/models"
 import { validateFeedParamDefinitions } from "@newsnext/source-engine/params"
@@ -7,17 +7,20 @@ export type WidgetView = WidgetWordCloudView
 /** Built-in LiveCard UI; `query` names the manifest query holding NewsItems. Omit `presentation` for auto timeline/list. */
   | {
     preset: "live-card"
-    query: string
+    query?: string
     presentation?: "ranking" | "list"
   }
 /** Validated Widget definition from the daemon catalog. Directory name is the Widget ID. */
 export interface LocalWidgetManifest {
   /** Optional placement-scoped settings; same param schema as Feeds. */
   params?: FeedParamSchemaMap
+  icon?: string
+  cardParams?: Record<string, { title: string, default: LiveCardsSelection }>
   /** Named palette color; `slate` when omitted. */
   color: Color
-  /** False when no queries and no `data.run`; the shell hides refresh. */
+  /** False when there is no loader; the shell hides refresh. */
   hasData: boolean
+  usesBoard?: boolean
   on?: WidgetTriggers
   /** Footprint in half-LiveCard grid units (width 2–4, defaults 2). */
   height: number
@@ -65,8 +68,20 @@ export function parseWidgetCatalog(value: unknown, serverOrigin: string | undefi
     if (ids.has(candidate.id))
       throw new Error(`Duplicate widget ID '${candidate.id}'`)
     ids.add(candidate.id)
-    validateFeedParamDefinitions(candidate.params, `Widget ${candidate.id}.params`)
-    const params = candidate.params as FeedParamSchemaMap | undefined
+    const cardParams: NonNullable<LocalWidgetManifest["cardParams"]> = Object.create(null)
+    const ordinary = isRecord(candidate.params)
+      ? Object.fromEntries(Object.entries(candidate.params).filter(([name, def]) => {
+          if (!isRecord(def) || def.type !== "liveCards") return true
+          const rule = def.default
+          if (!isNonEmptyString(def.title) || !isRecord(rule) || !(rule.type === "board" || (rule.type === "cards" && Array.isArray(rule.cardIds) && rule.cardIds.every(isIdentifier)))) throw new Error("Invalid LiveCards parameter")
+          cardParams[name] = { title: def.title, default: rule as LiveCardsSelection }
+          return false
+        }))
+      : candidate.params
+    validateFeedParamDefinitions(ordinary, `Widget ${candidate.id}.params`)
+    const params = ordinary as FeedParamSchemaMap | undefined
+    const icon = typeof candidate.icon === "string" ? new URL(candidate.icon, expectedOrigin) : undefined
+    if (icon && (icon.origin !== expectedOrigin || !icon.pathname.startsWith(`/widgets/${candidate.id}/`))) throw new Error("Invalid Widget icon")
     const ui = parseWidgetView(candidate.view)
     let url: URL | undefined
     if (ui === undefined) {
@@ -92,11 +107,14 @@ export function parseWidgetCatalog(value: unknown, serverOrigin: string | undefi
     if (typeof hasData !== "boolean")
       throw new TypeError("Invalid Widget data flag")
     return [{
+      ...(icon ? { icon: icon.href } : {}),
+      ...(Object.keys(cardParams).length ? { cardParams } : {}),
       ...(params ? { params } : {}),
       dataFiles,
       dataRevision,
       viewRevision,
       hasData,
+      ...(candidate.usesBoard === true ? { usesBoard: true } : {}),
       on: candidate.on as WidgetTriggers | undefined,
       color: candidate.color ?? "slate",
       height: candidate.height,
@@ -127,7 +145,7 @@ export function parseWidgetView(value: unknown): WidgetView | undefined {
     return undefined
   if (isRecord(value) && value.preset === "word-cloud")
     return parseWidgetWordCloudView(value)
-  if (isRecord(value) && value.preset === "live-card" && isIdentifier(value.query)
+  if (isRecord(value) && value.preset === "live-card" && (value.query === undefined || isIdentifier(value.query))
     && (value.presentation === undefined || value.presentation === "ranking" || value.presentation === "list")
     && Object.keys(value).every(key => key === "preset" || key === "query" || key === "presentation")) {
     return {

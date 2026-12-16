@@ -63,10 +63,10 @@ describe("portable manifest schemas", () => {
     expect(firstJsonSchemaIssue(widgetManifestSchema, {
       title: "Feed",
       view: { preset: "live-card", query: "feed" },
-      data: { queries: { feed: { type: "latest", limit: 20 } } },
+      loader: { type: "history", queries: { feed: { type: "latest", limit: 20 } } },
     })).toBeUndefined()
     expect(firstJsonSchemaIssue(widgetManifestSchema, {
-      data: { queries: { feed: { type: "latest", limit: 0 } } },
+      loader: { type: "history", queries: { feed: { type: "latest", limit: 0 } } },
     })).toBeDefined()
 
     expect(firstJsonSchemaIssue(sourceManifestSchema, {
@@ -182,7 +182,7 @@ it("validates Widget event declarations and explicit capabilities", () => {
   const definition = {
     title: "Daily report",
     on: { schedule: [{ cron: "0 9 * * *", timezone: "Asia/Shanghai" }], manual: {} },
-    data: { run: "data.mjs" },
+    loader: { type: "custom", load: "./data.mjs#load" },
   }
   expect(firstJsonSchemaIssue(widgetManifestSchema, definition)).toBeUndefined()
   expect(firstJsonSchemaIssue(widgetManifestSchema, { title: "Clock", view: { entry: "index.html" } })).toBeUndefined()
@@ -194,6 +194,23 @@ it("validates Widget event declarations and explicit capabilities", () => {
     { ...definition, on: { unknown: {} } },
     { ...definition, on: { visible: { interval: "five minutes" } } },
     { ...definition, on: { schedule: [{ cron: "0 0 * * * *", timezone: "UTC" }] } },
+    { ...definition, snippets: {} },
+    { ...definition, use: [] },
+    { ...definition, omit: [] },
+    { ...definition, loader: { url: "/partial" } },
     { ...definition, data: { script: "data.mjs" } },
+    { ...definition, loader: { type: "custom", load: "data.mjs" } },
+    { ...definition, loader: { type: "custom", load: "../data.ts#load" } },
+    { ...definition, loader: { type: "json", url: "/quote", fields: { price: "last" } }, view: { preset: "live-card", query: "feed" } },
   ]) expect(firstJsonSchemaIssue(widgetManifestSchema, value)).toBeDefined()
+})
+
+it("keeps instance capabilities in Widget views and validates local action exports", () => {
+  const params = { cards: { type: "liveCards", title: "Cards", default: { type: "board" } } }
+  const actions = { increment: "./local/counter.ts#increment" }
+  const widget = { title: "Counter", params, actions, view: { entry: "./index.html" } }
+  expect(firstJsonSchemaIssue(widgetManifestSchema, widget)).toBeUndefined()
+  expect(firstJsonSchemaIssue(widgetManifestSchema, { ...widget, actions: { increment: "../other.ts#x" } })).toBeDefined()
+  expect(firstJsonSchemaIssue(widgetManifestSchema, { ...widget, view: { preset: "live-card" } })).toBeDefined()
+  expect(firstJsonSchemaIssue(widgetManifestSchema, { title: "Words", loader: { type: "custom", load: "./words.js#load" }, view: { preset: "word-cloud" } })).toBeUndefined()
 })

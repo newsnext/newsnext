@@ -368,7 +368,7 @@ func TestWidgetSnapshotAndReload(t *testing.T) {
 	resources, _ := filepath.Abs("../../dist")
 	directory := filepath.Join(root, "widgets/example")
 	os.MkdirAll(directory, 0700)
-	writePrivate(filepath.Join(directory, "widget.json"), Object{"title": "Example", "view": Object{"preset": "live-card", "query": "feed"}, "data": Object{"queries": Object{"feed": Object{"type": "file", "path": "data.json"}}}})
+	writePrivate(filepath.Join(directory, "widget.json"), Object{"title": "Example", "view": Object{"preset": "live-card", "query": "feed"}, "loader": Object{"type": "history", "queries": Object{"feed": Object{"type": "file", "path": "data.json"}}}})
 	writePrivate(filepath.Join(directory, "data.json"), Object{"items": []any{Object{"title": "First"}}})
 	app, err := Start(Options{Root: root, Resources: resources, Create: true})
 	if err != nil {

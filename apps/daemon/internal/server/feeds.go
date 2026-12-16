@@ -130,7 +130,7 @@ func (s *Server) loadResolvedFeed(ctx context.Context, execution *feedExecution,
 	}
 	return shared.Load, nil
 }
-func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key string, params Object, lease *BrowserLease, traces *fetchDiagnostics) (result Load, resultErr error) {
+func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key string, params Object, lease *BrowserLease, traces *fetchDiagnostics) (Load, error) {
 	if source == nil {
 		return Load{}, fail("FEED_NOT_FOUND", "Feed is unavailable")
 	}
@@ -139,6 +139,40 @@ func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key stri
 	if feed == nil {
 		return Load{}, fail("FEED_NOT_FOUND", "Feed is unavailable")
 	}
+	return runSourceLoader(s, ctx, source, key, params, lease, traces, nil, func(output script.Result) (Load, error) {
+		changed, evicted := s.catalog.RecordDependencies(source.ID, source.Revision, key, fingerprint("feed-input", params), output.Dependencies)
+		if changed {
+			s.noteDependencies()
+		}
+		if evicted {
+			s.invalidateFeedRequests()
+		}
+		for path, hash := range source.Dependencies {
+			if fileHash(path) != hash {
+				return Load{}, fail("ABORTED", "Source changed while its Feed was loading")
+			}
+		}
+		if lease != nil && lease.Used.Load() {
+			if err := s.browsers.Assert(lease); err != nil {
+				return Load{}, err
+			}
+		}
+		load, err := finalizeFeedCollection(ctx, output.Collected)
+		if err != nil {
+			return Load{}, err
+		}
+		load.Result, err = resolveFeedResult(ctx, feed, feedID, load.Params, load.Result)
+		if err != nil {
+			return Load{}, err
+		}
+		return load, nil
+	})
+}
+
+// runSourceLoader shares network enforcement, credentials and retries across output formats.
+func runSourceLoader[T any](s *Server, ctx context.Context, source *Source, key string, params Object, lease *BrowserLease, traces *fetchDiagnostics, widget Object, finish func(script.Result) (T, error)) (result T, resultErr error) {
+	feedID := source.ID + ":" + key
+	feed := source.Feeds[feedID]
 	rules := source.requestNetworks[feedID]
 	definitions := array(feed["secrets"])
 	secretID := source.SecretID
@@ -156,6 +190,9 @@ func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key stri
 	readSecrets := func(rejected map[string]string) error {
 		if len(definitions) == 0 {
 			return nil
+		}
+		if s.browsers == nil {
+			return fail("BROWSER_DISCONNECTED", "Browser is unavailable")
 		}
 		input := Object{"scope": secretID, "definitions": definitions}
 		if len(rejected) > 0 {
@@ -199,7 +236,7 @@ func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key stri
 		return nil
 	}
 	if err := readSecrets(nil); err != nil {
-		return Load{}, err
+		return result, err
 	}
 	type tabFailure struct {
 		origin string
@@ -279,6 +316,24 @@ func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key stri
 	}
 
 	host.SDK = func(ctx context.Context, request Object, yield func(any) error) error {
+		if widget != nil && !(request["method"] == "actions.execute" && (request["name"] == "browser.readPage" || request["name"] == "browser.openLogin")) {
+			if emptyWidgetSearch(request) {
+				return yield(emptyWidgetPage())
+			}
+			switch request["method"] {
+			case "history.query", "history.search", "history.export", "actions.list", "plugins.list", "plugins.actions", "plugins.execute":
+			case "actions.execute":
+				if !widgetQuery(text(request["name"])) {
+					return scriptHostError(fail("FORBIDDEN", "Widgets may only call query Actions"))
+				}
+			case "cache.getMany", "cache.putMany":
+				request["namespace"] = "widget-" + fingerprint("widget-cache", []any{source.ID, request["namespace"]})
+			default:
+				return scriptHostError(fail("FORBIDDEN", "SDK operation unavailable to Widgets"))
+			}
+
+			return scriptHostError(s.SDK(context.WithValue(ctx, browserLeaseKey{}, lease), request, yield))
+		}
 		if request["method"] != "actions.execute" || request["name"] != "browser.readPage" && request["name"] != "browser.openLogin" {
 			return scriptHostError(invalid("SDK operation is unavailable in this Feed"))
 		}
@@ -300,7 +355,13 @@ func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key stri
 	if directory == "" {
 		directory = s.Config.Root
 	}
-	output, err := s.engine.Run(ctx, "load", input, directory, host, nil)
+	method := "load"
+	if widget != nil {
+		method = "loadWidget"
+		input["context"] = widget["context"]
+		input["widgetOutput"] = widget["widgetOutput"]
+	}
+	output, err := s.engine.Run(ctx, method, input, directory, host, nil)
 	rejected := map[string]string{}
 	credentialMu.Lock()
 	for key := range failedKeys {
@@ -309,55 +370,35 @@ func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key stri
 		}
 	}
 	credentialMu.Unlock()
-	if err != nil && len(rejected) > 0 && errorValue(scriptError(err)).Code == "FEED_LOGIN_REQUIRED" {
+	if object(widget["context"])["liveWidgetId"] == nil && err != nil && len(rejected) > 0 && errorValue(scriptError(err)).Code == "FEED_LOGIN_REQUIRED" {
 		if readErr := readSecrets(rejected); readErr != nil {
-			return Load{}, readErr
+			return result, readErr
 		}
 		for key, value := range rejected {
 			if secrets[key] == value {
-				return Load{}, scriptError(err)
+				return result, scriptError(err)
 			}
 		}
 		input["secrets"] = secrets
-		output, err = s.engine.Run(ctx, "load", input, directory, host, nil)
+		output, err = s.engine.Run(ctx, method, input, directory, host, nil)
 	}
 	if err != nil {
 		if lease != nil && lease.Used.Load() {
 			if changed := s.browsers.Assert(lease); changed != nil {
-				return Load{}, changed
+				return result, changed
 			}
 		}
-		return Load{}, scriptError(err)
+		return result, scriptError(err)
 	}
 	if !unchanged(output.Dependencies) {
-		return Load{}, fail("ABORTED", "Source dependencies changed while loading")
+		return result, fail("ABORTED", "Source dependencies changed while loading")
 	}
-	changed, evicted := s.catalog.RecordDependencies(source.ID, source.Revision, key, fingerprint("feed-input", params), output.Dependencies)
-	if changed {
-		s.noteDependencies()
-	}
-	if evicted {
-		s.invalidateFeedRequests()
-	}
-	for path, hash := range source.Dependencies {
-		if fileHash(path) != hash {
-			return Load{}, fail("ABORTED", "Source changed while its Feed was loading")
-		}
-	}
-	if lease != nil && lease.Used.Load() {
+	if widget != nil && lease != nil && lease.Used.Load() {
 		if err := s.browsers.Assert(lease); err != nil {
-			return Load{}, err
+			return result, err
 		}
 	}
-	load, err := finalizeFeedCollection(ctx, output.Collected)
-	if err != nil {
-		return Load{}, err
-	}
-	load.Result, err = resolveFeedResult(ctx, feed, feedID, load.Params, load.Result)
-	if err != nil {
-		return Load{}, err
-	}
-	return load, nil
+	return finish(output)
 }
 
 func (s *Server) readCard(ctx context.Context, cardID string) (Object, error) {

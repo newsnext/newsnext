@@ -4,8 +4,8 @@ import type { LiveCard } from "./live-card.js"
 
 export type BoardLayer = "now" | "next"
 
-/** Snapshot query scope. `board` follows the Board's full LiveCard list; installed views use their placement's scope. */
-export type WidgetDataScope =
+/** Selection rule stored by a liveCards parameter. */
+export type LiveCardsSelection =
   | { type: "board" }
   | { type: "cards", cardIds: string[] }
 
@@ -39,7 +39,7 @@ export interface WidgetPatch {
 export interface LiveWidget {
   liveWidgetId: string
   patch?: WidgetPatch
-  dataScope: WidgetDataScope
+  createdAt: number
   layout: LiveWidgetLayout
   widgetId: string
 }

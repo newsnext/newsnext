@@ -171,9 +171,9 @@ export interface LiveCardDataQuery { cardId: string }
 
 /** Data-only execution against the definition. `cardIds` sets standalone scope; installed views use their placement's scope. */
 export interface WidgetDataQuery { trigger?: "manual" | "visible", widgetId: string, cardIds?: string[], params?: Record<string, unknown> }
-/** Named query results plus completion `refreshedAt` and LiveCard `errors`. Empty `queries` means data-free. */
+/** Raw loader result and refresh status. */
 export interface WidgetDataResult {
-  queries: Record<string, JsonValue>
+  data: JsonValue
   refreshedAt: number
   errors: JsonValue[]
 }

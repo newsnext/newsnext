@@ -47,7 +47,7 @@
         root: document.getElementById("root"),
         fill: true,
         render(frame) {
-          const rows = frame.queries?.observations?.rows
+          const rows = frame.data?.observations?.rows
           if (frame.status !== "ready") return
           if (!Array.isArray(rows) || rows.length === 0) {
             frame.reportStatus("No data to display.")

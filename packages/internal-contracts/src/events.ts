@@ -131,6 +131,11 @@ export const eventContracts = createEventCatalog([
   daemonStatusChangedEvent,
   feedCatalogChangedEvent,
   widgetChangedEvent,
+  defineEventContract({
+    name: "widget.storageChanged",
+    description: "An instance committed storage changes. Read changed keys from its own storage.",
+    payload: Type.Object({ liveWidgetId: Type.String(), keys: Type.Array(Type.String()) }, { additionalProperties: false }),
+  }),
 ])
 export type AllEventName = keyof typeof eventContracts
 export type EventPayload<Name extends AllEventName> = Static<typeof eventContracts[Name]["payload"]>

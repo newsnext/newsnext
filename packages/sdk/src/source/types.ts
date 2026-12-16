@@ -9,10 +9,7 @@ export interface FeedLoaderContext {
   /**
    * Ky client using the selected browser's fetch implementation and execution signal.
    * Browser and native fetch share declared network capabilities and the daemon's hostname queue.
-   * Local JavaScript callbacks may use `fetch.extend({ fetch: globalThis.fetch })`
-   * for host-side networking while retaining ky's execution signal, retries, and timeout.
-   * Native requests do not use browser cookies or extension request rules.
-   * Direct global fetch is also supported locally; pass `signal` explicitly.
+   * Requests must match a declared network rule. Use resolveUrl for root-relative paths.
    */
   fetch: FeedFetch
   /**
@@ -33,3 +30,11 @@ export type FeedLoader<TParams extends FeedParamSchemaMap = FeedParamSchemaMap> 
   params: InferFeedParams<TParams>,
   context: FeedLoaderContext,
 ) => Promise<FeedLoaderResult>
+
+/** Widget loaders share the Feed callback signature and can also query local data. */
+export interface WidgetLoaderContext extends FeedLoaderContext {
+  client: import("../index").NewsNextClient
+  queries: Record<string, import("../client/types").JsonValue>
+  widgetId: string
+  event: { name: "visible" | "manual" | "schedule" | "data_changed" }
+}

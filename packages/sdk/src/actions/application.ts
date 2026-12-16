@@ -1,4 +1,4 @@
-import type { ApplicationData, ApplicationNextLayerLiveWidget, ApplicationNowLayerLiveCard, Board, BoardDeleteInput, FeedDescriptor, FeedMetadata, LiveCard, LiveCardPatch, LiveWidget, LiveWidgetInstallSize, SourceDescriptor, WidgetDataScope } from "../models/index.js"
+import type { ApplicationData, ApplicationNextLayerLiveWidget, ApplicationNowLayerLiveCard, Board, BoardDeleteInput, FeedDescriptor, FeedMetadata, LiveCard, LiveCardPatch, LiveWidget, LiveWidgetInstallSize, SourceDescriptor } from "../models/index.js"
 import * as Type from "typebox"
 import { CATEGORY_IDS, COLORS, MIN_WIDGET_WIDTH } from "../models/index.js"
 import { strictObject } from "../schemas/common.js"
@@ -38,14 +38,6 @@ const LiveCardCreationParams = Type.Object({
   patch: LiveCardPatchSchema,
   feedId: FeedIdParam,
 }, { additionalProperties: false })
-
-const WidgetDataScopeParams = Type.Unsafe<WidgetDataScope>(Type.Union([
-  Type.Object({ type: Type.Literal("board") }, { additionalProperties: false }),
-  Type.Object({
-    cardIds: IdentifierArray,
-    type: Type.Literal("cards"),
-  }, { additionalProperties: false }),
-]))
 
 const WidgetInstallSizeParams = Type.Unsafe<LiveWidgetInstallSize>(Type.Object({
   height: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 })),
@@ -88,7 +80,7 @@ const LiveWidgetLayoutResult = strictObject({
 })
 
 const LiveWidgetFields = {
-  dataScope: WidgetDataScopeParams,
+  createdAt: Type.Integer({ minimum: 0 }),
   layout: LiveWidgetLayoutResult,
   liveWidgetId: Identifier,
   patch: Type.Optional(LiveWidgetPatchResult),
@@ -249,7 +241,6 @@ const liveWidgetCreateAction = defineActionContract({
   description: "Create a configured LiveWidget in one Board's Next Layer. The placement prepends before existing Widgets; omitted size fields default to 2. Returns the created LiveWidget so callers can verify without a follow-up query.",
   params: Type.Object({
     boardId: BoardIdParam,
-    dataScope: WidgetDataScopeParams,
     size: WidgetInstallSizeParams,
     widgetId: WidgetIdParam,
   }, { additionalProperties: false }),
@@ -305,7 +296,6 @@ const liveWidgetConfigureAction = defineActionContract({
         home: Type.Optional(Type.String()),
         color: Type.Optional(stringEnum(COLORS)),
       }, { additionalProperties: false })])),
-      dataScope: Type.Optional(Type.Union([Type.Null(), WidgetDataScopeParams])),
     }, { additionalProperties: false }),
   }, { additionalProperties: false }),
   result: BoardLiveWidgetResult,

@@ -19,6 +19,8 @@ export interface LoaderContext extends LoaderFetchContext {
 }
 
 export interface SourceRuntime {
+  /** Custom Widget results have no NewsItem semantics. */
+  widgetOutput?: "custom" | "fields"
   decodeText: (data: Uint8Array, encoding: string) => string
   htmlToMarkdown: (html: string, baseUrl?: string) => string
   extractHtml: (html: string, options: HtmlExtraction) => HtmlExtracted

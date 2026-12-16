@@ -66,10 +66,10 @@ func (s *Server) maintainCacheEntries(ctx context.Context, startedAt int64) erro
 	keep := map[string]bool{}
 	add := func(id string, cards []string, overrides Object) {
 		manifest := definitions[id]
-		if manifest == nil || manifest["data"] == nil {
+		if manifest == nil || manifest["loader"] == nil {
 			return
 		}
-		params, err := resolveWidgetParams(object(manifest["params"]), overrides)
+		params, err := resolveWidgetParams(ctx, manifest, overrides, cards)
 		if err != nil {
 			return
 		}
@@ -84,10 +84,7 @@ func (s *Server) maintainCacheEntries(ctx context.Context, startedAt int64) erro
 	for _, board := range data.Boards {
 		for _, id := range board.Next.LiveWidgets {
 			instance := data.LiveWidgets[id]
-			cards := board.Now.LiveCards
-			if instance.DataScope["type"] == "cards" {
-				cards = stringArray(instance.DataScope["cardIds"])
-			}
+			cards := widgetCards(definitions[instance.WidgetID], board)
 			add(instance.WidgetID, cards, object(instance.Patch["params"]))
 		}
 	}

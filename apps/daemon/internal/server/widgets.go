@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -67,10 +68,14 @@ func (i *widgets) manifest(directory string) (Object, error) {
 	if err := validateWidgetTriggers(object(manifest["on"])); err != nil {
 		return nil, err
 	}
-	if manifest["data"] != nil && manifest["on"] == nil {
+	if manifest["loader"] != nil && manifest["on"] == nil {
 		manifest["on"] = Object{"visible": Object{"interval": "5m"}, "manual": Object{}}
 	}
-	data := object(manifest["data"])
+	data := object(manifest["loader"])
+	// Pick the extraction format once from the loader, independent of the view.
+	if data["type"] == "json" || data["type"] == "html" {
+		manifest["feedExtraction"] = validate("feed", Object{"network": []any{}, "loader": data}) == nil
+	}
 	queries := object(data["queries"])
 	normalized := Object{}
 	for name, value := range queries {
@@ -98,23 +103,28 @@ func (i *widgets) manifest(directory string) (Object, error) {
 		}
 		normalized[name] = query
 	}
-	run := text(data["run"])
-	if run != "" {
-		if _, err := safeFile(directory, run); err != nil {
-			return nil, err
-		}
-	}
 	view := object(manifest["view"])
+	for _, key := range []string{"width", "height"} {
+		manifest[key] = view[key]
+		delete(view, key)
+	}
 	custom := text(view["entry"]) != ""
-	if custom {
-		if _, err := safeFile(directory, text(view["entry"])); err != nil {
+	if icon := text(manifest["icon"]); icon != "" {
+		icon = strings.TrimPrefix(icon, "./")
+		if _, err := safeFile(directory, icon); err != nil {
 			return nil, err
 		}
+		manifest["icon"] = icon
 	}
-	if manifest["data"] != nil && run == "" && len(normalized) == 0 {
-		return nil, invalid("Widget data requires queries or run")
+	if view["preset"] != nil && view["query"] == nil && data["type"] == "history" && len(normalized) == 1 {
+		for name := range normalized {
+			view["query"] = name
+		}
 	}
-	if len(view) > 0 && !custom && (!identifier.MatchString(text(view["query"])) || (run == "" && normalized[text(view["query"])] == nil)) {
+	if custom {
+		view["entry"] = strings.TrimPrefix(text(view["entry"]), "./")
+	}
+	if len(view) > 0 && !custom && (manifest["loader"] == nil || data["type"] == "history" && normalized[text(view["query"])] == nil) {
 		return nil, invalid("Invalid Widget view query")
 	}
 	for key, value := range (Object{"params": Object{}, "color": "slate", "width": 2, "height": 2}) {
@@ -122,17 +132,32 @@ func (i *widgets) manifest(directory string) (Object, error) {
 			manifest[key] = value
 		}
 	}
-	if manifest["data"] != nil {
-		manifest["data"] = Object{"run": run, "queries": normalized}
+	if len(normalized) > 0 {
+		data["queries"] = normalized
 	}
-	return manifest, nil
+	return manifest, checkWidgetFiles(directory, manifest)
+}
+func checkWidgetFiles(directory string, manifest Object) error {
+	for _, ref := range object(manifest["actions"]) {
+		if _, err := safeFile(directory, widgetModule(Object{"load": ref})); err != nil {
+			return err
+		}
+	}
+	for _, file := range []string{widgetModule(object(manifest["loader"])), text(object(manifest["view"])["entry"])} {
+		if file != "" {
+			if _, err := safeFile(directory, file); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 func (i *widgets) inputs(directory string, manifest Object, previous map[string]string) (map[string]string, error) {
 	result := map[string]string{}
 	for path := range previous {
 		result[path] = fileHash(path)
 	}
-	for _, value := range object(object(manifest["data"])["queries"]) {
+	for _, value := range object(object(manifest["loader"])["queries"]) {
 		query := object(value)
 		if query["type"] == "file" {
 			path, err := safeFile(directory, text(query["path"]))
@@ -142,8 +167,8 @@ func (i *widgets) inputs(directory string, manifest Object, previous map[string]
 			result[path] = fileHash(path)
 		}
 	}
-	if text(object(manifest["data"])["run"]) != "" {
-		path, err := safeFile(directory, text(object(manifest["data"])["run"]))
+	if module := widgetModule(object(manifest["loader"])); module != "" {
+		path, err := safeFile(directory, module)
 		if err != nil {
 			return nil, err
 		}
@@ -189,20 +214,26 @@ func (i *widgets) Refresh(ctx context.Context) error {
 			continue
 		}
 		files := []string{}
-		for _, value := range object(object(manifest["data"])["queries"]) {
+		for _, value := range object(object(manifest["loader"])["queries"]) {
 			q := object(value)
 			if q["type"] == "file" {
 				files = append(files, text(q["path"]))
 			}
 		}
-		if text(object(manifest["data"])["run"]) != "" {
-			files = append(files, text(object(manifest["data"])["run"]))
+		if module := widgetModule(object(manifest["loader"])); module != "" {
+			files = append(files, module)
 		}
 		slices.Sort(files)
 		files = slices.Compact(files)
-		entry := Object{"hasView": len(object(manifest["view"])) > 0, "id": id, "title": manifest["title"], "color": manifest["color"], "width": manifest["width"], "height": manifest["height"], "minWidth": 2, "minHeight": 1, "params": manifest["params"], "dataRevision": fingerprint("widget-data", []any{manifest["data"], manifest["params"], inputs}), "dataFiles": files, "hasData": manifest["data"] != nil}
+		entry := Object{"hasView": len(object(manifest["view"])) > 0, "id": id, "title": manifest["title"], "color": manifest["color"], "width": manifest["width"], "height": manifest["height"], "minWidth": 2, "minHeight": 1, "params": manifest["params"], "dataRevision": fingerprint("widget-data", []any{widgetDataIdentity(manifest), inputs}), "dataFiles": files, "hasData": manifest["loader"] != nil}
 		if manifest["on"] != nil {
 			entry["on"] = manifest["on"]
+		}
+		if widgetUsesBoard(manifest) {
+			entry["usesBoard"] = true
+		}
+		if icon := text(manifest["icon"]); icon != "" {
+			entry["icon"] = "/widgets/" + id + "/" + icon
 		}
 		if text(object(manifest["view"])["entry"]) != "" {
 			body, err := readBounded(filepath.Join(directory, text(object(manifest["view"])["entry"])), 16<<20)
@@ -249,7 +280,7 @@ func (i *widgets) ViewFile(id, name string) (string, error) {
 	directory := i.locations[id]
 	renderable := false
 	for _, entry := range i.entries {
-		if entry["id"] == id && entry["url"] != nil {
+		if entry["id"] == id && (entry["url"] != nil || entry["icon"] == "/widgets/"+id+"/"+name) {
 			renderable = true
 		}
 	}
@@ -259,7 +290,8 @@ func (i *widgets) ViewFile(id, name string) (string, error) {
 	}
 	return safeFile(directory, name)
 }
-func (i *widgets) List() []Object {
+func (i *widgets) List() []Object { return i.list("") }
+func (i *widgets) list(only string) []Object {
 	locations := i.allLocations()
 	ids := []string{}
 	for id := range locations {
@@ -268,7 +300,13 @@ func (i *widgets) List() []Object {
 	sort.Strings(ids)
 	result := []Object{}
 	for _, id := range ids {
+		if only != "" && id != only {
+			continue
+		}
 		manifest, err := i.manifest(locations[id])
+		if err == nil && manifest["loader"] != nil && object(manifest["loader"])["type"] != "history" {
+			err = i.validateLoader(locations[id], manifest)
+		}
 		entry := Object{"id": id, "directory": locations[id], "valid": err == nil}
 		if err != nil {
 			entry["error"] = err.Error()
@@ -280,12 +318,7 @@ func (i *widgets) List() []Object {
 	return result
 }
 func (i *widgets) Validate(id string) (any, error) {
-	result := []Object{}
-	for _, entry := range i.List() {
-		if id == "" || entry["id"] == id {
-			result = append(result, entry)
-		}
-	}
+	result := i.list(id)
 	if id != "" && len(result) == 0 {
 		return nil, invalid("Unknown Widget")
 	}
@@ -293,60 +326,6 @@ func (i *widgets) Validate(id string) (any, error) {
 		delete(entry, "directory")
 	}
 
-	return result, nil
-}
-func resolveWidgetParams(definitions, overrides Object) (Object, error) {
-	result := Object{}
-	for name := range overrides {
-		if definitions[name] == nil {
-			return nil, invalid("Unknown Widget parameter: " + name)
-		}
-	}
-	for name, raw := range definitions {
-		definition := object(raw)
-		value, exists := overrides[name]
-		if !exists {
-			value = definition["default"]
-		}
-		valid := false
-		switch definition["type"] {
-		case "text", "url":
-			_, valid = value.(string)
-		case "switch":
-			_, valid = value.(bool)
-		case "number":
-			_, valid = value.(float64)
-			if _, ok := value.(int); ok {
-				valid = true
-			}
-			valid = valid && (definition["min"] == nil || number(value) >= number(definition["min"])) && (definition["max"] == nil || number(value) <= number(definition["max"]))
-		case "select", "multiselect":
-			option := func(v any) bool {
-				if _, ok := v.(string); !ok {
-					return false
-				}
-				for _, raw := range array(definition["values"]) {
-					if canonical(object(raw)["value"]) == canonical(v) {
-						return true
-					}
-				}
-				return false
-			}
-			if definition["type"] == "select" {
-				valid = option(value)
-			} else {
-				values, ok := value.([]any)
-				valid = ok
-				for _, v := range values {
-					valid = valid && option(v)
-				}
-			}
-		}
-		if !valid {
-			return nil, invalid("Invalid Widget parameter: " + name)
-		}
-		result[name] = value
-	}
 	return result, nil
 }
 
@@ -368,7 +347,7 @@ func windowMilliseconds(value string) (int64, error) {
 	return n * multiplier, nil
 }
 func materializeWidgetItems(value any) (Object, error) {
-	result := object(value)
+	result := maps.Clone(object(value))
 	items, ok := result["items"].([]any)
 	if !ok || len(items) > 500 {
 		return nil, invalid("Widget data must contain at most 500 items")
@@ -419,9 +398,12 @@ func widgetCacheKey(data ApplicationData, id string, manifest Object, cardIDs []
 		}
 		cards = append(cards, scopedCard{id, card})
 	}
+	if ids, ok := params["cards"].([]string); ok && object(object(manifest["params"])["cards"])["type"] == "liveCards" {
+		cards = slices.DeleteFunc(cards, func(card scopedCard) bool { return !slices.Contains(ids, card.ID) })
+	}
 	scopes := map[string][]scopedCard{}
 	scopeValues := Object{}
-	for name, value := range object(object(manifest["data"])["queries"]) {
+	for name, value := range object(object(manifest["loader"])["queries"]) {
 		query := object(value)
 		if query["type"] == "file" {
 			continue
@@ -440,7 +422,7 @@ func widgetCacheKey(data ApplicationData, id string, manifest Object, cardIDs []
 		}
 		scopeValues[name] = values
 	}
-	key := id + ":" + fingerprint("widget-data", []any{manifest["data"], manifest["params"]}) + ":" + fingerprint("widget-scope", []any{scopeValues, cardIDs, params})
+	key := id + ":" + fingerprint("widget-data", widgetDataIdentity(manifest)) + ":" + fingerprint("widget-scope", []any{scopeValues, cardIDs, params})
 	return key, scopes, nil
 }
 func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, overrides Object, snapshot bool, trigger string) (any, error) {
@@ -455,13 +437,13 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 	if err != nil {
 		return nil, err
 	}
-	if manifest["data"] == nil {
+	if manifest["loader"] == nil {
 		if snapshot {
 			return nil, nil
 		}
 		return nil, invalid("Widget has no data pipeline")
 	}
-	params, err := resolveWidgetParams(object(manifest["params"]), overrides)
+	params, err := resolveWidgetParams(ctx, manifest, overrides, cardIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -477,6 +459,13 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 		return nil, err
 	}
 	cached, hasCache := cache[key]
+	readSnapshot := func(errors []any) (any, error) {
+		var data any
+		if err := json.Unmarshal(cached.Value, &data); err != nil {
+			return nil, err
+		}
+		return widgetResult(manifest, data, errors, cached.CreatedAt)
+	}
 	failed := string(cache[key+":failure"].Value) == "true"
 	if snapshot {
 		// A background error must not replace a good snapshot or expose plugin diagnostics.
@@ -490,7 +479,7 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 		if failed {
 			errors = append(errors, "WIDGET_REFRESH_FAILED")
 		}
-		return Object{"queries": cached.Value, "errors": errors, "refreshedAt": cached.CreatedAt}, nil
+		return readSnapshot(errors)
 	}
 	previous := map[string]string{}
 	json.Unmarshal(cache[key+":inputs"].Value, &previous)
@@ -507,7 +496,7 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 		reuseFor = min(reuseFor, duration.Milliseconds())
 	}
 	if trigger == "visible" && hasCache && !failed && now()-cached.CreatedAt < reuseFor && (cached.ExpiresAt == nil || *cached.ExpiresAt > now()) && len(cache[key+":inputs"].Value) > 0 && canonical(inputs) == canonical(previous) {
-		return Object{"queries": cached.Value, "errors": []any{}, "refreshedAt": cached.CreatedAt}, nil
+		return readSnapshot([]any{})
 	}
 	evaluate := func(ctx context.Context, observedThrough int64) (any, error) {
 		// A code change starts a fresh graph; unchanged code may select another
@@ -516,7 +505,7 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 		if err != nil {
 			return nil, err
 		}
-		generation := fingerprint("widget-input-generation", []any{manifest["data"], manifest["params"], inputs})
+		generation := fingerprint("widget-input-generation", []any{widgetDataIdentity(manifest), inputs})
 		keepBranches := unchanged(previous)
 		if keepBranches {
 			for path, hash := range previous {
@@ -524,7 +513,7 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 			}
 		}
 		queries := Object{}
-		for name, value := range object(object(manifest["data"])["queries"]) {
+		for name, value := range object(object(manifest["loader"])["queries"]) {
 			q := object(value)
 			if q["type"] == "file" {
 				path, err := safeFile(directory, text(q["path"]))
@@ -559,45 +548,28 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 				}
 			}
 		}
-		output := queries
-		if text(object(manifest["data"])["run"]) != "" {
+		var data any = queries
+		loader := object(manifest["loader"])
+		if loader["type"] != "history" {
 			execution, cancel := context.WithTimeout(ctx, 55*time.Second)
 			defer cancel()
-			entry, err := safeFile(directory, text(object(manifest["data"])["run"]))
+			result, err := i.loadWidget(execution, directory, manifest, params, Object{"queries": queries, "widgetId": id, "event": Object{"name": trigger}})
 			if err != nil {
 				return nil, err
-			}
-			result, err := i.app.engine.Run(execution, "execute", Object{"kind": "widget", "entry": entry, "context": Object{"queries": queries, "params": params, "cardIds": cardIDs, "widgetId": id, "event": Object{"name": trigger}}}, directory, i.app.scriptHost(), i.app.httpClient)
-			if err != nil {
-				return nil, scriptError(err)
-			}
-			// Unmarshal reuses non-nil maps. Only the returned queries belong in the snapshot.
-			output = nil
-			if err := json.Unmarshal(result.Value, &output); err != nil || output == nil {
-				if err != nil {
-					return nil, err
-				}
-				return nil, invalid("Widget output must be an object")
 			}
 			for path, hash := range result.Dependencies {
 				inputs[path] = hash
 			}
-			for name, value := range output {
-				if !identifier.MatchString(name) {
-					return nil, invalid("Invalid Widget query name")
-				}
-				if object(value)["items"] != nil {
-					output[name], err = materializeWidgetItems(value)
-					if err != nil {
-						return nil, err
-					}
-				}
+			data = nil
+			if err := json.Unmarshal(result.Value, &data); err != nil {
+				return nil, err
 			}
 		}
-		if err := validateWidgetOutput(manifest, output); err != nil {
+		refreshedAt := now()
+		payload, err := widgetResult(manifest, data, []any{}, refreshedAt)
+		if err != nil {
 			return nil, err
 		}
-		refreshedAt := now()
 		if unchanged(inputs) {
 			i.mu.Lock()
 			if i.inputGeneration[directory] != generation {
@@ -616,7 +588,7 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 			i.app.noteDependencies()
 			if !i.app.Config.Readonly {
 				entries := map[string]json.RawMessage{
-					key: raw(output), key + ":inputs": raw(inputs),
+					key: raw(data), key + ":inputs": raw(inputs),
 					key + ":scope": raw(widgetCacheScope{CardIDs: cardIDs, Params: params, ObservedThrough: observedThrough}),
 				}
 				if failed {
@@ -628,7 +600,7 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 			}
 		}
 		i.app.events.publish(Event{Name: "widget.changed", Payload: Object{"widgetId": id}})
-		return Object{"queries": output, "errors": []any{}, "refreshedAt": refreshedAt}, nil
+		return payload, nil
 	}
 	tracksChanges := object(manifest["on"])["data_changed"] != nil && !i.app.Config.Readonly
 	run := func(ctx context.Context) (*widgetExecution, error) {
@@ -669,17 +641,30 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 	}
 	return result.value, nil
 }
-func validateWidgetOutput(manifest, output Object) error {
-	view := object(manifest["view"])
-	if len(view) == 0 || view["entry"] != nil {
+
+func widgetResult(manifest Object, data any, errors []any, at int64) (Object, error) {
+	if err := validateWidgetOutput(object(manifest["view"]), data); err != nil {
+		return nil, err
+	}
+	return Object{"data": data, "errors": errors, "refreshedAt": at}, nil
+}
+
+func validateWidgetOutput(view Object, data any) error {
+	if view["preset"] == nil {
 		return nil
 	}
-	result := object(output[text(view["query"])])
+	result := object(data)
+	if name := text(view["query"]); name != "" {
+		result = object(result[name])
+	}
 	if len(result) == 0 {
 		return invalid("Widget view result must be an object")
 	}
-	if view["preset"] == "live-card" && result["items"] != nil {
-		items := array(result["items"])
+	if view["preset"] == "live-card" {
+		items, ok := result["items"].([]any)
+		if !ok {
+			return invalid("LiveCard result requires an items array")
+		}
 		if len(items) > 500 {
 			return invalid("Too many LiveCard items")
 		}
@@ -725,7 +710,7 @@ func (i *widgets) Create(id, preset string, force bool) (any, error) {
 	files := map[string][]byte{}
 	switch preset {
 	case "live-card", "data-only":
-		manifest["data"] = Object{"queries": Object{"feed": Object{"type": "latest", "limit": 30}}}
+		manifest["loader"] = Object{"type": "history", "queries": Object{"feed": Object{"type": "latest", "limit": 30}}}
 		if preset == "live-card" {
 			manifest["view"] = Object{"preset": "live-card", "query": "feed"}
 		}
@@ -750,9 +735,9 @@ func (i *widgets) Create(id, preset string, force bool) (any, error) {
 		scaffolds["data.mjs"] = "custom-data.mjs"
 	}
 	if scaffolds["data.mjs"] != "" {
-		manifest["data"] = Object{"run": "data.mjs"}
+		manifest["loader"] = Object{"type": "custom", "load": "./data.mjs#load"}
 	}
-	if manifest["data"] != nil {
+	if manifest["loader"] != nil {
 		manifest["on"] = Object{"visible": Object{"interval": "5m"}, "manual": Object{}}
 		if preset == "data-only" {
 			manifest["on"] = Object{"manual": Object{}}

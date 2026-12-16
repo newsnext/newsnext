@@ -1,10 +1,11 @@
+import { subscribeDaemonEvent } from "@/lib/daemon-events"
 import { daemonWidget } from "@/lib/daemon"
 import { isWidgetSdkControl, isWidgetSdkRequest, sdkErrorFrame } from "@/lib/widget/widget-host"
 /** The installed, sandboxed iframe owns a pull stream; it never receives the parent's session. */
-export function bindWidgetSdk(iframe: HTMLIFrameElement): () => void {
+export function bindWidgetSdk(iframe: HTMLIFrameElement, placement: { widgetId: string, liveWidgetId: string, refresh: () => Promise<unknown> }): () => void {
   const connections = new Set<() => void>()
   const receive = (event: MessageEvent<unknown>): void => {
-    if (event.source !== iframe.contentWindow || !isWidgetSdkRequest(event.data) || event.ports.length !== 1)
+    if (!iframe.contentWindow || event.source !== iframe.contentWindow || !isWidgetSdkRequest(event.data) || event.ports.length !== 1)
       return
     const channel = event.ports[0]!
     const controller = new AbortController()
@@ -22,7 +23,10 @@ export function bindWidgetSdk(iframe: HTMLIFrameElement): () => void {
     let frames: Promise<unknown[]> | undefined
     let index = 0
     let pulling = false
-    const request = event.data.request
+    const { method, key, value, name, input } = event.data.request
+    const request = typeof method === "string" && method.startsWith("instance.")
+      ? { method, key, value, name, input, widgetId: placement.widgetId, liveWidgetId: placement.liveWidgetId }
+      : method === "widgets.data" || method === "widgets.readSnapshot" ? { ...event.data.request, widgetId: placement.widgetId } : event.data.request
     channel.onmessage = (event: MessageEvent<unknown>) => {
       if (!isWidgetSdkControl(event.data) || event.data.type === "cancel") {
         close()
@@ -34,7 +38,7 @@ export function bindWidgetSdk(iframe: HTMLIFrameElement): () => void {
         return
       }
       pulling = true
-      frames ??= daemonWidget(request, controller.signal)
+      frames ??= method === "instance.refresh" ? placement.refresh().then(() => [null]) : daemonWidget(request, controller.signal)
       void frames.then((values) => {
         if (controller.signal.aborted)
           return
@@ -55,8 +59,13 @@ export function bindWidgetSdk(iframe: HTMLIFrameElement): () => void {
     }
     channel.onmessageerror = close
   }
+  const unsubscribe = subscribeDaemonEvent("widget.storageChanged", ({ liveWidgetId, keys }) => {
+    if (liveWidgetId === placement.liveWidgetId)
+      iframe.contentWindow?.postMessage({ type: "newsnext.widget.storage", version: 1, keys }, "*")
+  })
   window.addEventListener("message", receive)
   return () => {
+    unsubscribe()
     window.removeEventListener("message", receive)
     for (const close of connections)
       close()

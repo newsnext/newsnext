@@ -1,4 +1,4 @@
-export default function load() {
+export function load() {
   return {
     observations: {
       rows: [

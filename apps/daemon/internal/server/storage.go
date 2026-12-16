@@ -83,11 +83,11 @@ func validateWebConfig(config webConfig) error {
 
 // SQLite commits the application records and pending configuration together.
 // A failed JSON checkpoint is recovered before accepting another mutation.
-func (w *Workspace) persistPair(next workspaceFile) error {
+func (w *Workspace) persistPair(next workspaceFile, backup widgetStorageBackup) error {
 	if err := w.flushPending(); err != nil {
 		return err
 	}
-	if err := w.persistData(w.state.Data, next, true); err != nil {
+	if err := w.persistData(w.state.Data, next, true, backup); err != nil {
 		return err
 	}
 	w.pending = true

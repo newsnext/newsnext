@@ -21,6 +21,7 @@ CREATE TABLE workspace_metadata (
 CREATE TABLE boards (id TEXT PRIMARY KEY, value_json TEXT NOT NULL);
 CREATE TABLE live_cards (id TEXT PRIMARY KEY, value_json TEXT NOT NULL);
 CREATE TABLE live_widgets (id TEXT PRIMARY KEY, value_json TEXT NOT NULL);
+CREATE TABLE widget_storage (live_widget_id TEXT PRIMARY KEY, revision TEXT NOT NULL, value_json TEXT NOT NULL);
 `
 
 // Publish only a complete database. The pending config makes the database commit
@@ -43,7 +44,7 @@ func (w *Workspace) createStorage() (err error) {
 		return err
 	}
 	if _, err = w.db.Exec(workspaceSchema); err == nil {
-		err = w.persistData(ApplicationData{}, w.state, true)
+		err = w.persistData(ApplicationData{}, w.state, true, nil)
 	}
 	closeErr := w.db.Close()
 	w.db = nil
@@ -186,7 +187,7 @@ func writeWorkspaceRecords[T any](tx *sql.Tx, table string, previous, next map[s
 	return nil
 }
 
-func (w *Workspace) persistData(previous ApplicationData, next workspaceFile, includeConfig bool) error {
+func (w *Workspace) persistData(previous ApplicationData, next workspaceFile, includeConfig bool, backup widgetStorageBackup) error {
 	tx, err := w.db.Begin()
 	if err != nil {
 		return err
@@ -199,6 +200,16 @@ func (w *Workspace) persistData(previous ApplicationData, next workspaceFile, in
 		return err
 	}
 	if err := writeWorkspaceRecords(tx, "live_widgets", previous.LiveWidgets, next.Data.LiveWidgets); err != nil {
+		return err
+	}
+	for instance, old := range previous.LiveWidgets {
+		if next.Data.LiveWidgets[instance].WidgetID != old.WidgetID {
+			if _, err := tx.Exec("DELETE FROM widget_storage WHERE live_widget_id=?", instance); err != nil {
+				return err
+			}
+		}
+	}
+	if err := restoreWidgetStorage(tx, next.Data.LiveWidgets, backup); err != nil {
 		return err
 	}
 	order, err := marshal(next.Data.BoardOrder)

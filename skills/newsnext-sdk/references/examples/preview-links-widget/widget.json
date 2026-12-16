@@ -1,7 +1,22 @@
 {
   "title": "Article previews",
   "color": "slate",
-  "on": { "visible": { "interval": "5m" }, "manual": {} },
-  "data": { "queries": { "news": { "type": "latest", "limit": 30 } } },
-  "view": { "entry": "index.html" }
+  "on": {
+    "visible": {
+      "interval": "5m"
+    },
+    "manual": {}
+  },
+  "loader": {
+    "type": "history",
+    "queries": {
+      "news": {
+        "type": "latest",
+        "limit": 30
+      }
+    }
+  },
+  "view": {
+    "entry": "index.html"
+  }
 }

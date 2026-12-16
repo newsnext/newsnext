@@ -21,6 +21,8 @@ export const longTaskProgressSchema = response({
   elapsedMs: uint,
 })
 export const widgetCatalogEntrySchema = response({
+  usesBoard: Type.Optional(Type.Boolean()),
+  icon: Type.Optional(text),
   id,
   title: text,
   color: text,
@@ -36,7 +38,7 @@ export const widgetCatalogEntrySchema = response({
   dataFiles: strings,
   /** Fingerprint of the custom entry document or built-in view definition. */
   viewRevision: text,
-  /** False when the Widget declares neither queries nor data.run. */
+  /** False when the Widget has no loader. */
   hasData: Type.Boolean(),
   hasView: Type.Boolean(),
   on: Type.Optional(widgetTriggersDefinition),

@@ -59,7 +59,7 @@ try {
     assert.equal((await cli(["widget", "validate", preset]))[0].valid, true)
     if (preset === "view-only") {
       const definition = await Bun.file(join(root, "widgets", preset, "widget.json")).json()
-      assert.equal("data" in definition, false)
+      assert.equal("loader" in definition, false)
       assert.equal("on" in definition, false)
     }
     if (preset !== "view-only")
@@ -67,10 +67,10 @@ try {
   }
   const eventWidget = join(root, "widgets", "event-check")
   await mkdir(eventWidget, { recursive: true })
-  await writeFile(join(eventWidget, "widget.json"), JSON.stringify({ title: "Event check", on: { schedule: [{ cron: "0 * * * *", timezone: "Asia/Shanghai" }] }, data: { run: "data.mjs" } }))
-  await writeFile(join(eventWidget, "data.mjs"), "export default ({ widgetId, event }) => ({ event: { widgetId, name: event.name } })")
+  await writeFile(join(eventWidget, "widget.json"), JSON.stringify({ title: "Event check", on: { schedule: [{ cron: "0 * * * *", timezone: "Asia/Shanghai" }] }, loader: { type: "custom", load: "./data.mjs#load" } }))
+  await writeFile(join(eventWidget, "data.mjs"), "export const load = (_, { widgetId, event }) => ({ event: { widgetId, name: event.name } })")
   await rpcCall(endpoint, "catalog.reload")
-  assert.deepEqual((await cli(["eval", "return await client.widgets.data({widgetId:'event-check'})"])).queries, { event: { widgetId: "event-check", name: "manual" } })
+  assert.deepEqual((await cli(["eval", "return await client.widgets.data({widgetId:'event-check'})"])).data, { event: { widgetId: "event-check", name: "manual" } })
   assert.equal((await cli(["widget", "validate", "event-check"]))[0].valid, true)
   const { webUrl } = await cli(["eval", "return await client.status()"])
   const catalog = await fetch(`${webUrl}/api/rpc`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web" }, body: JSON.stringify({ method: "app.action", params: { name: "daemon.getWidgets", input: {} } }) })

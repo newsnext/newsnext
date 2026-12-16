@@ -126,7 +126,7 @@ export function bindLinkPreviews(root, getRevision) {
  * and every layout change; the frame carries the parsed payload plus the
  * measured box and grid span:
  *
- *   { root, width, height, span: { w, h }, active, status, stale, queries,
+ *   { root, width, height, span: { w, h }, active, status, stale, data,
  *     params, reportStatus, previewLink(query, index, label?) }
  *
  * With `fill: true` the runtime owns sizing: it grows html/body/root to the
@@ -202,10 +202,10 @@ export function createView({ widgetId, root, fill = false, render }) {
       active: latest?.active !== false,
       status: latest?.status ?? "loading",
       stale: latest?.stale ?? false,
-      queries: latest?.queries ?? {},
+      data: latest?.data,
       params: latest?.params ?? {},
       reportStatus,
-      previewLink: (query, index, label) => createPreviewLink(query, index, latest?.queries?.[query]?.items?.[index], label),
+      previewLink: (query, index, label) => createPreviewLink(query, index, latest?.data?.[query]?.items?.[index], label),
     })
     reportSize()
   }
@@ -245,3 +245,108 @@ export function createView({ widgetId, root, fill = false, render }) {
     },
   }
 }
+
+// Instance identity belongs to the host. The frame never supplies a placement ID.
+function invoke(method, args) {
+  return new Promise((resolve, reject) => {
+    const { port1, port2 } = new MessageChannel()
+    const finish = () => {
+      clearTimeout(timeout)
+      port1.postMessage({ type: "cancel", version: 1 })
+      port1.close()
+    }
+    const timeout = setTimeout(() => {
+      finish()
+      reject(new Error("Widget request timed out"))
+    }, 60000)
+    port1.onmessage = ({ data }) => {
+      finish()
+      if (data.type === "data") resolve(data.data)
+      else reject(Object.assign(new Error(data.error?.message ?? data.message ?? "Widget request failed"), { code: data.error?.code }))
+    }
+    try {
+      parent.postMessage({ type: "newsnext.widget.sdk", version: 1, request: { method: `instance.${method}`, ...args } }, "*", [port2])
+      port1.postMessage({ type: "next", version: 1 })
+    } catch (error) {
+      finish()
+      reject(error)
+    }
+  })
+}
+
+const listeners = new Map()
+function emit(name, value) {
+  for (const listener of listeners.get(name) ?? []) {
+    try {
+      listener(value)
+    } catch (error) {
+      console.error(error)
+    }
+  }
+}
+let ready
+let current = {}
+let theme
+export const widget = Object.freeze({
+  get id() {
+    return current.widgetId
+  },
+  get liveWidgetId() {
+    return current.liveWidgetId
+  },
+  get params() {
+    return current.params
+  },
+  get data() {
+    return current.data
+  },
+  get status() {
+    return current.status
+  },
+  get theme() {
+    return theme
+  },
+  get layout() {
+    return current.layout
+  },
+  get visible() {
+    return !!current.active
+  },
+  ready() {
+    ready ??= new Promise((resolve) => {
+      window.addEventListener("message", ({ source, data }) => {
+        if (source !== parent || data?.version !== 1) return
+        if (data.type === "newsnext.widget.theme") {
+          theme = data.theme
+          emit("theme", theme)
+        } else if (data.type === "newsnext.widget.storage") {
+          emit("storage", data.keys)
+        } else if (data.type === "newsnext.widget.data") {
+          const previous = current
+          current = data
+          if (JSON.stringify(previous.params) !== JSON.stringify(data.params)) emit("params", data.params)
+          if (JSON.stringify(previous.layout) !== JSON.stringify(data.layout)) emit("resize", data.layout)
+          if (previous.active !== data.active) emit(data.active ? "visible" : "hidden", data.active)
+          if (previous.refreshedAt !== data.refreshedAt || previous.status !== data.status || !previous.widgetId) emit("data", widget.data)
+        }
+        if (current.widgetId && theme !== undefined) resolve(widget)
+      })
+      for (const type of ["newsnext.widget.ready", "newsnext.widget.theme.ready"])
+        parent.postMessage({ type, version: 1 }, "*")
+    })
+    return ready
+  },
+  on(name, listener) {
+    if (!listeners.has(name)) listeners.set(name, new Set())
+    const set = listeners.get(name)
+    set.add(listener)
+    return () => set.delete(listener)
+  },
+  refresh: () => invoke("refresh"),
+  actions: { execute: (name, input) => invoke("execute", { name, input }) },
+  storage: {
+    get: key => invoke("get", { key }),
+    set: (key, value) => invoke("set", { key, value }),
+    delete: key => invoke("delete", { key }),
+  },
+})

@@ -4,7 +4,7 @@ import { widgets } from "./sdk-client"
 afterEach(() => vi.unstubAllGlobals())
 
 it("reads a missing Widget snapshot and then fresh data through the daemon SDK protocol", async () => {
-  const data = { queries: { feed: { items: [] } }, errors: [], refreshedAt: 123 }
+  const data = { data: { feed: { items: [] } }, errors: [], refreshedAt: 123 }
   const fetch = vi.fn(async (_path: unknown, init: RequestInit) => {
     const request = JSON.parse(String(init.body)) as Record<string, unknown>
     if (request.version !== 1) return Response.json({ error: { message: "Unsupported SDK protocol version" } }, { status: 400 })

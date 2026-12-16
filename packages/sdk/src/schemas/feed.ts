@@ -14,7 +14,7 @@ const secretProperties = {
   required: Type.Optional(Type.Boolean()),
 }
 const httpErrorStatus = Type.Integer({ minimum: 400, maximum: 599 })
-const feedSecret = Type.Union([
+export const feedSecret = Type.Union([
   strictObject({ ...secretProperties, type: Type.Literal("cookie") }),
   strictObject({
     ...secretProperties,
@@ -31,7 +31,7 @@ const requestTarget = {
   tabUrl: Type.Optional(nonBlank()),
   credentials: Type.Optional(Type.Literal("include")),
 }
-const networkRule = strictObject({
+export const networkRule = strictObject({
   ...requestTarget,
   methods: Type.Optional(Type.Array(Type.Union(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"].map(method => Type.Literal(method))), { minItems: 1, uniqueItems: true, default: ["GET"] })),
 })

@@ -60,7 +60,7 @@ func widgetTestServer(t *testing.T, manifest Object) (*Server, string) {
 	return app, directory
 }
 func dataWidget(on Object) Object {
-	return Object{"title": "Example", "on": on, "data": Object{"queries": Object{"feed": Object{"type": "file", "path": "data.json"}}}}
+	return Object{"title": "Example", "on": on, "loader": Object{"type": "history", "queries": Object{"feed": Object{"type": "file", "path": "data.json"}}}}
 }
 func TestWidgetExplicitCapabilitiesAndManualRefresh(t *testing.T) {
 	app, directory := widgetTestServer(t, dataWidget(Object{"manual": Object{}}))
@@ -129,7 +129,7 @@ func TestWidgetExplicitCapabilitiesAndManualRefresh(t *testing.T) {
 		t.Fatal("View-only widget created data work")
 	}
 	manifest, err := app.widgets.manifest(directory)
-	if err != nil || manifest["on"] != nil || manifest["data"] != nil {
+	if err != nil || manifest["on"] != nil || manifest["loader"] != nil {
 		t.Fatalf("View-only widget acquired data configuration: %v %v", manifest, err)
 	}
 	if err := writePrivate(filepath.Join(directory, "widget.json"), Object{"title": "View", "view": Object{"entry": "index.html"}, "on": Object{}}); err != nil {
@@ -216,14 +216,15 @@ func TestWidgetDataChangeDuringForegroundRun(t *testing.T) {
 			}
 			app.engine = script.New(resources)
 			t.Cleanup(app.engine.Close)
-			if err := writePrivateBytes(filepath.Join(directory, "data.mjs"), []byte(`export default async ({ queries, event }) => {
-				const response = await fetch("https://widget.test/" + event.name);
+			if err := writePrivateBytes(filepath.Join(directory, "data.mjs"), []byte(`export const load = async (_, { queries, event, fetch }) => {
+				const response = await fetch("https://widget.test/" + event.name,{retry:0});
 				if (!response.ok) throw new Error("failed foreground run");
 				return queries;
 			}`)); err != nil {
 				t.Fatal(err)
 			}
-			manifest["data"] = Object{"queries": Object{"feed": Object{"type": "latest"}}, "run": "data.mjs"}
+			manifest["network"] = []any{Object{"host": "widget.test"}}
+			manifest["loader"] = Object{"type": "custom", "queries": Object{"feed": Object{"type": "latest"}}, "load": "./data.mjs#load"}
 			if err := writePrivate(filepath.Join(directory, "widget.json"), manifest); err != nil {
 				t.Fatal(err)
 			}

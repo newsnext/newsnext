@@ -280,7 +280,7 @@ type Card struct {
 }
 type Widget struct {
 	Patch     Object `json:"patch,omitempty"`
-	DataScope Object `json:"dataScope"`
+	CreatedAt int64  `json:"createdAt"`
 	Layout    struct {
 		Height int `json:"height"`
 		Width  int `json:"width"`

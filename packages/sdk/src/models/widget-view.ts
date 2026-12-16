@@ -1,8 +1,8 @@
 /** Built-in word cloud view. Data producers return named results independently. */
 export interface WidgetWordCloudView {
   preset: "word-cloud"
-  /** Names the `data.mjs` result consumed by this view. */
-  query: string
+  /** Select a named field or render the whole loader result. */
+  query?: string
   /** Literal row field names, not expressions; `label`/`value` keep their view mapping. */
   label?: string
   value?: string
@@ -13,7 +13,7 @@ export interface WidgetWordCloudView {
 
 export function parseWidgetWordCloudView(value: Record<string, unknown>): WidgetWordCloudView {
   const { preset, query, ...options } = value
-  if (preset !== "word-cloud" || typeof query !== "string" || !/^[\w-]+$/.test(query)) throw new Error("Invalid Widget word-cloud query")
+  if (preset !== "word-cloud" || (query !== undefined && (typeof query !== "string" || !/^[\w-]+$/.test(query)))) throw new Error("Invalid Widget word-cloud query")
   const result: WidgetWordCloudView = { preset, query }
   for (const [key, entry] of Object.entries(options)) {
     switch (key) {

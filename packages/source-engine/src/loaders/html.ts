@@ -171,20 +171,10 @@ export async function loadHtml(
   const {
     url,
     items: itemsSelect,
-    decoding,
     fields,
     metadata,
   } = options
-  const response = await requestLoaderResponse(options, loaderContext)
-
-  let html: string
-  if (decoding && decoding.toLowerCase() !== "utf-8") {
-    const data = new Uint8Array(await response.arrayBuffer())
-    html = runtime.decodeText(data, decoding)
-  } else {
-    html = await response.text()
-  }
-
+  const html = await readHtml(options, loaderContext, runtime)
   const entries = collectFieldEntries(fields)
   const extracted = runtime.extractHtml(html, {
     items: itemsSelect,
@@ -305,4 +295,34 @@ function resolveHtmlInfo(raw: HtmlExtractedValues, fields: NonNullable<HtmlLoade
     info[key] = Array.isArray(rows) ? rows.map(row => extractAndResolveFields(row, entries, context)) : []
   }
   return info
+}
+
+type HtmlRequest = Pick<HtmlLoaderOptions, "url" | "decoding"> & import("@newsnext/sdk/source").LoaderRequestOptions
+async function readHtml(options: HtmlRequest, loaderContext: LoaderContext, runtime: Pick<SourceRuntime, "decodeText">) {
+  const { decoding } = options
+  const response = await requestLoaderResponse(options, loaderContext)
+
+  let html: string
+  if (decoding && decoding.toLowerCase() !== "utf-8") {
+    const data = new Uint8Array(await response.arrayBuffer())
+    html = runtime.decodeText(data, decoding)
+  } else {
+    html = await response.text()
+  }
+
+  return html
+}
+
+export function compileHtmlProjection(fields: Record<string, HtmlField>, items: string | undefined, params: FeedParamSchemaMap) {
+  const entries = Object.entries(fields).map(([name, field]) => createFieldEntry([name], field))
+  compileHtmlTemplates(entries, "loader.fields", params)
+  const selection = extractionFields(entries, undefined)
+  const extraction = items ? { items, ...selection } : { fields: {}, metadata: selection }
+  return async (options: HtmlRequest, context: LoaderContext, runtime: SourceRuntime) => {
+    const html = await readHtml(options, context, runtime)
+    const scope = { params: context.params ?? {}, paramLabels: context.paramLabels, requestUrl: options.url }
+    const result = runtime.extractHtml(html, extraction)
+    if (!items) return extractAndResolveFields(result.metadata ?? {}, entries, scope)
+    return { items: result.items.map(row => extractAndResolveFields(row, entries, scope)) }
+  }
 }

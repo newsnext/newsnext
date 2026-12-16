@@ -1,4 +1,4 @@
-export default function load({ params = {}, queries = {} } = {}) {
+export function load(params = {}, { queries = {} } = {}) {
   const maxWords = Math.min(Math.max(Number(params.maxWords) || 60, 10), 200)
   const counts = new Map()
   for (const envelope of queries.recent?.items ?? []) {

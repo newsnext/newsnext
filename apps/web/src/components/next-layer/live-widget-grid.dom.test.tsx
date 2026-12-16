@@ -37,11 +37,11 @@ vi.mock("./grid/sortable-widget-grid", () => ({ SortableWidgetGrid: (props: { no
     </For>
   </div>
 ) }))
-vi.mock("./widget-item-list-content", () => ({ WidgetItemListContent: (props: { queries: unknown }) => <output>{JSON.stringify(props.queries)}</output> }))
+vi.mock("./widget-item-list-content", () => ({ WidgetItemListContent: (props: { items: unknown }) => <output>{JSON.stringify(props.items)}</output> }))
 vi.mock("./widget-sdk", () => ({ bindWidgetSdk: mocks.bind }))
 
 const manifest = { id: "clock", title: "Clock", width: 2, height: 2, minWidth: 2, minHeight: 1, hasData: true, hasView: true, dataFiles: [], dataRevision: "1", viewRevision: "1", view: { preset: "live-card", query: "items" } }
-const saved = { queries: { items: { items: [{ value: { title: ["Saved content"], url: "https://example.com/item" } }] } }, errors: [], refreshedAt: 1000 }
+const saved = { data: { items: { items: [{ value: { title: ["Saved content"], url: "https://example.com/item" } }] } }, errors: [], refreshedAt: 1000 }
 const disposers: Array<() => void> = []
 afterEach(() => {
   disposers.splice(0).forEach(dispose => dispose())
@@ -139,8 +139,8 @@ it("sends cloneable snapshots and updates to a custom view in the stationary slo
   expect(lastPayload()).toMatchObject({ ...saved, on })
   mocks.snapshot.mockResolvedValue({ ...saved, errors: ["WIDGET_REFRESH_FAILED"] })
   await client.invalidateQueries({ queryKey: ["live-widget-snapshot"] })
-  await vi.waitFor(() => expect(lastPayload()).toMatchObject({ queries: saved.queries, status: "error", stale: true }))
-  const updated = { ...saved, refreshedAt: 2000, queries: { items: { items: [] } } }
+  await vi.waitFor(() => expect(lastPayload()).toMatchObject({ data: saved.data, status: "error", stale: true }))
+  const updated = { ...saved, refreshedAt: 2000, data: { items: { items: [] } } }
   mocks.snapshot.mockResolvedValue(updated)
   await client.invalidateQueries({ queryKey: ["live-widget-snapshot"] })
   await vi.waitFor(() => expect(lastPayload()).toMatchObject({ ...updated, on }))
@@ -157,11 +157,11 @@ it("defers custom frames until visible and skips the data pipeline for data-free
   setVisible(true)
   await vi.waitFor(() => expect(root.querySelector("iframe")).not.toBeNull())
   const frame = root.querySelector("iframe")
-  await vi.waitFor(() => expect(mocks.bind).toHaveBeenCalledExactlyOnceWith(frame))
+  await vi.waitFor(() => expect(mocks.bind).toHaveBeenCalledExactlyOnceWith(frame, { liveWidgetId: "placed", widgetId: "clock", refresh: expect.any(Function) }))
   const post = vi.spyOn(frame!.contentWindow!, "postMessage")
   frame!.dispatchEvent(new Event("load"))
   expect(post).toHaveBeenCalledWith({ type: "newsnext.widget.theme", version: 1, theme: "purple" }, "*")
-  expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ status: "ready", stale: false, queries: {} }), "*")
+  expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ status: "ready", stale: false }), "*")
   post.mockClear()
   window.dispatchEvent(new MessageEvent("message", { source: frame!.contentWindow, data: { type: "newsnext.widget.theme.ready", version: 1 } }))
   expect(post).toHaveBeenCalledExactlyOnceWith({ type: "newsnext.widget.theme", version: 1, theme: "purple" }, "*")

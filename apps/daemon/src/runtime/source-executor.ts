@@ -24,6 +24,7 @@ const runtime: SourceRuntime = {
 interface SourceInput {
   sourceId: string
   source: unknown
+  widgetOutput?: SourceRuntime["widgetOutput"]
 }
 
 export function inspect(input: SourceInput & { feedKey: string }) {
@@ -31,7 +32,7 @@ export function inspect(input: SourceInput & { feedKey: string }) {
 }
 
 export function catalog(input: SourceInput) {
-  const source = resolveSourceManifest(input.sourceId, input.source, runtime)
+  const source = resolveSourceManifest(input.sourceId, input.source, { ...runtime, widgetOutput: input.widgetOutput })
   return Object.entries(source.feeds).map(([key, feed]) => toFeedDescriptor(`${input.sourceId}:${key}`, feed))
 }
 
@@ -57,13 +58,39 @@ export async function validate(input: SourceInput) {
   return { feedCount: Object.keys(feeds).length, requests }
 }
 
-export async function load(input: SourceInput & {
+interface LoadInput extends SourceInput {
   feedKey: string
   modules?: Record<string, string>
   params?: Record<string, unknown>
   secrets?: Record<string, string>
-}) {
-  const source = resolveSourceManifest(input.sourceId, input.source, runtime, {
+}
+export async function loadWidget(input: LoadInput & { context: Record<string, unknown> }) {
+  const { client } = await import("@newsnext/sdk")
+  if (!input.context.liveWidgetId) return (await runLoader(input, { ...input.context, client })).result
+  const { input: payload, values: initial, ...identity } = input.context
+  const values = Object.assign(Object.create(null), initial)
+  const copy = (value: unknown) => JSON.parse(JSON.stringify(value))
+  const storage = {
+    async get(key: string) {
+      return copy(values[key] ?? null)
+    },
+    async set(key: string, value: unknown) {
+      values[key] = copy(value)
+    },
+    async delete(key: string) {
+      delete values[key]
+    },
+  }
+  const { result } = await runLoader(input, { ...identity, client, params: input.params, storage }, { payload })
+  return { result: result ?? null, values }
+}
+
+export function load(input: LoadInput) {
+  return runLoader(input)
+}
+
+async function runLoader(input: LoadInput, context?: Record<string, unknown>, action?: { payload: unknown }) {
+  const source = resolveSourceManifest(input.sourceId, input.source, { ...runtime, widgetOutput: input.widgetOutput }, {
     feedKey: input.feedKey,
     importModule: async (module) => {
       const path = input.modules?.[module]
@@ -103,7 +130,8 @@ export async function load(input: SourceInput & {
   })
   let result: Awaited<ReturnType<typeof feed.loader>>
   try {
-    result = await feed.loader(params, {
+    result = await feed.loader(action ? action.payload as Record<string, unknown> : params, {
+      ...context,
       fetch,
       signal,
       get secrets() {

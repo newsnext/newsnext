@@ -1,5 +1,5 @@
-import type { FeedLoaderOutput, FeedMetadata, FeedParamSchemaMap, SourceIdentity } from "@newsnext/sdk/models"
-import type { FeedConfig, LoaderRequestOptions } from "@newsnext/sdk/source"
+import type { FeedMetadata, FeedParamSchemaMap, HtmlField, SourceIdentity } from "@newsnext/sdk/models"
+import type { FeedConfig, JsonField, LoaderRequestOptions } from "@newsnext/sdk/source"
 import type { FeedCollector, LoaderContext, RuntimeFeed, SourceRuntime } from "@newsnext/source-engine/types"
 
 import type { CompiledFeedRequest, StaticFeedRequest } from "../templates/request"
@@ -7,10 +7,12 @@ import type { CompiledFeedRequest, StaticFeedRequest } from "../templates/reques
 import { prepareFeedLoaderHtml } from "../loaders/content"
 import {
   compileHtmlLoaderTemplates,
+  compileHtmlProjection,
   loadHtml,
 } from "../loaders/html"
 import {
   compileJsonLoader,
+  compileJsonProjection,
   loadJson,
 } from "../loaders/json"
 import { loadRss } from "../loaders/rss"
@@ -27,6 +29,7 @@ function compileFeedTemplates(
   feedId: string,
   config: FeedConfig,
   source: SourceIdentity,
+  runtime: SourceRuntime,
 ): CompiledFeedRequest | undefined {
   compileFeedMetadata(config, `${feedId}.metadata`)
 
@@ -35,7 +38,7 @@ function compileFeedTemplates(
     ? undefined
     : compileFeedRequest(loader, `${feedId}.loader`, config.params ?? {}, source.baseUrl)
 
-  compileLoaderExtraction(loader, `${feedId}.loader`, config.params ?? {})
+  if (runtime.widgetOutput !== "fields") compileLoaderExtraction(loader, `${feedId}.loader`, config.params ?? {})
 
   return request
 }
@@ -85,13 +88,16 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
   const resolveUrl = (url: string) => resolveSourceUrl(url, source.baseUrl)
   let resolvedLoader: FeedCollector<TParams>
   if (loader.type === "custom") {
-    resolvedLoader = async (params, execution) => prepareFeedLoaderHtml(await loader.load(params, { ...execution, resolveUrl }), runtime.htmlToMarkdown)
+    resolvedLoader = async (params, execution) => {
+      const result = await loader.load(params, { ...execution, resolveUrl })
+      return runtime.widgetOutput === "custom" ? result : prepareFeedLoaderHtml(result, runtime.htmlToMarkdown)
+    }
   } else {
     if (!request) throw new Error(`Missing compiled request for ${feedId}`)
     const resolveField = (value: unknown, path: readonly string[]) => resolveSourceField(value, path, source.baseUrl)
     const customRequest = "request" in loader ? loader.request : undefined
     const withRequest = (
-      load: (options: { url: string } & LoaderRequestOptions, context: LoaderContext) => Promise<FeedLoaderOutput>,
+      load: (options: { url: string } & LoaderRequestOptions, context: LoaderContext) => Promise<unknown>,
     ): FeedCollector<TParams> => async (loaderParams, context) => {
       const scope = { feed: { params: loaderParams } }
       const url = request.renderRequestUrl(scope)
@@ -105,16 +111,27 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
         signal: context.signal,
         resolveField,
       })
+      if (runtime.widgetOutput === "fields") return result
       return prepareFeedLoaderHtml(result, html => runtime.htmlToMarkdown(html, source.baseUrl))
     }
     switch (loader.type) {
       case "json": {
         const { type: _type, url: _url, query: _query, fetchOptions: _fetchOptions, request: _request, ...options } = loader
+        if (runtime.widgetOutput === "fields") {
+          const project = compileJsonProjection(options.fields as unknown as Record<string, JsonField>, options.items, params ?? {})
+          resolvedLoader = withRequest((requestOptions, context) => project({ ...options, ...requestOptions }, context, runtime))
+          break
+        }
         resolvedLoader = withRequest((requestOptions, context) => loadJson({ ...options, ...requestOptions }, context, runtime.extractHtml))
         break
       }
       case "html": {
         const { type: _type, url: _url, query: _query, fetchOptions: _fetchOptions, request: _request, ...options } = loader
+        if (runtime.widgetOutput === "fields") {
+          const project = compileHtmlProjection(options.fields as unknown as Record<string, HtmlField>, options.items, params ?? {})
+          resolvedLoader = withRequest((requestOptions, context) => project({ ...options, ...requestOptions }, context, runtime))
+          break
+        }
         resolvedLoader = withRequest((requestOptions, context) => loadHtml({ ...options, ...requestOptions }, context, runtime))
         break
       }
@@ -163,7 +180,7 @@ export function resolveRuntimeFeed(
   runtime: SourceRuntime,
   inspectRequest?: (request: FeedRequestCandidate) => void,
 ): RuntimeFeed {
-  const request = compileFeedTemplates(feedId, config, source)
+  const request = compileFeedTemplates(feedId, config, source, runtime)
   const feed = { ...resolveFeed(feedId, config, request, runtime, source), source }
   if (inspectRequest && request && config.loader.type !== "custom") {
     const target = staticFeedRequest(config.loader, request)

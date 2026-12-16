@@ -29,13 +29,17 @@ func (s *Server) exportData(input Object) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	state := s.workspace.Read()
+	s.workspace.mu.RLock()
+	defer s.workspace.mu.RUnlock()
 	data := Object{}
 	if selected["boards"] {
-		data = jsonValue(state.Data)
+		data, err = s.workspace.exportBoardsLocked()
+		if err != nil {
+			return nil, err
+		}
 	}
 	if selected["settings"] {
-		data["settings"] = state.Settings
+		data["settings"] = clone(s.workspace.state.Settings)
 	}
 	return Object{"kind": portableDataKind, "version": portableDataVersion, "data": data}, nil
 }
@@ -71,6 +75,13 @@ func (s *Server) importData(ctx context.Context, input Object) (any, error) {
 	}
 	fields := clone(imported)
 	delete(fields, "settings")
+	backup := widgetStorageBackup{}
+	if value, ok := fields["widgetStorage"]; ok {
+		if err := json.Unmarshal(raw(value), &backup); err != nil || backup == nil {
+			return nil, invalid("Invalid Widget storage")
+		}
+		delete(fields, "widgetStorage")
+	}
 	encoded, err := json.Marshal(fields)
 	if err != nil {
 		return nil, err
@@ -79,7 +90,7 @@ func (s *Server) importData(ctx context.Context, input Object) (any, error) {
 	if err := decodeStrict(encoded, &data); err != nil {
 		return nil, invalid("Invalid application data")
 	}
-	return s.workspace.Mutate(ctx, func(state *State) (any, error) {
+	return s.workspace.mutateWithStorage(ctx, backup, func(state *State) (any, error) {
 		state.Data = data
 		if settings != nil {
 			next, err := validatedSettings(data, settings)

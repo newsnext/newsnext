@@ -5,10 +5,13 @@ const loaderCommon = {
   url: nonBlank(),
   query: Type.Optional(Type.Record(Type.String(), Type.Union([Type.String(), Type.Number(), Type.Boolean(), Type.Null()]))),
 }
-const structuredCommon = {
+const structuredRequest = {
   ...loaderCommon,
   fetchOptions: Type.Optional(Type.Object({}, { additionalProperties: true })),
   items: Type.Optional(Type.String()),
+}
+const structuredCommon = {
+  ...structuredRequest,
   sortByTimestamp: Type.Optional(Type.Boolean()),
 }
 const sourceFunctionReference = Type.String({
@@ -39,3 +42,21 @@ export const loaderDefs = {
 
 /** Complete static loader, including explicit callback module references. */
 export const feedLoader = Type.Union(Object.keys(loaderDefs).map(schemaRef))
+
+// Without a LiveCard, JSON and HTML extraction can project arbitrary named fields.
+export const widgetFieldLoaders = [
+  Type.Object({
+    ...structuredRequest,
+    type: Type.Literal("json"),
+    request: requestReference,
+    embeddedJson: loaderDefs.jsonLoader.properties.embeddedJson,
+    fields: Type.Record(nonBlank(), schemaRef("jsonField"), { minProperties: 1 }),
+  }, { additionalProperties: false, not: { required: ["request", "fetchOptions"] } }),
+  Type.Object({
+    ...structuredRequest,
+    type: Type.Literal("html"),
+    request: requestReference,
+    decoding: loaderDefs.htmlLoader.properties.decoding,
+    fields: Type.Record(nonBlank(), schemaRef("htmlField"), { minProperties: 1 }),
+  }, { additionalProperties: false, not: { required: ["request", "fetchOptions"] } }),
+]

@@ -70,7 +70,7 @@
           reportSize()
           return
         }
-        const rows = payload.queries && payload.queries.observations && payload.queries.observations.rows
+        const rows = payload.data?.observations?.rows
         if (!Array.isArray(rows) || rows.length === 0) {
           reportStatus("No data to display.")
           root.replaceChildren()

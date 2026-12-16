@@ -149,6 +149,7 @@ export const zhCN = {
   widgetDataFiles: "数据文件",
   widgetCardScope: "卡片范围",
   widgetDetails: "实时小组件详情",
+  widgetAllCards: "当前看板的全部卡片",
   widgetFront: "返回实时小组件",
   removeLiveWidget: "移除实时小组件",
   removingWidget: "正在移除实时小组件…",

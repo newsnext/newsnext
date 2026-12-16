@@ -16,7 +16,7 @@ func validationWorkspace(cards, widgets int) ApplicationData {
 	}
 	for i := range widgets {
 		id := "widget-" + strconv.Itoa(i)
-		widget := Widget{WidgetID: "test", DataScope: Object{"type": "cards", "cardIds": []string{"card-0"}}}
+		widget := Widget{WidgetID: "test", CreatedAt: 1}
 		widget.Layout.Height, widget.Layout.Width = 1, 4
 		data.LiveWidgets[id] = widget
 		board.Next.LiveWidgets = append(board.Next.LiveWidgets, id)
@@ -41,7 +41,6 @@ func TestWorkspaceValidationCoversNestedEntities(t *testing.T) {
 			widget.Layout.Width = 0
 			data.LiveWidgets["widget-0"] = widget
 		},
-		"invalid widget scope reference": func(data ApplicationData) { data.LiveWidgets["widget-0"].DataScope["cardIds"] = []string{"missing"} },
 		"duplicate card placement": func(data ApplicationData) {
 			board := data.Boards[anotherID]
 			board.Now.LiveCards = append(board.Now.LiveCards, "card-0")

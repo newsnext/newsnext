@@ -238,10 +238,7 @@ export async function loadJson(
   extractHtml: SourceRuntime["extractHtml"],
 ): Promise<FeedLoaderOutput> {
   const { url, items: itemsSelect, fields, metadata } = options
-  const response = await requestLoaderResponse(options, loaderContext)
-  const json: unknown = options.embeddedJson
-    ? parseEmbeddedJson(await response.text(), options.embeddedJson, extractHtml)
-    : await response.json()
+  const json = await readJson(options, loaderContext, extractHtml)
 
   const metadataContext: JsonFieldContext = {
     paramLabels: loaderContext.paramLabels,
@@ -329,4 +326,26 @@ function resolveEntityField(part: string, input: unknown, context: JsonTemplateC
     if (selected === undefined || selected === null || selected === "") return undefined
   }
   return resolveValue(input, context, field)
+}
+
+type JsonRequest = Pick<JsonLoaderOptions, "url" | "embeddedJson" | "items"> & import("@newsnext/sdk/source").LoaderRequestOptions
+async function readJson(options: JsonRequest, loaderContext: LoaderContext, extractHtml: SourceRuntime["extractHtml"]): Promise<unknown> {
+  const response = await requestLoaderResponse(options, loaderContext)
+  return options.embeddedJson
+    ? parseEmbeddedJson(await response.text(), options.embeddedJson, extractHtml)
+    : await response.json()
+}
+
+export function compileJsonProjection(fields: Record<string, JsonField>, items: string | undefined, params: FeedParamSchemaMap) {
+  if (items) validateJsonExpressionAt(items, "loader.items")
+  const entries = Object.entries(fields).map(([name, field]) => ({ path: [name], field, htmlOutput: false }))
+  compileJsonFields(entries, "loader.fields", "jsonField", params)
+  return async (options: JsonRequest, context: LoaderContext, runtime: SourceRuntime) => {
+    const json = await readJson(options, context, runtime.extractHtml)
+    const scope = { slot: "jsonField" as const, params: context.params ?? {}, paramLabels: context.paramLabels, requestUrl: options.url }
+    const project = (item: unknown) => Object.fromEntries(entries.map(({ path, field }) => [path[0], resolveValue(item, scope, field)]))
+    if (!items) return project(json)
+    const selected = selectJson(json, items)
+    return { items: Array.isArray(selected) ? selected.map(project) : [] }
+  }
 }

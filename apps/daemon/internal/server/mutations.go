@@ -210,7 +210,6 @@ func mutateCardData(data *ApplicationData, name string, input Object, feeds map[
 		data.Boards[sourceID] = source
 		target.Now.LiveCards = append([]string{cardID}, target.Now.LiveCards...)
 		data.Boards[boardID] = target
-		removeCardScopes(data, cardID)
 	case "liveCard.delete":
 		sourceID := findCardBoard(*data, cardID)
 		if sourceID == "" {
@@ -220,7 +219,6 @@ func mutateCardData(data *ApplicationData, name string, input Object, feeds map[
 		source.Now.LiveCards = slices.DeleteFunc(source.Now.LiveCards, func(id string) bool { return id == cardID })
 		data.Boards[sourceID] = source
 		delete(data.LiveCards, cardID)
-		removeCardScopes(data, cardID)
 	case "liveCard.configure", "liveCard.resetMetadata", "liveCard.resetParams":
 		card, ok := data.LiveCards[cardID]
 		if !ok {
@@ -271,12 +269,8 @@ func mutateWidgetData(data *ApplicationData, name string, input Object) (any, er
 		if err != nil {
 			return nil, err
 		}
-		scope := clone(object(input["dataScope"]))
-		if err := validateWidgetScope(board, scope); err != nil {
-			return nil, err
-		}
 		widgetID = id()
-		widget := Widget{DataScope: scope, WidgetID: text(input["widgetId"])}
+		widget := Widget{CreatedAt: now(), WidgetID: text(input["widgetId"])}
 		size := object(input["size"])
 		widget.Layout.Width = int(number(size["width"]))
 		widget.Layout.Height = int(number(size["height"]))
@@ -307,12 +301,6 @@ func mutateWidgetData(data *ApplicationData, name string, input Object) (any, er
 		data.Boards[sourceID] = source
 		target.Next.LiveWidgets = append([]string{widgetID}, target.Next.LiveWidgets...)
 		data.Boards[boardID] = target
-		widget := data.LiveWidgets[widgetID]
-		if widget.DataScope["type"] == "cards" {
-			ids := stringArray(widget.DataScope["cardIds"])
-			widget.DataScope["cardIds"] = slices.DeleteFunc(ids, func(id string) bool { return !slices.Contains(target.Now.LiveCards, id) })
-			data.LiveWidgets[widgetID] = widget
-		}
 	case "liveWidget.delete":
 		sourceID := findWidgetBoard(*data, widgetID)
 		if sourceID == "" {
@@ -356,12 +344,7 @@ func mutateWidgetData(data *ApplicationData, name string, input Object) (any, er
 					}
 				}
 			}
-			if scope, ok := patch["dataScope"]; ok {
-				widget.DataScope = object(scope)
-				if scope == nil {
-					widget.DataScope = Object{"type": "board"}
-				}
-			}
+
 		}
 		data.LiveWidgets[widgetID] = widget
 	case "liveWidget.resize":
@@ -432,14 +415,4 @@ func moveBefore(order []string, itemID, beforeID string) ([]string, error) {
 		return order, nil
 	}
 	return slices.Insert(slices.Delete(order, from, from+1), to, itemID), nil
-}
-
-func removeCardScopes(data *ApplicationData, cardID string) {
-	for id, widget := range data.LiveWidgets {
-		if widget.DataScope["type"] == "cards" {
-			ids := stringArray(widget.DataScope["cardIds"])
-			widget.DataScope["cardIds"] = slices.DeleteFunc(ids, func(id string) bool { return id == cardID })
-			data.LiveWidgets[id] = widget
-		}
-	}
 }

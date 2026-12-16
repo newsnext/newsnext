@@ -62,12 +62,12 @@ func TestSDKMutationOwnsNestedInput(t *testing.T) {
 	app.workspace = workspace
 	app.catalog = &catalog{feeds: map[string]Object{}}
 	boardID := workspace.Read().Data.BoardOrder[0]
-	created, err := app.Action(context.Background(), "liveWidget.create", Object{"boardId": boardID, "widgetId": "example", "dataScope": Object{"type": "board"}, "size": Object{"width": 2, "height": 1}})
+	created, err := app.Action(context.Background(), "liveWidget.create", Object{"boardId": boardID, "widgetId": "example", "size": Object{"width": 2, "height": 1}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	widgetID := text(object(created)["liveWidgetId"])
-	patch := Object{"metadata": Object{"title": "  Original  "}, "params": Object{"choices": []any{"original"}}, "dataScope": Object{"type": "cards", "cardIds": []any{}}}
+	patch := Object{"metadata": Object{"title": "  Original  "}, "params": Object{"choices": []any{"original"}}}
 	request := Object{"version": 1, "method": "actions.execute", "name": "liveWidget.configure", "input": Object{"liveWidgetId": widgetID, "patch": patch}}
 	before := string(raw(request))
 	if err := app.SDK(context.Background(), request, func(any) error { return nil }); err != nil {
@@ -78,9 +78,8 @@ func TestSDKMutationOwnsNestedInput(t *testing.T) {
 	}
 	object(patch["metadata"])["title"] = "changed"
 	object(patch["params"])["choices"].([]any)[0] = "changed"
-	object(patch["dataScope"])["type"] = "invalid"
 	widget := workspace.Read().Data.LiveWidgets[widgetID]
-	if text(object(widget.Patch["metadata"])["title"]) != "Original" || array(object(widget.Patch["params"])["choices"])[0] != "original" || widget.DataScope["type"] != "cards" {
+	if text(object(widget.Patch["metadata"])["title"]) != "Original" || array(object(widget.Patch["params"])["choices"])[0] != "original" {
 		t.Fatal("Workspace retained caller-owned mutation input")
 	}
 }

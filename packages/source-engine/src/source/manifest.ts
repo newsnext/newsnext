@@ -2,7 +2,7 @@ import type { SourceIdentity } from "@newsnext/sdk/models"
 import type { FeedConfig, SourceManifestFeedConfig } from "@newsnext/sdk/source"
 import type { SourceRuntime } from "@newsnext/source-engine/types"
 import type { FeedRequestCandidate } from "../feed/resolver"
-import { firstFeedConfigIssue } from "@newsnext/sdk/schemas"
+import { firstFeedConfigIssue, firstJsonSchemaIssue, widgetManifestSchema } from "@newsnext/sdk/schemas"
 import { resolveRuntimeFeed } from "../feed/resolver"
 import { resolveSourceUrl } from "../source-url"
 import { parseSourceManifest } from "./definition"
@@ -54,7 +54,9 @@ export function resolveSourceManifest(sourceId: string, value: unknown, runtime:
   const feeds = Object.fromEntries(manifest.feeds.filter(feed => feedKey === undefined || feed.id === feedKey).map(({ id: key, ...feed }) => {
     const id = `${sourceId}:${key}`
     const expanded = expandFeedConfig(feed, snippets)
-    const issue = firstFeedConfigIssue(expanded)
+    const issue = runtime.widgetOutput === "fields"
+      ? firstJsonSchemaIssue(widgetManifestSchema, { title: manifest.title, ...expanded })
+      : firstFeedConfigIssue(expanded)
     if (issue) {
       const { origins, omitted } = traceFeedConfig(feed, snippets)
       const path = issue.instancePath

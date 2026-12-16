@@ -17,7 +17,7 @@ it("requires the current host layout instead of estimating a span for old payloa
   const render = vi.fn()
   const view = createView({ root, render })
   disposers.push(() => view.dispose())
-  const payload = { type: "newsnext.widget.data", version: 1, status: "ready", queries: {} }
+  const payload = { type: "newsnext.widget.data", version: 1, status: "ready", data: {} }
   for (const layout of [undefined, { width: 1, height: 2 }, { width: 2.5, height: 2 }, { width: 2, height: 0 }]) {
     window.dispatchEvent(new MessageEvent("message", { source: window, data: { ...payload, layout } }))
   }
@@ -48,7 +48,7 @@ it("keeps filling views fluid through transient mount sizes before calibrating t
     document.documentElement.style.height = ""
     document.body.style.height = ""
   })
-  window.dispatchEvent(new MessageEvent("message", { source: window, data: { type: "newsnext.widget.data", version: 1, status: "ready", queries: {}, layout: { width: 2, height: 2 } } }))
+  window.dispatchEvent(new MessageEvent("message", { source: window, data: { type: "newsnext.widget.data", version: 1, status: "ready", data: {}, layout: { width: 2, height: 2 } } }))
   expect(root.style.height).toBe("100%")
   expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ type: "newsnext.widget.size", height: 0 }), "*")
   height = 450
@@ -82,10 +82,10 @@ it("binds the standard component to the current view snapshot and disposes liste
     root.replaceChildren(current)
   } })
   disposers.push(() => view.dispose())
-  const data = { type: "newsnext.widget.data", version: 1, status: "ready", refreshedAt: 1000, layout: { width: 2, height: 2 }, queries: { feed: { items: [{ value: { title: ["First"], url: "https://example.com/first" } }] } } }
+  const data = { type: "newsnext.widget.data", version: 1, status: "ready", refreshedAt: 1000, layout: { width: 2, height: 2 }, data: { feed: { items: [{ value: { title: ["First"], url: "https://example.com/first" } }] } } }
   window.dispatchEvent(new MessageEvent("message", { source: window, data }))
   expect(current?.textContent).toBe("First")
-  window.dispatchEvent(new MessageEvent("message", { source: window, data: { ...data, queries: { feed: { items: [{ value: { title: ["Updated"], url: "https://example.com/updated" } }] } } } }))
+  window.dispatchEvent(new MessageEvent("message", { source: window, data: { ...data, data: { feed: { items: [{ value: { title: ["Updated"], url: "https://example.com/updated" } }] } } } }))
   expect(current?.href).toBe("https://example.com/updated")
   current?.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }))
   expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ action: "enter", query: "feed", index: 0, revision: 1000, url: "https://example.com/updated" }), "*")

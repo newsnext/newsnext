@@ -191,7 +191,7 @@ it("merges placement moves and partial resizes through the embedded SDK", async 
       const { cardId: firstCard } = await liveCard.create({ boardId, feedId: "rss:feed", patch: {} })
       const { cardId: secondCard } = await liveCard.create({ boardId, feedId: "rss:feed", patch: {} })
       await nowLayer.moveCard({ boardId, cardId: firstCard, beforeId: secondCard })
-      const placement = { boardId, widgetId: "custom", dataScope: { type: "board" }, size: { width: 2, height: 2 } }
+      const placement = { boardId, widgetId: "custom", size: { width: 2, height: 2 } }
       const { liveWidgetId: first } = await liveWidget.create(placement)
       const { liveWidgetId: second } = await liveWidget.create(placement)
       await liveWidget.resize({ boardId, liveWidgetId: second, height: 7 })

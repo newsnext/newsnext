@@ -1,20 +1,5 @@
 {
   "title": "Board Word Cloud",
-  "view": {
-    "preset": "word-cloud",
-    "query": "cloud",
-    "sort": "desc"
-  },
-  "data": {
-    "queries": {
-      "recent": {
-        "type": "latest",
-        "limit": 500,
-        "deduplicateBy": "url"
-      }
-    },
-    "run": "data.mjs"
-  },
   "params": {
     "maxWords": {
       "type": "number",
@@ -29,5 +14,21 @@
       "interval": "5m"
     },
     "manual": {}
+  },
+  "loader": {
+    "type": "custom",
+    "load": "./data.mjs#load",
+    "queries": {
+      "recent": {
+        "type": "latest",
+        "limit": 500,
+        "deduplicateBy": "url"
+      }
+    }
+  },
+  "view": {
+    "preset": "word-cloud",
+    "query": "cloud",
+    "sort": "desc"
   }
 }

@@ -161,6 +161,9 @@ type workspaceSnapshot struct {
 }
 
 func (w *Workspace) Mutate(ctx context.Context, operation func(*State) (any, error)) (any, error) {
+	return w.mutateWithStorage(ctx, nil, operation)
+}
+func (w *Workspace) mutateWithStorage(ctx context.Context, backup widgetStorageBackup, operation func(*State) (any, error)) (any, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.readonly {
@@ -192,9 +195,9 @@ func (w *Workspace) Mutate(ctx context.Context, operation func(*State) (any, err
 		if err := w.flushPending(); err != nil {
 			return nil, err
 		}
-		err = w.persistData(w.state.Data, next, false)
+		err = w.persistData(w.state.Data, next, false, backup)
 	} else {
-		err = w.persistPair(next)
+		err = w.persistPair(next, backup)
 	}
 	if err != nil {
 		return nil, err
@@ -291,9 +294,6 @@ func validateDataChanges(previous, data ApplicationData) error {
 				return fail("WORKSPACE_INVALID_DATA", "Invalid Widget placement")
 			}
 			widgets[widgetID] = true
-			if err := validateWidgetScope(board, widget.DataScope); err != nil {
-				return err
-			}
 			changed = changed || !reflect.DeepEqual(previous.LiveWidgets[widgetID], widget)
 		}
 		// The Board contract validates the board ID and the full ordered Card and Widget payloads.
@@ -348,22 +348,6 @@ func findWidgetBoard(data ApplicationData, id string) string {
 		}
 	}
 	return ""
-}
-func validateWidgetScope(board Board, scope Object) error {
-	if scope["type"] == "board" {
-		return nil
-	}
-	if scope["type"] != "cards" {
-		return invalid("Invalid Widget scope")
-	}
-	seen := map[string]bool{}
-	for _, id := range stringArray(scope["cardIds"]) {
-		if !slices.Contains(board.Now.LiveCards, id) || seen[id] {
-			return invalid("Widget scope must use this Board's LiveCards")
-		}
-		seen[id] = true
-	}
-	return nil
 }
 func completeOrder(before, after []string) error {
 	if len(before) != len(after) {

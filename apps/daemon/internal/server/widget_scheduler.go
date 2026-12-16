@@ -194,18 +194,29 @@ func (i *widgets) targets() []widgetTarget {
 	targets := map[string]widgetTarget{}
 	add := func(id string, manifest Object, cards []string, overrides Object) {
 		on := object(manifest["on"])
-		if manifest["data"] == nil || (len(array(on["schedule"])) == 0 && on["data_changed"] == nil) {
+		if manifest["loader"] == nil || (len(array(on["schedule"])) == 0 && on["data_changed"] == nil) {
 			return
 		}
-		params, err := resolveWidgetParams(object(manifest["params"]), overrides)
+		params, err := resolveWidgetParams(i.app.ctx, manifest, overrides, cards)
 		if err != nil {
 			return
 		}
 		slices.Sort(cards)
 		cards = slices.Compact(cards)
 		watch := append([]string{}, cards...)
+		var selected []string
+		hasSelection := false
+		for name, raw := range object(manifest["params"]) {
+			if object(raw)["type"] == "liveCards" {
+				hasSelection = true
+				selected = append(selected, stringArray(params[name])...)
+			}
+		}
+		if hasSelection {
+			watch = selected
+		}
 		watch = append(watch, stringArray(object(on["data_changed"])["cards"])...)
-		for _, raw := range object(object(manifest["data"])["queries"]) {
+		for _, raw := range object(object(manifest["loader"])["queries"]) {
 			query := object(raw)
 			for _, boardID := range stringArray(query["boardIds"]) {
 				watch = append(watch, data.Boards[boardID].Now.LiveCards...)
@@ -214,7 +225,7 @@ func (i *widgets) targets() []widgetTarget {
 		}
 		slices.Sort(watch)
 		watch = slices.Compact(watch)
-		key := id + ":" + fingerprint("widget-target", []any{manifest["data"], manifest["params"], manifest["on"], cards, params, watch})
+		key := id + ":" + fingerprint("widget-target", []any{widgetDataIdentity(manifest), manifest["on"], cards, params, watch})
 		targets[key] = widgetTarget{id, cards, params, on, key, watch}
 	}
 	placed := map[string]bool{}
@@ -227,10 +238,7 @@ func (i *widgets) targets() []widgetTarget {
 			if manifest == nil {
 				continue
 			}
-			cards := append([]string{}, board.Now.LiveCards...)
-			if instance.DataScope["type"] == "cards" {
-				cards = stringArray(instance.DataScope["cardIds"])
-			}
+			cards := widgetCards(definitions[instance.WidgetID], board)
 			add(instance.WidgetID, manifest, cards, object(instance.Patch["params"]))
 		}
 	}

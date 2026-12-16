@@ -145,6 +145,7 @@ export const en = {
   widgetDataFiles: "Data files",
   widgetCardScope: "Card scope",
   widgetDetails: "LiveWidget details",
+  widgetAllCards: "All cards on this board",
   widgetFront: "Back to LiveWidget",
   removeLiveWidget: "Remove LiveWidget",
   removingWidget: "Removing LiveWidget…",

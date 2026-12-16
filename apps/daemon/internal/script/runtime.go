@@ -76,7 +76,7 @@ func (e *Engine) Run(ctx context.Context, method string, input any, directory st
 	if directory == "" {
 		directory = e.loader.Directory
 	}
-	sourceLoad := method == "load"
+	sourceLoad := method == "load" || method == "loadWidget"
 	if sourceLoad {
 		if err := loader.restrictImports(directory); err != nil {
 			return Result{}, err
