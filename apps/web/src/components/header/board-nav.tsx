@@ -8,13 +8,14 @@ import { prefersReducedMotion } from "@newsnext/ui/lib/animate"
 import { useNavigate, useParams, useSearch } from "@tanstack/solid-router"
 import { createEffect, createMemo, createSignal, For, onSettled } from "solid-js"
 import { BoardDialog } from "@/components/board-dialog"
-import { PhCircleDashed, PhFileArrowUp, PhPlusCircle } from "@/components/icons/ph"
+import { PhCircleDashed, PhFileArrowUp, PhPlus, PhPlusCircle } from "@/components/icons/ph"
 import { useHotkeys } from "@/hooks/use-hotkeys"
 import { useI18n } from "@/hooks/use-i18n"
 import { getAdjacentBoardId } from "@/lib/board"
 import { boards as storeBoards, createBoard as storeCreateBoard, createBoardFromOpml as storeCreateBoardFromOpml, deleteBoard as storeDeleteBoard, updateBoard as storeUpdateBoard } from "@/store/board"
 import { currentBoardId as storeCurrentBoardId } from "@/store/settings"
 import { centeredBoardRow, createBoardNavDrag } from "./board-nav-drag"
+import { AddCardDialog } from "./add-card-dialog"
 import { BoardPull } from "./board-pull"
 import { BoardNavItem } from "./board-nav-item"
 
@@ -54,6 +55,8 @@ export function BoardNav(props: BoardNavProps) {
   const addBoardFromOpml = storeCreateBoardFromOpml
   const updateBoard = storeUpdateBoard
   const deleteBoard = storeDeleteBoard
+  const [cardTarget, setCardTarget] = createSignal<Board | null>(null)
+  const currentBoard = createMemo(() => boards().find(board => board.id === currentBoardId()))
   const [dialogTarget, setDialogTarget] = createSignal<BoardDialogTarget | null>(null)
   const [isImporting, setIsImporting] = createSignal(false)
   const boardLayers = new Map<string, BoardLayer>()
@@ -319,10 +322,14 @@ export function BoardNav(props: BoardNavProps) {
           </div>
         </div>
         <DropdownMenu>
-          <DropdownMenuTrigger class={buttonClassName({ variant: "ghost", size: "icon", class: "board-nav-create relative size-8 shrink-0 text-muted-foreground enabled:hover:bg-foreground/5" })} type="button" disabled={isImporting()} aria-label={i18n.t("createBoard")} title={i18n.t("createBoard")}>
+          <DropdownMenuTrigger class={buttonClassName({ variant: "ghost", size: "icon", class: "board-nav-create relative size-8 shrink-0 text-muted-foreground enabled:hover:bg-foreground/5" })} type="button" disabled={isImporting()} aria-label={i18n.t("createMenu")} title={i18n.t("createMenu")}>
             {isImporting() ? <PhCircleDashed class="animate-spin" /> : <PhPlusCircle />}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" class="w-60">
+            <DropdownMenuItem disabled={!currentBoard()} onSelect={() => setCardTarget(currentBoard() ?? null)}>
+              <PhPlus />
+              {i18n.t("createLiveCard")}
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setDialogTarget({ mode: "create" })}>
               <PhPlusCircle />
               {i18n.t("createBoard")}
@@ -344,6 +351,7 @@ export function BoardNav(props: BoardNavProps) {
         />
       </div>
       {previousBoard() && nextBoard() && !dialogTarget() && <BoardPull previous={previousBoard()!} next={nextBoard()!} onOpen={openBoard} />}
+      {cardTarget() && <AddCardDialog board={cardTarget()!} onClose={() => setCardTarget(null)} />}
       {dialogTarget() && (<BoardDialog boards={boards()} currentBoardId={currentBoardId()} target={dialogTarget()!} onClose={() => setDialogTarget(null)} onCreate={handleCreate} onDelete={handleDelete} onUpdate={updateBoard} />)}
     </>
   )

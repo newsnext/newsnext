@@ -13,6 +13,7 @@ const inputStyle = tv({
 })
 type InputVariant = "default" | "inline"
 interface InputProps extends ComponentProps<"input"> {
+  onValueChange?: ComponentProps<typeof PrimitiveInput>["onValueChange"]
   variant?: InputVariant
 }
 function Input(props: InputProps): JSX.Element {

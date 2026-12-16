@@ -24,9 +24,7 @@ export function EditableInput(props: {
               variant="inline"
               class={inlineFieldClass}
               value={props.text}
-              onInput={(e) => {
-                props.onChange?.(e.target.value)
-              }}
+              onValueChange={value => props.onChange?.(value)}
               onClick={e => e.stopPropagation()}
             />
           )}
@@ -72,7 +70,7 @@ export function NumberInput(props: NumberInputProps) {
     const newValue = Math.max(props.min ?? -Infinity, Math.min(props.max ?? Infinity, val))
     props.onChange?.(newValue)
   }
-  return <>{!props.editable ? <Text text={(props.num ?? 0).toString()} /> : (<Input aria-label={props.label} type="number" variant="inline" class={inlineFieldClass} value={props.num ?? 0} onInput={e => handleChange(Number(e.target.value))} min={props.min ?? -Infinity} max={props.max ?? Infinity} onClick={e => e.stopPropagation()} />)}</>
+  return <>{!props.editable ? <Text text={(props.num ?? 0).toString()} /> : (<Input aria-label={props.label} type="number" variant="inline" class={inlineFieldClass} value={props.num ?? 0} onValueChange={value => handleChange(Number(value))} min={props.min ?? -Infinity} max={props.max ?? Infinity} onClick={e => e.stopPropagation()} />)}</>
 }
 export function Text(props: {
   text: string

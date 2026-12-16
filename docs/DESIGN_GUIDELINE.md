@@ -678,6 +678,11 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 
 ### Search dialog
 
+- Create LiveCard in the Board + menu shares the Search layout, input and result
+  rows. Search default Feed metadata and preview only the selected Feed as an
+  editable draft. Keep saved edits per Feed while open. Only the explicit Add
+  button creates a card on the target Board. Closing discards drafts.
+
 - Two-pane locator: search + results left, selected card right. No visible
   title/header; both panes in one nested `2xl` neutral squircle flush with
   shell (no outer inset). One quiet divider between panes. Preview at normal
