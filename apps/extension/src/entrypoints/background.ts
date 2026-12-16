@@ -39,12 +39,18 @@ function reset(error = new Error("Browser disconnected")): void {
     controller.abort()
   active.clear()
   clearTimeout(reconnectTimer)
-  reconnectTimer = setTimeout(() => {
-    void connect().catch(console.error)
-  }, reconnectDelay)
+  reconnectTimer = setTimeout(connectInBackground, reconnectDelay)
   reconnectDelay = reconnectDelay === 0 ? 250 : Math.min(reconnectDelay * 2, 30000)
   // Alarms survive suspension of the extension service worker.
   void browser.alarms.create("reconnect", { delayInMinutes: 0.5 })
+}
+function connectInBackground(): void {
+  if (ready) return
+  void connect().catch((error) => {
+    // A stopped server is expected during automatic retries.
+    if (error instanceof Error && error.cause === "TIMEOUT") return
+    console.error(error)
+  })
 }
 async function connect(): Promise<void> {
   if (ready)
@@ -72,7 +78,6 @@ async function initializeConnection(): Promise<void> {
   })
   connection.onMessage.addListener((raw: unknown) => {
     void receive(connection, raw).catch((error) => {
-      console.error(error)
       if (port === connection)
         reset(error instanceof Error ? error : new Error(String(error)))
       connection.disconnect()
@@ -91,7 +96,7 @@ async function initializeConnection(): Promise<void> {
 async function receive(connection: Port, raw: unknown): Promise<void> {
   if (port !== connection) return
   const value = parseHostMessage(raw)
-  if (value.type === "error") throw new Error(value.message)
+  if (value.type === "error") throw new Error(value.message, { cause: value.code })
   if (value.protocolVersion !== PROTOCOL_VERSION) throw new Error("Reload the NewsNext extension and App")
   const transport = new BrowserHttpConnection(value.url)
   http = transport
@@ -219,7 +224,7 @@ export default defineBackground(() => {
       void openNewsNext().catch(error => reportActionError(error, tab?.id))
   })
   browser.runtime.onStartup.addListener(() => {
-    void connect().catch(console.error)
+    connectInBackground()
   })
   browser.tabs.onActivated.addListener(({ tabId }) => {
     void forgetRequestTab(tabId).catch(console.error)
@@ -235,7 +240,7 @@ export default defineBackground(() => {
   })
   browser.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === "reconnect")
-      void connect().catch(console.error)
+      connectInBackground()
     else
       void expireRequestTabAlarm(alarm.name).catch(console.error)
   })
@@ -246,5 +251,5 @@ export default defineBackground(() => {
       .then(() => browser.action.setTitle({ tabId: tab.id, title: browser.runtime.getManifest().name }))
       .catch(error => reportActionError(error, tab.id))
   })
-  void connect().catch(console.error)
+  connectInBackground()
 })
