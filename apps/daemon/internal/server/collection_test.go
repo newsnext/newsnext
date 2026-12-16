@@ -12,6 +12,10 @@ import (
 	"time"
 )
 
+func (c *collector) key(card Card) string {
+	return c.streamKey(requestKey(card.HistoryScopeID, card.FeedID, object(card.Patch["params"])))
+}
+
 func TestCollectorSchedulesFromInternalLoad(t *testing.T) {
 	app := builtinRSSTestServer(t)
 	var requests atomic.Int32
@@ -412,5 +416,82 @@ func TestCollectionIntervalChangesRescheduleFreshPolicy(t *testing.T) {
 	p.observe(Load{FetchedAt: now(), Params: Object{}, Result: FeedResult{Feed: Object{"id": "test", "version": 1}}})
 	if p.Next < now()+59000 || p.Next > now()+61000 {
 		t.Fatal("Successful collection reset the Board interval")
+	}
+}
+
+func BenchmarkCollectorIdle500(b *testing.B) {
+	workspace := &Workspace{}
+	board := Board{}
+	cards := map[string]Card{}
+	for i := range 500 {
+		id := fmt.Sprint(i)
+		board.Now.LiveCards = append(board.Now.LiveCards, id)
+		cards[id] = Card{FeedID: rssFeedID, HistoryScopeID: id, Patch: Object{"params": Object{"url": "https://example.test/" + id}}}
+	}
+	workspace.state.Data = ApplicationData{BoardOrder: []string{"board"}, Boards: map[string]Board{"board": board}, LiveCards: cards}
+	c := newCollector(&Server{workspace: workspace})
+	c.nextMaintenance, c.nextRetention = now()+dayMillis, now()+dayMillis
+	for key := range c.groups() {
+		c.policies[key] = &collectionPolicy{Next: now() + dayMillis, Interval: defaultCollectionInterval}
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		c.tick()
+	}
+}
+
+func TestMinuteCollectionDoesNotReuseOlderForegroundCache(t *testing.T) {
+	app := builtinRSSTestServer(t)
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprintf(w, "<rss><channel><item><title>Post %d</title><link>https://example.test</link></item></channel></rss>", calls.Add(1))
+	}))
+	defer server.Close()
+	board := app.workspace.Read().Data.BoardOrder[0]
+	mutate := func(name string, input Object) Object {
+		t.Helper()
+		result, err := app.action(t.Context(), ActionDescriptor{Name: name, Kind: "mutation"}, input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return object(result)
+	}
+	mutate("board.update", Object{"boardId": board, "autoCollection": Object{"enabled": true, "intervalMs": 60000}})
+	params := Object{"url": server.URL}
+	mutate("liveCard.create", Object{"boardId": board, "feedId": rssFeedID, "patch": Object{"params": params}})
+	if _, err := app.loadFeed(t.Context(), rssFeedID, params, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	// Age the cached observation without sleeping or changing its SQLite expiry.
+	if _, err := app.database.cache.Exec("UPDATE cache_entries SET value_json=json_set(value_json,'$.load.fetchedAt',?) WHERE namespace='app-feed'", now()-61000); err != nil {
+		t.Fatal(err)
+	}
+	if load, err := app.loadFeed(t.Context(), rssFeedID, params, "", nil); err != nil || !load.FetchProtected {
+		t.Fatalf("Foreground reuse changed: %v", err)
+	}
+	c := newCollector(app)
+	c.tick()
+	c.workers.Wait()
+	if calls.Load() != 2 {
+		t.Fatalf("Expected a fresh automatic request, got %d total", calls.Load())
+	}
+	c.save()
+	if delay := c.tick(); delay < 50*time.Second || delay > time.Minute {
+		t.Fatalf("Unexpected idle timer %v", delay)
+	}
+	for _, p := range c.policies {
+		p.Next = now() + 3000
+	}
+	if delay := c.tick(); delay < 2*time.Second || delay > 3*time.Second {
+		t.Fatalf("Missed earlier deadline: %v", delay)
+	}
+}
+
+func TestCachedCollectionSchedulesRemainingFreshness(t *testing.T) {
+	p := newPolicy()
+	fetched := now() - 45000
+	p.observe(Load{FetchedAt: fetched, FetchProtected: true})
+	if p.Next != fetched+60000 {
+		t.Fatal("A cache hit started another full minute of waiting")
 	}
 }

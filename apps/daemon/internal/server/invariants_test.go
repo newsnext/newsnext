@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"math"
 	"net/http"
@@ -35,6 +36,10 @@ func TestCanonicalIdentity(t *testing.T) {
 	} {
 		if actual := canonical(test.value); actual != test.expected {
 			t.Fatalf("canonical: %q != %q", actual, test.expected)
+		}
+		want := sha256.Sum256([]byte("history-content\x00" + test.expected))
+		if !bytes.Equal(fingerprintBytes("history-content", test.value), want[:]) {
+			t.Fatal("Persisted content fingerprint changed", test.expected)
 		}
 	}
 	if fingerprint("metrics", Object{"a": 1}) == fingerprint("content", Object{"a": 1}) {
@@ -327,7 +332,7 @@ func TestBrowserRadarAndSubscriptionDiscovery(t *testing.T) {
 		app.web.ServeHTTP(response, request)
 		return response
 	}
-	launch, err := app.browserRPC("browser.openRadar", "originating-browser", Object{"tabId": 7, "url": "https://example.test/"})
+	launch, err := app.browserRPC(t.Context(), "browser.openRadar", "originating-browser", Object{"tabId": 7, "url": "https://example.test/"})
 	if err != nil {
 		t.Fatal(err)
 	}

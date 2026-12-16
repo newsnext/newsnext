@@ -12,6 +12,7 @@ import { BrowserHttpConnection } from "../browser/http-connection"
 import { localWebURL } from "../browser/loopback-address"
 import { identifyBrowserPage } from "../browser/page-identity"
 import { openLogin, readPage } from "../browser/page-reader"
+import { RadarBadge } from "../browser/radar-badge"
 import { configureRequestRules } from "../browser/request-rules"
 import { accessSourceSecrets } from "../browser/source-secrets"
 import { expireRequestTabAlarm, forgetRequestTab } from "../browser/tab-fetch"
@@ -26,13 +27,14 @@ let ready: ReturnType<typeof Promise.withResolvers<void>> | undefined
 let reconnectTimer: ReturnType<typeof setTimeout> | undefined
 let reconnectDelay = 0
 let http: BrowserHttpConnection | undefined
-let badgeRevision = 0
+const badge = new RadarBadge()
 const toolbarAppearance = new ToolbarAppearance()
 const active = new Map<string, AbortController>()
 function reset(error = new Error("Browser disconnected")): void {
   port = undefined
   ready?.reject(error)
   ready = undefined
+  badge.reset()
   http?.close()
   http = undefined
   for (const controller of active.values())
@@ -114,7 +116,7 @@ async function receive(connection: Port, raw: unknown): Promise<void> {
   reconnectDelay = 0
   void browser.alarms.clear("reconnect")
   ready?.resolve()
-  void refreshBadge()
+  badge.schedule(http)
 }
 async function receiveCommand(transport: BrowserHttpConnection, message: BrowserCommand): Promise<void> {
   if (http !== transport) return
@@ -181,22 +183,6 @@ async function hostCall(method: string, input: Record<string, unknown> = {}): Pr
   if (!http) throw new Error("Browser transport is disconnected")
   return http.rpc(method, input, AbortSignal.timeout(15000))
 }
-async function refreshBadge(): Promise<void> {
-  const revision = ++badgeRevision
-  const [tab] = await browser.tabs.query({ active: true, currentWindow: true })
-  if (tab?.id === undefined)
-    return
-  let count = 0
-  if (tab.url && /^https?:/.test(tab.url)) {
-    try {
-      count = (await hostCall("browser.badge", { tabId: tab.id, url: tab.url, title: tab.title }) as {
-        count: number
-      }).count
-    } catch { /* The daemon may be offline. */ }
-  }
-  if (revision !== badgeRevision) return
-  await browser.action.setBadgeText({ tabId: tab.id, text: count ? String(count) : "" })
-}
 async function openNewsNext(): Promise<void> {
   const result = await hostCall("browser.webAddress") as { url?: unknown } | null
   await browser.tabs.create({ url: localWebURL(result?.url).origin })
@@ -228,15 +214,15 @@ export default defineBackground(() => {
   })
   browser.tabs.onActivated.addListener(({ tabId }) => {
     void forgetRequestTab(tabId).catch(console.error)
-    void refreshBadge()
+    badge.schedule(http)
   })
   browser.tabs.onRemoved.addListener((tabId) => {
     void forgetRequestTab(tabId).catch(console.error)
   })
-  browser.tabs.onUpdated.addListener((id, change) => {
+  browser.tabs.onUpdated.addListener((id, change, tab) => {
     if (change.pinned) void forgetRequestTab(id).catch(console.error)
-    if (change.url || change.title || change.status === "complete")
-      void refreshBadge()
+    if (tab.active && (change.url || change.title || change.status === "complete"))
+      badge.schedule(http)
   })
   browser.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === "reconnect")

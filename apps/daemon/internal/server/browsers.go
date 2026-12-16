@@ -32,21 +32,22 @@ type browserSelection struct {
 	Revision string `json:"revision"`
 }
 type browsers struct {
-	app       *Server
-	tickets   map[string]*browserClient
-	tokens    map[string]*browserClient
-	mu        sync.Mutex
-	clients   map[string]*browserClient
-	order     []string
-	selection browserSelection
-	ctx       context.Context
-	cancel    context.CancelFunc
-	config    Config
-	events    *eventBus
-	logs      *logger
-	requests  *requestQueue
-	closed    bool
-	workspace *Workspace
+	app             *Server
+	tickets         map[string]*browserClient
+	tokens          map[string]*browserClient
+	mu              sync.Mutex
+	clients         map[string]*browserClient
+	order           []string
+	selection       browserSelection
+	sessionRevision string
+	ctx             context.Context
+	cancel          context.CancelFunc
+	config          Config
+	events          *eventBus
+	logs            *logger
+	requests        *requestQueue
+	closed          bool
+	workspace       *Workspace
 
 	online       context.Context
 	cancelOnline context.CancelFunc
@@ -78,8 +79,12 @@ func (b *browsers) statusLocked() Object {
 	return Object{"browsers": items, "selectedBrowserId": selectedID, "revision": b.selection.Revision, "readonly": b.config.Readonly}
 }
 func (b *browsers) selectLocked(info Object) error {
-	selection := browserSelection{Browser: clone(info), Revision: id()}
-	if !b.config.Readonly {
+	changed := text(b.selection.Browser["id"]) != text(info["id"])
+	selection := b.selection
+	if changed {
+		selection = browserSelection{Browser: clone(info), Revision: id()}
+	}
+	if changed && !b.config.Readonly {
 		if _, err := b.workspace.updateConfig(func(config *persistedConfig, _ ApplicationData) error {
 			config.Browser = selection
 			return nil
@@ -90,10 +95,14 @@ func (b *browsers) selectLocked(info Object) error {
 	b.cancel()
 	b.ctx, b.cancel = context.WithCancel(context.Background())
 	b.selection = selection
+	// A new connection invalidates credential-dependent work, not the user's choice.
+	b.sessionRevision = id()
 	if b.online == nil {
 		b.online, b.cancelOnline = context.WithCancel(context.Background())
 	}
-	b.events.publish(Event{Name: "browser.selectionChanged", Payload: Object{}})
+	if changed {
+		b.events.publish(Event{Name: "browser.selectionChanged", Payload: Object{}})
+	}
 	return nil
 }
 func (b *browsers) Select(id string) (Object, error) {
@@ -160,7 +169,7 @@ func (b *browsers) register(peer *Peer, input Object) error {
 		peer.Close()
 		return errors.New("Browser HTTP service is unavailable")
 	}
-	if err := peer.Send(Object{"type": "ready", "protocolVersion": contracts.ProtocolVersion, "daemonVersion": contracts.Version, "url": b.app.web.browserURL, "ticket": ticket}); err != nil {
+	if err := peer.Send(Object{"type": "ready", "protocolVersion": contracts.ProtocolVersion, "daemonVersion": contracts.Version, "url": b.app.web.localURL(), "ticket": ticket}); err != nil {
 		peer.Close()
 		return err
 	}
@@ -231,7 +240,7 @@ func (b *browsers) Capture() *BrowserLease {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	id := text(b.selection.Browser["id"])
-	return &BrowserLease{ID: id, Revision: b.selection.Revision, client: b.clients[id], Context: b.ctx}
+	return &BrowserLease{ID: id, Revision: b.sessionRevision, client: b.clients[id], Context: b.ctx}
 }
 func (b *browsers) Assert(lease *BrowserLease) error {
 	b.mu.Lock()
@@ -239,7 +248,7 @@ func (b *browsers) Assert(lease *BrowserLease) error {
 	return b.assertLocked(lease)
 }
 func (b *browsers) assertLocked(lease *BrowserLease) error {
-	if b.selection.Revision != lease.Revision {
+	if b.sessionRevision != lease.Revision {
 		return fail("BROWSER_CHANGED", "The selected browser changed; retry this request")
 	}
 	if lease.client == nil || b.clients[lease.ID] != lease.client || !lease.client.ready {
@@ -258,7 +267,7 @@ func (b *browsers) Execute(ctx context.Context, request Object, lease *BrowserLe
 	var client *browserClient
 	if lease != nil {
 		lease.Used.Store(true)
-		if b.selection.Revision != lease.Revision {
+		if b.sessionRevision != lease.Revision {
 			b.mu.Unlock()
 			return nil, fail("BROWSER_CHANGED", "The selected browser changed; retry this request")
 		}

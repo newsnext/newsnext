@@ -93,7 +93,7 @@ func (s *Server) maintainCacheEntries(ctx context.Context, startedAt int64) erro
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, "DELETE FROM cache_entries WHERE namespace != 'widget-snapshot:' AND ((expires_at IS NOT NULL AND expires_at<=?) OR (namespace='app-feed' AND created_at<=?))", now(), now()-70000); err != nil {
+	if _, err := tx.ExecContext(ctx, "DELETE FROM cache_entries WHERE namespace != 'widget-snapshot:' AND ((expires_at IS NOT NULL AND expires_at<=?) OR (namespace='app-feed' AND created_at<=?))", now(), now()-feedCacheTTL); err != nil {
 		return err
 	}
 	// Execution records preserve SDK-requested scopes too. Recompute their keys

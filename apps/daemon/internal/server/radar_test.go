@@ -17,7 +17,7 @@ import (
 func TestRadarWithoutFeeds(t *testing.T) {
 	// Nil engine and browser transport prove the empty path never enters either.
 	app := &Server{catalog: &catalog{feeds: map[string]Object{}}}
-	count, err := app.radarCount(Object{"url": "https://example.test/"})
+	count, err := app.radarCount(t.Context(), Object{"url": "https://example.test/"})
 	if err != nil || number(object(count)["count"]) != 0 {
 		t.Fatalf("Empty badge: %v, %v", count, err)
 	}
@@ -58,7 +58,7 @@ func TestRadarPlanInvalidation(t *testing.T) {
 	}
 	app := &Server{Config: config, ctx: context.Background(), catalog: cat, engine: engine}
 	input := Object{"url": "https://example.test/", "title": "Example"}
-	count, err := app.radarCount(input)
+	count, err := app.radarCount(t.Context(), input)
 	if err != nil || number(object(count)["count"]) != 1 {
 		t.Fatalf("Initial badge: %v, %v", count, err)
 	}
@@ -70,11 +70,11 @@ func TestRadarPlanInvalidation(t *testing.T) {
 		t.Fatal("Unchanged catalog invalidated Radar")
 	}
 	engine.Close()
-	if _, err := app.radarCount(input); err != nil {
+	if _, err := app.radarCount(t.Context(), input); err != nil {
 		t.Fatalf("Cached badge entered VM: %v", err)
 	}
 	for _, changed := range []Object{{"url": "https://example.test/other", "title": "Example"}, {"url": "https://example.test/", "title": "Changed"}} {
-		if _, err := app.radarCount(changed); err == nil {
+		if _, err := app.radarCount(t.Context(), changed); err == nil {
 			t.Fatal("URL/title change reused stale plan")
 		}
 	}
@@ -88,11 +88,11 @@ func TestRadarPlanInvalidation(t *testing.T) {
 	if cat.RadarRevision() == revision {
 		t.Fatal("Catalog revision did not change")
 	}
-	if _, err := app.radarCount(input); err == nil {
+	if _, err := app.radarCount(t.Context(), input); err == nil {
 		t.Fatal("Catalog change reused stale plan")
 	}
 	app.engine = replacement
-	count, err = app.radarCount(input)
+	count, err = app.radarCount(t.Context(), input)
 	if err != nil || number(object(count)["count"]) != 0 {
 		t.Fatalf("Changed badge: %v, %v", count, err)
 	}
@@ -119,10 +119,12 @@ func TestRadarReadsFreshPage(t *testing.T) {
 	app.browsers = newBrowsers(app.Config, &app.events, nil, newRequestQueue(context.Background(), defaultRequestPolicy), app.workspace)
 	app.browsers.app = app
 	app.web = newWebServer(app)
-	if err := app.web.startBrowserHTTP(); err != nil {
+	t.Setenv("NEWSNEXT_WEB_PORT", "0")
+	t.Setenv("NEWSNEXT_WEB_HOST", "127.0.0.1")
+	if err := app.web.start(); err != nil {
 		t.Fatal(err)
 	}
-	defer app.web.close(context.Background())
+	t.Cleanup(func() { app.web.close(context.Background()) })
 	var calls atomic.Int32
 	connectTestBrowser(t, app, "test", func(_ context.Context, name string, input Object) (any, error) {
 		if name != "browser.radar" || len(array(input["pageQueries"])) != 1 || input["count"] != nil {
@@ -131,7 +133,7 @@ func TestRadarReadsFreshPage(t *testing.T) {
 		return Object{"pageSelections": Object{`["h1","","","","","",false,""]`: fmt.Sprintf("Page %d", calls.Add(1))}}, nil
 	})
 	input := Object{"url": "https://example.test/", "title": "Example", "tabId": 1, "browserId": "test"}
-	if _, err := app.radarCount(input); err != nil {
+	if _, err := app.radarCount(t.Context(), input); err != nil {
 		t.Fatal(err)
 	}
 	for index := 1; index <= 2; index++ {

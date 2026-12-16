@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -14,7 +15,7 @@ import (
 	"github.com/MoeForge/moego/json"
 )
 
-func browserTestApp(t *testing.T) *Server {
+func browserTestApp(t testing.TB) *Server {
 	t.Helper()
 	t.Setenv("NEWSNEXT_WEB_PORT", "0")
 	resources, _ := filepath.Abs("../../dist")
@@ -253,7 +254,7 @@ func TestBrowserHTTPAuthentication(t *testing.T) {
 	app := browserTestApp(t)
 	browser := connectTestBrowser(t, app, "one", func(context.Context, string, Object) (any, error) { return Object{}, nil })
 	headers := http.Header{"Authorization": []string{"Bearer " + browser.token}}
-	for _, origin := range []string{"https://evil.test", "chrome-extension://id/path", "moz-extension://user@id"} {
+	for _, origin := range []string{browser.url, "https://evil.test", "chrome-extension://id/path", "moz-extension://user@id"} {
 		request, _ := http.NewRequest("GET", browser.url+"/api/browser/events", nil)
 		request.Header = headers.Clone()
 		request.Header.Set("Origin", origin)
@@ -270,15 +271,22 @@ func TestBrowserHTTPAuthentication(t *testing.T) {
 	request.RemoteAddr = "192.168.1.2:1234"
 	request.Header = headers
 	result := httptest.NewRecorder()
-	app.web.browserAPI(result, request)
+	app.web.ServeHTTP(result, request)
 	if result.Code != 403 {
 		t.Fatal("LAN request accepted")
+	}
+	request.RemoteAddr = "127.0.0.1:1234"
+	request.Host = strings.TrimPrefix(app.URL(), "http://")
+	result = httptest.NewRecorder()
+	app.web.ServeHTTP(result, request)
+	if result.Code != http.StatusForbidden {
+		t.Fatal("Web hostname accepted for browser session")
 	}
 	request = httptest.NewRequest("GET", browser.url+"/api/browser/events", nil)
 	request.RemoteAddr = "127.0.0.1:1234"
 	request.Header = http.Header{"Authorization": []string{"Bearer desktop-token"}}
 	result = httptest.NewRecorder()
-	app.web.browserAPI(result, request)
+	app.web.ServeHTTP(result, request)
 	if result.Code != 401 {
 		t.Fatal("Unrelated session accepted")
 	}
@@ -301,6 +309,65 @@ func TestBrowserHTTPAuthentication(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 }
+func TestBrowserSharesWebPortAndReauthenticates(t *testing.T) {
+	t.Setenv("NEWSNEXT_WEB_HOST", "127.0.0.1")
+	app := browserTestApp(t)
+	first := connectTestBrowser(t, app, "one", nil)
+	selection := app.workspace.browserSelection().Revision
+	lease := app.browsers.Capture()
+	events, cancel := app.Subscribe()
+	defer cancel()
+	if first.url != app.web.localURL() || len(app.web.listeners) != 1 {
+		t.Fatal("Expected one shared Web listener", first.url)
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := listener.Addr().(*net.TCPAddr).Port
+	listener.Close()
+	if _, err := app.Call(t.Context(), "app.updateWebAccess", Object{"port": port, "lanAccess": false}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-first.ctx.Done():
+	case <-time.After(2 * time.Second):
+		t.Fatal("Old browser stream was not retired")
+	}
+	second := connectTestBrowser(t, app, "one", nil)
+	if app.workspace.browserSelection().Revision != selection || app.browsers.status()["revision"] != selection {
+		t.Fatal("Reconnecting the same browser changed the saved selection")
+	}
+	if lease.Context.Err() == nil || app.browsers.Assert(lease) == nil || app.browsers.Capture().Revision == lease.Revision {
+		t.Fatal("Old browser work survived a new session")
+	}
+	for len(events) > 0 {
+		if (<-events).Name == "browser.selectionChanged" {
+			t.Fatal("Reconnection invalidated unrelated Feed queries")
+		}
+	}
+	if second.url == first.url || second.url != app.web.localURL() {
+		t.Fatal("Browser did not follow Web port change", second.url)
+	}
+	req := httptest.NewRequest("GET", second.url+"/api/browser/events", nil)
+	req.RemoteAddr = "127.0.0.1:1234"
+	req.Header.Set("Authorization", "Bearer "+first.token)
+	response := httptest.NewRecorder()
+	app.web.ServeHTTP(response, req)
+	if response.Code != http.StatusUnauthorized {
+		t.Fatal("Old browser session survived port change", response.Code)
+	}
+}
+
+func TestBrowserSharesPortWithSpecificWebInterface(t *testing.T) {
+	t.Setenv("NEWSNEXT_WEB_HOST", "::1")
+	app := browserTestApp(t)
+	browser := connectTestBrowser(t, app, "one", nil)
+	if browser.url != app.web.localURL() || len(app.web.listeners) != 2 {
+		t.Fatal("Missing IPv4 loopback on the Web port", browser.url)
+	}
+}
+
 func TestBrowserWebAddressFollowsWebAccess(t *testing.T) {
 	app := browserTestApp(t)
 	browser := connectTestBrowser(t, app, "one", nil)

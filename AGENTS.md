@@ -302,7 +302,10 @@ version and the full commit because different canaries can report Bun 1.5.0.
 - Board `autoCollection` controls background collection for its Now Layer Feeds:
   `enabled` and `intervalMs` (60,000–86,400,000 ms). Omission means enabled every
   ten minutes. Shared streams use the shortest enabled Board interval; disabled
-  Boards retain snapshots/history and allow manual refresh. Frontend Feed loading
+  Boards retain snapshots/history and allow manual refresh. Wake on changes,
+  completion and the nearest deadline. Reuse groups until the Workspace or
+  resolved bindings change. Automatic requests reuse results for up to 60 seconds
+  and retry at expiry. Foreground reuse remains 70 seconds. Frontend Feed loading
   and Widget triggers remain independent of Board background collection settings.
   Built-in RSS and Feeds with a `direct` rule can attempt collection offline.
   A matching rule defaults to `direct`. The `extension.background` and
@@ -469,8 +472,12 @@ version and the full commit because different canaries can report Bun 1.5.0.
   the scheduler implementation and do not duplicate ky execution.
   Native and browser requests hold their slot until the response body ends or closes.
   Native Messaging only authenticates a one-use HTTP ticket. Commands use authenticated
-  loopback HTTP/SSE; HTTP bodies use bounded raw binary chunks with consumption
-  acknowledgements. Keep browser and Web/desktop credentials separate.
+  loopback HTTP/SSE on the Web port, even with Web access disabled. Route
+  `/api/browser/` separately from Web authentication and CORS. Retiring the
+  HTTP server closes extension streams for Native Messaging reauthentication.
+  Forward the first response bytes immediately, then batch small reads for
+  up to 4 ms within the negotiated chunk limit. Await consumption before
+  the next binary POST and mark the last buffered data as final. Keep browser and Web/desktop credentials separate.
 - Remote Feed images and collection requests use the same rule matcher and
   outbound dispatcher. The first matching rule wins. Collection requests
   require a `network` match. Images use `imageProxy` and default to `direct`
@@ -479,7 +486,7 @@ version and the full commit because different canaries can report Bun 1.5.0.
   use the native policy. Direct image requests check the resolved IP on every
   new connection and connect directly to public addresses. Images use a separate
   queue with six active requests per hostname and no start interval. Cache
-  reusable responses by URL and rule action, with browser identity and selection
+  reusable responses by URL and rule action, with browser identity and session
   revision for browser requests. Bound the cache to 128 entries and 32 MiB for
   at most five minutes. Cap pending work at 64 and cancel upstream when all
   waiters leave. Requests that include browser credentials bypass daemon sharing
@@ -576,7 +583,9 @@ version and the full commit because different canaries can report Bun 1.5.0.
   of URLs, persistent storage and Widget frames.
 - Browser identity uses a per-document challenge with exact top-level HTTP(S)
   origin checks, separate from selected-browser identity. Capture the selected
-  browser per execution and reject stale results after switching.
+  browser per execution and reject stale results after switching. Reconnecting
+  the selected browser rotates the execution session without changing the saved
+  selection or forcing a refresh of all browser-dependent Feeds.
 - The extension opens Radar in a new tab on the local daemon and passes a scoped
   discovery ticket to that page. The daemon uses the extension that issued the
   request to inspect the source tab. RSS links open the daemon's HTTP URL with

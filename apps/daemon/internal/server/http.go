@@ -32,14 +32,13 @@ type radarSession struct {
 	input     Object
 }
 type webServer struct {
-	browserServer                     *http.Server
-	browserURL                        string
+	retired                           chan struct{}
 	documents                         htmlCache
 	app                               *Server
 	mu                                sync.RWMutex
 	configureMu                       sync.Mutex
 	server                            *http.Server
-	listener                          net.Listener
+	listeners                         webListeners
 	port                              int
 	host, configuredHost              string
 	enabled, portManaged, hostManaged bool
@@ -99,22 +98,52 @@ func (w *webServer) start() error {
 		return err
 	}
 	w.mu.Lock()
-	w.port = listener.Addr().(*net.TCPAddr).Port
+	w.port = listener[0].Addr().(*net.TCPAddr).Port
 	w.serveLocked(listener)
 	w.mu.Unlock()
-	return w.startBrowserHTTP()
+	return nil
 }
 func validBindHost(host string) bool { return net.ParseIP(host) != nil || host == "localhost" }
-func bindWeb(host string, port int) (net.Listener, error) {
-	return net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(port)))
+
+type webListeners []net.Listener
+
+func (listeners webListeners) close() {
+	for _, listener := range listeners {
+		listener.Close()
+	}
+}
+
+func bindWeb(host string, port int) (webListeners, error) {
+	if host == "localhost" {
+		host = "127.0.0.1"
+	}
+	listener, err := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(port)))
+	if err != nil {
+		return nil, err
+	}
+	addr := listener.Addr().(*net.TCPAddr)
+	// A specific interface may not cover the loopback address used by local clients.
+	if addr.IP.IsUnspecified() || addr.IP.Equal(net.IPv4(127, 0, 0, 1)) {
+		return webListeners{listener}, nil
+	}
+	local, err := net.Listen("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(addr.Port)))
+	if err != nil {
+		listener.Close()
+		return nil, err
+	}
+	return webListeners{listener, local}, nil
 }
 
 // Publish the listener and its settings before accepting requests. A WebSocket
 // upgraded on a speculative listener would survive http.Server.Close.
-func (w *webServer) serveLocked(listener net.Listener) {
+func (w *webServer) serveLocked(listeners webListeners) {
 	server := &http.Server{Handler: w, ReadHeaderTimeout: 15 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 64 * 1024, BaseContext: func(net.Listener) context.Context { return w.app.ctx }}
-	w.server, w.listener = server, listener
-	go server.Serve(listener)
+	retired := make(chan struct{})
+	server.RegisterOnShutdown(func() { close(retired) })
+	w.server, w.listeners, w.retired = server, listeners, retired
+	for _, listener := range listeners {
+		go server.Serve(listener)
+	}
 }
 func (w *webServer) URL() string {
 	w.mu.RLock()
@@ -125,16 +154,13 @@ func (w *webServer) loopbackURLLocked() string {
 	return "http://localhost:" + strconv.Itoa(w.port)
 }
 
-// Pin credential-bearing desktop requests to the daemon's IPv4 loopback listener.
-func (w *webServer) desktopURL() string {
+// Pin credential-bearing local requests to the daemon's IPv4 loopback listener.
+func (w *webServer) localURL() string {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
 	return "http://127.0.0.1:" + strconv.Itoa(w.port)
 }
 func (w *webServer) close(ctx context.Context) {
-	if w.browserServer != nil {
-		w.browserServer.Close()
-	}
 	w.configureMu.Lock()
 	defer w.configureMu.Unlock()
 	w.mu.Lock()
@@ -151,12 +177,15 @@ func (w *webServer) close(ctx context.Context) {
 		}
 	}
 }
-func localRequest(remote, host string) bool {
+func loopbackPeer(remote string) bool {
 	if address, _, err := net.SplitHostPort(remote); err == nil {
 		remote = address
 	}
-	ip := net.ParseIP(remote)
-	if ip == nil || !ip.IsLoopback() {
+	return net.ParseIP(remote).IsLoopback()
+}
+
+func localRequest(remote, host string) bool {
+	if !loopbackPeer(remote) {
 		return false
 	}
 	parsed, err := url.Parse("http://" + host)
@@ -166,8 +195,7 @@ func localRequest(remote, host string) bool {
 	if parsed.Hostname() == "localhost" {
 		return true
 	}
-	ip = net.ParseIP(parsed.Hostname())
-	return ip != nil && ip.IsLoopback()
+	return net.ParseIP(parsed.Hostname()).IsLoopback()
 }
 func (w *webServer) json(response http.ResponseWriter, status int, value any) {
 	response.Header().Set("Content-Type", "application/json")
@@ -204,7 +232,7 @@ func (w *webServer) ServeHTTP(response http.ResponseWriter, request *http.Reques
 	parsed, err := url.Parse("http://" + request.Host)
 	server, _ := request.Context().Value(http.ServerContextKey).(*http.Server)
 	w.mu.RLock()
-	port, accessChanged, active := w.port, w.accessChanged, w.server
+	port, accessChanged, active, retired := w.port, w.accessChanged, w.server, w.retired
 	w.mu.RUnlock()
 	if server != nil && server != active {
 		response.WriteHeader(http.StatusServiceUnavailable)
@@ -216,6 +244,15 @@ func (w *webServer) ServeHTTP(response http.ResponseWriter, request *http.Reques
 	}
 	if err != nil || parsed == nil || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" || !validBindHost(parsed.Hostname()) || requestPort != port {
 		w.json(response, 403, Object{"error": Object{"message": "Invalid Host header"}})
+		return
+	}
+	// Extension sessions remain available when ordinary Web access is disabled.
+	if strings.HasPrefix(request.URL.Path, "/api/browser/") {
+		if parsed.Hostname() != "127.0.0.1" || !loopbackPeer(request.RemoteAddr) {
+			response.WriteHeader(http.StatusForbidden)
+			return
+		}
+		w.browserAPI(response, request, retired)
 		return
 	}
 	origin := parsed.Scheme + "://" + parsed.Host

@@ -8,6 +8,7 @@ export type BrowserCommand =
   | { type: "execute", id: string, deadline?: number, request: { name: string, input: Record<string, unknown> } }
 
 const MAX_BODY_BYTES = 16 * 1024 * 1024
+const BATCH_DELAY_MS = 4
 const HANDSHAKE_TIMEOUT_MS = 30_000
 // The daemon sends a heartbeat every 15 seconds.
 const STREAM_IDLE_MS = 45_000
@@ -137,31 +138,71 @@ export class BrowserHttpConnection {
       ? await tabFetch(input.tabUrl, url, init, deadline, MAX_BODY_BYTES, signal)
       : await fetch(url, init)
     const reader = response.body?.getReader()
-    let sequence = 0
-    let bytes = 0
     try {
       if (Number(response.headers.get("content-length")) > MAX_BODY_BYTES) throw new Error("Browser response exceeds 16 MiB")
       await this.reply(id, { status: response.status, statusText: response.statusText, headers: [...response.headers], url: response.url })
-      if (reader) {
-        while (true) {
-          const { done, value } = await reader.read()
-          if (done) break
-          bytes += value.byteLength
-          if (bytes > MAX_BODY_BYTES) throw new Error("Browser response exceeds 16 MiB")
-          for (let offset = 0; offset < value.byteLength; offset += this.#chunkBytes) {
-            await this.#send(`${path}/body`, {
-              method: "POST",
-              signal,
-              headers: { "content-type": "application/octet-stream", "x-newsnext-sequence": String(sequence++) },
-              body: value.slice(offset, offset + this.#chunkBytes),
-            })
-          }
-        }
-      }
-      await this.#send(`${path}/body`, { method: "POST", signal, headers: { "content-type": "application/octet-stream", "x-newsnext-sequence": String(sequence), "x-newsnext-final": "1" } })
+      await this.#uploadBody(path, reader, signal)
     } finally {
       await reader?.cancel().catch(() => {})
       reader?.releaseLock()
+    }
+  }
+
+  async #uploadBody(path: string, reader: ReadableStreamDefaultReader<Uint8Array> | undefined, signal: AbortSignal): Promise<void> {
+    let sequence = 0
+    let total = 0
+    let buffer: Uint8Array<ArrayBuffer> | undefined
+    let used = 0
+    let parts = 0
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let flush: Promise<void> | undefined
+    const send = async (body = buffer?.subarray(0, used), final = false) => {
+      clearTimeout(timer)
+      flush = undefined
+      used = 0
+      parts = 0
+      const headers = new Headers({ "content-type": "application/octet-stream", "x-newsnext-sequence": String(sequence++) })
+      if (final) headers.set("x-newsnext-final", "1")
+      await this.#send(`${path}/body`, { method: "POST", signal, headers, body })
+    }
+    try {
+      let pending = reader?.read()
+      while (pending) {
+        const result = await (flush ? Promise.race([pending, flush]) : pending)
+        if (!result) {
+          // Keep the outstanding read across a timed flush. Only one POST can be in flight.
+          await send()
+          continue
+        }
+        if (result.done) break
+        const value = result.value
+        total += value.byteLength
+        if (total > MAX_BODY_BYTES) throw new Error("Browser response exceeds 16 MiB")
+        for (let offset = 0; offset < value.byteLength;) {
+          const length = Math.min(this.#chunkBytes - used, value.byteLength - offset)
+          const part = value.subarray(offset, offset + length)
+          offset += length
+          if (!sequence || length === this.#chunkBytes) {
+            // Deliver the first bytes immediately and pass full chunks through.
+            await send(part.buffer instanceof ArrayBuffer ? new Uint8Array(part.buffer, part.byteOffset, length) : part.slice())
+            continue
+          }
+          buffer ??= new Uint8Array(this.#chunkBytes)
+          buffer.set(part, used)
+          used += length
+          // Bound pending timer reactions even for a stream of single bytes.
+          if (used === this.#chunkBytes || ++parts >= 128)
+            await send()
+          else
+            flush ??= new Promise<void>((resolve) => {
+              timer = setTimeout(resolve, BATCH_DELAY_MS)
+            })
+        }
+        pending = reader?.read()
+      }
+      await send(undefined, true)
+    } finally {
+      clearTimeout(timer)
     }
   }
 }

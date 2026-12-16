@@ -1,10 +1,11 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/MoeForge/moego/json"
 )
 
+const collectionCacheTTL int64 = 60_000
 const defaultCollectionInterval int64 = 10 * 60 * 1000
 
 type collectionPolicy struct {
@@ -81,6 +83,9 @@ func (p *collectionPolicy) observe(load Load) {
 	currentTime := now()
 	if load.FetchProtected || load.FetchedAt > currentTime || (p.Last != nil && load.FetchedAt <= p.Last.Fetched) {
 		p.cached()
+		if load.FetchProtected && load.FetchedAt <= currentTime {
+			p.Next = max(currentTime+1000, load.FetchedAt+collectionCacheTTL)
+		}
 		return
 	}
 	observation := &collectionObservation{Fetched: load.FetchedAt, Fingerprint: fingerprint("feed-content", []any{load.Params, load.Result.Feed["id"], load.Result.Feed["version"], load.Result.Items, load.Result.Metadata}), Items: []collectionItem{}}
@@ -153,7 +158,8 @@ type collector struct {
 	autoIntervals    map[string]int64
 	cards            []scopedCard
 	cardsRevision    uint64
-	cardsLoaded      bool
+	grouped          map[string][]scopedCard
+	requestKeys      map[string]string
 	nextMaintenance  int64
 	nextRetention    int64
 }
@@ -216,11 +222,11 @@ func (c *collector) start() (failure error) {
 		case <-c.app.ctx.Done():
 			return
 		}
-		ticker := time.NewTicker(time.Second)
-		defer ticker.Stop()
+		timer := time.NewTimer(0)
+		defer timer.Stop()
 		for {
 			select {
-			case <-ticker.C:
+			case <-timer.C:
 			case <-c.wakeSignal:
 			case event, ok := <-events:
 				if !ok {
@@ -230,13 +236,15 @@ func (c *collector) start() (failure error) {
 					cancel()
 					events, cancel = c.app.Subscribe()
 					c.rescheduleAuthored(false)
-					c.tick()
+					timer.Reset(c.tick())
 					continue
 				}
 				switch event.Name {
 				case "browser.selectionChanged":
 					c.rescheduleAuthored(true)
 					c.app.events.publish(Event{Name: "collection.changed", Payload: Object{}})
+				case "browser.changed":
+					// Reconnection can resume due work without changing selection.
 				case "browser.offline":
 					c.app.events.publish(Event{Name: "collection.changed", Payload: Object{}})
 				case "source.catalogChanged":
@@ -247,7 +255,7 @@ func (c *collector) start() (failure error) {
 			case <-c.app.ctx.Done():
 				return
 			}
-			c.tick()
+			timer.Reset(c.tick())
 		}
 	}()
 	return nil
@@ -277,15 +285,14 @@ func (c *collector) wake() {
 	default:
 	}
 }
-func (c *collector) key(card Card) string {
-	request := requestKey(card.HistoryScopeID, card.FeedID, object(card.Patch["params"]))
+func (c *collector) streamKey(request string) string {
 	if key := c.bindings[request]; key != "" {
 		return key
 	}
 	return request
 }
 func (c *collector) groups() map[string][]scopedCard {
-	if !c.cardsLoaded || c.cardsRevision != c.app.workspace.revision() {
+	if c.requestKeys == nil || c.cardsRevision != c.app.workspace.revision() {
 		data, revision := c.app.workspace.readDataRevision()
 		c.cards, _ = scopedCards(data, nil, nil)
 		c.autoIntervals = map[string]int64{}
@@ -301,14 +308,22 @@ func (c *collector) groups() map[string][]scopedCard {
 				c.autoIntervals[cardID] = interval
 			}
 		}
-		c.cardsRevision, c.cardsLoaded = revision, true
+		c.cardsRevision = revision
+		c.requestKeys = make(map[string]string, len(c.cards))
+		for _, card := range c.cards {
+			c.requestKeys[card.ID] = requestKey(card.Card.HistoryScopeID, card.Card.FeedID, object(card.Card.Patch["params"]))
+		}
+		c.grouped = nil
+	}
+	if c.grouped != nil {
+		return c.grouped
 	}
 	groups := map[string][]scopedCard{}
-	requests, streams, cards := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	requests := map[string]bool{}
 	for _, card := range c.cards {
-		key := c.key(card.Card)
-		requests[requestKey(card.Card.HistoryScopeID, card.Card.FeedID, object(card.Card.Patch["params"]))] = true
-		streams[key], cards[card.ID] = true, true
+		request := c.requestKeys[card.ID]
+		key := c.streamKey(request)
+		requests[request] = true
 		groups[key] = append(groups[key], card)
 	}
 	for request := range c.bindings {
@@ -318,16 +333,17 @@ func (c *collector) groups() map[string][]scopedCard {
 		}
 	}
 	for key := range c.policies {
-		if !streams[key] && !c.active[key] {
+		if len(groups[key]) == 0 && !c.active[key] {
 			delete(c.policies, key)
 			c.dirty = true
 		}
 	}
 	for id := range c.probes {
-		if !cards[id] {
+		if c.requestKeys[id] == "" {
 			delete(c.probes, id)
 		}
 	}
+	c.grouped = groups
 	return groups
 }
 
@@ -351,13 +367,15 @@ func (c *collector) configurePolicy(p *collectionPolicy, interval int64) {
 		c.dirty = true
 	}
 }
-func (c *collector) tick() {
+func (c *collector) tick() time.Duration {
 	if c.app.Config.Readonly {
-		return
+		return 24 * time.Hour
 	}
 	c.mu.Lock()
 	groups := c.groups()
 	online := c.app.browsers.onlineContext()
+	current := now()
+	next := current + 60000 // Recheck wall-clock deadlines during cache maintenance.
 	keys := []string{}
 	for key, cards := range groups {
 		interval := c.interval(cards)
@@ -366,33 +384,34 @@ func (c *collector) tick() {
 		}
 		if p := c.policies[key]; p != nil {
 			c.configurePolicy(p, interval)
+			if p.Next > current {
+				next = min(next, p.Next)
+				continue
+			}
+		}
+		if c.active[key] || len(c.active) >= 8 {
+			continue
 		}
 		available, requiresBrowser := c.app.collectionFeed(cards[0].Card.FeedID)
 		if available && (!requiresBrowser || online != nil) {
 			keys = append(keys, key)
 		}
 	}
-	sort.Slice(keys, func(a, b int) bool {
-		at := func(key string) int64 {
-			if p := c.policies[key]; p != nil {
-				return p.Next
-			}
-			return 0
+	due := func(key string) int64 {
+		if p := c.policies[key]; p != nil {
+			return p.Next
 		}
-		if at(keys[a]) != at(keys[b]) {
-			return at(keys[a]) < at(keys[b])
-		}
-		return keys[a] < keys[b]
+		return 0
+	}
+	slices.SortFunc(keys, func(a, b string) int {
+		return cmp.Or(cmp.Compare(due(a), due(b)), cmp.Compare(a, b))
 	})
 	for _, key := range keys {
 		if len(c.active) >= 8 {
 			break
 		}
-		if c.active[key] || (c.policies[key] != nil && c.policies[key].Next > now()) {
-			continue
-		}
 		cards := groups[key]
-		sort.Slice(cards, func(a, b int) bool { return c.probes[cards[a].ID] < c.probes[cards[b].ID] })
+		slices.SortFunc(cards, func(a, b scopedCard) int { return cmp.Compare(c.probes[a.ID], c.probes[b.ID]) })
 		for _, card := range cards {
 			if c.autoIntervals[card.ID] == 0 {
 				continue
@@ -404,19 +423,26 @@ func (c *collector) tick() {
 			break
 		}
 	}
-	save := c.dirty && c.nextSave <= now()
-	if c.nextRetention <= now() {
-		c.nextRetention = now() + dayMillis
+	if c.dirty && c.nextSave == 0 {
+		c.nextSave = current + 1000
+	}
+	save := c.dirty && c.nextSave <= current
+	if c.dirty && !save {
+		next = min(next, c.nextSave)
+	}
+	if c.nextRetention <= current {
+		c.nextRetention = current + dayMillis
 		c.workers.Go(func() {
 			if err := c.app.applyStorageRetention(c.app.ctx); err != nil && c.app.ctx.Err() == nil && c.app.logs != nil {
 				c.app.logs.write("warn", "newsnext::storage", err.Error())
 			}
 		})
 	}
-	maintain := c.nextMaintenance <= now()
+	maintain := c.nextMaintenance <= current
 	if maintain {
-		c.nextMaintenance = now() + 60000
+		c.nextMaintenance = current + 60000
 	}
+	next = min(next, c.nextMaintenance, c.nextRetention)
 	c.mu.Unlock()
 	if save {
 		c.save()
@@ -426,6 +452,7 @@ func (c *collector) tick() {
 			c.app.logs.write("warn", "newsnext::cache", err.Error())
 		}
 	}
+	return time.Duration(max(int64(0), next-now())) * time.Millisecond
 }
 func (c *collector) collect(card scopedCard, key string, connection context.Context) {
 	defer c.workers.Done()
@@ -433,6 +460,10 @@ func (c *collector) collect(card scopedCard, key string, connection context.Cont
 	defer func() {
 		c.mu.Lock()
 		delete(c.active, key)
+		if c.grouped != nil && len(c.grouped[key]) == 0 && c.policies[key] != nil {
+			c.dirty = true
+			delete(c.policies, key)
+		}
 		c.mu.Unlock()
 		if changed {
 			c.app.events.publish(Event{Name: "collection.changed", Payload: Object{}})
@@ -458,7 +489,7 @@ func (c *collector) collect(card scopedCard, key string, connection context.Cont
 	}
 	var load Load
 	if err == nil && execution != nil {
-		load, _, err = c.app.refreshResolvedCard(ctx, card.ID, card.Card, execution)
+		load, _, err = c.app.refreshResolvedCard(ctx, card.ID, card.Card, execution, collectionCacheTTL)
 	}
 	current, ok := c.app.workspace.readCard(card.ID)
 	if !ok || canonical(current) != canonical(card.Card) {
@@ -499,7 +530,11 @@ func (c *collector) collect(card scopedCard, key string, connection context.Cont
 		p.cached()
 	} else {
 		resolved := fingerprint("stream", []any{card.Card.HistoryScopeID, load.Result.Feed["id"], load.Result.Feed["version"], load.Params})
-		c.bindings[requestKey(card.Card.HistoryScopeID, card.Card.FeedID, object(card.Card.Patch["params"]))] = resolved
+		request := requestKey(card.Card.HistoryScopeID, card.Card.FeedID, object(card.Card.Patch["params"]))
+		if c.bindings[request] != resolved {
+			c.bindings[request] = resolved
+			c.grouped = nil
+		}
 		p := c.policies[resolved]
 		if p == nil {
 			p = newPolicy()
@@ -556,7 +591,7 @@ func (c *collector) Status(ctx context.Context) (any, error) {
 	for key := range groups {
 		keys = append(keys, key)
 	}
-	sort.Strings(keys)
+	slices.Sort(keys)
 	counts := map[string]int{}
 	rows, err := c.app.database.history.QueryContext(ctx, "SELECT worker_id,feed_id,feed_version,params_json,observation_count FROM history_datasets")
 	if err != nil {
@@ -603,8 +638,8 @@ func (c *collector) Status(ctx context.Context) (any, error) {
 		for _, card := range cards {
 			ids = append(ids, card.ID)
 		}
-		sort.Strings(ids)
-		resolved := c.bindings[requestKey(card.HistoryScopeID, card.FeedID, object(card.Patch["params"]))] != ""
+		slices.Sort(ids)
+		resolved := c.bindings[c.requestKeys[cards[0].ID]] != ""
 		var count any
 		if resolved {
 			count = counts[key]

@@ -124,3 +124,104 @@ it("does not reconnect an intentionally closed command stream", async () => {
     vi.useRealTimers()
   }
 })
+
+function streamResponse() {
+  const chunks: { sequence: number, body: number[], final: boolean }[] = []
+  let source!: ReadableStreamDefaultController<Uint8Array>
+  const stream = new ReadableStream<Uint8Array>({ start(controller) {
+    source = controller
+  } })
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init: RequestInit) => {
+    if (String(input) === "https://example.test/items") {
+      init.signal?.addEventListener("abort", () => source.error(init.signal?.reason), { once: true })
+      return new Response(stream)
+    }
+    if (String(input).endsWith("/body")) {
+      const headers = new Headers(init.headers)
+      chunks.push({
+        sequence: Number(headers.get("x-newsnext-sequence")),
+        body: Array.from((init.body as Uint8Array | undefined) ?? []),
+        final: headers.get("x-newsnext-final") === "1",
+      })
+    }
+    return new Response(null, { status: 204 })
+  })
+  const connection = new BrowserHttpConnection("http://127.0.0.1:1234")
+  const controller = new AbortController()
+  const pending = connection.fetch("test", { url: "https://example.test/items", method: "GET" }, controller.signal)
+  return { source, chunks, controller, pending }
+}
+
+it("forwards the first bytes immediately and finishes on the last buffered data", async () => {
+  vi.useFakeTimers()
+  try {
+    const { source, chunks, pending } = streamResponse()
+    source.enqueue(Uint8Array.of(1))
+    source.enqueue(Uint8Array.of(2, 3))
+    source.enqueue(Uint8Array.of(4))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(chunks).toEqual([{ sequence: 0, body: [1], final: false }])
+    source.close()
+    await pending
+    expect(chunks[1]).toEqual({ sequence: 1, body: [2, 3, 4], final: true })
+    expect(chunks).toHaveLength(2)
+    expect(vi.getTimerCount()).toBe(0)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it("flushes a slow stream without losing the outstanding read", async () => {
+  vi.useFakeTimers()
+  try {
+    const { source, chunks, pending } = streamResponse()
+    source.enqueue(Uint8Array.of(1))
+    source.enqueue(Uint8Array.of(2))
+    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(5)
+    expect(chunks[1]).toEqual({ sequence: 1, body: [2], final: false })
+    source.enqueue(Uint8Array.of(3))
+    source.close()
+    await pending
+    expect(chunks[2]).toEqual({ sequence: 2, body: [3], final: true })
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it("discards buffered data and clears timers on cancellation", async () => {
+  vi.useFakeTimers()
+  try {
+    const { source, chunks, controller, pending } = streamResponse()
+    source.enqueue(Uint8Array.of(1))
+    source.enqueue(Uint8Array.of(2))
+    await vi.advanceTimersByTimeAsync(0)
+    controller.abort()
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" })
+    expect(vi.getTimerCount()).toBe(0)
+    expect(chunks).toHaveLength(1)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it("preserves byte order across a partially filled chunk and a large read", async () => {
+  const { source, chunks, pending } = streamResponse()
+  source.enqueue(Uint8Array.of(1))
+  source.enqueue(Uint8Array.of(2, 3))
+  source.enqueue(new Uint8Array(256 * 1024).fill(4))
+  source.close()
+  await pending
+  expect(chunks.map(chunk => chunk.body.length)).toEqual([1, 256 * 1024, 2])
+  expect(chunks[1]!.body.slice(0, 4)).toEqual([2, 3, 4, 4])
+  expect(chunks[2]).toEqual({ sequence: 2, body: [4, 4], final: true })
+})
+
+it("rejects oversized streams without sending a final marker", async () => {
+  const { source, chunks, pending } = streamResponse()
+  source.enqueue(Uint8Array.of(1))
+  source.enqueue(new Uint8Array(16 * 1024 * 1024))
+  source.close()
+  await expect(pending).rejects.toThrow("exceeds 16 MiB")
+  expect(chunks).toEqual([{ sequence: 0, body: [1], final: false }])
+})

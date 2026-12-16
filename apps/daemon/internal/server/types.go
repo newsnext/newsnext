@@ -138,11 +138,18 @@ func id() string {
 	return string(b)
 }
 func canonical(value any) string {
+	var out strings.Builder
+	writeCanonical(&out, value)
+	return out.String()
+}
+
+func writeCanonical(out *strings.Builder, value any) {
 	switch value := value.(type) {
 	case nil:
-		return "null"
+		out.WriteString("null")
+		return
 	case string:
-		var out strings.Builder
+		out.Grow(len(value) + 2)
 		out.WriteByte('"')
 		for _, r := range value {
 			switch r {
@@ -162,48 +169,54 @@ func canonical(value any) string {
 				out.WriteString(`\t`)
 			default:
 				if r < 32 {
-					fmt.Fprintf(&out, `\u%04x`, r)
+					fmt.Fprintf(out, `\u%04x`, r)
 				} else {
 					out.WriteRune(r)
 				}
 			}
 		}
 		out.WriteByte('"')
-		return out.String()
 	case bool:
-		if value {
-			return "true"
-		}
-		return "false"
+		out.WriteString(strconv.FormatBool(value))
 	case json.RawMessage:
 		var parsed any
 		if json.Unmarshal(value, &parsed) != nil {
-			return "null"
+			out.WriteString("null")
+			return
 		}
-		return canonical(parsed)
+		writeCanonical(out, parsed)
 	case map[string]any:
 		keys := make([]string, 0, len(value))
 		for key := range value {
 			keys = append(keys, key)
 		}
 		sort.Strings(keys)
-		parts := make([]string, 0, len(keys))
-		for _, key := range keys {
-			parts = append(parts, canonical(key)+":"+canonical(value[key]))
+		out.WriteByte('{')
+		for i, key := range keys {
+			if i > 0 {
+				out.WriteByte(',')
+			}
+			writeCanonical(out, key)
+			out.WriteByte(':')
+			writeCanonical(out, value[key])
 		}
-		return "{" + strings.Join(parts, ",") + "}"
+		out.WriteByte('}')
 	case []any:
-		parts := make([]string, len(value))
+		out.WriteByte('[')
 		for i, item := range value {
-			parts[i] = canonical(item)
+			if i > 0 {
+				out.WriteByte(',')
+			}
+			writeCanonical(out, item)
 		}
-		return "[" + strings.Join(parts, ",") + "]"
+		out.WriteByte(']')
 	case float64:
 		if math.IsNaN(value) || math.IsInf(value, 0) {
 			panic("Non-finite JSON number")
 		}
 		if value == 0 {
-			return "0"
+			out.WriteByte('0')
+			return
 		}
 		format := byte('f')
 		if math.Abs(value) < 1e-5 || math.Abs(value) >= 1e21 {
@@ -219,7 +232,7 @@ func canonical(value any) string {
 				s = prefix + sign + exponent
 			}
 		}
-		return s
+		out.WriteString(s)
 	default:
 		b, err := marshal(value)
 		if err != nil {
@@ -227,11 +240,15 @@ func canonical(value any) string {
 		}
 		var parsed any
 		json.Unmarshal(b, &parsed)
-		return canonical(parsed)
+		writeCanonical(out, parsed)
 	}
 }
 func fingerprintBytes(domain string, value any) []byte {
-	sum := sha256.Sum256([]byte(domain + "\x00" + canonical(value)))
+	var out strings.Builder
+	out.WriteString(domain)
+	out.WriteByte(0)
+	writeCanonical(&out, value)
+	sum := sha256.Sum256([]byte(out.String()))
 	return sum[:]
 }
 func fingerprint(domain string, value any) string {

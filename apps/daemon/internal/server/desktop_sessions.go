@@ -24,7 +24,7 @@ func (s *Server) desktopConnection(peer *Peer) (daemonprotocol.Connection, error
 	if !valid {
 		return daemonprotocol.Connection{}, fail("DESKTOP_SESSION_REQUIRED", "Register a desktop session first")
 	}
-	return daemonprotocol.Connection{Backend: s.web.desktopURL(), Token: credential, Endpoint: s.Config.Endpoint, PID: os.Getpid()}, nil
+	return daemonprotocol.Connection{Backend: s.web.localURL(), Token: credential, Endpoint: s.Config.Endpoint, PID: os.Getpid()}, nil
 }
 func (s *Server) connectDesktop(peer *Peer, input json.RawMessage) (any, error) {
 	var params struct {

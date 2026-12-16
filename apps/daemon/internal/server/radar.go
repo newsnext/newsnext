@@ -91,11 +91,11 @@ func (s *Server) radarScript(ctx context.Context, input Object) (json.RawMessage
 	result, err := s.engine.Run(ctx, "radar", input, s.Config.Root, s.scriptHost(), nil)
 	return result.Value, scriptError(err)
 }
-func (s *Server) radarCount(input Object) (any, error) {
+func (s *Server) radarCount(ctx context.Context, input Object) (any, error) {
 	if s.catalog.SourceCount() == 0 {
 		return Object{"count": 0}, nil
 	}
-	ctx, cancel := context.WithTimeout(s.ctx, 5*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	result, err := s.radarPlan(ctx, Object{"url": input["url"], "title": input["title"]})
 	if err != nil {

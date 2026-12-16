@@ -214,7 +214,19 @@ func refreshSearchTimes(ctx context.Context, tx *sql.Tx, datasetID, streamID, pr
 }
 
 func (d *Database) retainSnapshots(ctx context.Context, tx *sql.Tx, scope, source, feedID string, streamID, dictionaryID int64, load Load) (snapshotID, metricSnapshotID int64, err error) {
-	contentIDs, metricIDs := []int64{}, [][2]int64{}
+	contentIDs := make([]int64, 0, len(load.Result.Items))
+	metricIDs := [][2]int64{}
+	upsertSearch, err := tx.PrepareContext(ctx, `INSERT INTO history_search_items
+ (stream_id,item_key,url,title_folded,text_folded,published_at,observed_at,content_id,metric_id)
+ VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(stream_id,item_key) DO UPDATE SET
+ url=excluded.url,title_folded=excluded.title_folded,text_folded=excluded.text_folded,
+ published_at=excluded.published_at,observed_at=excluded.observed_at,
+ content_id=excluded.content_id,metric_id=excluded.metric_id
+ WHERE excluded.observed_at>history_search_items.observed_at`)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer upsertSearch.Close()
 	for index, entry := range load.Result.Items {
 		if err := ctx.Err(); err != nil {
 			return 0, 0, err
@@ -233,17 +245,20 @@ func (d *Database) retainSnapshots(ctx context.Context, tx *sql.Tx, scope, sourc
 		if !hasID {
 			delete(parsed, "url")
 		}
-		content, infoOrder, err := contentValue(entry, parsed)
-		if err != nil {
-			return 0, 0, err
-		}
 		itemKey := feedItemKey(value)
 		identityKey := itemKey
 		if hasID {
 			identityKey = fingerprint("history-item-id", []any{scope, feedID, load.Params, text(value["id"])})
 		}
 		identity := []any{source, identityKey, parsed}
+		// Only ordered info needs the raw fields before the content lookup.
+		var content json.RawMessage
 		if parsed["info"] != nil {
+			var infoOrder []string
+			content, infoOrder, err = contentValue(entry, parsed)
+			if err != nil {
+				return 0, 0, err
+			}
 			identity = append(identity, infoOrder)
 		}
 		hash := fingerprintBytes("history-content", identity)
@@ -255,6 +270,12 @@ func (d *Database) retainSnapshots(ctx context.Context, tx *sql.Tx, scope, sourc
 			var itemID int64
 			if err = tx.QueryRowContext(ctx, "SELECT id FROM history_items WHERE source_id=? AND identity_key=?", source, identityKey).Scan(&itemID); err != nil {
 				return 0, 0, err
+			}
+			if content == nil {
+				content, _, err = contentValue(entry, parsed)
+				if err != nil {
+					return 0, 0, err
+				}
 			}
 			payload, err := d.codec.encode(dictionaryID, content)
 			if err != nil {
@@ -291,13 +312,7 @@ func (d *Database) retainSnapshots(ctx context.Context, tx *sql.Tx, scope, sourc
 			metric = sql.NullInt64{Int64: metricID, Valid: true}
 			metricIDs = append(metricIDs, [2]int64{int64(index + 1), metricID})
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO history_search_items
- (stream_id,item_key,url,title_folded,text_folded,published_at,observed_at,content_id,metric_id)
- VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(stream_id,item_key) DO UPDATE SET
- url=excluded.url,title_folded=excluded.title_folded,text_folded=excluded.text_folded,
- published_at=excluded.published_at,observed_at=excluded.observed_at,
- content_id=excluded.content_id,metric_id=excluded.metric_id
- WHERE excluded.observed_at>history_search_items.observed_at`, streamID, itemKey, url, strings.ToLower(feedText(value["title"])), foldText(value), publicationTime(value["publishedAt"]), load.FetchedAt, contentID, metric); err != nil {
+		if _, err := upsertSearch.ExecContext(ctx, streamID, itemKey, url, strings.ToLower(feedText(value["title"])), foldText(value), publicationTime(value["publishedAt"]), load.FetchedAt, contentID, metric); err != nil {
 			return 0, 0, err
 		}
 	}

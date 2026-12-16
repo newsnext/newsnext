@@ -11,6 +11,8 @@ import (
 	"newsnext/server/internal/script"
 )
 
+const feedCacheTTL int64 = 70_000
+
 type loadController struct{ cancel context.CancelFunc }
 type sharedLoad struct {
 	Load         Load              `json:"load"`
@@ -32,10 +34,10 @@ func (s *Server) loadFeed(ctx context.Context, feedID string, requested Object, 
 	if execution == nil {
 		return Load{}, fail("FEED_NOT_FOUND", "Feed is unavailable")
 	}
-	return s.loadResolvedFeed(ctx, execution, requested, requestID, lease)
+	return s.loadResolvedFeed(ctx, execution, requested, requestID, lease, feedCacheTTL)
 }
 
-func (s *Server) loadResolvedFeed(ctx context.Context, execution *feedExecution, requested Object, requestID string, lease *BrowserLease) (Load, error) {
+func (s *Server) loadResolvedFeed(ctx context.Context, execution *feedExecution, requested Object, requestID string, lease *BrowserLease, maxAge int64) (Load, error) {
 	feed := execution.feed
 	feedID := text(feed["id"])
 	if !execution.mayUseBrowser() {
@@ -61,7 +63,7 @@ func (s *Server) loadResolvedFeed(ctx context.Context, execution *feedExecution,
 	}
 	if entry, ok := cache[cacheKey]; ok {
 		var cached sharedLoad
-		if json.Unmarshal(entry.Value, &cached) == nil && now()-cached.Load.FetchedAt < 70000 && (!cached.BrowserUsed || lease != nil) && (execution.source == nil || len(cached.Dependencies) > 0 && unchanged(cached.Dependencies)) {
+		if json.Unmarshal(entry.Value, &cached) == nil && now()-cached.Load.FetchedAt < maxAge && (!cached.BrowserUsed || lease != nil) && (execution.source == nil || len(cached.Dependencies) > 0 && cacheDependenciesMatch(cached.Dependencies, execution.source.Dependencies)) {
 			if lease != nil {
 				lease.Used.Store(cached.BrowserUsed)
 			}
@@ -111,7 +113,7 @@ func (s *Server) loadResolvedFeed(ctx context.Context, execution *feedExecution,
 			}
 		}
 		if !s.Config.Readonly {
-			if err := s.database.PutCache(ctx, "app-feed", map[string]json.RawMessage{cacheKey: raw(shared)}, 70000); err != nil {
+			if err := s.database.PutCache(ctx, "app-feed", map[string]json.RawMessage{cacheKey: raw(shared)}, feedCacheTTL); err != nil {
 				return sharedLoad{}, err
 			}
 		}
@@ -130,6 +132,22 @@ func (s *Server) loadResolvedFeed(ctx context.Context, execution *feedExecution,
 	}
 	return shared.Load, nil
 }
+
+// Resolve already verified this Source for the current request. Older cache
+// entries may include conditional imports outside the current dependency graph.
+func cacheDependenciesMatch(cached, verified map[string]string) bool {
+	for path, hash := range cached {
+		current, ok := verified[path]
+		if !ok {
+			current = fileHash(path)
+		}
+		if hash == "" || current != hash {
+			return false
+		}
+	}
+	return true
+}
+
 func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key string, params Object, lease *BrowserLease, traces *fetchDiagnostics) (Load, error) {
 	if source == nil {
 		return Load{}, fail("FEED_NOT_FOUND", "Feed is unavailable")
@@ -455,15 +473,15 @@ func (s *Server) refreshCard(ctx context.Context, cardID string) (Load, Object, 
 		state, err := s.readCard(ctx, cardID)
 		return Load{}, state, err
 	}
-	return s.refreshResolvedCard(ctx, cardID, card, execution)
+	return s.refreshResolvedCard(ctx, cardID, card, execution, feedCacheTTL)
 }
 
-func (s *Server) refreshResolvedCard(ctx context.Context, cardID string, card Card, execution *feedExecution) (Load, Object, error) {
+func (s *Server) refreshResolvedCard(ctx context.Context, cardID string, card Card, execution *feedExecution, maxAge int64) (Load, Object, error) {
 	var lease *BrowserLease
 	if execution.mayUseBrowser() {
 		lease = s.browsers.Capture()
 	}
-	load, err := s.loadResolvedFeed(ctx, execution, object(card.Patch["params"]), "", lease)
+	load, err := s.loadResolvedFeed(ctx, execution, object(card.Patch["params"]), "", lease, maxAge)
 	if err != nil {
 		return Load{}, nil, err
 	}

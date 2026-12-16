@@ -434,3 +434,24 @@ func TestSourceNativeTransport(t *testing.T) {
 		})
 	}
 }
+
+func TestFeedCacheChecksConditionalImports(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "conditional.mjs")
+	if err := os.WriteFile(path, []byte("export default 1"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cached := map[string]string{"verified": "hash", path: fileHash(path)}
+	verified := map[string]string{"verified": "hash"}
+	if !cacheDependenciesMatch(cached, verified) {
+		t.Fatal("Lost the current resolution's verified hashes")
+	}
+	if err := os.WriteFile(path, []byte("export default 2"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if cacheDependenciesMatch(cached, verified) {
+		t.Fatal("Missed a changed import outside the current graph")
+	}
+	if cacheDependenciesMatch(map[string]string{"verified": "old"}, verified) {
+		t.Fatal("Accepted a stale verified hash")
+	}
+}

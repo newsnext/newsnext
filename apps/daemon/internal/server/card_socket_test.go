@@ -15,7 +15,7 @@ import (
 )
 
 type testCardSocket struct {
-	t    *testing.T
+	t    testing.TB
 	ctx  context.Context
 	conn *websocket.Conn
 }
@@ -29,7 +29,7 @@ func newCardSocketTest(t *testing.T) (*Server, context.Context) {
 	return s, ctx
 }
 
-func openCardSocket(t *testing.T, ctx context.Context, s *Server) testCardSocket {
+func openCardSocket(t testing.TB, ctx context.Context, s *Server) testCardSocket {
 	t.Helper()
 	conn, _, err := websocket.Dial(ctx, s.URL()+"/api/live", &websocket.DialOptions{
 		HTTPHeader:      http.Header{"Origin": {s.URL()}},

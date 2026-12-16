@@ -64,7 +64,7 @@ func (w *webServer) checkPort(value any) (any, error) {
 	}
 	listener, err := bindWeb(host, port)
 	if err == nil {
-		listener.Close()
+		listener.close()
 		return result, nil
 	}
 	result["available"] = false
@@ -120,7 +120,7 @@ func (w *webServer) configure(input Object) (any, error) {
 	}
 	w.mu.RLock()
 	configured, oldHost, oldPort := w.configuredHost, w.host, w.port
-	oldServer, oldListener := w.server, w.listener
+	oldServer, oldListener := w.server, w.listeners
 	w.mu.RUnlock()
 	if lan != boolean(current["lanAccess"]) {
 		if lan {
@@ -134,11 +134,11 @@ func (w *webServer) configure(input Object) (any, error) {
 		host = "127.0.0.1"
 	}
 	changed := host != oldHost || port != oldPort
-	var listener net.Listener
+	var listener webListeners
 	var err error
 	if changed {
 		if port == oldPort {
-			oldListener.Close()
+			oldListener.close()
 			w.retire(oldServer)
 		}
 		listener, err = bindWeb(host, port)
@@ -151,7 +151,7 @@ func (w *webServer) configure(input Object) (any, error) {
 	}
 	if err != nil {
 		if listener != nil {
-			listener.Close()
+			listener.close()
 		}
 		if changed && port == oldPort {
 			restored, restoreErr := bindWeb(oldHost, oldPort)

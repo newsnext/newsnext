@@ -133,12 +133,8 @@ func (s *browserSession) request(id string) *browserRequest {
 }
 
 // The browser session is deliberately separate from Web/desktop API sessions.
-func (w *webServer) browserAPI(response http.ResponseWriter, request *http.Request) {
+func (w *webServer) browserAPI(response http.ResponseWriter, request *http.Request, retired <-chan struct{}) {
 	response.Header().Set("Cache-Control", "no-store")
-	if !localRequest(request.RemoteAddr, request.Host) {
-		w.json(response, 403, Object{"error": Object{"message": "Browser transport requires loopback"}})
-		return
-	}
 	origin := request.Header.Get("Origin")
 	if origin != "" && !extensionOrigin(origin) {
 		w.json(response, 403, Object{"error": Object{"message": "Browser extension origin required"}})
@@ -270,6 +266,8 @@ func (w *webServer) browserAPI(response http.ResponseWriter, request *http.Reque
 				if !write(Object{"type": "heartbeat"}) {
 					return
 				}
+			case <-retired:
+				return
 			case <-request.Context().Done():
 				return
 			case <-s.ctx.Done():
@@ -291,7 +289,7 @@ func (w *webServer) browserAPI(response http.ResponseWriter, request *http.Reque
 				response.WriteHeader(403)
 				return
 			}
-			result, err := w.app.browserRPC(method, text(client.info["id"]), object(input["params"]))
+			result, err := w.app.browserRPC(request.Context(), method, text(client.info["id"]), object(input["params"]))
 			if err != nil {
 				w.json(response, 400, Object{"error": errorValue(err)})
 			} else {
@@ -389,8 +387,15 @@ func (w *webServer) browserAPI(response http.ResponseWriter, request *http.Reque
 			response.WriteHeader(409)
 			return
 		}
-		body, err := io.ReadAll(io.LimitReader(request.Body, browserChunkLimit+1))
-		if err != nil || len(body) > browserChunkLimit || r.received+int64(len(body)) > browserBodyLimit {
+		limit := min(int64(browserChunkLimit), browserBodyLimit-r.received)
+		var body []byte
+		if request.ContentLength >= 0 && request.ContentLength <= limit {
+			body = make([]byte, request.ContentLength)
+			_, err = io.ReadFull(request.Body, body)
+		} else if request.ContentLength < 0 {
+			body, err = io.ReadAll(io.LimitReader(request.Body, limit+1))
+		}
+		if err != nil || request.ContentLength > limit || int64(len(body)) > limit {
 			s.finish(parts[0], errors.New("Browser response exceeds size limit"))
 			response.WriteHeader(413)
 			return
@@ -418,7 +423,7 @@ type browserResponseBody struct {
 	once   sync.Once
 }
 
-func (s *Server) browserRPC(method, browserID string, params Object) (any, error) {
+func (s *Server) browserRPC(ctx context.Context, method, browserID string, params Object) (any, error) {
 	if method == "browser.webAddress" {
 		if len(params) != 0 {
 			return nil, invalid("Unexpected Web address parameters")
@@ -448,7 +453,7 @@ func (s *Server) browserRPC(method, browserID string, params Object) (any, error
 		}
 	}
 	if method == "browser.badge" {
-		return s.radarCount(params)
+		return s.radarCount(ctx, params)
 	}
 	return s.openRadar(Object{"browserId": browserID, "tabId": params["tabId"], "url": params["url"], "title": params["title"]})
 }
