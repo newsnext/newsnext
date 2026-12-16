@@ -2,13 +2,13 @@ package server
 
 import "context"
 
-// The settings catalog shows metadata at definition defaults, using the same
+// The LiveCard creation catalog shows metadata at definition defaults, using the same
 // resolver as collection, without executing a Feed loader or making requests.
-func (s *Server) settingsCatalog(ctx context.Context) (any, error) {
+func (s *Server) liveCardCatalog(ctx context.Context) ([]Object, error) {
 	if err := s.catalog.ResolveAll(ctx); err != nil {
 		return nil, err
 	}
-	feeds := sortedFeeds(s.catalog.Feeds())
+	feeds := s.catalog.Feeds()
 	for _, feed := range feeds {
 		metadata, err := resolveFeedMetadata(ctx, feed, Object{})
 		if err != nil {
@@ -16,5 +16,6 @@ func (s *Server) settingsCatalog(ctx context.Context) (any, error) {
 		}
 		feed["metadata"] = metadata
 	}
-	return feeds, nil
+	feeds[rssFeedID] = builtinRSSFeed()
+	return sortedFeeds(feeds), nil
 }

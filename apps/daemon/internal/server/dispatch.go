@@ -286,7 +286,7 @@ func (s *Server) applicationCall(ctx context.Context, method string, input Objec
 	case "app.action":
 		return s.Action(ctx, text(input["name"]), object(input["input"]))
 	case "app.feedCatalog":
-		return s.settingsCatalog(ctx)
+		return s.liveCardCatalog(ctx)
 	case "app.storageUsage":
 		return s.storageUsage(ctx)
 	case "app.storagePreview":

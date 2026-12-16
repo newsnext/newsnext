@@ -16,7 +16,7 @@ import (
 	"github.com/MoeForge/moego/json"
 )
 
-func TestBuiltinRSSIsAvailableWithoutConfigurationAndHiddenFromCatalogs(t *testing.T) {
+func TestBuiltinRSSIsAvailableWithoutConfigurationAndHiddenFromSourceDiscovery(t *testing.T) {
 	cat := testCatalog(t)
 	ctx := context.Background()
 	cat.engine = nil
@@ -40,9 +40,10 @@ func TestBuiltinRSSIsAvailableWithoutConfigurationAndHiddenFromCatalogs(t *testi
 			t.Fatalf("RSS appeared in %s: %s, %v", name, raw(result), err)
 		}
 	}
-	settings, err := app.settingsCatalog(ctx)
-	if err != nil || len(settings.([]Object)) != 0 {
-		t.Fatalf("RSS appeared in settings: %s, %v", raw(settings), err)
+	result, err := app.applicationCall(ctx, "app.feedCatalog", Object{})
+	entries, ok := result.([]Object)
+	if err != nil || !ok || len(entries) != 1 || entries[0]["id"] != rssFeedID || object(object(entries[0]["params"])["url"])["required"] != true {
+		t.Fatalf("missing RSS with required URL in LiveCard picker: %s, %v", raw(result), err)
 	}
 	if _, err := app.action(ctx, ActionDescriptor{Name: "source.get"}, Object{"sourceId": "rss"}); err == nil {
 		t.Fatal("built-in RSS must not resolve as a Source")

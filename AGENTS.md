@@ -269,7 +269,8 @@ version and the full commit because different canaries can report Bun 1.5.0.
 - Generate entity and request IDs through `@newsnext/application/id`, preserving
   the 16-character alphanumeric contract. Widget IDs remain manifest-authored.
 - Load authored Sources/Feeds from runtime configuration's `sources/` and local plugins.
-  The reserved `rss:feed` is built into the daemon for subscriptions and OPML;
+  The reserved `rss:feed` is built into the daemon for LiveCard creation, subscriptions and OPML.
+  Include it in `app.feedCatalog` for the LiveCard picker, but
   omit it from ordinary discovery catalogs and never load a configured `rss` Source.
   Its static descriptor, HTTP retries, RSS parsing and output processing run directly
   in Go, outside Source discovery, dependency tracking and the JS VM. RSS uses
