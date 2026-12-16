@@ -191,15 +191,15 @@ it.each(["web", "hosted"])("reconnects %s clients after a Web port change", asyn
   vi.stubGlobal("window", page)
   vi.stubGlobal("location", {
     protocol: kind === "hosted" ? "https:" : "http:",
-    hostname: kind === "hosted" ? "web.newsnext.app" : "127.0.0.1",
+    hostname: kind === "hosted" ? "web.newsnext.app" : "localhost",
     pathname: "/board/example",
-    origin: kind === "hosted" ? "https://web.newsnext.app" : "http://127.0.0.1:7332",
-    href: "http://127.0.0.1:7332/board/example",
+    origin: kind === "hosted" ? "https://web.newsnext.app" : "http://localhost:7332",
+    href: "http://localhost:7332/board/example",
     reload,
     replace,
   })
   const setItem = vi.fn()
-  vi.stubGlobal("localStorage", { getItem: () => "http://127.0.0.1:7332", setItem })
+  vi.stubGlobal("localStorage", { setItem })
   vi.useFakeTimers()
   const fetch = vi.fn(async (_path: unknown, init: RequestInit) => new Response(new ReadableStream<Uint8Array>({
     start(controller) {
@@ -208,12 +208,16 @@ it.each(["web", "hosted"])("reconnects %s clients after a Web port change", asyn
     },
   })))
   vi.stubGlobal("fetch", fetch)
-  setDaemonBackend(kind === "web" ? "" : "http://127.0.0.1:7332")
+  setDaemonBackend(kind === "web" ? "" : "http://localhost:7332")
   connectDaemonEvents()
   await vi.advanceTimersByTimeAsync(0)
-  if (kind !== "web") expect(reload).toHaveBeenCalledOnce()
-  if (kind === "web") expect(replace).toHaveBeenCalledWith("http://127.0.0.1:7444/board/example")
-  expect(setItem).toHaveBeenCalledWith("newsnext-backend", "http://127.0.0.1:7444")
+  if (kind === "web") {
+    expect(replace).toHaveBeenCalledWith("http://localhost:7444/board/example")
+    expect(setItem).not.toHaveBeenCalled()
+  } else {
+    expect(reload).toHaveBeenCalledOnce()
+    expect(setItem).toHaveBeenCalledWith("newsnext-backend", "http://localhost:7444")
+  }
   page.dispatchEvent(new Event("pagehide"))
 })
 

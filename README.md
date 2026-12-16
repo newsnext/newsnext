@@ -18,7 +18,8 @@ NewsNext is the official successor to [NewsNow](https://github.com/newsnext/news
 
 **NewsNext is in early development. Expect frequent breaking changes.**
 
-A local Go daemon runs your feeds and serves the dashboard to your browser.
+The standalone [Web UI](apps/web) connects to a local Go daemon that runs your feeds.
+The daemon can also serve the dashboard directly.
 The desktop app provides a tray menu and settings. This repository also
 includes the [browser extension](apps/extension), [CLI](apps/cli), and [SDK](packages/sdk).
 
@@ -29,4 +30,6 @@ See [AGENTS.md](AGENTS.md) for the required Bun version, setup instructions, and
 ```sh
 bun install --frozen-lockfile
 bun run dev
+# Standalone Web UI in a separate terminal
+bun run dev:web
 ```

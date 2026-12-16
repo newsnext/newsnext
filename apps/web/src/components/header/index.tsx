@@ -7,11 +7,14 @@ import { GitHubLink } from "./github-link"
 import { SettingsMenu } from "./settings-menu"
 import { TitleIsland } from "./title-island"
 import { useCardDragFeature } from "./title-island/card-drag"
+import { useUpdateNotification } from "./use-update-notification"
 
 export function Header() {
   const [notification, setNotification] = createSignal<HeaderNotification | null>(null)
   const cardDragFeature = useCardDragFeature(setNotification)
-  const dismissNotification = () => setNotification(null)
+  const hosted = import.meta.env.MODE === "hosted"
+  const update = import.meta.env.PROD && hosted ? useUpdateNotification() : null
+  const dismissNotification = () => notification() ? setNotification(null) : update?.dismiss()
   return (
     <header class="sticky top-0 inset-x-0 z-50 shrink-0 px-4 py-6 pointer-events-none sm:px-8">
       <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] grid-rows-[2.75rem_auto] items-center gap-2 md:h-11 md:grid-rows-1">
@@ -24,11 +27,11 @@ export function Header() {
         </div>
 
         <div class="col-start-2 row-start-1">
-          <TitleIsland width={150} notification={notification()} onDismissNotification={dismissNotification} additionalFeatures={cardDragFeature() ? [cardDragFeature()!] : []} />
+          <TitleIsland width={150} notification={notification() ?? (cardDragFeature() ? null : update?.notification() ?? null)} onDismissNotification={dismissNotification} additionalFeatures={cardDragFeature() ? [cardDragFeature()!] : []} />
         </div>
 
         <div class="col-start-3 row-start-1 flex min-w-0 items-center justify-start gap-2">
-          <SettingsMenu />
+          <SettingsMenu hosted={hosted} onRefresh={update?.deferred()} />
           <DateTime class="max-md:hidden" />
           <GitHubLink />
         </div>

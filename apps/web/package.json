@@ -5,6 +5,7 @@
   "private": true,
   "description": "NewsNext Web UI",
   "scripts": {
+    "dev": "bun run --bun vite --mode hosted",
     "build": "bun scripts/build.ts",
     "typecheck": "bun check",
     "build:hosted": "bun scripts/build.ts hosted",

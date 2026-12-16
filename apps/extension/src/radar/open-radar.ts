@@ -1,5 +1,6 @@
 import { RADAR_LAUNCH_MARKER } from "@newsnext/application/radar-launch"
 import { browser } from "@wxt-dev/browser"
+import { localWebURL } from "../browser/loopback-address"
 
 // Serialized by scripting.executeScript and run in the extension's isolated world.
 function deliverRadarTicket(origin: string, markerName: string, ticket: string): boolean {
@@ -14,11 +15,9 @@ function deliverRadarTicket(origin: string, markerName: string, ticket: string):
 
 export async function openRadarTab(launch: unknown): Promise<void> {
   const { url, ticket } = (launch ?? {}) as { url?: string, ticket?: string }
-  if (typeof url !== "string" || typeof ticket !== "string" || !/^[\w-]{43}$/.test(ticket))
+  if (typeof ticket !== "string" || !/^[\w-]{43}$/.test(ticket))
     throw new Error("Invalid Radar launch response")
-  const page = new URL(url)
-  if (page.protocol !== "http:" || page.hostname !== "127.0.0.1" || page.username || page.password || page.pathname !== "/" || page.search !== "?radar=1" || page.hash)
-    throw new Error("Invalid Radar address")
+  const page = localWebURL(url, "?radar=1")
   const { id } = await browser.tabs.create({ url: page.href })
   if (id === undefined)
     throw new Error("Could not open the Radar tab")

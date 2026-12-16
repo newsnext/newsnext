@@ -218,6 +218,33 @@ func TestRSSNativeXMLHost(t *testing.T) {
 		})
 	}
 }
+func TestHostedWebDevelopmentPreflight(t *testing.T) {
+	for _, test := range []struct {
+		origin     string
+		production bool
+		want       int
+	}{
+		{"http://localhost:7333", false, http.StatusNoContent},
+		{"http://localhost:7333", true, http.StatusForbidden},
+		{"http://127.0.0.1:7333", false, http.StatusForbidden},
+		{"https://web.newsnext.app", true, http.StatusNoContent},
+	} {
+		w := newWebServer(&Server{Config: Config{Production: test.production}})
+		w.port = 7332
+		request := httptest.NewRequest(http.MethodOptions, w.URL()+"/api/rpc", nil)
+		request.RemoteAddr = "127.0.0.1:1234"
+		request.Header.Set("Origin", test.origin)
+		request.Header.Set("Access-Control-Request-Method", "POST")
+		request.Header.Set("Access-Control-Request-Headers", "content-type, x-newsnext-client, x-newsnext-stream")
+		response := httptest.NewRecorder()
+		w.ServeHTTP(response, request)
+		allowed := response.Header().Get("Access-Control-Allow-Origin")
+		if response.Code != test.want || (test.want == http.StatusNoContent && allowed != test.origin) || (test.want == http.StatusForbidden && allowed != "") {
+			t.Errorf("origin %q production=%t: got %d, allowed %q", test.origin, test.production, response.Code, allowed)
+		}
+	}
+}
+
 func TestWebHostAndOriginBoundary(t *testing.T) {
 	t.Setenv("NEWSNEXT_WEB_PORT", "0")
 	t.Setenv("NEWSNEXT_WEB_HOST", "127.0.0.1")
@@ -231,7 +258,7 @@ func TestWebHostAndOriginBoundary(t *testing.T) {
 	defer app.Close(context.Background())
 	authorizeTestDesktop(app, "private")
 	local := app.URL()
-	lan := strings.Replace(local, "127.0.0.1", "192.168.1.3", 1)
+	lan := strings.Replace(local, "localhost", "192.168.1.3", 1)
 	const localPeer, lanPeer = "127.0.0.1:1234", "192.168.1.2:1234"
 	cases := []struct {
 		name, url, origin, peer, token string
@@ -242,6 +269,10 @@ func TestWebHostAndOriginBoundary(t *testing.T) {
 		{"unrelated loopback origin", local, "http://127.0.0.1:39999", localPeer, "private", 403, 403},
 		{"localhost", local, "", localPeer, "", 200, 403},
 		{"LAN", lan, lan, lanPeer, "", 200, 403},
+		{"local Web development", local, "http://localhost:7333", localPeer, "", 200, 403},
+		{"Web development from LAN", local, "http://localhost:7333", lanPeer, "", 403, 403},
+		{"Web development to LAN host", lan, "http://localhost:7333", localPeer, "", 403, 403},
+		{"other localhost port", local, "http://localhost:7334", localPeer, "", 403, 403},
 		{"hosted Web", lan, "https://web.newsnext.app", lanPeer, "", 200, 403},
 		{"retired WebView origin", local, "mygo://localhost", localPeer, "private", 403, 403},
 		{"opaque origin", local, "null", localPeer, "private", 403, 403},

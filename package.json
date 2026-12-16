@@ -43,6 +43,7 @@
   },
   "scripts": {
     "dev": "NEWSNEXT_DESKTOP_MODE=native bun scripts/dev.ts",
+    "dev:web": "bun run runtime:check && bun run --cwd apps/web dev",
     "dev:daemon": "bun run build:web && bun run --cwd scripts dev:daemon",
     "dev:extension": "bun run runtime:check && bun run --cwd apps/extension dev",
     "dev:landing": "bun run runtime:check && bun run --cwd apps/landing dev",

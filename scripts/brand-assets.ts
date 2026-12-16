@@ -56,7 +56,18 @@ if (!/<svg\b[^>]+\bcolor="[^"]*"/.test(sourceSVG)) throw new Error("Brand SVG is
 for (const { id, hex } of iconColors) {
   const variant = Buffer.from(sourceSVG.replace(/(<svg\b[^>]+\bcolor=")[^"]*(")/, `$1${hex}$2`))
   web.set(`${id}.svg`, variant)
-  if (id === "red") web.set("red.png", await sharp(variant, { density: 384 }).resize(96, 96).png().toBuffer())
+  if (id === "red") {
+    const icon = sharp(variant, { density: 384 })
+    web.set("red.png", await icon.clone().resize(96, 96).png().toBuffer())
+    // Let the OS apply its own mask to the full-bleed artwork.
+    const fullBleed = sharp(Buffer.from(variant.toString().replace(" mask=\"url(#icon-mask)\"", "")), { density: 384 })
+    await writeAssets("apps/web/hosted/icon", new Map([
+      ["pwa-192.png", await icon.clone().resize(192, 192).png().toBuffer()],
+      ["pwa-512.png", await icon.resize(512, 512).png().toBuffer()],
+      ["apple-touch-icon.png", await fullBleed.clone().resize(180, 180).removeAlpha().png().toBuffer()],
+      ["maskable-512.png", await fullBleed.resize(512, 512).removeAlpha().png().toBuffer()],
+    ]))
+  }
   toolbar.set(`${id}.png`, await sharp(variant, { density: 384 }).resize(32, 32).png().toBuffer())
   native.set(`${id}.png`, await sharp(variant, { density: 384 }).resize(512, 512).png().toBuffer())
 }

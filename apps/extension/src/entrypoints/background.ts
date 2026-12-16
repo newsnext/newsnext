@@ -9,7 +9,7 @@ import { PROTOCOL_VERSION } from "@newsnext/internal-contracts/protocol-version"
 import { browser } from "@wxt-dev/browser"
 import { defineBackground } from "wxt/utils/define-background"
 import { BrowserHttpConnection } from "../browser/http-connection"
-import { loopbackHttpOrigin } from "../browser/loopback-address"
+import { localWebURL } from "../browser/loopback-address"
 import { identifyBrowserPage } from "../browser/page-identity"
 import { openLogin, readPage } from "../browser/page-reader"
 import { configureRequestRules } from "../browser/request-rules"
@@ -194,7 +194,7 @@ async function refreshBadge(): Promise<void> {
 }
 async function openNewsNext(): Promise<void> {
   const result = await hostCall("browser.webAddress") as { url?: unknown } | null
-  await browser.tabs.create({ url: loopbackHttpOrigin(result?.url) })
+  await browser.tabs.create({ url: localWebURL(result?.url).origin })
 }
 async function reportActionError(error: unknown, tabId?: number): Promise<void> {
   console.error(error)

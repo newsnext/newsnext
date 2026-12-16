@@ -65,6 +65,7 @@ version and the full commit because different canaries can report Bun 1.5.0.
 | `bun run runtime:check`                              | Check the pinned development Bun version                                                      |
 | `bun run cli <args>`                                 | Checkout CLI; preserves the invocation directory across `go -C`; never use the global wrapper |
 | `bun run dev`                                        | Native shell and LAN Web development with source watching                                     |
+| `bun run dev:web`                                    | Official standalone Web UI with Vite HMR at `http://localhost:7333`                           |
 | `bun run dev:daemon`, `dev:extension`, `dev:landing` | Focused development                                                                           |
 | `bun run verify`                                     | Asset freshness, lint, type checks and tests                                                  |
 | `bun run lint:go`, `test:go`                         | Go vet and Go tests across native applications                                                |
@@ -116,6 +117,13 @@ version and the full commit because different canaries can report Bun 1.5.0.
 - Upgrade TanStack Router/Start and their cores together, without independent
   core overrides. Verify transport regressions and built Worker routes when
   upgrading.
+- `bun run dev:web` runs the official standalone site in hosted mode without
+  starting a daemon. Connect to the local development daemon at its configured
+  port (default `7332`). Only development daemons accept the fixed local Vite
+  origin, and only over loopback. Keep the direct HTTP/SSE connection without a
+  proxy. Only `build:hosted` ships the PWA from `apps/web/hosted` and registers
+  its service worker. The hosted site defaults to the production daemon on
+  `localhost:7331`. Keep HMR independent of PWA caching.
 - `bun run dev` uses `scripts/dev.ts` to watch source changes, compare file
   contents and coalesce saves. Keep input routing there. Independent resources
   build and publish in parallel. Queue edits made during a build for the next
@@ -132,17 +140,18 @@ version and the full commit because different canaries can report Bun 1.5.0.
   `dev:publish server` restarts a running server through the bundled CLI only when
   that pointer changes; the desktop reconnects without recreating its shell,
   windows or tray. Web-only builds leave both processes running.
-  Packaged Apps keep Web files inside their bundled daemon resources. Vite is a
-  build tool for the main app, with no dev server, proxy, frontend-origin override
-  or readiness probe. Normal, hosted and playground builds share the same private
-  staging and directory publication script.
+  Packaged Apps keep Web files inside their bundled daemon resources. The
+  daemon-served UI uses Vite only for builds and always connects to its own
+  origin. Only the standalone site remembers the selected service address.
+  Normal, hosted and playground builds share the same private staging and
+  directory publication script.
   MyGo owns its Go/source and native-resource watcher and remains
   a non-interruptible persistent task. Each owner builds privately, then
   publishes only its completed resources. A Web-only edit never copies or
   scans daemon, CLI or native outputs. Before starting MyGo, one clean shell
   assembly removes retired resources without republishing Web or daemon builds.
   Frontend changes rebuild the Web bundle; refresh the page after completion.
-  There is no HMR or automatic browser reload. Failed builds retain the last
+  Daemon-served pages have no HMR or automatic reload. Failed builds retain the last
   complete output. Vite builds into a private clean directory; successful Web
   publication replaces the complete directory, removing obsolete chunks and
   compression variants together. Refresh existing pages after a rebuild.
@@ -216,7 +225,7 @@ version and the full commit because different canaries can report Bun 1.5.0.
 | `apps/daemon`                   | Authoritative state, SQLite, collection, Sources, IPC, HTTP/SSE and WebSocket. Go entries in `cmd`, service/SQL/contracts/fixtures in `internal/server`, moejs in `internal/script`, wire contracts in `protocol`, IPC client in `client`, discovery/resource snapshots/detached launcher in `runtime`. Runtime JS bridges remain in `src/runtime`; dev clients, builds, and generators use `scripts/daemon` in the tooling workspace. |
 | `apps/desktop`                  | mygo client, windows, menus and tray. Entry in `cmd/newsnext-desktop`; native App, platform helpers, locales and embedded assets in `internal/app`; tooling control DTOs in `internal/control`. Generators in `tools`, orchestration in `scripts`; mygo `main` is `./cmd/newsnext-desktop`.                                                                                                                                            |
 | `apps/cli`                      | Go CLI and Native Messaging host. Entry in `cmd/newsnext`; command handlers/unit tests in `internal/cli`, browser authentication in `internal/nativehost`, shared IPC transport/client in `internal/ipc`, generated contracts in `internal/contracts`. Its manifest only declares workspace identity and dependencies; it owns no package scripts or JS/TS sources. No daemon business logic or runtime assembly.                      |
-| `apps/web`                      | Solid UI served by the daemon. Feed helpers in `src/lib/feed`, appearance in `src/lib/appearance`, internal types in `src/types`. Layer directories use `now-layer` and `next-layer`.                                                                                                                                                                                                                                                  |
+| `apps/web`                      | Official standalone Solid Web UI and the same UI served by the daemon. Feed helpers in `src/lib/feed`, appearance in `src/lib/appearance`, internal types in `src/types`. Layer directories use `now-layer` and `next-layer`.                                                                                                                                                                                                          |
 | `apps/extension`                | Browser transport/session capabilities in `src/browser`, Radar inspection in `src/radar`, Native authentication and WXT entries in `src/entrypoints`.                                                                                                                                                                                                                                                                                  |
 | `apps/landing`                  | Independent marketing/privacy/support website with framework-owned routes/components.                                                                                                                                                                                                                                                                                                                                                  |
 | `packages/sdk`                  | Built-in NewsNext clients, models, Action contracts, schemas and script helpers. Source helpers run in the daemon’s moejs host; browser/Widget clients use application-owned transports. No standalone SDK or npm distribution.                                                                                                                                                                                                        |

@@ -47,9 +47,7 @@ export function isLoopbackDaemon(): boolean {
     && ["localhost", "127.0.0.1", "[::1]"].includes(address.hostname)
 }
 export function selectDaemonBackend(): void {
-  const url = new URL("/", location.origin)
-  url.searchParams.set("connect", "1")
-  location.assign(url.href)
+  location.assign("/?connect=1")
 }
 // The daemon sends a heartbeat every 20 seconds when no events are queued.
 const EVENT_STREAM_IDLE_MS = 60_000
@@ -98,13 +96,12 @@ function dispatchDaemonEvent(event: EventEnvelope | { name: "state", payload: Ap
     const next = new URL(getDaemonBackend())
     const servedByBackend = next.origin === location.origin
     next.port = String(port)
-    if (!servedByBackend || localStorage.getItem(BACKEND_STORAGE_KEY))
-      localStorage.setItem(BACKEND_STORAGE_KEY, next.origin)
     if (servedByBackend) {
       const page = new URL(location.href)
       page.port = String(port)
       location.replace(page.href)
     } else {
+      localStorage.setItem(BACKEND_STORAGE_KEY, next.origin)
       location.reload()
     }
     return

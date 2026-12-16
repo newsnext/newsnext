@@ -32,6 +32,7 @@ it("lets a Web user retry after app.info succeeds and the first workspace read f
     requested.resolve()
     return state.promise
   })
+  localStorage.setItem("newsnext-backend", "http://localhost:2333")
   await import("./bootstrap")
   await requested.promise
   expect(lifecycle.call).toHaveBeenCalledWith("app.state", {}, expect.anything())
@@ -48,5 +49,5 @@ it("lets a Web user retry after app.info succeeds and the first workspace read f
   const reload = vi.spyOn(location, "replace").mockImplementation(() => {})
   document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
   await vi.waitFor(() => expect(reload).toHaveBeenCalledWith(new URL("/", location.origin).href))
-  expect(localStorage.getItem("newsnext-backend")).toBe(location.origin)
+  expect(localStorage.getItem("newsnext-backend")).toBe("http://localhost:2333")
 })

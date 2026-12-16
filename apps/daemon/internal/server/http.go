@@ -122,6 +122,13 @@ func (w *webServer) URL() string {
 	return w.loopbackURLLocked()
 }
 func (w *webServer) loopbackURLLocked() string {
+	return "http://localhost:" + strconv.Itoa(w.port)
+}
+
+// Pin credential-bearing desktop requests to the daemon's IPv4 loopback listener.
+func (w *webServer) desktopURL() string {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
 	return "http://127.0.0.1:" + strconv.Itoa(w.port)
 }
 func (w *webServer) close(ctx context.Context) {
@@ -279,7 +286,8 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 		w.json(response, 403, Object{"error": Object{"message": "Same-origin Web connection required"}})
 		return nil
 	}
-	hostedOrigin := requestOrigin == "https://web.newsnext.app"
+	hostedOrigin := requestOrigin == "https://web.newsnext.app" ||
+		(requestOrigin == "http://localhost:7333" && w.app != nil && !w.app.Config.Production && localRequest(request.RemoteAddr, request.Host))
 	if requestOrigin != "" && requestOrigin != origin && !hostedOrigin {
 		w.json(response, 403, Object{"error": Object{"message": "Origin rejected"}})
 		return nil

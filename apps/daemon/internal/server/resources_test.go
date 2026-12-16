@@ -40,6 +40,9 @@ func TestBuiltWebSurvivesPortChange(t *testing.T) {
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	checkPage := func() {
 		t.Helper()
+		if !strings.HasPrefix(app.URL(), "http://localhost:") || app.web.settings()["localAddress"] != app.URL() {
+			t.Fatalf("unexpected local Web address: %s", app.URL())
+		}
 		for _, path := range []string{"/", "/index.html", "/board/main"} {
 			response, err := client.Get(app.URL() + path)
 			if err != nil {
