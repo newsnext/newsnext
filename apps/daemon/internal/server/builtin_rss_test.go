@@ -109,7 +109,7 @@ func TestBuiltinRSSCannotBeOverriddenByConfigurationOrPlugins(t *testing.T) {
 // No browser runtime, script engine or Source catalog is available.
 func builtinRSSTestServer(t *testing.T) *Server {
 	t.Helper()
-	service := transferServer(t)
+	service := workspaceTestServer(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	database, err := openDatabase(filepath.Join(t.TempDir(), "history.db"), false, true)
 	if err != nil {

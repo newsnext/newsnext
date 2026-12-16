@@ -588,18 +588,6 @@ func (msgs Messages) CouldNotOpen() string {
 	return Catalog.Format(msgs.locale, "couldNotOpen", nil)
 }
 
-// LocalFiles says "Local files"
-// in the language the app shows.
-func LocalFiles() string {
-	return i18n.Say(func(l string) string { return In(l).LocalFiles() })
-}
-
-// LocalFiles says "Local files"
-// in the language of msgs.
-func (msgs Messages) LocalFiles() string {
-	return Catalog.Format(msgs.locale, "localFiles", nil)
-}
-
 // Updates says "Updates"
 // in the language the app shows.
 func Updates() string {
@@ -1656,102 +1644,6 @@ func (msgs Messages) RecordingShortcut() string {
 	return Catalog.Format(msgs.locale, "recordingShortcut", nil)
 }
 
-// ImportExport says "Import and export"
-// in the language the app shows.
-func ImportExport() string {
-	return i18n.Say(func(l string) string { return In(l).ImportExport() })
-}
-
-// ImportExport says "Import and export"
-// in the language of msgs.
-func (msgs Messages) ImportExport() string {
-	return Catalog.Format(msgs.locale, "importExport", nil)
-}
-
-// ImportExportDescription says "Choose which data to include. Importing replaces only selected data found in the file. Browser permissions and device…"
-// in the language the app shows.
-func ImportExportDescription() string {
-	return i18n.Say(func(l string) string { return In(l).ImportExportDescription() })
-}
-
-// ImportExportDescription says "Choose which data to include. Importing replaces only selected data found in the file. Browser permissions and device…"
-// in the language of msgs.
-func (msgs Messages) ImportExportDescription() string {
-	return Catalog.Format(msgs.locale, "importExportDescription", nil)
-}
-
-// Settings says "Settings"
-// in the language the app shows.
-func Settings() string {
-	return i18n.Say(func(l string) string { return In(l).Settings() })
-}
-
-// Settings says "Settings"
-// in the language of msgs.
-func (msgs Messages) Settings() string {
-	return Catalog.Format(msgs.locale, "settings", nil)
-}
-
-// SettingsDataDescription says "Appearance, default board, and source icon preferences."
-// in the language the app shows.
-func SettingsDataDescription() string {
-	return i18n.Say(func(l string) string { return In(l).SettingsDataDescription() })
-}
-
-// SettingsDataDescription says "Appearance, default board, and source icon preferences."
-// in the language of msgs.
-func (msgs Messages) SettingsDataDescription() string {
-	return Catalog.Format(msgs.locale, "settingsDataDescription", nil)
-}
-
-// Boards says "Boards"
-// in the language the app shows.
-func Boards() string {
-	return i18n.Say(func(l string) string { return In(l).Boards() })
-}
-
-// Boards says "Boards"
-// in the language of msgs.
-func (msgs Messages) Boards() string {
-	return Catalog.Format(msgs.locale, "boards", nil)
-}
-
-// BoardsDataDescription says "Boards, preferences, and their configured LiveCards and Widgets."
-// in the language the app shows.
-func BoardsDataDescription() string {
-	return i18n.Say(func(l string) string { return In(l).BoardsDataDescription() })
-}
-
-// BoardsDataDescription says "Boards, preferences, and their configured LiveCards and Widgets."
-// in the language of msgs.
-func (msgs Messages) BoardsDataDescription() string {
-	return Catalog.Format(msgs.locale, "boardsDataDescription", nil)
-}
-
-// ExportSelected says "Export selected"
-// in the language the app shows.
-func ExportSelected() string {
-	return i18n.Say(func(l string) string { return In(l).ExportSelected() })
-}
-
-// ExportSelected says "Export selected"
-// in the language of msgs.
-func (msgs Messages) ExportSelected() string {
-	return Catalog.Format(msgs.locale, "exportSelected", nil)
-}
-
-// ImportSelected says "Import selected"
-// in the language the app shows.
-func ImportSelected() string {
-	return i18n.Say(func(l string) string { return In(l).ImportSelected() })
-}
-
-// ImportSelected says "Import selected"
-// in the language of msgs.
-func (msgs Messages) ImportSelected() string {
-	return Catalog.Format(msgs.locale, "importSelected", nil)
-}
-
 // Open says "Open"
 // in the language the app shows.
 func Open() string {
@@ -2496,18 +2388,6 @@ func (msgs Messages) ClearAllData() string {
 	return Catalog.Format(msgs.locale, "clearAllData", nil)
 }
 
-// InvalidDataFile says "This is not a valid NewsNext data file."
-// in the language the app shows.
-func InvalidDataFile() string {
-	return i18n.Say(func(l string) string { return In(l).InvalidDataFile() })
-}
-
-// InvalidDataFile says "This is not a valid NewsNext data file."
-// in the language of msgs.
-func (msgs Messages) InvalidDataFile() string {
-	return Catalog.Format(msgs.locale, "invalidDataFile", nil)
-}
-
 // ClearDataDescription says "Delete all boards, LiveCards, Widgets, and shared settings. This cannot be undone."
 // in the language the app shows.
 func ClearDataDescription() string {
@@ -2604,13 +2484,13 @@ func (msgs Messages) Data() string {
 	return Catalog.Format(msgs.locale, "data", nil)
 }
 
-// Developer says "Developer"
+// Developer says "Advanced"
 // in the language the app shows.
 func Developer() string {
 	return i18n.Say(func(l string) string { return In(l).Developer() })
 }
 
-// Developer says "Developer"
+// Developer says "Advanced"
 // in the language of msgs.
 func (msgs Messages) Developer() string {
 	return Catalog.Format(msgs.locale, "developer", nil)
@@ -3322,4 +3202,28 @@ func StorageRemovedHelp() string {
 // in the language of msgs.
 func (msgs Messages) StorageRemovedHelp() string {
 	return Catalog.Format(msgs.locale, "storageRemovedHelp", nil)
+}
+
+// ManualTransfer says "Manual migration"
+// in the language the app shows.
+func ManualTransfer() string {
+	return i18n.Say(func(l string) string { return In(l).ManualTransfer() })
+}
+
+// ManualTransfer says "Manual migration"
+// in the language of msgs.
+func (msgs Messages) ManualTransfer() string {
+	return Catalog.Format(msgs.locale, "manualTransfer", nil)
+}
+
+// MigrationHelp says "Quit the app before moving your data."
+// in the language the app shows.
+func MigrationHelp() string {
+	return i18n.Say(func(l string) string { return In(l).MigrationHelp() })
+}
+
+// MigrationHelp says "Quit the app before moving your data."
+// in the language of msgs.
+func (msgs Messages) MigrationHelp() string {
+	return Catalog.Format(msgs.locale, "migrationHelp", nil)
 }

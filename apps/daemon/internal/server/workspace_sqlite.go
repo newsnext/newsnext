@@ -44,7 +44,7 @@ func (w *Workspace) createStorage() (err error) {
 		return err
 	}
 	if _, err = w.db.Exec(workspaceSchema); err == nil {
-		err = w.persistData(ApplicationData{}, w.state, true, nil)
+		err = w.persistData(ApplicationData{}, w.state, true)
 	}
 	closeErr := w.db.Close()
 	w.db = nil
@@ -187,7 +187,7 @@ func writeWorkspaceRecords[T any](tx *sql.Tx, table string, previous, next map[s
 	return nil
 }
 
-func (w *Workspace) persistData(previous ApplicationData, next workspaceFile, includeConfig bool, backup widgetStorageBackup) error {
+func (w *Workspace) persistData(previous ApplicationData, next workspaceFile, includeConfig bool) error {
 	tx, err := w.db.Begin()
 	if err != nil {
 		return err
@@ -208,9 +208,6 @@ func (w *Workspace) persistData(previous ApplicationData, next workspaceFile, in
 				return err
 			}
 		}
-	}
-	if err := restoreWidgetStorage(tx, next.Data.LiveWidgets, backup); err != nil {
-		return err
 	}
 	order, err := marshal(next.Data.BoardOrder)
 	if err != nil {

@@ -164,9 +164,6 @@ type workspaceSnapshot struct {
 }
 
 func (w *Workspace) Mutate(ctx context.Context, operation func(*State) (any, error)) (any, error) {
-	return w.mutateWithStorage(ctx, nil, operation)
-}
-func (w *Workspace) mutateWithStorage(ctx context.Context, backup widgetStorageBackup, operation func(*State) (any, error)) (any, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.readonly {
@@ -198,9 +195,9 @@ func (w *Workspace) mutateWithStorage(ctx context.Context, backup widgetStorageB
 		if err := w.flushPending(); err != nil {
 			return nil, err
 		}
-		err = w.persistData(w.state.Data, next, false, backup)
+		err = w.persistData(w.state.Data, next, false)
 	} else {
-		err = w.persistPair(next, backup)
+		err = w.persistPair(next)
 	}
 	if err != nil {
 		return nil, err

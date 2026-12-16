@@ -11,7 +11,7 @@ import (
 )
 
 // Notification choices are device preferences alongside OS notification permission.
-// Keep them outside portable Workspace exports, like login/startup preferences.
+// Store them alongside startup preferences, separate from shared settings.
 func (a *desktopApp) loadNotificationPreferences() error {
 	data, err := os.ReadFile(filepath.Join(a.root, "notifications.json"))
 	if errors.Is(err, os.ErrNotExist) {

@@ -36,11 +36,7 @@ func (r nativeRPC) call(ctx context.Context, method string, params any, target a
 	if err != nil {
 		return err
 	}
-	path := "/api/rpc"
-	if method == "app.importData" {
-		path = "/api/data/import"
-	}
-	res, err := r.request(ctx, path, http.MethodPost, bytes.NewReader(data))
+	res, err := r.request(ctx, "/api/rpc", http.MethodPost, bytes.NewReader(data))
 	if err != nil {
 		return err
 	}

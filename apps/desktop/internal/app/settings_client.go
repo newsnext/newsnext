@@ -61,12 +61,11 @@ type nativeSettings struct {
 	portSequence                           uint64
 	portResult                             *ui.Signal[settingsPortResult]
 
-	storage                      storageSettings
-	exportSettings, exportBoards *ui.Signal[bool]
-	iconColor                    *ui.Signal[string]
-	startup                      *ui.Signal[settingsStartup]
-	notifications                *ui.Store[map[string]bool]
-	connections                  *ui.Store[settingsConnections]
+	storage       storageSettings
+	iconColor     *ui.Signal[string]
+	startup       *ui.Signal[settingsStartup]
+	notifications *ui.Store[map[string]bool]
+	connections   *ui.Store[settingsConnections]
 }
 
 type settingsStartup struct {
@@ -85,8 +84,7 @@ func newNativeSettings(a *desktopApp) *nativeSettings {
 		template: ui.NewSignal(a.settingsSnapshot.Peek().Settings.General.FeedIcon.Template), port: ui.NewSignal(""), recording: ui.NewSignal(""),
 		portResult: ui.NewSignal(settingsPortResult{}),
 
-		storage:        newStorageSettings(),
-		exportSettings: ui.NewSignal(true), exportBoards: ui.NewSignal(true),
+		storage:       newStorageSettings(),
 		iconColor:     ui.NewSignal(a.selectedIconColor()),
 		startup:       ui.NewSignal(settingsStartup{a.openAtLogin, a.startup.SilentStart}),
 		notifications: ui.NewStore(settingsNotificationValues(a)),

@@ -245,7 +245,7 @@ func TestCatalogRefreshRetainsConcurrentResolutions(t *testing.T) {
 
 func TestWorkspaceMutationsOnlyReadReferencedFeedDefinitions(t *testing.T) {
 	// Changing an existing Board must work independently of catalog discovery.
-	app := transferServer(t)
+	app := workspaceTestServer(t)
 	boardID := app.workspace.Read().Data.BoardOrder[0]
 	if _, err := app.action(t.Context(), ActionDescriptor{Name: "board.update", Kind: "mutation"}, Object{"boardId": boardID, "name": "Renamed"}); err != nil {
 		t.Fatal(err)

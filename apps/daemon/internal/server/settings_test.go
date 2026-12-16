@@ -16,10 +16,23 @@ import (
 	"github.com/MoeForge/moego/json"
 )
 
+func workspaceTestServer(t *testing.T) *Server {
+	t.Helper()
+	if err := initializeContracts(); err != nil {
+		t.Fatal(err)
+	}
+	w, err := openWorkspace(t.TempDir(), false, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { w.Close() })
+	return &Server{workspace: w}
+}
+
 func TestIncompleteAppearanceSettingsAreRejectedWithoutChangingData(t *testing.T) {
 	for _, key := range []string{"appIconColor", "layoutDensity"} {
 		t.Run(key, func(t *testing.T) {
-			s := transferServer(t)
+			s := workspaceTestServer(t)
 			root := s.workspace.root
 			state := clone(s.workspace.state)
 			delete(object(state.Settings["appearance"]), key)
@@ -34,21 +47,12 @@ func TestIncompleteAppearanceSettingsAreRejectedWithoutChangingData(t *testing.T
 			if string(saved) != string(after) {
 				t.Fatal("rejected workspace was rewritten")
 			}
-			before := s.workspace.Read()
-			input := transferInput("settings")
-			input["file"] = Object{"kind": portableDataKind, "version": portableDataVersion, "data": Object{"settings": state.Settings}}
-			if _, err := s.importData(t.Context(), input); err == nil {
-				t.Fatal("incomplete settings were accepted on import")
-			}
-			if !reflect.DeepEqual(before, s.workspace.Read()) {
-				t.Fatal("rejected import changed settings")
-			}
 		})
 	}
 }
 
 func TestSharedAppIconPersistsAndRejectsInvalidChanges(t *testing.T) {
-	s := transferServer(t)
+	s := workspaceTestServer(t)
 	var event Event
 	s.workspace.changed = func(next Event) { event = next }
 	if _, err := s.patchSettings(Object{"appearance": Object{"appIconColor": "purple"}}); err != nil {
@@ -301,7 +305,7 @@ func TestApplicationStreamSendsSettingsAndWebPortChanges(t *testing.T) {
 }
 
 func TestLayoutDensitySettings(t *testing.T) {
-	s := transferServer(t)
+	s := workspaceTestServer(t)
 	for _, density := range []string{"comfortable", "standard", "compact"} {
 		if _, err := s.patchSettings(Object{"appearance": Object{"layoutDensity": density}}); err != nil {
 			t.Fatal(err)
@@ -333,7 +337,7 @@ func TestScrollSettings(t *testing.T) {
 }
 
 func testScrollSetting(t *testing.T, key string) {
-	s := transferServer(t)
+	s := workspaceTestServer(t)
 	legacy := clone(s.workspace.state)
 	if got := object(legacy.Settings["appearance"])[key]; got != true {
 		t.Fatalf("expected scroll setting by default, got %v", got)
@@ -370,7 +374,7 @@ func testScrollSetting(t *testing.T, key string) {
 }
 
 func TestAppearancePatchPreservesValidationAndNormalization(t *testing.T) {
-	s := transferServer(t)
+	s := workspaceTestServer(t)
 	font := strings.Repeat("字", 198)
 	if _, err := s.patchSettings(Object{"appearance": Object{"fontFamily": " " + font + " ", "fontSize": 24}}); err != nil {
 		t.Fatal(err)
@@ -393,6 +397,35 @@ func TestAppearancePatchPreservesValidationAndNormalization(t *testing.T) {
 		}
 		if !reflect.DeepEqual(before, s.workspace.Read()) {
 			t.Fatal("invalid appearance patch changed the workspace")
+		}
+	}
+}
+
+func TestResetData(t *testing.T) {
+	s := workspaceTestServer(t)
+	before := s.workspace.Read()
+	if _, err := s.resetData(t.Context(), Object{"boardName": "New board"}); err != nil {
+		t.Fatal(err)
+	}
+	state := s.workspace.Read()
+	if state.Revision != before.Revision+1 || len(state.Data.BoardOrder) != 1 || state.Data.Boards[state.Data.BoardOrder[0]].Name != "New board" || !reflect.DeepEqual(state.Settings, contracts.Defaults) {
+		t.Fatal("reset was not one complete state mutation")
+	}
+	s.workspace.readonly = true
+	if _, err := s.resetData(t.Context(), Object{"boardName": "Denied"}); err == nil {
+		t.Fatal("read-only reset accepted")
+	}
+}
+
+func TestSettingsAcceptOnlyCanonicalShortcutChords(t *testing.T) {
+	for _, value := range []string{"Mod+K", "Space", "Control+Alt+Shift+F24", "Meta+ArrowLeft", "Shift+?"} {
+		if !validShortcut(value) {
+			t.Fatalf("canonical shortcut rejected: %s", value)
+		}
+	}
+	for _, value := range []string{"", "esc", "Ctrl+K", "Cmd+K", "Option+K", "mod+K", "Mod+Mod+K", "NotAHotkey", "Mod+", "Mod+F25"} {
+		if validShortcut(value) {
+			t.Fatalf("noncanonical shortcut accepted: %s", value)
 		}
 	}
 }

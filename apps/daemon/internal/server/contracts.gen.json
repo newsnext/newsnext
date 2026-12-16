@@ -15885,65 +15885,6 @@
       "properties": {},
       "additionalProperties": false
     },
-    "rpc.app.exportData": {
-      "type": "object",
-      "required": [
-        "slices"
-      ],
-      "properties": {
-        "slices": {
-          "type": "array",
-          "items": {
-            "anyOf": [
-              {
-                "type": "string",
-                "const": "settings"
-              },
-              {
-                "type": "string",
-                "const": "boards"
-              }
-            ]
-          },
-          "minItems": 1,
-          "uniqueItems": true
-        }
-      },
-      "additionalProperties": false
-    },
-    "rpc.app.importData": {
-      "type": "object",
-      "required": [
-        "slices",
-        "file"
-      ],
-      "properties": {
-        "slices": {
-          "type": "array",
-          "items": {
-            "anyOf": [
-              {
-                "type": "string",
-                "const": "settings"
-              },
-              {
-                "type": "string",
-                "const": "boards"
-              }
-            ]
-          },
-          "minItems": 1,
-          "uniqueItems": true
-        },
-        "file": {
-          "type": "object",
-          "patternProperties": {
-            "^.*$": {}
-          }
-        }
-      },
-      "additionalProperties": false
-    },
     "rpc.app.storageUsage": {
       "type": "object",
       "properties": {},

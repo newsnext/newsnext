@@ -574,10 +574,9 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   capsule fills.
   Sliders use a 4.48px neutral track with accent progress and a 16px white thumb,
   sharing switches' soft contact shadow and upper reflection. Use 8px horizontal
-  padding so the thumb stays inside the hit area. Export checkboxes use compact
-  16px accent checks and clickable labels.
+  padding so the thumb stays inside the hit area.
 - Categories are General, Appearance, Shortcuts, Network, Data & Storage,
-  Developer and About. Add space before Network and About. General includes
+  Advanced and About. Add space before Network and About. General includes
   language, login startup, silent startup, startup Board, scrolling and notifications. Login startup uses an OS-backed switch. Silent startup uses
   a picker with Off, When launched at login and On every launch, defaulting to Off.
   Silent startup keeps the tray and backend running. Explicit app activation opens
@@ -588,7 +587,7 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   independently of type switches and backend availability; prevent duplicate
   requests while authorization is pending and show delivery failures inline.
   Closing Settings cancels pending test delivery. Store per-device overrides in
-  `notifications.json` outside portable Workspace exports; default choices come
+  `notifications.json` outside shared Workspace settings; default choices come
   from each declaration. The browser connection emits an offline event when the
   selected extension disconnects and failover cannot restore availability.
   The desktop delivers one notification for that transition. Automatic
@@ -639,8 +638,8 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   Direct bypasses those variables. Manual accepts HTTP, HTTPS or SOCKS5 URLs
   with explicit ports and no credentials. Apply changes to new requests.
   Browser traffic and the restricted image transport keep their own routing.
-- Developer groups CLI installation, Console, configuration folder and logs.
-  View, the top-level tray menu and Developer open the same native Console.
+- Advanced groups CLI installation, Console and logs.
+  View, the top-level tray menu and Advanced open the same native Console.
   Use the Settings palette and title bar insets. Align server logs, commands
   and results in time, type, source and message columns. Mark the active block
   with a thin accent line. Follow new logs until the reader scrolls away.
@@ -692,10 +691,9 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   Apply the same group precedence as Manage storage and process all
   history periods in one transaction. Preserve offline snapshots
   and their backing observations in every cleanup path.
-- Data & Storage uses native open/save dialogs and portable export version 11. Settings and
-  Boards are independently selectable. Validate imports completely in the daemon;
-  replace selected data and settings in one persisted revision. Reject unsupported
-  or invalid files without changing existing data. Clear data requires a native
+- Data & Storage owns the configuration folder entry under Manual migration.
+  Open the active configuration root directly. Use the standard information
+  icon tooltip to remind users to quit the app before migration. Clear data requires a native
   destructive confirmation, then atomically creates one Board and default settings.
 - Shared settings remain daemon-owned. Apply only confirmed revisioned snapshots,
   reject older events, cancel work when the window closes, refresh after SSE

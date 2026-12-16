@@ -16,7 +16,6 @@ const object = <T extends TProperties>(properties: T) => Type.Object(properties,
 const empty = object({})
 const action = object({ name: text, input: record })
 const localAction = object({ name: text, input: record, timeoutMs: Type.Optional(timeout) })
-const slices = Type.Array(Type.Union([Type.Literal("settings"), Type.Literal("boards")]), { minItems: 1, uniqueItems: true })
 const widgetInput = { widgetId: id, cardIds: Type.Optional(strings), params: Type.Optional(record) }
 const historyRange = { from: Type.Optional(timestamp), to: Type.Optional(timestamp) }
 
@@ -64,8 +63,6 @@ export const rpcInputSchemas = {
   "app.markItemRead": object({ feedId: id, itemId: id }),
   "app.readItems": readItems,
   "app.feedCatalog": empty,
-  "app.exportData": object({ slices }),
-  "app.importData": object({ slices, file: record }),
   "app.storageUsage": empty,
   "app.storagePreview": object({ range: Type.Optional(object({ start: timestamp, end: timestamp })) }),
   "app.storageRetention": object({

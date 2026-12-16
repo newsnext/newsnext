@@ -131,8 +131,8 @@ func TestNativeSettingsNavigation(t *testing.T) {
 		{"appearance", []string{"appIcon", "typography"}},
 		{"shortcuts", []string{"keyboardShortcutsDescription"}},
 		{"network", []string{"networkProxy", "webAccessEnabled", "browsers"}},
-		{"data", []string{"importExport", "clearData"}},
-		{"developer", []string{"commandLineTool", "localFiles", "logs"}},
+		{"data", []string{"manualTransfer", "configurationFolder", "clearData"}},
+		{"developer", []string{"commandLineTool", "consoleTitle", "logs"}},
 		{"about", []string{"appTagline"}},
 		{"general", []string{"language", "collectionFailedTitle", "timelineScrollAnchoring", "rememberBoardScrollPosition"}},
 	} {
@@ -140,6 +140,9 @@ func TestNativeSettingsNavigation(t *testing.T) {
 			t.Fatal(err)
 		}
 		tester.Frame()
+		if tab.id == "developer" && tester.HasText(settingsText("configurationFolder")) {
+			t.Fatal("configuration folder duplicated on Advanced tab")
+		}
 		for _, key := range tab.content {
 			if a.settingsTab != tab.id || !tester.HasText(settingsText(key)) {
 				t.Fatalf("native navigation did not show %s on %s", key, tab.id)

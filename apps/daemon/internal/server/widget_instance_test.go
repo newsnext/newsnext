@@ -9,7 +9,7 @@ import (
 
 func TestWidgetInstanceActionsStorageAndIsolation(t *testing.T) {
 	app, dir := widgetTestServer(t, dataWidget(Object{}))
-	app.workspace = transferServer(t).workspace
+	app.workspace = workspaceTestServer(t).workspace
 	resources, err := filepath.Abs("../../dist")
 	if err != nil {
 		t.Fatal(err)
@@ -83,23 +83,14 @@ func TestWidgetInstanceActionsStorageAndIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	backup, err := app.exportData(transferInput("boards"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	if _, err := call(a, "delete", ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := app.workspace.saveWidgetValues(t.Context(), a, widget, rev, values, nil); err == nil {
 		t.Fatal("stale write")
 	}
-	input := transferInput("boards")
-	input["file"] = backup
-	if _, err := app.importData(t.Context(), input); err != nil {
+	if _, err := call(a, "execute", "save"); err != nil {
 		t.Fatal(err)
-	}
-	if value, err := call(a, "get", ""); err != nil || value != "hello" {
-		t.Fatal(value, err)
 	}
 	mutate("liveWidget.delete", Object{"liveWidgetId": a})
 	var count int

@@ -8,8 +8,6 @@ import (
 	"github.com/MoeForge/moego/json"
 )
 
-type widgetStorageBackup map[string]Object
-
 func validateWidgetStorage(values Object) error {
 	if values == nil || len(values) > 1024 || len(raw(values)) > 1<<20 {
 		return invalid("Widget storage must be an object with at most 1024 keys and 1 MiB")
@@ -23,55 +21,6 @@ func validateWidgetStorage(values Object) error {
 }
 func validStorageKey(key string) bool {
 	return strings.TrimSpace(key) != "" && len(key) <= 256 && key != "constructor" && key != "__proto__" && key != "prototype"
-}
-
-// Caller holds the workspace read lock across both export slices.
-func (w *Workspace) exportBoardsLocked() (Object, error) {
-	data := jsonValue(w.state.Data)
-	rows, err := w.db.Query("SELECT live_widget_id,value_json FROM widget_storage")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	saved := Object{}
-	for rows.Next() {
-		var instance, body string
-		if err := rows.Scan(&instance, &body); err != nil {
-			return nil, err
-		}
-		var values Object
-		if err := json.Unmarshal([]byte(body), &values); err != nil {
-			return nil, err
-		}
-		if len(values) > 0 {
-			saved[instance] = values
-		}
-	}
-	if len(saved) > 0 {
-		data["widgetStorage"] = saved
-	}
-	return data, rows.Err()
-}
-
-func restoreWidgetStorage(tx *sql.Tx, instances map[string]Widget, backup widgetStorageBackup) error {
-	if backup == nil {
-		return nil
-	}
-	if _, err := tx.Exec("DELETE FROM widget_storage"); err != nil {
-		return err
-	}
-	for instance, values := range backup {
-		if _, ok := instances[instance]; !ok {
-			return invalid("Unknown Widget storage owner")
-		}
-		if err := validateWidgetStorage(values); err != nil {
-			return err
-		}
-		if _, err := tx.Exec("INSERT INTO widget_storage VALUES (?,?,?)", instance, id(), string(raw(values))); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func (w *Workspace) widgetValues(instance, definition string) (Widget, Object, string, error) {

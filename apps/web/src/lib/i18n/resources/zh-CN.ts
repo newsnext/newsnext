@@ -23,7 +23,7 @@ export const zhCN = {
   close: "关闭",
   network: "网络",
   data: "数据与存储",
-  developer: "开发者",
+  developer: "高级",
   createMenu: "新建",
   addCardToBoard: "添加实时卡片到「{{board}}」",
   searchFeeds: "搜索数据源、Feed 或 ID",

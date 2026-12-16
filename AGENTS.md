@@ -287,7 +287,7 @@ version and the full commit because different canaries can report Bun 1.5.0.
   Author Appearance setting fields, defaults and constraints in
   `packages/application/src/settings/appearance.ts`. The daemon generator
   produces the patch schema and Go snapshot type. Set `defaultWhenMissing` for
-  an additive field when older workspaces and exports should receive its default.
+  an additive field when older workspaces should receive its default.
   Web subscriptions use the typed `lib/daemon-events` adapter; connection lifecycle
   signals remain local and are not daemon wire events.
 - SDK schema definitions and the validator registry live in `packages/sdk/src/schemas/definitions.ts`
@@ -345,7 +345,7 @@ version and the full commit because different canaries can report Bun 1.5.0.
   (including preview navigation) marks it read; hovering does not. Persist it in
   the `read_items` table of `data/newsnext.cache.db`, using the existing cache
   connection. Query mounted IDs in batches of at most 200 for one Feed and sync
-  only Feed-scoped read-status deltas; keep it out of Workspace, exports,
+  only Feed-scoped read-status deltas; keep it out of Workspace,
   Feed responses and collection. Its UI subscriptions follow mounted rows and
   never block content rendering or invalidate Feed queries. Read status is
   disposable cache state with no automatic expiration; clearing the cache resets
@@ -396,7 +396,7 @@ version and the full commit because different canaries can report Bun 1.5.0.
   connection. Enable WAL when initializing writable history, cache and Workspace databases.
   Write single cache entries in autocommit mode so the driver can group
   concurrent commits. Write related cache entries in one explicit transaction.
-  Current versions are storage 1, application data 15, export 11, SQLite 26
+  Current versions are storage 1, application data 15, SQLite 26
   and Native Messaging 50.
 - Each script execution gets a fresh cancellable moejs VM with 256 MiB and four
   baseline concurrent slots. Each execution running longer than one second lends
@@ -549,7 +549,7 @@ version and the full commit because different canaries can report Bun 1.5.0.
   to look up the current address over its IPC connection.
 - Startup preferences belong to the native shell: the OS owns login registration;
   `<config-root>/startup.json` owns `silentStart` (`off`, `login`, `always`, default
-  `off`). Keep it outside portable Workspace exports and ephemeral runtime data.
+  `off`). Keep it outside shared Workspace settings and ephemeral runtime data.
   Login launches resume after a previous server Stop. Silent launches keep the
   tray and daemon running. Explicit routes and tray/Dock activation open the
   requested page in the default browser or open the native Settings window.
@@ -578,7 +578,7 @@ version and the full commit because different canaries can report Bun 1.5.0.
   follow the configured listener. Keep the native Settings credential scoped to
   the owning process and loopback, including when browser access is disabled.
   Require that session for HTTP settings, browser selection, listener management,
-  portable data transfer, reset and daemon diagnostics. LAN Board access is
+  reset and daemon diagnostics. LAN Board access is
   intended for trusted networks. Keep desktop credentials and Radar tickets out
   of URLs, persistent storage and Widget frames.
 - Browser identity uses a per-document challenge with exact top-level HTTP(S)

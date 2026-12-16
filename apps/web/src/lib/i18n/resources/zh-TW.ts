@@ -23,7 +23,7 @@ export const zhTW = {
   close: "關閉",
   network: "網路",
   data: "資料與儲存空間",
-  developer: "開發者",
+  developer: "進階",
   createMenu: "新增",
   addCardToBoard: "新增即時卡片至「{{board}}」",
   searchFeeds: "搜尋資料來源、Feed 或 ID",

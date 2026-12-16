@@ -54,7 +54,7 @@ func TestStorageSeparatesConfigurationAndWorkspace(t *testing.T) {
 }
 
 func TestStorageCommitsIndependentChanges(t *testing.T) {
-	s := transferServer(t)
+	s := workspaceTestServer(t)
 	w := s.workspace
 	var names []string
 	w.changed = func(event Event) { names = append(names, event.Name) }
@@ -171,7 +171,7 @@ func TestStorageRecoversCommittedConfigurationAndWorkspaceTogether(t *testing.T)
 }
 
 func TestStorageOnlyWritesChangedRecords(t *testing.T) {
-	w := transferServer(t).workspace
+	w := workspaceTestServer(t).workspace
 	if _, err := w.Mutate(t.Context(), func(state *State) (any, error) {
 		return mutateData(&state.Data, "board.create", Object{"name": "Second"}, nil)
 	}); err != nil {
@@ -197,7 +197,7 @@ func TestStorageOnlyWritesChangedRecords(t *testing.T) {
 }
 
 func TestStorageRecordsSurviveReopeningAndDeletion(t *testing.T) {
-	w := transferServer(t).workspace
+	w := workspaceTestServer(t).workspace
 	if _, err := w.Mutate(t.Context(), func(state *State) (any, error) {
 		if _, err := mutateData(&state.Data, "board.create", Object{"name": "Saved Board"}, nil); err != nil {
 			return nil, err

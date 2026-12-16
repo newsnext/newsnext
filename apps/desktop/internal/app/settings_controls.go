@@ -113,44 +113,6 @@ func settingsSliderSurface(slider ui.Element, draft *ui.Signal[float64]) {
 	ui.Effect(func() { draft.Get(); slider.Repaint() })
 }
 
-func settingsCheckbox(key string, value *ui.Signal[bool]) {
-	check := ui.CheckboxBase(value).Key(key).Style(s.Width(s.Fill), s.MinHeight(26), s.Gap(8)).FocusRing(false).Label(settingsText(key))
-	hovered := ui.NewSignal(false)
-	check.OnHover(hovered.Set)
-	c := ui.Current()
-	check.Children(func() {
-		box := ui.Box().Style(s.Width(16), s.Height(16), s.NoShrink(true), s.Radius(5),
-			s.Background(func() s.Color {
-				theme := c.Theme()
-				if value.Get() {
-					return theme.Accent.Alpha(.85)
-				}
-				if hovered.Get() {
-					return settingsInkForTheme(theme, settingsInkHover)
-				}
-				return settingsInkForTheme(theme, settingsInkEdge)
-			}), ui.Animate(&ui.Transition{Animation: settingsControlTransition, Colors: true}))
-
-		box.Draw(func(p *ui.Painter, r ui.Rect) {
-			if value.Peek() {
-				settingsGlassRim(p, r, 5, .09)
-				var mark ui.Path
-				mark.MoveTo(r.X+4, r.Y+8).LineTo(r.X+7, r.Y+11).LineTo(r.X+12, r.Y+5)
-				p.StrokePath(&mark, 1.5, p.Theme().AccentText)
-			} else {
-				settingsGlassSurface(p, r, 5, .09)
-			}
-		})
-		check.DrawOver(func(p *ui.Painter, r ui.Rect) {
-			if check.FocusVisible() {
-				settingsControlFocus(p, ui.Rect{X: r.X, Y: r.Y + (r.H-16)/2, W: 16, H: 16}, 5)
-			}
-		})
-		ui.Effect(func() { value.Get(); box.Repaint() })
-		ui.Text(settingsText(key)).Style(s.FontSize(settingsTextSize(13)), s.TextColor(settingsInk(settingsInkTextPrimary)))
-	})
-}
-
 func settingsSegments(key string, values, labels []string, selected func() string, change func(string)) {
 	c := ui.Current()
 	type segment struct{ x, width float32 }

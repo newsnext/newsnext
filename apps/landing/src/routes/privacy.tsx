@@ -35,7 +35,7 @@ function PrivacyPage() {
 
       <h2>Your choices and deletion</h2>
       <p>You can remove sources, revoke website and cookie access in Settings or Chrome’s extension controls, and disable native integration. Revoking access stops future access but does not erase previously stored results.</p>
-      <p>Use the data controls in Settings to export supported settings and board data or clear extension user data. Portable exports exclude cached authentication values. Uninstalling the extension removes its browser-managed local data; it does not delete desktop companion history, exported files, backups, or data held by source websites. Manage those copies separately.</p>
+      <p>In desktop Settings, you can open the configuration folder or reset boards and shared settings. Uninstalling the extension removes its browser-managed local data; it does not delete desktop companion history, exported files, backups, or data held by source websites. Manage those copies separately.</p>
 
       <h2>Limited Use</h2>
       <p>NewsNext complies with the Chrome Web Store User Data Policy, including its Limited Use requirements. Information accessed through Chrome and Google APIs is used only to provide the user-facing features described here. It is not transferred for advertising, sold to data brokers, or used for unrelated purposes. The maintainers do not receive your locally stored source content through a remote collection service.</p>

@@ -1,10 +1,6 @@
 package app
 
-import (
-	"errors"
-
-	"github.com/egoist/mygo"
-)
+import "github.com/egoist/mygo"
 
 var settingsMain = mygo.RunOnMain
 var installCLICommand = installCommandLineTool
@@ -26,21 +22,17 @@ func (a *desktopApp) refreshCLIInstallation() {
 	a.cliInstallation.Set(state)
 }
 
-func (a *desktopApp) openSettingsFolder(folder string) error {
-	var path string
-	switch folder {
-	case "configuration":
-		path = a.root
-	case "logs":
-		var err error
-		path, err = mygo.App.Path(mygo.PathLogs)
-		if err != nil {
-			return err
-		}
-	default:
-		return errors.New("unknown desktop folder")
+func (settings *nativeSettings) openFolder(path string, err error) {
+	if err == nil {
+		err = mygo.Shell.OpenPath(path)
 	}
-	return mygo.Shell.OpenPath(path)
+	if err != nil {
+		settingsMain(func() {
+			if settings.app.settings == settings {
+				settings.error.Set(err.Error())
+			}
+		})
+	}
 }
 
 func (a *desktopApp) installCLI() bool {

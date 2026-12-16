@@ -287,10 +287,6 @@ func (s *Server) applicationCall(ctx context.Context, method string, input Objec
 		return s.Action(ctx, text(input["name"]), object(input["input"]))
 	case "app.feedCatalog":
 		return s.settingsCatalog(ctx)
-	case "app.exportData":
-		return s.exportData(input)
-	case "app.importData":
-		return s.importData(ctx, input)
 	case "app.storageUsage":
 		return s.storageUsage(ctx)
 	case "app.storagePreview":

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"strconv"
@@ -24,7 +25,7 @@ func validatedSettings(data ApplicationData, settings Object) (Object, error) {
 	}
 	patch := clone(settings)
 	delete(patch, "version")
-	// Apply the default to workspaces and exports saved before this setting existed.
+	// Apply the default to workspaces saved before this setting existed.
 	appearance := object(patch["appearance"])
 	appearanceDefaults := object(contracts.Defaults["appearance"])
 	for _, key := range contracts.AppearanceDefaultsOnMissing {
@@ -164,4 +165,16 @@ func applySettings(data ApplicationData, current, patch Object) (Object, error) 
 		settings[category] = target
 	}
 	return settings, nil
+}
+
+func (s *Server) resetData(ctx context.Context, input Object) (any, error) {
+	name := text(input["boardName"])
+	if name == "" {
+		return nil, invalid("Board name is required")
+	}
+	return s.workspace.Mutate(ctx, func(state *State) (any, error) {
+		state.Data = newApplicationData(name)
+		state.Settings = clone(contracts.Defaults)
+		return State{Revision: state.Revision + 1, Data: state.Data, Settings: state.Settings}, nil
+	})
 }

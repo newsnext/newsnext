@@ -2,7 +2,6 @@ package server
 
 import (
 	"bytes"
-	"context"
 	stdjson "encoding/json"
 	"errors"
 	"net/http"
@@ -43,79 +42,39 @@ func TestHTTPJSONResponseEncoding(t *testing.T) {
 }
 
 func TestHTTPJSONRequestBodyBoundaries(t *testing.T) {
-	decode := func(path, body string) (Object, error) {
+	decode := func(body string) (Object, error) {
 		t.Helper()
-		request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+		request := httptest.NewRequest(http.MethodPost, "/api/rpc", strings.NewReader(body))
 		request.Header.Set("Content-Type", "application/json")
 		return (&webServer{}).body(httptest.NewRecorder(), request)
 	}
 	for _, input := range []string{`{}`, "{} \n\t"} {
-		if got, err := decode("/api/rpc", input); err != nil || got == nil {
+		if got, err := decode(input); err != nil || got == nil {
 			t.Fatalf("Valid body %q was rejected: %v", input, err)
 		}
 	}
 	for _, input := range []string{`null`, `[]`, `{"x":`, `{}{}`, `{} invalid`} {
-		if _, err := decode("/api/rpc", input); err == nil {
+		if _, err := decode(input); err == nil {
 			t.Errorf("Invalid body %q was accepted", input)
 		}
 	}
 	body := `{"value":"` + strings.Repeat("x", 2<<20) + `"}`
 	var limit *http.MaxBytesError
-	if _, err := decode("/api/rpc", body); !errors.As(err, &limit) || limit.Limit != 2<<20 {
+	if _, err := decode(body); !errors.As(err, &limit) || limit.Limit != 2<<20 {
 		t.Fatalf("RPC request body limit was not enforced: %v", err)
-	}
-	if value, err := decode("/api/data/import", body); err != nil || len(text(value["value"])) != 2<<20 {
-		t.Fatalf("Import rejected a body within its limit: %v", err)
-	}
-}
-
-func TestPortableDataThroughHTTPContract(t *testing.T) {
-	s := transferServer(t)
-	s.ctx = context.Background()
-	s.ready = make(chan struct{})
-	close(s.ready)
-	w := &webServer{app: s, enabled: true, port: 7332}
-	s.desktops = make(map[string]*Peer)
-	authorizeTestDesktop(s, "portable-data")
-	call := func(path, method string, input Object) Object {
-		t.Helper()
-		request := httptest.NewRequest("POST", "http://127.0.0.1:7332"+path, bytes.NewReader(raw(Object{"method": method, "params": input})))
-		request.RemoteAddr = "127.0.0.1:1234"
-		request.Header.Set("Authorization", "Bearer portable-data")
-		request.Header.Set("Content-Type", "application/json")
-		request.Header.Set("X-NewsNext-Client", "web")
-		response := httptest.NewRecorder()
-		w.ServeHTTP(response, request)
-		if response.Code != 200 {
-			t.Fatalf("%s: HTTP %d: %s", method, response.Code, response.Body.String())
-		}
-		var frame Object
-		if err := json.Unmarshal(response.Body.Bytes(), &frame); err != nil {
-			t.Fatal(err)
-		}
-		return object(frame["result"])
-	}
-	exported := call("/api/rpc", "app.exportData", transferInput("settings", "boards"))
-	input := transferInput("settings", "boards")
-	input["file"] = exported
-	imported := call("/api/data/import", "app.importData", input)
-	data := clone(object(exported["data"]))
-	delete(data, "settings")
-	if canonical(imported["data"]) != canonical(data) {
-		t.Fatal("HTTP import did not preserve exported Boards")
 	}
 }
 
 func TestHTTPManagementRequiresDesktopSession(t *testing.T) {
-	s := transferServer(t)
+	s := workspaceTestServer(t)
 	s.ctx = t.Context()
 	s.ready = make(chan struct{})
 	close(s.ready)
 	s.desktops = make(map[string]*Peer)
 	authorizeTestDesktop(s, "desktop-credential")
 	w := &webServer{app: s, enabled: true, port: 7332}
-	request := func(path, method, origin, peer, token string, params Object) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodPost, origin+path, bytes.NewReader(raw(Object{"method": method, "params": params})))
+	request := func(method, origin, peer, token string, params Object) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, origin+"/api/rpc", bytes.NewReader(raw(Object{"method": method, "params": params})))
 		req.RemoteAddr = peer
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-NewsNext-Client", "web")
@@ -128,36 +87,33 @@ func TestHTTPManagementRequiresDesktopSession(t *testing.T) {
 	}
 	const lanOrigin, localOrigin = "http://192.168.0.2:7332", "http://127.0.0.1:7332"
 	const lanPeer, localPeer = "192.168.0.3:1234", "127.0.0.1:1234"
-	if reply := request("/api/rpc", "app.state", lanOrigin, lanPeer, "", Object{}); reply.Code != http.StatusOK {
+	if reply := request("app.state", lanOrigin, lanPeer, "", Object{}); reply.Code != http.StatusOK {
 		t.Fatalf("Board state unavailable over LAN: %d %s", reply.Code, reply.Body)
 	}
 	for _, endpoint := range []struct {
-		path, method string
-		params       Object
+		method string
+		params Object
 	}{
-		{"/api/rpc", "app.exportData", nil},
-		{"/api/rpc", "app.importData", nil},
-		{"/api/data/import", "app.importData", nil},
-		{"/api/rpc", "app.resetData", nil},
-		{"/api/rpc", "app.storageUsage", nil},
-		{"/api/rpc", "app.storagePreview", nil},
-		{"/api/rpc", "app.storageRetention", nil},
-		{"/api/rpc", "app.cleanStorage", nil},
-		{"/api/rpc", "app.patchSettings", nil},
-		{"/api/rpc", "app.selectBrowser", nil},
-		{"/api/rpc", "app.webAccess", nil},
-		{"/api/rpc", "app.updateProxy", nil},
-		{"/api/rpc", "app.checkWebPort", nil},
-		{"/api/rpc", "app.updateWebAccess", nil},
-		{"/api/rpc", "app.action", Object{"name": "daemon.getLogs"}},
-		{"/api/rpc", "app.action", Object{"name": "daemon.setLogLevel"}},
+		{"app.resetData", nil},
+		{"app.storageUsage", nil},
+		{"app.storagePreview", nil},
+		{"app.storageRetention", nil},
+		{"app.cleanStorage", nil},
+		{"app.patchSettings", nil},
+		{"app.selectBrowser", nil},
+		{"app.webAccess", nil},
+		{"app.updateProxy", nil},
+		{"app.checkWebPort", nil},
+		{"app.updateWebAccess", nil},
+		{"app.action", Object{"name": "daemon.getLogs"}},
+		{"app.action", Object{"name": "daemon.setLogLevel"}},
 	} {
 		for _, reply := range []*httptest.ResponseRecorder{
-			request(endpoint.path, endpoint.method, localOrigin, localPeer, "", endpoint.params),
-			request(endpoint.path, endpoint.method, lanOrigin, lanPeer, "desktop-credential", endpoint.params),
+			request(endpoint.method, localOrigin, localPeer, "", endpoint.params),
+			request(endpoint.method, lanOrigin, lanPeer, "desktop-credential", endpoint.params),
 		} {
 			if reply.Code != http.StatusForbidden || !strings.Contains(reply.Body.String(), "DESKTOP_SESSION_REQUIRED") {
-				t.Fatalf("%s %s: expected desktop authentication, got %d %s", endpoint.path, endpoint.method, reply.Code, reply.Body)
+				t.Fatalf("%s: expected desktop authentication, got %d %s", endpoint.method, reply.Code, reply.Body)
 			}
 		}
 	}
@@ -168,9 +124,6 @@ func TestRPCInputContractRejectsMalformedRequests(t *testing.T) {
 		method string
 		input  Object
 	}{
-		{"app.exportData", Object{"slices": "settings"}},
-		{"app.exportData", Object{"slices": []string{"settings", "settings"}}},
-		{"app.importData", Object{"slices": []string{"settings"}, "file": "invalid"}},
 		{"history.search", Object{"from": 20, "to": 10}},
 		{"history.search", Object{"from": -1}},
 		{"history.search", Object{"to": "2026-11-14"}},
@@ -195,7 +148,7 @@ func TestRPCInputContractRejectsMalformedRequests(t *testing.T) {
 
 func TestSDKHistorySearchAppliesTimeRange(t *testing.T) {
 	s := sdkCacheServer(t)
-	s.workspace = transferServer(t).workspace
+	s.workspace = workspaceTestServer(t).workspace
 	s.catalog = &catalog{feeds: map[string]Object{}}
 	params := Object{"url": "https://example.test/feed"}
 	created, err := s.Action(t.Context(), "liveCard.create", Object{
@@ -228,7 +181,7 @@ func TestSDKHistorySearchAppliesTimeRange(t *testing.T) {
 }
 
 func TestWorkspaceActionResponsesIncludeCommittedState(t *testing.T) {
-	s := transferServer(t)
+	s := workspaceTestServer(t)
 	s.ctx = t.Context()
 	s.ready = make(chan struct{})
 	close(s.ready)

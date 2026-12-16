@@ -12,7 +12,7 @@ import (
 
 func readItemsServer(t *testing.T) *Server {
 	t.Helper()
-	s := transferServer(t)
+	s := workspaceTestServer(t)
 	db, err := openDatabase(filepath.Join(s.workspace.root, "data", "newsnext.history.db"), false, true)
 	if err != nil {
 		t.Fatal(err)
@@ -81,12 +81,6 @@ func TestReadItemsShareCacheAndStayFeedScoped(t *testing.T) {
 		if err != nil || !slices.Equal(data, after) {
 			t.Fatal("read status wrote main data", path, err)
 		}
-	}
-	exported, err := s.exportData(transferInput("boards", "settings"))
-	expected := jsonValue(before.Data)
-	expected["settings"] = before.Settings
-	if err != nil || !reflect.DeepEqual(object(jsonValue(exported)["data"]), jsonValue(expected)) {
-		t.Fatal("read status entered export", err)
 	}
 	if _, err := os.Stat(filepath.Join(s.workspace.root, "data", "newsnext.read.db")); !os.IsNotExist(err) {
 		t.Fatal("created standalone read database", err)

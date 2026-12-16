@@ -21,7 +21,7 @@ export const en = {
   close: "Close",
   network: "Network",
   data: "Data & Storage",
-  developer: "Developer",
+  developer: "Advanced",
   createMenu: "Create",
   addCardToBoard: "Add a LiveCard to {{board}}",
   searchFeeds: "Search by source, feed, or ID",

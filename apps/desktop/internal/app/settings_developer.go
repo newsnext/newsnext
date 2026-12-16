@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"newsnext/desktop/internal/app/locales"
@@ -30,29 +31,10 @@ func (settings *nativeSettings) developerView() {
 		settingsRow("consoleTitle", "consoleHelp", func() {
 			settingsAction(settingsText("open")).OnClick(settings.app.showConsole)
 		})
-	})
-	settingsHeading("localFiles")
-	settingsGroup(func() {
-		settingsRow("configurationFolder", "", func() {
-			settingsAction(settingsText("open")).OnClick(func() {
-				go settings.openFolder("configuration")
-			})
-		})
 		settingsRow("logs", "", func() {
 			settingsAction(settingsText("open")).OnClick(func() {
-				go settings.openFolder("logs")
+				go settings.openFolder(mygo.App.Path(mygo.PathLogs))
 			})
 		})
 	})
-}
-
-func (settings *nativeSettings) openFolder(folder string) {
-	err := settings.app.openSettingsFolder(folder)
-	if err != nil {
-		settingsMain(func() {
-			if settings.app.settings == settings {
-				settings.error.Set(err.Error())
-			}
-		})
-	}
 }

@@ -207,11 +207,7 @@ func (w *webServer) body(response http.ResponseWriter, request *http.Request) (O
 	if !strings.HasPrefix(request.Header.Get("Content-Type"), "application/json") {
 		return nil, invalid("Expected JSON")
 	}
-	limit := webInputLimit
-	if request.URL.Path == "/api/data/import" {
-		limit = 64 * 1024 * 1024
-	}
-	request.Body = http.MaxBytesReader(response, request.Body, limit)
+	request.Body = http.MaxBytesReader(response, request.Body, webInputLimit)
 	decoder := json.NewDecoder(request.Body)
 	value := Object{}
 	if err := decoder.Decode(&value); err != nil || value == nil {
@@ -266,7 +262,7 @@ func (w *webServer) ServeHTTP(response http.ResponseWriter, request *http.Reques
 }
 func requiresDesktopRPC(method string, params Object) bool {
 	switch method {
-	case "app.storageUsage", "app.storagePreview", "app.storageRetention", "app.cleanStorage", "app.exportData", "app.importData", "app.resetData", "app.patchSettings",
+	case "app.storageUsage", "app.storagePreview", "app.storageRetention", "app.cleanStorage", "app.resetData", "app.patchSettings",
 		"app.selectBrowser", "app.webAccess", "app.updateProxy", "app.checkWebPort", "app.updateWebAccess":
 		return true
 	case "app.action":
@@ -392,10 +388,6 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 		response.WriteHeader(405)
 		return nil
 	}
-	if path == "/api/data/import" && !desktop {
-		w.rejectDesktopRPC(response)
-		return nil
-	}
 	input, err := w.body(response, request)
 	if err != nil {
 		return err
@@ -431,11 +423,8 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 			return invalid("Invalid image request")
 		}
 		return w.app.image(response, request, address, feedID)
-	case "/api/rpc", "/api/data/import":
+	case "/api/rpc":
 		method := text(input["method"])
-		if path == "/api/data/import" && method != "app.importData" {
-			return invalid("Expected data import")
-		}
 		params := object(input["params"])
 		if !desktop && requiresDesktopRPC(method, params) {
 			w.rejectDesktopRPC(response)
