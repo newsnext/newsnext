@@ -78,7 +78,7 @@ export function LiveCardFront(props: LiveCardFrontProps) {
       <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl">
         <CardContentBackground isFetching={props.isContentFetching} />
         {feedStatusMessage() && !props.items.length && (<FeedStatusPattern icon={icon()} appOwned={identity.appOwnedIcon} />)}
-        <div ref={setScrollElement} onPointerDown={event => event.stopPropagation()} class="relative min-h-0 flex-1 overflow-y-auto px-2 py-2">
+        <div data-slot="card-feed-scroll" ref={setScrollElement} onPointerDown={event => event.stopPropagation()} class="relative min-h-0 flex-1 overflow-y-auto p-2">
           {/* Saved content is ready to read immediately; Board entrance owns its animation. */}
           <div aria-busy={props.isContentFetching ? "true" : "false"} class="min-h-full">
             <LiveCardIdentityContext value={identity}>

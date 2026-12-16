@@ -434,8 +434,8 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 
 ### Shared modal foundation
 
-- Create/Edit Board: `min(70vh, 640px)`; Search: 516px. Max widths:
-  board dialogs 520px, Search 816px. 16px horizontal viewport
+- Create/Edit Board: `min(70vh, 640px)`; Search: 508px. Max widths:
+  board dialogs 520px, Search 808px. 16px horizontal viewport
   margins below `sm`. Inner content scrolls; shell + header fixed.
   Confirmations fit content.
 - Compose `ModalOverlay/Popup/Title/Description` from `@newsnext/ui/components/modal`.
@@ -711,17 +711,18 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   button creates a card on the target Board. Closing discards drafts.
 
 - Two-pane locator: search + results left, selected card right. No visible
-  title/header; both panes in one nested `2xl` neutral squircle flush with
-  shell (no outer inset). One quiet divider between panes. Preview at normal
-  `400×500` (`w-100 h-125`) in 8px padding; left pane same 400px width. SR-only
-  title/description. Saved Search binding applies; no shortcut hints inside.
+  title/header. Use a 4px shell inset and a 28px squircle around both panes.
+  Omit the divider and extra preview padding. Keep the LiveCard's normal
+  `400×500` size and a 400px left pane. Keep the title and description
+  accessible to screen readers. Honor the saved Search binding without
+  displaying shortcut hints.
   Results grouped by board in saved order, empty groups omitted. Rows: card
   title + source (board context from group heading); `12px` horizontal /
   `10px` vertical padding; title + source one row, title truncates first,
   source omitted when duplicating card title.
-- Search input = top row of nested panel, not a pill: no independent radius/
-  fill, quiet bottom divider strengthening on focus, no outer ring. Autofocused,
-  visible search icon.
+- The 48px search row aligns with the preview header. Keep the input transparent
+  and borderless, with autofocus and a visible search icon.
+  Use spacing and a subtle fade at both list edges instead of horizontal rules.
 - Shell retains Board theme; result selection uses neutral muted fill without
   transitions or source colors. Keyboard selection updates the real card preview
   immediately. Hover only highlights; click selects for preview without closing,

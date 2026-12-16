@@ -4,6 +4,7 @@ import type { LiveCardViewModel } from "@/types/feed"
 import type { JSX } from "@solidjs/web"
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@newsnext/ui/components/command"
 import { ContentDialogContent, DialogDescription, DialogTitle } from "@newsnext/ui/components/dialog"
+import { SquircleBox } from "@newsnext/ui/components/squircle"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo, createSignal, For } from "solid-js"
 import { FeedIcon } from "@/components/card-shell/feed-icon"
@@ -27,12 +28,14 @@ export function CardSearchContent(props: {
   const hidden = () => props.dragging ? "pointer-events-none opacity-0 transition-none" : undefined
   return (
     <ContentDialogContent
-      // Keep the flipping preview under one rounded clip. Nested clips can hide its composited faces.
       radius={0}
-      class={cn("rounded-3xl h-[min(32.25rem,calc(100dvh-2rem))] sm:max-w-[51rem] max-sm:h-[calc(100dvh-2rem)]", hidden())}
+      class={cn("h-[min(31.75rem,calc(100dvh-2rem))] sm:max-w-[50.5rem] max-sm:h-[calc(100dvh-2rem)]", hidden())}
       overlayClassName={hidden()}
-      surfaceClassName="p-0"
+      variant="bare"
+      surfaceClassName="isolate p-1"
     >
+      {/* Round only the background so the preview can flip without a nested clip. */}
+      <SquircleBox aria-hidden="true" radius={28} class="pointer-events-none absolute inset-0 -z-10 bg-background zenith-theme-400/30" />
       <DialogTitle class="sr-only">{props.label}</DialogTitle>
       <DialogDescription class="sr-only">{props.description}</DialogDescription>
       {props.children}
@@ -51,18 +54,18 @@ export function CardSearchPanel<T extends { id: string }>(props: {
 }) {
   const i18n = useI18n()
   return (
-    <div class="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,26rem)] grid-rows-1 max-sm:grid-cols-1 max-sm:grid-rows-[minmax(0,1fr)_minmax(0,60%)]">
+    <div class="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,25rem)] grid-rows-1 max-sm:grid-cols-1 max-sm:grid-rows-[minmax(0,1fr)_minmax(0,60%)]">
       <div class="flex min-h-0 min-w-0 flex-col">
         <Command class="min-h-0 min-w-0 flex-1 rounded-none bg-transparent p-0" highlightOnHover={false}>
-          <CommandInput autofocus aria-label={props.label} placeholder={props.placeholder} wrapperClassName="p-0" inputGroupClassName="h-12 rounded-none border-0 border-b border-foreground/5 bg-transparent px-1 shadow-none transition-none has-[>:is(input,textarea):focus-visible]:border-foreground/15 has-[>:is(input,textarea):focus-visible]:ring-0" class="text-sm placeholder:text-foreground/40" />
-          <CommandList class="min-h-0 max-h-none flex-1 p-2">
+          <CommandInput autofocus aria-label={props.label} placeholder={props.placeholder} wrapperClassName="p-0" inputGroupClassName="h-12 gap-2 rounded-none border-0 bg-transparent pr-5 pl-2.5 transition-none has-[>:is(input,textarea):focus-visible]:ring-0" class="placeholder:text-foreground/50" />
+          <CommandList class="min-h-0 max-h-none flex-1 p-2 mask-y-from-[calc(100%-0.5rem)]">
             {props.children}
             {props.empty && <CommandEmpty class="flex h-full min-h-32 flex-col items-center justify-center gap-1 px-6 text-center font-medium text-foreground">{props.empty}</CommandEmpty>}
           </CommandList>
         </Command>
         {props.footer}
       </div>
-      <aside aria-label={i18n.t("liveCard")} class="relative min-h-0 min-w-0 p-2 before:absolute before:inset-y-0 before:left-0 before:w-px before:bg-foreground/5 max-sm:before:h-px max-sm:before:w-full">
+      <aside aria-label={i18n.t("liveCard")} class="min-h-0 min-w-0 overflow-hidden **:data-[slot=card-feed-scroll]:mask-b-from-[calc(100%-0.5rem)]">
         <For each={props.selected ? [props.selected] : []} keyed={item => item.id}>
           {props.preview}
         </For>

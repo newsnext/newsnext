@@ -87,7 +87,7 @@ function SearchDialogPanel(props: { onDraggingChange: (dragging: boolean) => voi
       selected={activeLiveCard()}
       preview={card => (
         <DndContext onDragStart={() => props.onDraggingChange(true)} onDrop={() => props.onDraggingChange(false)}>
-          <SortableLiveCard eager feed={card()} class="size-full overflow-hidden rounded-3xl" />
+          <SortableLiveCard eager feed={card()} class="size-full" />
         </DndContext>
       )}
     >

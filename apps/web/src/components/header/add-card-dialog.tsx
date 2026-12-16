@@ -64,12 +64,12 @@ export function AddCardDialog(props: { board: Pick<Board, "id" | "name">, onClos
                 eager
                 feed={draft()}
                 target={{ kind: "draft", onPatchChange: patch => updateDraft(feed().id, patch) }}
-                class="size-full overflow-hidden rounded-3xl"
+                class="size-full"
               />
             )
           }}
           footer={(
-            <div class="shrink-0 border-t border-foreground/5 p-3">
+            <div class="shrink-0 p-3">
               {create.error && <p role="alert" class="mb-2 text-sm text-destructive">{create.error}</p>}
               <Button class="w-full" disabled={!selected() || create.isPending} onClick={() => void add()}>
                 {create.isPending ? <PhCircleDashed class="animate-spin" /> : <PhPlus />}

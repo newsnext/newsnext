@@ -21,9 +21,10 @@
   @apply h-10 rounded-full shadow-sm shadow-theme-400/15 backdrop-blur-xl transition-all duration-200 ease-out pointer-events-auto dark:shadow-theme-400/5 motion-reduce:transition-none;
 
   /* Preserve the glass fill when composed with a ghost Button. */
-  &,
-  &[data-slot="button"] {
+  && {
     @apply bg-background/50 dark:bg-black/10;
+    background-clip: border-box;
+    background-origin: border-box;
   }
 
   --island-pill-shading: linear-gradient(
@@ -34,11 +35,6 @@
     rgb(255 255 255 / 18%)
   );
   background-image: var(--island-pill-shading);
-
-  &[data-slot="button"] {
-    background-clip: border-box;
-    background-origin: border-box;
-  }
 
   @variant dark {
     --island-pill-shading: none;
