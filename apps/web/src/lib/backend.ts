@@ -15,11 +15,29 @@ export function saveBackend(address: string): void {
   localStorage.setItem(storageKey, address)
 }
 
-export function normalizeBackend(value: string): string {
+function parseBackend(value: string): URL {
   const url = new URL(value.trim())
   if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.pathname !== "/" || url.search || url.hash)
     throw new Error("Enter an HTTP or HTTPS server address without a path or credentials")
-  return url.origin
+  return url
+}
+
+export function normalizeBackend(value: string): string {
+  return parseBackend(value).origin
+}
+
+export function isLoopbackHost(hostname: string): boolean {
+  return ["localhost", "127.0.0.1", "[::1]"].includes(hostname)
+}
+
+export function localWebFallback(value: string): string | undefined {
+  if (location.protocol !== "https:") return
+  try {
+    const url = parseBackend(value)
+    if (url.protocol === "http:" && isLoopbackHost(url.hostname)) return url.origin
+  } catch {
+    // Invalid addresses stay in the connection form for correction.
+  }
 }
 
 export function selectDaemonBackend(): void {

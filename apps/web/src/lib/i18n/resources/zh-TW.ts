@@ -17,6 +17,8 @@ export const zhTW = {
   backendSwitch: "切換服務",
   backendDescription: "直接連線至電腦或區域網路中執行的 NewsNext。",
   backendHelp: "保持後端執行，並在瀏覽器提示時允許存取本機網路。",
+  backendSafariFailed: "無法連線到本機的 NewsNext。Safari 可能封鎖了從 HTTPS 網頁傳送到本機 HTTP 服務的請求。也可以用 Chrome 開啟 web.newsnext.app。",
+  backendLocalHelp: "直接開啟本機頁面",
   backendFailed: "連線失敗，請檢查服務位址、後端執行狀態和瀏覽器的本機網路權限。",
   backendTitle: "連線至 NewsNext",
   settingsOnHost: "請在執行 NewsNext 的電腦上開啟設定。",

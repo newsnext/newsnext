@@ -51,14 +51,14 @@ async function start() {
     }
   }
 
-  let initialError: string | undefined
+  let initialError: unknown
   if (autoConnect) {
     try {
       if (isHosted) setDaemonBackend(initialAddress)
       await render(readDaemonInfo())
       return
     } catch (error) {
-      initialError = String(error)
+      initialError = error
     }
   }
 

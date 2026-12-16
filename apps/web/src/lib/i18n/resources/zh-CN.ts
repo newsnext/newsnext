@@ -17,6 +17,8 @@ export const zhCN = {
   backendSwitch: "切换服务",
   backendDescription: "直接连接电脑或局域网中运行的 NewsNext。",
   backendHelp: "保持后端运行，并在浏览器提示时允许访问本地网络。",
+  backendSafariFailed: "无法连接本机的 NewsNext。Safari 可能拦截了从 HTTPS 网页发往本机 HTTP 服务的请求。也可以用 Chrome 打开 web.newsnext.app。",
+  backendLocalHelp: "直接打开本机页面",
   backendFailed: "连接失败，请检查服务地址、后端运行状态和浏览器的本地网络权限。",
   backendTitle: "连接 NewsNext",
   settingsOnHost: "请在运行 NewsNext 的电脑上打开设置。",

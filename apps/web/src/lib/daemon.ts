@@ -3,7 +3,7 @@ import type { EventEnvelope } from "@newsnext/internal-contracts/events"
 import type { RPCMethod, WebRPCError } from "@newsnext/internal-contracts/rpc"
 import type { StreamEvents } from "./card-socket"
 import type { DaemonCallOptions } from "./daemon-rpc"
-import { changeBackendPort, normalizeBackend } from "./backend"
+import { changeBackendPort, isLoopbackHost, normalizeBackend } from "./backend"
 import { runCardSocket, trySocketRead } from "./card-socket"
 import { rpcError } from "./daemon-rpc"
 
@@ -38,7 +38,7 @@ export function getDaemonBackend(): string {
 export function isLoopbackDaemon(): boolean {
   const address = new URL(getDaemonBackend())
   return ["http:", "https:"].includes(address.protocol)
-    && ["localhost", "127.0.0.1", "[::1]"].includes(address.hostname)
+    && isLoopbackHost(address.hostname)
 }
 // The daemon sends a heartbeat every 20 seconds when no events are queued.
 const EVENT_STREAM_IDLE_MS = 60_000
