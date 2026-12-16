@@ -7,7 +7,7 @@ export const zhTW = {
   font: "字體",
   fontSize: "字體大小",
   browsers: "瀏覽器",
-  updateSuccessful: "已更新至 v{{version}}",
+  updateSuccessful: "已更新至最新版本",
   updateReady: "新版本已就緒",
   backendAddress: "服務位址",
   backendConnection: "連線",

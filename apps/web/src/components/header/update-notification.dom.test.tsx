@@ -2,9 +2,9 @@
 import { afterEach, expect, it, vi } from "bun:test"
 import { render } from "@solidjs/web"
 import { flush } from "solid-js"
+import { selectDaemonBackend } from "@/lib/backend"
 import { I18nRuntimeContext } from "@/lib/i18n"
 import { watchUpdates } from "@/lib/pwa-update"
-import { version } from "../../../package.json"
 import { HEADER_NOTIFICATION_DURATION } from "./notification"
 import { SettingsMenu } from "./settings-menu"
 import { useNotificationFeature } from "./title-island/notification-feature"
@@ -16,7 +16,7 @@ function UpdateIsland() {
   return (
     <>
       {feature()?.content}
-      {update.deferred() && <SettingsMenu hosted onRefresh={update.deferred()} />}
+      {update.deferred() && <SettingsMenu onSwitch={selectDaemonBackend} onRefresh={update.deferred()} />}
     </>
   )
 }
@@ -66,7 +66,7 @@ it("prompts only after activation and reloads only the window whose user clicks 
   expect(reload).toHaveBeenCalledOnce()
   const timers = vi.spyOn(window, "setTimeout")
   const next = mount("second")
-  await vi.waitFor(() => expect(next.root.textContent).toContain(`Updated to v${version}`))
+  await vi.waitFor(() => expect(next.root.textContent).toContain("Updated to the latest version"))
   const done = timers.mock.calls.find(([, delay]) => delay === 3000)?.[0]
   if (typeof done !== "function") throw new Error("Missing success timeout")
   done()

@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "bun:test"
-import { connectDaemonEvents, daemonCall, daemonEvents, daemonWidget, getDaemonDeepLinkScheme, normalizeBackend, setDaemonBackend, setDaemonDeepLinkScheme } from "./daemon"
+import { normalizeBackend } from "./backend"
+import { connectDaemonEvents, daemonCall, daemonEvents, daemonWidget, getDaemonDeepLinkScheme, setDaemonBackend, setDaemonDeepLinkScheme } from "./daemon"
 
 afterEach(() => {
   setDaemonBackend("")

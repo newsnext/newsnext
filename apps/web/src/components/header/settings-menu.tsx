@@ -2,7 +2,7 @@ import { Button, buttonClassName } from "@newsnext/ui/components/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, DialogTrigger } from "@newsnext/ui/components/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@newsnext/ui/components/dropdown-menu"
 import { useI18n } from "@/hooks/use-i18n"
-import { getDaemonBackend, isLoopbackDaemon, selectDaemonBackend } from "@/lib/daemon"
+import { getDaemonBackend, isLoopbackDaemon } from "@/lib/daemon"
 import { openSettings } from "@/lib/settings/navigation"
 import { PhArrowCircleLeft, PhGear, PhMonitor } from "../icons/ph"
 
@@ -15,7 +15,7 @@ function SettingsIcon(props: { pending: boolean }) {
   )
 }
 
-export function SettingsMenu(props: { hosted?: boolean, onRefresh?: () => void }) {
+export function SettingsMenu(props: { onSwitch?: () => void, onRefresh?: () => void }) {
   const i18n = useI18n()
   const address = new URL(getDaemonBackend()).host
   const settings = () => void openSettings().catch(console.error)
@@ -37,15 +37,15 @@ export function SettingsMenu(props: { hosted?: boolean, onRefresh?: () => void }
           <div class="break-all text-sm">{address}</div>
           <DialogDescription>{i18n.t("settingsOnHost")}</DialogDescription>
           <DialogFooter class="mt-2">
-            {props.onRefresh && <DialogClose type="button" class={buttonClassName()} onClick={() => props.onRefresh?.()}>{i18n.t("refresh")}</DialogClose>}
-            {props.hosted && <Button onClick={selectDaemonBackend}>{i18n.t("backendSwitch")}</Button>}
+            {props.onRefresh && <DialogClose type="button" class={buttonClassName()} onClick={props.onRefresh}>{i18n.t("refresh")}</DialogClose>}
+            {props.onSwitch && <Button onClick={props.onSwitch}>{i18n.t("backendSwitch")}</Button>}
             <DialogClose type="button" class={buttonClassName({ variant: "secondary" })}>{i18n.t("close")}</DialogClose>
           </DialogFooter>
         </DialogContent>
       </Dialog>
     )
   }
-  if (!props.hosted) {
+  if (!props.onSwitch) {
     return (
       <Button variant="ghost" size="icon" class="island-pill size-10" title={title()} aria-label={i18n.t("settings")} onClick={settings}>
         <PhGear class="size-5" />
@@ -59,12 +59,12 @@ export function SettingsMenu(props: { hosted?: boolean, onRefresh?: () => void }
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {props.onRefresh && (
-          <DropdownMenuItem onSelect={() => props.onRefresh?.()}>
+          <DropdownMenuItem onSelect={props.onRefresh}>
             <PhArrowCircleLeft class="rotate-90" />
             {i18n.t("refresh")}
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem onSelect={selectDaemonBackend}>
+        <DropdownMenuItem onSelect={props.onSwitch}>
           <PhMonitor />
           {i18n.t("backendSwitch")}
         </DropdownMenuItem>

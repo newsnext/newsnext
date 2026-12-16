@@ -1,7 +1,7 @@
 import type { FeedParamSchema, FeedParamSchemaMap, InferFeedParams, InferFeedParamValue } from "@newsnext/sdk/models"
 
 import { FeedParamValueError } from "@newsnext/sdk/models"
-import { compileFeedRegex, validateFeedRegexInput } from "@newsnext/sdk/schemas"
+import { checkParamsSchema, compileFeedRegex, validateFeedRegexInput } from "@newsnext/sdk/schemas"
 import { assertFeedParamDefinitionsShape } from "./schema"
 
 export type FeedParamValidationResult<TValue> =
@@ -189,8 +189,18 @@ export function validateFeedParamDefinitions(
 ): void {
   if (params === undefined) return
   assertFeedParamDefinitionsShape(params, location)
+  validateParamConstraints(params, location)
+}
 
-  for (const [key, value] of Object.entries(params as FeedParamSchemaMap)) {
+// Catalogs use the compiled schema without bundling the authoring diagnostics.
+export function parseCatalogParams(params: unknown, location: string): FeedParamSchemaMap | undefined {
+  if (params === undefined) return
+  if (!checkParamsSchema(params)) throw new TypeError(`Invalid parameter definitions at ${location}`)
+  return validateParamConstraints(params as FeedParamSchemaMap, location)
+}
+
+function validateParamConstraints(params: FeedParamSchemaMap, location: string): FeedParamSchemaMap {
+  for (const [key, value] of Object.entries(params)) {
     const paramLocation = `${location}.${key}`
     if (value.type === "number" && value.min !== undefined && value.max !== undefined && value.min > value.max) {
       throw new TypeError(`${paramLocation}.min must not exceed max`)
@@ -215,6 +225,7 @@ export function validateFeedParamDefinitions(
       throw new TypeError(`${paramLocation}.default is invalid`, { cause: error })
     }
   }
+  return params
 }
 
 export function parseFeedParams<TParams extends FeedParamSchemaMap>(

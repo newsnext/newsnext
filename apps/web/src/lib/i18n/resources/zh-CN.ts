@@ -7,7 +7,7 @@ export const zhCN = {
   font: "字体",
   fontSize: "字体大小",
   browsers: "浏览器",
-  updateSuccessful: "已更新至 v{{version}}",
+  updateSuccessful: "已更新至最新版本",
   updateReady: "新版本已就绪",
   backendAddress: "服务地址",
   backendConnection: "连接",

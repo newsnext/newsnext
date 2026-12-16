@@ -124,6 +124,14 @@ version and the full commit because different canaries can report Bun 1.5.0.
   proxy. Only `build:hosted` ships the PWA from `apps/web/hosted` and registers
   its service worker. The hosted site defaults to the production daemon on
   `localhost:7331`. Keep HMR independent of PWA caching.
+- Keep Web mode flags in `apps/web/src/lib/runtime.ts`, service selection in
+  `lib/backend.ts`, and worker registration in `lib/pwa-update.ts`. The first
+  successful connection enters the app without reloading. Reload when changing
+  the origin of already initialized stores.
+- Use the compiled SDK parameter check for Web catalogs and share constraint
+  validation with Source authoring. Keep detailed TypeBox diagnostics out of
+  browser imports. Compare compressed entry dependencies and total JS/CSS when
+  changing bundle boundaries.
 - `bun run dev` uses `scripts/dev.ts` to watch source changes, compare file
   contents and coalesce saves. Keep input routing there. Independent resources
   build and publish in parallel. Queue edits made during a build for the next

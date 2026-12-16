@@ -3,6 +3,7 @@ import type { EventEnvelope } from "@newsnext/internal-contracts/events"
 import type { RPCMethod, WebRPCError } from "@newsnext/internal-contracts/rpc"
 import type { StreamEvents } from "./card-socket"
 import type { DaemonCallOptions } from "./daemon-rpc"
+import { changeBackendPort, normalizeBackend } from "./backend"
 import { runCardSocket, trySocketRead } from "./card-socket"
 import { rpcError } from "./daemon-rpc"
 
@@ -24,13 +25,6 @@ export function getDaemonDeepLinkScheme(): "newsnext" | "newsnext-dev" {
     throw new Error("NewsNext app identity is unavailable")
   return deepLinkScheme
 }
-export const BACKEND_STORAGE_KEY = "newsnext-backend"
-export function normalizeBackend(value: string): string {
-  const url = new URL(value.trim())
-  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.pathname !== "/" || url.search || url.hash)
-    throw new Error("Enter an HTTP or HTTPS server address without a path or credentials")
-  return url.origin
-}
 export function setDaemonBackend(value: string): void {
   const next = value ? normalizeBackend(value) : ""
   if (backend !== next)
@@ -45,9 +39,6 @@ export function isLoopbackDaemon(): boolean {
   const address = new URL(getDaemonBackend())
   return ["http:", "https:"].includes(address.protocol)
     && ["localhost", "127.0.0.1", "[::1]"].includes(address.hostname)
-}
-export function selectDaemonBackend(): void {
-  location.assign("/?connect=1")
 }
 // The daemon sends a heartbeat every 20 seconds when no events are queued.
 const EVENT_STREAM_IDLE_MS = 60_000
@@ -90,20 +81,7 @@ export async function daemonRequest<T>(path: string, body: unknown, { signal, pr
 }
 function dispatchDaemonEvent(event: EventEnvelope | { name: "state", payload: ApplicationState }): void {
   if (event.name === "daemon.webServerChanged") {
-    const port = event.payload?.port
-    if (!Number.isInteger(port) || port < 1 || port > 65535)
-      return
-    const next = new URL(getDaemonBackend())
-    const servedByBackend = next.origin === location.origin
-    next.port = String(port)
-    if (servedByBackend) {
-      const page = new URL(location.href)
-      page.port = String(port)
-      location.replace(page.href)
-    } else {
-      localStorage.setItem(BACKEND_STORAGE_KEY, next.origin)
-      location.reload()
-    }
+    changeBackendPort(getDaemonBackend(), event.payload?.port)
     return
   }
   daemonEvents.dispatchEvent(new CustomEvent(event.name, { detail: event.payload }))

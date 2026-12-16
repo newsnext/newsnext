@@ -1,5 +1,7 @@
 import type { HeaderNotification } from "./notification"
 import { createSignal } from "solid-js"
+import { selectDaemonBackend } from "@/lib/backend"
+import { isHosted, pwaEnabled } from "@/lib/runtime"
 import { SearchDialog } from "../search"
 import { BoardNav } from "./board-nav"
 import { DateTime } from "./date-time"
@@ -12,8 +14,7 @@ import { useUpdateNotification } from "./use-update-notification"
 export function Header() {
   const [notification, setNotification] = createSignal<HeaderNotification | null>(null)
   const cardDragFeature = useCardDragFeature(setNotification)
-  const hosted = import.meta.env.MODE === "hosted"
-  const update = import.meta.env.PROD && hosted ? useUpdateNotification() : null
+  const update = pwaEnabled ? useUpdateNotification() : null
   const dismissNotification = () => notification() ? setNotification(null) : update?.dismiss()
   return (
     <header class="sticky top-0 inset-x-0 z-50 shrink-0 px-4 py-6 pointer-events-none sm:px-8">
@@ -31,7 +32,7 @@ export function Header() {
         </div>
 
         <div class="col-start-3 row-start-1 flex min-w-0 items-center justify-start gap-2">
-          <SettingsMenu hosted={hosted} onRefresh={update?.deferred()} />
+          <SettingsMenu onSwitch={isHosted ? selectDaemonBackend : undefined} onRefresh={update?.deferred()} />
           <DateTime class="max-md:hidden" />
           <GitHubLink />
         </div>

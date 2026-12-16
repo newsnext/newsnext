@@ -31,6 +31,14 @@ export function dismissUpdate() {
   publish(state.version ? { status: "deferred", version: state.version } : { status: "idle" })
 }
 
+export function registerPwa() {
+  if (!window.isSecureContext || !("serviceWorker" in navigator)) return
+  const page = document.querySelector<HTMLMetaElement>("meta[name=newsnext-version]")?.content
+  if (!page) return
+  watchUpdates(page)
+  void navigator.serviceWorker.register("/sw.js").catch(error => console.warn("Service worker registration failed", error))
+}
+
 export function watchUpdates(page: string) {
   const workers = navigator.serviceWorker
   const expected = sessionStorage.getItem(reloadKey)

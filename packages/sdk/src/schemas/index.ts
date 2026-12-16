@@ -6,6 +6,8 @@ import { firstSchemaError } from "./validation"
 
 export { portableJsonSchemas } from "./definitions"
 export { firstParamsSchemaIssue } from "./validation"
+// Re-export directly so Web catalogs do not load TypeBox diagnostics.
+export { Check as checkParamsSchema } from "./compiled/params.gen"
 
 export const {
   action: actionManifestSchema,

@@ -5,7 +5,7 @@ export const en = {
   font: "Font",
   fontSize: "Font size",
   browsers: "Browsers",
-  updateSuccessful: "Updated to v{{version}}",
+  updateSuccessful: "Updated to the latest version",
   updateReady: "A new version is ready",
   backendAddress: "Server address",
   backendConnection: "Connection",

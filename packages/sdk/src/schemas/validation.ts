@@ -10,7 +10,6 @@ export function firstSchemaError(schema: object, value: unknown) {
     : { instancePath: issue.instancePath, message: issue.message }
 }
 
-// Widget catalogs only need parameter validation. Keep the full registry out of the Web bundle.
 export function firstParamsSchemaIssue(value: unknown) {
   if (checkParams(value)) return undefined
   return firstSchemaError(paramsDefinition, value)

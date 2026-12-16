@@ -4,6 +4,7 @@ import * as Value from "typebox/value"
 import { describe, expect, it } from "bun:test"
 import {
   actionManifestSchema,
+  checkParamsSchema,
   feedConfigSchema,
   firstJsonSchemaIssue,
   firstParamsSchemaIssue,
@@ -41,7 +42,9 @@ describe("portable manifest schemas", () => {
   it("keeps standalone parameter diagnostics identical to the full registry", () => {
     const limit = { type: "number", title: "Limit", default: 10 }
     for (const value of [{ limit }, { "bad key": limit }, { limit: { ...limit, default: "10" } }, null]) {
-      expect(firstParamsSchemaIssue(value)).toEqual(firstJsonSchemaIssue(paramsSchema, value))
+      const issue = firstJsonSchemaIssue(paramsSchema, value)
+      expect(checkParamsSchema(value)).toBe(issue === undefined)
+      expect(firstParamsSchemaIssue(value)).toEqual(issue)
     }
   })
 

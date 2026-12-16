@@ -19,6 +19,10 @@ describe("parseWidgetCatalog", () => {
       hasView: true,
       viewRevision: "rev",
     }
+    expect(() => parseWidgetCatalog([{
+      ...widget,
+      params: { limit: { ...widget.params.limit, required: "yes" } },
+    }], SERVER_URL)).toThrow("Widget feed.params")
     expect(parseWidgetCatalog([widget], SERVER_URL)[0]?.params).toEqual(widget.params)
     expect(parseWidgetCatalog([widget], SERVER_URL)[0]?.minWidth).toBe(2)
     expect(parseWidgetCatalog([{ ...widget, width: 1 }], SERVER_URL)[0]?.width).toBe(2)

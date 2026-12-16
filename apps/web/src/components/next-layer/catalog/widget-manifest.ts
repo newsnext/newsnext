@@ -1,7 +1,7 @@
 import type { FeedParamSchemaMap, LiveCardsSelection, WidgetTriggers, WidgetWordCloudView } from "@newsnext/sdk/models"
 import type { Color } from "@newsnext/shared/theme"
 import { isThemeColor, MIN_WIDGET_WIDTH, parseWidgetWordCloudView } from "@newsnext/sdk/models"
-import { validateFeedParamDefinitions } from "@newsnext/source-engine/params"
+import { parseCatalogParams } from "@newsnext/source-engine/params"
 /** `widget.json.view` selector. Custom views explicitly declare an entry document. */
 export type WidgetView = WidgetWordCloudView
 /** Built-in LiveCard UI; `query` names the manifest query holding NewsItems. Omit `presentation` for auto timeline/list. */
@@ -55,8 +55,7 @@ export function parseWidgetCatalog(value: unknown, serverOrigin: string | undefi
       throw new TypeError("Invalid Widget view flag")
     if (!candidate.hasView)
       return []
-    if (!isRecord(candidate)
-      || (candidate.color !== undefined && !isThemeColor(candidate.color))
+    if ((candidate.color !== undefined && !isThemeColor(candidate.color))
       || !isIdentifier(candidate.id)
       || !isNonEmptyString(candidate.title)
       || !isGridSize(candidate.width, 12)
@@ -78,8 +77,7 @@ export function parseWidgetCatalog(value: unknown, serverOrigin: string | undefi
           return false
         }))
       : candidate.params
-    validateFeedParamDefinitions(ordinary, `Widget ${candidate.id}.params`)
-    const params = ordinary as FeedParamSchemaMap | undefined
+    const params = parseCatalogParams(ordinary, `Widget ${candidate.id}.params`)
     const icon = typeof candidate.icon === "string" ? new URL(candidate.icon, expectedOrigin) : undefined
     if (icon && (icon.origin !== expectedOrigin || !icon.pathname.startsWith(`/widgets/${candidate.id}/`))) throw new Error("Invalid Widget icon")
     const ui = parseWidgetView(candidate.view)

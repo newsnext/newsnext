@@ -1,52 +1,62 @@
 import { syncBrowserTheme } from "./lib/appearance/browser-theme"
-import { BACKEND_STORAGE_KEY, daemonCall, getDaemonBackend, setDaemonBackend, setDaemonDeepLinkScheme } from "./lib/daemon"
-import { watchUpdates } from "./lib/pwa-update"
+import { initialBackend, saveBackend } from "./lib/backend"
+import { daemonCall, getDaemonBackend, setDaemonBackend, setDaemonDeepLinkScheme } from "./lib/daemon"
+import { registerPwa } from "./lib/pwa-update"
 import { readRadarLaunch } from "./lib/radar/launch"
+import { isHosted, pwaEnabled } from "./lib/runtime"
 import "./styles/index.css"
 
 syncBrowserTheme()
-const hosted = import.meta.env.MODE === "hosted"
+if (pwaEnabled) registerPwa()
 
-async function start(): Promise<void> {
-  const radar = readRadarLaunch()
-  const selected = hosted && !radar ? localStorage.getItem(BACKEND_STORAGE_KEY) ?? undefined : undefined
-  if (new URLSearchParams(location.search).has("connect") || (hosted && !selected))
-    return showConnection(selected)
-  if (selected)
-    setDaemonBackend(selected)
-  const [, { initializeMotionPreferences }, { renderApp }] = await Promise.all([
-    readDaemonInfo(),
-    import("./lib/motion-preferences"),
-    import("./entrypoints/app/main"),
-  ])
-  initializeMotionPreferences()
-  await renderApp(radar)
-}
-async function readDaemonInfo(): Promise<void> {
+async function readDaemonInfo() {
   const { deepLinkScheme } = await daemonCall<{ deepLinkScheme: unknown }>("app.info", {}, { signal: AbortSignal.timeout(10000) })
   setDaemonDeepLinkScheme(deepLinkScheme)
 }
-async function showConnection(initialAddress?: string, initialError?: string): Promise<void> {
+
+async function start() {
+  const radar = readRadarLaunch()
+  const { address: initialAddress, autoConnect } = initialBackend()
+  // Imported application stores are bound to the origin at module initialization.
+  let loadedFor: string | undefined
+  async function render(ready?: Promise<void>) {
+    loadedFor = getDaemonBackend()
+    const [{ renderApp }] = await Promise.all([import("./entrypoints/app/main"), ready])
+    await renderApp(radar)
+  }
+
+  let initialError: string | undefined
+  if (autoConnect) {
+    try {
+      if (isHosted) setDaemonBackend(initialAddress)
+      await render(readDaemonInfo())
+      return
+    } catch (error) {
+      initialError = String(error)
+    }
+  }
+
   const { renderBackendConnection } = await import("./components/backend-connection")
-  const connect = async (address: string) => {
-    if (!hosted && address !== location.origin) {
+  renderBackendConnection({ initialAddress, initialError, connect })
+
+  async function connect(value: string) {
+    setDaemonBackend(value)
+    const address = getDaemonBackend()
+    if (!isHosted && address !== location.origin) {
       location.assign(address)
       return
     }
-    setDaemonBackend(address)
     await readDaemonInfo()
-    if (hosted) localStorage.setItem(BACKEND_STORAGE_KEY, address)
-    // Reload to dispose every query, event stream and in-memory store from the previous daemon.
-    const destination = new URL(location.href)
-    destination.searchParams.delete("connect")
-    location.replace(destination.href)
+    if (isHosted) saveBackend(address)
+    const url = new URL(location.href)
+    url.searchParams.delete("connect")
+    if (loadedFor && loadedFor !== address) {
+      location.replace(url.href)
+      return
+    }
+    if (url.href !== location.href) history.replaceState(history.state, "", url)
+    await render()
   }
-  renderBackendConnection({ connect, initialAddress, initialError })
 }
 
-if (import.meta.env.PROD && hosted && window.isSecureContext && "serviceWorker" in navigator) {
-  const page = document.querySelector<HTMLMetaElement>("meta[name=newsnext-version]")?.content
-  if (page) watchUpdates(page)
-  void navigator.serviceWorker.register("/sw.js").catch(error => console.warn("Service worker registration failed", error))
-}
-void start().catch(error => showConnection(getDaemonBackend(), String(error)))
+void start()

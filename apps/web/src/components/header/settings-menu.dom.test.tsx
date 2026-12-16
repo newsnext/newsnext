@@ -1,6 +1,7 @@
 /** @jest-environment happy-dom */
 import { render } from "@solidjs/web"
 import { flush } from "solid-js"
+import { selectDaemonBackend } from "@/lib/backend"
 import { afterEach, expect, it, vi } from "bun:test"
 
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
@@ -48,7 +49,7 @@ it("offers a deferred hosted update alongside remote connection details", async 
   const update = vi.fn()
   const root = document.createElement("div")
   document.body.append(root)
-  dispose = render(() => <SettingsMenu hosted onRefresh={update} />, root)
+  dispose = render(() => <SettingsMenu onSwitch={selectDaemonBackend} onRefresh={update} />, root)
   flush()
   expect(root.querySelector("button")?.getAttribute("aria-label")).toContain("updateReady")
   root.querySelector("button")!.click()
@@ -65,7 +66,7 @@ it("lets the standalone Web UI switch away from a local daemon without an update
   setDaemonBackend("http://localhost:2333")
   const root = document.createElement("div")
   document.body.append(root)
-  dispose = render(() => <SettingsMenu hosted />, root)
+  dispose = render(() => <SettingsMenu onSwitch={selectDaemonBackend} />, root)
   flush()
   const trigger = root.querySelector("button")!
   expect(trigger.title).toContain("localhost:2333")
