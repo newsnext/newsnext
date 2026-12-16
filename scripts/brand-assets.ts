@@ -71,6 +71,17 @@ for (const { id, hex } of iconColors) {
   toolbar.set(`${id}.png`, await sharp(variant, { density: 384 }).resize(32, 32).png().toBuffer())
   native.set(`${id}.png`, await sharp(variant, { density: 384 }).resize(512, 512).png().toBuffer())
 }
+// Single-entry ICO for clients that request /favicon.ico directly.
+const favicon = toolbar.get("red.png")!
+const header = Buffer.alloc(22)
+header.writeUInt16LE(1, 2) // Icon
+header.writeUInt16LE(1, 4) // Entry count
+header[6] = header[7] = 32
+header.writeUInt16LE(1, 10) // Color planes
+header.writeUInt16LE(32, 12) // Bits per pixel
+header.writeUInt32LE(favicon.length, 14)
+header.writeUInt32LE(header.length, 18)
+await writeAssets("apps/web/public", new Map([["favicon.ico", Buffer.concat([header, favicon])]]))
 await writeAssets("apps/desktop/internal/app/assets/icons", native)
 await writeAssets("apps/web/public/icon", web)
 await writeAssets("apps/extension/public/icon/colors", toolbar)
