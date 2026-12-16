@@ -1,8 +1,8 @@
 import { engines, packageManager } from "../package.json"
 
-// Bun's registry version identifies the installable canary. Bun.version reports its base version.
-const canaryRevision = "b15f51302d72e1cd9038ecd0cf33782c02ee7681"
+// bun --revision identifies the canary. Bun.version reports its base version.
+const canaryRevision = "398997924208d0e4c943661dcd4361c2a7aff626"
 
 if (Bun.version !== engines.bun || Bun.revision !== canaryRevision) {
-  throw new Error(`Use ${packageManager} (${engines.bun}+${canaryRevision.slice(0, 9)}). Found ${Bun.version}+${Bun.revision.slice(0, 9)}`)
+  throw new Error(`Use ${packageManager}. Found ${Bun.version}+${Bun.revision.slice(0, 9)}`)
 }

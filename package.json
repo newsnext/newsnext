@@ -3,7 +3,7 @@
   "type": "module",
   "version": "1.0.0-alpha.2",
   "private": true,
-  "packageManager": "bun@1.4.5-canary.20261121.1",
+  "packageManager": "bun@1.5.0-canary.1+398997924",
   "license": "MPL-2.0",
   "workspaces": {
     "packages": [
@@ -39,7 +39,7 @@
     }
   },
   "engines": {
-    "bun": "1.4.6"
+    "bun": "1.5.0"
   },
   "scripts": {
     "dev": "NEWSNEXT_DESKTOP_MODE=native bun scripts/dev.ts",
@@ -71,12 +71,13 @@
     "lint:js": "bun run --cwd scripts lint:js",
     "lint:go": "bun run --cwd scripts lint:go",
     "fmt:check": "bun run --cwd scripts fmt:check",
-    "typecheck": "bun run --filter '@newsnext/*' typecheck",
+    "typecheck": "bun run --filter '@newsnext/*' typecheck --incremental",
+    "typecheck:full": "bun run typecheck --force",
     "test": "bun run --parallel build:cli build:daemon && bun run --cwd scripts --parallel test:go test:js test:integration",
     "test:js": "bun run build:daemon && bun run --cwd scripts test:js",
     "test:go": "bun run --cwd scripts test:go",
     "test:integration": "bun run --parallel build:cli build:daemon && bun run --cwd scripts test:integration",
-    "verify": "bun run --parallel check:generated fmt:check lint:js lint:go typecheck test",
+    "verify": "bun run --parallel check:generated fmt:check lint:js lint:go typecheck:full test",
     "verify:cli": "bun run --parallel build:web build:cli build:daemon && bun run --cwd scripts verify:cli",
     "verify:desktop": "bun run build:desktop && bun run --cwd apps/desktop package:verification && bun run --cwd apps/desktop verify",
     "sources:validate": "bun scripts/validate-sources.ts",

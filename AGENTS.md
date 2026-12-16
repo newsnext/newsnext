@@ -55,9 +55,9 @@ Read the relevant guide before changing its area:
 
 Use the exact Bun canary pinned in root `package.json` for development, builds
 and checks. Install the matching platform binary on your `PATH` and run
-`bun run runtime:check`. The package version identifies the downloadable build.
-The binary reports Bun 1.4.6, so the runtime check also verifies its exact
-revision.
+`bun run runtime:check`. Match `bun --revision` to the version
+after `bun@` in `packageManager`. The runtime check verifies both the base
+version and the full commit because different canaries can report Bun 1.5.0.
 
 | Command                                              | Purpose                                                                                       |
 | ---------------------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -94,7 +94,10 @@ revision.
   `bun run deploy:web` or `bun run deploy:landing` on explicit request.
 - Tooling owns native builds and contracts, standalone daemon development,
   linting, formatting checks and tests. Go tools target each module with
-  `go -C`. Use Bun workspace filters for type checks. Full tests and verification
+  `go -C`. Use Bun workspace filters for type checks.
+  Run `bun run typecheck` for incremental checks and `bun run typecheck:full`
+  to force a check of every file. `bun run verify` uses the full check.
+  Full tests and verification
   build each native binary once and share it across the suites.
 - Builds use the underlying tools' caches. Each output directory has a single
   producer. Stage artifacts privately under the destination parent's
