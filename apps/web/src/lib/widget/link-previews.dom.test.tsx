@@ -27,7 +27,29 @@ it("requires the current host layout instead of estimating a span for old payloa
   expect(render.mock.calls[0]?.[0].span).toEqual({ w: 3, h: 2 })
 })
 
-it("keeps filling views fluid through transient mount sizes before calibrating the host chrome", () => {
+it("keeps the initial placeholder hidden until the first render and retains content on refresh", () => {
+  vi.spyOn(window, "postMessage").mockImplementation(() => {})
+  const root = document.createElement("div")
+  const pending = () => root.hasAttribute("data-newsnext-pending")
+  const view = createView({ root, render: () => {
+    root.textContent = pending() ? "initial" : "update"
+  } })
+  disposers.push(() => view.dispose())
+  const send = (status: string) => window.dispatchEvent(new MessageEvent("message", {
+    source: window, data: { type: "newsnext.widget.data", version: 1, status, layout: { width: 2, height: 1 } },
+  }))
+  expect(pending()).toBe(true)
+  send("loading")
+  expect(pending()).toBe(true)
+  send("ready")
+  expect(root.textContent).toBe("initial")
+  expect(pending()).toBe(false)
+  send("loading")
+  expect(pending()).toBe(false)
+  expect(root.textContent).toBe("update")
+})
+
+it("keeps filling views fluid through mount, resize and short panel heights", () => {
   const post = vi.spyOn(window, "postMessage").mockImplementation(() => {})
   let resize!: () => void
   vi.stubGlobal("ResizeObserver", class {
@@ -51,10 +73,13 @@ it("keeps filling views fluid through transient mount sizes before calibrating t
   window.dispatchEvent(new MessageEvent("message", { source: window, data: { type: "newsnext.widget.data", version: 1, status: "ready", data: {}, layout: { width: 2, height: 2 } } }))
   expect(root.style.height).toBe("100%")
   expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ type: "newsnext.widget.size", height: 0 }), "*")
-  height = 450
-  resize()
-  expect(root.style.height).toBe("450px")
-  expect(render.mock.lastCall?.[0].height).toBe(450)
+  post.mockClear()
+  for (height of [450, 412, 66, 150, 154]) {
+    resize()
+    expect(root.style.height).toBe("100%")
+    expect(render.mock.lastCall?.[0].height).toBe(height)
+  }
+  expect(post).not.toHaveBeenCalled()
 })
 
 it("creates safe standard links from item envelopes without putting content in the DOM", () => {

@@ -1,4 +1,12 @@
 /* Injected into every custom Widget document, including manual protocol views. */
+// Keep static placeholders out of the first paint while deferred view modules load.
+if (document.readyState === "loading") {
+  document.documentElement.dataset.newsnextPending = ""
+  document.addEventListener("DOMContentLoaded", () => {
+    delete document.documentElement.dataset.newsnextPending
+  }, { once: true })
+}
+
 window.addEventListener("message", (event) => {
   if (event.source !== window.parent) return
   const payload = event.data

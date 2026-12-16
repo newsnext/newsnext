@@ -1,7 +1,7 @@
 import type { ElementEventBasePayload } from "@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter"
 import type { JSX } from "@solidjs/web"
 import type { Accessor } from "solid-js"
-import type { ResizeAxis, WidgetDropTarget, WidgetSlotFrame } from "./widget-layout"
+import type { ResizeAxis, WidgetColumns, WidgetDropTarget, WidgetSlotFrame } from "./widget-layout"
 import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
 import { createEffect, createMemo, createSignal, For, onSettled } from "solid-js"
 import { DndContext } from "@/hooks/use-dnd-context"
@@ -9,6 +9,8 @@ import { useI18n } from "@/hooks/use-i18n"
 import { isSortableData } from "@/lib/board"
 import { isDropWithin } from "@/lib/board/drop-target"
 import { getClosestWidgetDropTarget, getMovedWidget, getResizedWidgetFrame, getResizedWidgetSize, getWidgetColumns, getWidgetDropTargets, getWidgetGridHeight, getWidgetGridLayout, getWidgetSlotFrame, WIDGET_COLUMN_WIDTH, WIDGET_GAP, WIDGET_ROW_HEIGHT } from "./widget-layout"
+
+const stripHeight = 2 * WIDGET_ROW_HEIGHT - WIDGET_GAP
 
 export interface SortableWidgetNode {
   id: string
@@ -35,7 +37,7 @@ interface DragSession {
   targets: WidgetDropTarget<SortableWidgetNode>[]
   target?: WidgetDropTarget<SortableWidgetNode>
   feedId: string
-  columns: number
+  columns: WidgetColumns
   grabX: number
   grabY: number
 }
@@ -66,6 +68,7 @@ function getResizeDelta(session: ResizeSession, event: {
 export function SortableWidgetGrid(props: SortableWidgetGridProps) {
   const i18n = useI18n()
   const containerRef = { current: null as HTMLDivElement | null }
+  const [horizontal, setHorizontal] = createSignal(false)
   const [availableWidth, setAvailableWidth] = createSignal(0)
   const gridRef = { current: null as HTMLDivElement | null }
   const dragRef = { current: null as (DragSession | null) | null }
@@ -95,26 +98,36 @@ export function SortableWidgetGrid(props: SortableWidgetGridProps) {
       setResizePreview(null)
     }
   })
-  const savedOrder = createMemo(() => [...props.nodes].sort((a, b) => (a.y ?? 0) - (b.y ?? 0) || (a.x ?? 0) - (b.x ?? 0)))
-  const ordered = createMemo(() => draft()?.source === feedVersion() ? draft()!.nodes : savedOrder())
-  const columns = createMemo(() => getWidgetColumns(availableWidth(), ordered()))
+  const ordered = createMemo(() => draft()?.source === feedVersion() ? draft()!.nodes : props.nodes)
+  const columns = createMemo<WidgetColumns>(() => horizontal() ? "horizontal" : getWidgetColumns(availableWidth(), ordered()))
   const layout = createMemo(() => getWidgetGridLayout(columns(), ordered()))
   const byId = createMemo(() => new Map(layout().map(node => [node.id, node])))
-  const width = createMemo(() => columns() * WIDGET_COLUMN_WIDTH - WIDGET_GAP)
-  const height = createMemo(() => Math.max(dragHeight(), getWidgetGridHeight(layout()), resizePreview() ? resizePreview()!.top + resizePreview()!.height : 0))
+  const width = createMemo(() => {
+    const count = columns()
+    const units = count === "horizontal" ? layout().reduce((end, node) => Math.max(end, (node.x ?? 0) + node.w), 0) : count
+    return units * WIDGET_COLUMN_WIDTH - WIDGET_GAP
+  })
+  const overflow = () => availableWidth() > 0 && width() > availableWidth()
+  const height = createMemo(() => horizontal() ? stripHeight : Math.max(dragHeight(), getWidgetGridHeight(layout()), resizePreview() ? resizePreview()!.top + resizePreview()!.height : 0))
   onSettled(() => {
     const element = containerRef.current
     if (!element)
       return
+    const narrow = window.matchMedia("(width < 40rem)")
+    const syncLayout = () => setHorizontal(narrow.matches)
+    syncLayout()
+    narrow.addEventListener("change", syncLayout)
     setAvailableWidth(element.clientWidth)
     const observer = new ResizeObserver(([entry]) => {
       if (!entry)
         return
-      const width = entry.contentRect.width
-      setAvailableWidth(previous => previous === width ? previous : width)
+      setAvailableWidth(entry.contentRect.width)
     })
     observer.observe(element)
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      narrow.removeEventListener("change", syncLayout)
+    }
   })
   createEffect(() => [availableWidth(), props.onReady] as const, ([currentAvailableWidth, currentOnReady]) => {
     if (currentAvailableWidth > 0 && !readyRef.current) {
@@ -198,12 +211,13 @@ export function SortableWidgetGrid(props: SortableWidgetGridProps) {
     y: number
   }) => {
     const size = getResizedWidgetSize(node, delta)
+    if (horizontal()) size.h = Math.min(2, size.h)
     const width = size.w === node.w ? undefined : size.w
     const height = size.h === node.h ? undefined : size.h
     if (width === undefined && height === undefined)
       return
     const next = base.map(candidate => candidate.id === node.id ? { ...candidate, ...size } : candidate)
-    commit(getWidgetGridLayout(getWidgetColumns(availableWidth(), next), next), () => props.onResize({ liveWidgetId: node.id, width, height }))
+    commit(next, () => props.onResize({ liveWidgetId: node.id, width, height }))
   }
   const startResize = (event: (PointerEvent & {
     currentTarget: HTMLButtonElement
@@ -225,10 +239,12 @@ export function SortableWidgetGrid(props: SortableWidgetGridProps) {
     if (!resize || resize.source !== feedVersion())
       return
     // Follow the cursor in pixels; the committed span snaps back to whole cells on release.
-    setResizePreview({
-      id: resize.node.id,
-      ...getResizedWidgetFrame(resize.node, width(), resize.axis, getResizeDelta(resize, event)),
-    })
+    const preview = getResizedWidgetFrame(resize.node, width(), resize.axis, getResizeDelta(resize, event))
+    if (horizontal()) {
+      preview.height = Math.min(preview.height, stripHeight)
+      preview.top = Math.min(preview.top, stripHeight - preview.height)
+    }
+    setResizePreview({ id: resize.node.id, ...preview })
   }
   const endResize = (event: (PointerEvent & {
     currentTarget: HTMLButtonElement
@@ -272,16 +288,16 @@ export function SortableWidgetGrid(props: SortableWidgetGridProps) {
     commitResize(layout(), node, { x, y })
   }
   return (
-    <section aria-label={props.label} style={{ "padding-bottom": `${WIDGET_ROW_HEIGHT}px` }}>
+    <section aria-label={props.label} style={{ "padding-bottom": horizontal() ? undefined : `${WIDGET_ROW_HEIGHT}px` }}>
       {saveError() && <p role="alert" class="mb-3 text-sm text-destructive">{saveError()}</p>}
       <div
         ref={(element) => {
           containerRef.current = element
         }}
-        class="widget-scroll-container scrollbar-hidden"
-        data-overflow={availableWidth() > 0 && width() > availableWidth() ? "true" : undefined}
+        class="widget-scroll-container board-scroll-row scrollbar-hidden max-sm:px-5"
+        data-overflow={overflow() ? "true" : undefined}
       >
-        <DndContext kind="widget" dropTargetRef={gridRef} verticalScrollRef={props.enabled ? scrollProgress.rootScrollContainerRef : undefined} horizontalScrollRef={props.enabled && width() > availableWidth() ? containerRef : undefined} onDragStart={onDragStart} onDrag={onDrag} onDrop={onDrop}>
+        <DndContext kind="widget" dropTargetRef={gridRef} verticalScrollRef={props.enabled ? scrollProgress.rootScrollContainerRef : undefined} horizontalScrollRef={props.enabled && overflow() ? containerRef : undefined} onDragStart={onDragStart} onDrag={onDrag} onDrop={onDrop}>
           <div
             ref={(element) => {
               gridRef.current = element
@@ -316,7 +332,7 @@ export function SortableWidgetGrid(props: SortableWidgetGridProps) {
                   >
                     <div data-widget-transition class="relative h-full">
                       <div class={`h-full ${draggingId() === node().id ? "card-drag-placeholder" : ""}`}>
-                        {props.renderItem(original, visibilityRef)}
+                        {props.renderItem(node, visibilityRef)}
                       </div>
                       {props.enabled && (["width", "height", "both"] as const).map(axis => (<button type="button" aria-label={axis === "both" ? i18n.t("resizeWidgetBoth") : axis === "width" ? i18n.t("resizeWidgetWidth") : i18n.t("resizeWidgetHeight")} class={`widget-resize-handle widget-resize-${axis}`} onPointerDown={event => startResize(event, node(), axis)} onPointerMove={moveResize} onPointerUp={endResize} onPointerCancel={endResize} onKeyDown={event => keyResize(event, node(), axis)} />))}
                     </div>

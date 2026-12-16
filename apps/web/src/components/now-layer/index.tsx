@@ -28,8 +28,7 @@ export function NowLayer(props: NowLayerProps) {
       ref={(node) => {
         viewportRef.current = node
       }}
-      data-now-viewport={props.active ? "" : undefined}
-      class="scrollbar-hidden max-sm:-mx-2 xs:max-sm:-mx-6 max-sm:-my-4 max-sm:py-4 max-sm:overflow-x-auto max-sm:overscroll-x-contain max-sm:snap-x max-sm:snap-mandatory"
+      class="board-scroll-row scrollbar-hidden"
     >
       {moveError() && <p role="alert" class="mb-3 text-sm text-destructive">{moveError()}</p>}
       {boardCards.cardIds.length === 0

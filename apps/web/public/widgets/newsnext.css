@@ -38,6 +38,11 @@
   padding: 0;
 }
 
+/* Preserve layout measurements while waiting for the first rendered content. */
+[data-newsnext-pending] {
+  visibility: hidden;
+}
+
 /* The document never scrolls; the host owns scrolling. */
 html,
 body {

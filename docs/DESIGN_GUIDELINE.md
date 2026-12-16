@@ -159,9 +159,10 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 - Squircles for major/nested containers. Quiet decoration. Phosphor Bold
   everywhere; LiveCard header actions keep Duotone.
 - Page spacing is 24px above the Header and 72px below Board content. `xs` = 30rem; Board horizontal insets
-  are 24px at/above `xs`, 8px below. Below `sm`, Now uses one horizontal row with
-  centered snap points, 12px gaps and cards up to 400px wide with at least
-  20px on either side. Wider layouts wrap and follow the Layout gap setting.
+  are 24px at/above `xs`, 8px below. Below `sm`, the entire Board viewport
+  scrolls horizontally without snapping, including empty space behind the Header
+  and below the cards. Keep LiveCards 400px wide with 12px gaps and at least 20px at each end.
+  Wider layouts wrap and follow the Layout gap setting.
   Name 1–2 animated properties; `transition-all` only for 3+.
 
 ### Scrollbars
@@ -334,7 +335,10 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   Board and entity IDs.
 - Footprints in half-card units (`2×2` = 400×500 LiveCard; see
   `WIDGET_GUIDELINE.md`). Widths 2–4 units → visible 400/612/824px at
-  24px gutter, every viewport. Center complete columns up to 4 cards;
+  24px gutter, every viewport. Below `sm`, pack left to right in a 500px-high
+  strip. Stack consecutive half-height Widgets in pairs with a 24px gap.
+  Use the wider item for column width. Cap displayed height at two units
+  without changing saved sizes. Otherwise center complete columns up to 4 cards;
   horizontal scroll when widest widget can't fit. Cells 212×262 incl. gutter;
   `2×1` = 400×238 after gutter. Width ≥2 and height ≥1; never backfill gaps.
 - Drag: snapshot order + grab offset at start; precompute packed result per
@@ -359,11 +363,14 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 - Now Layer keeps intrinsic centered card layout inside Next Layer's max width
   (≤ four-column row). Shared board container owns responsive insets; both
   layers fill below responsive header. Shared root viewport; no own vertical
-  scroll or page padding. Narrow Now rows and oversized Next grids scroll horizontally.
+  scroll or page padding. Narrow rows and oversized Next grids scroll horizontally.
   Header progress + scroll restoration stay consistent across layer switches.
 - At the top or bottom, a fresh scroll beyond the edge reveals the previous
   or next Board in shortcut order. Commit on release or wheel idle after the threshold.
   Ignore momentum from reaching either edge and scrolls inside nested lists.
+  Touch listeners stay passive so reversing a pull resumes native scrolling.
+  When the entire Board fits vertically, pause beyond the threshold for
+  180ms before releasing to switch Boards.
   The cue tracks touch directly, smooths wheel steps and fills a ring in the
   destination Board color. Reserve both labels' widths. Allow slight retreat
   after arming. On commit, fade the same destination out as navigation begins.
@@ -723,7 +730,9 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   `10px` vertical padding; title + source one row, title truncates first,
   source omitted when duplicating card title.
 - The 48px search row aligns with the preview header. Keep the input transparent
-  and borderless, with autofocus and a visible search icon.
+  and borderless with a visible search icon. Autofocus on desktop. Below
+  `sm` or with a coarse pointer, focus the dialog on open and after tapping
+  a result so the keyboard appears only when the user taps the input.
   Use spacing and a subtle fade at both list edges instead of horizontal rules.
 - Shell retains Board theme; result selection uses neutral muted fill without
   transitions or source colors. Keyboard selection updates the real card preview

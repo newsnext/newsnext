@@ -1,6 +1,6 @@
 /* Built-in view runtime served by the Web host at /widgets/newsnext.js.
  * Implements the custom-view host protocol (ready/status/size/data messages)
- * and the grid-span layout engine so widget documents only render content.
+ * and tracks panel dimensions so widget documents only render content.
  * Import it as a module: import { createView } from "/widgets/newsnext.js"
  * See the shared NewsNext Widget guideline for the full contract. */
 
@@ -129,54 +129,31 @@ export function bindLinkPreviews(root, getRevision) {
  *   { root, width, height, span: { w, h }, active, status, stale, data,
  *     params, reportStatus, previewLink(query, index, label?) }
  *
- * With `fill: true` the runtime owns sizing: it grows html/body/root to the
- * card's content panel, calibrates the shell chrome from the first measured
- * card, and reports the exact panel height of any span to the host before it
- * resizes, so the content always matches the card without scrolling.
+ * Filling views follow the host panel, including intermediate resize frames.
+ * Natural-height views report their measured content for host scrolling.
  */
 export function createView({ widgetId, root, fill = false, render }) {
+  root.dataset.newsnextPending = ""
   let latest = null
   const linkPreviews = bindLinkPreviews(root, () => latest?.refreshedAt ?? 0)
-  let span = null
-  let chrome = GRID.defaultChrome
-  let chromeKnown = false
+  let reportedHeight
   let laidOutHeight = 0
   let laidOutWidth = 0
 
   if (fill) {
     document.documentElement.style.height = "100%"
     document.body.style.height = "100%"
+    root.style.height = "100%"
   }
 
   const reportStatus = message =>
     parent.postMessage({ type: "newsnext.widget.status", version: PROTOCOL_VERSION, message }, "*")
 
-  function panelHeight(units) {
-    return units * GRID.unitHeight + (units - 1) * GRID.gutter - chrome
-  }
-
-  // Stay fluid until the first layout and a reliable chrome measurement arrive.
-  const pinned = () => fill && Boolean(span && chromeKnown)
-
-  function desiredHeight() {
-    return pinned() ? panelHeight(span.h) : root.clientHeight
-  }
-
-  // A transient mount measurement must not pin the iframe to an empty height.
   function reportSize() {
-    let height = Math.ceil(desiredHeight())
-    if (fill && !span) {
-      height = 0
-    } else if (fill && !chromeKnown) {
-      const measuredChrome = span.h * GRID.unitHeight + (span.h - 1) * GRID.gutter - root.clientHeight
-      if (measuredChrome >= 20 && measuredChrome <= 160 && root.clientHeight >= 100) {
-        chrome = measuredChrome
-        chromeKnown = true
-        height = Math.ceil(desiredHeight())
-      } else {
-        height = 0
-      }
-    }
+    // Zero leaves the iframe at 100% of its panel instead of pinning a measured height.
+    const height = fill ? 0 : root.clientHeight
+    if (height === reportedHeight) return
+    reportedHeight = height
     parent.postMessage({ type: "newsnext.widget.size", version: PROTOCOL_VERSION, height }, "*")
   }
 
@@ -190,39 +167,30 @@ export function createView({ widgetId, root, fill = false, render }) {
 
   function draw() {
     linkPreviews.dismiss()
-    const height = desiredHeight()
-    laidOutHeight = height
+    laidOutHeight = root.clientHeight
     laidOutWidth = root.clientWidth
-    if (fill) root.style.height = pinned() ? `${height}px` : "100%"
     render({
       root,
-      width: root.clientWidth,
-      height,
-      span,
-      active: latest?.active !== false,
-      status: latest?.status ?? "loading",
-      stale: latest?.stale ?? false,
-      data: latest?.data,
-      params: latest?.params ?? {},
+      width: laidOutWidth,
+      height: laidOutHeight,
+      span: latest.span,
+      active: latest.active !== false,
+      status: latest.status ?? "loading",
+      stale: latest.stale ?? false,
+      data: latest.data,
+      params: latest.params ?? {},
       reportStatus,
-      previewLink: (query, index, label) => createPreviewLink(query, index, latest?.data?.[query]?.items?.[index], label),
+      previewLink: (query, index, label) => createPreviewLink(query, index, latest.data?.[query]?.items?.[index], label),
     })
+    if (latest.status !== "loading") delete root.dataset.newsnextPending
     reportSize()
-  }
-
-  function handle(payload) {
-    const layout = resolveSpan(payload.layout)
-    if (!layout) return
-    span = layout
-    latest = payload
-    draw()
   }
 
   const resizeObserver = new ResizeObserver(() => {
-    reportSize()
-    if (!latest || latest.status !== "ready" || !span) return
+    if (!fill) reportSize()
+    if (latest?.status !== "ready") return
     const widthMoved = Math.abs(root.clientWidth - laidOutWidth) >= 2
-    const heightSettled = Math.abs(root.clientHeight - laidOutHeight) >= 8
+    const heightSettled = fill ? root.clientHeight !== laidOutHeight : Math.abs(root.clientHeight - laidOutHeight) >= 8
     if (widthMoved || heightSettled) draw()
   })
   resizeObserver.observe(root)
@@ -232,13 +200,17 @@ export function createView({ widgetId, root, fill = false, render }) {
     const data = event.data
     if (!data || data.type !== "newsnext.widget.data" || data.version !== PROTOCOL_VERSION) return
     if (widgetId && data.widgetId !== widgetId) return
-    handle(data)
+    const span = resolveSpan(data.layout)
+    if (!span) return
+    latest = { ...data, span }
+    draw()
   }
   window.addEventListener("message", receive)
 
   parent.postMessage({ type: "newsnext.widget.ready", version: PROTOCOL_VERSION }, "*")
   return {
     dispose() {
+      delete root.dataset.newsnextPending
       linkPreviews.dispose()
       resizeObserver.disconnect()
       window.removeEventListener("message", receive)

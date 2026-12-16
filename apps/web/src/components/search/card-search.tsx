@@ -13,6 +13,10 @@ import { useFeedIcon } from "@/hooks/use-feed-icon"
 import { useI18n } from "@/hooks/use-i18n"
 import { createCardPresentation } from "@/lib/feed/card-presentation"
 
+function isMobileSearch() {
+  return window.matchMedia("(width < 40rem), (pointer: coarse)").matches
+}
+
 export function createSearchSelection() {
   const [value, setValue] = createSignal<string>()
   const track = (id: string, highlighted: boolean) => setValue(previous => highlighted ? id : previous === id ? undefined : previous)
@@ -28,6 +32,7 @@ export function CardSearchContent(props: {
   const hidden = () => props.dragging ? "pointer-events-none opacity-0 transition-none" : undefined
   return (
     <ContentDialogContent
+      initialFocus={isMobileSearch() ? "content" : "auto"}
       radius={0}
       class={cn("h-[min(31.75rem,calc(100dvh-2rem))] sm:max-w-[50.5rem] max-sm:h-[calc(100dvh-2rem)]", hidden())}
       overlayClassName={hidden()}
@@ -57,7 +62,7 @@ export function CardSearchPanel<T extends { id: string }>(props: {
     <div class="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,25rem)] grid-rows-1 max-sm:grid-cols-1 max-sm:grid-rows-[minmax(0,1fr)_minmax(0,60%)]">
       <div class="flex min-h-0 min-w-0 flex-col">
         <Command class="min-h-0 min-w-0 flex-1 rounded-none bg-transparent p-0" highlightOnHover={false}>
-          <CommandInput autofocus aria-label={props.label} placeholder={props.placeholder} wrapperClassName="p-0" inputGroupClassName="h-12 gap-2 rounded-none border-0 bg-transparent pr-5 pl-2.5 transition-none has-[>:is(input,textarea):focus-visible]:ring-0" class="placeholder:text-foreground/50" />
+          <CommandInput autofocus={!isMobileSearch()} aria-label={props.label} placeholder={props.placeholder} wrapperClassName="p-0" inputGroupClassName="h-12 gap-2 rounded-none border-0 bg-transparent pr-5 pl-2.5 transition-none has-[>:is(input,textarea):focus-visible]:ring-0" class="placeholder:text-foreground/50" />
           <CommandList class="min-h-0 max-h-none flex-1 p-2 mask-y-from-[calc(100%-0.5rem)]">
             {props.children}
             {props.empty && <CommandEmpty class="flex h-full min-h-32 flex-col items-center justify-center gap-1 px-6 text-center font-medium text-foreground">{props.empty}</CommandEmpty>}
@@ -101,6 +106,10 @@ export function CardSearchItem(props: {
       value={props.value}
       title={props.tooltip}
       label={header().name}
+      onSelect={(event) => {
+        if (event.type !== "click" || !isMobileSearch() || !(event.target instanceof Element)) return
+        event.target.closest<HTMLElement>("[role=dialog]")?.focus({ preventScroll: true })
+      }}
       onHighlightChange={props.onHighlightChange}
       keywords={[source().title, ...props.keywords]}
     >

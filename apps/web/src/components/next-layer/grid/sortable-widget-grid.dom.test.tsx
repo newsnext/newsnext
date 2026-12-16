@@ -54,3 +54,32 @@ it("abandons the old four-column drag geometry when the widest Widget is removed
     expect(grid.getAttribute("data-interacting")).not.toBe("true")
   }
 })
+
+it("switches between horizontal columns and packed rows without replacing Widget content", () => {
+  const media = window.matchMedia("(width < 40rem)")
+  let narrow = true
+  Object.defineProperty(media, "matches", { get: () => narrow })
+  const matchMedia = vi.spyOn(window, "matchMedia").mockReturnValue(media)
+  onTestFinished(() => matchMedia.mockRestore())
+  const root = document.createElement("div")
+  const nodes = ["first", "second", "third"].map(id => ({ id, w: 2, h: 1, minW: 2, minH: 1 }))
+  const dispose = render(() => (
+    <ScrollProgressContext value={{ rootScrollContainer: null, rootScrollContainerRef: { current: null } }}>
+      <SortableWidgetGrid label="Widgets" nodes={nodes} enabled onMove={vi.fn()} onResize={vi.fn()} renderItem={item => <span>{item().id}</span>} />
+    </ScrollProgressContext>
+  ), root)
+  onTestFinished(dispose)
+  flush()
+  const third = root.querySelectorAll<HTMLElement>(".widget-slot")[2]!
+  const content = third.querySelector("span")!
+  expect([third.style.left, third.style.top]).toEqual(["424px", "0px"])
+  narrow = false
+  media.dispatchEvent(new Event("change"))
+  flush()
+  expect([third.style.left, third.style.top]).toEqual(["0px", "524px"])
+  narrow = true
+  media.dispatchEvent(new Event("change"))
+  flush()
+  expect([third.style.left, third.style.top]).toEqual(["424px", "0px"])
+  expect(root.querySelectorAll(".widget-slot span")[2]).toBe(content)
+})

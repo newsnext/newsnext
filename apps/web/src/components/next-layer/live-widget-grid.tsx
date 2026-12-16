@@ -1,4 +1,4 @@
-import type { FeedParamSchemaMap, LiveCardsSelection, WidgetMetadata, WidgetTriggers } from "@newsnext/sdk/models"
+import type { FeedParamSchemaMap, LiveCardsSelection, LiveWidget, WidgetMetadata, WidgetTriggers } from "@newsnext/sdk/models"
 import type { Color } from "@newsnext/shared/theme"
 import type { JSX } from "@solidjs/web"
 import type { Accessor } from "solid-js"
@@ -28,7 +28,7 @@ import { useInView } from "@/hooks/use-in-view"
 import { useSortable } from "@/hooks/use-sortable"
 import { actions } from "@/lib/actions"
 import { isWidgetSize, isWidgetStatus } from "@/lib/widget/widget-host"
-import { boards as storeBoards } from "@/store/board"
+import { boards } from "@/store/board"
 import { readWidgetAppearanceSnapshots, rememberWidgetAppearances } from "./catalog/widget-appearance"
 import { parseWidgetCatalog } from "./catalog/widget-manifest"
 import { useWidgetData } from "./data/use-live-widget-data"
@@ -227,6 +227,7 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
   createEffect(() => [iframeElement(), containerColor()] as const, () => postTheme())
   createEffect(iframeElement, (iframe) => {
     if (!iframe) return
+    setViewHeight(undefined)
     const handleMessage = (event: MessageEvent<unknown>) => {
       if (event.source !== iframe.contentWindow)
         return
@@ -320,9 +321,8 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
                                 title={title()}
                                 onLoad={() => {
                                   loadedRef.current = true
-                                  // A reloaded view re-derives its own status and size from the payload we resend.
+                                  // Keep any content height reported before the load event.
                                   setViewStatus(undefined)
-                                  setViewHeight(undefined)
                                   postTheme()
                                   postData()
                                 }}
@@ -485,7 +485,6 @@ export function LiveWidgetGrid(props: LiveWidgetGridProps) {
   const connectionError = createMemo(() => catalog().error
     ? i18n.t("loadWidgetsFailed", { error: catalog().error! })
     : connection.state !== "connected" ? i18n.t("connectCliForWidgets") : undefined)
-  const boards = storeBoards
   const board = createMemo(() => boards().find(candidate => candidate.id === props.boardId))
   // Read synchronously every render: tiny payload, and always current with
   // removals that happen between catalog updates.
@@ -502,77 +501,34 @@ export function LiveWidgetGrid(props: LiveWidgetGridProps) {
   })
   // Board order is preserved: a removed definition renders its snapshot
   // placeholder in place instead of disappearing or jumping to the end.
-  type GridItem = {
-    kind: "widget"
-    layout: WidgetLayoutSpan
-    manifest: ReturnType<typeof catalog>["widgets"][number]
-    minW: number
-    placement: NonNullable<ReturnType<typeof board>>["nextLayer"]["liveWidgets"][number]
-  } | {
-    kind: "missing"
-    layout: WidgetLayoutSpan
-    liveWidgetId: string
-    widgetId: string
-  }
-  const items = createMemo<GridItem[]>(() => {
-    const manifestsById = new Map(catalog().widgets.map(widget => [widget.id, widget]))
-    return (board()?.nextLayer.liveWidgets ?? []).map((placement) => {
-      const manifest = manifestsById.get(placement.widgetId)
-      if (!manifest) {
-        return {
-          kind: "missing",
-          layout: {
-            width: clampWidgetWidth(placement.layout.width),
-            height: placement.layout.height,
-          },
-          liveWidgetId: placement.liveWidgetId,
-          widgetId: placement.widgetId,
-        } as const
-      }
-      const minW = clampWidgetWidth(manifest.minWidth)
-      const layout: WidgetLayoutSpan = {
-        width: Math.max(minW, clampWidgetWidth(placement.layout.width)),
-        height: Math.max(manifest.minHeight, placement.layout.height),
-      }
-      return { kind: "widget" as const, layout, manifest, minW, placement } as const
-    })
-  })
-  const itemsById = createMemo(() => new Map(items().map(item => [item.kind === "widget" ? item.placement.liveWidgetId : item.liveWidgetId, item])))
-  const nodes = createMemo<SortableWidgetNode[]>(() => items().map((item) => {
-    if (item.kind === "widget") {
-      return {
-        id: item.placement.liveWidgetId,
-        w: item.layout.width,
-        h: item.layout.height,
-        minW: item.minW,
-        minH: item.manifest.minHeight,
-      }
-    }
+  const manifests = createMemo(() => new Map(catalog().widgets.map(widget => [widget.id, widget])))
+  const placements = createMemo(() => new Map(board()?.nextLayer.liveWidgets.map(placement => [placement.liveWidgetId, placement])))
+  const nodes = createMemo<SortableWidgetNode[]>(() => Array.from(placements().values(), ({ liveWidgetId, widgetId, layout }) => {
+    const manifest = manifests().get(widgetId)
+    const minW = manifest ? clampWidgetWidth(manifest.minWidth) : MIN_WIDGET_WIDTH
+    const minH = manifest?.minHeight ?? 1
     return {
-      id: item.liveWidgetId,
-      w: item.layout.width,
-      h: item.layout.height,
-      minW: MIN_WIDGET_WIDTH,
-      minH: 1,
+      id: liveWidgetId,
+      w: Math.max(minW, clampWidgetWidth(layout.width)),
+      h: Math.max(minH, layout.height),
+      minW,
+      minH,
     }
   }))
   const renderItem = (node: Accessor<SortableWidgetNode>, visibilityRef: LiveWidgetCardProps["visibilityRef"]) => {
-    const item = createMemo<GridItem>(previous => itemsById().get(node().id) ?? previous!)
-    const widget = createMemo(() => {
-      const current = item()
-      return current.kind === "widget" ? current : undefined
+    const displayLayout = createMemo<WidgetLayoutSpan>((previous) => {
+      const { w, h } = node()
+      return previous?.width === w && previous.height === h ? previous : { width: w, height: h }
     })
+    const placement = createMemo<LiveWidget>(previous => placements().get(node().id) ?? previous!)
+    const widget = createMemo(() => manifests().get(placement().widgetId))
     const cardIds = createMemo(() => {
-      if (!widget()?.manifest.usesBoard) return []
+      if (!widget()?.usesBoard) return []
       return board()?.nowLayer.liveCards.map(card => card.cardId) ?? []
     })
-    const missing = createMemo(() => {
-      const current = item()
-      return current.kind === "missing" ? current : undefined
-    })
-    return <>{widget() ? <LiveWidgetCard visibilityRef={visibilityRef} boardId={props.boardId} widgetId={widget()!.placement.widgetId} liveWidgetId={widget()!.placement.liveWidgetId} active={props.viewReady && connection.state === "connected"} connectionError={connectionError()} color={widget()!.manifest.color} cardIds={cardIds()} cardLabels={Object.fromEntries((board()?.nowLayer.liveCards ?? []).map(card => [card.cardId, `${card.source.title} · ${card.feedId}`]))} title={widget()!.manifest.title} url={widget()!.manifest.url} ui={widget()!.manifest.view} icon={widget()!.manifest.icon} cardParams={widget()!.manifest.cardParams} params={widget()!.manifest.params} paramsValue={widget()!.placement.patch?.params} metadata={widget()!.placement.patch?.metadata} dataRevision={widget()!.manifest.dataRevision} viewRevision={widget()!.manifest.viewRevision} dataFiles={widget()!.manifest.dataFiles} on={widget()!.manifest.on} hasData={widget()!.manifest.hasData} layout={widget()!.layout} /> : <MissingWidgetCard boardId={props.boardId} liveWidgetId={missing()!.liveWidgetId} widgetId={missing()!.widgetId} snapshot={appearanceSnapshots()[missing()!.widgetId]} />}</>
+    return <>{widget() ? <LiveWidgetCard visibilityRef={visibilityRef} boardId={props.boardId} widgetId={placement().widgetId} liveWidgetId={placement().liveWidgetId} active={props.viewReady && connection.state === "connected"} connectionError={connectionError()} color={widget()!.color} cardIds={cardIds()} cardLabels={Object.fromEntries((board()?.nowLayer.liveCards ?? []).map(card => [card.cardId, `${card.source.title} · ${card.feedId}`]))} title={widget()!.title} url={widget()!.url} ui={widget()!.view} icon={widget()!.icon} cardParams={widget()!.cardParams} params={widget()!.params} paramsValue={placement().patch?.params} metadata={placement().patch?.metadata} dataRevision={widget()!.dataRevision} viewRevision={widget()!.viewRevision} dataFiles={widget()!.dataFiles} on={widget()!.on} hasData={widget()!.hasData} layout={displayLayout()} /> : <MissingWidgetCard boardId={props.boardId} liveWidgetId={placement().liveWidgetId} widgetId={placement().widgetId} snapshot={appearanceSnapshots()[placement().widgetId]} />}</>
   }
-  createEffect(() => [catalog().error, connection.isLoading, connection.serverOrigin, connection.state, props.onReady, items().length] as const, ([currentError, currentIsLoading, currentServerOrigin, currentState, currentOnReady, currentLength]) => {
+  createEffect(() => [catalog().error, connection.isLoading, connection.serverOrigin, connection.state, props.onReady, placements().size] as const, ([currentError, currentIsLoading, currentServerOrigin, currentState, currentOnReady, currentLength]) => {
     // Readiness comes from the manifest and grid mount only; widget data queries start after restoration and must not gate it.
     if (!currentIsLoading && (currentLength === 0 || currentState !== "connected" || !currentServerOrigin || currentError))
       currentOnReady?.()
@@ -587,7 +543,7 @@ export function LiveWidgetGrid(props: LiveWidgetGridProps) {
               ? <NextLayerMessage>{i18n.t("loadWidgetsFailed", { error: catalog().error! })}</NextLayerMessage>
               : board()?.nextLayer.liveWidgets.length === 0
                 ? <NextLayerMessage>{i18n.t("noLocalWidgets")}</NextLayerMessage>
-                : items().length === 0
+                : placements().size === 0
                   ? <NextLayerMessage>{i18n.t("widgetFilesUnavailable")}</NextLayerMessage>
                   : <SortableWidgetGrid onReady={props.onReady} nodes={nodes()} enabled={props.viewReady} label={i18n.t("nextLayerWidgets")} onMove={move => actions.nextLayer.moveWidget({ boardId: props.boardId, ...move })} onResize={size => actions.liveWidget.resize({ boardId: props.boardId, ...size })} renderItem={renderItem} />}
     </>

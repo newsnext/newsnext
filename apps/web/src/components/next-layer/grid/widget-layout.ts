@@ -6,6 +6,7 @@ export const WIDGET_COLUMN_WIDTH = (400 + WIDGET_GAP) / 2
 export const WIDGET_ROW_HEIGHT = (500 + WIDGET_GAP) / 2
 export const MAX_WIDGET_WIDTH = 4
 export const MAX_WIDGET_HEIGHT = 100
+export type WidgetColumns = number | "horizontal"
 export type ResizeAxis = "width" | "height" | "both"
 export interface WidgetGridNode {
   h?: number
@@ -89,7 +90,21 @@ export function getResizedWidgetSize(initial: {
   }
 }
 // Pack the supplied user order without backfilling earlier gaps.
-export function getWidgetGridLayout<T extends WidgetGridNode>(column: number, nodes: readonly T[]): T[] {
+export function getWidgetGridLayout<T extends WidgetGridNode>(column: WidgetColumns, nodes: readonly T[]): T[] {
+  if (column === "horizontal") {
+    // Pair adjacent half-height items. The wider item sets the next column's origin.
+    let x = 0
+    let right = 0
+    let halfOpen = false
+    return nodes.map((node) => {
+      const h = Math.min(2, node.h ?? 1)
+      const y = halfOpen && h === 1 ? 1 : 0
+      if (y === 0) x = right
+      right = Math.max(right, x + (node.w ?? 1))
+      halfOpen = y === 0 && h === 1
+      return { ...node, x, y, h }
+    })
+  }
   const placed: T[] = []
   let cursor = 0
   for (const node of nodes) {
@@ -117,7 +132,7 @@ export interface WidgetDropTarget<T extends WidgetGridNode = WidgetGridNode> {
 }
 // Evaluate the actual packed result of each insertion, not a pointer's position
 // within a different-sized card. Prefer the smallest order change on distance ties.
-export function getWidgetDropTargets<T extends WidgetGridNode>(column: number, nodes: readonly T[], feedId: string): WidgetDropTarget<T>[] {
+export function getWidgetDropTargets<T extends WidgetGridNode>(column: WidgetColumns, nodes: readonly T[], feedId: string): WidgetDropTarget<T>[] {
   const feedIndex = nodes.findIndex(node => node.id === feedId)
   const source = nodes[feedIndex]
   if (!source)

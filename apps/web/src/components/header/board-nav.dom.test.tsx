@@ -41,14 +41,14 @@ function touchOn(target: Element) {
   }
 }
 
-function setup() {
+function setup(scrollHeight = 800) {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(200, 20, 96, 40))
   const root = document.createElement("div")
   const style = document.createElement("style")
   style.textContent = "[data-board-tab] { margin-left: 4px; margin-right: 4px }"
   document.body.append(style)
   document.body.append(root)
-  Object.defineProperties(root, { clientHeight: { value: 500 }, scrollHeight: { value: 800 } })
+  Object.defineProperties(root, { clientHeight: { value: 500 }, scrollHeight: { value: scrollHeight } })
   dispose = render(() => (
     <ScrollProgressContext value={{ rootScrollContainer: root, rootScrollContainerRef: { current: root } }}>
       <BoardNav onNotify={vi.fn()} />
@@ -173,6 +173,70 @@ it("keeps a vertical pull from either gutter through minor sideways jitter", asy
     expect(navigate).toHaveBeenLastCalledWith(expect.objectContaining({ params: { boardId: direction < 0 ? "a" : "c" } }))
   }
   expect(navigate).toHaveBeenCalledTimes(2)
+})
+
+it("requires the matching page edge before a touch starts, regardless of the finger position", () => {
+  const { root } = setup()
+  const touch = touchOn(root)
+  for (const direction of [-1, 1]) {
+    const edge = direction < 0 ? 0 : 300
+    for (const initial of [150, 300 - edge]) {
+      root.scrollTop = initial
+      touch("touchstart", 250)
+      root.scrollTop = edge
+      expect(touch("touchmove", 250 - direction * 120)).toBe(true)
+      touch("touchend")
+      expect(navigate).not.toHaveBeenCalled()
+    }
+    touch("touchstart", 250)
+    expect(touch("touchmove", 250 - direction * 120)).toBe(true)
+    touch("touchend")
+    expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ params: { boardId: direction < 0 ? "a" : "c" } }))
+    navigate.mockClear()
+  }
+})
+
+it("leaves native scrolling available when a pull reverses from the bottom gutter", () => {
+  const { root } = setup()
+  const gutter = root.appendChild(document.createElement("main"))
+  const touch = touchOn(gutter)
+  root.scrollTop = 300
+  touch("touchstart", 300)
+  expect(touch("touchmove", 278)).toBe(true)
+  expect(root.querySelector("[data-board-pull]")?.getAttribute("data-board-pull")).toBe("touch")
+  expect(touch("touchmove", 335)).toBe(true)
+  expect(root.querySelector("[data-board-pull]")?.getAttribute("data-board-pull")).toBe("idle")
+  touch("touchend")
+  expect(navigate).not.toHaveBeenCalled()
+})
+
+it("ignores passing swipes in both directions on a single-screen Board", async () => {
+  const { root } = setup(500)
+  vi.useFakeTimers()
+  const touch = touchOn(root)
+  for (const direction of [-1, 1]) {
+    touch("touchstart", 250)
+    for (const distance of [90, 140, 190, 230]) {
+      touch("touchmove", 250 + direction * distance)
+      await vi.advanceTimersByTimeAsync(70)
+    }
+    touch("touchend")
+    await vi.advanceTimersByTimeAsync(250)
+    expect(navigate).not.toHaveBeenCalled()
+    expect(root.querySelector("[data-board-pull]")?.hasAttribute("data-ready")).toBe(false)
+  }
+})
+
+it("allows a held pull on a single-screen Board only after release", async () => {
+  const { root } = setup(500)
+  vi.useFakeTimers()
+  const touch = touchOn(root)
+  touch("touchstart", 250)
+  touch("touchmove", 100)
+  await vi.advanceTimersByTimeAsync(200)
+  expect(navigate).not.toHaveBeenCalled()
+  touch("touchend")
+  expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ params: { boardId: "c" } }))
 })
 
 it("lets a touch pull retreat or cancel before committing on release", () => {

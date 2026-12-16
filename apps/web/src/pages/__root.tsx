@@ -68,7 +68,7 @@ function RootComponent() {
   })
   return (
     <ScrollProgressProvider rootScrollContainer={scrollContainer()} rootScrollContainerRef={scrollContainerRef}>
-      <div ref={handleScrollContainerRef} class="relative h-full min-h-0 w-full overflow-y-auto scrollbar-hidden">
+      <div ref={handleScrollContainerRef} class="relative h-full min-h-0 w-full overflow-y-auto overscroll-y-contain scrollbar-hidden">
         <div class="flex min-h-full w-full flex-col">
           <Header />
           <main class="relative flex min-h-0 grow shrink-0 flex-col">

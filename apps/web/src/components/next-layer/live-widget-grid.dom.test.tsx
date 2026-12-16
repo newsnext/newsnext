@@ -3,7 +3,7 @@ import type { JSX } from "@solidjs/web"
 import type { ParentProps } from "solid-js"
 import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
-import { For } from "solid-js"
+import { flush, For } from "solid-js"
 import { afterEach, expect, it, vi } from "bun:test"
 import { ItemPreviewProvider } from "@/components/preview/item-preview-provider"
 import { daemonEvents } from "@/lib/daemon"
@@ -121,6 +121,23 @@ function isolateFrame() {
   })
 }
 const frameUrl = "http://127.0.0.1:2333/widgets/clock/index.html"
+
+it("preserves the reported content height when the iframe finishes loading", async () => {
+  isolateFrame()
+  mocks.bind.mockReturnValue(vi.fn())
+  const { root } = mountGrid({ ...manifest, view: undefined, url: frameUrl })
+  await vi.waitFor(() => expect(root.querySelector("iframe")).not.toBeNull())
+  const frame = root.querySelector("iframe")!
+  window.dispatchEvent(new MessageEvent("message", {
+    source: frame.contentWindow,
+    data: { type: "newsnext.widget.size", version: 1, height: 186 },
+  }))
+  flush()
+  expect(frame.style.height).toBe("186px")
+  frame.dispatchEvent(new Event("load"))
+  flush()
+  expect(frame.style.height).toBe("186px")
+})
 
 it("sends cloneable snapshots and updates to a custom view in the stationary slot", async () => {
   isolateFrame()

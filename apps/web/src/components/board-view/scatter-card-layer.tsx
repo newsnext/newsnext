@@ -203,6 +203,7 @@ export function ScatterCardLayer(props: ParentProps<ScatterCardLayerProps>) {
       ref={(element) => {
         rootRef.current = element
       }}
+      data-active-layer={props.state === "active" ? "" : undefined}
       data-card-transition-state="pending"
       style={{ visibility: "hidden" }}
       inert={inactive()}

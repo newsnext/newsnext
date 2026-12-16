@@ -72,18 +72,21 @@ it("changes scroll memory without moving the current view or reviving stale posi
   }
 })
 
-it("restores horizontal card position only on the active Now row and vertical position on the page", async () => {
+it.each(["now", "next"] as const)("restores the active %s row horizontally and the page vertically", async (layer) => {
   probe.enabled = () => true
   const root = probe.root
   const outgoing = document.createElement("div")
   outgoing.scrollLeft = 100
   const row = document.createElement("div")
-  row.dataset.nowViewport = ""
-  root.append(outgoing, row)
-  const key = "newsnext:board-scroll:[\"mobile\",\"now\"]"
+  const active = document.createElement("div")
+  active.dataset.activeLayer = ""
+  outgoing.className = row.className = "board-scroll-row"
+  active.append(row)
+  root.append(outgoing, active)
+  const key = `newsnext:board-scroll:${JSON.stringify(["mobile", layer])}`
   sessionStorage.setItem(key, "[360,20]")
   const dispose = createRoot((dispose) => {
-    useBoardScrollRestoration({ boardId: "mobile", layer: "now", viewKey: "mobile", contentReady: true })
+    useBoardScrollRestoration({ boardId: "mobile", layer, viewKey: "mobile", contentReady: true })
     return dispose
   })
   try {

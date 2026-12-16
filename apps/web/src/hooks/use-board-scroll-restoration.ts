@@ -12,8 +12,8 @@ interface BoardScrollRestorationOptions {
   contentReady: boolean
   onReady?: (viewKey: string) => void
 }
-function nowViewport(root: HTMLElement) {
-  return root.querySelector<HTMLElement>("[data-now-viewport]")
+function layerViewport(root: HTMLElement) {
+  return root.querySelector<HTMLElement>("[data-active-layer] .board-scroll-row")
 }
 function readPosition(key: string): [
   number,
@@ -55,7 +55,7 @@ export function useBoardScrollRestoration(options: BoardScrollRestorationOptions
     if (!contentReady || !root) return
     const frame = window.requestAnimationFrame(() => {
       const [left, top] = remember() ? readPosition(key) : [0, 0]
-      const row = nowViewport(root)
+      const row = layerViewport(root)
       root.scrollTo({ behavior: "instant", left: row ? 0 : left, top })
       row?.scrollTo({ behavior: "instant", left })
       setReadyViewKey(viewKey)
@@ -71,7 +71,7 @@ export function useBoardScrollRestoration(options: BoardScrollRestorationOptions
   }, ({ enabled, root, key }) => {
     if (!enabled) return clearPositions()
     if (!root || !key) return
-    const row = nowViewport(root)
+    const row = layerViewport(root)
     const horizontal = row ?? root
     let left = horizontal.scrollLeft
     let top = root.scrollTop

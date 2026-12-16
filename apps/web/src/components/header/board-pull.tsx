@@ -6,6 +6,8 @@ import { useI18n } from "@/hooks/use-i18n"
 
 const wheelEndDelay = 160
 const touchDistance = 84
+const touchHoldDelay = 180
+const touchHoldSlop = 10
 const wheelDistance = 180
 const wheelJitter = 4
 // A slight retreat after crossing the threshold should not flip the cue back.
@@ -47,25 +49,39 @@ export function BoardPull(props: { previous: Board, next: Board, onOpen: (id: st
     let timer: ReturnType<typeof setTimeout> | undefined
     let blocked = false
     let start: Touch | undefined
+    let singleScreen = false
+    let holdY = 0
     let amount = 0
-    let armed = false
-    function update(value: number) {
+    function update(value: number, holdPoint?: Touch) {
       if (!amount) {
+        setReady(false)
         const board = direction < 0 ? props.previous : props.next
         setTarget({ previous: direction < 0, name: board.name, color: board.color })
         setInput(start ? "touch" : "wheel")
       }
       amount = Math.min(value, start ? 2 : 1)
-      armed = amount >= (armed ? retreatThreshold : 1)
-      setReady(armed)
       setProgress(amount)
+      const reached = amount >= (ready() ? retreatThreshold : 1)
+      if (!holdPoint) {
+        setReady(reached)
+        return
+      }
+      // With no vertical scroll range, distinguish a pause from a passing swipe.
+      if (!reached) {
+        clearTimeout(timer)
+        timer = undefined
+        setReady(false)
+      } else if (!ready() && (!timer || Math.abs(holdPoint.clientY - holdY) > touchHoldSlop)) {
+        clearTimeout(timer)
+        holdY = holdPoint.clientY
+        timer = setTimeout(() => setReady(true), touchHoldDelay)
+      }
     }
     function hide(committed = false) {
       if (amount && !committed) {
         setReady(false)
         setProgress(0)
       }
-      armed = false
       amount = 0
       setInput("idle")
     }
@@ -74,13 +90,13 @@ export function BoardPull(props: { previous: Board, next: Board, onOpen: (id: st
       timer = undefined
       direction = 0
       blocked = false
-      if (start) root.removeEventListener("touchmove", touchMove)
       start = undefined
       hide(committed)
     }
     const cancel = () => reset(false)
     function release() {
-      const open = armed && atEdge(direction)
+      // The departing cue stays ready during its fade, even after the pull ends.
+      const open = amount > 0 && ready() && atEdge(direction)
       const id = direction < 0 ? previousId : nextId
       reset(open)
       if (open) props.onOpen(id)
@@ -109,20 +125,24 @@ export function BoardPull(props: { previous: Board, next: Board, onOpen: (id: st
     }
     function touchStart(event: TouchEvent) {
       cancel()
-      if (event.touches.length !== 1 || (!atEdge(-1) && !atEdge(1)) || !canStart(root, event)) return
+      if (event.touches.length !== 1) return
+      // Only a new gesture can pull past an edge reached by scrolling.
+      const top = atEdge(-1)
+      const bottom = atEdge(1)
+      if ((!top && !bottom) || !canStart(root, event)) return
+      singleScreen = top && bottom
+      direction = singleScreen ? 0 : top ? -1 : 1
       start = event.touches[0]
-      root.addEventListener("touchmove", touchMove, { passive: false })
     }
     function touchMove(event: TouchEvent) {
       if (!start) return
       const point = event.touches[0]
       if (!point || event.touches.length !== 1) return cancel()
       const distance = start.clientY - point.clientY
-      if (!direction && Math.abs(distance) < 4 && Math.abs(start.clientX - point.clientX) < 4) return
+      if (!amount && Math.abs(distance) < 4 && Math.abs(start.clientX - point.clientX) < 4) return
       direction ||= Math.sign(distance)
       if (!atEdge(direction) || distance * direction <= 0 || Math.abs(start.clientX - point.clientX) > Math.abs(distance)) return cancel()
-      if (event.cancelable) event.preventDefault()
-      update(Math.abs(distance) / touchDistance)
+      update(Math.abs(distance) / touchDistance, singleScreen ? point : undefined)
     }
     function touchEnd() {
       if (start) release()
@@ -131,6 +151,7 @@ export function BoardPull(props: { previous: Board, next: Board, onOpen: (id: st
     const options = { signal: controller.signal, passive: true }
     root.addEventListener("wheel", wheel, options)
     root.addEventListener("touchstart", touchStart, options)
+    root.addEventListener("touchmove", touchMove, options)
     root.addEventListener("touchend", touchEnd, options)
     root.addEventListener("touchcancel", cancel, options)
     window.addEventListener("blur", cancel, options)

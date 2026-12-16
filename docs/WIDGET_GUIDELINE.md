@@ -134,7 +134,14 @@ light/dark preference; the bridge does not maintain another appearance setting.
   Managed views reject missing or invalid layouts instead of estimating spans.
 - Views send `newsnext.widget.status` (`message: null` clears) for empty/malformed
   results. The host renders status once in its shared bottom layer.
-- Views send `newsnext.widget.size` for natural content height.
+- Views send `newsnext.widget.size` for natural content height. With `fill: true`,
+  height zero keeps the iframe at 100% of the host panel. The view follows
+  panel resizes without storing a pixel height from the initial layout.
+- Managed views keep their layout measurable but reveal content only after
+  the first non-loading render. Later refreshes stay visible.
+- On narrow screens the board scrolls horizontally at fixed Widget widths
+  (400, 612 or 824 CSS pixels). For browser emulation, use the display’s native
+  pixel ratio to check sandbox rendering and touch targets.
 - `@newsnext/sdk/widget` forwards supported SDK calls through `/api/widget`.
 
 ## LiveWidget state and Actions

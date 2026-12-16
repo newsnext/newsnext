@@ -17,6 +17,27 @@ describe("getWidgetGridLayout", () => {
     { id: "third", x: 7, y: 0, w: 1, h: 2 },
   ] satisfies [WidgetGridNode, WidgetGridNode, WidgetGridNode]
 
+  it("pairs adjacent short Widgets in a card-high strip without changing saved sizes", () => {
+    const widgets = [{ w: 2, h: 1 }, { w: 2, h: 1 }, { w: 4, h: 2 }, { w: 3, h: 1 }, { w: 2, h: 1 }, { w: 2, h: 4 }]
+    const layout = getWidgetGridLayout("horizontal", widgets)
+    expect(layout.map(getWidgetSlotFrame)).toEqual([
+      { left: 0, top: 0, width: 400, height: 238 },
+      { left: 0, top: 262, width: 400, height: 238 },
+      { left: 424, top: 0, width: 824, height: 500 },
+      { left: 1272, top: 0, width: 612, height: 238 },
+      { left: 1272, top: 262, width: 400, height: 238 },
+      { left: 1908, top: 0, width: 400, height: 500 },
+    ])
+    expect(widgets.at(-1)?.h).toBe(4)
+  })
+
+  it("uses the same vertical pairing for horizontal drop previews", () => {
+    const widgets: WidgetGridNode[] = [{ id: "a", w: 2, h: 1 }, { id: "b", w: 4, h: 2 }, { id: "c", w: 2, h: 1 }]
+    expect(getWidgetGridLayout("horizontal", widgets).map(node => node.x)).toEqual([0, 2, 6])
+    const targets = getWidgetDropTargets("horizontal", widgets, "c")
+    expect(targets.map(({ x, y }) => [x, y])).toEqual([[6, 0], [0, 1], [0, 0]])
+  })
+
   it("uses supplied order instead of old coordinates and never backfills gaps", () => {
     const before = structuredClone(nodes)
     expect(getWidgetGridLayout(4, nodes)).toEqual([

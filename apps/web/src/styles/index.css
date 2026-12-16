@@ -247,16 +247,18 @@
   @apply opacity-30 outline-2 outline-theme-400 rounded-3xl;
 }
 
-/* Widget positions share one ordered layout for dragging and responsive reflow. */
-.widget-scroll-container {
-  overflow: visible;
+/* Include the two-row header background and bottom inset in the native pan area. */
+.board-scroll-row {
+  @apply max-sm:-mx-2 xs:max-sm:-mx-6 max-sm:min-h-screen max-sm:-mt-35 max-sm:pt-35 max-sm:-mb-18 max-sm:pb-18 max-sm:overflow-x-auto max-sm:overscroll-x-contain;
 }
+
+/* Widget positions share one ordered layout for dragging and responsive reflow. */
 .widget-scroll-container[data-overflow] {
   overflow-x: auto;
 }
 /* Navigation owns motion until the entrance finishes; do not clip its path. */
 [data-card-transition-state]:not([data-card-transition-state="entered"]) .widget-scroll-container {
-  overflow: visible;
+  @apply sm:overflow-visible;
 }
 [data-card-transition-state]:not([data-card-transition-state="entered"]) .widget-slot {
   transition: none;
