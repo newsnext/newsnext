@@ -62,26 +62,19 @@ func (a *desktopApp) showSettings() {
 	}
 	mygo.App.Dock.Show()
 	a.refreshCLIInstallation()
-	created := a.settingsWindow == nil
-	if created {
-		titlebar := mygo.TitleBarDefault
-		if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
-			titlebar = mygo.TitleBarHiddenInset
-		}
+	if a.settingsWindow == nil {
 		a.settings = newNativeSettings(a)
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title: locales.SettingsTitle(), Width: 760, Height: 560, UseContentSize: true,
 			MinWidth: 720, MinHeight: 420, DisableMaximize: true, DisableFullScreen: true,
-			TitleBarStyle: titlebar, StateKey: "settings", Hidden: true,
+			TitleBarStyle: nativeTitleBar(), StateKey: "settings", Hidden: true,
 			Vibrancy:        mygo.VibrancySidebar,
 			BackgroundColor: "light-dark(#f5f7f8, #14171b)", Content: ui.View(a.settings.view),
 		})
 		a.settingsWindow = win
 		win.OnReadyToShow(func() {
 			if a.settingsWindow == win && !a.quitting {
-				win.Show()
-				win.Focus()
-				mygo.App.Focus()
+				showNativeWindow(win)
 				a.settingsRequested = false
 			}
 		})
@@ -103,16 +96,25 @@ func (a *desktopApp) showSettings() {
 			a.syncDock()
 		})
 		a.startSettingsSession()
-	}
-	if created {
 		return
 	}
 	a.settingsRequested = false
-	if a.settingsWindow.IsMinimized() {
-		a.settingsWindow.Restore()
+	showNativeWindow(a.settingsWindow)
+}
+
+func nativeTitleBar() mygo.TitleBarStyle {
+	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+		return mygo.TitleBarHiddenInset
 	}
-	a.settingsWindow.Show()
-	a.settingsWindow.Focus()
+	return mygo.TitleBarDefault
+}
+
+func showNativeWindow(w *mygo.Window) {
+	if w.IsMinimized() {
+		w.Restore()
+	}
+	w.Show()
+	w.Focus()
 	mygo.App.Focus()
 }
 

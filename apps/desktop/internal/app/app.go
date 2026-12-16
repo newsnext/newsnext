@@ -23,6 +23,8 @@ type desktopApp struct {
 	ready             chan struct{}
 	backend           *backend
 	connection        control.Connection
+	consoleWindow     *mygo.Window
+	consoleHistory    consoleHistory
 	settingsWindow    *mygo.Window
 	settings          *nativeSettings
 	tray              *mygo.Tray

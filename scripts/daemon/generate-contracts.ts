@@ -10,6 +10,7 @@ import { cardSocketInputSchema, rpcInputSchemas } from "@newsnext/internal-contr
 import { MAX_PENDING_WEB_CALLS, MAX_READ_ITEM_BATCH, MAX_WEB_INPUT_BYTES } from "@newsnext/internal-contracts/web-limits"
 import { actionContracts } from "@newsnext/sdk/actions"
 import { portableJsonSchemas } from "@newsnext/sdk/schemas"
+import { consoleCompletionsGo } from "../console-completions"
 import metadata from "../../apps/daemon/package.json"
 
 const daemon = resolve(import.meta.dirname, "../../apps/daemon")
@@ -79,3 +80,4 @@ async function generatedGo(path: string, source: string): Promise<void> {
 await generated("internal/server/contracts.gen.json", `${JSON.stringify(contracts, null, 2)}\n`)
 await generatedGo("protocol/appearance_settings.gen.go", appearanceGo)
 await generatedGo("internal/server/web_limits.gen.go", limitsGo)
+await generatedGo("../desktop/internal/app/console_sdk.gen.go", consoleCompletionsGo())

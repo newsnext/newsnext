@@ -96,6 +96,258 @@ func (msgs Messages) ConfigurationFolder() string {
 	return Catalog.Format(msgs.locale, "configurationFolder", nil)
 }
 
+// ConsoleTitle says "Console"
+// in the language the app shows.
+func ConsoleTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleTitle() })
+}
+
+// ConsoleTitle says "Console"
+// in the language of msgs.
+func (msgs Messages) ConsoleTitle() string {
+	return Catalog.Format(msgs.locale, "consoleTitle", nil)
+}
+
+// ConsoleHelp says "View server logs and run JavaScript with the SDK."
+// in the language the app shows.
+func ConsoleHelp() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleHelp() })
+}
+
+// ConsoleHelp says "View server logs and run JavaScript with the SDK."
+// in the language of msgs.
+func (msgs Messages) ConsoleHelp() string {
+	return Catalog.Format(msgs.locale, "consoleHelp", nil)
+}
+
+// ConsolePrevious says "Previous block"
+// in the language the app shows.
+func ConsolePrevious() string {
+	return i18n.Say(func(l string) string { return In(l).ConsolePrevious() })
+}
+
+// ConsolePrevious says "Previous block"
+// in the language of msgs.
+func (msgs Messages) ConsolePrevious() string {
+	return Catalog.Format(msgs.locale, "consolePrevious", nil)
+}
+
+// ConsoleNext says "Next block"
+// in the language the app shows.
+func ConsoleNext() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleNext() })
+}
+
+// ConsoleNext says "Next block"
+// in the language of msgs.
+func (msgs Messages) ConsoleNext() string {
+	return Catalog.Format(msgs.locale, "consoleNext", nil)
+}
+
+// ConsoleCopy says "Copy block"
+// in the language the app shows.
+func ConsoleCopy() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleCopy() })
+}
+
+// ConsoleCopy says "Copy block"
+// in the language of msgs.
+func (msgs Messages) ConsoleCopy() string {
+	return Catalog.Format(msgs.locale, "consoleCopy", nil)
+}
+
+// ConsoleClear says "Clear"
+// in the language the app shows.
+func ConsoleClear() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleClear() })
+}
+
+// ConsoleClear says "Clear"
+// in the language of msgs.
+func (msgs Messages) ConsoleClear() string {
+	return Catalog.Format(msgs.locale, "consoleClear", nil)
+}
+
+// ConsoleFilter says "Filter"
+// in the language the app shows.
+func ConsoleFilter() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFilter() })
+}
+
+// ConsoleFilter says "Filter"
+// in the language of msgs.
+func (msgs Messages) ConsoleFilter() string {
+	return Catalog.Format(msgs.locale, "consoleFilter", nil)
+}
+
+// ConsoleQuery says "Search messages or sources…"
+// in the language the app shows.
+func ConsoleQuery() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleQuery() })
+}
+
+// ConsoleQuery says "Search messages or sources…"
+// in the language of msgs.
+func (msgs Messages) ConsoleQuery() string {
+	return Catalog.Format(msgs.locale, "consoleQuery", nil)
+}
+
+// ConsoleLevel says "Filter by type"
+// in the language the app shows.
+func ConsoleLevel() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleLevel() })
+}
+
+// ConsoleLevel says "Filter by type"
+// in the language of msgs.
+func (msgs Messages) ConsoleLevel() string {
+	return Catalog.Format(msgs.locale, "consoleLevel", nil)
+}
+
+// ConsoleAll says "All entries"
+// in the language the app shows.
+func ConsoleAll() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleAll() })
+}
+
+// ConsoleAll says "All entries"
+// in the language of msgs.
+func (msgs Messages) ConsoleAll() string {
+	return Catalog.Format(msgs.locale, "consoleAll", nil)
+}
+
+// ConsoleFilterClose says "Close filter"
+// in the language the app shows.
+func ConsoleFilterClose() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFilterClose() })
+}
+
+// ConsoleFilterClose says "Close filter"
+// in the language of msgs.
+func (msgs Messages) ConsoleFilterClose() string {
+	return Catalog.Format(msgs.locale, "consoleFilterClose", nil)
+}
+
+// ConsoleNoMatches says "No matching entries"
+// in the language the app shows.
+func ConsoleNoMatches() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleNoMatches() })
+}
+
+// ConsoleNoMatches says "No matching entries"
+// in the language of msgs.
+func (msgs Messages) ConsoleNoMatches() string {
+	return Catalog.Format(msgs.locale, "consoleNoMatches", nil)
+}
+
+// ConsoleCopyValue says "Copy value"
+// in the language the app shows.
+func ConsoleCopyValue() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleCopyValue() })
+}
+
+// ConsoleCopyValue says "Copy value"
+// in the language of msgs.
+func (msgs Messages) ConsoleCopyValue() string {
+	return Catalog.Format(msgs.locale, "consoleCopyValue", nil)
+}
+
+// ConsoleCopyPath says "Copy path"
+// in the language the app shows.
+func ConsoleCopyPath() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleCopyPath() })
+}
+
+// ConsoleCopyPath says "Copy path"
+// in the language of msgs.
+func (msgs Messages) ConsoleCopyPath() string {
+	return Catalog.Format(msgs.locale, "consoleCopyPath", nil)
+}
+
+// ConsoleCopyJSON says "Copy full JSON"
+// in the language the app shows.
+func ConsoleCopyJSON() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleCopyJSON() })
+}
+
+// ConsoleCopyJSON says "Copy full JSON"
+// in the language of msgs.
+func (msgs Messages) ConsoleCopyJSON() string {
+	return Catalog.Format(msgs.locale, "consoleCopyJSON", nil)
+}
+
+// ConsolePrompt says "Enter JavaScript…"
+// in the language the app shows.
+func ConsolePrompt() string {
+	return i18n.Say(func(l string) string { return In(l).ConsolePrompt() })
+}
+
+// ConsolePrompt says "Enter JavaScript…"
+// in the language of msgs.
+func (msgs Messages) ConsolePrompt() string {
+	return Catalog.Format(msgs.locale, "consolePrompt", nil)
+}
+
+// ConsoleExpand says "Expand JSON"
+// in the language the app shows.
+func ConsoleExpand() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleExpand() })
+}
+
+// ConsoleExpand says "Expand JSON"
+// in the language of msgs.
+func (msgs Messages) ConsoleExpand() string {
+	return Catalog.Format(msgs.locale, "consoleExpand", nil)
+}
+
+// ConsoleCollapse says "Collapse JSON"
+// in the language the app shows.
+func ConsoleCollapse() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleCollapse() })
+}
+
+// ConsoleCollapse says "Collapse JSON"
+// in the language of msgs.
+func (msgs Messages) ConsoleCollapse() string {
+	return Catalog.Format(msgs.locale, "consoleCollapse", nil)
+}
+
+// ConsoleRun says "Run"
+// in the language the app shows.
+func ConsoleRun() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleRun() })
+}
+
+// ConsoleRun says "Run"
+// in the language of msgs.
+func (msgs Messages) ConsoleRun() string {
+	return Catalog.Format(msgs.locale, "consoleRun", nil)
+}
+
+// ConsoleRunning says "Running…"
+// in the language the app shows.
+func ConsoleRunning() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleRunning() })
+}
+
+// ConsoleRunning says "Running…"
+// in the language of msgs.
+func (msgs Messages) ConsoleRunning() string {
+	return Catalog.Format(msgs.locale, "consoleRunning", nil)
+}
+
+// ConsoleReconnect says "Reconnect"
+// in the language the app shows.
+func ConsoleReconnect() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleReconnect() })
+}
+
+// ConsoleReconnect says "Reconnect"
+// in the language of msgs.
+func (msgs Messages) ConsoleReconnect() string {
+	return Catalog.Format(msgs.locale, "consoleReconnect", nil)
+}
+
 // Logs says "Logs"
 // in the language the app shows.
 func Logs() string {

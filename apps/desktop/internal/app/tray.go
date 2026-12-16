@@ -184,6 +184,7 @@ func (a *desktopApp) trayMenu() (*mygo.Menu, string) {
 		a.browserMenuItem(),
 		a.webAccessMenuItem(),
 		mygo.Separator(),
+		item(locales.ConsoleTitle(), "CmdOrCtrl+2", a.showConsole),
 		item(locales.SettingsMenu(), "CmdOrCtrl+,", a.showSettings),
 		item(locales.AboutMenu(), "", a.showAbout),
 		mygo.Separator(),

@@ -22,6 +22,7 @@ func (a *desktopApp) makeMenu() {
 		{Label: locales.FileMenu(), Submenu: []*mygo.MenuItem{item(locales.OpenBrowser(), "", a.openBrowser), mygo.Separator(), {Role: mygo.RoleClose}}},
 		{Role: mygo.RoleEditMenu},
 		{Label: locales.ViewMenu(), Submenu: []*mygo.MenuItem{
+			item(locales.ConsoleTitle(), "CmdOrCtrl+2", a.showConsole),
 			item(locales.Reload(), "CmdOrCtrl+R", func() {
 				if a.settingsWindow != nil && a.settingsWindow.IsFocused() {
 					if a.backendState == "failed" {

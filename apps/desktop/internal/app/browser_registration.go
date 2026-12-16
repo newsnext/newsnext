@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"time"
 
@@ -21,11 +19,7 @@ func refreshDevelopmentBrowserHosts(ctx context.Context, resources string) error
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	binary := "newsnext"
-	if runtime.GOOS == "windows" {
-		binary += ".exe"
-	}
-	command := exec.CommandContext(ctx, filepath.Join(resources, "bin", binary), "install-native-host", "--registered")
+	command := exec.CommandContext(ctx, bundledCLI(resources), "install-native-host", "--registered")
 	configureCommandProcess(command)
 	if output, err := command.CombinedOutput(); err != nil {
 		return fmt.Errorf("refresh browser registrations: %w: %s", err, strings.TrimSpace(string(output)))

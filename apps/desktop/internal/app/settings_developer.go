@@ -27,6 +27,9 @@ func (settings *nativeSettings) developerView() {
 			})
 		})
 		settingsStatus(func() string { return settings.app.cliInstallation.Get().message }, true)
+		settingsRow("consoleTitle", "consoleHelp", func() {
+			settingsAction(settingsText("open")).OnClick(settings.app.showConsole)
+		})
 	})
 	settingsHeading("localFiles")
 	settingsGroup(func() {

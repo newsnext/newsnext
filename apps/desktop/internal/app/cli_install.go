@@ -8,6 +8,14 @@ import (
 	"strings"
 )
 
+func bundledCLI(resources string) string {
+	name := "newsnext"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	return filepath.Join(resources, "bin", name)
+}
+
 func commandLineToolPaths(resources, directory string) (source, target string, err error) {
 	if directory == "" {
 		home, err := os.UserHomeDir()
@@ -17,12 +25,10 @@ func commandLineToolPaths(resources, directory string) (source, target string, e
 		directory = filepath.Join(home, ".local", "bin")
 	}
 	name := "newsnext"
-	binary := name
 	if runtime.GOOS == "windows" {
-		binary += ".exe"
 		name += ".cmd"
 	}
-	return filepath.Join(resources, "bin", binary), filepath.Join(directory, name), nil
+	return bundledCLI(resources), filepath.Join(directory, name), nil
 }
 
 func windowsCLICommand(source string) string {

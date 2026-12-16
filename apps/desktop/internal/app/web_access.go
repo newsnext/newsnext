@@ -16,7 +16,7 @@ func browserURL(value string) bool {
 }
 
 func (a *desktopApp) syncDock() {
-	if a.settingsWindow == nil {
+	if a.settingsWindow == nil && a.consoleWindow == nil {
 		mygo.App.Dock.Hide()
 	} else {
 		mygo.App.Dock.Show()

@@ -74,7 +74,7 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   in the browser. Keep
   the local link available when LAN access is off, and disable LAN controls while
   Web access is off. Keep port editing in native settings.
-  Settings and About; Quit. Keep version and update controls in About.
+  Console, Settings and About; Quit. Keep version and update controls in About.
   Status is Starting, Running, Restarting or Stopped; Restart Server stays visible
   but disabled during startup/restart. Backend failure preserves the tray and
   last error tooltip until recovery. Closing browser tabs or Settings leaves
@@ -639,7 +639,31 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   Direct bypasses those variables. Manual accepts HTTP, HTTPS or SOCKS5 URLs
   with explicit ports and no credentials. Apply changes to new requests.
   Browser traffic and the restricted image transport keep their own routing.
-- Developer groups CLI installation, configuration folder and logs.
+- Developer groups CLI installation, Console, configuration folder and logs.
+  View, the top-level tray menu and Developer open the same native Console.
+  Use the Settings palette and title bar insets. Align server logs, commands
+  and results in time, type, source and message columns. Mark the active block
+  with a thin accent line. Follow new logs until the reader scrolls away.
+  The filter button or Cmd/Ctrl+F opens text and type filters. Escape clears
+  and closes them. Match whole blocks, including folded JSON and eval results.
+  Reveal the first match, highlight matching text and temporarily expand its
+  JSON ancestors. Keep the newest submitted command visible until filters change.
+  Clearing output also discards pending results. Navigation and copy use the
+  filtered list. Cmd/Ctrl+Up and Down move between blocks. Cmd/Ctrl+click
+  toggles blocks, Shift+click selects a range and Cmd/Ctrl+A selects all
+  filtered blocks when the list has focus. Copy whole blocks in display order,
+  including folded values. Drag across rows to copy visible text with column
+  spacing and JSON indentation. The JSON context menu copies a value, its path
+  or the full JSON result.
+  The command field grows from one to five lines. Enter evaluates the input
+  with the bundled CLI. Shift+Enter inserts a newline.
+  Leave Enter to the input method during composition. Show SDK member suggestions
+  and argument hints after `client.`. While suggestions are open, Up and Down
+  select a member, Tab inserts it and Escape dismisses the list. Suggestions
+  never run code or change Enter behavior. Group each command
+  with its output. Up and Down recall commands and restore the single-line
+  draft. Keep up to 100 commands in memory across window closes and clears
+  until the desktop app exits. Results stay in the window.
 - Data & Storage shows measured file lengths in a segmented bar. Other includes the
   workspace, sidecars and reusable pages. Load source estimates separately in
   Manage storage. Rank sources and cards by the estimated space available
