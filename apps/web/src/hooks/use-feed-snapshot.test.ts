@@ -41,7 +41,7 @@ describe("findFeedSnapshot", () => {
       }),
     )
 
-    expect(findFeedSnapshot(queryClient, feed.id, {})).toEqual({
+    expect(findFeedSnapshot(queryClient, feed.id, {})).toEqual<{ data: typeof result, loadedAt: number }>({
       data: result,
       loadedAt: 100,
     })
@@ -69,7 +69,7 @@ describe("findFeedSnapshot", () => {
     const target = createFeedQueryTarget(feed.id, feed, params)
     queryClient.setQueryData(getFeedQueryKey(target), { result, loadedAt: 100, params: { page: 2 } })
 
-    expect(findFeedSnapshot(queryClient, feed.id, params)?.data).toEqual(result)
+    expect(findFeedSnapshot(queryClient, feed.id, params)?.data).toEqual<typeof result>(result)
     expect(findFeedSnapshot(queryClient, feed.id, { page: 2 })).toBeUndefined()
   })
 })

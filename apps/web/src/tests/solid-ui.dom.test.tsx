@@ -243,7 +243,7 @@ describe("solid presentation contracts", () => {
     setTarget(root.firstElementChild as HTMLElement)
     await settle()
     expect(register).toHaveBeenCalledOnce()
-    expect(register.mock.calls[0]![2]?.target).toBe(root.firstElementChild)
+    expect(register.mock.calls[0]![2]?.target).toBe<Element | null>(root.firstElementChild)
     const registration = register.mock.results[0]!
     if (registration.type !== "return") throw new Error("Hotkey registration did not return a handle")
     const unregister = vi.spyOn(registration.value, "unregister")
@@ -568,7 +568,7 @@ describe("solid presentation contracts", () => {
       const images = [...row.querySelectorAll("img")]
       expect(images).toHaveLength(2)
       images.forEach((image, index) => {
-        expect(image).toBe(imagesByRow.get(row.href)![index])
+        expect(image).toBe(imagesByRow.get(row.href)![index]!)
         expect(image.style.visibility).toBe("")
       })
     })
@@ -694,17 +694,17 @@ describe("solid presentation contracts", () => {
       </Context>
     ))
     await settle()
-    expect(handle).toBe(root.querySelector("[data-face=\"front\"] [data-card-header]"))
+    expect(handle).toBe<Element | null>(root.querySelector("[data-face=\"front\"] [data-card-header]"))
     setState((d) => {
       d.flipped = true
     })
     await settle()
-    expect(handle).toBe(root.querySelector("[data-face=\"back\"] [data-card-header]"))
+    expect(handle).toBe<Element | null>(root.querySelector("[data-face=\"back\"] [data-card-header]"))
     setState((d) => {
       d.flipped = false
     })
     await settle()
-    expect(handle).toBe(root.querySelector("[data-face=\"front\"] [data-card-header]"))
+    expect(handle).toBe<Element | null>(root.querySelector("[data-face=\"front\"] [data-card-header]"))
     setState((d) => {
       d.enabled = false
     })

@@ -120,7 +120,7 @@ it("routes direct app.action reads and the Actions client through the same socke
   const results = [{ ...input, content: null }, { ...input, content: { items: [] } }, [input], { cardId: "two", content: null }]
   for (let i = results.length - 1; i >= 0; i--)
     socket.receive({ id: socket.call(i).id, result: results[i] })
-  expect(await Promise.all([snapshot, load, summaries, sdk])).toEqual(results)
+  expect(await Promise.all([snapshot, load, summaries, sdk])).toEqual<typeof results>(results)
   expect(http).not.toHaveBeenCalled()
 })
 
@@ -187,7 +187,7 @@ it("delivers read batches and summaries independently while another card is refr
   socket.receive({ id: socket.call(3).id, result: ["same"] })
   expect(await second).toEqual(["same"])
   socket.receive({ id: socket.call(1).id, result: [{ cardId: "two" }] })
-  expect(await summaries).toEqual([{ cardId: "two" }])
+  expect(await summaries).toEqual<{ cardId: string }[]>([{ cardId: "two" }])
   socket.receive({ id: socket.call(2).id, result: [] })
   expect(await first).toEqual([])
   socket.receive({ id: socket.call(0).id, result: { cardId: "one", content: null } })

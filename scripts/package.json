@@ -31,7 +31,7 @@
     "@newsnext/source-engine": "workspace:*",
     "@newsnext/tsconfigs": "workspace:*",
     "@solidjs/compiler": "catalog:",
-    "@types/bun": "catalog:",
+    "bun-types": "catalog:",
     "sharp": "0.35.6"
   }
 }

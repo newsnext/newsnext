@@ -12,7 +12,7 @@ describe("parseWidgetCatalog", () => {
       width: 6,
       minWidth: 1,
       view: { preset: "live-card", query: "feed" },
-      params: { limit: { type: "number", title: "Limit", default: 10, min: 1, max: 20 } },
+      params: { limit: { type: "number" as const, title: "Limit", default: 10, min: 1, max: 20 } },
       dataFiles: [],
       dataRevision: "rev",
       hasData: true,
@@ -153,7 +153,7 @@ describe("built-in Widget UI", () => {
 describe("chart Widget manifests", () => {
   const base = { id: "chart", title: "Chart", height: 2, minHeight: 1, width: 2, minWidth: 1, dataFiles: [], dataRevision: "rev", hasData: true, hasView: true, viewRevision: "rev" }
   it("parses chart mappings and rejects unknown or out-of-range configuration", () => {
-    const view = { preset: "word-cloud", query: "stats", label: "day", value: "count", limit: 30 }
+    const view = { preset: "word-cloud", query: "stats", label: "day", value: "count", limit: 30 } as const
     expect(parseWidgetCatalog([{ ...base, view }], SERVER_URL)[0]?.view).toEqual(view)
     for (const patch of [{ preset: "unknown" }, { limit: 0 }, { value: "" }, { unknown: true }]) {
       expect(() => parseWidgetCatalog([{ ...base, view: { ...view, ...patch } }], SERVER_URL)).toThrow()

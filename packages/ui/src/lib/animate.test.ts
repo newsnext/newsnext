@@ -69,7 +69,7 @@ describe("animateElement", () => {
     const result = animateElement(element, [{ opacity: 0 }, { opacity: 1 }], options)
     preference.change(false)
 
-    expect(result).toBe(animation)
+    expect(result).toBe<Playback>(animation)
     expect(animate.mock.calls[0]?.[1]).toBe(options)
     expect(animation.effect.updateTiming).not.toHaveBeenCalled()
     expect(animation.finish).not.toHaveBeenCalled()

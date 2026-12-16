@@ -40,7 +40,7 @@ describe("sdk request limits", () => {
       expect(() => prepareRequest({ method: "status" }, timeout)).toThrow(RangeError)
     }
     const { payload, serialized } = prepareRequest({ method: "status", version: 2, timeoutMs: -1 })
-    expect(payload).toEqual({ method: "status", version: 1, timeoutMs: 60000 })
+    expect(payload).toEqual<typeof payload & { method: string }>({ method: "status", version: 1, timeoutMs: 60000 })
     expect(JSON.parse(serialized)).toEqual(payload)
   })
 

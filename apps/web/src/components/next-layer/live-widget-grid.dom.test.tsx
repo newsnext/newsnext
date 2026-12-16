@@ -133,7 +133,7 @@ it("sends cloneable snapshots and updates to a custom view in the stationary slo
   frame.dispatchEvent(new Event("load"))
   const lastPayload = () => structuredClone(post.mock.calls.at(-1)![0])
   await vi.waitFor(() => expect(lastPayload()).toMatchObject({ ...saved, on, status: "ready" }))
-  expect(observed()).toBe(root.querySelector(".widget-slot"))
+  expect(observed()).toBe(root.querySelector(".widget-slot")!)
   post.mockClear()
   window.dispatchEvent(new MessageEvent("message", { source: frame.contentWindow, data: { type: "newsnext.widget.ready", version: 1 } }))
   expect(lastPayload()).toMatchObject({ ...saved, on })

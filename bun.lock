@@ -7,7 +7,7 @@
       "devDependencies": {
         "@solidjs/web": "catalog:",
         "@stylistic/eslint-plugin": "6.1.0",
-        "@types/bun": "catalog:",
+        "bun-types": "catalog:",
         "happy-dom": "21.0.4",
         "solid-js": "catalog:",
       },
@@ -30,7 +30,7 @@
         "@newsnext/source-engine": "workspace:*",
       },
       "devDependencies": {
-        "@types/bun": "catalog:",
+        "bun-types": "catalog:",
       },
     },
     "apps/desktop": {
@@ -43,7 +43,7 @@
       },
       "devDependencies": {
         "@newsnext/tooling": "workspace:*",
-        "@types/bun": "catalog:",
+        "bun-types": "catalog:",
         "mygo-cli": "1.0.0-beta.10",
         "sharp": "0.35.6",
       },
@@ -174,8 +174,8 @@
       },
       "devDependencies": {
         "@newsnext/tsconfigs": "workspace:*",
-        "@types/bun": "catalog:",
         "ajv": "8.20.0",
+        "bun-types": "catalog:",
       },
     },
     "packages/shared": {
@@ -235,13 +235,10 @@
         "@newsnext/source-engine": "workspace:*",
         "@newsnext/tsconfigs": "workspace:*",
         "@solidjs/compiler": "catalog:",
-        "@types/bun": "catalog:",
+        "bun-types": "catalog:",
         "sharp": "0.35.6",
       },
     },
-  },
-  "patchedDependencies": {
-    "bun-types@1.4.5": "patches/bun-types@1.4.5.patch",
   },
   "overrides": {
     "@solidjs/meta": "2.0.0",
@@ -259,9 +256,9 @@
     "@tanstack/solid-query": "6.0.0-rc.6",
     "@tanstack/solid-router": "2.0.0-rc.12",
     "@tanstack/solid-start": "2.0.0-rc.12",
-    "@types/bun": "1.4.5",
     "@types/node": "^26.6.12",
     "@wxt-dev/browser": "^0.3.10",
+    "bun-types": "1.5.0-canary.20261215T141349",
     "date-fns": "^4.4.0",
     "es-toolkit": "^1.54.0",
     "ky": "^2.3.0",
@@ -716,8 +713,6 @@
 
     "@tybys/wasm-util": ["@tybys/wasm-util@0.10.5", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA=="],
 
-    "@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
-
     "@types/canvas-confetti": ["@types/canvas-confetti@1.9.0", "", {}, "sha512-aBGj/dULrimR1XDZLtG9JwxX1b4HPRF6CX9Yfwh3NvstZEm1ZL7RBnel4keCPSqs1ANRu1u2Aoz9R+VmtjYuTg=="],
 
     "@types/d3-array": ["@types/d3-array@3.2.2", "", {}, "sha512-hOLWVbm7uRza0BYXpIIW5pxfrKe0W+D5lrFiAEYR+pb6w3N2SwSMaJbXdUfSEv+dT4MfHBLtn5js0LAWaO6otw=="],
@@ -798,7 +793,7 @@
 
     "buffer-image-size": ["buffer-image-size@0.6.4", "", { "dependencies": { "@types/node": "*" } }, "sha512-nEh+kZOPY1w+gcCMobZ6ETUp9WfibndnosbpwB1iJk/8Gt5ZF2bhS6+B6bPYz424KtwsR6Rflc3tCz1/ghX2dQ=="],
 
-    "bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
+    "bun-types": ["bun-types@1.5.0-canary.20261215T141349", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-OyULYvw70KUMfqVgVKyrvR0uFYe1bztwvOmWTx/iT2momZ9G23lXvqiNDYba/pHU9UQN4Oo1iYxQUzwvO5c8Sg=="],
 
     "c12": ["c12@3.3.4", "", { "dependencies": { "chokidar": "^5.0.0", "confbox": "^0.2.4", "defu": "^6.1.6", "dotenv": "^17.3.1", "exsolve": "^1.0.8", "giget": "^3.2.0", "jiti": "^2.6.1", "ohash": "^2.0.11", "pathe": "^2.0.3", "perfect-debounce": "^2.1.0", "pkg-types": "^2.3.0", "rc9": "^3.0.1" }, "peerDependencies": { "magicast": "*" }, "optionalPeers": ["magicast"] }, "sha512-cM0ApFQSBXuourJejzwv/AuPRvAxordTyParRVcHjjtXirtkzM0uK2L9TTn9s0cXZbG7E55jCivRQzoxYmRAlA=="],
 

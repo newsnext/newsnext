@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import { browserOperationSchema, nativeHelloSchema, parseHostMessage, parseNativeValue, PROTOCOL_VERSION } from "./native-protocol"
 
-const hello = { type: "hello", protocolVersion: PROTOCOL_VERSION, browser: { id: "worker", browser: "chrome", extensionVersion: "1.0" } }
+const hello = { type: "hello", protocolVersion: PROTOCOL_VERSION, browser: { id: "worker", browser: "chrome", extensionVersion: "1.0" } } as const
 
 describe("native wire validation", () => {
   it("accepts browser identity without Workspace and rejects obsolete registration payloads", () => {
@@ -12,7 +12,7 @@ describe("native wire validation", () => {
   })
 
   it("only accepts browser environment operations", () => {
-    for (const name of ["browser.fetch", "browser.rules", "browser.secrets", "browser.radar", "browser.identify", "browser.openLogin", "browser.readPage"]) {
+    for (const name of ["browser.fetch", "browser.rules", "browser.secrets", "browser.radar", "browser.identify", "browser.openLogin", "browser.readPage"] as const) {
       expect(parseNativeValue(browserOperationSchema, { name, input: {} }).name).toBe(name)
     }
     for (const value of [{ name: "board.list", input: {} }, { name: "feed.load", input: {} }, { name: "developer.runFeed", input: {} }, { name: "browser.fetch", input: null }, { type: "action.execute", id: "old", name: "browser.fetch", input: {} }]) {
@@ -21,7 +21,7 @@ describe("native wire validation", () => {
   })
 
   it("accepts only complete authentication frames and validates their fields", () => {
-    const frame = { type: "ready", protocolVersion: PROTOCOL_VERSION + 1, daemonVersion: "1.0", url: "http://127.0.0.1:1234", ticket: "ticket" }
+    const frame = { type: "ready", protocolVersion: PROTOCOL_VERSION + 1, daemonVersion: "1.0", url: "http://127.0.0.1:1234", ticket: "ticket" } as const
     expect(parseHostMessage(frame)).toEqual(frame)
     expect(parseHostMessage({ type: "error", code: "PROTOCOL_INCOMPATIBLE", message: "Reload" })).toEqual({ type: "error", code: "PROTOCOL_INCOMPATIBLE", message: "Reload" })
     expect(() => parseHostMessage({ type: "rpc" })).toThrow()

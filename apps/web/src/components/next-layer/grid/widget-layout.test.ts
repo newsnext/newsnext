@@ -1,4 +1,4 @@
-import type { WidgetDropTarget } from "./widget-layout"
+import type { WidgetDropTarget, WidgetGridNode } from "./widget-layout"
 import { describe, expect, it } from "bun:test"
 import { clampWidgetWidth, getClosestWidgetDropTarget, getMovedWidget, getResizedWidgetFrame, getResizedWidgetSize, getWidgetColumns, getWidgetDropTargets, getWidgetGridHeight, getWidgetGridLayout, getWidgetSlotFrame, WIDGET_COLUMN_WIDTH, WIDGET_GAP, WIDGET_ROW_HEIGHT } from "./widget-layout"
 
@@ -15,7 +15,7 @@ describe("getWidgetGridLayout", () => {
     { id: "first", x: 6, y: 10, w: 2, h: 4 },
     { id: "second", x: 0, y: 0, w: 3, h: 2 },
     { id: "third", x: 7, y: 0, w: 1, h: 2 },
-  ]
+  ] satisfies [WidgetGridNode, WidgetGridNode, WidgetGridNode]
 
   it("uses supplied order instead of old coordinates and never backfills gaps", () => {
     const before = structuredClone(nodes)
@@ -156,7 +156,7 @@ describe("fixed widget widths and resizing", () => {
 
 describe("stable widget drop selection", () => {
   it("holds the preview near a boundary and switches after a clear distance advantage", () => {
-    const targets = [{ x: 0, y: 0, layout: [] }, { x: 1, y: 0, layout: [] }]
+    const targets = [{ x: 0, y: 0, layout: [] }, { x: 1, y: 0, layout: [] }] satisfies [WidgetDropTarget, WidgetDropTarget]
     let current: WidgetDropTarget | undefined = targets[0]
     for (const x of [105, 109, 104, 112]) {
       current = getClosestWidgetDropTarget(targets, { x: x / 212, y: 0 }, cellSize, current)!

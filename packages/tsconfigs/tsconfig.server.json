@@ -5,6 +5,6 @@
     "target": "ES2024",
     "lib": ["ES2024"],
     "useDefineForClassFields": true,
-    "types": ["bun"]
+    "types": ["bun-types"]
   }
 }

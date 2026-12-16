@@ -7,7 +7,7 @@ describe("feed parameter coercion", () => {
     const feedDefinition = {
       params: {
         page: { type: "number", default: 1, title: "Page" },
-        latest: { type: "switch", default: false, title: "Latest" },
+        latest: { type: "switch", default: false as boolean, title: "Latest" },
         q: { type: "text", default: "top", title: "Query" },
       },
     } satisfies Pick<RuntimeFeed, "params">

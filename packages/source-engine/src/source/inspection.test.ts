@@ -12,7 +12,7 @@ describe("feed expansion inspection", () => {
     const before = structuredClone(source)
     const result = inspectSourceFeed("example", source, "latest")
     const { id: _id, ...feed } = source.feeds[0]!
-    expect(result.config).toEqual(expandFeedConfig(feed, source.snippets))
+    expect(result.config).toEqual<ReturnType<typeof expandFeedConfig>>(expandFeedConfig(feed, source.snippets))
     expect(result.origins).toEqual({
       "/metadata/title": "feed",
       "/metadata/icon": "snippets._",

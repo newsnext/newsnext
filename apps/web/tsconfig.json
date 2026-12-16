@@ -5,7 +5,7 @@
     "paths": {
       "@/*": ["./src/*"]
     },
-    "types": ["vite/client", "bun"],
+    "types": ["vite/client", "bun-types"],
     "allowImportingTsExtensions": true
   },
   "include": ["src", "scripts", "vite.config.ts"]

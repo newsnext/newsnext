@@ -30,8 +30,8 @@ it("uses the same Router for Board IDs, layers, query parameters and fragments",
 })
 
 it.each([
-  ["/?layer=next", { layer: "next" }],
-  ["/board/main?layer=now", { layer: "now" }],
+  ["/?layer=next", { layer: "next" as const }],
+  ["/board/main?layer=now", { layer: "now" as const }],
 ])("validates %s through the shared Router search", async (href, search) => {
   const router = createTestRouter(href as string)
   await router.load()

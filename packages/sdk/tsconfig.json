@@ -3,7 +3,7 @@
   "compilerOptions": {
     "target": "ES2022",
     "lib": ["ES2022", "DOM"],
-    "types": ["bun"]
+    "types": ["bun-types"]
   },
   "include": ["src", "scripts/generate-schemas.ts", "test"]
 }

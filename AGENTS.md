@@ -179,9 +179,8 @@ version and the full commit because different canaries can report Bun 1.5.0.
   tests from this checkout with `bun scripts/test-js.ts packages/date-parser`
   (or another owner path). CLI and Native Messaging integration tests keep
   their own working directory and consume the built binaries.
-  The pinned Bun runtime provides test APIs newer than the published Bun
-  types. The `bun-types` patch fills in the test APIs and matcher signatures
-  used by the suite.
+  Pin `bun-types` in the root catalog and reference it directly in tsconfig
+  files. Run `bun run typecheck:full` after updating the declarations.
   The root manifest and runtime check own the development Bun version.
   SDK API changes require embedded-runtime integration tests and SDK type checks.
   Desktop action/preference changes require `go -C apps/desktop test ./... -count=5`.

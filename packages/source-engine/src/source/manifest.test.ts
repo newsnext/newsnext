@@ -5,7 +5,7 @@ import { parseSourceManifest } from "./definition"
 import { resolveSourceManifest } from "./manifest"
 
 const native = { host: "example.com" }
-const browser = { host: "example.com", transport: "extension.background" }
+const browser = { host: "example.com", transport: "extension.background" } as const
 const reference = "./loaders.ts#loadItems"
 const custom = { baseUrl: "https://example.com/", title: "Example", color: "blue", snippets: { common: { loader: { type: "custom", load: reference } } }, feeds: [{ use: ["common"], id: "latest", network: [] }, { use: ["common"], id: "other", network: [], loader: { load: "./other.js#loadItems" } }] }
 const context = () => ({ fetch: createFetch(), secrets: {}, signal: new AbortController().signal })
@@ -86,7 +86,7 @@ describe("source manifests", () => {
     const params = { owner: "alice" }
     const execution = context()
     await source.feeds.latest!.loader(params, execution)
-    expect(importer.mock.calls).toEqual([["./loaders.ts"]])
+    expect(importer).toHaveBeenCalledExactlyOnceWith("./loaders.ts")
     expect(callback).toHaveBeenCalledWith(params, { ...execution, resolveUrl: expect.any(Function) })
   })
 

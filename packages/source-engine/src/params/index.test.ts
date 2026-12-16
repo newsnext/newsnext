@@ -22,11 +22,11 @@ const params = {
     min: 1,
     max: 10,
   },
-} as const satisfies FeedParamSchemaMap
+} satisfies FeedParamSchemaMap
 
 describe("source parameter validation", () => {
   it("rejects empty multiselect entries before checking subsequent values", () => {
-    const tags = { type: "multiselect", title: "Tags", default: [], values: [{ value: "a", label: "A" }] } satisfies FeedParamSchemaMap[string]
+    const tags = { type: "multiselect", title: "Tags", default: [] as string[], values: [{ value: "a", label: "A" }] } satisfies FeedParamSchemaMap[string]
     expect(parseFeedParamValue(tags, [])).toEqual([])
     expect(parseFeedParamValue(tags, " , a, ")).toEqual(["a"])
     for (const input of [[""], ["", "unknown"]]) {
@@ -105,7 +105,7 @@ describe("source parameter validation", () => {
       title: "Keyword",
       default: "news",
       required: true,
-    } as const
+    } satisfies FeedParamSchemaMap[string]
 
     expect(parseFeedParamValue(keyword, "  radar  ")).toBe("radar")
     expect(validateFeedParamValue(keyword, "   ")).toEqual({
