@@ -13,7 +13,7 @@ for (const fixture of fixtures) {
   const { input, operation } = fixture
   if (operation === "summary" && !fixture.error) {
     const card = input.card
-    const inputKey = stable([{ feedId: card.feedId, params: card.patch?.params ?? {}, ...(card.initialMetadata === undefined ? {} : { initialMetadata: card.initialMetadata }) }])
+    const inputKey = stable([{ feedId: card.feedId, params: card.patch?.params ?? {}, ...(card.metadata === undefined ? {} : { metadata: card.metadata }) }])
     if ((fixture.expected as Input).inputKey !== inputKey) throw new Error(`Card input identity differs from JavaScript: ${fixture.name}`)
   }
   if (!["params", "metadata", "snippets", "request"].includes(operation)) continue

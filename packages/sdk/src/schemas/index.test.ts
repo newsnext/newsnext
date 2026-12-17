@@ -24,6 +24,7 @@ describe("portable manifest schemas", () => {
       [sourceManifestSchema, { ...source, feeds: [{ id: "feed", loader: { ...loader, load: "invalid" } }] }],
       [sourceManifestSchema, source],
       [feedConfigSchema, { loader, network: [] }],
+      [feedConfigSchema, { loader, network: [], name: "   " }],
       [feedConfigSchema, { loader: { ...loader, load: "invalid" } }],
       [feedConfigSchema, { loader: { type: "rss", url: "https://example.test", fields: {} } }],
       [paramsSchema, { limit: { type: "number", title: "Limit", default: Number.NaN } }],

@@ -62,7 +62,7 @@ describe("shared Feed metadata", () => {
 
 it("normalizes author title shorthand before exposing descriptors or collected metadata", async () => {
   const feed = resolveSource("example", { title: "Example", color: "blue", feeds: [{
-    id: "feed", network: [],
+    id: "feed", name: "User posts", network: [],
     metadata: { title: "{{ feed.params.owner }}" },
     params: { owner: { type: "text", title: "Owner", default: "Alice" } },
     loader: { type: "custom", load: async () => ({
@@ -70,9 +70,19 @@ it("normalizes author title shorthand before exposing descriptors or collected m
       metadata: { title: "Loaded title" },
     }) },
   }] }).feeds.feed!
+  expect(feed.name).toBe("User posts")
   expect(feed.metadata.title).toEqual(["{{ feed.params.owner }}"])
   expect(resolveFeedMetadata(feed).title).toEqual(["Alice"])
   const result = await feed.loader({}, { fetch: createFetch(), secrets: {}, signal: new AbortController().signal })
   expect(result.metadata?.title).toEqual(["Loaded title"])
   expect(result.items[0]?.title).toEqual(["Post"])
+})
+
+it("uses the catalog name as the default title without repeating metadata", () => {
+  const feed = resolveSource("example", { title: "Example", color: "blue", feeds: [{
+    id: "feed", name: "Latest", network: [],
+    metadata: { url: "/latest" },
+    loader: { type: "custom", load: async () => ({ items: [] }) },
+  }], baseUrl: "https://example.com/" }).feeds.feed!
+  expect(resolveFeedMetadata(feed)).toMatchObject({ title: ["Latest"], url: "https://example.com/latest" })
 })

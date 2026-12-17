@@ -14,7 +14,7 @@ export const currentBoard = () => {
 export const liveCards = () => getApplicationLiveCards(applicationData())
 export const createLiveCard = (input: {
   boardId: string
-  initialMetadata?: LiveCard["initialMetadata"]
+  metadata?: LiveCard["metadata"]
   patch: LiveCardPatch
   feedId: string
 }) => actions.liveCard.create(input)

@@ -138,7 +138,7 @@ prevalidation during execution.
 
 Keep request mappings, conditional logic and module constants in JavaScript.
 Select parameter labels are derived from `params.values` as `feed.paramLabels.<key>`
-for metadata, Radar metadata and extraction templates. They reflect validated values;
+for metadata and extraction templates. They reflect validated values;
 request and Radar parameter templates use values only. Other parameter kinds have no
 label entry. Catalog and Radar resolution never evaluate Source modules.
 
@@ -228,12 +228,16 @@ or `selected` rules, not page-executed functions.
   `metadata` describes the account, playlist, repository, topic, or collection.
   Source `baseUrl` completes only root-relative URLs after their final templates
   and extraction. Custom-loader return values stay literal; use `ctx.resolveUrl`.
-- Put shared parameter-derived titles and canonical URLs in Feed metadata once;
-  strings may interpolate `feed.params` and `feed.paramLabels`. Fixed defaults must
-  hold for every parameter value. Radar extracts page facts and loaders extract
-  response facts; neither should repeat shared defaults or infer a collection
-  from the first item's author. Shared defaults are not copied into Radar
-  `initialMetadata`; personal overrides remain in `patch.metadata`.
+- Use a static Feed `name` for search and as the default card title. Omit
+  `metadata.title` for fixed titles. Put readable parameter-derived titles and
+  URLs in Feed metadata using `feed.params` or `feed.paramLabels`.
+- Return dynamic titles from the regular loader response using explicit
+  collection facts or a matched account. Avoid guessing from the first author
+  or fetching another page just for a title.
+- Use Radar for Feed matching and parameter capture. Reserve Radar
+  `patch.metadata` for facts already visible on the open page that the
+  parameters and regular response cannot supply. Skip missing names and
+  avoid copying the current page URL.
 - Titles are ordered `(string | FeedEntity)[]` segments. Plain text is a string
   segment; entities use `{ id?, name, icon?, url? }`. A single string input
   normalizes to one segment. Keep base titles and variant labels separate;
@@ -241,9 +245,8 @@ or `selected` rules, not page-executed functions.
   once, using title entities for additional identities. Use `feedText(title)`
   for plain-text consumers.
 - JSON/HTML `fields.title` may combine extraction leaves and entity groups, such
-  as `[{ name: "package.name", url: "package.url" }, "headline"]`. Loader/Radar
-  metadata uses the same extraction syntax. Missing collection titles fall back
-  to the platform title.
+  as `[{ name: "package.name", url: "package.url" }, "headline"]`. Loader
+  metadata uses the same extraction syntax. Missing loader titles retain the Feed defaults.
 - `info` preserves Feed-defined key order and accepts scalars, entities, entity
   arrays, or `{ value, text?, hidden? }`. Preserve `0`, `false`, and separate
   artists/authors. Identity comes from a namespaced ID or URL, never names or

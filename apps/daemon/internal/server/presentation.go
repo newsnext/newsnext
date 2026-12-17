@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"maps"
 	"time"
 )
 
@@ -136,7 +137,13 @@ func resolveCardMetadata(ctx context.Context, card Card, definition Object, snap
 			return nil, err
 		}
 	}
-	return mergeFeedMetadata(defaults, card.InitialMetadata, loaded), nil
+	if snapshot != nil && len(card.Metadata) > 0 {
+		loaded = maps.Clone(loaded)
+		for _, key := range snapshot.DefaultedFields {
+			delete(loaded, key)
+		}
+	}
+	return mergeFeedMetadata(defaults, card.Metadata, loaded), nil
 }
 
 // Callers hold cardMu while pinning a read or publishing a successful commit.
@@ -166,8 +173,8 @@ func readonlyCardLoad(ctx context.Context, loads map[string]cardSnapshot, id str
 
 func cardInputKey(card Card) string {
 	input := Object{"feedId": card.FeedID, "params": object(card.Patch["params"])}
-	if card.InitialMetadata != nil {
-		input["initialMetadata"] = card.InitialMetadata
+	if card.Metadata != nil {
+		input["metadata"] = card.Metadata
 	}
 	return canonical([]any{input})
 }

@@ -79,7 +79,7 @@ func (s *Server) storageCardTitles(ctx context.Context, tx *sql.Tx, datasets []h
 					name = storageTitle(metadata["title"])
 				}
 				if name == "" {
-					name = storageTitle(card.InitialMetadata["title"])
+					name = storageTitle(card.Metadata["title"])
 				}
 			}
 			if name == "" {

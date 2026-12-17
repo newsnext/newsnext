@@ -1,7 +1,6 @@
 import type { LiveCardViewModel } from "@/types/feed"
-import { resolveLiveCardMetadata } from "@newsnext/application/feed/live-cards"
 import { createMemo } from "solid-js"
-import { applyFeedDescriptor, applyFeedMetadata } from "@/lib/feed"
+import { applyFeedDescriptor } from "@/lib/feed"
 import { isFeedConnectionReset } from "./feed-error"
 import { useFeedQuery } from "./use-feed-query"
 import { useI18n } from "./use-i18n"
@@ -30,11 +29,7 @@ export function useLiveCardRenderModel(options: UseLiveCardRenderModelOptions) {
     const descriptor = query.descriptor
     if (!descriptor)
       return feed
-    if (options.cardId)
-      return applyFeedDescriptor(feed, descriptor, query.metadata)
-    // Draft Feed loads carry their automatic metadata in the Feed result.
-    const { feedMetadata } = resolveLiveCardMetadata({ defaults: descriptor.metadata, initialMetadata: feed.initialMetadata })
-    return applyFeedMetadata(applyFeedDescriptor(feed, descriptor, feedMetadata), query.metadata)
+    return applyFeedDescriptor(feed, descriptor, query.metadata ?? descriptor.metadata)
   })
   const isDefinitionMissing = createMemo(() => query.isDefinitionMissing)
   const hasPreviousData = createMemo(() => query.hasContent)

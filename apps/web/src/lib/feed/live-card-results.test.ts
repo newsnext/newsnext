@@ -250,5 +250,5 @@ it("matches the saved request independently of the daemon's normalized Feed para
   expect(matchesLiveCardResult(card, state)).toBe(true)
   expect(matchesLiveCardResult({ ...card, patch: { params: { user: "alice" } } }, state)).toBe(false)
   expect(matchesLiveCardResult({ ...card, feedId: "other:feed" }, state)).toBe(false)
-  expect(matchesLiveCardResult({ ...card, initialMetadata: { title: ["New"] } }, state)).toBe(false)
+  expect(matchesLiveCardResult({ ...card, metadata: { title: ["New"] } }, state)).toBe(false)
 })

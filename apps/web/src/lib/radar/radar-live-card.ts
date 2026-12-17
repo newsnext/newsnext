@@ -5,11 +5,11 @@ import { resolveFeedMetadata } from "@newsnext/source-engine/feed/metadata"
 import { isEqual } from "es-toolkit"
 import { applyLiveCardPatch, mergeLiveCardPatch } from "@/lib/feed/live-cards"
 
-export function createRadarLiveCardInput(suggestion: ResolvedRadarSuggestion, draftPatch: LiveCardPatch = {}): Pick<LiveCard, "feedId" | "initialMetadata" | "patch"> {
+export function createRadarLiveCardInput(suggestion: ResolvedRadarSuggestion, draftPatch: LiveCardPatch = {}): Pick<LiveCard, "feedId" | "metadata" | "patch"> {
   const patch = mergeLiveCardPatch({ params: suggestion.patch.params }, draftPatch)
   return {
     feedId: suggestion.feedId,
-    initialMetadata: isEqual(suggestion.patch.params ?? {}, patch.params ?? {}) ? suggestion.patch.metadata : undefined,
+    ...(suggestion.patch.metadata && isEqual(suggestion.patch.params ?? {}, patch.params ?? {}) ? { metadata: suggestion.patch.metadata } : {}),
     patch,
   }
 }
@@ -21,6 +21,6 @@ export function createRadarLiveCard(suggestion: ResolvedRadarSuggestion, draftPa
     id: `tmp:radar:${suggestion.id}`,
     feedId: suggestion.feedId,
     boardId: null,
-    initialMetadata: input.initialMetadata,
+    cardDefaults: input.metadata,
   }, input.patch)
 }

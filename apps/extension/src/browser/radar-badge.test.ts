@@ -26,6 +26,10 @@ it("coalesces badge updates, cancels stale work and permits retries", async () =
     mocks.tab.title = "Second"
     schedule()
     await vi.advanceTimersByTimeAsync(101)
+    expect(rpc).toHaveBeenCalledTimes(1)
+    mocks.tab.url = "https://example.test/b"
+    schedule()
+    await vi.advanceTimersByTimeAsync(101)
     expect(rpc.mock.calls[0]![2]!.aborted).toBe(true)
     first.resolve({ count: 12 })
     schedule()

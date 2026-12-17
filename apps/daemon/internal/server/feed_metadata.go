@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"sort"
 )
 
 func withoutEmptyFeedValues(value Object) Object {
@@ -154,6 +155,14 @@ func resolveFeedResult(ctx context.Context, feed Object, feedID string, params O
 			result.Feed[key] = value
 		}
 	}
+	// The shared result serves multiple cards. Only fields inherited from the
+	// Feed can be replaced by card defaults, even if a loader returns the same text.
+	for key := range metadata {
+		if _, loaded := result.Metadata[key]; !loaded {
+			result.DefaultedFields = append(result.DefaultedFields, key)
+		}
+	}
+	sort.Strings(result.DefaultedFields)
 	result.Metadata = mergeFeedMetadata(metadata, result.Metadata)
 	return result, nil
 }

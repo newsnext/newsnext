@@ -131,13 +131,20 @@ title entities represent additional identities. Keep base titles and filter labe
 as separate segments, such as `["排行榜", label === "全部" ? "" : label]`;
 normalization omits empty segments.
 
-Feed `metadata` is the shared collection default. String leaves may interpolate
-`feed.params` and `feed.paramLabels`; fixed values must hold for every parameter value.
-Title segments and canonical URLs derived only from parameters belong here once.
-Radar supplies page facts and the loader supplies response facts as information
-becomes available. Neither needs to repeat the shared defaults.
+Give the Feed a static `name` for search and the default card title. Omit
+`metadata.title` for a fixed title. For a parameterized subscription, use a
+readable parameter or select label in `metadata.title`. For opaque IDs, keep
+the generic name until the loader returns a display name.
+
+Feed `metadata` supplies shared defaults through `feed.params` and
+`feed.paramLabels`. Put parameter-derived titles and canonical URLs here once.
+The loader supplies dynamic titles from the regular collection response.
+Radar identifies the Feed and fills parameters. Use Radar `patch.metadata`
+only for useful facts already visible on the open page that neither the
+parameters nor the regular response provide, such as a list name.
+Skip extraction when the name is missing. Avoid copying the current page URL.
 Missing fields retain earlier defaults. A supplied title replaces the complete
-array, so include its variant segments when a loader or Radar replaces a name.
+array, so include its variant segments when a loader replaces a name.
 A failed request retains the last successful result. Never infer collection
 ownership from the first item or a repost author. Use an upstream collection
 response, explicitly matched account information or known parameters. Do not make
@@ -152,11 +159,8 @@ metadata: {
 },
 ```
 
-Shared metadata cannot read page, response, item or request scopes. Radar patches
-contain only discovered page facts; shared defaults are never copied into
-`initialMetadata`. Feed descriptors retain the metadata definition, while loaded
-Feed snapshots contain resolved defaults for their actual parameters. Values
-returned by Radar, loaders or users are literal facts and are never interpolated.
+Feed descriptors retain templates. Loaded snapshots contain resolved defaults
+for their actual parameters. Loader results and personal overrides stay literal.
 
 ## Item information
 
@@ -334,7 +338,7 @@ prevalidation during execution.
 
 Keep request mappings, conditional logic and module constants in JavaScript.
 Select parameter labels are derived from `params.values` as `feed.paramLabels.<key>`
-for metadata, Radar metadata and extraction templates. They reflect validated values;
+for metadata and extraction templates. They reflect validated values;
 request and Radar parameter templates use values only. Other parameter kinds have no
 label entry. Catalog and Radar resolution never evaluate Source modules.
 
@@ -358,9 +362,10 @@ See [Feed information allocation](DESIGN_GUIDELINE.md#feed-information-allocatio
 for placement and rendering rules.
 
 LiveCard `patch.metadata` stores personal `title`, `badge`, `desc`, `home` and
-`type` overrides. `initialMetadata` stores creation facts from Radar or OPML;
-loaders supply subsequent automatic metadata. Overrides leave collection identity
-intact; resetting them restores automatic values.
+`type` overrides. LiveCard `metadata` stores defaults supplied by Radar or OPML.
+Each field resolves from personal overrides, then loader facts, card defaults
+and Feed defaults. Resetting overrides restores automatic values. Changing
+parameters clears card defaults tied to the previous selection.
 
 ## Inspecting snippet expansion
 
@@ -517,7 +522,7 @@ credentials bypass reusable image caches.
   execution, with bounds on input, nodes, depth and cumulative allocation.
 - Source-level `baseUrl` is an absolute HTTP(S) URL without credentials. Request
   templates and query composition finish before URL resolution and network
-  checks. Declared item, metadata and Radar URL fields finish selection, transforms,
+  checks. Declared item and metadata URL fields finish selection, transforms,
   interpolation and valid-entity assembly before root-relative URL completion.
   Text, match paths, query values and arbitrary custom-loader return objects are
   not traversed or rewritten. Feed storage and presentation consume the results.

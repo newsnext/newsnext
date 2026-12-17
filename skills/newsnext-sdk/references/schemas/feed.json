@@ -7,9 +7,13 @@
     "network"
   ],
   "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "\\S"
+    },
     "metadata": {
       "$ref": "source/metadata.json#/$defs/feedMetadata",
-      "description": "Shared collection defaults. String leaves may interpolate feed.params and feed.paramLabels; page and response extraction belongs to Radar and the loader."
+      "description": "Shared collection defaults. String leaves may interpolate feed.params and feed.paramLabels; use loader response fields for dynamic titles and Radar only for missing page facts."
     },
     "params": {
       "$ref": "params.json"

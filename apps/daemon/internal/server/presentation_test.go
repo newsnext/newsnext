@@ -130,9 +130,31 @@ func testCardCommits(t *testing.T, readonly bool) {
 		t.Fatalf("Summary regressed after a successful card load: %v, %s", err, raw(summaries))
 	}
 	changed := card
-	changed.InitialMetadata = Object{"title": []any{"Changed"}}
+	changed.Metadata = Object{"title": []any{"Changed"}}
 	service.workspace.state.Data.LiveCards["card"] = changed
 	if _, _, err := service.commitCardLoad(ctx, "card", card, execution, nil, newer); err == nil {
 		t.Fatal("A result for old creation metadata was accepted")
+	}
+}
+
+func TestCardDefaultsSurviveSharedFeedRefresh(t *testing.T) {
+	feed := Object{"metadata": Object{"title": []any{"Column"}, "description": "About"}}
+	card := Card{Metadata: Object{"title": []any{"Real name"}, "description": "Page description"}}
+	for _, test := range []struct {
+		loaded Object
+		want   string
+	}{
+		{Object{}, "Real name"},
+		{Object{"title": []any{"Renamed"}}, "Renamed"},
+		{Object{"title": []any{"Column"}}, "Column"},
+	} {
+		result, err := resolveFeedResult(t.Context(), feed, "example:column", nil, FeedResult{Metadata: test.loaded})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := resolveCardMetadata(t.Context(), card, feed, &result)
+		if err != nil || feedText(got["title"]) != test.want || got["description"] != "Page description" {
+			t.Fatalf("unexpected card defaults: %v %v", got, err)
+		}
 	}
 }

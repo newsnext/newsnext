@@ -724,13 +724,14 @@ it("preserves semantic title parts through Radar page extraction", () => {
   const feeds: Parameters<typeof getRadarSuggestions>[1] = [{
     id: "test:composed",
     radar: [{ id: "profile", match: { hosts: ["example.com"], paths: ["/user"] }, patch: { metadata: {
-      title: [{ name: { select: "h1" } }, "Latest"],
+      title: [{ name: { select: "h1" }, id: "profile" }, "Latest"],
     } } }],
   }]
   const matcher = createRadarMatcher(feeds)
   const context = { url: "https://example.com/user" }
   const queries = matcher.getPageQueries(context)
   expect(queries).toHaveLength(1)
+  expect(matcher.getSuggestions(context)[0]?.patch).not.toHaveProperty("metadata")
   const pageSelections = { [getRadarPageQueryKey(queries[0]!)]: "Alice" }
   expect(matcher.getSuggestions({ ...context, pageSelections })[0]?.patch.metadata)
     .toMatchObject({ title: [{ name: "Alice" }, "Latest"] })

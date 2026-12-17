@@ -34,7 +34,7 @@ const LiveCardPatchSchema = Type.Unsafe<LiveCardPatch>(strictObject({
 }))
 
 const LiveCardCreationParams = Type.Object({
-  initialMetadata: Type.Optional(FeedMetadataSchema),
+  metadata: Type.Optional(FeedMetadataSchema),
   patch: LiveCardPatchSchema,
   feedId: FeedIdParam,
 }, { additionalProperties: false })
@@ -54,7 +54,7 @@ const SourceIdentityResult = strictObject({
 const LiveCardResult = Type.Unsafe<LiveCard>(strictObject({
   cardId: Identifier,
   createdAt: Type.Number(),
-  initialMetadata: Type.Optional(FeedMetadataSchema),
+  metadata: Type.Optional(FeedMetadataSchema),
   patch: LiveCardPatchSchema,
   source: SourceIdentityResult,
   feedId: Identifier,
@@ -367,10 +367,10 @@ const liveCardMoveAction = defineActionContract({
 const liveCardCreateAction = defineActionContract({
   name: "liveCard.create",
   kind: "mutation",
-  description: "Create a configured LiveCard in one Board. initialMetadata holds generated defaults; patch.metadata holds explicit user overrides. Returns the created LiveCard.",
+  description: "Create a configured LiveCard in one Board. Use metadata for card-specific Feed defaults and patch.metadata for personal overrides. Returns the created LiveCard.",
   params: Type.Object({
     boardId: BoardIdParam,
-    initialMetadata: Type.Optional(FeedMetadataSchema),
+    metadata: Type.Optional(FeedMetadataSchema),
     patch: LiveCardPatchSchema,
     feedId: FeedIdParam,
   }, { additionalProperties: false }),
@@ -463,7 +463,7 @@ const boardGetAction = defineActionContract({
 const boardListLiveCardsAction = defineActionContract({
   name: "board.listLiveCards",
   kind: "query",
-  description: "List the LiveCards in a Board's Now Layer in display order. Entries carry initialMetadata defaults and patch overrides; display metadata resolves from overrides, loader metadata, initialMetadata, then Feed defaults.",
+  description: "List the LiveCards in a Board's Now Layer in display order. Entries carry card metadata defaults and patch overrides; display metadata resolves from overrides, loader metadata, card defaults, then Feed defaults.",
   params: Type.Object({ boardId: BoardIdParam }, { additionalProperties: false }),
   result: Type.Array(LiveCardResult),
 })
@@ -471,7 +471,7 @@ const boardListLiveCardsAction = defineActionContract({
 const liveCardListAction = defineActionContract({
   name: "liveCard.list",
   kind: "query",
-  description: "List configured LiveCards with initialMetadata defaults and patch overrides. Display metadata resolves from overrides, loader metadata, initialMetadata, then Feed defaults. Use feed.get for the Feed definition.",
+  description: "List configured LiveCards with card metadata defaults and patch overrides. Display metadata resolves from overrides, loader metadata, card defaults, then Feed defaults. Use feed.get for the Feed definition.",
   params: EmptyObject,
   result: Type.Array(LiveCardResult),
 })
@@ -479,7 +479,7 @@ const liveCardListAction = defineActionContract({
 const liveCardGetAction = defineActionContract({
   name: "liveCard.get",
   kind: "query",
-  description: "Get one configured LiveCard with initialMetadata defaults and patch overrides. Display metadata resolves from overrides, loader metadata, initialMetadata, then Feed defaults.",
+  description: "Get one configured LiveCard with card metadata defaults and patch overrides. Display metadata resolves from overrides, loader metadata, card defaults, then Feed defaults.",
   params: Type.Object({ cardId: CardIdParam }, { additionalProperties: false }),
   result: LiveCardResult,
 })

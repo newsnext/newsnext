@@ -186,8 +186,8 @@ func mutateCardData(data *ApplicationData, name string, input Object, feeds map[
 		// The Feed retains its execution base URL. Cards persist only display identity.
 		delete(source, "baseUrl")
 		card := Card{HistoryScopeID: "daemon", FeedID: feedID, Source: source, Patch: clone(object(input["patch"])), CreatedAt: now()}
-		if metadata, ok := input["initialMetadata"]; ok {
-			card.InitialMetadata = clone(object(metadata))
+		if metadata, ok := input["metadata"]; ok {
+			card.Metadata = clone(object(metadata))
 		}
 		data.LiveCards[cardID] = card
 		board.Now.LiveCards = append([]string{cardID}, board.Now.LiveCards...)
@@ -228,7 +228,7 @@ func mutateCardData(data *ApplicationData, name string, input Object, feeds map[
 			card.Patch["metadata"] = Object{}
 		} else if name == "liveCard.resetParams" {
 			if len(object(card.Patch["params"])) > 0 {
-				card.InitialMetadata = nil
+				card.Metadata = nil
 			}
 			card.Patch["params"] = Object{}
 		} else {
@@ -251,7 +251,7 @@ func mutateCardData(data *ApplicationData, name string, input Object, feeds map[
 			card.Patch = next
 
 			if canonical(object(card.Patch["params"])) != before {
-				card.InitialMetadata = nil
+				card.Metadata = nil
 			}
 		}
 		data.LiveCards[cardID] = card

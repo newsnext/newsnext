@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { expect, it, onTestFinished, vi } from "bun:test"
 
 const fetchCatalog = vi.fn(async () => [
-  { id: "demo:all", source: { title: "Demo" }, metadata: { title: ["All"] } },
+  { id: "demo:all", name: "All items", source: { title: "Demo" }, metadata: { title: ["All"] } },
   { id: "demo:local", source: { title: "Demo" }, metadata: { title: ["Local"], description: "Neighborhood" } },
 ])
 const createLiveCard = vi.fn(async () => {})
@@ -101,4 +101,22 @@ it("previews a feed and keeps edits per feed until explicit creation", async () 
   add.click()
   await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1))
   expect(createLiveCard).toHaveBeenCalledExactlyOnceWith({ boardId: "main", feedId: "demo:local", patch: { metadata: { title: ["Edited"], desc: "Custom" }, params: { limit: 5 } } })
+})
+
+it("finds a feed by source and definition name in either order", async () => {
+  fetchCatalog.mockResolvedValueOnce([
+    { id: "jike:search", name: "动态搜索", source: { title: "即刻" }, metadata: { title: ["OpenAI"] } },
+    { id: "xiaohongshu:search", name: "笔记搜索", source: { title: "小红书" }, metadata: { title: ["咖啡"] } },
+  ])
+  mountDialog()
+  await vi.waitFor(() => expect(document.querySelectorAll("[role=option]")).toHaveLength(2))
+  const input = document.querySelector("input")!
+  const options = Array.from(document.querySelectorAll("[role=option]"), option => option.textContent)
+  expect(options).toEqual(["动态搜索即刻", "笔记搜索小红书"])
+  expect(document.querySelector("[data-preview]")?.textContent).toBe("OpenAI")
+  for (const [query, id] of [["小红书 搜索", "xiaohongshu:search"], ["搜索 即刻", "jike:search"]] as const) {
+    input.value = query
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+    await vi.waitFor(() => expect(document.querySelector<HTMLElement>("[data-preview]")?.dataset.preview).toBe(id))
+  }
 })

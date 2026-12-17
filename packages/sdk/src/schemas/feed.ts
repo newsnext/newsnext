@@ -42,7 +42,8 @@ const imageProxyOptions = strictObject({
 /** Complete Feed configuration after authoring fragments have been expanded. */
 export const feedDefinition = Type.Unsafe({
   ...strictObject({
-    metadata: Type.Optional({ ...schemaRef("feedMetadata"), description: "Shared collection defaults. String leaves may interpolate feed.params and feed.paramLabels; page and response extraction belongs to Radar and the loader." }),
+    name: Type.Optional(nonBlank()),
+    metadata: Type.Optional({ ...schemaRef("feedMetadata"), description: "Shared collection defaults. String leaves may interpolate feed.params and feed.paramLabels; use loader response fields for dynamic titles and Radar only for missing page facts." }),
     params: Type.Optional(schemaRef("params")),
     loader: feedLoader,
     network: Type.Array(networkRule, { maxItems: 32 }),

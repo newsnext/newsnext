@@ -49,7 +49,7 @@ it("passes the saved card and preview to the creation animation and prevents dup
     button.click()
     button.click()
     await settle()
-    expect(createLiveCard).toHaveBeenCalledExactlyOnceWith({ boardId: "board", feedId: "rss:feed", initialMetadata: undefined, patch: { params: { url: "https://example.com/rss" } } })
+    expect(createLiveCard).toHaveBeenCalledExactlyOnceWith({ boardId: "board", feedId: "rss:feed", patch: { params: { url: "https://example.com/rss" } } })
     expect(onCreated).not.toHaveBeenCalled()
     saved.resolve(created)
     await settle()

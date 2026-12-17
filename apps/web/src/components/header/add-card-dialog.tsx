@@ -1,5 +1,6 @@
 import type { FeedDescriptor, LiveCardPatch } from "@newsnext/sdk/models"
 import type { Board } from "@/lib/board"
+import { feedText } from "@newsnext/sdk/models"
 import { Button } from "@newsnext/ui/components/button"
 import { Dialog } from "@newsnext/ui/components/dialog"
 import { pickBy } from "es-toolkit"
@@ -13,6 +14,12 @@ import { displayQuery } from "@/lib/display-query"
 import { applyLiveCardPatch } from "@/lib/feed/live-cards"
 import { createLiveCard } from "@/store/board"
 import { PhCircleDashed, PhPlus } from "../icons/ph"
+
+function feedKeywords(feed: FeedDescriptor) {
+  const source = feed.source.title
+  const title = feed.name ?? feedText(feed.metadata.title)
+  return [feed.id, feed.metadata.description ?? "", `${source} ${title}`, `${title} ${source}`]
+}
 
 export function AddCardDialog(props: { board: Pick<Board, "id" | "name">, onClose: () => void }) {
   const i18n = useI18n()
@@ -91,7 +98,7 @@ export function AddCardDialog(props: { board: Pick<Board, "id" | "name">, onClos
               <CardSearchItem
                 value={feed().id}
                 item={feed()}
-                keywords={[feed().id, feed().metadata.description ?? ""]}
+                keywords={feedKeywords(feed())}
                 tooltip={[feed().metadata.description, feed().id].filter(Boolean).join("\n")}
                 onHighlightChange={selection.track}
               />

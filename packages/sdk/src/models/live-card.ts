@@ -11,8 +11,8 @@ export interface LiveCard {
   feedId: string
   /** Immutable source presentation captured when the LiveCard is created. */
   source: SourceIdentity
-  /** Automatic defaults generated when this LiveCard is created. Loader metadata fields may replace them. */
-  initialMetadata?: FeedMetadata
+  /** Card-specific Feed defaults from Radar or OPML. User edits live in patch.metadata. */
+  metadata?: FeedMetadata
   patch: LiveCardPatch
   createdAt: number
 }

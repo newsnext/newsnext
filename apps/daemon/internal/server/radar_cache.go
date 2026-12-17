@@ -9,8 +9,8 @@ import (
 )
 
 type radarPlanKey struct {
-	revision   uint64
-	url, title string
+	revision uint64
+	url      string
 }
 
 type radarPlanEntry struct {
@@ -18,7 +18,7 @@ type radarPlanEntry struct {
 	body json.RawMessage
 }
 
-func (e radarPlanEntry) size() int { return len(e.body) + len(e.key.url) + len(e.key.title) }
+func (e radarPlanEntry) size() int { return len(e.body) + len(e.key.url) }
 
 type radarPlanCache struct {
 	mu       sync.Mutex
@@ -77,7 +77,7 @@ func (s *Server) radarPlan(ctx context.Context, input Object) (json.RawMessage, 
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		key := radarPlanKey{s.catalog.RadarRevision(), text(input["url"]), text(input["title"])}
+		key := radarPlanKey{s.catalog.RadarRevision(), text(input["url"])}
 		if body := s.radarPlans.get(key); body != nil {
 			return body, nil
 		}

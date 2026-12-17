@@ -1,4 +1,5 @@
 import type { LiveCardViewModel, NewsItem } from "@/types/feed"
+import { resolveFeedLoadMetadata } from "@newsnext/application/feed/live-cards"
 import { useQueryClient } from "@tanstack/solid-query"
 import { createEffect, createMemo } from "solid-js"
 import { displayQuery } from "@/lib/display-query"
@@ -28,7 +29,7 @@ export function useFeedQuery(options: UseFeedQueryOptions) {
   let previousInput: { cardId: string, key: string } | undefined
   createEffect(() => ({
     cardId: options.cardId,
-    key: getLiveCardInputKey({ feedId: options.feed.feedId, patch: { params: options.feed.paramsValue }, initialMetadata: options.feed.initialMetadata }),
+    key: getLiveCardInputKey({ feedId: options.feed.feedId, patch: { params: options.feed.paramsValue }, metadata: options.feed.cardDefaults }),
   }), ({ cardId, key }) => {
     if (cardId && previousInput?.cardId === cardId && previousInput.key !== key) {
       const filter = { exact: true, queryKey: getFeedQueryKey({ cardId }) }
@@ -66,7 +67,10 @@ export function useFeedQuery(options: UseFeedQueryOptions) {
       return options.cardId !== undefined && cardState() === undefined && !query.isError
     },
     get metadata() {
-      return cardState()?.metadata ?? draftResult()?.metadata
+      const state = cardState()
+      if (state) return state.metadata
+      const result = draftResult()
+      return result && resolveFeedLoadMetadata(result, options.feed.cardDefaults)
     },
     get isDefinitionMissing() {
       return cardState()?.definitionStatus === "missing"

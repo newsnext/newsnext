@@ -1,5 +1,6 @@
 import type {
   FeedDescriptor,
+  FeedMetadata,
   FeedLoaderResult,
 } from "./feed.js"
 
@@ -10,6 +11,8 @@ export type LoadedFeedDescriptor = Pick<
 
 export interface FeedLoadResult extends FeedLoaderResult {
   feed: LoadedFeedDescriptor
+  /** Keys inherited from the Feed rather than supplied by the loader. */
+  defaultedFields?: (keyof FeedMetadata)[]
 }
 
 export interface FeedLoadResponse {

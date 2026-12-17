@@ -129,11 +129,11 @@ can retain compatible saved content. Compare daemon `revision` values to reject
 out-of-order updates; `inputKey` describes the stored inputs, not normalized content
 parameters. Refreshing uses the selected browser for browser capabilities.
 
-`initialMetadata` holds automatic creation defaults, such as Radar discoveries
-or OPML titles. Explicit user settings belong in `patch.metadata`. Display
-fields resolve from overrides, loader metadata, initial metadata, then Feed
-defaults. Resetting metadata preserves parameters; changing or resetting
-parameters clears initial metadata tied to the previous parameter values.
+LiveCard `metadata` stores defaults from Radar or OPML. Explicit edits belong
+in `patch.metadata`. Each field resolves from explicit edits, loader facts,
+card defaults, then Feed defaults for the current parameters. Resetting
+edits preserves defaults. Changing or resetting parameters clears card
+defaults tied to the previous selection.
 
 LiveWidget data returns `{ queries, refreshedAt, errors }`; named queries may
 hold arbitrary JSON. `cardIds` explicitly selects input LiveCards. No Board

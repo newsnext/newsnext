@@ -26,7 +26,7 @@ export class RadarBadge {
   async #refresh(revision: number, transport?: Transport): Promise<void> {
     const [tab] = await browser.tabs.query({ active: true, currentWindow: true })
     if (revision !== this.#revision || tab?.id === undefined) return
-    const input = { tabId: tab.id, url: tab.url, title: tab.title }
+    const input = { tabId: tab.id, url: tab.url }
     const key = JSON.stringify(input)
     if (this.#request?.key === key && this.#request.until > Date.now()) return
     this.#request?.controller.abort()

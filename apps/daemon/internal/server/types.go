@@ -289,12 +289,12 @@ type Board struct {
 	} `json:"nextLayer"`
 }
 type Card struct {
-	HistoryScopeID  string `json:"historyScopeId"`
-	FeedID          string `json:"feedId"`
-	Source          Object `json:"source"`
-	InitialMetadata Object `json:"initialMetadata,omitempty"`
-	Patch           Object `json:"patch"`
-	CreatedAt       int64  `json:"createdAt"`
+	HistoryScopeID string `json:"historyScopeId"`
+	FeedID         string `json:"feedId"`
+	Source         Object `json:"source"`
+	Metadata       Object `json:"metadata,omitempty"`
+	Patch          Object `json:"patch"`
+	CreatedAt      int64  `json:"createdAt"`
 }
 type Widget struct {
 	Patch     Object `json:"patch,omitempty"`
@@ -342,9 +342,10 @@ type Event struct {
 	skipStream string
 }
 type FeedResult struct {
-	Feed     Object            `json:"feed"`
-	Items    []json.RawMessage `json:"items"`
-	Metadata Object            `json:"metadata,omitempty"`
+	DefaultedFields []string          `json:"defaultedFields,omitempty"`
+	Feed            Object            `json:"feed"`
+	Items           []json.RawMessage `json:"items"`
+	Metadata        Object            `json:"metadata,omitempty"`
 }
 type Load struct {
 	Params         Object     `json:"params"`

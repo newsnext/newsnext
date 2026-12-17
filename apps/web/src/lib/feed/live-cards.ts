@@ -14,7 +14,7 @@ export function applyLiveCardPatch(liveCard: Omit<LiveCardViewModel, "metadata" 
     ...liveCard,
     ...resolveLiveCardMetadata({
       defaults: resolvedMetadata ?? liveCard.metadata,
-      initialMetadata: resolvedMetadata === undefined ? liveCard.initialMetadata : undefined,
+      cardDefaults: resolvedMetadata === undefined ? liveCard.cardDefaults : undefined,
       overrides: metadata,
     }),
     metadataValue: metadata,
@@ -29,7 +29,7 @@ export function applyFeedDescriptor(liveCard: LiveCardViewModel, descriptor: Fee
     feedId: liveCard.feedId,
     boardId: liveCard.boardId,
     createdAt: liveCard.createdAt,
-    initialMetadata: liveCard.initialMetadata,
+    cardDefaults: liveCard.cardDefaults,
     metadataValue: liveCard.metadataValue,
     paramsValue: liveCard.paramsValue,
     ...resolveLiveCardMetadata({ defaults: resolvedMetadata, overrides: liveCard.metadataValue }),
@@ -42,7 +42,7 @@ export function createLiveCard(feed: FeedDescriptor, card: LiveCard, boardId: st
     feedId: card.feedId,
     boardId,
     createdAt: card.createdAt,
-    initialMetadata: card.initialMetadata,
+    cardDefaults: card.metadata,
   }, card.patch, resolvedMetadata)
 }
 export function createFeedPlaceholder(feedId: string, source: FeedDescriptor["source"]): FeedDescriptor {
@@ -86,13 +86,4 @@ export function buildLiveCards(options: {
         return createLiveCard(resolveCardDescriptor(card, summary), card, options.boardId, summary?.metadata)
       })
   })
-}
-export function applyFeedMetadata(liveCard: LiveCardViewModel, metadata: FeedMetadata | undefined): LiveCardViewModel {
-  if (!metadata) {
-    return liveCard
-  }
-  return {
-    ...liveCard,
-    ...resolveLiveCardMetadata({ defaults: liveCard.feedMetadata, loaderMetadata: metadata, overrides: liveCard.metadataValue }),
-  }
 }

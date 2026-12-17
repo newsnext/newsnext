@@ -5258,7 +5258,7 @@
       "card": {
         "cardId": "card",
         "feedId": "example:feed",
-        "initialMetadata": {
+        "metadata": {
           "title": ["Initial"],
           "description": "Initial description"
         },
@@ -5416,7 +5416,7 @@
         },
         "description": "Initial description"
       },
-      "inputKey": "[{\"feedId\":\"example:feed\",\"initialMetadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
+      "inputKey": "[{\"feedId\":\"example:feed\",\"metadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
       "revision": 2000,
       "definitionStatus": "available"
     }
@@ -5428,7 +5428,7 @@
       "card": {
         "cardId": "card",
         "feedId": "example:feed",
-        "initialMetadata": {
+        "metadata": {
           "title": ["Initial"],
           "description": "Initial description"
         },
@@ -5526,7 +5526,7 @@
         },
         "description": "Initial description"
       },
-      "inputKey": "[{\"feedId\":\"example:feed\",\"initialMetadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
+      "inputKey": "[{\"feedId\":\"example:feed\",\"metadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
       "revision": 2000,
       "definitionStatus": "available"
     }
@@ -5538,7 +5538,7 @@
       "card": {
         "cardId": "card",
         "feedId": "example:feed",
-        "initialMetadata": {
+        "metadata": {
           "title": ["Initial"],
           "description": "Initial description"
         },
@@ -5642,7 +5642,7 @@
         },
         "description": "Initial description"
       },
-      "inputKey": "[{\"feedId\":\"example:feed\",\"initialMetadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
+      "inputKey": "[{\"feedId\":\"example:feed\",\"metadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
       "revision": 2000,
       "definitionStatus": "missing"
     }
@@ -5654,7 +5654,7 @@
       "card": {
         "cardId": "card",
         "feedId": "example:feed",
-        "initialMetadata": {
+        "metadata": {
           "title": ["Initial"],
           "description": "Initial description"
         },
@@ -5675,7 +5675,7 @@
     "expected": {
       "cardId": "card",
       "feed": null,
-      "inputKey": "[{\"feedId\":\"example:feed\",\"initialMetadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
+      "inputKey": "[{\"feedId\":\"example:feed\",\"metadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
       "revision": 2000,
       "definitionStatus": "missing"
     }
@@ -5687,7 +5687,7 @@
       "card": {
         "cardId": "card",
         "feedId": "example:feed",
-        "initialMetadata": {
+        "metadata": {
           "title": ["Initial"],
           "description": "Initial description"
         },
@@ -5851,7 +5851,7 @@
         },
         "description": "Initial description"
       },
-      "inputKey": "[{\"feedId\":\"example:feed\",\"initialMetadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
+      "inputKey": "[{\"feedId\":\"example:feed\",\"metadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
       "revision": 2000,
       "definitionStatus": "available"
     }
@@ -5863,7 +5863,7 @@
       "card": {
         "cardId": "card",
         "feedId": "example:feed",
-        "initialMetadata": {
+        "metadata": {
           "title": ["Initial"],
           "description": "Initial description"
         },
@@ -6023,7 +6023,7 @@
         },
         "description": "Initial description"
       },
-      "inputKey": "[{\"feedId\":\"example:feed\",\"initialMetadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\"Bob\"}}]",
+      "inputKey": "[{\"feedId\":\"example:feed\",\"metadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\"Bob\"}}]",
       "revision": 2000,
       "definitionStatus": "available"
     }
@@ -6035,7 +6035,7 @@
       "card": {
         "cardId": "card",
         "feedId": "example:feed",
-        "initialMetadata": {
+        "metadata": {
           "title": ["Initial"],
           "description": "Initial description"
         },
@@ -6195,7 +6195,7 @@
         },
         "description": "Initial description"
       },
-      "inputKey": "[{\"feedId\":\"example:feed\",\"initialMetadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"sort\":\"unknown\"}}]",
+      "inputKey": "[{\"feedId\":\"example:feed\",\"metadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"sort\":\"unknown\"}}]",
       "revision": 2000,
       "definitionStatus": "available"
     }
@@ -6207,7 +6207,7 @@
       "card": {
         "cardId": "card",
         "feedId": "example:feed",
-        "initialMetadata": {
+        "metadata": {
           "title": ["Initial"],
           "description": "Initial description"
         },
@@ -6371,7 +6371,7 @@
         },
         "description": "Initial description"
       },
-      "inputKey": "[{\"feedId\":\"example:feed\",\"initialMetadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
+      "inputKey": "[{\"feedId\":\"example:feed\",\"metadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
       "revision": 2000,
       "definitionStatus": "available"
     }
@@ -6383,7 +6383,7 @@
       "card": {
         "cardId": "card",
         "feedId": "example:feed",
-        "initialMetadata": {
+        "metadata": {
           "title": ["Initial"],
           "description": "Initial description"
         },
@@ -6466,7 +6466,7 @@
     "expected": {
       "cardId": "card",
       "feed": null,
-      "inputKey": "[{\"feedId\":\"example:feed\",\"initialMetadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\"Bob\"}}]",
+      "inputKey": "[{\"feedId\":\"example:feed\",\"metadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\"Bob\"}}]",
       "revision": 2000,
       "definitionStatus": "missing"
     }
@@ -6478,7 +6478,7 @@
       "card": {
         "cardId": "card",
         "feedId": "example:feed",
-        "initialMetadata": {
+        "metadata": {
           "title": ["Initial"],
           "description": "Initial description"
         },
@@ -6639,7 +6639,7 @@
         },
         "description": "Initial description"
       },
-      "inputKey": "[{\"feedId\":\"example:feed\",\"initialMetadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
+      "inputKey": "[{\"feedId\":\"example:feed\",\"metadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
       "revision": 2000,
       "definitionStatus": "available"
     }
@@ -6651,7 +6651,7 @@
       "card": {
         "cardId": "card",
         "feedId": "example:feed",
-        "initialMetadata": {
+        "metadata": {
           "title": ["Initial"],
           "description": "Initial description"
         },
@@ -6809,7 +6809,7 @@
         },
         "description": "Initial description"
       },
-      "inputKey": "[{\"feedId\":\"example:feed\",\"initialMetadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
+      "inputKey": "[{\"feedId\":\"example:feed\",\"metadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
       "revision": 2000,
       "definitionStatus": "available"
     }
@@ -6892,6 +6892,7 @@
       }
     },
     "expected": {
+      "defaultedFields": ["icon", "id", "url"],
       "items": [
         {
           "title": ["Post"],

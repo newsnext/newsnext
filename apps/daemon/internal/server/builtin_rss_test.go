@@ -77,7 +77,10 @@ func TestBuiltinRSSIsAvailableWithoutConfigurationAndHiddenFromSourceDiscovery(t
 		if card.FeedID != rssFeedID || (address != "https://example.test/feed" && address != "https://example.test/untitled") {
 			t.Fatalf("OPML import lost the RSS identity or URL: %s", raw(card))
 		}
-		if address == "https://example.test/untitled" && card.InitialMetadata != nil {
+		if address == "https://example.test/feed" && feedText(card.Metadata["title"]) != "Example" {
+			t.Fatal("OPML import lost the saved subscription title")
+		}
+		if address == "https://example.test/untitled" && card.Metadata != nil {
 			t.Fatal("Untitled OPML feeds must not store empty title overrides")
 		}
 	}

@@ -62,6 +62,11 @@ func TestRadarPlanInvalidation(t *testing.T) {
 	if err != nil || number(object(count)["count"]) != 1 {
 		t.Fatalf("Initial badge: %v, %v", count, err)
 	}
+	// A URL-only match must not require a connected browser or capture page metadata.
+	result, err := app.radar(t.Context(), input)
+	if err != nil || len(array(result)) != 1 || object(object(array(result)[0])["patch"])["metadata"] != nil {
+		t.Fatalf("URL-only Radar: %v, %v", result, err)
+	}
 	revision := cat.RadarRevision()
 	if err := cat.Refresh(context.Background()); err != nil {
 		t.Fatal(err)
@@ -73,10 +78,12 @@ func TestRadarPlanInvalidation(t *testing.T) {
 	if _, err := app.radarCount(t.Context(), input); err != nil {
 		t.Fatalf("Cached badge entered VM: %v", err)
 	}
-	for _, changed := range []Object{{"url": "https://example.test/other", "title": "Example"}, {"url": "https://example.test/", "title": "Changed"}} {
-		if _, err := app.radarCount(t.Context(), changed); err == nil {
-			t.Fatal("URL/title change reused stale plan")
-		}
+	input["title"] = "Changed"
+	if _, err := app.radarCount(t.Context(), input); err != nil {
+		t.Fatal("Page title changes must not invalidate a URL match")
+	}
+	if _, err := app.radarCount(t.Context(), Object{"url": "https://example.test/other"}); err == nil {
+		t.Fatal("URL change reused stale plan")
 	}
 	replacement := script.New(resources)
 	defer replacement.Close()
@@ -105,7 +112,7 @@ func TestRadarReadsFreshPage(t *testing.T) {
 	resources, _ := filepath.Abs("../../dist")
 	engine := script.New(resources)
 	defer engine.Close()
-	feed := Object{"id": "example:feed", "metadata": Object{"url": "https://example.test/"}, "radar": []any{Object{"id": "page", "match": Object{"hosts": []string{"example.test"}}, "patch": Object{"metadata": Object{"title": Object{"select": "h1"}}}}}}
+	feed := Object{"id": "example:feed", "params": Object{"scope": Object{"type": "text", "default": "all"}}, "radar": []any{Object{"id": "page", "match": Object{"hosts": []string{"example.test"}}, "patch": Object{"params": Object{"scope": Object{"type": "selected", "select": "button", "active": ".active", "values": []string{"one", "two"}}}}}}}
 	app := &Server{Config: Config{Options: Options{Root: t.TempDir()}}, ctx: context.Background(), engine: engine, catalog: &catalog{
 		feeds:   map[string]Object{"example:feed": feed},
 		sources: map[string]*Source{"example": {ID: "example", Feeds: map[string]Object{"example:feed": feed}}},
@@ -127,10 +134,10 @@ func TestRadarReadsFreshPage(t *testing.T) {
 	t.Cleanup(func() { app.web.close(context.Background()) })
 	var calls atomic.Int32
 	connectTestBrowser(t, app, "test", func(_ context.Context, name string, input Object) (any, error) {
-		if name != "browser.radar" || len(array(input["pageQueries"])) != 1 || input["count"] != nil {
+		if name != "browser.radar" || len(array(input["pageParams"])) != 1 || input["count"] != nil {
 			return nil, fmt.Errorf("Invalid browser inspection: %s", raw(input))
 		}
-		return Object{"pageSelections": Object{`["h1","","","","","",false,""]`: fmt.Sprintf("Page %d", calls.Add(1))}}, nil
+		return Object{"pageParamValues": Object{"example:feed:page:scope": fmt.Sprintf("Page %d", calls.Add(1))}}, nil
 	})
 	input := Object{"url": "https://example.test/", "title": "Example", "tabId": 1, "browserId": "test"}
 	if _, err := app.radarCount(t.Context(), input); err != nil {
@@ -144,7 +151,7 @@ func TestRadarReadsFreshPage(t *testing.T) {
 			t.Fatal(err)
 		}
 		suggestions := array(result)
-		if len(suggestions) != 1 || feedText(object(object(object(suggestions[0])["patch"])["metadata"])["title"]) != fmt.Sprintf("Page %d", index) {
+		if len(suggestions) != 1 || text(object(object(object(suggestions[0])["patch"])["params"])["scope"]) != fmt.Sprintf("Page %d", index) {
 			t.Fatalf("Stale page data: %s", raw(result))
 		}
 	}
@@ -156,18 +163,18 @@ func TestRadarReadsFreshPage(t *testing.T) {
 func TestRadarPlanCacheBounds(t *testing.T) {
 	var cache radarPlanCache
 	for index := range 129 {
-		cache.put(radarPlanKey{1, fmt.Sprint(index), ""}, json.RawMessage(`{}`))
+		cache.put(radarPlanKey{1, fmt.Sprint(index)}, json.RawMessage(`{}`))
 	}
-	if len(cache.entries) != 128 || cache.get(radarPlanKey{1, "0", ""}) != nil {
+	if len(cache.entries) != 128 || cache.get(radarPlanKey{1, "0"}) != nil {
 		t.Fatal("Plan count is unbounded")
 	}
-	cache.put(radarPlanKey{2, "large", ""}, json.RawMessage(strings.Repeat("x", 5<<20)))
-	cache.put(radarPlanKey{2, "next", ""}, json.RawMessage(strings.Repeat("x", 5<<20)))
+	cache.put(radarPlanKey{2, "large"}, json.RawMessage(strings.Repeat("x", 5<<20)))
+	cache.put(radarPlanKey{2, "next"}, json.RawMessage(strings.Repeat("x", 5<<20)))
 	if cache.size > 8<<20 || len(cache.entries) != 1 {
 		t.Fatal("Plan bytes are unbounded")
 	}
-	cache.put(radarPlanKey{1, "stale", ""}, json.RawMessage(`{}`))
-	if cache.get(radarPlanKey{1, "stale", ""}) != nil {
+	cache.put(radarPlanKey{1, "stale"}, json.RawMessage(`{}`))
+	if cache.get(radarPlanKey{1, "stale"}) != nil {
 		t.Fatal("Stale execution replaced new catalog plans")
 	}
 }

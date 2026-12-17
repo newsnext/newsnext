@@ -195,6 +195,8 @@ export interface FeedImageProxyOptions extends FeedRequestTarget {
 }
 
 export interface FeedDescriptor<TParams extends FeedParamSchemaMap = FeedParamSchemaMap> {
+  /** Static catalog name and fallback title when metadata.title is omitted. */
+  name?: string
   source: SourceIdentity
   version: number
   /** Collection defaults; string leaves may interpolate feed.params and feed.paramLabels. */

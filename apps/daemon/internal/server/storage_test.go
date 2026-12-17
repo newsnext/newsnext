@@ -207,7 +207,7 @@ func TestStorageRecordsSurviveReopeningAndDeletion(t *testing.T) {
 		board := state.Data.Boards[boardID]
 		board.Now.LiveCards = []string{"saved-card"}
 		state.Data.Boards[boardID] = board
-		state.Data.LiveCards["saved-card"] = Card{CreatedAt: now(), FeedID: "rss:feed", HistoryScopeID: "saved-history", Source: Object{"title": "RSS", "color": "orange"}, Patch: Object{"params": Object{"url": "https://example.com/feed"}}, InitialMetadata: Object{"description": "Saved metadata"}}
+		state.Data.LiveCards["saved-card"] = Card{CreatedAt: now(), FeedID: "rss:feed", HistoryScopeID: "saved-history", Source: Object{"title": "RSS", "color": "orange"}, Patch: Object{"params": Object{"url": "https://example.com/feed"}}, Metadata: Object{"description": "Saved metadata"}}
 		return mutateData(&state.Data, "liveWidget.create", Object{"boardId": boardID, "widgetId": "example", "size": Object{"width": 2, "height": 1}}, nil)
 	}); err != nil {
 		t.Fatal(err)

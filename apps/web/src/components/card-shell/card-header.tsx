@@ -1,6 +1,7 @@
 import type { FeedTitle } from "@newsnext/sdk/models"
 import type { ComponentProps, JSX } from "@solidjs/web"
-import { Button } from "@newsnext/ui/components/button"
+import { Button, buttonClassName } from "@newsnext/ui/components/button"
+import { HoverCard, HoverCardButton, HoverCardContent } from "@newsnext/ui/components/hover-card"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createEffect, createMemo, omit } from "solid-js"
 import { FeedIcon } from "@/components/card-shell/feed-icon"
@@ -47,6 +48,7 @@ export function CardHeader(props: CardHeaderProps): JSX.Element {
   const presentation = createMemo(() => createCardPresentation({ card: { title: typeof props.title === "string" ? [props.title] : props.title?.length ? props.title : [props.sourceTitle], icon: props.icon, badge: props.badge } }))
   const displayTitle = createMemo(() => presentation().header.name || props.sourceTitle)
   const headerTitle = createMemo(() => displayTitle() === props.sourceTitle ? props.sourceTitle : `${displayTitle()} · ${props.sourceTitle}`)
+  const description = createMemo(() => props.desc?.trim())
   const isDraggable = createMemo(() => props.dragHandleRef !== undefined)
   const i18n = useI18n()
   return (
@@ -60,12 +62,27 @@ export function CardHeader(props: CardHeaderProps): JSX.Element {
       class={cn("mx-1 mb-2 flex min-h-8 shrink-0 items-center justify-between gap-2", isDraggable() && "cursor-grab active:cursor-grabbing")}
     >
       <div class="ml-1 flex min-w-0 flex-1 items-center gap-2.5">
-        <Button data-card-drag-excluded type="button" variant="ghost" size="icon" class="size-8 shrink-0 cursor-auto rounded-full transition-transform hover:scale-105" title={props.sourceTitle} onClick={props.home ? () => window.open(props.home, "_blank") : undefined}>
-          <FeedIcon avatarSeed={props.avatarSeed ?? props.sourceTitle} badge={presentation().header.badge} icon={presentation().header.icon} appOwnedIcon={props.appOwnedIcon} loading="eager" size="default" title={displayTitle()} />
-        </Button>
+        <HoverCard disabled={!description()}>
+          <HoverCardButton
+            data-card-drag-excluded
+            aria-label={headerTitle()}
+            aria-description={description() || undefined}
+            class={buttonClassName({ variant: "ghost", size: "icon", class: cn("size-8 shrink-0 rounded-full transition-transform hover:scale-105", props.home ? "cursor-pointer" : "cursor-auto") })}
+            title={description() ? undefined : props.sourceTitle}
+            onClick={props.home ? () => window.open(props.home, "_blank") : undefined}
+          >
+            <FeedIcon avatarSeed={props.avatarSeed ?? props.sourceTitle} badge={presentation().header.badge} icon={presentation().header.icon} appOwnedIcon={props.appOwnedIcon} loading="eager" size="default" title={displayTitle()} />
+          </HoverCardButton>
+          {description() && (
+            <HoverCardContent side="bottom" sideOffset={8} collisionPadding={16} class="max-h-[min(20rem,var(--available-height,20rem))] max-w-[calc(100dvw-2rem)] gap-1.5 wrap-anywhere">
+              <div class="font-semibold">{headerTitle()}</div>
+              <p class="leading-relaxed whitespace-pre-wrap text-foreground/75">{description()}</p>
+            </HoverCardContent>
+          )}
+        </HoverCard>
         {props.heading ?? (
           <div class="flex min-w-0 flex-1 items-center gap-2">
-            <span title={props.desc} class="min-w-0 truncate text-base font-bold">{displayTitle()}</span>
+            <span class="min-w-0 truncate text-base font-bold">{displayTitle()}</span>
             {displayTitle() !== props.sourceTitle && (
               <span class="ml-auto max-w-[40%] shrink-0 truncate text-[0.8125rem] font-medium text-foreground/60">{props.sourceTitle}</span>
             )}

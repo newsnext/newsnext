@@ -348,7 +348,7 @@ func TestStorageLiveCardTitlesAndSharedHistory(t *testing.T) {
 		if id == "other" {
 			topic = "b"
 		}
-		cards[id] = Card{FeedID: feed, HistoryScopeID: "scope", CreatedAt: 1, Patch: Object{"params": params(topic)}, InitialMetadata: Object{"title": []any{"Initial"}}}
+		cards[id] = Card{FeedID: feed, HistoryScopeID: "scope", CreatedAt: 1, Patch: Object{"params": params(topic)}, Metadata: Object{"title": []any{"Initial"}}}
 	}
 	cards["custom"].Patch["metadata"] = Object{"title": "Renamed"}
 	var board Board

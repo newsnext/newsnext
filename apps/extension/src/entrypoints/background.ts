@@ -170,7 +170,7 @@ async function execute(name: string, input: Record<string, unknown>, signal: Abo
     }, signal)
   if (name === "browser.radar") {
     const [pageSelections, pageParamValues] = await Promise.all([
-      readRadarPageSelections(Number(input.tabId), input.pageQueries as RadarPageQuery[]),
+      readRadarPageSelections(Number(input.tabId), String(input.url), input.pageQueries as RadarPageQuery[]),
       readRadarPageParamValues(Number(input.tabId), String(input.url), input.pageParams as RadarPageParam[]),
     ])
     return { pageSelections, pageParamValues }
@@ -221,7 +221,7 @@ export default defineBackground(() => {
   })
   browser.tabs.onUpdated.addListener((id, change, tab) => {
     if (change.pinned) void forgetRequestTab(id).catch(console.error)
-    if (tab.active && (change.url || change.title || change.status === "complete"))
+    if (tab.active && (change.url || change.status === "complete"))
       badge.schedule(http)
   })
   browser.alarms.onAlarm.addListener((alarm) => {

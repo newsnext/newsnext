@@ -55,7 +55,7 @@ var consoleMethods = [...]struct{ path, hint string }{
 	{"actions.liveWidget.resetMetadata", "{ liveWidgetId }"},
 	{"actions.liveWidget.resetParams", "{ liveWidgetId }"},
 	{"actions.liveCard.move", "{ boardId, cardId }"},
-	{"actions.liveCard.create", "{ boardId, initialMetadata?, patch, feedId }"},
+	{"actions.liveCard.create", "{ boardId, metadata?, patch, feedId }"},
 	{"actions.liveCard.configure", "{ cardId, patch }"},
 	{"actions.liveCard.resetParams", "{ cardId }"},
 	{"actions.liveCard.resetMetadata", "{ cardId }"},

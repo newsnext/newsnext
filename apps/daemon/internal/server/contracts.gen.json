@@ -123,7 +123,7 @@
                 "feedId"
               ],
               "properties": {
-                "initialMetadata": {
+                "metadata": {
                   "type": "object",
                   "properties": {
                     "title": {
@@ -458,7 +458,7 @@
                         "createdAt": {
                           "type": "number"
                         },
-                        "initialMetadata": {
+                        "metadata": {
                           "type": "object",
                           "properties": {
                             "title": {
@@ -967,7 +967,7 @@
                         "createdAt": {
                           "type": "number"
                         },
-                        "initialMetadata": {
+                        "metadata": {
                           "type": "object",
                           "properties": {
                             "title": {
@@ -1516,7 +1516,7 @@
                     "createdAt": {
                       "type": "number"
                     },
-                    "initialMetadata": {
+                    "metadata": {
                       "type": "object",
                       "properties": {
                         "title": {
@@ -3480,7 +3480,7 @@
           "createdAt": {
             "type": "number"
           },
-          "initialMetadata": {
+          "metadata": {
             "type": "object",
             "properties": {
               "title": {
@@ -3760,7 +3760,7 @@
     {
       "name": "liveCard.create",
       "kind": "mutation",
-      "description": "Create a configured LiveCard in one Board. initialMetadata holds generated defaults; patch.metadata holds explicit user overrides. Returns the created LiveCard.",
+      "description": "Create a configured LiveCard in one Board. Use metadata for card-specific Feed defaults and patch.metadata for personal overrides. Returns the created LiveCard.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -3774,7 +3774,7 @@
             "minLength": 1,
             "description": "Board identifier. Board names are not unique: resolve with board.list first."
           },
-          "initialMetadata": {
+          "metadata": {
             "type": "object",
             "properties": {
               "title": {
@@ -4032,7 +4032,7 @@
               "createdAt": {
                 "type": "number"
               },
-              "initialMetadata": {
+              "metadata": {
                 "type": "object",
                 "properties": {
                   "title": {
@@ -4414,7 +4414,7 @@
           "createdAt": {
             "type": "number"
           },
-          "initialMetadata": {
+          "metadata": {
             "type": "object",
             "properties": {
               "title": {
@@ -4727,7 +4727,7 @@
           "createdAt": {
             "type": "number"
           },
-          "initialMetadata": {
+          "metadata": {
             "type": "object",
             "properties": {
               "title": {
@@ -5040,7 +5040,7 @@
           "createdAt": {
             "type": "number"
           },
-          "initialMetadata": {
+          "metadata": {
             "type": "object",
             "properties": {
               "title": {
@@ -5517,7 +5517,7 @@
                       "createdAt": {
                         "type": "number"
                       },
-                      "initialMetadata": {
+                      "metadata": {
                         "type": "object",
                         "properties": {
                           "title": {
@@ -6014,7 +6014,7 @@
                     "createdAt": {
                       "type": "number"
                     },
-                    "initialMetadata": {
+                    "metadata": {
                       "type": "object",
                       "properties": {
                         "title": {
@@ -6404,7 +6404,7 @@
     {
       "name": "board.listLiveCards",
       "kind": "query",
-      "description": "List the LiveCards in a Board's Now Layer in display order. Entries carry initialMetadata defaults and patch overrides; display metadata resolves from overrides, loader metadata, initialMetadata, then Feed defaults.",
+      "description": "List the LiveCards in a Board's Now Layer in display order. Entries carry card metadata defaults and patch overrides; display metadata resolves from overrides, loader metadata, card defaults, then Feed defaults.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -6439,7 +6439,7 @@
             "createdAt": {
               "type": "number"
             },
-            "initialMetadata": {
+            "metadata": {
               "type": "object",
               "properties": {
                 "title": {
@@ -6720,7 +6720,7 @@
     {
       "name": "liveCard.list",
       "kind": "query",
-      "description": "List configured LiveCards with initialMetadata defaults and patch overrides. Display metadata resolves from overrides, loader metadata, initialMetadata, then Feed defaults. Use feed.get for the Feed definition.",
+      "description": "List configured LiveCards with card metadata defaults and patch overrides. Display metadata resolves from overrides, loader metadata, card defaults, then Feed defaults. Use feed.get for the Feed definition.",
       "inputSchema": {
         "type": "object",
         "properties": {},
@@ -6746,7 +6746,7 @@
             "createdAt": {
               "type": "number"
             },
-            "initialMetadata": {
+            "metadata": {
               "type": "object",
               "properties": {
                 "title": {
@@ -7027,7 +7027,7 @@
     {
       "name": "liveCard.get",
       "kind": "query",
-      "description": "Get one configured LiveCard with initialMetadata defaults and patch overrides. Display metadata resolves from overrides, loader metadata, initialMetadata, then Feed defaults.",
+      "description": "Get one configured LiveCard with card metadata defaults and patch overrides. Display metadata resolves from overrides, loader metadata, card defaults, then Feed defaults.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -7060,7 +7060,7 @@
           "createdAt": {
             "type": "number"
           },
-          "initialMetadata": {
+          "metadata": {
             "type": "object",
             "properties": {
               "title": {
@@ -9253,9 +9253,13 @@
         "network"
       ],
       "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "\\S"
+        },
         "metadata": {
           "$ref": "#/$defs/feedMetadata",
-          "description": "Shared collection defaults. String leaves may interpolate feed.params and feed.paramLabels; page and response extraction belongs to Radar and the loader."
+          "description": "Shared collection defaults. String leaves may interpolate feed.params and feed.paramLabels; use loader response fields for dynamic titles and Radar only for missing page facts."
         },
         "params": {
           "$ref": "#/$defs/params"

@@ -144,11 +144,13 @@ function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, n
     }
   }
 
+  const name = config.name?.trim()
   return {
+    name,
     version,
     network,
     ...(imageProxy === undefined ? {} : { imageProxy }),
-    metadata: normalizeInformation(metadata) as FeedMetadata,
+    metadata: normalizeInformation(name && !metadata.title ? { ...metadata, title: name } : metadata) as FeedMetadata,
     params,
     radar,
     secrets,

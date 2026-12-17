@@ -96,6 +96,8 @@ interface JsonLoaderBaseOptions extends TimestampSortableLoaderOptions {
 export type JsonLoaderOptions = JsonLoaderBaseOptions & LoaderRequestOptions
 
 interface FeedConfigBase<TParams extends FeedParamSchemaMap> {
+  /** Static catalog name and fallback title when metadata.title is omitted. */
+  name?: string
   version?: number
   /** Shared collection defaults; string leaves may interpolate feed.params and feed.paramLabels. */
   metadata?: FeedMetadataInput

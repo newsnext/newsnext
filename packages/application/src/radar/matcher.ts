@@ -525,9 +525,7 @@ function resolveMetaPatch(
   context: RadarMatchContext,
   input: RadarContext,
 ): FeedMetadata {
-  const metadata: FeedMetadata = {
-    url: context.url.toString(),
-  }
+  const metadata: FeedMetadata = {}
   for (const [key, definition] of Object.entries(rule.metadata)) {
     const value = resolveMetaPatchValue(definition, context, input)
     if (!isPresent(value)) continue
@@ -537,7 +535,12 @@ function resolveMetaPatch(
     target[path.at(-1)!] = value
   }
   if (typeof metadata.title === "string") metadata.title = [metadata.title]
-  if (metadata.title) metadata.title = metadata.title.filter(part => typeof part === "string" ? part.trim() : part?.name)
+  if (metadata.title) {
+    // A variant label by itself must not replace the Feed's default title.
+    const [first] = metadata.title
+    if (typeof first !== "string" && !first?.name) delete metadata.title
+    else metadata.title = metadata.title.filter(part => typeof part === "string" || part?.name)
+  }
   for (const [key, field] of Object.entries(rule.rule.patch?.metadata?.info ?? {})) {
     const entry = metadata.info?.[key]
     if (!field || typeof field !== "object") continue
@@ -584,6 +587,7 @@ function matchCompiledRule(
   }
 
   try {
+    const metadata = resolveMetaPatch(compiledRule, context, input)
     return {
       priority: compiledRule.rule.priority ?? 0,
       specificity: locationMatch.specificity,
@@ -592,7 +596,7 @@ function matchCompiledRule(
         feedId: compiledRule.source.id,
         patch: {
           params,
-          metadata: resolveMetaPatch(compiledRule, context, input),
+          ...(Object.keys(metadata).length ? { metadata } : {}),
         },
       }),
     }

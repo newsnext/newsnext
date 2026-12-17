@@ -26,7 +26,7 @@ func rssSuggestions(address string) ([]any, error) {
 	normalized, _, _ := strings.Cut(feed.String(), "#")
 	return []any{Object{
 		"id": "rss:" + normalized, "ruleId": "rss-subscription", "kind": "rss", "feedId": rssFeedID, "feed": builtinRSSFeed(),
-		"patch": Object{"params": Object{"url": normalized}, "metadata": Object{"url": feed.String()}},
+		"patch": Object{"params": Object{"url": normalized}},
 	}}, nil
 }
 
@@ -97,7 +97,7 @@ func (s *Server) radarCount(ctx context.Context, input Object) (any, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	result, err := s.radarPlan(ctx, Object{"url": input["url"], "title": input["title"]})
+	result, err := s.radarPlan(ctx, Object{"url": input["url"]})
 	if err != nil {
 		return nil, err
 	}
@@ -120,8 +120,11 @@ func (s *Server) radar(ctx context.Context, input Object) (any, error) {
 	if err := json.Unmarshal(inspection, &params); err != nil {
 		return nil, err
 	}
+	if len(array(params["pageParams"])) == 0 && len(array(params["pageQueries"])) == 0 {
+		return s.radarScript(ctx, Object{"context": context})
+	}
 	delete(params, "count")
-	params["tabId"], params["url"], params["title"] = input["tabId"], input["url"], input["title"]
+	params["tabId"], params["url"] = input["tabId"], input["url"]
 	page, err := s.browsers.Execute(ctx, Object{"name": "browser.radar", "input": params}, nil, text(input["browserId"]))
 	if err != nil {
 		return nil, err
@@ -130,9 +133,8 @@ func (s *Server) radar(ctx context.Context, input Object) (any, error) {
 	if err := json.Unmarshal(page, &values); err != nil {
 		return nil, err
 	}
-	for key, value := range values {
-		context[key] = value
-	}
+	context["pageParamValues"] = values["pageParamValues"]
+	context["pageSelections"] = values["pageSelections"]
 	return s.radarScript(ctx, Object{"context": context})
 }
 func (s *Server) importOPML(ctx context.Context, body string) (any, error) {
@@ -210,7 +212,7 @@ func (s *Server) importOPML(ctx context.Context, body string) (any, error) {
 		for _, feed := range feeds {
 			input := Object{"boardId": boardID, "feedId": rssFeedID, "patch": Object{"params": Object{"url": feed.url}}}
 			if title := strings.TrimSpace(feed.title); title != "" {
-				input["initialMetadata"] = Object{"title": []string{title}}
+				input["metadata"] = Object{"title": []string{title}}
 			}
 			if _, err := mutateData(&state.Data, "liveCard.create", input, definitions); err != nil {
 				return nil, err

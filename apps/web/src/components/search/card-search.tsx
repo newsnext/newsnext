@@ -90,7 +90,7 @@ export function CardSearchItem(props: {
   const source = () => props.item.source
   const card = () => "feedId" in props.item ? props.item : undefined
   const header = createMemo(() => {
-    const title = props.item.metadata.title
+    const title = !card() && props.item.name ? [props.item.name] : props.item.metadata.title
     return createCardPresentation({
       card: {
         title: title?.length ? title : [source().title],

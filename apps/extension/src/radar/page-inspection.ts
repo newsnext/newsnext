@@ -73,6 +73,7 @@ export async function readRadarPageParamValues(
 
 export async function readRadarPageSelections(
   tabId: number,
+  url: string,
   queries: readonly RadarPageQuery[],
 ): Promise<Record<string, string>> {
   if (!queries.length) {
@@ -80,12 +81,13 @@ export async function readRadarPageSelections(
   }
 
   const [executionResult] = await browser.scripting.executeScript<
-    [RadarPageQuery[], number],
+    [RadarPageQuery[], number, string],
     Array<string | null>
   >({
     target: { tabId },
-    args: [[...queries], MAX_PAGE_SELECTION_LENGTH],
-    func: (pageQueries, maxLength) => pageQueries.map((query) => {
+    args: [[...queries], MAX_PAGE_SELECTION_LENGTH, url],
+    func: (pageQueries, maxLength, url) => pageQueries.map((query) => {
+      if (location.href !== url) return null
       try {
         type Root = Document | Element
 

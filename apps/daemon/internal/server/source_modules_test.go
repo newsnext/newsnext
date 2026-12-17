@@ -19,7 +19,7 @@ func TestSourceManifestCatalogDoesNotEvaluateModulesAndTracksChanges(t *testing.
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		t.Fatal(err)
 	}
-	manifest := `{"title":"Example","color":"blue","baseUrl":"https://example.test/","snippets":{"custom":{"loader":{"type":"custom","load":"./loaders.ts#loadItems"}}},"feeds":[{"use":["custom"],"id":"latest","network":[],"params":{"owner":{"default":"Alice","title":"Owner","type":"text"}}}]}`
+	manifest := `{"title":"Example","color":"blue","baseUrl":"https://example.test/","snippets":{"custom":{"loader":{"type":"custom","load":"./loaders.ts#loadItems"}}},"feeds":[{"use":["custom"],"id":"latest","name":"Latest posts","network":[],"params":{"owner":{"default":"Alice","title":"Owner","type":"text"}}}]}`
 	path := filepath.Join(directory, "source.json")
 	module := filepath.Join(directory, "loaders.ts")
 	if err := os.WriteFile(path, []byte(manifest), 0600); err != nil {
@@ -34,6 +34,9 @@ func TestSourceManifestCatalogDoesNotEvaluateModulesAndTracksChanges(t *testing.
 	source, err := cat.Resolve(context.Background(), "example")
 	if err != nil || source == nil || source.Feeds["example:latest"] == nil {
 		t.Fatal("manifest did not resolve", err)
+	}
+	if source.Feeds["example:latest"]["name"] != "Latest posts" {
+		t.Fatal("catalog lost the Feed definition name")
 	}
 	if source.Dependencies[source.Modules["./loaders.ts"]] != fileHash(module) {
 		t.Fatal("referenced module was not tracked")

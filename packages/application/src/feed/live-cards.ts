@@ -1,24 +1,26 @@
-import type { FeedMetadata, LiveCardMetadata, LiveCardPatch } from "@newsnext/sdk/models"
-import { FEED_METADATA_KEYS } from "@newsnext/sdk/models"
+import type { FeedLoadResult, FeedMetadata, LiveCardMetadata, LiveCardPatch } from "@newsnext/sdk/models"
 import { mergeFeedParamValues } from "./params"
 
 export function mergeLiveCardPatch(current: LiveCardPatch | undefined, patch: LiveCardPatch): LiveCardPatch {
   return { params: current?.params || patch.params ? mergeFeedParamValues(current?.params, patch.params) : undefined, metadata: current?.metadata || patch.metadata ? { ...current?.metadata, ...patch.metadata } : undefined }
 }
 
+export function resolveFeedLoadMetadata(result: Pick<FeedLoadResult, "metadata" | "defaultedFields">, cardDefaults?: FeedMetadata): FeedMetadata {
+  if (!cardDefaults) return result.metadata ?? {}
+  const loaded = { ...result.metadata }
+  for (const key of result.defaultedFields ?? []) {
+    if (cardDefaults[key] !== undefined) delete loaded[key]
+  }
+  return { ...cardDefaults, ...loaded }
+}
+
 /** Preserve automatic collection identity independently of personal presentation overrides. */
-export function resolveLiveCardMetadata({ defaults, initialMetadata, loaderMetadata, overrides }: {
+export function resolveLiveCardMetadata({ defaults, cardDefaults, overrides }: {
   defaults: FeedMetadata
-  initialMetadata?: FeedMetadata
-  loaderMetadata?: FeedMetadata
+  cardDefaults?: FeedMetadata
   overrides?: LiveCardMetadata
 }): { feedMetadata: FeedMetadata, metadata: LiveCardMetadata } {
-  const feedMetadata = { ...defaults }
-  for (const incoming of [initialMetadata, loaderMetadata]) {
-    for (const key of FEED_METADATA_KEYS) {
-      if (incoming?.[key] !== undefined) Object.assign(feedMetadata, { [key]: incoming[key] })
-    }
-  }
+  const feedMetadata = { ...defaults, ...cardDefaults }
   return {
     feedMetadata,
     metadata: {

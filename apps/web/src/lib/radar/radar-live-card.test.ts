@@ -4,49 +4,21 @@ import { createRadarMatcher } from "@newsnext/application/radar/matcher"
 import { feedText } from "@newsnext/sdk/models"
 import { resolveFeedMetadata } from "@newsnext/source-engine/feed/metadata"
 import { describe, expect, it } from "bun:test"
-import { applyFeedDescriptor, applyFeedMetadata } from "@/lib/feed/live-cards"
+import { applyFeedDescriptor } from "@/lib/feed/live-cards"
 import { createRadarLiveCard, createRadarLiveCardInput } from "./radar-live-card"
 
 describe("createRadarLiveCard", () => {
-  it("preserves Radar metadata when a Feed snapshot arrives", () => {
-    const suggestion: ResolvedRadarSuggestion = {
-      id: "test-radar:test:feed:{metadata:{title:Radar title}}",
-      ruleId: "test-radar",
-      feedId: "test:feed",
-      patch: {
-        metadata: { title: [{ name: "Radar title" }] },
-      },
-      feed: {
-        id: "test:feed",
-        version: 1,
-        source: {
-          title: "Test",
-          color: "blue",
-        },
-        metadata: {
-          title: [{ name: "Static title", url: "https://example.com/" }],
-          url: "https://example.com/",
-        },
-        network: [],
-      },
+  it("keeps personal titles separate from automatic titles", () => {
+    const feed: FeedDescriptor = {
+      id: "test:feed", version: 1, network: [],
+      source: { title: "Test", color: "blue" }, metadata: { title: ["Static title"] },
     }
-    const liveCard = createRadarLiveCard(suggestion)
-
-    expect(applyFeedDescriptor(liveCard, suggestion.feed)).toMatchObject({
-      metadata: { title: [{ name: "Radar title" }] },
-      initialMetadata: { title: [{ name: "Radar title" }] },
-      metadataValue: {},
-    })
-    expect(feedText(applyFeedMetadata(liveCard, { title: [{ name: "Loader title" }] }).metadata.title)).toBe("Loader title")
-
+    const suggestion: ResolvedRadarSuggestion = { id: "test", ruleId: "test", feedId: feed.id, feed, patch: {} }
+    const loaded = { title: ["Loader title"] }
+    expect(applyFeedDescriptor(createRadarLiveCard(suggestion), feed, loaded).metadata.title).toEqual(loaded.title)
     const draft = { metadata: { title: ["User title"] } }
-    expect(createRadarLiveCardInput(suggestion, draft)).toEqual({
-      feedId: suggestion.feedId,
-      initialMetadata: suggestion.patch.metadata,
-      patch: { params: undefined, ...draft },
-    })
-    expect(feedText(applyFeedMetadata(createRadarLiveCard(suggestion, draft), { title: [{ name: "Loader title" }] }).metadata.title)).toBe("User title")
-    expect(createRadarLiveCardInput(suggestion, { params: { username: "other" } }).initialMetadata).toBeUndefined()
+    expect(createRadarLiveCardInput(suggestion, draft)).toEqual({ feedId: feed.id, patch: { params: undefined, ...draft } })
+    expect(applyFeedDescriptor(createRadarLiveCard(suggestion, draft), feed, loaded).metadata.title).toEqual(draft.metadata.title)
   })
 })
 
@@ -69,11 +41,21 @@ describe("shared collection metadata across Radar and loading", () => {
     return { suggestion: { ...suggestion, feed } }
   }
 
-  it("shows shared defaults without copying them into initialMetadata", () => {
+  it("stores only discovered defaults and drops them if the draft target changes", () => {
+    const { suggestion } = fixture()
+    const metadata = { title: ["Discovered"] }
+    const match = { ...suggestion, patch: { ...suggestion.patch, metadata } }
+    expect(createRadarLiveCardInput(match).metadata).toEqual(metadata)
+    expect(createRadarLiveCard(match).metadata.title).toEqual(metadata.title)
+    expect(createRadarLiveCardInput(match, { params: { owner: "other" } })).not.toHaveProperty("metadata")
+    expect(createRadarLiveCard(match, { metadata: { title: ["Mine"] } }).metadata.title).toEqual(["Mine"])
+  })
+
+  it("shows shared defaults without copying them into card defaults", () => {
     const { suggestion } = fixture()
     const card = createRadarLiveCard(suggestion)
     expect(card.feedMetadata).toMatchObject({ title: [{ name: "openai/codex" }, "Issues"] })
-    expect(card.initialMetadata).toEqual({ url: "https://example.com/openai/codex/issues" })
+    expect(createRadarLiveCardInput(suggestion)).not.toHaveProperty("metadata")
     const updated = createRadarLiveCard({
       ...suggestion,
       feed: { ...suggestion.feed, metadata: { ...suggestion.feed.metadata, title: [...suggestion.feed.metadata.title!.slice(0, 1), "Recent"] } },
@@ -81,11 +63,11 @@ describe("shared collection metadata across Radar and loading", () => {
     expect(updated.feedMetadata.title?.[1]).toBe("Recent")
   })
 
-  it("recomputes shared defaults and discards page facts after parameter edits", () => {
+  it("recomputes shared defaults after parameter edits", () => {
     const { suggestion } = fixture()
     const card = createRadarLiveCard(suggestion, { params: { owner: "other" } })
     expect(card.feedMetadata).toMatchObject({ title: [{ name: "other/codex", url: "https://example.com/other/codex/issues" }, "Issues"], url: "https://example.com/other/codex/issues" })
-    expect(card.initialMetadata).toBeUndefined()
+    expect(card.cardDefaults).toBeUndefined()
   })
 
   it("persists actual resolved defaults and keeps response facts and user overrides separate", () => {
@@ -103,10 +85,10 @@ describe("shared collection metadata across Radar and loading", () => {
     expect(snapshot.feed.metadata).toMatchObject({ title: [{ name: "openai/codex", url: "https://example.com/openai/codex/issues" }, "Issues"], url: "https://example.com/openai/codex/issues" })
     expect(snapshot.metadata).toEqual({ title: [{ name: "Response owner" }, "Issues"] })
     const card = createRadarLiveCard(suggestion)
-    const loaded = applyFeedMetadata(applyFeedDescriptor(card, snapshot.feed, snapshot.feed.metadata), snapshot.metadata)
+    const loaded = applyFeedDescriptor(card, snapshot.feed, snapshot.metadata)
     expect(loaded.feedMetadata).toMatchObject({ title: [{ name: "Response owner" }, "Issues"] })
     const personal = createRadarLiveCard(suggestion, { metadata: { title: ["Mine"] } })
-    expect(feedText(applyFeedMetadata(personal, snapshot.metadata).metadata.title)).toBe("Mine")
+    expect(feedText(applyFeedDescriptor(personal, snapshot.feed, snapshot.metadata).metadata.title)).toBe("Mine")
   })
 
   it("does not interpolate already resolved snapshot facts a second time", () => {

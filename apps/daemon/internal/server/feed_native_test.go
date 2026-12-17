@@ -61,7 +61,7 @@ func TestCardReadsWithOccupiedScriptSlots(t *testing.T) {
 		"params":   Object{"owner": Object{"type": "text", "title": "Owner", "default": "default"}},
 		"metadata": Object{"title": []any{"{{ feed.params.owner }}"}},
 	}
-	card := Card{FeedID: "example:feed", HistoryScopeID: "scope", Patch: Object{"params": Object{"owner": " Alice "}}, InitialMetadata: Object{"description": "Initial"}}
+	card := Card{FeedID: "example:feed", HistoryScopeID: "scope", Patch: Object{"params": Object{"owner": " Alice "}}, Metadata: Object{"description": "Initial"}}
 	result, err := resolveFeedResult(ctx, feed, card.FeedID, Object{"owner": "Alice"}, FeedResult{Items: []json.RawMessage{}, Metadata: Object{"title": []any{"Loaded"}}})
 	if err != nil {
 		t.Fatal(err)

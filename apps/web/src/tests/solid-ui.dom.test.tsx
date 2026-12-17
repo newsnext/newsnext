@@ -681,6 +681,33 @@ describe("solid presentation contracts", () => {
     await settle()
     await vi.waitFor(() => expect(failed.textContent).toBe("Offline"))
   })
+  it("previews a card description on its avatar and keeps the homepage action", async () => {
+    const [desc, setDesc] = createSignal("   ")
+    const root = mount(() => (
+      <Context><CardHeader title="Alice" sourceTitle="Example" desc={desc()} home="https://example.com/alice" actions={null} /></Context>
+    ))
+    await settle()
+    const avatar = () => root.querySelector<HTMLButtonElement>("[data-card-header] button")!
+    const preview = () => document.querySelector("[data-slot=hover-card-content][data-open]")
+    expect(avatar().title).toBe("Example")
+    expect(avatar().hasAttribute("data-card-drag-excluded")).toBe(true)
+    setDesc("  About Alice  ")
+    await settle()
+    expect(avatar().title).toBe("")
+    avatar().dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }))
+    await vi.waitFor(() => expect(preview()?.textContent).toContain("About Alice"))
+    expect(preview()?.textContent).toContain("Alice · Example")
+    const open = vi.spyOn(window, "open").mockReturnValue(null)
+    onTestFinished(() => {
+      open.mockRestore()
+    })
+    avatar().click()
+    expect(open).toHaveBeenCalledWith("https://example.com/alice", "_blank")
+    setDesc("")
+    await vi.waitFor(() => expect(preview()).toBeNull())
+    avatar().click()
+    expect(open).toHaveBeenCalledTimes(2)
+  })
   it("transfers a shared drag handle between flipped headers and clears it when disabled", async () => {
     const [state, setState] = createStore({ flipped: false, enabled: true })
     let handle: HTMLDivElement | null = null
