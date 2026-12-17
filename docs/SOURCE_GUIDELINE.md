@@ -86,11 +86,32 @@ configuration or plugins. It appears in the LiveCard picker and supports direct
 Feed lookup, but stays out of ordinary Source, Feed and settings catalogs.
 Its descriptor and execution are implemented in Go without a
 Source definition, discovery, lazy initialization, dependency tracking or JS VM.
-RSS requests use native HTTP without a browser session or Source network
+RSS requests default to native HTTP without a browser session, network
 allowlist or hostname throttling. They retain cancellation, response limits
 and bounded retries. An omitted URL defaults to Hacker News
 (`https://news.ycombinator.com/rss`). An explicitly blank URL is invalid.
 Parsing and content normalization reuse the Go processors.
+
+For subscriptions that need browser access, put an optional `rss.json` in
+the configuration root alongside `sources/`. The daemon validates it at
+startup. Restart the daemon after edits. The only supported key is `network`.
+
+```json
+{
+  "network": [
+    { "host": "forum.example", "path": "/feed", "transport": "extension.background", "credentials": "include" }
+  ]
+}
+```
+
+RSSHub Radar and other subscription tools can pass a feed URL to NewsNext
+through `/?add_feed=<encoded-feed-url>`. The first matching GET network rule
+selects the transport for that URL, including manual and OPML subscriptions.
+Browser routes use the selected browser, its session cache and the shared
+request queue. They reject redirects and pause scheduled
+collection while disconnected. Restrict credentialed access to the exact
+HTTPS host and the narrowest applicable path. Direct and unmatched URLs
+keep the native RSS request policy.
 
 ```json
 {

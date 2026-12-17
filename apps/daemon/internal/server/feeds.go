@@ -27,7 +27,7 @@ func (s *Server) invalidateFeedRequests() {
 }
 
 func (s *Server) loadFeed(ctx context.Context, feedID string, requested Object, requestID string, lease *BrowserLease) (Load, error) {
-	execution, err := s.resolveFeedExecution(ctx, feedID)
+	execution, err := s.resolveLoadExecution(ctx, feedID, requested)
 	if err != nil {
 		return Load{}, err
 	}
@@ -465,7 +465,7 @@ func (s *Server) refreshCard(ctx context.Context, cardID string) (Load, Object, 
 	if !ok {
 		return Load{}, nil, fail("LIVE_CARD_FAILED", "LiveCard is unavailable")
 	}
-	execution, err := s.resolveFeedExecution(ctx, card.FeedID)
+	execution, err := s.resolveLoadExecution(ctx, card.FeedID, object(card.Patch["params"]))
 	if err != nil {
 		return Load{}, nil, err
 	}
@@ -674,7 +674,7 @@ func (s *Server) developerRun(ctx context.Context, input Object) (any, error) {
 		execution = &feedExecution{feed: source.Feeds[feedID], source: source, key: key}
 	} else {
 		var err error
-		execution, err = s.resolveFeedExecution(ctx, feedID)
+		execution, err = s.resolveLoadExecution(ctx, feedID, object(input["params"]))
 		if err != nil {
 			return nil, err
 		}

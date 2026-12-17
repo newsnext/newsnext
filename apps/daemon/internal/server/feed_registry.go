@@ -22,9 +22,11 @@ func (s *Server) readFeed(id string) (Object, bool) {
 	return s.catalog.ReadFeed(id)
 }
 
-func (s *Server) collectionFeed(id string) (available, requiresBrowser bool) {
+func (s *Server) collectionFeed(card Card) (available, requiresBrowser bool) {
+	id := card.FeedID
 	if id == rssFeedID {
-		return true, false
+		rule, _ := s.rssBrowserRule(object(card.Patch["params"]))
+		return true, rule != nil
 	}
 	sourceID, _, _ := strings.Cut(id, ":")
 	source := s.catalog.Source(sourceID)
@@ -65,14 +67,15 @@ type feedExecution struct {
 	revision string
 	source   *Source
 	key      string
+	rssRule  *feedNetworkRule
 }
 
 func (execution *feedExecution) requiresBrowser() bool {
-	return execution.source != nil && feedRequiresBrowser(execution.feed, execution.source.requestNetworks[text(execution.feed["id"])])
+	return execution.rssRule != nil || execution.source != nil && feedRequiresBrowser(execution.feed, execution.source.requestNetworks[text(execution.feed["id"])])
 }
 
 func (execution *feedExecution) mayUseBrowser() bool {
-	return execution.source != nil && slices.ContainsFunc(execution.source.requestNetworks[text(execution.feed["id"])], func(rule feedNetworkRule) bool {
+	return execution.rssRule != nil || execution.source != nil && slices.ContainsFunc(execution.source.requestNetworks[text(execution.feed["id"])], func(rule feedNetworkRule) bool {
 		return rule.usesBrowser()
 	})
 }
@@ -102,6 +105,23 @@ func (s *Server) resolveFeedExecution(ctx context.Context, id string) (*feedExec
 	return &feedExecution{feed: source.Feeds[id], revision: source.Revision, source: source, key: key}, nil
 }
 
+// Each RSS subscription selects its transport by URL.
+func (s *Server) resolveLoadExecution(ctx context.Context, id string, params Object) (*feedExecution, error) {
+	execution, err := s.resolveFeedExecution(ctx, id)
+	if err != nil || id != rssFeedID {
+		return execution, err
+	}
+	rule, err := s.rssBrowserRule(params)
+	if err != nil {
+		return nil, err
+	}
+	if rule != nil {
+		execution.rssRule = rule
+		execution.revision = fingerprint("rss-network", []any{execution.revision, rule})
+	}
+	return execution, nil
+}
+
 // Built-in definitions cannot change during a running process.
 func (execution *feedExecution) current(c *catalog) bool {
 	c.mu.RLock()
@@ -119,7 +139,7 @@ func (execution *feedExecution) currentLocked(c *catalog) bool {
 
 func (s *Server) executeFeed(ctx context.Context, execution *feedExecution, params Object, lease *BrowserLease, traces *fetchDiagnostics) (Load, error) {
 	if execution.source == nil {
-		return s.executeBuiltinRSS(ctx, params, traces)
+		return s.executeBuiltinRSS(ctx, params, execution.rssRule, lease, traces)
 	}
 	return s.executeSourceFeed(ctx, execution.source, execution.key, params, lease, traces)
 }

@@ -10,11 +10,13 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"newsnext/server/internal/htmlprocessing"
 )
 
+const rssDefaultURL = "https://news.ycombinator.com/rss"
 const rssFeedID = "rss:feed"
 
 func builtinRSSFeed() Object {
@@ -22,17 +24,17 @@ func builtinRSSFeed() Object {
 		"id": rssFeedID, "name": "RSS Feed", "version": 2,
 		"source":   Object{"title": "RSS", "category": "news", "color": "orange", "icon": "https://s3.newsnext.app/icons/rss.png"},
 		"metadata": Object{"title": []any{"RSS Feed"}},
-		"params":   Object{"url": Object{"type": "url", "default": "https://news.ycombinator.com/rss", "required": true, "title": "Feed URL", "description": "The HTTP or HTTPS URL of an RSS, Atom, or JSON Feed."}},
+		"params":   Object{"url": Object{"type": "url", "default": rssDefaultURL, "required": true, "title": "Feed URL", "description": "The HTTP or HTTPS URL of an RSS, Atom, or JSON Feed."}},
 		"network":  []any{},
 	}
 }
 
-// Built-in RSS uses native HTTP without the Source hostname scheduler.
-// It never loads a Source definition or enters the script runtime.
-func (s *Server) executeBuiltinRSS(ctx context.Context, params Object, traces *fetchDiagnostics) (Load, error) {
+// Unmatched subscriptions use native HTTP without the Source hostname scheduler.
+// RSS collection never loads a Source definition or enters the script runtime.
+func (s *Server) executeBuiltinRSS(ctx context.Context, params Object, rule *feedNetworkRule, lease *BrowserLease, traces *fetchDiagnostics) (Load, error) {
 	var result Object
 	for attempt := 0; ; attempt++ {
-		fetched, err := s.fetchBuiltinRSS(ctx, text(params["url"]), traces)
+		fetched, err := s.fetchBuiltinRSS(ctx, text(params["url"]), rule, lease, traces)
 		if err == nil {
 			result = fetched.result
 			break
@@ -86,16 +88,23 @@ type rssFetchAttempt struct {
 	delay  time.Duration
 }
 
-func (s *Server) fetchBuiltinRSS(ctx context.Context, address string, traces *fetchDiagnostics) (rssFetchAttempt, error) {
+func (s *Server) fetchBuiltinRSS(ctx context.Context, address string, rule *feedNetworkRule, lease *BrowserLease, traces *fetchDiagnostics) (rssFetchAttempt, error) {
 	attempt, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	request, err := http.NewRequestWithContext(attempt, http.MethodGet, address, nil)
 	if err != nil {
 		return rssFetchAttempt{}, err
 	}
-	response, err := traceFetch(request, networkDirect, "", traces, s.rssClient.Do)
+	var response *http.Response
+	if rule != nil {
+		response, err = s.sendNetworkRequest(request, rule, lease, s.rssClient.Transport, s.networkQueue, traces)
+	} else {
+		response, err = traceFetch(request, networkDirect, "", traces, s.rssClient.Do)
+	}
 	if err != nil {
-		s.logConnectionReset(err)
+		if rule == nil {
+			s.logConnectionReset(err)
+		}
 		var failure *Error
 		return rssFetchAttempt{retry: attempt.Err() == nil && !errors.As(err, &failure), delay: -1}, err
 	}
@@ -120,6 +129,10 @@ func (s *Server) fetchBuiltinRSS(ctx context.Context, address string, traces *fe
 	}
 	if len(body) > 16<<20 {
 		return rssFetchAttempt{}, errors.New("RSS feed exceeds 16 MiB")
+	}
+	// Some forums also label plain-text errors and valid XML as text/html.
+	if rule != nil && rule.Credentials == "include" && strings.HasPrefix(http.DetectContentType(body), "text/html") {
+		return rssFetchAttempt{}, &Error{Code: "FEED_LOGIN_REQUIRED", Message: "Sign in to the source website", LoginURL: networkOrigin(request.URL) + "/"}
 	}
 	parsed, err := parseRSS(ctx, body)
 	if err != nil {

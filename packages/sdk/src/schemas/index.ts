@@ -55,6 +55,7 @@ export function firstFeedConfigIssue(value: unknown): ReturnType<typeof firstJso
   return { instancePath, message }
 }
 
+export { rssConfigDefinition } from "./feed"
 export { fieldTransformsDefinition } from "./source-fields"
 export { radarPageParamDefinition } from "./source-radar"
 export { compileFeedRegex, validateFeedRegexInput } from "./source-regex"

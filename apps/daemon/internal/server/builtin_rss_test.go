@@ -218,14 +218,14 @@ func TestBuiltinRSSRetriesAndCancelsInGo(t *testing.T) {
 	defer upstream.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	if _, err := service.executeBuiltinRSS(ctx, Object{"url": upstream.URL + "/feed"}, nil); err != nil || requests.Load() != 2 {
+	if _, err := service.executeBuiltinRSS(ctx, Object{"url": upstream.URL + "/feed"}, nil, nil, nil); err != nil || requests.Load() != 2 {
 		t.Fatalf("RSS retry failed: %v, requests=%d", err, requests.Load())
 	}
 	canceled, stop := context.WithCancel(ctx)
 	defer stop()
 	done := make(chan error, 1)
 	go func() {
-		_, err := service.executeBuiltinRSS(canceled, Object{"url": upstream.URL + "/cancel"}, nil)
+		_, err := service.executeBuiltinRSS(canceled, Object{"url": upstream.URL + "/cancel"}, nil, nil, nil)
 		done <- err
 	}()
 	select {
@@ -262,7 +262,7 @@ func TestBuiltinRSSDoesNotSerializeRequestsByHostname(t *testing.T) {
 	done := make(chan error, 2)
 	for range 2 {
 		go func() {
-			_, err := service.executeBuiltinRSS(ctx, Object{"url": upstream.URL + "/feed"}, nil)
+			_, err := service.executeBuiltinRSS(ctx, Object{"url": upstream.URL + "/feed"}, nil, nil, nil)
 			done <- err
 		}()
 	}
@@ -277,6 +277,109 @@ func TestBuiltinRSSDoesNotSerializeRequestsByHostname(t *testing.T) {
 	for range 2 {
 		if err := <-done; err != nil {
 			t.Fatal(err)
+		}
+	}
+}
+
+func TestRSSNetworkWithoutSources(t *testing.T) {
+	t.Setenv("NEWSNEXT_WEB_PORT", "0")
+	root := t.TempDir()
+	resources, _ := filepath.Abs("../../dist")
+	config := `{
+  "network":[{"host":"forum.test","path":"/forum.php","transport":"extension.background","credentials":"include"}]
+ }`
+	if err := os.WriteFile(filepath.Join(root, "rss.json"), []byte(config), 0600); err != nil {
+		t.Fatal(err)
+	}
+	app, err := Start(Options{Root: root, Resources: resources, Create: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Close(context.Background())
+	ctx := t.Context()
+	const endpoint = "https://forum.test/forum.php?mod=rss&fid=563&auth=0"
+	suggestions, err := rssSuggestions(endpoint)
+	if err != nil || len(suggestions) != 1 {
+		t.Fatalf("RSS subscription %s: %v", raw(suggestions), err)
+	}
+	suggestion := object(suggestions[0])
+	params := object(object(suggestion["patch"])["params"])
+	if suggestion["kind"] != "rss" || suggestion["feedId"] != rssFeedID || params["url"] != endpoint {
+		t.Fatalf("unexpected RSS suggestion %s", raw(suggestion))
+	}
+	if _, required := app.collectionFeed(Card{FeedID: rssFeedID, Patch: object(suggestion["patch"])}); !required {
+		t.Fatal("Credentialed subscription should pause when offline")
+	}
+	for _, address := range []string{"http://forum.test/forum.php", "https://forum.test/other", "https://forum.test.evil.test/forum.php", rssDefaultURL} {
+		if _, required := app.collectionFeed(Card{FeedID: rssFeedID, Patch: Object{"params": Object{"url": address}}}); required {
+			t.Fatalf("Unrelated URL %s required a browser", address)
+		}
+	}
+	if _, err := app.loadFeed(ctx, rssFeedID, params, "", nil); err == nil || errorValue(err).Code != "BROWSER_DISCONNECTED" {
+		t.Fatalf("Offline: %v", err)
+	}
+	var calls atomic.Int32
+	connectTestBrowser(t, app, "forum-browser", func(_ context.Context, name string, input Object) (any, error) {
+		address := text(input["url"])
+		if name != "browser.fetch" || input["credentials"] != "include" || input["redirect"] != "error" || !strings.HasPrefix(address, endpoint) {
+			return nil, fmt.Errorf("Unexpected fetch: %s %s", name, raw(input))
+		}
+		calls.Add(1)
+		if address != endpoint {
+			body := "<html>Sign in</html>"
+			if strings.HasSuffix(address, "&missing=1") {
+				body = "Specified forum not found"
+			}
+			response := testHTTPResponse(address, 200, []byte(body))
+			response.Header.Set("Content-Type", "text/html; charset=UTF-8")
+			return response, nil
+		}
+		return testHTTPResponse(address, 200, []byte(`<rss version="2.0"><channel><title>Forum</title><item><title>Post</title><link>https://forum.test/post</link></item></channel></rss>`)), nil
+	})
+	for i := 0; i < 2; i++ {
+		load, err := app.loadFeed(ctx, rssFeedID, params, "", nil)
+		if err != nil || len(load.Result.Items) != 1 || calls.Load() != 1 {
+			t.Fatalf("Browser RSS: %v, %d requests", err, calls.Load())
+		}
+	}
+	_, err = app.loadFeed(ctx, rssFeedID, Object{"url": endpoint + "&login=1"}, "", nil)
+	if err == nil || errorValue(err).Code != "FEED_LOGIN_REQUIRED" {
+		t.Fatalf("Login: %v", err)
+	}
+
+	_, err = app.loadFeed(ctx, rssFeedID, Object{"url": endpoint + "&missing=1"}, "", nil)
+	if err == nil || errorValue(err).Code == "FEED_LOGIN_REQUIRED" {
+		t.Fatalf("Plain text error misidentified as login page: %v", err)
+	}
+	connectTestBrowser(t, app, "other-browser", func(_ context.Context, name string, input Object) (any, error) {
+		if name != "browser.fetch" || input["url"] != endpoint {
+			return nil, fmt.Errorf("Unexpected second browser fetch")
+		}
+		return testHTTPResponse(endpoint, 200, []byte(`<rss version="2.0"><channel><title>Forum</title><item><title>Other</title><link>https://forum.test/other</link></item></channel></rss>`)), nil
+	})
+	if _, err := app.browsers.Select("other-browser"); err != nil {
+		t.Fatal(err)
+	}
+	load, err := app.loadFeed(ctx, rssFeedID, params, "", nil)
+	if err != nil || len(load.Result.Items) != 1 || !strings.Contains(string(load.Result.Items[0]), "https://forum.test/other") {
+		t.Fatalf("RSS reused a different browser's cache: %s %v", raw(load), err)
+	}
+}
+
+func TestRSSConfigRejectsInvalidRules(t *testing.T) {
+	cat := testCatalog(t)
+	app := &Server{Config: cat.config, engine: cat.engine, ctx: t.Context()}
+	for _, config := range []string{
+		`{"network":[{"host":"*.forum.test","transport":"extension.background","credentials":"include"}]}`,
+		`{"network":[{"host":"forum.test","transport":"unsupported"}]}`,
+		`{"radar":[]}`,
+		`{"feeds":[]}`,
+	} {
+		if err := os.WriteFile(filepath.Join(app.Config.Root, "rss.json"), []byte(config), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := app.loadRSSConfig(); err == nil {
+			t.Fatalf("Accepted invalid rss.json: %s", config)
 		}
 	}
 }

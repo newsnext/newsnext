@@ -30,6 +30,7 @@ type Server struct {
 	engine              *script.Engine
 	httpClient          *http.Client
 	rssClient           *http.Client
+	rssNetwork          []feedNetworkRule
 	networkQueue        *requestQueue
 	imageTransport      http.RoundTripper
 	imageQueue          *requestQueue
@@ -108,6 +109,9 @@ func (s *Server) start() error {
 	s.browsers = newBrowsers(s.Config, &s.events, s.logs, s.networkQueue, s.workspace)
 	s.browsers.app = s
 	s.engine = script.New(s.Config.Resources)
+	if err := s.loadRSSConfig(); err != nil {
+		return fmt.Errorf("rss.json: %w", err)
+	}
 	outbound := http.DefaultTransport.(*http.Transport).Clone()
 	outbound.Proxy = s.workspace.proxyForRequest
 	context.AfterFunc(s.ctx, outbound.CloseIdleConnections)

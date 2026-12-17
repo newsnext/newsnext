@@ -183,7 +183,7 @@ func TestBrowserFeedNetworkRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if available, requiresBrowser := app.collectionFeed("example:browser-only"); !available || !requiresBrowser {
+	if available, requiresBrowser := app.collectionFeed(Card{FeedID: "example:browser-only"}); !available || !requiresBrowser {
 		t.Fatal("A direct image proxy rule changed collection scheduling")
 	}
 	app.httpClient.Transport = requestRoundTripper(func(request *http.Request) (*http.Response, error) {

@@ -273,9 +273,10 @@ version and the full commit because different canaries can report Bun 1.5.0.
   Include it in `app.feedCatalog` for the LiveCard picker, but
   omit it from ordinary discovery catalogs and never load a configured `rss` Source.
   Its static descriptor, HTTP retries, RSS parsing and output processing run directly
-  in Go, outside Source discovery, dependency tracking and the JS VM. RSS uses
-  native HTTP without Source hostname throttling, a browser dependency or
-  Source network allowlist; browser selection never affects RSS caches or requests.
+  in Go, outside Source discovery, dependency tracking and the JS VM. Validate
+  the optional network rules in the configuration root’s `rss.json` at startup.
+  Select network rules per URL. Default RSS uses unthrottled native HTTP. Only
+  browser-routed subscriptions depend on browser selection for collection and caching.
   Preserve Source/Feed IDs and `historyScopeId`; browser selection is application-wide.
 - Discover Sources at startup and resolve definitions on demand, with one shared
   initialization per Source. Snapshot/summary reads must never enter a VM; omitted
@@ -308,7 +309,7 @@ version and the full commit because different canaries can report Bun 1.5.0.
   resolved bindings change. Automatic requests reuse results for up to 60 seconds
   and retry at expiry. Foreground reuse remains 70 seconds. Frontend Feed loading
   and Widget triggers remain independent of Board background collection settings.
-  Built-in RSS and Feeds with a `direct` rule can attempt collection offline.
+  Direct RSS subscriptions and Feeds with a `direct` rule can attempt collection offline.
   A matching rule defaults to `direct`. The `extension.background` and
   `extension.tab` transports use the selected browser for that execution.
   Tab requests use a fixed script in an isolated world and follow page CORS.

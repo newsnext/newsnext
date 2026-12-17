@@ -235,20 +235,20 @@ func (c *collector) start() (failure error) {
 					}
 					cancel()
 					events, cancel = c.app.Subscribe()
-					c.rescheduleAuthored(false)
+					c.rescheduleFeeds(false)
 					timer.Reset(c.tick())
 					continue
 				}
 				switch event.Name {
 				case "browser.selectionChanged":
-					c.rescheduleAuthored(true)
+					c.rescheduleFeeds(true)
 					c.app.events.publish(Event{Name: "collection.changed", Payload: Object{}})
 				case "browser.changed":
 					// Reconnection can resume due work without changing selection.
 				case "browser.offline":
 					c.app.events.publish(Event{Name: "collection.changed", Payload: Object{}})
 				case "source.catalogChanged":
-					c.rescheduleAuthored(false)
+					c.rescheduleFeeds(false)
 				default:
 					continue
 				}
@@ -260,18 +260,18 @@ func (c *collector) start() (failure error) {
 	}()
 	return nil
 }
-func (c *collector) rescheduleAuthored(browserOnly bool) {
+func (c *collector) rescheduleFeeds(browserOnly bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	due := now()
 	for key, cards := range c.groups() {
-		feedID := cards[0].Card.FeedID
+		card := cards[0].Card
 		p := c.policies[key]
-		if p == nil || feedID == rssFeedID {
+		if p == nil || (!browserOnly && card.FeedID == rssFeedID) {
 			continue
 		}
 		if browserOnly {
-			if _, requiresBrowser := c.app.collectionFeed(feedID); !requiresBrowser {
+			if _, requiresBrowser := c.app.collectionFeed(card); !requiresBrowser {
 				continue
 			}
 		}
@@ -392,7 +392,7 @@ func (c *collector) tick() time.Duration {
 		if c.active[key] || len(c.active) >= 8 {
 			continue
 		}
-		available, requiresBrowser := c.app.collectionFeed(cards[0].Card.FeedID)
+		available, requiresBrowser := c.app.collectionFeed(cards[0].Card)
 		if available && (!requiresBrowser || online != nil) {
 			keys = append(keys, key)
 		}
@@ -471,7 +471,7 @@ func (c *collector) collect(card scopedCard, key string, connection context.Cont
 		c.wake()
 	}()
 	ctx := c.app.ctx
-	execution, err := c.app.resolveFeedExecution(ctx, card.Card.FeedID)
+	execution, err := c.app.resolveLoadExecution(ctx, card.Card.FeedID, object(card.Card.Patch["params"]))
 	if execution == nil || !execution.requiresBrowser() {
 		connection = nil
 	} else if connection == nil {
@@ -630,7 +630,7 @@ func (c *collector) Status(ctx context.Context) (any, error) {
 		} else if p.Next <= now() {
 			activity = "due"
 		}
-		_, requiresBrowser := c.app.collectionFeed(card.FeedID)
+		_, requiresBrowser := c.app.collectionFeed(card)
 		if !online && requiresBrowser || c.interval(cards) == 0 && !c.active[key] {
 			activity = "paused"
 		}

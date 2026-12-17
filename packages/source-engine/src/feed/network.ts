@@ -36,7 +36,7 @@ export function validateFeedNetwork(feedId: string, config: FeedConfig): void {
   }
 }
 
-function validateRequestRoutes(location: string, rules: readonly FeedNetworkRule[]): void {
+export function validateRequestRoutes(location: string, rules: readonly FeedNetworkRule[]): void {
   const selectors = new Set<string>()
   for (const [index, rule] of rules.entries()) {
     const target = `${location}.${index}`

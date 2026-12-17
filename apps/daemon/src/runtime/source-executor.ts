@@ -1,6 +1,8 @@
-import type { FeedLoaderOutput, FeedSecrets } from "@newsnext/sdk/models"
+import type { FeedLoaderOutput, FeedNetworkRule, FeedSecrets } from "@newsnext/sdk/models"
 import type { FeedRequestCandidate } from "@newsnext/source-engine/feed/resolver"
 import type { SourceRuntime } from "@newsnext/source-engine/types"
+import { firstJsonSchemaIssue, rssConfigDefinition } from "@newsnext/sdk/schemas"
+import { validateRequestRoutes } from "@newsnext/source-engine/feed/network"
 import { createFetch } from "@newsnext/sdk/fetch"
 import { callHost, fetchThroughHost } from "@newsnext/sdk/internal/host"
 import { toFeedDescriptor } from "@newsnext/source-engine/request"
@@ -25,6 +27,14 @@ interface SourceInput {
   sourceId: string
   source: unknown
   widgetOutput?: SourceRuntime["widgetOutput"]
+}
+
+export function validateRssConfig(input: { network?: FeedNetworkRule[] }) {
+  const issue = firstJsonSchemaIssue(rssConfigDefinition, input)
+  if (issue) throw new TypeError(`${issue.instancePath}: ${issue.message}`)
+  const network = input.network ?? []
+  validateRequestRoutes("network", network)
+  return network
 }
 
 export function inspect(input: SourceInput & { feedKey: string }) {

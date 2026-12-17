@@ -35,6 +35,9 @@ export const networkRule = strictObject({
   ...requestTarget,
   methods: Type.Optional(Type.Array(Type.Union(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"].map(method => Type.Literal(method))), { minItems: 1, uniqueItems: true, default: ["GET"] })),
 })
+const networkRules = Type.Array(networkRule, { maxItems: 32 })
+export const rssConfigDefinition = strictObject({ network: Type.Optional(networkRules) })
+
 const imageProxyOptions = strictObject({
   ...requestTarget,
   headers: Type.Optional(Type.Record(Type.String(), Type.String({ maxLength: 2048, pattern: "^[^\\r\\n]*$" }), { minProperties: 1, maxProperties: 5 })),
@@ -46,7 +49,7 @@ export const feedDefinition = Type.Unsafe({
     metadata: Type.Optional({ ...schemaRef("feedMetadata"), description: "Shared collection defaults. String leaves may interpolate feed.params and feed.paramLabels; use loader response fields for dynamic titles and Radar only for missing page facts." }),
     params: Type.Optional(schemaRef("params")),
     loader: feedLoader,
-    network: Type.Array(networkRule, { maxItems: 32 }),
+    network: networkRules,
     imageProxy: Type.Optional(Type.Array(imageProxyOptions, { maxItems: 32 })),
     radar: Type.Optional(Type.Array(schemaRef("radarRule"))),
     secrets: Type.Optional(Type.Array(feedSecret)),

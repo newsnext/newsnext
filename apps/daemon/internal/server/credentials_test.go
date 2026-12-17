@@ -51,7 +51,7 @@ func TestSecretFeedCanLoadDirectMediaWithoutGivingItsLoaderDirectAccess(t *testi
 	if result, transport, err := app.loadImage(ctx, mediaURL, feedID); err != nil || transport != networkDirect || string(result.body) != "image" {
 		t.Fatalf("Public media failed without a connected browser: %s, %v", transport, err)
 	}
-	if available, requiresBrowser := app.collectionFeed(feedID); !available || !requiresBrowser {
+	if available, requiresBrowser := app.collectionFeed(Card{FeedID: feedID}); !available || !requiresBrowser {
 		t.Fatal("Collection lost its browser requirement")
 	}
 	var directCalls atomic.Int32
