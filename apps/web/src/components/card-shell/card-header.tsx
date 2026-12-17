@@ -3,7 +3,7 @@ import type { ComponentProps, JSX } from "@solidjs/web"
 import { Button, buttonClassName } from "@newsnext/ui/components/button"
 import { HoverCard, HoverCardButton, HoverCardContent } from "@newsnext/ui/components/hover-card"
 import { cn } from "@newsnext/ui/lib/utils"
-import { createEffect, createMemo, omit } from "solid-js"
+import { createEffect, createMemo, createSignal, omit } from "solid-js"
 import { FeedIcon } from "@/components/card-shell/feed-icon"
 import { useI18n } from "@/hooks/use-i18n"
 import { createCardPresentation } from "@/lib/feed/card-presentation"
@@ -30,11 +30,10 @@ export function CardHeaderActionButton(props: CardHeaderActionButtonProps): JSX.
   return (<Button variant="ghost" size="icon" class={cn("size-auto gap-0 p-0 [&_svg:not([class*='size-'])]:size-[1.2em]", "border-0 text-lg opacity-50 hover:opacity-85 active:not-aria-[haspopup]:translate-y-0", props.class)} {...rest} />)
 }
 export function CardHeader(props: CardHeaderProps): JSX.Element {
-  let header: HTMLDivElement | undefined
-  createEffect(() => props.dragHandleRef, (ref) => {
-    if (!ref || !header)
+  const [header, setHeader] = createSignal<HTMLDivElement>()
+  createEffect(() => ({ ref: props.dragHandleRef, element: header() }), ({ ref, element }) => {
+    if (!ref || !element)
       return
-    const element = header
     boundDragHandles.set(ref, element)
     ref(element)
     return () => {
@@ -53,15 +52,13 @@ export function CardHeader(props: CardHeaderProps): JSX.Element {
   const i18n = useI18n()
   return (
     <div
-      ref={(element) => {
-        header = element
-      }}
+      ref={setHeader}
       data-card-header
       aria-label={isDraggable() ? i18n.t("dragToMoveCard", { title: headerTitle() }) : undefined}
       role={isDraggable() ? "group" : undefined}
-      class={cn("mx-1 mb-2 flex min-h-8 shrink-0 items-center justify-between gap-2", isDraggable() && "cursor-grab active:cursor-grabbing")}
+      class={cn("mb-2 flex min-h-8 shrink-0 items-center gap-2 pr-1 pl-2", isDraggable() && "cursor-grab active:cursor-grabbing")}
     >
-      <div class="ml-1 flex min-w-0 flex-1 items-center gap-2.5">
+      <div class="flex min-w-0 flex-1 items-center gap-2.5">
         <HoverCard disabled={!description()}>
           <HoverCardButton
             data-card-drag-excluded
@@ -74,7 +71,13 @@ export function CardHeader(props: CardHeaderProps): JSX.Element {
             <FeedIcon avatarSeed={props.avatarSeed ?? props.sourceTitle} badge={presentation().header.badge} icon={presentation().header.icon} appOwnedIcon={props.appOwnedIcon} loading="eager" size="default" title={displayTitle()} />
           </HoverCardButton>
           {description() && (
-            <HoverCardContent side="bottom" sideOffset={8} collisionPadding={16} class="max-h-[min(20rem,var(--available-height,20rem))] max-w-[calc(100dvw-2rem)] gap-1.5 wrap-anywhere">
+            <HoverCardContent
+              anchor={header()}
+              side="bottom"
+              sideOffset={8}
+              collisionPadding={8}
+              class="max-h-[min(20rem,var(--available-height,20rem))] w-(--anchor-width) max-w-[calc(100dvw-1rem)] gap-1.5 wrap-anywhere"
+            >
               <div class="font-semibold">{headerTitle()}</div>
               <p class="leading-relaxed whitespace-pre-wrap text-foreground/75">{description()}</p>
             </HoverCardContent>

@@ -687,8 +687,12 @@ describe("solid presentation contracts", () => {
       <Context><CardHeader title="Alice" sourceTitle="Example" desc={desc()} home="https://example.com/alice" actions={null} /></Context>
     ))
     await settle()
-    const avatar = () => root.querySelector<HTMLButtonElement>("[data-card-header] button")!
-    const preview = () => document.querySelector("[data-slot=hover-card-content][data-open]")
+    const header = root.querySelector<HTMLElement>("[data-card-header]")!
+    const height = vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(768)
+    onTestFinished(() => height.mockRestore())
+    header.getBoundingClientRect = () => new DOMRect(40, 20, 336, 32)
+    const avatar = () => header.querySelector<HTMLButtonElement>("button")!
+    const preview = () => document.querySelector<HTMLElement>("[data-slot=hover-card-content][data-open]")
     expect(avatar().title).toBe("Example")
     expect(avatar().hasAttribute("data-card-drag-excluded")).toBe(true)
     setDesc("  About Alice  ")
@@ -697,10 +701,12 @@ describe("solid presentation contracts", () => {
     avatar().dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }))
     await vi.waitFor(() => expect(preview()?.textContent).toContain("About Alice"))
     expect(preview()?.textContent).toContain("Alice · Example")
+    const style = preview()!.style
+    expect(style.left).toBe("40px")
+    expect(style.top).toBe("60px")
+    expect(style.getPropertyValue("--anchor-width")).toBe("336px")
     const open = vi.spyOn(window, "open").mockReturnValue(null)
-    onTestFinished(() => {
-      open.mockRestore()
-    })
+    onTestFinished(() => open.mockRestore())
     avatar().click()
     expect(open).toHaveBeenCalledWith("https://example.com/alice", "_blank")
     setDesc("")
