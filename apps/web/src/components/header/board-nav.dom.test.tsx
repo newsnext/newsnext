@@ -249,6 +249,8 @@ it("lets a touch pull retreat or cancel before committing on release", () => {
   expect(cue.hasAttribute("data-ready")).toBe(true)
   touch("touchmove", 122)
   expect(cue.hasAttribute("data-ready")).toBe(true)
+  expect(cue.textContent).toBe("c")
+  expect(cue.querySelector("circle:last-child")?.getAttribute("stroke-dashoffset")).toBe("0")
   touch("touchmove", 158)
   expect(cue.hasAttribute("data-ready")).toBe(false)
   expect(cue.querySelector("circle:last-child")?.getAttribute("stroke-dashoffset")).toBe("0.5")
@@ -301,7 +303,7 @@ it("requires a fresh upward wheel burst at the top to open the previous Board", 
   wheel()
   flush()
   const cue = root.querySelector("[data-board-pull]")!
-  expect(cue.textContent).toContain("previousBoard")
+  expect(cue.textContent).toBe("a")
   expect(cue.hasAttribute("data-ready")).toBe(false)
   expect(cue.querySelector(".pink")?.textContent).toContain("a")
   wheel()
@@ -336,4 +338,30 @@ it("leaves vertical touch drags on Board Nav to the board picker at either page 
     touch("touchend")
     expect(navigate).not.toHaveBeenCalled()
   }
+})
+
+it("starts on the correct edge, coalesces wheel input and cancels pending paints", () => {
+  const { root } = setup()
+  const cue = root.querySelector<HTMLElement>("[data-board-pull]")!
+  vi.spyOn(performance, "now").mockReturnValue(100)
+  const frames: FrameRequestCallback[] = []
+  vi.spyOn(globalThis, "requestAnimationFrame").mockImplementation(callback => frames.push(callback))
+  const cancel = vi.spyOn(globalThis, "cancelAnimationFrame").mockImplementation(() => {})
+  const wheel = (deltaY: number) => root.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY }))
+  wheel(-30)
+  wheel(-60)
+  flush()
+  expect(frames).toHaveLength(1)
+  expect(cue.style.transform).toContain("-32px")
+  frames[0]!(116)
+  flush()
+  const opacity = Number(cue.style.opacity)
+  expect(opacity).toBeGreaterThan(0)
+  expect(opacity).toBeLessThan(1)
+  expect(frames).toHaveLength(2)
+  wheel(20)
+  flush()
+  expect(cancel).toHaveBeenCalledWith(2)
+  expect(cue.dataset.boardPull).toBe("idle")
+  expect(navigate).not.toHaveBeenCalled()
 })

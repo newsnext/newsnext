@@ -80,7 +80,6 @@ export const en = {
   custom: "Custom",
   disabled: "Disabled",
   serviceNotRunning: "Service not running",
-  releaseBoard: "Release to switch",
   nextBoard: "Next board",
   previousBoard: "Previous board",
   toggleNextLayer: "Toggle Next Layer",

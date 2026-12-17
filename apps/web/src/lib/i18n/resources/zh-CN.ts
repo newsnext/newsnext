@@ -84,7 +84,6 @@ export const zhCN = {
   custom: "自定义",
   disabled: "已停用",
   serviceNotRunning: "服务未运行",
-  releaseBoard: "松开切换到",
   nextBoard: "下一个看板",
   previousBoard: "上一个看板",
   toggleNextLayer: "切换 Next Layer",

@@ -84,7 +84,6 @@ export const zhTW = {
   custom: "自訂",
   disabled: "已停用",
   serviceNotRunning: "服務未執行",
-  releaseBoard: "放開切換至",
   nextBoard: "下一個看板",
   previousBoard: "上一個看板",
   toggleNextLayer: "切換 Next Layer",

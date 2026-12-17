@@ -1,8 +1,8 @@
 import type { Board } from "@/lib/board"
 import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
+import { prefersReducedMotion } from "@newsnext/ui/lib/animate"
 import { createEffect, createSignal } from "solid-js"
 import { PhCaretDown } from "@/components/icons/ph"
-import { useI18n } from "@/hooks/use-i18n"
 
 const wheelEndDelay = 160
 const touchDistance = 84
@@ -10,6 +10,8 @@ const touchHoldDelay = 180
 const touchHoldSlop = 10
 const wheelDistance = 180
 const wheelJitter = 4
+const wheelSmoothingMs = 32
+const wheelSnapDistance = 0.005
 // A slight retreat after crossing the threshold should not flip the cue back.
 const retreatThreshold = 0.85
 
@@ -26,7 +28,6 @@ function canStart(root: HTMLElement, event: Event) {
 
 export function BoardPull(props: { previous: Board, next: Board, onOpen: (id: string) => void }) {
   const scroll = useScrollProgressContext()
-  const i18n = useI18n()
   const [progress, setProgress] = createSignal(0)
   const [ready, setReady] = createSignal(false)
   const [input, setInput] = createSignal<"wheel" | "touch" | "idle">("idle")
@@ -52,15 +53,35 @@ export function BoardPull(props: { previous: Board, next: Board, onOpen: (id: st
     let singleScreen = false
     let holdY = 0
     let amount = 0
+    // Smooth the visual progress only. Release decisions use the raw distance.
+    let frame: number | undefined
+    let lastPaint = 0
+    function paintWheel(now: number) {
+      const remaining = (amount - progress()) * Math.exp(-Math.max(0, now - lastPaint) / wheelSmoothingMs)
+      lastPaint = now
+      if (remaining < wheelSnapDistance) {
+        setProgress(amount)
+        frame = undefined
+        return
+      }
+      setProgress(amount - remaining)
+      frame = requestAnimationFrame(paintWheel)
+    }
     function update(value: number, holdPoint?: Touch) {
       if (!amount) {
         setReady(false)
+        setProgress(0)
         const board = direction < 0 ? props.previous : props.next
         setTarget({ previous: direction < 0, name: board.name, color: board.color })
         setInput(start ? "touch" : "wheel")
       }
       amount = Math.min(value, start ? 2 : 1)
-      setProgress(amount)
+      if (start || prefersReducedMotion()) {
+        setProgress(amount)
+      } else if (frame === undefined) {
+        lastPaint = performance.now()
+        frame = requestAnimationFrame(paintWheel)
+      }
       const reached = amount >= (ready() ? retreatThreshold : 1)
       if (!holdPoint) {
         setReady(reached)
@@ -78,6 +99,10 @@ export function BoardPull(props: { previous: Board, next: Board, onOpen: (id: st
       }
     }
     function hide(committed = false) {
+      if (frame !== undefined) {
+        cancelAnimationFrame(frame)
+        frame = undefined
+      }
       if (amount && !committed) {
         setReady(false)
         setProgress(0)
@@ -119,7 +144,7 @@ export function BoardPull(props: { previous: Board, next: Board, onOpen: (id: st
         blocked = true
         hide()
       }
-      if (blocked) return
+      if (blocked || amount === 1) return
       const pixels = Math.abs(event.deltaY) * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? wheelDistance : 1)
       update(amount + Math.min(pixels, wheelDistance / 2) / wheelDistance)
     }
@@ -165,23 +190,19 @@ export function BoardPull(props: { previous: Board, next: Board, onOpen: (id: st
       aria-hidden="true"
       data-board-pull={input()}
       data-ready={ready() ? "" : undefined}
-      class={`board-pull pointer-events-none fixed inset-x-0 flex justify-center ${target().previous ? "top-36 md:top-24" : "bottom-4"}`}
+      class={`board-pull pointer-events-none fixed inset-x-0 mx-auto w-fit max-w-[90vw] ${target().previous ? "top-36 md:top-24" : "bottom-4"}`}
       style={{
-        "opacity": input() === "idle" ? 0 : Math.min(1, progress() * 2.5),
-        "--pull-offset": `${offset()}px`,
+        opacity: input() === "idle" ? 0 : Math.min(1, progress() * 2.5),
+        transform: `translate3d(0, ${offset()}px, 0)`,
       }}
     >
-      <div class={`island-pill pointer-events-none! flex max-w-[90vw] items-center gap-2 pr-4 pl-2.5 text-sm ${target().color}`}>
-        <span class="board-pull-icon relative flex-center size-6 shrink-0 rounded-full text-theme-600 dark:text-theme-300">
+      <div class={`primary-surface flex h-8 items-center gap-1.5 rounded-full bg-theme-500 pr-3 pl-1.5 text-sm text-white ${target().color}`}>
+        <span class="board-pull-icon relative flex-center size-5 shrink-0 rounded-full">
           <svg class="absolute inset-0 size-full -rotate-90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="10" opacity="0.15" />
-            <circle cx="12" cy="12" r="10" pathLength="1" stroke-dasharray="1" stroke-dashoffset={ready() ? 0 : 1 - progress()} stroke-linecap="round" />
+            <circle cx="12" cy="12" r="10" opacity="0.3" />
+            <circle cx="12" cy="12" r="10" pathLength="1" stroke-dasharray="1" stroke-dashoffset={ready() ? 0 : 1 - Math.min(1, progress())} stroke-linecap="round" />
           </svg>
           <PhCaretDown class={`size-3.5 ${ready() === target().previous ? "rotate-180" : ""}`} />
-        </span>
-        <span class="grid shrink-0 text-xs text-muted-foreground">
-          <span class="col-start-1 row-start-1 text-center" style={{ opacity: ready() ? 0 : 1 }}>{i18n.t(target().previous ? "previousBoard" : "nextBoard")}</span>
-          <span class="col-start-1 row-start-1 text-center" style={{ opacity: ready() ? 1 : 0 }}>{i18n.t("releaseBoard")}</span>
         </span>
         <span class="truncate font-semibold">{target().name}</span>
       </div>

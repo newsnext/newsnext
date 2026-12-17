@@ -371,9 +371,11 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   Touch listeners stay passive so reversing a pull resumes native scrolling.
   When the entire Board fits vertically, pause beyond the threshold for
   180ms before releasing to switch Boards.
-  The cue tracks touch directly, smooths wheel steps and fills a ring in the
-  destination Board color. Reserve both labels' widths. Allow slight retreat
-  after arming. On commit, fade the same destination out as navigation begins.
+  The cue tracks touch directly and smooths wheel steps. Use the selected Board
+  pill style in the destination Board color, with a white progress ring and
+  only the destination name. Fill the ring and flip the arrow when ready.
+  Allow slight retreat after arming. On commit, fade the same destination
+  out as navigation begins.
 - Route stores Board ID; each Board persists its active layer. Opening a Board,
   including Back/Forward, uses that preference. Layer controls/settings update
   it without adding history entries. Scroll positions are session-local per
