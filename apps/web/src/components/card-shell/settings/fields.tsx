@@ -1,10 +1,11 @@
-import type { JSX } from "@solidjs/web"
 import type { ParentProps } from "solid-js"
 import { Button } from "@newsnext/ui/components/button"
+import { HoverCard, HoverCardButton, HoverCardContent } from "@newsnext/ui/components/hover-card"
 import { Input } from "@newsnext/ui/components/input"
 import { ProxiedImage } from "@newsnext/ui/components/proxied-image"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo } from "solid-js"
+import { PhInfo } from "@/components/icons/ph"
 
 export const inlineFieldClass = "rounded-md bg-foreground/5 focus-visible:bg-background/60"
 
@@ -103,16 +104,30 @@ export function SelectLikeValue(props: ParentProps) {
     </span>
   )
 }
-export function Info(props: ParentProps<{
-  icon?: JSX.Element
-  label: string
-  class?: string
-}>) {
+export function Info(props: ParentProps<{ label: string, description?: string }>) {
+  const description = createMemo(() => props.description?.trim())
   return (
-    <div class={cn("flex min-h-6 w-full items-center justify-between gap-3 mb-1 last:mb-0", props.class)}>
-      <span class="flex gap-2 items-center shrink-0 text-muted-foreground w-1/4 wrap-anywhere">
-        {props.icon}
-        <span class="text-sm leading-5">{props.label}</span>
+    <div class="mb-1 flex min-h-6 w-full items-center gap-3 last:mb-0">
+      <span class="flex w-1/4 shrink-0 items-center gap-2 text-sm leading-5 wrap-anywhere text-muted-foreground">
+        {props.label}
+        {description() && (
+          <HoverCard>
+            <HoverCardButton aria-label={description()} class="ml-auto -mr-3 grid size-6 shrink-0 place-items-center rounded-full text-foreground/50 hover:text-foreground/80">
+              <PhInfo class="size-3.5" />
+            </HoverCardButton>
+            {/* Center the popup icon over the trigger: 12px + 10px padding + 7px icon radius. */}
+            <HoverCardContent
+              side="right"
+              align="center"
+              sideOffset={-29}
+              collisionPadding={8}
+              class="w-max max-w-[min(18rem,calc(100dvw-1rem))] flex-row items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs text-foreground/80 shadow-md ring-0 data-[side=left]:flex-row-reverse"
+            >
+              <PhInfo class="size-3.5 shrink-0 text-foreground/50" />
+              <span class="whitespace-pre-wrap wrap-anywhere">{description()}</span>
+            </HoverCardContent>
+          </HoverCard>
+        )}
       </span>
       <div class="flex-1 min-w-0 flex justify-start">
         {props.children}

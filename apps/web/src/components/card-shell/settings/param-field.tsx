@@ -20,7 +20,7 @@ export function ParamField(props: {
   const selectedValues = createMemo<string[]>(() => Array.isArray(value()) ? (value() as unknown[]).map(String) : [])
   const selectedLabels = createMemo(() => options().flatMap(option => selectedValues().includes(option.value) ? [option.label] : []))
   return (
-    <Info label={props.param.title}>
+    <Info label={props.param.title} description={props.param.description}>
       {props.param.type === "switch"
         ? (
             <div class={cn("flex w-full items-center gap-3 pl-2 justify-start", props.editable && "pr-2")}>

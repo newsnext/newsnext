@@ -826,6 +826,31 @@ describe("solid presentation contracts", () => {
     await settle()
     expect(root.textContent).toBe(i18next.getFixedT("zh-CN")("settings"))
   })
+  it("shows parameter help in both modes and hides empty descriptions", async () => {
+    const [description, setDescription] = createSignal("Choose a language.")
+    const [editing, setEditing] = createSignal(false)
+    const root = mount(() => (
+      <Context>
+        <ParamField
+          param={{ type: "text", title: "Language", description: description(), default: "en" }}
+          value="en"
+          editable={editing()}
+          onChange={() => {}}
+        />
+      </Context>
+    ))
+    await settle()
+    const help = () => root.querySelector("button[aria-label='Choose a language.']")
+    const popup = () => document.querySelector("[data-slot=hover-card-content][data-open]")
+    help()!.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }))
+    await vi.waitFor(() => expect(popup()?.textContent).toContain("Choose a language."))
+    setEditing(true)
+    await settle()
+    expect(help()).not.toBeNull()
+    setDescription("  ")
+    await vi.waitFor(() => expect(popup()).toBeNull())
+    expect(help()).toBeNull()
+  })
   it("opens editing reactively and selects primitive options", async () => {
     const [state, setState] = createStore({ editing: false, value: "a" })
     const root = mount(() => (
