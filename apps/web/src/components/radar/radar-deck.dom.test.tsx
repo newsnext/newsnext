@@ -6,8 +6,6 @@ import { beforeEach, expect, it, vi } from "bun:test"
 import { createLiveCard } from "@/store/board"
 import { RadarDeck } from "./radar-deck"
 
-const navigate = vi.hoisted(() => vi.fn(async () => {}))
-vi.mock("@tanstack/solid-router", () => ({ useNavigate: () => navigate }))
 vi.mock("@/components/live-card", () => ({ LiveCard: () => <div>Preview</div> }))
 vi.mock("@/components/common/board-select", () => ({ BoardSelect: () => <span>Board</span> }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
@@ -35,7 +33,7 @@ async function settle() {
 
 beforeEach(() => vi.clearAllMocks())
 
-it("passes the saved card and preview to the creation animation and prevents duplicates", async () => {
+it("dismisses only after saving and prevents duplicates", async () => {
   const saved = Promise.withResolvers<typeof created>()
   vi.mocked(createLiveCard).mockReturnValueOnce(saved.promise)
   const onCreated = vi.fn()
@@ -44,7 +42,6 @@ it("passes the saved card and preview to the creation animation and prevents dup
   const dispose = render(() => <RadarDeck suggestions={[suggestion]} onCreated={onCreated} />, root)
   try {
     await settle()
-    expect(navigate).toHaveBeenCalledExactlyOnceWith({ to: "/board/$boardId", params: { boardId: "board" }, search: { layer: "now" } })
     const button = root.querySelector<HTMLButtonElement>("button[aria-label='createLiveCard']")!
     button.click()
     button.click()
@@ -53,7 +50,7 @@ it("passes the saved card and preview to the creation animation and prevents dup
     expect(onCreated).not.toHaveBeenCalled()
     saved.resolve(created)
     await settle()
-    expect(onCreated).toHaveBeenCalledExactlyOnceWith("card", "board", expect.any(HTMLElement))
+    expect(onCreated).toHaveBeenCalledOnce()
     expect(button.disabled).toBe(true)
     button.click()
     expect(createLiveCard).toHaveBeenCalledOnce()
@@ -110,7 +107,7 @@ it("keeps only front content interactive and creates a selected side card", asyn
     root.querySelector<HTMLButtonElement>("button[aria-label='createLiveCard']")!.click()
     await settle()
     expect(createLiveCard).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ patch: { params: { url: "https://example.com/2/rss" } } }))
-    expect(onCreated).toHaveBeenCalledExactlyOnceWith("card", "board", cards[2])
+    expect(onCreated).toHaveBeenCalledOnce()
   } finally {
     dispose()
     root.remove()

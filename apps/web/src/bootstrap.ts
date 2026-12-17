@@ -4,7 +4,6 @@ import { initialBackend, saveBackend } from "./lib/backend"
 import { connectDaemonEvents, daemonCall, disconnectDaemonEvents, getDaemonBackend, setDaemonBackend, setDaemonDeepLinkScheme } from "./lib/daemon"
 import { subscribeDaemonEvent } from "./lib/daemon-events"
 import { registerPwa } from "./lib/pwa-update"
-import { readRadarLaunch } from "./lib/radar/launch"
 import { isHosted, pwaEnabled } from "./lib/runtime"
 import "./styles/index.css"
 
@@ -17,7 +16,6 @@ async function readDaemonInfo() {
 }
 
 async function start() {
-  const radar = readRadarLaunch()
   const { address: initialAddress, autoConnect } = initialBackend()
   // Imported application stores are bound to the origin at module initialization.
   let loadedFor: string | undefined
@@ -42,7 +40,7 @@ async function start() {
       if (earlyStream) connectDaemonEvents()
       const [{ renderApp }] = await Promise.all([import("./entrypoints/app/main"), ready])
       // The store subscribes synchronously and owns cleanup once rendering starts.
-      return renderApp(radar, snapshot)
+      return renderApp(snapshot)
     } catch (error) {
       if (earlyStream) disconnectDaemonEvents()
       throw error

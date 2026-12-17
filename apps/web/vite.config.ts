@@ -19,5 +19,10 @@ export default defineConfig(({ mode }) => ({
     precompressAssets(),
   ],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
-  ...(mode === "playground" ? { build: { rolldownOptions: { input: fileURLToPath(new URL("./playground.html", import.meta.url)) } } } : {}),
+  build: {
+    rolldownOptions: {
+      input: (mode === "playground" ? ["playground.html"] : mode === "hosted" ? ["index.html"] : ["index.html", "radar.html"])
+        .map(file => fileURLToPath(new URL(file, import.meta.url))),
+    },
+  },
 }))

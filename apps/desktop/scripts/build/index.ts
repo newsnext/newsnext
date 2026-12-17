@@ -6,7 +6,7 @@ import process from "node:process"
 import { buildDirectory } from "@newsnext/tooling/directory"
 import { binaryPath } from "mygo-cli"
 import config from "../../mygo.config.ts"
-import { mygoBuildEnvironment, packaged } from "./build-context"
+import { packaged } from "./build-context"
 import { customizeDmg } from "./dmg-installer"
 
 const skipDmg = process.argv.slice(2).includes("--skip-dmg")
@@ -21,7 +21,7 @@ await $`${mygo} i18n check -generated`.cwd(root)
 await $`bun scripts/build/prepare-resources.ts`.cwd(root)
 if (!out || !name || !slug || !version) throw new Error("Desktop packaging requires explicit output, name, slug and version")
 if (process.platform !== "darwin") {
-  await $`${mygo} build -skip-build-command ${skipDmg ? ["-skip-dmg"] : []}`.cwd(root).env(mygoBuildEnvironment())
+  await $`${mygo} build -skip-build-command ${skipDmg ? ["-skip-dmg"] : []}`.cwd(root)
 } else {
   const output = resolve(root, out)
   await mkdir(output, { recursive: true })

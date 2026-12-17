@@ -20,7 +20,7 @@ NewsNext is the official successor to [NewsNow](https://github.com/newsnext/news
 
 The standalone [Web UI](apps/web) connects to a local Go daemon that runs your feeds.
 The daemon can also serve the dashboard directly.
-The desktop app provides a tray menu and settings. This repository also
+The desktop app opens the dashboard in a single window and provides a tray menu and native settings. This repository also
 includes the [browser extension](apps/extension), [CLI](apps/cli), and [SDK](packages/sdk).
 
 ## Development

@@ -104,9 +104,12 @@ startup. Restart the daemon after edits. The only supported key is `network`.
 }
 ```
 
-RSSHub Radar and other subscription tools can pass a feed URL to NewsNext
-through `/?add_feed=<encoded-feed-url>`. The first matching GET network rule
-selects the transport for that URL, including manual and OPML subscriptions.
+Open `newsnext://rss?add_feed=<encoded-feed-url>` to preview an RSS subscription
+in the desktop Radar panel. Encode the entire feed URL as one query value.
+Use `newsnext-dev://rss` with the same parameter for development.
+
+The first matching GET network rule selects the transport for each RSS URL,
+including manual and OPML subscriptions.
 Browser routes use the selected browser, its session cache and the shared
 request queue. They reject redirects and pause scheduled
 collection while disconnected. Restrict credentialed access to the exact

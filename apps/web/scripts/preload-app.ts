@@ -8,8 +8,8 @@ export function preloadApp(mode: string): Plugin {
   return {
     name: "newsnext-preload-app",
     apply: "build",
-    transformIndexHtml(_, { bundle }) {
-      if (!bundle) return
+    transformIndexHtml(_, { bundle, path }) {
+      if (!bundle || path === "/radar.html") return
       const main = Object.values(bundle).find(chunk => chunk.type === "chunk" && chunk.facadeModuleId?.endsWith("/src/entrypoints/app/main.tsx"))
       if (!main) throw new Error("Missing Web application entry")
       // Hosted startup can stop at the backend selector. Only LAN preloads the full graph.

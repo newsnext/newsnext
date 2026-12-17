@@ -5,7 +5,6 @@ import (
 	"newsnext/server/protocol"
 
 	"github.com/egoist/mygo"
-	"newsnext/desktop/internal/app/locales"
 )
 
 var openWebExternal = mygo.Shell.OpenExternal
@@ -16,7 +15,7 @@ func browserURL(value string) bool {
 }
 
 func (a *desktopApp) syncDock() {
-	if a.settingsWindow == nil && a.consoleWindow == nil {
+	if a.settingsWindow == nil && a.consoleWindow == nil && a.mainWindow == nil {
 		mygo.App.Dock.Hide()
 	} else {
 		mygo.App.Dock.Show()
@@ -24,11 +23,20 @@ func (a *desktopApp) syncDock() {
 }
 
 func (a *desktopApp) openBrowser() {
+	local, _ := a.webAccessAddresses()
+	a.openWebAddress(local)
+}
+
+func (a *desktopApp) openMain() {
 	a.queueDeepLinkRoute("")
 	a.openRequestedRoute()
 }
 
 func (a *desktopApp) openRequestedRoute() {
+	a.dispatchRoute(a.showMainWindow, a.presentRadar)
+}
+
+func (a *desktopApp) dispatchRoute(show func(string, string, bool), panel func(string, string, string)) {
 	if a.quitting {
 		return
 	}
@@ -53,26 +61,24 @@ func (a *desktopApp) openRequestedRoute() {
 		a.showSettings()
 		return
 	}
-	href := a.pendingRoute
-	if href == "" {
-		href = "/"
-	}
-	address, err := url.Parse(local)
-	if err != nil {
-		a.report(err)
-		return
-	}
-	route, err := parseAppRoute(href)
-	if err != nil {
-		a.report(err)
-		return
-	}
-	a.requested, a.pendingRoute = false, ""
-	go func() {
-		if err := openWebExternal(address.ResolveReference(route).String()); err != nil {
-			_, _ = mygo.Dialog.Message(mygo.MessageOptions{Type: mygo.MessageError, Title: locales.CouldNotOpen(), Message: err.Error()})
+	if route, err := parseAppRoute(a.pendingRoute); err == nil && route.Path == "/rss" {
+		a.requested, a.pendingRoute = false, ""
+		feed, err := rssAddress(route)
+		if err != nil {
+			a.report(err)
+			return
 		}
-	}()
+		panel(local, "newsnext-rss", feed)
+		return
+	}
+	target, err := mainWindowURL(local, a.pendingRoute)
+	if err != nil {
+		a.report(err)
+		return
+	}
+	navigate := a.pendingRoute != ""
+	a.requested, a.pendingRoute = false, ""
+	show(local, target, navigate)
 }
 
 type webAccessSettings struct {

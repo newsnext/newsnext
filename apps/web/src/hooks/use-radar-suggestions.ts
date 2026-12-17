@@ -1,13 +1,34 @@
+import type { ApplicationState } from "@newsnext/application/transport"
+import type { RadarRequest } from "@/hooks/use-radar-launch"
 import type { ResolvedRadarSuggestion } from "@/lib/radar"
-import type { RadarRequest } from "@/lib/radar/launch"
-import { daemonRequest } from "@/lib/daemon"
-import { radarRequestBody } from "@/lib/radar/launch"
+import { RSS_FEED_ID } from "@newsnext/application/feed/builtin-rss"
+import { actions } from "@/lib/actions"
+import { daemonCall, daemonRequest } from "@/lib/daemon"
 import { displayQuery } from "@/lib/display-query"
+import { daemonState } from "@/store/daemon-state"
 
 export function useRadarSuggestions(request: RadarRequest) {
   const suggestionsQuery = displayQuery(() => ({
     queryKey: ["radar"],
-    queryFn: async ({ signal }) => daemonRequest<ResolvedRadarSuggestion[]>("/api/radar", await radarRequestBody(request, signal), { signal }),
+    queryFn: async ({ signal }) => {
+      // Each panel session owns a fresh cache and has no event stream.
+      // Refresh destinations before spending a single-use ticket.
+      const state = await daemonCall<ApplicationState>("app.state", {}, { signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]) })
+      signal.throwIfAborted()
+      daemonState.receive(state)
+      if ("feedUrl" in request) {
+        const feed = await actions.feed.get({ feedId: RSS_FEED_ID }, { signal })
+        return [{
+          id: "rss:subscription",
+          ruleId: "rss-subscription",
+          kind: "rss",
+          feedId: feed.id,
+          feed,
+          patch: { params: { url: request.feedUrl } },
+        }] satisfies ResolvedRadarSuggestion[]
+      }
+      return daemonRequest<ResolvedRadarSuggestion[]>("/api/radar", request, { signal })
+    },
     retry: false,
     refetchOnWindowFocus: false,
     gcTime: 0,

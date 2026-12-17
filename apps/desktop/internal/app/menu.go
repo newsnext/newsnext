@@ -24,6 +24,10 @@ func (a *desktopApp) makeMenu() {
 		{Label: locales.ViewMenu(), Submenu: []*mygo.MenuItem{
 			item(locales.ConsoleTitle(), "CmdOrCtrl+2", a.showConsole),
 			item(locales.Reload(), "CmdOrCtrl+R", func() {
+				if w := a.mainWindow; w != nil && w.IsFocused() && a.backendState == "ready" {
+					w.Page().Reload()
+					return
+				}
 				if a.settingsWindow != nil && a.settingsWindow.IsFocused() {
 					if a.backendState == "failed" {
 						a.startBackend()
@@ -38,7 +42,7 @@ func (a *desktopApp) makeMenu() {
 			}), mygo.Separator(), item(locales.RestartServer(), "", a.restartBackend),
 		}},
 		{Label: locales.WindowMenu(), Role: mygo.RoleWindowMenu, Submenu: []*mygo.MenuItem{
-			{Role: mygo.RoleMinimize}, {Role: mygo.RoleZoom}, mygo.Separator(), item(locales.OpenApp(), "CmdOrCtrl+1", a.openBrowser), {Role: mygo.RoleFront},
+			{Role: mygo.RoleMinimize}, {Role: mygo.RoleZoom}, mygo.Separator(), item(locales.OpenApp(), "CmdOrCtrl+1", a.openMain), {Role: mygo.RoleFront},
 		}},
 	}))
 }

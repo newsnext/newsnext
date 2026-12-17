@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -176,5 +177,46 @@ func TestRadarPlanCacheBounds(t *testing.T) {
 	cache.put(radarPlanKey{1, "stale"}, json.RawMessage(`{}`))
 	if cache.get(radarPlanKey{1, "stale"}) != nil {
 		t.Fatal("Stale execution replaced new catalog plans")
+	}
+}
+
+func TestRadarUsesOnlyAuthenticatedDesktopStream(t *testing.T) {
+	t.Setenv("NEWSNEXT_WEB_HOST", "127.0.0.1")
+	s := browserTestApp(t)
+	authorizeTestDesktop(s, "native")
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	headers := http.Header{"Authorization": {"Bearer native"}}
+	web, _ := openApplicationStream(t, ctx, s, nil)
+	if result, err := s.openRadar(Object{"tabId": 1}); err == nil || result != nil || errorValue(err).Code != "RPC_DISCONNECTED" {
+		t.Fatal("Radar requires a connected desktop", result, err)
+	}
+	s.web.mu.RLock()
+	pending := len(s.web.radar)
+	s.web.mu.RUnlock()
+	if pending != 0 {
+		t.Fatal("undelivered Radar ticket retained")
+	}
+	previous, _ := openApplicationStream(t, ctx, s, headers)
+	desktop, _ := openApplicationStream(t, ctx, s, headers)
+	for _, tab := range []int{2, 3} {
+		result, err := s.openRadar(Object{"tabId": tab})
+		if err != nil || len(result) != 0 {
+			t.Fatal("expected desktop delivery without ticket in response", err)
+		}
+		launch := object(desktop("radar.open").Payload)
+		ticket := text(launch["ticket"])
+		s.web.mu.RLock()
+		session := s.web.radar[ticket]
+		s.web.mu.RUnlock()
+		if launch["origin"] != s.URL() || session.input["tabId"] != tab {
+			t.Fatal("wrong Radar session")
+		}
+	}
+	s.events.publish(Event{Name: "browser.changed"})
+	for _, read := range []func(...string) Event{previous, web} {
+		if read("browser.changed", "radar.open").Name != "browser.changed" {
+			t.Fatal("ticket leaked to another stream")
+		}
 	}
 }

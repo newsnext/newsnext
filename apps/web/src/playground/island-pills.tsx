@@ -9,7 +9,6 @@ import { motionValue } from "motion"
 import { createSignal, For, onSettled, untrack, useContext } from "solid-js"
 import { BoardNavItem } from "@/components/header/board-nav-item"
 import { DateTime } from "@/components/header/date-time"
-import { GitHubLink } from "@/components/header/github-link"
 import { IslandNotification } from "@/components/header/island-notification"
 import { TitleIslandProgress } from "@/components/header/title-island/progress"
 import { PhCircleDashed, PhFileArrowUp, PhGear, PhMagnifyingGlass, PhPlusCircle } from "@/components/icons/ph"
@@ -143,7 +142,6 @@ function HeaderPillSample(props: { expanded?: boolean }) {
         <div class="col-start-3 row-start-1 flex min-w-0 items-center justify-start gap-2">
           <SettingsPill />
           <DateTime class="max-md:hidden" />
-          <GitHubLink />
         </div>
       </div>
     </header>

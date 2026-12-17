@@ -74,6 +74,7 @@ it("uses the stream snapshot received before the identity handshake completes", 
 it("closes the early stream on failed identity verification", async () => {
   lifecycle.call.mockRejectedValueOnce(new Error("Offline"))
   await import("./bootstrap")
-  await vi.waitFor(() => expect(lifecycle.disconnect).toHaveBeenCalledOnce())
+  await vi.waitFor(() => expect(document.querySelector("[role=alert]")?.textContent).toContain("Offline"))
+  expect(lifecycle.disconnect).toHaveBeenCalledOnce()
   expect(lifecycle.connect).toHaveBeenCalledOnce()
 })

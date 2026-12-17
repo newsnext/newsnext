@@ -160,6 +160,7 @@ func (a *desktopApp) connectionEvents(s *nativeConnectionsSession, b *backend) {
 			if err == nil {
 				previous := s.web
 				s.web, s.webLoaded, s.webError = next, true, ""
+				a.syncMainWindow(next)
 				if a.settings != nil {
 					a.settings.receiveWeb(previous, next)
 				}
@@ -217,6 +218,16 @@ func (a *desktopApp) connectionEvents(s *nativeConnectionsSession, b *backend) {
 			if !accepted {
 				return refreshSettings(rpc)
 			}
+		case "radar.open":
+			var launch radarLaunch
+			if err := json.Unmarshal(event.Payload, &launch); err != nil {
+				return err
+			}
+			appMain(func() {
+				if ctx.Err() == nil && a.connections == s {
+					a.openRadar(launch)
+				}
+			})
 		case "browser.changed":
 			return refresh(rpc)
 		case "daemon.statusChanged":

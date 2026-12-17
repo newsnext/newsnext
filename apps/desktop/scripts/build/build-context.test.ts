@@ -26,7 +26,7 @@ it.each([
     slug: mode === "native" || mode === "production" ? "newsnext" : "newsnext-dev",
     out,
     resources: [...(mode === "native" ? [] : [`${directory}/resources/app`]), `${directory}/resources/bin`, `${directory}/resources/build.json`, `${directory}/tray.png`],
-    webview: false,
+    webview: true,
   })
 })
 

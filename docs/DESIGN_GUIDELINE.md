@@ -62,8 +62,12 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 
 ### Desktop shell
 
-- Opening NewsNext from the tray or Dock launches the daemon's Web UI in the
-  default browser. Links and zoom follow browser behavior.
+- Opening NewsNext from the tray or Dock focuses a single main window showing
+  the daemon's Web UI. Closing hides the window and preserves the current Board.
+  Start at 1300×840 with a 720×480 minimum and restore saved geometry.
+  Use the hidden-inset title bar on macOS and Windows. Reserve the Header's
+  top 24px for window dragging and reveal the window once ready.
+  Open external links in the default browser. Keep Open in Browser in File.
 - Use a native mygo tray menu: Open NewsNext with the app icon; a separator;
   background-service status with Restart Server in its submenu;
   browser-extension connection status with a checked browser-selection submenu;
@@ -590,8 +594,8 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   Advanced and About. Add space before Network and About. General includes
   language, login startup, silent startup, startup Board, scrolling and notifications. Login startup uses an OS-backed switch. Silent startup uses
   a picker with Off, When launched at login and On every launch, defaulting to Off.
-  Silent startup keeps the tray and backend running. Explicit app activation opens
-  the browser, and settings links open their native destination.
+  Silent startup keeps the tray and backend running. Explicit app activation shows
+  the main window, and settings links open their native destination.
   Notifications lists switches generated from the native notification catalog;
   the same declarations drive event delivery. MyGo requests system permission
   automatically on the first delivery. A test button sends a sample notification
@@ -747,27 +751,23 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 
 ### Radar dialog
 
-- Radar reviews cards in the browser: transparent shell, shared dark backdrop,
+- Radar uses a transparent launcher panel on desktop. Keep the
   hidden accessible title/description and opaque card backgrounds. Board selection
   and creation sit in a neutral floating capsule; source color stays on the card
   and primary action. Board picker uses a rounded faint pill, hover/open wash and
   focus ring, without resting outline or caret.
-  Opening/changing destination navigates the main Board to Now while Radar stays
-  open. Hide previous/next controls for one suggestion.
+  Keep destination selection local. Hide the desktop panel on Escape, blur
+  or successful creation. Hide previous/next controls for one suggestion.
 - Use a 400px-wide preview, up to 500px tall, fitting within the viewport. Show
-  the dialog after discovery completes; empty results open home, and failures
-  show retry controls. Extension matches and RSS subscription deeplinks use the
-  same dialog. Fan suggestions to both sides of the selected, upright card.
+  loading feedback in the panel during discovery. Empty results dismiss the
+  panel. Failures show retry controls. Fan suggestions to both sides of the
+  selected, upright card.
   Side cards remain heavily overlapped, slightly smaller and tilted, showing
   enough content to distinguish them. Click an exposed card to bring it forward;
   only the front card's contents are interactive. Arrows and swipes cycle through
   suggestions. Keep the fan unclipped with no backing surface or hover expansion.
   Only card content scrolls, with no outer dialog scrollbars.
-- Creating a LiveCard immediately hides the dialog and backdrop. Its preview
-  flies into the actual saved card in the destination Board's Now layer over
-  750ms, with the target scrolled into view. Keep the clone above the dialog,
-  restore the target and remove the clone when finished or interrupted. Reduced
-  motion skips the flight. Creation errors keep the dialog open for retry.
+  Creation errors keep the dialog open for retry.
 
 ## Copy
 

@@ -11,35 +11,43 @@ import (
 	"github.com/MoeForge/moego/json"
 )
 
-func rssSuggestions(address string) ([]any, error) {
-	address = strings.TrimSpace(address)
-	if address == "" {
-		return nil, invalid("No RSS feed URL was provided.")
-	}
-	feed, err := url.Parse(address)
-	if err != nil || feed.Hostname() == "" || feed.User != nil || len(address) > 8192 {
-		return nil, invalid("The RSS feed URL is invalid.")
-	}
-	if feed.Scheme != "http" && feed.Scheme != "https" {
-		return nil, invalid("The RSS feed URL must use HTTP or HTTPS.")
-	}
-	normalized, _, _ := strings.Cut(feed.String(), "#")
-	return []any{Object{
-		"id": "rss:" + normalized, "ruleId": "rss-subscription", "kind": "rss", "feedId": rssFeedID, "feed": builtinRSSFeed(),
-		"patch": Object{"params": Object{"url": normalized}},
-	}}, nil
+type radarDelivery struct {
+	origin, ticket string
+	sent           chan bool
 }
 
-// Radar tickets grant discovery for one captured tab and expire even if the page never opens.
+// Only the authenticated desktop stream receives the single-use ticket.
 func (s *Server) openRadar(input Object) (Object, error) {
 	w := s.web
 	if w == nil {
 		return nil, fail("DAEMON_STOPPING", "NewsNext Server is starting")
 	}
 	w.mu.Lock()
-	defer w.mu.Unlock()
+	desktop := w.desktopRadar
+	delivery, err := w.prepareRadarLocked(input)
+	w.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	select {
+	case desktop <- delivery:
+		if <-delivery.sent {
+			return Object{}, nil
+		}
+	case <-time.After(500 * time.Millisecond):
+	}
+	w.mu.Lock()
+	delete(w.radar, delivery.ticket)
+	w.mu.Unlock()
+	return nil, fail("RPC_DISCONNECTED", "NewsNext desktop is disconnected")
+}
+
+func (w *webServer) prepareRadarLocked(input Object) (radarDelivery, error) {
 	if !w.enabled {
-		return nil, fail("FORBIDDEN", "Enable Web access in NewsNext to use Radar")
+		return radarDelivery{}, fail("FORBIDDEN", "Enable Web access in NewsNext to use Radar")
+	}
+	if w.desktopRadar == nil {
+		return radarDelivery{}, fail("RPC_DISCONNECTED", "NewsNext desktop is disconnected")
 	}
 	current := now()
 	for key, session := range w.radar {
@@ -48,15 +56,15 @@ func (s *Server) openRadar(input Object) (Object, error) {
 		}
 	}
 	if len(w.radar) >= 32 {
-		return nil, fail("RPC_OVERLOADED", "Too many pending Radar requests")
+		return radarDelivery{}, fail("RPC_OVERLOADED", "Too many pending Radar requests")
 	}
-	value, err := token()
+	ticket, err := token()
 	if err != nil {
-		return nil, err
+		return radarDelivery{}, err
 	}
 	origin := w.loopbackURLLocked()
-	w.radar[value] = radarSession{expiresAt: current + 5*60000, input: input, origin: origin}
-	return Object{"url": origin + "/?radar=1", "ticket": value}, nil
+	w.radar[ticket] = radarSession{expiresAt: current + (5 * time.Minute).Milliseconds(), input: input, origin: origin}
+	return radarDelivery{origin: origin, ticket: ticket, sent: make(chan bool, 1)}, nil
 }
 
 func (w *webServer) discoverRadar(ctx context.Context, origin, ticket string) (any, error) {

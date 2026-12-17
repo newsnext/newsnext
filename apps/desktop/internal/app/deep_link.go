@@ -31,14 +31,35 @@ func deepLinkRoute(value, scheme string) (string, error) {
 	if scheme == "" || u.Scheme != scheme {
 		return "", fmt.Errorf("invalid NewsNext deep link scheme %q; expected %q", u.Scheme, scheme)
 	}
-	if u.User != nil || u.Opaque != "" || u.Host != "" {
+	if u.User != nil || u.Opaque != "" {
 		return "", errors.New("invalid NewsNext deep link authority")
+	}
+	if u.Host != "" {
+		if !strings.EqualFold(u.Host, "rss") || (u.Path != "" && u.Path != "/") || u.Fragment != "" {
+			return "", errors.New("invalid NewsNext deep link entry")
+		}
+		u.Host, u.Path, u.RawPath = "", "/rss", ""
+	}
+	if u.Path == "/rss" {
+		if _, err := rssAddress(u); err != nil {
+			return "", err
+		}
 	}
 	u.Scheme = ""
 	if !isAppRoute(u) {
 		return "", errors.New("invalid NewsNext route")
 	}
 	return u.String(), nil
+}
+
+func rssAddress(route *url.URL) (string, error) {
+	params, err := url.ParseQuery(route.RawQuery)
+	address := params.Get("add_feed")
+	if err != nil || len(params) != 1 || len(params["add_feed"]) != 1 || len(address) > 8192 || !browserURL(address) || route.Fragment != "" {
+		return "", errors.New("invalid NewsNext RSS subscription")
+	}
+	feed, _, _ := strings.Cut(address, "#")
+	return feed, nil
 }
 
 func desktopOpenRoute(params json.RawMessage) (string, error) {

@@ -1,43 +1,28 @@
 import type { QueryClient, QueryKey } from "@tanstack/solid-query"
 import type { ParentProps } from "solid-js"
 import { RSS_FEED_ID } from "@newsnext/application/feed/builtin-rss"
-import { ImageProxyContext, ImageRequestContext } from "@newsnext/ui/hooks/use-proxied-image"
-import { hashKey, QueryClientProvider } from "@tanstack/solid-query"
-import { createEffect, createSignal, onSettled } from "solid-js"
-import { I18nProvider } from "@/components/i18n-provider"
-import { ItemPreviewProvider } from "@/components/preview/item-preview-provider"
+import { hashKey } from "@tanstack/solid-query"
+import { createEffect, createSignal } from "solid-js"
+import { PreviewProvider } from "@/components/preview-provider"
 import { useDaemonEvent } from "@/hooks/use-daemon-event"
-import { useTypography } from "@/hooks/use-typography"
-import { handleThemeModeSwitch, THEME_MODE_KEY } from "@/lib/appearance/theme"
 import { setObservedCards } from "@/lib/daemon"
 import { feedCatalogQueryFilter } from "@/lib/feed/catalog-queries"
 import { observeActiveLiveCards } from "@/lib/feed/live-card-observers"
 import { getLiveCardInputKey, LIVE_CARD_SUMMARIES_QUERY_KEY } from "@/lib/feed/live-card-presentation"
 import { applyLiveCardResult } from "@/lib/feed/live-card-results"
 import { applyLiveCardSummary } from "@/lib/feed/live-card-summaries"
-import { invalidateProxyImages, loadProxyImage } from "@/lib/image"
+import { invalidateProxyImages } from "@/lib/image"
 import { applicationData as storeApplicationData } from "@/store/board"
 
 interface AppProviderProps {
   queryClient: QueryClient
 }
 export function AppProvider(props: ParentProps<AppProviderProps>) {
-  useTypography()
   const [imageRevision, setImageRevision] = createSignal(0)
   const invalidateImages = () => {
     invalidateProxyImages()
     setImageRevision(value => value + 1)
   }
-  onSettled(() => {
-    const preference = window.matchMedia("(prefers-color-scheme: dark)")
-    const syncSystemTheme = (): void => {
-      if ((localStorage.getItem(THEME_MODE_KEY) ?? "system") === "system")
-        handleThemeModeSwitch("system")
-    }
-    syncSystemTheme()
-    preference.addEventListener("change", syncSystemTheme)
-    return () => preference.removeEventListener("change", syncSystemTheme)
-  })
   useDaemonEvent("browser.changed", () => {
     void props.queryClient.invalidateQueries({ queryKey: ["app-connection"], exact: true })
   })
@@ -88,18 +73,5 @@ export function AppProvider(props: ParentProps<AppProviderProps>) {
     // A late first handshake must not restart a hydrated card's pending refresh.
     void props.queryClient.invalidateQueries({}, { cancelRefetch: !initial })
   })
-  return (
-    <I18nProvider>
-      <QueryClientProvider client={props.queryClient}>
-        <ImageProxyContext value={loadProxyImage}>
-          <ImageRequestContext value={{ get revision() {
-            return imageRevision()
-          } }}
-          >
-            <ItemPreviewProvider>{props.children}</ItemPreviewProvider>
-          </ImageRequestContext>
-        </ImageProxyContext>
-      </QueryClientProvider>
-    </I18nProvider>
-  )
+  return <PreviewProvider queryClient={props.queryClient} imageRevision={imageRevision()}>{props.children}</PreviewProvider>
 }

@@ -164,12 +164,12 @@ func (a *desktopApp) makeTray() {
 		a.report(err)
 		return
 	}
-	a.tray.OnClick(a.openBrowser)
+	a.tray.OnClick(a.openMain)
 }
 
 func (a *desktopApp) trayMenu() (*mygo.Menu, string) {
 	name := mygo.App.Name()
-	header := item(locales.OpenApp(), "", a.openBrowser)
+	header := item(locales.OpenApp(), "", a.openMain)
 	icon, err := mygo.NewMenuIcon(appIcon(a.selectedIconColor()).PNG, false)
 	header.Icon = icon
 	a.appIconMenuItem = header

@@ -87,7 +87,6 @@ export function RadarFixture() {
     const suggestion = suggestions.find(suggestion => suggestion.feedId === input.feedId)!
     const title = input.patch.metadata?.title?.join(" ") ?? suggestion.feed.source.title
     setCreated(`Created ${title} in ${sampleBoards.find(board => board.id === input.boardId)!.name}`)
-    return { cardId: crypto.randomUUID() }
   }
   return (
     <div class="space-y-6">

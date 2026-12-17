@@ -31,3 +31,8 @@
     transform: translateY(-6px);
   }
 }
+
+html[data-radar-panel],
+html[data-radar-panel] body {
+  background: transparent;
+}

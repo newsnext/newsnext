@@ -23,6 +23,28 @@ func TestWidgetHTMLIncludesThemeBridge(t *testing.T) {
 	}
 }
 
+func TestRadarWebEntry(t *testing.T) {
+	app := browserTestApp(t)
+	web := t.TempDir()
+	for _, name := range []string{"index.html", "radar.html"} {
+		if err := os.WriteFile(filepath.Join(web, name), []byte(name), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	app.Config.WebDirectory = web
+	for path, want := range map[string]string{"/": "index.html", "/board/main?add_feed=x": "index.html", "/radar.html": "radar.html", "/?add_feed=https%3A%2F%2Fexample.test": "index.html"} {
+		res, err := http.Get(app.URL() + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := io.ReadAll(res.Body)
+		res.Body.Close()
+		if err != nil || string(data) != want {
+			t.Fatalf("%s returned %s, %v", path, data, err)
+		}
+	}
+}
+
 func TestBuiltWebSurvivesPortChange(t *testing.T) {
 	app := browserTestApp(t)
 	web := t.TempDir()

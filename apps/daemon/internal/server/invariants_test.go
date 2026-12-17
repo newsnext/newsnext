@@ -314,7 +314,7 @@ func TestWebHostAndOriginBoundary(t *testing.T) {
 		t.Fatal("LAN request treated as local")
 	}
 }
-func TestBrowserRadarAndSubscriptionDiscovery(t *testing.T) {
+func TestBrowserRadarRequiresTicket(t *testing.T) {
 	t.Setenv("NEWSNEXT_WEB_PORT", "0")
 	t.Setenv("NEWSNEXT_WEB_HOST", "127.0.0.1")
 	app, err := Start(Options{Root: t.TempDir(), Create: true})
@@ -332,12 +332,17 @@ func TestBrowserRadarAndSubscriptionDiscovery(t *testing.T) {
 		app.web.ServeHTTP(response, request)
 		return response
 	}
-	launch, err := app.browserRPC(t.Context(), "browser.openRadar", "originating-browser", Object{"tabId": 7, "url": "https://example.test/"})
+	authorizeTestDesktop(app, "native")
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	desktop, _ := openApplicationStream(t, ctx, app, http.Header{"Authorization": {"Bearer native"}})
+	_, err = app.browserRPC(t.Context(), "browser.openRadar", "originating-browser", Object{"tabId": 7, "url": "https://example.test/"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ticket := text(object(launch)["ticket"])
-	if object(launch)["url"] != app.URL()+"/?radar=1" || ticket == "" {
+	launch := object(desktop("radar.open").Payload)
+	ticket := text(launch["ticket"])
+	if launch["origin"] != app.URL() || ticket == "" {
 		t.Fatalf("Invalid browser launch: %v", launch)
 	}
 	const loopback, lan = "127.0.0.1:1234", "192.168.1.2:1234"
@@ -357,9 +362,8 @@ func TestBrowserRadarAndSubscriptionDiscovery(t *testing.T) {
 	if response := invoke(app.URL(), loopback, input); response.Code < 400 {
 		t.Fatalf("A completed ticket was reusable: %d", response.Code)
 	}
-	rss := Object{"feedUrl": "https://example.test/feed"}
-	if response := invoke(app.URL(), loopback, rss); response.Code != 200 || !strings.Contains(response.Body.String(), rssFeedID) {
-		t.Fatalf("RSS preview failed: %d %s", response.Code, response.Body)
+	if response := invoke(app.URL(), loopback, Object{"feedUrl": "https://example.test/feed"}); response.Code != 400 {
+		t.Fatalf("Direct RSS subscription returned %d", response.Code)
 	}
 	if response := invoke(app.URL(), loopback, Object{"href": "/?add_feed=https://example.test/feed"}); response.Code != 400 {
 		t.Fatalf("Retired subscription payload returned %d", response.Code)
@@ -367,8 +371,15 @@ func TestBrowserRadarAndSubscriptionDiscovery(t *testing.T) {
 	if _, err = app.Call(t.Context(), "app.updateWebAccess", Object{"enabled": false, "lanAccess": false}); err != nil {
 		t.Fatal(err)
 	}
-	if response := invoke(app.URL(), loopback, rss); response.Code != 403 {
+	if response := invoke(app.URL(), loopback, input); response.Code != 403 {
 		t.Fatalf("Disabled Web access returned %d", response.Code)
+	}
+	request := httptest.NewRequest("GET", app.URL()+"/radar.html", nil)
+	request.RemoteAddr = loopback
+	response := httptest.NewRecorder()
+	app.web.ServeHTTP(response, request)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("disabled Radar panel returned %d", response.Code)
 	}
 }
 

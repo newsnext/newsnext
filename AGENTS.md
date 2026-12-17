@@ -530,7 +530,7 @@ version and the full commit because different canaries can report Bun 1.5.0.
   Server Stop/crash retains the desktop and tray. The desktop waits for the
   server to return and reconnects; it never automatically respawns a stopped
   server. Explicit tray Restart and CLI restart replace only the server.
-  Server Stop/Restart use daemon IPC. Native-owner IPC forwards browser launches,
+  Server Stop/Restart use daemon IPC. Native-owner IPC forwards main window launches,
   Settings routes, silent launches and desktop status.
 - The detached server runs from a private immutable snapshot under
   `<config-root>/runtime/server`, independent of App replacement. It publishes
@@ -553,8 +553,13 @@ version and the full commit because different canaries can report Bun 1.5.0.
   `<config-root>/startup.json` owns `silentStart` (`off`, `login`, `always`, default
   `off`). Keep it outside shared Workspace settings and ephemeral runtime data.
   Login launches resume after a previous server Stop. Silent launches keep the
-  tray and daemon running. Explicit routes and tray/Dock activation open the
-  requested page in the default browser or open the native Settings window.
+  tray and daemon running. Explicit routes and tray/Dock activation use one
+  MyGo main window at the daemon's localhost Web address. Hide it on close and
+  preserve its page across ordinary activations. Keep MyGo's default origin policy,
+  without extra trusted origins or application bindings. Open external links
+  in the browser and route Settings to its native window.
+  Keep explicit browser and LAN links available. With Web access disabled,
+  direct main window requests to Network settings.
 - Runtime ownership uses two OS file locks directly under `runtime/`: `shell.lock`
   for the native App and `daemon.lock` for every server using the configuration
   root, including standalone development servers. The server retains its lock
@@ -588,14 +593,23 @@ version and the full commit because different canaries can report Bun 1.5.0.
   browser per execution and reject stale results after switching. Reconnecting
   the selected browser rotates the execution session without changing the saved
   selection or forcing a refresh of all browser-dependent Feeds.
-- The extension opens Radar in a new tab on the local daemon and passes a scoped
-  discovery ticket to that page. The daemon uses the extension that issued the
-  request to inspect the source tab. RSS links open the daemon's HTTP URL with
-  `/?add_feed=<encoded-feed-url>`. The shared Radar dialog uses the daemon-owned
-  `rss:feed`. The extension action menu opens the daemon's current loopback Web
-  address through its authenticated browser HTTP session. Preserve pending native
-  cold-start routes and build app links
-  with `@newsnext/application/app-link`.
+- Deliver Radar launches only to the authenticated desktop event stream.
+  Reuse a separate MyGo Panel on the active desktop of the display under
+  the pointer. Show it without activating or moving the main
+  window. Hide on blur, dismissal or successful creation. Release the panel
+  after five hidden minutes and cancel release on reuse. Load `/radar.html`
+  without the main Router, Board preload or a second event stream. Read fresh
+  state before consuming each discovery ticket. Pass the scoped ticket to the
+  matching origin after the panel is ready. Require a connected desktop and
+  revoke undelivered tickets. Never open a browser tab for extension Radar.
+  Use the requesting extension to inspect the source tab. Accept only a scoped
+  ticket at `/api/radar`.
+  Handle `newsnext://rss?add_feed=<encoded-feed-url>` with the same native
+  panel and the built-in `rss:feed`. Use `newsnext-dev` in development. Do not
+  put the subscription URL in a Web page address or open a Board.
+- The extension action menu opens the daemon's current loopback Web address
+  through its authenticated browser HTTP session. Preserve pending native
+  cold-start routes and build app links with `@newsnext/application/app-link`.
 - Runtime identity comes from `packages/internal-contracts/src/environment.ts`.
   Keep development/production config roots, IPC and extension/native-host identities
   separate. Packaged Apps retain their build identity; rebuild/re-register matching
@@ -667,8 +681,8 @@ version and the full commit because different canaries can report Bun 1.5.0.
 - Development uses the exact Bun version in root `package.json`,
   Go 1.27.3+, daemon moejs `v0.1.1`, MyGo Go
   `v1.0.0-beta.13`, and MyGo npm tooling `1.0.0-beta.10`.
-  Linux desktop builds require GTK 4.14+. Windows builds use the MyGo
-  `mygo_nowebview` tag to omit the WebView2 loader.
+  Linux desktop builds require GTK 4.14+ and WebKitGTK. Keep WebView2
+  enabled on Windows.
   Installed Apps need no Bun. Ship Go server/CLI in `Resources/bin` and Web/script
   resources in `Resources/app/daemon`; strip Go binaries before signing.
 - The daemon's SQLite driver supports macOS, Linux, and Windows on amd64 and arm64.

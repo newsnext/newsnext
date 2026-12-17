@@ -149,7 +149,7 @@ func (w *webServer) resource(response http.ResponseWriter, request *http.Request
 	w.mu.RLock()
 	enabled := w.enabled
 	w.mu.RUnlock()
-	if !enabled && route {
+	if !enabled && (route || path == "/radar.html") {
 		http.Error(response, "Web access is disabled. Enable it in the NewsNext desktop app.", 403)
 		return
 	}

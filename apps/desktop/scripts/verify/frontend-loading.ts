@@ -18,7 +18,7 @@ export async function verifyFrontend(resources: string, directory: string): Prom
       const host = verificationHost(staged, join(directory, production ? "production" : "development"))
       try {
         const connection = await host.ready()
-        for (const path of ["/", "/board/main", "/?add_feed=https%3A%2F%2Fexample.test%2Ffeed"]) {
+        for (const path of ["/", "/board/main", "/radar.html"]) {
           const page = await fetch(`${connection.backend}${path}`, { redirect: "error" })
           assert.equal(page.status, 200)
           assert.match(await page.text(), /id="root"/)

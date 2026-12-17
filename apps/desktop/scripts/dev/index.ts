@@ -1,12 +1,11 @@
 import process from "node:process"
 import { binaryPath } from "mygo-cli"
-import { mygoBuildEnvironment } from "../build/build-context"
 import { desktopResourceInputs, prepareDesktopResources } from "../build/prepare-resources"
 
 // Drop retired shell resources once, before MyGo begins reading/watching them.
 // Web and daemon publication are handled by the Bun watcher.
 await prepareDesktopResources(desktopResourceInputs(), "shell")
-const child = Bun.spawn([binaryPath(), "dev"], { env: mygoBuildEnvironment(), stdin: "inherit", stdout: "inherit", stderr: "inherit" })
+const child = Bun.spawn([binaryPath(), "dev"], { stdin: "inherit", stdout: "inherit", stderr: "inherit" })
 const interrupt = () => child.kill("SIGINT")
 const terminate = () => child.kill("SIGTERM")
 process.once("SIGINT", interrupt)

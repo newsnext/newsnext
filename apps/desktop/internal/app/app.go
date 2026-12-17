@@ -23,6 +23,12 @@ type desktopApp struct {
 	ready             chan struct{}
 	backend           *backend
 	connection        control.Connection
+	mainWindow        *mygo.Window
+	mainOrigin        string
+	radarPanel        *mygo.Window
+	radarOrigin       string
+	radarIdle         radarIdleTimer
+	radarCancel       context.CancelFunc
 	consoleWindow     *mygo.Window
 	consoleHistory    consoleHistory
 	settingsWindow    *mygo.Window
@@ -67,7 +73,7 @@ func (a *desktopApp) report(err error) {
 		return
 	}
 	fmt.Fprintln(os.Stderr, err)
-	if a.requested || a.settingsRequested || a.settingsWindow != nil {
+	if a.requested || a.settingsRequested || a.settingsWindow != nil || a.mainWindow != nil && a.mainWindow.IsVisible() {
 		go mygo.Dialog.Message(mygo.MessageOptions{Type: mygo.MessageError, Title: locales.CouldNotOpen(), Message: err.Error()})
 	}
 }
@@ -83,6 +89,7 @@ func (a *desktopApp) shutdown() {
 		return
 	}
 	a.quitting = true
+	a.cancelRadar()
 	a.stopSettingsSession()
 	a.stopConnectionsSession()
 	a.cancel()

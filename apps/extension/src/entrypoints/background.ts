@@ -17,7 +17,6 @@ import { configureRequestRules } from "../browser/request-rules"
 import { accessSourceSecrets } from "../browser/source-secrets"
 import { expireRequestTabAlarm, forgetRequestTab } from "../browser/tab-fetch"
 import { ToolbarAppearance } from "../browser/toolbar-appearance"
-import { openRadarTab } from "../radar/open-radar"
 import { readRadarPageParamValues, readRadarPageSelections } from "../radar/page-inspection"
 
 const openNewsNextMenuId = "open-newsnext"
@@ -233,7 +232,6 @@ export default defineBackground(() => {
   browser.action.onClicked.addListener((tab) => {
     if (tab.id === undefined) return
     void hostCall("browser.openRadar", { tabId: tab.id, url: tab.url ?? "about:blank", title: tab.title })
-      .then(openRadarTab)
       .then(() => browser.action.setTitle({ tabId: tab.id, title: browser.runtime.getManifest().name }))
       .catch(error => reportActionError(error, tab.id))
   })

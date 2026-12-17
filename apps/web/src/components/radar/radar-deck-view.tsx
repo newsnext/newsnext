@@ -6,7 +6,7 @@ import type { LiveCardViewModel } from "@/types/feed"
 import { Button } from "@newsnext/ui/components/button"
 import { cn } from "@newsnext/ui/lib/utils"
 import { dynamic } from "@solidjs/web"
-import { createEffect, createMemo, createSignal, For, onCleanup } from "solid-js"
+import { createMemo, createSignal, For, onCleanup } from "solid-js"
 import { BoardSelect } from "@/components/common/board-select"
 import { PhArrowCircleLeft, PhCircleDashed, PhPlusCircle } from "@/components/icons/ph"
 import { useAsyncAction } from "@/hooks/use-async-action"
@@ -80,12 +80,11 @@ export interface RadarDeckCardProps {
   class?: string
 }
 export interface RadarDeckViewProps {
-  onCreated: (cardId: string, boardId: string, preview: HTMLElement | null) => Promise<void> | void
+  onCreated: () => void
   suggestions: ResolvedRadarSuggestion[]
   boards: Pick<Board, "id" | "name">[]
   initialBoardId?: string
-  onBoardChange?: (boardId: string) => void
-  onCreate: (input: ReturnType<typeof createRadarLiveCardInput> & { boardId: string }) => Promise<{ cardId: string }>
+  onCreate: (input: ReturnType<typeof createRadarLiveCardInput> & { boardId: string }) => Promise<unknown>
   Card: (props: RadarDeckCardProps) => JSX.Element
 }
 export function RadarDeckView(props: RadarDeckViewProps) {
@@ -95,17 +94,16 @@ export function RadarDeckView(props: RadarDeckViewProps) {
 function RadarDeckContent(props: RadarDeckViewProps) {
   const i18n = useI18n()
   const [targetBoardId, setTargetBoardId] = createSignal(() => props.initialBoardId)
-  createEffect(() => [props.suggestions.length > 0 ? targetBoardId() : undefined, props.onBoardChange] as const, ([boardId, onBoardChange]) => {
-    if (boardId)
-      onBoardChange?.(boardId)
-  })
   const [activeIndex, setActiveIndex] = createSignal(0)
   const [draftPatches, setDraftPatches] = createSignal<Record<string, LiveCardPatch>>({})
   const [dragOffset, setDragOffset] = createSignal(0)
   const [dragging, setDragging] = createSignal(false)
   const [isCreated, setIsCreated] = createSignal(false)
   const createAction = useAsyncAction(() => i18n.t("createLiveCardFailed"))
-  const [deck, setDeck] = createSignal<HTMLDivElement | null>(null, { ownedWrite: true })
+  let disposed = false
+  onCleanup(() => {
+    disposed = true
+  })
   let drag: { element: HTMLDivElement, pointerId: number, start: number, started: number, last: number } | undefined
   const releaseDrag = () => {
     const current = drag
@@ -167,13 +165,12 @@ function RadarDeckContent(props: RadarDeckViewProps) {
       return
     }
     await createAction.run(async () => {
-      const result = await props.onCreate({
+      await props.onCreate({
         boardId,
         ...createRadarLiveCardInput(suggestion, draftPatches()[suggestion.id]),
       })
       setIsCreated(true)
-      const preview = deck()?.querySelector<HTMLElement>("[data-radar-active]") ?? null
-      await props.onCreated(result.cardId, boardId, preview)
+      if (!disposed) props.onCreated()
     })
   }
   const handleDraftFeedChange = (suggestionId: string, patch: LiveCardPatch) => {
@@ -234,7 +231,7 @@ function RadarDeckContent(props: RadarDeckViewProps) {
       {activeLiveCard() && (
         <section class="relative mx-auto min-w-0 w-full max-w-100 space-y-4" aria-label={i18n.t("radarSuggestions")} inert={createAction.isPending || isCreated()} aria-busy={createAction.isPending ? "true" : "false"}>
           <div class="flex min-w-0 justify-center">
-            <div ref={setDeck} class={cn("relative isolate min-w-0 w-full overflow-visible", canDragDeck() && "cursor-grab active:cursor-grabbing")} style={{ height: "min(31.25rem, calc(100dvh - 8rem))" }}>
+            <div class={cn("relative isolate min-w-0 w-full overflow-visible", canDragDeck() && "cursor-grab active:cursor-grabbing")} style={{ height: "min(31.25rem, calc(100dvh - 8rem))" }}>
               <For each={radarLiveCards()} keyed={card => card.suggestion.id}>{(card, index) => <RadarStackCard index={index()} activeIndex={activeIndex()} count={props.suggestions.length} suggestionId={card().suggestion.id} liveCard={card().liveCard} Card={props.Card} dragOffset={dragOffset()} dragging={dragging()} onSelect={() => selectCard(index())} dragHandlers={dragHandlers} onPatchChange={patch => handleDraftFeedChange(card().suggestion.id, patch)} />}</For>
             </div>
           </div>

@@ -15,7 +15,6 @@ vi.mock("@/store/board", async () => {
 })
 vi.mock("@/store/settings", () => ({ currentBoardId: () => "main" }))
 vi.mock("@/components/header", () => ({ Header: () => null }))
-vi.mock("@/components/radar/radar-dialog", () => ({ RadarDialog: () => null }))
 vi.mock("@/pages/board/$boardId", () => ({ BoardIdComponent: () => <div>Board</div> }))
 vi.mock("@/pages/index", () => ({ IndexComponent: () => null }))
 

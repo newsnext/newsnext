@@ -44,6 +44,7 @@ type webServer struct {
 	enabled, portManaged, hostManaged bool
 	accessChanged                     chan struct{}
 	radar                             map[string]radarSession
+	desktopRadar                      chan radarDelivery
 	streams                           atomic.Int64
 }
 
@@ -401,17 +402,14 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 	}
 	switch path {
 	case "/api/radar":
-		var result any
-		if value := text(input["ticket"]); value != "" && len(input) == 1 {
-			if requestOrigin != origin || !localRequest(request.RemoteAddr, request.Host) {
-				return fail("FORBIDDEN", "Radar requires a local browser tab")
-			}
-			result, err = w.discoverRadar(request.Context(), origin, value)
-		} else if address, ok := input["feedUrl"].(string); ok && len(input) == 1 {
-			result, err = rssSuggestions(address)
-		} else {
-			return invalid("Expected a Radar ticket or RSS feed URL")
+		ticket := text(input["ticket"])
+		if ticket == "" || len(input) != 1 {
+			return invalid("Expected a Radar ticket")
 		}
+		if requestOrigin != origin || !localRequest(request.RemoteAddr, request.Host) {
+			return fail("FORBIDDEN", "Radar requires a local desktop panel")
+		}
+		result, err := w.discoverRadar(request.Context(), origin, ticket)
 		if err != nil {
 			return err
 		}
@@ -468,6 +466,20 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 func (w *webServer) eventStream(response http.ResponseWriter, request *http.Request, port int, accessChanged <-chan struct{}, desktop bool) {
 	events, cancel := w.app.Subscribe()
 	defer cancel()
+	var radar chan radarDelivery
+	if desktop {
+		radar = make(chan radarDelivery)
+		w.mu.Lock()
+		w.desktopRadar = radar
+		w.mu.Unlock()
+		defer func() {
+			w.mu.Lock()
+			if w.desktopRadar == radar {
+				w.desktopRadar = nil
+			}
+			w.mu.Unlock()
+		}()
+	}
 	var streamID string
 	if !desktop {
 		streamID = id()
@@ -508,6 +520,12 @@ func (w *webServer) eventStream(response http.ResponseWriter, request *http.Requ
 	defer ticker.Stop()
 	for streamActive(accessChanged) {
 		select {
+		case delivery := <-radar:
+			ok := writeEvent(Event{Name: "radar.open", Payload: Object{"origin": delivery.origin, "ticket": delivery.ticket}})
+			delivery.sent <- ok
+			if !ok {
+				return
+			}
 		case event, ok := <-events:
 			if !ok {
 				return

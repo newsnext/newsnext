@@ -21,7 +21,7 @@ export default defineConfig({
   out: verification ? "build/verification" : production ? "build" : "build/development",
   resources: [...(packaged ? [`${generatedDirectory}/resources/app`] : []), `${generatedDirectory}/resources/bin`, `${generatedDirectory}/resources/build.json`, `${generatedDirectory}/tray.png`],
   i18n: { dir: "internal/app/locales", source: "en" },
-  linux: { webview: false },
+  linux: { webview: true },
   macos: {
     minimumSystemVersion: "14.0",
     signingIdentity: process.env.NEWSNEXT_MACOS_SIGNING_IDENTITY,

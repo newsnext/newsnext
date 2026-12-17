@@ -55,10 +55,6 @@ func TestBuiltinRSSIsAvailableWithoutConfigurationAndHiddenFromSourceDiscovery(t
 	if cat.Source("rss") != nil {
 		t.Fatal("RSS entered Source discovery")
 	}
-	suggestions, err := rssSuggestions("https://example.test/feed")
-	if err != nil || len(array(suggestions)) != 1 || text(object(array(suggestions)[0])["feedId"]) != "rss:feed" {
-		t.Fatalf("RSS subscription without configured Sources failed: %s, %v", raw(suggestions), err)
-	}
 	workspace, err := openWorkspace(cat.config.Root, false, func(Event) {})
 	if err != nil {
 		t.Fatal(err)
@@ -298,16 +294,8 @@ func TestRSSNetworkWithoutSources(t *testing.T) {
 	defer app.Close(context.Background())
 	ctx := t.Context()
 	const endpoint = "https://forum.test/forum.php?mod=rss&fid=563&auth=0"
-	suggestions, err := rssSuggestions(endpoint)
-	if err != nil || len(suggestions) != 1 {
-		t.Fatalf("RSS subscription %s: %v", raw(suggestions), err)
-	}
-	suggestion := object(suggestions[0])
-	params := object(object(suggestion["patch"])["params"])
-	if suggestion["kind"] != "rss" || suggestion["feedId"] != rssFeedID || params["url"] != endpoint {
-		t.Fatalf("unexpected RSS suggestion %s", raw(suggestion))
-	}
-	if _, required := app.collectionFeed(Card{FeedID: rssFeedID, Patch: object(suggestion["patch"])}); !required {
+	params := Object{"url": endpoint}
+	if _, required := app.collectionFeed(Card{FeedID: rssFeedID, Patch: Object{"params": params}}); !required {
 		t.Fatal("Credentialed subscription should pause when offline")
 	}
 	for _, address := range []string{"http://forum.test/forum.php", "https://forum.test/other", "https://forum.test.evil.test/forum.php", rssDefaultURL} {

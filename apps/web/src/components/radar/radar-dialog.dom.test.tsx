@@ -1,22 +1,22 @@
 /** @jest-environment happy-dom */
-import type { RadarRequest } from "@/lib/radar/launch"
 import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
-import { flush, resolve } from "solid-js"
+import { flush, resolve, Show } from "solid-js"
 import { afterEach, beforeEach, expect, it, vi } from "bun:test"
+import { useRadarLaunch } from "@/hooks/use-radar-launch"
 import { RadarDialog } from "./radar-dialog"
 
-const mocks = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), fetch: vi.fn(), animate: vi.fn() }))
-vi.mock("@tanstack/solid-router", () => ({ useNavigate: () => mocks.navigate }))
+const mocks = vi.hoisted(() => ({ fetch: vi.fn(), close: vi.fn() }))
+vi.mock("@/lib/daemon", async original => ({ ...await original<typeof import("@/lib/daemon")>(), daemonCall: async () => ({}) }))
+vi.mock("@/store/daemon-state", () => ({ daemonState: { receive: vi.fn() } }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
-vi.mock("@/lib/radar/creation-animation", () => ({ animateRadarCreation: mocks.animate }))
-vi.mock("./radar-deck", () => ({ RadarDeck: (props: { suggestions: unknown[], onCreated: (card: string, board: string, preview: null) => Promise<void> }) => (
-  <button onClick={() => props.onCreated("saved", "board", null)}>{`Create ${props.suggestions.length}`}</button>
+vi.mock("./radar-deck", () => ({ RadarDeck: (props: { suggestions: unknown[], onCreated: () => void }) => (
+  <button onClick={() => props.onCreated()}>{`Create ${props.suggestions.length}`}</button>
 ) }))
 
 let dispose: () => void
 let client: QueryClient
-const feedUrl = "https://example.test/feed"
+const ticket = "x".repeat(43)
 const response = (result: unknown[]) => Response.json({ result })
 async function settle() {
   flush()
@@ -27,13 +27,23 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.spyOn(console, "warn")
   vi.stubGlobal("fetch", mocks.fetch)
-  mocks.animate.mockImplementation(async (_card, _preview, prepare) => prepare())
+  vi.spyOn(location, "replace").mockImplementation(() => {})
   client = new QueryClient()
 })
-async function openRadar(request: RadarRequest) {
+async function openRadar(initialTicket?: string) {
   const root = document.createElement("div")
   document.body.append(root)
-  dispose = render(() => <QueryClientProvider client={client}><RadarDialog request={request} /></QueryClientProvider>, root)
+  dispose = render(() => {
+    if (initialTicket) return <QueryClientProvider client={client}><RadarDialog request={{ ticket: initialTicket }} onClose={mocks.close} /></QueryClientProvider>
+    const { radar, close } = useRadarLaunch()
+    return (
+      <QueryClientProvider client={client}>
+        <Show when={radar()} keyed>
+          {current => <RadarDialog request={current} onClose={close} />}
+        </Show>
+      </QueryClientProvider>
+    )
+  }, root)
   await settle()
 }
 afterEach(() => {
@@ -46,52 +56,56 @@ afterEach(() => {
   expect(warnings).toEqual([])
 })
 
-it("waits for scoped discovery before showing the dialog, then creates into the Now board", async () => {
-  const discovered = Promise.withResolvers<Response>()
-  mocks.fetch.mockReturnValueOnce(discovered.promise)
-  await openRadar({ feedUrl })
-  expect(document.querySelector("[role=dialog]")).toBeNull()
-  expect(mocks.fetch).toHaveBeenCalledWith("/api/radar", expect.objectContaining({ body: JSON.stringify({ feedUrl }), credentials: "omit" }))
-  discovered.resolve(response([{ id: "found" }]))
-  await vi.waitFor(async () => {
-    await settle()
-    expect(document.querySelector("[role=dialog]")).not.toBeNull()
-  })
-  document.querySelector<HTMLButtonElement>("[role=dialog] button")!.click()
-  await vi.waitFor(async () => {
-    await settle()
-    expect(document.querySelector("[role=dialog]")).toBeNull()
-  })
-  expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/board/$boardId", params: { boardId: "board" }, search: { layer: "now" } })
-})
-
-it("waits for the extension ticket in the new browser tab", async () => {
-  const marker = document.createElement("meta")
-  document.head.append(marker)
-  mocks.fetch.mockResolvedValueOnce(response([{ id: "new" }]))
-  await openRadar({ marker })
-  expect(mocks.fetch).not.toHaveBeenCalled()
-  marker.content = "scoped-ticket"
-  await vi.waitFor(async () => {
-    await settle()
-    expect(document.querySelector("[role=dialog]")).not.toBeNull()
-  })
-  expect(mocks.fetch).toHaveBeenCalledWith("/api/radar", expect.objectContaining({ body: JSON.stringify({ ticket: "scoped-ticket" }) }))
-  expect(marker.isConnected).toBe(false)
-})
-
-it("retains errors for retry and returns home when discovery is empty", async () => {
+it("retains errors for retry and dismisses when discovery is empty", async () => {
   mocks.fetch.mockRejectedValueOnce(new Error("Unavailable")).mockResolvedValueOnce(response([]))
-  await openRadar({ feedUrl })
+  await openRadar(ticket)
   await vi.waitFor(async () => {
     await settle()
     expect(document.querySelector("[role=alert]")?.textContent).toContain("Unavailable")
   })
-  expect(mocks.navigate).not.toHaveBeenCalled()
+  expect(mocks.close).not.toHaveBeenCalled()
   document.querySelector<HTMLButtonElement>("[role=alert] button")!.click()
   await vi.waitFor(async () => {
     await settle()
-    expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/" })
+    expect(mocks.close).toHaveBeenCalledExactlyOnceWith()
   })
-  expect(document.querySelector("[role=dialog]")).toBeNull()
+})
+
+it("reopens on desktop launches without reusing the previous discovery", async () => {
+  await openRadar()
+  const launch = (detail: string) => window.dispatchEvent(new CustomEvent("newsnext-radar", { cancelable: true, detail }))
+  expect(launch("invalid")).toBe(true)
+  for (const count of [1, 2]) {
+    const ticket = String(count).repeat(43)
+    mocks.fetch.mockResolvedValueOnce(response(Array.from({ length: count }, (_, id) => ({ id }))))
+    expect(launch(ticket)).toBe(false)
+    await vi.waitFor(async () => {
+      await settle()
+      expect(document.querySelector("[role=dialog] button")?.textContent).toBe(`Create ${count}`)
+    })
+    expect(mocks.fetch).toHaveBeenLastCalledWith("/api/radar", expect.objectContaining({ body: JSON.stringify({ ticket }) }))
+    document.querySelector<HTMLButtonElement>("[role=dialog] button")!.click()
+    await vi.waitFor(async () => {
+      await settle()
+      expect(document.querySelector("[role=dialog]")).toBeNull()
+    })
+  }
+  expect(mocks.fetch).toHaveBeenCalledTimes(2)
+})
+
+it("dismisses the panel after saving without navigating", async () => {
+  const discovered = Promise.withResolvers<Response>()
+  mocks.fetch.mockReturnValueOnce(discovered.promise)
+  await openRadar(ticket)
+  expect(document.querySelector("[role=status]")).not.toBeNull()
+  expect(mocks.fetch).toHaveBeenCalledWith("/api/radar", expect.objectContaining({ body: JSON.stringify({ ticket }), credentials: "omit" }))
+  discovered.resolve(response([{ id: "found" }]))
+  await vi.waitFor(async () => {
+    await settle()
+    expect(document.querySelector("[role=dialog] button")?.textContent).toBe("Create 1")
+  })
+  document.querySelector<HTMLButtonElement>("[role=dialog] button")!.click()
+  await settle()
+  expect(mocks.close).toHaveBeenCalledExactlyOnceWith()
+  expect(location.replace).not.toHaveBeenCalled()
 })
