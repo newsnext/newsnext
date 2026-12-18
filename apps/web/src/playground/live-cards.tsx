@@ -13,6 +13,7 @@ import { samplePicture } from "./media"
 import { initializeState, State, StateGrid } from "./section"
 import { StateFrame } from "./state-frame"
 
+const sampleCardClass = "board-card blue h-125 w-full max-w-100 font-sans text-xs leading-4.5 text-foreground"
 const now = Date.now()
 export const sampleItems: NewsItem[] = [
   "A calmer place for your daily sources",
@@ -60,7 +61,7 @@ function LayoutSample(props: { layout: Layout }) {
   return (
     <div class="space-y-3">
       <Button variant="secondary" size="sm" onClick={refresh}>Refresh sample</Button>
-      <div class="blue h-125 w-full max-w-100 font-sans text-xs leading-4.5 text-foreground"><LiveCardFront feed={feed()} items={items()} isContentFetching={false} onRefresh={refresh} /></div>
+      <div class={sampleCardClass}><LiveCardFront feed={feed()} items={items()} isContentFetching={false} onRefresh={refresh} /></div>
     </div>
   )
 }
@@ -109,7 +110,7 @@ export function CardDetailsSample(props: { dragHandleRef?: (node: HTMLDivElement
   if (state.startsWith("Editing"))
     initializeState(() => root, element => element.querySelector<HTMLButtonElement>(state === "Editing metadata" ? "button[title=\"Edit metadata\"]" : "button[title=\"Edit parameters\"]")!.click())
   return (
-    <div ref={root} class="blue h-125 w-full max-w-100 font-sans text-xs leading-4.5 text-foreground">
+    <div ref={root} class={sampleCardClass}>
       <FlipAnimate
         rotate="y"
         flipped={flipped()}
@@ -172,7 +173,7 @@ export function LiveCardMediaFixture() {
   return (
     <div class="space-y-6">
       <StateGrid>
-        <State title="Card · authors and statistics"><div class="blue h-125 w-full max-w-100 font-sans text-xs leading-4.5 text-foreground"><LiveCardFront feed={feed} items={mediaItems} isContentFetching={false} onRefresh={() => {}} /></div></State>
+        <State title="Card · authors and statistics"><div class={sampleCardClass}><LiveCardFront feed={feed} items={mediaItems} isContentFetching={false} onRefresh={() => {}} /></div></State>
         <State title="Text preview"><ArticleSample kind="text" /></State>
         <State title="Title only"><ArticleSample kind="title" /></State>
         <State title="Gallery · first picture"><ArticleSample kind="gallery" /></State>
@@ -192,7 +193,7 @@ function FeedStateCard(props: { state: FeedState }) {
   const hasContent = () => recovered() || props.state === "stale" || props.state === "refreshing"
   return (
     <State title={props.state}>
-      <div class="blue h-125 w-full max-w-100 font-sans text-xs leading-4.5 text-foreground">
+      <div class={sampleCardClass}>
         <LiveCardFront feed={createSampleFeed()} items={hasContent() ? sampleItems : []} isContentFetching={!recovered() && (props.state === "loading" || props.state === "refreshing")} canRefresh={props.state !== "loading"} feedErrorMessage={!recovered() && (props.state === "error" || props.state === "stale") ? "The source could not be reached. Try again." : undefined} feedLoginUrl={!recovered() && props.state === "login" ? "https://example.com/login" : undefined} feedRecovery={!recovered() && props.state === "unavailable" ? <Button variant="secondary" onClick={() => setRecovered(true)}>Reconnect sample browser</Button> : undefined} onRefresh={() => setRecovered(true)} />
       </div>
     </State>

@@ -280,7 +280,7 @@ function RadarDeckContent(props: RadarDeckViewProps) {
   }
   function Controls() {
     return (
-      <div data-radar-controls class="relative z-20 mx-auto flex w-fit max-w-full items-center justify-center gap-2 rounded-full bg-background px-2 py-1 ring-1 ring-foreground/10">
+      <div data-radar-controls class="relative z-20 mx-auto flex w-fit max-w-full items-center justify-center gap-2 rounded-full bg-background px-2 py-1 popup-surface">
         {hasMultipleCards() && (
           <div class="flex shrink-0 items-center gap-1">
             <Button variant="ghost" size="icon" onClick={() => moveDeck(-1)} aria-label={i18n.t("previousRadarSuggestion")} title={i18n.t("previousRadarSuggestion")} class={cn("size-auto gap-0 p-0 [&_svg:not([class*='size-'])]:size-[1.2em]", RADAR_DECK_NAV_BUTTON_CLASS_NAME)}>

@@ -63,7 +63,7 @@ export function RadarDialog(props: { request: RadarRequest, onClose: () => void 
           <DialogTitle class="sr-only">{i18n.t("radarTitle")}</DialogTitle>
           <DialogDescription class="sr-only">{i18n.t("radarSuggestions")}</DialogDescription>
           {!query.suggestions && !query.error && (
-            <div role="status" class="mx-auto flex w-fit items-center gap-2 rounded-full bg-background px-5 py-3 shadow-xl">
+            <div role="status" class="mx-auto flex w-fit items-center gap-2 rounded-full bg-background px-5 py-3 popup-surface">
               <PhCircleDashed class="animate-spin motion-reduce:animate-none" />
               {i18n.t("radarTitle")}
             </div>

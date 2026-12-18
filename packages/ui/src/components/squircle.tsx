@@ -8,7 +8,7 @@ import { tv } from "tailwind-variants"
 const squircleBoxStyle = tv({
   base: "overflow-hidden",
   variants: {
-    modal: { true: "relative isolate bg-background p-2.5 zenith-theme-400/60" },
+    modal: { true: "relative isolate bg-background p-2.5 dialog-surface zenith-theme-400/60" },
   },
 })
 type SquircleRadius = "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl"

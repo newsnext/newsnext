@@ -8,6 +8,23 @@
   @apply flex flex-col items-center justify-center;
 }
 
+@utility dialog-surface {
+  box-shadow:
+    inset 0 1px var(--control-highlight),
+    inset 0 5px 10px -7px var(--control-highlight),
+    inset 0 -1px rgb(0 0 0 / 9%),
+    0 2px 4px -1px rgb(0 0 0 / 12%),
+    0 16px 36px -12px rgb(0 0 0 / 24%);
+}
+
+@utility popup-surface {
+  box-shadow:
+    inset 0 1px color-mix(in srgb, var(--control-highlight) 75%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--foreground) 6%, transparent),
+    0 2px 4px -1px rgb(0 0 0 / 8%),
+    0 9px 22px -6px rgb(0 0 0 / 16%);
+}
+
 @utility primary-surface {
   --control-highlight: rgb(255 255 255 / 65%);
   @apply bg-[linear-gradient(180deg,rgb(255_255_255_/_22%),rgb(255_255_255_/_5%)_45%,transparent)] shadow-[inset_0_1px_0_var(--control-highlight),inset_0_4px_8px_-6px_rgb(255_255_255_/_30%)];

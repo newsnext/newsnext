@@ -38,7 +38,7 @@ export function DraggableLiveCard(props: DraggableLiveCardProps) {
       data-live-card-id={card().cardId}
       class="relative"
     >
-      <div data-live-card-transition>
+      <div data-live-card-transition class="board-card">
         <SortableLiveCard feed={feed()} sortable={props.sortable} dragging={props.dragging} visibilityRef={visibilityRef} />
       </div>
     </li>

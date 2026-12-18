@@ -40,7 +40,7 @@ export function CardSearchContent(props: {
       surfaceClassName="isolate p-1"
     >
       {/* Round only the background so the preview can flip without a nested clip. */}
-      <SquircleBox aria-hidden="true" radius={28} class="pointer-events-none absolute inset-0 -z-10 bg-background zenith-theme-400/30" />
+      <SquircleBox aria-hidden="true" radius={28} class="pointer-events-none absolute inset-0 -z-10 bg-background dialog-surface zenith-theme-400/30" />
       <DialogTitle class="sr-only">{props.label}</DialogTitle>
       <DialogDescription class="sr-only">{props.description}</DialogDescription>
       {props.children}

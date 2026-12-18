@@ -47,7 +47,7 @@ function BackendConnection(props: BackendConnectionProps) {
 
   return (
     <main class="grid min-h-dvh place-items-center px-5 py-12">
-      <Card class="w-full min-w-0 max-w-[26rem] gap-0 border border-border/50 py-0 shadow-xl shadow-black/5 dark:shadow-black/20">
+      <Card class="w-full min-w-0 max-w-[26rem] gap-0 py-0 dialog-surface">
         <header class="flex flex-col items-center px-6 pt-8 text-center">
           <img src="/icon/red.svg" alt="" width="60" height="60" class="mb-4 drop-shadow-md" />
           <h1 class="text-2xl font-semibold tracking-tight">{t("backendTitle")}</h1>

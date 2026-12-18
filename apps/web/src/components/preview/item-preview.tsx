@@ -286,7 +286,7 @@ export function ItemPreviewDialog(props: ItemPreviewDialogProps): JSX.Element {
         if (!open) props.onClose()
       }}
     >
-      <DialogContent ref={setDialogElement} variant="bare" class={`h-[calc(100dvh-2rem)] w-[calc(100dvw-2rem)] [text-autospace:normal] sm:h-[calc(100dvh-3rem)] sm:w-[calc(100dvw-3rem)] sm:max-w-6xl lg:w-[calc(100dvw-11rem)] ${identity.color}`} surfaceClassName="min-h-0 min-w-0 overflow-hidden bg-background shadow-2xl">
+      <DialogContent ref={setDialogElement} variant="bare" class={`h-[calc(100dvh-2rem)] w-[calc(100dvw-2rem)] [text-autospace:normal] sm:h-[calc(100dvh-3rem)] sm:w-[calc(100dvw-3rem)] sm:max-w-6xl lg:w-[calc(100dvw-11rem)] ${identity.color}`} surfaceClassName="min-h-0 min-w-0 overflow-hidden bg-background dialog-surface">
         <div class={cn("grid size-full min-h-0 min-w-0 grid-cols-1", hasMedia() && "grid-rows-[42dvh_minmax(0,1fr)] lg:grid-cols-[minmax(0,3fr)_minmax(22rem,2fr)] lg:grid-rows-1")}>
           {hasMedia() && (
             <div class="min-h-0 min-w-0 bg-neutral-200/50 lg:h-full dark:bg-neutral-800/25">

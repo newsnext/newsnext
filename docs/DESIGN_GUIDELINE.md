@@ -219,6 +219,13 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   `bg-background/70` + matching `zenith-theme-400`. Scope source color class
   at card boundary; consume inherited `--color-theme-*` via static `theme-*`
   utilities, never runtime-built palette classes. Shades 100–900 available.
+- LiveCards and Widgets share a soft upper reflection, a shaded lower edge
+  and a shallow inset content panel on each rotating face. Keep the space
+  behind the card clear during flips. Add a close shadow on the home Board
+  only. Radar shadows each deck item and embedded previews stay flush.
+- Use `dialog-surface` for dialog shells and `popup-surface` for menus and
+  hover previews. Keep the lighter top edge and shadow on the outer shell,
+  leaving fields, rows and reading areas flat.
 - `primary` = app accent (never raw `theme-500`); explicit `theme-*` only for
   local palettes (source cards, theme choices, tonal gradients).
 - `Card`/`Alert` stay on semantic background/foreground — no LiveCard color

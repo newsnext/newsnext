@@ -330,7 +330,7 @@ export function SortableWidgetGrid(props: SortableWidgetGridProps) {
                       height: `${frame()!.height}px`,
                     }}
                   >
-                    <div data-widget-transition class="relative h-full">
+                    <div data-widget-transition class="board-card relative h-full">
                       <div class={`h-full ${draggingId() === node().id ? "card-drag-placeholder" : ""}`}>
                         {props.renderItem(node, visibilityRef)}
                       </div>

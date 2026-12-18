@@ -2,6 +2,7 @@ import type { JSX } from "@solidjs/web"
 import { cn } from "@newsnext/ui/lib/utils"
 import { CardContentBackground } from "@/components/card-shell/card-refresh"
 import { CardSurface } from "@/components/card-shell/card-surface"
+import "./card-shell.css"
 
 export function CardShell(props: {
   header: JSX.Element

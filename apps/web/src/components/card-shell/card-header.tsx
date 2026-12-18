@@ -56,7 +56,7 @@ export function CardHeader(props: CardHeaderProps): JSX.Element {
       data-card-header
       aria-label={isDraggable() ? i18n.t("dragToMoveCard", { title: headerTitle() }) : undefined}
       role={isDraggable() ? "group" : undefined}
-      class={cn("mb-2 flex min-h-8 shrink-0 items-center gap-2 pr-1 pl-2", isDraggable() && "cursor-grab active:cursor-grabbing")}
+      class={cn("mb-2 flex min-h-8 shrink-0 items-center gap-2 pr-1 pl-2 text-secondary-foreground", isDraggable() && "cursor-grab active:cursor-grabbing")}
     >
       <div class="flex min-w-0 flex-1 items-center gap-2.5">
         <HoverCard disabled={!description()}>
@@ -93,7 +93,7 @@ export function CardHeader(props: CardHeaderProps): JSX.Element {
           </div>
         )}
       </div>
-      <div data-card-drag-excluded class="flex shrink-0 cursor-auto items-center gap-1 text-theme-400" onClick={event => event.stopPropagation()}>
+      <div data-card-drag-excluded class="flex shrink-0 cursor-auto items-center gap-1 text-[color:color-mix(in_srgb,var(--foreground)_70%,var(--color-theme-500))]" onClick={event => event.stopPropagation()}>
         {props.actions}
       </div>
     </div>
